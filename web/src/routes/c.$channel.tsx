@@ -155,7 +155,8 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
   const [newAfter, setNewAfter] = useState(lastReadId)
   const firstNew = messages.find((m) => m.id > newAfter)
   const anchor = useRef<HTMLDivElement>(null)
-  const lastId = Math.max(messages.at(-1)?.id ?? 0, ...pinned.map((m) => m.id))
+  // The newest by id: in day order (a note made ahead), it needn't be the last shown.
+  const lastId = Math.max(0, ...messages.map((m) => m.id), ...pinned.map((m) => m.id))
 
   // Where the timeline is now: its end, or in #daily the end of today, the days ahead (notes made
   // for a later day, e.g. by a to-do's 📅) below it. Arriving lands here; they're a scroll down.

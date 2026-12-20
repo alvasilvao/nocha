@@ -21,7 +21,7 @@ import { refreshTitle } from '#/server/link-titles.server'
 import { previewOfUrl } from '#/server/link-previews.server'
 import { setArchived, setSavedReminder as setSavedReminderRow } from '#/server/later.server'
 import { checkUpdate, cleanSettings } from '#/lib/settings'
-import { ymd } from '#/lib/dates'
+import { timelineOrder, ymd } from '#/lib/dates'
 import { folders, replyCommand } from '#/server/paths.server'
 import type { Settings } from '#/lib/settings'
 import { searchPosts } from '#/server/search.server'
@@ -193,7 +193,7 @@ export const getChannel = createServerFn({ method: 'GET' })
     const lastReadId =
       (stmt('SELECT last_read_id FROM reads WHERE channel_id = ?', true).get(id) as number | undefined) ?? 0
     const saved = savedState()
-    const all = channelMessages(id, from).map(toMessage(saved))
+    const all = timelineOrder(channelMessages(id, from)).map(toMessage(saved))
     const messages = all.filter((m) => onTimeline(m.noteId))
     const pinned = (
       stmt(

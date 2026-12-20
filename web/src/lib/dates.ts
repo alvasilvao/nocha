@@ -47,3 +47,22 @@ export function whenAt(t: number, now: number) {
   if (diff === -1) return `Yesterday ${at}`
   return `${DAY[d.getDay()]} ${d.getDate()} ${at}`
 }
+
+/**
+ * A channel's posts in the order of the days they're about: a note named by its date ('2026-12-19',
+ * '2026-12-19 Ride') goes on that day, at its time if it was written that day, else at the day's
+ * start (a note made ahead for a to-do, or later by a job). Other posts go by when they were made;
+ * the same moment, in the order they came. (Their ids keep the order they came in, for reads.)
+ */
+export function timelineOrder<T extends { id: number; created_at: number; note_id: string | null }>(rows: T[]): T[] {
+  const at = (r: T) => {
+    const day = r.note_id?.slice(r.note_id.lastIndexOf('/') + 1).match(/^(\d{4})-(\d{2})-(\d{2})/)
+    if (!day) return r.created_at
+    const start = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])).getTime()
+    return ymd(new Date(r.created_at)) === ymd(new Date(start)) ? r.created_at : start
+  }
+  return rows
+    .map((r) => ({ r, t: at(r) }))
+    .sort((a, b) => a.t - b.t || a.r.id - b.r.id)
+    .map(({ r }) => r)
+}
