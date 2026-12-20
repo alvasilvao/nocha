@@ -1,0 +1,86 @@
+/*
+ * Default's values and rules (data-style='default' on <html>); its classes are in default.ts.
+ * Rules are scoped with :where(), which adds no specificity: they weigh what they did unscoped.
+ */
+
+/* Noto Sans: plain and very readable. Served with the app (no font CDN). A variable font, 100 to 900,
+   so the black names (font-black) are true weights. */
+@import '@fontsource-variable/noto-sans/wght.css';
+@import '@fontsource-variable/noto-sans/wght-italic.css';
+
+[data-style='default'] {
+  --font-body: 'Noto Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --radius: 0.625rem;
+  /* Body text, one size for every post, note, to-do and reply (text-(length:--body-size); the note
+     editor uses the variable). 16px on a phone (smaller makes iOS zoom in on the editor when it takes
+     the focus), 15px on a computer. */
+  --body-size: 16px;
+  /* The side panel's rows (channels, notes tree, section headings): sidebar-styles.ts. */
+  --sidebar-size: 17px;
+  --sidebar-row: 2.75rem;
+  /* The pane header's height (components/PaneHeader.tsx), safe area included. */
+  --pane-header: calc(env(safe-area-inset-top) + 3.25rem);
+  /* The phone's tab bar (components/NavRail.tsx), safe area not included: pages under it leave this room. */
+  --tab-bar: 3.75rem;
+  /* Names and titles outside the recipes (font-title). */
+  --title-weight: 900;
+}
+@media (min-width: 56.25rem) {
+  [data-style='default'] {
+    --body-size: 15px;
+    --sidebar-size: 15px;
+    --sidebar-row: 2rem;
+  }
+}
+
+/*
+ * Inside the side panel (and the Settings previews of it): light text on the dark panel, in light
+ * mode too. The panel's children (search, notes tree, buttons) use the usual tokens, re-pointed here.
+ * Derived tokens are set again: a var() in a custom property is resolved where it's declared.
+ */
+:where([data-style='default']) .sidebar-scope,
+:where([data-style='default']) .sidebar-band {
+  --foreground: oklch(0.985 0 0);
+  --muted-foreground: oklch(1 0 0 / 66%);
+  --background: oklch(1 0 0 / 8%);
+  --surface: oklch(1 0 0 / 8%);
+  --subtle: oklch(1 0 0 / 10%);
+  --border: oklch(1 0 0 / 14%);
+  --primary: oklch(0.82 0.11 var(--hue, 300));
+  --primary-foreground: oklch(0.2 0.05 var(--hue, 300));
+  --ring: oklch(1 0 0 / 45%);
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --secondary: var(--subtle);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--subtle);
+  --accent: var(--subtle);
+  --accent-foreground: var(--foreground);
+  --input: var(--border);
+  color: var(--foreground);
+  background-color: var(--panel);
+}
+/*
+ * The panel is dark on a phone too, as on a computer: the channel list (home), its header band and
+ * the tab bar wear the panel's colour. On a computer the band is part of the panel.
+ */
+@media (min-width: 56.25rem) {
+  :where([data-style='default']) .sidebar-band { background-color: transparent; }
+}
+/* The panel's own scrollbar: slim and light, on the dark panel. */
+:where([data-style='default']) .sidebar-scope::-webkit-scrollbar { width: 10px; }
+:where([data-style='default']) .sidebar-scope::-webkit-scrollbar-track { background: transparent; }
+:where([data-style='default']) .sidebar-scope::-webkit-scrollbar-thumb {
+  background: oklch(1 0 0 / 18%);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 9999px;
+}
+
+@layer components {
+  /* A line of nothing but links in a post (markdown.server.ts marks it): shown as buttons,
+     small, square-ish, bold. */
+  :where([data-style='default']) .md p.links a {
+    @apply inline-flex h-7 items-center rounded-md border border-foreground/20 px-2.5 text-[13px] font-bold text-foreground no-underline transition-colors hover:bg-accent;
+  }
+}

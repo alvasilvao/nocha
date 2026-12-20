@@ -1,0 +1,175 @@
+// A to-do's details, kept in its line in the note (the notes stay the truth), after its words, in
+// the style of Obsidian Tasks:
+//   - [ ] call the dentist 📅 2026-12-20 14:00-15:00 🔔 30m ✅ 2026-12-19
+//   📅 day, optionally with a time or timeframe right after it: when it's on the calendar
+//   🔔 30m / 🔔 1h / 🔔 0m (at its start) / 🔕 (none): its notification; without one, the default in
+//     Settings. Only timed to-dos notify (server/todo-alerts.server.ts).
+//   ✅ day: when it was ticked (added on ticking, taken off on unticking)
+//   ^k3f9a: a block id (lib/blocks.ts), when the line is quoted somewhere: always kept last
+// The older order, a time before the words (`- [ ] 14:00-15:00 call the dentist 📅 2026-12-20`, as
+// Obsidian's Day Planner writes them), is still read; a to-do is written the new way when it's edited.
+// Shared by the pages and the server.
+
+export type Remind = number | 'off' | null // minutes before its start; 'off' none; null the default
+
+export type TodoFields = {
+  text: string // its words (markdown), without the fields
+  day: string | null // YYYY-MM-DD
+  start: number | null // minutes from midnight; only with a day
+  end: number | null // minutes from midnight (≤ 24*60); only with a start
+  remind: Remind
+  doneOn: string | null // YYYY-MM-DD
+  block?: string | null // its block id (lib/blocks.ts), written last
+}
+
+const TIME = String.raw`(\d{1,2}):(\d{2})(?:\s*[-–]\s*(\d{1,2}):(\d{2}))?`
+const DAY_TIME = new RegExp(String.raw`📅\s*(\d{4}-\d{2}-\d{2})(?:\s+${TIME}(?![\d:]))?`, 'u')
+const LEADING_TIME = new RegExp(String.raw`^\s*${TIME}\s+`, 'u')
+const REMIND = /🔔\s*(\d{1,4})\s*(m|min|h)\b|🔕/u
+const DONE_ON = /✅\s*(\d{4}-\d{2}-\d{2})/u
+
+/** Times as minutes, if they make sense: a start in the day, an end after it (up to 24:00). */
+function times(h1?: string, m1?: string, h2?: string, m2?: string): { start: number; end: number | null } | null {
+  if (h1 === undefined) return null
+  const start = Number(h1) * 60 + Number(m1)
+  const end = h2 === undefined ? null : Number(h2) * 60 + Number(m2)
+  if (Number(m1) > 59 || start >= 24 * 60) return null
+  if (end !== null && (Number(m2) > 59 || end <= start || end > 24 * 60)) return null
+  return { start, end }
+}
+
+/** How much of a 📅 match is the date alone (`📅 2026-12-20`). */
+const dateLength = (d: RegExpExecArray) => d[0].indexOf(d[1]) + d[1].length
+
+const tidy = (s: string) => s.replace(/\s{2,}/g, ' ').trim()
+const BLOCK = /(?:^|\s)\^([A-Za-z0-9-]+)\s*$/
+
+/** A to-do's text (after its checkbox) as its words and details. */
+export function parseTodo(line: string): TodoFields {
+  const b = BLOCK.exec(line)
+  let text = b ? line.slice(0, b.index) : line
+  let day: string | null = null
+  let at: { start: number; end: number | null } | null = null
+  let remind: Remind = null
+  let doneOn: string | null = null
+
+  const d = DAY_TIME.exec(text)
+  if (d) {
+    day = d[1]
+    at = times(d[2], d[3], d[4], d[5])
+    // A time that doesn't make sense stays in the words.
+    text = text.replace(d[0], at ? '' : d[0].slice(dateLength(d)))
+    if (!at) {
+      const lead = LEADING_TIME.exec(text)
+      const old = lead && times(lead[1], lead[2], lead[3], lead[4])
+      if (old) {
+        at = old
+        text = text.slice(lead![0].length)
+      }
+    }
+  }
+  const r = REMIND.exec(text)
+  if (r) {
+    remind = r[0] === '🔕' ? 'off' : Number(r[1]) * (r[2] === 'h' ? 60 : 1)
+    text = text.replace(r[0], '')
+  }
+  const done = DONE_ON.exec(text)
+  if (done) {
+    doneOn = done[1]
+    text = text.replace(done[0], '')
+  }
+  return { text: tidy(text), day, start: at?.start ?? null, end: at?.end ?? null, remind, doneOn, ...(b ? { block: b[1] } : {}) }
+}
+
+export const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+
+/** `🔔 30m`, `🔔 1h`, `🔕`. */
+const remindToken = (r: number | 'off') => (r === 'off' ? '🔕' : r >= 60 && r % 60 === 0 ? `🔔 ${r / 60}h` : `🔔 ${r}m`)
+
+/** The text after a to-do's checkbox: its words, then its details. */
+export function formatTodo(f: TodoFields) {
+  const parts = [tidy(f.text)]
+  if (f.day) {
+    let when = `📅 ${f.day}`
+    if (f.start !== null) when += ` ${hhmm(f.start)}${f.end !== null ? `-${hhmm(f.end)}` : ''}`
+    parts.push(when)
+    if (f.start !== null && f.remind !== null) parts.push(remindToken(f.remind))
+  }
+  if (f.doneOn) parts.push(`✅ ${f.doneOn}`)
+  if (f.block) parts.push(`^${f.block}`)
+  return parts.filter(Boolean).join(' ')
+}
+
+/** Ticked on `day` (adds ✅ day if it has none) or unticked (null: takes it off), the rest as it is. */
+export function markDoneOn(text: string, day: string | null) {
+  // A block id stays last.
+  const b = BLOCK.exec(text)
+  const words = b ? text.slice(0, b.index) : text
+  const tail = b ? ` ^${b[1]}` : ''
+  if (day === null) return tidy(words.replace(DONE_ON, '')) + tail
+  return DONE_ON.test(words) ? text : `${words.trimEnd()} ✅ ${day}${tail}`
+}
+
+/** How a lead time reads: "At start", "10 min", "1 h". */
+export const remindLabel = (r: number | 'off') =>
+  r === 'off' ? 'None' : r === 0 ? 'At start' : r >= 60 && r % 60 === 0 ? `${r / 60} h` : `${r} min`
+
+/** The lead times offered (Settings and a to-do's own). */
+export const REMIND_CHOICES = [0, 5, 10, 15, 30, 60] as const
+
+/** Where the details are in a to-do's text, for drawing them as chips: [from, to) offsets and what. */
+export function fieldRanges(text: string): { from: number; to: number; kind: 'when' | 'remind' | 'done' | 'time' }[] {
+  const out: { from: number; to: number; kind: 'when' | 'remind' | 'done' | 'time' }[] = []
+  const d = DAY_TIME.exec(text)
+  if (d) {
+    const ok = times(d[2], d[3], d[4], d[5])
+    const len = ok ? d[0].length : dateLength(d)
+    out.push({ from: d.index, to: d.index + len, kind: 'when' })
+    if (!ok) {
+      const lead = LEADING_TIME.exec(text)
+      if (lead && times(lead[1], lead[2], lead[3], lead[4])) {
+        const from = lead[0].length - lead[0].trimStart().length
+        out.push({ from, to: from + lead[0].trim().length, kind: 'time' })
+      }
+    }
+  }
+  const r = REMIND.exec(text)
+  if (r) out.push({ from: r.index, to: r.index + r[0].length, kind: 'remind' })
+  const done = DONE_ON.exec(text)
+  if (done) out.push({ from: done.index, to: done.index + done[0].length, kind: 'done' })
+  return out.sort((a, b) => a.from - b.from)
+}
+
+// ── Showing them ─────────────────────────────────────────────────────────────────────────
+
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+const dateOf = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+/** Whole days from `today` to `day` (both YYYY-MM-DD). */
+export const daysBetween = (today: string, day: string) => Math.round((dateOf(day).getTime() - dateOf(today).getTime()) / 86_400_000)
+
+/** "Today", "Tomorrow", "Yesterday", "Sat" (this week), "Fri 2 Jan" (further), "Fri 2 Jan 2027" (another year). */
+export function dayLabel(day: string, today: string) {
+  const n = daysBetween(today, day)
+  if (n === 0) return 'Today'
+  if (n === 1) return 'Tomorrow'
+  if (n === -1) return 'Yesterday'
+  const d = dateOf(day)
+  if (n > 1 && n < 7) return SHORT_DAYS[d.getDay()]
+  const year = d.getFullYear() === dateOf(today).getFullYear() ? '' : ` ${d.getFullYear()}`
+  return `${SHORT_DAYS[d.getDay()]} ${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}${year}`
+}
+
+/** "Today · 14:00–15:00", "Fri 2 Jan": a to-do's day and time, for a chip. Null without a day. */
+export function whenLabel(f: Pick<TodoFields, 'day' | 'start' | 'end'>, today: string) {
+  if (!f.day) return null
+  const time = f.start === null ? '' : ` · ${hhmm(f.start)}${f.end !== null ? `–${hhmm(f.end)}` : ''}`
+  return dayLabel(f.day, today) + time
+}
+
+/** "🔔 30 min", "🔕": a to-do's own notification, for a chip. */
+export const remindChip = (r: number | 'off') => (r === 'off' ? '🔕' : `🔔 ${r === 0 ? 'at start' : remindLabel(r)}`)

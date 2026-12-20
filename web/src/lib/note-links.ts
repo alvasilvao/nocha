@@ -1,0 +1,57 @@
+// [[Link]] handling for the pages, with the same rule as the server (notes.server.ts `resolve`):
+// by name, ignoring case, anywhere in the folder; the shortest path wins if several notes share
+// a name; a target with a folder ('Daily/2026-12-13') matches the end of the path.
+
+export type NoteRef = { id: string; title: string; folder: string }
+
+/** Splits 'Note#Heading|shown' into its parts. */
+export function parseLink(inner: string) {
+  const bar = inner.indexOf('|')
+  const target = bar < 0 ? inner : inner.slice(0, bar)
+  const hash = target.indexOf('#')
+  return {
+    note: (hash < 0 ? target : target.slice(0, hash)).trim(),
+    heading: hash < 0 ? undefined : target.slice(hash + 1).trim(),
+  }
+}
+
+/**
+ * What a [[link]] reads as: its name when it has one ([[Person/Ana|Ana]] → 'Ana'), otherwise the
+ * note's own name without its folders ([[Person/Ana López]] → 'Ana López'), and a heading after ›
+ * ([[Trips/Tour#Stages]] → 'Tour › Stages'). A block id (#^k3f9a) isn't words, so it isn't shown.
+ */
+export function linkLabel(inner: string) {
+  const bar = inner.indexOf('|')
+  const name = bar < 0 ? '' : inner.slice(bar + 1).trim()
+  if (name) return name
+  const { note, heading } = parseLink(inner)
+  const base = note.replace(/\.md$/i, '').replace(/\/+$/, '')
+  const shown = [base.slice(base.lastIndexOf('/') + 1), heading && !heading.startsWith('^') ? heading : '']
+    .filter(Boolean)
+    .join(' › ')
+  return shown || inner.trim()
+}
+
+/** Text with its [[links]] as they read (`linkLabel`), for places that show plain text: titles, pushes. */
+export const plainLinks = (text: string) => text.replace(/!?\[\[([^\]\n]+?)\]\]/g, (_, inner: string) => linkLabel(inner))
+
+export function resolveNote(target: string, notes: NoteRef[]): NoteRef | undefined {
+  const t = target.replace(/\.md$/i, '').replace(/^\/+/, '').toLowerCase()
+  if (!t) return undefined
+  let best: NoteRef | undefined
+  for (const n of notes) {
+    const id = n.id.toLowerCase()
+    if ((id === t || id.endsWith('/' + t)) && (!best || n.id.length < best.id.length)) best = n
+  }
+  return best
+}
+
+/**
+ * A note's URL path: lower case, spaces as dashes ('Inbox/Shopping list' → 'inbox/shopping-list').
+ * The server finds the note back by comparing these (functions/notes.ts getNote).
+ */
+export const noteSlug = (id: string) =>
+  id
+    .split('/')
+    .map((s) => s.toLowerCase().trim().replace(/\s+/g, '-'))
+    .join('/')

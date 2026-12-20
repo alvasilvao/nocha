@@ -1,0 +1,92 @@
+// A job's run, started here and watched as it goes (state and last log lines from its run record):
+// Welcome's first run and New job's. Run it now → Running… → Done, open its channel, or why it failed.
+import { Link } from '@tanstack/react-router'
+import { Check, Loader2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Button } from '#/components/ui/button'
+import { getRunProgress, startFirstRun } from '#/functions/welcome'
+
+/** A job's run, started here and watched as it goes. autoStart: it starts by itself as soon as it can
+ * (Welcome: the job was just added; or Claude was signed in after). */
+export function RunWatch({
+  job,
+  canRun,
+  autoStart = false,
+  notReady = 'Sign in to Claude first (step 2).',
+}: {
+  job: string
+  canRun: boolean
+  autoStart?: boolean
+  notReady?: string
+}) {
+  const [state, setState] = useState<'idle' | 'starting' | 'running' | 'success' | 'failed'>('idle')
+  const [log, setLog] = useState<string[]>([])
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (state !== 'running') return
+    const t = setInterval(async () => {
+      const p = await getRunProgress({ data: job }).catch(() => null)
+      if (!p) return
+      setLog(p.log)
+      if (p.result === 'success' || p.result === 'failed') setState(p.result)
+    }, 2000)
+    return () => clearInterval(t)
+  }, [state, job])
+
+  const started = useRef(false)
+  const start = async () => {
+    started.current = true
+    setState('starting')
+    setError(null)
+    try {
+      await startFirstRun({ data: job })
+      setState('running')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      setState('idle')
+    }
+  }
+
+  useEffect(() => {
+    if (autoStart && canRun && !started.current) void start()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it first can
+  }, [autoStart, canRun])
+
+  return (
+    <div className="space-y-2">
+      {state === 'idle' && (
+        <>
+          {!canRun && <p className="text-muted-foreground">{notReady}</p>}
+          <Button size="sm" onClick={start} disabled={!canRun}>
+            Run it now
+          </Button>
+        </>
+      )}
+      {(state === 'starting' || state === 'running') && (
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" /> Running: Claude is on it (a minute or a few).
+        </p>
+      )}
+      {state === 'success' && (
+        <p className="flex items-center gap-2">
+          <Check className="size-4 text-emerald-600" /> Done.{' '}
+          <Link to="/c/$channel" params={{ channel: job }} className="text-primary underline">
+            Open its channel
+          </Link>
+        </p>
+      )}
+      {state === 'failed' && (
+        <p className="text-red-600 dark:text-red-400">
+          It failed: the log below says why (also in #alerts). Fix it, then run it again from its channel with /run {job}.
+        </p>
+      )}
+      {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+      {log.length > 0 && (
+        <pre className="max-h-56 overflow-auto rounded-lg bg-muted p-2 text-[11px] leading-snug whitespace-pre-wrap break-words">
+          {log.map((l) => l.replace(/^\S+ /, '')).join('\n')}
+        </pre>
+      )}
+    </div>
+  )
+}

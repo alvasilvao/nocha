@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Context for the evening check-in (bin/claude-job puts this in place of {{CONTEXT}}).
+
+On a quiet day (little written in today's daily note and in Nocha) Claude asks me one or two
+questions about it, posted under today's note in #daily (reply-under); my answers go into the note.
+
+Exits 10 (bin/claude-job: skip the run) when:
+- it's before EARLIEST (the timer is Persistent: a run missed at 21:00 catches up when the machine
+  is back, and the next morning is no time to ask about a day that just started);
+- there's already a check-in today (data/<today>.md);
+- I was active: words written today >= max(MIN_WORDS, QUIET_SHARE x my median over the last 14 days),
+  counting today's note (my own lines: not quotes, not headings) and my messages in Nocha;
+- the last BACK_OFF check-ins went unanswered and the newest is less than PAUSE_DAYS old.
+Otherwise it makes sure today's note exists (with `## Log`, which daily-review reads as nothing
+written) and waits for its post in #daily, so the question has a thread to go in.
+
+    prepare               as the job runs it
+    prepare --force       ignore the time, the activity and the back-off (to try it); still once a day
+    prepare --dry-run     print what it would decide and the context; create nothing
+"""
+import datetime as dt
+import os
+import pathlib
+import re
+import sqlite3
+import statistics
+import sys
+import time
+
+# The job this runs for: JOB_DIR (bin/claude-job sets it: this script is a template's, shared by every
+# job made from it), else the folder it's run from (bin/job-prepare <job>).
+JOB_DIR = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve()
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "lib"))
+import jobs  # noqa: E402
+
+# The data folder and the notes, as every script finds them (lib/jobs.py; bin/claude-job sets both).
+ROOT = jobs.ROOT
+NOTES = jobs.NOTES
+DAILY = jobs.FOLDERS["daily"]  # the daily notes' folder (nocha.toml's [folders])
+DB = pathlib.Path(os.environ.get("NOCHA_DB", ROOT / "state" / "nocha.db"))
+JOB = JOB_DIR.name
+
+EARLIEST = 18          # hour
+MIN_WORDS = 60
+QUIET_SHARE = 0.4
+BASELINE_DAYS = 14
+BACK_OFF = 2           # unanswered check-ins in a row…
+PAUSE_DAYS = 3         # …pause it this long
+RECENT_NOTES = 3       # earlier daily notes shown for context
+NOTE_CHARS = 3000      # per note shown
+WAIT_POST = 60         # seconds to wait for Nocha to post a new note
+
+WORD = re.compile(r"[^\W\d_]{2,}")
+FRONTMATTER = re.compile(r"(?s)\A---\n.*?\n---[ \t]*\n")
+DUE = re.compile(r"📅\s*(\d{4}-\d{2}-\d{2})")
+
+
+def skip(why):
+    print(why, file=sys.stderr)
+    sys.exit(10)
+
+
+def db_rows(sql, args=()):
+    if not DB.exists():
+        return []
+    db = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=10)
+    try:
+        return db.execute(sql, args).fetchall()
+    finally:
+        db.close()
+
+
+def note_path(day):
+    return NOTES / DAILY / f"{day:%Y-%m-%d}.md"
+
+
+def own_text(text):
+    """My own writing in a note: no frontmatter, quotes (study excerpts), headings, or the summary."""
+    text = FRONTMATTER.sub("", text)
+    return "\n".join(l for l in text.splitlines() if not l.lstrip().startswith((">", "#")))
+
+
+def note_words(day):
+    """Words I wrote in that day's note: its original if daily-review has organized it."""
+    original = NOTES / "Archive" / DAILY / f"{day:%Y-%m-%d} (original).md"
+    f = original if original.exists() else note_path(day)
+    return len(WORD.findall(own_text(f.read_text(errors="replace")))) if f.exists() else 0
+
+
+def nocha_words(day):
+    """Words in my Nocha messages that day (replies, captures), not my notes' own posts."""
+    rows = db_rows(
+        """SELECT body FROM messages WHERE author = 'me' AND note_id IS NULL AND hidden_at IS NULL
+           AND date(created_at / 1000, 'unixepoch', 'localtime') = ?""", (f"{day:%Y-%m-%d}",))
+    return sum(len(WORD.findall(b)) for (b,) in rows)
+
+
+def activity(day):
+    return note_words(day) + nocha_words(day)
+
+
+def baseline(today):
+    """My median words a day over the last days I wrote anything (days with nothing don't count:
+    they'd pull it down to zero on a lazy fortnight)."""
+    days = [today - dt.timedelta(days=i) for i in range(1, BASELINE_DAYS + 1)]
+    counts = [n for n in (activity(d) for d in days) if n > 0]
+    return statistics.median(counts) if counts else 0
+
+
+def check_ins():
+    """My past check-ins, newest first: (day, question, [my answers], when)."""
+    rows = db_rows(
+        """SELECT q.id, q.thread_id, q.body, q.created_at, p.note_id FROM messages q
+           JOIN messages p ON p.id = q.thread_id
+           WHERE q.author = ? AND q.id = (SELECT MIN(id) FROM messages WHERE thread_id = q.thread_id AND author = ?)
+           ORDER BY q.id DESC LIMIT 10""", (JOB, JOB))
+    out = []
+    for qid, thread, body, created, note in rows:
+        answers = [b for (b,) in db_rows(
+            "SELECT body FROM messages WHERE thread_id = ? AND author = 'me' AND id > ? ORDER BY id", (thread, qid))]
+        out.append(((note or "").rsplit("/", 1)[-1], body, answers, created / 1000))
+    return out
+
+
+def backing_off(past, now):
+    last = past[:BACK_OFF]
+    return (len(last) == BACK_OFF and not any(a for _, _, a, _ in last)
+            and now - last[0][3] < PAUSE_DAYS * 86400)
+
+
+def todos(today):
+    """Open to-dos due today, tomorrow or overdue, from every daily note."""
+    lines = []
+    for f in sorted((NOTES / DAILY).glob("*.md")):
+        for line in f.read_text(errors="replace").splitlines():
+            m = DUE.search(line)
+            if m and re.match(r"\s*[-*+]\s+\[ \]", line):
+                due = dt.date.fromisoformat(m.group(1))
+                if due <= today + dt.timedelta(days=1):
+                    lines.append(line.strip())
+    return lines
+
+
+def ensure_note(today, dry):
+    """Today's note, made if missing, and its post in #daily (the question's thread)."""
+    f = note_path(today)
+    if not f.exists() and not dry:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f".{f.name}.{os.getpid()}.tmp")
+        tmp.write_text("## Log\n")
+        if not f.exists():
+            tmp.replace(f)
+        else:
+            tmp.unlink()
+        print(f"made {f.relative_to(NOTES)}", file=sys.stderr)
+    if dry:
+        return
+    note_id = f"{DAILY}/{today:%Y-%m-%d}"
+    for _ in range(WAIT_POST):
+        if db_rows("SELECT 1 FROM messages WHERE note_id = ?", (note_id,)):
+            return
+        time.sleep(1)
+    print(f"no post for {note_id} in Nocha yet: the question may not find its thread", file=sys.stderr)
+
+
+def show(title, body):
+    print(f"\n### {title}\n")
+    print(body)
+
+
+def main():
+    force = "--force" in sys.argv
+    dry = "--dry-run" in sys.argv
+    now = dt.datetime.now()
+    today = now.date()
+
+    if (JOB_DIR / "data" / f"{today:%Y-%m-%d}.md").exists():
+        skip(f"already checked in today ({today})")
+    if now.hour < EARLIEST and not force:
+        skip(f"too early ({now:%H:%M}): a check-in is for the evening")
+
+    done = activity(today)
+    usual = baseline(today)
+    quiet_below = max(MIN_WORDS, QUIET_SHARE * usual)
+    past = check_ins()
+    print(f"today {done} words, usual {usual:g}, quiet below {quiet_below:g}", file=sys.stderr)
+    if done >= quiet_below and not force:
+        skip(f"active day: {done} words (quiet below {quiet_below:g})")
+    if backing_off(past, now.timestamp()) and not force:
+        skip(f"the last {BACK_OFF} check-ins went unanswered: pausing {PAUSE_DAYS} days")
+
+    ensure_note(today, dry)
+
+    print(f"Today I wrote {done} words (my notes and Nocha); usually about {usual:g}.")
+    f = note_path(today)
+    text = own_text(f.read_text(errors="replace")).strip() if f.exists() else ""
+    show(f"Today's note ({today:%A %Y-%m-%d})", f"````markdown\n{text[:NOTE_CHARS]}\n````" if text else "Nothing written yet.")
+
+    earlier = sorted((p for p in (NOTES / DAILY).glob("*.md") if p.stem < f"{today:%Y-%m-%d}"), reverse=True)
+    for p in earlier[:RECENT_NOTES]:
+        body = FRONTMATTER.sub("", p.read_text(errors="replace")).strip()
+        day = dt.date.fromisoformat(p.stem)
+        show(f"My note from {day:%A %Y-%m-%d}", f"````markdown\n{body[:NOTE_CHARS]}\n````")
+
+    due = todos(today)
+    show("Open to-dos due today, tomorrow or overdue", "\n".join(due) if due else "None.")
+
+    if past:
+        show("Your past check-ins and my answers (newest first)", "\n".join(
+            f"- {day}: you asked: {q.strip()[:300]!r}\n  I answered: "
+            + (" / ".join(a.strip()[:300] for a in answers) if answers else "(nothing)")
+            for day, q, answers, _ in past[:7]))
+
+
+if __name__ == "__main__":
+    main()

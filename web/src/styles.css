@@ -1,0 +1,459 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+/* The styles' own values and rules (fonts, sizes, the side panel): one file each, src/styles/. */
+@import './styles/default.css';
+
+/*
+ * Theme. Three attributes on <html>, set from the Settings page:
+ *   data-style   = default              (the design: type, shapes, density, where the panel colour goes; one for now)
+ *   data-palette = graphite | ocean | ember | forest | rose | cobalt
+ *   data-mode    = light | dark | system
+ * A style is a recipe of classes for its parts (src/styles/<style>.ts, used through useParts()) and
+ * the values they read (src/styles/<style>.css): --font-body, --radius, --body-size, --sidebar-size,
+ * --sidebar-row, --pane-header, --tab-bar, --title-weight. This file holds what every style shares.
+ * Each palette sets its colours with light-dark(), so the mode only has to set color-scheme:
+ * no script, no flash of the wrong theme. Components use the shadcn tokens (bg-primary,
+ * text-muted-foreground, ...) and never a raw colour, so a palette repaints everything.
+ * To add a palette: copy a block below, change its values, add it to PALETTES in src/lib/settings.ts.
+ */
+
+@custom-variant dark {
+  &:where([data-mode='dark'], [data-mode='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-mode='system'], [data-mode='system'] *) {
+      @slot;
+    }
+  }
+}
+
+@theme {
+  /* Wide layout (sidebar + pane side by side) from 900px. */
+  --breakpoint-md: 56.25rem;
+  /* The style's (--font-body, on <html>). */
+  --font-sans: var(--font-body, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif);
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Status colours: the same in every palette, so they always mean the same thing. */
+  --success: light-dark(oklch(0.627 0.194 149.214), oklch(0.723 0.219 149.579));
+  --warning: light-dark(oklch(0.666 0.179 58.318), oklch(0.769 0.188 70.08));
+  --destructive: light-dark(oklch(0.577 0.245 27.325), oklch(0.704 0.191 22.216));
+}
+
+/* Derived from each palette's own tokens. Declared on every palette element, not only :root,
+   so a nested data-palette (the previews in Settings) gets its own derived colours too. */
+:root,
+[data-palette] {
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--subtle);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--subtle);
+  --accent: var(--subtle);
+  --accent-foreground: var(--foreground);
+  --input: var(--border);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-ring: var(--ring);
+  /* The panel's colour, kept under its own name: on a phone the list sets --sidebar to the page's. */
+  --panel: var(--sidebar);
+}
+
+/* A bot's or channel's avatar square (components/IconTile.tsx with a seed): its own hue, half
+   see-through so it's a clear colour on any background (page or dark panel, light or dark mode): a
+   pastel on a light page, a deep tone on a dark one. Fixed lightness and chroma: only the hue tells
+   bots apart, the same in every palette. (26% was too faint to notice.) */
+.icon-tint {
+  background-color: oklch(0.7 0.16 var(--tint-hue, 0) / 50%);
+}
+[data-mode='light'] { color-scheme: light; }
+[data-mode='dark'] { color-scheme: dark; }
+
+/* Graphite: neutral greys, violet accent. The default. */
+:root,
+[data-palette='graphite'] {
+  --background: light-dark(oklch(1 0 0), oklch(0.145 0 0));
+  --foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
+  --surface: light-dark(oklch(1 0 0), oklch(0.205 0 0));
+  --subtle: light-dark(oklch(0.96 0 0), oklch(0.269 0 0));
+  --muted-foreground: light-dark(oklch(0.556 0 0), oklch(0.708 0 0));
+  --border: light-dark(oklch(0.912 0 0), oklch(1 0 0 / 10%));
+  --primary: light-dark(oklch(0.541 0.247 293), oklch(0.702 0.183 293.5));
+  --primary-foreground: light-dark(oklch(0.985 0 0), oklch(0.17 0.04 293));
+  --ring: light-dark(oklch(0.702 0.183 293.5), oklch(0.606 0.25 292.7));
+  /* The side panel: strong and dark in both modes. Its accent marks the open channel. */
+  --hue: 305;
+  --sidebar: light-dark(oklch(0.29 0.085 318), oklch(0.2 0.035 310));
+  --sidebar-accent: oklch(0.5 0.17 293);
+}
+
+/* Ocean: neutral cool greys, slate panel, blue accent. The blue lives only in the panel and the
+   accent; the page stays near-grey so the accent stands out (an all-blue page read as flat). */
+[data-palette='ocean'] {
+  --background: light-dark(oklch(1 0 0), oklch(0.16 0.006 260));
+  --foreground: light-dark(oklch(0.15 0.01 260), oklch(0.985 0.002 250));
+  --surface: light-dark(oklch(1 0 0), oklch(0.215 0.008 260));
+  --subtle: light-dark(oklch(0.96 0.004 255), oklch(0.275 0.01 260));
+  --muted-foreground: light-dark(oklch(0.53 0.012 257), oklch(0.71 0.012 257));
+  --border: light-dark(oklch(0.915 0.006 255), oklch(1 0 0 / 10%));
+  --primary: light-dark(oklch(0.55 0.23 262), oklch(0.72 0.19 255));
+  --primary-foreground: light-dark(oklch(0.985 0 0), oklch(0.15 0.05 264));
+  --ring: light-dark(oklch(0.707 0.165 254.624), oklch(0.546 0.245 262.881));
+  /* The side panel: strong and dark in both modes. Its accent marks the open channel. */
+  --hue: 258;
+  /* Slate, not navy: a hint of blue, so the blue badges and accent stand out on it. */
+  --sidebar: light-dark(oklch(0.26 0.025 258), oklch(0.2 0.018 260));
+  --sidebar-accent: oklch(0.55 0.19 258);
+}
+
+/* Ember: warm stone browns, orange accent. */
+[data-palette='ember'] {
+  --background: light-dark(oklch(0.985 0.002 75), oklch(0.147 0.004 49.25));
+  --foreground: light-dark(oklch(0.147 0.004 49.25), oklch(0.97 0.002 75));
+  --surface: light-dark(oklch(1 0 0), oklch(0.216 0.012 50));
+  --subtle: light-dark(oklch(0.945 0.014 70), oklch(0.27 0.018 45));
+  --muted-foreground: light-dark(oklch(0.53 0.025 58), oklch(0.709 0.02 56));
+  --border: light-dark(oklch(0.9 0.018 60), oklch(0.85 0.06 55 / 12%));
+  --primary: light-dark(oklch(0.646 0.222 41.116), oklch(0.705 0.213 47.604));
+  --primary-foreground: light-dark(oklch(0.985 0.002 75), oklch(0.147 0.004 49.25));
+  --ring: light-dark(oklch(0.75 0.15 55), oklch(0.553 0.15 45));
+  /* The side panel: strong and dark in both modes. Its accent marks the open channel. */
+  --hue: 45;
+  --sidebar: light-dark(oklch(0.3 0.06 40), oklch(0.2 0.025 45));
+  --sidebar-accent: oklch(0.55 0.16 42);
+}
+
+/* Forest: sage greys, green accent. */
+[data-palette='forest'] {
+  --background: light-dark(oklch(0.985 0.004 150), oklch(0.15 0.015 160));
+  --foreground: light-dark(oklch(0.16 0.015 160), oklch(0.975 0.005 150));
+  --surface: light-dark(oklch(1 0 0), oklch(0.21 0.02 160));
+  --subtle: light-dark(oklch(0.95 0.015 150), oklch(0.27 0.025 160));
+  --muted-foreground: light-dark(oklch(0.52 0.03 155), oklch(0.71 0.03 155));
+  --border: light-dark(oklch(0.9 0.02 150), oklch(0.85 0.06 155 / 12%));
+  --primary: light-dark(oklch(0.527 0.137 150), oklch(0.723 0.16 150));
+  --primary-foreground: light-dark(oklch(0.985 0 0), oklch(0.16 0.03 160));
+  --ring: light-dark(oklch(0.72 0.14 150), oklch(0.55 0.13 150));
+  /* The side panel: strong and dark in both modes. Its accent marks the open channel. */
+  --hue: 155;
+  --sidebar: light-dark(oklch(0.3 0.055 165), oklch(0.2 0.03 162));
+  --sidebar-accent: oklch(0.5 0.12 152);
+}
+
+/* Rose: warm blush greys, rose accent. */
+[data-palette='rose'] {
+  --background: light-dark(oklch(0.985 0.004 10), oklch(0.15 0.015 10));
+  --foreground: light-dark(oklch(0.16 0.015 10), oklch(0.975 0.005 10));
+  --surface: light-dark(oklch(1 0 0), oklch(0.21 0.02 10));
+  --subtle: light-dark(oklch(0.95 0.015 10), oklch(0.27 0.025 10));
+  --muted-foreground: light-dark(oklch(0.53 0.03 10), oklch(0.71 0.03 10));
+  --border: light-dark(oklch(0.9 0.02 10), oklch(0.85 0.06 10 / 12%));
+  --primary: light-dark(oklch(0.586 0.222 17.585), oklch(0.712 0.194 13.428));
+  --primary-foreground: light-dark(oklch(0.985 0 0), oklch(0.16 0.03 10));
+  --ring: light-dark(oklch(0.72 0.16 15), oklch(0.55 0.18 15));
+  /* The side panel: strong and dark in both modes. Its accent marks the open channel. */
+  --hue: 12;
+  --sidebar: light-dark(oklch(0.3 0.075 5), oklch(0.2 0.035 8));
+  --sidebar-accent: oklch(0.52 0.17 15);
+}
+
+/* Cream & cobalt: warm cream paper, cobalt accent and panel (Nocha's own colours, as its icon). */
+[data-palette='cobalt'] {
+  --background: light-dark(#f6f1e7, #13141c);
+  --foreground: light-dark(#1a1c2b, #f3ede1);
+  --surface: light-dark(#fffdf8, #1c1e2a);
+  --subtle: light-dark(#ece5d6, #272a3a);
+  --muted-foreground: light-dark(#5f5a4f, #a8a395);
+  --border: light-dark(#ded4c0, #30334a);
+  --primary: light-dark(#2a3fd1, #8c9bff);
+  --primary-foreground: light-dark(#fffdf8, #13141c);
+  --ring: light-dark(#8c9bff, #2a3fd1);
+  /* The side panel: deep cobalt in both modes. Its accent marks the open channel. */
+  --hue: 268;
+  --sidebar: light-dark(#1a2366, #0f1440);
+  --sidebar-accent: #2a3fd1;
+}
+
+/* Names and titles outside the recipes (a thread's author and title, Catch up's channels, a note's
+   title): as heavy as the style's --title-weight. */
+@utility font-title {
+  font-weight: var(--title-weight, 700);
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  /* On a phone Nocha behaves like an app: a tap that lingers, or a double-tap, on a button,
+     header, name or row doesn't select its text. Only what is worth copying stays selectable:
+     the text of posts and notes (.md), editors and inputs. No zoom either: no double-tap, no
+     pinch (pan-x pan-y allows only scrolling; the viewport meta in __root.tsx says the same). */
+  @media (hover: none) and (pointer: coarse) {
+    html {
+      touch-action: pan-x pan-y;
+    }
+    /* The tab bar and the + over it stay put: a drag from them doesn't scroll the page (NavRail.tsx). */
+    .tab-bar,
+    .tab-add {
+      touch-action: none;
+    }
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .md,
+    input,
+    textarea,
+    [contenteditable],
+    .cm-editor {
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-touch-callout: default;
+    }
+  }
+}
+
+/* Markdown inside a message (rendered by marked on the server). */
+@layer components {
+  .md {
+    @apply text-(length:--body-size) leading-normal [overflow-wrap:anywhere];
+  }
+  /* One look for every job's message, whatever its markdown leans on:
+     # title · *summary* · ## section label · ### item · text · a line of link buttons. */
+  .md h1 { @apply mt-0.5 mb-1 text-[1.067em] font-bold leading-snug; }
+  .md p > em:only-child { @apply text-muted-foreground; }
+  .md h2 { @apply mt-4 mb-1 text-xs font-bold tracking-wide text-muted-foreground uppercase; }
+  .md h3 { @apply mt-3.5 mb-0.5 font-bold leading-snug; }
+  /* 💬 at the end of an item of a post that takes replies (components/Thread.tsx). */
+  .md h3 .item-reply {
+    @apply ml-1.5 inline-grid size-7 place-items-center rounded-md align-middle text-[13px] opacity-60 transition-opacity hover:bg-muted hover:opacity-100 md:size-6 md:opacity-0;
+  }
+  .message:hover .md h3 .item-reply, .md h3 .item-reply:focus-visible { @apply md:opacity-60; }
+  /* A folded post on top of its thread: the headings, one line each. */
+  .md-folded h3 { @apply mt-1 mb-0 truncate text-sm font-semibold; }
+  .md h2 + h3 { @apply mt-1.5; }
+  .md p { @apply my-1; }
+  .md a { @apply text-primary underline underline-offset-4 decoration-primary/30 hover:decoration-primary; }
+  /* A [[link]] to a note not written yet: dashed and dimmed, as in the note editor. */
+  .md a.wikilink-missing { @apply text-muted-foreground underline decoration-dashed; }
+  /* A #tag (markdown.server.ts): a small pill, as in Obsidian and the note editor; opens the tag's page. */
+  /* Pictures and files kept in the vault (![[photo.png]]: markdown.server.ts fileHtml). */
+  .md a.file-image { @apply my-1 inline-block max-w-full no-underline; }
+  .md a.file-image img { @apply max-h-[60vh] max-w-full rounded-lg border object-contain; }
+  .md a.file-link { @apply inline-flex items-center gap-1 rounded-md border bg-muted/50 px-2 py-0.5 text-sm no-underline hover:bg-muted; }
+  .md .file-missing { @apply rounded border border-dashed px-1 text-muted-foreground; }
+
+  /* A quote of another note's line, section or whole note (![[Note#^id]]: markdown.server.ts embed). */
+  .md .embed { @apply my-1.5 rounded-r-lg border-l-[3px] border-primary/40 bg-muted/50 px-3 py-1.5; }
+  .md .embed-head { @apply mt-0 mb-0.5 text-xs; }
+  .md .embed-head a { @apply text-muted-foreground no-underline hover:text-foreground; }
+  .md .embed-missing p:not(.embed-head) { @apply text-sm text-muted-foreground italic; }
+  .md .embed > :last-child { @apply mb-0; }
+  .md a.tag { @apply rounded-full bg-primary/10 px-1.5 py-px text-[0.9em] no-underline hover:bg-primary/20; }
+  /* A line of nothing but links (markdown.server.ts marks it) reads as small pill buttons. */
+  .md p.links { @apply mt-1.5 flex flex-wrap gap-1.5; }
+  .md p.links br { @apply hidden; }
+  .md ul { @apply my-1 list-disc pl-5; }
+  .md ol { @apply my-1 list-decimal pl-5; }
+  .md li { @apply my-0.5; }
+  .md img { @apply max-w-full rounded-lg; }
+  .md code { @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]; }
+  .md pre { @apply my-2 overflow-x-auto rounded-lg bg-muted p-3 text-[13px]; }
+  .md pre code { @apply bg-transparent p-0; }
+  .md blockquote { @apply my-2 border-l-2 pl-3 text-muted-foreground; }
+  /* Obsidian callouts (markdown.server.ts): a note on top, or an earlier version folded away. */
+  .md .callout { @apply my-2 rounded-lg border-l-2 border-primary/50 bg-muted/60 px-3 py-1.5 text-sm text-muted-foreground; }
+  .md .callout-title { @apply my-0.5 font-medium; }
+  .md details.callout { @apply border-border; }
+  .md details.callout > summary { @apply cursor-pointer py-0.5 font-medium select-none; }
+  .md details.callout[open] > summary { @apply mb-1; }
+  .md hr { @apply my-3; }
+  .md .empty-post { @apply text-muted-foreground italic; }
+  /* A post edited in its channel takes the room of its text, not of a page (NoteEditor's 50dvh). */
+  .message .cm-content { min-height: 3rem !important; padding-bottom: 0.5rem !important; }
+  .md table { @apply my-2 block overflow-x-auto border-collapse text-sm; }
+  .md th, .md td { @apply border px-2 py-1 text-left; }
+  .md th { @apply bg-muted font-medium; }
+}
+
+/* Long-press on messages (hooks/use-long-press.ts): Nocha's own gesture replaces the phone's
+   link menu, link preview and image callout. Text can't be selected while a finger is down. */
+@layer components {
+  .message a,
+  .message img {
+    -webkit-touch-callout: none;
+  }
+  .message[data-pressing],
+  .message[data-pressing] .md {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* "Select text" (MessageItem): the phone's own selection, for quoting (QuoteSelection). */
+  .message .md[data-selecting] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+    @apply rounded-md outline-2 outline-offset-4 outline-primary/40 outline-dashed;
+  }
+  .message .md a {
+    @apply transition-[background-color,transform] duration-100;
+  }
+  .message .md a[data-pressed] {
+    @apply scale-95 bg-accent;
+  }
+  /* On the Read later list. */
+  .message .md a[data-saved]::after {
+    content: '📖';
+    @apply ml-1 text-[0.8em];
+  }
+}
+
+/* The floating pane's scrollbar: slim and rounded, no arrow buttons, so the pane's corners stay round. */
+.pane-scroll::-webkit-scrollbar { width: 10px; }
+.pane-scroll::-webkit-scrollbar-button { display: none; }
+.pane-scroll::-webkit-scrollbar-track { background: transparent; }
+.pane-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in oklch, var(--foreground) 18%, transparent);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 9999px;
+}
+.pane-scroll::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklch, var(--foreground) 32%, transparent); }
+
+/*
+ * Phone page transitions (lib/page-transition.ts), as an iOS navigation stack. Forward: the new page
+ * slides in from the right over the old one, which drifts left and dims. Back: the reverse, with the
+ * leaving page on top. Only on a phone, and only for navigations the router marks forward or back.
+ */
+@media (max-width: 56.249rem) {
+  ::view-transition-group(root) {
+    animation-duration: 340ms;
+    animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 340ms;
+    animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+    mix-blend-mode: normal;
+  }
+  :root:active-view-transition-type(forward) {
+    &::view-transition-old(root) { animation-name: page-out-left; }
+    &::view-transition-new(root) { animation-name: page-in-right; }
+  }
+  :root:active-view-transition-type(back) {
+    &::view-transition-old(root) { z-index: 1; animation-name: page-out-right; }
+    &::view-transition-new(root) { animation-name: page-in-left; }
+  }
+  /* A sideways swipe between tabs (hooks/use-tab-swipe.ts): the tabs side by side, as one strip.
+     The old page is already --tab-dx along (dragged), and the new one comes in right beside it.
+     The tab bar and the + stay where they are. */
+  :root:active-view-transition-type(tab-next, tab-prev) {
+    & .tab-bar { view-transition-name: tab-bar; }
+    & .tab-add { view-transition-name: tab-add; }
+    &::view-transition-old(root),
+    &::view-transition-new(root) { animation-duration: 280ms; }
+  }
+  :root:active-view-transition-type(tab-next) {
+    &::view-transition-old(root) { animation-name: tab-out-left; }
+    &::view-transition-new(root) { animation-name: tab-in-right; }
+  }
+  :root:active-view-transition-type(tab-prev) {
+    &::view-transition-old(root) { animation-name: tab-out-right; }
+    &::view-transition-new(root) { animation-name: tab-in-left; }
+  }
+  ::view-transition-group(tab-bar),
+  ::view-transition-group(tab-add) { animation: none; }
+}
+@keyframes tab-out-left { to { transform: translateX(-100%); } }
+@keyframes tab-out-right { to { transform: translateX(100%); } }
+@keyframes tab-in-right { from { transform: translateX(calc(100% + var(--tab-dx, 0px))); } }
+@keyframes tab-in-left { from { transform: translateX(calc(-100% + var(--tab-dx, 0px))); } }
+@keyframes page-in-right {
+  from { transform: translateX(100%); box-shadow: -8px 0 24px oklch(0 0 0 / 0); }
+  to { transform: translateX(0); box-shadow: -8px 0 24px oklch(0 0 0 / 18%); }
+}
+@keyframes page-out-left {
+  from { transform: translateX(0); filter: brightness(1); }
+  to { transform: translateX(-30%); filter: brightness(0.8); }
+}
+@keyframes page-out-right {
+  from { transform: translateX(0); box-shadow: -8px 0 24px oklch(0 0 0 / 18%); }
+  to { transform: translateX(100%); box-shadow: -8px 0 24px oklch(0 0 0 / 0); }
+}
+@keyframes page-in-left {
+  from { transform: translateX(-30%); filter: brightness(0.8); }
+  to { transform: translateX(0); filter: brightness(1); }
+}
+
+/* NavProgress: a page on its way. Hidden for the first 120 ms, then it creeps across, slowing as it
+   goes; it disappears as soon as the page is there. */
+.nav-progress > div {
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.nav-progress[data-going] > div {
+  animation: nav-progress 6s cubic-bezier(0.1, 0.8, 0.2, 1) 120ms forwards;
+}
+@keyframes nav-progress {
+  from { transform: scaleX(0.05); }
+  to { transform: scaleX(0.95); }
+}
+
+/* A line a link pointed at (a quote's link back): highlighted for a moment, in a note (NoteEditor's
+   cm-flash) or in a post (routes/c.$channel.tsx). */
+@keyframes quote-flash {
+  from { background-color: color-mix(in oklab, var(--primary) 22%, transparent); }
+  to { background-color: transparent; }
+}
+.cm-flash,
+.quote-flash {
+  animation: quote-flash 2.4s ease-out;
+  border-radius: 4px;
+}

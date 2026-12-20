@@ -1,0 +1,22 @@
+import { useRouterState } from '@tanstack/react-router'
+
+/**
+ * A thin bar along the top while a page is on its way (its data still a round trip off on a phone),
+ * so a tap shows it was taken. Only while that data loads (not during the slide after it), and only
+ * for going somewhere: live refreshes of the page on screen don't show it. It waits 120 ms before
+ * appearing, so pages that open at once (already loaded) never flash it.
+ */
+export function NavProgress() {
+  const going = useRouterState({
+    select: (s) => s.isLoading && !!s.resolvedLocation && s.location.pathname !== s.resolvedLocation.pathname,
+  })
+  return (
+    <div
+      aria-hidden
+      className="nav-progress pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] z-50 h-0.5"
+      data-going={going || undefined}
+    >
+      <div className="h-full bg-primary" />
+    </div>
+  )
+}

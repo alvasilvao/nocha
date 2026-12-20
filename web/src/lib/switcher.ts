@@ -1,0 +1,130 @@
+// The quick switcher's list (components/QuickSwitcher.tsx, ⌘/Ctrl+K): channels, notes and Nocha's
+// places, ranked against what's typed. Runs in the page; no server call per key.
+import { noteSlug } from '#/lib/note-links'
+import type { NoteRef } from '#/lib/note-links'
+
+export type SwitchItem = {
+  key: string
+  kind: 'channel' | 'note' | 'place'
+  label: string
+  detail?: string // a note's folder; a place's hint
+  icon?: string // emoji (a channel's, a place's)
+  seed?: string // a channel's id, for its avatar tint
+  unread?: number
+  href: string
+}
+
+type ChannelLike = { id: string; name: string; icon: string; unread: number; muted: boolean }
+
+/** Nocha's own places, as the rail and side panel name them. */
+export const PLACES: SwitchItem[] = [
+  { key: 'p:/', kind: 'place', label: 'Home', icon: '🏠', href: '/' },
+  { key: 'p:today', kind: 'place', label: 'Today', detail: 'Today’s note in #daily', icon: '📅', href: '/c/daily#today' },
+  { key: 'p:/catch-up', kind: 'place', label: 'Catch up', icon: '⚡', href: '/catch-up' },
+  { key: 'p:/notes-news', kind: 'place', label: 'New in notes', icon: '📝', href: '/notes-news' },
+  { key: 'p:/threads', kind: 'place', label: 'Threads', icon: '💬', href: '/threads' },
+  { key: 'p:/drafts', kind: 'place', label: 'Drafts', icon: '✏️', href: '/drafts' },
+  { key: 'p:/todo', kind: 'place', label: 'To-do', icon: '✅', href: '/todo' },
+  { key: 'p:/later', kind: 'place', label: 'Read later', icon: '📖', href: '/later' },
+  { key: 'p:/calendar', kind: 'place', label: 'Calendar', icon: '🗓️', href: '/calendar' },
+  { key: 'p:/search', kind: 'place', label: 'Search', icon: '🔍', href: '/search' },
+  { key: 'p:/notifications', kind: 'place', label: 'Notifications', icon: '🔔', href: '/notifications' },
+  { key: 'p:/schedule', kind: 'place', label: 'Schedule', icon: '⏰', href: '/schedule' },
+  { key: 'p:/settings', kind: 'place', label: 'Settings', icon: '⚙️', href: '/settings' },
+  { key: 'p:/help', kind: 'place', label: 'Help', detail: 'Every feature, explained', icon: '❓', href: '/help' },
+]
+
+export const channelHref = (name: string) => `/c/${encodeURIComponent(name)}`
+export const noteHref = (id: string) => '/notes/' + noteSlug(id).split('/').map(encodeURIComponent).join('/')
+
+/** Everything the switcher can open. `places`: without Schedule when nothing runs jobs. */
+export function switchItems(channels: ChannelLike[], notes: NoteRef[], places: SwitchItem[] = PLACES): SwitchItem[] {
+  return [
+    ...channels.map((c) => ({
+      key: 'c:' + c.id,
+      kind: 'channel' as const,
+      label: c.name,
+      icon: c.icon,
+      seed: c.id,
+      unread: c.muted ? 0 : c.unread,
+      href: channelHref(c.name),
+    })),
+    ...places,
+    ...notes.map((n) => ({ key: 'n:' + n.id, kind: 'note' as const, label: n.title, detail: n.folder, href: noteHref(n.id) })),
+  ]
+}
+
+const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+
+/**
+ * How well `query` matches `text`, higher is better, or null for no match: the whole of it, its
+ * start, a word's start, anywhere, then the letters in order ("fbh" → "football-highlights").
+ */
+export function score(query: string, text: string): number | null {
+  const q = fold(query.trim().replace(/^#/, ''))
+  const t = fold(text)
+  if (!q) return 0
+  if (t === q) return 1000
+  if (t.startsWith(q)) return 800 - t.length
+  const at = t.indexOf(q)
+  if (at > 0 && /[^\p{L}\p{N}]/u.test(t[at - 1])) return 600 - at
+  if (at > 0) return 400 - at
+  // Letters in order; each one at a word's start counts more, gaps count against.
+  let i = 0
+  let s = 200
+  let last = -1
+  for (const ch of q) {
+    if (/\s/.test(ch)) continue
+    const j = t.indexOf(ch, i)
+    if (j < 0) return null
+    if (j === 0 || /[^\p{L}\p{N}]/u.test(t[j - 1])) s += 5
+    if (last >= 0) s -= Math.min(j - last - 1, 10)
+    last = j
+    i = j + 1
+  }
+  return s
+}
+
+/** Kinds in a tie: a channel before a place before a note (the switcher is mostly for channels). */
+const KIND_ORDER = { channel: 0, place: 1, note: 2 }
+
+/**
+ * The best `limit` items for `query`. Nothing typed: channels with unread posts, then the places
+ * (what you'd jump to without typing).
+ */
+export function rank(items: SwitchItem[], query: string, limit = 12): SwitchItem[] {
+  if (!query.trim()) {
+    const unread = items.filter((i) => i.kind === 'channel' && (i.unread ?? 0) > 0)
+    return [...unread, ...items.filter((i) => i.kind === 'place')].slice(0, limit)
+  }
+  const scored: { item: SwitchItem; s: number }[] = []
+  for (const item of items) {
+    const s = Math.max(score(query, item.label) ?? -1, item.kind === 'note' && item.detail ? (score(query, `${item.detail}/${item.label}`) ?? -1) - 50 : -1)
+    if (s >= 0) scored.push({ item, s })
+  }
+  scored.sort((a, b) => b.s - a.s || KIND_ORDER[a.item.kind] - KIND_ORDER[b.item.kind] || a.item.label.localeCompare(b.item.label))
+  return scored.slice(0, limit).map((x) => x.item)
+}
+
+/**
+ * The channel after (dir 1) or before (dir -1) the one open, in the side panel's order, wrapping
+ * round; `unreadOnly`: only channels with unread posts (muted ones left out). Null when none.
+ */
+export function stepChannel<C extends ChannelLike>(order: C[], current: string | null, dir: 1 | -1, unreadOnly = false): C | null {
+  const pool = unreadOnly ? order.filter((c) => !c.muted && c.unread > 0 && c.name !== current) : order
+  if (!pool.length) return null
+  const at = order.findIndex((c) => c.name === current)
+  if (at < 0) return dir === 1 ? pool[0] : pool[pool.length - 1]
+  for (let k = 1; k <= order.length; k++) {
+    const c = order[(at + dir * k + order.length * k) % order.length]
+    if (pool.includes(c)) return c
+  }
+  return null
+}
+
+/** The side panel's channel order: starred ones in their star order, then the rest. */
+export function panelOrder<C extends { id: string; starred: boolean }>(channels: C[], stars: { kind: string; ref: string }[]): C[] {
+  const byId = new Map(channels.map((c) => [c.id, c]))
+  const starred = stars.flatMap((s) => (s.kind === 'channel' && byId.has(s.ref) ? [byId.get(s.ref)!] : []))
+  return [...starred, ...channels.filter((c) => !c.starred)]
+}

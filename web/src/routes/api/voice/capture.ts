@@ -1,0 +1,53 @@
+// POST /api/voice/capture?to=today|task&at=<ms>: a WAV (audio/wav) → transcribed and saved in one go, so a
+// recording queued on the phone is done once Nocha answers.
+// today: `- HH:MM text` in the note of the day it was recorded (`at`: sent later if it waited offline)
+// → { id, line, text } (to=note, from captures queued before the Note button went, is today too). task, or today starting with a to-do word (nocha.toml's [voice]):
+// `- [ ] text` at the end of the day's note → { id, line, text, task: true }.
+// append&id=<note id>: words meant for a note's cursor that couldn't go in then: added to the end of
+// that note → { id, text, appended: true } (or, the note gone, in today's note like today → { id, line, text }).
+// claude: the words asked in #claude (server/agent.server.ts) → { id: 'claude', postId, error, text, asked: true };
+// with nothing to answer (nocha.toml's reply empty) they go in today's note instead, so they aren't lost → { …today, notAsked: true }.
+import { createFileRoute } from '@tanstack/react-router'
+import { appendDictation, saveCaptureText, transcribe } from '#/server/voice.server'
+import { readWav } from '#/server/voice-http.server'
+import { errorResponse } from '#/server/http.server'
+import { askClaude } from '#/server/agent.server'
+import { replyCommand } from '#/server/paths.server'
+
+export const Route = createFileRoute('/api/voice/capture')({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        try {
+          const q = new URL(request.url).searchParams
+          const raw = q.get('to')
+          const to = raw === 'task' || raw === 'append' || raw === 'claude' ? raw : 'today'
+          const id = q.get('id') ?? ''
+          if (to === 'append' && !id) return Response.json({ error: 'append needs id' }, { status: 400 })
+          // When it was recorded; anything odd (future, over a month old) means now.
+          const at = Number(q.get('at'))
+          const when = at && at <= Date.now() + 60_000 && at > Date.now() - 31 * 86_400_000 ? new Date(at) : new Date()
+          const text = await transcribe(await readWav(request), to === 'append' ? 'note' : 'capture')
+          if (!text) return Response.json({ empty: true, text: '' })
+          if (to === 'claude') {
+            if (!replyCommand()) return Response.json({ ...saveCaptureText(text, 'today', when), text, notAsked: true })
+            const r = await askClaude(text)
+            return Response.json({ id: 'claude', postId: r.id, error: r.error, text, asked: true })
+          }
+          if (to === 'append') {
+            // The note was deleted meanwhile: the words go in today's note.
+            try {
+              return Response.json({ ...appendDictation(id, text), text, appended: true })
+            } catch (e) {
+              if ((e as { status?: number }).status !== 404) throw e
+              return Response.json({ ...saveCaptureText(text, 'today', when), text })
+            }
+          }
+          return Response.json({ ...saveCaptureText(text, to, when), text })
+        } catch (e) {
+          return errorResponse(e, 'voice')
+        }
+      },
+    },
+  },
+})

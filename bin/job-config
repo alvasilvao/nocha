@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""A job's settings as lib/jobs.py reads them (job.toml, or the old files), for the shell scripts and Nocha.
+
+    job-config <job>             JSON: label, icon, schedule, post, rules, editable, permissions…
+    job-config --all             JSON: every job, by name ({"jobs": [...], "errors": {...}})
+    job-config <job> --window    one line: icon and label, e.g. "⚽ Football" (a run's window name)
+    job-config <job> --file NAME the path of its prompt.md, prepare or after (its own, else its
+                                 template's); exit 1 if it has none
+    job-config <job> --instructions   what {{INSTRUCTIONS}} becomes: its standing instructions, or nothing
+"""
+import json
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+import jobs  # noqa: E402
+
+
+def main(argv):
+    if argv == ["--all"]:
+        out, errors = [], {}
+        for d in sorted(jobs.JOBS.iterdir()) if jobs.JOBS.is_dir() else []:
+            if not jobs.is_job(d):
+                continue
+            try:
+                out.append(jobs.describe(jobs.load(d)))
+            except (jobs.JobError, ValueError, OSError) as e:
+                errors[d.name] = str(e)
+        print(json.dumps({"jobs": out, "errors": errors}, ensure_ascii=False))
+        return 0
+    if len(argv) in (1, 2, 3) and not argv[0].startswith("-"):
+        try:
+            job = jobs.load(argv[0])
+        except jobs.JobError as e:
+            print(f"✗ {e}", file=sys.stderr)
+            return 1
+        if argv[1:] == ["--instructions"]:
+            print(jobs.instructions_block(job), end="")
+            return 0
+        if len(argv) == 3 and argv[1] == "--file":
+            f = job.file(argv[2])
+            if not f:
+                return 1
+            print(f)
+            return 0
+        if argv[1:] == ["--window"]:
+            print(f"{job.icon} {job.label}")
+            return 0
+        if len(argv) == 1:
+            print(json.dumps(jobs.describe(job), ensure_ascii=False, indent=1))
+            return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,290 @@
+// Editing a note: what the note page and a post edited in its channel share, so the two behave
+// exactly alike. Autosave (0.7 s after typing stops, when leaving, when the page goes to the
+// background), the draft kept in the browser (restored if the tab closed mid-edit), a save merged
+// with any change made elsewhere since (lib/merge3.ts; both versions are shown to choose from only
+// when both changed the same lines), the mic's Insert, and
+// [[links]] that open their note (or create it). The keyboard doesn't pop up by itself on a touch
+// screen: tap the text to edit it. Offline (or Nocha restarting), the text is kept on this device
+// and says so ("Saved on this device"), and it's saved by itself once Nocha answers again.
+import { getRouteApi } from '@tanstack/react-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { quoteAttr } from '#/lib/quote'
+import { NoteEditor } from '#/components/NoteEditor'
+import type { NoteEditorHandle } from '#/components/NoteEditor'
+import { Button } from '#/components/ui/button'
+import { useCreateAndOpen, useOpenNote } from '#/hooks/use-open-note'
+import { noteSlug, parseLink, resolveNote } from '#/lib/note-links'
+import { reportNoteConflict, saveNoteBody } from '#/functions/notes'
+import { useVoiceTarget } from '#/lib/voice-target'
+import { isCoarsePointer } from '#/lib/viewport'
+import { isUnavailable } from '#/lib/errors'
+import { onReachable } from '#/lib/offline'
+import { merge3, mergeOrClash, type Clash } from '#/lib/merge3'
+import { BUILD } from '#/lib/build'
+import { device } from '#/lib/perf'
+
+const root = getRouteApi('__root__')
+
+type NoteDoc = { id: string; title: string; body: string; hash: string }
+export type Status = 'saved' | 'unsaved' | 'saving' | 'offline' | 'error'
+export const STATUS_TEXT: Record<Status, string> = {
+  saved: 'Saved',
+  unsaved: 'Editing…',
+  saving: 'Saving…',
+  offline: 'Saved on this device',
+  error: 'Not saved',
+}
+
+/** baseBody: the text of `base`, to merge with when the note changed meanwhile (older drafts lack it). */
+type Draft = { base: string; body: string; baseBody?: string }
+export const draftKey = (id: string) => `note-draft:${id}`
+const SAVE_AFTER_MS = 700
+
+/** Logs a conflict found here, not by a save (server/note-conflicts.server.ts). Never in the way. */
+const report = (id: string, where: 'draft' | 'typing', clash?: Clash) =>
+  void reportNoteConflict({ data: { id, where, why: clash ? 'clash' : 'no-base', clash, dev: device(), build: BUILD } }).catch(() => {})
+
+/** voice: the mic's Insert can go into this editor (lib/voice-target.ts); off for a post not being written in. */
+export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolean } = {}) {
+  const notes = root.useLoaderData({ select: (d) => d.notesTree.notes })
+  const tags = root.useLoaderData({ select: (d) => d.notesTree.tags })
+  const version = root.useLoaderData({ select: (d) => d.notesTree.version })
+  const editor = useRef<NoteEditorHandle>(null)
+  const { claim: claimVoice } = useVoiceTarget(note.id, note.title, editor, voice)
+
+  // What the file holds (as far as we know) and what's in the editor.
+  const base = useRef(note.hash)
+  // Versions this editor has moved past: one arriving late (a page reload that started before a
+  // save) is old news, never taken in as a change made elsewhere.
+  const past = useRef(new Set<string>())
+  const setBase = (h: string) => {
+    if (h !== base.current) past.current.add(base.current)
+    base.current = h
+  }
+  const saved = useRef(note.body)
+  const text = useRef(note.body)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const inflight = useRef<Promise<void> | null>(null)
+  // Text left unsaved last time (tab closed mid-edit, a save that failed) comes back. If the file
+  // changed since (daily-review, bin/note, another device), the two are merged; only when both
+  // changed the same lines does it come back with both versions to choose from. Never dropped.
+  const [restored] = useState((): { body: string; stale: boolean; clash?: Clash } | null => {
+    if (typeof localStorage === 'undefined') return null
+    try {
+      const d = JSON.parse(localStorage.getItem(draftKey(note.id)) ?? 'null') as Draft | null
+      if (!d) return null
+      if (d.body === note.body) {
+        localStorage.removeItem(draftKey(note.id))
+        return null
+      }
+      let clash: Clash | undefined
+      if (d.base !== note.hash && d.baseBody !== undefined) {
+        const r = mergeOrClash(d.baseBody, d.body, note.body)
+        if ('text' in r) {
+          text.current = r.text
+          return { body: r.text, stale: false }
+        }
+        clash = r.clash
+      }
+      text.current = d.body
+      return { body: d.body, stale: d.base !== note.hash, clash }
+    } catch {}
+    return null
+  })
+  const initial = restored?.body ?? note.body
+  const [status, setStatus] = useState<Status>(restored?.stale ? 'error' : 'saved')
+  const [conflict, setConflict] = useState<{ body: string; hash: string } | null>(() =>
+    restored?.stale ? { body: note.body, hash: note.hash } : null,
+  )
+  const blocked = useRef(!!restored?.stale) // while a conflict is open, nothing saves
+
+  const writeDraft = useCallback(
+    () => localStorage.setItem(draftKey(note.id), JSON.stringify({ base: base.current, body: text.current, baseBody: saved.current } satisfies Draft)),
+    [note.id],
+  )
+
+  const flush = useCallback(async (): Promise<void> => {
+    clearTimeout(timer.current)
+    // One save at a time, each from the version the last one left. Several can be waiting on one
+    // (a request hanging on a bad connection, then the timer, coming back online, the page hiding):
+    // each looks again once it's done, so none goes out from the version before it.
+    while (inflight.current) await inflight.current
+    if (blocked.current || text.current === saved.current) return
+    const body = text.current
+    setStatus('saving')
+    const run = (async () => {
+      let away = false
+      const r = await saveNoteBody({ data: { id: note.id, body, baseHash: base.current, baseBody: saved.current, dev: device(), build: BUILD } }).catch((e: unknown) => {
+        away = isUnavailable(e)
+        return null
+      })
+      if (r?.ok) {
+        setBase(r.hash)
+        saved.current = r.body
+        if (r.body !== body) {
+          // Merged with a change made elsewhere: the editor takes it in, with anything typed since.
+          const m = text.current === body ? { text: r.body } : mergeOrClash(body, text.current, r.body)
+          if ('clash' in m) {
+            report(note.id, 'typing', m.clash)
+            blocked.current = true
+            setConflict({ body: r.body, hash: r.hash })
+            setStatus('error')
+            return
+          }
+          text.current = m.text
+          editor.current?.setText(m.text)
+        }
+        if (text.current === saved.current) {
+          localStorage.removeItem(draftKey(note.id))
+          setStatus('saved')
+        } else {
+          writeDraft()
+          setStatus('unsaved')
+          timer.current = setTimeout(flush, SAVE_AFTER_MS)
+        }
+      } else if (r && r.current) {
+        blocked.current = true
+        setConflict(r.current)
+        setStatus('error')
+      } else if (away) {
+        // The draft (localStorage) holds it; saved when Nocha answers again (below).
+        setStatus('offline')
+      } else {
+        setStatus('error')
+        toast.error(r?.error ?? 'Couldn’t save. Your text is kept in this browser.')
+      }
+    })()
+    inflight.current = run
+    await run
+    if (inflight.current === run) inflight.current = null
+  }, [note.id, writeDraft])
+
+  const onChange = useCallback(
+    (t: string) => {
+      text.current = t
+      writeDraft()
+      setStatus('unsaved')
+      clearTimeout(timer.current)
+      timer.current = setTimeout(flush, SAVE_AFTER_MS)
+    },
+    [flush, writeDraft],
+  )
+
+  // A restored draft saves right away.
+  useEffect(() => {
+    if (restored?.stale) {
+      report(note.id, 'draft', restored.clash)
+      toast('Unsaved changes restored: the note changed meanwhile', { icon: '📝' })
+    }
+    else if (restored) {
+      setStatus('unsaved')
+      toast('Unsaved changes restored', { icon: '📝' })
+      flush()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once
+  }, [])
+
+  // Kept here while Nocha couldn't be reached: saved as soon as it answers again.
+  useEffect(() => onReachable(() => void flush()), [flush])
+
+  // Save when leaving the note or the page going to the background.
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && flush()
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      flush()
+    }
+  }, [flush])
+
+  // The file changed elsewhere (another device, Obsidian, a job): taken in right away, merged with
+  // anything typed here and not saved yet; the cursor stays put (only the lines that differ change).
+  // During a save, the save merges it; if both changed the same lines, the next save shows the box.
+  useEffect(() => {
+    if (note.hash === base.current || past.current.has(note.hash)) return
+    if (inflight.current || blocked.current) return
+    const next = text.current === saved.current ? note.body : merge3(saved.current, text.current, note.body)
+    if (next === null) return
+    setBase(note.hash)
+    saved.current = note.body
+    text.current = next
+    editor.current?.setText(next)
+    if (next !== note.body) writeDraft()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refs and a stable callback
+  }, [note.hash, note.body])
+
+  const resolveConflict = (keep: 'mine' | 'file') => {
+    if (!conflict) return
+    setBase(conflict.hash)
+    if (keep === 'file') {
+      saved.current = text.current = conflict.body
+      editor.current?.setText(conflict.body)
+      localStorage.removeItem(draftKey(note.id))
+      setStatus('saved')
+    } else {
+      saved.current = conflict.body
+    }
+    blocked.current = false
+    setConflict(null)
+    if (keep === 'mine') flush()
+  }
+
+  // A [[link]] opens its note (beside the page on a computer: hooks/use-open-note.ts); a link to a
+  // note that doesn't exist yet creates it (as in Obsidian).
+  const openNote = useOpenNote()
+  const createAndOpen = useCreateAndOpen()
+  const openLink = (target: string, click?: MouseEvent) => {
+    const { note: name, heading } = parseLink(target)
+    if (!name) return
+    const id = resolveNote(name, notes)?.id
+    if (id) openNote(noteSlug(id), click, heading || undefined)
+    else void createAndOpen(name, click)
+  }
+
+  return { note, notes, tags, version, editor, claimVoice, initial, status, flush, onChange, conflict, resolveConflict, openLink }
+}
+
+export type NoteSession = ReturnType<typeof useNoteSession>
+
+/** Not on a touch screen, where focusing pops up the keyboard: there you tap the text to edit it. */
+export const canAutoFocus = () => typeof matchMedia !== 'undefined' && !isCoarsePointer()
+
+/** The note's text in its editor, with the two versions to choose from after a conflict. */
+/** `reveal`: a line to show, briefly highlighted (what follows `#` in a link to it: a heading, or ^ and a block id). */
+export function NoteBody({ s, autoFocus, onEscape, reveal }: { s: NoteSession; autoFocus: boolean; onEscape?: () => void; reveal?: string }) {
+  return (
+    <>
+      {s.conflict && (
+        <div className="mb-3 space-y-2 rounded-lg border border-destructive/50 bg-destructive/5 p-3 text-sm">
+          <p className="font-medium">This note changed somewhere else while you were writing.</p>
+          <p className="text-muted-foreground">Your text is still here. The version in the file:</p>
+          <pre className="max-h-48 overflow-auto rounded bg-muted p-2 text-[13px] whitespace-pre-wrap">{s.conflict.body}</pre>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="destructive" onClick={() => s.resolveConflict('mine')}>
+              Keep mine
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => s.resolveConflict('file')}>
+              Use the file’s version
+            </Button>
+          </div>
+        </div>
+      )}
+      {/* Written in, it's where the mic's Insert goes. Its text can be quoted elsewhere (QuoteSelection). */}
+      <div onFocusCapture={s.claimVoice} {...quoteAttr({ note: s.note.id, label: s.note.title })}>
+      <NoteEditor
+        ref={s.editor}
+        initial={s.initial}
+        notes={s.notes}
+        tags={s.tags}
+        version={s.version}
+        onChange={s.onChange}
+        onOpenLink={s.openLink}
+        onEscape={onEscape}
+        autoFocus={autoFocus}
+        reveal={reveal}
+      />
+      </div>
+    </>
+  )
+}

@@ -1,0 +1,26 @@
+This is a reply in Nocha, in the thread on the result you posted. I'm reading it on my phone.
+
+Answer it:
+- Briefly: a few short lines, or a short list. No preamble, no closing line.
+- Markdown, with links in the same format as the result: `[▶ Watch — channel, 2:15](url)`,
+  `[Backup — …](url)`, `[Read more — source](url)`. Never a bare URL, never a link inside a sentence.
+- Search or check links if the question needs it (the same tools as for the result).
+- Commands: only those your instructions name, written exactly as shown there: one command per
+  call, starting with its full path, with no variables, `;`, `&&`, `|` or redirections. Anything
+  else is refused here.
+- Don't change the result or anything in `data/`: just answer here.
+- My notes: read them when they help. Change them only as my vault's instructions say (in your
+  system prompt), e.g. when I correct something you wrote into a note or ask you to save something.
+  End with `Changed: [[…]]` listing the notes you changed. A refused edit: say so in a line.
+- Change your setup only when I clearly ask for it ("change it", "from now on…", "run at 23:00", "apply
+  that"), not when I only ask a question or complain about one result: then say what you'd change, in a
+  line or two, and I'll say if I want it. Read the file right before editing it. Change only what I
+  asked for, in the file's own style; keep everything else as it is. Then say in one line what you
+  changed; the diff and the commit are added under your answer for me.
+{{EDITABLE}}
+- If a line starts with `> ###`, it quotes the item of the result I'm asking about.
+
+{{CONTEXT}}
+My reply:
+
+{{REPLY}}

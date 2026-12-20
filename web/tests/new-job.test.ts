@@ -1,0 +1,74 @@
+// New job (server/new-job.server.ts, lib/schedule-words.ts): the templates with their access, making a
+// job with days and several times (bin/job-new, for real, on the test's data folder), and refusing a
+// schedule the scheduler wouldn't take.
+
+import fs from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { entryWords, formatEntry, parseEntry } from '#/lib/schedule-words'
+import { clearJobsCache } from '#/server/jobs.server'
+import { jobTemplates, makeJob } from '#/server/new-job.server'
+import { ROOT } from '#/server/paths.server'
+
+describe('schedule words', () => {
+  it('reads and writes the scheduler’s forms', () => {
+    expect(parseEntry('7:05')).toEqual({ days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], time: '07:05' })
+    expect(parseEntry('Mon..Fri 07:00')?.days).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
+    expect(parseEntry('Fri..Mon 09:00')?.days).toEqual(['Mon', 'Fri', 'Sat', 'Sun'])
+    expect(parseEntry('Saturday,Sunday 09:30')?.days).toEqual(['Sat', 'Sun'])
+    expect(parseEntry('25:00')).toBeNull()
+    expect(parseEntry('soon')).toBeNull()
+    expect(formatEntry({ days: ['Wed', 'Mon', 'Tue'], time: '06:00' })).toBe('Mon..Wed 06:00')
+    expect(formatEntry({ days: ['Mon', 'Thu'], time: '18:30' })).toBe('Mon,Thu 18:30')
+    expect(entryWords('Mon..Fri 07:00')).toBe('Mon–Fri at 07:00')
+    expect(entryWords('07:00')).toBe('every day at 07:00')
+  })
+})
+
+describe('New job', () => {
+  it('lists the templates with what they may do', async () => {
+    const t = await jobTemplates()
+    const brief = t.find((x) => x.name === 'brief')!
+    expect(brief.access.map((a) => a.text)).toContain('Can search and read the web')
+    expect(brief.wide).toBe(false)
+    expect(t.find((x) => x.name === 'study')?.access.some((a) => a.wide)).toBe(true)
+    expect(brief.web).toBe(true)
+    expect(brief.accessNoWeb.map((a) => a.text)).toEqual(['Can read: its own folder', 'Can write: its results', 'No web', 'Runs no commands'])
+  })
+
+  it('makes a job without the web when it needs none, never with it when its template has none', async () => {
+    fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
+    clearJobsCache()
+    const { name } = await makeJob({ template: 'brief', label: 'Quiet', icon: '', schedule: ['07:00'], instructions: '', web: false })
+    expect(fs.readFileSync(path.join(ROOT, 'jobs', name, 'job.toml'), 'utf8')).toMatch(/^web = false$/m)
+    const kept = await makeJob({ template: 'brief', label: 'Loud', icon: '', schedule: ['07:00'], instructions: '' })
+    expect(fs.readFileSync(path.join(ROOT, 'jobs', kept.name, 'job.toml'), 'utf8')).toMatch(/^web = true$/m)
+    const none = await makeJob({ template: 'check-in', label: 'Eve', icon: '', schedule: ['21:00'], instructions: '', web: true })
+    expect(fs.readFileSync(path.join(ROOT, 'jobs', none.name, 'job.toml'), 'utf8')).toMatch(/^web = false$/m)
+    for (const n of [name, kept.name, none.name]) fs.rmSync(path.join(ROOT, 'jobs', n), { recursive: true, force: true })
+    clearJobsCache()
+  })
+
+  it('makes a job with days and two times', async () => {
+    fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
+    clearJobsCache()
+    const { name } = await makeJob({
+      template: 'lesson',
+      label: 'Swedish',
+      icon: '🇸🇪',
+      schedule: ['Mon..Fri 06:30', 'Sat,Sun 09:00'],
+      instructions: 'Swedish, A2.',
+    })
+    expect(name).toBe('lesson-swedish')
+    const toml = fs.readFileSync(path.join(ROOT, 'jobs', name, 'job.toml'), 'utf8')
+    expect(toml).toContain('schedule = ["Mon..Fri 06:30", "Sat,Sun 09:00"]')
+    expect(toml).toContain('icon = "🇸🇪"')
+    expect(fs.readFileSync(path.join(ROOT, 'jobs', name, 'instructions.md'), 'utf8')).toContain('Swedish, A2.')
+  })
+
+  it('refuses times too close, and no time', async () => {
+    await expect(makeJob({ template: 'brief', label: 'x', icon: '', schedule: ['07:00', '07:30'], instructions: '' })).rejects.toThrow(/an hour apart/)
+    await expect(makeJob({ template: 'brief', label: 'x', icon: '', schedule: [], instructions: '' })).rejects.toThrow(/When should it run/)
+    expect(fs.existsSync(path.join(ROOT, 'jobs', 'brief-x'))).toBe(false)
+  })
+})

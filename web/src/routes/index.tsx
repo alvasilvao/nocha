@@ -1,0 +1,28 @@
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { useLayoutEffect } from 'react'
+import { Empty } from '#/components/PaneHeader'
+import { needsWelcome } from '#/functions/welcome'
+import { isNarrow } from '#/lib/viewport'
+
+// On a phone the channel list (in the layout) is the home screen; on a wide screen Home opens #daily
+// in the right pane (replacing /, so Back doesn't land on an empty pane). A new install (no job yet,
+// Welcome not dismissed) gets the Welcome flow instead.
+export const Route = createFileRoute('/')({ component: Home })
+
+function Home() {
+  const navigate = useNavigate()
+  useLayoutEffect(() => {
+    let gone = false
+    void needsWelcome()
+      .catch(() => false)
+      .then((welcome) => {
+        if (gone) return
+        if (welcome) void navigate({ to: '/welcome', replace: true })
+        else if (!isNarrow()) void navigate({ to: '/c/$channel', params: { channel: 'daily' }, replace: true })
+      })
+    return () => {
+      gone = true
+    }
+  }, [navigate])
+  return <Empty>Pick a channel.</Empty>
+}

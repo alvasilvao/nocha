@@ -1,0 +1,389 @@
+// Live preview for the note editor, as in Obsidian: the text stays the exact markdown of the file,
+// but its marks are drawn, not shown. Checkboxes (`- [ ]`) are round ticks like on the To-do page,
+// tap to tick; bullets (`-`) are dots. On lines the cursor isn't on, `## `, `**`, `~~`, backticks,
+// the brackets of [[links]] (and a link's target when it has a name: [[Feeds/…|#cycling]] reads
+// "#cycling") and of [links](…) are hidden too. The cursor's line shows them, to edit them.
+// A time at the start of an item ("20:27 …") is a small grey stamp. Ticking a to-do moves it to the
+// end of its list, where the ticked ones fold into one "✓ 3 done" line (tap to show them), and
+// items with nothing in them (a left-over `- `) are hidden unless the cursor is on them.
+// A to-do's details (`📅 2026-12-20 14:00`, `🔔 30m`, `✅ 2026-12-19`: lib/todo-fields.ts) are small
+// chips off the cursor's line; tapping one, or the 📅 button at the end of the open to-do the cursor
+// is on, opens the to-do's editor (onEditTodo: NoteEditor shows TodoSheet).
+import { syntaxTree } from '@codemirror/language'
+import { StateField } from '@codemirror/state'
+import type { EditorState, Range } from '@codemirror/state'
+import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
+import type { DecorationSet, ViewUpdate } from '@codemirror/view'
+import { parseLink, resolveNote } from '#/lib/note-links'
+import type { NoteRef } from '#/lib/note-links'
+import { INLINE_TAG, cleanTag } from '#/lib/tags'
+import { doneTarget, isEmptyItem } from '#/lib/task-lines'
+import { ymd } from '#/lib/dates'
+import { dayLabel, fieldRanges, markDoneOn, parseTodo, remindChip, whenLabel } from '#/lib/todo-fields'
+
+/** A to-do's detail as a chip ("📅 Today · 14:00", "🔔 30 min"); a tap opens its editor. */
+class FieldChip extends WidgetType {
+  constructor(
+    readonly label: string,
+    readonly kind: string,
+    readonly late: boolean,
+  ) {
+    super()
+  }
+  eq(other: FieldChip) {
+    return other.label === this.label && other.kind === this.kind && other.late === this.late
+  }
+  toDOM() {
+    const el = document.createElement('span')
+    el.className = `cm-todo-chip cm-todo-chip-${this.kind}${this.late ? ' cm-todo-chip-late' : ''}`
+    el.setAttribute('role', 'button')
+    el.textContent = this.label
+    return el
+  }
+  ignoreEvent() {
+    return false // the editor's mousedown handler opens the to-do
+  }
+}
+
+/** The 📅 at the end of the open to-do the cursor is on: opens its editor, to give it a day or time. */
+class EditButton extends WidgetType {
+  eq() {
+    return true
+  }
+  toDOM() {
+    const el = document.createElement('span')
+    el.className = 'cm-todo-edit'
+    el.setAttribute('role', 'button')
+    el.setAttribute('aria-label', 'Day, time and notification')
+    el.textContent = '📅'
+    return el
+  }
+  ignoreEvent() {
+    return false
+  }
+}
+const editButton = Decoration.widget({ widget: new EditButton(), side: 1 })
+
+class CheckboxWidget extends WidgetType {
+  constructor(readonly checked: boolean) {
+    super()
+  }
+  eq(other: CheckboxWidget) {
+    return other.checked === this.checked
+  }
+  toDOM() {
+    const box = document.createElement('span')
+    box.className = this.checked ? 'cm-task cm-task-checked' : 'cm-task'
+    box.setAttribute('role', 'checkbox')
+    box.setAttribute('aria-checked', String(this.checked))
+    box.setAttribute('aria-label', this.checked ? 'Done' : 'To do')
+    if (this.checked) box.textContent = '✓'
+    return box
+  }
+  ignoreEvent() {
+    return false // the editor's mousedown handler ticks it
+  }
+}
+
+class BulletWidget extends WidgetType {
+  eq() {
+    return true
+  }
+  toDOM() {
+    const dot = document.createElement('span')
+    dot.className = 'cm-bullet'
+    dot.textContent = '•'
+    return dot
+  }
+}
+
+const hide = Decoration.replace({})
+const bullet = Decoration.replace({ widget: new BulletWidget() })
+const doneLine = Decoration.line({ class: 'cm-task-line-done' })
+// A top-level item's wrapped lines start under its text, not under its dot or checkbox.
+const itemLine = Decoration.line({ class: 'cm-item-line' })
+// A list straight after a paragraph (no blank line between, as a to-do typed or added at the end of
+// the note under some text) starts a line lower, as if there were one: the file stays as it is.
+const listStart = Decoration.line({ class: 'cm-list-start' })
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])(?:\s|$)/
+const HEADING = /^#{1,6}(?:\s|$)/
+const wikiMark = Decoration.mark({ class: 'cm-wikilink-mark' })
+const timeMark = Decoration.mark({ class: 'cm-time' })
+const blockIdMark = Decoration.mark({ class: 'cm-block-id' })
+const quoteLine = Decoration.line({ class: 'cm-quote-line' })
+
+// Hidden empty items cover whole lines (line breaks included), so they live in a state
+// field rather than the view plugin. They go by the selection, not focus: the line you were on
+// stays as it was when you leave the editor.
+const lineFolds = StateField.define<DecorationSet>({
+  create: (state) => folds(state),
+  update: (v, tr) => (tr.docChanged || tr.selection ? folds(tr.state) : v),
+  provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((view) => view.state.field(f))],
+})
+
+function folds(state: EditorState) {
+  const { doc } = state
+  const lines = doc.toString().split('\n')
+  const selected = new Set<number>() // 0-based
+  for (const r of state.selection.ranges)
+    for (let n = doc.lineAt(r.from).number; n <= doc.lineAt(r.to).number; n++) selected.add(n - 1)
+  const decos: Range<Decoration>[] = []
+  lines.forEach((text, i) => {
+    if (!isEmptyItem(text) || selected.has(i) || lines.length === 1) return
+    const line = doc.line(i + 1)
+    // The line and the break before it (after it, for the first line).
+    if (i > 0) decos.push(Decoration.replace({}).range(line.from - 1, line.to))
+    else decos.push(Decoration.replace({}).range(line.from, line.to + 1))
+  })
+  return Decoration.set(decos, true)
+}
+
+/** Lines with the cursor (or a selection) on them, while the editor has focus. */
+function activeLines(view: EditorView) {
+  const lines = new Set<number>()
+  if (!view.hasFocus) return lines
+  for (const r of view.state.selection.ranges) {
+    const a = view.state.doc.lineAt(r.from).number
+    const b = view.state.doc.lineAt(r.to).number
+    for (let n = a; n <= b; n++) lines.add(n)
+  }
+  return lines
+}
+
+function build(view: EditorView, notes: NoteRef[]) {
+  const { state } = view
+  const active = activeLines(view)
+  const shown = (pos: number) => active.has(state.doc.lineAt(pos).number)
+  const decos: Range<Decoration>[] = []
+  const atomic: Range<Decoration>[] = []
+  // "20:27 we're packing": the time an item starts with.
+  const stamp = (pos: number) => {
+    const m = /^\d{1,2}:\d{2}(?= )/.exec(state.sliceDoc(pos, pos + 6))
+    if (m) decos.push(timeMark.range(pos, pos + m[0].length))
+  }
+
+  const today = ymd(new Date())
+  // A to-do's details, from `from` (after its checkbox) to the end of its line: chips, or on the
+  // cursor's line the text as it is and, for an open one, the 📅 button.
+  const todoFields = (from: number, to: number, checked: boolean) => {
+    if (shown(from)) {
+      if (!checked && to > from) decos.push(editButton.range(to))
+      return
+    }
+    const text = state.sliceDoc(from, to)
+    const f = parseTodo(text)
+    for (const r of fieldRanges(text)) {
+      if (r.kind === 'time') continue // the old order's time first: a stamp
+      const label =
+        r.kind === 'when' ? `📅 ${whenLabel(f, today)}` : r.kind === 'remind' ? remindChip(f.remind ?? 'off') : `✓ ${dayLabel(f.doneOn!, today)}`
+      const late = r.kind === 'when' && !checked && !!f.day && f.day < today
+      const range = Decoration.replace({ widget: new FieldChip(label, r.kind, late) }).range(from + r.from, from + r.to)
+      decos.push(range)
+      atomic.push(range)
+    }
+  }
+
+  for (const { from, to } of view.visibleRanges) {
+    syntaxTree(state).iterate({
+      from,
+      to,
+      enter: (n) => {
+        switch (n.name) {
+          case 'ListMark': {
+            const task = n.node.nextSibling
+            const marker = task?.name === 'Task' ? task.firstChild : null
+            const line = state.doc.lineAt(n.from)
+            const top = n.from === line.from
+            if (top && line.number > 1) {
+              const prev = state.doc.line(line.number - 1).text
+              if (prev.trim() && !LIST_ITEM.test(prev) && !HEADING.test(prev)) decos.push(listStart.range(line.from))
+            }
+            if (marker?.name === 'TaskMarker') {
+              // `- [ ] ` (the space too) is one round checkbox; `1. [ ]` keeps its number.
+              const checked = /x/i.test(state.sliceDoc(marker.from, marker.to))
+              const start = /\d/.test(state.sliceDoc(n.from, n.to)) ? marker.from : n.from
+              const end = state.sliceDoc(marker.to, marker.to + 1) === ' ' ? marker.to + 1 : marker.to
+              const r = Decoration.replace({ widget: new CheckboxWidget(checked) }).range(start, end)
+              decos.push(r)
+              atomic.push(r)
+              if (checked) decos.push(doneLine.range(line.from))
+              if (top && start === n.from) decos.push(itemLine.range(line.from))
+              stamp(end)
+              todoFields(end, line.to, checked)
+            } else if (/^[-*+]$/.test(state.sliceDoc(n.from, n.to))) {
+              // `- ` (with its space) is one dot.
+              const r = bullet.range(n.from, state.sliceDoc(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to)
+              decos.push(r)
+              atomic.push(r)
+              if (top) decos.push(itemLine.range(line.from))
+              stamp(r.to)
+            }
+            return
+          }
+          case 'HeaderMark': {
+            // `## Title`: the hashes and the space after them. (Not the underline of a setext heading.)
+            if (shown(n.from) || /^[=-]/.test(state.sliceDoc(n.from, n.from + 1))) return
+            const end = state.sliceDoc(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to
+            if (end > n.from) decos.push(hide.range(n.from, end))
+            return
+          }
+          case 'QuoteMark': {
+            // `> `: a bar along the quote (each of its lines); the mark itself hidden off the cursor's line.
+            const line = state.doc.lineAt(n.from)
+            if (n.from === line.from + (line.text.length - line.text.trimStart().length)) decos.push(quoteLine.range(line.from))
+            if (!shown(n.from)) decos.push(hide.range(n.from, state.sliceDoc(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to))
+            return
+          }
+          case 'EmphasisMark':
+          case 'StrikethroughMark':
+            if (!shown(n.from)) decos.push(hide.range(n.from, n.to))
+            return
+          case 'CodeMark':
+            if (n.node.parent?.name === 'InlineCode' && !shown(n.from)) decos.push(hide.range(n.from, n.to))
+            return
+          case 'Link': {
+            // [name](url): the name, as a link; the rest hidden off the cursor's line.
+            const marks = n.node.getChildren('LinkMark')
+            const url = n.node.getChild('URL')
+            if (marks.length < 4 || !url) return false
+            const [open, close] = marks
+            if (close.from > open.to)
+              decos.push(Decoration.mark({ class: 'cm-mdlink', attributes: { 'data-href': state.sliceDoc(url.from, url.to) } }).range(open.to, close.from))
+            if (!shown(n.from)) {
+              decos.push(hide.range(open.from, open.to))
+              decos.push(hide.range(close.from, n.to))
+            }
+            return false
+          }
+        }
+      },
+    })
+
+    // [[Links]] aren't markdown: found by their text, but not in code.
+    const text = state.sliceDoc(from, to)
+    for (const m of text.matchAll(/\[\[([^\]\n]+?)\]\]/g)) {
+      const start = from + m.index
+      const end = start + m[0].length
+      if (inCode(state, start)) continue
+      const { note } = parseLink(m[1])
+      const exists = !note || !!resolveNote(note, notes)
+      const bar = m[1].indexOf('|')
+      // With a name ([[target|name]]) only the name is shown.
+      const nameFrom = bar < 0 ? start + 2 : start + 2 + bar + 1
+      const link = Decoration.mark({ class: exists ? 'cm-wikilink' : 'cm-wikilink cm-wikilink-missing', attributes: { 'data-target': m[1] } })
+      if (shown(start)) {
+        decos.push(wikiMark.range(start, start + 2), link.range(start + 2, end - 2), wikiMark.range(end - 2, end))
+      } else {
+        decos.push(hide.range(start, nameFrom), link.range(nameFrom, end - 2), hide.range(end - 2, end))
+      }
+    }
+    // #tags: a pill (lib/tags.ts has the rule). Not in code, nor inside [[links]] or (urls).
+    const plain = text.replace(/!?\[\[[^\]\n]*\]\]|\]\([^)\n]*\)/g, (s) => ' '.repeat(s.length))
+    for (const m of plain.matchAll(INLINE_TAG)) {
+      const tag = cleanTag(m[2])
+      if (!tag) continue
+      const start = from + m.index + m[1].length
+      if (inCode(state, start)) continue
+      decos.push(Decoration.mark({ class: 'cm-tag', attributes: { 'data-tag': tag } }).range(start, start + 1 + tag.length))
+    }
+    // A block id at a line's end (` ^k3f9a`, lib/blocks.ts): hidden, dimmed on the cursor's line.
+    for (const m of text.matchAll(/[ \t]\^[A-Za-z0-9-]+[ \t]*$/gm)) {
+      const start = from + m.index
+      if (inCode(state, start)) continue
+      decos.push((shown(start) ? blockIdMark : hide).range(start, start + m[0].length))
+    }
+  }
+  return { decorations: Decoration.set(decos, true), atomic: Decoration.set(atomic, true) }
+}
+
+function inCode(state: EditorState, pos: number) {
+  for (let n: { name: string; parent: unknown } | null = syntaxTree(state).resolveInner(pos, 1); n; n = n.parent as typeof n)
+    if (/Code/.test(n.name)) return true
+  return false
+}
+
+/** `- [ ]` ⇄ `- [x]` for the checkbox at `pos` (the start of its drawn range), with ✅ the day it was ticked. */
+export function toggleTask(view: EditorView, pos: number) {
+  const line = view.state.doc.lineAt(pos)
+  const m = /\[( |x|X)\]/.exec(line.text.slice(pos - line.from))
+  if (!m) return
+  const at = pos + m.index + 1
+  const ticking = m[1] === ' '
+  const rest = view.state.sliceDoc(at + 2, line.to)
+  const words = rest.trimStart()
+  const changes = [{ from: at, to: at + 1, insert: ticking ? 'x' : ' ' }]
+  if (words) {
+    const dated = markDoneOn(words, ticking ? ymd(new Date()) : null)
+    if (dated !== words) changes.push({ from: line.to - words.length, to: line.to, insert: dated })
+  }
+  view.dispatch({ changes, userEvent: 'input.toggle' })
+  // A moment to see it ticked, then it joins the done ones at the end of its list.
+  if (ticking) {
+    const text = view.state.doc.lineAt(pos).text
+    setTimeout(() => moveDone(view, line.number, text), 600)
+  }
+}
+
+/** Moves the ticked line (found again by its text, near where it was) to the end of its list. */
+function moveDone(view: EditorView, near: number, text: string) {
+  const { doc } = view.state
+  const lines = doc.toString().split('\n')
+  let i = -1
+  for (let d = 0; d < lines.length && i < 0; d++)
+    for (const k of [near - 1 - d, near - 1 + d])
+      if (lines[k] === text) {
+        i = k
+        break
+      }
+  if (i < 0) return
+  const to = doneTarget(lines, i)
+  if (to === null) return
+  const line = doc.line(i + 1)
+  view.dispatch({
+    changes: [
+      { from: line.from, to: line.to + 1 },
+      { from: doc.line(to + 1).to, insert: '\n' + text },
+    ],
+    userEvent: 'move.line',
+  })
+}
+
+export function livePreview(notes: NoteRef[], onEditTodo?: (view: EditorView, pos: number) => void) {
+  const plugin = ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet
+      atomic: DecorationSet
+      constructor(view: EditorView) {
+        ;({ decorations: this.decorations, atomic: this.atomic } = build(view, notes))
+      }
+      update(u: ViewUpdate) {
+        if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged || syntaxTree(u.startState) !== syntaxTree(u.state))
+          ({ decorations: this.decorations, atomic: this.atomic } = build(u.view, notes))
+      }
+    },
+    {
+      decorations: (v) => v.decorations,
+      provide: (p) => EditorView.atomicRanges.of((view) => view.plugin(p)?.atomic ?? Decoration.none),
+    },
+  )
+  return [
+    plugin,
+    lineFolds,
+    EditorView.domEventHandlers({
+      // Ticking a checkbox doesn't move the cursor or bring up the keyboard.
+      mousedown: (e, view) => {
+        const chip = (e.target as HTMLElement).closest<HTMLElement>('.cm-todo-chip, .cm-todo-edit')
+        if (chip && onEditTodo) {
+          e.preventDefault()
+          onEditTodo(view, view.posAtDOM(chip))
+          return true
+        }
+        const box = (e.target as HTMLElement).closest<HTMLElement>('.cm-task')
+        if (!box) return false
+        e.preventDefault()
+        toggleTask(view, view.posAtDOM(box))
+        return true
+      },
+    }),
+  ]
+}

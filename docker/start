@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# The container's entry: a data folder if there's none, then Nocha and the scheduler. If either
+# ends, the container ends (docker's restart policy brings it back).
+set -euo pipefail
+cd /app
+umask 077
+
+# Running as you (compose.yml's user), with a uid the image doesn't know: a name for it (the Dockerfile).
+uid="$(id -u)" gid="$(id -g)"
+getent group "$gid" >/dev/null || echo "nocha:x:$gid:" >>/etc/group
+getent passwd "$uid" >/dev/null || echo "nocha:x:$uid:$gid:Nocha:/home/node:/bin/bash" >>/etc/passwd
+
+# Claude's folder must be as the image made it (docker/Dockerfile): the folder root's and like /tmp,
+# its config entries root's. Else a run could write settings.json (hooks) that every later run
+# follows. That's so when it's a bind mount, or a volume made from an older image (missing entries).
+claude_dir=/home/node/.claude
+bad=()
+[[ "$(stat -c '%u %a' "$claude_dir")" == "0 1777" ]] || bad+=("$claude_dir (owner root, mode 1777)")
+for e in agents commands hooks output-styles skills plugins settings.json settings.local.json CLAUDE.md; do
+  [[ -e "$claude_dir/$e" && "$(stat -c '%u' "$claude_dir/$e")" == 0 ]] || bad+=("$claude_dir/$e (made by the image, owner root)")
+done
+[[ -L "$claude_dir/projects" && "$(stat -c '%u' "$claude_dir/projects")" == 0 && "$(readlink "$claude_dir/projects")" == /home/node/.claude-projects ]] ||
+  bad+=("$claude_dir/projects (a link, root's, to /home/node/.claude-projects)")
+if (( ${#bad[@]} )); then
+  printf "Claude's folder isn't as the image made it, so runs could change Claude's config:\n" >&2
+  printf '  %s\n' "${bad[@]}" >&2
+  printf 'Use a named volume for it (-v nocha-claude:/home/node/.claude), not a folder; if it is one, made by\n' >&2
+  printf 'an older image: docker volume rm it and start again (then sign Claude in again).\n' >&2
+  exit 1
+fi
+# A folder docker made for a mount that wasn't there is root's: say what to do rather than fail later.
+for d in "$NOCHA_HOME" "${NOTES_DIR:-/notes}"; do
+  if [[ -d "$d" && ! -w "$d" ]]; then
+    printf '%s (mounted from your computer) belongs to uid %s, and Nocha runs as uid %s: it can'"'"'t write there.\n' \
+      "$d" "$(stat -c %u "$d")" "$(id -u)" >&2
+    printf 'Is NOCHA_UID in .env yours (id -u)? bin/nocha setup writes it. Else: sudo chown -R %s <the folder>\n' "$(id -u)" >&2
+    exit 1
+  fi
+done
+if [[ ! -f "$NOCHA_HOME/nocha.toml" ]]; then
+  bin/nocha-init --notes "${NOTES_DIR:-/notes}"
+fi
+# From here nocha.toml's `notes` says where the notes are (Welcome can change it: a folder inside /notes),
+# not NOTES_DIR (-e NOTES_DIR=… sets up the first time only). Not in the image's ENV either: a
+# `docker exec nocha bin/…` would read it, and write notes where Nocha doesn't look.
+unset NOTES_DIR
+# Claude's sessions and memory, per project: in the data folder (see the Dockerfile).
+mkdir -p "$NOCHA_HOME/state/claude-projects"
+ln -sfn "$NOCHA_HOME/state/claude-projects" /home/node/.claude-projects
+# Claude's own settings file (~/.claude.json: the account, per-project settings) lives in HOME, not in
+# Claude's folder, so a new container (every deploy) started without it. It's kept in the data folder's
+# state/ instead, behind a link: not in the volume, which runs may write, since a run mustn't change
+# another project's settings in it. A file Claude wrote in place of the link (a write that replaced it)
+# is newer: it's moved there first. The first time, Claude's newest backup of it, if any.
+cfg="$NOCHA_HOME/state/claude.json"
+if [[ -f "$HOME/.claude.json" && ! -L "$HOME/.claude.json" ]]; then
+  mv -f "$HOME/.claude.json" "$cfg"
+elif [[ ! -f "$cfg" ]]; then
+  newest="$(ls -t "$claude_dir"/backups/.claude.json.backup.* 2>/dev/null | head -1 || true)"
+  [[ -n "$newest" ]] && cp "$newest" "$cfg"
+fi
+ln -sfn "$cfg" "$HOME/.claude.json"
+[[ -d "$NOCHA_HOME/.git" ]] || git -C "$NOCHA_HOME" init -q
+# The name on Nocha's commits (.env, from your git config: bin/nocha setup), else Nocha's own.
+[[ -n "${NOCHA_GIT_NAME:-}" ]] && git config --global user.name "$NOCHA_GIT_NAME"
+[[ -n "${NOCHA_GIT_EMAIL:-}" ]] && git config --global user.email "$NOCHA_GIT_EMAIL"
+git config --global --get user.name >/dev/null || git config --global user.name "Nocha"
+git config --global --get user.email >/dev/null || git config --global user.email "nocha@localhost"
+git config --global --add safe.directory '*'
+# Push keys: made once, kept in the data folder's .env.
+if ! grep -q '^VAPID_PUBLIC_KEY=' "$NOCHA_HOME/.env" 2>/dev/null; then
+  keys=$(cd web && node -e 'const k=require("web-push").generateVAPIDKeys();console.log(`VAPID_PUBLIC_KEY=${k.publicKey}\nVAPID_PRIVATE_KEY=${k.privateKey}`)')
+  echo "$keys" >> "$NOCHA_HOME/.env"
+fi
+set -a; . "$NOCHA_HOME/.env"; set +a
+export NOCHA_HOSTS="${NOCHA_HOSTS:-$(bin/nocha-config hosts)}"
+export NOCHA_TAILSCALE_USERS="${NOCHA_TAILSCALE_USERS:-$(bin/nocha-config tailscale_users)}"
+
+# Stopping (docker stop, or one of the two ended): every process of ours gets SIGTERM, runs included
+# (each is a session of its own: bin/run-record), so git can drop its lock files and runs end as
+# stopped, not killed. kill -1 skips this script and tini (pid 1). Up to 8 s (docker stop gives 10).
+stop() {
+  trap - TERM INT
+  kill -TERM -1 2>/dev/null || true
+  for _ in $(seq 80); do
+    pgrep -u "$(id -u)" -f 'bin/(run-record|nocha-reply|bot-reply|job-session)' >/dev/null || break
+    sleep 0.1
+  done
+  wait || true
+  exit "$1"
+}
+trap 'stop 0' TERM INT
+
+# NOCHA_SCHEDULER=off: Nocha alone (bin/nocha update's trial of a new image, on a copy of the data).
+if [[ "${NOCHA_SCHEDULER:-on}" == off ]]; then sleep infinity & else bin/nocha-scheduler --run & fi
+# Nocha's memory, in MB (-e NOCHA_MEMORY_MB=…): Node collects garbage before it grows past this,
+# instead of keeping what it once needed. Only Nocha's own process, not NODE_OPTIONS: that would
+# cap the claude CLI in runs too.
+(cd web && exec node --max-old-space-size="${NOCHA_MEMORY_MB:-2048}" .output/server/index.mjs) &
+wait -n || true
+echo "nocha or scheduler ended: stopping" >&2
+stop 1

@@ -1,0 +1,58 @@
+# Nocha in Docker. Don't run this by hand: bin/nocha does (setup, update, start, stop: docs/install.md),
+# with the settings in .env next to this file. bin/nocha update builds or pulls the image, tries it on a
+# copy of your data, waits for a run that's going, then starts this with NOCHA_IMAGE set to it.
+#
+# .env (bin/nocha setup writes it):
+#   NOCHA_NOTES     your notes: an Obsidian vault, or an empty folder (full path). Mounted, never copied.
+#   NOCHA_DATA      Nocha's own folder: jobs, its database, run history (full path)
+#   NOCHA_UID/GID   who Nocha runs as: you, so what it writes in those folders is yours
+#   TZ            the time zone jobs run in, e.g. Europe/Berlin
+#   NOCHA_GIT_NAME, NOCHA_GIT_EMAIL   the name on Nocha's commits in your vault and data folder
+#   NOCHA_PORT      the port on this computer (127.0.0.1 only: no login, see docs/install.md), 8787
+#   NOCHA_CONTAINER the container's name, nocha (a second Nocha on this computer: another name and port)
+#   NOCHA_IMAGE, NOCHA_PREVIOUS   the live version and the one before (bin/nocha update writes them)
+services:
+  nocha:
+    image: ${NOCHA_IMAGE:?run bin/nocha update}
+    container_name: ${NOCHA_CONTAINER:-nocha}
+    user: "${NOCHA_UID:-1000}:${NOCHA_GID:-1000}"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${NOCHA_PORT:-8787}:8787"
+    environment:
+      TZ: ${TZ:-UTC}
+      NOCHA_GIT_NAME: ${NOCHA_GIT_NAME:-}
+      NOCHA_GIT_EMAIL: ${NOCHA_GIT_EMAIL:-}
+      # Where /notes is on this computer: Welcome shows it (the path, not access to anything else).
+      NOCHA_NOTES_ON_HOST: ${NOCHA_NOTES:-}
+      # off: Nocha alone, no jobs (a rehearsal on a copy of the data)
+      NOCHA_SCHEDULER: ${NOCHA_SCHEDULER:-on}
+    volumes:
+      - ${NOCHA_DATA:?run bin/nocha setup}:/data
+      - ${NOCHA_NOTES:?run bin/nocha setup}:/notes
+      # Claude's sign-in, Nocha's own (never your ~/.claude): a named volume, so its config stays
+      # root's and runs can't change it (docker/start checks).
+      - claude:/home/node/.claude
+    # A setuid program can't make anyone root in it (the image has none; this is in case).
+    security_opt:
+      - no-new-privileges:true
+    # Everything together: Nocha (NOCHA_MEMORY_MB, 2 GB by default) and a run going (up to 3 GB each,
+    # NOCHA_RUN_MEMORY).
+    mem_limit: 6g
+    stop_grace_period: 10s
+    # Its own check (web/src/server/health.server.ts): the database answers and the scheduler still
+    # looks each minute. `docker ps` and bin/nocha status show it ("unhealthy": bin/nocha logs).
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "-m", "10", "http://127.0.0.1:8787/api/health"]
+      interval: 1m
+      timeout: 15s
+      retries: 3
+      start_period: 3m
+    # Docker's own log of it, kept small (the runs' logs are in the data folder).
+    logging:
+      options:
+        max-size: 10m
+        max-file: "3"
+volumes:
+  claude:
+    name: ${NOCHA_CLAUDE_VOLUME:-nocha-claude}

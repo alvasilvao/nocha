@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Post a failed run to Nocha's #alerts channel, with the end of its log (its record: lib/runlog.py).
+
+    job-alert <name>            e.g. job-alert stockholm-brief: its last run, as bin/run-record recorded it
+
+bin/run-record runs it when a run ends with an error. At most one message per job per day (the post's
+`source`): later failures the same day aren't posted again, so a task failing every few minutes
+doesn't flood the channel.
+"""
+import pathlib
+import sys
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+import nocha_client  # noqa: E402
+import runlog  # noqa: E402
+
+LINES = 25
+
+
+def label_of(name):
+    """'football-highlights' → '⚽ Football' (the job's label); housekeeping keeps its name."""
+    if (nocha_client.JOBS / name).exists():
+        info = nocha_client.channel_info(name)
+        return f"{info['icon']} {info['label']}"
+    return name
+
+
+def alert(name):
+    rec = runlog.last(name) or {}
+    log = "\n".join(runlog.tail(rec.get("log", ""), LINES)).replace("```", "'''")
+    when = time.strftime("%a %-d %b %H:%M")
+    body = (
+        f"# 🚨 {label_of(name)} failed — {when}\n"
+        f"*`{name}`: exit {rec.get('exit', '?')}*\n\n"
+        f"```\n{log or '(nothing in its log)'}\n```\n\n"
+        f"Full log: `state/runs/{rec.get('log', name)}` in the data folder\n"
+    )
+    nocha_client.post({
+        "channel": "alerts",
+        "channelInfo": {"name": "alerts", "icon": "🚨", "label": "Alerts"},
+        "body": body,
+        "source": f"alert:{name}:{time.strftime('%Y-%m-%d')}",
+    })
+
+
+def main(argv):
+    if argv[:1] == ["--record"]:  # how bin/run-record asked before 2026-12-20
+        argv = argv[1:]
+    if len(argv) != 1:
+        sys.exit(__doc__)
+    alert(argv[0])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

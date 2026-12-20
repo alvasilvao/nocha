@@ -1,0 +1,94 @@
+// Opening a note from a [[link]]: one rule for every link (rendered in posts, threads and to-dos by
+// server/markdown.server.ts as <a class="wikilink">, or clicked in a note's editor).
+// - On a computer (wide, from `lg`), the note opens in the side pane beside the page (?side=<slug>,
+//   components/NoteSidePane.tsx), so you don't lose your place. It's the thread pane's slot: the
+//   pane replaces an open thread, and opening a thread closes the pane.
+// - On a phone, or Cmd/Ctrl-click in a note, the note's page. (Cmd/Ctrl/Shift-click on a rendered
+//   link is the browser's: a new tab or window, as for any link.)
+// - A link clicked inside the pane opens in the pane; ‹ there steps back.
+// - A link to a note that isn't there yet makes it first, as in Obsidian.
+// - A link to a line ([[Note#^k3f9a]], [[Note#Heading]]: a quote's) opens the note at that line
+//   (#<line> on the note's page, ?side=<slug>#<line> in the pane), shown briefly highlighted.
+import { useRouter } from '@tanstack/react-router'
+import type { AnyRouter } from '@tanstack/react-router'
+import { useCallback, useEffect } from 'react'
+import { toast } from 'sonner'
+import { newNote } from '#/functions/notes'
+import { noteSlug } from '#/lib/note-links'
+import { openOverlay } from '#/lib/overlay'
+import { isWide } from '#/lib/viewport'
+
+
+/** What a click tells: where it was and with which keys. */
+type Click = { target: EventTarget | null; metaKey: boolean; ctrlKey: boolean }
+
+/** Marks the pane's element: a click inside it opens the next note in the pane. */
+export const SIDE_PANE_ATTR = 'data-side-pane'
+const inPane = (c?: Click) => !!(c?.target as Element | null)?.closest?.(`[${SIDE_PANE_ATTR}]`)
+
+const notePath = (slug: string) => '/notes/' + slug.split('/').map(encodeURIComponent).join('/')
+
+function open(router: AnyRouter, slug: string, click?: Click, line?: string) {
+  const here = router.history.location
+  const fromPane = inPane(click)
+  if (!isWide() || click?.metaKey || click?.ctrlKey) {
+    router.navigate({ to: '/notes/$', params: { _splat: slug }, search: {}, hash: line })
+    return
+  }
+  // The page's own note: it's already in front of you (at the line, if one is named).
+  if (!fromPane && decodeURIComponent(here.pathname) === decodeURIComponent(notePath(slug))) {
+    if (line) router.history.push(`${here.pathname}${here.search}#${encodeURIComponent(line)}`)
+    return
+  }
+  // The page stays as it is (and where it was scrolled); only the pane changes. Opened from the
+  // page, it replaces whatever was beside it (a thread); from the pane, it stacks (lib/overlay.ts).
+  const open = new URLSearchParams(here.search).has('side') || new URLSearchParams(here.search).has('thread')
+  const search = new URLSearchParams()
+  search.set('side', line ? `${slug}#${line}` : slug)
+  const hash = fromPane ? '' : here.hash ? `#${here.hash.replace(/^#/, '')}` : ''
+  openOverlay(router, `${here.pathname}?${search}${hash}`, { open, stack: fromPane })
+}
+
+/** Opens a note by its slug (noteSlug of its id), by the rule above; at `line` (what follows `#` in a link), if given. */
+export function useOpenNote() {
+  const router = useRouter()
+  return useCallback((slug: string, click?: Click, line?: string) => open(router, slug, click, line), [router])
+}
+
+/** Makes the note a link names (folder/title, as written) and opens it. */
+async function createAndOpen(router: AnyRouter, name: string, click?: Click) {
+  const slash = name.lastIndexOf('/')
+  const r = await newNote({ data: { folder: slash < 0 ? '' : name.slice(0, slash), title: name.slice(slash + 1) } })
+  if (!r.ok) return void toast.error(r.error)
+  await router.invalidate()
+  open(router, noteSlug(r.id), click)
+}
+export function useCreateAndOpen() {
+  const router = useRouter()
+  return useCallback((name: string, click?: Click) => createAndOpen(router, name, click), [router])
+}
+
+/** Catches clicks on a.wikilink (and a.tag) anywhere in the page. Mount once (the root layout). */
+export function useWikilinkClicks() {
+  const router = useRouter()
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      // Already handled (a long-press menu, a page's own handler), or meant for a new tab.
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      // A #tag, or a message (/m/48: a quote's link back): its page, in place.
+      const tag = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a.tag, a.nocha-link')
+      if (tag) {
+        e.preventDefault()
+        return void router.history.push(tag.pathname + tag.search)
+      }
+      const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a.wikilink')
+      if (!a) return
+      e.preventDefault()
+      if (a.classList.contains('wikilink-missing')) return void createAndOpen(router, a.dataset.note ?? '', e)
+      const slug = decodeURIComponent(a.pathname.replace(/^\/notes\//, ''))
+      open(router, slug, e, a.hash ? decodeURIComponent(a.hash.slice(1)) : undefined)
+    }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [router])
+}

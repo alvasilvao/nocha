@@ -1,0 +1,72 @@
+# Nocha in one image: Nocha, its scheduler (bin/nocha-scheduler --run) and the jobs'
+# runner (Landlock confines each run: lib/claude_run.py). docker/README.md.
+#
+#   docker build -f docker/Dockerfile -t nocha .
+FROM node:22-bookworm-slim AS build
+WORKDIR /app/web
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
+COPY web/package.json web/package-lock.json web/.npmrc ./
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build && npm prune --omit=dev
+
+FROM node:22-bookworm-slim
+LABEL org.opencontainers.image.title=nocha
+# Claude Code, pinned so two builds are the same image; a new one: --build-arg CLAUDE_CODE_VERSION=x.y.z.
+ARG CLAUDE_CODE_VERSION=2.1.353
+# python3 (bin/, lib/: 3.11 has tomllib), git (the data folder and the vault are git repos), curl (jobs
+# use it), tini (reaps the runs it starts), sqlite3 (bin/nocha-backup's nightly dump), the claude CLI.
+# tzdata: jobs run at local times (TZ, e.g. Europe/Stockholm: docker/README.md).
+RUN apt-get update && apt-get install -y --no-install-recommends python3 git curl ca-certificates tini procps tzdata sqlite3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" --no-audit --no-fund \
+    && npm cache clean --force
+ENV HOME=/home/node \
+    NOCHA_CODE=/app \
+    NOCHA_HOME=/data \
+    NOCHA_BROWSE_ROOTS=/notes \
+    PORT=8787 HOST=0.0.0.0 NODE_ENV=production \
+    CLAUDE_BIN=/usr/local/bin/claude \
+    DISABLE_AUTOUPDATER=1 \
+    PYTHONDONTWRITEBYTECODE=1
+WORKDIR /app
+# The code is root's, read-only for Nocha: what Nocha runs unconfined (a job's prepare and after,
+# the housekeeping) can't rewrite it until the next update. Python writes no bytecode next to it.
+COPY bin/ bin/
+COPY lib/ lib/
+COPY templates/ templates/
+COPY docker/ docker/
+COPY --from=build /app/web/.output web/.output
+COPY --from=build /app/web/node_modules web/node_modules
+COPY --from=build /app/web/package.json web/package.json
+# Settings → About: which version this is (web/src/server/version.server.ts reads .output/version.json).
+# bin/nocha passes it (the commit, when, its subject); a build without it says so.
+ARG NOCHA_VERSION_JSON=""
+RUN [ -z "$NOCHA_VERSION_JSON" ] || printf '%s\n' "$NOCHA_VERSION_JSON" > web/.output/version.json
+# Claude's folder: runs may add files there (the sign-in, lock files, sessions), never change its
+# config. Landlock can't make a part of a writable folder read-only, so ownership does: the folder is
+# like /tmp (1777: anyone adds, only an entry's owner replaces or removes it) and the config entries are
+# root's. A new volume starts as a copy of this. docs/what-a-job-can-do.md.
+# Sessions and Claude's memory per project (projects/) are kept apart from it: a link, root's, to
+# /home/node/.claude-projects, which docker/start points into the data folder (state/claude-projects).
+# Landlock goes by where a path really is, so a run writes only its own project folder there, never
+# another job's sessions or memory (lib/claude_run.py, landlocked).
+RUN mkdir -p /data /notes /home/node/.claude \
+    && cd /home/node/.claude \
+    && mkdir -p agents commands hooks output-styles skills plugins \
+    && echo '{}' > settings.json && echo '{}' > settings.local.json && : > CLAUDE.md \
+    && ln -s /home/node/.claude-projects projects \
+    && chown -R root:root agents commands hooks output-styles skills plugins settings.json settings.local.json CLAUDE.md \
+    && chmod 0755 agents commands hooks output-styles skills plugins && chmod 0644 settings.json settings.local.json CLAUDE.md \
+    && chown root:root /home/node/.claude && chmod 1777 /home/node/.claude \
+    && chown node:node /data /notes
+# Nocha runs as you (compose.yml's user: your uid, so what it writes in your folders is yours), which
+# may not be node's 1000: docker/start then adds you to /etc/passwd (Node and Claude need a name for
+# the uid), and HOME is for anyone to add to, like /tmp. A writable passwd can't make anyone root:
+# nothing in the image is setuid any more, and compose.yml adds no-new-privileges.
+RUN chmod 1777 /home/node && chmod 0666 /etc/passwd /etc/group \
+    && find / -xdev -type f -perm /6000 -exec chmod a-s {} +
+USER node
+VOLUME ["/data", "/notes", "/home/node/.claude"]
+EXPOSE 8787
+ENTRYPOINT ["/usr/bin/tini", "--", "/app/docker/start"]

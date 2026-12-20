@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""What a template or a job is, as JSON, for Nocha's New job screen (web/src/server/new-job.server.ts).
+    job-info --templates     every template: name, summary (its README's first line), label, icon,
+                             schedule, whether it needs notes, its access in plain words, whether
+                             it has the web, and its access without it (accessNoWeb)
+    job-info <job>           the same for one job
+    job-info --gallery       the gallery's ideas (templates/gallery.toml): each with its template's
+                             summary, needsNotes and access
+    job-info --idea ID ANSWER  that idea made someone's: template, icon, label, schedule, instructions
+Access is lib/jobs.py's `access`: the rules as the screen shows them before a job is saved."""
+import dataclasses
+import json
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "lib"))
+import jobs  # noqa: E402
+
+
+def first_line(p):
+    try:
+        return next((l.strip() for l in p.read_text().splitlines() if l.strip() and not l.startswith("#")), "")
+    except OSError:
+        return ""
+
+
+def info(d, name):
+    j = jobs.load(d)
+    notes = any(p.startswith("notes") for p in j.rules.read + j.rules.write) or (d / "prepare").exists()
+    # Without the web: what a job made with bin/job-new --no-web may do (New job, when it needs none).
+    narrow = jobs.access(dataclasses.replace(j, rules=dataclasses.replace(j.rules, web=False)))
+    return {"name": name, "summary": first_line(d / "README.md"), "label": j.label, "icon": j.icon,
+            "schedule": j.schedule, "needsNotes": notes, "access": jobs.access(j),
+            "wide": any(a["wide"] for a in jobs.access(j)), "web": j.rules.web, "accessNoWeb": narrow}
+
+
+def main(argv):
+    if argv == ["--templates"]:
+        out = []
+        for t in jobs.templates():
+            try:
+                out.append(info(jobs.TEMPLATES / t, t))
+            except jobs.JobError as e:
+                print(f"job-info: {t}: {e}", file=sys.stderr)
+        out.sort(key=lambda t: (t["needsNotes"], t["name"]))
+    elif argv == ["--gallery"]:
+        try:
+            ideas = jobs.gallery()
+        except jobs.JobError as e:
+            sys.exit(f"✗ {e}")
+        out = []
+        for i in ideas:
+            t = info(jobs.TEMPLATES / i["template"], i["template"])
+            out.append({**i, "summary": t["summary"], "needsNotes": t["needsNotes"], "access": t["access"], "wide": t["wide"]})
+    elif len(argv) == 3 and argv[0] == "--idea":
+        try:
+            idea = next((i for i in jobs.gallery() if i["id"] == argv[1]), None)
+            if idea is None:
+                raise jobs.JobError(f"no idea `{argv[1]}` in the gallery")
+            out = {k: idea[k] for k in ("template", "icon", "schedule")} | jobs.from_idea(idea, argv[2])
+        except jobs.JobError as e:
+            sys.exit(f"✗ {e}")
+    elif len(argv) == 1 and not argv[0].startswith("-"):
+        try:
+            out = info(jobs.job_dir(argv[0]), argv[0])
+        except jobs.JobError as e:
+            sys.exit(f"✗ {e}")
+    else:
+        print(__doc__, file=sys.stderr)
+        return 2
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

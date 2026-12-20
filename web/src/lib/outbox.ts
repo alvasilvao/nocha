@@ -1,0 +1,273 @@
+// Changes made while Nocha can't be reached, kept in the browser (IndexedDB) and sent, oldest
+// first, once it can: to-dos added and ticked on /todo, quotes, marking things read (channels, Catch
+// up, Read later, notifications, threads) and saving links to Read later. Voice captures and typed
+// captures have their own queue (lib/voice-queue.ts); a note being edited keeps its draft
+// (components/NoteSession.tsx). Browser only.
+//
+// Everything goes through here, online too: queued, then sent at once. A change stays queued only
+// if sending fails; the page shows it from the queue meanwhile (useOutbox), so it never looks lost.
+import { useEffect, useState } from 'react'
+import { clearReminders, markAllRead, markChannel, setReadCursor, setReadLater, setSavedDone } from '#/functions/nocha'
+import { markNotesSeen, markQuoted, saveQuote } from '#/functions/notes'
+import { markNotificationsRead } from '#/functions/push'
+import { markAllThreadsRead } from '#/functions/threads'
+import { addTodoText, setTodoDone } from '#/functions/todos'
+import { errorText, isUnavailable } from '#/lib/errors'
+import { idbStore } from '#/lib/idb'
+import { onReachable } from '#/lib/offline'
+import { quoteMarkdown } from '#/lib/quote'
+import type { QuoteSource } from '#/lib/quote'
+
+// failed: Nocha refused it (an error that isn't Nocha being out of reach). A to-do added stays
+// queued, shown with the error (Retry or drop it), and is no longer sent by itself; the rest go on.
+export type Op = { id?: number; at: number; failed?: string } & (
+  | { kind: 'todo-add'; text: string }
+  // undo: this one undoes a tick (no Undo offered for it in turn).
+  | { kind: 'todo-done'; noteId: string; line: number; raw: string; done: boolean; undo?: boolean }
+  // A quote saved to a note (noteId; none: today's), with a link to its line when it's from a note
+  // (src.note): marked when it's sent. title: the note's, for the toasts.
+  | { kind: 'quote'; text: string; src: QuoteSource; line?: number; noteId?: string; title?: string }
+  // A channel's posts all read (read: true) or its latest unread again; or read up to a post.
+  | { kind: 'channel-read'; channelId: string; read: boolean }
+  // back: Mark unread from here (otherwise the cursor only moves forward).
+  | { kind: 'read-cursor'; channelId: string; lastReadId: number; reminders?: boolean; back?: boolean }
+  // notes: each with the version shown (its hash). ids: an older page's, queued before that.
+  | { kind: 'notes-seen'; notes?: { id: string; hash: string }[]; ids?: string[] }
+  // notes: false: not New in notes (Catch up's Mark all read: posts only).
+  | { kind: 'all-read'; notes?: boolean }
+  | { kind: 'threads-read' }
+  | { kind: 'notifications-read'; ids: number[] | 'all'; read: boolean }
+  // Read later: a link read (done) or back; a link from a message saved (on) or taken off.
+  | { kind: 'later-done'; savedId: number; done: boolean }
+  | { kind: 'later-save'; messageId: number; url: string; on: boolean }
+)
+type OpInput = Op extends infer T ? (T extends Op ? Omit<T, 'id' | 'at' | 'failed'> : never) : never
+
+/** What sending one returned: the to-do as written (todo-add: where it went, for Undo). */
+export type Sent = { op: Op; result: { noteId?: string; raw: string } }
+
+/**
+ * A channel's unread count as it'll be once what waits is sent: marked read (alone, or with
+ * everything) is 0, marked unread is at least 1.
+ */
+export function unreadNow(channelId: string, unread: number, queued: Op[]) {
+  let n = unread
+  for (const o of queued) {
+    if (o.failed) continue
+    if (o.kind === 'all-read') n = 0
+    else if (o.kind === 'channel-read' && o.channelId === channelId) n = o.read ? 0 : Math.max(n, 1)
+  }
+  return n
+}
+
+const run = idbStore('nocha-outbox', 'ops')
+
+const all = async () => ((await run('readonly', (s) => s.getAll())) as Op[]).sort((a, b) => a.at - b.at)
+const remove = (id: number) => run('readwrite', (s) => s.delete(id))
+const put = (op: Op) => run('readwrite', (s) => s.put(op))
+
+/**
+ * Whether sending may work later: Nocha out of reach (offline, restarting), or this page being from
+ * an older build than Nocha's (its server functions are gone; the page reloads: __root.tsx).
+ */
+const mayPass = (e: unknown) => isUnavailable(e) || (e instanceof Error && /server function info not found/i.test(e.message))
+
+// Who's watching: pages showing the queue, and those waiting for what was sent.
+let ops: Op[] = []
+const watchers = new Set<(ops: Op[]) => void>()
+const sentWatchers = new Set<(s: Sent) => void>()
+const failWatchers = new Set<(op: Op, error: string) => void>()
+let refresh: () => Promise<unknown> = async () => {}
+// Other tabs change the queue too.
+const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('nocha-outbox')
+channel?.addEventListener('message', () => void reload())
+
+async function reload() {
+  ops = await all().catch(() => ops)
+  for (const w of watchers) w(ops)
+}
+const changed = async () => {
+  await reload()
+  channel?.postMessage('changed')
+}
+
+/** The root layout says how to bring the page up to date after something is sent. */
+export function setOutboxRefresh(fn: () => Promise<unknown>) {
+  refresh = fn
+}
+
+/**
+ * Queues a change and tries to send it: 'sent' if Nocha took it now (or refused it: onFailed
+ * says so), 'queued' if it waits for the connection. Without IndexedDB (private mode) it's sent
+ * directly, and throws if that fails.
+ */
+export async function enqueue(input: OpInput): Promise<'sent' | 'queued'> {
+  const op = { ...input, at: Date.now() } as Op
+  let id: number
+  try {
+    id = (await run('readwrite', (s) => s.add(op))) as number
+  } catch {
+    const result = await send(op)
+    if (result.ok) {
+      await refresh()
+      for (const w of sentWatchers) w({ op, result: result.value })
+    } else for (const w of failWatchers) w(op, result.error)
+    return 'sent'
+  }
+  await changed()
+  await flush(true)
+  // Refused (failed) counts as sent: onFailed has said so.
+  return ops.some((o) => o.id === id && !o.failed) ? 'queued' : 'sent'
+}
+
+/** Drops a queued change without sending it. */
+export async function discard(id: number) {
+  await remove(id).catch(() => {})
+  await changed()
+}
+
+type Result = { ok: true; value: { noteId?: string; raw: string } } | { ok: false; error: string }
+
+const done: Result = { ok: true, value: { raw: '' } }
+
+/** Sends one. Throws when it may work later (offline, Nocha down); { ok: false } when it never will. */
+async function send(op: Op): Promise<Result> {
+  switch (op.kind) {
+    case 'todo-add':
+      return { ok: true, value: await addTodoText({ data: { text: op.text } }) }
+    case 'todo-done': {
+      const r = await setTodoDone({ data: { noteId: op.noteId, line: op.line, raw: op.raw, done: op.done, at: op.at } })
+      return r.ok ? { ok: true, value: { noteId: op.noteId, raw: r.raw } } : { ok: false, error: r.error }
+    }
+    case 'quote': {
+      // Its line marked first, for the link back (left out if it can't be found: the quote still goes).
+      let src = op.src
+      if (src.note) {
+        const r = await markQuoted({ data: { id: src.note, text: op.text, line: op.line } }).catch((e: unknown) => {
+          if (isUnavailable(e)) throw e
+          return { ref: null }
+        })
+        if (r.ref) src = { ...src, ref: r.ref }
+      }
+      const r = await saveQuote({ data: { text: quoteMarkdown(op.text, src), id: op.noteId } })
+      return r.ok ? { ok: true, value: { noteId: r.id, raw: '' } } : { ok: false, error: r.error }
+    }
+    case 'channel-read':
+      await markChannel({ data: { channelId: op.channelId, read: op.read, at: op.at } })
+      return done
+    case 'read-cursor':
+      await setReadCursor({ data: { channelId: op.channelId, lastReadId: op.lastReadId, back: op.back } })
+      if (op.reminders) await clearReminders({ data: { channelId: op.channelId, at: op.at } })
+      return done
+    case 'notes-seen':
+      await markNotesSeen({ data: { notes: op.notes ?? op.ids ?? [] } })
+      return done
+    case 'all-read':
+      await markAllRead({ data: { notes: op.notes, at: op.at } })
+      return done
+    case 'threads-read':
+      await markAllThreadsRead({ data: { at: op.at } })
+      return done
+    case 'notifications-read':
+      await markNotificationsRead({ data: { ids: op.ids, read: op.read, at: op.at } })
+      return done
+    case 'later-done':
+      await setSavedDone({ data: { id: op.savedId, done: op.done } })
+      return done
+    case 'later-save':
+      await setReadLater({ data: { messageId: op.messageId, url: op.url, on: op.on } })
+      return done
+  }
+}
+
+let localRun: Promise<void> | null = null
+/**
+ * One sender at a time, across tabs too (a Web Lock), so nothing is sent twice. wait: run after the
+ * one sending now (to know whether a change just queued went out); otherwise leave it to that one.
+ */
+async function withLock(fn: () => Promise<void>, wait: boolean) {
+  if (navigator.locks)
+    return navigator.locks.request('nocha-outbox', { ifAvailable: !wait }, (lock) => (lock ? fn() : undefined))
+  if (localRun) {
+    if (!wait) return
+    await localRun.catch(() => {})
+    return withLock(fn, wait)
+  }
+  localRun = fn()
+  try {
+    await localRun
+  } finally {
+    localRun = null
+  }
+}
+
+/** Sends one that failed again. */
+export async function retry(id: number) {
+  const op = (await all().catch(() => [])).find((o) => o.id === id)
+  if (!op) return
+  await put({ ...op, failed: undefined }).catch(() => {})
+  await changed()
+  await flush(true)
+}
+
+/**
+ * Sends everything waiting, oldest first; stops at the first that fails in a way that may pass
+ * (offline). One Nocha refuses doesn't hold up the rest: a to-do added is kept, marked failed.
+ */
+export function flush(wait = false) {
+  if (typeof indexedDB === 'undefined') return Promise.resolve()
+  return withLock(async () => {
+    let sent = 0
+    for (;;) {
+      const op = (await all().catch(() => [])).find((o) => !o.failed)
+      if (!op) break
+      let result: Result
+      try {
+        result = await send(op)
+      } catch (e) {
+        if (mayPass(e)) break // still offline: next time
+        sent++
+        const error = errorText(e)
+        if (op.kind === 'todo-add') await put({ ...op, failed: error })
+        else await remove(op.id!)
+        await changed()
+        for (const w of failWatchers) w(op, error)
+        continue
+      }
+      sent++
+      // The page catches up before the queued copy goes, so nothing flickers back.
+      if (result.ok) await refresh().catch(() => {})
+      await remove(op.id!)
+      await changed()
+      if (result.ok) for (const w of sentWatchers) w({ op, result: result.value })
+      else for (const w of failWatchers) w(op, result.error)
+    }
+    if (!sent) await reload()
+  }, wait)
+}
+
+// Nocha answering again (the worker says so, or the connection's back): send what waits.
+if (typeof window !== 'undefined') onReachable(() => void flush())
+
+/** What's waiting to be sent, kept up to date. */
+export function useOutbox(): Op[] {
+  const [list, setList] = useState<Op[]>(ops)
+  useEffect(() => {
+    watchers.add(setList)
+    void reload()
+    return () => void watchers.delete(setList)
+  }, [])
+  return list
+}
+
+/** Calls back for each change Nocha took (onSent) or refused for good (onFailed). */
+export function useOutboxEvents(onSent?: (s: Sent) => void, onFailed?: (op: Op, error: string) => void) {
+  useEffect(() => {
+    if (onSent) sentWatchers.add(onSent)
+    if (onFailed) failWatchers.add(onFailed)
+    return () => {
+      if (onSent) sentWatchers.delete(onSent)
+      if (onFailed) failWatchers.delete(onFailed)
+    }
+  }, [onSent, onFailed])
+}

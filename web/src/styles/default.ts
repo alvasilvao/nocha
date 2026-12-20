@@ -1,0 +1,75 @@
+import type { Parts } from '#/styles/parts'
+
+/**
+ * Default: a strong, dark side panel in every mode, a dense list of posts with bold names and 36px
+ * avatars, a toolbar on hover, day pills on a line. Its values are in default.css.
+ */
+export const defaultStyle: Parts = {
+  shell: 'min-h-dvh md:grid md:grid-cols-[4.5rem_280px_1fr] md:bg-sidebar',
+  paneFrame: 'min-w-0 md:block md:h-dvh md:py-3 md:pr-3',
+  paneFrameTabs: 'pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar))] md:pb-3',
+  paneCard: 'bg-background md:h-full md:overflow-hidden md:rounded-lg md:shadow-lg md:shadow-black/20',
+  groupPosts: true,
+  message: 'gap-2 px-4 transition-colors hover:bg-muted/50 md:px-5',
+  messageFull: 'pt-2 pb-1',
+  messageCompact: 'py-0.5',
+  messageGutter: 'w-9 shrink-0',
+  messageAvatar: 'pt-0.5',
+  messageHoverTime: 'invisible block text-right text-[11px] leading-[22px] text-muted-foreground tabular-nums group-hover:visible',
+  messageByline: 'flex items-baseline gap-2 leading-[22px]',
+  messageAuthor: 'text-(length:--body-size) font-black',
+  messageTime: 'text-xs text-muted-foreground tabular-nums',
+  reaction: 'flex h-7 items-center rounded-full border border-primary/40 bg-primary/10 px-2 text-[15px] leading-none',
+  reactionAdd: 'grid h-7 w-8 place-items-center rounded-full border text-muted-foreground hover:text-foreground',
+  messageToolbar:
+    'absolute -top-4 right-5 z-10 hidden [article:first-of-type>&]:top-1 items-center rounded-lg border bg-background p-0.5 opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 md:flex',
+  messageTool: 'size-8 rounded-md text-muted-foreground hover:text-foreground',
+
+  tileMd: 'size-9 rounded-lg text-xl',
+  tileSm: 'size-6 rounded-md text-sm',
+
+  paneHeader:
+    'sticky top-0 z-20 flex h-(--pane-header) items-center gap-2 border-b bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md md:px-5',
+  paneTitle: 'flex min-w-0 items-center gap-1 truncate text-lg font-black',
+  dayLine: 'absolute inset-x-0 top-[1.05rem] h-px bg-border',
+  dayPillBox: 'sticky top-[calc(var(--pane-header)+0.25rem)] z-10 pt-1 flex justify-center',
+  dayPill: 'rounded-full border bg-background px-3 py-0.5 text-[13px] font-bold shadow-xs',
+  newLine: 'h-px flex-1 bg-destructive',
+  newLabel: 'rounded-sm bg-background pl-1.5 text-xs font-bold text-destructive',
+
+  rail: 'sticky top-0 hidden h-dvh flex-col items-center gap-1 py-3 md:flex',
+  railBackground: 'color-mix(in oklch, var(--panel), black 28%)',
+  railItem:
+    'group flex w-14 flex-col items-center gap-0.5 py-1 text-[11px] font-bold text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground',
+  railItemIcon:
+    'relative grid size-9 place-items-center rounded-lg transition-colors group-hover:bg-accent group-aria-[current=page]:bg-sidebar-accent group-aria-[current=page]:text-sidebar-accent-foreground [&_svg]:size-5',
+  railIcon:
+    'grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground [&_svg]:size-[18px]',
+  railAdd: "mt-1 size-10 rounded-lg border bg-background [&_svg:not([class*='size-'])]:size-5",
+  tabBar: 'fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] md:hidden',
+  tabItem:
+    'group flex h-(--tab-bar) flex-col items-center justify-center gap-1 text-[11px] font-bold text-muted-foreground aria-[current=page]:text-foreground',
+  tabItemIcon:
+    'relative grid h-8 w-12 place-items-center rounded-lg transition-colors group-aria-[current=page]:bg-sidebar-accent group-aria-[current=page]:text-sidebar-accent-foreground [&_svg]:size-5',
+  count: 'absolute grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] font-bold tabular-nums',
+  countUnread: 'bg-primary text-primary-foreground',
+  countQuiet: 'bg-muted-foreground/25 text-foreground',
+
+  bandHeader: 'mb-1 flex h-14 items-center justify-between px-4 md:mb-0',
+  bandTitle: 'text-lg font-black tracking-tight',
+  panelLink:
+    'mx-2 flex items-center gap-2.5 rounded-md px-3 text-muted-foreground transition-colors hover:bg-accent data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground',
+  panelLinkOn: 'bg-sidebar-accent text-sidebar-accent-foreground',
+  channelRow: [
+    'group/row relative flex touch-pan-y items-center gap-2.5 rounded-md bg-sidebar px-3 select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent]',
+    // Hover mixes white into the panel colour; so does the row whose menu is open.
+    'hover:bg-[color-mix(in_oklch,var(--sidebar),white_9%)] data-[menu]:bg-[color-mix(in_oklch,var(--sidebar),white_9%)]',
+    'data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground',
+    'transition-[background-color] duration-200',
+    // Pressed, and held (data-pressed, from useLongPress): lit at once (no fade), so the tap shows before the page does.
+    'active:bg-[color-mix(in_oklch,var(--sidebar),white_14%)] active:duration-0 data-[pressed]:bg-[color-mix(in_oklch,var(--sidebar),white_14%)] data-[pressed]:duration-0',
+  ].join(' '),
+  channelUnread: 'font-bold text-foreground',
+  channelRead: 'text-muted-foreground',
+  rowCount: 'h-5 min-w-5 shrink-0 justify-center rounded-full px-1.5 text-xs font-bold tabular-nums',
+}

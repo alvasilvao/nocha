@@ -1,0 +1,15 @@
+# A brief from the web on a topic (the brief template): what it is, when it runs and what it may do.
+label = "Brief"
+icon = "📰"
+# When it runs: "07:00", "Mon,Thu 07:30", "Mon..Fri 06:00". [] = off. At most 4 a day, an hour apart.
+schedule = ["07:00"]
+post = "channel"
+template = "brief"
+
+[rules]
+web = true
+agents = false
+shell = false
+read = ["job"]
+write = ["job:data"]
+commands = []

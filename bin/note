@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Add lines to a note in the notes vault (NOTES_DIR, else nocha.toml's `notes`, else ~/notes) from outside Nocha.
+
+    note <note> [text]          add to a note by its path without .md ('Inbox/Shopping list')
+    note --today [text]         add to today's daily note (Daily/YYYY-MM-DD)
+    note --day 2026-12-14 ...   add to that day's daily note
+      --section HEADING         put the lines at the end of '## HEADING' (added at the end of
+                                the note if it isn't there yet) instead of at the end of the note
+      --unique                  skip lines already in the note (a '- [ ]' line also matches its
+                                ticked '- [x]' twin)
+
+The text comes from the argument, or from stdin, one line per line. A missing note is created
+(a daily note from Templates/Daily.md if there is one, as Nocha does). Writes are atomic
+(temp file + rename); Nocha sees the change and updates open pages. A note the vault's own deny
+rules keep from edits (Edit(./…) in ~/notes/.claude/settings.json: Jobs/, Archive/…) is refused here
+too: those rules are the one list of what's off limits, whoever writes.
+
+Examples:
+    echo "- 18:30 ran 10 km" | bin/note --today --section Log
+    printf -- '- [ ] call the bank\\n' | bin/note --today --section "To do" --unique
+"""
+import argparse
+import datetime as dt
+import fnmatch
+import json
+import os
+import pathlib
+import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+import jobs  # noqa: E402  (lib/jobs.py: where this install's notes are)
+
+NOTES = jobs.NOTES
+FOLDERS = jobs.FOLDERS  # the daily notes and their template (nocha.toml's [folders])
+BAD_NAME = re.compile(r'[\\:*?"<>|#^\[\]]')
+
+
+def note_file(note_id):
+    segs = note_id.strip("/").split("/")
+    if not note_id or any(not s or s in (".", "..") or s.startswith(".") or BAD_NAME.search(s) for s in segs):
+        sys.exit(f"note: not a valid note name: {note_id}")
+    f = NOTES.joinpath(*segs).with_name(segs[-1] + ".md")
+    if NOTES not in f.resolve().parents:
+        sys.exit("note: outside the notes folder")
+    rel = f.resolve().relative_to(NOTES).as_posix()
+    if any(fnmatch.fnmatchcase(rel, g) for g in denied()):
+        sys.exit(f"note: {rel} is off limits (the vault's deny rules)")
+    return f
+
+
+def denied():
+    """The vault's Edit(./…) deny rules, as globs relative to it (Jobs/**)."""
+    globs = []
+    for name in ("settings.json", "settings.local.json"):
+        f = NOTES / ".claude" / name
+        try:
+            rules = json.loads(f.read_text()).get("permissions", {}).get("deny", [])
+        except FileNotFoundError:
+            continue
+        globs += [m.group(1) for r in rules if (m := re.fullmatch(r"(?:Edit|Write)\(\./(.*)\)", r))]
+    return globs
+
+
+def fill_template(text, title, day):
+    """Obsidian's core placeholders: {{title}}, {{date}}, {{time}} (default formats only, plus
+    {{date:FORMAT}} with YYYY MM DD dddd)."""
+    now = dt.datetime.now()
+
+    def fmt(d, f):
+        return (f.replace("YYYY", f"{d:%Y}").replace("dddd", f"{d:%A}").replace("MM", f"{d:%m}")
+                 .replace("DD", f"{d:%d}").replace("HH", f"{now:%H}").replace("mm", f"{now:%M}"))
+
+    def sub(m):
+        key, f = m.group(1).lower(), (m.group(2) or "").strip()
+        if key == "title":
+            return title
+        if key == "date":
+            return fmt(day, f or "YYYY-MM-DD")
+        return fmt(now, f or "HH:mm")
+
+    return re.sub(r"\{\{\s*(title|date|time)\s*(?::([^}]*))?\}\}", sub, text, flags=re.I)
+
+
+def new_body(note_id, day):
+    if day is None:
+        return ""
+    tpl = NOTES.joinpath(*FOLDERS["daily_template"].split("/")).with_suffix(".md")
+    return fill_template(tpl.read_text(), note_id.split("/")[-1], day) if tpl.exists() else ""
+
+
+def insert_under_heading(body, heading, new_lines):
+    """The lines at the end of the '## heading' section (before the next # or ## heading),
+    after its last non-empty line. Same rule as Nocha's insertUnderHeading."""
+    lines = body.split("\n")
+    pat = re.compile(rf"^##\s+{re.escape(heading)}\s*$", re.I)
+    at = next((i for i, l in enumerate(lines) if pat.match(l)), -1)
+    if at < 0:
+        text = body.rstrip("\n")
+        return (text + "\n\n" if text else "") + f"## {heading}\n" + "\n".join(new_lines) + "\n"
+    end = next((i for i in range(at + 1, len(lines)) if re.match(r"^#{1,2}\s", lines[i])), len(lines))
+    last = at
+    for i in range(at + 1, end):
+        if lines[i].strip() and lines[i].strip() != "-":
+            last = i
+    lines[last + 1:last + 1] = new_lines
+    out = "\n".join(lines)
+    return out if out.endswith("\n") else out + "\n"
+
+
+def append(body, new_lines):
+    text = body.rstrip("\n")
+    return (text + "\n" if text else "") + "\n".join(new_lines) + "\n"
+
+
+def key(line):
+    """A line compared for --unique: checkbox state and spacing don't matter."""
+    return re.sub(r"\s+", " ", re.sub(r"^\s*[-*+]\s+\[[ xX]\]\s*", "- [ ] ", line)).strip().lower()
+
+
+def main():
+    ap = argparse.ArgumentParser(usage=__doc__)
+    ap.add_argument("note", nargs="?")
+    ap.add_argument("text", nargs="?")
+    ap.add_argument("--today", action="store_true")
+    ap.add_argument("--day")
+    ap.add_argument("--section")
+    ap.add_argument("--unique", action="store_true")
+    a = ap.parse_args()
+
+    day = None
+    if a.today or a.day:
+        if a.text is not None:
+            ap.error("with --today/--day, give only the text")
+        a.text, a.note = a.note, None
+        day = dt.date.today() if a.today else dt.date.fromisoformat(a.day)
+        note_id = f"{FOLDERS['daily']}/{day:%Y-%m-%d}"
+    elif a.note:
+        note_id = a.note.removesuffix(".md")
+    else:
+        ap.error("give a note, --today or --day")
+
+    text = a.text if a.text is not None else sys.stdin.read()
+    lines = [l.rstrip() for l in text.split("\n") if l.strip()]
+    f = note_file(note_id)
+    current = lambda: f.read_text() if f.exists() else None
+    # Nocha may write the same note meanwhile (a voice capture, a to-do): if the note changed while
+    # this one was writing, it starts over from the new text, so neither change is lost.
+    for _ in range(5):
+        before = current()
+        body = before if before is not None else new_body(note_id, day)
+        new_lines = [l for l in lines if key(l) not in {key(h) for h in body.split("\n")}] if a.unique else lines
+        if not new_lines:
+            print(f"{note_id}: nothing new")
+            return
+        out = insert_under_heading(body, a.section, new_lines) if a.section else append(body, new_lines)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f".{f.name}.{os.getpid()}.tmp")
+        tmp.write_text(out)
+        if current() != before:
+            tmp.unlink(missing_ok=True)
+            continue
+        tmp.replace(f)
+        print(f"{note_id}: added {len(new_lines)} line(s)")
+        return
+    sys.exit(f"note: {note_id} kept changing while writing; try again")
+
+
+if __name__ == "__main__":
+    main()

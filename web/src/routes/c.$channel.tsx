@@ -1,0 +1,426 @@
+import { Link, createFileRoute, notFound, redirect, useLoaderData, useLocation, useRouter } from '@tanstack/react-router'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, BellOff, EyeOff, Hash, MailOpen, Pin } from 'lucide-react'
+import { toast } from 'sonner'
+import { getChannel, setMessageHidden } from '#/functions/nocha'
+import { openToday } from '#/functions/notes'
+import { clearNotifications } from '#/lib/push'
+import { Button } from '#/components/ui/button'
+import type { ChannelPage, Message } from '#/functions/nocha'
+import { MessageItem, byDay, continues } from '#/components/MessageItem'
+import { DayDivider, Empty, NewDivider, PaneHeader } from '#/components/PaneHeader'
+import { ThreadView, useOpenThread } from '#/components/Thread'
+import { AskBox } from '#/components/AskBox'
+import { ChannelAboutButton } from '#/components/ChannelAbout'
+import { getThread } from '#/functions/threads'
+import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
+import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
+import { reset } from '#/lib/swipe'
+import { closeOverlay } from '#/lib/overlay'
+import { goBack } from '#/lib/page-transition'
+import { cn } from '#/lib/utils'
+import { dailyNoteId } from '#/lib/dates'
+import { headingSlug } from '#/lib/blocks'
+import { failed, savedOffline } from '#/lib/notice'
+import { enqueue } from '#/lib/outbox'
+
+export const Route = createFileRoute('/c/$channel')({
+  // ?thread=<post id>: that post's thread is open (phone: the whole screen; wide: a pane on the right).
+  // &from=threads (or drafts): opened from the Threads (Drafts) page, which its ‹ names (Back, lib/page-transition.ts).
+  // ?at=<post id>: opened at that post (with #m<id>, which scrolls to it). See the loader.
+  validateSearch: (s: Record<string, unknown>): { thread?: number; from?: 'threads' | 'drafts'; at?: number } => {
+    const id = (v: unknown) => {
+      const n = Number(v)
+      return Number.isSafeInteger(n) && n > 0 ? n : undefined
+    }
+    const thread = id(s.thread)
+    if (!thread) {
+      const at = id(s.at)
+      return at ? { at } : {}
+    }
+    return s.from === 'threads' || s.from === 'drafts' ? { thread, from: s.from } : { thread }
+  },
+  loaderDeps: ({ search }) => ({ thread: search.thread, at: search.at }),
+  loader: async ({ params, location, deps }) => {
+    // Opened at a message (from search, To-do, a notification): load back to it, even if it's old.
+    // ?at=<id> says which: the server never sees #m<id> (browsers keep the hash to themselves), so
+    // on a fresh load (reload, pasted link, the app opening from a notification) only ?at works.
+    // #m<id> alone still counts when Nocha is already open. (In a thread, #m<id> is a reply: the
+    // channel loads as usual.)
+    const from = deps.thread ? undefined : (deps.at ?? Number(/^m(\d+)$/.exec(location.hash)?.[1] ?? 0)) || undefined
+    const [data, thread] = await Promise.all([
+      getChannel({ data: { name: params.channel, from } }),
+      deps.thread ? getThread({ data: deps.thread }) : Promise.resolve(null),
+    ])
+    if (!data) throw notFound()
+    // An old URL (the channel's id, e.g. /c/football-highlights): go to its name instead.
+    if ('redirectTo' in data) {
+      throw redirect({
+        to: '/c/$channel',
+        params: { channel: data.redirectTo },
+        search: deps.thread ? { thread: deps.thread } : deps.at ? { at: deps.at } : {},
+        hash: location.hash,
+        replace: true,
+      })
+    }
+    return { ...data, thread }
+  },
+  head: ({ loaderData }) => ({ meta: loaderData ? [{ title: `#${loaderData.channel.name} · Nocha` }] : [] }),
+  component: function ChannelRoute() {
+    const { thread, ...data } = Route.useLoaderData()
+    const search = Route.useSearch()
+    const hash = useLocation({ select: (l) => l.hash })
+    const router = useRouter()
+    const back =
+      search.from === 'threads'
+        ? { label: 'Threads', go: () => goBack(router, 'arrow') }
+        : search.from === 'drafts'
+          ? { label: 'Drafts', go: () => goBack(router, 'arrow') }
+          : undefined
+    // Closing the thread (lib/overlay.ts): back to the channel as it was, or else the channel at its post.
+    const close = () =>
+      closeOverlay(
+        router,
+        router.buildLocation({
+          to: '/c/$channel',
+          params: { channel: data.channel.name },
+          search: thread ? { at: thread.post.id } : {},
+          hash: thread ? `m${thread.post.id}` : undefined,
+        }).href,
+      )
+    const open = !!search.thread
+    // Phone: a swipe right closes the thread, the channel showing under it, at the post (or back
+    // to the Threads page, when it came from there).
+    const threadBox = useRef<HTMLDivElement>(null)
+    const channelBox = useRef<HTMLDivElement>(null)
+    useSwipeToClose(threadBox, () => (back ? back.go() : close()), {
+      under: () => (back ? null : channelBox.current),
+      reveal: (under) => {
+        const post = thread && under.querySelector<HTMLElement>(`#m${thread.post.id}`)
+        if (post) under.scrollTop = post.getBoundingClientRect().top - under.getBoundingClientRect().top - under.clientHeight / 3
+      },
+      key: thread?.post.id,
+    })
+    useLayoutEffect(() => reset(channelBox.current), [open])
+    // Remount per channel (and per message jumped to) so the "New" divider and the scroll
+    // position are worked out fresh. A thread opening or closing keeps the channel as it is.
+    return (
+      // Wide: the thread starts under the channel's header, which runs across both (components/PaneTop.tsx).
+      <div
+        className={cn(
+          open &&
+            'relative lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)] lg:grid-rows-[var(--pane-header)_minmax(0,1fr)]',
+        )}
+      >
+        <div ref={channelBox} className={cn(open && 'max-lg:hidden lg:row-span-2 lg:h-full lg:overflow-y-auto')}>
+          <ChannelView key={`${data.channel.id}#${open ? '' : hash}`} {...data} />
+        </div>
+        {open && (
+          <>
+            <PaneTopFill />
+            <PaneTopLine top="var(--pane-header)" />
+          </>
+        )}
+        {open &&
+          (thread ? (
+            <div ref={threadBox} data-swipe-close className="lg:col-start-2 lg:row-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
+              <ThreadView key={thread.post.id} data={thread} onClose={close} back={back} />
+            </div>
+          ) : (
+            <Empty>
+              That post is gone.{' '}
+              <button type="button" className="text-primary hover:underline" onClick={close}>
+                Back
+              </button>
+            </Empty>
+          ))}
+      </div>
+    )
+  },
+  notFoundComponent: () => (
+    <Empty>
+      No such channel.{' '}
+      <Link to="/" className="text-primary underline-offset-4 hover:underline">
+        Back
+      </Link>
+    </Empty>
+  ),
+})
+
+type ChannelData = ChannelPage
+
+function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
+  const router = useRouter()
+  // Where the "New" line goes: fixed for this visit, even after the cursor moves.
+  const [newAfter, setNewAfter] = useState(lastReadId)
+  const firstNew = messages.find((m) => m.id > newAfter)
+  const anchor = useRef<HTMLDivElement>(null)
+  const lastId = Math.max(messages.at(-1)?.id ?? 0, ...pinned.map((m) => m.id))
+
+  // Where the timeline is now: its end, or in #daily the end of today, the days ahead (notes made
+  // for a later day, e.g. by a to-do's 📅) below it. Arriving lands here; they're a scroll down.
+  const now = useRef<HTMLDivElement>(null)
+  const nowAt = useSeen(now)
+  const openThread = useOpenThread(channel.name)
+
+  // #daily: my daily notes. Today's is made when I start writing it (the button, or arriving at
+  // #today from the Notes panel), then opens in its editor here.
+  const isDaily = channel.id === 'daily'
+  // #claude: questions to Claude, each answered in its thread (AskBox).
+  const isAgent = channel.id === 'claude'
+  const [editId, setEditId] = useState<string | null>(null)
+  const dailyFolder = useLoaderData({ from: '__root__', select: (d) => d.dailyFolder ?? 'Daily' }) // ?? an offline copy from before [folders]
+  const todayId = dailyNoteId(dailyFolder)
+  const hasToday = messages.some((m) => m.noteId === todayId)
+  const tomorrow = new Date().setHours(24, 0, 0, 0)
+  const ahead = isDaily ? messages.filter((m) => m.createdAt >= tomorrow) : []
+  const upToNow = ahead.length ? messages.filter((m) => m.createdAt < tomorrow) : messages
+  // My latest post that's a note starts as the active one (it has the mic), as a note page's does.
+  const latestMine = [...upToNow].reverse().find((m) => m.author === 'me' && m.noteId && !m.thread?.botAnswers)?.id
+  const writeToday = async () => {
+    try {
+      const { id } = await openToday()
+      await router.invalidate()
+      setEditId(id)
+      setTimeout(() => now.current?.scrollIntoView({ block: 'end' }), 50)
+    } catch (e) {
+      failed(e, "Couldn't open today's note")
+    }
+  }
+  // Seen here: this channel's notifications go from this device (their tag is the channel).
+  useEffect(() => void clearNotifications(channel.id), [channel.id, lastId])
+  useEffect(() => {
+    if (isDaily && window.location.hash === '#today') writeToday()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
+  }, [])
+
+  // Land on the first unread message, or at the bottom (#daily: today) when everything is read. The router's
+  // scroll restoration resets the window on 'onRendered', which fires after this effect, so
+  // scroll again once it has run.
+  // Opened at a message (?at=<id>#m<id>: search, To-do, a notification): land on it instead, briefly
+  // highlighted. At a line in it (#m<id>/<line>, a quote's link back: /m/48?b=^k3f9a): on that line,
+  // in the middle of the screen, highlighted.
+  useEffect(() => {
+    // (?at=<id> without the hash, e.g. typed by hand, lands there too.)
+    const hash = /^#m(\d+)(?:\/(.+))?$/.exec(safeDecode(window.location.hash))
+    const id = hash?.[1] ?? /^\d+$/.exec(new URLSearchParams(window.location.search).get('at') ?? '')?.[0]
+    const target = id ? document.getElementById(`m${id}`) : null
+    const line = target && hash?.[2] ? lineIn(target, hash[2]) : null
+    if (line) {
+      line.classList.add('quote-flash')
+      setTimeout(() => line.classList.remove('quote-flash'), 2400)
+    } else if (target) {
+      target.setAttribute('data-pressed', '')
+      setTimeout(() => target.removeAttribute('data-pressed'), 1200)
+    }
+    const go = () =>
+      line
+        ? line.scrollIntoView({ block: 'center' })
+        : target
+        ? target.scrollIntoView({ block: 'start' })
+        : firstNew && !ahead.includes(firstNew)
+          ? anchor.current?.scrollIntoView({ block: 'start' })
+          : now.current?.scrollIntoView({ block: 'end' })
+    go()
+    const unsub = router.subscribe('onRendered', () => {
+      go()
+      unsub()
+    })
+    // Posts above can grow after this (their editors mount, pictures load) and push the place
+    // landed on down: with nothing below it the page's end hid that, but a message or #daily's
+    // today has more under it. Stay on it while the page settles, until I scroll myself.
+    const list = now.current?.parentElement
+    const settle = list ? new ResizeObserver(() => go()) : null
+    if (list) settle!.observe(list)
+    const stop = () => {
+      unsub()
+      settle?.disconnect()
+      for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) window.removeEventListener(e, stop, true)
+    }
+    for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) window.addEventListener(e, stop, true)
+    const timer = setTimeout(stop, 2500)
+    return () => {
+      stop()
+      clearTimeout(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
+  }, [])
+
+  // Viewing the channel marks it read: on arrival, and as new messages come in. Only messages this
+  // view hasn't marked yet, so "Mark unread" on the open channel (from the sidebar) isn't undone
+  // by the reload that follows it.
+  // Due reminders shown here are done too (shown as reminders on this visit, not the next): here, not
+  // in the loader, which also runs for a preload of an unread channel in the sidebar.
+  const marked = useRef({ channel: '', upTo: 0 })
+  const dueShown = [...pinned, ...messages].some((m) => m.reminder?.due)
+  useEffect(() => {
+    const upTo = marked.current.channel === channel.id ? marked.current.upTo : 0
+    if ((lastId > lastReadId && lastId > upTo) || dueShown) {
+      marked.current = { channel: channel.id, upTo: Math.max(lastId, upTo) }
+      // Through the outbox (lib/outbox.ts): read here offline, it's read on Nocha once it's back.
+      void enqueue({ kind: 'read-cursor', channelId: channel.id, lastReadId: lastId, reminders: dueShown || undefined }).catch(() => {})
+    }
+  }, [channel.id, lastId, lastReadId, dueShown, router])
+
+  const markUnreadFrom = async (m: Message) => {
+    // What's here now counts as seen by this view, so staying on it doesn't mark it read again.
+    marked.current = { channel: channel.id, upTo: Math.max(lastId, marked.current.upTo) }
+    try {
+      if ((await enqueue({ kind: 'read-cursor', channelId: channel.id, lastReadId: m.id - 1, back: true })) === 'queued')
+        savedOffline('Marked unread on this device')
+    } catch (e) {
+      return failed(e, "Couldn't mark it unread")
+    }
+    setNewAfter(m.id - 1)
+    // Stay here: the channel is just unread again (the sidebar and the "New" line show it).
+    await router.invalidate()
+  }
+
+  const hide = async (m: Message, hidden = true, undoable = true) => {
+    try {
+      await setMessageHidden({ data: { messageId: m.id, hidden } })
+    } catch (e) {
+      failed(e, "Couldn't update the message")
+      return
+    }
+    router.invalidate()
+    if (undoable && hidden) toast('Message hidden', { icon: '🙈', action: { label: 'Undo', onClick: () => hide(m, false, false) } })
+  }
+
+  const days = (list: Message[]) =>
+    byDay(list).map(({ day, messages: ms }) => (
+      <section key={day + ms[0].id} className="relative">
+        <DayDivider day={day} />
+        {ms.map((m, i) => (
+          <Fragment key={m.id}>
+            <div ref={m.id === firstNew?.id ? anchor : undefined} className="scroll-mt-[calc(var(--pane-header)+3rem)]" />
+            {m.id === firstNew?.id && <NewDivider />}
+            <MessageItem
+              m={m}
+              compact={m.id !== firstNew?.id && continues(ms[i - 1], m)}
+              startEditing={!!editId && m.noteId === editId}
+              primary={m.id === latestMine}
+              onOpenThread={(item) => openThread(m.id, item)}
+              actions={[
+                { label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => markUnreadFrom(m) },
+                { label: 'Hide message', icon: <EyeOff />, onSelect: () => hide(m), destructive: true },
+              ]}
+            />
+          </Fragment>
+        ))}
+      </section>
+    ))
+
+  return (
+    // #claude fills the screen, so its ask box is at the bottom even with little in it.
+    <div className={cn(isAgent && 'flex min-h-dvh flex-col lg:min-h-full')}>
+      <PaneHeader
+        title={
+          <>
+            <Hash className="size-[1.1rem] shrink-0" strokeWidth={2.5} />
+            <span className="truncate">{channel.name}</span>
+            {channel.silent && (
+              <BellOff aria-label="No notifications" className="ml-1 size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.25} />
+            )}
+          </>
+        }
+      >
+        <ChannelAboutButton channelId={channel.id} name={channel.name} icon={channel.icon} />
+      </PaneHeader>
+      {/* Standing notes in the channel's folder (not named by a date): on top, out of the timeline. */}
+      {pinned.length > 0 && (
+        <section aria-label="Pinned" className="border-b pb-1">
+          <h3 className="flex items-center gap-1.5 px-4 pt-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase md:px-5">
+            <Pin className="size-3" /> Pinned
+          </h3>
+          {pinned.map((m) => (
+            <MessageItem
+              key={m.id}
+              m={m}
+              compact={false}
+              onOpenThread={(item) => openThread(m.id, item)}
+              actions={[{ label: 'Hide message', icon: <EyeOff />, onSelect: () => hide(m), destructive: true }]}
+            />
+          ))}
+        </section>
+      )}
+      {messages.length === 0 && pinned.length === 0 && (
+        <Empty>{isAgent ? 'Ask Claude anything below: it knows your notes, and answers in a thread.' : 'No messages yet.'}</Empty>
+      )}
+      <div className={cn('pb-4', isAgent && 'flex-1')}>
+        {/* A box per day, so its pill sticks under the header only while that day scrolls by. */}
+        {days(upToNow)}
+        {isDaily && !hasToday && (
+          <div className="px-4 pt-3 md:px-5">
+            <Button variant="outline" size="sm" onClick={writeToday}>
+              Write today’s note
+            </Button>
+          </div>
+        )}
+        <div ref={now} />
+        {days(ahead)}
+        {/* Scrolled away: an arrow to the latest message (#daily: to today, up from the days ahead).
+            Centred, clear of the phone's floating mic (bottom right); in #claude, above the ask box. */}
+        {nowAt !== 'here' && messages.length > 0 && (
+          <div
+            className={cn(
+              'pointer-events-none sticky z-20 flex h-0 items-end justify-center',
+              isAgent ? 'bottom-24' : 'bottom-[calc(env(safe-area-inset-bottom)+1rem)]',
+            )}
+          >
+            <button
+              type="button"
+              aria-label={isDaily ? 'Jump to today' : 'Jump to the latest message'}
+              onClick={() => now.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })}
+              className="pointer-events-auto flex size-10 items-center justify-center rounded-full border bg-background/95 text-foreground shadow-lg shadow-black/20 backdrop-blur-md transition-colors hover:bg-accent animate-in fade-in zoom-in-90"
+            >
+              {nowAt === 'above' ? <ArrowUp className="size-5" strokeWidth={2.25} /> : <ArrowDown className="size-5" strokeWidth={2.25} />}
+            </button>
+          </div>
+        )}
+      </div>
+      {isAgent && <AskBox onAsked={(id) => openThread(id)} />}
+    </div>
+  )
+}
+
+/** Where the element (a point in a list) is: on screen or nearly ('here'), or scrolled past ('above')
+ * or not yet reached ('below'). Watched against whatever scrolls it (the window on a phone, the pane
+ * or the channel's column on a computer). */
+function useSeen(ref: React.RefObject<HTMLElement | null>) {
+  const [at, setAt] = useState<'here' | 'above' | 'below'>('here')
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    let root: HTMLElement | null = el.parentElement
+    while (root && !/(auto|scroll)/.test(getComputedStyle(root).overflowY)) root = root.parentElement
+    const io = new IntersectionObserver(
+      ([e]) => setAt(e.isIntersecting ? 'here' : e.boundingClientRect.top < (e.rootBounds?.top ?? 0) ? 'above' : 'below'),
+      {
+      root: root ?? null,
+        rootMargin: '0px 0px 160px 0px',
+      },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [ref])
+  return at
+}
+
+const safeDecode = (h: string) => {
+  try {
+    return decodeURIComponent(h)
+  } catch {
+    return h
+  }
+}
+
+/** The line a link points at in a post: ^ and a block id (marked data-block by markdown.server.ts), or a heading. */
+function lineIn(post: Element, ref: string): HTMLElement | null {
+  if (ref.startsWith('^')) {
+    const mark = post.querySelector(`[data-block="${CSS.escape(ref.slice(1))}"]`)
+    return mark?.closest<HTMLElement>('li, p, h1, h2, h3, h4, h5, h6, blockquote, td') ?? null
+  }
+  const want = headingSlug(ref)
+  return [...post.querySelectorAll<HTMLElement>('.md h1, .md h2, .md h3, .md h4, .md h5, .md h6')].find((h) => headingSlug(h.innerText) === want) ?? null
+}

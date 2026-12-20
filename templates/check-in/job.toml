@@ -1,0 +1,21 @@
+# A job made from the check-in template: what it is, when it runs and what it may do (lib/jobs.py reads it).
+label = "Check-in"
+icon = "🌙"
+# When it runs: "22:00", "Mon,Thu 07:30", "Mon..Fri 06:00". [] = off. At most 4 a day,
+# an hour apart (bin/job-schedule applies it; a reply in its thread may change this line).
+schedule = ["21:00"]
+# "channel": its results are posts in its channel; "none": not posted;
+# { thread = "<channel>", under = "<note>" }: its last words go in the thread under that note.
+post = { thread = "daily", under = "{daily}/{date}" }
+# Its prompt and scripts: templates/check-in/ (shared; my additions in instructions.md).
+template = "check-in"
+
+# What a run may do. Places: job, job:<folder>, notes, notes:<folder>. It writes only to `write`
+# (the OS enforces it). shell = true: any command; else only `commands` (a bin/ tool or a program).
+[rules]
+web = false
+agents = false
+shell = false
+read = ["job", "notes"]
+write = ["job:data", "notes:{daily}"]
+commands = ["note --day"]

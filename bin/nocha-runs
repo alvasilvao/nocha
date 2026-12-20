@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""What runs on a schedule, and starting a job now, for Nocha and the shell (lib/runs.py).
+
+    nocha-runs list [--log] [ID|JOB...]   JSON: [{id, job, name, description, when, schedule, command,
+                                        next, last, result, enabled, log?}], soonest first
+    nocha-runs times <from> <to>          JSON: [{job, at}], planned job runs (epoch seconds)
+    nocha-runs start <job>                start a job now, in the background
+
+Exit 1 with a message on stderr when it can't (no such job, one running already).
+"""
+import json
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+import runs  # noqa: E402
+
+
+def main(argv):
+    cmd, args = (argv[0], argv[1:]) if argv else (None, [])
+    try:
+        if cmd == "list":
+            log = "--log" in args
+            print(json.dumps(runs.list_runs([a for a in args if a != "--log"], log=log), ensure_ascii=False))
+        elif cmd == "times" and len(args) == 2:
+            print(json.dumps(runs.times(int(args[0]), int(args[1]))))
+        elif cmd == "start" and len(args) == 1:
+            runs.start(args[0])
+        else:
+            print(__doc__.strip(), file=sys.stderr)
+            return 2
+    except (runs.RunsError, ValueError) as e:
+        print(f"nocha-runs: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

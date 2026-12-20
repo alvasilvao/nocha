@@ -1,0 +1,117 @@
+// Reminders ("Remind me" on a post): the post comes back at due_at, with a push, and counts as
+// unread in its channel (sidebar, Catch up) until I see it: opening the channel, or Mark read in
+// Catch up or on the channel. One per post; they move to a new version of it (postMessage).
+// Server only.
+import { notify } from './bus.server'
+import { stmt } from './db.server'
+import { postTarget, readNotificationsAbout } from './notifications.server'
+import { pushReminder } from './push.server'
+import { fireTodoAlerts } from './todo-alerts.server'
+import { fireSavedReminders } from './later.server'
+
+/** How far ahead a reminder can be set. */
+const MAX_AHEAD_MS = 366 * 86_400_000
+/** How often due reminders are looked for. */
+const CHECK_MS = 30_000
+
+/** Sets a post's reminder (replacing one it had), or clears it (dueAt null). */
+export function setReminder(messageId: number, dueAt: number | null) {
+  const m = stmt('SELECT id, channel_id, thread_id FROM messages WHERE id = ? AND hidden_at IS NULL').get(messageId) as
+    | { id: number; channel_id: string; thread_id: number | null }
+    | undefined
+  if (!m) throw new Error('No such message')
+  if (m.thread_id !== null) throw new Error('Only a post can have a reminder, not a reply')
+  if (dueAt === null) {
+    stmt('DELETE FROM reminders WHERE message_id = ?').run(messageId)
+  } else {
+    if (!Number.isSafeInteger(dueAt) || dueAt < Date.now() - 60_000 || dueAt > Date.now() + MAX_AHEAD_MS)
+      throw new Error('Pick a time in the next year')
+    stmt(
+      `INSERT INTO reminders (message_id, due_at, created_at) VALUES (?, ?, ?)
+       ON CONFLICT(message_id) DO UPDATE SET due_at = excluded.due_at, fired_at = NULL, created_at = excluded.created_at`,
+    ).run(messageId, dueAt, Date.now())
+  }
+  notify(m.channel_id)
+  // One due now (or already past): fire it at once rather than at the next check.
+  if (dueAt !== null && dueAt <= Date.now()) void fireDue()
+  return { channelId: m.channel_id }
+}
+
+/** SQL: reminder `rm` of a visible post is due (to count it as unread). */
+export const DUE_REMINDER = `rm.due_at <= CAST(unixepoch('subsec') * 1000 AS INTEGER)
+  AND EXISTS (SELECT 1 FROM messages p WHERE p.id = rm.message_id AND p.hidden_at IS NULL)`
+
+/** Every reminder (pending or due), by post: what the pages show. */
+export function allReminders() {
+  return new Map(
+    (stmt('SELECT message_id, due_at FROM reminders').all() as { message_id: number; due_at: number }[]).map((r) => [
+      r.message_id,
+      r.due_at,
+    ]),
+  )
+}
+
+/** Due reminders in a channel (their posts' ids). */
+export const dueReminders = (channelId: string) =>
+  stmt(
+    `SELECT rm.message_id FROM reminders rm JOIN messages m ON m.id = rm.message_id
+     WHERE m.channel_id = ? AND ${DUE_REMINDER} ORDER BY rm.due_at`,
+    true,
+  ).all(channelId) as number[]
+
+const dueAt = (id: number) => (stmt('SELECT due_at FROM reminders WHERE message_id = ?', true).get(id) as number | undefined) ?? 0
+
+/**
+ * Seen: a channel's due reminders (or all channels') are done, and so their notifications read.
+ * Pending ones stay; so do those due after `before` (a Mark read sent late: they came since).
+ */
+export function clearDueReminders(channelId?: string, before?: number) {
+  const ids = (
+    channelId
+      ? dueReminders(channelId)
+      : (stmt(`SELECT rm.message_id FROM reminders rm WHERE ${DUE_REMINDER}`, true).all() as number[])
+  ).filter((id) => before === undefined || dueAt(id) <= before)
+  const del = stmt('DELETE FROM reminders WHERE message_id = ?')
+  for (const id of ids) del.run(id)
+  readNotificationsAbout(ids.map(postTarget))
+  return ids.length
+}
+
+/**
+ * Due reminders not yet announced: each gets its push once, and open pages refresh (the post
+ * counts as unread now). Never throws.
+ */
+export async function fireDue() {
+  try {
+    // Claimed in one statement before any push: two checks running at once (setReminder's and the
+    // timer's) never both get the same reminder, so it never buzzes twice.
+    const ids = stmt(
+        `UPDATE reminders SET fired_at = ? WHERE fired_at IS NULL
+           AND message_id IN (SELECT rm.message_id FROM reminders rm WHERE ${DUE_REMINDER})
+         RETURNING message_id`,
+        true,
+      )
+      .all(Date.now()) as number[]
+    for (const id of ids) {
+      const channel = stmt('SELECT channel_id FROM messages WHERE id = ?', true).get(id) as string | undefined
+      if (channel) notify(channel)
+      await pushReminder(id)
+    }
+  } catch (e) {
+    console.error('reminders:', e)
+  }
+}
+
+/**
+ * Look for due reminders, and timed to-dos about to start (todo-alerts.server.ts), every CHECK_MS
+ * in the background (started with the server: plugins/background.ts).
+ */
+export function startReminders() {
+  const g = globalThis as unknown as { __nochaReminderTimer?: NodeJS.Timeout }
+  // unref: a timer mustn't keep the process alive when the server stops.
+  g.__nochaReminderTimer ??= setInterval(() => {
+    void fireDue()
+    void fireTodoAlerts()
+    void fireSavedReminders()
+  }, CHECK_MS).unref()
+}

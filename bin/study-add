@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Add a study topic: a nightly lesson from the study template (templates/study/), in its own Nocha channel.
+#
+#   study-add "<icon> <Topic>" "<my goal>" [--at HH:MM] [--now]
+#
+#   study-add "🏛 Stoicism" "Understand the main Stoic ideas well enough to apply them; I know nothing yet."
+#   study-add "🧬 Immunology" "From biology-101 level to reading review papers. 10-minute lessons." --at 04:30
+#
+# Creates:
+#   jobs/study-<topic>/   from the study template (bin/job-new): job.toml (label, icon, nightly at --at,
+#                         default 05:00, run by the scheduler; the study rules: web, read the
+#                         vault, write data/ and Study/), instructions.md (standing instructions, empty)
+#   ~/notes/Study/<Topic>.md   the topic note: my goal (mine to edit any time) and the map the tutor keeps
+#   ~/notes/Study/<Topic>/     the lessons, one note a day: the topic's Nocha channel
+# For a topic about code, let the tutor run its examples: add them to commands in its job.toml, and
+# "job:scratch" to write (see jobs/study-rust/). --now also runs the first lesson right away (in the background).
+#
+# A topic runs only when its last lesson is read in Nocha (templates/study/prepare). To pause one for good:
+#   schedule = [] in jobs/study-<topic>/job.toml (or ask in one of its threads), then bin/job-schedule study-<topic>
+set -euo pipefail
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+NOTES="${NOTES_DIR:-$("$ROOT/bin/nocha-config" notes)}"
+
+usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+LABEL="${1:-}"; GOAL="${2:-}"
+[[ -n "$LABEL" && -n "$GOAL" ]] || usage
+shift 2
+AT="05:00"; NOW=0
+while (($#)); do
+  case "$1" in
+    --at) AT="${2:?--at needs HH:MM}"; shift 2 ;;
+    --now) NOW=1; shift ;;
+    *) usage ;;
+  esac
+done
+[[ "$AT" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || { echo "--at: use HH:MM, e.g. 05:00" >&2; exit 1; }
+
+# The topic: the label's words after its icon (job.toml keeps them apart: label and icon).
+read -r first rest <<<"$LABEL"
+[[ -n "$rest" && ! "$first" =~ [A-Za-z0-9] ]] || { echo "label: start with an icon, e.g. \"🏛 Stoicism\"" >&2; exit 1; }
+TOPIC="$rest"
+bad='[][\\/:*?"<>|#^]'
+[[ "$TOPIC" =~ $bad ]] && { echo "topic: a note name can't hold \\ / : * ? \" < > | # ^ [ ]" >&2; exit 1; }
+SLUG=$(tr '[:upper:]' '[:lower:]' <<<"$TOPIC" | iconv -f utf-8 -t ascii//TRANSLIT | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g')
+[[ -n "$SLUG" ]] || { echo "topic: needs some letters" >&2; exit 1; }
+JOB="study-$SLUG"
+DIR="$("$ROOT/bin/nocha-config" home)/jobs/$JOB"
+[[ -e "$DIR" ]] && { echo "$JOB already exists ($DIR)" >&2; exit 1; }
+"$ROOT/bin/job-config" --all | python3 -c '
+import json, sys
+labels = {j["label"].lower(): j["name"] for j in json.load(sys.stdin)["jobs"]}
+if sys.argv[1].lower() in labels:
+    sys.exit(f"another job already shows as {sys.argv[1]!r}: {labels[sys.argv[1].lower()]}")
+' "$TOPIC"
+
+NOTE="$NOTES/Study/$TOPIC.md"
+LESSONS="$NOTES/Study/$TOPIC"
+[[ -e "$LESSONS" ]] && { echo "$LESSONS already exists" >&2; exit 1; }
+# The job: the study template's job.toml with this topic's label, icon and time (bin/job-new).
+"$ROOT/bin/job-new" study "$JOB" --label "$TOPIC" --icon "$first" --at "$AT" --no-timer >/dev/null
+# The lessons folder, tagged as the job's channel: Nocha puts its posts here instead of in Jobs/.
+mkdir -p "$LESSONS"
+printf '# This folder is a channel: Nocha shows its notes as posts in a channel.\nchannel: %s\n' "$JOB" > "$LESSONS/.channel"
+if [[ ! -e "$NOTE" ]]; then
+  cat > "$NOTE" <<EOF
+## My goal
+$GOAL
+
+## My questions
+
+## Map
+
+## Covered
+
+## Next
+
+## Notes on me
+EOF
+fi
+
+# Its schedule checked (the scheduler reads job.toml itself).
+"$ROOT/bin/job-schedule" "$JOB" >/dev/null
+
+# Loading Nocha's home page makes it pick up the new channel folder now, before the first post.
+curl -s -o /dev/null --max-time 20 "${NOCHA_URL:-http://127.0.0.1:8787}/" || echo "Nocha not reachable: open it once before the first lesson" >&2
+
+echo "added $JOB: channel '$TOPIC', nightly at $AT, topic note $NOTE"
+if ((NOW)); then
+  "$ROOT/bin/nocha-runs" start "$JOB"
+  echo "first lesson started: its log is in the data folder's state/runs/$JOB/"
+fi

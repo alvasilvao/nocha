@@ -1,0 +1,490 @@
+"""A job, read in one place: jobs/<name>/job.toml, the standard.
+
+    label = "Football"
+    icon = "⚽"
+    schedule = ["07:30"]                  # [] = off
+    post = "channel"                      # "none", or { thread = "daily", under = "{daily}/{date}" }
+    max_minutes = 20                      # a run is stopped after this long (default 20)
+
+    [rules]                               # what a run of it may do
+    web = true
+    agents = false                        # may start helper agents
+    shell = false                         # any command (true), or only `commands`
+    read = ["job", "notes"]               # places: job, job:<folder>, notes, notes:<folder>
+    write = ["job:data"]
+    commands = ["video-search"]           # names: a tool in bin/, or a program on PATH
+
+Next to it: prompt.md (what the job does), and optionally instructions.md (my standing instructions,
+added to the prompt; a thread may change them), prepare and after. With `template = "<name>"`, the
+job uses templates/<name>/'s prompt.md, prepare and after (shared, so a fix reaches every job made
+from it) unless it has its own. A folder in jobs/ without a job.toml isn't a job.
+
+Every run of a job with a job.toml follows its rules (claude_run.strict_args) and writes only to its
+`write` places, enforced by the OS too (claude_run.run, confine). Places and command names, never
+this machine's paths: permissions() turns them into Claude Code rules here.
+"""
+import dataclasses
+import json
+import os
+import pathlib
+import re
+
+try:
+    import tomllib  # Python 3.11+
+except ModuleNotFoundError:  # 3.10: the same parser, as a package
+    import tomli as tomllib
+
+CODE = pathlib.Path(__file__).resolve().parent.parent  # the code (this repo): bin/, lib/, templates/, web/
+# The data: one person's jobs/, state/ (Nocha's database, outbox, replies), logs/ and nocha.toml, in a
+# folder of their own (its own git repo, never published). NOCHA_HOME, else ~/nocha. Nocha reads the same.
+ROOT = pathlib.Path(os.environ.get("NOCHA_HOME") or pathlib.Path.home() / "nocha").expanduser().resolve()
+JOBS = ROOT / "jobs"
+STATE = ROOT / "state"
+LOGS = ROOT / "logs"
+SETTINGS = ROOT / "nocha.toml"
+BIN = CODE / "bin"
+TEMPLATES = CODE / "templates"
+
+
+def settings():
+    """nocha.toml, the data folder's settings ({} if there's none): `notes`, the vault's folder,
+    `hosts`, the names Nocha answers to besides this machine (e.g. its tailnet name),
+    `tailscale_users`, the Tailscale logins allowed in from the tailnet (none: anyone on it),
+    `reply`, the command that answers replies in threads (REPLY), `[folders]`, the vault's
+    folders Nocha and the templates use (FOLDERS), and `[voice]`, Nocha's voice capture (VOICE)."""
+    try:
+        with open(SETTINGS, "rb") as f:
+            s = tomllib.load(f)
+    except FileNotFoundError:
+        return {}
+    except (tomllib.TOMLDecodeError, OSError) as e:
+        raise SystemExit(f"{SETTINGS}: {e}")
+    if "notes" in s and not isinstance(s["notes"], str):
+        raise SystemExit(f"{SETTINGS}: notes is a folder, e.g. \"~/notes\"")
+    if "hosts" in s and not (isinstance(s["hosts"], list) and all(isinstance(h, str) and h and "," not in h for h in s["hosts"])):
+        raise SystemExit(f"{SETTINGS}: hosts is a list of names, e.g. [\"me.tailnet.ts.net\"]")
+    users = s.get("tailscale_users", [])
+    if not (isinstance(users, list) and all(isinstance(u, str) and u.strip() and "," not in u for u in users)):
+        raise SystemExit(f"{SETTINGS}: tailscale_users is a list of Tailscale logins, e.g. [\"me@github\"]")
+    if "reply" in s and not isinstance(s["reply"], str):
+        raise SystemExit(f"{SETTINGS}: reply is a command, e.g. \"bin/nocha-reply\" (\"\" for none)")
+    folders = s.get("folders", {})
+    if not isinstance(folders, dict) or set(folders) - set(DEFAULT_FOLDERS):
+        raise SystemExit(f"{SETTINGS}: [folders] has {', '.join(DEFAULT_FOLDERS)}")
+    for key, f in folders.items():
+        parts = f.split("/") if isinstance(f, str) else []
+        if not parts or any(p in ("", ".", "..") or p.startswith(".") for p in parts):
+            raise SystemExit(f"{SETTINGS}: folders.{key} is a folder in the vault, e.g. \"{DEFAULT_FOLDERS[key]}\"")
+    voice = s.get("voice", {})
+    if not isinstance(voice, dict) or set(voice) - set(DEFAULT_VOICE):
+        raise SystemExit(f"{SETTINGS}: [voice] has {', '.join(DEFAULT_VOICE)}")
+    words = voice.get("task_words", [])
+    if not isinstance(words, list) or not all(isinstance(w, str) and w.strip() for w in words):
+        raise SystemExit(f"{SETTINGS}: voice.task_words is a list of words, e.g. [\"task\"]")
+    price = voice.get("price_per_hour", 0)
+    if isinstance(price, bool) or not isinstance(price, (int, float)) or price < 0:
+        raise SystemExit(f"{SETTINGS}: voice.price_per_hour is a number, e.g. 0.18")
+    if not isinstance(voice.get("keywords", ""), str):
+        raise SystemExit(f"{SETTINGS}: voice.keywords is a note, e.g. \"Voice/Keywords\" (\"\" for none)")
+    langs = voice.get("languages", ["English"])
+    if not isinstance(langs, list) or not langs or not all(isinstance(w, str) and w.strip() for w in langs):
+        raise SystemExit(f"{SETTINGS}: voice.languages is a list of languages, e.g. [\"English\", \"Spanish\"]")
+    return s
+
+
+
+# Voice capture in Nocha (nocha.toml's [voice]; these are the defaults).
+DEFAULT_VOICE = {
+    "task_words": ["task"],          # a capture starting with one is a to-do ("Task: call the bank")
+    "price_per_hour": 0.18,          # what transcription costs (USD an hour), for the usage on /settings
+    "keywords": "Voice/Keywords",    # a note whose lines help spell names right ("" for none)
+    "languages": ["English"],        # the languages you speak in, for speech to text
+}
+
+
+# The vault's folders with a meaning (nocha.toml's [folders]; these are the defaults). Nocha reads
+# them through bin/nocha-config folders. Set one before it holds notes, or move the folder with it.
+DEFAULT_FOLDERS = {
+    "daily": "Daily",                      # a note a day: #daily
+    "daily_template": "Templates/Daily",   # a new daily note starts from this note, if it's there
+    "jobs": "Jobs",                        # a job's channel gets its folder here: Jobs/<label>
+    "claude": "Claude",                    # #claude: my questions to Claude and its answers
+    "attachments": "Attachments",          # pictures and files pasted or dropped in Nocha: ![[name.png]]
+}
+
+
+# The notes vault: NOTES_DIR (tests, a trial), else nocha.toml's `notes`, else ~/notes.
+NOTES = pathlib.Path(os.environ.get("NOTES_DIR") or settings().get("notes") or "~/notes").expanduser().resolve()
+FOLDERS = {**DEFAULT_FOLDERS, **settings().get("folders", {})}
+VOICE = {**DEFAULT_VOICE, **settings().get("voice", {})}
+# What answers my replies in threads (nocha.toml's `reply`): a command with start/stop/running, as
+# bin/nocha-reply, the default. A relative path is in this repo; "" means none: Nocha is a plain inbox
+# (no bot answers, no #claude, no Schedule).
+_reply = settings().get("reply", "bin/nocha-reply")
+REPLY = str((CODE / pathlib.Path(_reply).expanduser()).resolve()) if _reply else ""
+MANIFEST = "job.toml"
+NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
+# What a reply in a job's thread may change (bin/bot-reply), when I ask: its own files, never a template's.
+EDITABLE = ("prompt.md", "instructions.md")
+# Helper scripts a reply may write for a job that may run commands (shell = true): its runs use them,
+# inside their rules. A folder of the job's setup: runs can't change it.
+SCRIPTS = "scripts"
+# A job's setup: what its runs follow. Never written by a run (lib/claude_run.py keeps it read-only;
+# load() refuses a write place that is one); a reply may change only EDITABLE, the schedule and SCRIPTS.
+SETUP = (MANIFEST, *EDITABLE, "prepare", "after", SCRIPTS)
+# The files a template can give a job (the job's own copy wins).
+SHARED = ("prompt.md", "prepare", "after")
+POSTS = ("channel", "none")
+RULE_KEYS = {"web": bool, "agents": bool, "shell": bool, "read": list, "write": list, "commands": list}
+TOP_KEYS = {"label", "icon", "schedule", "post", "template", "rules", "max_minutes"}
+MAX_MINUTES = 20   # a run's default time limit; the unit's TimeoutStartSec=1h is the backstop
+
+
+class JobError(Exception):
+    """What's wrong with a job's files, in a line."""
+
+
+@dataclasses.dataclass
+class Rules:
+    web: bool = False
+    agents: bool = False
+    shell: bool = False
+    read: list = dataclasses.field(default_factory=list)
+    write: list = dataclasses.field(default_factory=list)
+    commands: list = dataclasses.field(default_factory=list)
+
+
+@dataclasses.dataclass
+class Job:
+    name: str
+    dir: pathlib.Path
+    label: str
+    icon: str
+    schedule: list              # times as lib/scheduler.py reads them; [] = off
+    post: dict                  # {"kind": "channel"|"none"} or {"kind": "thread", "channel": …, "under": …}
+    template: str | None
+    rules: Rules
+    max_minutes: int = MAX_MINUTES   # a run is stopped after this long
+
+    @property
+    def channel_name(self):
+        """Nocha channel's name: the label in lower case, dashes for spaces ('football')."""
+        return re.sub(r"[^a-z0-9]+", "-", self.label.lower()).strip("-") or self.name
+
+    def file(self, name):
+        """The job's file `name` (prompt.md, prepare, after): its own, else its template's; None if neither."""
+        own = self.dir / name
+        if own.exists():
+            return own
+        if self.template and name in SHARED and (TEMPLATES / self.template / name).exists():
+            return TEMPLATES / self.template / name
+        return None
+
+    def editable(self):
+        """The files a reply may change, when I ask: prompt.md and instructions.md if they're the job's
+        own (not a template's, nor a link), and job.toml (only its schedule line: bin/bot-reply)."""
+        files = [self.dir / n for n in EDITABLE if (self.dir / n).is_file() and not (self.dir / n).is_symlink()]
+        return files + [self.dir / MANIFEST]
+
+    def scripts(self):
+        """Where a reply may write helper scripts, when I ask: scripts/, for a job that may run any command
+        (else its runs couldn't use them). None otherwise, or when scripts/ is a link."""
+        d = self.dir / SCRIPTS
+        return d if self.rules.shell and not d.is_symlink() else None
+
+
+# ---- reading ---------------------------------------------------------------------------------
+
+def is_job(d):
+    """A folder in jobs/ is a job if it has a job.toml."""
+    return NAME.fullmatch(d.name) is not None and (d / MANIFEST).is_file()
+
+
+def job_dir(name):
+    if not NAME.fullmatch(name or "") or not is_job(JOBS / name):
+        raise JobError(f"no job `{name}`")
+    return JOBS / name
+
+
+def load(name_or_dir):
+    """The job, from its job.toml."""
+    d = pathlib.Path(name_or_dir) if isinstance(name_or_dir, pathlib.Path) else job_dir(name_or_dir)
+    if not (d / MANIFEST).is_file():
+        raise JobError(f"jobs/{d.name}: no {MANIFEST} (bin/job-new makes one)")
+    return from_manifest(d, (d / MANIFEST).read_text())
+
+
+def from_manifest(d, text):
+    try:
+        m = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        raise JobError(f"jobs/{d.name}/{MANIFEST}: {e}") from None
+    where = f"jobs/{d.name}/{MANIFEST}"
+    extra = set(m) - TOP_KEYS
+    if extra:
+        raise JobError(f"{where}: unknown key {', '.join(sorted(extra))}")
+    label = m.get("label") or d.name
+    icon = m.get("icon") or "🤖"
+    if not isinstance(label, str) or not isinstance(icon, str):
+        raise JobError(f"{where}: label and icon are text")
+    schedule = m.get("schedule", [])
+    if not isinstance(schedule, list) or not all(isinstance(s, str) and s.strip() for s in schedule):
+        raise JobError(f'{where}: schedule is a list of times, e.g. ["07:30"] ([] = off)')
+    post = m.get("post", "channel")
+    if isinstance(post, str) and post in POSTS:
+        post = {"kind": post}
+    elif isinstance(post, dict) and set(post) == {"thread", "under"} and all(isinstance(v, str) and v for v in post.values()):
+        # {daily}: the daily notes' folder (FOLDERS), so a template's job.toml works with any vault.
+        post = {"kind": "thread", "channel": post["thread"], "under": post["under"].replace("{daily}", FOLDERS["daily"])}
+    else:
+        raise JobError(f'{where}: post is "channel", "none" or {{ thread = "<channel>", under = "<note>" }}')
+    max_minutes = m.get("max_minutes", MAX_MINUTES)
+    if isinstance(max_minutes, bool) or not isinstance(max_minutes, int) or not 1 <= max_minutes <= 55:
+        raise JobError(f"{where}: max_minutes is a whole number of minutes, 1 to 55")
+    template = m.get("template")
+    if template is not None and (not isinstance(template, str) or not NAME.fullmatch(template)
+                                 or not (TEMPLATES / template).is_dir()):
+        raise JobError(f"{where}: no template `{template}` (templates/ has {', '.join(templates()) or 'none'})")
+    r = m.get("rules", {})
+    if not isinstance(r, dict) or set(r) - set(RULE_KEYS):
+        raise JobError(f"{where}: [rules] holds only {', '.join(RULE_KEYS)}")
+    for k, t in RULE_KEYS.items():
+        if k in r and not isinstance(r[k], t) or (t is list and not all(isinstance(x, str) for x in r.get(k, []))):
+            raise JobError(f"{where}: rules.{k} is {'true or false' if t is bool else 'a list of text'}")
+    rules = Rules(**r)
+    for p in rules.read + rules.write:
+        place_path(d, p)  # raises on a bad place
+    for p in rules.write:
+        base, _, sub = p.partition(":")
+        if base == "job" and sub.strip("/").split("/")[0] in SETUP:
+            raise JobError(f"{where}: `{p}` is the job's own setup: a run can't write it (a reply in its "
+                           "thread changes it, when you ask)")
+    return Job(d.name, d, label, icon, [s.strip() for s in schedule], post, template, rules, max_minutes)
+
+
+def templates():
+    """The shipped job types: templates/<name>/ with a prompt.md."""
+    return sorted(d.name for d in TEMPLATES.iterdir() if (d / "prompt.md").exists()) if TEMPLATES.is_dir() else []
+
+
+GALLERY = TEMPLATES / "gallery.toml"
+IDEA_KEYS = {"id": str, "title": str, "template": str, "icon": str, "label": str, "line": str, "schedule": list,
+             "ask": str, "example": str, "instructions": str}
+
+
+def gallery():
+    """The gallery's ideas (templates/gallery.toml): good first jobs, each a template with its
+    instructions and times chosen. Raises JobError on an idea that isn't right, so a mistake shows in
+    the tests, not on someone's Welcome page."""
+    import scheduler  # here: scheduler reads jobs
+    if not GALLERY.is_file():
+        return []
+    with GALLERY.open("rb") as f:
+        ideas = tomllib.load(f).get("idea", [])
+    seen, out = set(), []
+    for i in ideas:
+        where = f"templates/gallery.toml: idea `{i.get('id', '?')}`"
+        if set(i) - set(IDEA_KEYS) or not all(isinstance(i.get(k, t()), t) for k, t in IDEA_KEYS.items()):
+            raise JobError(f"{where}: its keys are {', '.join(IDEA_KEYS)}")
+        missing = [k for k in ("id", "title", "template", "icon", "label", "line", "schedule", "instructions") if not i.get(k)]
+        if missing:
+            raise JobError(f"{where}: no {', '.join(missing)}")
+        if not NAME.fullmatch(i["id"]) or i["id"] in seen:
+            raise JobError(f"{where}: an id is lowercase with dashes, and once")
+        if i["template"] not in templates():
+            raise JobError(f"{where}: no template `{i['template']}`")
+        if ("{answer}" in i["label"] + i["instructions"]) != bool(i.get("ask")):
+            raise JobError(f"{where}: `ask` and an {{answer}} in its label or instructions go together")
+        try:
+            scheduler.check(i["schedule"])
+        except scheduler.BadSchedule as e:
+            raise JobError(f"{where}: {e}") from None
+        seen.add(i["id"])
+        out.append({"ask": "", "example": "", **i, "instructions": i["instructions"].strip() + "\n"})
+    return out
+
+
+def from_idea(idea, answer):
+    """An idea made someone's: its label and instructions with their answer in."""
+    answer = " ".join(answer.split())[:200]
+    if idea.get("ask") and not answer:
+        raise JobError(f"{idea['ask']}?")
+    return {"label": idea["label"].replace("{answer}", answer)[:60],
+            "instructions": idea["instructions"].replace("{answer}", answer)}
+
+
+def instructions(job):
+    """The job's own standing instructions (instructions.md, its HTML comments aside), or ''."""
+    f = job.dir / "instructions.md"
+    text = f.read_text() if f.is_file() else ""
+    return re.sub(r"(?s)<!--.*?-->", "", text).strip()
+
+
+INSTRUCTIONS_NOTE = ("Follow these in every run; where they differ from the rest of this prompt, they win "
+                     "(but not over the files you must write, their format, or what you may do).")
+
+
+def instructions_block(job):
+    """What {{INSTRUCTIONS}} becomes in the prompt (bin/claude-job): the job's instructions, or nothing."""
+    own = instructions(job)
+    if not own:
+        return ""
+    return f"### My standing instructions for this job (`instructions.md`)\n\n{INSTRUCTIONS_NOTE}\n\n{own}\n"
+
+
+def folder_rules(folder):
+    """A folder's Claude Code allow and deny lists, merged from .claude/settings.json and settings.local.json."""
+    allow, deny = [], []
+    for name in ("settings.json", "settings.local.json"):
+        f = pathlib.Path(folder) / ".claude" / name
+        if f.exists():
+            perms = json.loads(f.read_text()).get("permissions", {})
+            allow += perms.get("allow", [])
+            deny += perms.get("deny", [])
+    return allow, deny
+
+
+# ---- places and rules ------------------------------------------------------------------------
+
+def with_folders(sub):
+    """{daily} (and the other [folders] names) in a place: that folder of this vault, so a template's
+    job.toml (`notes:{daily}`) works whatever the vault calls it."""
+    for k, v in FOLDERS.items():
+        sub = sub.replace("{" + k + "}", v)
+    return sub
+
+
+def place_path(d, place):
+    """'job' → the job's folder, 'job:data' → its data/, 'notes' → the vault, 'notes:Study' → Study/,
+    'notes:{daily}' → the daily notes' folder (nocha.toml [folders])."""
+    base, _, sub = place.partition(":")
+    root = {"job": pathlib.Path(d), "notes": NOTES}.get(base)
+    sub = with_folders(sub).strip("/")
+    if root is None or any(s in ("", ".", "..") for s in sub.split("/") if sub):
+        raise JobError(f"jobs/{pathlib.Path(d).name}: `{place}` isn't a place (job, job:<folder>, notes, notes:<folder>)")
+    return (root / sub) if sub else root
+
+
+def command_rule(cmd):
+    """'video-search' → Bash(<root>/bin/video-search:*); 'cargo test' → Bash(cargo test:*)."""
+    first, *args = cmd.split()
+    prog = str(BIN / first) if (BIN / first).is_file() else first
+    return f"Bash({' '.join([prog, *args])}:*)"
+
+
+def permissions(job):
+    """The job's rules as Claude Code allow and deny lists (absolute paths: //…)."""
+    r = job.rules
+    allow = []
+    if r.web:
+        allow += ["WebSearch", "WebFetch"]
+    if r.agents:
+        allow += ["Agent"]
+    if r.read:
+        allow += ["Glob", "Grep"]
+    allow += [f"Read(/{place_path(job.dir, p)}/**)" for p in r.read]
+    # Edit rules cover every tool that writes files.
+    allow += [f"Edit(/{place_path(job.dir, p)}/**)" for p in r.write]
+    allow += ["Bash"] if r.shell else [command_rule(c) for c in r.commands]
+    return allow, []
+
+
+def place_words(place):
+    """A place in plain words: 'job' → its own folder, 'notes:Study' → your notes in Study/."""
+    base, _, sub = place.partition(":")
+    sub = with_folders(sub).strip("/")
+    if base == "job":
+        return {"": "its own folder", "data": "its results"}.get(sub, f"its folder {sub}/")
+    return f"your notes in {sub}/" if sub else "all your notes"
+
+
+def access(job):
+    """What a job may do, in plain words, for the screen that shows it before it's saved (New job):
+    [{"text", "wide"}]; wide is access that reaches past the job (docs/what-a-job-can-do.md)."""
+    r = job.rules
+    out = []
+    say = lambda text, wide=False: out.append({"text": text, "wide": wide})  # noqa: E731
+    if r.read:
+        say("Can read: " + ", ".join(place_words(p) for p in r.read), wide=any(p == "notes" for p in r.read))
+    if r.write:
+        say("Can write: " + ", ".join(place_words(p) for p in r.write), wide=any(p == "notes" for p in r.write))
+    else:
+        say("Writes nothing (its reply is what's posted)")
+    say("Can search and read the web" if r.web else "No web")
+    if r.shell:
+        say("Can run any command (a command can read any file this account can, and reach the network)", wide=True)
+    elif r.commands:
+        say("Can run: " + ", ".join(r.commands))
+    else:
+        say("Runs no commands")
+    if r.agents:
+        say("Can start helper agents (with the same rules)")
+    return out
+
+
+def real_place(d, place):
+    """place_path, refusing one that a link takes somewhere else (`notes:Daily` made a link to the data
+    folder by an earlier run): Landlock grants where a path really is, so it would get that instead."""
+    path = place_path(d, place)
+    root = place_path(d, place.partition(":")[0])
+    if path.exists() and path.resolve() != root.resolve() / path.relative_to(root):
+        raise JobError(f"jobs/{pathlib.Path(d).name}: `{place}` is a link ({path} → {path.resolve()}): "
+                       "a place must be a folder of its own, not a link")
+    return path
+
+
+def writable(job):
+    """The folders a run may write to (the OS enforces it: claude_run.run, confine)."""
+    return [real_place(job.dir, p) for p in job.rules.write]
+
+
+def readable(job):
+    """The places a run may read besides its write places (the OS enforces it: claude_run.run, read)."""
+    return [real_place(job.dir, p) for p in job.rules.read]
+
+
+def programs(job):
+    """The programs its `commands` name that aren't the code's own bin/ tools (claude_run.read_places
+    lets a run read and run them where they're installed)."""
+    return [c.split()[0] for c in job.rules.commands if c.split() and not (BIN / c.split()[0]).is_file()]
+
+
+def _q(s):
+    return json.dumps(s, ensure_ascii=False)
+
+
+def notes_places(job):
+    """The job's write places in the notes vault (notes, notes:Study): where its run can change notes."""
+    return [p for p in writable(job) if p.resolve() == NOTES or p.resolve().is_relative_to(NOTES)]
+
+
+def work_places(job):
+    """The job's own write places inside its folder other than data/ (its results) and the folder as a
+    whole: its work space, e.g. study-rust's scratch/ to build examples in. A conversation in its
+    thread may use them too (bin/bot-reply); its setup files stay out of reach."""
+    d = job.dir.resolve()
+    return [p for p in writable(job) if p.resolve() != d and p.resolve() != d / "data" and p.resolve().is_relative_to(d)]
+
+
+def without_schedule(text):
+    """job.toml's settings without its schedule (bin/bot-reply: a reply may change only that)."""
+    m = tomllib.loads(text)
+    m.pop("schedule", None)
+    return m
+
+
+def describe(job):
+    """The job as JSON-able data (bin/job-config --json, for the shell scripts and Nocha)."""
+    allow, deny = permissions(job)
+    return {
+        "name": job.name, "label": job.label, "icon": job.icon, "channelName": job.channel_name,
+        "schedule": job.schedule, "post": job.post, "template": job.template, "maxMinutes": job.max_minutes,
+        "rules": dataclasses.asdict(job.rules),
+        "editable": [p.name for p in job.editable()],
+        # Where its prompt and scripts come from: its own folder or its template (shown in Nocha).
+        "files": {n: ({"path": str(f), "template": job.template if f.parent != job.dir else None} if (f := job.file(n)) else None)
+                  for n in SHARED},
+        "instructions": instructions(job),
+        "permissions": {"allow": allow, "deny": deny},
+        "writable": [str(p) for p in writable(job)],
+    }

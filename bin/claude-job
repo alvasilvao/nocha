@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Start a job: runs bin/job-session for it in the background (no terminal); the result is
+# posted to the job's Nocha channel. This is what bin/nocha-scheduler runs.
+#
+#   claude-job <job-name>              run it; the result goes to Nocha
+#
+# A job is a folder in jobs/<job-name>/ with (lib/jobs.py reads it):
+#   job.toml                label, icon, schedule, how it posts, and its rules: what a run may do
+#                           (an old job instead: label, schedule, strict, no-post, reply-under, .claude/)
+#   prompt.md               the prompt; placeholders below are filled in (or a template's: job.toml's
+#                           `template`, templates/<name>/; prepare and after too)
+#   instructions.md         optional: my standing instructions, added at {{INSTRUCTIONS}} (or at the end)
+#   data/                   job state and results (gitignored)
+#   prepare                 optional, executable: runs first; its output fills {{CONTEXT}}. Exit 10 means
+#                           "nothing to do today": the run is skipped (no Claude, no failure)
+#   after                   optional, executable: runs with the result file once Claude has saved it
+#
+# Placeholders in prompt.md:
+#   {{DATE}} 2026-12-14   {{WEEKDAY}} Monday   {{TIME}} 07:00
+#   {{WEEK_START}} / {{WEEK_END}}  Monday / Sunday of the current week
+#   {{TOMORROW}} 2026-12-15   {{TOMORROW_WEEKDAY}} Tuesday
+#   {{YESTERDAY}} 2026-12-13  {{YESTERDAY_WEEKDAY}} Sunday
+#   {{CONTEXT}}  on a line of its own: what the job's prepare script printed
+#   {{FORMAT}}  on a line of its own: lib/job-format.md, the result format shared by every job
+#   {{INSTRUCTIONS}}  on a line of its own: the job's instructions.md (else they go at the end)
+#   {{BIN}}  this repo's bin/ (a tool's path, without this machine's paths in the prompt)
+# prepare and after run in the job's folder with JOB_DIR, JOB_NAME, NOCHA_HOME and NOTES_DIR set.
+set -euo pipefail
+export LC_TIME=C  # English day names regardless of system locale
+
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+JOB="${1:?usage: claude-job <job-name>}"
+# In the background, the whole run goes through bin/run-record: its output still goes to the scheduler's log,
+# and the run is recorded in the data folder (state/runs/), where bin/nocha-runs reads it.
+if [[ -z "${RUN_RECORDED:-}" && -x "$ROOT/bin/run-record" ]]; then
+  export RUN_RECORDED=1
+  exec "$ROOT/bin/run-record" "$JOB" -- "$ROOT/bin/claude-job" "$JOB"
+fi
+# The data folder (jobs/, state/, logs/, nocha.toml) and the notes, as bin/nocha-config says (NOCHA_HOME,
+# else ~/nocha; nocha.toml's `notes`), passed on to everything this runs.
+export NOCHA_HOME="$("$ROOT/bin/nocha-config" home)"
+export NOTES_DIR="${NOTES_DIR:-$("$ROOT/bin/nocha-config" notes)}"
+JOB_DIR="$NOCHA_HOME/jobs/$JOB"
+LOG="$NOCHA_HOME/logs/claude-job.log"
+
+# Its prompt and scripts: its own, else its template's (lib/jobs.py; bin/job-config --file).
+PROMPT=$("$ROOT/bin/job-config" "$JOB" --file prompt.md) || { echo "no prompt for $JOB (its own or its template's)" >&2; exit 1; }
+PREPARE=$("$ROOT/bin/job-config" "$JOB" --file prepare) || PREPARE=""
+mkdir -p "$JOB_DIR/data" "$NOCHA_HOME/logs"
+# What a job's scripts (prepare, after) get: they run in the job's folder, and may be a template's,
+# shared by several jobs, so they learn which job from here, not from where they are.
+export JOB_DIR JOB_NAME="$JOB"
+
+dow=$(date +%u)
+context_file=$(mktemp "${TMPDIR:-/tmp}/claude-job-$JOB.XXXXXX.ctx")
+instructions_file=$(mktemp "${TMPDIR:-/tmp}/claude-job-$JOB.XXXXXX.ins")
+trap 'rm -f "$context_file" "$instructions_file"' EXIT
+if [[ -n "$PREPARE" && -x "$PREPARE" ]]; then
+  set +e
+  (cd "$JOB_DIR" && "$PREPARE") > "$context_file"
+  rc=$?
+  set -e
+  if (( rc == 10 )); then
+    echo "$(date -Is) skip $JOB: prepare says nothing to do" >> "$LOG"
+    echo "Nothing to do today ($JOB/prepare)."
+    exit 0
+  fi
+  (( rc == 0 )) || { echo "$(date -Is) FAILED $JOB: prepare exited $rc" >> "$LOG"; echo "prepare failed ($rc)" >&2; exit 1; }
+fi
+# The job's own standing instructions (instructions.md): at {{INSTRUCTIONS}}, or at the end.
+"$ROOT/bin/job-config" "$JOB" --instructions > "$instructions_file"
+prompt_file=$(mktemp "${TMPDIR:-/tmp}/claude-job-$JOB.XXXXXX.md")
+sed -e "s/{{DATE}}/$(date +%F)/g" \
+    -e "s/{{WEEKDAY}}/$(date +%A)/g" \
+    -e "s/{{TIME}}/$(date +%H:%M)/g" \
+    -e "s/{{WEEK_START}}/$(date -d "today - $((dow - 1)) days" +%F)/g" \
+    -e "s/{{WEEK_END}}/$(date -d "today + $((7 - dow)) days" +%F)/g" \
+    -e "s/{{TOMORROW}}/$(date -d tomorrow +%F)/g" \
+    -e "s/{{TOMORROW_WEEKDAY}}/$(date -d tomorrow +%A)/g" \
+    -e "s/{{YESTERDAY}}/$(date -d yesterday +%F)/g" \
+    -e "s/{{YESTERDAY_WEEKDAY}}/$(date -d yesterday +%A)/g" \
+    -e "s|{{BIN}}|$ROOT/bin|g" \
+    -e "/^{{CONTEXT}}\$/{r $context_file" -e "d}" \
+    -e "/^{{INSTRUCTIONS}}\$/{r $instructions_file" -e "d}" \
+    -e "/^{{FORMAT}}\$/{r $ROOT/lib/job-format.md" -e "d}" \
+    "$PROMPT" > "$prompt_file"
+if [[ -s "$instructions_file" ]] && ! grep -q '^{{INSTRUCTIONS}}$' "$PROMPT"; then
+  printf '\n' >> "$prompt_file"
+  cat "$instructions_file" >> "$prompt_file"
+fi
+rm -f "$context_file" "$instructions_file"  # the trap doesn't run past exec below
+
+short=$("$ROOT/bin/job-config" "$JOB" --window 2>/dev/null) || short="$JOB"
+label="$short $(date '+%a %-d %H:%M')"
+
+echo "$(date -Is) start $JOB: $label" >> "$LOG"
+exec "$ROOT/bin/job-session" "$JOB" "$label" "$prompt_file"

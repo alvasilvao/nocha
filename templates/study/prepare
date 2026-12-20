@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Gate and context for a study topic (the study template's, shared by every topic; see templates/study/README.md).
+
+1. The gate: if the topic's last lesson is still unread in Nocha (its channel's read cursor is
+   behind the newest post), exit 10: bin/claude-job skips the night. No new lesson until I've read
+   the last one.
+   Unless I wrote a question under `## My questions` in the topic note: then it runs anyway.
+2. The context ({{CONTEXT}} in the prompt): the topic note (Study/<Topic>.md: my goal, and the map of
+   what's been covered and what's next), the last lessons, and my replies in their threads.
+
+    bin/job-prepare study-<topic>           as the job runs it
+    bin/job-prepare study-<topic> --force   print the context even if the last lesson is unread (to try the prompt)
+"""
+import os
+import pathlib
+import re
+import sqlite3
+import sys
+
+# Not resolved: this file is reached through jobs/study-<topic>/prepare, and that folder is the job.
+# The job this runs for: JOB_DIR (bin/claude-job sets it: this script is a template's, shared by every
+# job made from it), else the folder it's run from (bin/job-prepare <job>).
+JOB_DIR = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve()
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "lib"))
+import jobs  # noqa: E402
+
+# The data folder and the notes, as every script finds them (lib/jobs.py; bin/claude-job sets both).
+ROOT = jobs.ROOT
+NOTES = jobs.NOTES
+DB = pathlib.Path(os.environ.get("NOCHA_DB", ROOT / "state" / "nocha.db"))
+FULL_LESSONS = 3  # the newest lessons given in full; older ones by title only
+THREAD_LESSONS = 10  # my replies on this many recent lessons
+
+
+def topic_name():
+    """'Stoicism': the job's label in job.toml (lib/jobs.py)."""
+    return jobs.load(JOB_DIR).label
+
+
+def channel_state(job):
+    """(notes folder of the channel or None, newest post id or None, read cursor)."""
+    if not DB.exists():
+        return None, None, 0
+    db = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=10)
+    try:
+        row = db.execute("SELECT folder FROM channels WHERE id = ?", (job,)).fetchone()
+        folder = row[0] if row else None
+        newest = db.execute(
+            "SELECT MAX(id) FROM messages WHERE channel_id = ? AND thread_id IS NULL AND hidden_at IS NULL",
+            (job,),
+        ).fetchone()[0]
+        read = db.execute("SELECT last_read_id FROM reads WHERE channel_id = ?", (job,)).fetchone()
+        return folder, newest, read[0] if read else 0
+    finally:
+        db.close()
+
+
+def open_questions(note):
+    """My questions waiting for an answer: the non-empty lines under `## My questions` in the topic note."""
+    if not note.exists():
+        return []
+    m = re.search(r"(?ms)^## My questions[ \t]*\n(.*?)(?=^## |\Z)", note.read_text())
+    return [l for l in (m.group(1).splitlines() if m else []) if re.search(r"\w", l)]
+
+
+def title_of(text):
+    m = re.search(r"(?m)^# (.+)$", text)
+    return m.group(1).strip() if m else "(untitled)"
+
+
+def main():
+    force = "--force" in sys.argv[1:]
+    job = JOB_DIR.name
+    topic = topic_name()
+    folder, newest, read = channel_state(job)
+    note = NOTES / "Study" / f"{topic}.md"
+    questions = open_questions(note)
+    # A question I wrote is as clear a "yes, more" as reading the last lesson.
+    if newest is not None and newest > read and not questions and not force:
+        print(f"{job}: last lesson (#{newest}) not read yet (read up to #{read}); skipping", file=sys.stderr)
+        sys.exit(10)
+
+    lessons_dir = NOTES / (folder or f"Study/{topic}")
+    lessons = sorted(lessons_dir.glob("*.md")) if lessons_dir.is_dir() else []
+    threads = lessons_dir / "Threads"
+
+    print(f"Topic: **{topic}**")
+    print(f"Topic note: `{note}` (in the vault: [[Study/{topic}]])")
+    print(f"Lessons are kept as notes in `{lessons_dir.relative_to(NOTES)}/` "
+          f"(link one as [[{lessons_dir.relative_to(NOTES)}/<date>]]).\n")
+
+    if questions:
+        print(f"**I wrote {len(questions)} question line(s) under `## My questions`: answer them first.**\n")
+    print("### The topic note, as it is now\n")
+    if note.exists():
+        print("````markdown")
+        print(note.read_text().strip("\n"))
+        print("````\n")
+    else:
+        print(f"(missing: create `{note}` as the prompt describes)\n")
+
+    if not lessons:
+        print("### Lessons so far\n\nNone: this is the first lesson.\n")
+        return
+    print(f"### Lessons so far ({len(lessons)})\n")
+    for p in lessons[:-FULL_LESSONS]:
+        print(f"- {p.stem}: {title_of(p.read_text())}")
+    for p in lessons[-FULL_LESSONS:]:
+        print(f"\n#### Lesson of {p.stem}\n\n````markdown\n{p.read_text().strip()}\n````")
+
+    replies = [threads / p.name for p in lessons[-THREAD_LESSONS:] if (threads / p.name).exists()]
+    print("\n### My replies on recent lessons\n")
+    if not replies:
+        print("None.")
+    for t in replies:
+        print(f"\n#### Thread on the lesson of {t.stem}\n\n````markdown\n{t.read_text().strip()}\n````")
+
+
+if __name__ == "__main__":
+    main()

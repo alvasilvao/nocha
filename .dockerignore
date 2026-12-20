@@ -1,0 +1,13 @@
+.git
+**/node_modules
+**/__pycache__
+web/.output
+web/.nitro
+web/.tanstack
+web/releases
+web/current
+web/.deploy*
+**/.env
+*.log
+.env.lock
+.env.lock.d

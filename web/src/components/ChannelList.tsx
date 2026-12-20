@@ -1,0 +1,457 @@
+import { Link, useLocation, useMatch, useRouter } from '@tanstack/react-router'
+import {
+  ArrowUpDown,
+  ArrowUpToLine,
+  Bell,
+  BellOff,
+  CheckCheck,
+  ChevronRight,
+  CircleDot,
+  FileText,
+  Folder,
+  Hash,
+  MessagesSquare,
+  NotebookPen,
+  SquarePen,
+  Star,
+  StarOff,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
+import { BandIcons } from '#/components/NavRail'
+import { NochaMenu, SECTION_ICONS } from '#/components/NochaMenu'
+import type { Section } from '#/components/NavRail'
+import { FolderContents, NotesSection, useNotes } from '#/components/NotesSection'
+import { TagsSection } from '#/components/TagsSection'
+import type { Node, Notes, Tree } from '#/components/NotesSection'
+import { ReorderList } from '#/components/ReorderList'
+import type { ReorderItem } from '#/components/ReorderList'
+import { Button } from '#/components/ui/button'
+import { sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
+import { Badge } from '#/components/ui/badge'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
+import { MessageSheet, PointMenu } from '#/components/MessageMenu'
+import type { MenuAction, MenuModel } from '#/components/MessageMenu'
+import { useLongPress } from '#/hooks/use-long-press'
+import type { ChannelSummary, Star as StarRef } from '#/functions/nocha'
+import { orderChannels, orderStars, setChannelFlag, setStarred } from '#/functions/nocha'
+import { failed, savedOffline } from '#/lib/notice'
+import { enqueue, unreadNow, useOutbox } from '#/lib/outbox'
+import type { NoteRef } from '#/lib/note-links'
+import { SETTINGS_SECTIONS, isSettingsSection } from '#/lib/settings'
+import { cn } from '#/lib/utils'
+import { useParts } from '#/styles'
+
+// A side-panel row: one line, an icon or # before the name. TanStack marks the current page's link
+// with data-status="active" (the palette's accent, white text).
+const useRow = () => cn(sidebarRow, useParts().panelLink)
+
+
+
+/** The Settings page's sections; each opens on its own. Lit: the one shown (Profile when none is named). */
+function SettingsNav() {
+  const current = useLocation({ select: (l) => (isSettingsSection(l.search.section) ? l.search.section : SETTINGS_SECTIONS[0].id) })
+  const ui = useParts()
+  const row = useRow()
+  return (
+    <div className="hidden md:block">
+      <div className={cn(sectionTrigger, 'pointer-events-none')}>Settings</div>
+      {SETTINGS_SECTIONS.map((x) => {
+        const Icon = SECTION_ICONS[x.id]
+        return (
+          <Link
+            key={x.id}
+            to="/settings"
+            search={{ section: x.id }}
+            // Lit by hand (TanStack's own mark would miss Profile when none is named).
+            activeProps={{ 'data-status': undefined }}
+            className={cn(row, x.id === current && ui.panelLinkOn)}
+          >
+            <Icon className={sidebarIcon} />
+            <span className="flex-1 truncate">{x.name}</span>
+          </Link>
+        )
+      })}
+    </div>
+  )
+}
+
+function Count({ n }: { n: number }) {
+  return (
+    <Badge className={useParts().rowCount}>
+      {n}
+    </Badge>
+  )
+}
+
+/**
+ * A section's heading ("Starred", "Channels"): its name folds the rows away; beside it, Edit order
+ * (drag handles on each row) and, while editing, Done.
+ */
+function SectionHead({ name, editing, onEdit, canEdit }: { name: string; editing: boolean; onEdit: (on: boolean) => void; canEdit: boolean }) {
+  return (
+    <div className="flex items-center pr-2">
+      <CollapsibleTrigger className={cn(sectionTrigger, 'flex-1')}>
+        <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
+        {name}
+      </CollapsibleTrigger>
+      {editing ? (
+        <Button size="sm" variant="ghost" className="mt-4 mb-0.5 font-semibold" onClick={() => onEdit(false)}>
+          Done
+        </Button>
+      ) : (
+        canEdit && (
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="mt-4 mb-0.5"
+            title={`Edit order of ${name}`}
+            aria-label={`Edit order of ${name}`}
+            onClick={() => onEdit(true)}
+          >
+            <ArrowUpDown />
+          </Button>
+        )
+      )}
+    </div>
+  )
+}
+
+/** A starred item that's still there: its channel, folder or note. */
+type Starred =
+  | { key: string; kind: 'channel'; channel: ChannelSummary }
+  | { key: string; kind: 'folder'; folder: Node }
+  | { key: string; kind: 'note'; note: NoteRef }
+
+const starKey = (s: StarRef) => `${s.kind}:${s.ref}`
+const fromKey = (key: string): StarRef => {
+  const i = key.indexOf(':')
+  return { kind: key.slice(0, i) as StarRef['kind'], ref: key.slice(i + 1) }
+}
+
+/** Saves an order, then reloads the panel (or says it failed). */
+const saveOrder = async (save: () => Promise<unknown>, router: ReturnType<typeof useRouter>) => {
+  try {
+    await save()
+  } catch (e) {
+    failed(e, "Couldn't save the order")
+  }
+  router.invalidate()
+}
+
+export function ChannelList({
+  section,
+  channels,
+  stars,
+  threads,
+  drafts,
+  notesTree,
+  newNotes = 0,
+}: {
+  /** What the panel shows: Home (Starred, channels, then notes), or Settings' sections on a computer. */
+  section: Section
+  channels: ChannelSummary[]
+  stars: StarRef[]
+  threads: { unread: number; any: boolean }
+  drafts: number
+  notesTree: Tree
+  /** Runs that changed notes I haven't seen since: New in notes has a card for each. */
+  newNotes?: number
+}) {
+  const router = useRouter()
+  const ui = useParts()
+  const row = useRow()
+  const notes = useNotes(notesTree, stars)
+  const withUpdates = channels.filter((c) => c.unread > 0 && !c.muted).length
+  // Starred, leaving out what's gone since (a note deleted outside Nocha, say).
+  const starred = useMemo(() => {
+    const byId = new Map(channels.map((c) => [c.id, c]))
+    const noteById = new Map(notesTree.notes.map((n) => [n.id, n]))
+    return stars.flatMap((s): Starred[] => {
+      const key = starKey(s)
+      if (s.kind === 'channel') {
+        const channel = byId.get(s.ref)
+        return channel ? [{ key, kind: 'channel', channel }] : []
+      }
+      if (s.kind === 'folder') {
+        const folder = notes.folderNodes.get(s.ref)
+        return folder ? [{ key, kind: 'folder', folder }] : []
+      }
+      const note = noteById.get(s.ref)
+      return note ? [{ key, kind: 'note', note }] : []
+    })
+  }, [stars, channels, notesTree.notes, notes.folderNodes])
+  // A starred channel is in Starred instead.
+  const listed = channels.filter((c) => !c.starred)
+  const [editing, setEditing] = useState<'starred' | 'channels' | null>(null)
+  // A note opened that's a channel's post (Jobs/Cycling/…): its channel is marked too, where it lives.
+  const noteChannel = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.loaderData?.post?.channel })
+  return (
+    // On a phone the tab bar (NavRail) is fixed along the bottom: the list leaves room for it.
+    <nav className="flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+1rem)] md:pb-[env(safe-area-inset-bottom)]">
+      <header className={cn('sidebar-band', ui.bandHeader)}>
+        <h1 className={ui.bandTitle}>
+          {/* Its menu: Schedule, Settings (components/NochaMenu.tsx). */}
+          <NochaMenu />
+        </h1>
+        <div className="flex items-center gap-1">
+        <BandIcons />
+        </div>
+      </header>
+
+      {/* Search is a place of its own (NavRail, /search). */}
+      <>
+          {/* Settings: its sections, on a computer. A phone shows this panel only at Home (and under a
+              swipe back from Settings, which lands there), so it keeps the channels. */}
+          {section === 'settings' && <SettingsNav />}
+          <div className={cn('contents', section === 'settings' && 'md:hidden')}>
+          {withUpdates > 0 && (
+            <Link
+              to="/catch-up"
+              className={cn(row, 'mt-1 font-bold text-foreground')}
+              title={`${withUpdates} ${withUpdates === 1 ? 'channel' : 'channels'} with new posts`}
+            >
+              <Zap className={sidebarIcon} />
+              <span className="flex-1 truncate">Catch up</span>
+              <Count n={withUpdates} />
+            </Link>
+          )}
+          {/* Notes others changed (jobs, Claude, Obsidian), a card a run; not what a post already says. */}
+          {newNotes > 0 && (
+            <Link
+              to="/notes-news"
+              className={cn(row, 'font-bold text-foreground', withUpdates === 0 && 'mt-1')}
+              title={`${newNotes} ${newNotes === 1 ? 'run' : 'runs'} changed notes`}
+            >
+              <NotebookPen className={sidebarIcon} />
+              <span className="flex-1 truncate">New in notes</span>
+              <Count n={newNotes} />
+            </Link>
+          )}
+          {/* Your conversations with the bots: new answers count here, not in channels. */}
+          {threads.any && (
+            <Link
+              to="/threads"
+              className={cn(row, threads.unread > 0 && 'font-bold text-foreground', withUpdates === 0 && newNotes === 0 && 'mt-1')}
+              title={threads.unread ? `New answers in ${threads.unread} ${threads.unread === 1 ? 'thread' : 'threads'}` : 'Threads'}
+            >
+              <MessagesSquare className={sidebarIcon} />
+              <span className="flex-1 truncate">Threads</span>
+              {threads.unread > 0 && <Count n={threads.unread} />}
+            </Link>
+          )}
+          {/* Replies typed and not sent, on any device. Not unread: a plain count. */}
+          {drafts > 0 && (
+            <Link
+              to="/drafts"
+              className={cn(row, withUpdates === 0 && newNotes === 0 && !threads.any && 'mt-1')}
+              title={`${drafts} ${drafts === 1 ? 'reply' : 'replies'} not sent`}
+            >
+              <SquarePen className={sidebarIcon} />
+              <span className="flex-1 truncate">Drafts</span>
+              <span className="shrink-0 px-1.5 text-xs tabular-nums">{drafts}</span>
+            </Link>
+          )}
+          {/* Starred: channels, folders and notes, in the order you drag them (stars.server.ts). */}
+          {starred.length > 0 && (
+            <Collapsible defaultOpen>
+              <SectionHead
+                name="Starred"
+                editing={editing === 'starred'}
+                onEdit={(on) => setEditing(on ? 'starred' : null)}
+                canEdit={starred.length > 1}
+              />
+              <CollapsibleContent>
+                {editing === 'starred' ? (
+                  <ReorderList
+                    items={starred.map(starItem)}
+                    onMove={(keys) => saveOrder(() => orderStars({ data: keys.map(fromKey) }), router)}
+                  />
+                ) : (
+                  starred.map((s) => <StarredRow key={s.key} s={s} notes={notes} noteChannel={noteChannel} />)
+                )}
+              </CollapsibleContent>
+            </Collapsible>
+          )}
+
+          {/* Channels: oldest first, until you drag them or move one to the top. */}
+          <Collapsible defaultOpen>
+            <SectionHead
+              name="Channels"
+              editing={editing === 'channels'}
+              onEdit={(on) => setEditing(on ? 'channels' : null)}
+              canEdit={listed.length > 1}
+            />
+            <CollapsibleContent>
+              {editing === 'channels' ? (
+                <ReorderList
+                  items={listed.map((c) => ({ id: c.id, label: c.name, icon: <Hash strokeWidth={2.25} /> }))}
+                  onMove={(ids) => saveOrder(() => orderChannels({ data: ids }), router)}
+                />
+              ) : (
+                listed.map((c, i) => <ChannelRow key={c.id} c={c} holdsNote={c.name === noteChannel} first={i === 0} />)
+              )}
+            </CollapsibleContent>
+          </Collapsible>
+
+          {/* The notes tree, under the channels (a folder tagged as a channel shows in both). */}
+          <NotesSection notes={notes} />
+          <TagsSection tags={notesTree.tags} />
+          </div>
+      </>
+
+    </nav>
+  )
+}
+
+const starItem = (s: Starred): ReorderItem =>
+  s.kind === 'channel'
+    ? { id: s.key, label: s.channel.name, icon: <Hash strokeWidth={2.25} /> }
+    : s.kind === 'folder'
+      ? { id: s.key, label: s.folder.name, icon: <Folder /> }
+      : { id: s.key, label: s.note.title, icon: <FileText /> }
+
+/** One row of Starred: a channel's row, a folder (opening in place, as in the tree), or a note. */
+function StarredRow({ s, notes, noteChannel }: { s: Starred; notes: Notes; noteChannel: string | undefined }) {
+  if (s.kind === 'channel') return <ChannelRow c={s.channel} holdsNote={s.channel.name === noteChannel} />
+  const tree = {
+    depth: 0,
+    open: notes.open,
+    toggle: notes.toggle,
+    full: notes.full,
+    showAll: notes.showAll,
+    activeId: notes.active?.id,
+    actions: notes.actions,
+    channels: notes.channels,
+    posts: notes.tree.posts,
+  }
+  if (s.kind === 'note') return <FolderContents node={{ name: '', path: '', folders: [], notes: [s.note] }} inChannel={false} flat {...tree} />
+  // Inside a channel's folder: its menu has no "Show as channel" (a channel can't hold another).
+  const path = s.folder.path
+  const inChannel = [...notes.channels.keys()].some((c) => path.startsWith(c + '/'))
+  return <FolderContents node={{ name: '', path: '', folders: [s.folder], notes: [] }} inChannel={inChannel} {...tree} />
+}
+
+/**
+ * One channel, compact. A long-press on a phone opens its actions in a sheet from the bottom (as a
+ * message's: quick, and out from under the thumb); a right-click opens them at the pointer: mark
+ * read or unread, star, move to the top, mute, notifications. A sideways swipe on a phone is the tab swipe
+ * (hooks/use-tab-swipe.ts).
+ */
+function ChannelRow({ c: given, holdsNote, first }: { c: ChannelSummary; holdsNote?: boolean; first?: boolean }) {
+  const router = useRouter()
+  const ui = useParts()
+  // Marked read or unread offline: shown as it'll be once sent (lib/outbox.ts).
+  const unreadCount = unreadNow(given.id, given.unread, useOutbox())
+  const c = unreadCount === given.unread ? given : { ...given, unread: unreadCount }
+  const unread = c.unread > 0
+  // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
+  const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
+  const ref = useLongPress<HTMLAnchorElement>((_link, _target, at) => setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet'))
+
+  const run = async (action: () => Promise<unknown>, done?: string) => {
+    try {
+      await action()
+    } catch (e) {
+      failed(e, "Couldn't update the channel")
+      return
+    }
+    router.invalidate()
+    if (done) toast(done)
+  }
+  // Through the outbox: offline, it's kept here and sent when Nocha is back.
+  const mark = (read: boolean) =>
+    void enqueue({ kind: 'channel-read', channelId: c.id, read }).then(
+      (r) => r === 'queued' && savedOffline(read ? `#${c.name} marked read on this device` : `#${c.name} marked unread on this device`),
+      (e) => failed(e, "Couldn't update the channel"),
+    )
+  const flag = (f: 'muted' | 'push', on: boolean, done: string) =>
+    run(() => setChannelFlag({ data: { channelId: c.id, flag: f, on } }), done)
+
+  const hasPosts = c.lastAt !== null
+  const actions: MenuAction[] = [
+    ...(unread
+      ? [{ label: 'Mark read', icon: <CheckCheck />, onSelect: () => mark(true) }]
+      : hasPosts
+        ? [{ label: 'Mark unread', icon: <CircleDot />, onSelect: () => mark(false) }]
+        : []),
+    c.starred
+      ? {
+          label: 'Unstar',
+          icon: <StarOff />,
+          onSelect: () => run(() => setStarred({ data: { kind: 'channel', ref: c.id, on: false } })),
+        }
+      : {
+          label: 'Star',
+          icon: <Star />,
+          hint: 'Shown on top, in Starred',
+          onSelect: () => run(() => setStarred({ data: { kind: 'channel', ref: c.id, on: true } })),
+        },
+    // In Channels (not Starred, which you drag): straight to the top of the list.
+    ...(c.starred || first
+      ? []
+      : [{ label: 'Move to top', icon: <ArrowUpToLine />, onSelect: () => run(() => orderChannels({ data: [c.id] })) }]),
+    {
+      label: c.muted ? 'Unmute' : 'Mute',
+      icon: c.muted ? <Volume2 /> : <VolumeX />,
+      hint: c.muted ? undefined : 'Left out of Catch up',
+      onSelect: () => flag('muted', !c.muted, c.muted ? `#${c.name} unmuted` : `#${c.name} muted: left out of Catch up`),
+    },
+    // Push notifications for this channel; a muted channel never sends them.
+    ...(c.muted
+      ? []
+      : [
+          {
+            label: c.push ? 'Turn off notifications' : 'Turn on notifications',
+            icon: c.push ? <BellOff /> : <Bell />,
+            onSelect: () => flag('push', !c.push, c.push ? `#${c.name}: no notifications` : `#${c.name}: notifications on`),
+          },
+        ]),
+  ]
+  const model: MenuModel = {
+    title: `# ${c.name}`,
+    subtitle: c.lastWhen ? `Last post: ${c.lastWhen}` : undefined,
+    actions,
+    remind: null,
+  }
+
+  return (
+    <div className="relative mx-2 overflow-hidden rounded-md">
+      <Link
+        ref={ref}
+        to="/c/$channel"
+        params={{ channel: c.name }}
+        // Unread: likely the next tap, so its messages load while the list is on screen.
+        preload={unread && !c.muted ? 'viewport' : undefined}
+        data-status={holdsNote ? 'active' : undefined}
+        data-menu={menu ? '' : undefined}
+        className={cn(sidebarRow, ui.channelRow)}
+      >
+        {/* # and the name, no preview. Unread channels stand out in bold white, read ones
+            are dimmed; the open one takes the accent (and white text, from the row). */}
+        <span
+          className={cn(
+            'flex min-w-0 flex-1 items-center gap-1.5',
+            unread && !c.muted ? ui.channelUnread : ui.channelRead,
+            c.muted && 'opacity-60',
+            'group-data-[status=active]/row:text-inherit group-data-[status=active]/row:opacity-100',
+          )}
+          title={c.lastWhen ? `Last post: ${c.lastWhen}` : undefined}
+        >
+          <Hash className={cn(sidebarIcon, 'opacity-80')} strokeWidth={2.25} />
+          <span className="truncate">{c.name}</span>
+          {/* Silent: no notifications (turned off, or muted, which is also left out of the counts). */}
+          {(c.muted || !c.push) && (
+            <BellOff aria-label={c.muted ? 'Muted' : 'No notifications'} className="size-3 shrink-0 opacity-70" />
+          )}
+        </span>
+        {unread && !c.muted && <Count n={c.unread} />}
+      </Link>
+      <MessageSheet model={model} open={menu === 'sheet'} onClose={() => setMenu(null)} />
+      {menu !== 'sheet' && <PointMenu model={model} at={menu} onClose={() => setMenu(null)} onView={() => {}} />}
+    </div>
+  )
+}

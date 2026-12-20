@@ -1,0 +1,504 @@
+// Threads: the footer on a post in its channel (💬 Reply · replies · answering), the 💬 on each
+// `### item`, and the thread itself (folded post on top, replies, the reply box with 🎤).
+// Phone: the thread is the whole screen; wide: a pane right of the channel (c.$channel.tsx). Opened
+// from the Threads page, its header has ‹ Threads back there.
+// Data: functions/threads.ts.
+import { useRouter } from '@tanstack/react-router'
+import { openThread } from '#/lib/overlay'
+import { ChevronLeft, Loader2, MessageSquare, Square, X } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { MessageItem } from '#/components/MessageItem'
+import { Composer } from '#/components/Composer'
+import { Button } from '#/components/ui/button'
+import type { Message } from '#/functions/nocha'
+import type { ThreadPage } from '#/functions/threads'
+import { postReply, retryAnswer, saveThreadDraft, setThreadRead, stopAnswer, threadShown } from '#/functions/threads'
+import type { RunView, ThreadInfo } from '#/server/threads.server'
+import { cn } from '#/lib/utils'
+import { clock } from '#/lib/dates'
+import { failed } from '#/lib/notice'
+
+// ── In the channel ─────────────────────────────────────────────────────────────────────────
+
+/** A quote waiting for the reply box of a thread (from an item's 💬), by post id. */
+const quoteKey = (postId: number) => `nocha:thread-quote:${postId}`
+/** A draft reply typed here and not saved in Nocha yet (older Nochas kept every draft here). */
+const draftKey = (postId: number) => `nocha:thread-draft:${postId}`
+
+/** Opens a post's thread; with `item` (an item's heading), quoted in the reply box. */
+export function useOpenThread(channelName: string) {
+  const router = useRouter()
+  return (postId: number, item?: string) => {
+    if (item) sessionStorage.setItem(quoteKey(postId), item)
+    openThread(router, channelName, postId)
+  }
+}
+
+
+/** "0:42", ticking. */
+function Elapsed({ since }: { since: number }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  return <span className="tabular-nums">{clock(now - since)}</span>
+}
+
+/** Who answers on a post: its bot, or Claude for a question of mine in #claude. */
+const answererOf = (m: { author: string; authorName: string }) => (m.author === 'me' ? 'Claude' : m.authorName)
+
+/** "⟳ Claude is answering… 1:23", and with `lastStep` what it's doing now ("· 🌐 1177.se"). */
+function Answering({ run, who, lastStep = false }: { run: RunView; who: string; lastStep?: boolean }) {
+  const step = lastStep ? run.steps.at(-1) : undefined
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <Loader2 className="size-3.5 shrink-0 animate-spin" />
+      {run.state === 'queued' ? (
+        <>Waiting for a free slot…</>
+      ) : (
+        <>
+          <span className="shrink-0">
+            {who} is {step ? 'working' : 'answering'}… <Elapsed since={run.startedAt} />
+          </span>
+          {step && <span className="min-w-0 truncate font-normal text-muted-foreground">· {step}</span>}
+        </>
+      )}
+    </span>
+  )
+}
+
+/**
+ * Under a post: 💬 Reply on one the bot answers about, how many replies and how many new, or
+ * answering. Any other post takes replies too (long-press → Reply), without the invitation.
+ */
+export function ThreadFooter({ m, t, onOpen }: { m: Message; t: ThreadInfo; onOpen: () => void }) {
+  if (t.replies === 0 && !t.answering && !t.botAnswers) return null
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        'mt-1 inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-md px-1.5 -ml-1.5 text-[13px] hover:bg-muted',
+        t.unread ? 'font-semibold text-primary' : 'text-muted-foreground',
+      )}
+    >
+      {t.answering ? (
+        <Answering run={t.answering} who={answererOf(m)} lastStep />
+      ) : t.replies === 0 ? (
+        <>
+          <MessageSquare className="size-3.5" /> Reply
+        </>
+      ) : (
+        <>
+          <MessageSquare className="size-3.5" />
+          {t.replies} {t.replies === 1 ? 'reply' : 'replies'}
+          {t.lastAt && <span className="font-normal text-muted-foreground">· {shortTime(t.lastAt)}</span>}
+          {t.unread > 0 && (
+            <span className="inline-flex items-center gap-1">
+              · <span className="size-1.5 rounded-full bg-primary" /> {t.unread} new
+            </span>
+          )}
+        </>
+      )}
+    </button>
+  )
+}
+
+const shortTime = (t: number) => {
+  const d = new Date(t)
+  const today = new Date().toDateString() === d.toDateString()
+  return today
+    ? d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+}
+
+/**
+ * 💬 at the end of each `### item` heading of a post's rendered markdown (inside `root`): a tap opens
+ * the thread with that item quoted. Added to the server-rendered HTML after it's in the page.
+ */
+export function useItemReplyButtons(root: React.RefObject<HTMLElement | null>, html: string, onReply: ((item: string) => void) | null) {
+  const cb = useRef(onReply)
+  cb.current = onReply
+  useEffect(() => {
+    const md = root.current?.querySelector('.md')
+    if (!md || !onReply) return
+    const added: HTMLElement[] = []
+    md.querySelectorAll(':scope > h3').forEach((h) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'item-reply'
+      b.title = 'Ask about this'
+      b.setAttribute('aria-label', `Ask about ${h.textContent ?? 'this'}`)
+      b.textContent = '💬'
+      b.dataset.item = h.textContent?.trim() ?? ''
+      h.append(b)
+      added.push(b)
+    })
+    const onClick = (e: Event) => {
+      const b = (e.target as Element).closest<HTMLElement>('.item-reply')
+      if (!b) return
+      e.preventDefault()
+      e.stopPropagation()
+      cb.current?.(b.dataset.item ?? '')
+    }
+    md.addEventListener('click', onClick)
+    return () => {
+      md.removeEventListener('click', onClick)
+      added.forEach((b) => b.remove())
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run when the HTML or the ability to reply changes
+  }, [root, html, !!onReply])
+}
+
+// ── The thread ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The post on top of its thread, folded: its title and one line per item, "Show post" for the rest.
+ * Opened from an item's 💬, that item shows in full.
+ */
+function FoldedPost({ m, openItem }: { m: Message; openItem: string | null }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const md = ref.current
+    if (!md) return
+    let inOpenItem = false
+    for (const el of Array.from(md.children) as HTMLElement[]) {
+      const heading = /^H[1-3]$/.test(el.tagName)
+      if (heading) inOpenItem = !!openItem && el.tagName === 'H3' && el.textContent?.trim() === openItem
+      el.hidden = !open && !heading && !inOpenItem
+    }
+  }, [open, openItem, m.html])
+  return (
+    <div className="border-b px-4 pt-3 pb-2 md:px-5">
+      <div className="mb-1 flex items-baseline gap-2 text-sm">
+        <span className="font-title">{m.authorName}</span>
+        <span className="text-xs text-muted-foreground">
+          {m.day} · {m.time}
+        </span>
+      </div>
+      <div ref={ref} className={cn('md', !open && 'md-folded')} dangerouslySetInnerHTML={{ __html: m.html }} />
+      <button type="button" onClick={() => setOpen((o) => !o)} className="mt-1 text-[13px] font-medium text-primary">
+        {open ? 'Fold post' : 'Show post'}
+      </button>
+    </div>
+  )
+}
+
+/** How long after the last keystroke the draft is saved in Nocha. */
+const DRAFT_SAVE_MS = 800
+
+function ReplyBox({
+  postId,
+  noteId,
+  draft,
+  onSent,
+}: {
+  postId: number
+  noteId: string
+  draft: string | null
+  onSent: () => void
+}) {
+  const router = useRouter()
+  const ta = useRef<HTMLTextAreaElement>(null)
+  // The draft is kept in Nocha, so every device has it (Drafts in the sidebar). What's typed and
+  // not saved there yet waits in this browser (localStorage: iOS suspending the app, no connection)
+  // and goes to Nocha the next time this box opens. `saved` is what Nocha has.
+  const saved = useRef(draft ?? '')
+  const [text, setTextState] = useState(() =>
+    typeof window === 'undefined' ? (draft ?? '') : (localStorage.getItem(draftKey(postId)) ?? draft ?? ''),
+  )
+  const textRef = useRef(text)
+  textRef.current = text
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // Saves run one after another, so an older text never lands after a newer one.
+  const saving = useRef<Promise<void>>(Promise.resolve())
+
+  const flush = useCallback(() => {
+    clearTimeout(timer.current)
+    saving.current = saving.current.then(async () => {
+      const body = textRef.current
+      if (body === saved.current) return
+      try {
+        await saveThreadDraft({ data: { postId, text: body } })
+        saved.current = body
+        if (textRef.current === body) localStorage.removeItem(draftKey(postId))
+      } catch {
+        // Kept in this browser; tried again on the next change or the next time the box opens.
+      }
+    })
+    return saving.current
+  }, [postId])
+
+  useEffect(() => {
+    if (text === saved.current) localStorage.removeItem(draftKey(postId))
+    else {
+      localStorage.setItem(draftKey(postId), text)
+      clearTimeout(timer.current)
+      timer.current = setTimeout(flush, DRAFT_SAVE_MS)
+    }
+  }, [text, postId, flush])
+
+  // Leaving (the app goes to the background, the thread closes): save now, not in a moment.
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && void flush()
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', flush)
+      void flush()
+    }
+  }, [flush])
+
+  // Changed on another device (typed there, or sent): take it, unless something's being typed here.
+  useEffect(() => {
+    const d = draft ?? ''
+    if (d === saved.current) return
+    const idle = textRef.current === saved.current && !localStorage.getItem(draftKey(postId)) && document.activeElement !== ta.current
+    if (!idle) return
+    saved.current = d
+    setTextState(d)
+  }, [draft, postId])
+
+  const [sending, setSending] = useState(false)
+
+  // From an item's 💬: quote it and put the cursor after it.
+  useEffect(() => {
+    const quote = sessionStorage.getItem(quoteKey(postId))
+    if (!quote) return
+    sessionStorage.removeItem(quoteKey(postId))
+    setTextState((t) => `> ### ${quote}\n${t}`)
+    setTimeout(() => {
+      const el = ta.current
+      if (!el) return
+      el.focus()
+      el.setSelectionRange(el.value.length, el.value.length)
+    }, 50)
+  }, [postId])
+
+  const send = async () => {
+    const body = text.trim()
+    if (!body || sending) return
+    setSending(true)
+    // A draft save still on its way mustn't bring the draft back after the reply (which removes it).
+    clearTimeout(timer.current)
+    await saving.current
+    try {
+      const r = await postReply({ data: { postId, text: body } })
+      saved.current = ''
+      setTextState('')
+      if (r.error) toast.error(r.error)
+      onSent()
+      router.invalidate()
+    } catch (e) {
+      failed(e)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <Composer
+      ta={ta}
+      text={text}
+      setText={setTextState}
+      placeholder="Reply…"
+      send="Send"
+      sending={sending}
+      onSend={send}
+      voice={{ id: noteId, label: 'this thread' }}
+      postId={postId}
+    />
+  )
+}
+
+/** "✎ Post updated 08:20" between replies, where the post got a new version (the job ran again). */
+function PostUpdated({ at }: { at: number }) {
+  return (
+    <div className="px-4 py-1.5 text-center text-xs text-muted-foreground md:px-5">
+      ✎ Post updated {shortTime(at)}
+    </div>
+  )
+}
+
+/**
+ * The thread. `onClose` shows the channel alone; `back`, when it was opened from elsewhere (the
+ * Threads page), is a ‹ to there, on every screen.
+ */
+export function ThreadView({
+  data,
+  onClose,
+  back,
+}: {
+  data: ThreadPage
+  onClose: () => void
+  back?: { label: string; go: () => void }
+}) {
+  const router = useRouter()
+  const { post, replies, channel } = data
+  const [newAfter] = useState(data.lastReadId)
+  const end = useRef<HTMLDivElement>(null)
+  const lastId = replies.at(-1)?.id ?? 0
+  const [openItem] = useState(() => {
+    if (typeof window === 'undefined') return null
+    const q = sessionStorage.getItem(quoteKey(post.id))
+    return q ? q.trim() : null
+  })
+
+  // On screen: a reminder about the post is read (not in its loader: that runs for preloads too).
+  useEffect(() => void threadShown({ data: post.id }).catch(() => {}), [post.id])
+
+  // Read as it's seen: on arrival and as answers come in.
+  const marked = useRef(0)
+  useEffect(() => {
+    if (lastId > data.lastReadId && lastId > marked.current) {
+      marked.current = lastId
+      setThreadRead({ data: { postId: post.id, lastReadId: lastId } }).then(() => router.invalidate())
+    }
+  }, [lastId, data.lastReadId, post.id, router])
+
+  // Arrive at the start of a linked reply (#m<id>), else of the first new one, else of the last
+  // one (answers are often longer than the screen: their start, not their end); no replies, the end.
+  useEffect(() => {
+    const target = /^#m\d+$/.test(window.location.hash) ? document.getElementById(window.location.hash.slice(1)) : null
+    const at = replies.find((r) => r.id > newAfter && r.author !== 'me') ?? replies.at(-1)
+    const go = () =>
+      (target ?? (at ? document.getElementById(`m${at.id}`) : null))?.scrollIntoView({ block: 'start' }) ??
+      end.current?.scrollIntoView({ block: 'end' })
+    go()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
+  }, [])
+  // A new answer (or my reply) while open: follow it down.
+  const count = useRef(replies.length)
+  useEffect(() => {
+    if (replies.length > count.current) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+    count.current = replies.length
+  }, [replies.length])
+
+  const stop = async (replyId: number) => {
+    await stopAnswer({ data: replyId })
+    router.invalidate()
+  }
+  const retry = async (replyId: number) => {
+    try {
+      await retryAnswer({ data: replyId })
+    } catch (e) {
+      failed(e)
+    }
+    router.invalidate()
+  }
+
+  // Where the post's new version goes among the replies (it's newer than some of them).
+  const updatedBefore = replies.findIndex((r) => r.createdAt > post.createdAt)
+  const showUpdated = replies.length > 0 && updatedBefore > 0
+  const threadNote = post.noteId ? post.noteId.replace(/\/([^/]+)$/, '/Threads/$1') : `Inbox/Thread ${post.id}`
+
+  return (
+    <div className="flex min-h-dvh flex-col lg:min-h-full">
+      <header className="sticky top-0 z-20 flex h-(--pane-header) items-center gap-2 border-b bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md md:px-5">
+        {back ? (
+          <button
+            type="button"
+            onClick={back.go}
+            aria-label={`Back to ${back.label}`}
+            className="-ml-1.5 flex h-8 shrink-0 items-center rounded-md pr-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <ChevronLeft className="size-5" />
+            {back.label}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={`Back to #${channel.name}`}
+            className="-ml-1 grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
+          >
+            <ChevronLeft className="size-5" />
+          </button>
+        )}
+        <h2 className="flex min-w-0 items-baseline gap-2 truncate text-lg font-title">
+          Thread
+          {/* The channel it's in: tapping it shows the channel (the thread closes). */}
+          <button
+            type="button"
+            onClick={onClose}
+            title={`Show #${channel.name}`}
+            className="truncate text-sm font-normal text-muted-foreground hover:text-foreground hover:underline"
+          >
+            #{channel.name}
+          </button>
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close thread"
+          className="ml-auto hidden size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground lg:grid"
+        >
+          <X className="size-4" />
+        </button>
+      </header>
+
+      <FoldedPost m={post} openItem={openItem} />
+
+      <div className="flex-1 py-2">
+        {replies.length === 0 && !data.answering && (
+          <p className="px-4 py-6 text-center text-sm text-muted-foreground md:px-5">
+            {data.botAnswers
+              ? post.author === 'me'
+                ? 'Claude will answer here.'
+                : `Ask ${post.authorName} about this post. It remembers how it made it.`
+              : 'Your notes on this post: nobody answers here.'}
+          </p>
+        )}
+        {replies.map((r, i) => (
+          <Fragment key={r.id}>
+            {showUpdated && i === updatedBefore && <PostUpdated at={post.createdAt} />}
+            <MessageItem m={r} />
+            {r.failedReply !== null && !data.answering && (
+              <div className="px-4 pb-1 pl-[3.75rem] md:px-5 md:pl-[4rem]">
+                <Button size="sm" variant="outline" onClick={() => retry(r.failedReply!)}>
+                  Try again
+                </Button>
+              </div>
+            )}
+          </Fragment>
+        ))}
+        {data.unanswered !== null && (
+          <div className="flex items-center gap-2 px-4 py-2 pl-[3.75rem] text-sm text-muted-foreground md:px-5 md:pl-[4rem]">
+            Not answered.
+            <Button size="sm" variant="outline" onClick={() => retry(data.unanswered!)}>
+              Try again
+            </Button>
+          </div>
+        )}
+        {data.answering && (
+          <div className="px-4 py-2 pl-[3.75rem] text-sm text-muted-foreground md:px-5 md:pl-[4rem]">
+            <div className="flex items-center gap-2">
+              <Answering run={data.answering} who={answererOf(post)} />
+              <Button size="sm" variant="ghost" className="h-7" onClick={() => stop(data.answering!.replyId)}>
+                <Square className="size-3 fill-current" /> Stop
+              </Button>
+            </div>
+            {data.answering.steps.length > 0 && (
+              <ul className="mt-1 space-y-0.5 text-xs">
+                {data.answering.steps.map((s, i) => (
+                  <li key={i} className="truncate">
+                    {s}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        <div ref={end} />
+      </div>
+
+      {data.canReply && (
+        <ReplyBox postId={post.id} noteId={threadNote} draft={data.draft} onSent={() => setTimeout(() => end.current?.scrollIntoView({ block: 'end' }), 100)} />
+      )}
+    </div>
+  )
+}

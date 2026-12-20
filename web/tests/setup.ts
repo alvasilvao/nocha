@@ -1,0 +1,19 @@
+// Every test file gets its own empty notes folder and data folder (NOCHA_HOME, for state/nocha.db), set
+// before the server modules load: they read NOTES_DIR and NOCHA_HOME once, at import.
+// Never ~/notes or the real nocha.db.
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterAll } from 'vitest'
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nocha-test-'))
+process.env.NOTES_DIR = path.join(tmp, 'notes')
+process.env.NOCHA_HOME = path.join(tmp, 'ops')
+// The tailnet name an install adds (nocha.toml's hosts, through docker/start).
+process.env.NOCHA_HOSTS = 'nocha.tailnet-example.ts.net'
+fs.mkdirSync(process.env.NOTES_DIR, { recursive: true })
+// The job reader (lib/jobs.py, through bin/job-config) of this checkout, on the test's jobs.
+process.env.NOCHA_CODE = path.resolve(import.meta.dirname, '..', '..')
+process.env.JOB_CONFIG = path.join(process.env.NOCHA_CODE, 'bin', 'job-config')
+
+afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))

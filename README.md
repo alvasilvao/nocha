@@ -1,0 +1,48 @@
+# Nocha
+
+**Your notes, your channels, your agents, on your own computer.** Nocha is an inbox and a notes app
+on top of a folder of markdown notes (an Obsidian vault, or a new one). Claude Code jobs run on a
+schedule, such as a morning brief, a daily lesson or a review of yesterday's note, and each posts to
+its own channel. You answer in their threads, and the job's Claude answers back.
+
+![Nocha's Welcome page, on a new install](docs/images/welcome.png)
+
+- **Local first.** Your notes stay where they are, as plain markdown. Nocha's data and backups stay on
+  this computer. No accounts, no analytics, no hosted service.
+- **Confined jobs.** Each job says what it may read and write, and the operating system holds it to
+  that ([what a job can do](docs/what-a-job-can-do.md)).
+- **Your own Claude.** Jobs run the official Claude Code, signed in with your Claude subscription.
+  Nocha isn't made by, affiliated with or endorsed by Anthropic.
+- **On your phone** through [Tailscale](https://tailscale.com), as an app on the home screen with
+  notifications. Optional.
+
+No jobs run until you add one: each run counts towards your Claude subscription's usage.
+
+## What you need
+
+- **Linux on amd64** for now (Ubuntu, Debian, Fedora: 5.13 or later, with Landlock). Mac (Docker
+  Desktop) and arm64 aren't tried yet.
+- **Docker** with Compose, Docker Engine 28 or later, usable without sudo.
+- **git**, and about 3 GB free for the first build.
+- A **Claude Pro, Max or Ultra subscription**.
+
+The details, and what to do when a check fails: [Install](docs/install.md#requirements).
+
+## Install
+
+```sh
+git clone <this repo> ~/code/nocha
+cd ~/code/nocha
+bin/nocha setup --notes ~/Documents/MyVault   # your Obsidian vault, or a new empty folder
+bin/nocha update                              # builds Nocha (a few minutes) and starts it
+```
+
+Then open http://127.0.0.1:8787. Welcome walks you through the rest: your notes, signing Claude in,
+the phone, and a first job, which runs right away.
+
+## More
+
+- [Install](docs/install.md): updates, backups, the phone, moving and removing it, troubleshooting.
+- [Write a job](docs/writing-a-job.md): your own jobs, beyond the ones Welcome offers.
+- [What a job can do](docs/what-a-job-can-do.md): the rules, and what enforces them.
+- [How it works](docs/how-it-works.md): the code, for contributors.

@@ -1,0 +1,609 @@
+// The note editor: CodeMirror on the note's markdown, styled so it reads like the note (big
+// headings, bold, round checkboxes, marks hidden off the cursor's line: live-preview.ts) while
+// staying the exact text of the file. [[Links]] and #tags are clickable; typing [[ suggests note names,
+// and # and a letter the tags in use.
+import { autocompletion } from '@codemirror/autocomplete'
+import type { CompletionContext } from '@codemirror/autocomplete'
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language'
+import { Annotation, Compartment, EditorState, StateEffect, StateField } from '@codemirror/state'
+import { Decoration, EditorView, WidgetType, keymap, placeholder } from '@codemirror/view'
+import { tags as t } from '@lezer/highlight'
+import { useRouter } from '@tanstack/react-router'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { livePreview, toggleTask } from '#/components/live-preview'
+import { TodoSheet } from '#/components/TodoEditor'
+import { formatTodo, parseTodo } from '#/lib/todo-fields'
+import type { TodoFields } from '#/lib/todo-fields'
+import type { NoteRef } from '#/lib/note-links'
+import { tagKey, tagPath } from '#/lib/tags'
+import { blockIdOf, findRefLine, lineEmbed, newBlockId } from '#/lib/blocks'
+import { embedCards, embedTargets, setEmbeds } from '#/components/embeds'
+import { getEmbeds } from '#/functions/notes'
+import { filesOf, uploadFiles } from '#/lib/upload'
+import { textChanges } from '#/lib/merge3'
+
+type TagCount = { tag: string; count: number }
+
+export type NoteEditorHandle = {
+  /** Replaces the text without counting as an edit (e.g. the file changed elsewhere). */
+  setText: (text: string) => void
+  focus: () => void
+  /** Dictation: remembers where its text goes (the cursor, or the end if the note wasn't touched yet). */
+  markInsert: () => void
+  /** Puts dictated text at the mark (kept in place through edits made meanwhile), as a normal edit. */
+  insertAtMark: (text: string) => void
+  clearMark: () => void
+  /** Live dictation: what's been heard so far, shown in grey at the mark (not part of the text). */
+  setPartial: (text: string) => void
+  /**
+   * What to put after `#` to link to or quote the cursor's line: its heading, or its block id (`^k3f9a`),
+   * written into the line now if it has none (lib/blocks.ts). Null on an empty line, a quote or code.
+   * The note editor's only (not the textarea standing in for it).
+   */
+  blockRef?: () => string | null
+  /** Uploads pictures or files and puts their `![[…]]` at the cursor (the 📎). The note editor's only. */
+  addFiles?: (files: File[]) => void
+}
+
+// A line a link pointed at (a quote's [[Note#^k3f9a]]), highlighted for a moment: its start, or null.
+const setFlash = StateEffect.define<number | null>()
+const flashLine = StateField.define({
+  create: () => Decoration.none,
+  update(deco, tr) {
+    deco = deco.map(tr.changes)
+    for (const e of tr.effects)
+      if (e.is(setFlash)) deco = e.value === null ? Decoration.none : Decoration.set([Decoration.line({ class: 'cm-flash' }).range(e.value)])
+    return deco
+  },
+  provide: (f) => EditorView.decorations.from(f),
+})
+
+/** Marks a change that came from the file, not from typing. */
+const external = Annotation.define<boolean>()
+
+// Where dictated text will go: a position that moves with edits made while recording, shown as a
+// pulsing dot on a line of its own (dictation always starts a new line), followed in grey by what live
+// dictation has heard so far. Not part of the text, so
+// autosave never sees it.
+const setMark = StateEffect.define<number | null>()
+const setPartial = StateEffect.define<string>()
+type Mark = { pos: number; partial: string }
+class MarkWidget extends WidgetType {
+  constructor(
+    readonly partial: string,
+    readonly newline: boolean,
+  ) {
+    super()
+  }
+  eq(other: MarkWidget) {
+    return other.partial === this.partial && other.newline === this.newline
+  }
+  toDOM() {
+    const wrap = document.createElement('span')
+    if (this.newline) wrap.append(document.createElement('br'))
+    const dot = document.createElement('span')
+    dot.className = 'cm-voice-mark'
+    wrap.append(dot)
+    wrap.setAttribute('aria-label', 'Dictation goes here')
+    if (this.partial) {
+      const t = document.createElement('span')
+      t.className = 'cm-voice-partial'
+      t.textContent = this.partial
+      wrap.append(t)
+    }
+    return wrap
+  }
+}
+const voiceMark = StateField.define<Mark | null>({
+  create: () => null,
+  update(mark, tr) {
+    for (const e of tr.effects) {
+      if (e.is(setMark)) mark = e.value === null ? null : { pos: e.value, partial: '' }
+      else if (e.is(setPartial) && mark) mark = { ...mark, partial: e.value }
+    }
+    return mark === null || !tr.docChanged ? mark : { ...mark, pos: tr.changes.mapPos(mark.pos, -1) }
+  },
+  provide: (f) =>
+    EditorView.decorations.compute([f, 'doc'], (state) => {
+      const m = state.field(f)
+      if (m === null) return Decoration.none
+      const newline = m.pos > 0 && state.doc.sliceString(m.pos - 1, m.pos) !== '\n'
+      return Decoration.set([Decoration.widget({ widget: new MarkWidget(m.partial, newline), side: 1 }).range(m.pos)])
+    }),
+})
+
+const highlight = HighlightStyle.define([
+  { tag: t.heading1, fontSize: '1.6em', fontWeight: '700', lineHeight: '1.3' },
+  { tag: t.heading2, fontSize: '1.3em', fontWeight: '650' },
+  { tag: t.heading3, fontSize: '1.12em', fontWeight: '600' },
+  { tag: [t.heading4, t.heading5, t.heading6], fontWeight: '600' },
+  { tag: t.strong, fontWeight: '700' },
+  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: t.strikethrough, textDecoration: 'line-through' },
+  { tag: t.monospace, fontFamily: 'ui-monospace, monospace', fontSize: '0.9em', backgroundColor: 'var(--muted)', borderRadius: '4px' },
+  { tag: [t.link, t.url], color: 'var(--primary)' },
+  { tag: t.quote, color: 'var(--muted-foreground)', fontStyle: 'italic' },
+  // The marks themselves: #, **, -, >, ``` ...
+  { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--muted-foreground)', fontWeight: '400' },
+])
+
+const theme = EditorView.theme({
+  '&': { fontSize: 'var(--body-size)', color: 'var(--foreground)', backgroundColor: 'transparent' },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.5', overflow: 'visible' },
+  '.cm-content': { padding: '0 0 2rem', minHeight: '50dvh', caretColor: 'var(--foreground)' },
+  '.cm-line': { padding: '0' },
+  '.cm-cursor': { borderLeftColor: 'var(--foreground)', borderLeftWidth: '2px' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
+    backgroundColor: 'color-mix(in oklch, var(--primary) 25%, transparent) !important',
+  },
+  '.cm-placeholder': { color: 'var(--muted-foreground)' },
+  '.cm-wikilink': {
+    color: 'var(--primary)',
+    textDecoration: 'underline',
+    textDecorationColor: 'color-mix(in oklch, var(--primary) 35%, transparent)',
+    textUnderlineOffset: '4px',
+    cursor: 'pointer',
+  },
+  '.cm-wikilink-missing': { color: 'var(--muted-foreground)', textDecorationStyle: 'dashed' },
+  '.cm-wikilink-mark': { color: 'var(--muted-foreground)', opacity: '0.6' },
+  '.cm-mdlink': { color: 'var(--primary)', cursor: 'pointer' },
+  // A quote (`> …`, live-preview.ts): a bar along it, as in posts.
+  '.cm-line.cm-quote-line': { borderLeft: '3px solid color-mix(in oklch, var(--primary) 35%, transparent)', paddingLeft: '0.75em' },
+  // A block id on the cursor's line (live-preview.ts; hidden on the others).
+  '.cm-block-id': { color: 'var(--muted-foreground)', fontSize: '0.8em', opacity: '0.7' },
+  // A quote of another note (embeds.ts): the card's look is the posts' (.md .embed in styles.css).
+  // The editor keeps line breaks as they are (pre-wrap); the card is HTML, laid out as in a post.
+  '.cm-embed': { padding: '1px 0', cursor: 'text', whiteSpace: 'normal' },
+  '.cm-embed .embed': { margin: '0.25rem 0' },
+  // A #tag (live-preview.ts): a small pill, as in posts (styles.css .md a.tag).
+  '.cm-tag': {
+    color: 'var(--primary)',
+    backgroundColor: 'color-mix(in oklch, var(--primary) 10%, transparent)',
+    borderRadius: '9999px',
+    padding: '1px 0.4em',
+    fontSize: '0.9em',
+    cursor: 'pointer',
+  },
+  // Live preview (live-preview.ts): checkboxes as on the To-do page, bullets as dots.
+  '.cm-task': {
+    display: 'inline-grid',
+    placeItems: 'center',
+    textIndent: '0',
+    boxSizing: 'border-box',
+    width: '18px',
+    height: '18px',
+    marginRight: '8px',
+    verticalAlign: '-3px',
+    borderRadius: '9999px',
+    border: '2px solid color-mix(in oklch, var(--muted-foreground) 50%, transparent)',
+    fontSize: '11px',
+    lineHeight: '1',
+    cursor: 'pointer',
+    transition: 'border-color 150ms, background-color 150ms',
+  },
+  '.cm-task:hover': { borderColor: 'var(--primary)' },
+  '.cm-task-checked': {
+    borderColor: 'var(--primary)',
+    backgroundColor: 'var(--primary)',
+    color: 'var(--primary-foreground)',
+  },
+  '.cm-task-line-done': { color: 'var(--muted-foreground)', textDecoration: 'line-through' },
+  // Dots and checkboxes take the same 26px, so items line up and wrap under their text.
+  '.cm-bullet': { display: 'inline-block', textIndent: '0', width: '26px', paddingLeft: '5px', boxSizing: 'border-box', color: 'var(--muted-foreground)' },
+  '.cm-line.cm-item-line': { paddingLeft: '26px', textIndent: '-26px' },
+  // A list right under a paragraph: the gap a blank line would give (live-preview.ts).
+  '.cm-line.cm-list-start': { paddingTop: '1lh' },
+  '.cm-time': { fontSize: '0.8em', color: 'var(--muted-foreground)', fontVariantNumeric: 'tabular-nums', marginRight: '0.15em' },
+  // A to-do's details as chips (live-preview.ts); a tap opens its editor.
+  '.cm-todo-chip': {
+    display: 'inline-block',
+    textIndent: '0',
+    margin: '0 0.1em',
+    padding: '0 0.5em',
+    borderRadius: '9999px',
+    fontSize: '0.75em',
+    lineHeight: '1.6',
+    verticalAlign: '0.1em',
+    whiteSpace: 'nowrap',
+    fontVariantNumeric: 'tabular-nums',
+    textDecoration: 'none',
+    backgroundColor: 'var(--muted)',
+    color: 'var(--muted-foreground)',
+    cursor: 'pointer',
+  },
+  '.cm-todo-chip-when': { backgroundColor: 'color-mix(in oklch, var(--primary) 12%, transparent)', color: 'var(--primary)' },
+  '.cm-todo-chip-late': { backgroundColor: 'color-mix(in oklch, var(--destructive) 12%, transparent)', color: 'var(--destructive)' },
+  '.cm-task-line-done .cm-todo-chip': { backgroundColor: 'var(--muted)', color: 'var(--muted-foreground)' },
+  '.cm-todo-edit': {
+    display: 'inline-block',
+    textIndent: '0',
+    marginLeft: '0.4em',
+    padding: '0 0.35em',
+    borderRadius: '6px',
+    fontSize: '0.85em',
+    opacity: '0.55',
+    cursor: 'pointer',
+    userSelect: 'none',
+  },
+  '.cm-todo-edit:hover': { opacity: '1', backgroundColor: 'var(--accent)' },
+  '.cm-voice-mark': {
+    display: 'inline-block',
+    width: '0.55em',
+    height: '0.55em',
+    margin: '0 0.15em',
+    borderRadius: '9999px',
+    backgroundColor: 'var(--destructive)',
+    verticalAlign: 'middle',
+    animation: 'cm-voice-pulse 1.2s ease-in-out infinite',
+  },
+  '.cm-voice-partial': { color: 'var(--muted-foreground)', fontStyle: 'italic' },
+  '@keyframes cm-voice-pulse': { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.25' } },
+  '.cm-tooltip': { border: '1px solid var(--border)', backgroundColor: 'var(--popover)', borderRadius: '8px', overflow: 'hidden' },
+  '.cm-tooltip-autocomplete > ul > li': { padding: '4px 10px !important' },
+  '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' },
+  '.cm-completionDetail': { color: 'var(--muted-foreground)', fontStyle: 'normal', marginLeft: '8px' },
+})
+
+/** Typing [[ suggests notes by name; picking one writes 'Name]]'. */
+function linkCompletion(getNotes: () => NoteRef[]) {
+  return (ctx: CompletionContext) => {
+    const m = ctx.matchBefore(/\[\[[^\]\n|#]*$/)
+    if (!m) return null
+    const notes = getNotes()
+    // A name shared by several notes needs its folder to be unambiguous.
+    const count = new Map<string, number>()
+    for (const n of notes) count.set(n.title.toLowerCase(), (count.get(n.title.toLowerCase()) ?? 0) + 1)
+    const after = ctx.state.sliceDoc(ctx.pos, ctx.pos + 2)
+    return {
+      from: m.from + 2,
+      options: notes.map((n) => {
+        const name = (count.get(n.title.toLowerCase()) ?? 0) > 1 ? n.id : n.title
+        return {
+          label: name,
+          detail: n.folder || undefined,
+          apply: after === ']]' ? name : name + ']]',
+        }
+      }),
+      validFor: /^[^\]\n|#]*$/,
+      filter: true,
+    }
+  }
+}
+
+/** Typing # and a letter (at a line's start or after a space) suggests the tags already in use. */
+function tagCompletion(getTags: () => TagCount[]) {
+  return (ctx: CompletionContext) => {
+    const m = ctx.matchBefore(/(?:^|[\s(])#[\p{L}\p{N}_/-]*$/u)
+    if (!m) return null
+    const hash = m.from + m.text.indexOf('#')
+    // A bare # (a heading being typed) only on Ctrl-Space.
+    if (hash + 1 === ctx.pos && !ctx.explicit) return null
+    // Not in code.
+    for (let n: { name: string; parent: unknown } | null = syntaxTree(ctx.state).resolveInner(ctx.pos, -1); n; n = n.parent as typeof n)
+      if (/Code/.test(n.name)) return null
+    const typed = tagKey(ctx.state.sliceDoc(hash + 1, ctx.pos))
+    return {
+      from: hash + 1,
+      // The tag typed so far isn't offered as itself.
+      options: getTags()
+        .filter((t) => tagKey(t.tag) !== typed)
+        .map((t) => ({ label: t.tag, detail: String(t.count), apply: t.tag + ' ' })),
+      validFor: /^[\p{L}\p{N}_/-]*$/u,
+      filter: true,
+    }
+  }
+}
+
+export const NoteEditor = forwardRef<
+  NoteEditorHandle,
+  {
+    initial: string
+    notes: NoteRef[]
+    /** The tags in use, for suggestions as # is typed. */
+    tags?: TagCount[]
+    /** Goes up when any note changes (the notes tree's): quotes of other notes are fetched again. */
+    version?: number
+    onChange: (text: string) => void
+    onOpenLink: (target: string, click: MouseEvent) => void
+    onEscape?: () => void
+    autoFocus?: boolean
+    /** A line to show, briefly highlighted: a heading's text, or ^ and a block id (lib/blocks.ts findRefLine). */
+    reveal?: string
+  }
+>(function NoteEditor({ initial, notes, tags = [], version, onChange, onOpenLink, onEscape, autoFocus, reveal }, ref) {
+  const host = useRef<HTMLDivElement>(null)
+  const view = useRef<EditorView | null>(null)
+  const links = useRef(new Compartment())
+  // Whether the cursor was ever placed: until then, dictation goes at the end of the note.
+  const touched = useRef(!!autoFocus)
+  // Latest props for callbacks created once with the editor.
+  const router = useRouter()
+  const latest = useRef({ notes, tags, onChange, onOpenLink, onEscape, router, editTodo: (_v: EditorView, _pos: number) => {} })
+  // The to-do open in its editor (TodoSheet): its line as it was then, and where.
+  const [editing, setEditing] = useState<{ pos: number; raw: string; fields: TodoFields; done: boolean } | null>(null)
+  const editTodo = (v: EditorView, pos: number) => {
+    const line = v.state.doc.lineAt(pos)
+    const m = TODO_LINE.exec(line.text)
+    if (!m) return
+    setEditing({ pos: line.from, raw: line.text, fields: parseTodo(m[4]), done: m[2] !== ' ' })
+  }
+  /** The open to-do's line now (found again by its text if lines moved), or null if it changed. */
+  const editingLine = () => {
+    const v = view.current
+    if (!v || !editing) return null
+    const { doc } = v.state
+    const at = editing.pos <= doc.length ? doc.lineAt(editing.pos) : null
+    if (at && at.text === editing.raw) return at
+    for (let n = 1; n <= doc.lines; n++) if (doc.line(n).text === editing.raw) return doc.line(n)
+    toast.error('That to-do changed meanwhile')
+    return null
+  }
+  latest.current = { notes, tags, onChange, onOpenLink, onEscape, router, editTodo }
+  const todoHandlers = {
+    onSave: async (f: TodoFields) => {
+      const line = editingLine()
+      const m = line && TODO_LINE.exec(line.text)
+      if (!line || !m) return false
+      view.current!.dispatch({ changes: { from: line.from, to: line.to, insert: `${m[1]}${m[2]}${m[3].trimEnd()} ${formatTodo(f)}` }, userEvent: 'input.todo' })
+      return true
+    },
+    onToggleDone: () => {
+      const line = editingLine()
+      if (line) toggleTask(view.current!, line.from)
+      setEditing(null)
+    },
+    onDelete: async () => {
+      const line = editingLine()
+      if (!line) return false
+      const { doc } = view.current!.state
+      // The line and its break (the one before it, for the last line).
+      const from = line.to < doc.length ? line.from : Math.max(0, line.from - 1)
+      const to = line.to < doc.length ? line.to + 1 : line.to
+      view.current!.dispatch({ changes: { from, to }, userEvent: 'delete.todo' })
+      return true
+    },
+  }
+
+  // Quotes' cards (components/embeds.ts): fetched for quotes not seen yet, or all again (force) when
+  // a note changed. Only the latest answer counts.
+  const embedHtml = useRef(new Map<string, string>())
+  const embedAsk = useRef(0)
+  const embedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const loadEmbeds = async (force = false) => {
+    const v = view.current
+    if (!v) return
+    const targets = embedTargets(v.state.doc)
+    const wanted = force ? targets : targets.filter((t) => !embedHtml.current.has(t))
+    if (wanted.length === 0) return
+    const ask = ++embedAsk.current
+    const got = await getEmbeds({ data: wanted }).catch(() => null)
+    if (!got || ask !== embedAsk.current || !view.current) return
+    const next = new Map(embedHtml.current)
+    for (const [t, h] of Object.entries(got)) next.set(t, h)
+    embedHtml.current = next
+    view.current.dispatch({ effects: setEmbeds.of(next) })
+  }
+  const loadEmbedsSoon = () => {
+    clearTimeout(embedTimer.current)
+    embedTimer.current = setTimeout(() => void loadEmbeds(), 400)
+  }
+
+  useEffect(() => {
+    const v = new EditorView({
+      parent: host.current!,
+      state: EditorState.create({
+        doc: initial,
+        extensions: [
+          history(),
+          keymap.of([
+            ...defaultKeymap,
+            ...historyKeymap,
+            // The suggestion list handles its own Esc first, so Esc closes suggestions before leaving.
+            { key: 'Escape', run: () => (latest.current.onEscape ? (latest.current.onEscape(), true) : false) },
+          ]),
+          markdown({ base: markdownLanguage }),
+          syntaxHighlighting(highlight),
+          EditorView.lineWrapping,
+          EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences', writingsuggestions: 'true', 'aria-label': 'Note text' }),
+          placeholder('Start writing…  [[ links to another note'),
+          theme,
+          links.current.of(livePreview(latest.current.notes, (v, pos) => latest.current.editTodo(v, pos))),
+          autocompletion({ override: [linkCompletion(() => latest.current.notes), tagCompletion(() => latest.current.tags)], icons: false }),
+          EditorView.updateListener.of((u) => {
+            if (u.docChanged && !u.transactions.some((tr) => tr.annotation(external)))
+              latest.current.onChange(u.state.doc.toString())
+          }),
+          voiceMark,
+          flashLine,
+          embedCards,
+          EditorView.updateListener.of((u) => {
+            if (u.docChanged) loadEmbedsSoon()
+          }),
+          EditorView.domEventHandlers({
+            focus: () => {
+              touched.current = true
+              return false
+            },
+            // A picture or file pasted or dropped: into the vault's attachments, `![[name]]` where it went.
+            paste: (e, v) => {
+              const files = filesOf(e.clipboardData)
+              if (!files.length) return false
+              e.preventDefault()
+              void insertFiles(v, files, v.state.selection.main.head)
+              return true
+            },
+            drop: (e, v) => {
+              const files = filesOf(e.dataTransfer)
+              if (!files.length) return false
+              e.preventDefault()
+              const at = v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head
+              void insertFiles(v, files, at)
+              return true
+            },
+            click: (e) => {
+              const el = (e.target as HTMLElement).closest<HTMLElement>('.cm-wikilink')
+              if (el?.dataset.target) {
+                e.preventDefault()
+                latest.current.onOpenLink(el.dataset.target, e)
+                return true
+              }
+              // A #tag: its page.
+              const tag = (e.target as HTMLElement).closest<HTMLElement>('.cm-tag')?.dataset.tag
+              if (tag) {
+                e.preventDefault()
+                latest.current.router.history.push(tagPath(tag))
+                return true
+              }
+              // [name](url): a Nocha page (/m/…) opens in place, another site in a new tab.
+              const href = (e.target as HTMLElement).closest<HTMLElement>('.cm-mdlink')?.dataset.href
+              if (!href) return false
+              e.preventDefault()
+              // Only Nocha paths (not //host or /\host, another site) and web or mail links: notes can hold
+              // text from the web (jobs write them), and a javascript: link would run in Nocha.
+              if (/^\/(?![/\\])/.test(href)) latest.current.router.history.push(href)
+              else if (/^(https?:|mailto:)/i.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
+              return true
+            },
+          }),
+        ],
+      }),
+    })
+    view.current = v
+    if (autoFocus) {
+      v.focus()
+      v.dispatch({ selection: { anchor: v.state.doc.length } })
+    }
+    void loadEmbeds()
+    return () => {
+      clearTimeout(embedTimer.current)
+      v.destroy()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one editor per note (the page keys it by note)
+  }, [])
+
+  // Opened at a line (a link to it): there, in the middle of the screen, highlighted for a moment. Again
+  // a little later, as the page's own scroll restoring can land after the first.
+  useEffect(() => {
+    const v = view.current
+    if (!v || !reveal) return
+    const i = findRefLine(v.state.doc.toString(), reveal)
+    if (i < 0) return void toast('That line isn’t in the note any more', { icon: '❝' })
+    const from = v.state.doc.line(i + 1).from
+    const show = () => v.dispatch({ effects: EditorView.scrollIntoView(from, { y: 'center' }) })
+    v.dispatch({ effects: [setFlash.of(from), EditorView.scrollIntoView(from, { y: 'center' })] })
+    const again = setTimeout(show, 250)
+    const off = setTimeout(() => v.dispatch({ effects: setFlash.of(null) }), 2400)
+    return () => {
+      clearTimeout(again)
+      clearTimeout(off)
+    }
+  }, [reveal])
+
+  // A note changed somewhere: the quotes show it.
+  const firstVersion = useRef(version)
+  useEffect(() => {
+    if (version === firstVersion.current) return
+    firstVersion.current = version
+    void loadEmbeds(true)
+  }, [version])
+
+  // New or removed notes change which links show as missing.
+  useEffect(() => {
+    view.current?.dispatch({ effects: links.current.reconfigure(livePreview(notes, (v, pos) => latest.current.editTodo(v, pos))) })
+  }, [notes])
+
+  useImperativeHandle(ref, () => ({
+    addFiles(files) {
+      const v = view.current
+      if (v) void insertFiles(v, files, touched.current ? v.state.selection.main.head : v.state.doc.length)
+    },
+    setText(text) {
+      const v = view.current
+      if (!v || v.state.doc.toString() === text) return
+      // Only the lines that differ, so the cursor stays where it was (a change merged in from elsewhere).
+      v.dispatch({ changes: textChanges(v.state.doc.toString(), text), annotations: external.of(true) })
+    },
+    focus() {
+      view.current?.focus()
+    },
+    markInsert() {
+      const v = view.current
+      if (!v) return
+      v.dispatch({ effects: setMark.of(touched.current ? v.state.selection.main.head : v.state.doc.length) })
+    },
+    insertAtMark(text) {
+      const v = view.current
+      if (!v || !text) return
+      const doc = v.state.doc
+      const pos = Math.min(v.state.field(voiceMark)?.pos ?? doc.length, doc.length)
+      // Each dictation on a line of its own: a line break before it unless it's at the start of a
+      // line, and after it if the line went on past the mark.
+      const before = doc.sliceString(pos - 1, pos)
+      const after = doc.sliceString(pos, pos + 1)
+      const head = (before && before !== '\n' ? '\n' : '') + text.trim()
+      const insert = head + (after && after !== '\n' ? '\n' : '')
+      v.dispatch({
+        changes: { from: pos, insert },
+        selection: { anchor: pos + head.length },
+        effects: [setMark.of(null), EditorView.scrollIntoView(pos + head.length, { y: 'nearest' })],
+        userEvent: 'input.dictation',
+      })
+    },
+    clearMark() {
+      view.current?.dispatch({ effects: setMark.of(null) })
+    },
+    blockRef() {
+      const v = view.current
+      if (!v) return null
+      const line = v.state.doc.lineAt(v.state.selection.main.head)
+      const text = line.text
+      if (!text.trim() || lineEmbed(text) || /^\s*(```|~~~)/.test(text) || /^\s*(-{3,}|\*{3,})\s*$/.test(text)) return null
+      // In a code block: not a line of its own.
+      for (let n: { name: string; parent: unknown } | null = syntaxTree(v.state).resolveInner(line.from, 1); n; n = n.parent as typeof n)
+        if (/Code/.test(n.name)) return null
+      const heading = /^#{1,6}\s+(.*?)(?:\s+#+)?\s*$/.exec(text)
+      if (heading && !blockIdOf(text)) return heading[1].replace(/[[\]|#^]/g, '').trim() || null
+      const have = blockIdOf(text)
+      if (have) return '^' + have
+      const id = newBlockId(v.state.doc.toString())
+      const end = line.from + text.trimEnd().length
+      v.dispatch({ changes: { from: end, to: line.to, insert: ` ^${id}` }, userEvent: 'input.blockid' })
+      return '^' + id
+    },
+    setPartial(text) {
+      const v = view.current
+      if (!v || !v.state.field(voiceMark)) return
+      const mark = v.state.field(voiceMark)!
+      v.dispatch({ effects: [setPartial.of(text), EditorView.scrollIntoView(mark.pos, { y: 'nearest' })] })
+    },
+  }))
+
+  return (
+    <>
+      <div ref={host} />
+      {editing && (
+        <TodoSheet open onClose={() => setEditing(null)} fields={editing.fields} done={editing.done} autoFocus={false} {...todoHandlers} />
+      )}
+    </>
+  )
+})
+
+/** A to-do's line: its start up to `[`, the mark, `] `, and its words with their details. */
+const TODO_LINE = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\](?:\s+|$))(.*)$/
+
+/** Uploads files and puts their `![[…]]` at `at`, each on a line of its own. */
+async function insertFiles(v: EditorView, files: File[], at: number) {
+  const text = await uploadFiles(files)
+  if (!text || !v.dom.isConnected) return
+  const pos = Math.min(at, v.state.doc.length)
+  const line = v.state.doc.lineAt(pos)
+  const before = pos > line.from ? '\n' : ''
+  const after = pos < line.to ? '\n' : ''
+  const insert = before + text + after
+  v.dispatch({ changes: { from: pos, insert }, selection: { anchor: pos + insert.length } })
+  v.focus()
+}

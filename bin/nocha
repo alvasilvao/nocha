@@ -1,0 +1,671 @@
+#!/usr/bin/env bash
+# Nocha on this computer: the one way to set it up, update it and run it. It runs in Docker, from
+# compose.yml, with the settings in .env next to it (written by `setup`). docs/install.md.
+#
+#   bin/nocha setup [--notes DIR] [--data DIR]   write .env (where your notes and Nocha's data are, your
+#                                               uid, time zone, git name), make the data folder
+#   bin/nocha update [IMAGE]                      put a new version live: build one from this checkout (or
+#                                               use IMAGE), back up, try it on a copy of the data, wait for
+#                                               a run that's going, switch; if it doesn't come up, back
+#   bin/nocha rollback                            back to the version before the last update
+#   bin/nocha restore [DUMP]                      the database from the nightly dump (backup/nocha.sql), with
+#                                               Nocha stopped; the one it replaces is kept
+#   bin/nocha phone                               reach it from your phone: tailscale serve, and Nocha
+#                                               told its tailnet name (needs Tailscale on this computer)
+#   bin/nocha start | stop | restart | status | logs
+#   bin/nocha exec CMD...                         a command in Nocha (e.g. bin/nocha-runs start <job>)
+#
+# Your notes and the data folder are mounted, never copied: /notes and /data in the container. A data
+# folder from before (a native install, or a container that mounted it at its own path) is moved in
+# once, by `update`, while Nocha is stopped (bin/nocha-move-in).
+set -euo pipefail
+
+SRC="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+ENV_FILE="${NOCHA_ENV_FILE:-$SRC/.env}"
+SMOKE_PORT="${NOCHA_SMOKE_PORT:-8788}"
+WAIT_RUNS="${WAIT_RUNS:-1500}"
+PAGES=(/ /c/daily /todo /catch-up /search /schedule /later /settings /calendar /help)
+
+say() { printf '\033[1m%s\033[0m\n' "$*"; }
+fail() { printf '\033[31mnocha: %s\033[0m\n' "$*" >&2; exit 1; }
+
+# One value of .env (empty if it isn't there).
+get() { [[ -f "$ENV_FILE" ]] && sed -n "s/^$1=//p" "$ENV_FILE" | tail -1 | sed 's/^"\(.*\)"$/\1/' || true; }
+# Set one value in .env, keeping the rest.
+put() { # name value
+  local tmp
+  tmp="$(mktemp "$ENV_FILE.XXXX")"
+  { grep -v "^$1=" "$ENV_FILE" 2>/dev/null || true; printf '%s=%s\n' "$1" "$2"; } >"$tmp"
+  chmod 600 "$tmp"
+  mv -f "$tmp" "$ENV_FILE"
+}
+full() { # a path, ~ and relative ones made full (the folder needn't exist)
+  local p="${1/#\~/$HOME}"
+  [[ "$p" == /* ]] || p="$PWD/$p"
+  printf '%s' "${p%/}"
+}
+
+# A Docker config naming a credential helper that isn't installed (Docker Desktop's, left behind)
+# fails every build: use a copy without it.
+if command -v python3 >/dev/null && [[ -z "${DOCKER_CONFIG:-}" && -f "$HOME/.docker/config.json" ]]; then
+  helper="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("credsStore", ""))' "$HOME/.docker/config.json" 2>/dev/null || true)"
+  if [[ -n "$helper" ]] && ! command -v "docker-credential-$helper" >/dev/null; then
+    DOCKER_CONFIG="$(mktemp -d)"
+    export DOCKER_CONFIG
+    python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c.pop("credsStore", None); json.dump(c, open(sys.argv[2], "w"))' \
+      "$HOME/.docker/config.json" "$DOCKER_CONFIG/config.json"
+    cp -r "$HOME/.docker/contexts" "$DOCKER_CONFIG/" 2>/dev/null || true
+  fi
+fi
+# The same leftover makes Docker Desktop's context the current one, whose socket is gone when Desktop
+# isn't running: the engine's own socket then.
+if [[ -z "${DOCKER_HOST:-}" && -S /var/run/docker.sock ]] && ! docker info >/dev/null 2>&1; then
+  export DOCKER_HOST=unix:///var/run/docker.sock
+fi
+
+# ---- checks: before anything is built, in plain words ------------------------------------------------
+free_port() { ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+checks() {
+  local err lsm kernel root avail
+  command -v docker >/dev/null || fail "Docker isn't installed: https://docs.docker.com/engine/install/ (docs/install.md)"
+  docker compose version >/dev/null 2>&1 ||
+    fail "Docker Compose isn't there (docker compose version): install Docker's compose plugin (docs/install.md)"
+  if ! err="$(docker info 2>&1 >/dev/null)"; then
+    if [[ "$err" == *"permission denied"* ]]; then
+      fail "you can't use Docker without sudo. Add yourself to its group: sudo usermod -aG docker $USER, then log out and in again"
+    fi
+    fail "Docker isn't running (docker info: ${err%%$'\n'*}): start it, then try again"
+  fi
+  # Before Docker Engine 28, a port published on 127.0.0.1 could be reached from other computers on
+  # the local network (moby#45610), and Nocha has no login of its own.
+  local engine
+  engine="$(docker version -f '{{.Server.Version}}' 2>/dev/null || true)"
+  if [[ "$engine" =~ ^([0-9]+)\. ]] && ((BASH_REMATCH[1] < 28)) &&
+    [[ "$(docker version -f '{{.Server.Platform.Name}}' 2>/dev/null)" != *Desktop* ]]; then
+    say "Warning: Docker Engine $engine. Before 28, other computers on your network may reach Nocha's port: update Docker (docs/install.md)" >&2
+  fi
+  # Runs are confined with Landlock, in this computer's kernel (Docker Desktop: its VM's, checked on the
+  # first update instead).
+  if [[ "$(uname -s)" == Linux ]]; then
+    kernel="$(uname -r)"
+    lsm="$(cat /sys/kernel/security/lsm 2>/dev/null || true)"
+    if [[ -n "$lsm" && ",$lsm," != *,landlock,* ]]; then
+      fail "this Linux ($kernel) has Landlock off, and Nocha confines every run with it: runs would refuse to start. Turn it on (lsm=landlock,… on the kernel command line) or use Linux 5.13 or later with it on"
+    fi
+    if [[ "$(printf '%s\n5.13\n' "${kernel%%-*}" | sort -V | head -1)" != 5.13 ]]; then
+      fail "this Linux ($kernel) is older than 5.13, which has no Landlock: Nocha confines every run with it"
+    fi
+  fi
+  # A port in use by this Nocha itself is fine.
+  local port smoke
+  port="$(get NOCHA_PORT)"; port="${port:-8787}"
+  smoke="$SMOKE_PORT"
+  if ! free_port "$port" && ! docker ps --format '{{.Ports}}' | grep -q "127.0.0.1:$port->"; then
+    fail "port $port is taken on this computer: set NOCHA_PORT=… in $ENV_FILE"
+  fi
+  free_port "$smoke" || fail "port $smoke (for trying a new version before it goes live) is taken: NOCHA_SMOKE_PORT=…"
+  # The image and its build: about 3 GB the first time.
+  root="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)"
+  avail="$(df -Pk "${root:-/}" 2>/dev/null | awk 'NR==2 {print $4}' || true)"  # Docker Desktop: its VM's folder, not here
+  if [[ -n "$avail" ]] && ((avail < 3 * 1024 * 1024)); then
+    fail "less than 3 GB free where Docker keeps images (${root:-/}): Nocha's image needs about that to build"
+  fi
+}
+
+# One update at a time, per Nocha: a lock folder holding its pid (flock isn't on a Mac). One left by a
+# process that's gone is taken over.
+lock() {
+  local d="$ENV_FILE.lock.d" pid
+  if ! mkdir "$d" 2>/dev/null; then
+    pid="$(cat "$d/pid" 2>/dev/null || true)"
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then fail "an update is running (pid $pid)"; fi
+    rm -rf "$d"
+    mkdir "$d" || fail "an update is running"
+  fi
+  echo $$ >"$d/pid"
+  trap on_exit EXIT
+}
+
+# However it ends: the lock, and what a trial left (its container and its copy of the notes).
+TRIAL_NAME="" TRIAL_SMOKE=""
+on_exit() {
+  [[ -n "$TRIAL_NAME" ]] && docker rm -f -v "$TRIAL_NAME" >/dev/null 2>&1
+  [[ -n "$TRIAL_SMOKE" ]] && rm -rf "$TRIAL_SMOKE"
+  rm -rf "$ENV_FILE.lock.d"
+}
+
+# ---- setup ---------------------------------------------------------------------------------------
+setup() {
+  local notes="" data="" tz name email
+  while (($#)); do
+    case "$1" in
+    --notes) notes="$2"; shift 2 ;;
+    --data) data="$2"; shift 2 ;;
+    *) fail "setup: unknown $1 (bin/nocha setup [--notes DIR] [--data DIR])" ;;
+    esac
+  done
+  checks
+  notes="${notes:-$(get NOCHA_NOTES)}"
+  [[ -n "$notes" ]] || read -r -p "Your notes folder (an Obsidian vault, or a new empty folder): " notes
+  [[ -n "$notes" ]] || fail "setup needs your notes folder (--notes DIR)"
+  notes="$(full "$notes")"
+  data="$(full "${data:-$(get NOCHA_DATA | grep . || echo "$HOME/nocha")}")"
+  [[ "$data" != "$notes" && "$data/" != "$notes/"* && "$notes/" != "$data/"* ]] ||
+    fail "the data folder and the notes must be apart (data $data, notes $notes)"
+  # Made by you, so they're yours (a folder Docker makes for a mount is root's): jobs/ too, which
+  # update's trial mounts on its own before Nocha's first start would make it.
+  mkdir -p "$notes" "$data/jobs"
+  case "$notes" in
+  *"/Library/Mobile Documents/"* | *iCloud* | *Dropbox* | *OneDrive* | *"Google Drive"* | *GoogleDrive* | *Sync*)
+    say "Note: your notes are in a synced folder ($notes)."
+    echo "  That's fine; if you let Nocha keep a history of them (Welcome asks), its git repo (.git) syncs too."
+    ;;
+  esac
+  tz="${TZ:-$(timedatectl show -p Timezone --value 2>/dev/null || readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||' || echo UTC)}"
+  name="$(git -C "$notes" config user.name 2>/dev/null || git config --global user.name 2>/dev/null || true)"
+  email="$(git -C "$notes" config user.email 2>/dev/null || git config --global user.email 2>/dev/null || true)"
+  put NOCHA_NOTES "$notes"
+  put NOCHA_DATA "$data"
+  put NOCHA_UID "$(id -u)"
+  put NOCHA_GID "$(id -g)"
+  put TZ "${tz:-UTC}"
+  [[ -n "$name" ]] && put NOCHA_GIT_NAME "$name"
+  [[ -n "$email" ]] && put NOCHA_GIT_EMAIL "$email"
+  say "Settings in $ENV_FILE:"
+  sed 's/^/  /' "$ENV_FILE"
+  say "Next: bin/nocha update   (builds Nocha and starts it on http://127.0.0.1:$(get NOCHA_PORT | grep . || echo 8787))"
+}
+
+# ---- what every other command needs --------------------------------------------------------------
+load() {
+  [[ -f "$ENV_FILE" ]] || fail "no settings yet: bin/nocha setup first"
+  DATA="$(get NOCHA_DATA)" NOTES="$(get NOCHA_NOTES)"
+  [[ -n "$DATA" && -n "$NOTES" ]] || fail "$ENV_FILE needs NOCHA_DATA and NOCHA_NOTES: bin/nocha setup"
+  NAME="$(get NOCHA_CONTAINER)"; NAME="${NAME:-nocha}"
+  PORT="$(get NOCHA_PORT)"; PORT="${PORT:-8787}"
+  NOCHA_UID="$(get NOCHA_UID)"; NOCHA_UID="${NOCHA_UID:-$(id -u)}"
+  NOCHA_GID="$(get NOCHA_GID)"; NOCHA_GID="${NOCHA_GID:-$(id -g)}"
+  TZ_="$(get TZ)"; TZ_="${TZ_:-UTC}"
+  # Each Nocha's images are its own (<container>:<version>), so a second one never moves the live Nocha's.
+  REPO="$NAME"
+}
+# The sign-in volume of a Nocha from before compose is the same volume, made by docker run: compose says
+# so every time, and uses it.
+compose() {
+  docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" "$@" \
+    2> >(grep -v 'already exists but was not created by Docker Compose' >&2)
+}
+
+answers() { # url seconds: answers 200 within the time given?
+  for _ in $(seq $(($2 * 4))); do
+    [[ $(curl -s -o /dev/null -w '%{http_code}' -m 2 "$1" || true) == 200 ]] && return 0
+    sleep 0.25
+  done
+  return 1
+}
+running() { [[ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null || true)" == true ]]; }
+# Runs or replies going in Nocha.
+busy() { docker exec "$NAME" pgrep -f 'bin/(run-record|nocha-reply|bot-reply|job-session)' >/dev/null 2>&1; }
+
+# A container named like Nocha that compose didn't make (bin/nocha-docker's, before 2026-12-20):
+# compose can't take its name until it's gone. Its data is in the mounted folders, not in it.
+not_ours() {
+  docker inspect "$NAME" >/dev/null 2>&1 || return 1
+  [[ -z "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$NAME")" ]]
+}
+remove_old() {
+  not_ours || return 0
+  say "Replacing the container $NAME (made before compose)"
+  docker stop -t 15 "$NAME" >/dev/null || true
+  docker rm -v "$NAME" >/dev/null
+}
+
+# A native install's services (systemd, before 2026-12-20) hold the port, and their scheduler would
+# run every job a second time on the same data folder.
+stop_native() {
+  command -v systemctl >/dev/null || return 0
+  for u in nocha.service nocha-scheduler.service; do
+    if systemctl --user is-active -q "$u" 2>/dev/null || systemctl --user is-enabled -q "$u" 2>/dev/null; then
+      say "Stopping the native $u: the container takes its place"
+      systemctl --user disable --now "$u"
+    fi
+  done
+}
+
+# Start (or remake) Nocha from an image; true when it answers.
+up() { # image
+  NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --force-recreate --remove-orphans >/dev/null
+  answers "http://127.0.0.1:$PORT/" 90
+}
+
+# The data folder made for another layout (its notes at a path on this computer, not /notes): moved
+# in, by the new image, while nothing else runs.
+move_in() { # image
+  local notes
+  # A new data folder has no nocha.toml yet: nothing to move.
+  notes="$(sed -n 's/^\s*notes\s*=\s*"\(.*\)".*/\1/p' "$DATA/nocha.toml" 2>/dev/null | head -1 || true)"
+  [[ -z "$notes" || "$notes" == /notes || "$notes" == /notes/* ]] && return 0
+  say "Moving the data folder in: notes $notes → /notes, data $DATA → /data"
+  docker run --rm --user "$NOCHA_UID:$NOCHA_GID" --entrypoint python3 \
+    -v "$DATA:/data" -v "$NOTES:/notes" "$1" /app/bin/nocha-move-in --data "$DATA" --notes "$NOTES"
+}
+
+# A copy of the database (consistent, while Nocha may still write) in state/, before every update:
+# what `rollback` puts back if the new version changed it.
+backup_db() { # image
+  [[ -f "$DATA/state/nocha.db" ]] || return 0
+  docker run --rm --user "$NOCHA_UID:$NOCHA_GID" --entrypoint node -v "$DATA/state:/s" -w /app/web "$1" -e \
+    "require('better-sqlite3')('/s/nocha.db', { readonly: true }).backup('/s/nocha.db.before-update').catch((e) => { console.error(e); process.exit(1) })"
+}
+
+# The version stamp Settings → About shows: when, the commit, its subject.
+stamp() { # version
+  esc() { sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
+  printf '{"version":"%s","commit":"%s","committedAt":"%s","subject":"%s","builtAt":"%s","dirty":[%s]}' \
+    "$1" "$(git -C "$SRC" rev-parse HEAD)" "$(git -C "$SRC" log -1 --format=%cI)" \
+    "$(git -C "$SRC" log -1 --format=%s | esc | tr -d '\n')" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    "$(git -C "$SRC" status --porcelain | cut -c4- | esc | sed 's/.*/"&"/' | paste -sd, -)"
+}
+
+build() { # → the image's name on stdout
+  local version log
+  version="$(date +%Y%m%d-%H%M%S)-$(git -C "$SRC" rev-parse --short HEAD)"
+  git -C "$SRC" diff --quiet HEAD || version+="-dirty"
+  say "Building $REPO:$version (a few minutes)" >&2
+  log="$(mktemp)"
+  docker build -f "$SRC/docker/Dockerfile" -t "$REPO:$version" --build-arg NOCHA_VERSION_JSON="$(stamp "$version")" "$SRC" >"$log" 2>&1 ||
+    { tail -40 "$log" >&2; rm -f "$log"; fail "the build failed; Nocha is as it was"; }
+  rm -f "$log"
+  printf '%s' "$REPO:$version"
+}
+
+# Try an image on a copy of the data (the database, the notes without their history, the jobs
+# read-only), on SMOKE_PORT and without the scheduler: it never writes the real data, runs nothing.
+trial() { # image
+  local image="$1" smoke trial_name url code bad=()
+  free_port "$SMOKE_PORT" || fail "port $SMOKE_PORT (for trying the new version) is taken: NOCHA_SMOKE_PORT=…"
+  # The trial copies the notes (not their history): room for them where the copy goes.
+  local need avail
+  need="$(du -sk --exclude=.git "$NOTES" 2>/dev/null | cut -f1 || echo 0)"
+  avail="$(df -Pk "${TMPDIR:-/tmp}" | awk 'NR==2 {print $4}')"
+  [[ -z "$need" || -z "$avail" ]] || ((avail > need + 100 * 1024)) ||
+    fail "not enough room in ${TMPDIR:-/tmp} for a copy of the notes to try the new version on ($((need / 1024)) MB): TMPDIR=… bin/nocha update"
+  smoke="$(mktemp -d)"
+  trial_name="$NAME-trial"
+  TRIAL_NAME="$trial_name" TRIAL_SMOKE="$smoke"
+  docker rm -f -v "$trial_name" >/dev/null 2>&1 || true
+  mkdir -p "$smoke/data/state" "$smoke/data/jobs" "$smoke/notes"
+  if [[ -f "$DATA/state/nocha.db" ]]; then
+    docker run --rm --user "$NOCHA_UID:$NOCHA_GID" --entrypoint node -v "$DATA/state:/live" -v "$smoke/data/state:/out" -w /app/web "$image" -e \
+      "require('better-sqlite3')('/live/nocha.db', { readonly: true }).backup('/out/nocha.db').catch((e) => { console.error(e); process.exit(1) })"
+  fi
+  [[ -d "$NOTES" ]] && tar -C "$NOTES" --exclude ./.git -cf - . | tar -C "$smoke/notes" -xf -
+  printf 'notes = "/notes"\n' >"$smoke/data/nocha.toml"
+  docker run -d --name "$trial_name" --user "$NOCHA_UID:$NOCHA_GID" -p "127.0.0.1:$SMOKE_PORT:8787" -e TZ="$TZ_" \
+    -e NOCHA_SCHEDULER=off -v "$smoke/data:/data" -v "$smoke/notes:/notes" -v "$DATA/jobs:/data/jobs:ro" "$image" >/dev/null
+  url="http://127.0.0.1:$SMOKE_PORT"
+  if ! answers "$url/" 90; then
+    docker logs "$trial_name" >&2
+    docker rm -f -v "$trial_name" >/dev/null 2>&1; rm -rf "$smoke"
+    fail "$image doesn't start; Nocha is as it was"
+  fi
+  for p in "${PAGES[@]}"; do
+    code="$(curl -s -o /dev/null -w '%{http_code}' -m 15 "$url$p" || true)"
+    [[ $code == 200 ]] || bad+=("$p $code")
+  done
+  # Its own check: the database answers.
+  code="$(curl -s -o /dev/null -w '%{http_code}' -m 10 "$url/api/health" || true)"
+  [[ $code == 200 ]] || bad+=("/api/health $code")
+  # Live updates: 200, and the stream stays open (curl stops it after 1 s).
+  code="$(curl -s -o /dev/null -w '%{http_code}' -m 1 "$url/api/events" || true)"
+  [[ $code == 200 ]] || bad+=("/api/events $code")
+  # The request checks (src/start.ts) and the security headers (src/server/request-checks.server.ts).
+  code="$(curl -s -o /dev/null -w '%{http_code}' -m 5 -H 'Host: not-the-nocha.example' "$url/" || true)"
+  [[ $code == 421 ]] || bad+=("foreign Host $code (want 421)")
+  curl -s -o /dev/null -D - -m 5 "$url/" | grep -qi "^content-security-policy:.*frame-ancestors 'none'" ||
+    bad+=("no frame-ancestors CSP on /")
+  # Runs are confined there (Welcome would say otherwise).
+  docker exec "$trial_name" python3 -c 'import sys; sys.path.insert(0, "/app/lib"); import landlock; sys.exit(landlock.abi() < 1)' ||
+    bad+=("no Landlock in the container: runs would refuse to start")
+  if docker logs "$trial_name" 2>&1 | grep -qiE 'error'; then
+    bad+=("errors in its log:"$'\n'"$(docker logs "$trial_name" 2>&1 | grep -iE -m5 'error')")
+  fi
+  # It stops by itself on SIGTERM, well before docker's SIGKILL.
+  docker stop -t 10 "$trial_name" >/dev/null
+  [[ "$(docker inspect -f '{{.State.ExitCode}}' "$trial_name")" == 0 ]] ||
+    bad+=("didn't stop cleanly on SIGTERM (exit $(docker inspect -f '{{.State.ExitCode}}' "$trial_name"))")
+  docker rm -f -v "$trial_name" >/dev/null 2>&1 || true
+  rm -rf "$smoke"
+  TRIAL_NAME="" TRIAL_SMOKE=""
+  if ((${#bad[@]})); then
+    printf '  %s\n' "${bad[@]}" >&2
+    fail "$image failed its trial; Nocha is as it was"
+  fi
+}
+
+wait_runs() {
+  running && busy || return 0
+  say "A run is going: waiting for it to end (up to ${WAIT_RUNS}s)"
+  for _ in $(seq $((WAIT_RUNS / 5))); do busy || return 0; sleep 5; done
+  say "Still going: switching anyway (it's stopped, recorded as failed and posted to #alerts)"
+}
+
+# Only the live image and the one before it stay (rollback); one a container still uses is refused.
+prune() {
+  local keep=("$(get NOCHA_IMAGE)" "$(get NOCHA_PREVIOUS)") t
+  while read -r t; do
+    [[ " ${keep[*]} " == *" $REPO:$t "* ]] || docker rmi "$REPO:$t" >/dev/null 2>&1 || true
+  done < <(docker images --format '{{.Tag}}' "$REPO" | grep -E '^[0-9]{8}-')
+  # bin/nocha-docker's tags, from before compose.
+  [[ "$NAME" == nocha ]] && docker rmi nocha:live nocha:previous >/dev/null 2>&1 || true
+  docker image prune -f --filter "label=org.opencontainers.image.title=nocha" >/dev/null 2>&1 || true
+}
+
+# ---- phone: Nocha on your tailnet ---------------------------------------------------------------
+# Tailscale on this computer (and the phone) is the one way in from outside it: `tailscale serve`
+# gives https://<machine>.<tailnet>.ts.net, on your own devices only, and Nocha is told that name
+# (nocha.toml `hosts`).
+TS_MAC=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+has_ts() { command -v tailscale >/dev/null || [[ -x $TS_MAC ]]; }
+ts() { if command -v tailscale >/dev/null; then tailscale "$@"; else "$TS_MAC" "$@"; fi; }
+# Python in Nocha (so this computer needs none): a script, then its arguments; stdin passes through.
+nochapy() { docker exec -i "$NAME" python3 -c "$1" "${@:2}"; }
+
+# nocha.toml's hosts, one a line.
+hosts() { nochapy 'import tomllib; [print(h) for h in tomllib.load(open("/data/nocha.toml", "rb")).get("hosts", [])]' 2>/dev/null || true; }
+
+# Add a value to one of nocha.toml's lists (hosts, tailscale_users), keeping the rest of the file;
+# says "added" or "there". A list that isn't there yet goes before the first [table], with a comment.
+add_to() { # key value comment
+  nochapy '
+import os, re, sys, tomllib
+p, key, value, comment = "/data/nocha.toml", *sys.argv[1:4]
+s = open(p).read()
+values = tomllib.loads(s).get(key, [])
+if value in values:
+    print("there"); sys.exit()
+values.append(value)
+line = f"{key} = [" + ", ".join(f"\"{v}\"" for v in values) + "]"
+lines = s.split("\n")
+at = [i for i, l in enumerate(lines) if re.match(rf"\s*{key}\s*=", l)]
+if at:
+    try:
+        tomllib.loads(lines[at[0]])
+    except tomllib.TOMLDecodeError:
+        sys.exit(f"{key} in nocha.toml is on more than one line: add \"{value}\" to it by hand, then bin/nocha restart")
+    lines[at[0]] = line
+else:  # top-level keys go before the first [table]
+    first = next((i for i, l in enumerate(lines) if l.startswith("[")), len(lines))
+    lines[first:first] = [f"# {comment}", line, ""]
+new = "\n".join(lines)
+assert tomllib.loads(new).get(key) == values
+open(p + ".new", "w").write(new)
+os.chmod(p + ".new", 0o600)
+os.replace(p + ".new", p)
+print("added")' "$@"
+}
+
+phone() {
+  local status state dns login https how url changed=()
+  running || fail "Nocha isn't running: bin/nocha start (or bin/nocha update the first time)"
+  if ! has_ts; then
+    say "To use Nocha from your phone: install Tailscale on this computer and on the phone, signed in"
+    echo "  to the same account (https://tailscale.com/download), then: bin/nocha phone"
+    return 1
+  fi
+  status="$(ts status --json 2>/dev/null || true)"
+  read -r state dns login < <(printf '%s' "$status" | nochapy '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("Down - -"); sys.exit()
+me = d.get("Self") or {}
+dns = me.get("DNSName", "").rstrip(".")
+magic = (d.get("CurrentTailnet") or {}).get("MagicDNSEnabled", False)
+login = ((d.get("User") or {}).get(str(me.get("UserID", ""))) or {}).get("LoginName", "")
+print(d.get("BackendState", "Down"), dns if dns and magic else "-", login if login and " " not in login else "-")')
+  case "$state" in
+  Running) ;;
+  NeedsLogin | Stopped | NoState) fail "Tailscale isn't signed in on this computer: tailscale up, then bin/nocha phone" ;;
+  *) fail "Tailscale isn't running on this computer (its app, or tailscaled): start it, then bin/nocha phone" ;;
+  esac
+  [[ "$dns" != - ]] || fail "MagicDNS is off on your tailnet: turn it on (admin console → DNS), then bin/nocha phone"
+
+  # Already served? Else the first HTTPS port Tailscale offers that's free (a second Nocha gets 8443).
+  read -r how https < <(ts serve status --json 2>/dev/null | nochapy '
+import json, sys
+port = sys.argv[1]
+try:
+    d = json.load(sys.stdin) or {}
+except ValueError:
+    d = {}
+for where, web in (d.get("Web") or {}).items():
+    proxy = ((web.get("Handlers") or {}).get("/") or {}).get("Proxy", "").rstrip("/")
+    if proxy in (f"http://127.0.0.1:{port}", f"http://localhost:{port}", f"127.0.0.1:{port}"):
+        print("served", where.rsplit(":", 1)[1]); sys.exit()
+used = set(d.get("TCP") or {})
+print("new", next((p for p in ("443", "8443", "10000") if p not in used), "-"))' "$PORT")
+  if [[ $how == new ]]; then
+    [[ $https != - ]] || fail "Tailscale already serves other things on 443, 8443 and 10000 (tailscale serve status)"
+    say "Putting Nocha on your tailnet (tailscale serve, port $https)"
+    if ! ts serve --bg --https="$https" "http://127.0.0.1:$PORT"; then
+      echo "  If it said access denied: sudo tailscale set --operator=\$USER, then bin/nocha phone" >&2
+      echo "  If it asked to turn on HTTPS for the tailnet: do that in the admin console, then bin/nocha phone" >&2
+      fail "tailscale serve didn't take it; Nocha is still on this computer only"
+    fi
+  fi
+  url="https://$dns"
+  [[ $https == 443 ]] || url+=":$https"
+
+  # Nocha answers to that name, and from the tailnet only to whoever is signed in to Tailscale here
+  # (others on a shared tailnet get 403). A tagged machine has no login: anyone on the tailnet then.
+  case "$(add_to hosts "$dns" "Names Nocha answers to besides this machine: its tailnet name (bin/nocha phone).")" in
+  added) changed+=("answers to $dns") ;;
+  there) ;;
+  *) fail "couldn't add $dns to nocha.toml's hosts" ;;
+  esac
+  if [[ $login != - ]]; then
+    case "$(add_to tailscale_users "$login" "Tailscale logins allowed in from the tailnet (bin/nocha phone). Empty: anyone on it.")" in
+    added) changed+=("lets in only $login from the tailnet") ;;
+    there) ;;
+    *) fail "couldn't add $login to nocha.toml's tailscale_users" ;;
+    esac
+  fi
+  if ((${#changed[@]})); then
+    say "Nocha now $(printf '%s, ' "${changed[@]}" | sed 's/, $//') (nocha.toml): restarting it"
+    wait_runs
+    compose restart >/dev/null 2>&1
+    answers "http://127.0.0.1:$PORT/" 90 || fail "it doesn't answer after the restart (bin/nocha logs)"
+  fi
+
+  say "From your phone: $url"
+  if command -v qrencode >/dev/null; then
+    qrencode -t ansiutf8 -m 2 "$url"
+  fi
+  if [[ $login != - ]]; then
+    echo "  On the phone, Tailscale on and signed in as $login (others on your tailnet are refused)."
+  else
+    echo "  On the phone, Tailscale on. This computer has no Tailscale login (a tagged device): anyone on"
+    echo "  your tailnet can open Nocha. Keep the tailnet to your own devices."
+  fi
+  echo "  Open it, then Share → Add to Home Screen: it installs as an app (push notifications need that)."
+}
+
+# After the first update: offer the phone (asked once, at a terminal); later ones only remind.
+offer_phone() {
+  [[ -n "$(hosts)" ]] && return 0
+  if [[ -t 0 && -t 1 && $1 == first ]] && has_ts; then
+    local yes
+    read -r -p "Reach Nocha from your phone too, through Tailscale? [Y/n] " yes
+    [[ "$yes" =~ ^[Nn] ]] || { phone || true; return 0; }
+  fi
+  echo "  From your phone too: bin/nocha phone (Tailscale)"
+}
+
+# The data folder's jobs/ is yours: made here if it isn't there (else the trial's mount of it would
+# make it, root's, and no job could be made). One Docker made before (installs before 2026-12-20).
+own_jobs() {
+  mkdir -p "$DATA/jobs" 2>/dev/null || true
+  [[ -w "$DATA/jobs" ]] ||
+    fail "$DATA/jobs belongs to $(stat -c %U "$DATA/jobs" 2>/dev/null || echo someone else), not you, so Nocha can't make jobs there: sudo chown -R $(id -u):$(id -g) $DATA/jobs, then bin/nocha update"
+}
+
+update() { # [image]
+  local image="${1:-}" prev
+  own_jobs
+  if [[ -n "$image" ]]; then
+    docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image" || fail "no image $image"
+  else
+    image="$(build)"
+  fi
+  say "Trying $image on port $SMOKE_PORT"
+  trial "$image"
+  wait_runs
+  prev="$(get NOCHA_IMAGE)"
+  [[ -z "$prev" ]] && running && prev="$(docker inspect -f '{{.Config.Image}}' "$NAME")"
+  say "Switching: ${prev:-nothing} → $image"
+  backup_db "$image"
+  # From here Nocha is stopped: stopped here (Ctrl-C, a cancelled deploy, a time limit), the update
+  # starts the version before again rather than leave none running (one stopped on purpose stays
+  # stopped, even after a reboot).
+  # shellcheck disable=SC2064
+  trap "back_on '$prev'" INT TERM HUP
+  compose stop >/dev/null 2>&1 || true
+  remove_old
+  stop_native
+  move_in "$image"
+  if up "$image"; then
+    trap - INT TERM HUP
+    [[ -n "$prev" && "$prev" != "$image" ]] && put NOCHA_PREVIOUS "$prev"
+    put NOCHA_IMAGE "$image"
+    prune
+    say "Live: $image on http://127.0.0.1:$PORT"
+    offer_phone "$([[ -z "$prev" ]] && echo first || echo again)"
+    return 0
+  fi
+  compose logs --tail 30 >&2 || true
+  trap - INT TERM HUP
+  if [[ -n "$prev" ]] && docker image inspect "$prev" >/dev/null 2>&1; then
+    compose stop >/dev/null 2>&1 || true
+    db_for "$prev"
+    up "$prev" && fail "$image didn't come up; back on $prev" ||
+      fail "neither $image nor $prev answers (bin/nocha logs)"
+  fi
+  fail "$image didn't come up (bin/nocha logs)"
+}
+
+# update stopped (a signal) while Nocha was down: the version before, started again.
+back_on() { # image
+  trap - INT TERM HUP
+  if [[ -n "$1" ]] && docker image inspect "$1" >/dev/null 2>&1; then
+    say "Stopped during the switch: starting $1 again"
+    compose stop >/dev/null 2>&1 || true
+    db_for "$1"
+    up "$1" || say "$1 doesn't answer (bin/nocha logs)"
+  else
+    say "Stopped during the switch, with no version before to start: bin/nocha update again"
+  fi
+  exit 1
+}
+
+# The database's tables are as they were before the last update? Only tables: an index added since
+# (a faster lookup) doesn't stop the version before from reading it.
+same_tables() { # image
+  docker run --rm --user "$NOCHA_UID:$NOCHA_GID" --entrypoint python3 -v "$DATA/state:/s" "$1" -c '
+import sqlite3, sys
+def tables(f):
+    c = sqlite3.connect(f"file:{f}?mode=ro", uri=True)
+    return sorted(r for r in c.execute("SELECT type, name, sql FROM sqlite_master WHERE type = \"table\" AND name NOT LIKE \"sqlite_%\""))
+sys.exit(tables("/s/nocha.db") != tables("/s/nocha.db.before-update"))'
+}
+
+# Before starting an older image (rollback, or update going back after the new one failed): the
+# database as it was before the last update, if that update changed its tables, since the older one
+# wouldn't know them. What changed since (messages, reads) is lost then; today's stays as
+# state/nocha.db.after, with its -wal (its last writes; a stop that ran out of time may not have folded
+# them in). Tables as they were: today's database stays. Only while Nocha is stopped.
+db_for() { # image
+  local s="$DATA/state" f
+  [[ -f "$s/nocha.db.before-update" && -f "$s/nocha.db" ]] || return 0
+  same_tables "$1" && return 0
+  say "The update changed the database's tables: back to the database from before it (today's is kept as state/nocha.db.after)"
+  for f in "" -wal -shm; do
+    if [[ -f "$s/nocha.db$f" ]]; then mv -f "$s/nocha.db$f" "$s/nocha.db.after$f"; else rm -f "$s/nocha.db.after$f"; fi
+  done
+  cp "$s/nocha.db.before-update" "$s/nocha.db"
+}
+
+# The database from a dump (bin/nocha-backup's backup/nocha.sql), with the image's sqlite3, Nocha stopped:
+# into a new file, checked, then put in place; the one it replaces stays as state/nocha.db.replaced-<when>
+# (with its -wal, its last writes).
+restore() { # [dump]
+  local dump="${1:-$DATA/backup/nocha.sql}" image s="$DATA/state" when f
+  [[ -f "$dump" ]] || fail "no dump at $dump (bin/nocha-backup makes one every night)"
+  dump="$(full "$dump")"
+  image="$(get NOCHA_IMAGE)"
+  [[ -n "$image" ]] || fail "no version yet: bin/nocha update"
+  grep -q '^COMMIT;' "$dump" || fail "$dump is incomplete (no COMMIT): not restored"
+  wait_runs
+  say "Restoring the database from $dump"
+  compose stop >/dev/null 2>&1 || true
+  rm -f "$s/nocha.db.restoring"
+  docker run --rm --user "$NOCHA_UID:$NOCHA_GID" --entrypoint sh -v "$s:/s" -v "$dump:/dump.sql:ro" "$image" -c \
+    'sqlite3 /s/nocha.db.restoring < /dump.sql && [ "$(sqlite3 /s/nocha.db.restoring "PRAGMA integrity_check")" = ok ]' ||
+    { rm -f "$s/nocha.db.restoring"; up "$image" || true; fail "the dump didn't restore cleanly: the database is as it was"; }
+  when="$(date +%Y%m%d-%H%M%S)"
+  for f in "" -wal -shm; do [[ -f "$s/nocha.db$f" ]] && mv -f "$s/nocha.db$f" "$s/nocha.db.replaced-$when$f"; done
+  mv "$s/nocha.db.restoring" "$s/nocha.db"
+  up "$image" || fail "restored, but Nocha doesn't answer (bin/nocha logs)"
+  say "Restored; the database it replaced is state/nocha.db.replaced-$when"
+}
+
+rollback() {
+  local prev cur
+  prev="$(get NOCHA_PREVIOUS)" cur="$(get NOCHA_IMAGE)"
+  [[ -n "$prev" ]] && docker image inspect "$prev" >/dev/null 2>&1 || fail "no version before this one to go back to"
+  wait_runs
+  say "Back: $cur → $prev"
+  compose stop >/dev/null 2>&1 || true
+  db_for "$prev"
+  up "$prev" || fail "$prev doesn't answer (bin/nocha logs)"
+  put NOCHA_IMAGE "$prev"
+  put NOCHA_PREVIOUS "$cur"
+  say "Live: $prev"
+}
+
+cmd="${1:-}"
+(($#)) && shift
+case "$cmd" in
+setup) setup "$@"; exit 0 ;;
+update | rollback | restore | phone | start | stop | restart | status | logs | exec) load ;;
+*) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
+
+case "$cmd" in
+update) lock; checks; update "$@" ;;
+rollback) lock; rollback ;;
+restore) lock; restore "$@" ;;
+phone) lock; phone ;;
+start)
+  image="$(get NOCHA_IMAGE)"
+  [[ -n "$image" ]] || fail "no version yet: bin/nocha update"
+  remove_old
+  up "$image" || fail "it doesn't answer on :$PORT (bin/nocha logs)"
+  say "Up: http://127.0.0.1:$PORT"
+  ;;
+stop) wait_runs; compose stop ;;
+restart) wait_runs; compose restart; answers "http://127.0.0.1:$PORT/" 90 && say "Up: http://127.0.0.1:$PORT" ;;
+status)
+  docker ps -a --filter "name=^$NAME$" --format '{{.Names}}  {{.Status}}  {{.Image}}'
+  docker exec "$NAME" cat /app/web/.output/version.json 2>/dev/null && echo || true
+  # Its own check (/api/health: the database answers, the scheduler still looks), and how often
+  # Docker has started it again.
+  printf 'health: %s, restarts: %s\n' \
+    "$(curl -s -m 5 "http://127.0.0.1:$PORT/api/health" || echo "no answer")" \
+    "$(docker inspect -f '{{.RestartCount}}' "$NAME" 2>/dev/null || echo "?")"
+  ;;
+logs) compose logs --tail 100 "$@" ;;
+exec) if [[ -t 0 ]]; then docker exec -it "$NAME" "$@"; else docker exec -i "$NAME" "$@"; fi ;;
+esac

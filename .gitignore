@@ -1,0 +1,14 @@
+logs/
+*.log
+.env
+*.local
+__pycache__/
+.venv/
+jobs/*/data/
+jobs/*/scratch/
+state/
+# compose.yml's default folders, when it runs from here
+/data/
+/notes/
+.env.lock
+.env.lock.d/

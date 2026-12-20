@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Commits any change in the notes folder (NOTES_DIR, else nocha.toml's `notes`), for history and undo.
+# Run every 15 min by the scheduler, and by bin/nocha-backup. Does nothing if nothing changed.
+#
+# Only once you've chosen it (Welcome's "Your notes", or Settings): the data folder's
+# state/notes-history says on or off. Until then it leaves the vault alone, so a vault that is a git
+# repo of yours (synced, pushed somewhere) never gets Nocha's commits unasked. A vault that already
+# has Nocha's commits (from before the choice existed) chose on.
+set -euo pipefail
+BIN="$(dirname "$(readlink -f "$0")")"
+DIR="${NOTES_DIR:-$("$BIN/nocha-config" notes)}"
+CHOICE="$("$BIN/nocha-config" home)/state/notes-history"
+cd "$DIR"
+# No hooks and no fsmonitor, whatever the repo's config says: a vault anyone's tools write to is no
+# place to take programs to run from (runs can't change .git: lib/claude_run.py, PROTECTED).
+git() { command git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
+. "$BIN/../lib/git-unlock.sh"
+choice="$(cat "$CHOICE" 2>/dev/null || true)"
+if [[ -z "$choice" && -d .git ]] && git log -1 -q --format=%h --grep='^Notes: [0-9]* file(s) changed' 2>/dev/null | grep -q .; then
+  choice=on
+  mkdir -p "$(dirname "$CHOICE")" && echo on >"$CHOICE"
+fi
+[[ "$choice" == on ]] || exit 0
+[[ -d .git ]] || git init -q
+# Atomic writes (Nocha, bin/note) go through .<name>.<pid>.tmp next to the note: never commit one caught mid-write.
+unlock_git .
+grep -qxF '.*.tmp' .gitignore 2>/dev/null || echo '.*.tmp' >> .gitignore
+git add -A
+git diff --cached --quiet && exit 0
+n=$(git diff --cached --name-only | wc -l)
+git -c commit.gpgsign=false commit -qm "Notes: $n file(s) changed, $(date '+%Y-%m-%d %H:%M')"

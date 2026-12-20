@@ -1,0 +1,342 @@
+// One to-do's editor, the same on the To-do page, on Calendar and in a note: its words, then one line
+// each, with dropdowns, for its day (the next week, or any date from the calendar button), its time
+// (all day, or a half-hour start and an end, its length under "Time") and its notification. Whatever it changes is written into the to-do's line, after its
+// words (lib/todo-fields.ts). Where it's saved is up to who opens it: a note's own server function
+// (useServerTodo) or the note open in the editor (NoteEditor). TodoSheet puts it in a sheet.
+import { getRouteApi, useRouter } from '@tanstack/react-router'
+import { Bell, CalendarDays, CalendarSearch, Clock, Loader2, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { Button } from '#/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
+import { Select } from '#/components/ui/select'
+import { deleteTodo } from '#/functions/calendar'
+import { editTodo, setTodoDone } from '#/functions/todos'
+import { ymd } from '#/lib/dates'
+import { errorText } from '#/lib/errors'
+import { haptic } from '#/lib/haptics'
+import { DEFAULT_SETTINGS, todoRemindOf } from '#/lib/settings'
+import { REMIND_CHOICES, dayLabel, hhmm, remindLabel } from '#/lib/todo-fields'
+import type { Remind, TodoFields } from '#/lib/todo-fields'
+import { cn } from '#/lib/utils'
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const STEP = 30 // the start times offered, in minutes
+const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240]
+
+const addDays = (day: string, n: number) => {
+  const [y, m, d] = day.split('-').map(Number)
+  return ymd(new Date(y, m - 1, d + n))
+}
+const longDay = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number)
+  const date = new Date(y, m - 1, d)
+  return `${DAY_NAMES[date.getDay()]} ${d} ${MONTHS[m - 1]}${y === new Date().getFullYear() ? '' : ` ${y}`}`
+}
+const lengthLabel = (n: number) => (n < 60 ? `${n} min` : `${n / 60} h`)
+
+const rootApi = getRouteApi('__root__')
+
+/** The lead time from Settings, for "Default · 10 min". */
+export function useDefaultRemind() {
+  const s = rootApi.useLoaderData({ select: (d) => d.settings }) ?? DEFAULT_SETTINGS
+  return todoRemindOf(s)
+}
+
+export type TodoEditorProps = {
+  fields: TodoFields
+  done: boolean
+  /** Where it lives ("Tue 15 Dec note") and a link there. */
+  source?: { label: string; href: string }
+  /** Saves; resolves to whether it worked (the editor stays open when it didn't). */
+  onSave: (f: TodoFields) => Promise<boolean>
+  onToggleDone: () => void
+  onDelete: () => Promise<boolean>
+  /** After a save or a delete that worked. */
+  onDone?: () => void
+  autoFocus?: boolean
+}
+
+/** One detail on a line: its icon and name on the left (a note under the name), its dropdowns on the right. */
+function Row({ icon, title, note, children }: { icon: React.ReactNode; title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-12 items-center gap-3 border-b py-1.5 last:border-b-0">
+      <span className="text-muted-foreground">{icon}</span>
+      <span className="flex flex-col">
+        <span className="text-sm">{title}</span>
+        {note && <span className="text-xs text-muted-foreground tabular-nums">{note}</span>}
+      </span>
+      <div className="-mr-1.5 ml-auto flex min-w-0 items-center gap-0.5">{children}</div>
+    </div>
+  )
+}
+
+export function TodoEditor({ fields, done, source, onSave, onToggleDone, onDelete, onDone, autoFocus }: TodoEditorProps) {
+  const fallback = useDefaultRemind()
+  const today = ymd(new Date())
+  const [text, setText] = useState(fields.text)
+  const [day, setDay] = useState(fields.day)
+  const [start, setStart] = useState(fields.start)
+  const [end, setEnd] = useState(fields.end)
+  const [remind, setRemind] = useState<Remind>(fields.remind)
+  const [busy, setBusy] = useState(false)
+  const [sure, setSure] = useState(false)
+  const words = useRef<HTMLTextAreaElement>(null)
+
+  // The words box grows with them.
+  useEffect(() => {
+    const el = words.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [text])
+  useEffect(() => {
+    if (autoFocus) words.current?.focus()
+  }, [autoFocus])
+
+  const next: TodoFields = {
+    text: text.replace(/\s+/g, ' ').trim(),
+    day,
+    start: day ? start : null,
+    end: day && start !== null ? end : null,
+    remind: day && start !== null ? remind : fields.remind,
+    doneOn: fields.doneOn,
+  }
+  const changed =
+    next.text !== fields.text || next.day !== fields.day || next.start !== fields.start || next.end !== fields.end || next.remind !== fields.remind
+  const badTimes = next.start !== null && next.end !== null && next.end <= next.start
+
+  const days = useMemo(() => Array.from({ length: 8 }, (_, i) => addDays(today, i)), [today])
+  const length = start !== null && end !== null ? end - start : null
+  // Every half hour, and its own start or length when it's off that grid.
+  const starts = useMemo(() => {
+    const all = Array.from({ length: (24 * 60) / STEP }, (_, i) => i * STEP)
+    return start !== null && !all.includes(start) ? [...all, start].sort((x, y) => x - y) : all
+  }, [start])
+  const lengths = useMemo(() => {
+    const all = start === null ? LENGTHS : LENGTHS.filter((n) => start + n <= 24 * 60)
+    return length !== null && length > 0 && !all.includes(length) ? [...all, length].sort((x, y) => x - y) : all
+  }, [start, length])
+
+  const pickStart = (min: number) => {
+    setStart(min)
+    // It keeps its length when it moves; a new time gets none.
+    setEnd(length !== null ? Math.min(min + length, 24 * 60) : null)
+  }
+
+  const save = async () => {
+    if (!next.text || busy || badTimes) return
+    if (!changed) return onDone?.()
+    setBusy(true)
+    const ok = await onSave(next)
+    setBusy(false)
+    if (ok) onDone?.()
+  }
+  const remove = async () => {
+    if (!sure) return setSure(true)
+    setBusy(true)
+    const ok = await onDelete()
+    setBusy(false)
+    if (ok) onDone?.()
+  }
+
+  return (
+    <form
+      className="space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void save()
+      }}
+    >
+      <div className="flex items-start gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            haptic()
+            onToggleDone()
+          }}
+          aria-label={done ? 'Mark as not done' : 'Mark as done'}
+          className={cn(
+            'mt-1 grid size-6 shrink-0 place-items-center rounded-full border-2 border-muted-foreground/50 text-xs transition-colors hover:border-primary',
+            done && 'border-primary bg-primary text-primary-foreground',
+          )}
+        >
+          {done ? '✓' : ''}
+        </button>
+        <textarea
+          ref={words}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            // One line, as in the note: Enter saves.
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              void save()
+            }
+          }}
+          aria-label="What it says"
+          placeholder="What to do"
+          rows={1}
+          enterKeyHint="done"
+          className={cn(
+            'min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-lg leading-snug font-semibold outline-none placeholder:text-muted-foreground',
+            done && 'text-muted-foreground line-through',
+          )}
+        />
+      </div>
+
+      <div className="rounded-xl border px-3">
+        <Row icon={<CalendarDays className="size-4" />} title="Day">
+          <Select
+            label="Day"
+            value={day ?? ''}
+            onChange={(v) => setDay(v || null)}
+            muted={!day}
+            options={[
+              { value: '', label: 'No date' },
+              ...(day && !days.includes(day) ? [{ value: day, label: longDay(day) }] : []),
+              ...days.map((d) => ({ value: d, label: dayLabel(d, today) })),
+            ]}
+          />
+          {/* A real date field over the button: tapping it opens the phone's own calendar. */}
+          <span className="relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-md transition-colors hover:bg-accent" title="Another day">
+            <CalendarSearch className="size-4 text-muted-foreground" />
+            <input
+              type="date"
+              aria-label="Another day"
+              value={day ?? ''}
+              onChange={(e) => e.target.value && setDay(e.target.value)}
+              className="absolute inset-0 cursor-pointer opacity-0"
+            />
+          </span>
+        </Row>
+
+        {day && (
+          <Row icon={<Clock className="size-4" />} title="Time" note={length !== null && length > 0 ? lengthLabel(length) : undefined}>
+            <Select
+              label="Starts"
+              value={start === null ? '' : String(start)}
+              onChange={(v) => (v ? pickStart(Number(v)) : setStart(null))}
+              muted={start === null}
+              options={[{ value: '', label: 'All day' }, ...starts.map((m) => ({ value: String(m), label: hhmm(m) }))]}
+            />
+            {start !== null && (
+              <>
+                <span className="text-sm text-muted-foreground" aria-hidden>
+                  –
+                </span>
+                <Select
+                  label="Ends"
+                  value={length === null ? '' : String(length)}
+                  onChange={(v) => setEnd(v ? Math.min(start + Number(v), 24 * 60) : null)}
+                  muted={length === null}
+                  options={[
+                    { value: '', label: 'No end' },
+                    ...lengths.map((n) => ({ value: String(n), label: hhmm(Math.min(start + n, 24 * 60)), hint: lengthLabel(n) })),
+                  ]}
+                />
+              </>
+            )}
+          </Row>
+        )}
+
+        {day && start !== null && (
+          <Row icon={<Bell className="size-4" />} title="Notify me">
+            <Select
+              label="Notify me"
+              value={remind === null ? '' : String(remind)}
+              onChange={(v) => setRemind(v === '' ? null : v === 'off' ? 'off' : Number(v))}
+              options={[
+                { value: '', label: `Default · ${fallback === 'off' ? 'off' : remindLabel(fallback).toLowerCase()}` },
+                ...(typeof remind === 'number' && !(REMIND_CHOICES as readonly number[]).includes(remind)
+                  ? [{ value: String(remind), label: remindLabel(remind) }]
+                  : []),
+                ...REMIND_CHOICES.map((r) => ({ value: String(r), label: r === 0 ? 'At start' : `${remindLabel(r)} before` })),
+                { value: 'off', label: 'None' },
+              ]}
+            />
+          </Row>
+        )}
+      </div>
+      {badTimes && <p className="text-xs text-destructive">It has to end after it starts.</p>}
+      {day && start === null && <p className="text-xs text-muted-foreground">All-day to-dos don’t notify. Give it a time to get one.</p>}
+
+      <div className="flex items-center gap-2 border-t pt-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={cn('gap-1 text-muted-foreground', sure && 'text-destructive')}
+          disabled={busy}
+          onClick={() => void remove()}
+        >
+          <Trash2 className="size-3.5" />
+          {sure ? 'Delete it?' : 'Delete'}
+        </Button>
+        {source && (
+          <a href={source.href} data-nocha className="min-w-0 truncate text-xs text-muted-foreground hover:text-foreground hover:underline">
+            In {source.label}
+          </a>
+        )}
+        <Button type="submit" size="sm" className="ml-auto" disabled={!next.text || busy || badTimes}>
+          {busy && <Loader2 className="size-3.5 animate-spin" />}
+          {changed ? 'Save' : 'Done'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+/** The editor in a sheet: from the bottom on a phone, in the middle on a wider screen. */
+export function TodoSheet({ open, onClose, ...props }: TodoEditorProps & { open: boolean; onClose: () => void }) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent variant="sheet" showCloseButton={false} onOpenAutoFocus={(e) => e.preventDefault()} className="gap-0 p-4 md:max-w-md">
+        <DialogTitle className="sr-only">To-do</DialogTitle>
+        <DialogDescription className="sr-only">Change its words, day, time or notification</DialogDescription>
+        {open && <TodoEditor {...props} onDone={onClose} />}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** A to-do in a note on disk, as the To-do page and Calendar have it. */
+export type TodoRef = { noteId: string; line: number; raw: string }
+
+/** Saving, ticking and deleting a to-do in its note through the server, then reloading the page's data. */
+export function useServerTodo(ref: TodoRef | null, done: boolean, opts?: { onSaved?: (f: TodoFields) => void; onDeleted?: () => void }) {
+  const router = useRouter()
+  return {
+    onSave: async (f: TodoFields) => {
+      if (!ref) return false
+      const r = await editTodo({ data: { ...ref, text: f.text, day: f.day, start: f.start, end: f.end, remind: f.remind } }).catch((e: unknown) => {
+        toast.error(errorText(e))
+        return null
+      })
+      if (!r) return false
+      opts?.onSaved?.(f)
+      await router.invalidate()
+      toast('Saved in its note', { icon: '✅' })
+      return true
+    },
+    onToggleDone: async () => {
+      if (!ref) return
+      const r = await setTodoDone({ data: { ...ref, done: !done } }).catch(() => null)
+      if (!r?.ok) toast.error(r?.error ?? "Couldn't change it")
+      await router.invalidate()
+    },
+    onDelete: async () => {
+      if (!ref) return false
+      const r = await deleteTodo({ data: { noteId: ref.noteId, raw: ref.raw } }).catch((e: unknown) => {
+        toast.error(errorText(e))
+        return null
+      })
+      if (!r) return false
+      opts?.onDeleted?.()
+      await router.invalidate()
+      toast('Deleted from its note', { icon: '🗑' })
+      return true
+    },
+  }
+}

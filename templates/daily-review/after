@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Puts the organized daily note in place (run by bin/job-session with the result file).
+
+    after data/2026-12-13.md
+
+The result is Claude's organized version of Daily/<date>.md (summary, Log, To do, Ideas; no
+frontmatter). This:
+
+1. archives the note as I wrote it in Archive/Daily/<date> (original).md, with a link back to the
+   organized one. Its checkboxes are escaped (`- \\[ ] …`): they read the same but aren't live
+   to-dos, so Nocha's /todo doesn't list them twice;
+2. replaces Daily/<date>.md with the organized version, keeping its frontmatter as it was, and
+   links the original from the summary line: `> 🗒 … · [[Archive/Daily/<date> (original)|original]]`.
+3. makes the pages of the people, places and topics it links (People/, Places/, Topics/) that
+   aren't there yet, and adds the day's mention to each (data/<date>.pages; see pages.py).
+
+It refuses (changes nothing, exits 1) if the note changed since prepare read it (copy in
+data/<date>.note), if the original is already archived, or if the organized version lost a link,
+URL, #tag or done line from the original. The note is written in one go (temp file + rename).
+"""
+import os
+import pathlib
+import re
+import sys
+
+import pages
+
+NOTES = pages.NOTES  # the vault (lib/jobs.py)
+DAILY = pages.DAILY  # the daily notes' folder
+ARCHIVE = f"Archive/{DAILY}"
+FRONTMATTER = re.compile(r"\A---\n.*?\n---[ \t]*\n", flags=re.S)
+CHECKBOX = re.compile(r"^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\](?=\s)")
+SUMMARY = re.compile(r"^> 🗒")
+FENCE = re.compile(r"^\s*(```|~~~)")
+
+
+def split(body):
+    m = FRONTMATTER.match(body)
+    return (body[: m.end()], body[m.end():]) if m else ("", body)
+
+
+def outside_fences(text):
+    fence = False
+    for line in text.split("\n"):
+        if FENCE.match(line):
+            fence = not fence
+            continue
+        if not fence:
+            yield line
+
+
+def must_keep(text):
+    """What the organized note can't lose: links, URLs, #tags (not #idea, which was the old job's)
+    and done lines."""
+    lines = [l for l in outside_fences(text) if not SUMMARY.match(l)]
+    body = "\n".join(lines)
+    keep = set(re.findall(r"\[\[[^\]\n]+\]\]", body))
+    keep |= set(re.findall(r"\]\(([^)\s]+)\)", body))
+    keep |= {u.rstrip(".,;:)") for u in re.findall(r"(?<!\()https?://[^\s)\]]+", body)}
+    keep |= set(re.findall(r"(?<![\w\[|/#&])#[A-Za-z][\w/-]*", body)) - {"#idea"}
+    done = {l.strip() for l in lines if CHECKBOX.match(l) and CHECKBOX.match(l).group(2) in "xX"}
+    return keep, done
+
+
+def escape_checkboxes(text):
+    out, fence = [], False
+    for line in text.split("\n"):
+        if FENCE.match(line):
+            fence = not fence
+        out.append(line if fence else CHECKBOX.sub(r"\1\\[\2]", line))
+    return "\n".join(out)
+
+
+def main():
+    result_file = pathlib.Path(sys.argv[1])
+    day = result_file.stem
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) or result_file.suffix != ".md":
+        sys.exit(f"after: expected data/<date>.md, got {result_file.name}")
+    note = NOTES / DAILY / f"{day}.md"
+    archived = NOTES / ARCHIVE / f"{day} (original).md"
+    archive_link = f"[[{ARCHIVE}/{archived.stem}|original]]"
+    seen = result_file.with_suffix(".note")  # the note as prepare saw it
+    if not seen.exists():
+        sys.exit(f"after: no {seen.name}: the review didn't read {DAILY}/{day}; not changing it")
+    body = note.read_text()
+    if seen.read_text() != body:
+        sys.exit(f"after: {DAILY}/{day} changed since the review read it; not changing it (run the job again)")
+    if archived.exists():
+        sys.exit(f"after: {ARCHIVE}/{archived.name} already exists; {DAILY}/{day} was organized before")
+
+    frontmatter, original = split(body)
+    organized = split(result_file.read_text())[1].strip("\n")
+    if len(organized) < 20:
+        sys.exit("after: the organized note is (nearly) empty; not changing anything")
+
+    keep, done = must_keep(original)
+    new_keep, new_done = must_keep(organized)
+    lost = sorted(keep - new_keep) + sorted(done - new_done)
+    if lost:
+        sys.exit(f"after: the organized note lost {len(lost)} thing(s) from the original; not changing "
+                 f"anything: " + " | ".join(lost)[:500])
+
+    # Checked before anything is written; links by an alias go to the page that has it.
+    mentions = pages.read_mentions(result_file, organized)
+    organized, mentions, moved = pages.by_alias(mentions, organized, original)
+    for name, page in moved:
+        print(f"pages: {name} is {page} (an alias)")
+
+    # The summary line links the original; one is added if Claude wrote none.
+    lines = organized.split("\n")
+    if SUMMARY.match(lines[0]):
+        lines[0] = f"{lines[0].rstrip()} · {archive_link}"
+    else:
+        lines[:0] = [f"> 🗒 {archive_link}", ""]
+    out = frontmatter + "\n".join(lines) + "\n"
+
+    archived.parent.mkdir(parents=True, exist_ok=True)
+    with archived.open("x") as f:  # never over an existing archive
+        afm, atext = split(body)
+        f.write(afm + f"Organized: [[{DAILY}/{day}]]\n\n" + escape_checkboxes(atext.lstrip("\n")))
+    tmp = note.with_name(f".{note.name}.{os.getpid()}.tmp")
+    tmp.write_text(out)
+    tmp.replace(note)
+
+    todo = len(re.findall(r"^\s*- \[ \]", out, flags=re.M))
+    done = len(re.findall(r"^\s*- \[[xX]\]", out, flags=re.M))
+    print(f"{DAILY}/{day}: organized ({todo} to do, {done} done), original in {ARCHIVE}/{archived.name}")
+    # The note is in place: a page that can't be written doesn't undo it (it's said, and exit 1).
+    try:
+        made, updated = pages.update_pages(mentions, day)
+    except OSError as e:
+        sys.exit(f"after: the note is organized, but a page couldn't be written: {e}")
+    if made or updated:
+        print(f"pages: new {', '.join(made) or 'none'}; mentioned in {', '.join(updated) or 'none'}")
+
+
+if __name__ == "__main__":
+    main()

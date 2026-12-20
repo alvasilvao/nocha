@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Make a job from a template (templates/<name>/: its prompt and scripts stay shared),
+or an empty one to write a prompt for.
+
+    job-new <template> <job> [--label TEXT] [--icon EMOJI] [--at HH:MM | --when "Mon..Fri 07:00"...] [--no-web] [--no-timer]
+    job-new --blank <job> [...]          a job.toml with no rules and a prompt.md to write
+    job-new --list                       the templates, with what each is for
+
+--when, as often as needed (at most 4), sets the whole schedule (lib/scheduler.py's forms); --at is
+one daily time. --no-web: no web, even if the template has it (the New job drafter's choice for a job
+that works from the notes alone); there's no way to add rules here. Writes jobs/<job>/job.toml (the template's, with the label, icon and time given), instructions.md (my
+standing instructions, empty at first) and data/, then checks its schedule and says its next run
+(bin/job-schedule; the scheduler reads job.toml itself) unless --no-timer. Some templates need more than this (a study topic needs its topic note: bin/study-add).
+"""
+import pathlib
+import re
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "lib"))
+import jobs  # noqa: E402
+
+INSTRUCTIONS = """<!-- My standing instructions for this job, on top of its {what}: style, format, what to
+stress or skip. Added to the prompt on every run; a reply in its threads may change them
+(bin/bot-reply), or edit them by hand. Empty: nothing beyond the {short}. -->
+"""
+BLANK = '''# The job {name}: what it is, when it runs and what it may do (lib/jobs.py reads it).
+label = "{label}"
+icon = "{icon}"
+schedule = ["{at}"]
+post = "channel"
+
+[rules]
+web = false
+agents = false
+shell = false
+read = ["job"]
+write = ["job:data"]
+commands = []
+'''
+
+
+def first_line(f):
+    """A template's one-line description: the first line of its README after the title."""
+    try:
+        lines = [l.strip() for l in f.read_text().splitlines() if l.strip() and not l.startswith("#")]
+    except OSError:
+        return ""
+    return lines[0] if lines else ""
+
+
+def main(argv):
+    if argv == ["--list"]:
+        for t in jobs.templates():
+            print(f"{t:16} {first_line(jobs.TEMPLATES / t / 'README.md')}")
+        return 0
+    args, opts, i = [], {"--label": None, "--icon": None, "--at": None}, 0
+    timer, blank, when, web = True, False, [], True
+    while i < len(argv):
+        a = argv[i]
+        if a == "--when" and i + 1 < len(argv):
+            when.append(" ".join(argv[i + 1].split()))
+            i += 1
+        elif a in opts and i + 1 < len(argv):
+            opts[a] = argv[i + 1]
+            i += 1
+        elif a == "--no-timer":
+            timer = False
+        elif a == "--no-web":
+            web = False
+        elif a == "--blank":
+            blank = True
+        elif not a.startswith("-"):
+            args.append(a)
+        else:
+            print(__doc__, file=sys.stderr)
+            return 2
+        i += 1
+    if len(args) != (1 if blank else 2):
+        print(__doc__, file=sys.stderr)
+        return 2
+    template, name = (None, args[0]) if blank else args
+    d = jobs.JOBS / name
+    if not jobs.NAME.fullmatch(name):
+        sys.exit(f"✗ a job's name is lower case letters, digits and dashes: {name}")
+    if d.exists():
+        sys.exit(f"✗ jobs/{name} already exists")
+    at = opts["--at"]
+    if at and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", at):
+        sys.exit("✗ --at: HH:MM, e.g. 05:00")
+    if when:
+        import scheduler
+        try:
+            scheduler.check(when)
+        except scheduler.BadSchedule as e:
+            sys.exit(f"✗ --when: {e}")
+        if at:
+            sys.exit("✗ --at or --when, not both")
+    if blank:
+        text = BLANK.format(name=name, label=opts["--label"] or name, icon=opts["--icon"] or "🤖", at=at or "07:00")
+    else:
+        if template not in jobs.templates() or not (jobs.TEMPLATES / template / jobs.MANIFEST).is_file():
+            sys.exit(f"✗ no template `{template}` (bin/job-new --list)")
+        text = (jobs.TEMPLATES / template / jobs.MANIFEST).read_text()
+        text = re.sub(r"(?m)^# A .*?(:.*)$", lambda m: f"# The job {name}{m.group(1)}", text, count=1)
+        for key, val in (("label", opts["--label"]), ("icon", opts["--icon"])):
+            if val:
+                # A function, not a string: re.sub would read \\ and \n in the label as its own escapes.
+                line = f"{key} = {jobs._q(val)}"
+                text = re.sub(rf"(?m)^{key} = .*$", lambda _m, line=line: line, text, count=1)
+        if at:
+            text = re.sub(r"(?m)^schedule = .*$", f'schedule = ["{at}"]', text, count=1)
+    if not web:  # narrower than the template, never wider: there's no --web
+        text = re.sub(r"(?m)^web = true\b", "web = false", text, count=1)
+    if when:
+        text = re.sub(r"(?m)^schedule = .*$", lambda _: "schedule = [" + ", ".join(jobs._q(w) for w in when) + "]", text, count=1)
+    d.mkdir(parents=True)
+    (d / "data").mkdir()
+    (d / jobs.MANIFEST).write_text(text)
+    what = f"template's prompt (templates/{template}/prompt.md)" if template else "prompt"
+    (d / "instructions.md").write_text(INSTRUCTIONS.format(what=what, short="template" if template else "prompt"))
+    if blank:
+        (d / "prompt.md").write_text(f"What {name} does, every run. Today is {{{{WEEKDAY}}}} {{{{DATE}}}}.\n\n"
+                                     "Write the result to `data/{{DATE}}.md` with the Write tool.\n\n{{FORMAT}}\n")
+    try:
+        job = jobs.load(d)
+    except jobs.JobError as e:
+        import shutil
+        shutil.rmtree(d)
+        sys.exit(f"✗ {e}")
+    print(f"made jobs/{name} ({'blank: write its prompt.md' if blank else 'from ' + template}): "
+          f"{job.icon} {job.label}, {' · '.join(job.schedule) or 'off'}")
+    if timer:
+        r = subprocess.run([str(ROOT / "bin" / "job-schedule"), name], capture_output=True, text=True)
+        print(f"schedule: {(r.stdout or r.stderr).strip()}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

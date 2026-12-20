@@ -1,0 +1,83 @@
+"""New job's command-line half: job-new --when (days and several times, checked by the scheduler),
+job-info (a template's access in plain words) and lib/jobs.py's access."""
+import json
+import os
+import shutil
+import subprocess
+import unittest
+
+from support import CODE, NOCHA
+import jobs
+
+ENV = dict(os.environ)
+
+
+def sh(*cmd):
+    return subprocess.run([str(c) for c in cmd], capture_output=True, text=True, env=ENV)
+
+
+class NewJob(unittest.TestCase):
+    def tearDown(self):
+        for n in ("brief-a", "brief-b"):
+            shutil.rmtree(NOCHA / "jobs" / n, ignore_errors=True)
+
+    def test_when_sets_the_schedule(self):
+        r = sh(CODE / "bin/job-new", "brief", "brief-a", "--when", "Mon..Fri  07:00", "--when", "Sat,Sun 09:30", "--no-timer")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(jobs.load(NOCHA / "jobs" / "brief-a").schedule, ["Mon..Fri 07:00", "Sat,Sun 09:30"])
+
+    def test_a_label_is_only_a_label(self):
+        label = 'a\\"\nmax_minutes = 55\n#'
+        r = sh(CODE / "bin/job-new", "brief", "brief-b", "--label", label, "--no-timer")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        j = jobs.load(NOCHA / "jobs" / "brief-b")
+        self.assertEqual((j.label, j.max_minutes), (label, jobs.MAX_MINUTES))
+
+    def test_no_web_narrows_the_template_and_there_is_no_way_to_widen_it(self):
+        r = sh(CODE / "bin/job-new", "brief", "brief-a", "--no-web", "--no-timer")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(jobs.load(NOCHA / "jobs" / "brief-a").rules.web)
+        self.assertNotEqual(sh(CODE / "bin/job-new", "check-in", "brief-b", "--web", "--no-timer").returncode, 0)
+
+    def draft(self, template, web):
+        """job-draft with a stand-in for Claude that picks `template` and says whether it needs the web."""
+        fake = NOCHA / "fake-claude"
+        out = {"structured_output": {"template": template, "label": "L", "icon": "📰", "schedule": [],
+                                     "instructions": "i", "web": web, "why": "w"}}
+        fake.write_text(f"#!/bin/sh\ncat <<'EOF'\n{json.dumps(out)}\nEOF\n")
+        fake.chmod(0o755)
+        self.addCleanup(fake.unlink, missing_ok=True)
+        r = subprocess.run([str(CODE / "bin/job-draft"), "a request"], capture_output=True, text=True,
+                           env={**ENV, "CLAUDE_BIN": str(fake)})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)["web"]
+
+    def test_a_draft_drops_the_web_a_job_doesnt_need_and_never_adds_it(self):
+        self.assertTrue(self.draft("brief", True))
+        self.assertFalse(self.draft("brief", False))
+        self.assertFalse(self.draft("check-in", True))  # check-in has no web: a draft can't give it one
+
+    def test_when_refuses_what_the_scheduler_would(self):
+        for when in (["07:00", "07:30"], ["soon"], ["1:00", "5:00", "9:00", "13:00", "17:00"]):
+            r = sh(CODE / "bin/job-new", "brief", "brief-b", *[a for w in when for a in ("--when", w)], "--no-timer")
+            self.assertNotEqual(r.returncode, 0, when)
+            self.assertIn("--when", r.stderr)
+            self.assertFalse((NOCHA / "jobs" / "brief-b").exists())
+
+    def test_access_in_plain_words(self):
+        out = {t["name"]: t for t in json.loads(sh(CODE / "bin/job-info", "--templates").stdout)}
+        self.assertEqual([a["text"] for a in out["brief"]["access"]],
+                         ["Can read: its own folder", "Can write: its results", "Can search and read the web", "Runs no commands"])
+        self.assertFalse(out["brief"]["wide"])
+        self.assertTrue(out["study"]["wide"])  # reads all your notes
+
+    def test_shell_is_wide(self):
+        j = jobs.load(jobs.TEMPLATES / "brief")
+        j.rules.shell = True
+        wide = [a for a in jobs.access(j) if a["wide"]]
+        self.assertEqual(len(wide), 1)
+        self.assertIn("any command", wide[0]["text"])
+
+
+if __name__ == "__main__":
+    unittest.main()

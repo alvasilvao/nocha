@@ -1,0 +1,287 @@
+"""lib/jobs.py: a job's job.toml read and checked, and its rules turned into permissions."""
+import os
+import pathlib
+import tempfile
+import re
+import subprocess
+import unittest
+
+from support import CODE, NOTES, jobs, make_job
+
+
+class Reading(unittest.TestCase):
+    def test_a_full_job(self):
+        j = make_job("football", '''
+label = "Football"
+icon = "⚽"
+schedule = ["07:30", "Sat 10:00"]
+[rules]
+web = true
+read = ["job", "notes"]
+write = ["job:data"]
+commands = ["video-search"]
+''')
+        self.assertEqual((j.label, j.icon, j.schedule, j.post, j.template), ("Football", "⚽", ["07:30", "Sat 10:00"], {"kind": "channel"}, None))
+        self.assertEqual(j.channel_name, "football")
+        self.assertEqual(j.rules.commands, ["video-search"])
+
+    def test_defaults(self):
+        j = make_job("plain", "")
+        self.assertEqual((j.label, j.icon, j.schedule, j.post), ("plain", "🤖", [], {"kind": "channel"}))
+        self.assertEqual(jobs.permissions(j), ([], []))  # no rules: it may do nothing
+
+    def test_a_reply_under_a_note(self):
+        j = make_job("review", 'label = "Daily review"\npost = { thread = "daily", under = "Daily/{date}" }\n')
+        self.assertEqual(j.post, {"kind": "thread", "channel": "daily", "under": "Daily/{date}"})
+        self.assertEqual(j.channel_name, "daily-review")
+
+    def test_daily_in_a_reply_under_is_the_daily_folder(self):
+        j = make_job("check", 'label = "Check"\npost = { thread = "daily", under = "{daily}/{date}" }\n')
+        self.assertEqual(j.post["under"], f"{jobs.FOLDERS['daily']}/{{date}}")
+
+    def test_refuses_what_it_cant_read(self):
+        cases = [
+            ('colour = "red"', "unknown key colour"),
+            ('schedule = "07:30"', "schedule is a list of times"),
+            ('post = "email"', 'post is "channel", "none"'),
+            ('template = "nope"', "no template `nope`"),
+            ('[rules]\nweb = "yes"', "rules.web is true or false"),
+            ('[rules]\nwrite = "job:data"', "rules.write is a list of text"),
+            ('[rules]\nnetwork = true', "[rules] holds only"),
+            ('[rules]\nwrite = ["job:../other"]', "isn't a place"),
+            ('[rules]\nread = ["home"]', "isn't a place"),
+            ('label = ', "job.toml"),
+        ]
+        for text, says in cases:
+            with self.subTest(text=text):
+                make_job("bad", text, load=False)
+                with self.assertRaisesRegex(jobs.JobError, re.escape(says)):
+                    jobs.load("bad")
+
+    def test_only_folders_with_a_job_toml_are_jobs(self):
+        (jobs.JOBS / "notes-only").mkdir(exist_ok=True)
+        self.assertFalse(jobs.is_job(jobs.JOBS / "notes-only"))
+        for name in ("notes-only", "../nocha", "Upper", ""):
+            with self.subTest(name=name), self.assertRaises(jobs.JobError):
+                jobs.load(name)
+
+
+class Templates(unittest.TestCase):
+    def test_a_job_uses_its_templates_files_unless_it_has_its_own(self):
+        j = make_job("study-x", 'template = "study"\n', {"instructions.md": "Go slow."})
+        self.assertEqual(j.file("prompt.md"), CODE / "templates" / "study" / "prompt.md")
+        self.assertEqual(j.file("after"), None if not (CODE / "templates/study/after").exists() else CODE / "templates/study/after")
+        own = make_job("study-y", 'template = "study"\n', {"prompt.md": "Mine."})
+        self.assertEqual(own.file("prompt.md"), own.dir / "prompt.md")
+
+    def test_a_reply_may_change_only_the_jobs_own_files(self):
+        shared = make_job("study-x", 'template = "study"\n', {"instructions.md": "Go slow."})
+        self.assertEqual([p.name for p in shared.editable()], ["instructions.md", "job.toml"])  # never the template's prompt
+        linked = make_job("linked", "", {"elsewhere.md": "x"})
+        os.symlink(linked.dir / "elsewhere.md", linked.dir / "prompt.md")
+        self.assertEqual([p.name for p in jobs.load("linked").editable()], ["job.toml"])
+
+    def test_instructions_leave_out_comments(self):
+        j = make_job("ins", "", {"instructions.md": "<!-- how to write these -->\nBe brief.\n"})
+        self.assertEqual(jobs.instructions(j), "Be brief.")
+        self.assertIn("Be brief.", jobs.instructions_block(j))
+        self.assertEqual(jobs.instructions_block(make_job("none", "")), "")
+
+
+class Gallery(unittest.TestCase):
+    """templates/gallery.toml: good first jobs, each a template with its instructions chosen."""
+
+    def test_every_shipped_idea_is_right(self):
+        ideas = jobs.gallery()
+        self.assertGreaterEqual(len(ideas), 6)
+        for i in ideas:
+            self.assertIn(i["template"], jobs.templates())
+            if i["ask"]:
+                self.assertTrue(i["example"], i["id"])  # the field's placeholder
+                made = jobs.from_idea(i, i["example"])
+                self.assertNotIn("{answer}", made["label"] + made["instructions"])
+                self.assertLessEqual(len(made["label"]), 60)
+
+    def test_an_answer_fills_the_label_and_instructions(self):
+        idea = next(i for i in jobs.gallery() if i["id"] == "your-team")
+        made = jobs.from_idea(idea, "  Arsenal \n")
+        self.assertEqual(made["label"], "Arsenal")
+        self.assertTrue(made["instructions"].startswith("- Arsenal: the last result"))
+        with self.assertRaisesRegex(jobs.JobError, "Your team"):
+            jobs.from_idea(idea, " ")
+
+    def test_a_wrong_idea_is_refused(self):
+        old = jobs.GALLERY
+        bad = {
+            "no template": 'template = "nope"',
+            "isn't a time": 'schedule = ["7am"]',
+            "go together": 'ask = ""',
+        }
+        try:
+            for why, line in bad.items():
+                key = line.split(" =")[0]
+                good = {"id": '"x"', "title": '"X"', "template": '"brief"', "icon": '"x"', "label": '"{answer}"', "line": '"x"',
+                        "schedule": '["07:00"]', "ask": '"City"', "instructions": '"{answer}"'}
+                good[key] = line.split("= ", 1)[1]
+                f = pathlib.Path(tempfile.mkdtemp()) / "gallery.toml"
+                f.write_text("[[idea]]\n" + "\n".join(f"{k} = {v}" for k, v in good.items()) + "\n")
+                jobs.GALLERY = f
+                with self.assertRaisesRegex(jobs.JobError, why):
+                    jobs.gallery()
+        finally:
+            jobs.GALLERY = old
+
+
+class Rules(unittest.TestCase):
+    def test_rules_become_permissions_with_full_paths(self):
+        j = make_job("p", '''[rules]
+web = true
+agents = true
+read = ["job", "notes:Daily"]
+write = ["job:data", "notes:Study"]
+commands = ["note", "git log"]
+''')
+        allow, deny = jobs.permissions(j)
+        self.assertEqual(deny, [])
+        for rule in ["WebSearch", "WebFetch", "Agent", "Glob", "Grep",
+                     f"Read(/{j.dir}/**)", f"Read(/{NOTES}/Daily/**)",
+                     f"Edit(/{j.dir}/data/**)", f"Edit(/{NOTES}/Study/**)",
+                     f"Bash({CODE}/bin/note:*)", "Bash(git log:*)"]:
+            self.assertIn(rule, allow)
+        self.assertNotIn("Bash", allow)
+
+    def test_shell_allows_any_command(self):
+        allow, _ = jobs.permissions(make_job("sh", '[rules]\nshell = true\ncommands = ["x"]\n'))
+        self.assertIn("Bash", allow)
+        self.assertFalse(any(r.startswith("Bash(") for r in allow))
+
+    def test_write_places(self):
+        j = make_job("w", '[rules]\nwrite = ["job:data", "job:scratch", "notes:Study", "job"]\n')
+        self.assertEqual(jobs.writable(j), [j.dir / "data", j.dir / "scratch", NOTES / "Study", j.dir])
+        self.assertEqual(jobs.notes_places(j), [NOTES / "Study"])  # where its changes are its own (Nocha's note Changes)
+        self.assertEqual(jobs.work_places(j), [j.dir / "scratch"])  # a reply may use these; not data/, not the folder
+
+    def test_a_run_cant_be_given_its_own_setup_to_write(self):
+        for place in ("job:prepare", "job:after", "job:scripts", "job:scripts/x", "job:prompt.md", "job:job.toml"):
+            d = make_job("own", f'[rules]\nwrite = ["{place}"]\n', load=False)
+            with self.assertRaisesRegex(jobs.JobError, "the job's own setup"):
+                jobs.load(d.name)
+
+    def test_a_place_in_the_daily_notes_folder_whatever_its_called(self):
+        old = dict(jobs.FOLDERS)
+        try:
+            jobs.FOLDERS["daily"] = "Journal/Days"
+            j = make_job("days", '[rules]\nwrite = ["notes:{daily}"]\n')
+            self.assertEqual(jobs.writable(j), [NOTES / "Journal" / "Days"])
+            self.assertEqual(jobs.place_words("notes:{daily}"), "your notes in Journal/Days/")
+        finally:
+            jobs.FOLDERS.clear()
+            jobs.FOLDERS.update(old)
+
+    def test_a_place_a_link_takes_elsewhere_is_refused(self):
+        import shutil
+        j = make_job("linked", '[rules]\nwrite = ["job:data", "notes:Linked"]\nread = ["notes:Linked"]\n')
+        (j.dir / "data").mkdir(exist_ok=True)
+        (NOTES / "Linked").symlink_to(j.dir.parent)
+        try:
+            for f in (jobs.writable, jobs.readable):
+                with self.assertRaisesRegex(jobs.JobError, "is a link"):
+                    f(j)
+            (NOTES / "Linked").unlink()
+            (NOTES / "Linked").mkdir()
+            self.assertEqual(jobs.writable(j), [j.dir / "data", NOTES / "Linked"])
+        finally:
+            if (NOTES / "Linked").is_symlink():
+                (NOTES / "Linked").unlink()
+            shutil.rmtree(NOTES / "Linked", ignore_errors=True)
+
+    def test_a_reply_may_change_only_the_schedule_of_job_toml(self):
+        a = '[rules]\nweb = true\n'
+        self.assertEqual(jobs.without_schedule('schedule = ["07:30"]\n' + a), jobs.without_schedule('schedule = ["09:00"]\n' + a))
+        self.assertNotEqual(jobs.without_schedule(a), jobs.without_schedule('[rules]\nweb = false\n'))
+
+
+class Folders(unittest.TestCase):
+    """nocha.toml's [folders]: the vault's folders with a meaning, checked, with the defaults for the rest."""
+
+    def setUp(self):
+        self.before = jobs.SETTINGS.read_text()
+        self.addCleanup(jobs.SETTINGS.write_text, self.before)
+
+    def folders(self, toml):
+        jobs.SETTINGS.write_text(self.before + "[folders]\n" + toml)
+        return {**jobs.DEFAULT_FOLDERS, **jobs.settings().get("folders", {})}
+
+    def test_defaults(self):
+        self.assertEqual(jobs.FOLDERS, {"daily": "Daily", "daily_template": "Templates/Daily", "jobs": "Jobs", "claude": "Claude",
+                                       "attachments": "Attachments"})
+
+    def test_some_set(self):
+        self.assertEqual(self.folders('daily = "Journal/Days"\n'),
+                         {**jobs.DEFAULT_FOLDERS, "daily": "Journal/Days"})
+
+    def test_refuses_what_isnt_a_folder_in_the_vault(self):
+        for toml in ('daily = "/abs"\n', 'daily = "../out"\n', 'daily = ""\n', 'jobs = ".hidden"\n',
+                     'daily = 3\n', 'inbox = "In"\n'):
+            with self.subTest(toml=toml), self.assertRaises(SystemExit):
+                self.folders(toml)
+
+
+
+class Reply(unittest.TestCase):
+    """nocha.toml's `reply`: what answers replies in threads (bin/nocha-reply unless it says otherwise)."""
+
+    def test_default_is_this_repos_nocha_reply(self):
+        self.assertEqual(jobs.REPLY, str(CODE / "bin" / "nocha-reply"))
+
+    def test_must_be_text(self):
+        before = jobs.SETTINGS.read_text()
+        self.addCleanup(jobs.SETTINGS.write_text, before)
+        jobs.SETTINGS.write_text(before + "reply = false\n")
+        with self.assertRaises(SystemExit):
+            jobs.settings()
+
+
+
+class TailscaleUsers(unittest.TestCase):
+    """nocha.toml's `tailscale_users`: the logins allowed in from the tailnet (bin/nocha-config passes them)."""
+
+    def setUp(self):
+        self.before = jobs.SETTINGS.read_text()
+        self.addCleanup(jobs.SETTINGS.write_text, self.before)
+
+    def test_passed_comma_separated(self):
+        jobs.SETTINGS.write_text('tailscale_users = ["me@github", "me@gmail.com"]\n' + self.before)
+        out = subprocess.run([str(CODE / "bin" / "nocha-config"), "tailscale_users"], capture_output=True, text=True, check=True)
+        self.assertEqual(out.stdout.strip(), "me@github,me@gmail.com")
+
+    def test_refuses_what_it_cant_use(self):
+        for toml in ('tailscale_users = "me@github"\n', 'tailscale_users = [""]\n', 'tailscale_users = ["a,b"]\n'):
+            with self.subTest(toml=toml), self.assertRaises(SystemExit):
+                jobs.SETTINGS.write_text(toml + self.before)
+                jobs.settings()
+
+
+class Voice(unittest.TestCase):
+    """nocha.toml's [voice]: to-do words, price and keywords note, checked, with the defaults for the rest."""
+
+    def setUp(self):
+        self.before = jobs.SETTINGS.read_text()
+        self.addCleanup(jobs.SETTINGS.write_text, self.before)
+
+    def test_defaults(self):
+        self.assertEqual(jobs.VOICE, {"task_words": ["task"], "price_per_hour": 0.18, "keywords": "Voice/Keywords", "languages": ["English"]})
+
+    def test_some_set(self):
+        jobs.SETTINGS.write_text(self.before + '[voice]\ntask_words = ["task", "todo"]\nprice_per_hour = 0\n')
+        self.assertEqual(jobs.settings()["voice"], {"task_words": ["task", "todo"], "price_per_hour": 0})
+
+    def test_refuses_what_it_cant_use(self):
+        for toml in ('task_words = "task"\n', 'task_words = [""]\n', 'price_per_hour = -1\n',
+                     'price_per_hour = "free"\n', 'keywords = 3\n', 'language = "es"\n', 'languages = []\n', 'languages = "English"\n'):
+            with self.subTest(toml=toml), self.assertRaises(SystemExit):
+                jobs.SETTINGS.write_text(self.before + "[voice]\n" + toml)
+                jobs.settings()
+
+if __name__ == "__main__":
+    unittest.main()

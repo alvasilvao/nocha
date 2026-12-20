@@ -1,0 +1,364 @@
+// SQLite database: state/nocha.db in the data folder (ROOT: NOCHA_HOME, paths.server.ts). Server only.
+import Database from 'better-sqlite3'
+import fs from 'node:fs'
+import path from 'node:path'
+
+import { ROOT, folders } from './paths.server'
+
+export { ROOT }
+const DB_PATH = path.join(ROOT, 'state', 'nocha.db')
+
+const MIGRATIONS: string[] = [
+  `
+  CREATE TABLE channels (
+    id         TEXT PRIMARY KEY,           -- job name or a fixed id like 'alerts'
+    name       TEXT NOT NULL,              -- shown as #name
+    icon       TEXT NOT NULL DEFAULT '#',
+    label      TEXT NOT NULL,              -- bot display name, e.g. '⚽ Football'
+    kind       TEXT NOT NULL DEFAULT 'job',
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE messages (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel_id   TEXT NOT NULL REFERENCES channels(id),
+    thread_id    INTEGER REFERENCES messages(id),   -- set on replies
+    author       TEXT NOT NULL,                     -- 'me' or a bot id
+    author_name  TEXT NOT NULL,
+    author_icon  TEXT,
+    body         TEXT NOT NULL,                     -- markdown
+    created_at   INTEGER NOT NULL,                  -- ms
+    source       TEXT UNIQUE,                       -- poster's dedupe key, opaque to Nocha
+    source_mtime INTEGER
+  );
+  CREATE INDEX messages_channel ON messages(channel_id, thread_id, id);
+  CREATE TABLE reads (
+    channel_id   TEXT PRIMARY KEY REFERENCES channels(id),
+    last_read_id INTEGER NOT NULL DEFAULT 0
+  );
+  INSERT INTO channels (id, name, icon, label, kind, created_at)
+    VALUES ('general', 'general', '💬', 'General', 'general', unixepoch() * 1000);
+  `,
+  // 2: extra data per message, e.g. the Claude session a bot's result came from.
+  `ALTER TABLE messages ADD COLUMN meta TEXT;`,
+  // 3: the poster names the version of a source (Nocha no longer reads job files itself).
+  `ALTER TABLE messages ADD COLUMN source_version TEXT;
+   UPDATE messages SET source_version = CAST(source_mtime AS TEXT) WHERE source_mtime IS NOT NULL;`,
+  // 4: drop what only the old job-file sync used.
+  `ALTER TABLE messages DROP COLUMN source_mtime;
+   ALTER TABLE channels DROP COLUMN kind;`,
+  // 5: appearance and other preferences from the Settings page, as key/value pairs.
+  `CREATE TABLE settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );`,
+  // 6: To-do (saved messages) and Read later (saved links). A to-do keeps a copy of the
+  // message, so it still shows what you saved if a bot posts a new version.
+  `CREATE TABLE saved (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind        TEXT NOT NULL CHECK (kind IN ('todo', 'read')),
+    message_id  INTEGER REFERENCES messages(id) ON DELETE SET NULL,
+    channel_id  TEXT NOT NULL REFERENCES channels(id),
+    body        TEXT,               -- todo: the message's markdown when saved
+    url         TEXT,               -- read: the link
+    title       TEXT,               -- read: the link text
+    created_at  INTEGER NOT NULL,
+    done_at     INTEGER             -- NULL = open
+  );
+  CREATE UNIQUE INDEX saved_todo ON saved(message_id) WHERE kind = 'todo';
+  CREATE UNIQUE INDEX saved_read ON saved(url) WHERE kind = 'read';
+  CREATE INDEX saved_kind ON saved(kind, done_at, created_at);`,
+  // 7: pinned and muted channels; hidden messages; full-text search over message bodies.
+  // A hidden message stays as a row, so a poster re-sending the same source+version doesn't
+  // bring it back (a new version does, since that's new content).
+  `ALTER TABLE channels ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE channels ADD COLUMN muted INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE messages ADD COLUMN hidden_at INTEGER;
+   CREATE VIRTUAL TABLE messages_fts USING fts5(
+     body, content='messages', content_rowid='id', tokenize='unicode61 remove_diacritics 2'
+   );
+   CREATE TRIGGER messages_fts_ai AFTER INSERT ON messages BEGIN
+     INSERT INTO messages_fts(rowid, body) VALUES (new.id, new.body);
+   END;
+   CREATE TRIGGER messages_fts_ad AFTER DELETE ON messages BEGIN
+     INSERT INTO messages_fts(messages_fts, rowid, body) VALUES ('delete', old.id, old.body);
+   END;
+   CREATE TRIGGER messages_fts_au AFTER UPDATE OF body ON messages BEGIN
+     INSERT INTO messages_fts(messages_fts, rowid, body) VALUES ('delete', old.id, old.body);
+     INSERT INTO messages_fts(rowid, body) VALUES (new.id, new.body);
+   END;
+   INSERT INTO messages_fts(messages_fts) VALUES ('rebuild');`,
+  // 8: a channel's URL is its name (/c/football), so names are unique. Any duplicate gets a suffix.
+  `UPDATE channels SET name = name || '-' || rowid
+     WHERE rowid NOT IN (SELECT MIN(rowid) FROM channels GROUP BY name);
+   CREATE UNIQUE INDEX channels_name ON channels(name);`,
+  // 9: voice → text requests (Muse), for the usage line on /settings. No text or audio is kept.
+  `CREATE TABLE transcriptions (
+     id         INTEGER PRIMARY KEY AUTOINCREMENT,
+     created_at INTEGER NOT NULL,
+     audio_ms   INTEGER NOT NULL,
+     mode       TEXT NOT NULL,        -- 'note' | 'capture'
+     ok         INTEGER NOT NULL,
+     error      TEXT
+   );
+   CREATE INDEX transcriptions_time ON transcriptions(created_at);`,
+  // 10: a message replaced by a new version (postMessage) leaves its id here, so a link to it
+  // (/m/<id>, e.g. from a to-do in a note) still finds the message it became.
+  `CREATE TABLE message_moves (
+     old_id INTEGER PRIMARY KEY,
+     new_id INTEGER NOT NULL
+   );`,
+  // 11: #general was never used; drop it (a post to 'general' would create it again).
+  `DELETE FROM reads WHERE channel_id = 'general';
+   DELETE FROM channels WHERE id = 'general'
+     AND NOT EXISTS (SELECT 1 FROM messages WHERE channel_id = 'general')
+     AND NOT EXISTS (SELECT 1 FROM saved WHERE channel_id = 'general');`,
+  // 12: a channel is a folder of notes (Feeds/<folder>/ in the notes vault); a post in it is a note
+  // file, and its message row is that file's entry: note_id is the note ('Feeds/Football/2026-12-14'),
+  // job_hash the hash of the text its job last wrote there, to tell my edits from the job's
+  // (server/feeds.server.ts).
+  `ALTER TABLE channels ADD COLUMN folder TEXT;
+   CREATE UNIQUE INDEX channels_folder ON channels(folder) WHERE folder IS NOT NULL;
+   ALTER TABLE messages ADD COLUMN note_id TEXT;
+   ALTER TABLE messages ADD COLUMN job_hash TEXT;
+   CREATE UNIQUE INDEX messages_note ON messages(note_id) WHERE note_id IS NOT NULL;`,
+  // 13: a channel's folder is its full path in the vault ('Feeds/Football'), since Daily/ is a
+  // channel too (#daily, my daily notes).
+  `UPDATE channels SET folder = 'Feeds/' || folder WHERE folder IS NOT NULL;
+   INSERT INTO channels (id, name, icon, label, folder, created_at)
+     VALUES ('daily', 'daily', '📅', 'Daily', 'Daily', unixepoch() * 1000)
+     ON CONFLICT(id) DO UPDATE SET folder = 'Daily';`,
+  // 14: push notifications (server/push.server.ts): the devices that asked for them, and a 🔔 per
+  // channel (on by default; #daily off: it's only my own posts).
+  `CREATE TABLE push_subscriptions (
+     id         INTEGER PRIMARY KEY,
+     endpoint   TEXT NOT NULL UNIQUE,
+     p256dh     TEXT NOT NULL,
+     auth       TEXT NOT NULL,
+     label      TEXT NOT NULL DEFAULT '',
+     created_at INTEGER NOT NULL,
+     last_ok_at INTEGER,
+     last_error TEXT,
+     errors     INTEGER NOT NULL DEFAULT 0
+   );
+   ALTER TABLE channels ADD COLUMN push INTEGER NOT NULL DEFAULT 1;
+   UPDATE channels SET push = 0 WHERE id = 'daily';`,
+  // 15: threads (server/threads.server.ts): each thread's read marker, apart from its channel's.
+  `CREATE TABLE thread_reads (
+     thread_id    INTEGER PRIMARY KEY,
+     last_read_id INTEGER NOT NULL DEFAULT 0
+   );`,
+  // 16: emoji reactions on messages (mine: one of each emoji per message), and reminders: a post
+  // snoozed until due_at comes back unread then, with a push (server/reminders.server.ts). Both
+  // move to a new version of their message (postMessage).
+  `CREATE TABLE reactions (
+     message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+     emoji      TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     PRIMARY KEY (message_id, emoji)
+   );
+   CREATE TABLE reminders (
+     message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+     due_at     INTEGER NOT NULL,
+     fired_at   INTEGER,
+     created_at INTEGER NOT NULL
+   );
+   CREATE INDEX reminders_due ON reminders(due_at);`,
+  // 17: drafts (server/drafts.server.ts): a reply typed in a thread and not sent yet, one per
+  // thread, kept here so every device sees it (Drafts in the sidebar). Moves to a new version of
+  // the post (postMessage).
+  `CREATE TABLE drafts (
+     thread_id  INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+     body       TEXT NOT NULL,
+     updated_at INTEGER NOT NULL
+   );`,
+  // 18: Read later titles from the page (server/link-titles.server.ts): page_title is the page's own
+  // title (og:title, <title>, YouTube oEmbed), shown over the guessed title; title_checked_at says
+  // the page was looked up (a failed lookup isn't repeated).
+  `ALTER TABLE saved ADD COLUMN page_title TEXT;
+   ALTER TABLE saved ADD COLUMN title_checked_at INTEGER;`,
+  // 19: each channel's avatar tint (lib/avatar-hue.ts), shared by its bot's avatar. The channels so far
+  // are spread evenly round the wheel by age; a new one takes the widest gap left (messages.server.ts).
+  `ALTER TABLE channels ADD COLUMN hue INTEGER;
+   UPDATE channels SET hue = (
+     SELECT (r.rn - 1) * 360 / r.n FROM (
+       SELECT id, ROW_NUMBER() OVER (ORDER BY created_at, rowid) AS rn, COUNT(*) OVER () AS n FROM channels
+     ) r WHERE r.id = channels.id
+   );`,
+  // 20: timed to-dos' notifications already sent (server/todo-alerts.server.ts), so each goes once.
+  // The key is the to-do's day, time, lead and words: moved to another time, it notifies again.
+  `CREATE TABLE todo_alerts (
+     key     TEXT PRIMARY KEY,
+     sent_at INTEGER NOT NULL
+   );`,
+  // 21: the side panel's order (server/stars.server.ts). channels.position: where a channel sits in
+  // Channels, set when you drag one or move it to the top; NULL (a channel made since) goes after the
+  // placed ones, by age. stars: the Starred section on top, channels (by id), folders and notes (by
+  // path), in the order dragged. Pinned channels become the first stars; channels.pinned is left unused.
+  `ALTER TABLE channels ADD COLUMN position INTEGER;
+   UPDATE channels SET position = (
+     SELECT r.rn FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY created_at, rowid) AS rn FROM channels) r
+     WHERE r.id = channels.id
+   );
+   CREATE TABLE stars (
+     kind     TEXT NOT NULL CHECK (kind IN ('channel', 'folder', 'note')),
+     ref      TEXT NOT NULL,
+     position INTEGER NOT NULL,
+     PRIMARY KEY (kind, ref)
+   );
+   INSERT INTO stars (kind, ref, position)
+     SELECT 'channel', id, ROW_NUMBER() OVER (ORDER BY created_at, rowid) FROM channels WHERE pinned = 1;`,
+  // 22: who changed each note (server/note-changes.server.ts). note_state: the hash last seen of each
+  // note, what the index walk compares with (so a change while Nocha was down is found). note_changes:
+  // one row a change, put down to a writer. writer_sessions: what outside writers (job runs, replies,
+  // Claude in Nocha) said they'd write, and when (POST /api/writers).
+  `CREATE TABLE note_state (
+     note_id TEXT PRIMARY KEY,
+     hash    TEXT NOT NULL
+   );
+   CREATE TABLE note_changes (
+     id      INTEGER PRIMARY KEY AUTOINCREMENT,
+     note_id TEXT NOT NULL,
+     author  TEXT NOT NULL,
+     via     TEXT NOT NULL,
+     at      INTEGER NOT NULL,
+     summary TEXT NOT NULL
+   );
+   CREATE INDEX note_changes_note ON note_changes (note_id, at);
+   CREATE TABLE writer_sessions (
+     id         INTEGER PRIMARY KEY AUTOINCREMENT,
+     author     TEXT NOT NULL,
+     via        TEXT NOT NULL,
+     places     TEXT NOT NULL,
+     started_at INTEGER NOT NULL,
+     ended_at   INTEGER
+   );
+   CREATE INDEX writer_sessions_time ON writer_sessions (started_at);`,
+  // 23: the version of each note I last saw (server/notes-new.server.ts): opened, written by me, or
+  // marked read in Catch up. Its text too, to show the lines added since. A note someone else changed
+  // after that is new (a Catch up card for its folder).
+  `CREATE TABLE note_seen (
+     note_id TEXT PRIMARY KEY,
+     hash    TEXT NOT NULL,
+     body    TEXT NOT NULL,
+     seen_at INTEGER NOT NULL
+   );`,
+  // 24: the notifications Nocha sent that have nowhere else to live: to-do alerts, reminders, tests
+  // (server/notifications.server.ts), for the /notifications page. ref: the to-do's note and words
+  // (JSON), to tell later whether it's still open; seen_at: when the page was opened after it.
+  `CREATE TABLE notifications (
+     id      INTEGER PRIMARY KEY AUTOINCREMENT,
+     kind    TEXT NOT NULL CHECK (kind IN ('todo', 'reminder', 'test')),
+     title   TEXT NOT NULL,
+     body    TEXT NOT NULL,
+     url     TEXT NOT NULL,
+     ref     TEXT,
+     sent_at INTEGER NOT NULL,
+     seen_at INTEGER
+   );
+   CREATE INDEX notifications_sent ON notifications (sent_at);`,
+  // 25: link previews (server/link-previews.server.ts): what each page says it is (its og: title,
+  // description, picture and site), fetched once in the background; ok = 0 for a page that gave
+  // nothing (tried again after a week).
+  `CREATE TABLE link_previews (
+     url         TEXT PRIMARY KEY,
+     ok          INTEGER NOT NULL,
+     title       TEXT,
+     description TEXT,
+     image       TEXT,
+     site        TEXT,
+     fetched_at  INTEGER NOT NULL
+   );`,
+  // 26: Read later's states: archived (put away without reading) and a reminder
+  // (the link comes back on top, with a push, at remind_at; reminded_at: the push went).
+  `ALTER TABLE saved ADD COLUMN archived_at INTEGER;
+   ALTER TABLE saved ADD COLUMN remind_at INTEGER;
+   ALTER TABLE saved ADD COLUMN reminded_at INTEGER;`,
+  // 27: notifications read one by one (server/notifications.server.ts), as an inbox: read_at, set by a
+  // tap, the page's menu or Mark all read, or by reading what it was about (target: m:<post id>,
+  // later:<saved id>, note:<note id>). The ones the page had already shown count as read.
+  `ALTER TABLE notifications ADD COLUMN target TEXT;
+   ALTER TABLE notifications ADD COLUMN read_at INTEGER;
+   UPDATE notifications SET read_at = seen_at;
+   UPDATE notifications SET target = 'm:' || substr(url, 4) WHERE kind = 'reminder' AND url LIKE '/m/%';
+   UPDATE notifications SET target = 'note:' || json_extract(ref, '$.noteId') WHERE kind = 'todo' AND ref IS NOT NULL;
+   CREATE INDEX notifications_target ON notifications (target);`,
+  // 28: a post by its note, as links write it (any case: todos.server.ts messageOfNote); the index
+  // above is by exact name, which a NOCASE lookup can't use.
+  `CREATE INDEX messages_note_nocase ON messages (note_id COLLATE NOCASE) WHERE note_id IS NOT NULL;`,
+  // 29: the app's own writer was called 'hub' before it was named Nocha.
+  `UPDATE note_changes SET via = 'nocha' WHERE via = 'hub';
+   UPDATE note_changes SET author = 'nocha' WHERE author = 'hub';
+   UPDATE writer_sessions SET via = 'nocha' WHERE via = 'hub';
+   UPDATE writer_sessions SET author = 'nocha' WHERE author = 'hub';`,
+  // 30: thread replies kept too (kind 'reply', target thread:<post id>): a reply's push swiped away
+  // left only the Threads row's count. SQLite can't change a CHECK, so the table is rebuilt.
+  `CREATE TABLE notifications_new (
+     id      INTEGER PRIMARY KEY AUTOINCREMENT,
+     kind    TEXT NOT NULL CHECK (kind IN ('todo', 'reminder', 'test', 'reply')),
+     title   TEXT NOT NULL,
+     body    TEXT NOT NULL,
+     url     TEXT NOT NULL,
+     ref     TEXT,
+     sent_at INTEGER NOT NULL,
+     seen_at INTEGER,
+     target  TEXT,
+     read_at INTEGER
+   );
+   INSERT INTO notifications_new (id, kind, title, body, url, ref, sent_at, seen_at, target, read_at)
+     SELECT id, kind, title, body, url, ref, sent_at, seen_at, target, read_at FROM notifications;
+   DROP TABLE notifications;
+   ALTER TABLE notifications_new RENAME TO notifications;
+   CREATE INDEX notifications_sent ON notifications (sent_at);
+   CREATE INDEX notifications_target ON notifications (target);`,
+]
+
+function open() {
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true })
+  const db = new Database(DB_PATH)
+  db.pragma('journal_mode = WAL')
+  db.pragma('foreign_keys = ON')
+  const version = db.pragma('user_version', { simple: true }) as number
+  for (let v = version; v < MIGRATIONS.length; v++) {
+    db.transaction(() => {
+      db.exec(MIGRATIONS[v])
+      db.pragma(`user_version = ${v + 1}`)
+    })()
+  }
+  // #daily's folder is the daily notes' (nocha.toml's [folders]; migration 13 wrote the default, Daily).
+  db.prepare("UPDATE channels SET folder = ? WHERE id = 'daily'").run(folders().daily)
+  return db
+}
+
+const g = globalThis as unknown as { __nochaDb?: Database.Database; __nochaStmts?: Map<string, Database.Statement>; __nochaExit?: boolean }
+export const db = (g.__nochaDb ??= open())
+
+/**
+ * On SIGTERM/SIGINT the server stops taking requests and closes its connections within ~5 s, but
+ * something may still keep Node running (a watcher, a socket), which made every stop wait for the
+ * SIGKILL (docker stop's, after 10 s). So: exit once that's done, closing the database first. (Unref'd: it never delays an exit.)
+ */
+const EXIT_AFTER_MS = 7_000
+if (!g.__nochaExit) {
+  g.__nochaExit = true
+  for (const sig of ['SIGTERM', 'SIGINT'] as const)
+    process.once(sig, () =>
+      setTimeout(() => {
+        try {
+          db.close()
+        } catch {}
+        process.exit(0)
+      }, EXIT_AFTER_MS).unref(),
+    )
+}
+
+/**
+ * A prepared statement, made once per SQL text and reused (for queries run in loops). Don't call
+ * .pluck()/.raw() on one: that would change it for every other use; write `stmt(sql, true)` instead.
+ */
+export function stmt(sql: string, pluck = false) {
+  const key = (pluck ? 'pluck:' : '') + sql
+  const stmts = (g.__nochaStmts ??= new Map())
+  let s = stmts.get(key)
+  if (!s) stmts.set(key, (s = pluck ? db.prepare(sql).pluck() : db.prepare(sql)))
+  return s
+}

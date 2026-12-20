@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Run a command and record the run in the data folder (lib/runlog.py), for bin/nocha-runs.
+
+    run-record <job> -- command args...
+
+Its output goes through unchanged (to whoever started it: the scheduler's log) and, with each line's time, to
+state/runs/<job>/<start>.log; state/runs/<job>.current.json says it's going; when it ends a line goes
+to state/runs/<job>.jsonl. Recording is best-effort: if any of it fails, the command still runs and
+its output still goes through. Exits with the command's code (a signal: 128 + its number). A failed
+run is posted to #alerts (bin/job-alert; RUN_ALERT=0: not). A SIGTERM or SIGINT is passed to the command.
+It's stopped, with all it started, after its time (`limit`): a step that hangs (a prepare script, git
+on a synced vault) would otherwise hold the job, refused as "running already", until a restart. A run
+whose recorder was killed (an out-of-memory kill, a hard stop) is recorded as "killed" by the next one.
+"""
+import json
+import os
+import pathlib
+import signal
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+
+
+def warn(msg):
+    print(f"run-record: {msg}", file=sys.stderr, flush=True)
+
+
+HOUSEKEEPING_LIMIT = 60 * 60  # nocha-sync, notes-commit, nocha-backup (a first commit of a big vault)
+MARGIN = 15 * 60  # a job's time is Claude's: prepare, after and posting get this on top
+
+
+def limit(job):
+    """How long the run may take, in seconds: RUN_MAX_SECONDS, else the job's max_minutes and MARGIN."""
+    if os.environ.get("RUN_MAX_SECONDS", "").isdigit():
+        return int(os.environ["RUN_MAX_SECONDS"])
+    try:
+        import jobs
+
+        return jobs.load(job).max_minutes * 60 + MARGIN
+    except Exception:  # noqa: BLE001: not a job (the housekeeping), or one that doesn't read
+        return HOUSEKEEPING_LIMIT
+
+
+def first_to_go():
+    try:
+        with open("/proc/self/oom_score_adj", "w") as f:
+            f.write("1000")
+    except OSError:
+        pass
+
+
+def record_lost(folder, job):
+    """A current.json whose run is gone without its end recorded: put down as killed."""
+    import runlog
+
+    p = folder / f"{job}.current.json"
+    try:
+        cur = json.loads(p.read_text())
+    except (OSError, ValueError):
+        return
+    if runlog.is_running(cur):
+        return
+    rec = {"start": cur.get("start"), "end": None, "exit": None, "result": "killed", "log": cur.get("log")}
+    with open(folder / f"{job}.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec) + "\n")
+    p.unlink(missing_ok=True)
+
+
+def main(argv):
+    if len(argv) < 3 or argv[1] != "--":
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    job, cmd = argv[0], argv[2:]
+    start = int(time.time())
+    out, folder, log_name = None, None, None
+    try:
+        import runlog  # inside: a broken import must not stop the run
+
+        if "/" in job or job.startswith("."):
+            raise ValueError(f"not a job name: {job!r}")
+        folder = runlog.folder()
+        (folder / job).mkdir(parents=True, exist_ok=True)
+        record_lost(folder, job)
+        log_name = f"{job}/{datetime.fromtimestamp(start).strftime('%Y%m%dT%H%M%S')}.log"
+        out = open(folder / log_name, "a", encoding="utf-8")
+    except Exception as e:  # noqa: BLE001: recording is best-effort
+        warn(f"not recording ({e})")
+        out = None
+
+    # Its own process group, so a stop reaches all of it (what it started too). First to go when the
+    # container runs out of memory (oom_score_adj, which anyone may raise): a run, never Nocha.
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+                            preexec_fn=first_to_go)
+
+    def forward(sig, _frame):
+        try:
+            os.killpg(proc.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+    signal.signal(signal.SIGTERM, forward)
+    signal.signal(signal.SIGINT, forward)
+
+    if out:
+        try:
+            import runlog
+
+            (folder / f"{job}.current.json").write_text(json.dumps(
+                {"start": start, "pid": os.getpid(), "started": runlog.started(os.getpid()), "log": log_name}))
+        except OSError as e:
+            warn(f"no current file ({e})")
+
+    sink = {"out": out}
+
+    def copy():
+        for raw in proc.stdout:
+            try:
+                sys.stdout.buffer.write(raw)
+                sys.stdout.buffer.flush()
+            except OSError:
+                pass
+            if sink["out"]:
+                try:
+                    stamp = datetime.now().astimezone().isoformat(timespec="seconds")
+                    sink["out"].write(f"{stamp} {raw.decode('utf-8', 'replace').rstrip()}\n")
+                    sink["out"].flush()
+                except (OSError, ValueError):
+                    sink["out"] = None
+
+    # The run ends when the command does: something it left running that still holds the output
+    # (a background process) mustn't keep the run going, so the output gets 2 s more, then no more.
+    reader = threading.Thread(target=copy, daemon=True)
+    reader.start()
+    timed_out = threading.Event()
+
+    def stop_it():
+        timed_out.set()
+        warn(f"stopped after {limit_s // 60} min (its time)")
+        forward(signal.SIGTERM, None)
+        try:
+            proc.wait(15)
+        except subprocess.TimeoutExpired:
+            forward(signal.SIGKILL, None)
+
+    limit_s = limit(job)
+    timer = threading.Timer(limit_s, stop_it)
+    timer.daemon = True
+    timer.start()
+    code = proc.wait()
+    timer.cancel()
+    reader.join(2)
+    out = sink["out"]
+    sink["out"] = None
+    code = 128 - code if code < 0 else code
+
+    if folder is not None and log_name:
+        try:
+            if out:
+                out.close()
+            rec = {"start": start, "end": int(time.time()), "exit": code,
+                   "result": "timed out" if timed_out.is_set() else "success" if code == 0 else "failed",
+                   "log": log_name}
+            with open(folder / f"{job}.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec) + "\n")
+            (folder / f"{job}.current.json").unlink(missing_ok=True)
+            runlog.prune(job)
+        except Exception as e:  # noqa: BLE001
+            warn(f"couldn't record the end ({e})")
+    # A failed run is posted to #alerts (bin/job-alert).
+    if code != 0 and log_name and os.environ.get("RUN_ALERT", "1") != "0":
+        try:
+            subprocess.run([str(pathlib.Path(__file__).resolve().parent / "job-alert"), job],
+                           timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception as e:  # noqa: BLE001
+            warn(f"couldn't post the alert ({e})")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

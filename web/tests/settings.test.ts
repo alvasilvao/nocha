@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_SETTINGS, STYLES, checkUpdate, cleanSettings, tabsOf } from '#/lib/settings'
+import { PARTS } from '#/styles'
+
+describe('style setting', () => {
+  it('defaults to Default, and falls back to it for an unknown or retired style', () => {
+    expect(DEFAULT_SETTINGS.style).toBe('default')
+    expect(cleanSettings({}).style).toBe('default')
+    expect(cleanSettings({ style: 'nope' }).style).toBe('default')
+    expect(cleanSettings({ style: 'paper' }).style).toBe('default')
+  })
+  it('takes a known style and refuses others', () => {
+    expect(checkUpdate({ style: 'default' })).toEqual({ style: 'default' })
+    expect(() => checkUpdate({ style: 'nope' })).toThrow()
+  })
+  it('has a recipe for every style', () => {
+    for (const s of STYLES) expect(PARTS[s.id]).toBeDefined()
+  })
+})
+
+describe('tab order setting', () => {
+  it('defaults to Home, Calendar, To-do, Read later, Search', () => {
+    expect(tabsOf(cleanSettings({})).map((t) => t.path)).toEqual(['/', '/calendar', '/todo', '/later', '/search'])
+  })
+  it('keeps a reordering of every tab', () => {
+    const order = 'search,home,later,calendar,todo'
+    expect(checkUpdate({ tabOrder: order })).toEqual({ tabOrder: order })
+    expect(tabsOf(cleanSettings({ tabOrder: order })).map((t) => t.id)).toEqual(order.split(','))
+  })
+  it('refuses a tab missing, twice, or unknown', () => {
+    for (const bad of ['home,calendar,todo,later', 'home,home,calendar,todo,later', 'home,calendar,todo,later,nope', 'home,calendar,todo,later,search,home', 3]) {
+      expect(() => checkUpdate({ tabOrder: bad })).toThrow()
+      expect(cleanSettings({ tabOrder: bad }).tabOrder).toBe(DEFAULT_SETTINGS.tabOrder)
+    }
+  })
+})

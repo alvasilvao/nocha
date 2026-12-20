@@ -1,0 +1,93 @@
+---
+tags: [nocha]
+---
+# Start here
+
+This note is how Nocha works, and why. It's yours: change it, keep it, or delete it (it won't come
+back).
+
+## Why
+
+Every morning, things you care about are already done: the news for your city, the next lesson of
+what you're learning, the scores, what changed on a page you watch, yesterday's notes tidied up.
+Claude does them overnight, each on its own schedule, and each posts where you'll read it, like
+messages from a colleague who's always up early.
+
+It all happens **on your own machine**, in plain files. Your notes are markdown (the same as
+Obsidian's), the jobs are folders. What goes out: to Claude, what a job works on; the web pages a job
+reads, or that you link (for their previews); with voice on, your recordings, to Meta to be written
+out. Nothing else.
+
+## How it fits together
+
+### Notes are the truth
+
+Everything Nocha shows is a note in this vault: plain markdown files, the same ones Obsidian opens.
+A post, a reply, a job's result, your daily note: each is a file you can read, move, link to or
+delete. Nocha is a way of reading and answering them; close it and the notes are all still here.
+
+### How notes become channels
+
+- **A channel is a folder.** Each note directly in it is a post, newest at the bottom, the way
+  messages arrive in a chat. A note named by a date ("2026-12-20") is that day's post; a note with
+  any other name ("Training plan") is pinned at the top of the channel.
+- **A job's channel** is made for it: its folder is named after it (`Jobs/Football`), and each run adds a note.
+- **#daily** is the daily notes' folder: a note a day, which you write in.
+- **Any folder can be a channel**: in the notes tree, its menu → *Show as channel*. Nocha puts a
+  small hidden file (`.channel`) in it, so the channel moves with the folder. Good for a folder
+  something else fills: a Readwise export, a clippings folder, meeting notes.
+- Why folders: so nothing is locked in Nocha. A channel in Nocha is a folder in Obsidian, and the
+  other way around.
+
+### Messages, threads and replies
+
+- **Any post takes replies**: open it, write below. A reply goes in the post's thread, kept as a
+  note too (in the channel's `Threads/` folder), so the conversation stays with the post.
+- **Long-press a post** (right-click on a computer) for its menu: reactions, *Reply in thread*,
+  *Remind me* (it comes back as unread when you say), *Add to To-do*, *Copy link*.
+- **Unread** channels are bold; *Catch up* goes through them one at a time. Notes changed by
+  someone else (a job, Claude, Obsidian) come up there too.
+
+### Talking to Claude
+
+There are three ways, and each knows what it's about:
+
+1. **Answer a job's post.** The job answers, picking up the same Claude session that wrote the
+   post: it remembers what it read and why. Ask for more ("the second item?"), or change the job
+   ("shorter from now on", "run it at 8"): changes to its instructions or times are shown and kept.
+   It can't change its own rules.
+2. **Ask about one item.** In a job's post, each item (a `###` heading) has *Ask about this*: the
+   thread starts with that item quoted.
+3. **Ask anything in #claude.** The box at the bottom asks Claude, which can read your notes (and
+   only change them as the vault's own rules allow). Each question is a thread; answer to go on.
+
+Typing `/` in any box gives commands: `/todo`, `/note` (a line in today's note), `/remind`, `/run`
+(a job, now), `/new` (a new job), `/ask`.
+
+### Jobs
+
+A job is Claude doing one thing on a schedule: "every weekday at 7, a brief on Berlin, in English".
+Each one has rules (where it may read and write, whether it may use the web) that it can't change.
+Make one in [New job](/new-job), or type `/new` and what you want. [Schedule](/schedule) shows every
+job: when it runs next, how the last run went, its log, and **Run now**. If the computer was off or
+asleep at a job's time, it runs once when it's back, however many of its times went by.
+
+## How jobs are kept to their rules
+
+A job reads web pages anyone could write, so it's treated as something that might one day be told
+to misbehave. Its rules are enforced twice: by Claude Code's own permissions, and by the operating
+system, which only lets it write where its rules say. A job can't change its own rules, and nothing
+it does reaches your other files' settings. [Help](/help#jobs) has the details.
+
+## Your first week
+
+1. Make a job you'd actually read tomorrow morning, and **Run now** to see it today.
+2. Answer it in its thread until it's how you want it: the instructions stay.
+3. Add a second one for something you're learning or following.
+4. Put Nocha on your phone's home screen (Settings → Notifications for the alerts).
+
+## Where things are
+
+- [Welcome](/welcome): the setup steps again (Claude's sign-in, the phone, a first job).
+- [Settings](/settings): look, notifications, voice, Claude.
+- [Help](/help): everything Nocha does, part by part.

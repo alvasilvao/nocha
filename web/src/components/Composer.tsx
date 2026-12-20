@@ -1,0 +1,234 @@
+// The box at the bottom of a thread (Thread.tsx's reply box) and of #claude (AskBox.tsx): a textarea
+// that grows with its text, the 🎤 (its Insert goes in at the cursor) and ➤. What's typed, its draft
+// and sending are the caller's.
+import { useLoaderData, useRouter } from '@tanstack/react-router'
+import { Loader2, SendHorizontal } from 'lucide-react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { CaptureButton } from '#/components/CaptureButton'
+import type { NoteEditorHandle } from '#/components/NoteEditor'
+import { Button } from '#/components/ui/button'
+import { useKeyboardSettle } from '#/hooks/use-keyboard-settle'
+import { useVoiceTarget } from '#/lib/voice-target'
+import { runSlash } from '#/components/slash'
+import { getJobNames } from '#/functions/commands'
+import { parseCommand, suggestions } from '#/lib/commands'
+import type { Command, Where } from '#/lib/commands'
+import { cn } from '#/lib/utils'
+import { AttachButton } from '#/components/AttachButton'
+import { filesOf, uploadFiles } from '#/lib/upload'
+
+/** A textarea standing in for the note editor, so the mic's Insert (CaptureButton) works in it too. */
+function useTextareaHandle(ta: React.RefObject<HTMLTextAreaElement | null>, setText: (f: (t: string) => string) => void) {
+  const mark = useRef<number | null>(null)
+  const handle = useRef<NoteEditorHandle>(null)
+  useImperativeHandle(handle, () => ({
+    setText: (text) => setText(() => text),
+    focus: () => ta.current?.focus(),
+    markInsert: () => {
+      mark.current = ta.current ? ta.current.selectionEnd : null
+    },
+    insertAtMark: (text) => {
+      setText((t) => {
+        const at = Math.min(mark.current ?? t.length, t.length)
+        const before = t.slice(0, at)
+        const sep = before && !/\s$/.test(before) ? ' ' : ''
+        return before + sep + text + t.slice(at)
+      })
+      mark.current = null
+    },
+    clearMark: () => {
+      mark.current = null
+    },
+    setPartial: () => {},
+  }))
+  return handle
+}
+
+/**
+ * `voice`: where the 🎤's words go (useVoiceTarget's id and words for it). `send` is "Send"/"Ask",
+ * the ➤'s label. `postId`: the thread's post, for /remind. A line starting with a slash command
+ * (lib/commands.ts) does it instead of being sent; typing `/` shows them.
+ */
+export function Composer({
+  ta,
+  text,
+  setText,
+  placeholder,
+  send,
+  sending,
+  onSend,
+  voice,
+  postId,
+}: {
+  ta: React.RefObject<HTMLTextAreaElement | null>
+  text: string
+  setText: React.Dispatch<React.SetStateAction<string>>
+  placeholder: string
+  send: string
+  sending: boolean
+  onSend: () => void
+  voice: { id: string; label: string }
+  postId?: number
+}) {
+  useKeyboardSettle()
+  const router = useRouter()
+  const runner = useLoaderData({ from: '__root__', select: (d) => d.runner ?? true })
+  const where: Where = useMemo(() => ({ thread: postId !== undefined, runner }), [postId, runner])
+  const [running, setRunning] = useState(false)
+  const menu = useSlashMenu(text, where)
+  const [at, setAt] = useState(0)
+  useEffect(() => setAt(0), [menu.length])
+
+  /** Pictures or files (📎, paste, drop): uploaded, their `![[…]]` at the cursor, a line each. */
+  const addFiles = async (files: File[]) => {
+    const el = ta.current
+    const at = el ? el.selectionEnd : text.length
+    const embeds = await uploadFiles(files)
+    if (!embeds) return
+    setText((t) => {
+      const i = Math.min(at, t.length)
+      const before = t.slice(0, i)
+      const after = t.slice(i)
+      return before + (before && !before.endsWith('\n') ? '\n' : '') + embeds + (after && !after.startsWith('\n') ? '\n' : '') + after
+    })
+    el?.focus()
+  }
+
+  const pick = (fill: string) => {
+    setText(() => fill)
+    ta.current?.focus()
+  }
+
+  /** ➤ or ⌘/Ctrl+Enter: a command is done here; anything else is the caller's to send. */
+  const submit = async () => {
+    const cmd = parseCommand(text, where)
+    if (!cmd) return onSend()
+    if (running) return
+    setRunning(true)
+    try {
+      const done = await runSlash(cmd.command, cmd.arg, {
+        postId,
+        go: (href) => void router.navigate({ href }),
+        refresh: () => void router.invalidate(),
+      })
+      if (done) setText(() => '')
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  // Grows with its text, up to a third of the screen.
+  useLayoutEffect(() => {
+    const el = ta.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, window.innerHeight / 3)}px`
+  }, [ta, text])
+
+  const handle = useTextareaHandle(ta, setText)
+  const { target, claim } = useVoiceTarget(voice.id, voice.label, handle)
+
+  return (
+    <div className="sticky bottom-0 z-10 border-t bg-background/95 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur-md md:px-4">
+      {menu.length > 0 && (
+        <div role="listbox" aria-label="Commands" className="absolute inset-x-3 bottom-full mb-1 max-h-64 overflow-y-auto rounded-lg border bg-popover py-1 text-sm shadow-md md:inset-x-4">
+          {menu.map((m, i) => (
+            <button
+              key={m.fill}
+              role="option"
+              aria-selected={i === at}
+              // Keeps the focus (and the phone's keyboard) in the box.
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseMove={() => setAt(i)}
+              onClick={() => pick(m.fill)}
+              className={cn('flex w-full items-baseline gap-2 px-3 py-1.5 text-left', i === at && 'bg-accent')}
+            >
+              <span className="font-medium whitespace-nowrap">{m.label}</span>
+              <span className="truncate text-xs text-muted-foreground">{m.what}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="flex items-end gap-1.5">
+        <textarea
+          ref={ta}
+          value={text}
+          rows={1}
+          placeholder={placeholder}
+          onChange={(e) => setText(e.target.value)}
+          onFocus={claim}
+          onPaste={(e) => {
+            const files = filesOf(e.clipboardData)
+            if (!files.length) return
+            e.preventDefault()
+            void addFiles(files)
+          }}
+          onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
+          onDrop={(e) => {
+            const files = filesOf(e.dataTransfer)
+            if (!files.length) return
+            e.preventDefault()
+            void addFiles(files)
+          }}
+          onKeyDown={(e) => {
+            // The command menu: ↑/↓ to move, Tab or Enter to take one, Esc to leave it.
+            if (menu.length > 0 && !e.metaKey && !e.ctrlKey) {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault()
+                setAt((i) => (i + (e.key === 'ArrowDown' ? 1 : menu.length - 1)) % menu.length)
+                return
+              }
+              if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing)) {
+                e.preventDefault()
+                pick(menu[at]?.fill ?? text)
+                return
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                setText((t) => t + ' ')
+                return
+              }
+            }
+            // Desktop: ⌘/Ctrl+Enter sends. On the phone return is a new line; ➤ sends.
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault()
+              void submit()
+            }
+          }}
+          className="max-h-[33vh] min-h-10 flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-(length:--body-size) leading-snug outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        />
+        <AttachButton size="icon" onFiles={(f) => void addFiles(f)} />
+        <CaptureButton target={target} />
+        <Button size="icon" aria-label={send} title={`${send} (⌘/Ctrl+Enter)`} disabled={!text.trim() || sending || running} onClick={() => void submit()}>
+          {sending || running ? <Loader2 className="animate-spin" /> : <SendHorizontal />}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+type MenuRow = { label: string; what: string; fill: string }
+
+/**
+ * What the command menu shows for what's typed: commands while `/name` is typed (each fills in
+ * `/name `), and jobs while `/run <job>` is (each fills in `/run name`). Empty otherwise.
+ */
+function useSlashMenu(text: string, where: Where): MenuRow[] {
+  const [jobs, setJobs] = useState<{ name: string; label: string }[] | null>(null)
+  const runArg = /^\/run\s+(\S*)$/i.exec(text)?.[1]
+  const wantJobs = runArg !== undefined && where.runner
+  useEffect(() => {
+    if (wantJobs && jobs === null) void getJobNames().then(setJobs, () => setJobs([]))
+  }, [wantJobs, jobs])
+  if (wantJobs) {
+    const typed = runArg.toLowerCase()
+    return (jobs ?? [])
+      .filter((j) => j.name.toLowerCase().startsWith(typed) && j.name.toLowerCase() !== typed)
+      .map((j) => ({ label: j.name, what: j.label, fill: `/run ${j.name}` }))
+  }
+  return suggestions(text, where).map((c: Command) => ({
+    label: `/${c.name}${c.args ? ' ' + c.args : ''}`,
+    what: c.what,
+    fill: c.args ? `/${c.name} ` : `/${c.name}`,
+  }))
+}

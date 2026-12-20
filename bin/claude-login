@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Sign Claude Code in from Nocha's page (Settings → Claude, the Welcome flow): no terminal needed,
+which is what a Docker install lacks.
+
+    claude-login status   JSON: `claude auth status --json` (loggedIn, authMethod, …)
+    claude-login start    runs `claude auth login` in a pseudo-terminal and speaks JSON lines:
+                          out {"url": "https://claude.ai/oauth/…"}   open it, sign in, copy the code
+                          in  a line with the code                   typed into the login
+                          out {"retry": "…"}                         the code was refused: another
+                          out {"done": true, "ok": bool, "said": "…"}  then it exits
+                          Gives up after 10 minutes, or when its input closes.
+
+Only Claude's own sign-in (a Claude subscription); a Console API key is `claude auth login --console`.
+"""
+import json
+import os
+import pathlib
+import pty
+import re
+import select
+import shutil
+import subprocess
+import sys
+import time
+
+LIMIT = 600
+URL = re.compile(rb"https://claude\.ai/oauth/authorize\?[^\s\x07\x1b]+")
+ANSI = re.compile(rb"\x1b\][^\x07]*\x07|\x1b\[[0-9;?]*[A-Za-z]|\x1b[()][A-Za-z0-9]")
+
+
+def claude():
+    for c in (os.environ.get("CLAUDE_BIN"), shutil.which("claude"), str(pathlib.Path.home() / ".local/bin/claude")):
+        if c and os.access(c, os.X_OK):
+            return c
+    sys.exit("claude-login: no claude CLI here")
+
+
+def say(obj):
+    print(json.dumps(obj), flush=True)
+
+
+def status():
+    r = subprocess.run([claude(), "auth", "status", "--json"], capture_output=True, text=True, timeout=30)
+    try:
+        print(json.dumps(json.loads(r.stdout)))
+    except ValueError:
+        print(json.dumps({"loggedIn": False, "error": (r.stderr or r.stdout).strip()[:300]}))
+    return 0
+
+
+def plain(b):
+    return ANSI.sub(b"", b).decode("utf-8", "replace").replace("\r", "")
+
+
+def start():
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.environ.setdefault("TERM", "xterm")
+        os.environ["BROWSER"] = "true"  # there's no browser to open here: the page shows the link
+        os.execvp(claude(), [claude(), "auth", "login", "--claudeai"])
+    out, url_sent, deadline = b"", False, time.time() + LIMIT
+    after = None  # where the output was when the last code went in (None once answered)
+    last_at = 0   # …and when the last code went in, answered or not
+    stdin = sys.stdin.fileno()
+    code = None
+    while time.time() < deadline:
+        r, _, _ = select.select([fd, stdin], [], [], 0.5)
+        if fd in r:
+            try:
+                chunk = os.read(fd, 4096)
+            except OSError:
+                chunk = b""
+            if not chunk:
+                break
+            out += chunk
+            m = URL.search(out)
+            if m and not url_sent:
+                say({"url": m.group(0).decode()})
+                url_sent = True
+            # Asked again after a code: it was refused; say why, and wait for another.
+            if after is not None and b"Paste code here" in out[after:]:
+                why = [l.strip() for l in plain(out[after:]).split("\n") if l.strip()]
+                why = [l for l in why if "Paste code here" not in l and l != code]
+                say({"retry": " ".join(why)[:300] or "Claude didn't take that code"})
+                after = None
+        if stdin in r:
+            line = sys.stdin.readline()
+            if not line:
+                break
+            code = line.strip()
+            if code:
+                after = last_at = len(out)
+                os.write(fd, code.encode() + b"\r")
+        done, st = os.waitpid(pid, os.WNOHANG)
+        if done:
+            break
+    try:
+        done, st = os.waitpid(pid, os.WNOHANG)
+        if not done:
+            os.kill(pid, 15)
+            os.waitpid(pid, 0)
+            st = 1
+    except ChildProcessError:
+        st = 0
+    said = [l.strip() for l in plain(out[last_at:]).split("\n") if l.strip()]
+    said = [l for l in said if "oauth/authorize" not in l and "Paste code here" not in l and l != code][-3:]
+    ok = os.waitstatus_to_exitcode(st) == 0 if isinstance(st, int) else False
+    say({"done": True, "ok": ok and code is not None, "said": " ".join(said)[:400]})
+    return 0
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1:]
+    if cmd == ["status"]:
+        sys.exit(status())
+    if cmd == ["start"]:
+        sys.exit(start())
+    sys.exit(__doc__.strip())

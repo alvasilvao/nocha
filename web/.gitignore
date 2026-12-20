@@ -1,0 +1,11 @@
+node_modules
+*.local
+.env
+.nitro
+.tanstack
+.output
+# The native install's deploys, before 2026-12-20 (bin/nocha-deploy): versions kept, the live one, its lock
+releases
+current
+.deploy.lock
+.deploy-build.log

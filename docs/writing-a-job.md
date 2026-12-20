@@ -1,0 +1,167 @@
+# Write a job
+
+A job is something Claude does on a schedule and posts to Nocha, such as a morning brief, a nightly
+lesson or a review of yesterday's note. Each job is a folder in your data folder,
+`~/nocha/jobs/<name>/` ([Install](install.md)). Every job has the same shape, and one reader handles it
+(`lib/jobs.py`). There are no special cases per job.
+
+## The quickest way
+
+In Nocha: **New job** (on Schedule, or `/new <what it should do>` in any box). Say what you want and
+when; Claude drafts it from a template, you check its days, times, instructions and access, then
+Create. From the terminal, in the code folder (the tools run inside Nocha's container, through
+`bin/nocha exec`: there the paths in `nocha.toml` are right):
+
+```sh
+bin/nocha exec bin/job-new --list                      # kinds of job shipped with the code
+bin/nocha exec bin/job-new check-in check-in           # one from a template
+bin/nocha exec bin/job-new brief brief-berlin --when "Mon..Fri 07:00" --when "Sat,Sun 09:30"   # days, several times
+bin/nocha exec bin/job-draft "every weekday at 7, a brief on Berlin"   # a draft only (JSON): template, name, times
+bin/nocha exec bin/study-add "🧘 Yoga" "A daily practice I understand"   # a study topic (also makes its topic note)
+bin/nocha exec bin/job-new --blank weather --label Weather --icon 🌦 --at 07:00   # your own
+```
+
+`--blank` gives you `job.toml` (no permissions except writing `data/`), a starter `prompt.md`, an empty
+`instructions.md` and `data/`, and checks its schedule. Its folder is in the data folder
+(`~/nocha/jobs/weather/` by default): edit its files there, on this computer. Give the job the rules it
+needs, then try it:
+
+```sh
+bin/nocha exec bin/nocha-runs start weather            # run it now, in the background (or /run weather in Nocha)
+tail -f ~/nocha/state/runs/weather/*.log             # its progress
+ls ~/nocha/logs/weather-*.jsonl                      # the full transcript of each run
+```
+
+The result appears as a post in the job's channel (`#weather`). The channel is created with the first post.
+
+## The folder
+
+| File | | |
+|---|---|---|
+| `job.toml` | required | what it is, when it runs, where it posts, what it may do |
+| `prompt.md` | required (or from its template) | what Claude does on every run |
+| `instructions.md` | optional | your standing instructions on top of the prompt; a thread may change them |
+| `prepare` | optional, executable | runs first; what it prints becomes `{{CONTEXT}}`; exit 10 skips the run |
+| `after` | optional, executable | runs with the result file once it's saved |
+| `scripts/` | optional | helper scripts its runs use (with `shell = true`); a thread may add and change them |
+| `data/` | made for it | its results and any state it keeps (not in git) |
+
+In git: `job.toml`, `prompt.md`, `instructions.md` and the scripts. Your data folder is a git repo, and
+a change made from a thread is committed there.
+
+## `job.toml`
+
+```toml
+label = "Weather"                 # its name in Nocha (the channel is the label in lower case: #weather)
+icon = "🌦"
+schedule = ["07:00"]              # times: "22:00", "Mon,Thu 07:30", "Mon..Fri 06:00", "Sat 09:00"
+                                  # [] = off. At most 4 a day, at least an hour apart.
+post = "channel"                  # its result is a post in its channel
+# post = "none"                   # not posted (it only writes files: notes, data)
+# post = { thread = "daily", under = "{daily}/{date}" }   # its last words go in the thread of that
+                                  # note's post in #daily ({daily} = the daily notes' folder,
+                                  # nocha.toml's [folders]; {date} = today)
+# max_minutes = 20               # a run is stopped after this long (default 20, at most 55)
+# template = "study"              # use templates/study/'s prompt and scripts (below)
+
+[rules]                           # what a run may do: nothing that isn't listed
+web = true                        # search and read web pages
+agents = false                    # start helper agents
+shell = false                     # run any command; false: only `commands`
+read = ["job", "notes"]           # places it may read
+write = ["job:data"]              # places it may write: the only ones, enforced by the system
+commands = ["video-search"]       # with shell = false: a tool in the code's bin/, or a program on PATH
+```
+
+**Places** are `job` (its folder), `job:<folder>` (e.g. `job:data`), `notes` (the whole vault) and
+`notes:<folder>` (e.g. `notes:Study`; `notes:{daily}` is your daily notes' folder, whatever nocha.toml's
+`[folders]` calls it). `read` and `write` take a list of places.
+
+**What "enforced" means:** a run gets these rules and nothing else, with no connectors and no
+questions asked. Claude is also confined by the operating system (Landlock): it may write only its
+`write` places and Claude's own folder, and a shell command can't write anywhere else either
+([What a job can do](what-a-job-can-do.md)). Check what a job may
+do with `bin/nocha exec bin/job-config <name>`, or open the ⓘ in its channel in Nocha.
+
+A time missed while the computer was off or asleep isn't lost: the job runs once when it's back,
+however many of its times went by (`CATCH_UP` in `lib/scheduler.py`).
+
+After changing `schedule` by hand, `bin/nocha exec bin/job-schedule <name>` checks it and gives the next run; the
+scheduler reads it again within a minute. Other changes need nothing: each run reads `job.toml` fresh.
+
+## `prompt.md`
+
+Plain instructions for Claude. These are filled in before each run:
+
+| Placeholder | |
+|---|---|
+| `{{DATE}}`, `{{WEEKDAY}}`, `{{TIME}}` | today (`2026-12-18`, `Friday`, `07:00`) |
+| `{{YESTERDAY}}`, `{{TOMORROW}}` (and `_WEEKDAY`), `{{WEEK_START}}`, `{{WEEK_END}}` | other days |
+| `{{CONTEXT}}` (own line) | what `prepare` printed |
+| `{{INSTRUCTIONS}}` (own line) | `instructions.md` (if the prompt has no such line, they go at the end) |
+| `{{FORMAT}}` (own line) | the shared result format (`lib/job-format.md`): headings, items, links |
+| `{{BIN}}` | the code's `bin/`, for a tool: `{{BIN}}/note --today --section Log "- …"` |
+
+**The result:** the run must write a markdown file into `data/` (e.g. `data/{{DATE}}.md`). The newest one
+written during the run is posted. With `post = "none"`, a `.json` file counts too. When there's nothing
+worth posting today, have it write `data/skipped.txt` (one line: why): nothing is posted, and the run
+doesn't count as failed. A run that ends with neither fails, and the failure is posted to `#alerts`.
+
+## `instructions.md`
+
+Your own standing instructions, like "keep it under 300 words" or "skip transfer news". They're kept
+apart from the prompt, so a job made from a template can have its own. The HTML comment at the top is
+for whoever edits the file. The rest is added to the prompt at every run.
+
+## Talking to a job
+
+Reply under any of its posts in Nocha and the job's Claude answers, continuing that run's
+conversation. In a thread, when you ask, it may change:
+- its `prompt.md` (if it's its own, not a template's), its `instructions.md`, and the `schedule` line of
+  `job.toml` ("from now on…", "run at 23:00"). Any other change to `job.toml` is undone, because a
+  reply can't widen its own rules.
+- helper scripts in `scripts/`, for a job with `shell = true` ("write a script that checks the three
+  shops"): its runs use them inside their rules. Never `prepare` or `after`: they run outside the
+  confinement, so you change them yourself.
+- its work places: the job's own `write` places other than `data/`, such as `job:scratch` for building
+  examples. Its results in `data/` are for scheduled runs only.
+- your notes, within the vault's own rules (`.claude/settings.json` in the vault). A conversation with
+  you follows the vault's rules, whichever job it's in. Unattended scheduled runs follow only their job's.
+
+Each change is committed in the data folder and reported in the thread with its diff.
+
+Every note a job changes shows who did it on the note's page in Nocha ("Changes": `🗒 Daily review ·
+after its run · added 3 lines under ## Log`). Runs, their `after` and replies tell Nocha before they
+start writing; anything else that edits notes (Obsidian, git, a script) shows as "Outside Nocha".
+
+## `prepare` and `after`
+
+Both are scripts in any language. They run in the job's folder with `JOB_DIR`, `JOB_NAME`, `NOCHA_HOME`
+(the data folder) and `NOTES_DIR` (the vault) set. Use those, not the script's own location: a
+template's script is shared by several jobs.
+
+- **`prepare`** gathers what Claude should start from: today's note, the last results, Nocha's
+  database (`$NOCHA_HOME/state/nocha.db`, read-only). Its output fills `{{CONTEXT}}`. Exit 10 means
+  "nothing to do today": the run is skipped quietly. Any other non-zero exit fails the run. Try it with
+  `bin/nocha exec bin/job-prepare <name> [args]`.
+- **`after`** gets the result file's path. It runs outside the run's confinement, as your own code, so
+  it can do what the run itself may not. daily-review's checks the new note and archives the old one.
+  A failure is reported in the run.
+
+## Templates: a kind of job
+
+A template is a job shipped with the code, `templates/<name>/`: `prompt.md`, optional `prepare` and
+`after`, an example `job.toml`, and a `README.md` whose first line `bin/job-new --list` shows. A job
+with `template = "<name>"` uses the template's files unless it has its own: its own `prompt.md` wins.
+A fix to a template reaches every job made from it, and each job keeps its own `job.toml`,
+`instructions.md` and `data/`.
+
+To make one, write it in `templates/<name>/` in the code and give it a `job.toml` with sensible rules.
+It's then available to everyone who installs the code. See [templates/README.md](../templates/README.md).
+
+## Checklist
+
+- `bin/nocha exec bin/job-config <name>`: it reads, and the rules are what you meant.
+- `bin/nocha exec bin/job-prepare <name>`: the context is right (if it has a `prepare`).
+- `bin/nocha exec bin/nocha-runs start <name>` (or `/run <name>`), then the post in Nocha, or `#alerts` if it failed.
+- Ask for a change in a thread and check the reported diff.

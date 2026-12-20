@@ -1,0 +1,216 @@
+// Nocha's top-level places: a rail down the left on a computer, a tab bar along the
+// bottom on a phone. One list for both, in the order set in Settings → Tab bar. Home is the side
+// panel (the channels, then the notes tree); Calendar, To-do, Read later and Search are pages of
+// their own. Schedule, Settings and Help are in the logo's menu (NochaMenu), Help also in the rail; Settings shows its own sections
+// in the side panel on a computer.
+import { Link, useLoaderData } from '@tanstack/react-router'
+import { useEffect, useRef } from 'react'
+import { Bell, BookOpen, CircleHelp, CalendarDays, House, ListTodo, Search } from 'lucide-react'
+import { CaptureButton } from '#/components/CaptureButton'
+import { isTabPage } from '#/lib/page-transition'
+import type { TabPath } from '#/lib/settings'
+import { TAB_AGAIN } from '#/lib/tab-again'
+import { prefersReducedMotion } from '#/lib/viewport'
+import { cn } from '#/lib/utils'
+import { useParts } from '#/styles'
+
+export type Section = 'home' | 'settings'
+
+/** What the side panel shows: Settings' sections on /settings, the channels and notes everywhere else. */
+export const sectionOf = (pathname: string): Section => (pathname === '/settings' ? 'settings' : 'home')
+
+/** The phone's tab pages: the bar shows on these, and moving between them doesn't slide. */
+export { isTabPage }
+
+type Counts = { unread: number; todo: number; later: number }
+
+type Place = {
+  to: TabPath
+  name: string
+  icon: React.ReactNode
+  count: (c: Counts) => number
+  /** Lit while this is shown (Home covers every page opened from it: channels, notes, threads). */
+  on: (pathname: string) => boolean
+}
+
+const PLACES: Record<TabPath, Place> = {
+  '/': {
+    to: '/',
+    name: 'Home',
+    icon: <House />,
+    count: (c) => c.unread,
+    on: (p) => sectionOf(p) === 'home' && !['/todo', '/later', '/schedule', '/calendar', '/search', '/notifications', '/help'].includes(p),
+  },
+  '/calendar': { to: '/calendar', name: 'Calendar', icon: <CalendarDays />, count: () => 0, on: (p) => p === '/calendar' },
+  '/todo': { to: '/todo', name: 'To-do', icon: <ListTodo />, count: (c) => c.todo, on: (p) => p === '/todo' },
+  '/later': { to: '/later', name: 'Read later', icon: <BookOpen />, count: (c) => c.later, on: (p) => p === '/later' },
+  '/search': { to: '/search', name: 'Search', icon: <Search />, count: () => 0, on: (p) => p === '/search' },
+}
+
+/** The places in the order Settings → Tab bar put them. */
+const placesIn = (order: readonly TabPath[]) => order.map((p) => PLACES[p])
+
+/**
+ * The place already on screen, tapped again (as iOS does): scroll back to the top, without
+ * reloading it or losing what's in its address (the search, the calendar's view). At the top
+ * already: the place's own next step, sent as TAB_AGAIN (Calendar: today; Search: the box).
+ */
+function tapAgain(e: React.MouseEvent, place: Place, pathname: string) {
+  if (pathname !== place.to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+  e.preventDefault()
+  // The phone scrolls the page; a computer the side panel and the pane, each on its own.
+  const scrollers = [document.scrollingElement, document.getElementById('pane'), document.querySelector('[data-home-panel]')]
+  const up = scrollers.filter((el): el is Element => !!el && el.scrollTop > 0)
+  if (up.length) {
+    const behavior = prefersReducedMotion() ? 'auto' : 'smooth'
+    for (const el of up) el.scrollTo({ top: 0, behavior })
+    return
+  }
+  if (place.to === '/search') {
+    const box = document.querySelector<HTMLInputElement>('#pane [data-search-box]')
+    box?.focus()
+    box?.select()
+  }
+  window.dispatchEvent(new CustomEvent<TabPath>(TAB_AGAIN, { detail: place.to }))
+}
+
+/** A count in the corner. The accent only for unread (Home); open to-dos and articles are a quiet grey. */
+function Dot({ n, unread, className }: { n: number; unread: boolean; className?: string }) {
+  const ui = useParts()
+  if (n <= 0) return null
+  return (
+    <span className={cn(ui.count, unread ? ui.countUnread : ui.countQuiet, className)}>
+      {n > 99 ? '99+' : n}
+    </span>
+  )
+}
+
+const label = (p: Place, n: number) => (n ? `${p.name}, ${n}` : p.name)
+
+/**
+ * The places, as links with their counts: the rail's (`rail`: a tooltip, and "Later" for Read later,
+ * to fit) or the tab bar's.
+ */
+function PlaceLinks({
+  pathname,
+  counts,
+  order,
+  item,
+  icon,
+  dot,
+  rail = false,
+}: {
+  pathname: string
+  counts: Counts
+  order: readonly TabPath[]
+  item: string
+  icon: string
+  dot: string
+  rail?: boolean
+}) {
+  return placesIn(order).map((p) => {
+    const n = p.count(counts)
+    return (
+      <Link
+        key={p.to}
+        to={p.to}
+        title={rail ? label(p, n) : undefined}
+        aria-label={label(p, n)}
+        aria-current={p.on(pathname) ? 'page' : undefined}
+        onClick={(e) => tapAgain(e, p, pathname)}
+        className={item}
+      >
+        <span className={icon}>
+          {p.icon}
+          <Dot n={n} unread={p.to === '/'} className={dot} />
+        </span>
+        {rail && p.name === 'Read later' ? 'Later' : p.name}
+      </Link>
+    )
+  })
+}
+
+/** Computer: the rail down the left (a deeper shade of the panel's colour). */
+export function Rail({ pathname, counts, order }: { pathname: string; counts: Counts; order: readonly TabPath[] }) {
+  const ui = useParts()
+  return (
+    <nav
+      aria-label="Places"
+      className={cn('sidebar-band', ui.rail)}
+      // Inline: the .sidebar-band rule in the style's CSS would win over a utility class.
+      style={{ backgroundColor: ui.railBackground }}
+    >
+      <PlaceLinks pathname={pathname} counts={counts} order={order} item={ui.railItem} icon={ui.railItemIcon} dot="-top-1.5 -right-2" rail />
+      <div className="mt-auto flex flex-col items-center gap-1.5">
+        <RailIcon to="/help" name="Help" icon={<CircleHelp />} />
+        <BellIcon />
+        <CaptureButton compose className={ui.railAdd} />
+      </div>
+    </nav>
+  )
+}
+
+function RailIcon({ to, name, icon, dot = false }: { to: '/notifications' | '/help'; name: string; icon: React.ReactNode; dot?: boolean }) {
+  const ui = useParts()
+  return (
+    <Link
+      to={to}
+      title={name}
+      aria-label={name}
+      className={cn(ui.railIcon, 'relative')}
+    >
+      {icon}
+      {dot && <span aria-hidden className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-background" />}
+    </Link>
+  )
+}
+
+/** Notifications: what Nocha sent (to-do alerts, reminders); a dot while some came since the page was opened. */
+function BellIcon() {
+  const n = useLoaderData({ from: '__root__', select: (d) => d.notifications ?? 0 })
+  return <RailIcon to="/notifications" name={n ? `Notifications, ${n} new` : 'Notifications'} icon={<Bell />} dot={n > 0} />
+}
+
+/** Phone: Notifications, small, in the header band of the home screens (Schedule and Settings: the logo's menu, NochaMenu). */
+export function BandIcons() {
+  return (
+    <div className="flex items-center gap-0.5 md:hidden">
+      <BellIcon />
+    </div>
+  )
+}
+
+/** Phone: the tab bar along the bottom of the tab pages, and the + (voice or text to today) floating above it. */
+export function TabBar({ pathname, counts, order }: { pathname: string; counts: Counts; order: readonly TabPath[] }) {
+  const ui = useParts()
+  const bar = useRef<HTMLElement>(null)
+  const add = useRef<HTMLDivElement>(null)
+  const shown = isTabPage(pathname)
+  // A drag that starts on the bar or the + doesn't scroll the page under them. touch-action: none
+  // (styles.css) says so; iOS Safari doesn't always honour it on a fixed element, so also here.
+  useEffect(() => {
+    if (!shown) return
+    const stop = (e: TouchEvent) => e.cancelable && e.preventDefault()
+    const els = [bar.current, add.current].filter((el): el is HTMLElement => !!el)
+    for (const el of els) el.addEventListener('touchmove', stop, { passive: false })
+    return () => {
+      for (const el of els) el.removeEventListener('touchmove', stop)
+    }
+  }, [shown])
+  if (!shown) return null
+  return (
+    <>
+      <div ref={add} data-no-swipe className="tab-add fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+0.75rem)] z-40 md:hidden">
+        <CaptureButton compose floating />
+      </div>
+      <nav
+        ref={bar}
+        aria-label="Places"
+        className={cn('tab-bar sidebar-band', ui.tabBar)}
+        style={{ backgroundColor: ui.railBackground }}
+      >
+        <PlaceLinks pathname={pathname} counts={counts} order={order} item={ui.tabItem} icon={ui.tabItemIcon} dot="-top-1.5 -right-3" />
+      </nav>
+    </>
+  )
+}

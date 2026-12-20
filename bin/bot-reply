@@ -1,0 +1,454 @@
+#!/usr/bin/env python3
+"""Answers my reply in a Nocha thread: the job's Claude, continuing the conversation that wrote the post.
+
+    bot-reply <spec.json>
+
+Started by Nocha (web/src/server/threads.server.ts), through bin/nocha-reply, as `nocha-reply-<id>-…`, when I
+reply on a post from a Claude run. The spec (state/replies/<reply id>.json, written by Nocha) says the
+channel, the post (thread) id, the job, the Claude session to continue, and my text.
+
+1. One answer at a time per thread (a lock per thread: a reply sent meanwhile waits), and at most 3
+   answers at once (MAX_RUNS lock files in state/claude-slots/). Scheduled jobs don't take a slot:
+   the scheduler starts them, with the same limits (lib/claude_run.py).
+2. Resumes the session in jobs/<job>/ with only the job's own allow list (`--permission-mode
+   dontAsk`: nothing else is approved, whatever the default mode in ~/.claude/settings.json), no MCP
+   servers, and lib/reply-prompt.md around my text. If Claude no longer has that session (~30 days),
+   a fresh conversation gets the post and the thread so far instead.
+   Writing: none of the job's own write rules (an answer doesn't touch data/, the job's output), only
+   the job's EDITABLE files, when I ask for a change: prompt.md (unless it comes from a template, shared
+   with other jobs), instructions.md (the job's own standing instructions) and its schedule (job.toml's
+   line: when it runs, bin/job-schedule), and, for a job with `shell = true`, helper scripts in its
+   scripts/ (its runs use them inside their rules, so they add no power). Never prepare, after or the
+   rules: they'd run outside the confinement, or widen it.
+   Never in the job's scheduled runs: they read the web, and a page must not rewrite the job.
+   The notes: a conversation with me follows the vault's rules, whichever job it's on (one rule, no
+   job's own): its allow and deny lists (~/notes/.claude/settings.json, anchored to the vault) and its
+   CLAUDE.md (appended to the system prompt: the job's folder isn't the vault, so Claude wouldn't
+   read it). A scheduled run follows only its job's rules.
+3. Checks what changed in jobs/<job>/ (data/ and scratch/ aside): a change to any other file is
+   undone; a schedule bin/job-schedule refuses is put back; the scheduler reads a good one. The
+   changed files are committed (only them: git commit -- <files>), and the answer ends with what
+   changed: the diff and the commit, or the old and new schedule with the next run.
+4. Posts the answer in the thread (its new session id in meta, so the next reply continues from
+   it), or "✗ Couldn't answer" with meta.failedReply (Nocha shows Try again).
+Progress goes to Nocha as it happens (/api/thread-status); the transcript to logs/<job>-reply-<time>.jsonl.
+
+Claude in Nocha (job "claude", spec.agent): my questions in #claude and my replies on them. Same
+steps, but in the notes vault (NOTES_DIR, ~/notes) with its rules (~/notes/.claude/settings.json,
+allow and deny), writes allowed (it saves research and notes), lib/claude-prompt.md, and 30 min
+(Nocha gives its unit RuntimeMaxSec=1800). A question is its own first reply (spec.question):
+no session yet, so a fresh conversation with just the question.
+"""
+import fcntl
+import json
+import os
+import pathlib
+import re
+import difflib
+import signal
+import subprocess
+import sys
+import time
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "lib"))
+import claude_run  # noqa: E402
+import nocha_client  # noqa: E402
+import jobs  # noqa: E402
+
+LOGS = jobs.LOGS  # the data folder's (NOCHA_HOME)
+STATE = jobs.STATE
+MAX_RUNS = 3  # answers at once (this box is also a prod server); jobs aren't counted
+# The unit's RuntimeMaxSec is 20 min, waiting included. Everything here fits in it: waiting for the
+# thread and a slot at most WAIT_MAX, then the answer gets what's left, minus a margin to post.
+BUDGET = 19 * 60
+AGENT_BUDGET = 29 * 60  # Claude in Nocha: RuntimeMaxSec=1800 (threads.server.ts)
+WAIT_MAX = 8 * 60
+STARTED = time.monotonic()
+# What an answer in a job's thread may change, when I ask: the job's own instructions and schedule.
+EDITABLE = {
+    "prompt.md": "your instructions for every run",
+    "instructions.md": "my standing instructions for this job, added to its prompt on every run (its "
+                       "template's prompt is shared with other jobs and can't be changed from here): "
+                       "write them here, as a short list; keep the HTML comment at the top",
+    "job.toml": "your settings: change only its `schedule` line, when you run (`[\"22:00\"]`, "
+                "`[\"Mon,Thu 07:30\"]`; at most 4 runs a day, at least an hour apart; `[]` pauses the job). "
+                "Any other change in it is undone: your rules aren't yours to change",
+}
+SKIP_DIRS = {"data"}  # the job's own output, not its setup (its work places too: jobs.work_places)
+DIFF_LINES = 40  # longer diffs are cut in the thread (the commit has it all)
+AGENT = "claude"
+NOTES = jobs.NOTES  # NOTES_DIR, else nocha.toml's `notes`, else ~/notes
+
+
+def status(reply_id, state, text=None):
+    """Tell Nocha how it's going (best effort: the answer matters, not the status)."""
+    body = {"replyId": reply_id, "state": state}
+    if text:
+        body["text"] = text[:200]
+    unit = os.environ.get("NOCHA_REPLY_UNIT")
+    if unit:
+        body["unit"] = unit
+    req = urllib.request.Request(f"{nocha_client.NOCHA}/api/thread-status", json.dumps(body).encode(),
+                                 {"Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(req, timeout=5).close()
+    except OSError:
+        pass
+
+
+class TooBusy(Exception):
+    """Waited WAIT_MAX for the thread or a slot."""
+
+
+def lock_by(f, deadline):
+    """flock f, waiting until the deadline (monotonic). Raises TooBusy."""
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except BlockingIOError:
+            if time.monotonic() > deadline:
+                raise TooBusy() from None
+            time.sleep(2)
+
+
+def take_slot(deadline):
+    """Waits until one of MAX_RUNS slots is free (or the deadline: TooBusy). Returns its open, locked
+    file (held until exit)."""
+    slots = STATE / "claude-slots"
+    slots.mkdir(parents=True, exist_ok=True)
+    while True:
+        for i in range(MAX_RUNS):
+            f = open(slots / f"slot-{i}.lock", "w")
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return f
+            except BlockingIOError:
+                f.close()
+        if time.monotonic() > deadline:
+            raise TooBusy()
+        time.sleep(2)
+
+
+def fresh_context(spec):
+    """For a conversation Claude no longer has: the post and the thread so far."""
+    post = spec.get("post") or {}
+    if spec.get("agent") == AGENT:
+        if spec.get("question"):
+            return ""  # a new question: nothing before it
+        lines = ["(This continues an earlier conversation of ours that's gone. My first question was:)", "",
+                 post.get("body", "").strip(), ""]
+        for h in spec.get("history") or []:
+            lines += [f"**{'Me' if h.get('who') == 'me' else 'You'}:** {h.get('text', '').strip()}", ""]
+        return "\n".join(lines)
+    day = time.strftime("%Y-%m-%d", time.localtime((post.get("createdAt") or 0) / 1000))
+    lines = [f"(This is a new conversation: the one that made the result is gone. The result you posted on {day}:)",
+             "", post.get("body", "").strip(), ""]
+    history = spec.get("history") or []
+    if history:
+        lines += ["(The thread so far:)", ""]
+        for h in history:
+            lines += [f"**{'Me' if h.get('who') == 'me' else 'You'}:** {h.get('text', '').strip()}", ""]
+    return "\n".join(lines)
+
+
+def editable_files(job_dir):
+    """What a reply may change in the job (lib/jobs.py, Job.editable): its own prompt.md and
+    instructions.md (never a template's, shared with other jobs), and its schedule (job.toml's line)."""
+    return jobs.load(job_dir).editable()
+
+
+def schedule_of(p, data):
+    """The schedule's entries in a job.toml, from its bytes (for the report)."""
+    try:
+        return jobs.tomllib.loads(data.decode()).get("schedule") or ["off"]
+    except (ValueError, UnicodeDecodeError):
+        return ["(unreadable)"]
+
+
+def editable_text(files, scripts=None):
+    """For {{EDITABLE}} in lib/reply-prompt.md: which files this thread may change, and what they are."""
+    if not files:
+        return "- Nothing here can be changed from a thread: if I ask for a change, say what you'd change."
+    lines = ["- The files you may edit in this folder (with the Edit tool; nothing else here can be written):"]
+    lines += [f"  - `{f.name}`: {EDITABLE[f.name]}" for f in files]
+    if scripts:
+        lines.append(f"  - `{jobs.SCRIPTS}/`: helper scripts for your runs, when I ask for one or a run needs one "
+                     "(say in `instructions.md` when to use it, e.g. `python3 scripts/prices.py`). They run "
+                     "inside your rules. `prepare` and `after` aren't yours to change: they run outside them")
+    if not any(f.name == "prompt.md" for f in files):
+        lines.append("  - Not the prompt: it comes from a template shared with other jobs (change "
+                     "`instructions.md` instead, if it's there).")
+    return "\n".join(lines)
+
+
+def vault_instructions():
+    """For an answer in a job's thread: the vault's CLAUDE.md, as the notes' rules (where things go,
+    the format, what may change). None without one: then the vault's deny rules still hold."""
+    f = NOTES / ".claude" / "CLAUDE.md"
+    if not f.is_file():
+        return []
+    head = (f"My notes vault is {NOTES}. You're in a job's folder, not in it: paths in its instructions "
+            f"below are relative to {NOTES}, so use the full path (`{NOTES}/{jobs.FOLDERS['daily']}/…`). When you read or "
+            "change notes, follow them.\n\n")
+    return ["--append-system-prompt", head + f.read_text()]
+
+
+def prompt_for(spec, fresh, editable=(), scripts=None):
+    name = "claude-prompt.md" if spec.get("agent") == AGENT else "reply-prompt.md"
+    template = (ROOT / "lib" / name).read_text()
+    context = fresh_context(spec) if fresh else ""
+    context = context + "\n" if context else ""
+    return (template.replace("{{CONTEXT}}\n", context).replace("{{EDITABLE}}", editable_text(editable, scripts))
+            .replace("{{REPLY}}", spec["text"].strip()))
+
+
+def snapshot(job_dir, work):
+    """Every file of the job's setup (through links too) and its bytes, data/ and its work places aside.
+    work: as the job's rules said before the answer (an answer may break job.toml; its work places
+    are still its work, never undone)."""
+    files = {}
+    work = {pathlib.Path(p).resolve() for p in work}
+    for dirpath, dirnames, filenames in os.walk(job_dir):
+        here = pathlib.Path(dirpath)
+        dirnames[:] = [d for d in dirnames if not (here == job_dir and d in SKIP_DIRS) and (here / d).resolve() not in work]
+        for n in filenames:
+            p = here / n
+            try:
+                files[p] = p.read_bytes()
+            except OSError:
+                pass
+    return files
+
+
+def git(*args):
+    """git in the data folder, which holds the jobs (NOCHA_HOME, its own repo): a changed prompt is
+    committed there. Not a repository: the change stays, not committed."""
+    return subprocess.run(["git", "-C", str(jobs.ROOT), *args], capture_output=True, text=True, timeout=60)
+
+
+def diff_lines(old, new):
+    lines = list(difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=1))[2:]
+    if len(lines) > DIFF_LINES:
+        lines = lines[:DIFF_LINES] + [f"… {len(lines) - DIFF_LINES} more lines"]
+    return lines
+
+
+def settle(job, job_dir, before, editable, thread_id, work=(), scripts=None):
+    """After the answer: undoes changes to files a thread may not change, puts back a schedule that
+    bin/job-schedule refuses, applies a good one, commits the changed EDITABLE files. Returns what
+    changed, as lines for the end of the answer (empty: nothing changed)."""
+    if scripts and scripts.is_dir() and not scripts.is_symlink() and not any(scripts.iterdir()):
+        scripts.rmdir()  # made for the answer (Landlock grants only what exists), and left empty
+    after = snapshot(job_dir, work)
+    report, changed = [], []
+    for p in sorted(set(before) | set(after)):
+        if before.get(p) == after.get(p):
+            continue
+        rel = p.relative_to(job_dir)
+        if p in editable and p in after:
+            changed.append(p)
+            continue
+        # A helper script, written or removed (not a link: it could point anywhere).
+        if scripts and p.is_relative_to(scripts) and not p.is_symlink():
+            changed.append(p)
+            continue
+        if p in before:
+            p.write_bytes(before[p])
+        else:
+            p.unlink(missing_ok=True)
+        report.append(f"↩️ Undid a change to `{rel}`: a thread may change only "
+                      f"{', '.join(f'`{f.name}`' for f in editable) or 'nothing here'}.")
+        print(f"undid a change to {p}", flush=True)
+    manifest = job_dir / jobs.MANIFEST
+    if manifest in changed:  # only its schedule may change: a reply can't widen its own rules
+        try:
+            same = jobs.without_schedule(before[manifest].decode()) == jobs.without_schedule(manifest.read_text())
+            why = "only its `schedule` may change from a thread"
+        except (ValueError, UnicodeDecodeError) as e:
+            same, why = False, f"it no longer reads as TOML ({e})"
+        if not same:
+            manifest.write_bytes(before[manifest])
+            changed.remove(manifest)
+            report.append(f"↩️ Undid a change to `{jobs.MANIFEST}`: {why}.")
+    sched = manifest
+    if sched in changed:
+        old = schedule_of(sched, before[sched])
+        check = subprocess.run([str(ROOT / "bin" / "job-schedule"), "--check", job], capture_output=True, text=True)
+        if check.returncode != 0:
+            sched.write_bytes(before[sched])
+            changed.remove(sched)
+            why = (check.stderr.strip() or "it was refused").lstrip("✗ ")
+            report.append(f"↩️ Kept the schedule as it was ({' · '.join(old)}): {why}.")
+        else:
+            applied = subprocess.run([str(ROOT / "bin" / "job-schedule"), job], capture_output=True, text=True)
+            if applied.returncode == 0:
+                report.append(f"⏰ **Schedule** {' · '.join(old)} → {applied.stdout.strip()}")
+            else:  # checked, but the job can't be read now: back to the old one, which ran
+                sched.write_bytes(before[sched])
+                changed.remove(sched)
+                subprocess.run([str(ROOT / "bin" / "job-schedule"), job], capture_output=True)
+                report.append(f"↩️ Kept the schedule as it was: it couldn't be read "
+                              f"({(applied.stderr or applied.stdout).strip()[:200]}).")
+    if not changed:
+        return report
+    names = [str(p.relative_to(jobs.ROOT)) for p in changed]
+    msg = f"{job}: {', '.join(str(p.relative_to(job_dir)) for p in changed)} changed from a Nocha thread (#{thread_id})"
+    added = git("add", "--", *names)
+    done = added.returncode == 0 and git("commit", "-q", "-m", msg, "--", *names).returncode == 0
+    commit = git("rev-parse", "--short", "HEAD").stdout.strip() if done else None
+    print(f"changed {', '.join(names)}" + (f": commit {commit}" if commit else ": not committed"), flush=True)
+    for p in changed:
+        if p == sched:
+            continue
+        rel = p.relative_to(job_dir)
+        new = p.read_text(errors="replace") if p.exists() else ""
+        lines = diff_lines(before.get(p, b"").decode(errors="replace"), new)
+        what = "Removed" if not p.exists() else "Added" if p not in before else "Changed"
+        report.append(f"✏️ **{what} `{rel}`**" + (f" · commit `{commit}`" if commit else " (not committed)"))
+        report.append("```diff\n" + "\n".join(lines) + "\n```")
+    if sched in changed and not commit:
+        report.append("(the schedule change isn't committed)")
+    return report
+
+
+def post(spec, body, meta):
+    nocha_client.post({"channel": spec["channel"], "threadId": spec["threadId"], "body": body, "meta": meta})
+
+
+def with_report(body, report):
+    return body + ("\n\n---\n" + "\n\n".join(report) if report else "")
+
+
+def fail(spec, reply_id, why, transcript=None, report=()):
+    """Says so in the thread ("✗ Couldn't answer", with Try again, and what changed if anything) and to Nocha."""
+    where = f" The full run is in `logs/{transcript.name}`." if transcript else ""
+    print(f"✗ no answer ({why})" + (f"; transcript {transcript}" if transcript else ""), flush=True)
+    post(spec, with_report(f"✗ Couldn't answer: {why}.{where}", report), {"failedReply": reply_id})
+    status(reply_id, "failed", why)
+
+
+def main():
+    spec_file = pathlib.Path(sys.argv[1])
+    spec = json.loads(spec_file.read_text())
+    reply_id, thread_id, job = int(spec["replyId"]), int(spec["threadId"]), str(spec["job"])
+    agent = spec.get("agent") == AGENT
+    if agent:
+        job_dir = NOTES
+        if not (job_dir / ".claude" / "settings.json").is_file():
+            fail(spec, reply_id, f"no rules for Claude in `{job_dir}/.claude/settings.json`")
+            return 1
+    else:
+        job_dir = jobs.JOBS / job
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", job) or not jobs.is_job(job_dir):
+            fail(spec, reply_id, f"no job `{job}` here")
+            return 1
+
+    # Set once the run starts: what the job's files were, to check them after (settle).
+    run_state = {}
+
+    def settle_once():
+        if "before" not in run_state:
+            return []
+        before = run_state.pop("before")
+        try:
+            return settle(job, job_dir, before, run_state["editable"], thread_id, run_state["work"],
+                          run_state.get("scripts"))
+        except Exception as e:  # the answer still goes out; the change is checked by hand
+            print(f"couldn't check the job's files: {e!r}", flush=True)
+            return [f"⚠️ Couldn't check what changed in `jobs/{job}/` ({e}): look at `git status`."]
+
+    # SIGTERM: Stop in Nocha (it leaves <reply id>.stopped first: end quietly, I asked for it), or
+    # out of time (bin/nocha-reply's timeout): say so in the thread. Either way, a change it made is
+    # checked and committed (or undone) first.
+    def on_term(signum, frame):
+        report = settle_once()
+        stopped = STATE / "replies" / f"{reply_id}.stopped"
+        if stopped.exists():
+            stopped.unlink(missing_ok=True)
+            print("stopped from Nocha", flush=True)
+            if report:
+                post(spec, with_report("(Stopped.)", report), {"replyTo": reply_id})
+            status(reply_id, "failed", "stopped")
+        else:
+            fail(spec, reply_id, "it ran out of time", report=report)
+        sys.exit(1)
+
+    signal.signal(signal.SIGTERM, on_term)
+
+    status(reply_id, "queued")
+    deadline = STARTED + WAIT_MAX
+    try:
+        # One answer at a time per thread: a second reply waits for the first's answer.
+        (STATE / "replies").mkdir(parents=True, exist_ok=True)
+        thread_lock = lock_by(open(STATE / "replies" / f"thread-{thread_id}.lock", "w"), deadline)  # noqa: F841
+        # One answer at a time per job too (its threads can change its files: each answer's check
+        # must see only its own changes).
+        if not agent:
+            job_lock = lock_by(open(STATE / "replies" / f"job-{job}.lock", "w"), deadline)  # noqa: F841
+        slot = take_slot(deadline)  # noqa: F841 (held until exit)
+    except TooBusy:
+        fail(spec, reply_id, "too many Claude runs at once for too long")
+        return 1
+    # The latest session in the thread may have changed while this waited (an answer before it).
+    session = spec.get("session")
+    latest = STATE / "replies" / f"thread-{thread_id}.session"
+    if latest.exists():
+        session = latest.read_text().strip() or session
+    if not claude_run.is_session_id(session):
+        session = None
+    status(reply_id, "running")
+
+    fresh = not claude_run.session_exists(session, job_dir)
+    if agent:  # Claude in Nocha writes notes, within the vault's rules
+        args = ["-p", prompt_for(spec, fresh), *claude_run.strict_args(job_dir)]
+    else:  # a job's thread: its allow list, writing only its EDITABLE files and its work places
+        editable = editable_files(job_dir)
+        work = jobs.work_places(jobs.load(job_dir))
+        scripts = jobs.load(job_dir).scripts()
+        if scripts:
+            scripts.mkdir(exist_ok=True)  # Landlock grants only what exists
+        extra = [scripts] if scripts else []
+        args = ["-p", prompt_for(spec, fresh, editable, scripts),
+                *claude_run.strict_args(job_dir, writable=editable + extra + work, vault=NOTES), *vault_instructions()]
+        run_state.update(editable=editable, work=work, scripts=scripts, before=snapshot(job_dir, work))
+    if not fresh:
+        args += ["--resume", session]
+    LOGS.mkdir(exist_ok=True)
+    transcript = LOGS / f"{job}-reply-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
+    print(f"reply {reply_id} in thread {thread_id} ({job}): {'fresh' if fresh else 'resuming ' + session}", flush=True)
+    left = (AGENT_BUDGET if agent else BUDGET) - (time.monotonic() - STARTED) - 30  # 30 s to post
+    # A conversation writes only to the vault (its off-limits folders aside) and, in a job's thread, the
+    # job's editable files: the OS enforces it, whatever Claude runs (claude_run.confined).
+    vault_rw, vault_keep = claude_run.vault_places(NOTES)
+    confine = vault_rw + ([] if agent else run_state["editable"] + ([run_state["scripts"]] if run_state.get("scripts") else []) + run_state["work"])
+    # The notes it changes are put down to it (Nocha's note Changes): the job, or Claude in Nocha.
+    with nocha_client.writer_session("claude" if agent else job, "agent" if agent else "reply", vault_rw):
+        # It reads the vault and, in a job's thread, what the job may read. The web as public addresses
+        # only (lib/netproxy.py), never Nocha; in a job's thread only if the job may use it (its
+        # web = false holds for its conversations too: claude_run.strict_args drops the vault's web rules).
+        read = [NOTES] if agent else [NOTES, job_dir, *jobs.readable(jobs.load(job_dir))]
+        web = True if agent else jobs.load(job_dir).rules.web
+        sid, ok, answer = claude_run.run(args, job_dir, transcript,
+                                         on_step=lambda text: status(reply_id, "step", text), timeout=max(60, left),
+                                         confine=confine, keep=vault_keep, read=read, web=web)
+    answer = (answer or "").strip()
+    report = settle_once()
+    if ok and answer:
+        if claude_run.is_session_id(sid):
+            latest.write_text(sid)
+        else:
+            sid = None
+        post(spec, with_report(answer, report), {"claudeSession": sid, "replyTo": reply_id} if sid else {"replyTo": reply_id})
+        status(reply_id, "done")
+        spec_file.unlink(missing_ok=True)
+        print(f"answered: {len(answer)} chars", flush=True)
+        return 0
+    fail(spec, reply_id, "the run failed" if not ok else "the answer was empty", transcript, report)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

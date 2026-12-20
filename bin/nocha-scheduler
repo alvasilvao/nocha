@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Nocha's scheduler (lib/scheduler.py). Every minute it starts what's due.
+
+    nocha-scheduler --run             run what's due (through bin/run-record), every minute, until SIGTERM
+    nocha-scheduler --run --once [T]  one look, at T (ISO local time; default now), then exit
+    nocha-scheduler --list            what it schedules: tasks and jobs, and refused schedules
+
+A job due while Claude isn't signed in isn't run (it would only fail): it's held, #alerts says so once,
+and it runs as soon as Claude is signed in again (Settings → Claude), if that's within HELD_FOR.
+
+One of it at a time: docker/start runs it next to Nocha.
+"""
+import datetime as dt
+import json
+import os
+import pathlib
+import signal
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+import nocha_client  # noqa: E402
+import jobs  # noqa: E402
+import runs  # noqa: E402
+import scheduler  # noqa: E402
+
+HELD_FOR = scheduler.CATCH_UP  # a held run older than this is dropped, as a missed time is
+
+
+def signed_in():
+    """Whether Claude is signed in here (bin/claude-login status). NOCHA_SIGNED_IN=0/1 decides instead (tests)."""
+    if os.environ.get("NOCHA_SIGNED_IN") in ("0", "1"):
+        return os.environ["NOCHA_SIGNED_IN"] == "1"
+    try:
+        r = subprocess.run([str(jobs.CODE / "bin/claude-login"), "status"], capture_output=True, text=True, timeout=60)
+        return bool(json.loads(r.stdout).get("loggedIn"))
+    except (OSError, ValueError, subprocess.SubprocessError, AttributeError):
+        return True  # can't tell: run it, and a failure says why
+
+
+def held_file():
+    return runs.scheduler_state().parent / "held.json"
+
+
+def load_held():
+    try:
+        return {k: dt.datetime.fromisoformat(v) for k, v in json.loads(held_file().read_text()).items()}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def save_held(held):
+    f = held_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps({k: v.isoformat() for k, v in held.items()}, indent=1))
+    tmp.replace(f)
+
+
+def tell(body, source):
+    """A message in #alerts (queued if Nocha is down)."""
+    try:
+        nocha_client.post({"channel": "alerts", "channelInfo": {"name": "alerts", "icon": "🚨", "label": "Alerts"},
+                         "body": body, "source": source})
+    except Exception as e:  # noqa: BLE001: never stops the scheduler
+        say(f"couldn't post to #alerts: {e!r}")
+
+
+def say(msg):
+    try:
+        print(msg, flush=True)
+    except BrokenPipeError:  # | head
+        sys.exit(0)
+
+
+def tasks():
+    return scheduler.all_tasks()
+
+
+CHILDREN = []
+
+
+def start(task):
+    """Runs a task now, unless a run of it is going."""
+    cmd = [str(jobs.CODE / c) if i == 0 and c.startswith("bin/") else c for i, c in enumerate(task.command)]
+    try:
+        CHILDREN.append(runs.spawn(task.name, cmd))
+        return True
+    except runs.RunsError as e:
+        say(f"not starting {task.name}: {e}")
+        return False
+
+
+def look(state, now, started, refused):
+    """One look at `now`: what's due is started. Returns the refused schedules."""
+    CHILDREN[:] = [c for c in CHILDREN if c.poll() is None]  # reap the finished ones
+    all_tasks, bad = tasks()
+    if bad != refused:
+        for job, why in sorted(bad.items()):
+            if refused.get(job) != why:
+                say(f"refused {job}'s schedule: {why}")
+    held = load_held()
+    before = dict(held)
+    by_name = {t.name: t for t in all_tasks}
+    held = {k: v for k, v in held.items() if k in by_name and now - v < HELD_FOR}
+    ok = None  # signed in? asked only when a job is due or held
+    for t in all_tasks:
+        why = scheduler.due(t, now, state.tick, state.last.get(t.name), started)
+        if not why:
+            continue
+        if t.job:
+            ok = signed_in() if ok is None else ok
+            if not ok:
+                if t.name not in held:
+                    say(f"holding {t.name} ({why}): Claude isn't signed in")
+                    held[t.name] = now
+                state.last[t.name] = now
+                continue
+        if start(t):
+            say(f"started {t.name} ({why})")
+            state.last[t.name] = now
+            held.pop(t.name, None)  # once per job: this run is the held one too
+    if held:
+        ok = signed_in() if ok is None else ok
+        if ok:
+            ran = []
+            for name in sorted(held):
+                if start(by_name[name]):
+                    say(f"started {name} (held since {held[name]:%H:%M}: Claude is signed in again)")
+                    ran.append(name)
+            for name in ran:
+                held.pop(name)
+            if ran:
+                tell(f"# ✅ Claude is signed in again\nRunning what was held: {', '.join(ran)}.\n",
+                     f"held:{now:%Y-%m-%dT%H:%M}")
+        elif not before:
+            tell("# 🔑 Claude isn't signed in\nJobs aren't running: each one due is held and runs as soon as "
+                 "Claude is signed in again (Settings → Claude), within a week.\n"
+                 f"Waiting: {', '.join(sorted(held))}.\n", f"signed-out:{now:%Y-%m-%dT%H:%M}")
+    if held != before:
+        save_held(held)
+    state.tick = now
+    state.save()
+    return bad
+
+
+def loop(once=None):
+    state = scheduler.State(runs.scheduler_state())
+    started = dt.datetime.now().replace(microsecond=0) if once is None else once
+    state.started = started
+    refused = {}
+    if once is not None:
+        look(state, once, started, refused)
+        return 0
+    stop = []
+    signal.signal(signal.SIGTERM, lambda *_: stop.append(1))
+    names = ", ".join(f"{t.name} ({scheduler.describe(t)})" for t in tasks()[0])
+    say(f"scheduler started: runs what's due. Schedules: {names}")
+    while not stop:
+        now = dt.datetime.now().replace(microsecond=0)
+        try:
+            refused = look(state, now, started, refused)
+        except Exception as e:  # noqa: BLE001: one bad look mustn't end it
+            say(f"look failed: {e!r}")
+        # The next minute, one second in.
+        wait = 61 - dt.datetime.now().second - dt.datetime.now().microsecond / 1e6
+        while wait > 0 and not stop:
+            time.sleep(min(wait, 1))
+            wait -= 1
+    say("scheduler stopped")
+    return 0
+
+
+def listing():
+    all_tasks, bad = tasks()
+    for t in all_tasks:
+        say(f"{t.name:28} {scheduler.describe(t):22} {' '.join(t.command)}")
+    for job, why in sorted(bad.items()):
+        say(f"{job:28} REFUSED: {why}")
+    return 0
+
+
+def main(argv):
+    if argv == ["--list"]:
+        return listing()
+    if argv[:1] == ["--run"]:
+        if argv[1:2] == ["--once"]:
+            at = dt.datetime.fromisoformat(argv[2]) if len(argv) > 2 else dt.datetime.now()
+            return loop(once=at.replace(microsecond=0))
+        if len(argv) == 1:
+            return loop()
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

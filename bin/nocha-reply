@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Nocha's reply command (nocha.toml's `reply`, the default): how an answer to a reply in a thread is
+# started, stopped and checked. Nocha knows only these three.
+#
+#   nocha-reply start <unit> <max-seconds> <spec-file>   start bin/bot-reply on the spec, named unit
+#   nocha-reply stop <unit>                              stop it (Stop in the thread)
+#   nocha-reply running <unit>                           print its state: active or inactive
+#                                                      (exit 0 only while it runs)
+#
+# The answer is a process of its own (its own session, so it outlives a Nocha restart), stopped after
+# max-seconds, its pid in the data folder's state/replies/<unit>.pid; bot-reply confines Claude with
+# Landlock (lib/claude_run.py). Nocha calls it with NOCHA_URL (where answers go: another port when
+# trying a build) in its environment. Another runner is a script with the same three commands, named
+# in nocha.toml (`reply = "/path/to/it"`); `reply = ""` turns replies off.
+set -euo pipefail
+CODE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+
+[[ "${1:-}" =~ ^(start|stop|running)$ ]] || { sed -n '2,14p' "$0" >&2; exit 2; }
+[[ "${2:-}" =~ ^[A-Za-z0-9@._-]+$ ]] || { echo "nocha-reply: not a unit name: ${2:-}" >&2; exit 2; }
+pids="$("$CODE/bin/nocha-config" home)/state/replies"
+pidfile="$pids/$2.pid"
+# When a process started (/proc/<pid>/stat's 22nd field): with its pid, it names that process, not
+# one given the same pid after a restart (a Stop must never reach another run).
+started() { local s; s="$(cat "/proc/$1/stat" 2>/dev/null)" || return 1; s="${s##*) }"; set -- $s; echo "${20}"; }
+alive() {
+  local pid when
+  [[ -f "$pidfile" ]] || return 1
+  read -r pid when <"$pidfile" || [[ -n "$pid" ]] || return 1
+  [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null || return 1
+  [[ -z "$when" || "$(started "$pid")" == "$when" ]]
+}
+case "$1" in
+  start)
+    [[ $# -eq 4 ]] || { sed -n '5p' "$0" >&2; exit 2; }
+    mkdir -p "$pids"
+    NOCHA_REPLY_UNIT="$2" NOCHA_URL="${NOCHA_URL:-http://127.0.0.1:8787}" \
+      setsid sh -c 'echo 1000 >/proc/self/oom_score_adj 2>/dev/null; exec "$@"' sh \
+      timeout --kill-after=30 "$3" "$CODE/bin/bot-reply" "$4" </dev/null >>"$pids/$2.log" 2>&1 &
+    echo "$! $(started $! || true)" >"$pidfile"
+    ;;
+  stop)
+    if alive; then kill -TERM -- "-$(cut -d' ' -f1 "$pidfile")" 2>/dev/null || true; fi
+    ;;
+  running)
+    if alive; then echo active; exit 0; fi
+    echo inactive
+    exit 3
+    ;;
+esac

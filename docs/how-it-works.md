@@ -1,0 +1,239 @@
+# How Nocha works
+
+What's in this repo and how the parts fit: the jobs, Nocha's web app (`web/`) and its features, with
+the code behind each. To install it: [Install](install.md). To write a job: [Write a job](writing-a-job.md).
+
+Conventions:
+- Secrets go in the data folder's `.env` (mode 600, never committed), never in this repo.
+- **Code here, data apart.** This repo is the code: `bin/`, `lib/`, `templates/`, Nocha (`web/`),
+  the image (`docker/`). One person's data is in a **data folder**, `NOCHA_HOME` (default `~/nocha`; `bin/nocha-init`
+  makes one, `bin/nocha-config` says where things are), its own git repo, never published:
+  - `jobs/<name>/`: their jobs (below). A change from a thread is committed there.
+  - `state/`: Nocha's database (`nocha.db`), its outbox and replies (gitignored).
+  - `logs/`: transcripts and run logs (gitignored).
+  - `nocha.toml`: this install's settings: `notes`, the notes vault (`/notes` in the container), `hosts`, the
+    names Nocha answers to (its tailnet name), `tailscale_users`, who gets in from the tailnet, `reply`, what answers replies in threads (default
+    `bin/nocha-reply`; `""` for a plain inbox), and `[folders]`, the vault's folders with a meaning
+    (daily notes, their template, jobs' channels, #claude; [install](install.md#how-the-folders-connect)). The vault's own rules for Claude stay in its `.claude/`
+    (Claude Code reads them there).
+  - `.env`: secrets (push keys, voice).
+
+## Claude jobs
+The scheduler (`bin/nocha-scheduler --run`, in the container) starts each job at its `job.toml`'s times
+with `bin/claude-job <name>`, in the background: Claude runs headless with the job's prompt, saves a
+markdown result in `data/`, and `bin/job-session` posts it to the job's Nocha channel. The whole run goes
+through `bin/run-record`: its progress lines, with their times, go to the data folder's
+`state/runs/<name>/`, and `state/runs/<name>.jsonl` gets a line per run (start, end, exit, result),
+which is what Nocha's Schedule page and About panel show (`bin/nocha-runs`). A run is stopped after
+its job's `max_minutes` (and 15 minutes for its scripts). A run with no result exits with an error,
+unless it saved `data/skipped.txt` (one line: why) to say there's nothing worth posting today: then
+nothing is posted. Full Claude transcripts of each run: `logs/<job>-<time>.jsonl` (in the data folder).
+
+Result format (all jobs): `# title`, `## section`, `### n · item` with one or two short lines,
+links as `[▶ Watch — channel, 2:15](url)`, `[Backup — …](url)` or `[Details — …](url)`.
+
+A job is a folder, `jobs/<name>/` in the data folder, in one standard shape (`lib/jobs.py` reads it, `bin/job-config <name>`
+shows it):
+- `job.toml`: what it is, when it runs and what it may do:
+  ```toml
+  label = "Football"
+  icon = "⚽"
+  schedule = ["07:30"]          # "07:30", "Mon,Thu 07:30", "Mon..Fri 07:00"; [] = off; at most 4 a day, an hour apart
+  post = "channel"              # "none", or { thread = "daily", under = "{daily}/{date}" }: its last words go in that note's thread
+
+  [rules]                       # what a run may do: places job, job:<folder>, notes, notes:<folder>
+  web = true
+  agents = false                # helper agents
+  shell = false                 # any command, or only `commands` (a bin/ tool or a program)
+  read = ["job", "notes"]
+  write = ["job:data"]
+  commands = ["video-search"]
+  ```
+  Every run follows its rules (`--permission-mode dontAsk`, nothing else) and **writes only to its
+  `write` places**: the operating system holds it there with Landlock, whatever it runs
+  (`lib/claude_run.py`, `landlocked`; [what a job can do](what-a-job-can-do.md)).
+  `bin/job-schedule <name>` checks `schedule` and gives the next run; the scheduler reads `job.toml`
+  every minute. Its threads can change `schedule`, never the rest.
+- `prompt.md`: the prompt (`{{DATE}}`, `{{WEEKDAY}}`, `{{TIME}}`, `{{WEEK_START}}`, `{{WEEK_END}}`, `{{TOMORROW}}`, `{{TOMORROW_WEEKDAY}}`, `{{YESTERDAY}}`, `{{YESTERDAY_WEEKDAY}}` are filled in; `{{FORMAT}}` and `{{CONTEXT}}` on a line of their own)
+- `data/`: job output and state (gitignored)
+- Optional: `prepare` (executable; its output fills `{{CONTEXT}}`; exit 10 skips the run; try it with
+  `bin/job-prepare <job>`), `after` (executable; runs with the result file, outside the run's
+  confinement); both run in the job's folder with `JOB_DIR`, `JOB_NAME`, `NOCHA_HOME` and `NOTES_DIR` set.
+  `instructions.md`: my standing instructions, added at `{{INSTRUCTIONS}}` (else at the end). `{{BIN}}`
+  in a prompt is this repo's `bin/`. With `post = "none"`, a `.json` result counts too.
+- **Templates** (`templates/<name>/`, see its README): a kind of job shipped with Nocha. A job with
+  `template = "<name>"` uses the template's `prompt.md`, `prepare` and `after` (unless it has its own),
+  so a fix reaches every job made from it; its own part is `job.toml`, `instructions.md` and `data/`.
+  `bin/job-new --list` shows them; `bin/job-new <template> <job>` makes one (`--blank` for an empty job).
+  The templates: brief, check-in, daily-review, lesson, study and watch.
+
+A folder in `jobs/` without a `job.toml` isn't a job. How to write one: [docs/writing-a-job.md](writing-a-job.md).
+
+Run one now: **Run now** on its page, `/run <name>` in Nocha, or `bin/nocha exec bin/nocha-runs start <name>`.
+After changing `hosts` in `nocha.toml`: `bin/nocha restart`. A new job runs at its `job.toml`'s times (the scheduler).
+
+The jobs of one install are listed in its own data folder, not here.
+
+### Failures → #alerts
+Every run the scheduler or Run now starts (jobs, and the housekeeping: `nocha-sync`, `notes-commit`,
+`nocha-backup`) goes through `bin/run-record`: when one fails or is stopped after its time,
+`bin/job-alert` posts the end of its log to Nocha's **#alerts** channel, at most once a day per job.
+
+## Nocha (`web/`)
+An inbox for job results: a channel per job, unread counts, newest unread first.
+TanStack Start + SQLite (the data folder's `state/nocha.db`), served on 127.0.0.1:8787 by the container `nocha` (`bin/nocha`, `compose.yml`).
+
+**Where to open it:** http://127.0.0.1:8787 on the computer; from a phone, through `tailscale serve`
+(`bin/nocha phone` sets it up), at the tailnet name listed in `nocha.toml`'s `hosts`
+([install](install.md#reach-it-from-your-phone)). Nocha itself listens only on 127.0.0.1.
+Check with `tailscale serve status`; turn off with `tailscale serve --https=443 off`.
+
+**Who can reach it:** there's no login of Nocha's own. Anything on this computer that reaches
+127.0.0.1:8787 is let in (every user and program here). From the tailnet, only the Tailscale logins in
+`nocha.toml`'s `tailscale_users` (`bin/nocha phone` adds yours); with it empty, every device on the
+tailnet. Whoever gets in can read messages and notes, post (`/api/post`), start jobs and use voice,
+which costs money (`/api/voice/*`).
+
+- Nocha doesn't depend on how jobs store their data: it takes one message format
+  (documented in `web/README.md`), and posters produce it. Jobs do so in `lib/nocha_client.py`.
+- Anything can post with `bin/post <channel> [file]` (markdown from the file or stdin; see `bin/post -h`).
+  Unknown channels are created. If Nocha is down, posts wait in the data folder's `state/outbox/`.
+- Job results (`jobs/<job>/data/**/*.md`) go through `bin/post-results`: the channel is the job,
+  shown with `job.toml`'s `icon` and `label`; a rewritten file becomes a new, unread message.
+  Claude jobs post their result when they finish (`bin/job-session`), and the scheduler's `nocha-sync`
+  runs `bin/post-results --all` every 2 min to pick up anything else (e.g. results edited by hand).
+- Pages update live (server-sent events). ⚡ Catch up shows each channel with updates in turn, then each
+  folder of notes someone else (a job, a reply, Claude, an edit outside Nocha) changed since you last
+  saw them, with the lines they added. A note’s page shows the same at the top, and its Changes at the end.
+- Updating: `git pull`, then `bin/nocha update` (builds an image, tries it on a copy of the data on port
+  8788, waits for a run that's going, switches); Settings → About says which version is live.
+  `bin/nocha rollback` goes back one version.
+- Schedule (⏰ next to Settings, `/schedule`): every job and housekeeping task with its next and last
+  run, its last result and log, and Run now (`web/src/server/schedule.server.ts`, through `bin/nocha-runs`).
+- Search is in the side panel: typing there shows matching messages and notes in place of the channel list.
+- Dev server with hot reload: `cd web && npm run dev` (port 3000)
+- Tests: `cd web && npm test` (Vitest, `web/tests/`): notes (paths, [[link]] resolution, rename and
+  link rewriting, safe saves, trash, search), daily notes and to-dos. They run against a temporary
+  notes folder and database, never your vault or the data folder's `state/nocha.db`.
+- The job runner's tests: `python3 -m unittest discover -s tests` from this folder (`tests/`, no
+  packages needed): reading `job.toml`, rules into permissions, the OS confinement (a real confined
+  run, with Landlock), what a thread reply may change, `bin/note`, writer sessions. A throwaway home,
+  data folder and vault, never yours.
+
+### Push notifications
+New posts and #alerts come to the phone (and any browser that turned them on) with Nocha closed, also
+off the tailnet: Nocha sends each one through the device's push service (Apple's for the iPhone), end-to-end
+encrypted; tapping it opens the message (that part needs Tailscale). **Turn on per device in `/settings`
+› Notifications** (on the iPhone only from the Home Screen app: re-add it once if it was added before the
+manifest existed). Per channel: its menu › Turn off notifications; muted channels and my own posts never
+notify, #daily starts off. Posts in one channel within 5 s make one notification ("3 new"); the app icon
+shows the unread count; opening a channel clears its notifications. Keys: `VAPID_*` in the data folder's `.env`
+(without them nothing is sent). Code: `web/src/server/push.server.ts`, `web/src/lib/push.ts`,
+`web/public/sw.js` (no caching, no fetch handler), `web/src/routes/manifest[.]webmanifest.ts`,
+`web/src/components/PushSettings.tsx`.
+
+### About a channel
+The ⓘ in a channel's header (with "next 21:00" when a job of it has a schedule) opens what's behind
+it: the jobs that post there (`jobs/<channel id>/` with `post = "channel"`, or any job whose
+`post = { thread = … }` names it), when they run and how the last run went (`job.toml`'s `schedule`
+and its run history), what a scheduled run may do (`job.toml`'s `[rules]` in plain words), what a reply
+may change, and the vault's rules every conversation follows. Nothing to keep in step:
+it's all read from those files. Code: `web/src/server/channel-about.server.ts`, `components/ChannelAbout.tsx`.
+
+### Threads: talking to the jobs
+Posts from a Claude run (`meta.claudeSession`) take replies, and so does a post of mine a job replied under (a job with `post = { thread = "<channel>", under = "<note>" }` posts its run's last words in that note's thread: daily-review under my daily note): **💬 Reply** under the post, or 💬 at the end of
+an item (quotes it). The thread opens as its own screen on the phone, as a pane right of the channel on a
+wide screen, with the post folded on top. My reply starts the reply command (`nocha.toml`'s `reply`, default `bin/nocha-reply`), which runs
+`bin/bot-reply` as a process of its own (3 GB / 20 min limits, confined with Landlock; with
+`reply = ""` nothing answers): it continues the run's Claude conversation in `jobs/<job>/`
+with **only the rules from its `job.toml`** (`--permission-mode dontAsk`, no connectors; `lib/reply-prompt.md`)
+**minus its write rules**, and posts the answer in the thread.
+
+**A thread can change its job's setup, when I ask** ("from now on…", "run at 23:00"): its own
+`prompt.md` (not a template's, shared with other jobs), `instructions.md` (its standing instructions)
+and the `schedule` line of `job.toml`. Nothing else can be written, and the scheduled runs themselves never get
+this (they read the web: a page mustn't rewrite its job). After the answer, `bot-reply` undoes any
+change to another file of the job, puts back a schedule `bin/job-schedule` refuses and applies a good
+one, commits just the changed files (`<job>: prompt.md changed from a Nocha thread (#<id>)`; other
+uncommitted work stays out), and adds the diff or the old → new schedule under the answer. Undo:
+`git revert <commit>` (then `bin/job-schedule <job>` for a schedule). One answer at a time per job. One answer at a time per thread, **at most 3 Claude runs at once** (lock files in the data folder's
+`state/claude-slots/`). Live progress and Stop in the thread; "✗ Couldn't answer" or "Not answered" get
+Try again. A conversation Claude no longer has (~30 days) starts fresh with the post and thread as
+context. Answers count as unread (per-thread read marker) on the **Threads** page and its sidebar
+row, not in their channel or Catch up (those are for posts); they add to the app badge and notify.
+The conversation is also kept as a note next to the post, `<channel folder>/Threads/<post>.md` (`Jobs/Football/Threads/…`), which the
+Nocha only appends to (search finds it and opens the thread). Transcripts: `logs/<job>-reply-<time>.jsonl` (in the data folder);
+its log: the data folder's `state/replies/<unit>.log`.
+Code: `web/src/server/threads.server.ts`, `web/src/functions/threads.ts`, `web/src/components/Thread.tsx`,
+`web/src/routes/api/thread-status.ts`, `bin/bot-reply`, `lib/claude_run.py` (shared with `bin/job-session`).
+
+
+### Notes
+Markdown files in your notes folder (`NOCHA_NOTES`, `/notes` in the container), laid out as an Obsidian vault: the files are the truth,
+Nocha keeps only an in-memory index (links, backlinks, search). The Notes tile opens today's note
+(`/notes/today` → `Daily/YYYY-MM-DD`, from `Templates/Daily.md`); on Notes pages Nocha's side panel
+shows the notes folder tree in place of the channels (arrow keys move through it and open notes), with
+Today, new note (at the top level; a folder's menu makes one in it) and new folder. The side panel's search covers notes too. `/notes/<path>` (lower case, dashes for spaces: `/notes/lists/shopping-list`) is the note itself, always editable (CodeMirror on the markdown) and saved by itself
+a moment after typing stops; the title renames it, and renaming updates `[[links]]` to it.
+`[[links]]` follow Obsidian's rules and typing `[[` suggests notes. Tags follow Obsidian's too
+(`web/src/lib/tags.ts`): `#idea` or `#sport/cycling` in the text, or `tags:` in the frontmatter; not in
+code or inside links, never all digits, case ignored. They show as pills in notes and posts, and typing `#`
+and a letter suggests the tags in use. `/tags` lists them all and `/tags/<tag>` its notes, newest first (a parent tag holds its
+nested tags' notes). A note's "Linked from" shows, under each note linking to it, the lines that do. Notes in `Archive/` (daily-review's originals) count for neither tags nor backlinks. The side panel has a Tags section under Notes.
+Quotes, as in Obsidian (`web/src/lib/blocks.ts`): a note's menu has "Copy quote of this line", which
+ends the cursor's line with a block id (` ^k3f9a`, hidden off the cursor's line) and copies
+`![[Note#^k3f9a]]`. Alone on a line, that shows the quoted line (with the items under it) as it is now,
+in a card linking to it, in the editor and in posts; `![[Note#Heading]]` quotes a section and `![[Note]]`
+the note. "Copy link to this line" copies `[[Note#^k3f9a]]`.
+Selected text in any post or note shows a Quote button by it (`web/src/components/QuoteSelection.tsx`;
+right-click a selection too): it copies the words as a `> …` quote whose last line links back to their
+note (or message). On a phone a job's post is selected through its long-press menu's "Select text". Deleting moves a note to
+the vault's `.trash/`. If you chose a history of your notes (Welcome), the vault is a git repo
+committed every 15 min by the scheduler's `notes-commit` (`bin/notes-commit`), on this computer only.
+Code: `web/src/server/notes.server.ts`, `periodic.server.ts`, `web/src/functions/notes.ts`,
+`web/src/components/NotesPanel.tsx`, `NoteEditor.tsx`, `web/src/routes/notes*.tsx`.
+
+### To-do
+To-dos are checkboxes in the notes: any `- [ ]` line in your notes is an open to-do, `- [x]` a done one.
+`/todo` lists the open ones by note (daily notes oldest day first) and ticking one writes `[x]` into
+the note. The daily-review job gathers yesterday's to-dos, including ones only said in passing, under `## To do`. "Add to To-do" in a
+message's menu adds one at the end of today's note, as do the To-do page's box, the calendar and voice (the pressed `### item`, or the whole message; the line links back with `/m/<id>`, which still
+finds the message after a job replaces it with a new version), or typed/dictated anywhere as `- [ ]`.
+From a shell: `bin/note --today --section "To do" "- [ ] call the bank"` (`bin/note -h`).
+Code: `web/src/server/todos.server.ts`, `web/src/functions/todos.ts`, `web/src/routes/todo.tsx`, `m.$id.tsx`.
+(Before 2026-12-14 a to-do was a saved copy of a message in the `saved` table; that table now only holds Read later.)
+
+### The message menu, reactions and reminders
+Long-press a message on the phone (right-click with a mouse) for its menu: a row of emoji reactions,
+then Reply in thread, To-do (the `### item` pressed in, if any), Save link to Read later (the link
+pressed), Remind me…, Copy text or link, Open as note, Mark unread, Hide. My own posts that are notes
+(#daily) are editors, so on the phone they keep a ⋯ for it. On a wide screen a toolbar shows on hover
+too (react, reply, To-do, copy, ⋯).
+- **Replies**: any post takes replies; on a post from a Claude run the job's Claude answers, on
+  others the thread is just my notes on it. The rule for what an answer may write is the same for
+  every job: in the job, only its setup files (prompt, topic, schedule) when I ask; in the notes,
+  what the vault's own rules allow (the vault's `.claude/settings.json` and `CLAUDE.md`, the same as
+  `#claude`), so a correction in a #daily thread fixes the note. A scheduled run follows only its
+  job's rules. `bin/note` refuses what the vault's deny rules refuse.
+- **Reactions** are chips under the message (tap one to take it away); only a mark for now (maybe tags
+  later). Table `reactions`.
+- **Remind me** (in 1 or 3 hours, this evening, tomorrow 08:00, next week, or a time): at that time a
+  push "⏰ Reminder", and the post counts as unread in its channel and Catch up until its channel is
+  opened (or marked read). Table `reminders`, checked every 30 s.
+Both move to a new version of the post. Code: `web/src/components/MessageMenu.tsx`, `MessageItem.tsx`,
+`web/src/server/reactions.server.ts`, `reminders.server.ts`.
+
+### Voice
+🎤 in a note's header (and round at the bottom right on the phone) dictates at the cursor: what you say
+streams to Muse and shows in grey as you speak; Insert puts the final text in (~0.3 s), autosaved like
+typing. If streaming fails, the recording is sent as a file instead (slower). 🎤 next to Today in the Notes panel
+records a thought into today's note (`- HH:MM text`, under `## Log` if there is one; Undo in the toast) or,
+with Task, as a to-do there. Captures wait in the browser until saved, so they survive no connection.
+Speech → text is Meta's Muse Voice Transcribe ($0.18/h), called by Nocha server with `MODEL_API_KEY`
+from the data folder's `.env` (git-ignored, mode 600, loaded by `docker/start`; paste it in Settings → Voice).
+Your recordings go to Meta to be written out. Without a key there's no mic
+(the + still opens the box to type). Usage this month is on `/settings`. `nocha.toml`'s `[voice]`: the
+to-do words (`task_words`, default `["task"]`; add your own language's too), the price (`price_per_hour`) and
+the note whose lines help spell names (`keywords`, default `Voice/Keywords`).
+Code: `web/src/server/voice.server.ts`, `voice-live.server.ts`, `web/src/routes/api/voice/`, `web/src/lib/recorder.ts`, `live.ts`,
+`web/src/components/NoteDictation.tsx`, `CaptureButton.tsx`.

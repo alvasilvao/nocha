@@ -1,0 +1,109 @@
+# The gallery: good first jobs, each added in one step (Nocha's Welcome and New job; lib/jobs.py
+# reads it, `bin/job-info --gallery` gives it to Nocha). An idea is a template with its instructions
+# and times already chosen: most ideas need no code of their own.
+#
+#   id            its name (lowercase, dashes); the job is called <template>-<label>
+#   title         its name on its card
+#   template      the template it's made from (templates/<name>/)
+#   icon, label   its channel; "{answer}" in the label is the answer to `ask`
+#   line          what it does, in one line, for its card
+#   schedule      when it runs (lib/scheduler.py's forms: "07:00", "Fri 09:00"); a reply changes it later
+#   ask, example  the one question that makes it yours, and an example answer (the field's placeholder).
+#                 No `ask`: nothing to answer, it's added as it is.
+#   instructions  its standing instructions (instructions.md); "{answer}" is the answer
+#
+# Prompts only: an idea that needs code is a template of its own, with a README saying why.
+
+[[idea]]
+id = "morning-brief"
+title = "Morning brief"
+template = "brief"
+icon = "📰"
+label = "{answer}"
+line = "Your city's news, the weather and what's on, every morning."
+schedule = ["07:00"]
+ask = "Your city"
+example = "Berlin"
+instructions = """
+- {answer}: the local news that matters, the weather today, and anything on this week worth knowing.
+- Short: a line or two per item, with its link.
+"""
+
+[[idea]]
+id = "your-team"
+title = "Your team"
+template = "brief"
+icon = "⚽"
+label = "{answer}"
+line = "Your team's last result and next match, the morning after."
+schedule = ["08:00"]
+ask = "Your team"
+example = "Arsenal"
+instructions = """
+- {answer}: the last result (score, scorers, one line on how it went) and the next match (when,
+  against whom, where to watch it).
+- Injuries, transfers or news only when they're real news.
+- No match since the last brief and none in the next two days: one line saying so.
+"""
+
+[[idea]]
+id = "this-weekend"
+title = "This weekend"
+template = "brief"
+icon = "🎟"
+label = "This weekend"
+line = "What to do this weekend near you, every Friday morning."
+schedule = ["Fri 09:00"]
+ask = "Your city, and what you like"
+example = "Berlin: concerts, exhibitions, markets, things to do with kids"
+instructions = """
+- This weekend in {answer}.
+- 5 to 8 things, each with when, where, the price (free ones marked) and a link. Things that need
+  booking soon first.
+"""
+
+[[idea]]
+id = "reading-digest"
+title = "Reading digest"
+template = "brief"
+icon = "📚"
+label = "{answer}"
+line = "The week's best papers, posts and talks on a topic, every Monday."
+schedule = ["Mon 08:00"]
+ask = "The topic"
+example = "AI agents"
+instructions = """
+- {answer}: the most worth-reading new papers, articles, posts and talks of the past week.
+- 3 to 6 items, each with one line on what it says and one on why it matters. Skip news coverage of
+  things that aren't new.
+"""
+
+[[idea]]
+id = "lesson"
+title = "A daily lesson"
+template = "lesson"
+icon = "🎓"
+label = "{answer}"
+line = "A five-minute lesson a day on anything you're learning, each building on the last."
+schedule = ["07:30"]
+ask = "What you're learning, and your level"
+example = "Italian, beginner"
+instructions = """
+- {answer}.
+- About 5 minutes a day, with a short quiz. If my level isn't clear, start simple and ask me in the
+  first lesson.
+"""
+
+[[idea]]
+id = "price-watch"
+title = "Price watch"
+template = "watch"
+icon = "👀"
+label = "Watch"
+line = "Keeps an eye on a price, a release or tickets; posts only when it changes."
+schedule = ["09:00"]
+ask = "What to watch, and what counts as news"
+example = "The Kindle Paperwhite at Amazon and the Apple Store: tell me if it drops under 130 €"
+instructions = """
+- {answer}
+"""

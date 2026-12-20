@@ -1,0 +1,93 @@
+"""bin/notes-commit: the vault's history, only once it's been chosen (state/notes-history)."""
+import os
+import shutil
+import subprocess
+import time
+import unittest
+
+from support import CODE, NOCHA, NOTES
+
+CHOICE = NOCHA / "state" / "notes-history"
+# The container's git has a name (docker/start); the tests' fake home doesn't.
+ENV = {**os.environ, **{f"GIT_{w}_{k}": v for w in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "Nocha"), ("EMAIL", "nocha@localhost"))}}
+
+
+def commit():
+    return subprocess.run([str(CODE / "bin/notes-commit")], capture_output=True, text=True, env=ENV)
+
+
+def git(*args):
+    return subprocess.run(["git", "-C", str(NOTES), *args], capture_output=True, text=True, env=ENV)
+
+
+class NotesCommit(unittest.TestCase):
+    def setUp(self):
+        shutil.rmtree(NOTES / ".git", ignore_errors=True)
+        CHOICE.unlink(missing_ok=True)
+        (NOTES / "a.md").write_text("a\n")
+
+    def tearDown(self):
+        shutil.rmtree(NOTES / ".git", ignore_errors=True)
+        CHOICE.unlink(missing_ok=True)
+
+    def test_not_before_its_chosen(self):
+        self.assertEqual(commit().returncode, 0)
+        self.assertFalse((NOTES / ".git").exists())
+
+    def test_a_repo_of_yours_is_left_alone(self):
+        git("init", "-q")
+        git("-c", "user.name=me", "-c", "user.email=me@x", "commit", "-q", "--allow-empty", "-m", "mine")
+        commit()
+        self.assertEqual(git("log", "--format=%s").stdout.split("\n")[0], "mine")
+        self.assertFalse(CHOICE.exists())
+
+    def test_on(self):
+        CHOICE.write_text("on\n")
+        r = commit()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertRegex(git("log", "-1", "--format=%s").stdout, r"^Notes: \d+ file\(s\) changed")
+
+    def test_no_program_in_the_repo_is_run(self):
+        CHOICE.write_text("on\n")
+        git("init", "-q")
+        ran = NOTES.parent / "ran"
+        ran.unlink(missing_ok=True)
+        hook = NOTES / ".git/hooks/pre-commit"
+        hook.write_text(f"#!/bin/sh\ntouch {ran}\n")
+        hook.chmod(0o755)
+        git("config", "core.fsmonitor", f"touch {ran}; true")
+        r = commit()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertRegex(git("log", "-1", "--format=%s").stdout, r"^Notes: ")
+        self.assertFalse(ran.exists())
+
+    def test_a_stale_lock_is_removed_a_fresh_one_kept(self):
+        CHOICE.write_text("on\n")
+        git("init", "-q")
+        lock = NOTES / ".git/index.lock"
+        lock.write_text("")
+        self.assertNotEqual(commit().returncode, 0)  # a git may be running: left alone
+        old = time.time() - 3600
+        os.utime(lock, (old, old))
+        r = commit()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(lock.exists())
+        self.assertRegex(git("log", "-1", "--format=%s").stdout, r"^Notes: ")
+
+    def test_off(self):
+        CHOICE.write_text("off\n")
+        commit()
+        self.assertFalse((NOTES / ".git").exists())
+
+    def test_a_vault_with_nochas_commits_chose_on(self):
+        CHOICE.write_text("on\n")
+        commit()
+        CHOICE.unlink()
+        (NOTES / "b.md").write_text("b\n")
+        commit()
+        self.assertEqual(CHOICE.read_text().strip(), "on")
+        self.assertIn("b.md", git("show", "--name-only", "--format=").stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

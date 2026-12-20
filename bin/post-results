@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Post job results to Nocha, one message per result file.
+
+    post-results <job> <file> [--meta K=V ...]   post one result of <job>
+    post-results --all                           post every job's results not in Nocha yet
+
+Results are jobs/<job>/data/**/*.md; the channel is the job, shown as its label file says.
+Unchanged files are skipped by Nocha; a rewritten file replaces its message (as unread).
+--all runs every 2 min (bin/nocha-scheduler's nocha-sync) to pick up results edited by hand or
+written by something other than bin/claude-job.
+"""
+import argparse
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+import nocha_client  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser(usage=__doc__)
+    ap.add_argument("job", nargs="?")
+    ap.add_argument("file", nargs="?")
+    ap.add_argument("--all", action="store_true")
+    ap.add_argument("--meta", action="append", default=[])
+    a = ap.parse_args()
+
+    if a.all:
+        todo = [(job, f, None) for job in nocha_client.jobs() for f in nocha_client.result_files(job)]
+        todo.sort(key=lambda t: t[1].stat().st_mtime)  # oldest first, so ids follow write order
+    elif a.job and a.file:
+        todo = [(a.job, pathlib.Path(a.file), dict(m.split("=", 1) for m in a.meta) or None)]
+    else:
+        ap.error("give <job> <file>, or --all")
+
+    failed = False
+    for job, f, meta in todo:
+        try:
+            msg_id = nocha_client.post(nocha_client.result_message(job, f, meta), queue=not a.all)
+        except nocha_client.Rejected as e:
+            print(f"{f}: rejected: {e}", file=sys.stderr)
+            failed = True
+            continue
+        if not a.all:
+            print(f"posted #{job} id={msg_id}" if msg_id else "nocha not reachable; queued in state/outbox/")
+        elif msg_id is None:
+            print("nocha not reachable; the next run will try again")
+            break
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

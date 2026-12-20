@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Runs one job (started by bin/claude-job).
+
+    job-session <job> <label> <prompt-file>
+
+Progress goes to stdout (bin/run-record keeps it in the data folder's state/runs/).
+
+1. Runs Claude headless with the prompt, showing one line per step.
+2. Once the result is saved in data/, runs the job's `after` script with it if there is one, and posts it to the job's Nocha
+   channel (bin/post-results) when its `post` is "channel" (job.toml; lib/jobs.py). A result is the newest
+   markdown file written in data/ during the run; for a job that doesn't post it, a .json file counts too.
+   A job whose `post` is { thread = "<channel>", under = "<note>" } (e.g. `daily`, `{daily}/{date}`; {daily} is the
+   daily notes' folder, nocha.toml's [folders], and {date} the result's name) posts Claude's last words as a reply under that note's post, with its session:
+   my replies there continue this run's conversation (bin/bot-reply), as on a job's own post.
+   A run that saves data/skipped.txt (one line: why) instead of a result has decided there's nothing
+   worth posting today: nothing is posted, and it isn't a failure.
+Exits 0 when the result is saved (and its `after` worked) or the run skipped, 1 otherwise.
+"""
+import fcntl
+import os
+import pathlib
+import subprocess
+import sys
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "lib"))
+import claude_run  # noqa: E402
+import nocha_client  # noqa: E402
+import jobs  # noqa: E402
+
+LOGS = jobs.LOGS  # the data folder's (NOCHA_HOME)
+
+
+def log(msg):
+    with open(LOGS / "claude-job.log", "a") as f:
+        f.write(time.strftime("%Y-%m-%dT%H:%M:%S%z") + f" {msg}\n")
+
+
+def run_claude(job, prompt):
+    """Run Claude headless in the job folder. Returns (claude session id, succeeded, its last words).
+    It follows its job.toml's rules and writes only to its `write` places, the OS enforcing it
+    (claude_run.strict_args, claude_run.run confine)."""
+    job_dir = job.dir
+    start = time.time()
+    strict = claude_run.strict_args(job_dir)
+    transcript = LOGS / f"{job_dir.name}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
+    sid, ok, answer = claude_run.run(
+        ["-p", prompt, *strict], job_dir, transcript,
+        on_step=lambda text: print(f"  {int(time.time() - start):>4}s  {text[:80]}", flush=True),
+        confine=jobs.writable(job), timeout=job.max_minutes * 60,
+        read=[*jobs.readable(job), *claude_run.program_places(jobs.programs(job))], web=job.rules.web,
+    )
+    print(f"\n  done in {int(time.time() - start)}s", flush=True)
+    return sid, ok, (answer or "").strip()
+
+
+def newest_result(job_dir, since, kinds=("*.md",)):
+    files = [p for k in kinds for p in (job_dir / "data").rglob(k) if p.stat().st_mtime >= since]
+    return max(files, key=lambda p: p.stat().st_mtime, default=None)
+
+
+def run_after(job, result):
+    """The job's last step (`after <result>`: its own, else its template's), if it has one, in its
+    folder with JOB_DIR and JOB_NAME set (a template's is shared). Returns whether it worked."""
+    job_dir = job.dir
+    after = job.file("after")
+    if not after or not os.access(after, os.X_OK):
+        return True
+    env = {**os.environ, "JOB_DIR": str(job_dir), "JOB_NAME": job.name}
+    r = subprocess.run([str(after), str(result)], cwd=job_dir, env=env, capture_output=True, text=True)
+    for line in (r.stdout + r.stderr).strip().splitlines():
+        print(f"  after: {line}", flush=True)
+    log(f"after {job_dir.name}: exit {r.returncode} {(r.stdout + r.stderr).strip()[-300:]}")
+    return r.returncode == 0
+
+
+def post_to_nocha(job, md, claude_sid):
+    """Post the result to the job's Nocha channel (bin/post-results; queued if Nocha is down)."""
+    cmd = [str(ROOT / "bin" / "post-results"), job, str(md)]
+    if claude_sid:
+        # The job too: a reply in the post's Nocha thread resumes this conversation in its folder (bin/bot-reply).
+        cmd += ["--meta", f"claudeSession={claude_sid}", "--meta", f"job={job}"]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    log(f"nocha {job}: {(r.stdout or r.stderr).strip()}")
+
+
+def reply_under_note(job, md, claude_sid, answer):
+    """Posts the run's last words under the post of the note the job's post setting names (see above)."""
+    job_dir = job.dir
+    channel, note = job.post["channel"], job.post["under"]
+    if not answer or not claude_run.is_session_id(claude_sid):
+        log(f"reply-under {job_dir.name}: nothing to post (answer={bool(answer)} session={claude_sid})")
+        return
+    info = nocha_client.channel_info(job_dir.name)
+    msg = {"channel": channel, "threadNote": note.replace("{date}", md.stem), "body": answer,
+           "author": job_dir.name, "authorName": info["label"], "authorIcon": info["icon"],
+           "meta": {"claudeSession": claude_sid, "job": job_dir.name}}
+    try:
+        msg_id = nocha_client.post(msg)
+    except nocha_client.Rejected as e:
+        log(f"reply-under {job_dir.name}: rejected: {e}")
+        print(f"  reply under {msg['threadNote']}: refused ({e})", flush=True)
+        return
+    log(f"reply-under {job_dir.name}: {msg['threadNote']} id={msg_id}")
+    print(f"  replied under {msg['threadNote']}" + ("" if msg_id else " (queued: Nocha is down)"), flush=True)
+
+
+# How long a run waits for a reply in its thread to finish changing the job (bin/bot-reply's longest).
+REPLY_WAIT = 35 * 60
+
+
+def load_settled(job):
+    """The job's settings once no reply in its thread is changing them. A reply may edit job.toml while
+    it runs and has a change it may not make undone only at its end (bin/bot-reply, settle): a run that
+    read job.toml meanwhile would follow rules the reply had widened. bot-reply holds this lock from
+    before its answer until after that check."""
+    lock = jobs.STATE / "replies" / f"job-{job}.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock, "a") as f:
+        deadline = time.monotonic() + REPLY_WAIT
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() > deadline:
+                    sys.exit(f"a reply in {job}'s thread has been changing it for {REPLY_WAIT // 60} min: not run")
+                time.sleep(2)
+        return jobs.load(job)
+
+
+def main():
+    job, label, prompt_file = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
+    spec = load_settled(job)
+    job_dir = spec.dir
+    prompt = prompt_file.read_text()
+    prompt_file.unlink(missing_ok=True)
+
+    print(f"⏳ {label}: working on it…\n", flush=True)
+    started = time.time()
+    # The notes it changes are put down to it (Nocha's note Changes): its run where its rules let it
+    # write, its `after` anywhere in the vault (it's the job's own code, not confined).
+    with nocha_client.writer_session(job, "run", jobs.notes_places(spec)):
+        claude_sid, ok, answer = run_claude(spec, prompt)
+    no_post = spec.post["kind"] != "channel"
+    md = newest_result(job_dir, started, ("*.md", "*.json") if no_post else ("*.md",)) if ok else None
+    with nocha_client.writer_session(job, "after", [jobs.NOTES] if md and spec.file("after") else []):
+        after_ok = run_after(spec, md) if md else False
+    skip = job_dir / "data" / "skipped.txt"
+    if ok and not md and skip.exists() and skip.stat().st_mtime >= started:
+        why = skip.read_text().strip().splitlines()[:1] or [""]
+        log(f"skipped {job}: {why[0][:200]} claude_session={claude_sid}")
+        print(f"– Nothing to post today: {why[0]}", flush=True)
+        sys.exit(0)
+
+    log(f"{'done' if md else 'FAILED'} {job} result={md} claude_session={claude_sid}")
+    if md and not no_post:
+        post_to_nocha(job, md, claude_sid)
+    if md and after_ok and spec.post["kind"] == "thread":
+        reply_under_note(spec, md, claude_sid, answer)
+
+    if not md:
+        # Claude's own words when it stopped short ("Not logged in · Please run /login"): the run's
+        # log and #alerts then say why, not only that it failed.
+        said = f" Claude said: {answer.strip()[:300]}" if not ok and (answer or "").strip() else ""
+        print(f"✗ No result was saved.{said} The full run is in logs/.")
+    elif not after_ok:
+        print(f"✗ Result saved ({md}), but the job's after step failed.")
+    else:
+        print(f"✓ {'saved' if no_post else 'posted to Nocha'}: {md}")
+    sys.exit(0 if md and after_ok else 1)
+
+if __name__ == "__main__":
+    main()

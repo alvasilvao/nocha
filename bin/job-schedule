@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""A job's schedule: job.toml's `schedule` is the only place a job's time is set (lib/jobs.py reads
+it), and bin/nocha-scheduler reads it again every minute, so there's nothing to make or restart: this
+checks it and says when it runs, with the scheduler's own reader (lib/scheduler.py).
+
+    job-schedule <job>           check it and say when it runs next
+    job-schedule --all           the same for every job
+    job-schedule --check <job>   only check it; prints what's wrong and exits 1
+    job-schedule --show <job>    one line: the schedule and the next run
+
+The times docs/writing-a-job.md lists: `schedule = ["22:00"]`, `["Mon,Thu 07:30"]`, `["Mon..Fri 06:00"]`,
+`[]` = off (the job runs only when started by hand). At most 4 a day, at least an hour apart: a
+thread can edit job.toml (bin/bot-reply), and a typo must not turn a nightly job into one that runs
+every few minutes.
+"""
+import datetime as dt
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "lib"))
+import jobs  # noqa: E402
+import scheduler  # noqa: E402
+
+
+def one(job):
+    ats = scheduler.check(jobs.load(job).schedule)
+    if not ats:
+        return "off (runs only when started by hand)"
+    t = scheduler.Task(job, [], ats, job=job)
+    nxt = scheduler.next_time(t, dt.datetime.now(), None)
+    return f"{scheduler.describe(t)} · next {nxt:%a %-d %b %H:%M}" if nxt else scheduler.describe(t)
+
+
+def main(argv):
+    try:
+        if argv[:1] == ["--all"]:
+            ok = True
+            for d in sorted(jobs.JOBS.iterdir()):
+                if jobs.is_job(d):
+                    try:
+                        print(f"{d.name}: {one(d.name)}")
+                    except (scheduler.BadSchedule, jobs.JobError) as e:
+                        print(f"{d.name}: ✗ {e}", file=sys.stderr)
+                        ok = False
+            return 0 if ok else 1
+        if len(argv) == 2 and argv[0] in ("--check", "--show"):
+            out = one(argv[1])
+            if argv[0] == "--show":
+                print(out)
+            return 0
+        if len(argv) == 1 and not argv[0].startswith("-"):
+            print(one(argv[0]))
+            return 0
+    except (scheduler.BadSchedule, jobs.JobError) as e:
+        print(f"✗ {e}", file=sys.stderr)
+        return 1
+    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

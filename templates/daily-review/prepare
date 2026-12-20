@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Context for the daily review (bin/claude-job puts this in place of {{CONTEXT}}).
+
+Prints yesterday's daily note (without its frontmatter, which `after` keeps as it is), so Claude can
+write an organized version of it. Keeps a copy of the note as read in data/<date>.note, so `after`
+can tell if it changed in the meantime and archive exactly that.
+Also lists the pages I keep (People/, Places/, Topics/: pages.py) and the tags I use, so the review
+links and tags with what's there.
+Exits 10 (bin/claude-job: skip the run) if yesterday's note is missing, has nothing written, or was
+already organized (its original is in the archive).
+"""
+import datetime as dt
+import os
+import pathlib
+import re
+import sys
+
+import pages
+
+NOTES = pages.NOTES  # the vault (lib/jobs.py)
+DAILY = pages.DAILY  # the daily notes' folder
+ARCHIVE = f"Archive/{DAILY}"
+
+
+# Tags as Nocha reads them (web/src/lib/tags.ts): `#idea`, `#sport/cycling` at a line's start or
+# after a space or `(`, not only digits, not in code or inside links; or `tags:` in the frontmatter.
+TAG = re.compile(r"(?:^|(?<=[\s(]))#([\w/-]*[^\W\d][\w/-]*)", re.M)
+FM_TAGS = re.compile(r"^tags?\s*:\s*(.*)$", re.M | re.I)
+
+
+def tags_in(body):
+    m = re.match(r"\A---\n(.*?)\n---[ \t]*(?:\n|\Z)", body, flags=re.S)
+    found = []
+    if m:
+        fm = m.group(1)
+        for t in FM_TAGS.finditer(fm):
+            value = t.group(1).strip()
+            if value:
+                found += [p.strip("\"'#") for p in re.split(r"[,\s]+", value.strip("[]")) if p.strip("\"'#")]
+            else:  # a "- tag" list under it
+                for line in fm[t.end():].split("\n")[1:]:
+                    item = re.match(r"\s*-\s+(.*)", line)
+                    if not item:
+                        if line.strip():
+                            break
+                        continue
+                    found.append(item.group(1).strip().strip("\"'#"))
+        body = body[m.end():]
+    body = re.sub(r"```.*?```|`[^`\n]*`", " ", body, flags=re.S)
+    body = re.sub(r"!?\[\[[^\]\n]*\]\]|\]\([^)\n]*\)", " ", body)
+    found += [t.strip("/") for t in TAG.findall(body)]
+    return {t.lower(): t for t in found if t and "//" not in t}
+
+
+def tags_used():
+    """Each tag in the notes (not the archive, nor hidden folders) and how many notes have it,
+    most used first."""
+    count, shown = {}, {}
+    for f in NOTES.rglob("*.md"):
+        rel = f.relative_to(NOTES)
+        if rel.parts[0] == "Archive" or any(p.startswith(".") for p in rel.parts):
+            continue
+        try:
+            body = f.read_text()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for key, tag in tags_in(body).items():
+            count[key] = count.get(key, 0) + 1
+            shown.setdefault(key, tag)
+    return sorted(((shown[k], n) for k, n in count.items()), key=lambda t: (-t[1], t[0].lower()))
+
+
+def main():
+    day = dt.date.today() - dt.timedelta(days=1)
+    if len(sys.argv) > 1:  # prepare 2026-12-14: another day, for a manual run
+        day = dt.date.fromisoformat(sys.argv[1])
+    note = NOTES / DAILY / f"{day:%Y-%m-%d}.md"
+    archived = NOTES / ARCHIVE / f"{day:%Y-%m-%d} (original).md"
+    if archived.exists():
+        print(f"{DAILY}/{day:%Y-%m-%d}: already organized ({ARCHIVE}/{archived.name})", file=sys.stderr)
+        sys.exit(10)
+    body = note.read_text() if note.exists() else ""
+    m = re.match(r"\A---\n.*?\n---[ \t]*\n", body, flags=re.S)
+    text = body[m.end():] if m else body
+    # An old summary (`> 🗒 …`, from an earlier version of this job) isn't mine: Claude writes a new one.
+    text = re.sub(r"(?m)^> 🗒.*\n?", "", text)
+    if not re.search(r"[A-Za-z0-9À-ÿ]", re.sub(r"(?m)^\s*(#.*|[-*+]\s*)$", "", text)):
+        print(f"{DAILY}/{day:%Y-%m-%d}: nothing written", file=sys.stderr)
+        sys.exit(10)
+    # The job's data/ (JOB_DIR: bin/claude-job sets it; this script is the template's, shared).
+    data = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve() / "data"
+    data.mkdir(exist_ok=True)
+    (data / f"{day:%Y-%m-%d}.note").write_text(body)
+    (data / f"{day:%Y-%m-%d}.pages").unlink(missing_ok=True)  # from an earlier try
+    print(f"### My note for {day:%A %Y-%m-%d}, as I wrote it\n")
+    print("````markdown")
+    print(text.strip("\n"))
+    print("````")
+    print("\n### The pages I already have (name · aliases · what it is)\n")
+    for folder, found in pages.existing().items():
+        print(f"{folder}/:" + ("" if found else " none yet"))
+        for name, al, ab in found:
+            print(f"- {name}" + (f" · {', '.join(al)}" if al else "") + (f" · {ab}" if ab else ""))
+    print("\n### The tags I use (how many notes have each)\n")
+    used = tags_used()
+    print(", ".join(f"#{t} ({n})" for t, n in used) if used else "None yet.")
+
+
+if __name__ == "__main__":
+    main()

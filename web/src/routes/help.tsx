@@ -1,0 +1,460 @@
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
+import { useEffect } from 'react'
+import { IconTile } from '#/components/IconTile'
+import { PaneHeader } from '#/components/PaneHeader'
+import { SHORTCUTS, goShortcuts } from '#/components/QuickSwitcher'
+import { COMMANDS } from '#/lib/commands'
+import { SEARCH_TIPS } from '#/lib/search-query'
+
+// Help: what Nocha does and where to find it, one section per part. Opened from the logo's menu, the rail's ? (computer), Settings, the
+// quick switcher ("Help"), ⌘/Ctrl+/ and /help. Keep it in step with what's built: a new feature
+// gets its lines here (the shortcuts, commands and search filters come from their own lists).
+export const Route = createFileRoute('/help')({
+  head: () => ({ meta: [{ title: 'Help · Nocha' }] }),
+  component: HelpPage,
+})
+
+type Section = { id: string; title: string; icon: string; body: React.ReactNode }
+
+const K = ({ children }: { children: React.ReactNode }) => (
+  <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs whitespace-nowrap">{children}</kbd>
+)
+const C = ({ children }: { children: React.ReactNode }) => (
+  <code className="rounded bg-muted px-1 py-0.5 text-[0.9em]">{children}</code>
+)
+
+const SECTIONS: Section[] = [
+  {
+    id: 'around',
+    title: 'Getting around',
+    icon: '🧭',
+    body: (
+      <ul>
+        <li>
+          <b>Home</b> is the side panel: Catch up, Threads, Drafts, your <b>Starred</b> channels, notes and folders, then{' '}
+          <b>Channels</b> and the <b>Notes</b> tree. On a phone it's the first tab; on a computer it's always on the left.
+        </li>
+        <li>
+          The tabs (Home, Calendar, To-do, Read later, Search) can be put in any order in <Link to="/settings" search={{ section: 'tabs' }}>Settings → Tab bar</Link>.
+          On a phone, swipe sideways to go to the tab beside this one, and swipe in from the left edge to go back.
+          Tapping the tab you're already on scrolls back to the top.
+        </li>
+        <li>
+          <b>Jump to anything:</b> <K>⌘/Ctrl K</K> opens the quick switcher. Type a few letters of a channel, note or
+          place (letters in order work too: <C>fbh</C> finds football-highlights), then ↑↓ and ↵.
+        </li>
+        <li>
+          The round <b>+</b> (bottom right on a phone, in the rail on a computer) adds a note or a to-do, typed or spoken.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'channels',
+    title: 'Channels and posts',
+    icon: '#',
+    body: (
+      <ul>
+        <li>
+          Every job posts in its own channel, and <b>#daily</b> holds your daily notes. A channel is a folder in your
+          notes and each post is a note in it. Any folder can become a channel from its menu (“Show as channel”).
+        </li>
+        <li>
+          Unread channels are bold, with a count. A line marks where the new posts start. Opening a channel marks it
+          read. Long-press a channel (right-click on a computer) for <b>Mark read / Mark unread</b>, <b>Star</b>,
+          <b> Move to top</b>, mute 🔕 (counted apart, left out of Catch up and the app badge) and its 🔔 push notifications.
+        </li>
+        <li>
+          <b>Catch up</b> shows one channel with new posts at a time: <b>Mark read</b> or <b>Keep unread</b>.
+        </li>
+        <li>
+          <b>New in notes</b> shows notes someone else changed (a job, Claude, Obsidian), one run at a time: who, when, and
+          the lines added. What a post already told you isn't repeated there (a lesson's topic note updated with it), nor
+          the copies in Archive/.
+        </li>
+        <li>A note in a channel's folder that isn't named by a date (“Training plan”) is pinned at the top of the channel.</li>
+        <li>
+          Your own posts in #daily can be edited right there, like a note. Posts by jobs can't be edited. When a job
+          writes a new version of a post you edited, your text is kept, folded, at the end.
+        </li>
+        <li>
+          <b>Link previews:</b> a post with one or two links shows a card for each (the page's title, a line about it,
+          its picture). A post with more links is left as it is.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'menu',
+    title: 'The message menu',
+    icon: '👆',
+    body: (
+      <ul>
+        <li>
+          Long-press a message (right-click on a computer) for its menu: reactions on top, then <b>Reply in thread</b>,{' '}
+          <b>Remind me</b>, <b>Add to To-do</b>, <b>Copy link to message</b>, <b>Copy text</b>, <b>Select text</b> and more.
+          What you press on changes the menu: a link gives <b>Save to Read later</b> and <b>Copy link address</b>, and an
+          item in a job's post (a <C>###</C> heading) gives <b>To-do for this item</b> and <b>Ask about this item</b>.
+        </li>
+        <li>
+          <b>Remind me</b> snoozes a post: in 1 or 3 hours, this evening, tomorrow morning, next week, or a time you pick.
+          When it's due you get a push, and the post counts as unread until you see it.
+        </li>
+        <li>Select some text in a post or a note and a <b>Quote</b> button appears, to quote it in another note.</li>
+      </ul>
+    ),
+  },
+  {
+    id: 'threads',
+    title: 'Threads and talking to bots',
+    icon: '💬',
+    body: (
+      <ul>
+        <li>
+          Any post takes replies. On a post from a job's run, the bot answers your reply: it picks up the same
+          Claude session the post came from. You can stop or retry an answer.
+        </li>
+        <li>
+          <b>Threads</b> lists the threads with new answers, and <b>Drafts</b> lists replies you started and didn't send.
+          A draft follows you between devices.
+        </li>
+        <li>
+          In <b>#claude</b>, the box at the bottom asks Claude anything. Claude can read your notes, and its answer
+          comes in the thread.
+        </li>
+        <li>
+          <K>⌘/Ctrl Enter</K> sends. On a phone, return starts a new line and ➤ sends.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'commands',
+    title: 'Slash commands',
+    icon: '/',
+    body: (
+      <>
+        <p>
+          In a reply box or the Ask Claude box, start with <C>/</C> to pick a command (↑↓, Tab or ↵). Sending it runs
+          the command instead of sending the text.
+        </p>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+          {COMMANDS.map((c) => (
+            <div key={c.name} className="contents">
+              <dt>
+                <C>
+                  /{c.name}
+                  {c.args && ` ${c.args}`}
+                </C>
+              </dt>
+              <dd className="text-muted-foreground">
+                {c.what}
+                {c.thread && ' (in a thread)'}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </>
+    ),
+  },
+  {
+    id: 'notes',
+    title: 'Notes',
+    icon: '📝',
+    body: (
+      <ul>
+        <li>
+          Your notes are plain Markdown files, the same vault Obsidian opens, and the files are the truth. They save as
+          you type. If a note changed somewhere else while you were writing, you choose which version to keep.
+        </li>
+        <li>
+          <C>[[Another note]]</C> links to a note (type <C>[[</C> for suggestions). On a computer the note opens in a pane
+          beside the page. A link to a note that doesn't exist yet is dashed, and clicking it makes the note.{' '}
+          <C>#tags</C> have their own pages.
+        </li>
+        <li>
+          <C>![[Note#Heading]]</C> on its own line shows that part of another note, as it is now.
+        </li>
+        <li>
+          A note's page lists the notes linking to it, and who changed it (you, a job, Claude, or outside Nocha).
+        </li>
+        <li>
+          The notes tree: long-press or right-click a note or folder to rename, move, star, delete, or make a new note or
+          folder in it. On a computer, the arrow keys move through it.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'files',
+    title: 'Pictures and files',
+    icon: '📎',
+    body: (
+      <ul>
+        <li>
+          Paste or drop a picture or a file into a note or a reply box. On a phone, tap 📎 to pick from Photos, the camera
+          or Files.
+        </li>
+        <li>
+          It's saved in your notes' <b>Attachments</b> folder (set in <C>nocha.toml</C>), and <C>![[name.png]]</C> goes in
+          the text, as in Obsidian. Add <C>|300</C> to make a picture 300 pixels wide. Other files show as a 📎 link that
+          opens or downloads them. 25 MB at most.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'todo',
+    title: 'To-do and Calendar',
+    icon: '✅',
+    body: (
+      <ul>
+        <li>
+          A to-do is a checkbox line in your notes (<C>- [ ] call the dentist</C>). To-do collects them from every note.
+          The badge counts those due today or earlier, plus those with no day.
+        </li>
+        <li>
+          Give one a day and time: <C>📅 2026-12-20 14:00-15:00</C>. It shows on the Calendar and sends a notification
+          before it starts (<C>🔔 30m</C>, <C>🔕</C> for none, or the default in Settings). Ticking it adds <C>✅</C> and
+          the day.
+        </li>
+        <li>
+          Type a to-do on To-do, use <C>/todo</C> in a reply, say “task …” to the mic, or long-press a post and pick{' '}
+          <b>Add to To-do</b>. Changes made offline go through when Nocha is back.
+        </li>
+        <li>
+          Calendar keys: <K>d</K> day, <K>x</K> 4 days, <K>w</K> week, <K>m</K> month, <K>a</K> agenda, <K>t</K> today,{' '}
+          <K>c</K> new, <K>g</K> go to a date, <K>j</K>/<K>k</K> next and previous.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'later',
+    title: 'Read later',
+    icon: '📖',
+    body: (
+      <ul>
+        <li>
+          Long-press a link in a post and pick <b>Save to Read later</b>. The list shows the page's own title and
+          picture.
+        </li>
+        <li>
+          ✓ marks a link read. ⋯ sets a reminder (it comes back to the top with a push) or archives it (put away without
+          reading). Archived and Read each fold away under the list.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'search',
+    title: 'Search',
+    icon: '🔍',
+    body: (
+      <>
+        <p>
+          Search finds posts in every channel and your notes. A word also finds longer words that start with it. Narrow
+          it down with:
+        </p>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+          {SEARCH_TIPS.map(([f, what]) => (
+            <div key={f} className="contents">
+              <dt>
+                <C>{f}</C>
+              </dt>
+              <dd className="text-muted-foreground">{what}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-2">
+          Filters work without words too: <C>in:#football has:link</C> lists the newest posts there with a link.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'voice',
+    title: 'Voice',
+    icon: '🎤',
+    body: (
+      <ul>
+        <li>
+          The 🎤 dictates into the note or box you're in, or into today's note from the +. Words starting with a to-do
+          word (“task”, set in <C>nocha.toml</C>) become a to-do.
+        </li>
+        <li>
+          In the + box, <b>Ask</b> sends what you typed or said to Claude, as a question in #claude, and opens its
+          thread for the answer.
+        </li>
+        <li>
+          A recording made offline waits and is sent later. Voice needs a key for Meta's speech-to-text (your
+          recordings go to Meta to be written out): paste it in{' '}
+          <Link to="/settings" search={{ section: 'voice' }}>Settings → Voice</Link>, which also shows what it cost this month.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'notifications',
+    title: 'Notifications',
+    icon: '🔔',
+    body: (
+      <ul>
+        <li>
+          On an iPhone, add Nocha to the Home Screen first, then turn on notifications in{' '}
+          <Link to="/settings" search={{ section: 'notifications' }}>Settings → Notifications</Link>. Each channel's 🔔 decides whether its
+          posts notify you.
+        </li>
+        <li>
+          Quiet hours keep posts silent at night. Reminders and timed to-dos still come, since you asked for those.
+        </li>
+        <li>
+          The bell lists to-do alerts, reminders and thread replies, so you can find one you swiped away. New posts aren't
+          there: they stay unread in their channel.
+        </li>
+        <li>
+          Each stays unread (bold, with a dot) until you open it, or read what it was about: the post, its channel, the
+          thread to its last reply, the to-do's note, Read later. A to-do you ticked or moved counts as read. Long-press one (right-click on a computer)
+          to mark it read or unread, or use Mark all read at the top.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'jobs',
+    title: 'Jobs and Schedule',
+    icon: '⏰',
+    body: (
+      <ul>
+        <li>
+          A job is a folder with a <C>job.toml</C> and a prompt. It runs on its schedule, confined to what its rules
+          allow, and posts its result in its channel. A channel's ⓘ shows its job, its schedule and its rules.
+        </li>
+        <li>
+          <b>Schedule</b> lists everything that runs on a schedule: when it runs next, how the last run went, and its log.
+          Open a job's row for <b>Run now</b>, or type <C>/run &lt;job&gt;</C>{' '}in any box.
+        </li>
+        <li>
+          <Link to="/new-job" search={{ what: undefined }}>New job</Link> (on Schedule, or <C>/new &lt;what it should do&gt;</C>):
+          say what you want and when, and Claude drafts it from a template, with no tools of its own. You check its
+          name, days and times, instructions and what it may do (wider access in red) before Create, then run it now.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'offline',
+    title: 'Offline',
+    icon: '📶',
+    body: (
+      <ul>
+        <li>
+          The app keeps what you've opened on this device. With no connection it shows that copy, and a pill says
+          you're offline.
+        </li>
+        <li>
+          To-dos you add or tick meanwhile are sent when Nocha is back. After an update the app reloads by itself, and
+          unsaved note text is kept.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'keys',
+    title: 'Keyboard shortcuts',
+    icon: '⌨️',
+    body: (
+      <>
+        <p className="mb-2">
+          On a computer. <K>g</K> then a letter goes straight to a place (one key, then the other); it does nothing while
+          you're typing in a box. Schedule's needs a runner.
+        </p>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+          {[...SHORTCUTS, ...goShortcuts(true)].map(([keys, what]) => (
+            <div key={keys} className="contents">
+              <dt>
+                <K>{keys}</K>
+              </dt>
+              <dd className="text-muted-foreground">{what}</dd>
+            </div>
+          ))}
+        </dl>
+      </>
+    ),
+  },
+  {
+    id: 'settings',
+    title: 'Settings',
+    icon: '⚙️',
+    body: (
+      <ul>
+        <li>
+          <Link to="/settings">Settings</Link> holds your name and avatar, the look (style, palette, light or dark), the
+          tab bar's order, notifications and quiet hours, voice, and <b>Claude</b>: whether Claude Code is signed in, and
+          signing it in from the page (a link to open, a code to paste back).
+        </li>
+        <li>
+          A new install opens on <Link to="/welcome">Welcome</Link>: the notes, Claude's sign-in, the phone, a first job
+          from a template and its first run. It stays there for later.
+        </li>
+        <li>
+          Where your notes are, the folders with a meaning (daily notes, jobs, Claude, attachments) and what answers
+          replies are set in <C>nocha.toml</C> in the data folder.
+        </li>
+      </ul>
+    ),
+  },
+]
+
+function HelpPage() {
+  const router = useRouter()
+  // Opened, it starts at its top, unless the address names a section (/help#commands). The router
+  // resets only the window, not the pane (a computer's scroller), and its scroll restoration runs on
+  // 'onRendered', after this effect, so scroll again then (as catch-up.tsx).
+  useEffect(() => {
+    if (window.location.hash) return
+    const top = () => {
+      window.scrollTo(0, 0)
+      document.getElementById('pane')?.scrollTo(0, 0)
+    }
+    top()
+    const unsub = router.subscribe('onRendered', () => {
+      top()
+      unsub()
+    })
+    const timer = setTimeout(unsub, 3000)
+    return () => {
+      clearTimeout(timer)
+      unsub()
+    }
+  }, [router])
+
+  return (
+    <div>
+      <PaneHeader title="Help" icon={<IconTile icon="❓" size="sm" />} />
+      <div className="mx-auto max-w-3xl px-4 pt-4 pb-[30vh] md:px-8">
+        <p className="text-muted-foreground">
+          Nocha is an inbox for your jobs and notes. This page explains each part of it.
+        </p>
+        <nav aria-label="On this page" className="mt-4 flex flex-wrap gap-1.5">
+          {SECTIONS.map((s) => (
+            <a key={s.id} href={`#${s.id}`} className="rounded-full border px-2.5 py-1 text-xs hover:bg-accent">
+              {s.icon} {s.title}
+            </a>
+          ))}
+        </nav>
+        {SECTIONS.map((s) => (
+          <section key={s.id} id={s.id} className="mt-8 scroll-mt-16">
+            <h2 className="mb-2 flex items-center gap-2 text-lg font-semibold">
+              <span aria-hidden>{s.icon}</span>
+              {s.title}
+            </h2>
+            <div className="text-[15px] leading-relaxed [&_li]:mb-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_a]:text-primary [&_a]:underline">
+              {s.body}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  )
+}

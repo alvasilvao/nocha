@@ -1,0 +1,54 @@
+// Link previews (server/link-previews.server.ts, link-titles.server.ts previewFromHtml): read from the
+// page, fetched once in the background, only for messages with one or two links.
+import { describe, expect, it } from 'vitest'
+import { previewFromHtml } from '#/server/link-titles.server'
+import { drain, pendingPreviews, previewedLinks, previewsOf } from '#/server/link-previews.server'
+import { postMessage } from '#/server/messages.server'
+
+describe('previewFromHtml', () => {
+  it('reads og: title, description, picture and site', () => {
+    const html = `<head><meta property="og:title" content="Arsenal beat Chelsea 3–2">
+      <meta property="og:description" content="A late winner at the Emirates.">
+      <meta property="og:image" content="/img/match.jpg"><meta property="og:site_name" content="BBC Sport"></head>`
+    expect(previewFromHtml(html, 'https://www.bbc.com/sport/football/1')).toEqual({
+      title: 'Arsenal beat Chelsea 3–2',
+      description: 'A late winner at the Emirates.',
+      image: 'https://www.bbc.com/img/match.jpg',
+      site: 'BBC Sport',
+    })
+  })
+
+  it('falls back to <title>, the description meta and the host; no picture that isn’t http(s)', () => {
+    const html = `<title>How to bake bread at home</title><meta name="description" content="Flour, water, salt.">
+      <meta property="og:image" content="javascript:alert(1)">`
+    expect(previewFromHtml(html, 'https://www.example.org/bread')).toEqual({
+      title: 'How to bake bread at home',
+      description: 'Flour, water, salt.',
+      image: null,
+      site: 'example.org',
+    })
+    expect(previewFromHtml('<title>Just a moment...</title>', 'https://x.com/a')).toBeNull()
+  })
+})
+
+describe('previews of messages', () => {
+  it('only for one or two links', () => {
+    expect(previewedLinks('See https://a.example/x')).toEqual(['https://a.example/x'])
+    expect(previewedLinks('[a](https://a.example) [b](https://b.example) [c](https://c.example)')).toEqual([])
+  })
+
+  it('fetches each page once, then shows it', async () => {
+    const asked: string[] = []
+    const fetcher = async (url: string) => {
+      asked.push(url)
+      return url.includes('good') ? { title: 'A good page title', description: null, image: null, site: 'good.example' } : null
+    }
+    const body = 'Read [this](https://good.example/p) and https://bad.example/q'
+    const id = postMessage({ channel: 'lp', body })
+    expect(previewsOf(id, body, fetcher)).toEqual([])
+    while (pendingPreviews()) await drain(fetcher)
+    expect(previewsOf(id, body, fetcher)).toEqual([{ url: 'https://good.example/p', title: 'A good page title', description: null, image: null, site: 'good.example' }])
+    // The page that gave nothing isn't asked again for a week.
+    expect(asked.sort()).toEqual(['https://bad.example/q', 'https://good.example/p'])
+  })
+})

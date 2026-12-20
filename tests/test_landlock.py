@@ -1,0 +1,143 @@
+"""lib/landlock.py: the container runner's confinement. Runs on the host, or in a
+default container to check it there too:
+    docker run --rm --user 1000 -v "$PWD":/code:ro -w /code/tests python:3.12-slim python3 -m unittest test_landlock
+"""
+import pathlib
+import subprocess
+import sys
+import tempfile
+import unittest
+
+CODE = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(CODE / "lib"))
+import landlock  # noqa: E402
+
+TOOL = CODE / "lib" / "landlock.py"
+
+
+@unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
+class Confined(unittest.TestCase):
+    def setUp(self):
+        # Not under /tmp's tempdir when /tmp is a write place: here only the job's data, the
+        # vault (Jobs/ kept) and /dev are.
+        self.tmp = tempfile.TemporaryDirectory()
+        h = self.h = pathlib.Path(self.tmp.name)
+        for d in ("job/data", "job/other", "notes/Research", "notes/Jobs"):
+            (h / d).mkdir(parents=True)
+        (h / "notes/top.md").write_text("old\n")
+        (h / "notes/Research/n.md").write_text("a note\n")
+        (h / "job/job.toml").write_text("label = 'x'\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def sh(self, script):
+        h = self.h
+        cmd = [sys.executable, str(TOOL), "--write", str(h / "job/data"), str(h / "notes"), "/dev",
+               "--keep", str(h / "notes/Jobs"), "--", "sh", "-c", script]
+        return subprocess.run(cmd, capture_output=True, text=True)
+
+    def allowed(self, script):
+        r = self.sh(script)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def refused(self, script):
+        r = self.sh(script)
+        self.assertNotEqual(r.returncode, 0, script)
+        self.assertIn("ermission denied", r.stderr)
+
+    def test_writes_its_places(self):
+        h = self.h
+        self.allowed(f"echo x > {h}/job/data/r.md && mkdir {h}/job/data/sub && echo x > /dev/null")
+        self.allowed(f"echo x > {h}/notes/Research/n.md && echo x >> {h}/notes/top.md")
+
+    def test_refuses_anywhere_else(self):
+        h = self.h
+        for target in ("job/other/r.md", "job/job.toml", "x.db"):
+            self.refused(f"echo x > {h}/{target}")
+
+    def test_kept_folder_and_the_vault_root(self):
+        h = self.h
+        self.refused(f"echo x > {h}/notes/Jobs/c.md")
+        self.refused(f"mv {h}/notes/Research/n.md {h}/notes/Jobs/n.md")
+        # The price of Landlock: nothing new directly in the vault's root.
+        self.refused(f"echo x > {h}/notes/new.md")
+        self.refused(f"mkdir {h}/notes/Ideas")
+
+    def test_a_kept_file_in_a_write_place(self):
+        h = self.h
+        (h / "job/prepare").write_text("#!/bin/sh\n")
+        cmd = [sys.executable, str(TOOL), "--write", str(h / "job"), "--keep", str(h / "job/job.toml"),
+               str(h / "job/prepare"), "--", "sh", "-c"]
+        run = lambda script: subprocess.run([*cmd, script], capture_output=True, text=True)  # noqa: E731
+        self.assertEqual(run(f"echo x > {h}/job/data/r.md && echo x > {h}/job/other/r.md").returncode, 0)
+        for target in ("job.toml", "prepare"):
+            self.assertNotEqual(run(f"echo x >> {h}/job/{target}").returncode, 0, target)
+        self.assertNotEqual(run(f"rm -f {h}/job/prepare").returncode, 0)
+
+    def test_a_link_doesnt_get_out(self):
+        h = self.h
+        self.refused(f"ln -s {h}/job/job.toml {h}/job/data/l; echo x > {h}/job/data/l")
+
+    def test_child_processes_too(self):
+        h = self.h
+        self.refused(f"{sys.executable} -c 'open(\"{h}/job/other/p\", \"w\")'")
+
+    def test_grants_around_a_kept_folder(self):
+        h = self.h
+        got = landlock.grants([h / "job/data", h / "notes", h / "missing"], [h / "notes/Jobs"])
+        self.assertEqual(got, [(str(h / "job/data"), True), (str(h / "notes/Research"), True),
+                               (str(h / "notes/top.md"), False)])
+
+    def test_a_link_in_a_carved_place_isnt_granted(self):
+        h = self.h
+        (h / "notes/Daily").symlink_to(h / "job/other")
+        got = landlock.grants([h / "notes"], [h / "notes/Jobs"])
+        self.assertNotIn(str(h / "notes/Daily"), [p for p, _ in got])
+        r = self.sh(f"echo x > {h}/notes/Daily/f.md")
+        self.assertNotEqual(r.returncode, 0)
+
+
+
+@unittest.skipUnless(landlock.abi() >= 4, "no Landlock network rules here (Linux 6.7 or later)")
+class Network(unittest.TestCase):
+    """--connect: a run reaches only the ports it's given, so not Nocha on localhost."""
+
+    def setUp(self):
+        import socket
+        self.servers = []
+        for _ in range(2):
+            s = socket.socket()
+            s.bind(("127.0.0.1", 0))
+            s.listen()
+            self.servers.append(s)
+        self.ports = [s.getsockname()[1] for s in self.servers]
+
+    def tearDown(self):
+        for s in self.servers:
+            s.close()
+
+    def reach(self, port, connect):
+        script = f"import socket; socket.create_connection(('127.0.0.1', {port}), timeout=2)"
+        cmd = [sys.executable, str(TOOL), "--write", "/dev", "--connect", *map(str, connect), "--",
+               sys.executable, "-c", script]
+        return subprocess.run(cmd, capture_output=True, text=True)
+
+    def test_an_allowed_port(self):
+        r = self.reach(self.ports[0], [self.ports[0]])
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_any_other_port_is_refused(self):
+        r = self.reach(self.ports[1], [self.ports[0]])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("ermission denied", r.stderr)
+
+    def test_without_connect_the_network_is_open(self):
+        cmd = [sys.executable, str(TOOL), "--write", "/dev", "--", sys.executable, "-c",
+               f"import socket; socket.create_connection(('127.0.0.1', {self.ports[1]}), timeout=2)"]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

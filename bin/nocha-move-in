@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Move a data folder in from another layout: a native install, or a container that mounted the data
+folder and the notes at their own paths on the computer. In this one they're /data and /notes.
+
+    nocha-move-in --data <its path before> --notes <the notes' mounted folder, its path on the computer>
+
+Run by bin/nocha update, in a container of the new image, while Nocha is stopped. What names a path:
+  - nocha.toml's `notes` (/home/me/notes → /notes, or a folder inside it),
+  - Claude's sessions and memory per working folder (state/claude-projects/<the path, / and . as ->):
+    without the move, replies in a thread would start a new Claude session,
+  - the database's record of who wrote where (writer_sessions).
+Run logs and messages keep the paths they had: they're history. Once moved, it does nothing.
+"""
+import argparse
+import json
+import pathlib
+import re
+import sqlite3
+import sys
+
+DATA = pathlib.Path("/data")
+NOTES = pathlib.Path("/notes")
+
+
+def enc(path):
+    return re.sub(r"[^A-Za-z0-9]", "-", str(path))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", required=True)
+    ap.add_argument("--notes", required=True)
+    a = ap.parse_args()
+    old_data, old_mount = a.data.rstrip("/"), a.notes.rstrip("/")
+
+    toml = DATA / "nocha.toml"
+    text = toml.read_text()
+    m = re.search(r'^(\s*notes\s*=\s*")([^"]*)(".*)$', text, re.M)
+    if not m:
+        return print("nocha-move-in: nocha.toml names no notes: nothing to move")
+    old_notes = m.group(2).rstrip("/")
+    if old_notes == str(NOTES) or old_notes.startswith(f"{NOTES}/"):
+        return print("nocha-move-in: already moved")
+    if old_notes != old_mount and not old_notes.startswith(f"{old_mount}/"):
+        sys.exit(f"nocha-move-in: nocha.toml's notes ({old_notes}) isn't the notes folder you gave ({old_mount}) "
+                 f"or in it: set NOCHA_NOTES in .env to the folder that holds them")
+    new_notes = str(NOTES) + old_notes[len(old_mount):]
+    # Longest first, so a path inside another moves with the more precise one.
+    moves = sorted([(old_data, str(DATA)), (old_mount, str(NOTES))], key=lambda m: -len(m[0]))
+
+    def moved(path):
+        for old, new in moves:
+            if path == old or path.startswith(old + "/"):
+                return new + path[len(old):]
+        return path
+
+    # Claude's sessions: the folder's name is the working folder's path.
+    projects = DATA / "state" / "claude-projects"
+    if projects.is_dir():
+        for old, new in moves:
+            o, n = enc(old), enc(new)
+            for d in sorted(projects.iterdir()):
+                if d.name == o or d.name.startswith(o + "-"):
+                    to = projects / (n + d.name[len(o):])
+                    if to.exists():
+                        print(f"  kept {d.name}: {to.name} is there already")
+                        continue
+                    d.rename(to)
+                    print(f"  sessions {d.name} → {to.name}")
+
+    db = DATA / "state" / "nocha.db"
+    if db.exists():
+        con = sqlite3.connect(db)
+        try:
+            n = 0
+            for rowid, paths in con.execute("SELECT rowid, places FROM writer_sessions").fetchall():
+                try:
+                    new = json.dumps([moved(p) for p in json.loads(paths)])
+                except (ValueError, TypeError):
+                    continue
+                if new != paths:
+                    con.execute("UPDATE writer_sessions SET places = ? WHERE rowid = ?", (new, rowid))
+                    n += 1
+            con.commit()
+            print(f"  database: {n} records of who wrote where")
+        except sqlite3.OperationalError as e:
+            print(f"  database: {e} (left as it is)")
+        finally:
+            con.close()
+
+    # Last: once it says /notes, this never runs again.
+    toml.write_text(text[: m.start(2)] + new_notes + text[m.end(2):])
+    print(f"  nocha.toml: notes = \"{new_notes}\"")
+
+
+main()

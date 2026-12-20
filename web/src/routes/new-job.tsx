@@ -1,0 +1,301 @@
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
+import { Check, Loader2, Plus, Sparkles, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { IconTile } from '#/components/IconTile'
+import { PaneHeader } from '#/components/PaneHeader'
+import { RunWatch } from '#/components/RunWatch'
+import { Button } from '#/components/ui/button'
+import { getClaudeStatus } from '#/functions/claude-login'
+import { Gallery } from '#/components/Gallery'
+import { createNewJob, draftNewJob, getNewJobPage } from '#/functions/new-job'
+import type { Draft, JobTemplate } from '#/functions/new-job'
+import { DAYS, entryWords, formatEntry, parseEntry } from '#/lib/schedule-words'
+import type { Day, Slot } from '#/lib/schedule-words'
+import { cn } from '#/lib/utils'
+
+// New job: say what it should do (Claude drafts it, with no tools: it picks a template and fills it in)
+// or add an idea from the gallery with one answer (its first run starts at once), or start from a
+// template; check everything on one screen, its access in plain words, wider access in
+// red; nothing is made until Create; then run it now and watch it (server/new-job.server.ts).
+export const Route = createFileRoute('/new-job')({
+  validateSearch: (s: Record<string, unknown>) => ({ what: typeof s.what === 'string' ? s.what : undefined }),
+  loader: () => getNewJobPage(),
+  head: () => ({ meta: [{ title: 'New job · Nocha' }] }),
+  component: NewJob,
+})
+
+type Form = { template: JobTemplate; label: string; icon: string; slots: Slot[]; instructions: string; web: boolean }
+
+const slotsOf = (schedule: string[]) => {
+  const s = schedule.map(parseEntry).filter((x): x is Slot => !!x)
+  return s.length ? s : [{ days: [...DAYS], time: '07:00' }]
+}
+
+function NewJob() {
+  const { templates, ideas } = Route.useLoaderData()
+  const { what } = Route.useSearch()
+  const [text, setText] = useState(what ?? '')
+  const [drafting, setDrafting] = useState(false)
+  const [why, setWhy] = useState<{ text: string; fits: boolean } | null>(null)
+  const [form, setForm] = useState<Form | null>(null)
+  const [made, setMade] = useState<{ name: string; label: string; fromIdea: boolean } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const fromTemplate = (t: JobTemplate, d?: Draft) =>
+    setForm({
+      template: t,
+      label: d?.label || t.label,
+      icon: d?.icon || t.icon,
+      slots: slotsOf(d?.schedule.length ? d.schedule : t.schedule),
+      instructions: d?.instructions ?? '',
+      // The draft may narrow it (no web when it needs none), never widen it.
+      web: t.web && d?.web !== false,
+    })
+
+  const draft = async () => {
+    setDrafting(true)
+    setError(null)
+    setWhy(null)
+    try {
+      const d = await draftNewJob({ data: text })
+      const t = templates.find((x) => x.name === d.template)
+      setWhy({ text: d.why, fits: !!t })
+      if (t) fromTemplate(t, d)
+      else setForm(null)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setDrafting(false)
+    }
+  }
+
+  return (
+    <div>
+      <PaneHeader title="New job" icon={<IconTile icon="✨" size="sm" />} />
+      <div className="mx-auto max-w-2xl space-y-4 px-4 py-6 pb-[30vh] text-sm">
+        {made ? (
+          <Made name={made.name} label={made.label} autoStart={made.fromIdea} />
+        ) : (
+          <>
+            {ideas.length > 0 && (
+              <section className="space-y-2">
+                <h2 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Ready to add</h2>
+                <Gallery ideas={ideas} onMade={(name, label) => setMade({ name, label, fromIdea: true })} />
+              </section>
+            )}
+
+            <section className="space-y-2 rounded-xl border bg-card p-4">
+              <h2 className="font-medium">{ideas.length > 0 ? 'Or say what it should do' : 'What should it do?'}</h2>
+              <p className="text-muted-foreground">
+                A job is Claude doing one thing on a schedule and posting it in its own channel. Say what you want, and
+                when: Claude drafts it from one of the templates below, and you check it before anything is made.
+              </p>
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                rows={3}
+                placeholder="Every weekday at 7, a short brief on Berlin’s news and weather, in English."
+                className="w-full rounded-md border bg-background px-3 py-2"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) void draft()
+                }}
+              />
+              <Button size="sm" onClick={draft} disabled={drafting || !text.trim()}>
+                {drafting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                {drafting ? 'Drafting…' : 'Draft it'}
+              </Button>
+              {why && (
+                <p className={cn('rounded-md p-2', why.fits ? 'bg-muted text-muted-foreground' : 'bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200')}>
+                  {why.fits ? why.text : `No template does that yet. ${why.text}`}
+                </p>
+              )}
+              {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Or start from a template</h2>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {templates.map((t) => (
+                  <button
+                    key={t.name}
+                    type="button"
+                    onClick={() => {
+                      setWhy(null)
+                      fromTemplate(t)
+                    }}
+                    className={cn(
+                      'rounded-lg border bg-card p-2 text-left hover:bg-accent',
+                      form?.template.name === t.name && 'border-primary ring-1 ring-primary',
+                    )}
+                  >
+                    <div className="font-medium">
+                      {t.icon} {t.name}
+                      {t.needsNotes && <span className="ml-1 text-xs font-normal text-muted-foreground">· uses your notes</span>}
+                    </div>
+                    <div className="text-xs text-muted-foreground">{t.summary}</div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {form && <Review form={form} setForm={setForm} onMade={(name) => setMade({ name, label: `${form.icon} ${form.label}`, fromIdea: false })} />}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Review({ form, setForm, onMade }: { form: Form; setForm: (f: Form) => void; onMade: (name: string) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const router = useRouter()
+  const set = (p: Partial<Form>) => setForm({ ...form, ...p })
+  const setSlot = (i: number, p: Partial<Slot>) => set({ slots: form.slots.map((s, j) => (j === i ? { ...s, ...p } : s)) })
+  const entries = form.slots.filter((s) => s.days.length).map(formatEntry)
+
+  const create = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const { name } = await createNewJob({
+        data: { template: form.template.name, label: form.label, icon: form.icon, schedule: entries, instructions: form.instructions, web: form.web },
+      })
+      onMade(name)
+      void router.invalidate()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="space-y-4 rounded-xl border bg-card p-4">
+      <h2 className="font-medium">
+        Check it <span className="font-normal text-muted-foreground">· from the {form.template.name} template</span>
+      </h2>
+
+      <div className="flex gap-2">
+        <label className="w-16">
+          <span className="text-xs text-muted-foreground">Icon</span>
+          <input value={form.icon} onChange={(e) => set({ icon: e.target.value })} className="mt-1 w-full rounded-md border bg-background px-2 py-1.5 text-center" />
+        </label>
+        <label className="flex-1">
+          <span className="text-xs text-muted-foreground">Its name in the channel list</span>
+          <input value={form.label} onChange={(e) => set({ label: e.target.value })} className="mt-1 w-full rounded-md border bg-background px-3 py-1.5" />
+        </label>
+      </div>
+
+      <div className="space-y-2">
+        <span className="text-xs text-muted-foreground">When it runs (at most 4 times a day, an hour apart)</span>
+        {form.slots.map((s, i) => (
+          <div key={i} className="flex flex-wrap items-center gap-1.5">
+            {DAYS.map((d: Day) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setSlot(i, { days: s.days.includes(d) ? s.days.filter((x) => x !== d) : [...s.days, d] })}
+                className={cn('h-7 w-10 rounded-md border text-xs', s.days.includes(d) ? 'border-primary bg-primary text-primary-foreground' : 'text-muted-foreground')}
+              >
+                {d}
+              </button>
+            ))}
+            <input type="time" value={s.time} onChange={(e) => setSlot(i, { time: e.target.value })} className="h-7 rounded-md border bg-background px-2" />
+            {form.slots.length > 1 && (
+              <Button size="icon" variant="ghost" className="size-7" aria-label="Remove this time" onClick={() => set({ slots: form.slots.filter((_, j) => j !== i) })}>
+                <X className="size-4" />
+              </Button>
+            )}
+          </div>
+        ))}
+        {form.slots.length < 4 && (
+          <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => set({ slots: [...form.slots, { days: [...DAYS], time: '18:00' }] })}>
+            <Plus className="size-4" /> Another time
+          </Button>
+        )}
+        <p className="text-xs text-muted-foreground">{entries.length ? entries.map(entryWords).join(' · ') : 'Pick at least one day.'}</p>
+      </div>
+
+      <label className="block">
+        <span className="text-xs text-muted-foreground">
+          Its standing instructions: what it’s about and how you want it. Change them later by answering in one of its threads.
+        </span>
+        <textarea
+          value={form.instructions}
+          onChange={(e) => set({ instructions: e.target.value })}
+          rows={4}
+          placeholder="Topic, place, language, length, what to stress or skip."
+          className="mt-1 w-full rounded-md border bg-background px-3 py-2"
+        />
+      </label>
+
+      <div className="space-y-1 rounded-lg border p-3">
+        <div className="text-xs font-medium text-muted-foreground">What it may do (its rules; it can’t change them)</div>
+        <ul className="space-y-0.5">
+          {(form.web ? form.template.access : form.template.accessNoWeb).map((a) => (
+            <li key={a.text} className={cn(a.wide && 'text-red-600 dark:text-red-400')}>
+              {a.wide ? '⚠️ ' : '· '}
+              {a.text}
+            </li>
+          ))}
+        </ul>
+        {form.template.web && (
+          <label className="flex items-center gap-2 pt-1 text-xs">
+            <input type="checkbox" checked={form.web} onChange={(e) => set({ web: e.target.checked })} />
+            May use the web (off: it works from what it has, and a page can’t steer it)
+          </label>
+        )}
+        <p className="text-xs text-muted-foreground">
+          It posts its result in its own channel. Anything else is refused.{' '}
+          <Link to="/help" hash="jobs" className="underline">
+            How jobs are kept to their rules
+          </Link>
+        </p>
+      </div>
+
+      <Button onClick={create} disabled={busy || !entries.length || !form.label.trim()}>
+        {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Create
+      </Button>
+      {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+    </section>
+  )
+}
+
+/** A job just made: run it now (autoStart: it starts by itself, as an idea from the gallery does). */
+function Made({ name, label, autoStart = false }: { name: string; label: string; autoStart?: boolean }) {
+  const [signedIn, setSignedIn] = useState<boolean | null>(null)
+  useEffect(() => {
+    getClaudeStatus().then(
+      (s) => setSignedIn(s.loggedIn),
+      () => setSignedIn(false),
+    )
+  }, [])
+  return (
+    <section className="space-y-3 rounded-xl border bg-card p-4">
+      <h2 className="flex items-center gap-2 font-medium">
+        <Check className="size-4 text-emerald-600" /> Made {label}
+      </h2>
+      <p className="text-muted-foreground">
+        It runs at its times and posts in its channel.{' '}
+        {autoStart ? 'Its first run starts now, so you see a post without waiting.' : 'Run it now to see the first one without waiting.'}
+      </p>
+      {signedIn !== null && (
+        <RunWatch
+          job={name}
+          canRun={signedIn}
+          autoStart={autoStart}
+          notReady="Claude isn’t signed in: Settings → Claude, then run it here or with /run."
+        />
+      )}
+      <div className="flex gap-3">
+        <Link to="/c/$channel" params={{ channel: name }} className="text-primary underline">
+          Open its channel
+        </Link>
+        <Link to="/new-job" search={{ what: undefined }} reloadDocument className="text-primary underline">
+          Make another
+        </Link>
+      </div>
+    </section>
+  )
+}

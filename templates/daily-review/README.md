@@ -1,0 +1,13 @@
+# Daily review
+
+Organizes yesterday's daily note at night: a short summary, Log, To do, Ideas, Done; archives the original.
+
+- `prepare`: yesterday's note (skipped if empty or already organized), and the People/Places/Topics pages
+  there are; keeps the note as read in `data/<date>.note`.
+- `prompt.md`: rewrites the note and lists the pages it links (`data/<date>.pages`).
+- `after`: checks the new version (nothing lost: links, tags, done items; the note unchanged meanwhile),
+  archives the original in `Archive/Daily/<date> (original).md` (`Archive/<daily folder>/`), writes the note, and adds the day's
+  mention to each page (`pages.py`). Runs outside the run's confinement: it's the job's own code.
+- Posts no result of its own: its last words go in the thread under that day's post in #daily
+  (`post = { thread = "daily", under = "{daily}/{date}" }`; `{daily}` is the daily notes' folder,
+  `Daily` unless `nocha.toml`'s `[folders]` says otherwise).

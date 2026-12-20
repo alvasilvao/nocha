@@ -1,0 +1,110 @@
+// New job (routes/new-job.tsx, and Welcome's first job): the templates with their access in plain words
+// (bin/job-info), a draft from a sentence (bin/job-draft: Claude with no tools picks a template and
+// fills it in) and making the job (bin/job-new). Nothing is made until makeJob. Server only.
+import { execFile } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { clearJobsCache, listJobs } from '#/server/jobs.server'
+import { CODE, ROOT } from '#/server/paths.server'
+
+const run = promisify(execFile)
+
+export type Access = { text: string; wide: boolean }
+export type JobTemplate = {
+  name: string
+  summary: string
+  label: string
+  icon: string
+  schedule: string[]
+  needsNotes: boolean
+  access: Access[]
+  wide: boolean
+  /** The template has the web; accessNoWeb: its access for a job made without it (--no-web). */
+  web: boolean
+  accessNoWeb: Access[]
+}
+/** A gallery idea (templates/gallery.toml, through bin/job-info --gallery): a template with its
+ * instructions and times chosen; `ask` is the one question that makes it someone's ('' for none). */
+export type Idea = {
+  id: string
+  title: string
+  template: string
+  icon: string
+  label: string
+  line: string
+  schedule: string[]
+  ask: string
+  example: string
+  instructions: string
+  summary: string
+  needsNotes: boolean
+  access: Access[]
+  wide: boolean
+}
+/** web: false when the job needs no web (bin/job-draft; never true for a template without it). */
+export type Draft = { template: string | null; label: string; icon: string; schedule: string[]; instructions: string; web: boolean; why: string }
+/** web: false makes it without the web, even if its template has it (bin/job-new --no-web); there's no
+ * way to add it. Left out: as the template says. */
+export type JobSpec = { template: string; label: string; icon: string; schedule: string[]; instructions: string; web?: boolean }
+
+/** A bin/ command's output; its own message (stderr, a ✗ line) as the error. */
+async function bin(cmd: string, args: string[], timeout: number) {
+  try {
+    return (await run(path.join(CODE, 'bin', cmd), args, { timeout, maxBuffer: 4 << 20 })).stdout
+  } catch (e) {
+    const out = (e as { stderr?: string; stdout?: string }).stderr || (e as { stdout?: string }).stdout
+    throw new Error(out?.trim().replace(/^✗\s*/, '') || (e instanceof Error ? e.message : String(e)), { cause: e })
+  }
+}
+
+export async function jobTemplates(): Promise<JobTemplate[]> {
+  return JSON.parse(await bin('job-info', ['--templates'], 20_000)) as JobTemplate[]
+}
+
+export async function galleryIdeas(): Promise<Idea[]> {
+  return JSON.parse(await bin('job-info', ['--gallery'], 20_000)) as Idea[]
+}
+
+/** Makes a job from a gallery idea and the answer to its question (bin/job-info --idea fills it in). */
+export async function makeFromIdea(id: string, answer: string): Promise<{ name: string }> {
+  const made = JSON.parse(await bin('job-info', ['--idea', id, answer.slice(0, 200)], 20_000)) as Omit<JobSpec, 'icon'> & { icon: string }
+  return makeJob(made)
+}
+
+export async function draftJob(text: string): Promise<Draft> {
+  const t = text.trim()
+  if (!t) throw new Error('Say what it should do')
+  return JSON.parse(await bin('job-draft', [t.slice(0, 2000)], 200_000)) as Draft
+}
+
+const slug = (s: string) =>
+  s
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+
+/** Makes the job (bin/job-new, which checks the schedule) with its standing instructions. Its name
+ * (and channel) comes from the template and label: brief + "Berlin" → brief-berlin, then -2… */
+export async function makeJob(j: JobSpec): Promise<{ name: string }> {
+  const templates = await jobTemplates()
+  const t = templates.find((x) => x.name === j.template)
+  if (!t) throw new Error(`No template called ${j.template}`)
+  const label = j.label.trim().slice(0, 60) || t.label
+  const schedule = j.schedule.map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 4)
+  if (!schedule.length) throw new Error('When should it run? Pick a time')
+  const { jobs } = await listJobs()
+  const taken = new Set(jobs.map((x) => x.name))
+  const base = slug(`${t.name === slug(label) ? '' : t.name + '-'}${label}`) || t.name
+  let name = base
+  for (let i = 2; taken.has(name) || fs.existsSync(path.join(ROOT, 'jobs', name)); i++) name = `${base}-${i}`
+  const icon = [...j.icon.trim()].slice(0, 4).join('')
+  await bin('job-new', [t.name, name, '--label', label, ...(icon ? ['--icon', icon] : []), ...schedule.flatMap((s) => ['--when', s]), ...(j.web === false ? ['--no-web'] : [])], 30_000)
+  const text = j.instructions.trim().slice(0, 4000)
+  if (text) fs.appendFileSync(path.join(ROOT, 'jobs', name, 'instructions.md'), `\n${text}\n`)
+  clearJobsCache()
+  return { name }
+}

@@ -1,0 +1,333 @@
+// Nocha's service worker: shows push notifications and opens Nocha when one is tapped, and
+// keeps Nocha usable offline. Registered by src/lib/push.ts.
+//
+// Offline: what the phone has seen is kept here, and used when Nocha can't be reached.
+// - The app's scripts, styles and fonts (/assets/…): all of this build's, fetched once
+//   (offline-assets.json, written by the build: vite.config.ts), so every page works offline.
+// - Data (GET /_serverFn/…: a channel, a thread, To-do, the sidebar…): the latest copy of each, by URL.
+//   The URL is the same each time for the same view, so a channel opened before opens again offline.
+// - Pages (a full load: the app starting): the latest copy of each, by URL; offline, / for any other.
+//   Nocha down with no copy (restarting after a deploy, say): a page that waits for it (waitPage).
+// Online, the network always comes first; a copy is used only if Nocha doesn't answer within
+// WAIT_MS (or at all). Pages are told (message 'net') whether what they see is live or a copy.
+// Never touched: anything not GET (writes go straight to Nocha; offline they wait in the outbox,
+// src/lib/outbox.ts), /api/… (live updates, voice, events), other sites.
+
+const ASSETS = 'nocha-assets'
+const DATA = 'nocha-data-v1'
+const PAGES = 'nocha-pages-v1'
+const META = 'nocha-offline-meta'
+const KEEP = new Set([ASSETS, DATA, PAGES, META, 'nocha-pending-open'])
+const WAIT_MS = 6000
+const MAX_DATA = 400 // copies of data kept, the least recently fetched dropped first
+const MAX_PAGES = 40
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting()
+  event.waitUntil(precache().catch(() => {}))
+})
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    (async () => {
+      for (const k of await caches.keys()) if (!KEEP.has(k)) await caches.delete(k)
+      await self.clients.claim()
+    })(),
+  ),
+)
+
+/**
+ * Fetches this build's scripts, styles and fonts that aren't kept yet, and drops other builds'.
+ * When the build changed, the kept pages go too (they point at the old build's files), and / is
+ * fetched again, so the app still opens offline.
+ */
+async function precache() {
+  const res = await fetch('/offline-assets.json', { cache: 'no-store' })
+  if (!res.ok) return
+  const { build, files } = await res.json()
+  const meta = await caches.open(META)
+  const was = await meta.match('/build')
+  const assets = await caches.open(ASSETS)
+  const have = new Set((await assets.keys()).map((r) => new URL(r.url).pathname))
+  for (const f of files) {
+    if (have.has(f)) continue
+    try {
+      const r = await fetch(f)
+      if (r.ok) await assets.put(f, r)
+    } catch {
+      return // offline again: the rest next time
+    }
+  }
+  const same = was && (await was.text()) === build
+  if (!same) {
+    const keep = new Set(files)
+    for (const r of await assets.keys()) if (!keep.has(new URL(r.url).pathname)) await assets.delete(r)
+    if (was) await caches.delete(PAGES)
+  }
+  // / is what the app opens at: kept from the start (the page that installed the worker loaded
+  // before it, so wasn't kept), and fetched again with each new build.
+  const pages = await caches.open(PAGES)
+  if (!same || !(await pages.match('/'))) {
+    try {
+      const home = await fetch('/', { credentials: 'same-origin' })
+      if (home.ok) await pages.put('/', home)
+    } catch {
+      return // try again next time: the build isn't marked as done
+    }
+  }
+  await meta.put('/build', new Response(build))
+}
+
+// A page asks once it's up (src/lib/offline.ts): a new build may have come since the worker started.
+// It also asks whether Nocha answered last time: a page that started from a kept copy can't tell.
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'precache') event.waitUntil(precache().catch(() => {}))
+  if (event.data?.type === 'status' && offline !== null) event.source?.postMessage({ type: 'net', offline })
+  // The palette's colours, for waitPage.
+  if (event.data?.type === 'theme' && event.data.theme)
+    event.waitUntil(caches.open(META).then((c) => c.put('/theme', new Response(JSON.stringify(event.data.theme)))))
+})
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request
+  if (req.method !== 'GET') return
+  const url = new URL(req.url)
+  if (url.origin !== self.location.origin) return
+  const path = url.pathname
+  if (path.startsWith('/api/') || path === '/sw.js' || path === '/offline-assets.json') return
+  if ((req.headers.get('accept') || '').includes('text/event-stream')) return
+  if (path.startsWith('/assets/')) return event.respondWith(fromAssets(req))
+  if (path.startsWith('/_serverFn/'))
+    return event.respondWith(networkFirst(event, DATA, MAX_DATA, { fallback: unavailable }))
+  if (req.mode === 'navigate') return event.respondWith(page(event))
+  if (path.startsWith('/icons/') || path.startsWith('/brand/') || path === '/manifest.webmanifest')
+    return event.respondWith(networkFirst(event, PAGES, MAX_PAGES, { report: false }))
+})
+
+async function fromAssets(req) {
+  const cache = await caches.open(ASSETS)
+  const hit = await cache.match(req, { ignoreSearch: true })
+  if (hit) return hit
+  const res = await fetch(req)
+  if (res.ok) await cache.put(req, res.clone()).catch(() => {})
+  return res
+}
+
+/**
+ * The network's answer, kept for later; the kept one if the network fails (or Nocha is down),
+ * or doesn't answer within WAIT_MS (the network's answer still replaces the copy when it comes).
+ * With no copy, a failure goes to `fallback` ('offline': no answer at all; 'down': isDown).
+ * report: whether this says if Nocha can be reached (not for icons: the browser's own cache can
+ * answer those with Nocha down).
+ */
+async function networkFirst(event, name, max, { key = event.request, report = true, fallback } = {}) {
+  // The network first, at once (not after looking in the cache). Its answer goes to the page as
+  // soon as it comes; keeping a copy happens after, so the page never waits for the cache (slow on a
+  // phone) nor for the whole body to be read into it.
+  const net = fetch(event.request).then((res) => {
+    if (res.ok && res.type === 'basic') event.waitUntil(keep(name, key, res.clone(), max).catch(() => {}))
+    if (report) tell(isDown(res))
+    return res
+  })
+  const cache = await caches.open(name)
+  const kept = await cache.match(key)
+  if (!kept) {
+    let res
+    try {
+      res = await net
+    } catch (e) {
+      if (report) tell(true)
+      if (fallback) return fallback('offline')
+      throw e
+    }
+    return isDown(res) && fallback ? fallback('down') : res
+  }
+  event.waitUntil(net.catch(() => {}))
+  let timer
+  const late = new Promise((resolve) => (timer = setTimeout(resolve, WAIT_MS, 'late')))
+  const first = await Promise.race([net.catch(() => 'failed'), late])
+  clearTimeout(timer)
+  if (first !== 'failed' && first !== 'late' && !isDown(first)) return first
+  if (report) tell(true)
+  return kept
+}
+
+/**
+ * Nocha down or restarting: tailscale serve's 502 (503, 504) with no answer from Nocha behind
+ * it. Not Nocha's own errors (a 500 with JSON, from a server function that threw): those are
+ * bugs to show, not hide behind a copy or a "restarting" page.
+ */
+function isDown(res) {
+  if (![502, 503, 504].includes(res.status)) return false
+  return !res.headers.has('x-tss-serialized') && !(res.headers.get('content-type') || '').includes('json')
+}
+
+/**
+ * Data Nocha didn't give, with no copy kept: one plain answer the page recognises (lib/errors.ts,
+ * isUnavailable), in place of a 502 with no body (tailscale serve, while Nocha restarts) or a
+ * failed request, which the page would show as "Invariant failed" or "Failed to fetch".
+ */
+const unavailable = (why) =>
+  new Response(`NOCHA_UNAVAILABLE:${why}`, { status: 503, headers: { 'content-type': 'text/plain' } })
+
+/**
+ * A full page load: as networkFirst. Offline with no copy of this URL, the app opens at / (kept)
+ * instead. Nocha down (restarting, say) or nothing kept: a page that waits for it and then loads
+ * this URL again.
+ */
+async function page(event) {
+  const url = new URL(event.request.url)
+  return networkFirst(event, PAGES, MAX_PAGES, {
+    key: url.href,
+    fallback: async (why) => {
+      if (why === 'offline' && url.pathname !== '/' && (await (await caches.open(PAGES)).match('/')))
+        return Response.redirect('/', 302)
+      return new Response(await waitPage(why), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } })
+    },
+  })
+}
+
+/**
+ * "Nocha is restarting" / "can't be reached": checks every 2 s and loads the page when it answers.
+ * In the palette's colours, as the app last sent them (src/lib/offline.ts); else the system's.
+ */
+async function waitPage(why) {
+  const down = why === 'down'
+  let t = null
+  try {
+    t = await (await (await caches.open(META)).match('/theme'))?.json()
+  } catch {}
+  const ok = (v) => typeof v === 'string' && /^[a-z]+\([\d.,%\s/a-z-]+\)$|^#[0-9a-f]{3,8}$/i.test(v) && !/rgba\(0, 0, 0, 0\)/.test(v)
+  const themed = t && ['bg', 'fg', 'accent', 'line', 'mute'].every((k) => ok(t[k]))
+  const vars = themed
+    ? `:root { color-scheme: ${t.dark ? 'dark' : 'light'}; --bg: ${t.bg}; --fg: ${t.fg}; --mute: ${t.mute}; --line: ${t.line}; --accent: ${t.accent} }`
+    : `:root { color-scheme: light dark; --bg: #f7f7f5; --fg: #1f1f1f; --mute: #6b6b6b; --line: #e2e2de; --accent: #4f46e5 }
+  @media (prefers-color-scheme: dark) { :root { --bg: #17171a; --fg: #ececec; --mute: #9a9aa2; --line: #2c2c31; --accent: #8b87f5 } }`
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark"><title>Nocha</title>
+<style>
+  ${vars}
+  html, body { height: 100%; margin: 0 }
+  body { display: grid; place-items: center; background: var(--bg); color: var(--fg);
+    font: 16px/1.45 Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom) }
+  main { max-width: 22rem; text-align: center }
+  .ring { width: 28px; height: 28px; margin: 0 auto 20px; border-radius: 50%;
+    border: 3px solid var(--line); border-top-color: var(--accent); animation: spin 0.9s linear infinite }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  h1 { font-size: 1.15rem; margin: 0 0 6px }
+  p { margin: 0; color: var(--mute); font-size: 0.95rem }
+  button { margin-top: 22px; font: inherit; font-size: 0.95rem; color: var(--accent); background: none;
+    border: 1px solid var(--line); border-radius: 999px; padding: 8px 18px }
+  #status { margin-top: 14px; font-size: 0.8rem }
+</style></head>
+<body><main>
+  <div class="ring" aria-hidden="true"></div>
+  <h1>${down ? 'Nocha is restarting' : 'Nocha can’t be reached'}</h1>
+  <p>${down ? 'Probably an update going in. This page opens by itself as soon as it’s back.' : 'Check the connection (and Tailscale). This page opens by itself as soon as Nocha answers.'}</p>
+  <button type="button" onclick="check(true)">Try now</button>
+  <p id="status" role="status"></p>
+</main>
+<script>
+  let tries = 0
+  async function check(now) {
+    tries++
+    try {
+      const r = await fetch('/offline-assets.json', { cache: 'no-store' })
+      if (r.ok) return location.reload()
+    } catch {}
+    document.getElementById('status').textContent = now ? 'Still not answering.' : tries > 15 ? 'Still waiting…' : ''
+  }
+  setInterval(() => document.visibilityState === 'visible' && check(false), 2000)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check(false))
+</script>
+</body></html>`
+}
+
+/** Keeps a copy (put last, so trimming drops the least recently fetched), trimming every TRIM_EVERY puts. */
+const TRIM_EVERY = 20
+const puts = new Map()
+async function keep(name, key, res, max) {
+  const cache = await caches.open(name)
+  await cache.delete(key)
+  await cache.put(key, res)
+  const n = (puts.get(name) ?? 0) + 1
+  puts.set(name, n % TRIM_EVERY)
+  if (n >= TRIM_EVERY) await trim(cache, max)
+}
+
+async function trim(cache, max) {
+  const keys = await cache.keys()
+  for (const k of keys.slice(0, Math.max(0, keys.length - max))) await cache.delete(k)
+}
+
+// Tells the pages whether what they show is live (false) or a kept copy (true), when that changes.
+let offline = null
+function tell(now) {
+  if (offline === now) return
+  offline = now
+  self.clients.matchAll({ type: 'window' }).then((all) => all.forEach((c) => c.postMessage({ type: 'net', offline: now })))
+}
+
+// Payload from server/push.server.ts: { title, body, tag, url, unread }.
+self.addEventListener('push', (event) => {
+  let data
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = { title: 'Nocha', body: event.data ? event.data.text() : '' }
+  }
+  const shown = self.registration.showNotification(data.title || 'Nocha', {
+    body: data.body || '',
+    tag: data.tag || undefined,
+    icon: data.icon || undefined,
+    data: { url: data.url || '/', nid: typeof data.nid === 'number' ? data.nid : null },
+  })
+  // The unread count on the app icon (iOS 16.4+, Chrome on desktop).
+  const badge =
+    typeof data.unread === 'number' && 'setAppBadge' in self.navigator
+      ? (data.unread > 0 ? self.navigator.setAppBadge(data.unread) : self.navigator.clearAppBadge()).catch(() => {})
+      : Promise.resolve()
+  event.waitUntil(Promise.all([shown, badge]))
+})
+
+// Tap: an open Nocha window goes to the message, else a new one opens there. On an iPhone neither is
+// reliable (a frozen page can miss the message; a new window can open at / instead), so the link is
+// first saved where the page looks for it whenever it starts or comes back into view
+// (takePendingOpen in src/lib/push.ts). Whichever gets there first uses it, once.
+const PENDING_CACHE = 'nocha-pending-open'
+const PENDING_KEY = '/__pending-open'
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  // Only Nocha's own pages: a payload naming another site opens Nocha's home instead.
+  const target = new URL(event.notification.data?.url || '/', self.location.origin)
+  const url = target.origin === self.location.origin ? target.href : new URL('/', self.location.origin).href
+  event.waitUntil(
+    (async () => {
+      try {
+        const cache = await caches.open(PENDING_CACHE)
+        await cache.put(PENDING_KEY, new Response(JSON.stringify({ url, at: Date.now() })))
+      } catch {}
+      // Tapped: read on the notifications page too (src/routes/api/notifications.ts).
+      const nid = event.notification.data?.nid
+      if (typeof nid === 'number')
+        fetch('/api/notifications', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ read: nid }),
+          keepalive: true,
+        }).catch(() => {})
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const win = windows.find((w) => new URL(w.url).origin === self.location.origin)
+      if (win) {
+        await win.focus()
+        // The page navigates itself (client-side, no reload): see src/routes/__root.tsx.
+        win.postMessage({ type: 'open', url })
+        return
+      }
+      await self.clients.openWindow(url)
+    })(),
+  )
+})

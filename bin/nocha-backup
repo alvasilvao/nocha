@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Nightly: a restorable history of what can't be rebuilt, kept on this machine only (bin/nocha-scheduler, 03:30;
+# docs/install.md, "Back up"). Nothing is pushed anywhere: the notes and Nocha's database are private.
+#
+# 1. Nocha's database as SQL text (sqlite3 .dump: a consistent snapshot while Nocha writes) in the data
+#    folder's backup/nocha.sql, committed in the data folder's git repo with any other change (jobs/,
+#    nocha.toml; .gitignore keeps state/, logs/ and .env out).
+# 2. The notes vault: committed in its own git repo (bin/notes-commit).
+# Restore the database with
+#   sqlite3 ~/nocha/state/nocha.db < ~/nocha/backup/nocha.sql     (into an empty file, with Nocha stopped)
+# For a copy off this machine (a disk failure), copy both folders to a disk you own: see docs/install.md.
+set -euo pipefail
+CODE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+HOME_DIR="$("$CODE/bin/nocha-config" home)"
+
+# 1. The data folder.
+DB="$HOME_DIR/state/nocha.db"
+if [[ -f "$DB" ]]; then
+  umask 077
+  mkdir -p "$HOME_DIR/backup"
+  # .dump leaves out user_version, the schema version Nocha's migrations go by (db.server.ts): without
+  # it a restored database would run every migration again.
+  { sqlite3 "$DB" .dump; echo "PRAGMA user_version=$(sqlite3 "$DB" 'PRAGMA user_version');"; } >"$HOME_DIR/backup/nocha.sql.tmp"
+  grep -q '^COMMIT;' "$HOME_DIR/backup/nocha.sql.tmp" || { echo "✗ the dump of $DB is incomplete" >&2; exit 1; }
+  mv "$HOME_DIR/backup/nocha.sql.tmp" "$HOME_DIR/backup/nocha.sql"
+fi
+. "$CODE/lib/git-unlock.sh"
+unlock_git "$HOME_DIR"
+git -C "$HOME_DIR" add -A
+if ! git -C "$HOME_DIR" diff --cached --quiet; then
+  git -C "$HOME_DIR" commit -q -m "Backup $(date +%F)"
+fi
+echo "$HOME_DIR: committed"
+
+# 2. The notes.
+"$CODE/bin/notes-commit"
+echo "notes: committed"
+
+# 3. The logs that only grow (every run's output, replies'): each over 5 MB keeps its last 1 MB,
+# in place (whoever has it open goes on appending); replies' logs and pid files of a month ago go
+# (not their .session files: a thread's conversation goes on from them).
+for f in "$HOME_DIR"/logs/*.log "$HOME_DIR"/state/replies/*.log; do
+  [[ -f "$f" ]] || continue
+  if (($(stat -c %s "$f") > 5 * 1024 * 1024)); then
+    tail -c $((1024 * 1024)) "$f" >"$f.tmp" && cat "$f.tmp" >"$f" && rm -f "$f.tmp"
+    echo "trimmed $f"
+  fi
+done
+find "$HOME_DIR/state/replies" -maxdepth 1 -type f \( -name '*.log' -o -name '*.pid' \) -mtime +30 -delete 2>/dev/null || true

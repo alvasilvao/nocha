@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""A job drafted from a sentence, for Nocha's New job screen: which template, its name, icon, when
+it runs and its standing instructions, as JSON. Nothing is made: the screen shows the draft, with the
+template's rules in plain words, and only Create makes the job (bin/job-new).
+    job-draft "every weekday at 7, a brief on Berlin's news and weather, in English"
+Claude drafts it with no tools at all (--tools ""): it can't read, write, run or fetch anything, and a
+draft can only pick one of the templates, so it can't give a job rules of its own
+(docs/what-a-job-can-do.md). It may only narrow them: `web` false when the job needs no web (made with
+bin/job-new --no-web); it can't give the web to a template without it."""
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "lib"))
+import claude_run  # noqa: E402
+import jobs  # noqa: E402
+import scheduler  # noqa: E402
+
+MAX_LEN = 2000
+
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "template": {"type": "string", "description": "one of the templates' names, or \"none\""},
+        "label": {"type": "string", "description": "the job's name, 1-4 words, in the request's language"},
+        "icon": {"type": "string", "description": "one emoji"},
+        "schedule": {"type": "array", "items": {"type": "string"},
+                     "description": "1-4 entries: \"07:00\", \"Mon..Fri 07:00\", \"Mon,Thu 18:30\", \"Sat,Sun 09:00\""},
+        "instructions": {"type": "string", "description": "standing instructions for the job, from the request"},
+        "web": {"type": "boolean", "description": "whether each run must look things up on the web"},
+        "why": {"type": "string", "description": "one short sentence: why this template, or what's missing"},
+    },
+    "required": ["template", "label", "icon", "schedule", "instructions", "web", "why"],
+}
+
+
+def templates():
+    out = []
+    for t in jobs.templates():
+        try:
+            j = jobs.load(jobs.TEMPLATES / t)
+        except jobs.JobError:
+            continue
+        readme = (jobs.TEMPLATES / t / "README.md")
+        text = readme.read_text() if readme.exists() else ""
+        out.append((t, j, text.strip()))
+    return out
+
+
+def prompt(request, ts):
+    lines = [f"## {t}\n{text}\nDefault time: {', '.join(j.schedule) or 'off'}. "
+             f"What it may do: {'; '.join(a['text'] for a in jobs.access(j))}." for t, j, text in ts]
+    return ("Someone wants a scheduled job in their Nocha (an inbox where scheduled Claude jobs post to "
+            "channels). Pick the template that fits their request and fill it in. Don't invent abilities a "
+            "template doesn't have; if none fits, template \"none\" and say in `why` what they could do "
+            "instead. The instructions are what they asked for, written as standing instructions to the "
+            "job (topic, place, language, length, what to stress), not a schedule. If they gave no time, "
+            "use the template's default.\n\nA job gets only the access it needs. `web`: true only if each "
+            "run has to look something up on the web (news, results, prices, articles, sources); false if it "
+            "can work from the person's notes, its own files and what it already knows (a review of their "
+            "day, a check-in, practice from their own notes). It can't add the web to a template that "
+            "doesn't have it.\n\n# Templates\n\n" + "\n\n".join(lines)
+            + f"\n\n# Their request\n\n{request}")
+
+
+def main(argv):
+    if len(argv) != 1 or not argv[0].strip():
+        print(__doc__, file=sys.stderr)
+        return 2
+    request = argv[0].strip()[:MAX_LEN]
+    ts = templates()
+    with tempfile.TemporaryDirectory(prefix="job-draft-") as cwd:
+        r = subprocess.run(
+            [claude_run.CLAUDE, "-p", prompt(request, ts), "--tools", "", "--strict-mcp-config",
+             "--permission-mode", "dontAsk", "--output-format", "json", "--json-schema", json.dumps(SCHEMA),
+             "--model", os.environ.get("JOB_DRAFT_MODEL", "sonnet")],
+            cwd=cwd, capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL)
+    try:
+        out = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        sys.exit(f"✗ Claude didn't answer: {(r.stderr or r.stdout).strip()[:300]}")
+    if out.get("is_error"):
+        sys.exit(f"✗ {str(out.get('result') or 'Claude failed')[:300]}")
+    d = out.get("structured_output")
+    if not isinstance(d, dict):
+        try:
+            d = json.loads(out.get("result") or "")
+        except json.JSONDecodeError:
+            sys.exit("✗ Claude's draft wasn't in the expected shape")
+    names = {t for t, _, _ in ts}
+    template = d.get("template") if d.get("template") in names else None
+    schedule = [" ".join(str(s).split()) for s in d.get("schedule") or []][:4]
+    try:
+        scheduler.check(schedule)
+    except scheduler.BadSchedule as e:
+        schedule, d["why"] = [], f"{d.get('why', '')} (Its time didn't work: {e}.)".strip()
+    if template and not schedule:
+        schedule = jobs.load(jobs.TEMPLATES / template).schedule
+    # The template's web, or none if the draft says it isn't needed: never more than the template.
+    web = bool(template) and jobs.load(jobs.TEMPLATES / template).rules.web and d.get("web") is not False
+    print(json.dumps({"template": template, "label": str(d.get("label", ""))[:60], "icon": str(d.get("icon", ""))[:8],
+                      "schedule": schedule, "instructions": str(d.get("instructions", ""))[:4000], "web": web,
+                      "why": str(d.get("why", ""))[:300]}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

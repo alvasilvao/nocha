@@ -1,0 +1,82 @@
+"""Shared by the tests of the job runner (bin/, lib/): a throwaway install, made before anything of
+ours is imported (lib/jobs.py reads where things are when it loads).
+
+    HOME        a fake home: ~/.claude (confined runs' env files) and nothing else of the real one
+    NOCHA_HOME    its data folder: jobs/, state/, logs/, nocha.toml (notes = the vault below), a git repo
+    the vault   its notes, with .claude/settings.json written by vault_rules()
+
+Run them all with `python3 -m unittest discover -s tests` from the code folder: no packages needed.
+"""
+import atexit
+import importlib.machinery
+import importlib.util
+import json
+import os
+import pathlib
+import shutil
+import site
+import subprocess
+import sys
+import tempfile
+
+TMP = pathlib.Path(tempfile.mkdtemp(prefix="nocha-tests-")).resolve()
+atexit.register(shutil.rmtree, TMP, True)
+HOME = TMP / "home"
+NOCHA = HOME / "nocha"
+NOTES = HOME / "vault"  # not ~/notes: the setting in nocha.toml must be what finds it
+for d in (HOME / ".claude", NOCHA / "jobs", NOCHA / "state", NOCHA / "logs", NOTES):
+    d.mkdir(parents=True)
+(NOCHA / "nocha.toml").write_text(f'notes = "{NOTES}"\n')
+
+# Scripts run as subprocesses still find packages installed for the user (tomli, on Python 3.10).
+os.environ.setdefault("PYTHONUSERBASE", site.getuserbase())
+os.environ.update(HOME=str(HOME), NOCHA_HOME=str(NOCHA), NOCHA_URL="http://127.0.0.1:9", RUN_ALERT="0")  # no Nocha, no alerts (test_builtin.py turns them on)
+os.environ.pop("NOTES_DIR", None)
+for k in ("GIT_DIR", "GIT_WORK_TREE"):
+    os.environ.pop(k, None)
+
+CODE = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(CODE / "lib"))
+import claude_run  # noqa: E402,F401
+import nocha_client  # noqa: E402,F401
+import jobs  # noqa: E402
+
+assert jobs.ROOT == NOCHA and jobs.NOTES == NOTES, "the tests must never see the real install"
+
+
+def git(*args, cwd=NOCHA):
+    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=True).stdout
+
+
+git("init", "-q")
+git("config", "user.name", "Tests")
+git("config", "user.email", "tests@localhost")
+
+
+def script(name):
+    """A script in bin/ (no .py) as a module, e.g. script("bot-reply")."""
+    path = CODE / "bin" / name
+    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), str(path))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+def make_job(name, toml, files=None, load=True):
+    """jobs/<name>/ with this job.toml and these files ({"prompt.md": "…"}); the job, read (load=False:
+    just the folder, for a job.toml that's meant to be refused)."""
+    d = NOCHA / "jobs" / name
+    if d.exists():
+        shutil.rmtree(d)
+    d.mkdir(parents=True)
+    (d / "job.toml").write_text(toml)
+    for rel, text in (files or {}).items():
+        (d / rel).parent.mkdir(parents=True, exist_ok=True)
+        (d / rel).write_text(text)
+    return jobs.load(name) if load else d
+
+
+def vault_rules(allow=(), deny=()):
+    """The vault's .claude/settings.json: what a conversation may do in the notes."""
+    (NOTES / ".claude").mkdir(exist_ok=True)
+    (NOTES / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"allow": list(allow), "deny": list(deny)}}))

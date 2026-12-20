@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Confine a run with Landlock: it, and everything it starts, writes only inside its places.
+
+How every run is confined (lib/claude_run.py): bubblewrap or unshare
+need namespaces that Docker's default settings refuse (tried 2026-12-19). Landlock needs neither root
+nor namespaces; Linux 5.13 or later. A refused write fails with "Permission denied".
+
+Reads: with --read, a run may read (and run programs from) only those places and its write places;
+without it, reads stay open. claude_run gives it the system's folders and the job's own places, so
+not the data folder's secrets (.env), Nocha's database or other jobs.
+
+Landlock only grants: it can't make a folder read-only inside a writable one. A `keep` folder
+inside a write place (the vault's Jobs/) is handled by granting that place's other entries one by
+one, so new files and folders directly in it are refused; the files already there stay writable.
+
+The network (Linux 6.7 or later, ABI 4): with --connect, a run may open TCP connections only to those
+ports (Nocha's runs: their own proxy's, lib/netproxy.py, which decides where they may go). That
+keeps it off Nocha's own port, which has no login: from there a run could make or start a job with
+more `write` than its own, or change settings.
+On an older kernel the writes are still confined and a line on stderr says the network isn't.
+Signals (Linux 6.12 or later, ABI 6): a run can't signal processes outside its confinement (Nocha,
+the scheduler, other runs).
+
+    lib/landlock.py --write PLACE... [--keep FOLDER...] [--read PLACE...] [--connect PORT...] -- command args...
+"""
+import ctypes
+import os
+import sys
+
+_CREATE, _ADD, _RESTRICT = 444, 445, 446  # the same on x86_64 and aarch64
+_PATH_BENEATH, _VERSION, _NO_NEW_PRIVS = 1, 1, 38
+
+EXECUTE, WRITE_FILE, READ_FILE, READ_DIR = 1 << 0, 1 << 1, 1 << 2, 1 << 3
+READ = EXECUTE | READ_FILE | READ_DIR
+_DIR = (WRITE_FILE | 1 << 4 | 1 << 5 | 1 << 6 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11
+        | 1 << 12)  # remove dir/file, make char/dir/reg/sock/fifo/block/sym
+REFER, TRUNCATE = 1 << 13, 1 << 14  # ABI 2, ABI 3
+CONNECT_TCP = 1 << 1  # ABI 4 (BIND_TCP, 1 << 0, isn't handled: binding a port stays allowed)
+_NET_PORT = 2
+SCOPE_SIGNAL = 1 << 1  # ABI 6
+
+_libc = ctypes.CDLL(None, use_errno=True)
+_libc.syscall.restype = ctypes.c_long
+
+
+class Unavailable(Exception):
+    """Landlock can't confine here (old kernel, turned off, or refused)."""
+
+
+class _Ruleset(ctypes.Structure):
+    # Passed with the size this kernel's ABI knows: 8 bytes (fs), 16 (net, ABI 4), 24 (scoped, ABI 6).
+    _fields_ = [("handled_access_fs", ctypes.c_uint64), ("handled_access_net", ctypes.c_uint64),
+                ("scoped", ctypes.c_uint64)]
+
+
+class _Beneath(ctypes.Structure):
+    _pack_ = 1
+    _fields_ = [("allowed_access", ctypes.c_uint64), ("parent_fd", ctypes.c_int32)]
+
+
+class _NetPort(ctypes.Structure):
+    _fields_ = [("allowed_access", ctypes.c_uint64), ("port", ctypes.c_uint64)]
+
+
+def _err(what):
+    return Unavailable(f"landlock: {what}: {os.strerror(ctypes.get_errno())}")
+
+
+def abi():
+    """Landlock's ABI version here, 0 when there's none."""
+    v = _libc.syscall(_CREATE, None, ctypes.c_size_t(0), ctypes.c_uint32(_VERSION))
+    return max(int(v), 0)
+
+
+def grants(write, keep=()):
+    """[(path, is a folder)] the rules grant: each write place, or around a kept folder inside
+    one, that place's other entries. Only kept folders directly in a place are handled (the vault's
+    are); deeper ones refuse the whole first-level folder that holds them."""
+    keep = {os.path.realpath(k) for k in keep} | {os.path.abspath(k) for k in keep}  # a kept link too
+    out = []
+    for place in write:
+        place = os.path.realpath(place)
+        if not os.path.exists(place):
+            continue
+        inside = [k for k in keep if k.startswith(place + "/")]
+        if not inside or not os.path.isdir(place):
+            out.append((place, os.path.isdir(place)))
+            continue
+        for name in sorted(os.listdir(place)):
+            p = os.path.join(place, name)
+            # A link isn't granted: its rule would hold where it points, maybe outside the place
+            # (a folder of yours, the data folder). Where it points is writable if that is.
+            if os.path.islink(p) or p in keep or any(k.startswith(p + "/") for k in keep):
+                continue
+            out.append((p, os.path.isdir(p)))
+    return out
+
+
+def _add(rs, fd, access, path):
+    rule = _Beneath(access, fd)
+    if _libc.syscall(_ADD, ctypes.c_int(rs), ctypes.c_int(_PATH_BENEATH), ctypes.byref(rule), ctypes.c_uint32(0)) < 0:
+        raise _err(f"rule for {path}")
+
+
+def restrict(write, keep=(), connect=None, read=None):
+    """Confine this process and what it starts from now on. connect: the TCP ports it may connect
+    to (None: any), honoured from ABI 4. read: the places it may read and run programs from, besides
+    its write places (None: anywhere). Returns the ABI used."""
+    v = abi()
+    if v < 1:
+        raise Unavailable("landlock: not available (Linux 5.13 or later, with landlock in lsm=)")
+    handled = _DIR | (REFER if v >= 2 else 0) | (TRUNCATE if v >= 3 else 0) | (READ if read is not None else 0)
+    file_access = handled & (WRITE_FILE | TRUNCATE | READ_FILE | EXECUTE)
+    net = connect is not None and v >= 4
+    attr = _Ruleset(handled, CONNECT_TCP if net else 0, SCOPE_SIGNAL if v >= 6 else 0)
+    size = 24 if v >= 6 else 16 if v >= 4 else 8
+    rs = _libc.syscall(_CREATE, ctypes.byref(attr), ctypes.c_size_t(size), ctypes.c_uint32(0))
+    if rs < 0:
+        raise _err("create ruleset")
+    try:
+        for path, is_dir in grants(write, keep):
+            fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
+            try:
+                _add(rs, fd, handled if is_dir else file_access, path)
+            finally:
+                os.close(fd)
+        for path in read or ():
+            path = os.path.realpath(path)
+            if not os.path.exists(path):
+                continue
+            fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
+            try:
+                _add(rs, fd, READ if os.path.isdir(path) else READ_FILE | EXECUTE, path)
+            finally:
+                os.close(fd)
+        for port in connect if net else ():
+            rule = _NetPort(CONNECT_TCP, int(port))
+            if _libc.syscall(_ADD, ctypes.c_int(rs), ctypes.c_int(_NET_PORT), ctypes.byref(rule), ctypes.c_uint32(0)) < 0:
+                raise _err(f"rule for port {port}")
+        if _libc.prctl(_NO_NEW_PRIVS, 1, 0, 0, 0) < 0:
+            raise _err("no_new_privs")
+        if _libc.syscall(_RESTRICT, ctypes.c_int(rs), ctypes.c_uint32(0)) < 0:
+            raise _err("restrict")
+    finally:
+        os.close(rs)
+    return v
+
+
+def main(argv):
+    write, keep, connect, read, cur = [], [], None, None, None
+    while argv and argv[0] != "--":
+        a = argv.pop(0)
+        if a in ("--write", "--keep"):
+            cur = write if a == "--write" else keep
+        elif a == "--connect":
+            cur = connect = []
+        elif a == "--read":
+            cur = read = []
+        elif cur is None:
+            sys.exit(__doc__.strip().splitlines()[-1].strip())
+        else:
+            cur.append(a)
+    if len(argv) < 2:
+        sys.exit(__doc__.strip().splitlines()[-1].strip())
+    try:
+        v = restrict(write, keep, connect, read)
+    except Unavailable as e:
+        sys.exit(str(e))
+    if connect is not None and v < 4:
+        print("landlock: the network isn't limited here (Linux 6.7 or later): this run could reach Nocha",
+              file=sys.stderr)
+    os.execvp(argv[1], argv[1:])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
