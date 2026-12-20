@@ -119,6 +119,7 @@ which costs money (`/api/voice/*`).
   packages needed): reading `job.toml`, rules into permissions, the OS confinement (a real confined
   run, with Landlock), what a thread reply may change, `bin/note`, writer sessions. A throwaway home,
   data folder and vault, never yours.
+- All of the above, as before a version goes live: `bin/nocha check`.
 
 ### Push notifications
 New posts and #alerts come to the phone (and any browser that turned them on) with Nocha closed, also

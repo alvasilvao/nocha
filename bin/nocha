@@ -7,6 +7,8 @@
 #   bin/nocha update [IMAGE]                      put a new version live: build one from this checkout (or
 #                                               use IMAGE), back up, try it on a copy of the data, wait for
 #                                               a run that's going, switch; if it doesn't come up, back
+#   bin/nocha check                               the checks a version passes before it goes live: types,
+#                                               tests and lint of web/ (Node 22 or later), the runner's tests
 #   bin/nocha rollback                            back to the version before the last update
 #   bin/nocha restore [DUMP]                      the database from the nightly dump (backup/nocha.sql), with
 #                                               Nocha stopped; the one it replaces is kept
@@ -635,10 +637,27 @@ rollback() {
   say "Live: $prev"
 }
 
+# Types, tests and lint of web/, then the runner's tests (bin/, lib/, templates/). Needs no settings and
+# no Docker: what a version passes before it goes live (`bin/nocha check && bin/nocha update`), and CI's.
+check() {
+  local node
+  node="$(ls -d "$HOME"/.nvm/versions/node/v2[2-9]*/bin/node 2>/dev/null | sort -V | tail -1 || true)"
+  [[ -x "$node" ]] || node="$(command -v node || true)"
+  [[ -n "$node" ]] && (("$("$node" -p 'process.versions.node.split(".")[0]')" >= 22)) ||
+    fail "check needs Node 22 or later (nvm install 22)"
+  export PATH="$(dirname "$node"):$PATH"
+  say "Checking with Node $(node --version)"
+  (cd "$SRC/web" && npm ci --no-audit --no-fund --loglevel=error && npx tsc --noEmit -p . &&
+    npx vitest run --reporter=dot && npx eslint .) || fail "web/ didn't pass"
+  (cd "$SRC" && python3 -m unittest discover -s tests 2>&1 | tail -3; exit "${PIPESTATUS[0]}") || fail "the runner's tests didn't pass"
+  say "All checks passed"
+}
+
 cmd="${1:-}"
 (($#)) && shift
 case "$cmd" in
 setup) setup "$@"; exit 0 ;;
+check) check; exit 0 ;;
 update | rollback | restore | phone | start | stop | restart | status | logs | exec) load ;;
 *) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

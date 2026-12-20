@@ -1,0 +1,45 @@
+# My own deploy (not for others: drop it before the repo goes public). Puts Nocha live on every push to
+# main that touches it, on this machine's own runner (label nocha), never GitHub's: it checks a clean
+# checkout of the pushed commit (bin/nocha check), then runs bin/nocha update from it, the update everyone
+# runs: build an image, try it on a copy of the data on a spare port, start Nocha from it (waiting for a
+# run that's going), with this machine's settings (~/Documents/nocha/.env). A failed run leaves the
+# live Nocha as it was.
+#
+# Pushes only, never pull requests: the runner runs as this user, so only code on main may reach it.
+name: Deploy Nocha
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - web/**
+      - bin/**
+      - lib/**
+      - templates/**
+      - tests/**
+      - docker/**
+      - .dockerignore
+      - compose.yml
+      - .github/workflows/deploy.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, in push order; a deploy already running is never cut off.
+concurrency:
+  group: nocha-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, nocha]
+    timeout-minutes: 45 # up to 25 waiting for a run to end
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check
+        run: bin/nocha check
+
+      - name: Update
+        run: NOCHA_ENV_FILE="$HOME/Documents/nocha/.env" bin/nocha update
