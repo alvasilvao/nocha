@@ -30,7 +30,8 @@ export type Op = { id?: number; at: number; failed?: string } & (
   // A channel's posts all read (read: true) or its latest unread again; or read up to a post.
   | { kind: 'channel-read'; channelId: string; read: boolean }
   // back: Mark unread from here (otherwise the cursor only moves forward).
-  | { kind: 'read-cursor'; channelId: string; lastReadId: number; reminders?: boolean; back?: boolean }
+  // reminders: the due reminders shown, by post id, are done (true: all the channel's, an older page's).
+  | { kind: 'read-cursor'; channelId: string; lastReadId: number; reminders?: number[] | boolean; back?: boolean }
   // notes: each with the version shown (its hash). ids: an older page's, queued before that.
   | { kind: 'notes-seen'; notes?: { id: string; hash: string }[]; ids?: string[] }
   // notes: false: not New in notes (Catch up's Mark all read: posts only).
@@ -157,7 +158,8 @@ async function send(op: Op): Promise<Result> {
       return done
     case 'read-cursor':
       await setReadCursor({ data: { channelId: op.channelId, lastReadId: op.lastReadId, back: op.back } })
-      if (op.reminders) await clearReminders({ data: { channelId: op.channelId, at: op.at } })
+      if (op.reminders)
+        await clearReminders({ data: { channelId: op.channelId, at: op.at, ids: Array.isArray(op.reminders) ? op.reminders : undefined } })
       return done
     case 'notes-seen':
       await markNotesSeen({ data: { notes: op.notes ?? op.ids ?? [] } })

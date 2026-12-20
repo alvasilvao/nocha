@@ -400,9 +400,9 @@ export function syncFeeds({ force = false } = {}) {
       const maxId = stmt('SELECT MAX(id) FROM messages WHERE channel_id = ?', true).get(channel) as number | null
       const cursor = stmt('SELECT last_read_id FROM reads WHERE channel_id = ?', true).get(channel) as number | undefined
       const { lastInsertRowid } = stmt(
-        `INSERT INTO messages (channel_id, author, author_name, author_icon, body, created_at, note_id)
-         VALUES (?, 'me', ?, ?, ?, ?, ?)`,
-      ).run(channel, me.name, me.emoji, text(e), postTime(e), e.id)
+        `INSERT INTO messages (channel_id, author, author_name, author_icon, body, created_at, note_id, stored_at)
+         VALUES (?, 'me', ?, ?, ?, ?, ?, ?)`,
+      ).run(channel, me.name, me.emoji, text(e), postTime(e), e.id, Date.now())
       if (maxId === null || (cursor ?? 0) >= maxId)
         stmt(
           `INSERT INTO reads (channel_id, last_read_id) VALUES (?, ?)

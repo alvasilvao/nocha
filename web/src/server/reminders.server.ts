@@ -59,18 +59,22 @@ export const dueReminders = (channelId: string) =>
     true,
   ).all(channelId) as number[]
 
+/** A post's id now (a new version replaced the one a page showed: message_moves). */
+const currentId = (id: number) => (stmt('SELECT new_id FROM message_moves WHERE old_id = ?', true).get(id) as number | undefined) ?? id
 const dueAt = (id: number) => (stmt('SELECT due_at FROM reminders WHERE message_id = ?', true).get(id) as number | undefined) ?? 0
 
 /**
  * Seen: a channel's due reminders (or all channels') are done, and so their notifications read.
- * Pending ones stay; so do those due after `before` (a Mark read sent late: they came since).
+ * Pending ones stay; so do those due after `before` (a Mark read sent late: they came since), and,
+ * given `only` (the posts a page showed), those it didn't show.
  */
-export function clearDueReminders(channelId?: string, before?: number) {
+export function clearDueReminders(channelId?: string, before?: number, only?: number[]) {
+  const shown = only && new Set(only.map(currentId))
   const ids = (
     channelId
       ? dueReminders(channelId)
       : (stmt(`SELECT rm.message_id FROM reminders rm WHERE ${DUE_REMINDER}`, true).all() as number[])
-  ).filter((id) => before === undefined || dueAt(id) <= before)
+  ).filter((id) => (before === undefined || dueAt(id) <= before) && (!shown || shown.has(id)))
   const del = stmt('DELETE FROM reminders WHERE message_id = ?')
   for (const id of ids) del.run(id)
   readNotificationsAbout(ids.map(postTarget))

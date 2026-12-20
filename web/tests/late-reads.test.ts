@@ -29,8 +29,9 @@ describe('late reads', () => {
 
   it('threads: answers after the cutoff stay unread', () => {
     const top = postMessage({ channel: 'l-threads', body: '# Post' })
-    postMessage({ channel: 'l-threads', body: 'old', threadId: top, createdAt: 1_000 })
-    postMessage({ channel: 'l-threads', body: 'new', threadId: top, createdAt: 3_000 })
+    const old = postMessage({ channel: 'l-threads', body: 'old', threadId: top })
+    postMessage({ channel: 'l-threads', body: 'new', threadId: top })
+    db.prepare('UPDATE messages SET stored_at = 1000 WHERE id = ?').run(old)
     markThreadsRead(undefined, 2_000)
     expect(unreadReplies(top)).toBe(1)
     markThreadsRead()
@@ -46,6 +47,23 @@ describe('late reads', () => {
     expect(read.get(b)).toBe(false)
     setNotificationsRead('all')
     expect(listNotifications().find((n) => n.id === b)?.read).toBe(true)
+  })
+
+  it('a post stored after the cutoff stays unread, even dated before it (a job may date its post)', () => {
+    const top = postMessage({ channel: 'l-stored', body: '# Post' })
+    const asked = Date.now() - 2 * LATE_MS
+    postMessage({ channel: 'l-stored', body: 'dated earlier', threadId: top, createdAt: asked - 60_000 })
+    markThreadsRead(undefined, asked)
+    expect(unreadReplies(top)).toBe(1)
+  })
+
+  it('reminders: only those a page showed are done', () => {
+    const shown = postMessage({ channel: 'l-shown', body: '# Shown' })
+    const not = postMessage({ channel: 'l-shown', body: '# Not shown' })
+    setReminder(shown, Date.now() - 1_000)
+    setReminder(not, Date.now() - 1_000)
+    clearDueReminders('l-shown', undefined, [shown])
+    expect(db.prepare('SELECT message_id FROM reminders WHERE message_id IN (?, ?)').pluck().all(shown, not)).toEqual([not])
   })
 
   it('reminders: one due after the cutoff stays', () => {

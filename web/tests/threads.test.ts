@@ -288,6 +288,15 @@ describe('a new version of the post', () => {
     mine('t-ver', v2, 'After the update')
     expect(read(threadNoteOf(t.post.note_id!))).toContain('After the update')
   })
+
+  it('an answer in progress goes with it', async () => {
+    vault({})
+    const v1 = postMessage({ channel: 't-ver-run', body: '# v1', note: 'day', source: 's2', version: '1', meta: { claudeSession: S1 } })
+    const reply = mine('t-ver-run', v1)
+    await startReply(reply)
+    const v2 = postMessage({ channel: 't-ver-run', body: '# v2', note: 'day', source: 's2', version: '2', meta: { claudeSession: S1 } })
+    expect(threadInfo([v2]).get(v2)!.answering).toMatchObject({ replyId: reply })
+  })
 })
 
 describe('status from bin/bot-reply', () => {

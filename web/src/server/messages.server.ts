@@ -312,8 +312,8 @@ export function postMessage(raw: PostInput | unknown, opts: { quiet?: boolean } 
     const me = author === 'me' ? myIdentity() : null
     const { lastInsertRowid } = stmt(
         `INSERT INTO messages (channel_id, thread_id, author, author_name, author_icon, body, created_at, source, source_version, meta,
-           note_id, job_hash)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           note_id, job_hash, stored_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         channelId,
@@ -328,6 +328,7 @@ export function postMessage(raw: PostInput | unknown, opts: { quiet?: boolean } 
         input.meta ? JSON.stringify(input.meta) : null,
         noteId,
         jobHash,
+        Date.now(),
       )
     inserted = changed = true
     return Number(lastInsertRowid)

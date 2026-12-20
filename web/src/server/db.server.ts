@@ -310,6 +310,10 @@ const MIGRATIONS: string[] = [
    ALTER TABLE notifications_new RENAME TO notifications;
    CREATE INDEX notifications_sent ON notifications (sent_at);
    CREATE INDEX notifications_target ON notifications (target);`,
+  // 31: when Nocha stored each message, which created_at isn't (a job may date its post earlier): a
+  // Mark all read sent late (server/late.server.ts) leaves what was stored after it was asked for.
+  // Older messages have none: their created_at stands in.
+  `ALTER TABLE messages ADD COLUMN stored_at INTEGER;`,
 ]
 
 function open() {

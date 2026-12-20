@@ -25,6 +25,7 @@ import { notify } from './bus.server'
 import { ROOT, db, stmt } from './db.server'
 import { readNotificationsAbout, readReplyNotifications, threadTarget } from './notifications.server'
 import { replyCommand } from './paths.server'
+import { storedAt } from './late.server'
 import { asAuthor } from './note-changes.server'
 import { NOTES_DIR, appendNote, isChannelFolder } from './notes.server'
 import { hm, ymd } from '#/lib/dates'
@@ -122,8 +123,8 @@ export function markThreadRead(threadId: number, upTo?: number) {
 export function markThreadsRead(channelId?: string, before?: number) {
   db.prepare(
     `INSERT INTO thread_reads (thread_id, last_read_id)
-       SELECT thread_id, MAX(id) FROM messages WHERE thread_id IS NOT NULL ${channelId ? 'AND channel_id = ?' : ''}
-         ${before !== undefined ? 'AND created_at <= ?' : ''}
+       SELECT thread_id, MAX(id) FROM messages m WHERE thread_id IS NOT NULL ${channelId ? 'AND channel_id = ?' : ''}
+         ${before !== undefined ? `AND ${storedAt()} <= ?` : ''}
        GROUP BY thread_id
      ON CONFLICT(thread_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)`,
   ).run(...(channelId ? [channelId] : []), ...(before !== undefined ? [before] : []))

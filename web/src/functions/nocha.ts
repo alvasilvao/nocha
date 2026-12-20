@@ -10,7 +10,7 @@ import { syncFeeds } from '#/server/feeds.server'
 import { fillHues } from '#/server/hues.server'
 import { savedState, shortWhen, toMessage } from '#/server/message-view.server'
 import { draftCount } from '#/server/drafts.server'
-import { lateCutoff } from '#/server/late.server'
+import { lateCutoff, storedAt } from '#/server/late.server'
 import { readLaterNotifications, readReplyNotifications, setNotificationsRead, unreadNotifications } from '#/server/notifications.server'
 import { UNREAD_REPLY, markThreadsRead, threadInfo, unreadThreadCount } from '#/server/threads.server'
 import { setReaction as setReactionRow } from '#/server/reactions.server'
@@ -233,7 +233,7 @@ export const setReadCursor = createServerFn({ method: 'POST' })
 const latestId = (channelId: string, before?: number) =>
   ((before === undefined
     ? stmt('SELECT MAX(id) FROM messages WHERE channel_id = ?', true).get(channelId)
-    : stmt('SELECT MAX(id) FROM messages WHERE channel_id = ? AND created_at <= ?', true).get(channelId, before)) as number | null) ?? 0
+    : stmt(`SELECT MAX(id) FROM messages m WHERE channel_id = ? AND ${storedAt()} <= ?`, true).get(channelId, before)) as number | null) ?? 0
 
 /**
  * Everything read: channels, threads, reminders, notifications, and (unless notes: false, Catch
@@ -461,12 +461,19 @@ export const setReminder = createServerFn({ method: 'POST' })
   })
 
 /** A channel's due reminders seen (Catch up's Mark read). */
+/** A channel's due reminders seen: those `ids` (the posts the page showed), or all (an older page's). */
 export const clearReminders = createServerFn({ method: 'POST' })
-  .validator((d: string | { channelId: string; at?: number }) =>
-    typeof d === 'string' ? { channelId: d, before: undefined } : { channelId: String(d.channelId), before: lateCutoff(d.at) },
+  .validator((d: string | { channelId: string; at?: number; ids?: number[] }) =>
+    typeof d === 'string'
+      ? { channelId: d, before: undefined, ids: undefined }
+      : {
+          channelId: String(d.channelId),
+          before: lateCutoff(d.at),
+          ids: Array.isArray(d.ids) ? d.ids.map(Number).filter(Number.isSafeInteger).slice(0, 500) : undefined,
+        },
   )
   .handler(async ({ data }) => {
-    if (clearDueReminders(data.channelId, data.before)) notify(data.channelId)
+    if (clearDueReminders(data.channelId, data.before, data.ids)) notify(data.channelId)
     return { ok: true }
   })
 

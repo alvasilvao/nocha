@@ -252,15 +252,17 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
   // Due reminders shown here are done too (shown as reminders on this visit, not the next): here, not
   // in the loader, which also runs for a preload of an unread channel in the sidebar.
   const marked = useRef({ channel: '', upTo: 0 })
-  const dueShown = [...pinned, ...messages].some((m) => m.reminder?.due)
+  const dueShown = [...pinned, ...messages].filter((m) => m.reminder?.due).map((m) => m.id)
+  const dueKey = dueShown.join(',')
   useEffect(() => {
     const upTo = marked.current.channel === channel.id ? marked.current.upTo : 0
-    if ((lastId > lastReadId && lastId > upTo) || dueShown) {
+    if ((lastId > lastReadId && lastId > upTo) || dueShown.length) {
       marked.current = { channel: channel.id, upTo: Math.max(lastId, upTo) }
       // Through the outbox (lib/outbox.ts): read here offline, it's read on Nocha once it's back.
-      void enqueue({ kind: 'read-cursor', channelId: channel.id, lastReadId: lastId, reminders: dueShown || undefined }).catch(() => {})
+      void enqueue({ kind: 'read-cursor', channelId: channel.id, lastReadId: lastId, reminders: dueShown.length ? dueShown : undefined }).catch(() => {})
     }
-  }, [channel.id, lastId, lastReadId, dueShown, router])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dueKey stands for dueShown
+  }, [channel.id, lastId, lastReadId, dueKey, router])
 
   const markUnreadFrom = async (m: Message) => {
     // What's here now counts as seen by this view, so staying on it doesn't mark it read again.

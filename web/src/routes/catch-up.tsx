@@ -74,7 +74,7 @@ function CatchUp() {
             kind: 'read-cursor',
             channelId: card.channel.id,
             lastReadId: card.upToId,
-            reminders: card.reminders.length > 0,
+            reminders: card.reminders.length ? card.reminders.map((m) => m.id) : undefined,
           })
         else r = null
       } catch (e) {
