@@ -4,6 +4,7 @@ import { ensureDaily, fillTemplate, formatDate, isoWeek, parseDaily } from '#/se
 import { addTodo, allTodos, removeLines, setTodoDone, todoHtml } from '#/server/todos.server'
 import { read, vault } from './helpers'
 import { ymd } from '#/lib/dates'
+import formats from '../../tests/date-formats.json'
 
 const day = (y: number, m: number, d: number, h = 9, min = 5) => new Date(y, m - 1, d, h, min, 7)
 
@@ -14,6 +15,9 @@ describe('dates', () => {
     expect(formatDate(d, 'dddd, MMMM Do YYYY')).toBe('Thursday, December 3rd 2026')
     expect(formatDate(d, 'ddd D MMM YY HH:mm:ss')).toBe('Thu 3 Dec 26 09:05:07')
     expect(formatDate(d, '[Week] W, gggg')).toBe('Week 49, 2026')
+    // bin/note writes the same (tests/test_note.py reads this list too).
+    for (const [fmt, expected] of Object.entries(formats.formats))
+      expect(formats.dates.map((s) => formatDate(new Date(s), fmt)), fmt).toEqual(expected)
     expect(formatDate(day(2026, 12, 11), 'Do')).toBe('11th')
     expect(formatDate(day(2026, 12, 22), 'Do')).toBe('22nd')
   })

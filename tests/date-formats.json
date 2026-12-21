@@ -1,0 +1,44 @@
+{
+  "dates": [
+    "2026-12-03T09:05:07",
+    "2027-01-01T14:30:00"
+  ],
+  "formats": {
+    "YYYY-MM-DD": [
+      "2026-12-03",
+      "2027-01-01"
+    ],
+    "dddd D MMMM": [
+      "Thursday 3 December",
+      "Friday 1 January"
+    ],
+    "ddd, MMM Do YY": [
+      "Thu, Dec 3rd 26",
+      "Fri, Jan 1st 27"
+    ],
+    "dd M/DD": [
+      "Th 12/03",
+      "Fr 1/01"
+    ],
+    "[Week] W, gggg": [
+      "Week 49, 2026",
+      "Week 53, 2026"
+    ],
+    "GGGG-[W]WW": [
+      "2026-W49",
+      "2026-W53"
+    ],
+    "HH:mm:ss": [
+      "09:05:07",
+      "14:30:00"
+    ],
+    "H": [
+      "9",
+      "14"
+    ],
+    "[on] dddd [the] Do": [
+      "on Thursday the 3rd",
+      "on Friday the 1st"
+    ]
+  }
+}

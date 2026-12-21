@@ -62,22 +62,37 @@ def denied():
     return globs
 
 
-def fill_template(text, title, day):
-    """Obsidian's core placeholders: {{title}}, {{date}}, {{time}} (default formats only, plus
-    {{date:FORMAT}} with YYYY MM DD dddd)."""
-    now = dt.datetime.now()
+DATE_TOKEN = re.compile(r"\[([^\]]*)\]|YYYY|GGGG|gggg|YY|MMMM|MMM|MM|M|DD|Do|D|dddd|ddd|dd|WW|ww|W|w|HH|H|mm|ss")
 
-    def fmt(d, f):
-        return (f.replace("YYYY", f"{d:%Y}").replace("dddd", f"{d:%A}").replace("MM", f"{d:%m}")
-                 .replace("DD", f"{d:%d}").replace("HH", f"{now:%H}").replace("mm", f"{now:%M}"))
+
+def format_date(d, fmt):
+    """A date in moment.js's formats, the ones Nocha knows (formatDate in web/src/server/periodic.server.ts;
+    tests/date-formats.json checks both). Names in English: no locale is set here."""
+    year, week, _ = d.isocalendar()
+    nth = {1: "st", 2: "nd", 3: "rd"}.get(d.day % 10, "th") if d.day not in (11, 12, 13) else "th"
+    known = {
+        "YYYY": str(d.year), "GGGG": str(year), "gggg": str(year), "YY": f"{d.year % 100:02}",
+        "MMMM": f"{d:%B}", "MMM": f"{d:%b}", "MM": f"{d.month:02}", "M": str(d.month),
+        "DD": f"{d.day:02}", "Do": f"{d.day}{nth}", "D": str(d.day),
+        "dddd": f"{d:%A}", "ddd": f"{d:%a}", "dd": f"{d:%A}"[:2],
+        "WW": f"{week:02}", "ww": f"{week:02}", "W": str(week), "w": str(week),
+        "HH": f"{d.hour:02}", "H": str(d.hour), "mm": f"{d.minute:02}", "ss": f"{d.second:02}",
+    }
+    return DATE_TOKEN.sub(lambda m: m.group(1) if m.group(1) is not None else known[m.group()], fmt)
+
+
+def fill_template(text, title, day):
+    """Obsidian's core placeholders: {{title}}, {{date}}, {{time}}, {{date:FORMAT}} and
+    {{time:FORMAT}}. Same as Nocha's fillTemplate."""
+    now = dt.datetime.now()
 
     def sub(m):
         key, f = m.group(1).lower(), (m.group(2) or "").strip()
         if key == "title":
             return title
         if key == "date":
-            return fmt(day, f or "YYYY-MM-DD")
-        return fmt(now, f or "HH:mm")
+            return format_date(dt.datetime.combine(day, now.time()), f or "YYYY-MM-DD")
+        return format_date(now, f or "HH:mm")
 
     return re.sub(r"\{\{\s*(title|date|time)\s*(?::([^}]*))?\}\}", sub, text, flags=re.I)
 
