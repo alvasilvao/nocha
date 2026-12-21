@@ -2,7 +2,7 @@
 // this device (server/setup.server.ts), then what this device needs (hooks/use-device-steps.ts). Each row opens the place that
 // does it, or does it.
 import { Link } from '@tanstack/react-router'
-import { Bell, BriefcaseBusiness, MessageCircle, Mic, NotebookText, Smartphone, Sparkles, SquarePlus, X } from 'lucide-react'
+import { Bell, BriefcaseBusiness, MessageCircle, Mic, NotebookText, Smartphone, Sparkles, SquarePlus, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Badge } from '#/components/ui/badge'
@@ -33,6 +33,12 @@ export function SetupList({ left }: { left: SetupStep[] }) {
       <Link key="notes" to="/settings" search={{ section: 'notes' }} className={row}>
         <NotebookText className={sidebarIcon} />
         <span className="flex-1 truncate">Set up your notes</span>
+      </Link>
+    ),
+    profile: (
+      <Link key="profile" to="/settings" search={{ section: 'profile' }} className={row}>
+        <UserRound className={sidebarIcon} />
+        <span className="flex-1 truncate">Choose your name and emoji</span>
       </Link>
     ),
     claude: (

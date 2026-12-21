@@ -40,7 +40,7 @@ with access to it.) `setup` checks this computer, builds Nocha (a few minutes) a
 folder for your notes, `~/nocha-notes`. Have notes already, an Obsidian vault say? `bin/nocha notes` lets
 you choose their folder.
 
-Then open http://127.0.0.1:8787. **Finish setting up**, on the left, has the rest, a click each: your notes, Claude,
+Then open http://127.0.0.1:8787. **Finish setting up**, on the left, has the rest, a click each: your notes, your name, Claude,
 a DM to an agent, a first job, your phone, dictation.
 
 ## More

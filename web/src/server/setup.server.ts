@@ -1,4 +1,4 @@
-// What's left to set up, for the home list (components/SetupList.tsx): the notes, Claude, a first
+// What's left to set up, for the home list (components/SetupList.tsx): the notes, your name, Claude, a first
 // message to an agent, a first job, the phone, voice. Asked for with every page, so it's cheap: files and settings, and Claude's sign-in
 // (a command) checked aside. Server only.
 import fs from 'node:fs'
@@ -10,7 +10,7 @@ import { claudeStatus } from './claude-login.server'
 import { stmt } from './db.server'
 import { ROOT, replyCommand } from './paths.server'
 
-export type SetupStep = 'notes' | 'claude' | 'dm' | 'job' | 'phone' | 'voice'
+export type SetupStep = 'notes' | 'profile' | 'claude' | 'dm' | 'job' | 'phone' | 'voice'
 
 const has = (key: string) => !!stmt('SELECT 1 FROM settings WHERE key = ?').get(key)
 /** Remembered; open pages are told, so the list there follows. */
@@ -78,6 +78,7 @@ export function setupLeft(request: Request): SetupStep[] {
   seeDevice(request)
   const left: SetupStep[] = []
   if (!fs.existsSync(path.join(ROOT, 'state', 'notes-history'))) left.push('notes')
+  if (!has('name')) left.push('profile') // Settings → Profile saved one
   // A plain inbox (nocha.toml's reply = "") runs no jobs.
   if (replyCommand() !== null) {
     if (claudeSignedIn() === false) left.push('claude')

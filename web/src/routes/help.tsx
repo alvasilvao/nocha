@@ -412,7 +412,7 @@ const SECTIONS: Section[] = [
           signing it in from the page (a link to open, a code to paste back).
         </li>
         <li>
-          <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your notes, Claude, a DM, a
+          <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your notes, your name, Claude, a DM, a
           first job, your phone, dictation. Each goes away once it’s done; ✕ hides them on this device.
         </li>
         <li>

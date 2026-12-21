@@ -74,7 +74,7 @@ and Nocha starts again with it:
 
 Then open http://127.0.0.1:8787 on that computer (over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
 from yours, then the same address there). **Finish setting up**, on the left,
-has the rest: your notes, signing Claude in, a DM to an agent, a first job, your phone, dictation. On the first
+has the rest: your notes, your name, signing Claude in, a DM to an agent, a first job, your phone, dictation. On the first
 start Nocha makes its data folder (`bin/nocha-init`): `jobs/`, `state/`, `logs/`, `nocha.toml`, a
 `.gitignore`, push keys in `.env`, and its own git repo with a first commit.
 

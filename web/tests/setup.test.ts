@@ -19,7 +19,7 @@ const history = path.join(ROOT, 'state', 'notes-history')
 const job = path.join(ROOT, 'jobs', 'setup-test')
 
 beforeEach(() => {
-  db.exec("DELETE FROM settings WHERE key LIKE 'setup_%' OR key LIKE 'device_seen:%'")
+  db.exec("DELETE FROM settings WHERE key = 'name' OR key LIKE 'setup_%' OR key LIKE 'device_seen:%'")
   for (const f of [TS_DIR, history, path.join(ROOT, 'jobs')]) fs.rmSync(f, { recursive: true, force: true })
   fs.mkdirSync(path.join(ROOT, 'state'), { recursive: true })
   claudeIsIn()
@@ -28,11 +28,12 @@ beforeEach(() => {
 
 describe('what’s left to set up', () => {
   it('drops each step once it’s done, and nothing is left at the end', () => {
-    expect(setupLeft(here)).toEqual(['notes', 'dm', 'job', 'phone', 'voice'])
+    expect(setupLeft(here)).toEqual(['notes', 'profile', 'dm', 'job', 'phone', 'voice'])
     postMessage({ channel: 'claude', body: 'From the agent', author: 'claude' })
     expect(setupLeft(here)).toContain('dm') // the agent's own post isn't mine
     postMessage({ channel: 'claude', body: 'Hi', author: 'me' })
     fs.writeFileSync(history, 'off\n')
+    db.exec("INSERT INTO settings (key, value) VALUES ('name', 'Ana')")
     fs.mkdirSync(job, { recursive: true })
     fs.writeFileSync(path.join(job, 'job.toml'), '')
     expect(setupLeft(here)).toEqual(['phone', 'voice'])

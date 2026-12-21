@@ -20,7 +20,7 @@ import { getPushConfig } from '#/functions/push'
 import { getVoiceUsage } from '#/functions/voice'
 import { getNochaVersion } from '#/functions/version'
 import type { NochaVersion } from '#/functions/version'
-import { MAX_NAME, MODES, PALETTES, PHONE_TABS, SETTINGS_GROUPS, SETTINGS_SECTIONS, STYLES, TODO_REMIND_CHOICES, firstGrapheme, isSettingsSection, tabsOf } from '#/lib/settings'
+import { DEFAULT_SETTINGS, MAX_NAME, MODES, PALETTES, PHONE_TABS, SETTINGS_GROUPS, SETTINGS_SECTIONS, STYLES, TODO_REMIND_CHOICES, firstGrapheme, isSettingsSection, tabsOf } from '#/lib/settings'
 import { remindLabel } from '#/lib/todo-fields'
 import type { Mode, Settings, SettingsSection, Style, TabId } from '#/lib/settings'
 import { cn } from '#/lib/utils'
@@ -326,7 +326,8 @@ function Profile({ settings, change, className }: { settings: Settings; change: 
     const n = name.trim()
     if (!n) return setName(settings.name)
     setName(n)
-    if (n !== settings.name) void save({ name: n })
+    // The one it comes with can be kept too: saved, it's chosen (Finish setting up).
+    if (n !== settings.name || n === DEFAULT_SETTINGS.name) void save({ name: n })
   }
   const pickEmoji = (raw: string) => {
     // Typing after the emoji that's there replaces it: keep the newest one.
