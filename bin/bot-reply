@@ -39,6 +39,8 @@ agent, dm-<agent> for another): my questions there and my replies on them, answe
 allow and deny), writes allowed (it saves research and notes), lib/claude-prompt.md, and 30 min
 (Nocha gives its unit RuntimeMaxSec=1800). A question is its own first reply (spec.question):
 no session yet, so a fresh conversation with just the question.
+When I ask, a DM may also change the agent's jobs as a thread under their posts may: their EDITABLE
+files (not scripts/), and nothing else of theirs; the same check after (settle), job by job.
 """
 import fcntl
 import json
@@ -161,6 +163,47 @@ def editable_files(job_dir):
     return jobs.load(job_dir).editable()
 
 
+def dm_agent(spec):
+    """The agent a DM is with: the default one in `claude`, <agent> in dm-<agent>; None if neither."""
+    channel = str(spec.get("channel") or AGENT)
+    if channel == AGENT:
+        return jobs.DEFAULT_AGENT
+    agent_id = channel[3:] if channel.startswith("dm-") else ""
+    return agent_id if agent_id and agent_id != jobs.DEFAULT_AGENT and jobs.agent_exists(agent_id) else None
+
+
+def agent_jobs(agent_id):
+    """The agent's jobs, as (name, folder, editable files, work places), by name. A job that can't
+    be read is left out (its own page says why)."""
+    found = []
+    for d in sorted(jobs.JOBS.iterdir()) if agent_id and jobs.JOBS.is_dir() else []:
+        if not jobs.is_job(d):
+            continue
+        try:
+            job = jobs.load(d)
+            if job.agent == agent_id:
+                found.append((d.name, d, job.editable(), jobs.work_places(job)))
+        except (jobs.JobError, OSError, ValueError):
+            continue
+    return found
+
+
+def dm_editable_text(dm_jobs):
+    """For {{EDITABLE}} in lib/claude-prompt.md: what of its jobs a DM may change, when I ask."""
+    if not dm_jobs:
+        return ""
+    lines = ["When I ask you to change one of your jobs (what it does, its instructions, when it runs), you may "
+             "edit these files, with the Edit tool (nothing else of theirs can be written; each change is "
+             "checked, committed, and shown under your answer):"]
+    for name, _d, editable, _w in dm_jobs:
+        lines.append(f"- Job `{name}`:")
+        lines += [f"  - `{f}`: {EDITABLE[f.name]}" for f in editable]
+        if not any(f.name == "prompt.md" for f in editable):
+            lines.append("  - Not its prompt: it comes from a template shared with other jobs.")
+    lines.append("Change a job only when I ask for it, and say what you changed.")
+    return "\n".join(lines) + "\n"
+
+
 def schedule_of(p, data):
     """The schedule's entries in a job.toml, from its bytes (for the report)."""
     try:
@@ -212,7 +255,7 @@ def assistant_context():
     return "\n".join(lines) + "\n"
 
 
-def prompt_for(spec, fresh, editable=(), scripts=None):
+def prompt_for(spec, fresh, editable=(), scripts=None, dm_jobs=()):
     agent = spec.get("agent") == AGENT
     name = "claude-prompt.md" if agent else "reply-prompt.md"
     template = (ROOT / "lib" / name).read_text()
@@ -220,16 +263,19 @@ def prompt_for(spec, fresh, editable=(), scripts=None):
         # Who's answering: from Nocha (the DM's agent, its jobs and posts), else the default agent.
         who = spec.get("dmContext")
         template = template.replace("{{AGENT}}\n", who if isinstance(who, str) and who.strip() else assistant_context())
+        template = template.replace("{{EDITABLE}}\n", dm_editable_text(dm_jobs))
     context = fresh_context(spec) if fresh else ""
     context = context + "\n" if context else ""
     return (template.replace("{{CONTEXT}}\n", context).replace("{{EDITABLE}}", editable_text(editable, scripts))
             .replace("{{REPLY}}", spec["text"].strip()))
 
 
-def snapshot(job_dir, work):
+def snapshot(job_dir, work, only=None):
     """Every file of the job's setup (through links too) and its bytes, data/ and its work places aside.
     work: as the job's rules said before the answer (an answer may break job.toml; its work places
-    are still its work, never undone)."""
+    are still its work, never undone). only: just these files (a DM: what it may change)."""
+    if only is not None:
+        return {p: p.read_bytes() for p in only if p.is_file()}
     files = {}
     work = {pathlib.Path(p).resolve() for p in work}
     for dirpath, dirnames, filenames in os.walk(job_dir):
@@ -257,13 +303,13 @@ def diff_lines(old, new):
     return lines
 
 
-def settle(job, job_dir, before, editable, thread_id, work=(), scripts=None):
+def settle(job, job_dir, before, editable, thread_id, work=(), scripts=None, where="a Nocha thread", only=None):
     """After the answer: undoes changes to files a thread may not change, puts back a schedule that
     bin/job-schedule refuses, applies a good one, commits the changed EDITABLE files. Returns what
     changed, as lines for the end of the answer (empty: nothing changed)."""
     if scripts and scripts.is_dir() and not scripts.is_symlink() and not any(scripts.iterdir()):
         scripts.rmdir()  # made for the answer (Landlock grants only what exists), and left empty
-    after = snapshot(job_dir, work)
+    after = snapshot(job_dir, work, only)
     report, changed = [], []
     for p in sorted(set(before) | set(after)):
         if before.get(p) == after.get(p):
@@ -316,7 +362,7 @@ def settle(job, job_dir, before, editable, thread_id, work=(), scripts=None):
     if not changed:
         return report
     names = [str(p.relative_to(jobs.ROOT)) for p in changed]
-    msg = f"{job}: {', '.join(str(p.relative_to(job_dir)) for p in changed)} changed from a Nocha thread (#{thread_id})"
+    msg = f"{job}: {', '.join(str(p.relative_to(job_dir)) for p in changed)} changed from {where} (#{thread_id})"
     added = git("add", "--", *names)
     done = added.returncode == 0 and git("commit", "-q", "-m", msg, "--", *names).returncode == 0
     commit = git("rev-parse", "--short", "HEAD").stdout.strip() if done else None
@@ -379,15 +425,25 @@ def main():
     run_state = {}
 
     def settle_once():
-        if "before" not in run_state:
-            return []
-        before = run_state.pop("before")
-        try:
-            return settle(job, job_dir, before, run_state["editable"], thread_id, run_state["work"],
-                          run_state.get("scripts"))
-        except Exception as e:  # the answer still goes out; the change is checked by hand
-            print(f"couldn't check the job's files: {e!r}", flush=True)
-            return [f"⚠️ Couldn't check what changed in `jobs/{job}/` ({e}): look at `git status`."]
+        report = []
+        if "before" in run_state:
+            before = run_state.pop("before")
+            try:
+                report += settle(job, job_dir, before, run_state["editable"], thread_id, run_state["work"],
+                                 run_state.get("scripts"))
+            except Exception as e:  # the answer still goes out; the change is checked by hand
+                print(f"couldn't check the job's files: {e!r}", flush=True)
+                report.append(f"⚠️ Couldn't check what changed in `jobs/{job}/` ({e}): look at `git status`.")
+        # A DM: each of the agent's jobs, checked on its own.
+        for name, d, editable, work, before in run_state.pop("dm", []):
+            try:
+                lines = settle(name, d, before, editable, thread_id, work, None, where="a Nocha DM", only=editable)
+                # Which job each line is about (a diff stays a code block).
+                report += [line if line.startswith("```") else f"`{name}` · {line}" for line in lines]
+            except Exception as e:
+                print(f"couldn't check job {name}'s files: {e!r}", flush=True)
+                report.append(f"⚠️ Couldn't check what changed in `jobs/{name}/` ({e}): look at `git status`.")
+        return report
 
     # SIGTERM: Stop in Nocha (it leaves <reply id>.stopped first: end quietly, I asked for it), or
     # out of time (bin/nocha-reply's timeout): say so in the thread. Either way, a change it made is
@@ -417,6 +473,7 @@ def main():
         # must see only its own changes).
         if not agent:
             job_lock = lock_by(open(STATE / "replies" / f"job-{job}.lock", "w"), deadline)  # noqa: F841
+
         slot = take_slot(deadline)  # noqa: F841 (held until exit)
     except TooBusy:
         fail(spec, reply_id, "too many Claude runs at once for too long")
@@ -431,8 +488,14 @@ def main():
     status(reply_id, "running")
 
     fresh = not claude_run.session_exists(session, job_dir)
+    # A DM may change its agent's jobs' editable files, and only those (the OS enforces it: confine
+    # below). No job lock: its check looks only at those files, so a thread's change elsewhere in
+    # the job, meanwhile, is never undone by it.
+    dm_jobs = agent_jobs(dm_agent(spec)) if agent else []
     if agent:  # Claude in Nocha writes notes, within the vault's rules
-        args = ["-p", prompt_for(spec, fresh), *claude_run.strict_args(job_dir)]
+        dm_files = [f for *_, editable, _w in dm_jobs for f in editable]
+        args = ["-p", prompt_for(spec, fresh, dm_jobs=dm_jobs), *claude_run.strict_args(job_dir, also=dm_files)]
+        run_state["dm"] = [(name, d, editable, w, snapshot(d, w, editable)) for name, d, editable, w in dm_jobs]
     else:  # a job's thread: its allow list, writing only its EDITABLE files and its work places
         editable = editable_files(job_dir)
         work = jobs.work_places(jobs.load(job_dir))
@@ -452,7 +515,7 @@ def main():
     # A conversation writes only to the vault (its off-limits folders aside) and, in a job's thread, the
     # job's editable files: the OS enforces it, whatever Claude runs (claude_run.confined).
     vault_rw, vault_keep = claude_run.vault_places(NOTES)
-    confine = vault_rw + ([] if agent else run_state["editable"] + ([run_state["scripts"]] if run_state.get("scripts") else []) + run_state["work"])
+    confine = vault_rw + (dm_files if agent else run_state["editable"] + ([run_state["scripts"]] if run_state.get("scripts") else []) + run_state["work"])
     # The notes it changes are put down to it (Nocha's note Changes): the job, or Claude in Nocha.
     # Notes changed in a DM are put down to it (claude, dm-<agent>: New in notes names the agent).
     dm = str(spec.get("channel") or "claude")
@@ -460,7 +523,7 @@ def main():
         # It reads the vault and, in a job's thread, what the job may read. The web as public addresses
         # only (lib/netproxy.py), never Nocha; in a job's thread only if the job may use it (its
         # web = false holds for its conversations too: claude_run.strict_args drops the vault's web rules).
-        read = [NOTES] if agent else [NOTES, job_dir, *jobs.readable(jobs.load(job_dir))]
+        read = [NOTES, *dm_files] if agent else [NOTES, job_dir, *jobs.readable(jobs.load(job_dir))]
         web = True if agent else jobs.load(job_dir).rules.web
         sid, ok, answer = claude_run.run(args, job_dir, transcript,
                                          on_step=lambda text: status(reply_id, "step", text), timeout=max(60, left),

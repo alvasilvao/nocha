@@ -3,8 +3,9 @@
 // answer's spec (threads.server.ts startReply) and so in its prompt (bin/bot-reply,
 // lib/claude-prompt.md's {{AGENT}}). Server only.
 //
-// It reads, it doesn't change: a job's instructions and schedule are changed in a thread under one
-// of its posts, an agent's on the Agents page.
+// What it may change of its jobs, when I ask (their instructions, prompt and schedule), bin/bot-reply
+// adds itself: it knows the files, and checks and commits the change after. An agent's own settings
+// are changed on the Agents page.
 import fs from 'node:fs'
 import { stmt } from './db.server'
 import { listAgentInfo } from './agents.server'
@@ -70,8 +71,7 @@ export async function dmContext(channel: string): Promise<string> {
   if (mine.length) {
     lines.push(
       '',
-      "Your jobs: each runs on its schedule and posts on its own. This conversation doesn't change them: a job's " +
-        "instructions and schedule change in a thread under one of its posts, so if I ask for that, say so.",
+      "Your jobs: each runs on its schedule and posts on its own.",
     )
     for (const j of mine) {
       const when = j.paused ? 'paused' : j.schedule.length ? j.schedule.join(', ') : 'not scheduled'

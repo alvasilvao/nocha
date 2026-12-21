@@ -68,8 +68,8 @@ export function AgentsGuide() {
             <b>Here</b>: pause it, change its times, move it to another agent, or run it now.
           </p>
           <p>
-            <b>In a thread under its post</b>: ask for a change to what it does or when. A reply may change its prompt,
-            your instructions and its times, <b>never its rules</b>: a change to them is undone.
+            <b>In a thread under its post, or in its agent's DM</b>: ask for a change to what it does or when. An answer
+            may change its prompt, your instructions and its times, <b>never its rules</b>: a change to them is undone.
           </p>
           <p>
             <b>Its rules</b> change only in its <code>job.toml</code>, in Nocha's data folder, by you.
@@ -79,8 +79,8 @@ export function AgentsGuide() {
         <Part title="Talking to an agent">
           <p>
             <b>Direct messages</b> on Home: each message you send is a post, and the agent answers in its thread, working in
-            your notes with the vault's own rules. It knows its jobs and their latest posts, but doesn't change them: that's
-            a thread under a job's post.
+            your notes with the vault's own rules. It knows its jobs and their latest posts, and changes a job's prompt,
+            instructions or times when you ask, as a thread under its post would.
           </p>
         </Part>
 

@@ -506,7 +506,7 @@ function JobTabs({ j }: { j: AgentJob }) {
               <pre className={PRE}>{f.text.trim() || '(empty)'}</pre>
             </div>
           ))}
-          <p className="px-1 text-xs text-muted-foreground">To change what it does, ask in a thread under one of its posts.</p>
+          <p className="px-1 text-xs text-muted-foreground">To change what it does, ask in a thread under one of its posts, or in its agent's DM.</p>
         </>
       )}
     </div>

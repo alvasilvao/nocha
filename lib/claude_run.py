@@ -109,7 +109,7 @@ def anchored(rule, folder):
     return f"{m.group(1)}(/{pathlib.Path(folder).resolve()}/{m.group(2)})" if m else rule
 
 
-def strict_args(job_dir, writable=None, vault=None):
+def strict_args(job_dir, writable=None, vault=None, also=()):
     """Flags for a job that may do only what its own rules say: dontAsk (refuse everything else
     instead of falling back to the default mode in ~/.claude/settings.json), no MCP servers, and the
     allow and deny lists, merged from .claude/settings.json and settings.local.json and passed with
@@ -123,7 +123,9 @@ def strict_args(job_dir, writable=None, vault=None):
     vault (a folder; bin/bot-reply, for an answer in a job's thread): the notes vault's own rules are
     added, anchored to it. A conversation with me follows the vault's rules, whichever job it's on;
     a scheduled run follows only its job's. The web, though, as the job says: a job with web = false
-    has no web in its threads either, whatever the vault allows."""
+    has no web in its threads either, whatever the vault allows.
+    also (files; bin/bot-reply, for a DM with an agent): files outside the folder it may also read and
+    write, on top of its own rules (the agent's jobs' editable files)."""
     job = None
     if (pathlib.Path(job_dir) / jobs.MANIFEST).is_file():  # a job: rules from its job.toml
         job = jobs.load(pathlib.Path(job_dir))
@@ -141,6 +143,9 @@ def strict_args(job_dir, writable=None, vault=None):
             v_allow = [r for r in v_allow if r.split("(", 1)[0] not in WEB_TOOLS]
         allow += [anchored(r, vault) for r in v_allow]
         deny += [anchored(r, vault) for r in v_deny]
+    for p in also:
+        p = pathlib.Path(p).resolve()
+        allow += [f"Read(/{p})", f"Edit(/{p})"]
     return ["--permission-mode", "dontAsk", "--strict-mcp-config",
             "--settings", json.dumps({"permissions": {"allow": allow, "deny": deny}})]
 

@@ -102,7 +102,7 @@ function AboutBody({ about, now, name }: { about: About; now: number; name: stri
       <h3 className={H}>{about.kind === 'agent' ? `${name} here` : 'Replies in a thread'}</h3>
       <p className="pb-2 text-xs text-muted-foreground">
         {about.kind === 'agent'
-          ? `${name === assistant ? `${name}, your default agent,` : name} answers each question in its thread, working in your notes vault. It knows its jobs and their latest posts; its instructions are on the Agents page, a job's in a thread under its posts.`
+          ? `${name === assistant ? `${name}, your default agent,` : name} answers each question in its thread, working in your notes vault. It knows its jobs and their latest posts, and changes a job's prompt, instructions or times when you ask; its own instructions are on the Agents page.`
           : about.kind === 'jobs'
             ? "The job's Claude answers, continuing the run that wrote the post. It changes its own files only when you ask (listed above), and your notes as every conversation may:"
             : about.folder
