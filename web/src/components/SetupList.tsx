@@ -16,8 +16,8 @@ import { useParts } from '#/styles'
 export function SetupList({ left }: { left: SetupStep[] }) {
   const device = useDeviceSteps()
   // Never lit as the open page: these are things to do (two of them open Welcome).
-  const row = cn(sidebarRow, useParts().panelLink, 'data-[status=active]:bg-transparent data-[status=active]:text-muted-foreground')
-  const deviceRow = cn(row, 'w-[calc(100%-1rem)] text-left')
+  const row = cn(sidebarRow, useParts().panelLink, 'mx-1.5 px-2 data-[status=active]:bg-transparent data-[status=active]:text-muted-foreground')
+  const deviceRow = cn(row, 'w-[calc(100%-0.75rem)] text-left')
   if (device.hidden || (left.length === 0 && device.steps.length === 0)) return null
 
   const hide = () => {
@@ -59,12 +59,13 @@ export function SetupList({ left }: { left: SetupStep[] }) {
   }
 
   return (
-    <div>
-      <div className="flex items-center pr-2">
-        <Link to="/welcome" className={cn(sectionTrigger, 'flex-1')}>
+    // A card of its own: something to finish, not one more section of the list.
+    <div className="mx-2 mt-3 mb-1 rounded-xl border border-sidebar-foreground/15 bg-[color-mix(in_oklch,var(--sidebar),white_7%)] pb-1.5">
+      <div className="flex items-center pt-1 pr-1.5">
+        <Link to="/welcome" className={cn(sectionTrigger, 'mx-1.5 mt-0 mb-0 flex-1 px-2 font-semibold text-sidebar-foreground')}>
           Finish setting up
         </Link>
-        <Button size="icon-sm" variant="ghost" className="mt-4 mb-0.5" title="Hide on this device" aria-label="Hide Finish setting up" onClick={hide}>
+        <Button size="icon-sm" variant="ghost" title="Hide on this device" aria-label="Hide Finish setting up" onClick={hide}>
           <X />
         </Button>
       </div>
