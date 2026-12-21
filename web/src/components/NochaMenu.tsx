@@ -51,8 +51,7 @@ export function NochaMenu() {
             <DropdownMenuItem asChild className={item}>
               <Link to="/welcome">
                 <ListChecks />
-                <span className="flex-1">Finish setting up</span>
-                <span className="text-xs text-muted-foreground tabular-nums">{left} left</span>
+                Finish setting up
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />

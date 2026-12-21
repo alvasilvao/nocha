@@ -54,6 +54,9 @@ const keyBytes = (base64url: string) => {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
 }
 
+/** Turned on or off: the rows and pages showing it look again. */
+const changed = () => window.dispatchEvent(new Event('nocha:push'))
+
 /** Turn notifications on for this device. Call from a tap: iOS asks for permission only then. */
 export async function turnOn(publicKey: string) {
   const permission = await Notification.requestPermission()
@@ -69,6 +72,7 @@ export async function turnOn(publicKey: string) {
   }
   sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) })
   await savePushSubscription({ data: { ...sub.toJSON(), label: deviceLabel() } })
+  changed()
   return sub.endpoint
 }
 
@@ -79,7 +83,9 @@ export async function syncPush() {
   try {
     const sub = await currentSubscription()
     if (!sub) return
-    if (!(await claimPushDevice({ data: { endpoint: sub.endpoint } })).known) await sub.unsubscribe()
+    if ((await claimPushDevice({ data: { endpoint: sub.endpoint } })).known) return
+    await sub.unsubscribe()
+    changed()
   } catch {} // offline: next time
 }
 
@@ -88,6 +94,7 @@ export async function turnOff() {
   if (!sub) return
   await removePushDevice({ data: { endpoint: sub.endpoint } })
   await sub.unsubscribe()
+  changed()
 }
 
 /** The number on the app icon (Home Screen app, installed desktop apps). */

@@ -233,7 +233,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
         )}
         {ready && (
           <p className="text-xs text-muted-foreground">
-            On the device, Nocha’s home page then helps you put it on the home screen and turn on notifications.
+            On the device, Finish setting up then has the rest: the home screen, on a phone, and notifications.
           </p>
         )}
       </div>

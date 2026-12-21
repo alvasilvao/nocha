@@ -1,5 +1,5 @@
 // The browser's own Install (Chrome and Edge, on Android and computers): it says once, soon after the page
-// loads, that Nocha can be installed, so it's kept here until someone asks (components/DeviceSetup.tsx).
+// loads, that Nocha can be installed, so it's kept here until someone asks (hooks/use-device-steps.ts).
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
 
 let event: InstallEvent | null = null
