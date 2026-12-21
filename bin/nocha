@@ -17,8 +17,10 @@
 #   bin/nocha rollback                            back to the version before the last update
 #   bin/nocha restore [DUMP]                      the database from the nightly dump (backup/nocha.sql), with
 #                                               Nocha stopped; the one it replaces is kept
-#   bin/nocha phone                               reach it from your phone: sign in the Tailscale shipped with
-#                                               Nocha (or, with Tailscale on this computer, tailscale serve)
+#   bin/nocha phone [--funnel | --no-funnel]      reach it from your phone: sign in the Tailscale shipped with
+#                                               Nocha (or, with Tailscale on this computer, tailscale serve);
+#                                               --funnel: from any device, with a passkey; --no-funnel: only
+#                                               from your tailnet
 #   bin/nocha pair                                a one-time link (and QR code) that adds a device with a
 #                                               passkey, for reaching Nocha from outside the tailnet (Funnel)
 #   bin/nocha start | stop | restart | status | logs
@@ -559,12 +561,19 @@ phone_shipped() {
   echo "  Then Share → Add to Home Screen on the phone (push notifications need that)."
 }
 
-phone() {
-  local status state dns login https how url changed=()
+phone() { # [--funnel | --no-funnel]
+  local status state dns login https how url changed=() funnel=""
+  case "${1:-}" in
+  "") ;;
+  --funnel) funnel=on ;;
+  --no-funnel) funnel=off ;;
+  *) fail "phone: unknown $1 (bin/nocha phone [--funnel | --no-funnel])" ;;
+  esac
   running || fail "Nocha isn't running: bin/nocha start (or bin/nocha update the first time)"
   # No Tailscale on this computer (or it's off): the one that comes with Nocha.
   if ! has_ts || [[ "$(ts status --json 2>/dev/null | grep -o '"BackendState": *"[A-Za-z]*"' | grep -o '[A-Za-z]*"$' | tr -d '"')" != Running ]]; then
     phone_shipped
+    [[ -z $funnel ]] || printf '%s %s\n' "$([[ $funnel == on ]] && echo funnel || echo tailnet)" "$(date +%s)" >"$DATA/state/tailscale/serve"
     return
   fi
   status="$(ts status --json 2>/dev/null || true)"
@@ -611,6 +620,19 @@ print("new", next((p for p in ("443", "8443", "10000") if p not in used), "-"))'
   fi
   url="https://$dns"
   [[ $https == 443 ]] || url+=":$https"
+  # Funnel on or off for that port only: other things Tailscale serves stay as they are.
+  if [[ $funnel == on ]]; then
+    ts funnel --bg --https="$https" "http://127.0.0.1:$PORT" || fail "Tailscale didn't turn Funnel on; Nocha is on your tailnet only"
+  elif [[ $funnel == off ]]; then
+    ts serve --bg --https="$https" "http://127.0.0.1:$PORT" || fail "Tailscale didn't turn Funnel off (tailscale funnel status)"
+  fi
+  # As it is now, for Settings → Phone (web/src/server/tailscale.server.ts), which can't ask Tailscale.
+  funnel="$(ts serve status --json 2>/dev/null | nochapy '
+import json, sys
+d = json.load(sys.stdin) or {}
+print("funnel" if (d.get("AllowFunnel") or {}).get(sys.argv[1]) else "tailnet")' "$dns:$https")" || fail "tailscale serve status didn't answer"
+  mkdir -p "$DATA/state/tailscale"
+  printf '%s\n' "$funnel" >"$DATA/state/tailscale/host"
 
   # Nocha answers to that name, and from the tailnet only to whoever is signed in to Tailscale here
   # (others on a shared tailnet get 403). A tagged machine has no login: anyone on the tailnet then.
@@ -637,13 +659,16 @@ print("new", next((p for p in ("443", "8443", "10000") if p not in used), "-"))'
   if command -v qrencode >/dev/null; then
     qrencode -t ansiutf8 -m 2 "$url"
   fi
-  if [[ $login != - ]]; then
+  if [[ $funnel == funnel ]]; then
+    echo "  From anywhere (Funnel): bin/nocha pair gives a device its passkey, then it opens there."
+  elif [[ $login != - ]]; then
     echo "  On the phone, Tailscale on and signed in as $login (others on your tailnet are refused)."
   else
     echo "  On the phone, Tailscale on. This computer has no Tailscale login (a tagged device): anyone on"
     echo "  your tailnet can open Nocha. Keep the tailnet to your own devices."
   fi
-  echo "  Open it, then Share → Add to Home Screen: it installs as an app (push notifications need that)."
+  [[ $funnel == funnel ]] || echo "  For a device without Tailscale: bin/nocha phone --funnel"
+  echo "  Once it opens there: Share → Add to Home Screen installs it as an app (push notifications need that)."
 }
 
 # A one-time link that adds a device: it makes a passkey there, for signing in from outside the tailnet.
@@ -653,6 +678,8 @@ pair() {
   out="$(docker exec "$NAME" curl -sS -m 10 -X POST http://127.0.0.1:8787/api/pair-code)" || fail "Nocha didn't answer (bin/nocha logs)"
   url="$(printf '%s' "$out" | nochapy 'import json, sys; d = json.load(sys.stdin); print(d.get("url") or ""); sys.exit(0 if d.get("url") else 1)')" ||
     fail "$(printf '%s' "$out" | nochapy 'import json, sys; print(json.load(sys.stdin).get("error", "no link"))' 2>/dev/null || echo "no link")"
+  [[ "$out" != *'"anywhere":false'* ]] ||
+    say "Only a device with Tailscale on can open this (Funnel is off: bin/nocha phone --funnel turns it on)" >&2
   say "Open this on the device to add it (once, within 10 minutes):"
   echo "  $url"
   command -v qrencode >/dev/null && qrencode -t ansiutf8 -m 2 "$url"
@@ -852,7 +879,7 @@ case "$cmd" in
 update) lock; checks || exit 1; update "$@" ;;
 rollback) lock; rollback ;;
 restore) lock; restore "$@" ;;
-phone) lock; phone ;;
+phone) lock; phone "$@" ;;
 pair) pair ;;
 start)
   image="$(get NOCHA_IMAGE)"

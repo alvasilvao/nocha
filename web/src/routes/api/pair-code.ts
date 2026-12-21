@@ -1,4 +1,4 @@
-// POST /api/pair-code → { url, expiresAt }: a one-time link that adds a device (server/auth.server.ts).
+// POST /api/pair-code → { url, expiresAt, anywhere }: a one-time link that adds a device (server/auth.server.ts).
 // Only for someone already in (src/start.ts): bin/nocha pair calls it from this machine.
 import { createFileRoute } from '@tanstack/react-router'
 import { pairLink } from '#/server/access.server'

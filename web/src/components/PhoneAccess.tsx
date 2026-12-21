@@ -1,6 +1,6 @@
 // Reaching Nocha from the phone, for Settings → Phone and Welcome's Phone step (server/access.server.ts):
-// connect the Tailscale shipped with Nocha (a sign-in link), Funnel on or off, and the devices with a
-// passkey: add one with a QR code, remove one, sign out on this one.
+// connect the Tailscale shipped with Nocha (a sign-in link), Funnel on or off, the steps on the phone (it
+// gets in first, the home screen last), and the devices with a passkey: remove one, sign out on this one.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { encode } from 'uqr'
@@ -31,6 +31,18 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
     {children}
   </a>
 )
+
+const Step = ({ n, title, children }: { n: number; title: string; children: React.ReactNode }) => (
+  <li className="flex gap-3">
+    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{n}</span>
+    <div className="min-w-0 flex-1 space-y-2">
+      <div className="font-medium">{title}</div>
+      {children}
+    </div>
+  </li>
+)
+
+const copy = (text: string) => void navigator.clipboard?.writeText(text).then(() => toast('Copied'))
 
 /** Whether something is on its way, so the panel looks again every 2 s. */
 const waiting = (a: Access | null, pairing: boolean) =>
@@ -101,12 +113,86 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
     location.assign('/login')
   }
 
-  const devices = (
+  const home = (
+    <Step n={3} title="Then add it to the home screen">
+      <p className="text-muted-foreground">
+        Once Nocha opens on the phone. iPhone: Share → Add to Home Screen. Android: the browser’s menu → Install app. Open it from there
+        {a.anywhere ? ', sign in once more with the same passkey,' : ''} and turn on notifications in Settings → Notifications.
+      </p>
+    </Step>
+  )
+
+  // What to do on the phone, in order: it gets in first, the home screen comes last. With Funnel a pairing
+  // link is the way in; without it that link wouldn't open, and a phone on the tailnet needs none.
+  const steps = a.address && (
+    <ol className="space-y-4 rounded-lg border p-3 text-sm">
+      {a.anywhere ? (
+        <>
+          <Step n={1} title="Give the phone access">
+            {pair ? (
+              <div className="flex flex-wrap items-start gap-4">
+                <QrCode text={pair.url} className="size-40 shrink-0 rounded" />
+                <div className="min-w-52 flex-1 space-y-2">
+                  <p>Scan it with the phone’s camera, or open the link on the device. Works once, for 10 minutes.</p>
+                  <p className="break-all text-xs text-muted-foreground">{pair.url}</p>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => copy(pair.url)}>
+                      Copy link
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setPair(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p className="text-muted-foreground">A one-time link, for a phone or another computer. No Tailscale needed on it.</p>
+                <Button
+                  size="sm"
+                  variant={a.passkeys.length ? 'outline' : 'default'}
+                  disabled={busy}
+                  onClick={() => act(async () => setPair({ ...(await newPairLink()), had: a.passkeys.length }))}
+                >
+                  {a.passkeys.length ? 'Add another device' : 'Add a device'}
+                </Button>
+              </>
+            )}
+          </Step>
+          <Step n={2} title="Make a passkey on it">
+            <p className="text-muted-foreground">
+              The link asks for Face ID, a fingerprint or the device’s code. The device shows up here when it’s in.
+            </p>
+          </Step>
+        </>
+      ) : (
+        <>
+          <Step n={1} title="Put the phone on your tailnet">
+            <p className="text-muted-foreground">
+              Install the <Ext href="https://tailscale.com/download">Tailscale app</Ext>, sign in
+              {a.tailnetLogin ? <> as <b className="font-medium text-foreground">{a.tailnetLogin}</b></> : ' to the same account'}, and turn it on.
+            </p>
+          </Step>
+          <Step n={2} title="Open Nocha on it">
+            <div className="flex flex-wrap items-start gap-4">
+              <QrCode text={a.address} className="size-32 shrink-0 rounded" />
+              <div className="min-w-52 flex-1 space-y-2">
+                <p className="break-all">
+                  <Ext href={a.address}>{a.address}</Ext>
+                </p>
+                <p className="text-muted-foreground">It opens straight away, with no passkey. If it doesn’t load, Tailscale is off on that device.</p>
+              </div>
+            </div>
+          </Step>
+        </>
+      )}
+      {home}
+    </ol>
+  )
+
+  const devices = (a.passkeys.length > 0 || a.here === 'passkey') && (
     <div className="space-y-2">
       <div className="text-sm font-medium">Devices with a passkey</div>
-      <p className="text-sm text-muted-foreground">
-        Needed only from outside your tailnet (Funnel). A device on your tailnet, or this computer, gets in without one.
-      </p>
       {a.passkeys.length > 0 && (
         <ul className="divide-y rounded-lg border">
           {a.passkeys.map((p) => (
@@ -133,61 +219,38 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
           ))}
         </ul>
       )}
-      {pair ? (
-        <div className="flex flex-wrap items-start gap-4 rounded-lg border p-3">
-          <QrCode text={pair.url} className="size-40 shrink-0 rounded" />
-          <div className="min-w-0 flex-1 space-y-2 text-sm">
-            <p>
-              Scan it with the phone’s camera, or open the link on the device. It makes a passkey there (Face ID, a fingerprint or
-              the device’s code). Works once, for 10 minutes.
-            </p>
-            {!a.hostTailscale && b.serving !== 'funnel' && (
-              <p className="text-amber-700 dark:text-amber-400">
-                Funnel is off, so this opens only on a device with Tailscale on. Turn Funnel on below for a phone without it.
-              </p>
-            )}
-            <p className="break-all text-xs text-muted-foreground">{pair.url}</p>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => void navigator.clipboard?.writeText(pair.url).then(() => toast('Copied'))}>
-                Copy link
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setPair(null)}>
-                Done
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant={a.passkeys.length ? 'outline' : 'default'}
-            disabled={busy || !a.address}
-            onClick={() => act(async () => setPair({ ...(await newPairLink()), had: a.passkeys.length }))}
-          >
-            Add a device
-          </Button>
-          {a.here === 'passkey' && (
-            <Button variant="ghost" onClick={() => void signOut()}>
-              Sign out on this device
-            </Button>
-          )}
-        </div>
+      {a.here === 'passkey' && (
+        <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+          Sign out on this device
+        </Button>
       )}
-      {!a.address && <p className="text-xs text-muted-foreground">Connect Tailscale first: a passkey belongs to Nocha’s tailnet address.</p>}
     </div>
   )
 
-  // Served by the computer's own Tailscale (bin/nocha phone): nothing to connect here.
-  if (a.hostTailscale)
+  // Served by the computer's own Tailscale (bin/nocha phone): Funnel is turned on there, not from here.
+  if (a.hostTailscale) {
+    const command = `bin/nocha phone ${a.anywhere ? '--no-funnel' : '--funnel'}`
     return (
       <div className="space-y-4">
-        <p className="text-sm">
-          On your tailnet at <a className="text-primary underline" href={a.address!}>{a.address}</a>, through this computer’s Tailscale
-          (<Code>bin/nocha phone</Code>). Open it on a device with Tailscale, and add it to the home screen.
-        </p>
+        <div className="space-y-2 rounded-lg border p-3 text-sm">
+          <div className="font-medium">{a.anywhere ? 'Any device can reach Nocha' : 'Only devices with Tailscale on can reach Nocha'}</div>
+          <p className="text-muted-foreground">
+            {a.anywhere
+              ? 'From anywhere, with a passkey (Funnel). To keep it to your tailnet, run this in Nocha’s folder on its computer:'
+              : 'For a device without Tailscale, turn on Funnel: the address is then on the internet, and opens only with a passkey. Run this in Nocha’s folder on its computer:'}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Code>{command}</Code>
+            <Button variant="outline" size="sm" onClick={() => copy(command)}>
+              Copy
+            </Button>
+          </div>
+        </div>
+        {steps}
         {!compact && devices}
       </div>
     )
+  }
 
   return (
     <div className="space-y-4">
@@ -279,7 +342,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
               </p>
               {b.serving !== 'funnel' && !waitingFunnel && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  A phone without Tailscale needs it on, also to open its pairing link. Without a passkey, only the sign-in page answers.
+                  Without a passkey, only the sign-in page answers.
                 </p>
               )}
             </div>
@@ -303,6 +366,8 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
         </div>
       )}
 
+      {/* Once it's served; not for the seconds while Funnel comes on, which changes the steps. */}
+      {b.state === 'running' && b.serving !== 'off' && (!waitingFunnel || funnelLink || b.error) && steps}
       {b.state === 'running' && devices}
     </div>
   )

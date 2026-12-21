@@ -115,6 +115,10 @@ export function bundled(now = Date.now()): Bundled {
   }
 }
 
+/** Whether the computer's own Tailscale has Funnel on for Nocha, as bin/nocha phone last left it (Nocha
+ * can't ask that Tailscale itself). */
+export const hostFunnel = () => readText('host').trim() === 'funnel'
+
 function write(file: string, text: string) {
   fs.mkdirSync(TS_DIR, { recursive: true })
   const p = path.join(TS_DIR, file)

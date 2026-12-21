@@ -236,8 +236,8 @@ in `state/tailscale/`, which runs can neither read nor write.
 restarts Nocha and prints the address. Running it again changes nothing. If it stops on the way, it
 says why: Tailscale not signed in, MagicDNS or HTTPS off for the tailnet (admin console), or on Linux
 `sudo tailscale set --operator=$USER`. The shipped Tailscale then stays idle. Funnel on that one is
-yours to turn on (`tailscale funnel --bg 8787`); Nocha asks for a passkey for what comes through it all the
-same. Until then the address is on the tailnet only, and so is the link that adds a device: the phone needs
+yours to turn on: `bin/nocha phone --funnel` (`--no-funnel` turns it off); Nocha asks for a passkey for what
+comes through it all the same. Until then the address is on the tailnet only, and so is the link that adds a device: the phone needs
 Tailscale on to open it (and, signed in as you, needs no passkey).
 
 ## Settings and secrets

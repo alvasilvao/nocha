@@ -86,7 +86,7 @@ function Welcome() {
         </StepCard>
 
         <StepCard n={3} title="Your phone" done={s.hosts.length > 0}>
-          <Phone s={s} />
+          <Phone />
         </StepCard>
 
         <StepCard n={4} title="Voice (optional)" done={s.voice}>
@@ -235,14 +235,10 @@ function History({ h, onChange }: { h: NotesHistory; onChange: () => void }) {
   )
 }
 
-function Phone({ s }: { s: SetupState }) {
+function Phone() {
   return (
     <>
-      <p>
-        {s.hosts.length > 0
-          ? 'On your phone: open the address below and add it to the home screen (an app, with notifications).'
-          : 'To use Nocha on your phone (an app on the home screen, with notifications), put it on a Tailscale network: only your own devices reach it, with HTTPS. Turn on Funnel after to reach it from any device, no Tailscale app needed, signing in with a passkey.'}
-      </p>
+      <p>Nocha on your phone is an app on the home screen, with notifications.</p>
       <PhoneAccess compact />
       <p className="text-muted-foreground">You can do this later (Settings → Phone): everything works here meanwhile.</p>
     </>

@@ -178,7 +178,7 @@ function SettingsPage() {
           <div>
             <h3 className="text-base font-semibold">Phone</h3>
             <p className="text-sm text-muted-foreground">
-              Reaching Nocha from your phone and other devices: on your tailnet, or from anywhere with Funnel and a passkey.
+              Use Nocha on your phone and other devices.
             </p>
           </div>
           <PhoneAccess />

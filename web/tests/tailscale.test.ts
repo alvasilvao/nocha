@@ -2,7 +2,7 @@
 // Phone may ask of it (server/access.server.ts): the files compose.yml's tailscale service writes.
 import fs from 'node:fs'
 import path from 'node:path'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TS_DIR, bundled, forgetBundled } from '#/server/tailscale.server'
 import { accessState, pairLink, setFunnel } from '#/server/access.server'
 import { db } from '#/server/db.server'
@@ -94,5 +94,35 @@ describe('Settings → Phone', () => {
     put('status.json', running)
     forgetBundled()
     expect(pairLink().url).toMatch(/^https:\/\/nocha\.tail1234\.ts\.net\/pair\?code=[\w-]{40,}$/)
+  })
+})
+
+describe('who can open a pairing link', () => {
+  const web = { 'nocha.tail1234.ts.net:443': { Handlers: { '/': { Proxy: 'http://nocha:8787' } } } }
+
+  it('any device with the shipped Tailscale on Funnel, else only the tailnet', () => {
+    put('status.json', running)
+    put('served.json', { Web: web })
+    expect(pairLink().anywhere).toBe(false)
+    expect(accessState(new Request('http://127.0.0.1:8787/'))).toMatchObject({ anywhere: false, tailnetLogin: 'me@github' })
+    put('served.json', { Web: web, AllowFunnel: { 'nocha.tail1234.ts.net:443': true } })
+    expect(pairLink().anywhere).toBe(true)
+  })
+
+  it('with the computer’s own Tailscale: as bin/nocha phone left it', async () => {
+    vi.stubEnv('NOCHA_HOSTS', 'me.tail1234.ts.net')
+    vi.resetModules()
+    try {
+      const access = await import('#/server/access.server')
+      const state = () => access.accessState(new Request('http://127.0.0.1:8787/'))
+      expect(state()).toMatchObject({ hostTailscale: true, address: 'https://me.tail1234.ts.net', anywhere: false })
+      put('host', 'funnel\n')
+      expect(state().anywhere).toBe(true)
+      put('host', 'tailnet\n')
+      expect(access.pairLink()).toMatchObject({ anywhere: false })
+    } finally {
+      vi.unstubAllEnvs()
+      vi.resetModules()
+    }
   })
 })
