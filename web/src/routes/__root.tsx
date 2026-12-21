@@ -118,7 +118,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 }
 
 function Layout() {
-  const { channels, stars, totalUnread, threads, drafts, todo, readLater, settings, notesTree, side, newNotes, runner, setup } = Route.useLoaderData()
+  const { channels, stars, totalUnread, threads, drafts, todo, readLater, settings, notesTree, side, newNotes, runner, setup, update } = Route.useLoaderData()
   // The line the side note opens at (?side=<slug>#<line>), if any.
   const sideRef = Route.useSearch({ select: (q) => (q.side?.includes('#') ? q.side.slice(q.side.indexOf('#') + 1) : undefined) })
   const ui = PARTS[settings.style]
@@ -317,7 +317,7 @@ function Layout() {
             !atHome && 'hidden',
           )}
         >
-          <ChannelList section={sectionOf(pathname)} channels={channels} stars={stars} threads={threads} drafts={drafts} notesTree={notesTree} newNotes={newNotes} setup={setup} />
+          <ChannelList section={sectionOf(pathname)} channels={channels} stars={stars} threads={threads} drafts={drafts} notesTree={notesTree} newNotes={newNotes} setup={setup} update={update} />
         </aside>
         <section
           ref={pageRef}

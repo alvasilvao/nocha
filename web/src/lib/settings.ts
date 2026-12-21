@@ -130,6 +130,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'claude', name: 'Claude', group: 'nocha' },
   { id: 'voice', name: 'Voice', group: 'nocha' },
   { id: 'housekeeping', name: 'Housekeeping', group: 'nocha' },
+  { id: 'updates', name: 'Updates', group: 'nocha' },
   { id: 'about', name: 'About', group: 'nocha' },
 ] as const
 export const SETTINGS_GROUPS = [

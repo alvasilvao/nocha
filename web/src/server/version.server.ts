@@ -50,6 +50,9 @@ const stamp: Omit<NochaVersion, 'startedAt' | 'notLive'> | null = (() => {
   }
 })()
 
+/** The commit that's live, if it's known. */
+export const liveCommit = () => stamp?.commit ?? null
+
 export function nochaVersion(): NochaVersion | null {
   if (!stamp) return null
   let notLive: number | null = null

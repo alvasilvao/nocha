@@ -24,6 +24,8 @@
 #                                               passkey: every device but this computer needs one
 #   bin/nocha notes [DIR]                         use the notes you have: choose their folder, and Nocha
 #                                               starts again with it
+#   bin/nocha helper on | off                     the helper that looks for new versions and lets you update
+#                                               from the page (Settings → Updates); setup turns it on
 #   bin/nocha start | stop | restart | status | logs
 #   bin/nocha exec CMD...                         a command in Nocha (e.g. bin/nocha-runs start <job>)
 #
@@ -286,6 +288,7 @@ setup() {
     else
       load
       start_it
+      helper_wanted
     fi
   elif [[ -z $start ]]; then
     say "Next: bin/nocha update   (builds Nocha and starts it on http://127.0.0.1:$(get NOCHA_PORT | grep . || echo 8787))"
@@ -293,6 +296,7 @@ setup() {
     load
     lock
     update
+    helper_wanted
   fi
 }
 
@@ -611,6 +615,118 @@ pair() {
   return 0
 }
 
+# ---- helper: updating from the page ------------------------------------------------------------
+# bin/nocha-helper, kept running on this computer by launchd (a Mac) or your systemd (Linux): Nocha's
+# container can reach neither Docker nor this folder, so it asks the helper (state/update/).
+helper_on() { # false, with why, when it can't be
+  local file path="$PATH" script="$SRC/bin/nocha-helper" uid i
+  uid="$(id -u)"
+  mkdir -p "$DATA/state/update"
+  if [[ "$(uname -s)" == Darwin ]]; then
+    file="$HOME/Library/LaunchAgents/sh.nocha.$NAME.helper.plist"
+    xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+    mkdir -p "$(dirname "$file")"
+    cat >"$file" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>sh.nocha.$(xml "$NAME").helper</string>
+  <key>ProgramArguments</key><array><string>$(xml "$script")</string></array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>$(xml "$path")</string>
+    <key>NOCHA_ENV_FILE</key><string>$(xml "$ENV_FILE")</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>ExitTimeOut</key><integer>180</integer>
+  <key>StandardErrorPath</key><string>$(xml "$DATA/state/update/helper.log")</string>
+</dict>
+</plist>
+PLIST
+    launchctl bootout "gui/$uid/sh.nocha.$NAME.helper" >/dev/null 2>&1 || true
+    # The one before takes a moment to go, and its name isn't free until then.
+    for i in 1 2 3 4 5 6; do
+      launchctl bootstrap "gui/$uid" "$file" >/dev/null 2>&1 && i=ok && break
+      sleep 1
+    done
+    [[ $i == ok ]] || { echo "launchd didn't start it (launchctl bootstrap gui/$uid $file)" >&2; return 1; }
+    case "$SRC/ $NOTES/" in
+    *"$HOME/Documents/"* | *"$HOME/Desktop/"* | *"$HOME/Downloads/"* | *"/Library/Mobile Documents/"*)
+      echo "  macOS may keep the helper out of Documents, Desktop, Downloads and iCloud, where this folder or your notes are."
+      echo "  If Settings → Updates says so: System Settings › Privacy & Security › Full Disk Access, and allow bash."
+      ;;
+    esac
+  else
+    systemctl --user show-environment >/dev/null 2>&1 || { echo "it needs systemd, for your user (systemctl --user)" >&2; return 1; }
+    file="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$NAME-helper.service"
+    mkdir -p "$(dirname "$file")"
+    # % is systemd's own in a unit file.
+    cat >"$file" <<UNIT
+# Written by bin/nocha helper on.
+[Unit]
+Description=Looks for new versions of Nocha ($NAME) and updates it when asked from its page
+
+[Service]
+ExecStart="${script//%/%%}"
+Environment="PATH=${path//%/%%}" "NOCHA_ENV_FILE=${ENV_FILE//%/%%}"
+Restart=always
+RestartSec=30
+KillMode=mixed
+TimeoutStopSec=180
+
+[Install]
+WantedBy=default.target
+UNIT
+    systemctl --user daemon-reload && systemctl --user enable -q "$NAME-helper.service" &&
+      systemctl --user restart "$NAME-helper.service" ||
+      { echo "systemd didn't start it (systemctl --user status $NAME-helper)" >&2; return 1; }
+    [[ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" != no ]] ||
+      echo "  It runs while you're logged in here. To keep it running after you log out: loginctl enable-linger"
+  fi
+}
+helper_off() {
+  local file
+  if [[ "$(uname -s)" == Darwin ]]; then
+    launchctl bootout "gui/$(id -u)/sh.nocha.$NAME.helper" >/dev/null 2>&1 || true
+    rm -f "$HOME/Library/LaunchAgents/sh.nocha.$NAME.helper.plist"
+  else
+    file="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$NAME-helper.service"
+    if [[ -f "$file" ]]; then
+      systemctl --user disable --now "$NAME-helper.service" >/dev/null 2>&1 || true
+      rm -f "$file"
+      systemctl --user daemon-reload || true
+    fi
+  fi
+  rm -f "$DATA/state/update/alive"
+}
+# setup's: on, unless you turned it off. Nocha runs without it, so it never fails the setup.
+helper_wanted() {
+  [[ "$(get NOCHA_HELPER)" != off ]] || return 0
+  if helper_on; then
+    say "New versions: Nocha says so, and updates from its page (Settings → Updates; bin/nocha helper off: not)"
+  else
+    say "Updating from the page isn't on: git pull and bin/nocha update do it here"
+  fi
+}
+helper() { # on | off
+  case "${1:-}" in
+  on)
+    helper_on || fail "the helper isn't on"
+    put NOCHA_HELPER on
+    say "The helper is on: Settings → Updates"
+    ;;
+  off)
+    helper_off
+    put NOCHA_HELPER off
+    say "The helper is off: git pull and bin/nocha update put a new version in"
+    ;;
+  *) fail "helper: on or off (bin/nocha helper on)" ;;
+  esac
+}
+
 # The data folder's jobs/ is yours: made here if it isn't there (else the trial's mount of it would
 # make it, root's, and no job could be made). One Docker made before (installs before 2026-12-20).
 own_jobs() {
@@ -648,6 +764,8 @@ update() { # [image]
     [[ -n "$prev" && "$prev" != "$image" ]] && put NOCHA_PREVIOUS "$prev"
     put NOCHA_IMAGE "$image"
     prune
+    # The helper, if it's on, looks again: Settings → Updates then says what's new since this one.
+    [[ ! -f "$DATA/state/update/alive" ]] || date +%s >"$DATA/state/update/check" || true
     say "Live: $image on http://127.0.0.1:$PORT"
     if [[ -z "$prev" ]]; then
       # Nothing more to ask here: the page has the rest.
@@ -786,7 +904,7 @@ setup) setup "$@"; exit 0 ;;
 notes) notes "$@"; exit 0 ;;
 check) check; exit 0 ;;
 deploy) deploy; exit 0 ;;
-update | rollback | restore | phone | pair | start | stop | restart | status | logs | exec) load ;;
+update | rollback | restore | phone | pair | helper | start | stop | restart | status | logs | exec) load ;;
 *) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 
@@ -796,6 +914,7 @@ rollback) lock; rollback ;;
 restore) lock; restore "$@" ;;
 phone) lock; phone "$@" ;;
 pair) pair ;;
+helper) helper "$@" ;;
 start) start_it ;;
 stop) wait_runs; compose stop ;;
 restart) wait_runs; compose restart; answers "http://127.0.0.1:$PORT/" 90 && say "Up: http://127.0.0.1:$PORT" ;;
@@ -807,6 +926,7 @@ status)
   printf 'health: %s, restarts: %s\n' \
     "$(curl -s -m 5 "http://127.0.0.1:$PORT/api/health" || echo "no answer")" \
     "$(docker inspect -f '{{.RestartCount}}' "$NAME" 2>/dev/null || echo "?")"
+  printf 'updating from the page: %s\n' "$([[ -f "$DATA/state/update/alive" ]] && echo on || echo "off (bin/nocha helper on)")"
   ;;
 logs) compose logs --tail 100 "$@" ;;
 exec) if [[ -t 0 ]]; then docker exec -it "$NAME" "$@"; else docker exec -i "$NAME" "$@"; fi ;;

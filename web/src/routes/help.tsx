@@ -416,6 +416,10 @@ const SECTIONS: Section[] = [
           first job, your phone, dictation. Each goes away once it’s done; ✕ hides them on this device.
         </li>
         <li>
+          <b>Updates</b> says whether there’s a new version of Nocha and what’s in it, and installs it. When there is one, the
+          home list has <b>Update available</b> on top, and #nocha-updates a post.
+        </li>
+        <li>
           Where your notes are, the folders with a meaning (daily notes, jobs, Claude, attachments) and what answers
           replies are set in <C>nocha.toml</C> in the data folder.
         </li>

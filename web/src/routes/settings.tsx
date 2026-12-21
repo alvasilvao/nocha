@@ -9,6 +9,7 @@ import { Housekeeping } from '#/components/Housekeeping'
 import { VoiceSetup } from '#/components/VoiceSetup'
 import { Confinement, NotesSetup } from '#/components/NotesSetup'
 import { PhoneAccess } from '#/components/PhoneAccess'
+import { Updates } from '#/components/Updates'
 import { PushSettings } from '#/components/PushSettings'
 import { ReorderList } from '#/components/ReorderList'
 import { Button } from '#/components/ui/button'
@@ -244,6 +245,14 @@ function SettingsPage() {
             </p>
           </div>
           {section === 'housekeeping' && <Housekeeping />}
+        </section>
+
+        <section id="updates" className={cn('space-y-3', shows('updates'))}>
+          <div>
+            <h3 className="text-base font-semibold">Updates</h3>
+            <p className="text-sm text-muted-foreground">New versions of Nocha.</p>
+          </div>
+          {section === 'updates' && <Updates />}
         </section>
 
         <About version={version} className={shows('about')} />

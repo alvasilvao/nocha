@@ -8,6 +8,7 @@ import { postTarget, readNotificationsAbout } from './notifications.server'
 import { pushReminder } from './push.server'
 import { fireTodoAlerts } from './todo-alerts.server'
 import { fireSavedReminders } from './later.server'
+import { watchUpdates } from './update.server'
 
 /** How far ahead a reminder can be set. */
 const MAX_AHEAD_MS = 366 * 86_400_000
@@ -107,7 +108,8 @@ export async function fireDue() {
 }
 
 /**
- * Look for due reminders, and timed to-dos about to start (todo-alerts.server.ts), every CHECK_MS
+ * Look for due reminders, timed to-dos about to start (todo-alerts.server.ts) and a new version of
+ * Nocha (update.server.ts), every CHECK_MS
  * in the background (started with the server: plugins/background.ts).
  */
 export function startReminders() {
@@ -117,5 +119,6 @@ export function startReminders() {
     void fireDue()
     void fireTodoAlerts()
     void fireSavedReminders()
+    watchUpdates()
   }, CHECK_MS).unref()
 }
