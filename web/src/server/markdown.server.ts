@@ -5,6 +5,7 @@ import { Marked } from 'marked'
 import type { Token, TokenizerAndRendererExtension, Tokens } from 'marked'
 import { embedSource, notesVersion, resolve } from './notes.server'
 import { fileUrl, findFile, isImageName } from './attachments.server'
+import { viaNocha } from './link-titles.server'
 import { linkLabel, noteSlug, parseLink } from '#/lib/note-links'
 import { escapeHtml } from '#/lib/html'
 import { cleanTag, tagPath } from '#/lib/tags'
@@ -187,8 +188,7 @@ const marked = new Marked({
       const t = title ? ` title="${escapeHtml(title)}"` : ''
       return `<a href="${escapeHtml(href)}"${t} target="_blank" rel="noopener noreferrer">${text}</a>`
     },
-    // Images load from wherever the bot found them: without a Referer, so that site isn't told
-    // which page showed them (it still sees the request, as with any remote image).
+    // A picture from the web goes through Nocha (api/img.ts): its site sees Nocha, not who reads the post.
     image({ href, text }) {
       // ![](Attachments/photo.png): a picture in the vault, as Obsidian allows too.
       if (!/^https?:/i.test(href)) {
@@ -198,7 +198,7 @@ const marked = new Marked({
         } catch {}
         return isImageName(target) ? fileHtml(text ? `${target}|${text}` : target, true) : escapeHtml(text)
       }
-      return `<img src="${escapeHtml(href)}" alt="${escapeHtml(text)}" loading="lazy" referrerpolicy="no-referrer">`
+      return `<img src="${escapeHtml(viaNocha(href))}" alt="${escapeHtml(text)}" loading="lazy">`
     },
     // Obsidian's callouts: `> [!info] Title` is a box with a title; `> [!quote]- Title` is folded
     // (a <details>), `[!quote]+` the same but open. Any other quote stays a quote.
@@ -222,20 +222,30 @@ const marked = new Marked({
  * Rendered messages, by their markdown. [[Links]] depend on which notes exist, so it starts over
  * whenever the notes change (notesVersion); pages re-render the same messages on every live update.
  */
-let rendered = { version: -1, html: new Map<string, string>() }
+let rendered = { version: -1, html: new Map<string, string>(), bytes: 0 }
 const MAX_RENDERED = 2000
+/** What the cache may hold, markdown and HTML together (a post can be 1 MiB): about 32 MB of text. */
+const MAX_RENDERED_CHARS = 16_000_000
+/** A message bigger than this isn't kept: rendered each time instead. */
+const MAX_KEPT_CHARS = 1_000_000
 
 export function renderMarkdown(md: string) {
   const version = notesVersion()
-  if (rendered.version !== version) rendered = { version, html: new Map() }
+  if (rendered.version !== version) rendered = { version, html: new Map(), bytes: 0 }
   let html = rendered.html.get(md)
   if (html === undefined) {
     html = marked.parse(md, { async: false }) as string
-    if (rendered.html.size >= MAX_RENDERED) rendered.html.clear()
+    const size = md.length + html.length
+    if (size > MAX_KEPT_CHARS) return html
+    if (rendered.html.size >= MAX_RENDERED || rendered.bytes + size > MAX_RENDERED_CHARS) rendered = { version, html: new Map(), bytes: 0 }
     rendered.html.set(md, html)
+    rendered.bytes += size
   }
   return html
 }
+
+/** Tests: how much the cache holds. */
+export const renderedCache = () => ({ entries: rendered.html.size, chars: rendered.bytes })
 
 /** One line for previews: the '# title', else the first plain line, without markdown. */
 export function preview(md: string) {

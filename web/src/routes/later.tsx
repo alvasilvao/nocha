@@ -1,6 +1,6 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { AlarmClock, Archive, ArchiveRestore, Check, MoreHorizontal, RotateCcw } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
 import { remindChoices, whenLabel } from '#/components/MessageMenu'
@@ -15,7 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
-import { getSaved, setSavedArchived, setSavedReminder } from '#/functions/nocha'
+import { getSaved, readLaterSeen, setSavedArchived, setSavedReminder } from '#/functions/nocha'
 import type { SavedItem } from '#/functions/nocha'
 import { cn } from '#/lib/utils'
 import { failed } from '#/lib/notice'
@@ -31,6 +31,10 @@ export const Route = createFileRoute('/later')({
 
 function LaterPage() {
   const loaded = Route.useLoaderData()
+  // On screen: its reminders' notifications are read (a POST: not by a link from elsewhere).
+  useEffect(() => {
+    void readLaterSeen().catch(() => {})
+  }, [])
   const setDone = useSetDone()
   // Marked read (or back) offline: shown where it'll be once sent.
   const doneNow = useDoneNow()

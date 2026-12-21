@@ -587,6 +587,13 @@ export const setSavedDone = createServerFn({ method: 'POST' })
     return { ok: true }
   })
 
+/** Read later is on screen: its reminders' notifications are read. A POST the page sends once it
+ *  shows, not part of loading it: a link from another site opening /later doesn't count. */
+export const readLaterSeen = createServerFn({ method: 'POST' }).handler(async () => {
+  readLaterNotifications()
+  return { ok: true }
+})
+
 /**
  * Read later: everything to read (one whose reminder came due on top, then newest first), the
  * archived (most recently put away first) and the 50 most recently read.
@@ -594,8 +601,6 @@ export const setSavedDone = createServerFn({ method: 'POST' })
 export const getSaved = createServerFn({ method: 'GET' })
   .validator((_kind: 'read') => 'read' as const)
   .handler(async ({ data: kind }) => {
-    // The list is open: its reminders' notifications are read.
-    readLaterNotifications()
     const select = `SELECT s.*, c.name AS channel_name, c.icon AS channel_icon
                     FROM saved s JOIN channels c ON c.id = s.channel_id WHERE s.kind = ?`
     const open = stmt(

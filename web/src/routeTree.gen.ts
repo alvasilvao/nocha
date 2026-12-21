@@ -29,6 +29,7 @@ import { Route as TodoRouteImport } from './routes/todo'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ApiEventsRouteImport } from './routes/api/events'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiImgRouteImport } from './routes/api/img'
 import { Route as ApiNotificationsRouteImport } from './routes/api/notifications'
 import { Route as ApiPerfRouteImport } from './routes/api/perf'
 import { Route as ApiPostRouteImport } from './routes/api/post'
@@ -147,6 +148,11 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiImgRoute = ApiImgRouteImport.update({
+  id: '/api/img',
+  path: '/api/img',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNotificationsRoute = ApiNotificationsRouteImport.update({
   id: '/api/notifications',
   path: '/api/notifications',
@@ -254,6 +260,7 @@ export interface FileRoutesByFullPath {
   '/welcome': typeof WelcomeRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/img': typeof ApiImgRoute
   '/api/notifications': typeof ApiNotificationsRoute
   '/api/perf': typeof ApiPerfRoute
   '/api/post': typeof ApiPostRoute
@@ -292,6 +299,7 @@ export interface FileRoutesByTo {
   '/welcome': typeof WelcomeRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/img': typeof ApiImgRoute
   '/api/notifications': typeof ApiNotificationsRoute
   '/api/perf': typeof ApiPerfRoute
   '/api/post': typeof ApiPostRoute
@@ -332,6 +340,7 @@ export interface FileRoutesById {
   '/welcome': typeof WelcomeRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/img': typeof ApiImgRoute
   '/api/notifications': typeof ApiNotificationsRoute
   '/api/perf': typeof ApiPerfRoute
   '/api/post': typeof ApiPostRoute
@@ -373,6 +382,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/api/events'
     | '/api/health'
+    | '/api/img'
     | '/api/notifications'
     | '/api/perf'
     | '/api/post'
@@ -411,6 +421,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/api/events'
     | '/api/health'
+    | '/api/img'
     | '/api/notifications'
     | '/api/perf'
     | '/api/post'
@@ -450,6 +461,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/api/events'
     | '/api/health'
+    | '/api/img'
     | '/api/notifications'
     | '/api/perf'
     | '/api/post'
@@ -490,6 +502,7 @@ export interface RootRouteChildren {
   WelcomeRoute: typeof WelcomeRoute
   ApiEventsRoute: typeof ApiEventsRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiImgRoute: typeof ApiImgRoute
   ApiNotificationsRoute: typeof ApiNotificationsRoute
   ApiPerfRoute: typeof ApiPerfRoute
   ApiPostRoute: typeof ApiPostRoute
@@ -646,6 +659,13 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/img': {
+      id: '/api/img'
+      path: '/api/img'
+      fullPath: '/api/img'
+      preLoaderRoute: typeof ApiImgRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/notifications': {
@@ -805,6 +825,7 @@ const rootRouteChildren: RootRouteChildren = {
   WelcomeRoute: WelcomeRoute,
   ApiEventsRoute: ApiEventsRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiImgRoute: ApiImgRoute,
   ApiNotificationsRoute: ApiNotificationsRoute,
   ApiPerfRoute: ApiPerfRoute,
   ApiPostRoute: ApiPostRoute,

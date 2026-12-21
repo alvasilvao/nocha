@@ -60,7 +60,7 @@ export function isCrossSite(request: Request) {
  * - no Referer to other sites (it would name Nocha's tailnet host);
  * - a CSP so a slip in the markdown sanitizer can't load scripts from elsewhere. Inline scripts stay
  *   allowed: TanStack's SSR hydration uses them. blob: is the recorder's AudioWorklet
- *   (src/lib/recorder.ts). Images from anywhere: link previews.
+ *   (src/lib/recorder.ts). Pictures only from Nocha: one from the web comes through api/img.ts.
  */
 export const SECURITY_HEADERS: Record<string, string> = {
   'content-security-policy': [
@@ -68,7 +68,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
     "script-src 'self' 'unsafe-inline' blob:",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
-    'img-src * data: blob:',
+    "img-src 'self' data: blob:",
     "media-src 'self' blob:",
     "connect-src 'self'",
     "worker-src 'self'",

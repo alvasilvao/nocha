@@ -418,3 +418,40 @@ export async function backfillTitles(fetcher = fetchTitle) {
     .all() as string[]
   for (const url of urls) await refreshTitle(url, fetcher) // one at a time: no burst at startup
 }
+
+// ── Pictures ─────────────────────────────────────────────────────────────────────────────
+
+/** The biggest picture fetched for a post (a photo in a brief, a preview's thumbnail). */
+export const MAX_IMAGE_BYTES = 8 * 1024 * 1024
+const IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp|avif|svg\+xml|bmp|x-icon|vnd\.microsoft\.icon)$/
+
+/**
+ * A picture from the web, fetched by Nocha (api/img.ts) so the site sees Nocha's request, not the
+ * phone reading the post: public addresses only, as for titles; null if it isn't a picture or is too big.
+ */
+export async function fetchImage(url: string): Promise<{ type: string; bytes: Buffer } | null> {
+  const signal = AbortSignal.timeout(TIMEOUT_MS * 2)
+  try {
+    const res = await get(url, 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8', signal)
+    if (!res) return null
+    const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+    const said = Number(res.headers.get('content-length') ?? 0)
+    if (!IMAGE_TYPES.test(type) || said > MAX_IMAGE_BYTES || !res.body) {
+      await res.body?.cancel().catch(() => {})
+      return null
+    }
+    const parts: Uint8Array[] = []
+    let size = 0
+    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+      size += chunk.length
+      if (size > MAX_IMAGE_BYTES) return null
+      parts.push(chunk)
+    }
+    return { type, bytes: Buffer.concat(parts) }
+  } catch {
+    return null
+  }
+}
+
+/** Where a post shows a picture from the web: through Nocha (api/img.ts). Other addresses as they are. */
+export const viaNocha = (url: string) => (/^https?:\/\//i.test(url) ? `/api/img?u=${encodeURIComponent(url)}` : url)

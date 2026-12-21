@@ -4,7 +4,7 @@
 // public addresses only); the message shows its card from the next refresh. Server only.
 import { notify } from './bus.server'
 import { stmt } from './db.server'
-import { fetchPreview } from './link-titles.server'
+import { fetchPreview, viaNocha } from './link-titles.server'
 import type { PagePreview } from './link-titles.server'
 import { links } from './markdown.server'
 
@@ -39,7 +39,8 @@ export function previewsOf(messageId: number, md: string, fetcher = fetchPreview
 export function previewOfUrl(url: string, messageId: number, fetcher = fetchPreview): LinkPreview | null {
   const r = stmt('SELECT * FROM link_previews WHERE url = ?').get(url) as Row | undefined
   if (!r || (!r.ok && Date.now() - r.fetched_at > RETRY_MS)) enqueue(url, messageId, fetcher)
-  return r?.ok && r.title ? { url, title: r.title, description: r.description, image: r.image, site: r.site ?? '' } : null
+  // Its picture through Nocha (api/img.ts), as every picture from the web.
+  return r?.ok && r.title ? { url, title: r.title, description: r.description, image: r.image ? viaNocha(r.image) : null, site: r.site ?? '' } : null
 }
 
 /** Tests never fetch real pages unless they hand in their own fetcher. */
