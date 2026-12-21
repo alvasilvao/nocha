@@ -44,12 +44,14 @@ export type Folders = {
   dailyTemplate: string
   /** A job's channel gets its folder here ('Jobs' → Jobs/<label>). */
   jobs: string
-  /** #claude's questions and answers ('Claude'). */
+  /** The DM with the default agent, Assistant (the channel that was #claude): questions and answers ('Claude'). */
   claude: string
+  /** The DMs with the other agents, a folder each ('DMs' → DMs/Tutor; lib/dm.ts). */
+  dms: string
   /** Pictures and files pasted or dropped in Nocha, shown with ![[name.png]] ('Attachments'). */
   attachments: string
 }
-const DEFAULT_FOLDERS: Folders = { daily: 'Daily', dailyTemplate: 'Templates/Daily', jobs: 'Jobs', claude: 'Claude', attachments: 'Attachments' }
+const DEFAULT_FOLDERS: Folders = { daily: 'Daily', dailyTemplate: 'Templates/Daily', jobs: 'Jobs', claude: 'Claude', dms: 'DMs', attachments: 'Attachments' }
 
 /** Voice capture (nocha.toml's [voice]; lib/jobs.py has the defaults, these are the same). */
 export type VoiceSettings = {
@@ -82,7 +84,7 @@ function config(): Config {
       const f = c.folders
       const v = c.voice
       cached = {
-        folders: { daily: f.daily, dailyTemplate: f.daily_template, jobs: f.jobs, claude: f.claude, attachments: f.attachments ?? DEFAULT_FOLDERS.attachments },
+        folders: { daily: f.daily, dailyTemplate: f.daily_template, jobs: f.jobs, claude: f.claude, dms: f.dms ?? DEFAULT_FOLDERS.dms, attachments: f.attachments ?? DEFAULT_FOLDERS.attachments },
         reply: c.reply,
         voice: { taskWords: v.task_words, pricePerHour: v.price_per_hour, keywords: v.keywords, languages: v.languages },
       }

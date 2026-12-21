@@ -136,6 +136,7 @@ never by itself.
   daily_template = "Templates/Daily"      # a new daily note starts from this note, if it's there
   jobs = "Jobs"                           # a job's channel gets its folder here: Jobs/<label>
   claude = "Claude"                       # your direct messages with Assistant: questions and answers
+  dms = "DMs"                             # your DMs with other agents, a folder each (DMs/Tutor)
   attachments = "Attachments"             # pictures and files you paste or drop in Nocha
   ```
   `reply` is a command with three subcommands: `start <unit> <max-seconds> <spec-file>`, `stop <unit>`

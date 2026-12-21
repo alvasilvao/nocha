@@ -81,6 +81,12 @@ def settings():
         parts = f.split("/") if isinstance(f, str) else []
         if not parts or any(p in ("", ".", "..") or p.startswith(".") for p in parts):
             raise SystemExit(f"{SETTINGS}: folders.{key} is a folder in the vault, e.g. \"{DEFAULT_FOLDERS[key]}\"")
+    # The agents' DM folders can't be in a channel's folder (#daily's, Assistant's): a channel's folder
+    # doesn't hold another channel's.
+    every = {**DEFAULT_FOLDERS, **folders}
+    for key in ("daily", "claude"):
+        if isinstance(every["dms"], str) and (every["dms"] + "/").lower().startswith(every[key].lower() + "/"):
+            raise SystemExit(f"{SETTINGS}: folders.dms can't be in folders.{key} ({every[key]}): that's a channel's folder")
     voice = s.get("voice", {})
     if not isinstance(voice, dict) or set(voice) - set(DEFAULT_VOICE):
         raise SystemExit(f"{SETTINGS}: [voice] has {', '.join(DEFAULT_VOICE)}")
@@ -115,6 +121,7 @@ DEFAULT_FOLDERS = {
     "daily_template": "Templates/Daily",   # a new daily note starts from this note, if it's there
     "jobs": "Jobs",                        # a job's channel gets its folder here: Jobs/<label>
     "claude": "Claude",                    # Direct messages with Assistant: my questions and its answers
+    "dms": "DMs",                          # direct messages with my other agents, a folder each: DMs/Tutor
     "attachments": "Attachments",          # pictures and files pasted or dropped in Nocha: ![[name.png]]
 }
 
@@ -619,6 +626,8 @@ def describe(job):
         "files": {n: ({"path": str(f), "template": job.template if f.parent != job.dir else None} if (f := job.file(n)) else None)
                   for n in SHARED},
         "instructions": instructions(job),
+        # What it may do, in plain words (the Agents page shows it on every job).
+        "access": access(job),
         "permissions": {"allow": allow, "deny": deny},
         "writable": [str(p) for p in writable(job)],
     }

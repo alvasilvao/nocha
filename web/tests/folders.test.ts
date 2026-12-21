@@ -1,4 +1,4 @@
-// nocha.toml's [folders]: the daily notes, jobs' channels and #claude in folders of my choosing.
+// nocha.toml's [folders]: the daily notes, jobs' channels and the DMs in folders of my choosing.
 // Set before the server modules load, as an install's nocha.toml would be.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 fs.mkdirSync(process.env.NOCHA_HOME!, { recursive: true })
 fs.writeFileSync(
   path.join(process.env.NOCHA_HOME!, 'nocha.toml'),
-  '[folders]\ndaily = "Journal/Days"\ndaily_template = "Meta/Day"\njobs = "Bots"\nclaude = "Ask"\n',
+  '[folders]\ndaily = "Journal/Days"\ndaily_template = "Meta/Day"\njobs = "Bots"\nclaude = "Ask"\ndms = "Talk"\n',
 )
 
 const { folders } = await import('#/server/paths.server')
@@ -21,7 +21,7 @@ const { ymd } = await import('#/lib/dates')
 
 describe('folders from nocha.toml', () => {
   it('reads them through bin/nocha-config', () => {
-    expect(folders()).toEqual({ daily: 'Journal/Days', dailyTemplate: 'Meta/Day', jobs: 'Bots', claude: 'Ask', attachments: 'Attachments' })
+    expect(folders()).toEqual({ daily: 'Journal/Days', dailyTemplate: 'Meta/Day', jobs: 'Bots', claude: 'Ask', dms: 'Talk', attachments: 'Attachments' })
   })
 
   it('makes daily notes in the daily folder, from its template, and #daily is that folder', () => {

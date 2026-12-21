@@ -21,8 +21,8 @@ export const AGENT = DM_CHANNEL
 const AGENT_FOLDER = folders().claude // nocha.toml's [folders]
 const INFO = { name: DM_CHANNEL, icon: '🤖', label: 'Assistant' }
 
-/** Where other agents' DMs are kept, a folder each (DMs/Tutor). Not itself a channel. */
-export const DMS_FOLDER = 'DMs'
+/** Where other agents' DMs are kept, a folder each (DMs/Tutor; nocha.toml's [folders] dms). Not itself a channel. */
+export const DMS_FOLDER = folders().dms
 
 /** Where a DM's questions are kept: Claude/ for the default agent's, DMs/<its name> for another's
  *  (a number after it if that folder is taken). */
