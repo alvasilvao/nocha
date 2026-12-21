@@ -160,7 +160,6 @@ function AgentSection({ a, agents, now }: { a: AgentCard; agents: AgentCard[]; n
               {a.default && <span className="shrink-0 rounded bg-muted px-1.5 text-xs text-muted-foreground">default</span>}
             </h2>
             {a.about && <p className="text-sm text-muted-foreground">{a.about}</p>}
-            <AgentFacts a={a} />
           </div>
           <Button asChild size="sm" variant="outline" className="h-7 shrink-0" title={`New job for ${a.label}`}>
             <Link to="/new-job" search={{ what: undefined, agent: a.id }} aria-label={`New job for ${a.label}`}>
@@ -186,6 +185,11 @@ function AgentSection({ a, agents, now }: { a: AgentCard; agents: AgentCard[]; n
           </DropdownMenu>
         </div>
       )}
+      {!editing && (
+        <div className="px-3 pb-3">
+          <AgentFacts a={a} />
+        </div>
+      )}
       {a.jobs.length === 0 ? (
         <div className="border-t px-3 py-3 text-sm text-muted-foreground">
           No jobs yet.{' '}
@@ -209,7 +213,7 @@ function AgentSection({ a, agents, now }: { a: AgentCard; agents: AgentCard[]; n
 function AgentFacts({ a }: { a: AgentCard }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+    <div className="grid gap-2 text-xs sm:grid-cols-2">
       <div className="rounded-lg border bg-background/50 p-2">
         <div className="font-medium text-muted-foreground">Who it is</div>
         {a.soul ? (
