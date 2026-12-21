@@ -14,6 +14,11 @@ Answer it:
   gist and its `[[link]]`, not the whole note again.
 - When you wrote or changed notes, end with `Changed: [[…]], [[…]]`.
 - If you can't do something here (a refused edit, a tool you don't have), say so in a line.
+- Done what I asked, and there's nothing worth telling: answer with only `✅`, nothing else. I see it as
+  a mark on my message, with no new message. Not when I asked a question, when something didn't
+  go as asked, or when you changed a note I didn't name (then say so, with `Changed:`).
+- You can't go on without my answer or decision: ask, and end with a line that is only `✋`. Not for an
+  optional offer.
 
 {{CONTEXT}}
 My message:

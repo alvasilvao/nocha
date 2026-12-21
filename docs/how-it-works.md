@@ -232,6 +232,12 @@ too (react, reply, To-do, copy, ⋯).
   job's rules. `bin/note` refuses what the vault's deny rules refuse.
 - **Reactions** are chips under the message (tap one to take it away); only a mark for now (maybe tags
   later). Table `reactions`.
+- **The agent's mark** on a message of yours it answers, a grey chip before your reactions, one at a
+  time: ⏳ waiting for a free slot, 👀 seen and working on it, ✅ done with nothing to say (no message, no
+  push), ✋ its answer waits for you (until you write in the thread again), ⚠️ it couldn't answer (tap to
+  try again). Answered: no mark. Worked out from the run and the thread (`agentMarks` in
+  `threads.server.ts`); only ✅ is stored (`meta.ack` of your message). The agent asks for ✅ and ✋ in its
+  answer (`signal_of` in `bin/bot-reply`; `lib/reply-prompt.md`, `lib/claude-prompt.md`).
 - **Remind me** (in 1 or 3 hours, this evening, tomorrow 08:00, next week, or a time): at that time a
   push "⏰ Reminder", and the post counts as unread in its channel and Catch up until its channel is
   opened (or marked read). Table `reminders`, checked every 30 s.

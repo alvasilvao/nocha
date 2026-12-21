@@ -10,6 +10,19 @@ bot = script("bot-reply")
 TOML = 'label = "R"\nschedule = ["07:30"]\n[rules]\nread = ["job"]\nwrite = ["job:data", "job:scratch"]\n'
 
 
+class Signal(unittest.TestCase):
+    """An answer that's only a sign, or ends with one (the agent's mark on my message)."""
+
+    def test_only_a_check_is_done(self):
+        self.assertEqual(bot.signal_of(" ✅\n")[1], "done")
+        self.assertEqual(bot.signal_of("✅ Added, and one more thing"), ("✅ Added, and one more thing", None))
+
+    def test_a_last_line_hand_waits_for_me_and_goes(self):
+        self.assertEqual(bot.signal_of("Which one?\n\n✋\n"), ("Which one?", "needs-me"))
+        self.assertEqual(bot.signal_of("✋"), ("✋", None))
+        self.assertEqual(bot.signal_of("Raise a ✋"), ("Raise a ✋", None))
+
+
 class Settle(unittest.TestCase):
     def setUp(self):
         self.job = make_job("r", TOML, {"prompt.md": "Do the thing.\n", "prepare": "#!/bin/sh\necho hi\n",

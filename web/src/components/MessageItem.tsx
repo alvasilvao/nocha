@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { AgentMark } from '#/components/AgentMark'
 import { IconTile } from '#/components/IconTile'
 import { ThreadFooter, useItemReplyButtons } from '#/components/Thread'
 import { POST_EDITOR_OPEN, PostEditor } from '#/components/PostEditor'
@@ -409,8 +410,9 @@ export function MessageItem({
             ))}
           </div>
         )}
-        {reactions.length > 0 && (
+        {(reactions.length > 0 || m.agentMark) && (
           <div className="mt-1 flex flex-wrap items-center gap-1">
+            {m.agentMark && <AgentMark messageId={m.id} mark={m.agentMark} />}
             {reactions.map((e) => (
               <button
                 key={e}
@@ -423,14 +425,16 @@ export function MessageItem({
                 {e}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => openMenuAt('emoji')}
-              aria-label="Add reaction"
-              className={ui.reactionAdd}
-            >
-              <SmilePlus className="size-4" />
-            </button>
+            {reactions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => openMenuAt('emoji')}
+                aria-label="Add reaction"
+                className={ui.reactionAdd}
+              >
+                <SmilePlus className="size-4" />
+              </button>
+            )}
           </div>
         )}
         {onOpenThread && m.thread && <ThreadFooter m={m} t={m.thread} onOpen={() => onOpenThread()} />}

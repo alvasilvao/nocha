@@ -41,6 +41,8 @@ export type Parts = {
   /** The reactions under the text: one I gave, and the + to add one. */
   reaction: string
   reactionAdd: string
+  /** The agent's mark on a message of mine (👀, ✅…), before my reactions. */
+  agentMark: string
   /** The toolbar over a message's corner on hover (wide screens), and each of its buttons. */
   messageToolbar: string
   messageTool: string

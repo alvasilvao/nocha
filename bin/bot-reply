@@ -88,9 +88,12 @@ AGENT = "claude"
 NOTES = jobs.NOTES  # NOTES_DIR, else nocha.toml's `notes`, else ~/notes
 
 
-def status(reply_id, state, text=None):
-    """Tell Nocha how it's going (best effort: the answer matters, not the status)."""
+def status(reply_id, state, text=None, ack=False):
+    """Tell Nocha how it's going (best effort: the answer matters, not the status). ack: done, with
+    nothing to say (✅ on my message). Returns whether Nocha got it."""
     body = {"replyId": reply_id, "state": state}
+    if ack:
+        body["ack"] = True
     if text:
         body["text"] = text[:200]
     unit = os.environ.get("NOCHA_REPLY_UNIT")
@@ -100,8 +103,21 @@ def status(reply_id, state, text=None):
                                  {"Content-Type": "application/json"})
     try:
         urllib.request.urlopen(req, timeout=5).close()
+        return True
     except OSError:
-        pass
+        return False
+
+
+def signal_of(answer):
+    """The answer's sign, as the prompts ask for it: (text, sign). Only "✅": done, nothing to say
+    ("done"). A last line "✋": it waits for me ("needs-me"), and that line goes. Else None."""
+    text = answer.strip()
+    if text.replace("\ufe0f", "") == "✅":
+        return text, "done"
+    rest, _, last = text.rpartition("\n")
+    if rest.strip() and last.strip().replace("\ufe0f", "") == "✋":
+        return rest.rstrip(), "needs-me"
+    return text, None
 
 
 class TooBusy(Exception):
@@ -625,8 +641,17 @@ def main():
             latest.write_text(sid)
         else:
             sid = None
-        post(spec, with_report(answer, report), {"claudeSession": sid, "replyTo": reply_id} if sid else {"replyTo": reply_id})
-        status(reply_id, "done")
+        answer, sign = signal_of(answer)
+        # Done, with nothing to say: ✅ on my message is the answer (no post, no push). With a change to
+        # show, or if Nocha didn't get it, it's posted as any answer.
+        if not (sign == "done" and not report and status(reply_id, "done", ack=True)):
+            meta = {"replyTo": reply_id}
+            if sid:
+                meta["claudeSession"] = sid
+            if sign == "needs-me":
+                meta["needsMe"] = True
+            post(spec, with_report(answer, report), meta)
+            status(reply_id, "done")
         spec_file.unlink(missing_ok=True)
         print(f"answered: {len(answer)} chars", flush=True)
         return 0

@@ -24,6 +24,7 @@ export const defaultStyle: Parts = {
   messageTime: 'text-xs text-muted-foreground tabular-nums',
   reaction: 'flex h-7 items-center rounded-full border border-primary/40 bg-primary/10 px-2 text-[15px] leading-none',
   reactionAdd: 'grid h-7 w-8 place-items-center rounded-full border text-muted-foreground hover:text-foreground',
+  agentMark: 'inline-flex h-7 items-center rounded-full border bg-muted px-2 text-[15px] leading-none',
   messageToolbar:
     'absolute -top-4 right-5 z-10 hidden [article:first-of-type>&]:top-1 items-center rounded-lg border bg-background p-0.5 opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 md:flex',
   messageTool: 'size-8 rounded-md text-muted-foreground hover:text-foreground',

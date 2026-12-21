@@ -20,6 +20,7 @@ import {
   replyRunning,
   startReply,
   stopReply,
+  agentMarks,
   threadInfo,
   threadRows,
 } from '#/server/threads.server'
@@ -169,19 +170,21 @@ export const getThread = createServerFn({ method: 'GET' })
     const channel = stmt('SELECT id, name, icon FROM channels WHERE id = ?').get(t.post.channel_id) as ThreadPage['channel']
     const saved = savedState()
     const toMsg = toMessage(saved)
+    const agentMark = agentMarks([t.post.id, ...t.replies.map((r) => r.id)])
     const replies = t.replies.map((r) => {
       const failed = metaOf(r.meta).failedReply
-      return { ...toMsg(r), failedReply: typeof failed === 'number' ? failed : null }
+      return { ...toMsg(r), agentMark: agentMark.get(r.id), failedReply: typeof failed === 'number' ? failed : null }
     })
     const answering = threadInfo([postId]).get(postId)?.answering ?? null
     const last = t.replies.at(-1)
     // My last reply with no answer, or a question to Claude with none yet (it's its own first reply).
-    const unanswered = !t.botAnswers || answering ? null
+    const latest = last ?? t.post
+    const unanswered = !t.botAnswers || answering || agentMark.get(latest.id) === 'done' ? null
       : last ? (last.author === 'me' ? last.id : null)
       : t.post.author === 'me' ? t.post.id : null
     return {
       channel,
-      post: toMsg(t.post),
+      post: { ...toMsg(t.post), agentMark: agentMark.get(t.post.id) },
       replies,
       lastReadId: t.lastReadId,
       canReply: t.canReply,

@@ -13,10 +13,10 @@ import { savedState, shortWhen, toMessage } from '#/server/message-view.server'
 import { draftCount } from '#/server/drafts.server'
 import { lateCutoff, storedAt } from '#/server/late.server'
 import { readLaterNotifications, readReplyNotifications, setNotificationsRead, unreadNotifications } from '#/server/notifications.server'
-import { UNREAD_REPLY, markThreadsRead, threadInfo, unreadThreadCount } from '#/server/threads.server'
+import { UNREAD_REPLY, agentMarks, markThreadsRead, threadInfo, unreadThreadCount } from '#/server/threads.server'
 import { setReaction as setReactionRow } from '#/server/reactions.server'
 import { DUE_REMINDER, clearDueReminders, setReminder as setReminderRow } from '#/server/reminders.server'
-import type { ThreadInfo } from '#/server/threads.server'
+import type { AgentMark, ThreadInfo } from '#/server/threads.server'
 import { allTodos, currentMessageId, fieldsOf } from '#/server/todos.server'
 import { refreshTitle } from '#/server/link-titles.server'
 import { previewOfUrl } from '#/server/link-previews.server'
@@ -73,6 +73,8 @@ export type Message = {
   thread?: ThreadInfo // on a channel page: replies, unread answers, whether it takes replies, answering
   isReply: boolean // a reply in a thread (no reminders on those)
   reactions: string[] // my emoji reactions, in the order added
+  /** On a message of mine an agent answers (channel and thread pages): how that's going. */
+  agentMark?: AgentMark
   /** "Remind me": when it comes back; due: it has (shown as a reminder until I see its channel). */
   reminder: { dueAt: number; due: boolean } | null
   /** Cards for its links (one or two of them), once their pages were looked at (server/link-previews.server.ts). */
@@ -223,6 +225,8 @@ export const getChannel = createServerFn({ method: 'GET' })
       .map(toMessage(saved))
     const threads = threadInfo([...pinned, ...messages].map((m) => m.id))
     for (const m of [...pinned, ...messages]) m.thread = threads.get(m.id)
+    const marks = agentMarks([...pinned, ...messages].filter((m) => m.author === 'me').map((m) => m.id))
+    for (const m of [...pinned, ...messages]) m.agentMark = marks.get(m.id)
     // Its due reminders are done once the page shows them (c.$channel.tsx), not here: this also
     // runs for a preload (an unread channel in view in the sidebar), which isn't seeing them.
     return { channel, messages, pinned, lastReadId }

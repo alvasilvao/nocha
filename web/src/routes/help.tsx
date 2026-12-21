@@ -117,6 +117,8 @@ const SECTIONS: Section[] = [
         <li>
           Any post takes replies. On a post from a job's run, the bot answers your reply: it picks up the same
           Claude session the post came from. You can stop or retry an answer.
+          Your message shows how it's going: ⏳ waiting, 👀 working on it, ✅ done (nothing to add), ✋ it needs your
+          answer, ⚠️ it failed (tap to try again).
         </li>
         <li>
           <b>Threads</b> lists the threads with new answers, and <b>Drafts</b> lists replies you started and didn't send.

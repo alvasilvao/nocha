@@ -9,6 +9,7 @@ import { flushAll } from '#/server/push.server'
 import {
   REPLIES_DIR,
   UNREAD_REPLY,
+  agentMarks,
   applyStatus,
   checkStatus,
   clearRuns,
@@ -388,6 +389,62 @@ describe('status from bin/bot-reply', () => {
     expect(() => checkStatus({ replyId: 'x', state: 'running' })).toThrow()
     expect(() => checkStatus({ replyId: 1, state: 'rm -rf' })).toThrow()
     expect(checkStatus({ replyId: 1, state: 'step', text: 'x'.repeat(500) }).text).toHaveLength(200)
+  })
+})
+
+describe('the agent’s mark on my message', () => {
+  const markOf = (id: number) => agentMarks([id]).get(id)
+
+  it('⏳, then 👀, then none once answered', async () => {
+    vault({})
+    const job = jobPost('t-mark')
+    const reply = mine('t-mark', job)
+    expect(markOf(reply)).toBeUndefined()
+    await startReply(reply)
+    expect(markOf(reply)).toBe('queued')
+    applyStatus(checkStatus({ replyId: reply, state: 'running' }))
+    expect(markOf(reply)).toBe('working')
+    answer('t-mark', job, { replyTo: reply })
+    applyStatus(checkStatus({ replyId: reply, state: 'done' }))
+    expect(markOf(reply)).toBeUndefined()
+    expect(markOf(job)).toBeUndefined() // not mine
+  })
+
+  it('✅ is kept, with the rest of the message’s meta; only with done', async () => {
+    vault({})
+    const job = jobPost('t-ack')
+    const reply = mine('t-ack', job)
+    applyStatus(checkStatus({ replyId: reply, state: 'failed', ack: true }))
+    expect(markOf(reply)).toBeUndefined()
+    applyStatus(checkStatus({ replyId: reply, state: 'done', ack: true }))
+    expect(markOf(reply)).toBe('done')
+    const q = postMessage({ channel: 't-ack-dm', body: 'Do it', author: 'me', meta: { agent: 'claude' } })
+    applyStatus(checkStatus({ replyId: q, state: 'done', ack: true }))
+    expect(markOf(q)).toBe('done')
+    expect(JSON.parse(db.prepare('SELECT meta FROM messages WHERE id = ?').pluck().get(q) as string)).toEqual({ agent: 'claude', ack: true })
+  })
+
+  it('✋ until I write in the thread again', () => {
+    vault({})
+    const job = jobPost('t-needs')
+    const reply = mine('t-needs', job)
+    answer('t-needs', job, { replyTo: reply, needsMe: true })
+    expect(markOf(reply)).toBe('needs-me')
+    mine('t-needs', job, 'Yes')
+    expect(markOf(reply)).toBeUndefined()
+  })
+
+  it('⚠️ when it failed, 👀 while tried again, none once answered', () => {
+    vault({})
+    const job = jobPost('t-fail')
+    const reply = mine('t-fail', job)
+    answer('t-fail', job, { failedReply: reply })
+    expect(markOf(reply)).toBe('failed')
+    applyStatus(checkStatus({ replyId: reply, state: 'running' }))
+    expect(markOf(reply)).toBe('working')
+    answer('t-fail', job, { replyTo: reply })
+    applyStatus(checkStatus({ replyId: reply, state: 'done' }))
+    expect(markOf(reply)).toBeUndefined()
   })
 })
 

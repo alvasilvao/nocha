@@ -378,6 +378,54 @@ function runOf(threadId: number): RunView | null {
   return found && { replyId: found.replyId, state: found.state, startedAt: found.startedAt, steps: found.steps }
 }
 
+/** The agent's mark on a message of mine (shown as an emoji under it, components/AgentMark.tsx). */
+export type AgentMark = 'queued' | 'working' | 'done' | 'needs-me' | 'failed'
+
+/**
+ * The marks on these messages of mine, one each at most: waiting for a slot, being answered, done with
+ * nothing to say (kept in its meta.ack: there's no answer to tell from), its answer waits for me
+ * (meta.needsMe, until I write in the thread again), or it couldn't be answered. Answered: none.
+ */
+export function agentMarks(ids: number[]): Map<number, AgentMark> {
+  const out = new Map<number, AgentMark>()
+  if (!ids.length) return out
+  const marks = ids.map(() => '?').join(',')
+  const mine = db
+    .prepare(`SELECT id, thread_id, meta FROM messages WHERE id IN (${marks}) AND author = 'me'`)
+    .all(...ids) as { id: number; thread_id: number | null; meta: string | null }[]
+  if (!mine.length) return out
+  const threads = [...new Set(mine.map((m) => m.thread_id ?? m.id))]
+  const rows = db
+    .prepare(
+      `SELECT id, thread_id, author, meta FROM messages
+       WHERE thread_id IN (${threads.map(() => '?').join(',')}) AND hidden_at IS NULL ORDER BY id`,
+    )
+    .all(...threads) as { id: number; thread_id: number; author: string; meta: string | null }[]
+  const waiting = new Map<number, number>() // thread → my message whose answer waits for me
+  const failed = new Set<number>()
+  for (const r of rows) {
+    if (r.author === 'me') {
+      waiting.delete(r.thread_id)
+      continue
+    }
+    const meta = metaOf(r.meta)
+    if (typeof meta.failedReply === 'number') failed.add(meta.failedReply)
+    if (typeof meta.replyTo === 'number') {
+      failed.delete(meta.replyTo)
+      if (meta.needsMe === true) waiting.set(r.thread_id, meta.replyTo)
+      else waiting.delete(r.thread_id)
+    }
+  }
+  for (const m of mine) {
+    const run = runs.get(m.id)
+    if (run) out.set(m.id, run.state === 'queued' ? 'queued' : 'working')
+    else if (failed.has(m.id)) out.set(m.id, 'failed')
+    else if (waiting.get(m.thread_id ?? m.id) === m.id) out.set(m.id, 'needs-me')
+    else if (metaOf(m.meta).ack === true) out.set(m.id, 'done')
+  }
+  return out
+}
+
 export const replyRunning = (replyId: number) => runs.has(replyId)
 
 /** A new version of a post replaced it (messages.server.ts): its answers in progress go with it. */
@@ -512,7 +560,7 @@ export function stopReply(replyId: number) {
   return true
 }
 
-type StatusUpdate = { replyId: number; state: 'queued' | 'running' | 'step' | 'done' | 'failed'; text?: string; unit?: string }
+type StatusUpdate = { replyId: number; state: 'queued' | 'running' | 'step' | 'done' | 'failed'; text?: string; unit?: string; ack?: boolean }
 
 /** A reply's run name, as startReply names it (bin/nocha-reply's <unit>). */
 const UNIT = /^nocha-reply-[a-z0-9-]{1,80}$/
@@ -530,6 +578,8 @@ export function checkStatus(raw: unknown): StatusUpdate {
     text: r.text === undefined ? undefined : String(r.text).slice(0, 200),
     // Only a name startReply makes (it's handed to the reply command's stop): another is dropped.
     unit: typeof r.unit === 'string' && UNIT.test(r.unit) ? r.unit : undefined,
+    // Done with nothing to say: ✅ on my message is the answer.
+    ack: state === 'done' && r.ack === true ? true : undefined,
   }
 }
 
@@ -542,6 +592,7 @@ export function applyStatus(u: StatusUpdate) {
   if (threadId === null) return false
   let run = runs.get(u.replyId)
   if (u.state === 'done' || u.state === 'failed') {
+    if (u.ack) stmt(`UPDATE messages SET meta = json_set(COALESCE(meta, '{}'), '$.ack', json('true')) WHERE id = ?`).run(u.replyId)
     runs.delete(u.replyId)
     notify(reply.channel_id)
     return true
