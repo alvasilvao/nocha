@@ -8,14 +8,21 @@ Results are jobs/<job>/data/**/*.md; the channel is the job, shown as its label 
 Unchanged files are skipped by Nocha; a rewritten file replaces its message (as unread).
 --all runs every 2 min (bin/nocha-scheduler's nocha-sync) to pick up results edited by hand or
 written by something other than bin/claude-job. A file that can't be posted (a broken link, say) is
-reported, and the rest go on.
+reported, and the rest go on. What it has posted is in state/posted.json, so it sends only what's new:
+all of it again once a day, or when Nocha's database is another file (a backup put back).
 """
 import argparse
+import json
 import pathlib
 import sys
+import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+import jobs  # noqa: E402
 import nocha_client  # noqa: E402
+
+POSTED = jobs.STATE / "posted.json"
+ALL_AGAIN = 24 * 3600
 
 
 def written(f):
@@ -24,6 +31,73 @@ def written(f):
         return f.lstat().st_mtime
     except OSError:
         return 0
+
+
+def database():
+    """Which database Nocha has: its file."""
+    try:
+        s = (jobs.STATE / "nocha.db").stat()
+        return f"{s.st_dev}:{s.st_ino}"
+    except OSError:
+        return None
+
+
+def load_posted():
+    """{"at", "db", "files": {path in jobs/: how it was posted (mark)}}; empty when all goes again."""
+    fresh = {"at": time.time(), "db": database(), "files": {}}
+    try:
+        kept = json.loads(POSTED.read_text())
+        if kept["db"] == fresh["db"] and 0 <= fresh["at"] - kept["at"] < ALL_AGAIN and isinstance(kept["files"], dict):
+            return kept
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return fresh
+
+
+def mark(f, info):
+    """What a file is posted as: its last write, and how its channel shows (a new label goes too).
+    None for a link: looked at each time (nocha_client.result_message)."""
+    try:
+        return None if f.is_symlink() else [f.stat().st_mtime_ns, info]
+    except OSError:
+        return None
+
+
+def post_all():
+    """Posts what isn't in Nocha yet; True if a file couldn't be."""
+    posted, failed, now = load_posted(), False, {}
+    todo = []
+    for job in nocha_client.jobs():
+        files = nocha_client.result_files(job)
+        info = nocha_client.channel_info(job) if files else None
+        for f in files:
+            key, m = str(f.relative_to(nocha_client.JOBS)), mark(f, info)
+            if m and posted["files"].get(key) == m:
+                now[key] = m
+            else:
+                todo.append((job, f, key, m))
+    todo.sort(key=lambda t: written(t[1]))  # oldest first, so ids follow write order
+    for job, f, key, m in todo:
+        try:
+            if nocha_client.post(nocha_client.result_message(job, f), queue=False) is None:
+                print("nocha not reachable; the next run will try again")
+                break
+            if m:
+                now[key] = m
+        except (nocha_client.Rejected, nocha_client.BadResult) as e:
+            complain(f, e)
+            failed = True
+    if now != posted["files"]:
+        POSTED.parent.mkdir(parents=True, exist_ok=True)
+        tmp = POSTED.with_suffix(".tmp")
+        tmp.write_text(json.dumps({**posted, "files": now}, ensure_ascii=False))
+        tmp.replace(POSTED)
+    return failed
+
+
+def complain(f, e):
+    why = "rejected: " if isinstance(e, nocha_client.Rejected) else ""
+    print(f"{f}: {why}{e}", file=sys.stderr)
 
 
 def main():
@@ -35,28 +109,16 @@ def main():
     a = ap.parse_args()
 
     if a.all:
-        todo = [(job, f, None) for job in nocha_client.jobs() for f in nocha_client.result_files(job)]
-        todo.sort(key=lambda t: written(t[1]))  # oldest first, so ids follow write order
-    elif a.job and a.file:
-        todo = [(a.job, pathlib.Path(a.file), dict(m.split("=", 1) for m in a.meta) or None)]
-    else:
+        sys.exit(1 if post_all() else 0)
+    if not (a.job and a.file):
         ap.error("give <job> <file>, or --all")
-
-    failed = False
-    for job, f, meta in todo:
-        try:
-            msg_id = nocha_client.post(nocha_client.result_message(job, f, meta), queue=not a.all)
-        except (nocha_client.Rejected, nocha_client.BadResult) as e:
-            why = "rejected: " if isinstance(e, nocha_client.Rejected) else ""
-            print(f"{f}: {why}{e}", file=sys.stderr)
-            failed = True
-            continue
-        if not a.all:
-            print(f"posted #{job} id={msg_id}" if msg_id else "nocha not reachable; queued in state/outbox/")
-        elif msg_id is None:
-            print("nocha not reachable; the next run will try again")
-            break
-    sys.exit(1 if failed else 0)
+    meta = dict(m.split("=", 1) for m in a.meta) or None
+    try:
+        msg_id = nocha_client.post(nocha_client.result_message(a.job, a.file, meta))
+    except (nocha_client.Rejected, nocha_client.BadResult) as e:
+        complain(a.file, e)
+        sys.exit(1)
+    print(f"posted #{a.job} id={msg_id}" if msg_id else "nocha not reachable; queued in state/outbox/")
 
 
 if __name__ == "__main__":

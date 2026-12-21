@@ -104,7 +104,7 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
 - Job results (`jobs/<job>/data/**/*.md`) go through `bin/post-results`: the channel is the job,
   shown with `job.toml`'s `icon` and `label`; a rewritten file becomes a new, unread message.
   Claude jobs post their result when they finish (`bin/job-session`), and the scheduler's `nocha-sync`
-  runs `bin/post-results --all` every 2 min to pick up anything else (e.g. results edited by hand).
+  runs `bin/post-results --all` every 2 min to pick up anything else (e.g. results edited by hand); only new or changed files are sent.
 - Pages update live (server-sent events). ⚡ Catch up shows each channel with updates in turn, then each
   folder of notes someone else (a job, a reply, Claude, an edit outside Nocha) changed since you last
   saw them, with the lines they added. A note’s page shows the same at the top, and its Changes at the end.
