@@ -3,8 +3,10 @@ import { createServerFn } from '@tanstack/react-start'
 import { listRuns } from '#/server/runs.server'
 import { addIdea, chooseNotesHistory, createJob, dismissWelcome, markWelcomeOpened, runFirst, setupState, welcomeNeeded } from '#/server/welcome.server'
 import type { NewJob } from '#/server/welcome.server'
+import { hideSetup } from '#/server/setup.server'
 
 export type { NotesHistory, SetupState, Template } from '#/server/welcome.server'
+export type { SetupStep } from '#/server/setup.server'
 export type { Idea } from '#/server/new-job.server'
 
 export const getSetupState = createServerFn({ method: 'GET' }).handler(() => setupState())
@@ -18,6 +20,12 @@ export const openedWelcome = createServerFn({ method: 'POST' }).handler(() => {
 
 export const finishWelcome = createServerFn({ method: 'POST' }).handler(() => {
   dismissWelcome()
+  return { ok: true }
+})
+
+/** Puts away the home list's Finish setting up. */
+export const hideSetupList = createServerFn({ method: 'POST' }).handler(() => {
+  hideSetup()
   return { ok: true }
 })
 

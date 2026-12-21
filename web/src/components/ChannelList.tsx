@@ -27,6 +27,7 @@ import type { Section } from '#/components/NavRail'
 import { FolderContents, NotesSection, useNotes } from '#/components/NotesSection'
 import { TagsSection } from '#/components/TagsSection'
 import type { Node, Notes, Tree } from '#/components/NotesSection'
+import { SetupList } from '#/components/SetupList'
 import { ReorderList } from '#/components/ReorderList'
 import type { ReorderItem } from '#/components/ReorderList'
 import { Button } from '#/components/ui/button'
@@ -36,6 +37,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/component
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { useLongPress } from '#/hooks/use-long-press'
+import type { SetupStep } from '#/functions/welcome'
 import type { ChannelSummary, Star as StarRef } from '#/functions/nocha'
 import { orderChannels, orderStars, setChannelFlag, setStarred } from '#/functions/nocha'
 import { failed, savedOffline } from '#/lib/notice'
@@ -151,6 +153,7 @@ export function ChannelList({
   drafts,
   notesTree,
   newNotes = 0,
+  setup = [],
 }: {
   /** What the panel shows: Home (Starred, channels, then notes), or Settings' sections on a computer. */
   section: Section
@@ -161,6 +164,8 @@ export function ChannelList({
   notesTree: Tree
   /** Runs that changed notes I haven't seen since: New in notes has a card for each. */
   newNotes?: number
+  /** What's left to set up: Finish setting up shows it, first. */
+  setup?: SetupStep[]
 }) {
   const router = useRouter()
   const ui = useParts()
@@ -213,6 +218,7 @@ export function ChannelList({
               swipe back from Settings, which lands there), so it keeps the channels. */}
           {section === 'settings' && <SettingsNav />}
           <div className={cn('contents', section === 'settings' && 'md:hidden')}>
+          <SetupList left={setup} />
           {withUpdates > 0 && (
             <Link
               to="/catch-up"

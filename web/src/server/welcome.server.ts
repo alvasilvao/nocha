@@ -2,7 +2,7 @@
 // jobs), the templates to start from, making the first job and starting it. Shown until there's a
 // job or it's dismissed (state/welcomed in the data folder). Server only.
 import { execFile } from 'node:child_process'
-import { bundledName } from './tailscale.server'
+import { deviceSeen } from './setup.server'
 import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -35,7 +35,8 @@ export type SetupState = {
   notes: { path: string; shown: string; mounted: boolean; count: number; folders: string[] }
   /** Runs are confined with Landlock: false when this kernel hasn't it (runs refuse to start). */
   confinement: boolean
-  hosts: string[]
+  /** Another device has opened Nocha at its address (setup.server.ts). */
+  phone: boolean
   jobs: { name: string; label: string }[]
   templates: Template[]
   /** The gallery: good first jobs, each added in one step. */
@@ -183,14 +184,6 @@ async function landlockWorks() {
   }
 }
 
-async function config(key: string) {
-  try {
-    return (await run(path.join(CODE, 'bin', 'nocha-config'), [key], { timeout: 10_000 })).stdout.trim()
-  } catch {
-    return ''
-  }
-}
-
 /** The templates (templates/<name>/: README's first line, job.toml's label, icon and first time). */
 export function templates(): Template[] {
   const dir = path.join(CODE, 'templates')
@@ -216,9 +209,6 @@ export function templates(): Template[] {
 
 export async function setupState(): Promise<SetupState> {
   const { jobs } = await listJobs()
-  // The computer's own Tailscale (nocha.toml's hosts), and the one shipped with Nocha once it's signed in.
-  const shipped = bundledName()
-  const hosts = [...(await config('hosts')).split(',').filter(Boolean), ...(shipped ? [shipped] : [])]
   let folders: string[] = []
   try {
     folders = fs
@@ -236,7 +226,7 @@ export async function setupState(): Promise<SetupState> {
     // Start here is Nocha's, not one of yours.
     notes: { path: NOTES_DIR, shown: onHost(NOTES_DIR), mounted: !!process.env.NOCHA_BROWSE_ROOTS, count: countNotes(NOTES_DIR) - (startHere ? 1 : 0), folders },
     confinement: await landlockWorks(),
-    hosts,
+    phone: deviceSeen(),
     jobs: jobs.map((j) => ({ name: j.name, label: `${j.icon} ${j.label}` })),
     templates: templates(),
     ideas: await galleryIdeas().catch(() => []),

@@ -405,7 +405,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           A new install opens on <Link to="/welcome">Welcome</Link>: the notes, Claude's sign-in, the phone, a first job
-          from a template and its first run. It stays there for later.
+          from a template and its first run. What you leave for later stays on top of the home list, under <b>Finish setting up</b>.
         </li>
         <li>
           Where your notes are, the folders with a meaning (daily notes, jobs, Claude, attachments) and what answers

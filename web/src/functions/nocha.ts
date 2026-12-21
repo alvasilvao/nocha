@@ -1,6 +1,7 @@
 // Server functions used by the pages. Bodies run on the server only.
 import { markSeen, newNotesSeen, newRunCount, newRuns, type NewRun } from '#/server/notes-new.server'
 import { createServerFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
 import { db, stmt } from '#/server/db.server'
 import { links, preview, renderMarkdown, shortUrl } from '#/server/markdown.server'
 import { channelMessages, drainOutbox, unreadByChannel } from '#/server/messages.server'
@@ -25,6 +26,7 @@ import { DEFAULT_AGENT, agentOfDm } from '#/lib/dm'
 import { timelineOrder, ymd } from '#/lib/dates'
 import { folders, replyCommand } from '#/server/paths.server'
 import type { Settings } from '#/lib/settings'
+import { setupLeft } from '#/server/setup.server'
 import { searchPosts } from '#/server/search.server'
 import { CHANNEL_ORDER, STAR_KINDS, orderChannels as orderChannelRows, orderStars as orderStarRows, setStar, stars } from '#/server/stars.server'
 import type { Star } from '#/server/stars.server'
@@ -165,6 +167,8 @@ export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => 
     drafts: draftCount(),
     todo: { open: openTodos.length, latest: openTodos.at(-1)?.text ?? null },
     readLater: { open: read.n, latest: read.latest },
+    // What's left to set up: Finish setting up, on top of the list.
+    setup: setupLeft(getRequest()),
     // Unread notifications: the bell's dot.
     notifications: unreadNotifications(),
   }

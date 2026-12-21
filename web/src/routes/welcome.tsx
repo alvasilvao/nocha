@@ -24,9 +24,9 @@ export const Route = createFileRoute('/welcome')({
   component: Welcome,
 })
 
-function StepCard({ n, title, done, children }: { n: number; title: string; done?: boolean; children: React.ReactNode }) {
+function StepCard({ n, id, title, done, children }: { n: number; id?: string; title: string; done?: boolean; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border bg-card p-4">
+    <section id={id} className="scroll-mt-20 rounded-xl border bg-card p-4">
       <h2 className="mb-2 flex items-center gap-2 font-medium">
         <span
           className={cn(
@@ -68,7 +68,7 @@ function Welcome() {
           answer in their threads. Your first job goes to Assistant; make more agents on the Agents page. Everything is kept as markdown notes, on this machine. Six short steps to the first post.
         </p>
 
-        <StepCard n={1} title="Your notes" done={s.notes.count > 0 && s.history.choice !== null}>
+        <StepCard n={1} id="notes" title="Your notes" done={s.notes.count > 0 && s.history.choice !== null}>
           <Notes s={s} />
           <History h={s.history} onChange={() => void router.invalidate()} />
         </StepCard>
@@ -85,7 +85,7 @@ function Welcome() {
           <ClaudeSignIn onSignedIn={() => setSignedIn(true)} />
         </StepCard>
 
-        <StepCard n={3} title="Your phone" done={s.hosts.length > 0}>
+        <StepCard n={3} title="Your phone" done={s.phone}>
           <Phone />
         </StepCard>
 
@@ -93,7 +93,7 @@ function Welcome() {
           <VoiceSetup keySet={s.voice} onSaved={() => void router.invalidate()} />
         </StepCard>
 
-        <StepCard n={5} title="A first job" done={!!job || s.jobs.length > 0}>
+        <StepCard n={5} id="job" title="A first job" done={!!job || s.jobs.length > 0}>
           {s.jobs.length > 0 && !job ? (
             <p>
               You have {s.jobs.length} job{s.jobs.length === 1 ? '' : 's'} already: {s.jobs.map((j) => j.label).join(', ')}.
