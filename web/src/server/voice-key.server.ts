@@ -7,6 +7,9 @@ import { ROOT } from '#/server/paths.server'
 
 const ENV = () => path.join(ROOT, '.env')
 
+/** A value for .env, which docker/start reads as shell: quoted unless it's plain, so a `$` in it is only a `$`. */
+const shellValue = (s: string) => (/^[\w.:/+=@%-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`)
+
 export function setVoiceKey(key: string) {
   const k = key.trim()
   if (!k) throw new Error('Paste the key')
@@ -19,7 +22,7 @@ export function setVoiceKey(key: string) {
   }
   const lines = text.split('\n').filter((l) => !l.startsWith('MODEL_API_KEY='))
   while (lines.length && lines[lines.length - 1] === '') lines.pop()
-  lines.push(`MODEL_API_KEY=${k}`, '')
+  lines.push(`MODEL_API_KEY=${shellValue(k)}`, '')
   const tmp = `${ENV()}.${process.pid}.tmp`
   fs.writeFileSync(tmp, lines.join('\n'), { mode: 0o600 })
   fs.renameSync(tmp, ENV())
