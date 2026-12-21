@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { listJobs } from '#/server/jobs.server'
-import { galleryIdeas, makeFromIdea, makeJob } from '#/server/new-job.server'
+import { galleryIdeas, makeFromIdea } from '#/server/new-job.server'
 import type { Idea } from '#/server/new-job.server'
 import { NOTES_DIR, createNote, fileOf } from '#/server/notes.server'
 import START_HERE from '#/server/start-here.md?raw'
@@ -255,14 +255,6 @@ export function markWelcomeOpened() {
 export function dismissWelcome() {
   fs.mkdirSync(path.dirname(WELCOMED()), { recursive: true })
   fs.writeFileSync(WELCOMED(), new Date().toISOString() + '\n')
-}
-
-export type NewJob = { template: string; label: string; at: string; instructions: string }
-
-/** Makes a job from a template, every day at `at` (New job's makeJob). */
-export async function createJob(j: NewJob): Promise<{ name: string }> {
-  if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(j.at)) throw new Error('A time like 07:00')
-  return makeJob({ template: j.template, label: j.label, icon: '', schedule: [j.at.padStart(5, '0')], instructions: j.instructions })
 }
 
 /** Makes a job from a gallery idea (Welcome's Add): its first run is started by the page, when Claude

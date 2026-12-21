@@ -10,10 +10,6 @@ bin/job-schedule: at most MAX_TIMES times, runs at least MIN_GAP apart.
 
 A run missed while the scheduler was down or the machine asleep happens when it's back: once per job,
 however many of its times went by (one brief covers them all), if one was due in the last CATCH_UP.
-
-Shadow mode: it decides as it would, but only writes down what it would run
-(state/scheduler/shadow.jsonl, and stdout), to compare with the timers for a few days
-(`nocha-scheduler --compare`) before it takes over.
 """
 import dataclasses
 import datetime as dt
@@ -209,8 +205,8 @@ def describe(task):
 
 
 class State:
-    """state/scheduler/state.json: when it last looked (tick), and when each task last ran (or, in
-    shadow mode, would have)."""
+    """state/scheduler/state.json: when it last looked (tick), and when each task last
+    ran."""
 
     def __init__(self, path):
         self.path = path

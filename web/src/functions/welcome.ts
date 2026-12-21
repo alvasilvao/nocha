@@ -1,8 +1,7 @@
 // The Welcome flow (server/welcome.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
 import { listRuns } from '#/server/runs.server'
-import { addIdea, chooseNotesHistory, createJob, dismissWelcome, markWelcomeOpened, runFirst, setupState, welcomeNeeded } from '#/server/welcome.server'
-import type { NewJob } from '#/server/welcome.server'
+import { addIdea, chooseNotesHistory, dismissWelcome, markWelcomeOpened, runFirst, setupState, welcomeNeeded } from '#/server/welcome.server'
 
 export type { NotesHistory, SetupState, Template } from '#/server/welcome.server'
 export type { SetupStep } from '#/server/setup.server'
@@ -26,15 +25,6 @@ export const finishWelcome = createServerFn({ method: 'POST' }).handler(() => {
 export const setNotesHistory = createServerFn({ method: 'POST' })
   .validator((on: boolean) => on === true)
   .handler(({ data }) => chooseNotesHistory(data))
-
-export const makeFirstJob = createServerFn({ method: 'POST' })
-  .validator((j: NewJob) => ({
-    template: String(j.template),
-    label: String(j.label ?? ''),
-    at: String(j.at ?? ''),
-    instructions: String(j.instructions ?? ''),
-  }))
-  .handler(({ data }) => createJob(data))
 
 /** A gallery idea, made someone's with their answer (Welcome's Add). */
 export const addGalleryIdea = createServerFn({ method: 'POST' })

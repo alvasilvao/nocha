@@ -25,9 +25,6 @@ export function onReachable(f: () => void) {
   return () => void reachable.delete(f)
 }
 
-/** Nocha not answering just now, as far as this page knows (deviceOffline() or the worker's say). */
-export const seemsOffline = () => offline || deviceOffline()
-
 let started = false
 /** Listens for both; also asks the worker to keep this build's files (it may be a new build). */
 export function startOfflineWatch() {

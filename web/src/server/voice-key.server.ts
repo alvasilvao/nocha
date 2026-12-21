@@ -29,5 +29,3 @@ export function setVoiceKey(key: string) {
   process.env.MODEL_API_KEY = k
   return { keySet: true }
 }
-
-export const voiceKeySet = () => !!process.env.MODEL_API_KEY

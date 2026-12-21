@@ -6,8 +6,6 @@ import { limitsOf } from '#/functions/agents'
 
 export type { Access, CustomSpec, Draft, JobSpec, JobTemplate } from '#/server/new-job.server'
 
-export const getJobTemplates = createServerFn({ method: 'GET' }).handler(() => jobTemplates())
-
 /** New job's page: the templates and the gallery's ideas. */
 export const getNewJobPage = createServerFn({ method: 'GET' }).handler(async () => {
   const [templates, ideas] = await Promise.all([jobTemplates(), galleryIdeas().catch(() => [])])

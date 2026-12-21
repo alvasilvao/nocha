@@ -6,9 +6,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { clearJobsCache } from '#/server/jobs.server'
+import { makeJob } from '#/server/new-job.server'
 import { NOTES_DIR } from '#/server/notes.server'
 import { ROOT } from '#/server/paths.server'
-import { addIdea, chooseNotesHistory, createJob, dismissWelcome, markWelcomeOpened, notesHistory, setupState, templates, welcomeNeeded } from '#/server/welcome.server'
+import { addIdea, chooseNotesHistory, dismissWelcome, markWelcomeOpened, notesHistory, setupState, templates, welcomeNeeded } from '#/server/welcome.server'
 
 describe('Welcome', () => {
   it('offers the templates, those that need no notes first', () => {
@@ -47,7 +48,7 @@ describe('Welcome', () => {
     const s = await setupState()
     expect(s).toMatchObject({ needed: true, notes: { count: 0 }, jobs: [] })
 
-    const { name } = await createJob({ template: 'brief', label: 'Berlin', at: '6:30', instructions: 'Berlin: news and the weather.' })
+    const { name } = await makeJob({ template: 'brief', label: 'Berlin', icon: '', schedule: ['06:30'], instructions: 'Berlin: news and the weather.' })
     expect(name).toBe('brief-berlin')
     const toml = fs.readFileSync(path.join(ROOT, 'jobs', name, 'job.toml'), 'utf8')
     expect(toml).toContain('label = "Berlin"')
@@ -57,7 +58,7 @@ describe('Welcome', () => {
     expect(await welcomeNeeded()).toBe(false)
 
     // The same label again gets its own name.
-    expect((await createJob({ template: 'brief', label: 'Berlin', at: '18:00', instructions: '' })).name).toBe('brief-berlin-2')
+    expect((await makeJob({ template: 'brief', label: 'Berlin', icon: '', schedule: ['18:00'], instructions: '' })).name).toBe('brief-berlin-2')
   })
 
   it('says what the notes’ history is, and keeps your choice', async () => {
@@ -81,8 +82,8 @@ describe('Welcome', () => {
   })
 
   it('refuses what it can’t make', async () => {
-    await expect(createJob({ template: 'nope', label: 'x', at: '07:00', instructions: '' })).rejects.toThrow(/No template/)
-    await expect(createJob({ template: 'brief', label: 'x', at: '7pm', instructions: '' })).rejects.toThrow(/A time like/)
+    await expect(makeJob({ template: 'nope', label: 'x', icon: '', schedule: ['07:00'], instructions: '' })).rejects.toThrow(/No template/)
+    await expect(makeJob({ template: 'brief', label: 'x', icon: '', schedule: ['7pm'], instructions: '' })).rejects.toThrow()
   })
 
   it('writes the Start here note once the first step is answered, and a deleted one stays deleted', async () => {
