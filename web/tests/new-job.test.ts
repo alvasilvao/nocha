@@ -31,7 +31,7 @@ describe('New job', () => {
     const brief = t.find((x) => x.name === 'brief')!
     expect(brief.access.map((a) => a.text)).toContain('Can search and read the web')
     expect(brief.wide).toBe(false)
-    expect(t.find((x) => x.name === 'study')?.access.some((a) => a.wide)).toBe(true)
+    expect(t.find((x) => x.name === 'check-in')?.access.some((a) => a.wide)).toBe(true)
     expect(brief.web).toBe(true)
     expect(brief.accessNoWeb.map((a) => a.text)).toEqual(['Can read: its own folder', 'Can write: its results', 'No web', 'Runs no commands'])
   })
