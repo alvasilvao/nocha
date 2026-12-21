@@ -1,5 +1,6 @@
 """bin/note: adds lines to a note, in the vault nocha.toml names; never in an off-limits folder."""
 import datetime as dt
+import pathlib
 import subprocess
 import unittest
 
@@ -47,3 +48,35 @@ class Note(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Links(unittest.TestCase):
+    """A run could make a note a link to a file elsewhere: bin/note never writes through one (it
+    resolves the note's real path and keeps it in the vault)."""
+
+    def setUp(self):
+        vault_rules()
+        import tempfile
+        self.out = pathlib.Path(tempfile.mkdtemp(dir=NOTES.parent))
+        (self.out / "secret.md").write_text("mine\n")
+
+    def test_a_note_that_is_a_link(self):
+        link = NOTES / "Linked.md"
+        link.symlink_to(self.out / "secret.md")
+        try:
+            r = note("Linked", "- more")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("outside the notes folder", r.stderr)
+            self.assertEqual((self.out / "secret.md").read_text(), "mine\n")
+        finally:
+            link.unlink()
+
+    def test_a_folder_that_links_out(self):
+        link = NOTES / "Out"
+        link.symlink_to(self.out)
+        try:
+            r = note("Out/New", "- x")
+            self.assertIn("outside the notes folder", r.stderr)
+            self.assertFalse((self.out / "New.md").exists())
+        finally:
+            link.unlink()

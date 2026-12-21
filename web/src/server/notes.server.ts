@@ -708,7 +708,47 @@ export function tagLines(body: string, tag: string, limit = 5) {
 // ── Writing ──────────────────────────────────────────────────────────────────────────────
 
 /** Writes all or nothing: a temp file next to the note, then a rename. */
+/**
+ * Refuses a path in the vault that isn't really there: the note is a link (a write would go where it
+ * points, a read would show what's there), or a folder on its way is a link out of the vault. Nothing
+ * Nocha makes is a link, and the vault's walk skips them; this stops one made by a job's run from
+ * turning the next save into a write elsewhere (Foo.md → ~/.bashrc).
+ */
+export function checkInVault(file: string) {
+  let root: string
+  try {
+    root = fs.realpathSync(NOTES_DIR)
+  } catch {
+    return file // no vault yet: nothing in it can be a link
+  }
+  const shown = path.relative(NOTES_DIR, file) || file
+  let st: fs.Stats | null = null
+  try {
+    st = fs.lstatSync(file)
+  } catch {}
+  if (st?.isSymbolicLink()) throw new Error(`“${shown}” is a link: Nocha doesn’t read or write through links`)
+  // The nearest folder on its way that exists, as it really is.
+  let dir = path.dirname(file)
+  while (dir !== path.dirname(dir)) {
+    try {
+      fs.lstatSync(dir)
+      break
+    } catch {
+      dir = path.dirname(dir)
+    }
+  }
+  let real: string
+  try {
+    real = fs.realpathSync(dir)
+  } catch {
+    throw new Error(`“${shown}” is in a folder that’s a broken link`)
+  }
+  if (real !== root && !real.startsWith(root + path.sep)) throw new Error(`“${shown}” is in a folder that links out of the notes folder`)
+  return file
+}
+
 export function writeAtomic(file: string, body: string) {
+  checkInVault(file)
   claimWrite(file, body)
   fs.mkdirSync(path.dirname(file), { recursive: true })
   const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.tmp`)
@@ -820,6 +860,8 @@ export function renameNote(id: string, newId: string) {
   // Which notes link here, found before the move (links resolve against the old name).
   const before = new Map(index)
   const linking = [...before.values()].filter((e) => e.targets.some((t: string) => resolve(t, before)?.id === id))
+  checkInVault(from)
+  checkInVault(to)
   fs.mkdirSync(path.dirname(to), { recursive: true })
   claimMove(from)
   claimMove(to)
@@ -906,6 +948,8 @@ export function renameFolder(from: string, to: string) {
   // Where links pointed before the move.
   refresh()
   const before = new Map(index)
+  checkInVault(src)
+  checkInVault(dest)
   fs.mkdirSync(path.dirname(dest), { recursive: true })
   // Each note in it, where it was and where it goes: the move is mine.
   for (const e of before.values())
@@ -977,7 +1021,7 @@ export function trashFolder(folder: string) {
 
 /** A note's text straight from its file, or null if it isn't there. */
 export function readNoteFile(id: string) {
-  const file = fileOf(id)
+  const file = checkInVault(fileOf(id))
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
 }
 // ── Channel folders ────────────────────────────────────────────────────────────────────────────

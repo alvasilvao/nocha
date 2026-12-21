@@ -326,3 +326,40 @@ describe('watching', () => {
     expect(refresh().get('Later/x')?.hash).toBe(hashOf('x\ny\n'))
   })
 })
+
+describe('links in the vault', () => {
+  // Outside the vault: what a link made by a job's run could point at.
+  const outside = () => {
+    const dir = fs.mkdtempSync(path.join(path.dirname(NOTES_DIR), 'outside-'))
+    fs.writeFileSync(path.join(dir, 'secret.md'), 'mine\n')
+    return dir
+  }
+
+  it('never writes or reads through a note that is a link', async () => {
+    const { appendNote, readNoteFile } = await import('#/server/notes.server')
+    const dir = outside()
+    fs.symlinkSync(path.join(dir, 'secret.md'), path.join(NOTES_DIR, 'Linked.md'))
+    expect(() => appendNote('Linked', 'more')).toThrow(/is a link/)
+    expect(() => readNoteFile('Linked')).toThrow(/is a link/)
+    expect(() => renameNote('Linked', 'Moved')).toThrow() // not even listed: links are skipped
+    expect(fs.readFileSync(path.join(dir, 'secret.md'), 'utf8')).toBe('mine\n')
+    fs.rmSync(path.join(NOTES_DIR, 'Linked.md'))
+  })
+
+  it('never writes into a folder that links out of the vault', () => {
+    const dir = outside()
+    fs.symlinkSync(dir, path.join(NOTES_DIR, 'Out'))
+    expect(() => createNote('Out/New', 'x')).toThrow(/links out of the notes folder/)
+    expect(() => createNote('Out/Deeper/New', 'x')).toThrow(/links out of the notes folder/)
+    expect(fs.existsSync(path.join(dir, 'New.md'))).toBe(false)
+    fs.rmSync(path.join(NOTES_DIR, 'Out'))
+  })
+
+  it('still writes a folder that links inside the vault', () => {
+    fs.mkdirSync(path.join(NOTES_DIR, 'Real'), { recursive: true })
+    fs.symlinkSync(path.join(NOTES_DIR, 'Real'), path.join(NOTES_DIR, 'Alias'))
+    expect(() => createNote('Alias/Fine', 'x')).not.toThrow()
+    expect(fs.readFileSync(path.join(NOTES_DIR, 'Real', 'Fine.md'), 'utf8')).toContain('x')
+    fs.rmSync(path.join(NOTES_DIR, 'Alias'))
+  })
+})
