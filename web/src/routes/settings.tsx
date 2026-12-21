@@ -278,7 +278,12 @@ function About({ version: v, className }: { version: NochaVersion | null; classN
         <>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             <dt className="text-muted-foreground">Version</dt>
-            <dd className="font-mono text-xs leading-5 break-all">{v.fromRelease ? v.version : 'dev (not a deployed release)'}</dd>
+            <dd className="font-mono text-xs leading-5 break-all">
+              {v.fromRelease ? v.version : 'dev (not a deployed release)'}{' '}
+              <Link to="/settings" search={{ section: 'updates' }} className="font-sans text-primary underline">
+                Check for updates
+              </Link>
+            </dd>
             <dt className="text-muted-foreground">Commit</dt>
             <dd className="min-w-0">
               <span className="font-mono text-xs">{v.commit.slice(0, 7)}</span> {v.subject}
@@ -307,7 +312,7 @@ function About({ version: v, className }: { version: NochaVersion | null; classN
           )}
           {v.fromRelease && !!v.notLive && (
             <p className="text-xs text-muted-foreground">
-              {v.notLive} {v.notLive === 1 ? 'commit' : 'commits'} to Nocha here since this one, not live yet: pushing to main deploys them.
+              {v.notLive} {v.notLive === 1 ? 'commit' : 'commits'} to Nocha here since this one, not live yet: bin/nocha deploy puts them in.
             </p>
           )}
         </>
