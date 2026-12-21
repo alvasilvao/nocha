@@ -12,6 +12,7 @@
 //   should stay the same (tailscale.server.ts).
 import crypto from 'node:crypto'
 import { createRequire } from 'node:module'
+import { isIPv6 } from 'node:net'
 import type { AuthenticationResponseJSON, AuthenticatorTransport, RegistrationResponseJSON } from '@simplewebauthn/server'
 import { db, stmt } from './db.server'
 
@@ -120,6 +121,13 @@ export function sessionOf(cookieHeader: string | null, now = Date.now()): Sessio
   stmt('UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE token_hash = ?').run(now, now + SESSION_MS, h)
   stmt('UPDATE passkeys SET last_used_at = ? WHERE id = ?').run(now, row.passkeyId)
   return { passkeyId: row.passkeyId, token: t, refresh: true }
+}
+
+/** Whether the session this cookie names is still good, without counting as a use of it (an open page's
+ * live updates: routes/api/events.ts). */
+export function sessionGood(cookieHeader: string | null, now = Date.now()) {
+  const t = cookieValue(cookieHeader, COOKIE)
+  return !!t && t.length <= 100 && !!stmt('SELECT 1 FROM sessions WHERE token_hash = ? AND expires_at >= ?').get(hash(t), now)
 }
 
 /** The session this cookie names, as kept (its hash): what a device's notifications are tied to. */
@@ -265,6 +273,18 @@ const PER_ADDRESS = 30
 const IN_ALL = 300
 const tries = new Map<string, number[]>()
 
+/** Who an address counts as: an IPv6 one, its network (/64), since one connection has all of those. */
+export function triesKey(address: string) {
+  const v4 = address.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i)
+  if (v4) return v4[1]
+  if (!isIPv6(address)) return address
+  const [head, tail] = address.toLowerCase().split('%')[0].split('::')
+  const a = head ? head.split(':') : []
+  const b = tail ? tail.split(':') : []
+  const groups = tail === undefined ? a : [...a, ...Array<string>(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b]
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':') + '::/64'
+}
+
 /** Whether this address may try again now (and counts the try). */
 export function mayTry(address: string, now = Date.now()) {
   const since = now - 60_000
@@ -274,7 +294,7 @@ export function mayTry(address: string, now = Date.now()) {
     return t
   }
   if (tries.size > 10_000) tries.clear()
-  const mine = keep(address)
+  const mine = keep(triesKey(address))
   const all = keep('*')
   if (mine.length >= PER_ADDRESS || all.length >= IN_ALL) return false
   mine.push(now)

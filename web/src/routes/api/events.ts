@@ -1,9 +1,12 @@
 // GET /api/events: server-sent events. Sends {"channel": id} whenever a channel changes,
 // so open pages refresh by themselves. First, the server's build (`event: build`): a page from an
-// older build reloads (src/routes/__root.tsx).
+// older build reloads (src/routes/__root.tsx). It ends when the device's sign-in does (signed out,
+// removed): start.ts checks that only as it opens.
 import { createFileRoute } from '@tanstack/react-router'
 import { BUILD } from '#/lib/build'
+import { sessionGood } from '#/server/auth.server'
 import { bus } from '#/server/bus.server'
+import { isThisComputer } from '#/server/request-checks.server'
 
 export const Route = createFileRoute('/api/events')({
   server: {
@@ -11,11 +14,14 @@ export const Route = createFileRoute('/api/events')({
       GET: ({ request }) => {
         const enc = new TextEncoder()
         let cleanup = () => {}
+        const letIn = () => isThisComputer(request) || sessionGood(request.headers.get('cookie'))
         const stream = new ReadableStream({
           start(controller) {
             const send = (s: string) => {
               try {
-                controller.enqueue(enc.encode(s))
+                if (letIn()) return controller.enqueue(enc.encode(s))
+                cleanup()
+                controller.close() // the page asks again, and gets the 401
               } catch {
                 cleanup()
               }

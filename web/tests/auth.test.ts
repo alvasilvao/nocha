@@ -2,6 +2,7 @@
 // codes, a passkey made and used by a software authenticator (real signatures, checked as a phone's
 // would be), sessions, and the Funnel and tailnet callers.
 import crypto from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   COOKIE,
@@ -16,12 +17,16 @@ import {
   register,
   registrationOptions,
   removePasskey,
+  sessionGood,
   sessionOf,
   siteOf,
+  triesKey,
 } from '#/server/auth.server'
+import { bus } from '#/server/bus.server'
 import { db } from '#/server/db.server'
+import { Route as Events } from '#/routes/api/events'
 import { isOpen } from '#/server/request-checks.server'
-import { safeNext } from '#/server/auth-pages.server'
+import { CLIENT_JS, safeNext } from '#/server/auth-pages.server'
 
 // ---- a tiny authenticator: CBOR, a P-256 key, authenticator data ---------------------------------
 
@@ -202,6 +207,47 @@ describe('passkeys', () => {
   })
 })
 
+describe('an IPv6 connection', () => {
+  it('counts as one address, whichever of its own it uses', () => {
+    expect(triesKey('2001:db8:1:2::1')).toBe(triesKey('2001:0db8:1:2:aaaa:bbbb:cccc:dddd'))
+    expect(triesKey('2001:db8::1')).toBe('2001:db8:0:0::/64')
+    expect(triesKey('2001:db8:1:3::1')).not.toBe(triesKey('2001:db8:1:2::1'))
+    expect(triesKey('1.2.3.4')).toBe('1.2.3.4')
+    expect(triesKey('::ffff:1.2.3.4')).toBe('1.2.3.4')
+    const now = Date.now()
+    for (let i = 0; i < 30; i++) expect(mayTry(`2001:db8:1:2::${i}`, now)).toBe(true)
+    expect(mayTry('2001:db8:1:2::ffff', now)).toBe(false)
+  })
+})
+
+describe('live updates', () => {
+  it('end when the device is removed', async () => {
+    const phone = new Authenticator()
+    const { code } = newPairCode()
+    const o = await registrationOptions(site, code)
+    const t = await register(site, code, phone.create(site.rpId, site.origin, o.challenge), 'iPhone')
+    expect(sessionGood(cookie(t))).toBe(true)
+    const { GET } = (Events.options.server as unknown as { handlers: { GET: (c: { request: Request }) => Response } }).handlers
+    const open = (headers: Record<string, string>) =>
+      GET({ request: new Request('https://nocha.tailnet-example.ts.net/api/events', { headers }) }).body!.getReader()
+    const device = open({ cookie: cookie(t), 'x-forwarded-for': '1.2.3.4' })
+    const here = open({})
+    const text = async (r: typeof device) => new TextDecoder().decode((await r.read()).value)
+    expect(await text(device)).toContain('event: build')
+    expect(await text(here)).toContain('event: build')
+    bus.emit('change', { channel: 'daily' })
+    expect(await text(device)).toContain('daily')
+    expect(await text(here)).toContain('daily')
+
+    removePasskey(b64u(phone.id))
+    expect(sessionGood(cookie(t))).toBe(false)
+    bus.emit('change', { channel: 'secret' })
+    expect((await device.read()).done).toBe(true)
+    expect(await text(here)).toContain('secret') // this computer needs no sign-in
+    await here.cancel()
+  })
+})
+
 describe('who signs in', () => {
   it('opens only the sign-in pages and static files before signing in', () => {
     for (const p of ['/login', '/pair', '/api/auth/login', '/api/auth/client.js', '/assets/index-abc.js', '/manifest.webmanifest', '/sw.js'])
@@ -210,11 +256,31 @@ describe('who signs in', () => {
       expect(isOpen(p), p).toBe(false)
   })
 
+  it('takes what was kept to read offline off a device on the sign-in page, not on the pairing page', () => {
+    const run = (id: string) => {
+      const gone: string[] = []
+      const caches = { delete: (k: string) => (gone.push(k), Promise.resolve(true)) }
+      const element = { addEventListener: () => {}, dataset: {}, textContent: '' }
+      const document = { getElementById: (x: string) => (x === id || x === 'error' ? element : null) }
+      new Function('window', 'document', 'caches', CLIENT_JS)({ caches, PublicKeyCredential: {} }, document, caches)
+      return gone
+    }
+    const kept = run('login')
+    expect(kept).toHaveLength(2)
+    // The service worker's own names for them.
+    const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')
+    for (const k of kept) expect(sw).toMatch(new RegExp(`const (DATA|PAGES) = '${k}'`))
+    expect(run('pair')).toEqual([])
+  })
+
   it('goes back only to a page of Nocha after signing in', () => {
     expect(safeNext('/c/daily?x=1')).toBe('/c/daily?x=1')
     expect(safeNext('//evil.example')).toBe('/')
     expect(safeNext('/\\evil.example')).toBe('/')
     expect(safeNext('https://evil.example')).toBe('/')
     expect(safeNext(null)).toBe('/')
+    // As a browser reads them: tabs and line breaks dropped, \\ taken for /.
+    for (const p of ['/\t/evil.example', '/\n/evil.example', '/\r\n//evil.example', '/\t\\evil.example', '/.//evil.example', '/x/..//evil.example'])
+      expect(safeNext(p), JSON.stringify(p)).toBe('/')
   })
 })
