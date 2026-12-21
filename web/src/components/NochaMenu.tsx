@@ -1,16 +1,13 @@
-// Nocha's logo and name, at the top of the side panel: a tap opens its menu
-// (Settings and each of its sections, then Help; Agents, once Schedule here, is a place of its own). These used to be icons of their own in
-// the rail (computer) and the header band (phone).
+// Nocha's logo and name, at the top of the side panel: a tap opens the app's menu (Welcome,
+// About, Help). Your settings are in your own menu, your emoji (ProfileMenu).
 import { Link, useLoaderData } from '@tanstack/react-router'
-import { Bell, ChevronDown, CircleHelp, Hand, Info, Mic, PanelBottom, Palette, Settings, Sparkles, UserRound, Wrench } from 'lucide-react'
+import { Bell, ChevronDown, CircleHelp, Hand, Info, Mic, PanelBottom, Palette, Sparkles, UserRound, Wrench } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
-import { SETTINGS_SECTIONS } from '#/lib/settings'
 import { iconUrl } from '#/lib/icon-version'
 
 export const SECTION_ICONS = { profile: UserRound, appearance: Palette, tabs: PanelBottom, notifications: Bell, voice: Mic, claude: Sparkles, housekeeping: Wrench, about: Info }
@@ -36,23 +33,11 @@ export function NochaMenu() {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className={item}>
-          <Link to="/settings">
-            <Settings />
-            Settings
+          <Link to="/settings" search={{ section: 'about' }}>
+            <Info />
+            About
           </Link>
         </DropdownMenuItem>
-        {SETTINGS_SECTIONS.map((x) => {
-          const Icon = SECTION_ICONS[x.id]
-          return (
-            <DropdownMenuItem key={x.id} asChild className={`${item} pl-4`}>
-              <Link to="/settings" search={{ section: x.id }}>
-                <Icon />
-                {x.name}
-              </Link>
-            </DropdownMenuItem>
-          )
-        })}
-        <DropdownMenuSeparator />
         <DropdownMenuItem asChild className={item}>
           <Link to="/help">
             <CircleHelp />

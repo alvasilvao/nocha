@@ -199,7 +199,7 @@ export function ChannelList({
     <nav className="flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+1rem)] md:pb-[env(safe-area-inset-bottom)]">
       <header className={cn('sidebar-band', ui.bandHeader)}>
         <h1 className={ui.bandTitle}>
-          {/* Its menu: Schedule, Settings (components/NochaMenu.tsx). */}
+          {/* The app's menu: Welcome, About, Help (components/NochaMenu.tsx). */}
           <NochaMenu />
         </h1>
         <div className="flex items-center gap-1">
