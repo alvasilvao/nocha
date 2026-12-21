@@ -17,7 +17,7 @@ icon = "⚽"
 schedule = ["07:30", "Sat 10:00"]
 [rules]
 web = true
-read = ["job", "notes"]
+read = ["job", "notes:Sport"]
 write = ["job:data"]
 commands = ["video-search"]
 ''')

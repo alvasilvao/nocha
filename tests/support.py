@@ -62,9 +62,10 @@ def script(name):
     return module
 
 
-def make_job(name, toml, files=None, load=True):
+def make_job(name, toml, files=None, load=True, fit=True):
     """jobs/<name>/ with this job.toml and these files ({"prompt.md": "…"}); the job, read (load=False:
-    just the folder, for a job.toml that's meant to be refused)."""
+    just the folder, for a job.toml that's meant to be refused). fit: its agent's limits (limits.toml)
+    are widened to hold its rules, so a test about something else needn't set them (fit=False: as they are)."""
     d = NOCHA / "jobs" / name
     if d.exists():
         shutil.rmtree(d)
@@ -73,7 +74,22 @@ def make_job(name, toml, files=None, load=True):
     for rel, text in (files or {}).items():
         (d / rel).parent.mkdir(parents=True, exist_ok=True)
         (d / rel).write_text(text)
+    if fit:
+        fit_agent(d)
     return jobs.load(name) if load else d
+
+
+def fit_agent(d):
+    """Widens the job's agent's limits to hold its rules (nothing if its job.toml doesn't read)."""
+    try:
+        j = jobs.from_manifest(d, (d / "job.toml").read_text())
+        a = jobs.load_agent(j.agent)
+        lim = jobs.limits(a)
+    except jobs.JobError:
+        return
+    if jobs.beyond(j.rules, lim):
+        a.dir.mkdir(parents=True, exist_ok=True)
+        (a.dir / jobs.LIMITS_FILE).write_text(jobs.limits_toml(jobs.widened(lim, j.rules)))
 
 
 def vault_rules(allow=(), deny=()):

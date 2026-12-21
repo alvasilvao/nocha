@@ -2,11 +2,14 @@
 """Agents and their jobs, changed from the Agents page (or the shell): every change is checked with the
 job reader (lib/jobs.py) and committed in the data folder, as a thread's change to a job is.
 
-    agent list                          JSON: {"agents": [{id, label, icon, about, default, instructions, jobs}], "errors"}
-    agent new --label TEXT [--icon EMOJI] [--about TEXT] [--instructions TEXT]
+    agent list                          JSON: {"agents": [{id, label, icon, about, default, soul, limits, limitsAccess, jobs}], "errors"}
+    agent new --label TEXT [--icon EMOJI] [--about TEXT] [--soul TEXT] [--limits JSON]
                                         makes agents/<id>/ (the id from the label); prints {"id": …}
-    agent edit <id> [--label TEXT] [--icon EMOJI] [--about TEXT] [--instructions TEXT]
-                                        the default agent (assistant) too: its agent.toml is made then
+    agent edit <id> [--label TEXT] [--icon EMOJI] [--about TEXT] [--soul TEXT] [--limits JSON]
+                                        the default agent (assistant) too: its agent.toml is made then.
+                                        --limits replaces its limits.toml; refused if a job of it wouldn't fit
+    agent needs <id> --rules JSON       what those rules ask for past the agent's limits: {"beyond": [words]}
+    agent widen <id> --rules JSON       adds to its limits what those rules need (Agents page, after I confirm)
     agent delete <id>                   its jobs go to the default agent; the default can't be deleted
     agent move <job> <agent>            the job to another agent
     agent pause <job> | resume <job>    keeps its times; a paused job doesn't run on them
@@ -29,9 +32,9 @@ sys.path.insert(0, str(ROOT / "lib"))
 import jobs  # noqa: E402
 import scheduler  # noqa: E402
 
-MAX_LABEL, MAX_ABOUT, MAX_INSTRUCTIONS = 40, 200, 4000
-INSTRUCTIONS_HEAD = """<!-- Standing instructions for every job of this agent, before each job's own (which win where
-they differ). Changed on the Agents page, or by hand; a thread never changes them. -->
+MAX_LABEL, MAX_ABOUT, MAX_SOUL = 40, 200, 6000
+SOUL_HEAD = """<!-- Who this agent is: every run of its jobs reads it first. Words, not permissions: what its
+jobs may do is limits.toml. Changed on the Agents page, or by hand; a thread never changes it. -->
 """
 
 
@@ -107,8 +110,34 @@ def clean_line(s, n, what):
     return s
 
 
-def write_agent(agent_id, label, icon, about, instructions):
-    """agents/<id>/agent.toml (and instructions.md when given): the fields given, the rest kept."""
+def parse_rules(text, where):
+    try:
+        m = json.loads(text)
+    except json.JSONDecodeError:
+        raise Refused(f"{where} is JSON, e.g. {{\"web\": true, \"read\": [\"job\"]}}") from None
+    return jobs.rules_from(m, where, jobs.AGENTS)
+
+
+def write_limits(agent_id, lim):
+    """agents/<id>/limits.toml, refused (and put back) if one of its jobs would no longer fit."""
+    f = jobs.AGENTS / agent_id / jobs.LIMITS_FILE
+    before = f.read_text() if f.is_file() else None
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(jobs.limits_toml(lim))
+    try:
+        for j in jobs_of(agent_id, strict=True):
+            jobs.check_limits(j)
+    except jobs.JobError as e:
+        if before is None:
+            f.unlink()
+        else:
+            f.write_text(before)
+        raise Refused(f"{e}: narrow the job first") from None
+    return f
+
+
+def write_agent(agent_id, label, icon, about, soul, lim=None):
+    """agents/<id>/agent.toml (soul.md and limits.toml when given): the fields given, the rest kept."""
     d = jobs.AGENTS / agent_id
     cur = jobs.load_agent(agent_id) if jobs.agent_exists(agent_id) else None
     label = clean_line(label, MAX_LABEL, "A name") if label is not None else (cur.label if cur else "")
@@ -121,22 +150,29 @@ def write_agent(agent_id, label, icon, about, instructions):
         f"# The agent {agent_id}: who its jobs post as (lib/jobs.py reads it; bin/agent changes it).\n"
         f"label = {toml_str(label)}\nicon = {toml_str(icon or '🤖')}\nabout = {toml_str(about)}\n")
     files = [d / jobs.AGENT_FILE]
-    if instructions is not None:
-        text = instructions.strip()
-        if len(text) > MAX_INSTRUCTIONS:
-            raise Refused(f"Instructions are at most {MAX_INSTRUCTIONS} characters")
-        (d / "instructions.md").write_text(INSTRUCTIONS_HEAD + (f"\n{text}\n" if text else ""))
-        files.append(d / "instructions.md")
+    if soul is not None:
+        text = soul.strip()
+        if len(text) > MAX_SOUL:
+            raise Refused(f"A soul is at most {MAX_SOUL} characters")
+        (d / jobs.SOUL_FILE).write_text(SOUL_HEAD + (f"\n{text}\n" if text else ""))
+        files.append(d / jobs.SOUL_FILE)
+        old = d / "instructions.md"  # an older agent's: its soul now
+        if old.is_file():
+            old.unlink()
+            files.append(old)
+    if lim is not None:
+        files.append(write_limits(agent_id, lim))
     jobs.load_agent(agent_id)  # reads back
     return files
 
 
-def jobs_of(agent_id):
+def jobs_of(agent_id, strict=False):
+    """The agent's jobs; strict: read without the limits check (to check them against new limits)."""
     out = []
     for d in sorted(jobs.JOBS.iterdir()) if jobs.JOBS.is_dir() else []:
         if jobs.is_job(d):
             try:
-                j = jobs.load(d)
+                j = jobs.from_manifest(d, (d / jobs.MANIFEST).read_text()) if strict else jobs.load(d)
             except jobs.JobError:
                 continue
             if jobs.agent_of(j).id == agent_id:
@@ -160,7 +196,11 @@ def options(args, names):
     return opts, rest
 
 
-FIELDS = ("--label", "--icon", "--about", "--instructions")
+FIELDS = ("--label", "--icon", "--about", "--soul", "--instructions", "--limits")
+
+
+def soul_opt(opts):
+    return opts.get("soul", opts.get("instructions"))  # --instructions: its older name
 
 
 def main(argv):
@@ -180,7 +220,8 @@ def main(argv):
         while agent_id == jobs.DEFAULT_AGENT or (jobs.AGENTS / agent_id).exists():
             agent_id, n = f"{base}-{n}", n + 1
         try:
-            files = write_agent(agent_id, opts["label"], opts.get("icon", "🤖"), opts.get("about", ""), opts.get("instructions"))
+            lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else jobs.Rules(**jobs.DEFAULT_LIMITS)
+            files = write_agent(agent_id, opts["label"], opts.get("icon", "🤖"), opts.get("about", ""), soul_opt(opts), lim)
         except (Refused, jobs.JobError):
             shutil.rmtree(jobs.AGENTS / agent_id, ignore_errors=True)
             raise
@@ -191,8 +232,27 @@ def main(argv):
         opts, rest = options(args, FIELDS)
         if len(rest) != 1 or not jobs.agent_exists(rest[0]):
             raise Refused(f"no agent `{rest[0] if rest else ''}`")
-        files = write_agent(rest[0], opts.get("label"), opts.get("icon"), opts.get("about"), opts.get("instructions"))
+        lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else None
+        files = write_agent(rest[0], opts.get("label"), opts.get("icon"), opts.get("about"), soul_opt(opts), lim)
         commit(files, f"agents/{rest[0]}: changed (Agents page)")
+        return 0
+    if cmd in ("needs", "widen"):
+        opts, rest = options(args, ("--rules",))
+        if len(rest) != 1 or not jobs.agent_exists(rest[0]) or "rules" not in opts:
+            raise Refused(f"agent {cmd} <id> --rules JSON")
+        agent = jobs.load_agent(rest[0])
+        rules = parse_rules(opts["rules"], "--rules")
+        if jobs.web_and_vault(rules):
+            raise Refused("A job with the web can't read all your notes: name the folders it needs")
+        lim = jobs.limits(agent)
+        more = jobs.beyond(rules, lim)
+        if cmd == "needs":
+            print(json.dumps({"beyond": more, "agent": agent.label}, ensure_ascii=False))
+            return 0
+        if more:
+            f = write_limits(agent.id, jobs.widened(lim, rules))
+            commit([f], f"agents/{agent.id}: limits widened: {', '.join(more)} (Agents page)")
+        print(json.dumps({"added": more}, ensure_ascii=False))
         return 0
     if cmd == "delete" and len(args) == 1:
         agent_id = args[0]

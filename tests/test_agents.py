@@ -31,6 +31,88 @@ def clean():
         shutil.rmtree(d)
 
 
+def limits(agent_id, text):
+    d = NOCHA / "agents" / agent_id
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "limits.toml").write_text(text)
+
+
+class Limits(unittest.TestCase):
+    """An agent sets the most its jobs may do (Nocha decisions, Agents: 2 to 5)."""
+
+    def tearDown(self):
+        clean()
+
+    def test_without_limits_an_agent_has_the_web_and_its_jobs_folders(self):
+        lim = jobs.limits(jobs.load_agent("assistant"))
+        self.assertEqual((lim.web, lim.read, lim.write, lim.commands, lim.shell), (True, ["job"], ["job"], [], False))
+        make_job("brief", '[rules]\nweb = true\nread = ["job"]\nwrite = ["job:data"]\n', fit=False)
+
+    def test_a_job_past_its_agents_limits_isnt_read(self):
+        make_job("diary", '[rules]\nread = ["job", "notes:Daily"]\n', load=False, fit=False)
+        with self.assertRaisesRegex(jobs.JobError, r"needs more than Assistant allows: reading your notes in Daily/"):
+            jobs.load("diary")
+
+    def test_folders_commands_and_switches_fit_inside(self):
+        make_agent("tutor")
+        limits("tutor", 'web = true\nread = ["job", "notes:Study"]\nwrite = ["job", "notes:Study"]\ncommands = ["cargo"]\n')
+        make_job("rust", 'agent = "tutor"\n[rules]\nweb = true\nread = ["notes:Study/Rust"]\n'
+                         'write = ["job:scratch", "notes:Study"]\ncommands = ["cargo test"]\n', fit=False)
+        for rules, says in (('read = ["notes"]', "reading all your notes"), ('write = ["notes:Daily"]', "writing your notes in Daily/"),
+                            ('commands = ["rustc"]', "running rustc"), ("shell = true", "any command"), ("agents = true", "helper agents")):
+            make_job("x", f'agent = "tutor"\n[rules]\n{rules}\n', load=False, fit=False)
+            with self.assertRaisesRegex(jobs.JobError, says):
+                jobs.load("x")
+
+    def test_a_job_with_the_web_never_reads_all_the_notes(self):
+        limits("assistant", 'web = true\nread = ["notes"]\nwrite = ["job", "notes"]\n')
+        for rules in ('read = ["notes"]', 'write = ["notes"]'):
+            make_job("x", f'[rules]\nweb = true\n{rules}\n', load=False, fit=False)
+            with self.assertRaisesRegex(jobs.JobError, "a job with the web can't read all your notes"):
+                jobs.load("x")
+        make_job("y", '[rules]\nweb = false\nread = ["notes"]\n', fit=False)  # without the web it may
+
+    def test_moving_a_job_to_an_agent_it_doesnt_fit_is_refused(self):
+        make_agent("tutor")
+        make_job("diary", '[rules]\nread = ["job", "notes:Daily"]\n')  # fits Assistant (widened)
+        r = agent("move", "diary", "tutor")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("needs more than Tutor allows", r.stderr)
+        self.assertNotIn("agent", (NOCHA / "jobs" / "diary" / "job.toml").read_text())
+
+    def test_narrowing_below_a_job_is_refused_and_put_back(self):
+        make_agent("tutor")
+        make_job("rust", 'agent = "tutor"\n[rules]\nread = ["job", "notes:Study"]\n')
+        before = (NOCHA / "agents" / "tutor" / "limits.toml").read_text()
+        r = agent("edit", "tutor", "--limits", '{"web": true, "read": ["job"], "write": ["job"]}')
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("narrow the job first", r.stderr)
+        self.assertEqual((NOCHA / "agents" / "tutor" / "limits.toml").read_text(), before)
+
+    def test_needs_and_widen(self):
+        make_agent("tutor")
+        rules = '{"web": true, "read": ["job", "notes:Study"], "commands": ["cargo"]}'
+        self.assertEqual(json.loads(agent("needs", "tutor", "--rules", rules).stdout)["beyond"],
+                         ["reading your notes in Study/", "running cargo"])
+        self.assertEqual(agent("widen", "tutor", "--rules", rules).returncode, 0)
+        self.assertEqual(json.loads(agent("needs", "tutor", "--rules", rules).stdout)["beyond"], [])
+        lim = jobs.limits(jobs.load_agent("tutor"))
+        self.assertEqual((lim.read, lim.commands), (["job", "notes:Study"], ["cargo"]))
+        self.assertIn("limits widened", git("log", "-1", "--format=%s"))
+        r = agent("widen", "tutor", "--rules", '{"web": true, "read": ["notes"]}')
+        self.assertEqual(r.returncode, 1)  # never the web with all the notes
+
+    def test_a_new_agent_gets_the_narrow_limits_and_a_soul(self):
+        out = agent("new", "--label", "Coach", "--soul", "A calm coach.")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        a = jobs.load_agent(json.loads(out.stdout)["id"])
+        self.assertEqual(jobs.soul(a), "A calm coach.")
+        self.assertEqual(jobs.limits(a).read, ["job"])
+        d = jobs.describe_agent(a)
+        self.assertEqual(d["soul"], "A calm coach.")
+        self.assertIn("Can search and read the web", [x["text"] for x in d["limitsAccess"]])
+
+
 class Reading(unittest.TestCase):
     def tearDown(self):
         clean()
@@ -66,11 +148,11 @@ class Reading(unittest.TestCase):
         self.assertNotIn("odd", [a.id for a in jobs.all_agents()])
         self.assertIn("odd", jobs.agent_errors())
 
-    def test_the_agents_instructions_come_first(self):
-        make_agent("tutor", instructions="<!-- note -->\nSpeak plainly.\n")
+    def test_the_agents_soul_comes_first(self):
+        make_agent("tutor", instructions="<!-- note -->\nSpeak plainly.\n")  # an older agent's: its soul
         j = make_job("rust", 'agent = "tutor"\n', {"instructions.md": "Use Rust 2024.\n"})
         block = jobs.instructions_block(j)
-        self.assertIn("every job of Tutor", block)
+        self.assertIn("Who you are: Tutor", block)
         self.assertLess(block.index("Speak plainly."), block.index("Use Rust 2024."))
         self.assertNotIn("note", block)
 

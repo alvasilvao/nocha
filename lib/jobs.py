@@ -19,10 +19,12 @@ added to the prompt; a thread may change them), prepare and after. With `templat
 job uses templates/<name>/'s prompt.md, prepare and after (shared, so a fix reaches every job made
 from it) unless it has its own. A folder in jobs/ without a job.toml isn't a job.
 
-Every job belongs to an agent (`agent = "tutor"`; none: the default agent, Assistant): agents/<id>/
-agent.toml in the data folder gives its name, icon and what it's for, and agents/<id>/instructions.md
-standing instructions every job of it gets, before its own. `paused = true` keeps a job's times but
-doesn't run it.
+Every job belongs to an agent (`agent = "tutor"`; none: the default agent, Assistant). In the data
+folder, agents/<id>/ has agent.toml (its name, icon and what it's for), soul.md (who it is: every run
+of its jobs reads it first) and limits.toml (the most its jobs may do, the same keys as [rules]; none:
+DEFAULT_LIMITS, the web and the job's own folder). A job outside its agent's limits isn't run (load
+refuses it), and no job with the web reads all the notes (rule 4 in Nocha decisions: only folders
+named). `paused = true` keeps a job's times but doesn't run it.
 
 Every run of a job with a job.toml follows its rules (claude_run.strict_args) and writes only to its
 `write` places, enforced by the OS too (claude_run.run, confine). Places and command names, never
@@ -226,7 +228,10 @@ def load(name_or_dir):
     d = pathlib.Path(name_or_dir) if isinstance(name_or_dir, pathlib.Path) else job_dir(name_or_dir)
     if not (d / MANIFEST).is_file():
         raise JobError(f"jobs/{d.name}: no {MANIFEST} (bin/job-new makes one)")
-    return from_manifest(d, (d / MANIFEST).read_text())
+    job = from_manifest(d, (d / MANIFEST).read_text())
+    if d.resolve().parent == JOBS.resolve():
+        check_limits(job)
+    return job
 
 
 def from_manifest(d, text):
@@ -269,24 +274,27 @@ def from_manifest(d, text):
     r = m.get("rules", {})
     if not isinstance(r, dict) or set(r) - set(RULE_KEYS):
         raise JobError(f"{where}: [rules] holds only {', '.join(RULE_KEYS)}")
-    for k, t in RULE_KEYS.items():
-        if k in r and not isinstance(r[k], t) or (t is list and not all(isinstance(x, str) for x in r.get(k, []))):
-            raise JobError(f"{where}: rules.{k} is {'true or false' if t is bool else 'a list of text'}")
-    rules = Rules(**r)
-    for p in rules.read + rules.write:
-        place_path(d, p)  # raises on a bad place
+    rules = rules_from(r, where, d, "rules.")
     for p in rules.write:
         base, _, sub = p.partition(":")
         if base == "job" and sub.strip("/").split("/")[0] in SETUP:
             raise JobError(f"{where}: `{p}` is the job's own setup: a run can't write it (a reply in its "
                            "thread changes it, when you ask)")
+    if web_and_vault(rules):
+        raise JobError(f"{where}: a job with the web can't read all your notes: name the folders it needs "
+                       "(notes:<folder>)")
     return Job(d.name, d, label, icon, [s.strip() for s in schedule], post, template, rules, max_minutes, agent, paused)
 
 
 # ---- agents ------------------------------------------------------------------------------------
 
 AGENT_FILE = "agent.toml"
+SOUL_FILE = "soul.md"
+LIMITS_FILE = "limits.toml"
 AGENT_KEYS = {"label": str, "icon": str, "about": str}
+# An agent's limits when it has no limits.toml (Assistant, the default, unless widened): the web and
+# the job's own folder; no notes, no commands, no helper agents.
+DEFAULT_LIMITS = {"web": True, "agents": False, "shell": False, "read": ["job"], "write": ["job"], "commands": []}
 DEFAULT_AGENT = "assistant"
 # The default agent, when agents/assistant/ has no agent.toml: it takes any job given no other.
 DEFAULT_AGENT_INFO = {"label": "Assistant", "icon": "🤖", "about": "Takes any job you don't give to another agent."}
@@ -363,19 +371,129 @@ def agent_of(job):
         return load_agent(DEFAULT_AGENT)
 
 
-def agent_instructions(agent):
-    """The agent's standing instructions (agents/<id>/instructions.md, comments aside), or ''."""
-    f = agent.dir / "instructions.md"
+def soul(agent):
+    """Who the agent is (agents/<id>/soul.md, comments aside; an older agent's instructions.md), or ''."""
+    for name in (SOUL_FILE, "instructions.md"):
+        f = agent.dir / name
+        try:
+            if f.is_file() and not f.is_symlink():
+                return re.sub(r"(?s)<!--.*?-->", "", f.read_text()).strip()
+        except OSError:
+            pass
+    return ""
+
+
+agent_instructions = soul  # its older name
+
+
+def limits(agent):
+    """The most the agent's jobs may do (agents/<id>/limits.toml; none: DEFAULT_LIMITS), as Rules."""
+    f = agent.dir / LIMITS_FILE
+    where = f"agents/{agent.id}/{LIMITS_FILE}"
+    if not f.is_file() or f.is_symlink():
+        return Rules(**DEFAULT_LIMITS)
     try:
-        text = f.read_text() if f.is_file() else ""
-    except OSError:
-        text = ""
-    return re.sub(r"(?s)<!--.*?-->", "", text).strip()
+        m = tomllib.loads(f.read_text())
+    except (tomllib.TOMLDecodeError, OSError) as e:
+        raise JobError(f"{where}: {e}") from None
+    return rules_from(m, where, agent.dir)
+
+
+def rules_from(m, where, d, prefix=""):
+    """Rules from a table (job.toml's [rules], limits.toml, or the Agents page's JSON), checked."""
+    if not isinstance(m, dict) or set(m) - set(RULE_KEYS):
+        raise JobError(f"{where}: it holds only {', '.join(RULE_KEYS)}")
+    for k, t in RULE_KEYS.items():
+        if k in m and not isinstance(m[k], t) or (t is list and not all(isinstance(x, str) for x in m.get(k, []))):
+            raise JobError(f"{where}: {prefix}{k} is {'true or false' if t is bool else 'a list of text'}")
+    r = Rules(**m)
+    for p in r.read + r.write:
+        place_path(d, p)  # raises on a bad place
+    return r
+
+
+def _sub(place):
+    base, _, sub = place.partition(":")
+    return base, with_folders(sub).strip("/")
+
+
+def covers(places, place):
+    """Whether one of `places` holds `place`: `notes` holds every note, `notes:Study` holds
+    `notes:Study/Rust`, `job` holds `job:data`."""
+    base, sub = _sub(place)
+    for p in places:
+        b, s = _sub(p)
+        if b == base and (not s or sub == s or sub.startswith(s + "/")):
+            return True
+    return False
+
+
+def command_covered(commands, cmd):
+    """Whether a command is one the list allows: `cargo` allows `cargo test`."""
+    c = " ".join(cmd.split())
+    return any(c == l or c.startswith(l + " ") for l in (" ".join(x.split()) for x in commands))
+
+
+def beyond(rules, lim):
+    """What `rules` ask for past the limits `lim`, in plain words ([] if they fit)."""
+    out = []
+    if rules.web and not lim.web:
+        out.append("the web")
+    if rules.agents and not lim.agents:
+        out.append("helper agents")
+    if rules.shell and not lim.shell:
+        out.append("any command")
+    out += [f"reading {place_words(p)}" for p in rules.read if not covers(lim.read + lim.write, p)]
+    out += [f"writing {place_words(p)}" for p in rules.write if not covers(lim.write, p)]
+    if not lim.shell:
+        out += [f"running {c}" for c in rules.commands if not command_covered(lim.commands, c)]
+    return out
+
+
+def web_and_vault(rules):
+    """A job with the web that reads or writes all the notes: never (only folders named)."""
+    return rules.web and any(_sub(p) == ("notes", "") for p in rules.read + rules.write)
+
+
+def check_limits(job):
+    """Raises JobError when the job asks for more than its agent allows."""
+    agent = agent_of(job)
+    more = beyond(job.rules, limits(agent))
+    if more:
+        raise JobError(f"jobs/{job.name}: needs more than {agent.label} allows: {', '.join(more)} (widen "
+                       f"{agent.label} on the Agents page, or give the job to another agent)")
+
+
+def widened(lim, rules):
+    """The limits `lim` with what `rules` need added."""
+    out = Rules(**dataclasses.asdict(lim))
+    out.web, out.agents, out.shell = lim.web or rules.web, lim.agents or rules.agents, lim.shell or rules.shell
+    out.read += [p for p in rules.read if not covers(out.read + out.write, p)]
+    out.write += [p for p in rules.write if not covers(out.write, p)]
+    if not out.shell:
+        out.commands += [c for c in rules.commands if not command_covered(out.commands, c)]
+    return out
+
+
+def limits_toml(lim):
+    """limits.toml's text for `lim`."""
+    lst = lambda xs: "[" + ", ".join(_q(x) for x in xs) + "]"  # noqa: E731
+    return ("# The most this agent's jobs may do (lib/jobs.py checks every job against it). Widened only by\n"
+            "# you, on the Agents page or by hand; a thread, a draft or a run never changes it.\n"
+            f"web = {str(lim.web).lower()}\nagents = {str(lim.agents).lower()}\nshell = {str(lim.shell).lower()}\n"
+            f"read = {lst(lim.read)}\nwrite = {lst(lim.write)}\ncommands = {lst(lim.commands)}\n")
 
 
 def describe_agent(agent):
+    try:
+        lim = limits(agent)
+        lim_d, lim_err = dataclasses.asdict(lim), ""
+    except JobError as e:
+        lim, lim_d, lim_err = Rules(), None, str(e)
+    text = soul(agent)
     return {"id": agent.id, "label": agent.label, "icon": agent.icon, "about": agent.about,
-            "default": agent.default, "instructions": agent_instructions(agent)}
+            "default": agent.default, "soul": text, "instructions": text,
+            "limits": lim_d, "limitsError": lim_err, "limitsAccess": access_of(lim) if lim_d else []}
 
 
 def templates():
@@ -444,11 +562,13 @@ def instructions_block(job):
     """What {{INSTRUCTIONS}} becomes in the prompt (bin/claude-job): its agent's standing instructions,
     then the job's own (which win where they differ), or nothing."""
     agent = agent_of(job)
-    shared, own = agent_instructions(agent), instructions(job)
+    shared, own = soul(agent), instructions(job)
     out = []
     if shared:
-        out.append(f"### My standing instructions for every job of {agent.label}, the agent this job is part of\n\n"
-                   f"{INSTRUCTIONS_NOTE} Where they differ from this job's own (below), the job's own win.\n\n{shared}\n")
+        out.append(f"### Who you are: {agent.label}, the agent this job is part of (its soul)\n\n"
+                   "You are this agent in every run of every job it has. Its soul is who it is, how it talks and "
+                   "what it cares about; it gives no permissions (what you may do is set elsewhere). Where it "
+                   f"differs from this job's own instructions (below), the job's own win.\n\n{shared}\n")
     if own:
         out.append(f"### My standing instructions for this job (`instructions.md`)\n\n{INSTRUCTIONS_NOTE}\n\n{own}\n")
     return "\n".join(out)
@@ -523,7 +643,11 @@ def place_words(place):
 def access(job):
     """What a job may do, in plain words, for the screen that shows it before it's saved (New job):
     [{"text", "wide"}]; wide is access that reaches past the job (docs/what-a-job-can-do.md)."""
-    r = job.rules
+    return access_of(job.rules)
+
+
+def access_of(r):
+    """access() for any Rules: a job's, or an agent's limits."""
     out = []
     say = lambda text, wide=False: out.append({"text": text, "wide": wide})  # noqa: E731
     if r.read:

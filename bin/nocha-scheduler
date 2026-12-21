@@ -18,6 +18,7 @@ import signal
 import subprocess
 import sys
 import time
+import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
 import nocha_client  # noqa: E402
@@ -74,6 +75,22 @@ def say(msg):
         sys.exit(0)
 
 
+def alert_refused(job, why):
+    """A job that won't run (its job.toml doesn't read, or it's past its agent's limits), to #alerts:
+    once a day per job and reason."""
+    if os.environ.get("RUN_ALERT", "1") == "0":
+        return
+    try:
+        nocha_client.post({
+            "channel": "alerts",
+            "channelInfo": {"name": "alerts", "icon": "🚨", "label": "Alerts"},
+            "body": f"# 🚨 `{job}` won't run\n\n{why}\n",
+            "source": f"refused:{job}:{time.strftime('%Y-%m-%d')}:{zlib.crc32(why.encode()):08x}",
+        })
+    except Exception as e:  # noqa: BLE001 — the scheduler goes on either way
+        say(f"couldn't post to #alerts: {e}")
+
+
 def tasks():
     return scheduler.all_tasks()
 
@@ -100,6 +117,7 @@ def look(state, now, started, refused):
         for job, why in sorted(bad.items()):
             if refused.get(job) != why:
                 say(f"refused {job}'s schedule: {why}")
+                alert_refused(job, why)
     held = load_held()
     before = dict(held)
     by_name = {t.name: t for t in all_tasks}
