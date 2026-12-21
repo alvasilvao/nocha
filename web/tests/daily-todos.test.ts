@@ -1,6 +1,9 @@
+import path from 'node:path'
+import fs from 'node:fs'
+import { ROOT } from '#/server/paths.server'
 import { describe, expect, it } from 'vitest'
-import { Conflict } from '#/server/notes.server'
-import { ensureDaily, fillTemplate, formatDate, isoWeek, parseDaily } from '#/server/periodic.server'
+import { Conflict, fileOf } from '#/server/notes.server'
+import { ensureDaily, fillTemplate, formatDate, isoWeek, parseDaily, startToday } from '#/server/periodic.server'
 import { addTodo, allTodos, removeLines, setTodoDone, todoHtml } from '#/server/todos.server'
 import { read, vault } from './helpers'
 import { ymd } from '#/lib/dates'
@@ -120,5 +123,25 @@ describe('a to-do’s links', () => {
       expect(html, href).not.toContain('data-internal')
       expect(html, href).not.toContain('href')
     }
+  })
+})
+
+describe('today’s note, on opening Nocha', () => {
+  const asked = path.join(ROOT, 'state', 'notes-history')
+  const there = (d: string) => fs.existsSync(fileOf(`Daily/${d}`))
+
+  it('is made once a day, and only once the notes are set up', () => {
+    fs.rmSync(asked, { force: true })
+    expect(startToday(day(2027, 3, 1))).toBeNull()
+    expect(there('2027-03-01')).toBe(false)
+
+    fs.mkdirSync(path.dirname(asked), { recursive: true })
+    fs.writeFileSync(asked, 'off\n')
+    expect(startToday(day(2027, 3, 1))).toBe('Daily/2027-03-01')
+    fs.rmSync(fileOf('Daily/2027-03-01'))
+    expect(startToday(day(2027, 3, 1))).toBeNull() // deleted: it stays so
+    expect(there('2027-03-01')).toBe(false)
+    expect(startToday(day(2027, 3, 2))).toBe('Daily/2027-03-02')
+    fs.rmSync(asked)
   })
 })

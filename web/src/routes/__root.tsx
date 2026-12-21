@@ -7,7 +7,7 @@ import { Toaster } from '#/components/ui/sonner'
 import { QuoteSelection } from '#/components/QuoteSelection'
 import { QuickSwitcher } from '#/components/QuickSwitcher'
 import { getSettings, getSidebar } from '#/functions/nocha'
-import { getNote, getNotesTree } from '#/functions/notes'
+import { getNote, getNotesTree, makeToday } from '#/functions/notes'
 import type { TreeAnswer } from '#/functions/notes'
 import { NoteSidePane } from '#/components/NoteSidePane'
 import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
@@ -160,6 +160,23 @@ function Layout() {
   useInAppLinks()
   // [[Links]] in posts and threads open their note (and make it, if it isn't there yet).
   useWikilinkClicks()
+
+  // Today's note is there from the first look at Nocha each day.
+  useEffect(() => {
+    let day = ''
+    const look = () => {
+      const now = new Date().toDateString()
+      if (document.visibilityState !== 'visible' || day === now) return
+      day = now
+      void makeToday().then(
+        ({ id }) => id && void router.invalidate(),
+        () => (day = ''), // offline: next time
+      )
+    }
+    look()
+    document.addEventListener('visibilitychange', look)
+    return () => document.removeEventListener('visibilitychange', look)
+  }, [router])
 
   // Push notifications (lib/push.ts): the service worker that shows them, and a tapped one
   // opening its message here, without reloading the app.

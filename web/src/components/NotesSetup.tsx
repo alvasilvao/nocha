@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { NotesPicker } from '#/components/NotesPicker'
 import { Button } from '#/components/ui/button'
+import { makeToday } from '#/functions/notes'
 import { getSetupState, setNotesHistory } from '#/functions/welcome'
 import type { SetupState } from '#/functions/welcome'
 import { failed } from '#/lib/notice'
@@ -23,6 +24,7 @@ export function NotesSetup() {
         s={s}
         onDone={async () => {
           toast('Saved')
+          await makeToday().catch(() => {})
           await Promise.all([load(), router.invalidate()])
         }}
       />

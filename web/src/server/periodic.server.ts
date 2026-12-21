@@ -1,9 +1,11 @@
 // Daily notes: one note per day, laid out like Obsidian's Daily notes plugin (folder + moment-style
 // date format + template), so they line up if the folder is opened in Obsidian. Local time. Server only.
+import { stmt } from '#/server/db.server'
 import fs from 'node:fs'
+import path from 'node:path'
 import { createNote, fileOf, refresh, resolve } from '#/server/notes.server'
 import { pad } from '#/lib/dates'
-import { folders } from '#/server/paths.server'
+import { folders, ROOT } from '#/server/paths.server'
 
 // The folder and template from nocha.toml's [folders].
 const DAILY = { folder: folders().daily, format: 'YYYY-MM-DD', template: folders().dailyTemplate }
@@ -105,5 +107,18 @@ function dailyBody(d: Date) {
 export function ensureDaily(d = new Date()) {
   const id = dailyId(d)
   if (!fs.existsSync(fileOf(id))) createNote(id, dailyBody(d))
+  return id
+}
+
+/**
+ * Nocha was opened: today's note is made, once a day (deleted, it stays deleted). Not in a new install's
+ * folder until its first step (Settings → Notes) is answered: nothing is written there before.
+ */
+export function startToday(d = new Date()) {
+  const day = formatDate(d, 'YYYY-MM-DD')
+  if (!fs.existsSync(path.join(ROOT, 'state', 'notes-history'))) return null
+  if (stmt("SELECT value FROM settings WHERE key = 'today_made'", true).get() === day) return null
+  const id = ensureDaily(d)
+  stmt("INSERT INTO settings (key, value) VALUES ('today_made', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(day)
   return id
 }

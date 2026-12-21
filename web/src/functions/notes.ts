@@ -30,7 +30,7 @@ import {
 } from '#/server/notes.server'
 import type { NoteEntry, NoteHit } from '#/server/notes.server'
 import { keepOldNameAsAlias } from '#/server/page-aliases.server'
-import { ensureDaily, fillTemplate, parseDaily, readTemplate } from '#/server/periodic.server'
+import { ensureDaily, fillTemplate, parseDaily, readTemplate, startToday } from '#/server/periodic.server'
 import { stmt } from '#/server/db.server'
 import { cachedTree } from '#/server/notes-tree.server'
 import type { NotesTree } from '#/server/notes-tree.server'
@@ -264,6 +264,9 @@ export const newUntitled = createServerFn({ method: 'POST' })
 export const newFolder = createServerFn({ method: 'POST' })
   .validator((folder: string) => String(folder ?? ''))
   .handler(async ({ data }) => attempt(() => ({ folder: createFolder(data) })))
+
+/** Nocha was opened, or its notes just set up: today's note, if it isn't there yet. */
+export const makeToday = createServerFn({ method: 'POST' }).handler(async () => ({ id: startToday() }))
 
 /** Today's note, created from the daily template if needed. */
 export const openToday = createServerFn({ method: 'POST' }).handler(async () => ({ id: ensureDaily() }))
