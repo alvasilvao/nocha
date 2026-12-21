@@ -1,7 +1,7 @@
 # A watch (the watch template): what it is, when it runs and what it may do.
 label = "Watch"
 icon = "👀"
-# When it runs: "09:00", "Mon,Thu 07:30", "Mon..Fri 06:00". [] = off. At most 4 a day, an hour apart.
+# When it runs: "09:00", "Mon,Thu 07:30", "Mon..Fri 06:00". [] = off. At most 24 a day, an hour apart.
 schedule = ["09:00"]
 post = "channel"
 template = "watch"

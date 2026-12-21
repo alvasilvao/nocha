@@ -1,4 +1,5 @@
 // New job (server/new-job.server.ts). Bodies run on the server only.
+import { MAX_TIMES } from '#/lib/schedule-words'
 import { createServerFn } from '@tanstack/react-start'
 import { customNeeds, draftJob, galleryIdeas, jobNeeds, jobTemplates, makeCustomJob, makeJob } from '#/server/new-job.server'
 import type { CustomSpec, JobSpec } from '#/server/new-job.server'
@@ -25,7 +26,7 @@ export const createCustomJob = createServerFn({ method: 'POST' })
   .validator((j: CustomSpec) => ({
     label: String(j?.label ?? ''),
     icon: String(j?.icon ?? ''),
-    schedule: Array.isArray(j?.schedule) ? j.schedule.map(String).slice(0, 4) : [],
+    schedule: Array.isArray(j?.schedule) ? j.schedule.map(String).slice(0, MAX_TIMES) : [],
     prompt: String(j?.prompt ?? '').slice(0, 8000),
     instructions: String(j?.instructions ?? '').slice(0, 4000),
     rules: limitsOf(j?.rules),
@@ -39,7 +40,7 @@ export const createNewJob = createServerFn({ method: 'POST' })
     template: String(j.template ?? ''),
     label: String(j.label ?? ''),
     icon: String(j.icon ?? ''),
-    schedule: Array.isArray(j.schedule) ? j.schedule.map(String).slice(0, 4) : [],
+    schedule: Array.isArray(j.schedule) ? j.schedule.map(String).slice(0, MAX_TIMES) : [],
     instructions: String(j.instructions ?? ''),
     web: j.web !== false,
     agent: j.agent ? String(j.agent) : undefined,

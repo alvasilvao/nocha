@@ -34,9 +34,10 @@ class Parse(unittest.TestCase):
                 s.parse(bad)
 
     def test_limits_as_job_schedule(self):
-        self.assertEqual(len(s.check(["05:00", "09:00", "13:00", "17:00"])), 4)
-        with self.assertRaisesRegex(s.BadSchedule, "at most 4"):
-            s.check(["01:00", "05:00", "09:00", "13:00", "17:00"])
+        hourly = [f"{h:02}:00" for h in range(24)]
+        self.assertEqual(len(s.check(hourly)), 24)
+        with self.assertRaisesRegex(s.BadSchedule, "at most 24"):
+            s.check([*hourly, "12:00"])
         with self.assertRaisesRegex(s.BadSchedule, "an hour apart"):
             s.check(["07:00", "07:30"])
         with self.assertRaisesRegex(s.BadSchedule, "an hour apart"):

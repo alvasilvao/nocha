@@ -15,6 +15,7 @@ job reader (lib/jobs.py) and committed in the data folder, as a thread's change 
     agent move <job> <agent>            the job to another agent
     agent pause <job> | resume <job>    keeps its times; a paused job doesn't run on them
     agent schedule <job> [TIME...]      its times (job.toml's schedule; none: off), checked as bin/job-schedule does
+                                        (--from TEXT: who asked, for the commit; else the Agents page)
 
 Exit 1 with a ✗ line on stderr when it can't.
 """
@@ -79,14 +80,14 @@ def toml_str(s):
     return json.dumps(s, ensure_ascii=False)
 
 
-def change_job(name, key, value, check, msg):
+def change_job(name, key, value, check, msg, by="Agents page"):
     """Sets one top-level key of a job's job.toml, checks it reads with `check(job)` true, commits."""
     d = jobs.job_dir(name)
     with job_lock(name):
-        return set_key(d, key, value, check, msg)
+        return set_key(d, key, value, check, msg, by)
 
 
-def set_key(d, key, value, check, msg):
+def set_key(d, key, value, check, msg, by="Agents page"):
     """change_job, with the job's lock held already."""
     f = d / jobs.MANIFEST
     before = f.read_text()
@@ -101,7 +102,7 @@ def set_key(d, key, value, check, msg):
     except (jobs.JobError, scheduler.BadSchedule) as e:
         f.write_text(before)
         raise Refused(str(e)) from None
-    commit([f], f"{d.name}: {msg} (Agents page)")
+    commit([f], f"{d.name}: {msg} ({by})")
     return job
 
 
@@ -335,6 +336,9 @@ def main(argv):
         change_job(args[0], "paused", "true" if on else None, lambda x: x.paused == on, "paused" if on else "resumed")
         return 0
     if cmd == "schedule" and len(args) >= 1:
+        opts, args = options(args, ("--from",))
+        if not args:
+            raise Refused("agent schedule <job> [TIME...]")
         name, times = args[0], [" ".join(t.split()) for t in args[1:] if t.strip()]
         try:
             scheduler.check(times)
@@ -342,7 +346,7 @@ def main(argv):
             raise Refused(str(e)) from None
         value = "[" + ", ".join(toml_str(t) for t in times) + "]"
         job = change_job(name, "schedule", value, lambda x: x.schedule == times,
-                         f"schedule {' · '.join(times) or 'off'}")
+                         f"schedule {' · '.join(times) or 'off'}", opts.get("from", "Agents page"))
         print(json.dumps({"schedule": job.schedule}))
         return 0
     print(__doc__.strip(), file=sys.stderr)

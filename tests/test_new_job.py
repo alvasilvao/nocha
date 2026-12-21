@@ -78,7 +78,7 @@ class NewJob(unittest.TestCase):
         self.assertFalse(self.draft("check-in", True))  # check-in has no web: a draft can't give it one
 
     def test_when_refuses_what_the_scheduler_would(self):
-        for when in (["07:00", "07:30"], ["soon"], ["1:00", "5:00", "9:00", "13:00", "17:00"]):
+        for when in (["07:00", "07:30"], ["soon"], [*(f"{h}:00" for h in range(24)), "12:00"]):
             r = sh(CODE / "bin/job-new", "brief", "brief-b", *[a for w in when for a in ("--when", w)], "--no-timer")
             self.assertNotEqual(r.returncode, 0, when)
             self.assertIn("--when", r.stderr)

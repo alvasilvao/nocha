@@ -9,7 +9,7 @@ checks it and says when it runs, with the scheduler's own reader (lib/scheduler.
     job-schedule --show <job>    one line: the schedule and the next run
 
 The times docs/writing-a-job.md lists: `schedule = ["22:00"]`, `["Mon,Thu 07:30"]`, `["Mon..Fri 06:00"]`,
-`[]` = off (the job runs only when started by hand). At most 4 a day, at least an hour apart: a
+`[]` = off (the job runs only when started by hand). At most 24 a day, at least an hour apart: a
 thread can edit job.toml (bin/bot-reply), and a typo must not turn a nightly job into one that runs
 every few minutes.
 """

@@ -1,6 +1,9 @@
 // A job's schedule entries ("07:00", "Mon..Fri 07:00", "Sat,Sun 09:30": lib/scheduler.py's forms) as
 // days and a time, for the New job screen's picker, and back. Shared by server and client.
 
+/** A job's times, at most (lib/scheduler.py's MAX_TIMES, which has the last word). */
+export const MAX_TIMES = 24
+
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 export type Day = (typeof DAYS)[number]
 export type Slot = { days: Day[]; time: string }

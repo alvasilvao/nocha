@@ -8,7 +8,7 @@ or an empty one to write a prompt for.
                                          rules (none: its own folder only) and this prompt (none: one to write)
     job-new --list                       the templates, with what each is for
 
---when, as often as needed (at most 4), sets the whole schedule (lib/scheduler.py's forms); --at is
+--when, as often as needed (at most 24), sets the whole schedule (lib/scheduler.py's forms); --at is
 one daily time. --agent: the agent it belongs to (agents/<id>/; left out: the default agent). --no-web: no web, even if the template has it (the New job drafter's choice for a job
 that works from the notes alone); there's no way to add rules here. Writes jobs/<job>/job.toml (the template's, with the label, icon and time given), instructions.md (my
 standing instructions, empty at first) and data/, then checks its schedule and says its next run

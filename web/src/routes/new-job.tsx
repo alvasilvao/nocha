@@ -10,7 +10,7 @@ import { Gallery } from '#/components/Gallery'
 import { createCustomJob, createNewJob, customJobNeeds, draftNewJob, getNewJobPage, newJobNeeds } from '#/functions/new-job'
 import type { Draft, JobTemplate } from '#/functions/new-job'
 import type { Limits } from '#/functions/agents'
-import { DAYS, entryWords, formatEntry, parseEntry } from '#/lib/schedule-words'
+import { DAYS, MAX_TIMES, entryWords, formatEntry, parseEntry } from '#/lib/schedule-words'
 import type { Day, Slot } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
 
@@ -240,7 +240,7 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
       </div>
 
       <div className="space-y-2">
-        <span className="text-xs text-muted-foreground">When it runs (at most 4 times a day, an hour apart)</span>
+        <span className="text-xs text-muted-foreground">When it runs (at most {MAX_TIMES} times a day, an hour apart)</span>
         {form.slots.map((s, i) => (
           <div key={i} className="flex flex-wrap items-center gap-1.5">
             {DAYS.map((d: Day) => (
@@ -261,7 +261,7 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
             )}
           </div>
         ))}
-        {form.slots.length < 4 && (
+        {form.slots.length < MAX_TIMES && (
           <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => set({ slots: [...form.slots, { days: [...DAYS], time: '18:00' }] })}>
             <Plus className="size-4" /> Another time
           </Button>

@@ -57,7 +57,7 @@ icon = "🌦"
 # agent = "tutor"                 # the agent it belongs to (agents/tutor/); left out: Assistant, the default
 # paused = true                   # keeps its times, but doesn't run on them
 schedule = ["07:00"]              # times: "22:00", "Mon,Thu 07:30", "Mon..Fri 06:00", "Sat 09:00"
-                                  # [] = off. At most 4 a day, at least an hour apart.
+                                  # [] = off. At most 24 a day, at least an hour apart.
 post = "channel"                  # its result is a post in its channel
 # post = "none"                   # not posted (it only writes files: notes, data)
 # post = { thread = "daily", under = "{daily}/{date}" }   # its last words go in the thread of that

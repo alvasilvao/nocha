@@ -1,4 +1,5 @@
 // The Agents page (server/agents.server.ts) and Settings → Housekeeping. Bodies run on the server only.
+import { MAX_TIMES } from '#/lib/schedule-words'
 import { createServerFn } from '@tanstack/react-start'
 import { agentsPage, deleteAgent, draftAgent, editAgent, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, scheduleJob } from '#/server/agents.server'
 import type { AgentFields, Limits } from '#/server/agents.server'
@@ -67,7 +68,7 @@ export const setJobPaused = createServerFn({ method: 'POST' })
 export const setJobSchedule = createServerFn({ method: 'POST' })
   .validator((x: { job: string; times: string[] }) => ({
     job: id(x?.job, 'a job'),
-    times: (Array.isArray(x?.times) ? x.times : []).map((t) => String(t).trim().slice(0, 40)).filter(Boolean).slice(0, 4),
+    times: (Array.isArray(x?.times) ? x.times : []).map((t) => String(t).trim().slice(0, 40)).filter(Boolean).slice(0, MAX_TIMES),
   }))
   .handler(({ data }) => scheduleJob(data.job, data.times))
 

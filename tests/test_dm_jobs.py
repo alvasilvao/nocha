@@ -109,6 +109,32 @@ class DmJobs(unittest.TestCase):
         self.assertNotIn("shell", (d / "job.toml").read_text())
 
 
+    def test_the_default_agent_sees_every_jobs_times(self):
+        text = bot.prompt_for({"agent": "claude", "channel": "claude", "text": "hi"}, False)
+        self.assertIn('Rust (`rust`, Tutor\'s): ["07:30"]', text)
+        self.assertIn('News (`news`, Assistant\'s): ["07:30"]', text)
+        self.assertEqual(bot.all_times_text({"channel": "dm-tutor"}), "")
+
+    def test_the_times_it_asks_for_are_taken_out_of_its_answer(self):
+        text, asked = bot.take_times('Closer now.\n\n⏰ rust = ["05:00"]\n`⏰ news = ["Mon,Thu 07:30", "Sat 09:00"]`\n⏰ swedish = []\n✋')
+        self.assertEqual(text, "Closer now.\n\n✋")
+        self.assertEqual(asked, [("rust", ["05:00"]), ("news", ["Mon,Thu 07:30", "Sat 09:00"]), ("swedish", [])])
+        self.assertEqual(bot.take_times("I'd use `⏰ rust = [\"05:00\"]` here."), ("I'd use `⏰ rust = [\"05:00\"]` here.", []))
+        self.assertEqual(bot.take_times("⏰ rust = [5]"), ("", [("rust", None)]))
+
+    def test_it_sets_any_jobs_times_and_only_good_ones(self):
+        report = "\n".join(bot.set_times([("rust", ["05:00"]), ("swedish", ["07:00", "07:10"]), ("gone", ["05:00"]),
+                                          ("news", None)], 7))
+        self.assertIn("`rust` · 07:30 → daily 05:00", report)
+        self.assertIn("`swedish` · its times didn't change: runs at least an hour apart", report)
+        self.assertIn("`gone` · its times didn't change", report)
+        self.assertIn("`news` · its times didn't change", report)
+        self.assertEqual(bot.jobs.load("rust").schedule, ["05:00"])
+        self.assertEqual(bot.jobs.load("swedish").schedule, ["07:30"])
+        self.assertEqual(git("log", "-1", "--format=%s").strip(), "rust: schedule 05:00 (a Nocha DM, #7)")
+        self.assertEqual(bot.set_times([("rust", ["05:00"])], 7), [])  # as it was
+
+
 BIN = bot.jobs.BIN
 
 

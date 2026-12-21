@@ -1,7 +1,7 @@
 # A job made from the daily-review template: what it is, when it runs and what it may do (lib/jobs.py reads it).
 label = "Daily review"
 icon = "🗒"
-# When it runs: "22:00", "Mon,Thu 07:30", "Mon..Fri 06:00". [] = off. At most 4 a day,
+# When it runs: "22:00", "Mon,Thu 07:30", "Mon..Fri 06:00". [] = off. At most 24 a day,
 # an hour apart (bin/job-schedule applies it; a reply in its thread may change this line).
 schedule = ["02:00"]
 # "channel": its results are posts in its channel; "none": not posted;

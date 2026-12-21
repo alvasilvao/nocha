@@ -41,7 +41,7 @@ export function AgentsGuide() {
         <Part title="A job">
           <p>
             A job is Claude running on its own, with nobody watching. It has <b>a prompt</b> (what to do: its template's,
-            plus your standing instructions), <b>its times</b> (up to 4 a day, an hour apart), <b>where it posts</b> (its own
+            plus your standing instructions), <b>its times</b> (up to 24 a day, an hour apart), <b>where it posts</b> (its own
             channel, or a thread under a note) and <b>its rules</b>.
           </p>
         </Part>

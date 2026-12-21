@@ -14,7 +14,7 @@ import { runJobNow } from '#/functions/commands'
 import { getTimerDetail } from '#/functions/schedule'
 import type { TimerDetail } from '#/functions/schedule'
 import { fromNow, whenAt } from '#/lib/dates'
-import { entryWords } from '#/lib/schedule-words'
+import { MAX_TIMES, entryWords } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
 
 // The agents (server/agents.server.ts): each with what it's for and its jobs, every job with its
@@ -540,7 +540,7 @@ function Access({ j }: { j: AgentJob }) {
   )
 }
 
-/** A job's times (at most 4, an hour apart: bin/agent checks them as the scheduler reads them). */
+/** A job's times (at most MAX_TIMES, an hour apart: bin/agent checks them as the scheduler reads them). */
 function TimesForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
   const [times, setTimes] = useState<string[]>(j.schedule.length ? j.schedule : ['07:00'])
   const { busy, change } = useChange()
@@ -551,7 +551,7 @@ function TimesForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
   return (
     <div className="space-y-2 rounded-lg bg-muted p-2 text-xs">
       <p className="text-muted-foreground">
-        A time a day (<code>07:30</code>), on some days (<code>Mon..Fri 06:00</code>, <code>Sat,Sun 09:00</code>). At most 4, an hour apart. None: off.
+        A time a day (<code>07:30</code>), on some days (<code>Mon..Fri 06:00</code>, <code>Sat,Sun 09:00</code>). At most {MAX_TIMES}, an hour apart. None: off.
       </p>
       {times.map((t, i) => (
         <div key={i} className="flex items-center gap-1">
@@ -568,7 +568,7 @@ function TimesForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
         </div>
       ))}
       <div className="flex gap-2">
-        {times.length < 4 && (
+        {times.length < MAX_TIMES && (
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setTimes([...times, '07:00'])}>
             <Plus /> A time
           </Button>

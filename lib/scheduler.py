@@ -18,7 +18,7 @@ import re
 
 import jobs
 
-MAX_TIMES = 4
+MAX_TIMES = 24  # as many as MIN_GAP allows in a day
 MIN_GAP = dt.timedelta(hours=1)
 CATCH_UP = dt.timedelta(days=7)  # a week: a weekly job missed during a week away still runs
 DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]

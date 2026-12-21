@@ -122,6 +122,10 @@ so.
   says**: under a job with `web = false` (a check-in, a daily review) the vault's `WebSearch` and
   `WebFetch` are dropped and there's no network (`strict_args` and `bin/bot-reply`). Claude in
   Nocha, on no job, has the vault's.
+- **The default agent's DM can change when any job runs**, not only its own jobs: at most 24 times a
+  day, an hour apart, committed and shown under its answer. It can't write the job's files: it asks
+  with a line in its answer, and `bin/bot-reply` carries it out. It reads the web, so a page could
+  try to talk it into this; the times are all it could change.
 
 ## Code that isn't confined
 

@@ -40,7 +40,7 @@ shows it):
   ```toml
   label = "Football"
   icon = "⚽"
-  schedule = ["07:30"]          # "07:30", "Mon,Thu 07:30", "Mon..Fri 07:00"; [] = off; at most 4 a day, an hour apart
+  schedule = ["07:30"]          # "07:30", "Mon,Thu 07:30", "Mon..Fri 07:00"; [] = off; at most 24 a day, an hour apart
   post = "channel"              # "none", or { thread = "daily", under = "{daily}/{date}" }: its last words go in that note's thread
 
   [rules]                       # what a run may do: places job, job:<folder>, notes, notes:<folder>
@@ -174,7 +174,9 @@ this (they read the web: a page mustn't rewrite its job). After the answer, `bot
 change to another file of the job, puts back a schedule `bin/job-schedule` refuses and applies a good
 one, commits just the changed files (`<job>: prompt.md changed from a Nocha thread (#<id>)`; other
 uncommitted work stays out), and adds the diff or the old → new schedule under the answer. Undo:
-`git revert <commit>` (then `bin/job-schedule <job>` for a schedule). One answer at a time per job and per thread, **at most 3 Claude runs at once** (lock files in the data folder's
+`git revert <commit>` (then `bin/job-schedule <job>` for a schedule). In a DM, an agent changes its own
+jobs this way; the default agent (Assistant) can also change when any job runs, and nothing else of
+another agent's: it asks in its answer, and `bot-reply` has `bin/agent schedule` check and commit it. One answer at a time per job and per thread, **at most 3 Claude runs at once** (lock files in the data folder's
 `state/claude-slots/`). Live progress and Stop in the thread; "✗ Couldn't answer" or "Not answered" get
 Try again. A conversation Claude no longer has (~30 days) starts fresh with the post and thread as
 context. Answers count as unread (per-thread read marker) on the **Threads** page and its sidebar

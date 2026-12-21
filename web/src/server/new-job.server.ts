@@ -1,6 +1,7 @@
 // New job (routes/new-job.tsx): the templates with their access in plain words
 // (bin/job-info), a draft from a sentence (bin/job-draft: Claude with no tools picks a template and
 // fills it in) and making the job (bin/job-new). Nothing is made until makeJob. Server only.
+import { MAX_TIMES } from '#/lib/schedule-words'
 import fs from 'node:fs'
 import path from 'node:path'
 import { runBin } from '#/server/bin.server'
@@ -125,7 +126,7 @@ export async function makeCustomJob(j: CustomSpec): Promise<{ name: string }> {
   const label = j.label.trim().slice(0, 60)
   if (!label) throw new Error('Give it a name')
   if (!j.prompt.trim()) throw new Error('Say what it does every run')
-  const schedule = j.schedule.map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 4)
+  const schedule = j.schedule.map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, MAX_TIMES)
   if (!schedule.length) throw new Error('When should it run? Pick a time')
   if (j.widen) {
     const { widenAgent } = await import('#/server/agents.server')
@@ -163,7 +164,7 @@ export async function makeJob(j: JobSpec): Promise<{ name: string }> {
   const t = templates.find((x) => x.name === j.template)
   if (!t) throw new Error(`No template called ${j.template}`)
   const label = j.label.trim().slice(0, 60) || t.label
-  const schedule = j.schedule.map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 4)
+  const schedule = j.schedule.map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, MAX_TIMES)
   if (!schedule.length) throw new Error('When should it run? Pick a time')
   const { jobs } = await listJobs()
   const taken = new Set(jobs.map((x) => x.name))
