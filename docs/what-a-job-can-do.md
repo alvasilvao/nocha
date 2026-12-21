@@ -148,26 +148,46 @@ Only Claude runs are confined: what the model decides is what needs holding.
 4. **Landlock on Docker Desktop (Mac, Windows) isn't known yet.** Without Landlock runs refuse to
    start; Welcome says so.
 
+## An agent's limits
+
+Every job belongs to an agent (`agents/<id>/` in the data folder), and the agent sets the most its
+jobs may do: `agents/<id>/limits.toml`, the same keys as a job's `[rules]`. Without one, an agent
+(Assistant, the default, included) gets `DEFAULT_LIMITS` in `lib/jobs.py`: the web and the job's own
+folder, no notes, no commands, no helper agents. `jobs.load` refuses a job whose rules ask for more
+(`check_limits`: a place outside the agent's, a command it doesn't list, the web, any command or helper
+agents it doesn't allow), so the scheduler doesn't run it and posts why to #alerts; moving a job to
+an agent it doesn't fit is refused, and so are limits narrower than a job of the agent.
+
+One rule holds whatever the limits: **a job with the web never reads or writes all the notes**
+(`web_and_vault`), only folders named. A page could try to steer it, and then it can't reach everything.
+
+Only I widen limits: on the Agents page (Edit), or when a new job needs more and I allow it. Both say
+in plain words what they'd add and ask first (`bin/agent needs`, then `bin/agent widen` or `edit
+--limits`), and the change is committed in the data folder. A thread, a draft or a run never changes
+`limits.toml` (it's outside every job's folder, and bin/bot-reply writes only a job's own files).
+
+An agent's soul (`agents/<id>/soul.md`) is read first in every run of its jobs: who it is, how it
+talks. It's words, not permissions.
+
 ## Making a job
 
-Nocha's **New job** (`/new-job`, Schedule's New job, `/new`).
-`bin/job-draft` asks Claude, with **no tools** (`--tools ""`), to pick a template and fill in its
-name, times and instructions: a draft can only be one of the templates, so it can't give a job rules
-of its own. It may narrow them: it says whether each run needs the web, and a job that works from the
-notes alone is made without it (`bin/job-new --no-web`); it can't give the web to a template without
-it. The screen shows the template's access in plain words (`bin/job-info`, lib/jobs.py
-`access`), wider access in red, and only Create makes the job (`bin/job-new --when`). Not yet: jobs
-that fit no template, editing a job's rules from the screen, the narrowing after the first run.
+Nocha's **New job** (`/new-job`, an agent's New job, `/new`). `bin/job-draft` asks Claude, with **no
+tools** (`--tools ""`), to pick a template and fill in its name, times and instructions; from a
+template it may only narrow the rules (no web when it needs none: `bin/job-new --no-web`). When no
+template fits, it drafts a job of its own: a prompt and only the access it needs: the web or not,
+notes folders by name (only the vault's real top folders), commands only from its agent's limits.
+**Write it yourself** starts one empty. A job of its own is `bin/job-new --blank --rules --prompt`: no
+`prepare` or `after` (those run unconfined), and it always reads its own folder and writes its results.
+
+The screen shows its access in plain words (`bin/job-info`, lib/jobs.py `access`), wider access in red.
+If the job needs more than its agent allows, Create says what, in plain words, and widens the agent
+only if I allow it. Only Create makes the job.
 
 Templates come with their rules, already narrow (see `templates/`), and `bin/job-schedule --check`
 and `jobs.load` refuse a `job.toml` with a place outside the vault or the job, or a rule they don't
 know.
 
-Still to come. The rules are only as good as what people put in them, so making a job has to make the
-narrow choice the easy one:
+Still to come:
 
-- **Jobs that fit no template.** Claude drafts `job.toml` and the prompt, starting from the narrowest
-  rules that would work: no shell, its own folder, the web only if it needs it. Folders are picked
-  from the vault's tree, never typed.
 - **A test run, then tighten.** After the first run, show what it actually read, wrote and fetched, and
   offer to narrow the rules to that.

@@ -7,8 +7,9 @@ import { RunWatch } from '#/components/RunWatch'
 import { Button } from '#/components/ui/button'
 import { getClaudeStatus } from '#/functions/claude-login'
 import { Gallery } from '#/components/Gallery'
-import { createNewJob, draftNewJob, getNewJobPage, newJobNeeds } from '#/functions/new-job'
+import { createCustomJob, createNewJob, customJobNeeds, draftNewJob, getNewJobPage, newJobNeeds } from '#/functions/new-job'
 import type { Draft, JobTemplate } from '#/functions/new-job'
+import type { Limits } from '#/functions/agents'
 import { DAYS, entryWords, formatEntry, parseEntry } from '#/lib/schedule-words'
 import type { Day, Slot } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
@@ -28,7 +29,10 @@ export const Route = createFileRoute('/new-job')({
   component: NewJob,
 })
 
-type Form = { template: JobTemplate; label: string; icon: string; slots: Slot[]; instructions: string; web: boolean }
+/** A job from a template, or (custom) one of my own: its prompt and rules, no template. */
+type Custom = { prompt: string; rules: Limits }
+type Form = { template: JobTemplate | null; custom: Custom | null; label: string; icon: string; slots: Slot[]; instructions: string; web: boolean }
+const OWN_RULES: Limits = { web: false, agents: false, shell: false, read: ['job'], write: ['job:data'], commands: [] }
 
 const slotsOf = (schedule: string[]) => {
   const s = schedule.map(parseEntry).filter((x): x is Slot => !!x)
@@ -48,6 +52,7 @@ function NewJob() {
   const fromTemplate = (t: JobTemplate, d?: Draft) =>
     setForm({
       template: t,
+      custom: null,
       label: d?.label || t.label,
       icon: d?.icon || t.icon,
       slots: slotsOf(d?.schedule.length ? d.schedule : t.schedule),
@@ -56,15 +61,28 @@ function NewJob() {
       web: t.web && d?.web !== false,
     })
 
+  // A job of my own: from a draft, or empty to write (no template: its prompt and rules are mine).
+  const ownJob = (d?: Draft) =>
+    setForm({
+      template: null,
+      custom: d?.custom ?? { prompt: '', rules: OWN_RULES },
+      label: d?.label ?? '',
+      icon: d?.icon || '🤖',
+      slots: slotsOf(d?.schedule ?? []),
+      instructions: d?.instructions ?? '',
+      web: d?.custom?.rules.web ?? false,
+    })
+
   const draft = async () => {
     setDrafting(true)
     setError(null)
     setWhy(null)
     try {
-      const d = await draftNewJob({ data: text })
+      const d = await draftNewJob({ data: { text, agent } })
       const t = templates.find((x) => x.name === d.template)
-      setWhy({ text: d.why, fits: !!t })
+      setWhy({ text: d.why, fits: !!t || !!d.custom })
       if (t) fromTemplate(t, d)
+      else if (d.custom) ownJob(d)
       else setForm(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -92,7 +110,8 @@ function NewJob() {
               <h2 className="font-medium">{ideas.length > 0 ? 'Or say what it should do' : 'What should it do?'}</h2>
               <p className="text-muted-foreground">
                 A job is Claude doing one thing on a schedule and posting it in its own channel. Say what you want, and
-                when: Claude drafts it from one of the templates below, and you check it before anything is made.
+                when: Claude drafts it, from one of the templates below or as a job of its own, and you check it, what it
+                may do included, before anything is made.
               </p>
               <textarea
                 value={text}
@@ -110,7 +129,7 @@ function NewJob() {
               </Button>
               {why && (
                 <p className={cn('rounded-md p-2', why.fits ? 'bg-muted text-muted-foreground' : 'bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200')}>
-                  {why.fits ? why.text : `No template does that yet. ${why.text}`}
+                  {why.fits ? why.text : `Nocha can’t do that yet. ${why.text}`}
                 </p>
               )}
               {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
@@ -129,7 +148,7 @@ function NewJob() {
                     }}
                     className={cn(
                       'rounded-lg border bg-card p-2 text-left hover:bg-accent',
-                      form?.template.name === t.name && 'border-primary ring-1 ring-primary',
+                      form?.template?.name === t.name && 'border-primary ring-1 ring-primary',
                     )}
                   >
                     <div className="font-medium">
@@ -139,6 +158,17 @@ function NewJob() {
                     <div className="text-xs text-muted-foreground">{t.summary}</div>
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWhy(null)
+                    ownJob()
+                  }}
+                  className={cn('rounded-lg border border-dashed bg-card p-2 text-left hover:bg-accent', form && !form.template && 'border-primary ring-1 ring-primary')}
+                >
+                  <div className="font-medium">✍️ Write it yourself</div>
+                  <div className="text-xs text-muted-foreground">What it does every run, and exactly what it may do.</div>
+                </button>
               </div>
             </section>
 
@@ -164,17 +194,24 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
     setBusy(true)
     setError(null)
     try {
+      const own = form.custom ? { ...form.custom, rules: { ...form.custom.rules, web: form.web } } : null
       if (!widen) {
-        const n = await newJobNeeds({ data: { template: form.template.name, web: form.web, agent } })
+        const n = own
+          ? await customJobNeeds({ data: { rules: own.rules, agent } })
+          : await newJobNeeds({ data: { template: form.template!.name, web: form.web, agent } })
         if (n.beyond.length) {
           setNeeds(n)
           return
         }
       }
       setNeeds(null)
-      const { name } = await createNewJob({
-        data: { template: form.template.name, label: form.label, icon: form.icon, schedule: entries, instructions: form.instructions, web: form.web, agent, widen },
-      })
+      const { name } = own
+        ? await createCustomJob({
+            data: { label: form.label, icon: form.icon, schedule: entries, prompt: own.prompt, instructions: form.instructions, rules: own.rules, agent, widen },
+          })
+        : await createNewJob({
+            data: { template: form.template!.name, label: form.label, icon: form.icon, schedule: entries, instructions: form.instructions, web: form.web, agent, widen },
+          })
       onMade(name)
       void router.invalidate()
     } catch (e) {
@@ -187,7 +224,8 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
   return (
     <section className="space-y-4 rounded-xl border bg-card p-4">
       <h2 className="font-medium">
-        Check it <span className="font-normal text-muted-foreground">· from the {form.template.name} template</span>
+        Check it{' '}
+        <span className="font-normal text-muted-foreground">· {form.template ? `from the ${form.template.name} template` : 'a job of your own'}</span>
       </h2>
 
       <div className="flex gap-2">
@@ -231,6 +269,20 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
         <p className="text-xs text-muted-foreground">{entries.length ? entries.map(entryWords).join(' · ') : 'Pick at least one day.'}</p>
       </div>
 
+      {form.custom && (
+        <label className="block">
+          <span className="text-xs text-muted-foreground">What it does every run (its prompt): what to look at, what to write, how long</span>
+          <textarea
+            value={form.custom.prompt}
+            onChange={(e) => set({ custom: { ...form.custom!, prompt: e.target.value } })}
+            rows={6}
+            maxLength={8000}
+            placeholder="Read my notes in Projects. Pick one project that looks stalled and suggest one concrete next step, in under 100 words."
+            className="mt-1 w-full rounded-md border bg-background px-3 py-2"
+          />
+        </label>
+      )}
+
       <label className="block">
         <span className="text-xs text-muted-foreground">
           Its standing instructions: what it’s about and how you want it. Change them later by answering in one of its threads.
@@ -246,15 +298,19 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
 
       <div className="space-y-1 rounded-lg border p-3">
         <div className="text-xs font-medium text-muted-foreground">What it may do (its rules; it can’t change them)</div>
-        <ul className="space-y-0.5">
-          {(form.web ? form.template.access : form.template.accessNoWeb).map((a) => (
-            <li key={a.text} className={cn(a.wide && 'text-red-600 dark:text-red-400')}>
-              {a.wide ? '⚠️ ' : '· '}
-              {a.text}
-            </li>
-          ))}
-        </ul>
-        {form.template.web && (
+        {form.custom ? (
+          <OwnRules rules={{ ...form.custom.rules, web: form.web }} onChange={(r) => setForm({ ...form, web: r.web, custom: { ...form.custom!, rules: r } })} />
+        ) : (
+          <ul className="space-y-0.5">
+            {(form.web ? form.template!.access : form.template!.accessNoWeb).map((a) => (
+              <li key={a.text} className={cn(a.wide && 'text-red-600 dark:text-red-400')}>
+                {a.wide ? '⚠️ ' : '· '}
+                {a.text}
+              </li>
+            ))}
+          </ul>
+        )}
+        {form.template?.web && (
           <label className="flex items-center gap-2 pt-1 text-xs">
             <input type="checkbox" checked={form.web} onChange={(e) => set({ web: e.target.checked })} />
             May use the web (off: it works from what it has, and a page can’t steer it)
@@ -295,6 +351,60 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
       )}
       {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
     </section>
+  )
+}
+
+/** A job of my own's rules: its own folder always; the web, notes folders to read and write (by
+ *  name: never all of them with the web), and commands. What its agent doesn't allow is asked at Create. */
+function OwnRules({ rules, onChange }: { rules: Limits; onChange: (r: Limits) => void }) {
+  const notes = (places: string[]) =>
+    places
+      .filter((p) => p.startsWith('notes:'))
+      .map((p) => p.slice(6))
+      .join(', ')
+  const [read, setRead] = useState(notes(rules.read))
+  const [write, setWrite] = useState(notes(rules.write))
+  const [commands, setCommands] = useState(rules.commands.join(', '))
+  const places = (base: string, text: string) => [
+    base,
+    ...text
+      .split(',')
+      .map((f) => f.trim().replace(/^\/+|\/+$/g, ''))
+      .filter((f) => f && !f.split('/').some((x) => x === '..' || x === '.'))
+      .map((f) => `notes:${f}`),
+  ]
+  const update = (p: { web?: boolean; read?: string; write?: string; commands?: string }) =>
+    onChange({
+      ...rules,
+      web: p.web ?? rules.web,
+      read: places('job', p.read ?? read),
+      write: places('job:data', p.write ?? write),
+      commands: (p.commands ?? commands)
+        .split(',')
+        .map((x) => x.trim().replace(/\s+/g, ' '))
+        .filter(Boolean),
+    })
+  const field = 'mt-1 w-full rounded-md border bg-background px-2 py-1'
+  return (
+    <div className="space-y-2 pt-1">
+      <p className="text-xs text-muted-foreground">It always reads its own folder and keeps its results there; its result is posted in its channel.</p>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={rules.web} onChange={(e) => update({ web: e.target.checked })} />
+        Search and read the web
+      </label>
+      <label className="block">
+        <span className="text-xs text-muted-foreground">Notes folders it reads (by name, e.g. Projects, Topics; none: no notes)</span>
+        <input value={read} onChange={(e) => (setRead(e.target.value), update({ read: e.target.value }))} placeholder="None" className={field} />
+      </label>
+      <label className="block">
+        <span className="text-xs text-muted-foreground">Notes folders it writes</span>
+        <input value={write} onChange={(e) => (setWrite(e.target.value), update({ write: e.target.value }))} placeholder="None" className={field} />
+      </label>
+      <label className="block">
+        <span className="text-xs text-muted-foreground">Commands it runs (from its agent’s, e.g. video-search)</span>
+        <input value={commands} onChange={(e) => (setCommands(e.target.value), update({ commands: e.target.value }))} placeholder="None" className={field} />
+      </label>
+    </div>
   )
 }
 

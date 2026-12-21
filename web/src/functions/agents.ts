@@ -1,9 +1,9 @@
 // The Agents page (server/agents.server.ts) and Settings → Housekeeping. Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
-import { agentsPage, deleteAgent, editAgent, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, scheduleJob } from '#/server/agents.server'
+import { agentsPage, deleteAgent, draftAgent, editAgent, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, scheduleJob } from '#/server/agents.server'
 import type { AgentFields, Limits } from '#/server/agents.server'
 
-export type { AgentCard, AgentJob, Housekeeping, Limits } from '#/server/agents.server'
+export type { AgentCard, AgentDraft, AgentJob, Housekeeping, Limits } from '#/server/agents.server'
 
 export const getAgents = createServerFn({ method: 'GET' }).handler(async () => {
   const page = await agentsPage().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }))
@@ -70,3 +70,8 @@ export const setJobSchedule = createServerFn({ method: 'POST' })
     times: (Array.isArray(x?.times) ? x.times : []).map((t) => String(t).trim().slice(0, 40)).filter(Boolean).slice(0, 4),
   }))
   .handler(({ data }) => scheduleJob(data.job, data.times))
+
+/** New agent from a sentence: a draft for the form, nothing made. */
+export const draftNewAgent = createServerFn({ method: 'POST' })
+  .validator((text: string) => String(text ?? '').slice(0, 2000))
+  .handler(({ data }) => draftAgent(data))

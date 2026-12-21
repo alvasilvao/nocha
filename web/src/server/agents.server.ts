@@ -172,6 +172,21 @@ export async function limitsNeeded(agent: string | null, rules: Limits): Promise
   return JSON.parse(await agentTool(['needs', agent ?? '-', '--rules', JSON.stringify(rules)])) as { beyond: string[]; agent: string }
 }
 
+export type AgentDraft = { label: string; icon: string; about: string; soul: string; limits: Limits }
+
+/** A new agent drafted from a sentence (bin/agent-draft: Claude with no tools): nothing is made. */
+export async function draftAgent(text: string): Promise<AgentDraft> {
+  const t = text.trim()
+  if (!t) throw new Error('Say who it should be')
+  try {
+    const out = await run(path.join(CODE, 'bin', 'agent-draft'), [t.slice(0, 2000)], { timeout: 200_000, maxBuffer: 4 << 20 })
+    return JSON.parse(out.stdout) as AgentDraft
+  } catch (e) {
+    const out = (e as { stderr?: string }).stderr
+    throw new Error(out?.trim().replace(/^✗\s*/, '') || (e instanceof Error ? e.message : String(e)), { cause: e })
+  }
+}
+
 /** Adds to an agent's limits what `rules` need (after I confirmed it in plain words). */
 export const widenAgent = (agent: string, rules: Limits) =>
   changed(agentTool(['widen', agent, '--rules', JSON.stringify(rules)]).then((o) => JSON.parse(o) as { added: string[] }))

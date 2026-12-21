@@ -89,11 +89,13 @@ A time missed while the computer was off or asleep isn't lost: the job runs once
 however many of its times went by (`CATCH_UP` in `lib/scheduler.py`).
 
 **Agents.** Every job belongs to an agent, who posts it: a Tutor for several lessons, a Journal for
-the daily review and the check-in. An agent is `agents/<id>/agent.toml` in the data folder (`label`,
-`icon`, `about`) and, optionally, `agents/<id>/instructions.md`: standing instructions every job of it
-gets, before the job's own `instructions.md` (the job's win where they differ). Make and change them
-on the Agents page, or with `bin/nocha exec bin/agent` (`new`, `edit`, `delete`, `move <job> <agent>`,
-`pause`, `resume`, `schedule`); each change is checked and committed.
+the daily review and the check-in. An agent is `agents/<id>/` in the data folder: `agent.toml`
+(`label`, `icon`, `about`), `soul.md` (who it is: every run of its jobs reads it first, before the
+job's own `instructions.md`, which win where they differ) and `limits.toml` (the most its jobs may do,
+the same keys as `[rules]`; none: the web and the job's own folder). A job's `[rules]` must fit inside
+its agent's limits, or it doesn't run (docs/what-a-job-can-do.md, "An agent's limits"). Make and change
+them on the Agents page, or with `bin/nocha exec bin/agent` (`new`, `edit`, `delete`, `move <job> <agent>`,
+`pause`, `resume`, `schedule`, `needs`, `widen`); each change is checked and committed.
 
 After changing `schedule` by hand, `bin/nocha exec bin/job-schedule <name>` checks it and gives the next run; the
 scheduler reads it again within a minute. Other changes need nothing: each run reads `job.toml` fresh.

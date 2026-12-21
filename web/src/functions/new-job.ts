@@ -1,9 +1,10 @@
 // New job (server/new-job.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
-import { draftJob, galleryIdeas, jobNeeds, jobTemplates, makeJob } from '#/server/new-job.server'
-import type { JobSpec } from '#/server/new-job.server'
+import { customNeeds, draftJob, galleryIdeas, jobNeeds, jobTemplates, makeCustomJob, makeJob } from '#/server/new-job.server'
+import type { CustomSpec, JobSpec } from '#/server/new-job.server'
+import { limitsOf } from '#/functions/agents'
 
-export type { Access, Draft, JobSpec, JobTemplate } from '#/server/new-job.server'
+export type { Access, CustomSpec, Draft, JobSpec, JobTemplate } from '#/server/new-job.server'
 
 export const getJobTemplates = createServerFn({ method: 'GET' }).handler(() => jobTemplates())
 
@@ -14,8 +15,26 @@ export const getNewJobPage = createServerFn({ method: 'GET' }).handler(async () 
 })
 
 export const draftNewJob = createServerFn({ method: 'POST' })
-  .validator((text: string) => String(text ?? '').slice(0, 2000))
-  .handler(({ data }) => draftJob(data))
+  .validator((x: { text: string; agent?: string }) => ({ text: String(x?.text ?? '').slice(0, 2000), agent: x?.agent ? String(x.agent) : undefined }))
+  .handler(({ data }) => draftJob(data.text, data.agent))
+
+/** A job of my own: what it needs past its agent's limits, then making it. */
+export const customJobNeeds = createServerFn({ method: 'POST' })
+  .validator((x: { rules: CustomSpec['rules']; agent?: string }) => ({ rules: limitsOf(x?.rules), agent: x?.agent ? String(x.agent) : undefined }))
+  .handler(({ data }) => customNeeds(data.rules, data.agent))
+
+export const createCustomJob = createServerFn({ method: 'POST' })
+  .validator((j: CustomSpec) => ({
+    label: String(j?.label ?? ''),
+    icon: String(j?.icon ?? ''),
+    schedule: Array.isArray(j?.schedule) ? j.schedule.map(String).slice(0, 4) : [],
+    prompt: String(j?.prompt ?? '').slice(0, 8000),
+    instructions: String(j?.instructions ?? '').slice(0, 4000),
+    rules: limitsOf(j?.rules),
+    agent: j?.agent ? String(j.agent) : undefined,
+    widen: j?.widen === true,
+  }))
+  .handler(({ data }) => makeCustomJob(data))
 
 export const createNewJob = createServerFn({ method: 'POST' })
   .validator((j: JobSpec) => ({

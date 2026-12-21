@@ -46,7 +46,19 @@ export type Idea = {
   wide: boolean
 }
 /** web: false when the job needs no web (bin/job-draft; never true for a template without it). */
-export type Draft = { template: string | null; label: string; icon: string; schedule: string[]; instructions: string; web: boolean; why: string }
+export type Draft = {
+  template: string | null
+  label: string
+  icon: string
+  schedule: string[]
+  instructions: string
+  web: boolean
+  /** When no template fits: a job of its own, its prompt and the rules it asks for (bin/job-draft). */
+  custom: { prompt: string; rules: Limits } | null
+  why: string
+}
+/** A job of my own (New job's "write it", or a custom draft): its prompt and rules; no prepare or after. */
+export type CustomSpec = { label: string; icon: string; schedule: string[]; prompt: string; instructions: string; rules: Limits; agent?: string; widen?: boolean }
 /** web: false makes it without the web, even if its template has it (bin/job-new --no-web); there's no
  * way to add it. Left out: as the template says. */
 export type JobSpec = {
@@ -85,10 +97,10 @@ export async function makeFromIdea(id: string, answer: string, agent?: string): 
   return makeJob({ ...made, agent })
 }
 
-export async function draftJob(text: string): Promise<Draft> {
+export async function draftJob(text: string, agent?: string): Promise<Draft> {
   const t = text.trim()
   if (!t) throw new Error('Say what it should do')
-  return JSON.parse(await bin('job-draft', [t.slice(0, 2000)], 200_000)) as Draft
+  return JSON.parse(await bin('job-draft', ['--agent', agentOf(agent), t.slice(0, 2000)], 200_000)) as Draft
 }
 
 const slug = (s: string) =>
@@ -104,6 +116,49 @@ const agentOf = (a?: string) => (a && /^[a-z0-9][a-z0-9-]{0,63}$/.test(a) ? a : 
 
 /** The rules a job from `template` gets (no web: --no-web). */
 const rulesOf = (t: JobTemplate, web: boolean): Limits => ({ ...t.rules, web: t.rules.web && web })
+
+/** What a job with these rules (a job of my own) needs past its agent's limits ([] if it fits). */
+export async function customNeeds(rules: Limits, agent?: string): Promise<{ beyond: string[]; agent: string }> {
+  const { limitsNeeded } = await import('#/server/agents.server')
+  return limitsNeeded(agentOf(agent), rules)
+}
+
+/** A free name for a job: from its label (then -2…). */
+async function freeName(base: string) {
+  const { jobs } = await listJobs()
+  const taken = new Set(jobs.map((x) => x.name))
+  let name = base
+  for (let i = 2; taken.has(name) || fs.existsSync(path.join(ROOT, 'jobs', name)); i++) name = `${base}-${i}`
+  return name
+}
+
+/** Makes a job of my own (bin/job-new --blank with its rules and prompt; it checks them, and that they
+ *  fit its agent's limits, which widen first only when I allowed it). */
+export async function makeCustomJob(j: CustomSpec): Promise<{ name: string }> {
+  const label = j.label.trim().slice(0, 60)
+  if (!label) throw new Error('Give it a name')
+  if (!j.prompt.trim()) throw new Error('Say what it does every run')
+  const schedule = j.schedule.map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 4)
+  if (!schedule.length) throw new Error('When should it run? Pick a time')
+  if (j.widen) {
+    const { widenAgent } = await import('#/server/agents.server')
+    await widenAgent(agentOf(j.agent), j.rules)
+  }
+  const name = await freeName(slug(label) || 'job')
+  const icon = [...j.icon.trim()].slice(0, 4).join('')
+  const agent = agentOf(j.agent)
+  await bin(
+    'job-new',
+    ['--blank', name, '--label', label, ...(icon ? ['--icon', icon] : []), ...(agent !== 'assistant' ? ['--agent', agent] : []),
+      ...schedule.flatMap((s) => ['--when', s]), '--rules', JSON.stringify(j.rules), '--prompt', j.prompt.trim().slice(0, 8000)],
+    30_000,
+  )
+  const text = j.instructions.trim().slice(0, 4000)
+  if (text) fs.appendFileSync(path.join(ROOT, 'jobs', name, 'instructions.md'), `\n${text}\n`)
+  clearJobsCache()
+  void import('#/server/agents.server').then((m) => m.syncAgentAuthors()).catch(() => {})
+  return { name }
+}
 
 /** What a job from this template needs past its agent's limits, in plain words ([] if it fits): New job
  *  asks before widening them (Nocha decisions, Agents: only I widen limits). */

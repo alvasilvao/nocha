@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""An agent drafted from a sentence, for the Agents page's New agent: its name, icon, what it's for,
+its soul and the limits its jobs would need, as JSON. Nothing is made: the form shows the draft, and
+saving it says in plain words what its limits allow past a new agent's and asks first (bin/agent).
+    agent-draft "a running coach who plans my week and keeps me honest"
+Claude drafts it with no tools at all (--tools ""): it can't read, write, run or fetch anything. Its
+limits name notes folders only from the vault's top folders, and no commands (I add those myself)."""
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "lib"))
+import claude_run  # noqa: E402
+import jobs  # noqa: E402
+
+MAX_LEN = 2000
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "label": {"type": "string", "description": "its name, one or two words, in the request's language"},
+        "icon": {"type": "string", "description": "one emoji"},
+        "about": {"type": "string", "description": "what it's for, one short line"},
+        "soul": {"type": "string", "description": "who it is, in four short lines: Who I am / How I talk / What I care about / Who you are, to me"},
+        "web": {"type": "boolean", "description": "whether its jobs will need to look things up on the web"},
+        "notes_read": {"type": "array", "items": {"type": "string"}, "description": "notes folders its jobs will read, by name; [] if none"},
+        "notes_write": {"type": "array", "items": {"type": "string"}, "description": "notes folders its jobs will write, by name; [] if none"},
+    },
+    "required": ["label", "icon", "about", "soul", "web", "notes_read", "notes_write"],
+}
+
+
+def vault_folders():
+    try:
+        return sorted(d.name for d in jobs.NOTES.iterdir() if d.is_dir() and not d.name.startswith("."))[:60]
+    except OSError:
+        return []
+
+
+def prompt(request, folders):
+    return ("Someone wants a new agent in their Nocha: a coworker with a name and a personality whose "
+            "scheduled jobs (Claude runs) post to channels. Draft it from their request. `soul` is who it is, "
+            "read first in every run of its jobs: four short lines, each starting with its heading (Who I am:, "
+            "How I talk:, What I care about:, Who you are, to me:), in their words "
+            "where they gave them. It gives no permissions. Its limits are the most its jobs may do: give only "
+            "what such jobs need. `web`: true only if its jobs must look things up. Notes folders by name, "
+            f"only from: {', '.join(folders) or 'none'}; [] if its jobs work without their notes.\n\n"
+            f"# Their request\n\n{request}")
+
+
+def main(argv):
+    if len(argv) != 1 or not argv[0].strip():
+        print(__doc__, file=sys.stderr)
+        return 2
+    folders = vault_folders()
+    with tempfile.TemporaryDirectory(prefix="agent-draft-") as cwd:
+        r = subprocess.run(
+            [claude_run.CLAUDE, "-p", prompt(argv[0].strip()[:MAX_LEN], folders), "--tools", "", "--strict-mcp-config",
+             "--permission-mode", "dontAsk", "--output-format", "json", "--json-schema", json.dumps(SCHEMA),
+             "--model", os.environ.get("JOB_DRAFT_MODEL", "sonnet")],
+            cwd=cwd, capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL)
+    try:
+        out = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        sys.exit(f"✗ Claude didn't answer: {(r.stderr or r.stdout).strip()[:300]}")
+    if out.get("is_error"):
+        sys.exit(f"✗ {str(out.get('result') or 'Claude failed')[:300]}")
+    d = out.get("structured_output")
+    if not isinstance(d, dict):
+        sys.exit("✗ Claude's draft wasn't in the expected shape")
+    named = lambda xs: [f"notes:{n}" for n in dict.fromkeys(str(x).strip().strip("/") for x in xs or []) if n in folders][:10]  # noqa: E731
+    limits = {"web": d.get("web") is True, "agents": False, "shell": False,
+              "read": ["job", *named(d.get("notes_read"))], "write": ["job", *named(d.get("notes_write"))], "commands": []}
+    print(json.dumps({"label": str(d.get("label", ""))[:40], "icon": str(d.get("icon", ""))[:8],
+                      "about": " ".join(str(d.get("about", "")).split())[:200], "soul": str(d.get("soul", "")).strip()[:6000],
+                      "limits": limits}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -21,6 +21,25 @@ class NewJob(unittest.TestCase):
         for n in ("brief-a", "brief-b"):
             shutil.rmtree(NOCHA / "jobs" / n, ignore_errors=True)
 
+    def test_a_job_of_my_own_gets_its_rules_and_prompt(self):
+        (NOCHA / "agents" / "assistant" / "limits.toml").unlink(missing_ok=True)  # Assistant's own: no notes
+        label = 'Flats\nmax_minutes = 55'
+        r = sh(CODE / "bin/job-new", "--blank", "brief-a", "--label", label, "--no-timer", "--rules",
+               '{"web": true, "read": ["notes:Housing"], "write": ["job"]}', "--prompt", "Check flat prices.")
+        self.assertNotEqual(r.returncode, 0)  # past Assistant's limits: notes
+        self.assertIn("needs more than Assistant allows: reading your notes in Housing/", r.stderr)
+        self.assertFalse((NOCHA / "jobs" / "brief-a").exists())
+        r = sh(CODE / "bin/job-new", "--blank", "brief-a", "--label", label, "--no-timer", "--rules", '{"web": true}',
+               "--prompt", "Check flat prices.")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        j = jobs.load(NOCHA / "jobs" / "brief-a")
+        self.assertEqual((j.label, j.max_minutes, j.rules.web, j.rules.read, j.rules.write), (label, jobs.MAX_MINUTES, True, ["job"], ["job:data"]))
+        self.assertTrue((NOCHA / "jobs" / "brief-a" / "prompt.md").read_text().startswith("Check flat prices."))
+        self.assertFalse((NOCHA / "jobs" / "brief-a" / "prepare").exists())
+        r = sh(CODE / "bin/job-new", "--blank", "brief-b", "--no-timer", "--rules", '{"web": true, "read": ["notes"]}')
+        self.assertIn("a job with the web can't read all your notes", r.stderr)
+        self.assertNotEqual(sh(CODE / "bin/job-new", "brief", "brief-b", "--no-timer", "--rules", "{}").returncode, 0)  # not for a template
+
     def test_when_sets_the_schedule(self):
         r = sh(CODE / "bin/job-new", "brief", "brief-a", "--when", "Mon..Fri  07:00", "--when", "Sat,Sun 09:30", "--no-timer")
         self.assertEqual(r.returncode, 0, r.stderr)

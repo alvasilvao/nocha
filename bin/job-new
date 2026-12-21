@@ -3,7 +3,9 @@
 or an empty one to write a prompt for.
 
     job-new <template> <job> [--label TEXT] [--icon EMOJI] [--agent ID] [--at HH:MM | --when "Mon..Fri 07:00"...] [--no-web] [--no-timer]
-    job-new --blank <job> [...]          a job.toml with no rules and a prompt.md to write
+    job-new --blank <job> [...] [--rules JSON] [--prompt TEXT]
+                                         a job of my own (New job's "write it" or a custom draft): these
+                                         rules (none: its own folder only) and this prompt (none: one to write)
     job-new --list                       the templates, with what each is for
 
 --when, as often as needed (at most 4), sets the whole schedule (lib/scheduler.py's forms); --at is
@@ -26,8 +28,8 @@ stress or skip. Added to the prompt on every run; a reply in its threads may cha
 (bin/bot-reply), or edit them by hand. Empty: nothing beyond the {short}. -->
 """
 BLANK = '''# The job {name}: what it is, when it runs and what it may do (lib/jobs.py reads it).
-label = "{label}"
-icon = "{icon}"
+label = {label}
+icon = {icon}
 schedule = ["{at}"]
 post = "channel"
 
@@ -39,6 +41,21 @@ read = ["job"]
 write = ["job:data"]
 commands = []
 '''
+
+
+def custom_rules(text):
+    """[rules] for a job of my own, from JSON (lib/jobs.py checks them, and its agent's limits, on load):
+    it always reads its own folder and writes its results. No prepare or after: those run unconfined."""
+    import json
+    try:
+        r = jobs.rules_from(json.loads(text), "--rules", jobs.JOBS)
+    except (json.JSONDecodeError, jobs.JobError) as e:
+        sys.exit(f"✗ --rules: {e}")
+    read = ["job"] + [p for p in r.read if p != "job"]
+    write = ["job:data"] + [p for p in r.write if p not in ("job", "job:data")]
+    lst = lambda xs: "[" + ", ".join(jobs._q(x) for x in xs) + "]"  # noqa: E731
+    return (f"[rules]\nweb = {str(r.web).lower()}\nagents = {str(r.agents).lower()}\nshell = {str(r.shell).lower()}\n"
+            f"read = {lst(read)}\nwrite = {lst(write)}\ncommands = {lst(r.commands)}\n")
 
 
 def first_line(f):
@@ -55,7 +72,7 @@ def main(argv):
         for t in jobs.templates():
             print(f"{t:16} {first_line(jobs.TEMPLATES / t / 'README.md')}")
         return 0
-    args, opts, i = [], {"--label": None, "--icon": None, "--at": None, "--agent": None}, 0
+    args, opts, i = [], {"--label": None, "--icon": None, "--at": None, "--agent": None, "--rules": None, "--prompt": None}, 0
     timer, blank, when, web = True, False, [], True
     while i < len(argv):
         a = argv[i]
@@ -99,8 +116,13 @@ def main(argv):
             sys.exit(f"✗ --when: {e}")
         if at:
             sys.exit("✗ --at or --when, not both")
+    if (opts["--rules"] is not None or opts["--prompt"] is not None) and not blank:
+        sys.exit("✗ --rules and --prompt are for --blank: a template's job has its template's")
     if blank:
-        text = BLANK.format(name=name, label=opts["--label"] or name, icon=opts["--icon"] or "🤖", at=at or "07:00")
+        # Quoted (jobs._q): a label is only a label, never more lines of job.toml.
+        text = BLANK.format(name=name, label=jobs._q(opts["--label"] or name), icon=jobs._q(opts["--icon"] or "🤖"), at=at or "07:00")
+        if opts["--rules"] is not None:
+            text = text[:text.index("[rules]")] + custom_rules(opts["--rules"])
     else:
         if template not in jobs.templates() or not (jobs.TEMPLATES / template / jobs.MANIFEST).is_file():
             sys.exit(f"✗ no template `{template}` (bin/job-new --list)")
@@ -128,7 +150,8 @@ def main(argv):
     what = f"template's prompt (templates/{template}/prompt.md)" if template else "prompt"
     (d / "instructions.md").write_text(INSTRUCTIONS.format(what=what, short="template" if template else "prompt"))
     if blank:
-        (d / "prompt.md").write_text(f"What {name} does, every run. Today is {{{{WEEKDAY}}}} {{{{DATE}}}}.\n\n"
+        what = (opts["--prompt"] or "").strip()[:8000] or f"What {name} does, every run."
+        (d / "prompt.md").write_text(f"{what}\n\nToday is {{{{WEEKDAY}}}} {{{{DATE}}}}.\n\n"
                                      "Write the result to `data/{{DATE}}.md` with the Write tool.\n\n{{FORMAT}}\n")
     try:
         job = jobs.load(d)
@@ -136,7 +159,8 @@ def main(argv):
         import shutil
         shutil.rmtree(d)
         sys.exit(f"✗ {e}")
-    print(f"made jobs/{name} ({'blank: write its prompt.md' if blank else 'from ' + template}): "
+    how = ("your own" if opts["--prompt"] else "blank: write its prompt.md") if blank else "from " + template
+    print(f"made jobs/{name} ({how}): "
           f"{job.icon} {job.label}, {' · '.join(job.schedule) or 'off'}")
     if timer:
         r = subprocess.run([str(ROOT / "bin" / "job-schedule"), name], capture_output=True, text=True)

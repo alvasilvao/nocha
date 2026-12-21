@@ -7,7 +7,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { entryWords, formatEntry, parseEntry } from '#/lib/schedule-words'
 import { clearJobsCache } from '#/server/jobs.server'
-import { jobNeeds, jobTemplates, makeJob } from '#/server/new-job.server'
+import { customNeeds, jobNeeds, jobTemplates, makeCustomJob, makeJob } from '#/server/new-job.server'
 import { ROOT } from '#/server/paths.server'
 
 describe('schedule words', () => {
@@ -51,6 +51,23 @@ describe('New job', () => {
     expect((await jobNeeds('check-in', true)).beyond).toEqual([])
     expect(fs.readFileSync(path.join(ROOT, 'jobs', none.name, 'job.toml'), 'utf8')).toMatch(/^web = false$/m)
     for (const n of [name, kept.name, none.name]) fs.rmSync(path.join(ROOT, 'jobs', n), { recursive: true, force: true })
+    fs.rmSync(path.join(ROOT, 'agents', 'assistant', 'limits.toml'), { force: true })
+    clearJobsCache()
+  })
+
+  it('makes a job of my own: its prompt and rules, asked first when its agent doesn’t allow them', async () => {
+    fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
+    fs.rmSync(path.join(ROOT, 'agents', 'assistant', 'limits.toml'), { force: true })
+    clearJobsCache()
+    const rules = { web: false, agents: false, shell: false, read: ['job', 'notes:Projects'], write: ['job:data'], commands: [] }
+    expect((await customNeeds(rules)).beyond).toEqual(['reading your notes in Projects/'])
+    const spec = { label: 'Next step', icon: '🧭', schedule: ['20:00'], prompt: 'Suggest one next step.', instructions: '', rules }
+    await expect(makeCustomJob(spec)).rejects.toThrow(/needs more than Assistant allows/)
+    const { name } = await makeCustomJob({ ...spec, widen: true })
+    const toml = fs.readFileSync(path.join(ROOT, 'jobs', name, 'job.toml'), 'utf8')
+    expect(toml).toMatch(/^read = \["job", "notes:Projects"\]$/m)
+    expect(fs.readFileSync(path.join(ROOT, 'jobs', name, 'prompt.md'), 'utf8')).toMatch(/^Suggest one next step\./)
+    fs.rmSync(path.join(ROOT, 'jobs', name), { recursive: true, force: true })
     fs.rmSync(path.join(ROOT, 'agents', 'assistant', 'limits.toml'), { force: true })
     clearJobsCache()
   })
