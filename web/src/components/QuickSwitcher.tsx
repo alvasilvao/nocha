@@ -43,7 +43,7 @@ export const SHORTCUTS: [keys: string, what: string][] = [
   ['⌘/Ctrl /', 'These shortcuts'],
 ]
 
-/** The "g then a letter" ones, for the list and Help (Schedule only with a runner). */
+/** The "g then a letter" ones, for the list and Help (Agents only with a runner). */
 export const goShortcuts = (runner: boolean): [keys: string, what: string][] =>
   GO_KEYS.filter((g) => runner || !g.runner).map((g) => [`g ${g.key}`, g.name])
 
@@ -63,7 +63,7 @@ export function QuickSwitcher({
   const [help, setHelp] = useState(false)
   const order = useMemo(() => panelOrder(channels, stars), [channels, stars])
   const items = useMemo(
-    () => switchItems(order, notes, runner ? PLACES : PLACES.filter((p) => p.href !== '/schedule')),
+    () => switchItems(order, notes, runner ? PLACES : PLACES.filter((p) => p.href !== '/agents')),
     [order, notes, runner],
   )
   // The latest of these for the one key listener.

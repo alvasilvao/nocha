@@ -1,0 +1,72 @@
+// The Agents page (server/agents.server.ts): agents with their jobs, through the real bin/agent and
+// bin/nocha-runs on this test's data folder; changes show at once, and posts follow their agent.
+import fs from 'node:fs'
+import path from 'node:path'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { agentsPage, housekeeping, moveJob, newAgent, pauseJob, scheduleJob, editAgent, deleteAgent } from '#/server/agents.server'
+import { ROOT, db } from '#/server/db.server'
+import { postMessage } from '#/server/messages.server'
+
+function job(name: string, toml: string) {
+  const dir = path.join(ROOT, 'jobs', name)
+  fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'job.toml'), toml)
+  fs.writeFileSync(path.join(dir, 'prompt.md'), 'Do it.\n')
+}
+
+const authorOf = (id: number) => db.prepare('SELECT author_name, author_icon FROM messages WHERE id = ?').get(id)
+
+beforeAll(() => {
+  job('rust', 'label = "Rust"\nicon = "🦀"\nschedule = ["05:00"]\n')
+  job('swedish', 'label = "Swedish"\nicon = "🇸🇪"\nschedule = ["05:20"]\n')
+})
+
+describe('the Agents page', () => {
+  it('has every job under the default agent at first', async () => {
+    const { agents } = await agentsPage()
+    expect(agents.map((a) => a.id)).toEqual(['assistant'])
+    expect(agents[0].jobs.map((j) => j.name).sort()).toEqual(['rust', 'swedish'])
+    const rust = agents[0].jobs.find((j) => j.name === 'rust')!
+    // Times in ms, as every page's dates are.
+    expect(rust.next).toBeGreaterThan(Date.now())
+    expect(rust.when).toBe('daily 05:00')
+  })
+
+  it('makes an agent, moves jobs to it, and its posts are its', async () => {
+    const post = postMessage({ channel: 'rust', channelInfo: { label: 'Rust', icon: '🦀' }, body: 'Lesson' })
+    expect(authorOf(post)).toEqual({ author_name: 'Rust', author_icon: '🦀' })
+    const { id } = await newAgent({ label: 'Tutor', icon: '🎓', about: 'Teaches me' })
+    expect(id).toBe('tutor')
+    await moveJob('rust', 'tutor')
+    let { agents } = await agentsPage()
+    expect(agents.map((a) => [a.id, a.jobs.map((j) => j.name)])).toEqual([
+      ['assistant', ['swedish']],
+      ['tutor', ['rust']],
+    ])
+    expect(authorOf(post)).toEqual({ author_name: 'Tutor', author_icon: '🎓' })
+    await editAgent('tutor', { label: 'Teacher' })
+    expect(authorOf(post)).toEqual({ author_name: 'Teacher', author_icon: '🎓' })
+    // A new post in its channel: the agent's too (the channel remembers who posts in it).
+    expect(authorOf(postMessage({ channel: 'rust', body: 'Lesson 2' }))).toEqual({ author_name: 'Teacher', author_icon: '🎓' })
+    await deleteAgent('tutor')
+    ;({ agents } = await agentsPage())
+    expect(agents.map((a) => a.id)).toEqual(['assistant'])
+    expect(authorOf(post)).toEqual({ author_name: 'Assistant', author_icon: '🤖' })
+  })
+
+  it('pauses a job and changes its times', async () => {
+    await pauseJob('swedish', true)
+    let s = (await agentsPage()).agents[0].jobs.find((j) => j.name === 'swedish')!
+    expect([s.paused, s.next, s.schedule]).toEqual([true, null, ['05:20']])
+    await pauseJob('swedish', false)
+    await scheduleJob('swedish', ['Mon..Fri 06:00'])
+    s = (await agentsPage()).agents[0].jobs.find((j) => j.name === 'swedish')!
+    expect([s.paused, s.schedule]).toEqual([false, ['Mon..Fri 06:00']])
+    await expect(scheduleJob('swedish', ['06:00', '06:30'])).rejects.toThrow(/hour apart/)
+  })
+
+  it('leaves the housekeeping to Settings', async () => {
+    const rows = await housekeeping()
+    expect(rows.map((r) => r.id)).toEqual(expect.arrayContaining(['nocha-sync', 'notes-commit', 'nocha-backup']))
+  })
+})

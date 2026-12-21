@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AgentsRouteImport } from './routes/agents'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as CatchUpRouteImport } from './routes/catch-up'
 import { Route as DraftsRouteImport } from './routes/drafts'
@@ -49,6 +50,11 @@ import { Route as ApiVoiceTranscribeRouteImport } from './routes/api/voice/trans
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgentsRoute = AgentsRouteImport.update({
+  id: '/agents',
+  path: '/agents',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CalendarRoute = CalendarRouteImport.update({
@@ -229,6 +235,7 @@ const ApiVoiceTranscribeRoute = ApiVoiceTranscribeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/agents': typeof AgentsRoute
   '/calendar': typeof CalendarRoute
   '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
@@ -267,6 +274,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/agents': typeof AgentsRoute
   '/calendar': typeof CalendarRoute
   '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
@@ -305,6 +313,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/agents': typeof AgentsRoute
   '/calendar': typeof CalendarRoute
   '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
@@ -345,6 +354,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/agents'
     | '/calendar'
     | '/catch-up'
     | '/drafts'
@@ -383,6 +393,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/agents'
     | '/calendar'
     | '/catch-up'
     | '/drafts'
@@ -420,6 +431,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/agents'
     | '/calendar'
     | '/catch-up'
     | '/drafts'
@@ -459,6 +471,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AgentsRoute: typeof AgentsRoute
   CalendarRoute: typeof CalendarRoute
   CatchUpRoute: typeof CatchUpRoute
   DraftsRoute: typeof DraftsRoute
@@ -500,6 +513,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agents': {
+      id: '/agents'
+      path: '/agents'
+      fullPath: '/agents'
+      preLoaderRoute: typeof AgentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/calendar': {
@@ -766,6 +786,7 @@ const NotesRouteWithChildren = NotesRoute._addFileChildren(NotesRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AgentsRoute: AgentsRoute,
   CalendarRoute: CalendarRoute,
   CatchUpRoute: CatchUpRoute,
   DraftsRoute: DraftsRoute,

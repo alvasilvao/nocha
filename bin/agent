@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""Agents and their jobs, changed from the Agents page (or the shell): every change is checked with the
+job reader (lib/jobs.py) and committed in the data folder, as a thread's change to a job is.
+
+    agent list                          JSON: {"agents": [{id, label, icon, about, default, instructions, jobs}], "errors"}
+    agent new --label TEXT [--icon EMOJI] [--about TEXT] [--instructions TEXT]
+                                        makes agents/<id>/ (the id from the label); prints {"id": …}
+    agent edit <id> [--label TEXT] [--icon EMOJI] [--about TEXT] [--instructions TEXT]
+                                        the default agent (assistant) too: its agent.toml is made then
+    agent delete <id>                   its jobs go to the default agent; the default can't be deleted
+    agent move <job> <agent>            the job to another agent
+    agent pause <job> | resume <job>    keeps its times; a paused job doesn't run on them
+    agent schedule <job> [TIME...]      its times (job.toml's schedule; none: off), checked as bin/job-schedule does
+
+Exit 1 with a ✗ line on stderr when it can't.
+"""
+import fcntl
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+import unicodedata
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "lib"))
+import jobs  # noqa: E402
+import scheduler  # noqa: E402
+
+MAX_LABEL, MAX_ABOUT, MAX_INSTRUCTIONS = 40, 200, 4000
+INSTRUCTIONS_HEAD = """<!-- Standing instructions for every job of this agent, before each job's own (which win where
+they differ). Changed on the Agents page, or by hand; a thread never changes them. -->
+"""
+
+
+class Refused(Exception):
+    pass
+
+
+def git(*args):
+    return subprocess.run(["git", "-C", str(jobs.ROOT), *args], capture_output=True, text=True, timeout=60)
+
+
+def commit(paths, msg):
+    """Commits just these paths (removals too) in the data folder, if it's a git repo."""
+    if git("rev-parse", "--is-inside-work-tree").returncode != 0:
+        return
+    rel = [str(p.relative_to(jobs.ROOT)) for p in paths]
+    if git("add", "-A", "--", *rel).returncode == 0:
+        git("commit", "-q", "-m", msg, "--", *rel)
+
+
+def job_lock(job):
+    """The lock a reply in the job's thread holds while it may change job.toml (bin/bot-reply): a change
+    made meanwhile would be undone by its check at the end. Waits a few seconds, then refuses."""
+    lock = jobs.STATE / "replies" / f"job-{job}.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    f = open(lock, "a")
+    deadline = time.monotonic() + 5
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except BlockingIOError:
+            if time.monotonic() > deadline:
+                f.close()
+                raise Refused(f"a reply in {job}'s thread is changing it: try again when it's answered")
+            time.sleep(0.5)
+
+
+def toml_str(s):
+    return json.dumps(s, ensure_ascii=False)
+
+
+def change_job(name, key, value, check, msg):
+    """Sets one top-level key of a job's job.toml, checks it reads with `check(job)` true, commits."""
+    d = jobs.job_dir(name)
+    f = d / jobs.MANIFEST
+    with job_lock(name):
+        before = f.read_text()
+        after = jobs.with_key(before, key, value)
+        if after == before:
+            return jobs.load(d)
+        f.write_text(after)
+        try:
+            job = jobs.load(d)
+            if not check(job):
+                raise jobs.JobError(f"jobs/{name}/{jobs.MANIFEST}: `{key}` didn't read back as it was set")
+        except (jobs.JobError, scheduler.BadSchedule) as e:
+            f.write_text(before)
+            raise Refused(str(e)) from None
+        commit([f], f"{name}: {msg} (Agents page)")
+        return job
+
+
+def slug(s):
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:40] or "agent"
+
+
+def clean_line(s, n, what):
+    s = " ".join((s or "").split())
+    if len(s) > n:
+        raise Refused(f"{what} is at most {n} characters")
+    return s
+
+
+def write_agent(agent_id, label, icon, about, instructions):
+    """agents/<id>/agent.toml (and instructions.md when given): the fields given, the rest kept."""
+    d = jobs.AGENTS / agent_id
+    cur = jobs.load_agent(agent_id) if jobs.agent_exists(agent_id) else None
+    label = clean_line(label, MAX_LABEL, "A name") if label is not None else (cur.label if cur else "")
+    if not label:
+        raise Refused("An agent needs a name")
+    icon = "".join(list((icon or "").strip())[:4]) if icon is not None else (cur.icon if cur else "🤖")
+    about = clean_line(about, MAX_ABOUT, "What it's for") if about is not None else (cur.about if cur else "")
+    d.mkdir(parents=True, exist_ok=True)
+    (d / jobs.AGENT_FILE).write_text(
+        f"# The agent {agent_id}: who its jobs post as (lib/jobs.py reads it; bin/agent changes it).\n"
+        f"label = {toml_str(label)}\nicon = {toml_str(icon or '🤖')}\nabout = {toml_str(about)}\n")
+    files = [d / jobs.AGENT_FILE]
+    if instructions is not None:
+        text = instructions.strip()
+        if len(text) > MAX_INSTRUCTIONS:
+            raise Refused(f"Instructions are at most {MAX_INSTRUCTIONS} characters")
+        (d / "instructions.md").write_text(INSTRUCTIONS_HEAD + (f"\n{text}\n" if text else ""))
+        files.append(d / "instructions.md")
+    jobs.load_agent(agent_id)  # reads back
+    return files
+
+
+def jobs_of(agent_id):
+    out = []
+    for d in sorted(jobs.JOBS.iterdir()) if jobs.JOBS.is_dir() else []:
+        if jobs.is_job(d):
+            try:
+                j = jobs.load(d)
+            except jobs.JobError:
+                continue
+            if jobs.agent_of(j).id == agent_id:
+                out.append(j)
+    return out
+
+
+def options(args, names):
+    """--name VALUE pairs (each once) and the rest."""
+    opts, rest, i = {}, [], 0
+    while i < len(args):
+        a = args[i]
+        if a in names and i + 1 < len(args):
+            opts[a[2:]] = args[i + 1]
+            i += 2
+        elif a.startswith("--"):
+            raise Refused(f"unknown option {a}")
+        else:
+            rest.append(a)
+            i += 1
+    return opts, rest
+
+
+FIELDS = ("--label", "--icon", "--about", "--instructions")
+
+
+def main(argv):
+    cmd, args = (argv[0], argv[1:]) if argv else ("", [])
+    if cmd == "list" and not args:
+        out = []
+        for a in jobs.all_agents():
+            out.append({**jobs.describe_agent(a), "jobs": [j.name for j in jobs_of(a.id)]})
+        print(json.dumps({"agents": out, "errors": jobs.agent_errors()}, ensure_ascii=False))
+        return 0
+    if cmd == "new":
+        opts, rest = options(args, FIELDS)
+        if rest or not opts.get("label", "").strip():
+            raise Refused("An agent needs a name")
+        base = slug(opts["label"])
+        agent_id, n = base, 2
+        while agent_id == jobs.DEFAULT_AGENT or (jobs.AGENTS / agent_id).exists():
+            agent_id, n = f"{base}-{n}", n + 1
+        try:
+            files = write_agent(agent_id, opts["label"], opts.get("icon", "🤖"), opts.get("about", ""), opts.get("instructions"))
+        except (Refused, jobs.JobError):
+            shutil.rmtree(jobs.AGENTS / agent_id, ignore_errors=True)
+            raise
+        commit(files, f"agents/{agent_id}: new agent (Agents page)")
+        print(json.dumps({"id": agent_id}))
+        return 0
+    if cmd == "edit":
+        opts, rest = options(args, FIELDS)
+        if len(rest) != 1 or not jobs.agent_exists(rest[0]):
+            raise Refused(f"no agent `{rest[0] if rest else ''}`")
+        files = write_agent(rest[0], opts.get("label"), opts.get("icon"), opts.get("about"), opts.get("instructions"))
+        commit(files, f"agents/{rest[0]}: changed (Agents page)")
+        return 0
+    if cmd == "delete" and len(args) == 1:
+        agent_id = args[0]
+        if agent_id == jobs.DEFAULT_AGENT:
+            raise Refused("The default agent can't be deleted: it takes the jobs no other agent has")
+        if not jobs.agent_exists(agent_id):
+            raise Refused(f"no agent `{agent_id}`")
+        moved = []
+        for j in jobs_of(agent_id):
+            change_job(j.name, "agent", None, lambda x: x.agent == jobs.DEFAULT_AGENT, f"moved to {jobs.DEFAULT_AGENT}")
+            moved.append(j.name)
+        d = jobs.AGENTS / agent_id
+        shutil.rmtree(d)
+        commit([d], f"agents/{agent_id}: deleted (Agents page); its jobs to {jobs.DEFAULT_AGENT}")
+        print(json.dumps({"moved": moved}))
+        return 0
+    if cmd == "move" and len(args) == 2:
+        name, agent_id = args
+        if not jobs.agent_exists(agent_id):
+            raise Refused(f"no agent `{agent_id}`")
+        value = None if agent_id == jobs.DEFAULT_AGENT else toml_str(agent_id)
+        change_job(name, "agent", value, lambda x: x.agent == agent_id, f"moved to agent {agent_id}")
+        return 0
+    if cmd in ("pause", "resume") and len(args) == 1:
+        on = cmd == "pause"
+        change_job(args[0], "paused", "true" if on else None, lambda x: x.paused == on, "paused" if on else "resumed")
+        return 0
+    if cmd == "schedule" and len(args) >= 1:
+        name, times = args[0], [" ".join(t.split()) for t in args[1:] if t.strip()]
+        try:
+            scheduler.check(times)
+        except scheduler.BadSchedule as e:
+            raise Refused(str(e)) from None
+        value = "[" + ", ".join(toml_str(t) for t in times) + "]"
+        job = change_job(name, "schedule", value, lambda x: x.schedule == times,
+                         f"schedule {' · '.join(times) or 'off'}")
+        print(json.dumps({"schedule": job.schedule}))
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (Refused, jobs.JobError) as e:
+        print(f"✗ {e}", file=sys.stderr)
+        sys.exit(1)

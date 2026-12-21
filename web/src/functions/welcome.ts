@@ -37,8 +37,12 @@ export const makeFirstJob = createServerFn({ method: 'POST' })
 
 /** A gallery idea, made someone's with their answer (Welcome's Add). */
 export const addGalleryIdea = createServerFn({ method: 'POST' })
-  .validator((d: { id: string; answer: string }) => ({ id: String(d.id), answer: String(d.answer ?? '') }))
-  .handler(({ data }) => addIdea(data.id, data.answer))
+  .validator((d: { id: string; answer: string; agent?: string }) => ({
+    id: String(d.id),
+    answer: String(d.answer ?? ''),
+    agent: d.agent ? String(d.agent) : undefined,
+  }))
+  .handler(({ data }) => addIdea(data.id, data.answer, data.agent))
 
 export const startFirstRun = createServerFn({ method: 'POST' })
   .validator((name: string) => String(name))

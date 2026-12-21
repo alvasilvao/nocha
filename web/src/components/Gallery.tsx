@@ -20,8 +20,11 @@ export function Gallery({
   hasNotes = true,
   historyChosen = true,
   onMade,
+  agent,
 }: {
   ideas: Idea[]
+  /** The agent the job goes to (New job for an agent); left out: the default agent. */
+  agent?: string
   hasNotes?: boolean
   historyChosen?: boolean
   onMade: (name: string, label: string) => void
@@ -38,7 +41,7 @@ export function Gallery({
     setBusy(true)
     setError(null)
     try {
-      const { name } = await addGalleryIdea({ data: { id: pick.id, answer } })
+      const { name } = await addGalleryIdea({ data: { id: pick.id, answer, agent } })
       onMade(name, `${pick.icon} ${pick.label.replace('{answer}', answer.trim())}`)
       void router.invalidate()
     } catch (e) {

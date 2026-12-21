@@ -144,7 +144,7 @@ def job_tasks():
         except (jobs.JobError, BadSchedule, ValueError, OSError) as e:
             bad[d.name] = str(e)
             continue
-        if ats:
+        if ats and not job.paused:  # paused: its times are kept, it doesn't run on them
             tasks.append(Task(job.name, ["bin/claude-job", job.name], ats, job=job.name, description=f"{job.icon} {job.label}"))
     return tasks, bad
 

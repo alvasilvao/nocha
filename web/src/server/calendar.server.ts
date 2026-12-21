@@ -224,7 +224,7 @@ async function jobRuns(fromMs: number, toMs: number, icons: ReturnType<typeof ch
         time: r.at,
         title: withoutIcon(label ?? ch?.name ?? r.job, ch?.icon),
         icon: ch?.icon ?? '⚙️',
-        href: ch ? `/c/${r.job}` : '/schedule',
+        href: ch ? `/c/${r.job}` : `/agents#job-${r.job}`,
       }
     })
 }

@@ -46,7 +46,7 @@ export type Idea = {
 export type Draft = { template: string | null; label: string; icon: string; schedule: string[]; instructions: string; web: boolean; why: string }
 /** web: false makes it without the web, even if its template has it (bin/job-new --no-web); there's no
  * way to add it. Left out: as the template says. */
-export type JobSpec = { template: string; label: string; icon: string; schedule: string[]; instructions: string; web?: boolean }
+export type JobSpec = { template: string; label: string; icon: string; schedule: string[]; instructions: string; web?: boolean; agent?: string }
 
 /** A bin/ command's output; its own message (stderr, a ✗ line) as the error. */
 async function bin(cmd: string, args: string[], timeout: number) {
@@ -67,9 +67,9 @@ export async function galleryIdeas(): Promise<Idea[]> {
 }
 
 /** Makes a job from a gallery idea and the answer to its question (bin/job-info --idea fills it in). */
-export async function makeFromIdea(id: string, answer: string): Promise<{ name: string }> {
+export async function makeFromIdea(id: string, answer: string, agent?: string): Promise<{ name: string }> {
   const made = JSON.parse(await bin('job-info', ['--idea', id, answer.slice(0, 200)], 20_000)) as Omit<JobSpec, 'icon'> & { icon: string }
-  return makeJob(made)
+  return makeJob({ ...made, agent })
 }
 
 export async function draftJob(text: string): Promise<Draft> {
@@ -102,9 +102,12 @@ export async function makeJob(j: JobSpec): Promise<{ name: string }> {
   let name = base
   for (let i = 2; taken.has(name) || fs.existsSync(path.join(ROOT, 'jobs', name)); i++) name = `${base}-${i}`
   const icon = [...j.icon.trim()].slice(0, 4).join('')
-  await bin('job-new', [t.name, name, '--label', label, ...(icon ? ['--icon', icon] : []), ...schedule.flatMap((s) => ['--when', s]), ...(j.web === false ? ['--no-web'] : [])], 30_000)
+  const agent = j.agent && /^[a-z0-9][a-z0-9-]{0,63}$/.test(j.agent) ? ['--agent', j.agent] : []
+  await bin('job-new', [t.name, name, '--label', label, ...(icon ? ['--icon', icon] : []), ...agent, ...schedule.flatMap((s) => ['--when', s]), ...(j.web === false ? ['--no-web'] : [])], 30_000)
   const text = j.instructions.trim().slice(0, 4000)
   if (text) fs.appendFileSync(path.join(ROOT, 'jobs', name, 'instructions.md'), `\n${text}\n`)
   clearJobsCache()
+  // Its posts are its agent's from the first one (agents.server.ts).
+  void import('#/server/agents.server').then((m) => m.syncAgentAuthors()).catch(() => {})
   return { name }
 }

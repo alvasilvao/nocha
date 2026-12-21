@@ -68,8 +68,9 @@ Typing `/` in any box gives commands: `/todo`, `/note` (a line in today's note),
 
 A job is Claude doing one thing on a schedule: "every weekday at 7, a brief on Berlin, in English".
 Each one has rules (where it may read and write, whether it may use the web) that it can't change.
-Make one in [New job](/new-job), or type `/new` and what you want. [Schedule](/schedule) shows every
-job: when it runs next, how the last run went, its log, and **Run now**. If the computer was off or
+Make one in [New job](/new-job), or type `/new` and what you want. Every job belongs to an agent,
+who posts it: Assistant unless you make others (a Tutor, a Journal). [Agents](/agents) shows each
+agent with its jobs: when each runs next, how the last run went, its log, and **Run now**. If the computer was off or
 asleep at a job's time, it runs once when it's back, however many of its times went by.
 
 ## How jobs are kept to their rules

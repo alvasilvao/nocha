@@ -9,6 +9,7 @@ import { backfillTitles } from '#/server/link-titles.server'
 import { ensureAgentChannel } from '#/server/agent.server'
 import { replyCommand } from '#/server/paths.server'
 import { pruneChanges } from '#/server/note-changes.server'
+import { syncAgentAuthors } from '#/server/agents.server'
 
 const g = globalThis as { __nochaPruneTimer?: ReturnType<typeof setInterval> }
 
@@ -35,6 +36,9 @@ export default definePlugin(() => {
   } catch (e) {
     console.error('Couldn’t make #claude:', e)
   }
+  // Every job's posts and answers shown as its agent (agents.server.ts): an agent changed by hand, or
+  // a job moved, while Nocha was down. Only with jobs to run (nocha.toml's `reply`).
+  if (replyCommand()) void syncAgentAuthors().catch((e) => console.error('Agents as authors:', e))
   // Note history older than a year (note-changes.server.ts): now, then once a day.
   prune()
   g.__nochaPruneTimer ??= setInterval(prune, 86_400_000).unref()

@@ -1,0 +1,489 @@
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
+import { ChevronRight, MoreHorizontal, Pencil, Plus, RotateCw, Trash2, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { IconTile } from '#/components/IconTile'
+import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { Button } from '#/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
+import { Select } from '#/components/ui/select'
+import { changeAgent, createAgent, getAgents, moveJobTo, removeAgent, setJobPaused, setJobSchedule } from '#/functions/agents'
+import type { AgentCard, AgentJob } from '#/functions/agents'
+import { runJobNow } from '#/functions/commands'
+import { getTimerDetail } from '#/functions/schedule'
+import type { TimerDetail } from '#/functions/schedule'
+import { fromNow, whenAt } from '#/lib/dates'
+import { entryWords } from '#/lib/schedule-words'
+import { cn } from '#/lib/utils'
+
+// The agents (server/agents.server.ts): each with what it's for and its jobs, every job with its
+// times, its next and last run, and what can be changed here (on or paused, its times, its agent,
+// Run now); its log and prompt when opened. New agent; New job for an agent. Today's runs of every
+// agent along the top. A job's prompt is changed in its thread, or its files.
+export const Route = createFileRoute('/agents')({
+  loader: () => getAgents(),
+  head: () => ({ meta: [{ title: 'Agents · Nocha' }] }),
+  component: AgentsPage,
+})
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/** Runs a change, says so if it fails, and reloads the page's data. */
+function useChange() {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const change = async (f: () => Promise<unknown>, done?: string) => {
+    setBusy(true)
+    try {
+      await f()
+      if (done) toast(done)
+      await router.invalidate()
+      return true
+    } catch (e) {
+      toast.error(errorText(e))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { busy, change }
+}
+
+function AgentsPage() {
+  const { page, now: loadedAt } = Route.useLoaderData()
+  const router = useRouter()
+  const [now, setNow] = useState(loadedAt)
+  const [adding, setAdding] = useState(false)
+  // Countdowns move on their own; the data reloads every minute.
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 15_000)
+    const reload = setInterval(() => router.invalidate(), 60_000)
+    return () => {
+      clearInterval(tick)
+      clearInterval(reload)
+    }
+  }, [router])
+
+  return (
+    <div>
+      <PaneHeader title="Agents" icon={<IconTile icon="🤖" size="sm" />}>
+        <Button size="sm" variant="outline" className="h-7" onClick={() => setAdding(true)} disabled={adding}>
+          <Plus /> New agent
+        </Button>
+        <Button variant="ghost" size="icon-sm" aria-label="Reload" onClick={() => router.invalidate()}>
+          <RotateCw />
+        </Button>
+      </PaneHeader>
+      <div className="space-y-4 px-3 pt-3 pb-[30vh]">
+        {'error' in page ? (
+          <Empty>Couldn't read the agents: {page.error}</Empty>
+        ) : (
+          <>
+            <NextRuns agents={page.agents} now={now} />
+            {adding && <AgentForm onDone={() => setAdding(false)} />}
+            {page.agents.map((a) => (
+              <AgentSection key={a.id} a={a} agents={page.agents} now={now} />
+            ))}
+            {Object.keys(page.errors).length > 0 && (
+              <section className="rounded-xl border border-red-300 bg-card p-3 text-xs dark:border-red-900">
+                <h2 className="pb-1 font-medium text-red-700 dark:text-red-400">These don't read</h2>
+                <ul className="space-y-1">
+                  {Object.entries(page.errors).map(([k, why]) => (
+                    <li key={k}>
+                      <code>{k}</code>: {why}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Today's runs still to come, every agent's, in time order. */
+function NextRuns({ agents, now }: { agents: AgentCard[]; now: number }) {
+  const end = new Date(now)
+  end.setHours(24, 0, 0, 0)
+  const runs = agents
+    .flatMap((a) => a.jobs.map((j) => ({ a, j })))
+    .filter(({ j }) => j.next && j.next < end.getTime())
+    .sort((x, y) => x.j.next! - y.j.next!)
+  return (
+    <section>
+      <h2 className="px-1 pb-1.5 text-sm font-medium text-muted-foreground">Next runs today</h2>
+      {runs.length === 0 ? (
+        <p className="px-1 text-sm text-muted-foreground">Nothing more today.</p>
+      ) : (
+        <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1">
+          {runs.map(({ a, j }) => (
+            <a
+              key={j.name}
+              href={`#job-${j.name}`}
+              className="flex shrink-0 items-center gap-2 rounded-lg border bg-card px-2.5 py-1.5 text-sm hover:bg-accent"
+              title={`${a.label}: ${j.label}`}
+            >
+              <span className="font-medium tabular-nums">{whenAt(j.next!, now)}</span>
+              <span>
+                {j.icon} {j.label}
+              </span>
+            </a>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function AgentSection({ a, agents, now }: { a: AgentCard; agents: AgentCard[]; now: number }) {
+  const [editing, setEditing] = useState(false)
+  const { busy, change } = useChange()
+  const remove = () => {
+    const what = a.jobs.length ? ` Its ${a.jobs.length === 1 ? 'job goes' : `${a.jobs.length} jobs go`} to ${agents.find((x) => x.default)?.label ?? 'the default agent'}.` : ''
+    if (!confirm(`Delete ${a.label}?${what}`)) return
+    void change(() => removeAgent({ data: a.id }), `Deleted ${a.label}`)
+  }
+  return (
+    <section className="rounded-xl border bg-card">
+      {editing ? (
+        <AgentForm agent={a} onDone={() => setEditing(false)} />
+      ) : (
+        <div className="flex items-start gap-3 p-3">
+          <IconTile icon={a.icon} seed={a.id} />
+          <div className="min-w-0 flex-1">
+            <h2 className="flex items-baseline gap-2">
+              <span className="truncate font-semibold">{a.label}</span>
+              {a.default && <span className="shrink-0 rounded bg-muted px-1.5 text-xs text-muted-foreground">default</span>}
+            </h2>
+            {a.about && <p className="text-sm text-muted-foreground">{a.about}</p>}
+            {a.instructions && (
+              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground" title={a.instructions}>
+                Every job of it: {a.instructions}
+              </p>
+            )}
+          </div>
+          <Button asChild size="sm" variant="outline" className="h-7 shrink-0">
+            <Link to="/new-job" search={{ what: undefined, agent: a.id }}>
+              <Plus /> New job
+            </Link>
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" aria-label={`${a.label}: more`} disabled={busy}>
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setEditing(true)}>
+                <Pencil /> Edit
+              </DropdownMenuItem>
+              {!a.default && (
+                <DropdownMenuItem onSelect={remove} className="text-red-600 dark:text-red-400">
+                  <Trash2 /> Delete
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
+      {a.jobs.length === 0 ? (
+        <div className="border-t px-3 py-3 text-sm text-muted-foreground">
+          No jobs yet.{' '}
+          <Link to="/new-job" search={{ what: undefined, agent: a.id }} className="text-primary underline underline-offset-4">
+            Give it its first job
+          </Link>
+        </div>
+      ) : (
+        <ul className="divide-y border-t">
+          {a.jobs.map((j) => (
+            <JobRow key={j.name} j={j} agent={a} agents={agents} now={now} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** New agent (no `agent`), or an agent's name, icon, what it's for and standing instructions. */
+function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void }) {
+  const [label, setLabel] = useState(agent?.label ?? '')
+  const [icon, setIcon] = useState(agent?.icon ?? '🤖')
+  const [about, setAbout] = useState(agent?.about ?? '')
+  const [instructions, setInstructions] = useState(agent?.instructions ?? '')
+  const { busy, change } = useChange()
+  const save = async () => {
+    const fields = { label, icon, about, instructions }
+    const ok = await change(
+      () => (agent ? changeAgent({ data: { id: agent.id, fields } }) : createAgent({ data: fields })),
+      agent ? undefined : `Made ${label.trim()}: give it a job`,
+    )
+    if (ok) onDone()
+  }
+  const input = 'mt-1 w-full rounded-md border bg-background px-3 py-1.5'
+  return (
+    <div className={cn('space-y-3 p-3 text-sm', !agent && 'rounded-xl border bg-card')}>
+      <h2 className="font-medium">{agent ? `Edit ${agent.label}` : 'New agent'}</h2>
+      <div className="flex gap-2">
+        <label className="w-16">
+          <span className="text-xs text-muted-foreground">Icon</span>
+          <input value={icon} onChange={(e) => setIcon(e.target.value)} className={cn(input, 'px-2 text-center')} />
+        </label>
+        <label className="flex-1">
+          <span className="text-xs text-muted-foreground">Name</span>
+          <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} placeholder="Tutor" className={input} autoFocus={!agent} />
+        </label>
+      </div>
+      <label className="block">
+        <span className="text-xs text-muted-foreground">What it's for</span>
+        <input value={about} onChange={(e) => setAbout(e.target.value)} maxLength={200} placeholder="Teaches me a little every morning" className={input} />
+      </label>
+      <label className="block">
+        <span className="text-xs text-muted-foreground">Standing instructions for every job of it (each job's own come after, and win)</span>
+        <textarea
+          value={instructions}
+          onChange={(e) => setInstructions(e.target.value)}
+          rows={3}
+          maxLength={4000}
+          placeholder="Plain words, short sections, links to sources."
+          className={cn(input, 'py-2')}
+        />
+      </label>
+      <div className="flex gap-2">
+        <Button size="sm" onClick={save} disabled={busy || !label.trim()}>
+          {agent ? 'Save' : 'Make it'}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onDone} disabled={busy}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+const RESULT: Record<AgentJob['result'], { dot: string; text: string }> = {
+  success: { dot: 'bg-emerald-500', text: 'OK' },
+  failed: { dot: 'bg-red-500', text: 'Failed' },
+  running: { dot: 'bg-amber-500 animate-pulse', text: 'Running' },
+  never: { dot: 'bg-muted-foreground/40', text: 'Not run yet' },
+}
+
+/** Where a job posts, in words: its own channel, or a thread under a note. */
+const postsTo = (j: AgentJob) =>
+  'under' in j.post ? `answers under ${j.post.under.replace('{date}', 'the day')}` : j.post.kind === 'none' ? 'posts nothing' : null
+
+function JobRow({ j, agent, agents, now }: { j: AgentJob; agent: AgentCard; agents: AgentCard[]; now: number }) {
+  const [open, setOpen] = useState(false)
+  const r = RESULT[j.result]
+  const off = j.paused || !j.schedule.length
+  return (
+    <li id={`job-${j.name}`} className="scroll-mt-16">
+      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-start gap-3 px-3 py-2.5 text-left">
+        <span className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', r.dot)} title={r.text} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2">
+            <span className={cn('truncate font-medium', off && 'text-muted-foreground')}>
+              {j.icon} {j.label}
+            </span>
+            <span className="shrink-0 text-xs text-muted-foreground">{j.paused ? 'paused' : j.schedule.length ? j.schedule.map(entryWords).join(' · ') : 'off'}</span>
+          </span>
+          <span className="mt-0.5 flex flex-wrap gap-x-4 text-xs text-muted-foreground tabular-nums">
+            <span>
+              Next: {j.next ? <span className="text-foreground">{whenAt(j.next, now)}</span> : '—'}
+              {j.next && ` (${fromNow(j.next, now)})`}
+            </span>
+            <span>
+              Last: {j.last ? `${whenAt(j.last, now)} · ` : ''}
+              <span className={cn(j.result === 'failed' && 'font-medium text-red-600 dark:text-red-400')}>{r.text}</span>
+            </span>
+            {postsTo(j) && <span>{postsTo(j)}</span>}
+          </span>
+        </span>
+        <ChevronRight className={cn('mt-1 size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
+      </button>
+      {open && <JobDetail j={j} agent={agent} agents={agents} />}
+    </li>
+  )
+}
+
+function JobDetail({ j, agent, agents }: { j: AgentJob; agent: AgentCard; agents: AgentCard[] }) {
+  const { busy, change } = useChange()
+  const [editTimes, setEditTimes] = useState(false)
+  return (
+    <div className="space-y-3 px-3 pb-3 pl-8.5">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 px-2 text-xs"
+          disabled={busy}
+          onClick={() => void change(() => setJobPaused({ data: { job: j.name, paused: !j.paused } }), j.paused ? `${j.label} runs on its times again` : `Paused ${j.label}`)}
+        >
+          {j.paused ? 'Resume' : 'Pause'}
+        </Button>
+        {j.result !== 'running' && <RunNow job={j.name} />}
+        <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setEditTimes(!editTimes)}>
+          Change times
+        </Button>
+        {agents.length > 1 && (
+          <span className="inline-flex items-center gap-1 text-muted-foreground">
+            Agent
+            <Select
+              label={`Move ${j.label} to another agent`}
+              value={agent.id}
+              disabled={busy}
+              onChange={(to) => {
+                const target = agents.find((a) => a.id === to)
+                if (to !== agent.id) void change(() => moveJobTo({ data: { job: j.name, agent: to } }), `${j.label} is ${target?.label ?? to}'s now`)
+              }}
+              options={agents.map((a) => ({ value: a.id, label: `${a.icon} ${a.label}` }))}
+              className="h-7"
+            />
+          </span>
+        )}
+        {j.post.kind === 'channel' && (
+          <Link to="/c/$channel" params={{ channel: j.name }} className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
+            Open its channel
+          </Link>
+        )}
+      </div>
+      {editTimes && <TimesForm j={j} onDone={() => setEditTimes(false)} />}
+      <JobTabs j={j} />
+    </div>
+  )
+}
+
+/** A job's times (at most 4, an hour apart: bin/agent checks them as the scheduler reads them). */
+function TimesForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
+  const [times, setTimes] = useState<string[]>(j.schedule.length ? j.schedule : ['07:00'])
+  const { busy, change } = useChange()
+  const save = async () => {
+    const ok = await change(() => setJobSchedule({ data: { job: j.name, times } }), `${j.label}: ${times.filter((t) => t.trim()).map(entryWords).join(' · ') || 'off'}`)
+    if (ok) onDone()
+  }
+  return (
+    <div className="space-y-2 rounded-lg bg-muted p-2 text-xs">
+      <p className="text-muted-foreground">
+        A time a day (<code>07:30</code>), on some days (<code>Mon..Fri 06:00</code>, <code>Sat,Sun 09:00</code>). At most 4, an hour apart. None: off.
+      </p>
+      {times.map((t, i) => (
+        <div key={i} className="flex items-center gap-1">
+          <input
+            value={t}
+            onChange={(e) => setTimes(times.map((x, k) => (k === i ? e.target.value : x)))}
+            className="w-44 rounded-md border bg-background px-2 py-1 font-mono"
+            aria-label={`Time ${i + 1}`}
+          />
+          <Button variant="ghost" size="icon-sm" aria-label="Remove this time" onClick={() => setTimes(times.filter((_, k) => k !== i))}>
+            <X />
+          </Button>
+          {t.trim() && <span className="text-muted-foreground">{entryWords(t.trim())}</span>}
+        </div>
+      ))}
+      <div className="flex gap-2">
+        {times.length < 4 && (
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setTimes([...times, '07:00'])}>
+            <Plus /> A time
+          </Button>
+        )}
+        <Button size="sm" className="h-7 text-xs" onClick={save} disabled={busy}>
+          Save
+        </Button>
+        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** Starts a job now, as /run does; the row shows it running at the next reload. */
+function RunNow({ job }: { job: string }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="h-7 px-2 text-xs"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true)
+        try {
+          const r = await runJobNow({ data: job })
+          toast(`Started ${r.label}: it posts when it’s done`)
+          setTimeout(() => void router.invalidate(), 1500)
+        } catch (e) {
+          toast.error(errorText(e))
+        } finally {
+          setBusy(false)
+        }
+      }}
+    >
+      Run now
+    </Button>
+  )
+}
+
+type Tab = 'log' | 'prompt'
+
+const PRE = 'max-h-72 overflow-auto rounded-lg bg-muted p-2 text-[11px] leading-snug whitespace-pre-wrap break-words'
+
+/** Its last run's log, and its prompt (its own or its template's, and its instructions), loaded when opened. */
+function JobTabs({ j }: { j: AgentJob }) {
+  const [tab, setTab] = useState<Tab>('log')
+  const [detail, setDetail] = useState<TimerDetail | { error: string } | null>(null)
+  useEffect(() => {
+    if (tab === 'log' || detail) return
+    getTimerDetail({ data: j.name }).then(setDetail, (e) => setDetail({ error: errorText(e) }))
+  }, [tab, detail, j.name])
+  return (
+    <div className="space-y-2">
+      <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs">
+        {(
+          [
+            ['log', 'Last run'],
+            ['prompt', 'Prompt'],
+          ] as [Tab, string][]
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setTab(k)}
+            className={cn('rounded-md px-2.5 py-1', tab === k ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground')}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'log' ? (
+        <pre className={PRE}>{j.log.length ? j.log.join('\n') : 'No log lines.'}</pre>
+      ) : !detail ? (
+        <p className="px-1 text-xs text-muted-foreground">Loading…</p>
+      ) : 'error' in detail ? (
+        <p className="px-1 text-xs text-red-600 dark:text-red-400">Couldn't load it: {detail.error}</p>
+      ) : detail.prompt.length === 0 ? (
+        <p className="px-1 text-xs text-muted-foreground">No prompt.md.</p>
+      ) : (
+        <>
+          {detail.prompt.map((f) => (
+            <div key={f.file} className="space-y-1">
+              <div className="px-1 text-xs text-muted-foreground">
+                <code>{f.file}</code>
+                {f.shared && (
+                  <>
+                    {' '}
+                    · shared, from <code>{f.shared}</code>
+                  </>
+                )}
+              </div>
+              <pre className={PRE}>{f.text.trim() || '(empty)'}</pre>
+            </div>
+          ))}
+          <p className="px-1 text-xs text-muted-foreground">To change what it does, ask in a thread under one of its posts.</p>
+        </>
+      )}
+    </div>
+  )
+}

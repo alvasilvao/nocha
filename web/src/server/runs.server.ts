@@ -21,7 +21,7 @@ export type RunRow = {
   /** The backend's schedule lines, as it reads them (OnCalendar=… today). */
   schedule: string[]
   command: string | null
-  /** Epoch seconds. */
+  /** Epoch ms (bin/nocha-runs says seconds: listRuns turns them into ms, as every page's dates are). */
   next: number | null
   last: number | null
   result: 'success' | 'failed' | 'running' | 'never'
@@ -40,7 +40,9 @@ async function nochaRuns(args: string[], timeout = 15_000) {
 
 /** Every scheduled thing, or those ids or job names; with `log`, the last lines of each one's log. */
 export async function listRuns(ids: string[] = [], opts: { log?: boolean } = {}): Promise<RunRow[]> {
-  return JSON.parse(await nochaRuns(['list', ...(opts.log ? ['--log'] : []), ...ids])) as RunRow[]
+  const rows = JSON.parse(await nochaRuns(['list', ...(opts.log ? ['--log'] : []), ...ids])) as RunRow[]
+  const ms = (t: number | null) => (t == null ? null : t * 1000)
+  return rows.map((r) => ({ ...r, next: ms(r.next), last: ms(r.last) }))
 }
 
 /** Planned job runs from `fromMs` to `toMs`. */

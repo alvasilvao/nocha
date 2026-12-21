@@ -41,7 +41,9 @@ export type Mode = (typeof MODES)[number]['id']
  */
 /**
  * tabOrder: the order of the places in the rail and the phone's tab bar, which a sideways swipe
- * follows too: every TABS id once, joined by commas ('home,calendar,todo,later,search').
+ * follows too: every TABS id once, joined by commas ('home,agents,calendar,todo,later,search'). The
+ * phone's bar shows the first PHONE_TABS; the rail all of them. An order saved before Agents was a
+ * place reads with it after Home.
  */
 export type Settings = {
   style: Style
@@ -58,6 +60,7 @@ export type Settings = {
 /** The places in the rail and the tab bar (components/NavRail.tsx), in their default order. */
 export const TABS = [
   { id: 'home', path: '/', name: 'Home' },
+  { id: 'agents', path: '/agents', name: 'Agents' },
   { id: 'calendar', path: '/calendar', name: 'Calendar' },
   { id: 'todo', path: '/todo', name: 'To-do' },
   { id: 'later', path: '/later', name: 'Read later' },
@@ -88,15 +91,27 @@ export const firstGrapheme = (v: string) => [...new Intl.Segmenter().segment(v.t
 const isEmoji = (v: unknown): v is string =>
   typeof v === 'string' && v.length <= 32 && firstGrapheme(v) === v && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(v)
 
+/** How many places the phone's tab bar shows: the first ones in the order (the rail shows all). */
+export const PHONE_TABS = 5
+
 /** A tab order: every tab once, nothing else. */
 const isTabOrder = (v: unknown): v is string => {
   if (typeof v !== 'string') return false
   const ids = v.split(',')
   return ids.length === TABS.length && TABS.every((t) => ids.includes(t.id))
 }
+/** A stored order as it reads now: one saved before Agents was a place gets it after Home. */
+const tabOrderOf = (v: unknown): string | null => {
+  if (isTabOrder(v)) return v
+  if (typeof v !== 'string') return null
+  const ids = v.split(',')
+  if (ids.includes('agents') || !ids.includes('home')) return null
+  ids.splice(ids.indexOf('home') + 1, 0, 'agents')
+  return isTabOrder(ids.join(',')) ? ids.join(',') : null
+}
 /** The stored tab order as the tabs themselves. */
 export const tabsOf = (s: Pick<Settings, 'tabOrder'>) =>
-  (isTabOrder(s.tabOrder) ? s.tabOrder : DEFAULT_SETTINGS.tabOrder).split(',').map((id) => TABS.find((t) => t.id === id)!)
+  (tabOrderOf(s.tabOrder) ?? DEFAULT_SETTINGS.tabOrder).split(',').map((id) => TABS.find((t) => t.id === id)!)
 
 /** The lead times Settings offers for timed to-dos, as stored. */
 export const TODO_REMIND_CHOICES = ['off', '0', '5', '10', '15', '30', '60'] as const
@@ -112,6 +127,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'notifications', name: 'Notifications' },
   { id: 'voice', name: 'Voice' },
   { id: 'claude', name: 'Claude' },
+  { id: 'housekeeping', name: 'Housekeeping' },
   { id: 'about', name: 'About' },
 ] as const
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']
@@ -145,7 +161,7 @@ export function cleanSettings(raw: Record<string, unknown>): Settings {
     todoRemind: isTodoRemind(raw.todoRemind) ? raw.todoRemind : DEFAULT_SETTINGS.todoRemind,
     name: isName(raw.name) ? raw.name : DEFAULT_SETTINGS.name,
     emoji: isEmoji(raw.emoji) ? raw.emoji : DEFAULT_SETTINGS.emoji,
-    tabOrder: isTabOrder(raw.tabOrder) ? raw.tabOrder : DEFAULT_SETTINGS.tabOrder,
+    tabOrder: tabOrderOf(raw.tabOrder) ?? DEFAULT_SETTINGS.tabOrder,
   }
 }
 

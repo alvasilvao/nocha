@@ -92,9 +92,9 @@ def reply_under_note(job, md, claude_sid, answer):
     if not answer or not claude_run.is_session_id(claude_sid):
         log(f"reply-under {job_dir.name}: nothing to post (answer={bool(answer)} session={claude_sid})")
         return
-    info = nocha_client.channel_info(job_dir.name)
+    who = nocha_client.author_of(job)  # its agent
     msg = {"channel": channel, "threadNote": note.replace("{date}", md.stem), "body": answer,
-           "author": job_dir.name, "authorName": info["label"], "authorIcon": info["icon"],
+           "author": job_dir.name, "authorName": who["label"], "authorIcon": who["icon"],
            "meta": {"claudeSession": claude_sid, "job": job_dir.name}}
     try:
         msg_id = nocha_client.post(msg)

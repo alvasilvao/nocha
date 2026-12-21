@@ -1,45 +1,10 @@
-// What runs on a schedule: the jobs and the housekeeping, as bin/nocha-runs says (runs.server.ts).
+// A job's prompt and schedule, for its row on the Agents page (agents.server.ts has the rest).
 // Read only: Nocha only shows them.
 import fs from 'node:fs'
 import path from 'node:path'
 import { ROOT } from '#/server/db.server'
 import { jobsByName } from '#/server/jobs.server'
-import type { JobInfo } from '#/server/jobs.server'
 import { listRuns } from '#/server/runs.server'
-
-export type TimerRow = {
-  /** bin/nocha-runs' id for it: what timerDetail takes. */
-  id: string
-  name: string
-  label: string | null
-  channel: string | null
-  description: string
-  when: string
-  next: number | null
-  last: number | null
-  result: 'success' | 'failed' | 'running' | 'never'
-  enabled: boolean
-  log: string[]
-}
-
-/** Everything that runs on a schedule (soonest first), with its log's last lines. */
-export async function listTimers(): Promise<TimerRow[]> {
-  const [rows, jobs] = await Promise.all([listRuns([], { log: true }), jobsByName()])
-  const labelOf = (j: JobInfo | undefined) => (j ? `${j.icon} ${j.label}` : null)
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    label: r.job ? labelOf(jobs.get(r.job)) : null,
-    channel: r.job,
-    description: r.description,
-    when: r.when,
-    next: r.next,
-    last: r.last,
-    result: r.result,
-    enabled: r.enabled,
-    log: r.log ?? [],
-  }))
-}
 
 export type TimerDetail = {
   /** The job's prompt (its own or its template's), then its instructions.md if it says anything; empty for a timer that isn't a job. */

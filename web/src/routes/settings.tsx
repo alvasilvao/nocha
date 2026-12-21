@@ -1,10 +1,11 @@
 import { Link, createFileRoute, getRouteApi, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
-import { BellOff, BookOpen, CalendarDays, Check, ChevronRight, House, ListTodo, Monitor, Moon, Search, Sun, VolumeX } from 'lucide-react'
+import { BellOff, BookOpen, Bot, CalendarDays, Check, ChevronRight, House, ListTodo, Monitor, Moon, Search, Sun, VolumeX } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SECTION_ICONS } from '#/components/NochaMenu'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { ClaudeSignIn } from '#/components/ClaudeSignIn'
+import { Housekeeping } from '#/components/Housekeeping'
 import { VoiceSetup } from '#/components/VoiceSetup'
 import { PushSettings } from '#/components/PushSettings'
 import { ReorderList } from '#/components/ReorderList'
@@ -17,7 +18,7 @@ import { getPushConfig } from '#/functions/push'
 import { getVoiceUsage } from '#/functions/voice'
 import { getNochaVersion } from '#/functions/version'
 import type { NochaVersion } from '#/functions/version'
-import { MAX_NAME, MODES, PALETTES, SETTINGS_SECTIONS, STYLES, TODO_REMIND_CHOICES, firstGrapheme, isSettingsSection, tabsOf } from '#/lib/settings'
+import { MAX_NAME, MODES, PALETTES, PHONE_TABS, SETTINGS_SECTIONS, STYLES, TODO_REMIND_CHOICES, firstGrapheme, isSettingsSection, tabsOf } from '#/lib/settings'
 import { remindLabel } from '#/lib/todo-fields'
 import type { Mode, Settings, SettingsSection, Style, TabId } from '#/lib/settings'
 import { cn } from '#/lib/utils'
@@ -208,6 +209,20 @@ function SettingsPage() {
           )}
         </section>
 
+        <section id="housekeeping" className={cn('space-y-2', shows('housekeeping'))}>
+          <div>
+            <h3 className="text-base font-semibold">Housekeeping</h3>
+            <p className="text-sm text-muted-foreground">
+              What Nocha runs on its own: posting job results, committing your notes, the nightly backup. A failure also goes to #alerts. Jobs are on the{' '}
+              <Link to="/agents" className="underline underline-offset-4">
+                Agents
+              </Link>{' '}
+              page.
+            </p>
+          </div>
+          {section === 'housekeeping' && <Housekeeping />}
+        </section>
+
         <About version={version} className={shows('about')} />
       </div>
     </div>
@@ -356,6 +371,7 @@ function Profile({ settings, change, className }: { settings: Settings; change: 
 
 const TAB_ICONS: Record<TabId, React.ReactNode> = {
   home: <House />,
+  agents: <Bot />,
   calendar: <CalendarDays />,
   todo: <ListTodo />,
   later: <BookOpen />,
@@ -380,7 +396,8 @@ function TabOrder({ settings, change, className }: { settings: Settings; change:
       <div>
         <h3 className="text-base font-semibold">Tab bar</h3>
         <p className="text-sm text-muted-foreground">
-          Drag to reorder: the bar along the bottom on a phone, the rail on a computer, and swiping between tabs all follow it.
+          Drag to reorder: the bar along the bottom on a phone, the rail on a computer, and swiping between tabs all follow it. The phone’s bar
+          shows the first {PHONE_TABS}; the rest are in the switcher (and the rail).
         </p>
       </div>
       <div className="max-w-md">

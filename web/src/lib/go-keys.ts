@@ -10,7 +10,7 @@ export const GO_KEYS: GoKey[] = [
   { key: 'l', name: 'Read later', to: '/later' },
   { key: 's', name: 'Search', to: '/search' },
   { key: 'n', name: 'Notifications', to: '/notifications' },
-  { key: 'j', name: 'Schedule', to: '/schedule', runner: true },
+  { key: 'a', name: 'Agents', to: '/agents', runner: true },
   { key: ',', name: 'Settings', to: '/settings' },
   { key: '?', name: 'Help', to: '/help' },
 ]
@@ -18,7 +18,7 @@ export const GO_KEYS: GoKey[] = [
 /** How long after the "g" the second key still counts. */
 export const GO_WINDOW_MS = 1500
 
-/** Where "g" then `key` goes; null for a key that isn't one (or Schedule with no runner). */
+/** Where "g" then `key` goes; null for a key that isn't one (or Agents with no runner). */
 export function goTarget(key: string, runner: boolean): string | null {
   const hit = GO_KEYS.find((g) => g.key === key.toLowerCase() && (runner || !g.runner))
   return hit?.to ?? null

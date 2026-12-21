@@ -315,7 +315,15 @@ def settle(job, job_dir, before, editable, thread_id, work=(), scripts=None):
 
 
 def post(spec, body, meta):
-    nocha_client.post({"channel": spec["channel"], "threadId": spec["threadId"], "body": body, "meta": meta})
+    msg = {"channel": spec["channel"], "threadId": spec["threadId"], "body": body, "meta": meta}
+    if spec.get("agent") != AGENT:
+        # A job's answer is its agent's, also in another channel's thread (check-in's, under #daily).
+        try:
+            who = nocha_client.author_of(jobs.load(str(spec["job"])))
+            msg.update(author=str(spec["job"]), authorName=who["label"], authorIcon=who["icon"])
+        except (jobs.JobError, OSError, ValueError):
+            pass
+    nocha_client.post(msg)
 
 
 def with_report(body, report):

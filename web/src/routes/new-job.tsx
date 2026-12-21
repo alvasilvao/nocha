@@ -18,7 +18,11 @@ import { cn } from '#/lib/utils'
 // template; check everything on one screen, its access in plain words, wider access in
 // red; nothing is made until Create; then run it now and watch it (server/new-job.server.ts).
 export const Route = createFileRoute('/new-job')({
-  validateSearch: (s: Record<string, unknown>) => ({ what: typeof s.what === 'string' ? s.what : undefined }),
+  validateSearch: (s: Record<string, unknown>): { what?: string; agent?: string } => ({
+    what: typeof s.what === 'string' ? s.what : undefined,
+    // New job for an agent (the Agents page); none: the default agent.
+    agent: typeof s.agent === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(s.agent) ? s.agent : undefined,
+  }),
   loader: () => getNewJobPage(),
   head: () => ({ meta: [{ title: 'New job · Nocha' }] }),
   component: NewJob,
@@ -33,7 +37,7 @@ const slotsOf = (schedule: string[]) => {
 
 function NewJob() {
   const { templates, ideas } = Route.useLoaderData()
-  const { what } = Route.useSearch()
+  const { what, agent } = Route.useSearch()
   const [text, setText] = useState(what ?? '')
   const [drafting, setDrafting] = useState(false)
   const [why, setWhy] = useState<{ text: string; fits: boolean } | null>(null)
@@ -80,7 +84,7 @@ function NewJob() {
             {ideas.length > 0 && (
               <section className="space-y-2">
                 <h2 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Ready to add</h2>
-                <Gallery ideas={ideas} onMade={(name, label) => setMade({ name, label, fromIdea: true })} />
+                <Gallery ideas={ideas} agent={agent} onMade={(name, label) => setMade({ name, label, fromIdea: true })} />
               </section>
             )}
 
@@ -138,7 +142,7 @@ function NewJob() {
               </div>
             </section>
 
-            {form && <Review form={form} setForm={setForm} onMade={(name) => setMade({ name, label: `${form.icon} ${form.label}`, fromIdea: false })} />}
+            {form && <Review form={form} setForm={setForm} agent={agent} onMade={(name) => setMade({ name, label: `${form.icon} ${form.label}`, fromIdea: false })} />}
           </>
         )}
       </div>
@@ -146,7 +150,7 @@ function NewJob() {
   )
 }
 
-function Review({ form, setForm, onMade }: { form: Form; setForm: (f: Form) => void; onMade: (name: string) => void }) {
+function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: Form) => void; onMade: (name: string) => void; agent?: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
@@ -159,7 +163,7 @@ function Review({ form, setForm, onMade }: { form: Form; setForm: (f: Form) => v
     setError(null)
     try {
       const { name } = await createNewJob({
-        data: { template: form.template.name, label: form.label, icon: form.icon, schedule: entries, instructions: form.instructions, web: form.web },
+        data: { template: form.template.name, label: form.label, icon: form.icon, schedule: entries, instructions: form.instructions, web: form.web, agent },
       })
       onMade(name)
       void router.invalidate()

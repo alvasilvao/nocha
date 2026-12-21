@@ -26,7 +26,7 @@ with `bin/claude-job <name>`, in the background: Claude runs headless with the j
 markdown result in `data/`, and `bin/job-session` posts it to the job's Nocha channel. The whole run goes
 through `bin/run-record`: its progress lines, with their times, go to the data folder's
 `state/runs/<name>/`, and `state/runs/<name>.jsonl` gets a line per run (start, end, exit, result),
-which is what Nocha's Schedule page and About panel show (`bin/nocha-runs`). A run is stopped after
+which is what Nocha's Agents page and About panel show (`bin/nocha-runs`). A run is stopped after
 its job's `max_minutes` (and 15 minutes for its scripts). A run with no result exits with an error,
 unless it saved `data/skipped.txt` (one line: why) to say there's nothing worth posting today: then
 nothing is posted. Full Claude transcripts of each run: `logs/<job>-<time>.jsonl` (in the data folder).
@@ -110,8 +110,17 @@ which costs money (`/api/voice/*`).
 - Updating: `git pull`, then `bin/nocha update` (builds an image, tries it on a copy of the data on port
   8788, waits for a run that's going, switches); Settings → About says which version is live.
   `bin/nocha rollback` goes back one version.
-- Schedule (⏰ next to Settings, `/schedule`): every job and housekeeping task with its next and last
-  run, its last result and log, and Run now (`web/src/server/schedule.server.ts`, through `bin/nocha-runs`).
+- Agents (🤖 in the rail and the tab bar, `/agents`): every agent with its jobs, each with its next and
+  last run, its last result, log and prompt; Pause, Change times, move to another agent and Run now;
+  New agent, and New job for an agent (`web/src/server/agents.server.ts`, through `bin/agent` and
+  `bin/nocha-runs`). The housekeeping is in Settings → Housekeeping. `/schedule` redirects here.
+- **Agents** (`agents/<id>/` in the data folder: `agent.toml` with `label`, `icon` and `about`, and
+  optionally `instructions.md`): every job belongs to one (`agent = "<id>"` in its `job.toml`; none:
+  `assistant`, the default agent, which needs no folder). A job's posts and answers are shown as its
+  agent (the post's `channelInfo.bot`, and the channel remembers it); the agent's instructions go into
+  every run of its jobs, before the job's own. A thread never changes them: they're outside the job's
+  folder, so a reply can't write them. `bin/agent` changes agents and moves, pauses and reschedules jobs,
+  each change checked by `lib/jobs.py` and committed in the data folder.
 - Search is in the side panel: typing there shows matching messages and notes in place of the channel list.
 - Dev server with hot reload: `cd web && npm run dev` (port 3000)
 - Tests: `cd web && npm test` (Vitest, `web/tests/`): notes (paths, [[link]] resolution, rename and

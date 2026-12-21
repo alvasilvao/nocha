@@ -314,6 +314,10 @@ const MIGRATIONS: string[] = [
   // Mark all read sent late (server/late.server.ts) leaves what was stored after it was asked for.
   // Older messages have none: their created_at stands in.
   `ALTER TABLE messages ADD COLUMN stored_at INTEGER;`,
+  // 32: who posts in a channel, when it isn't the channel itself: a job's agent (lib/jobs.py), sent
+  // as channelInfo.bot. Its posts and answers are shown as the agent; null: as the channel.
+  `ALTER TABLE channels ADD COLUMN bot_label TEXT;
+   ALTER TABLE channels ADD COLUMN bot_icon TEXT;`,
 ]
 
 function open() {

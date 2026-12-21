@@ -27,7 +27,7 @@ import { useInAppLinks } from '#/hooks/use-in-app-links'
 import { usePageHead } from '#/hooks/use-page-head'
 import { useWikilinkClicks } from '#/hooks/use-open-note'
 import { setTabOrder, trackHistory, useShownPathname } from '#/lib/page-transition'
-import { DEFAULT_SETTINGS, tabsOf, themeColorMeta } from '#/lib/settings'
+import { DEFAULT_SETTINGS, PHONE_TABS, tabsOf, themeColorMeta } from '#/lib/settings'
 import { PARTS } from '#/styles'
 import { cn } from '#/lib/utils'
 import { BUILD, hasUnsavedDraft } from '#/lib/build'
@@ -125,8 +125,9 @@ function Layout() {
   const atHome = pathname === '/'
   const counts = { unread: totalUnread, todo: todo.open, later: readLater.open }
   // The tabs' order (Settings → Tab bar): the rail and the tab bar show it, a sideways swipe follows it.
-  const tabOrder = useMemo(() => tabsOf(settings).map((t) => t.path), [settings])
-  setTabOrder(tabOrder)
+  // Agents only with something to run jobs (nocha.toml's `reply`); a phone's swipe goes through its bar's tabs.
+  const tabOrder = useMemo(() => tabsOf(settings).map((t) => t.path).filter((p) => runner !== false || p !== '/agents'), [settings, runner])
+  setTabOrder(tabOrder.slice(0, PHONE_TABS))
   // Each channel's avatar tint, for every IconTile below (components/IconTile.tsx).
   const hues = useMemo(() => new Map(channels.map((c) => [c.id, c.hue])), [channels])
   const router = useRouter()
@@ -219,12 +220,12 @@ function Layout() {
   // into view. Sending one brings the page up to date before it leaves the queue.
   useEffect(() => {
     startOfflineWatch()
-    setOutboxRefresh(() => router.invalidate({ filter: (m) => m.routeId !== '/schedule' }))
+    setOutboxRefresh(() => router.invalidate({ filter: (m) => m.routeId !== '/agents' }))
     const send = () => document.visibilityState === 'visible' && void flushOutbox()
     // Back online: live data in place of the kept copy.
     const online = () => {
       send()
-      void router.invalidate({ filter: (m) => m.routeId !== '/schedule' })
+      void router.invalidate({ filter: (m) => m.routeId !== '/agents' })
     }
     // Anything else done offline that had no say of its own (making a note, renaming one…): a note
     // that it didn't go through because Nocha can't be reached, not a silent failure.
@@ -248,10 +249,10 @@ function Layout() {
   // back into view, since phones pause background connections.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
-    // Not /schedule: it asks bin/nocha-runs for every run and its log on each load, and reloads itself every minute.
+    // Not /agents: it asks bin/nocha-runs for every run and its log on each load, and reloads itself every minute.
     const refresh = () => {
       clearTimeout(timer)
-      timer = setTimeout(() => void measureLive(() => router.invalidate({ filter: (m) => m.routeId !== '/schedule' })), 300)
+      timer = setTimeout(() => void measureLive(() => router.invalidate({ filter: (m) => m.routeId !== '/agents' })), 300)
     }
     const events = new EventSource('/api/events')
     events.onmessage = refresh

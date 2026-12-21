@@ -20,7 +20,7 @@ in Nocha sends messages in this format; producing it is the poster's job
 |---|---|---|
 | `channel` | string, **required** | Channel id. Created if missing. |
 | `body` | string, **required** | Markdown. Raw HTML is shown as text; only http(s)/mailto links work. The first `# heading` is the preview line. |
-| `channelInfo` | `{name?, icon?, label?}` | How the channel is shown: `#name`, emoji `icon`, bot display name `label`. Updates the channel each time it's sent. |
+| `channelInfo` | `{name?, icon?, label?, bot?}` | How the channel is shown: `#name`, emoji `icon`, bot display name `label`; `bot: {label?, icon?}`, who posts in it when not the channel itself (a job's agent): its posts and answers are shown as that. Updates the channel each time it's sent. |
 | `author` | string | `me` or a bot id. Default: the channel id (the channel's own bot, shown with the channel's label and icon). |
 | `authorName`, `authorIcon` | string | Override the author's name and avatar. |
 | `threadId` | number | Reply in the thread of that message (its newest version, if a new one replaced it; a reply's own thread, if it's a reply). Must be a message in the same channel, else `400`. |

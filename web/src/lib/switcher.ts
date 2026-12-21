@@ -29,7 +29,7 @@ export const PLACES: SwitchItem[] = [
   { key: 'p:/calendar', kind: 'place', label: 'Calendar', icon: '🗓️', href: '/calendar' },
   { key: 'p:/search', kind: 'place', label: 'Search', icon: '🔍', href: '/search' },
   { key: 'p:/notifications', kind: 'place', label: 'Notifications', icon: '🔔', href: '/notifications' },
-  { key: 'p:/schedule', kind: 'place', label: 'Schedule', icon: '⏰', href: '/schedule' },
+  { key: 'p:/agents', kind: 'place', label: 'Agents', detail: 'Who runs your jobs, and when', icon: '🤖', href: '/agents' },
   { key: 'p:/settings', kind: 'place', label: 'Settings', icon: '⚙️', href: '/settings' },
   { key: 'p:/help', kind: 'place', label: 'Help', detail: 'Every feature, explained', icon: '❓', href: '/help' },
 ]
@@ -37,7 +37,7 @@ export const PLACES: SwitchItem[] = [
 export const channelHref = (name: string) => `/c/${encodeURIComponent(name)}`
 export const noteHref = (id: string) => '/notes/' + noteSlug(id).split('/').map(encodeURIComponent).join('/')
 
-/** Everything the switcher can open. `places`: without Schedule when nothing runs jobs. */
+/** Everything the switcher can open. `places`: without Agents when nothing runs jobs. */
 export function switchItems(channels: ChannelLike[], notes: NoteRef[], places: SwitchItem[] = PLACES): SwitchItem[] {
   return [
     ...channels.map((c) => ({

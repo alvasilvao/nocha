@@ -202,7 +202,7 @@ function Rules({ r }: { r: RuleSummary }) {
   )
 }
 
-/** The job's prompt (and topic), loaded when opened; the Schedule page has the rest. */
+/** The job's prompt (and topic), loaded when opened; the Agents page has the rest. */
 function Instructions({ job }: { job: string }) {
   const [open, setOpen] = useState(false)
   const [detail, setDetail] = useState<TimerDetail | { error: string } | null>(null)
@@ -216,8 +216,8 @@ function Instructions({ job }: { job: string }) {
         <button type="button" onClick={() => setOpen(!open)} className="flex items-center gap-1 font-medium">
           <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} /> Instructions
         </button>
-        <Link to="/schedule" className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
-          Schedule
+        <Link to="/agents" hash={`job-${job}`} className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
+          On Agents
         </Link>
       </div>
       {open &&

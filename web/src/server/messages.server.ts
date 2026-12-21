@@ -21,6 +21,7 @@ type ChannelInfo = {
   name?: string // shown as #name (default: the channel id, slugged)
   icon?: string // emoji shown for the channel and its bot (default 🤖)
   label?: string // the channel bot's display name (default: the channel id)
+  bot?: { label?: string; icon?: string } // who posts in it, if not the channel itself (a job's agent)
 }
 
 export type PostInput = {
@@ -85,6 +86,19 @@ function parsePostInput(x: unknown): PostInput {
       if (v === undefined || v === null) continue
       if (typeof v !== 'string') errors.push(`channelInfo.${k} must be a string`)
       else if (v.trim()) channelInfo[k] = v.trim()
+    }
+    const bot = info.bot
+    if (bot !== undefined && bot !== null) {
+      if (typeof bot !== 'object' || Array.isArray(bot)) errors.push('channelInfo.bot must be an object')
+      else {
+        channelInfo.bot = {}
+        for (const k of ['label', 'icon'] as const) {
+          const v = (bot as Record<string, unknown>)[k]
+          if (v === undefined || v === null) continue
+          if (typeof v !== 'string') errors.push(`channelInfo.bot.${k} must be a string`)
+          else if (v.trim()) channelInfo.bot[k] = v.trim()
+        }
+      }
     }
   }
   const version = o.version
@@ -165,14 +179,40 @@ function ensureChannel(id: string, info: ChannelInfo = {}) {
     `INSERT INTO channels (id, name, icon, label, created_at) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT(id) DO NOTHING`,
   ).run(id, freeName(info.name ?? (slug(id) || id), id), info.icon ?? '🤖', info.label ?? id, Date.now())
-  if (!info.name && !info.icon && !info.label) return
-  const ch = stmt('SELECT name, icon, label FROM channels WHERE id = ?').get(id) as Required<ChannelInfo>
-  const next = { ...ch, ...info }
+  if (!info.name && !info.icon && !info.label && !info.bot) return
+  const ch = stmt('SELECT name, icon, label, bot_label, bot_icon FROM channels WHERE id = ?').get(id) as {
+    name: string
+    icon: string
+    label: string
+    bot_label: string | null
+    bot_icon: string | null
+  }
+  const next = { name: info.name ?? ch.name, icon: info.icon ?? ch.icon, label: info.label ?? ch.label }
   if (info.name && info.name !== ch.name) next.name = freeName(info.name, id)
-  if (next.name === ch.name && next.icon === ch.icon && next.label === ch.label) return
-  stmt('UPDATE channels SET name = ?, icon = ?, label = ? WHERE id = ?').run(next.name, next.icon, next.label, id)
-  // The channel's own bot is shown with the channel's current label and icon.
-  stmt('UPDATE messages SET author_name = ?, author_icon = ? WHERE author = ?').run(next.label, next.icon, id)
+  const bot = info.bot ? { label: info.bot.label ?? null, icon: info.bot.icon ?? null } : { label: ch.bot_label, icon: ch.bot_icon }
+  if (next.name === ch.name && next.icon === ch.icon && next.label === ch.label && bot.label === ch.bot_label && bot.icon === ch.bot_icon) return
+  stmt('UPDATE channels SET name = ?, icon = ?, label = ?, bot_label = ?, bot_icon = ? WHERE id = ?').run(
+    next.name,
+    next.icon,
+    next.label,
+    bot.label,
+    bot.icon,
+    id,
+  )
+  // The channel's own bot is shown as who posts in it now: its agent, else the channel itself.
+  showBotAs(id, bot.label ?? next.label, bot.icon ?? next.icon)
+}
+
+/** Every message by this bot (a job: its posts, and its answers in any thread) shown with this name and icon. */
+export function showBotAs(author: string, name: string, icon: string) {
+  if (author === 'me') return
+  stmt('UPDATE messages SET author_name = ?, author_icon = ? WHERE author = ? AND (author_name != ? OR author_icon IS NOT ?)').run(
+    name,
+    icon,
+    author,
+    name,
+    icon,
+  )
 }
 
 /**
@@ -195,10 +235,12 @@ export function postMessage(raw: PostInput | unknown, opts: { quiet?: boolean } 
         ? threadOfNote(input.threadNote, channelId)
         : null
   ensureChannel(channelId, input.channelInfo)
-  const ch = stmt('SELECT icon, label, folder FROM channels WHERE id = ?').get(channelId) as {
+  const ch = stmt('SELECT icon, label, folder, bot_label, bot_icon FROM channels WHERE id = ?').get(channelId) as {
     icon: string
     label: string
     folder: string | null
+    bot_label: string | null
+    bot_icon: string | null
   }
   const author = input.author ?? channelId
   const isChannelBot = author === channelId
@@ -319,8 +361,8 @@ export function postMessage(raw: PostInput | unknown, opts: { quiet?: boolean } 
         channelId,
         threadId,
         author,
-        input.authorName ?? (me ? me.name : isChannelBot ? ch.label : author),
-        input.authorIcon ?? (me ? me.emoji : isChannelBot ? ch.icon : '🤖'),
+        input.authorName ?? (me ? me.name : isChannelBot ? (ch.bot_label ?? ch.label) : author),
+        input.authorIcon ?? (me ? me.emoji : isChannelBot ? (ch.bot_icon ?? ch.icon) : '🤖'),
         body,
         input.createdAt ?? Date.now(),
         input.source ?? null,

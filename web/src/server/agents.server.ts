@@ -1,0 +1,143 @@
+// The Agents page: every agent (agents/<id>/ in the data folder, through bin/agent) with its jobs, each
+// job's times and how its last run went (bin/nocha-runs), and the housekeeping for Settings. Changes go
+// through bin/agent, which checks them with the job reader and commits them. Not agent.server.ts:
+// that one is #claude. Server only.
+import { execFile } from 'node:child_process'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { db } from '#/server/db.server'
+import { clearJobsCache, listJobs } from '#/server/jobs.server'
+import type { JobInfo } from '#/server/jobs.server'
+import { showBotAs } from '#/server/messages.server'
+import { CODE } from '#/server/paths.server'
+import { listRuns } from '#/server/runs.server'
+import type { RunRow } from '#/server/runs.server'
+
+const run = promisify(execFile)
+
+export type AgentInfo = {
+  id: string
+  label: string
+  icon: string
+  about: string
+  /** The default agent (Assistant): new jobs go to it; it can't be deleted. */
+  default: boolean
+  instructions: string
+  jobs: string[]
+}
+
+export type AgentJob = {
+  name: string
+  label: string
+  icon: string
+  /** Where it posts: its own channel, a thread under a note in another channel, or nowhere. */
+  post: JobInfo['post']
+  template: string | null
+  schedule: string[]
+  paused: boolean
+  /** "Daily 07:00", "off", "paused · daily 07:00". */
+  when: string
+  next: number | null
+  last: number | null
+  result: RunRow['result']
+  log: string[]
+}
+
+export type AgentCard = Omit<AgentInfo, 'jobs'> & { jobs: AgentJob[] }
+
+export type Housekeeping = Pick<RunRow, 'id' | 'description' | 'when' | 'next' | 'last' | 'result'> & { log: string[] }
+
+const command = () => process.env.NOCHA_AGENT || path.join(CODE, 'bin', 'agent')
+
+async function agentTool(args: string[]) {
+  try {
+    return (await run(command(), args, { timeout: 30_000, maxBuffer: 4 << 20 })).stdout
+  } catch (e) {
+    const out = (e as { stderr?: string }).stderr
+    throw new Error(out?.trim().replace(/^✗\s*/, '') || (e instanceof Error ? e.message : String(e)), { cause: e })
+  }
+}
+
+export async function listAgentInfo(): Promise<{ agents: AgentInfo[]; errors: Record<string, string> }> {
+  return JSON.parse(await agentTool(['list'])) as { agents: AgentInfo[]; errors: Record<string, string> }
+}
+
+/** Every agent with its jobs (the default agent first), and what doesn't read, with why. */
+export async function agentsPage(): Promise<{ agents: AgentCard[]; errors: Record<string, string> }> {
+  const [{ agents, errors: agentErrors }, { jobs, errors: jobErrors }, rows] = await Promise.all([
+    listAgentInfo(),
+    listJobs(),
+    listRuns([], { log: true }).catch(() => [] as RunRow[]),
+  ])
+  const byJob = new Map(rows.filter((r) => r.job).map((r) => [r.job!, r]))
+  const jobByName = new Map(jobs.map((j) => [j.name, j]))
+  const card = (a: AgentInfo): AgentCard => ({
+    ...a,
+    jobs: a.jobs
+      .map((n) => jobByName.get(n))
+      .filter((j): j is JobInfo => !!j)
+      .map((j) => {
+        const r = byJob.get(j.name)
+        return {
+          name: j.name,
+          label: j.label,
+          icon: j.icon,
+          post: j.post,
+          template: j.template,
+          schedule: j.schedule,
+          paused: j.paused,
+          when: r?.when ?? (j.schedule.length ? j.schedule.join(' · ') : 'off'),
+          next: r?.next ?? null,
+          last: r?.last ?? null,
+          result: r?.result ?? 'never',
+          log: r?.log ?? [],
+        }
+      })
+      .sort((x, y) => (x.next ?? Infinity) - (y.next ?? Infinity) || x.label.localeCompare(y.label)),
+  })
+  return { agents: agents.map(card), errors: { ...agentErrors, ...jobErrors } }
+}
+
+/** The housekeeping (posting results, committing the notes, the backup): Settings → Housekeeping. */
+export async function housekeeping(): Promise<Housekeeping[]> {
+  const rows = await listRuns([], { log: true })
+  return rows
+    .filter((r) => !r.job)
+    .map((r) => ({ id: r.id, description: r.description, when: r.when, next: r.next, last: r.last, result: r.result, log: r.log ?? [] }))
+}
+
+/** Every job's posts and answers shown as its agent now, and its channel told who posts in it. */
+export async function syncAgentAuthors() {
+  clearJobsCache()
+  const [{ agents }, { jobs }] = await Promise.all([listAgentInfo(), listJobs()])
+  const byId = new Map(agents.map((a) => [a.id, a]))
+  const setBot = db.prepare('UPDATE channels SET bot_label = ?, bot_icon = ? WHERE id = ?')
+  db.transaction(() => {
+    for (const j of jobs) {
+      const a = byId.get(j.agent)
+      if (!a) continue
+      setBot.run(a.label, a.icon, j.name)
+      showBotAs(j.name, a.label, a.icon)
+    }
+  })()
+}
+
+export type AgentFields = { label?: string; icon?: string; about?: string; instructions?: string }
+
+const fieldArgs = (f: AgentFields) =>
+  (['label', 'icon', 'about', 'instructions'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]]))
+
+const changed = async <T>(p: Promise<T>) => {
+  const out = await p
+  await syncAgentAuthors()
+  return out
+}
+
+export const newAgent = (f: AgentFields) => changed(agentTool(['new', ...fieldArgs(f)]).then((o) => JSON.parse(o) as { id: string }))
+export const editAgent = (id: string, f: AgentFields) => changed(agentTool(['edit', id, ...fieldArgs(f)]).then(() => ({ id })))
+export const deleteAgent = (id: string) => changed(agentTool(['delete', id]).then((o) => JSON.parse(o) as { moved: string[] }))
+export const moveJob = (job: string, agent: string) => changed(agentTool(['move', job, agent]).then(() => ({ job, agent })))
+export const pauseJob = (job: string, paused: boolean) =>
+  changed(agentTool([paused ? 'pause' : 'resume', job]).then(() => ({ job, paused })))
+export const scheduleJob = (job: string, times: string[]) =>
+  changed(agentTool(['schedule', job, ...times]).then((o) => JSON.parse(o) as { schedule: string[] }))

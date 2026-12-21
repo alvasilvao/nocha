@@ -11,8 +11,8 @@ describe('go keys', () => {
     expect(goTarget('?', true)).toBe('/help')
   })
   it('leaves Schedule out without a runner', () => {
-    expect(goTarget('j', true)).toBe('/schedule')
-    expect(goTarget('j', false)).toBeNull()
+    expect(goTarget('a', true)).toBe('/agents')
+    expect(goTarget('a', false)).toBeNull()
   })
   it('ignores other keys, and no key is used twice', () => {
     expect(goTarget('x', true)).toBeNull()

@@ -19,6 +19,11 @@ added to the prompt; a thread may change them), prepare and after. With `templat
 job uses templates/<name>/'s prompt.md, prepare and after (shared, so a fix reaches every job made
 from it) unless it has its own. A folder in jobs/ without a job.toml isn't a job.
 
+Every job belongs to an agent (`agent = "tutor"`; none: the default agent, Assistant): agents/<id>/
+agent.toml in the data folder gives its name, icon and what it's for, and agents/<id>/instructions.md
+standing instructions every job of it gets, before its own. `paused = true` keeps a job's times but
+doesn't run it.
+
 Every run of a job with a job.toml follows its rules (claude_run.strict_args) and writes only to its
 `write` places, enforced by the OS too (claude_run.run, confine). Places and command names, never
 this machine's paths: permissions() turns them into Claude Code rules here.
@@ -39,6 +44,7 @@ CODE = pathlib.Path(__file__).resolve().parent.parent  # the code (this repo): b
 # folder of their own (its own git repo, never published). NOCHA_HOME, else ~/nocha. Nocha reads the same.
 ROOT = pathlib.Path(os.environ.get("NOCHA_HOME") or pathlib.Path.home() / "nocha").expanduser().resolve()
 JOBS = ROOT / "jobs"
+AGENTS = ROOT / "agents"
 STATE = ROOT / "state"
 LOGS = ROOT / "logs"
 SETTINGS = ROOT / "nocha.toml"
@@ -136,7 +142,7 @@ SETUP = (MANIFEST, *EDITABLE, "prepare", "after", SCRIPTS)
 SHARED = ("prompt.md", "prepare", "after")
 POSTS = ("channel", "none")
 RULE_KEYS = {"web": bool, "agents": bool, "shell": bool, "read": list, "write": list, "commands": list}
-TOP_KEYS = {"label", "icon", "schedule", "post", "template", "rules", "max_minutes"}
+TOP_KEYS = {"label", "icon", "agent", "paused", "schedule", "post", "template", "rules", "max_minutes"}
 MAX_MINUTES = 20   # a run's default time limit; the unit's TimeoutStartSec=1h is the backstop
 
 
@@ -165,6 +171,8 @@ class Job:
     template: str | None
     rules: Rules
     max_minutes: int = MAX_MINUTES   # a run is stopped after this long
+    agent: str = "assistant"         # the agent it belongs to (agents/<id>/; DEFAULT_AGENT if not set)
+    paused: bool = False             # its times are kept, but it doesn't run on them
 
     @property
     def channel_name(self):
@@ -241,6 +249,12 @@ def from_manifest(d, text):
     max_minutes = m.get("max_minutes", MAX_MINUTES)
     if isinstance(max_minutes, bool) or not isinstance(max_minutes, int) or not 1 <= max_minutes <= 55:
         raise JobError(f"{where}: max_minutes is a whole number of minutes, 1 to 55")
+    agent = m.get("agent", DEFAULT_AGENT)
+    if not isinstance(agent, str) or not agent_exists(agent):
+        raise JobError(f"{where}: no agent `{agent}` (agents/ has {', '.join(a.id for a in all_agents())})")
+    paused = m.get("paused", False)
+    if not isinstance(paused, bool):
+        raise JobError(f"{where}: paused is true or false")
     template = m.get("template")
     if template is not None and (not isinstance(template, str) or not NAME.fullmatch(template)
                                  or not (TEMPLATES / template).is_dir()):
@@ -259,7 +273,102 @@ def from_manifest(d, text):
         if base == "job" and sub.strip("/").split("/")[0] in SETUP:
             raise JobError(f"{where}: `{p}` is the job's own setup: a run can't write it (a reply in its "
                            "thread changes it, when you ask)")
-    return Job(d.name, d, label, icon, [s.strip() for s in schedule], post, template, rules, max_minutes)
+    return Job(d.name, d, label, icon, [s.strip() for s in schedule], post, template, rules, max_minutes, agent, paused)
+
+
+# ---- agents ------------------------------------------------------------------------------------
+
+AGENT_FILE = "agent.toml"
+AGENT_KEYS = {"label": str, "icon": str, "about": str}
+DEFAULT_AGENT = "assistant"
+# The default agent, when agents/assistant/ has no agent.toml: it takes any job given no other.
+DEFAULT_AGENT_INFO = {"label": "Assistant", "icon": "🤖", "about": "Takes any job you don't give to another agent."}
+
+
+@dataclasses.dataclass
+class Agent:
+    id: str
+    dir: pathlib.Path
+    label: str
+    icon: str
+    about: str
+
+    @property
+    def default(self):
+        return self.id == DEFAULT_AGENT
+
+
+def agent_exists(agent_id):
+    return agent_id == DEFAULT_AGENT or (NAME.fullmatch(agent_id or "") is not None
+                                         and (AGENTS / agent_id / AGENT_FILE).is_file())
+
+
+def load_agent(agent_id):
+    """The agent, from agents/<id>/agent.toml; the default agent also without one."""
+    if not agent_exists(agent_id):
+        raise JobError(f"no agent `{agent_id}`")
+    d = AGENTS / agent_id
+    f = d / AGENT_FILE
+    m = {}
+    if f.is_file():
+        try:
+            m = tomllib.loads(f.read_text())
+        except (tomllib.TOMLDecodeError, OSError) as e:
+            raise JobError(f"agents/{agent_id}/{AGENT_FILE}: {e}") from None
+    where = f"agents/{agent_id}/{AGENT_FILE}"
+    if set(m) - set(AGENT_KEYS) or not all(isinstance(m.get(k, ""), t) for k, t in AGENT_KEYS.items()):
+        raise JobError(f"{where}: it has label, icon and about, each text")
+    base = DEFAULT_AGENT_INFO if agent_id == DEFAULT_AGENT else {"label": agent_id, "icon": "🤖", "about": ""}
+    return Agent(agent_id, d, m.get("label") or base["label"], m.get("icon") or base["icon"],
+                 m.get("about", base["about"]).strip())
+
+
+def all_agents():
+    """Every agent, the default first, then by name. One that doesn't read is left out (agent_errors says why)."""
+    ids = [DEFAULT_AGENT] + sorted(d.name for d in AGENTS.iterdir()
+                                   if d.name != DEFAULT_AGENT and agent_exists(d.name)) if AGENTS.is_dir() else [DEFAULT_AGENT]
+    out = []
+    for i in ids:
+        try:
+            out.append(load_agent(i))
+        except JobError:
+            pass
+    return out
+
+
+def agent_errors():
+    """{agent id: why it doesn't read}."""
+    errors = {}
+    for d in sorted(AGENTS.iterdir()) if AGENTS.is_dir() else []:
+        if agent_exists(d.name):
+            try:
+                load_agent(d.name)
+            except JobError as e:
+                errors[d.name] = str(e)
+    return errors
+
+
+def agent_of(job):
+    """The job's agent; the default one if its own doesn't read any more."""
+    try:
+        return load_agent(job.agent)
+    except JobError:
+        return load_agent(DEFAULT_AGENT)
+
+
+def agent_instructions(agent):
+    """The agent's standing instructions (agents/<id>/instructions.md, comments aside), or ''."""
+    f = agent.dir / "instructions.md"
+    try:
+        text = f.read_text() if f.is_file() else ""
+    except OSError:
+        text = ""
+    return re.sub(r"(?s)<!--.*?-->", "", text).strip()
+
+
+def describe_agent(agent):
+    return {"id": agent.id, "label": agent.label, "icon": agent.icon, "about": agent.about,
+            "default": agent.default, "instructions": agent_instructions(agent)}
 
 
 def templates():
@@ -325,11 +434,17 @@ INSTRUCTIONS_NOTE = ("Follow these in every run; where they differ from the rest
 
 
 def instructions_block(job):
-    """What {{INSTRUCTIONS}} becomes in the prompt (bin/claude-job): the job's instructions, or nothing."""
-    own = instructions(job)
-    if not own:
-        return ""
-    return f"### My standing instructions for this job (`instructions.md`)\n\n{INSTRUCTIONS_NOTE}\n\n{own}\n"
+    """What {{INSTRUCTIONS}} becomes in the prompt (bin/claude-job): its agent's standing instructions,
+    then the job's own (which win where they differ), or nothing."""
+    agent = agent_of(job)
+    shared, own = agent_instructions(agent), instructions(job)
+    out = []
+    if shared:
+        out.append(f"### My standing instructions for every job of {agent.label}, the agent this job is part of\n\n"
+                   f"{INSTRUCTIONS_NOTE} Where they differ from this job's own (below), the job's own win.\n\n{shared}\n")
+    if own:
+        out.append(f"### My standing instructions for this job (`instructions.md`)\n\n{INSTRUCTIONS_NOTE}\n\n{own}\n")
+    return "\n".join(out)
 
 
 def folder_rules(folder):
@@ -466,6 +581,25 @@ def work_places(job):
     return [p for p in writable(job) if p.resolve() != d and p.resolve() != d / "data" and p.resolve().is_relative_to(d)]
 
 
+def with_key(text, key, value):
+    """job.toml with a top-level `key` set to `value` (TOML text), or taken out (None). Top-level keys go
+    before the first [table]; the rest of the file stays as it is."""
+    head_end = re.search(r"(?m)^\[", text)
+    head, tail = (text[:head_end.start()], text[head_end.start():]) if head_end else (text, "")
+    line = re.compile(rf"(?m)^{re.escape(key)}\s*=.*\n?")
+    if line.search(head):
+        head = line.sub(lambda _m: "" if value is None else f"{key} = {value}\n", head, count=1)
+    elif value is not None:
+        # After icon (or label), else at the end of the top part.
+        anchor = re.search(r"(?m)^icon\s*=.*\n", head) or re.search(r"(?m)^label\s*=.*\n", head)
+        at = anchor.end() if anchor else len(head.rstrip("\n")) + (1 if head.strip() else 0)
+        if not anchor and head and not head.endswith("\n"):
+            head += "\n"
+            at = len(head)
+        head = head[:at] + f"{key} = {value}\n" + head[at:]
+    return head + tail
+
+
 def without_schedule(text):
     """job.toml's settings without its schedule (bin/bot-reply: a reply may change only that)."""
     m = tomllib.loads(text)
@@ -478,7 +612,7 @@ def describe(job):
     allow, deny = permissions(job)
     return {
         "name": job.name, "label": job.label, "icon": job.icon, "channelName": job.channel_name,
-        "schedule": job.schedule, "post": job.post, "template": job.template, "maxMinutes": job.max_minutes,
+        "agent": agent_of(job).id, "paused": job.paused, "schedule": job.schedule, "post": job.post, "template": job.template, "maxMinutes": job.max_minutes,
         "rules": dataclasses.asdict(job.rules),
         "editable": [p.name for p in job.editable()],
         # Where its prompt and scripts come from: its own folder or its template (shown in Nocha).

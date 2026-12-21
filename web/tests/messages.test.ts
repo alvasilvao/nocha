@@ -188,3 +188,28 @@ describe('telling open pages', () => {
     }
   })
 })
+
+describe('who posts in a channel', () => {
+  const author = (id: number) => db.prepare('SELECT author_name, author_icon FROM messages WHERE id = ?').get(id)
+  it('is its agent, when channelInfo.bot says so, and stays it as the channel or agent changes', () => {
+    const before = postMessage({ channel: 'ag-rust', channelInfo: { label: 'Rust', icon: '🦀' }, body: 'Lesson 1' })
+    expect(author(before)).toEqual({ author_name: 'Rust', author_icon: '🦀' })
+    const a = postMessage({ channel: 'ag-rust', channelInfo: { label: 'Rust', icon: '🦀', bot: { label: 'Tutor', icon: '🎓' } }, body: 'Lesson 2' })
+    // Earlier posts too: the channel's bot is shown as who posts now.
+    expect(author(before)).toEqual({ author_name: 'Tutor', author_icon: '🎓' })
+    expect(author(a)).toEqual({ author_name: 'Tutor', author_icon: '🎓' })
+    // A post without channelInfo, an answer in its thread: the agent too.
+    const answer = postMessage({ channel: 'ag-rust', threadId: a, body: 'Sure' })
+    expect(author(answer)).toEqual({ author_name: 'Tutor', author_icon: '🎓' })
+    // The channel renamed: its posts stay the agent's.
+    postMessage({ channel: 'ag-rust', channelInfo: { label: 'Rust lang', bot: { label: 'Tutor', icon: '🎓' } }, body: 'Lesson 3' })
+    expect(author(a)).toEqual({ author_name: 'Tutor', author_icon: '🎓' })
+    // The agent renamed.
+    postMessage({ channel: 'ag-rust', channelInfo: { bot: { label: 'Teacher', icon: '👩‍🏫' } }, body: 'Lesson 4' })
+    expect(author(before)).toEqual({ author_name: 'Teacher', author_icon: '👩‍🏫' })
+  })
+
+  it('refuses a bot that is not an object', () => {
+    expect(() => postMessage({ channel: 'ag-x', channelInfo: { bot: 'Tutor' } as never, body: 'x' })).toThrow(PostRejected)
+  })
+})

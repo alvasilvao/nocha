@@ -25,5 +25,6 @@ export const createNewJob = createServerFn({ method: 'POST' })
     schedule: Array.isArray(j.schedule) ? j.schedule.map(String).slice(0, 4) : [],
     instructions: String(j.instructions ?? ''),
     web: j.web !== false,
+    agent: j.agent ? String(j.agent) : undefined,
   }))
   .handler(({ data }) => makeJob(data))

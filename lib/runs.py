@@ -56,6 +56,29 @@ def list_runs(ids=(), log=False):
         if log:
             row["log"] = st["log"] if st else []
         rows.append(row)
+    # The jobs that don't run on a schedule (off, or paused): no next run, enabled false, but their
+    # last run and log all the same (Run now still starts them).
+    scheduled = {t.job for t in tasks if t.job}
+    for d in sorted(jobs.JOBS.iterdir()) if jobs.JOBS.is_dir() else []:
+        if d.name in scheduled or not jobs.is_job(d) or (want and d.name not in want):
+            continue
+        try:
+            job = jobs.load(d)
+            ats = scheduler.check(job.schedule)
+        except (jobs.JobError, scheduler.BadSchedule, ValueError, OSError):
+            continue
+        times = scheduler.describe(scheduler.Task(job.name, [], ats, job=job.name)) if ats else ""
+        st = runlog.state(job.name)
+        row = {
+            "id": job.name, "job": job.name, "name": job.name, "description": f"{job.icon} {job.label}",
+            "when": f"paused · {times}" if job.paused and times else "paused" if job.paused else "off",
+            "schedule": list(job.schedule), "command": " ".join(["bin/claude-job", job.name]),
+            "next": None, "last": st["last"] if st else None, "result": st["result"] if st else "never",
+            "enabled": False,
+        }
+        if log:
+            row["log"] = st["log"] if st else []
+        rows.append(row)
     return sorted(rows, key=lambda r: r["next"] or float("inf"))
 
 

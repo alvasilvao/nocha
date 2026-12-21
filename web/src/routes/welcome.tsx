@@ -63,8 +63,8 @@ function Welcome() {
       <PaneHeader title="Welcome" icon={<IconTile icon="👋" size="sm" />} />
       <div className="mx-auto max-w-2xl space-y-4 px-4 py-6 pb-[30vh]">
         <p className="text-sm text-muted-foreground">
-          Nocha is an inbox where your jobs post: Claude runs them on a schedule, each in its own channel, and you
-          answer in their threads. Everything is kept as markdown notes, on this machine. Six short steps to the first post.
+          Nocha is an inbox where your agents post: Claude runs their jobs on a schedule, each in its own channel, and you
+          answer in their threads. Your first job goes to Assistant; make more agents on the Agents page. Everything is kept as markdown notes, on this machine. Six short steps to the first post.
         </p>
 
         <StepCard n={1} title="Your notes" done={s.notes.count > 0 && s.history.choice !== null}>

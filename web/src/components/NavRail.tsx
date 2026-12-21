@@ -1,13 +1,14 @@
 // Nocha's top-level places: a rail down the left on a computer, a tab bar along the
-// bottom on a phone. One list for both, in the order set in Settings → Tab bar. Home is the side
-// panel (the channels, then the notes tree); Calendar, To-do, Read later and Search are pages of
-// their own. Schedule, Settings and Help are in the logo's menu (NochaMenu), Help also in the rail; Settings shows its own sections
+// bottom on a phone. One list for both, in the order set in Settings → Tab bar (the phone shows the
+// first PHONE_TABS). Home is the side panel (the channels, then the notes tree); Agents, Calendar,
+// To-do, Read later and Search are pages of their own. Settings and Help are in the logo's menu (NochaMenu), Help also in the rail; Settings shows its own sections
 // in the side panel on a computer.
 import { Link, useLoaderData } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
-import { Bell, BookOpen, CircleHelp, CalendarDays, House, ListTodo, Search } from 'lucide-react'
+import { Bell, BookOpen, Bot, CircleHelp, CalendarDays, House, ListTodo, Search } from 'lucide-react'
 import { CaptureButton } from '#/components/CaptureButton'
 import { isTabPage } from '#/lib/page-transition'
+import { PHONE_TABS } from '#/lib/settings'
 import type { TabPath } from '#/lib/settings'
 import { TAB_AGAIN } from '#/lib/tab-again'
 import { prefersReducedMotion } from '#/lib/viewport'
@@ -39,8 +40,9 @@ const PLACES: Record<TabPath, Place> = {
     name: 'Home',
     icon: <House />,
     count: (c) => c.unread,
-    on: (p) => sectionOf(p) === 'home' && !['/todo', '/later', '/schedule', '/calendar', '/search', '/notifications', '/help'].includes(p),
+    on: (p) => sectionOf(p) === 'home' && !['/todo', '/later', '/agents', '/calendar', '/search', '/notifications', '/help'].includes(p),
   },
+  '/agents': { to: '/agents', name: 'Agents', icon: <Bot />, count: () => 0, on: (p) => p === '/agents' },
   '/calendar': { to: '/calendar', name: 'Calendar', icon: <CalendarDays />, count: () => 0, on: (p) => p === '/calendar' },
   '/todo': { to: '/todo', name: 'To-do', icon: <ListTodo />, count: (c) => c.todo, on: (p) => p === '/todo' },
   '/later': { to: '/later', name: 'Read later', icon: <BookOpen />, count: (c) => c.later, on: (p) => p === '/later' },
@@ -209,7 +211,7 @@ export function TabBar({ pathname, counts, order }: { pathname: string; counts: 
         className={cn('tab-bar sidebar-band', ui.tabBar)}
         style={{ backgroundColor: ui.railBackground }}
       >
-        <PlaceLinks pathname={pathname} counts={counts} order={order} item={ui.tabItem} icon={ui.tabItemIcon} dot="-top-1.5 -right-3" />
+        <PlaceLinks pathname={pathname} counts={counts} order={order.slice(0, PHONE_TABS)} item={ui.tabItem} icon={ui.tabItemIcon} dot="-top-1.5 -right-3" />
       </nav>
     </>
   )

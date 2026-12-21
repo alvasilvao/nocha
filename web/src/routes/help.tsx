@@ -322,8 +322,8 @@ const SECTIONS: Section[] = [
   },
   {
     id: 'jobs',
-    title: 'Jobs and Schedule',
-    icon: '⏰',
+    title: 'Agents and jobs',
+    icon: '🤖',
     body: (
       <ul>
         <li>
@@ -331,11 +331,18 @@ const SECTIONS: Section[] = [
           allow, and posts its result in its channel. A channel's ⓘ shows its job, its schedule and its rules.
         </li>
         <li>
-          <b>Schedule</b> lists everything that runs on a schedule: when it runs next, how the last run went, and its log.
-          Open a job's row for <b>Run now</b>, or type <C>/run &lt;job&gt;</C>{' '}in any box.
+          Every job belongs to an <b>agent</b>: a Tutor for your lessons, a Journal for your daily notes. Its posts and
+          answers are the agent's, and the agent's standing instructions go to every job of it, before the job's own.
+          A new job goes to <b>Assistant</b>, the default agent, unless you pick another.
         </li>
         <li>
-          <Link to="/new-job" search={{ what: undefined }}>New job</Link> (on Schedule, or <C>/new &lt;what it should do&gt;</C>):
+          <Link to="/agents">Agents</Link> shows each agent with its jobs: when each runs next, how the last run went, its
+          log and prompt. Pause a job, change its times, move it to another agent, or <b>Run now</b> (or type{' '}
+          <C>/run &lt;job&gt;</C>{' '}in any box). <b>New agent</b> makes one; <b>New job</b> on an agent gives it a job.
+          What Nocha runs on its own (posting results, committing notes, the backup) is in Settings → Housekeeping.
+        </li>
+        <li>
+          <Link to="/new-job" search={{ what: undefined }}>New job</Link> (on Agents, or <C>/new &lt;what it should do&gt;</C>):
           say what you want and when, and Claude drafts it from a template, with no tools of its own. You check its
           name, days and times, instructions and what it may do (wider access in red) before Create, then run it now.
         </li>
@@ -367,7 +374,7 @@ const SECTIONS: Section[] = [
       <>
         <p className="mb-2">
           On a computer. <K>g</K> then a letter goes straight to a place (one key, then the other); it does nothing while
-          you're typing in a box. Schedule's needs a runner.
+          you're typing in a box. Agents' needs a runner.
         </p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
           {[...SHORTCUTS, ...goShortcuts(true)].map(([keys, what]) => (

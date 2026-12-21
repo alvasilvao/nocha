@@ -678,7 +678,7 @@ function JobDetail({ item, items }: { item: CalItem; items: CalItem[] }) {
       )}
       <OpenLink href={item.href!}>
         <ExternalLink className="size-3.5" />
-        {item.href === "/schedule" ? "Open Schedule" : "Open its channel"}
+        {item.href?.startsWith("/agents") ? "Open on Agents" : "Open its channel"}
       </OpenLink>
     </>
   );

@@ -98,12 +98,19 @@ def post(msg, queue=True):
 # ---- jobs → messages ---------------------------------------------------------------------
 
 def channel_info(job):
-    """How a job's channel is shown: its label and icon (lib/jobs.py: job.toml, or the old label file)."""
+    """How a job's channel is shown: its label and icon (lib/jobs.py: job.toml), and `bot`, who posts
+    in it: the job's agent (Nocha shows the channel's posts and answers as it)."""
     try:
         j = job_spec.load(JOBS / job)
     except (job_spec.JobError, OSError, ValueError):
         return {"name": job, "icon": "🤖", "label": job}
-    return {"name": j.channel_name, "icon": j.icon, "label": j.label}
+    return {"name": j.channel_name, "icon": j.icon, "label": j.label, "bot": author_of(j)}
+
+
+def author_of(job):
+    """The job's agent as a post's author: {"label", "icon"}."""
+    a = job_spec.agent_of(job)
+    return {"label": a.label, "icon": a.icon}
 
 
 def result_files(job):

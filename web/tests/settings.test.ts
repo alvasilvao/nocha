@@ -19,16 +19,23 @@ describe('style setting', () => {
 })
 
 describe('tab order setting', () => {
-  it('defaults to Home, Calendar, To-do, Read later, Search', () => {
-    expect(tabsOf(cleanSettings({})).map((t) => t.path)).toEqual(['/', '/calendar', '/todo', '/later', '/search'])
+  it('defaults to Home, Agents, Calendar, To-do, Read later, Search', () => {
+    expect(tabsOf(cleanSettings({})).map((t) => t.path)).toEqual(['/', '/agents', '/calendar', '/todo', '/later', '/search'])
   })
   it('keeps a reordering of every tab', () => {
-    const order = 'search,home,later,calendar,todo'
+    const order = 'search,home,later,agents,calendar,todo'
     expect(checkUpdate({ tabOrder: order })).toEqual({ tabOrder: order })
     expect(tabsOf(cleanSettings({ tabOrder: order })).map((t) => t.id)).toEqual(order.split(','))
   })
+  it('reads an order saved before Agents with it after Home', () => {
+    const old = 'search,home,later,calendar,todo'
+    expect(cleanSettings({ tabOrder: old }).tabOrder).toBe('search,home,agents,later,calendar,todo')
+    expect(tabsOf({ tabOrder: old }).map((t) => t.id)).toEqual(['search', 'home', 'agents', 'later', 'calendar', 'todo'])
+    // A new save must have every tab.
+    expect(() => checkUpdate({ tabOrder: old })).toThrow()
+  })
   it('refuses a tab missing, twice, or unknown', () => {
-    for (const bad of ['home,calendar,todo,later', 'home,home,calendar,todo,later', 'home,calendar,todo,later,nope', 'home,calendar,todo,later,search,home', 3]) {
+    for (const bad of ['home,calendar,todo,later', 'home,agents,home,calendar,todo,later', 'home,agents,calendar,todo,later,nope', 'home,agents,calendar,todo,later,search,home', 3]) {
       expect(() => checkUpdate({ tabOrder: bad })).toThrow()
       expect(cleanSettings({ tabOrder: bad }).tabOrder).toBe(DEFAULT_SETTINGS.tabOrder)
     }

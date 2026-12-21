@@ -1,6 +1,6 @@
 // The jobs, as lib/jobs.py reads them (job.toml, or an old job's files): asked of bin/job-config, so
 // the job format has one reader. Used by the About panel (channel-about.server.ts) and the Schedule
-// page (schedule.server.ts). JOB_CONFIG: the command (the deploy's trial and the tests set it; else
+// page (agents.server.ts). JOB_CONFIG: the command (the deploy's trial and the tests set it; else
 // bin/job-config in the code). It reads the jobs in the data folder (NOCHA_HOME) and the vault in NOTES_DIR, as we do.
 import { execFile } from 'node:child_process'
 import path from 'node:path'
@@ -23,6 +23,10 @@ export type JobInfo = {
   label: string
   icon: string
   channelName: string
+  /** The agent it belongs to (agents/<id>/; 'assistant', the default, when job.toml names none). */
+  agent: string
+  /** Its times are kept but it doesn't run on them. */
+  paused: boolean
   schedule: string[]
   post: { kind: 'channel' | 'none' } | { kind: 'thread'; channel: string; under: string }
   template: string | null

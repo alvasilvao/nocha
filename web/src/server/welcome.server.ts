@@ -271,9 +271,9 @@ export async function createJob(j: NewJob): Promise<{ name: string }> {
 
 /** Makes a job from a gallery idea (Welcome's Add): its first run is started by the page, when Claude
  * is signed in. */
-export async function addIdea(id: string, answer: string): Promise<{ name: string }> {
+export async function addIdea(id: string, answer: string, agent?: string): Promise<{ name: string }> {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error('No such idea')
-  return makeFromIdea(id, answer)
+  return makeFromIdea(id, answer, agent)
 }
 
 /** Starts a job now (its first run): Welcome's last step. */

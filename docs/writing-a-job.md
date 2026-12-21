@@ -7,7 +7,7 @@ lesson or a review of yesterday's note. Each job is a folder in your data folder
 
 ## The quickest way
 
-In Nocha: **New job** (on Schedule, or `/new <what it should do>` in any box). Say what you want and
+In Nocha: **New job** (on Agents, or `/new <what it should do>` in any box). Say what you want and
 when; Claude drafts it from a template, you check its days, times, instructions and access, then
 Create. From the terminal, in the code folder (the tools run inside Nocha's container, through
 `bin/nocha exec`: there the paths in `nocha.toml` are right):
@@ -54,6 +54,8 @@ a change made from a thread is committed there.
 ```toml
 label = "Weather"                 # its name in Nocha (the channel is the label in lower case: #weather)
 icon = "🌦"
+# agent = "tutor"                 # the agent it belongs to (agents/tutor/); left out: Assistant, the default
+# paused = true                   # keeps its times, but doesn't run on them
 schedule = ["07:00"]              # times: "22:00", "Mon,Thu 07:30", "Mon..Fri 06:00", "Sat 09:00"
                                   # [] = off. At most 4 a day, at least an hour apart.
 post = "channel"                  # its result is a post in its channel
@@ -85,6 +87,13 @@ do with `bin/nocha exec bin/job-config <name>`, or open the ⓘ in its channel i
 
 A time missed while the computer was off or asleep isn't lost: the job runs once when it's back,
 however many of its times went by (`CATCH_UP` in `lib/scheduler.py`).
+
+**Agents.** Every job belongs to an agent, who posts it: a Tutor for several lessons, a Journal for
+the daily review and the check-in. An agent is `agents/<id>/agent.toml` in the data folder (`label`,
+`icon`, `about`) and, optionally, `agents/<id>/instructions.md`: standing instructions every job of it
+gets, before the job's own `instructions.md` (the job's win where they differ). Make and change them
+on the Agents page, or with `bin/nocha exec bin/agent` (`new`, `edit`, `delete`, `move <job> <agent>`,
+`pause`, `resume`, `schedule`); each change is checked and committed.
 
 After changing `schedule` by hand, `bin/nocha exec bin/job-schedule <name>` checks it and gives the next run; the
 scheduler reads it again within a minute. Other changes need nothing: each run reads `job.toml` fresh.
