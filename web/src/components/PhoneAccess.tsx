@@ -91,6 +91,10 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
 
   if (!a) return <p className="text-sm text-muted-foreground">Looking…</p>
   const b = a.bundled
+  // Funnel asked for (by default, once signed in) and not on yet; with Tailscale's link when it waits
+  // for the tailnet's owner to allow it (HTTPS first: that link is for certificates).
+  const waitingFunnel = b.wanted === 'funnel' && b.serving !== 'funnel'
+  const funnelLink = waitingFunnel && b.https ? b.enableUrl : null
 
   const signOut = async () => {
     await fetch('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
@@ -243,10 +247,10 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
               'On your tailnet.'
             )}
           </p>
-          {b.enableUrl ? (
+          {b.enableUrl && !funnelLink ? (
             <div className="space-y-2 rounded-lg border p-3">
               <p>
-                {b.wanted === 'funnel' && b.https ? 'Funnel' : 'HTTPS certificates'} need turning on for your tailnet, once:{' '}
+                HTTPS certificates need turning on for your tailnet, once:{' '}
                 <Ext href={b.enableUrl}>turn it on</Ext>. This carries on by itself after.
               </p>
             </div>
@@ -257,7 +261,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
                 Try again
               </Button>
             </div>
-          ) : b.wanted !== b.serving ? (
+          ) : b.wanted !== b.serving && !waitingFunnel ? (
             <p className="text-muted-foreground">Setting it up…</p>
           ) : null}
 
@@ -267,22 +271,34 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
               <p className="text-muted-foreground">
                 {b.serving === 'funnel'
                   ? 'On: any device opens the address, with no Tailscale app, and signs in with its passkey. Tailscale passes the encrypted connection through without reading it.'
-                  : 'Off: only devices on your tailnet reach it. On, any device opens the address with no Tailscale app, and signs in with a passkey. Tailscale passes the encrypted connection through without reading it.'}
+                  : funnelLink
+                    ? 'Almost on: Tailscale asks the tailnet’s owner to allow Funnel, once. Until then, only devices on your tailnet reach it.'
+                    : waitingFunnel
+                      ? 'Turning on…'
+                      : 'Off: only devices on your tailnet reach it. On, any device opens the address with no Tailscale app, and signs in with a passkey. Tailscale passes the encrypted connection through without reading it.'}
               </p>
-              {b.serving !== 'funnel' && (
+              {b.serving !== 'funnel' && !waitingFunnel && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   A phone without Tailscale needs it on, also to open its pairing link. Without a passkey, only the sign-in page answers.
                 </p>
               )}
             </div>
-            <Button
-              size="sm"
-              variant={b.serving === 'funnel' ? 'outline' : 'default'}
-              disabled={busy || b.wanted !== b.serving}
-              onClick={() => act(() => changeFunnel({ data: b.serving !== 'funnel' }), b.serving === 'funnel' ? 'Funnel off' : undefined)}
-            >
-              {b.serving === 'funnel' ? 'Turn off' : 'Turn on'}
-            </Button>
+            {funnelLink ? (
+              <Button size="sm" asChild>
+                <a href={funnelLink} target="_blank" rel="noreferrer">
+                  Allow in Tailscale
+                </a>
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant={b.serving === 'funnel' ? 'outline' : 'default'}
+                disabled={busy || b.wanted !== b.serving}
+                onClick={() => act(() => changeFunnel({ data: b.serving !== 'funnel' }), b.serving === 'funnel' ? 'Funnel off' : undefined)}
+              >
+                {b.serving === 'funnel' ? 'Turn off' : waitingFunnel ? 'Turning on…' : 'Turn on'}
+              </Button>
+            )}
           </div>
         </div>
       )}
