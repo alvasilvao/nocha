@@ -58,8 +58,9 @@ There are three ways, and each knows what it's about:
    It can't change its own rules.
 2. **Ask about one item.** In a job's post, each item (a `###` heading) has *Ask about this*: the
    thread starts with that item quoted.
-3. **Ask anything in #claude.** The box at the bottom asks Claude, which can read your notes (and
-   only change them as the vault's own rules allow). Each question is a thread; answer to go on.
+3. **Ask Assistant anything.** Under *Direct messages* on Home, Assistant (your default agent) answers
+   what you ask in the box at the bottom. It can read your notes (and only change them as the vault's
+   own rules allow). Each question is a thread; answer to go on.
 
 Typing `/` in any box gives commands: `/todo`, `/note` (a line in today's note), `/remind`, `/run`
 (a job, now), `/new` (a new job), `/ask`.

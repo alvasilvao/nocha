@@ -16,7 +16,7 @@ Conventions:
   - `nocha.toml`: this install's settings: `notes`, the notes vault (`/notes` in the container), `hosts`, the
     names Nocha answers to (its tailnet name), `tailscale_users`, who gets in from the tailnet, `reply`, what answers replies in threads (default
     `bin/nocha-reply`; `""` for a plain inbox), and `[folders]`, the vault's folders with a meaning
-    (daily notes, their template, jobs' channels, #claude; [install](install.md#how-the-folders-connect)). The vault's own rules for Claude stay in its `.claude/`
+    (daily notes, their template, jobs' channels, your DM with Assistant; [install](install.md#how-the-folders-connect)). The vault's own rules for Claude stay in its `.claude/`
     (Claude Code reads them there).
   - `.env`: secrets (push keys, voice).
 
@@ -226,7 +226,7 @@ too (react, reply, To-do, copy, ⋯).
   others the thread is just your notes on it. The rule for what an answer may write is the same for
   every job: in the job, only its setup files (prompt, topic, schedule) when you ask; in the notes,
   what the vault's own rules allow (the vault's `.claude/settings.json` and `CLAUDE.md`, the same as
-  `#claude`), so a correction in a #daily thread fixes the note. A scheduled run follows only its
+  your DM with Assistant), so a correction in a #daily thread fixes the note. A scheduled run follows only its
   job's rules. `bin/note` refuses what the vault's deny rules refuse.
 - **Reactions** are chips under the message (tap one to take it away); only a mark for now (maybe tags
   later). Table `reactions`.

@@ -27,7 +27,7 @@ hosts = []
 # Tailscale logins allowed in from the tailnet (bin/nocha phone sets yours): ["me@github"]. Empty: anyone
 # on it. This computer itself is always allowed.
 tailscale_users = []
-# What answers my replies in threads and my questions in #claude: a command with start, stop and
+# What answers my replies in threads and my questions to Assistant (Direct messages): a command with start, stop and
 # running (bin/nocha-reply, the default, runs bin/bot-reply as a process of its own). "" for a plain inbox.
 # reply = "bin/nocha-reply"
 
@@ -37,7 +37,7 @@ tailscale_users = []
 # daily = "Daily"                     # a note a day: #daily
 # daily_template = "Templates/Daily"  # a new daily note starts from this note, if it's there
 # jobs = "Jobs"                       # a job's channel gets its folder here: Jobs/<label>
-# claude = "Claude"                   # #claude: questions to Claude and its answers
+# claude = "Claude"                   # Direct messages with Assistant: questions and answers
 
 # Voice capture (needs MODEL_API_KEY in .env; these are the defaults).
 # [voice]

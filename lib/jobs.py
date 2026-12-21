@@ -114,7 +114,7 @@ DEFAULT_FOLDERS = {
     "daily": "Daily",                      # a note a day: #daily
     "daily_template": "Templates/Daily",   # a new daily note starts from this note, if it's there
     "jobs": "Jobs",                        # a job's channel gets its folder here: Jobs/<label>
-    "claude": "Claude",                    # #claude: my questions to Claude and its answers
+    "claude": "Claude",                    # Direct messages with Assistant: my questions and its answers
     "attachments": "Attachments",          # pictures and files pasted or dropped in Nocha: ![[name.png]]
 }
 

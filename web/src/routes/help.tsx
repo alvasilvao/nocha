@@ -119,8 +119,9 @@ const SECTIONS: Section[] = [
           A draft follows you between devices.
         </li>
         <li>
-          In <b>#claude</b>, the box at the bottom asks Claude anything. Claude can read your notes, and its answer
-          comes in the thread.
+          Under <b>Direct messages</b> on Home, <b>Assistant</b> (your default agent) answers anything you ask in the box
+          at the bottom. It can read your notes, and its answer comes in the thread. Its name, icon and instructions are on
+          the Agents page.
         </li>
         <li>
           <K>⌘/Ctrl Enter</K> sends. On a phone, return starts a new line and ➤ sends.
@@ -135,7 +136,7 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>
-          In a reply box or the Ask Claude box, start with <C>/</C> to pick a command (↑↓, Tab or ↵). Sending it runs
+          In a reply box or the Ask Assistant box, start with <C>/</C> to pick a command (↑↓, Tab or ↵). Sending it runs
           the command instead of sending the text.
         </p>
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
@@ -283,8 +284,8 @@ const SECTIONS: Section[] = [
           word (“task”, set in <C>nocha.toml</C>) become a to-do.
         </li>
         <li>
-          In the + box, <b>Ask</b> sends what you typed or said to Claude, as a question in #claude, and opens its
-          thread for the answer.
+          In the + box, <b>Ask</b> sends what you typed or said to Assistant, as a question in your direct messages,
+          and opens its thread for the answer.
         </li>
         <li>
           A recording made offline waits and is sent later. Voice needs a key for Meta's speech-to-text (your

@@ -135,14 +135,14 @@ never by itself.
   daily = "Daily"                         # a note a day, shown as #daily
   daily_template = "Templates/Daily"      # a new daily note starts from this note, if it's there
   jobs = "Jobs"                           # a job's channel gets its folder here: Jobs/<label>
-  claude = "Claude"                       # #claude: your questions to Claude and its answers
+  claude = "Claude"                       # your direct messages with Assistant: questions and answers
   attachments = "Attachments"             # pictures and files you paste or drop in Nocha
   ```
   `reply` is a command with three subcommands: `start <unit> <max-seconds> <spec-file>`, `stop <unit>`
   and `running <unit>` (prints its state, exits 0 while it runs). The default, `bin/nocha-reply`, runs
   Claude on the reply (`bin/bot-reply`) as a process of its own, confined, with memory and time limits.
   A path that isn't absolute is in the code folder. `reply = ""` makes Nocha a plain inbox: posts
-  still take your own replies, but nothing answers them, and #claude and Agents aren't there.
+  still take your own replies, but nothing answers them, and Direct messages and Agents aren't there.
 
   Set `[folders]` before those folders hold notes (or move a folder when you change its name), and
   `bin/nocha restart` after a change. If the vault's rules (`.claude/settings.json`, below) name these
@@ -310,4 +310,4 @@ Nothing else: no analytics, no accounts, no hosted service.
 ## What's still specific to one person
 
 Nocha is single-user, without a login (the tailnet is the lock). The vault's folders are settings
-(`[folders]` above); the `#daily` and `#claude` channels are Nocha's own and keep those names.
+(`[folders]` above); the `#daily` channel and the DM with Assistant (the channel `claude` underneath) are Nocha's own and keep those names.
