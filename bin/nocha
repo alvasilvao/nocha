@@ -2,8 +2,11 @@
 # Nocha on this computer: the one way to set it up, update it and run it. It runs in Docker, from
 # compose.yml, with the settings in .env next to it (written by `setup`). docs/install.md.
 #
-#   bin/nocha setup [--notes DIR] [--data DIR]   write .env (where your notes and Nocha's data are, your
-#                                               uid, time zone, git name), make the data folder
+#   bin/nocha setup [--notes DIR] [--data DIR] [--no-start]
+#                                               the whole install: check this computer (and offer to
+#                                               install Docker), write .env (where your notes and Nocha's
+#                                               data are, your uid, time zone, git name), make the data
+#                                               folder, then build and start Nocha (the first time)
 #   bin/nocha update [IMAGE]                      put a new version live: build one from this checkout (or
 #                                               use IMAGE), back up, try it on a copy of the data, wait for
 #                                               a run that's going, switch; if it doesn't come up, back
@@ -68,55 +71,128 @@ fi
 if [[ -z "${DOCKER_HOST:-}" && -S /var/run/docker.sock ]] && ! docker info >/dev/null 2>&1; then
   export DOCKER_HOST=unix:///var/run/docker.sock
 fi
+# Added to the docker group since you logged in (setup does that): this session doesn't have it yet, so
+# carry on with it (sg), and back in your own group, so what's made here stays yours.
+if [[ -z "${NOCHA_SG:-}" && -S /var/run/docker.sock && ! -w /var/run/docker.sock ]] && command -v sg >/dev/null &&
+  [[ " $(id -nG) " != *" docker "* && " $(id -nG "$(id -un)") " == *" docker "* ]]; then
+  export NOCHA_SG=1
+  exec sg docker -c "exec sg $(id -gn) -c $(printf '%q' "exec $(printf '%q ' "$SRC/bin/nocha" "$@")")"
+fi
 
 # ---- checks: before anything is built, in plain words ------------------------------------------------
 free_port() { ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
-checks() {
-  local err lsm kernel root avail
-  command -v docker >/dev/null || fail "Docker isn't installed: https://docs.docker.com/engine/install/ (docs/install.md)"
+# What's wrong, all of it, not only the first: said together. DOCKER_NEEDS is what setup can do about
+# Docker itself: install, start or group (you, in its group).
+PROBLEMS=() DOCKER_NEEDS=""
+problem() { PROBLEMS+=("$1"); }
+
+check_docker() {
+  local err engine
+  if ! command -v docker >/dev/null; then
+    DOCKER_NEEDS=install
+    problem "Docker isn't installed: https://docs.docker.com/engine/install/ (docs/install.md)"
+    return
+  fi
   docker compose version >/dev/null 2>&1 ||
-    fail "Docker Compose isn't there (docker compose version): install Docker's compose plugin (docs/install.md)"
+    problem "Docker Compose isn't there (docker compose version): install Docker's compose plugin (docs/install.md)"
   if ! err="$(docker info 2>&1 >/dev/null)"; then
     if [[ "$err" == *"permission denied"* ]]; then
-      fail "you can't use Docker without sudo. Add yourself to its group: sudo usermod -aG docker $USER, then log out and in again"
+      DOCKER_NEEDS=group
+      problem "you can't use Docker without sudo. Add yourself to its group: sudo usermod -aG docker $(id -un), then log out and in again"
+    else
+      DOCKER_NEEDS=start
+      problem "Docker isn't running (docker info: ${err%%$'\n'*}): start it, then try again"
     fi
-    fail "Docker isn't running (docker info: ${err%%$'\n'*}): start it, then try again"
+    return
   fi
   # Before Docker Engine 28, a port published on 127.0.0.1 could be reached from other computers on
   # the local network (moby#45610), and Nocha has no login of its own.
-  local engine
   engine="$(docker version -f '{{.Server.Version}}' 2>/dev/null || true)"
   if [[ "$engine" =~ ^([0-9]+)\. ]] && ((BASH_REMATCH[1] < 28)) &&
     [[ "$(docker version -f '{{.Server.Platform.Name}}' 2>/dev/null)" != *Desktop* ]]; then
     say "Warning: Docker Engine $engine. Before 28, other computers on your network may reach Nocha's port: update Docker (docs/install.md)" >&2
   fi
+}
+
+checks() { # false, with everything that's wrong said, when something is
+  local lsm kernel root avail port
+  PROBLEMS=() DOCKER_NEEDS=""
+  check_docker
+  # Docker's installer brings curl where it's missing.
+  command -v curl >/dev/null || [[ $DOCKER_NEEDS == install ]] ||
+    problem "curl isn't installed (e.g. sudo apt install curl)"
   # Runs are confined with Landlock, in this computer's kernel (Docker Desktop: its VM's, checked on the
   # first update instead).
   if [[ "$(uname -s)" == Linux ]]; then
     kernel="$(uname -r)"
     lsm="$(cat /sys/kernel/security/lsm 2>/dev/null || true)"
-    if [[ -n "$lsm" && ",$lsm," != *,landlock,* ]]; then
-      fail "this Linux ($kernel) has Landlock off, and Nocha confines every run with it: runs would refuse to start. Turn it on (lsm=landlock,… on the kernel command line) or use Linux 5.13 or later with it on"
-    fi
     if [[ "$(printf '%s\n5.13\n' "${kernel%%-*}" | sort -V | head -1)" != 5.13 ]]; then
-      fail "this Linux ($kernel) is older than 5.13, which has no Landlock: Nocha confines every run with it"
+      problem "this Linux ($kernel) is older than 5.13, which has no Landlock: Nocha confines every run with it"
+    elif [[ -n "$lsm" && ",$lsm," != *,landlock,* ]]; then
+      problem "this Linux ($kernel) has Landlock off, and Nocha confines every run with it: runs would refuse to start. Turn it on (lsm=landlock,… on the kernel command line)"
     fi
   fi
-  # A port in use by this Nocha itself is fine.
-  local port smoke
-  port="$(get NOCHA_PORT)"; port="${port:-8787}"
-  smoke="$SMOKE_PORT"
-  if ! free_port "$port" && ! docker ps --format '{{.Ports}}' | grep -q "127.0.0.1:$port->"; then
-    fail "port $port is taken on this computer: set NOCHA_PORT=… in $ENV_FILE"
+  # A port in use by this Nocha itself is fine (not known while Docker can't be asked).
+  if [[ $DOCKER_NEEDS != group ]]; then
+    port="$(get NOCHA_PORT)"; port="${port:-8787}"
+    if ! free_port "$port" && ! docker ps --format '{{.Ports}}' 2>/dev/null | grep -q "127.0.0.1:$port->"; then
+      problem "port $port is taken on this computer: set NOCHA_PORT=… in $ENV_FILE"
+    fi
+    free_port "$SMOKE_PORT" ||
+      problem "port $SMOKE_PORT (for trying a new version before it goes live) is taken: NOCHA_SMOKE_PORT=… bin/nocha ${cmd:-update}"
   fi
-  free_port "$smoke" || fail "port $smoke (for trying a new version before it goes live) is taken: NOCHA_SMOKE_PORT=…"
   # The image and its build: about 3 GB the first time.
   root="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)"
   avail="$(df -Pk "${root:-/}" 2>/dev/null | awk 'NR==2 {print $4}' || true)"  # Docker Desktop: its VM's folder, not here
   if [[ -n "$avail" ]] && ((avail < 3 * 1024 * 1024)); then
-    fail "less than 3 GB free where Docker keeps images (${root:-/}): Nocha's image needs about that to build"
+    problem "less than 3 GB free where Docker keeps images (${root:-/}): Nocha's image needs about that to build"
   fi
+  ((${#PROBLEMS[@]})) || return 0
+  say "Before Nocha can run here:" >&2
+  printf '  - %s\n' "${PROBLEMS[@]}" >&2
+  return 1
+}
+
+yes() { # question: yes, unless answered n
+  local a
+  read -r -p "$1 [Y/n] " a || return 1
+  [[ ! "$a" =~ ^[Nn] ]]
+}
+
+# Docker installed, started, or you in its group, asked first; then setup from the start. Only when
+# nothing else is wrong, on Linux, at a terminal: else what checks said stands.
+fix_docker() { # setup's arguments
+  local script
+  [[ -n $DOCKER_NEEDS && ${#PROBLEMS[@]} == 1 && -t 0 && "$(uname -s)" == Linux ]] || return 1
+  command -v sudo >/dev/null || return 1
+  # Already done once, and it's still so: no going round again.
+  [[ "${NOCHA_FIXED:-}" != *"$DOCKER_NEEDS"* ]] || return 1
+  case "$DOCKER_NEEDS" in
+  install)
+    yes "Install Docker now, with Docker's own script (get.docker.com, asks for your password)?" || return 1
+    script="$(mktemp)"
+    if command -v curl >/dev/null; then curl -fsSL https://get.docker.com -o "$script"
+    elif command -v wget >/dev/null; then wget -qO "$script" https://get.docker.com
+    else fail "neither curl nor wget is installed: install curl, then bin/nocha setup"; fi ||
+      { rm -f "$script"; fail "couldn't download https://get.docker.com"; }
+    sudo sh "$script" || { rm -f "$script"; fail "Docker's script didn't finish: https://docs.docker.com/engine/install/"; }
+    rm -f "$script"
+    ;;
+  start)
+    command -v systemctl >/dev/null || return 1
+    yes "Start Docker now, and whenever this computer starts?" || return 1
+    sudo systemctl enable --now docker || fail "Docker didn't start: systemctl status docker"
+    ;;
+  group)
+    # In the group already, but not in this session (no sg to carry on with): only logging in helps.
+    [[ " $(id -nG "$(id -un)") " != *" docker "* ]] || return 1
+    yes "Add $(id -un) to the docker group now? (It's as good as root on this computer.)" || return 1
+    sudo usermod -aG docker "$(id -un)" || fail "couldn't add you to the docker group"
+    ;;
+  esac
+  export NOCHA_FIXED="${NOCHA_FIXED:-} $DOCKER_NEEDS"
+  exec "$SRC/bin/nocha" setup "$@"
 }
 
 # One update at a time, per Nocha: a lock folder holding its pid (flock isn't on a Mac). One left by a
@@ -143,22 +219,35 @@ on_exit() {
 
 # ---- setup ---------------------------------------------------------------------------------------
 setup() {
-  local notes="" data="" tz name email
+  local notes="" data="" start=1 tz name email args=("$@")
   while (($#)); do
     case "$1" in
-    --notes) notes="$2"; shift 2 ;;
-    --data) data="$2"; shift 2 ;;
-    *) fail "setup: unknown $1 (bin/nocha setup [--notes DIR] [--data DIR])" ;;
+    --notes | --data)
+      (($# > 1)) || fail "setup: $1 needs a folder"
+      if [[ $1 == --notes ]]; then notes="$2"; else data="$2"; fi
+      shift 2
+      ;;
+    --no-start) start=""; shift ;;
+    *) fail "setup: unknown $1 (bin/nocha setup [--notes DIR] [--data DIR] [--no-start])" ;;
     esac
   done
-  checks
+  if ! checks; then
+    fix_docker ${args[@]+"${args[@]}"} || fail "fix that, then bin/nocha setup again"
+  fi
   notes="${notes:-$(get NOCHA_NOTES)}"
-  [[ -n "$notes" ]] || read -r -p "Your notes folder (an Obsidian vault, or a new empty folder): " notes
+  [[ -n "$notes" ]] || read -e -r -p "Your notes folder (an Obsidian vault, or a new empty folder): " notes
   [[ -n "$notes" ]] || fail "setup needs your notes folder (--notes DIR)"
   notes="$(full "$notes")"
-  data="$(full "${data:-$(get NOCHA_DATA | grep . || echo "$HOME/nocha")}")"
+  data="${data:-$(get NOCHA_DATA)}"
+  # ~/nocha, unless that's where this code was cloned.
+  [[ -n "$data" ]] || { data="$HOME/nocha"; [[ "$data" -ef "$SRC" ]] && data="$HOME/nocha-data"; }
+  data="$(full "$data")"
   [[ "$data" != "$notes" && "$data/" != "$notes/"* && "$notes/" != "$data/"* ]] ||
     fail "the data folder and the notes must be apart (data $data, notes $notes)"
+  local d
+  for d in "$notes" "$data"; do
+    [[ ! "$d" -ef "$SRC" && "$d/" != "$SRC/"* ]] || fail "$d is in Nocha's code folder ($SRC): choose one outside it"
+  done
   # Made by you, so they're yours (a folder Docker makes for a mount is root's): jobs/ too, which
   # update's trial mounts on its own before Nocha's first start would make it.
   mkdir -p "$notes" "$data/jobs"
@@ -180,7 +269,16 @@ setup() {
   [[ -n "$email" ]] && put NOCHA_GIT_EMAIL "$email"
   say "Settings in $ENV_FILE:"
   sed 's/^/  /' "$ENV_FILE"
-  say "Next: bin/nocha update   (builds Nocha and starts it on http://127.0.0.1:$(get NOCHA_PORT | grep . || echo 8787))"
+  # Set up before: only the settings change.
+  if [[ -n "$(get NOCHA_IMAGE)" ]]; then
+    say "Next: bin/nocha start   (Nocha with these settings)"
+  elif [[ -z $start ]]; then
+    say "Next: bin/nocha update   (builds Nocha and starts it on http://127.0.0.1:$(get NOCHA_PORT | grep . || echo 8787))"
+  else
+    load
+    lock
+    update
+  fi
 }
 
 # ---- what every other command needs --------------------------------------------------------------
@@ -610,6 +708,11 @@ update() { # [image]
     put NOCHA_IMAGE "$image"
     prune
     say "Live: $image on http://127.0.0.1:$PORT"
+    if [[ -z "$prev" ]]; then
+      echo "  Open that in a browser on this computer: Welcome does the rest."
+      [[ -z "${SSH_CONNECTION:-}" ]] ||
+        echo "  You're here over SSH: on your own computer, ssh -L $PORT:127.0.0.1:$PORT $(id -un)@$(hostname), then open it there."
+    fi
     offer_phone "$([[ -z "$prev" ]] && echo first || echo again)"
     return 0
   fi
@@ -746,7 +849,7 @@ update | rollback | restore | phone | pair | start | stop | restart | status | l
 esac
 
 case "$cmd" in
-update) lock; checks; update "$@" ;;
+update) lock; checks || exit 1; update "$@" ;;
 rollback) lock; rollback ;;
 restore) lock; restore "$@" ;;
 phone) lock; phone ;;

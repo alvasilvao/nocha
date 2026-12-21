@@ -43,16 +43,26 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
 ## Install
 
 ```sh
-git clone <this repo> ~/code/nocha
-cd ~/code/nocha
-bin/nocha setup --notes ~/Documents/MyVault     # or a new empty folder; --data DIR for another data folder
-bin/nocha update                                # builds Nocha (a few minutes) and starts it
+git clone git@github.com:alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
 ```
 
-First `setup` checks, and says what to do if something's missing: Docker and Compose, that you can use
-Docker without sudo, Landlock in this computer's kernel, the ports (8787, and 8788 for trying updates),
-and 3 GB free for the image. `update` checks again. Then it writes `.env` next to `compose.yml`
-(git-ignored; run it again to change something):
+The repo is private for now: the computer needs an SSH key on a GitHub account with access to it
+(`ssh-keygen -t ed25519`, then `~/.ssh/id_ed25519.pub` in GitHub → Settings → SSH and GPG keys).
+
+`setup` is the whole install:
+1. **It checks this computer** and lists everything that's missing at once: Docker and Compose, that you
+   can use Docker without sudo, Landlock in the kernel, the ports (8787, and 8788 for trying updates),
+   and 3 GB free for the image. If only Docker is in the way (on Linux), it offers to fix it, asking
+   each time: install it with Docker's own script (get.docker.com), start it, or add you to the `docker`
+   group (as good as root on this computer). It carries on without logging out and in; plain `docker`
+   commands of yours need that once.
+2. **It asks where your notes are** (or `--notes DIR`): an Obsidian vault, or a new empty folder.
+   `--data DIR` puts Nocha's data somewhere other than `~/nocha`. Both stay outside the code folder.
+3. **It builds Nocha and starts it** (`bin/nocha update`; a few minutes). With `--no-start` it stops
+   before this.
+
+The settings are in `.env` next to `compose.yml` (git-ignored). To change something, run `setup` again,
+then `bin/nocha start`:
 - `NOCHA_NOTES`, `NOCHA_DATA`: the two folders, as full paths. It makes the data folder if it isn't there.
 - `NOCHA_UID`, `NOCHA_GID`: you. Nocha runs as you, so what it writes in your folders is yours.
 - `TZ`: this computer's time zone. Jobs run at its times (07:00 is yours, not UTC's).
@@ -60,7 +70,8 @@ and 3 GB free for the image. `update` checks again. Then it writes `.env` next t
 - Optional, by hand: `NOCHA_PORT` (8787), `NOCHA_CONTAINER` (`nocha`). A second Nocha on the same computer
   needs both changed, plus `NOCHA_CLAUDE_VOLUME`, in its own `.env` (`NOCHA_ENV_FILE=path bin/nocha …`).
 
-Then open http://127.0.0.1:8787. A new install opens on **Welcome**, which walks through the notes it
+Then open http://127.0.0.1:8787 on that computer (over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
+from yours, then the same address there). A new install opens on **Welcome**, which walks through the notes it
 found, signing Claude in, the phone, a first job from a template, and running it now. On the first
 start Nocha makes its data folder (`bin/nocha-init`): `jobs/`, `state/`, `logs/`, `nocha.toml`, a
 `.gitignore`, push keys in `.env`, and its own git repo with a first commit.
@@ -225,7 +236,9 @@ in `state/tailscale/`, which runs can neither read nor write.
 restarts Nocha and prints the address. Running it again changes nothing. If it stops on the way, it
 says why: Tailscale not signed in, MagicDNS or HTTPS off for the tailnet (admin console), or on Linux
 `sudo tailscale set --operator=$USER`. The shipped Tailscale then stays idle. Funnel on that one is
-yours to turn on (`tailscale funnel`); Nocha asks for a passkey for what comes through it all the same.
+yours to turn on (`tailscale funnel --bg 8787`); Nocha asks for a passkey for what comes through it all the
+same. Until then the address is on the tailnet only, and so is the link that adds a device: the phone needs
+Tailscale on to open it (and, signed in as you, needs no passkey).
 
 ## Settings and secrets
 
@@ -288,6 +301,33 @@ To move the data folder or the notes: `bin/nocha stop`, move the folder, `bin/no
 sessions and threads go on. To move the code: move the folder, then `bin/nocha start` from the new place
 (`.env` moves with it).
 
+## Move to a new computer
+
+Your jobs, threads and Claude's sessions are all in the data folder: copy it and the notes, and Nocha goes on
+there. Never run both: each would run every job.
+
+1. **On the old one**, stop Nocha (it waits for a run that's going) and copy both folders straight across.
+   `NEW` is the new computer, reached over SSH; the folders are the ones in `.env`:
+   ```sh
+   bin/nocha stop
+   rsync -a ~/notes ~/nocha NEW:       # the data folder's hidden .env (its secrets) goes too
+   ```
+2. **On the new one**, install as above, with those folders:
+   ```sh
+   git clone git@github.com:alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup --notes ~/notes --data ~/nocha
+   ```
+   Use the same version or a newer one than the old computer ran (`git log -1`): an older one doesn't
+   know a newer database.
+3. **Sign Claude in** (Settings → Claude): its sign-in is in a Docker volume, not in the folders. Jobs due
+   before that wait for it.
+4. **The phone.** With the Tailscale that comes with Nocha, the address moves with the data folder, and
+   devices go on as before. If the old one used the computer's own Tailscale, the address has that
+   computer's name: run `bin/nocha phone` on the new one, open the new address on the phone, and turn
+   notifications on again there.
+
+Leave the old one stopped (it stays so after a reboot) until the new one has run a job, then
+[remove it](#remove). Until then going back is `bin/nocha start` there, without what changed on the new one.
+
 ## Remove
 
 ```sh
@@ -318,7 +358,7 @@ Nothing else: no analytics, no accounts, no hosted service.
 ## When something's wrong
 
 `bin/nocha status` and `bin/nocha logs` first. What Nocha says, and what to do:
-- **"you can't use Docker without sudo"**: add yourself to the `docker` group (`sudo usermod -aG docker
+- **"you can't use Docker without sudo"**: `bin/nocha setup` offers to fix it. By hand: add yourself to the `docker` group (`sudo usermod -aG docker
   $USER`, then log out and in). Being in that group is as good as root on this computer.
 - **"port 8787 is taken"** (or 8788, for trying updates): another program uses it; `NOCHA_PORT=…` in the code folder's
   `.env` (for 8788: `NOCHA_SMOKE_PORT=8798 bin/nocha update`).

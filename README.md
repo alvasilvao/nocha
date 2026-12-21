@@ -22,7 +22,8 @@ No jobs run until you add one: each run counts towards your Claude subscription'
 
 - **Linux on amd64** for now (Ubuntu, Debian, Fedora: 5.13 or later, with Landlock). Mac (Docker
   Desktop) and arm64 aren't tried yet.
-- **Docker** with Compose, Docker Engine 28 or later, usable without sudo.
+- **Docker** with Compose, Docker Engine 28 or later, usable without sudo. Not there yet? `setup`
+  offers to install it.
 - **git**, and about 3 GB free for the first build (the finished image is under 1 GB).
 - A **Claude Pro, Max or Ultra subscription**.
 
@@ -31,18 +32,19 @@ The details, and what to do when a check fails: [Install](docs/install.md#requir
 ## Install
 
 ```sh
-git clone <this repo> ~/code/nocha
-cd ~/code/nocha
-bin/nocha setup --notes ~/Documents/MyVault   # your Obsidian vault, or a new empty folder
-bin/nocha update                              # builds Nocha (a few minutes) and starts it
+git clone git@github.com:alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
 ```
+
+(The repo is private for now: it needs [an SSH key on GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh)
+with access to it.) `setup` checks this computer, asks where your notes are (an Obsidian vault, or a new
+empty folder), then builds Nocha (a few minutes) and starts it.
 
 Then open http://127.0.0.1:8787. Welcome walks you through the rest: your notes, signing Claude in,
 the phone, and a first job, which runs right away.
 
 ## More
 
-- [Install](docs/install.md): updates, backups, the phone, moving and removing it, troubleshooting.
+- [Install](docs/install.md): updates, backups, the phone, moving to a new computer, removing it, troubleshooting.
 - [Write a job](docs/writing-a-job.md): your own jobs, beyond the ones Welcome offers.
 - [What a job can do](docs/what-a-job-can-do.md): the rules, and what enforces them.
 - [How it works](docs/how-it-works.md): the code, for contributors.
