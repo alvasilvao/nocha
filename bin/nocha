@@ -22,6 +22,8 @@
 #                                               --private: only on your Tailscale network
 #   bin/nocha pair                                a one-time link (and QR code) that adds a device with a
 #                                               passkey: every device but this computer needs one
+#   bin/nocha notes [DIR]                         use the notes you have: choose their folder, and Nocha
+#                                               starts again with it
 #   bin/nocha start | stop | restart | status | logs
 #   bin/nocha exec CMD...                         a command in Nocha (e.g. bin/nocha-runs start <job>)
 #
@@ -294,6 +296,35 @@ setup() {
   fi
 }
 
+# A folder chosen in this computer's own window for it (Finder's; zenity or kdialog on Linux), else typed
+# here, where Tab completes it. False when it's cancelled.
+pick_folder() {
+  local p="" title="Your notes: an Obsidian vault, or any folder of markdown notes"
+  if [[ -z "${SSH_CONNECTION:-}" && "$(uname -s)" == Darwin ]]; then
+    p="$(osascript -e 'activate' -e "POSIX path of (choose folder with prompt \"$title\")" 2>/dev/null)" || return 1
+  elif [[ -z "${SSH_CONNECTION:-}" && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v zenity >/dev/null; then
+    p="$(zenity --file-selection --directory --title="$title" 2>/dev/null)" || return 1
+  elif [[ -z "${SSH_CONNECTION:-}" && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v kdialog >/dev/null; then
+    p="$(kdialog --title "$title" --getexistingdirectory "$HOME" 2>/dev/null)" || return 1
+  else
+    # Without -r: a folder dragged into the terminal comes with its spaces escaped.
+    # shellcheck disable=SC2162
+    read -e -p "$title: " p || return 1
+    p="${p%"${p##*[![:space:]]}"}"
+  fi
+  [[ -n "$p" ]] && printf '%s' "$p"
+}
+
+# Other notes for this Nocha: the folder given, or chosen.
+notes() {
+  local dir="${1:-}"
+  if [[ -z "$dir" ]]; then
+    say "Choose your notes folder (a window opens, or type it here)" >&2
+    dir="$(pick_folder)" || fail "no folder chosen: nothing changed"
+  fi
+  setup --notes "$dir"
+}
+
 # ---- what every other command needs --------------------------------------------------------------
 load() {
   [[ -f "$ENV_FILE" ]] || fail "no settings yet: bin/nocha setup first"
@@ -474,7 +505,7 @@ trial() { # image
     bad+=("no frame-ancestors CSP on /")
   # Runs are confined there (Welcome would say otherwise).
   docker exec "$trial_name" python3 -c 'import sys; sys.path.insert(0, "/app/lib"); import landlock; sys.exit(landlock.abi() < 1)' ||
-    bad+=("no Landlock in the container: runs would refuse to start")
+    bad+=("no Landlock in the container: runs would refuse to start$([[ "$(uname -s)" != Darwin ]] || echo ". Update Docker Desktop (its menu › Check for updates), then try again")")
   if docker logs "$trial_name" 2>&1 | grep -qiE 'error'; then
     bad+=("errors in its log:"$'\n'"$(docker logs "$trial_name" 2>&1 | grep -iE -m5 'error')")
   fi
@@ -752,6 +783,7 @@ cmd="${1:-}"
 (($#)) && shift
 case "$cmd" in
 setup) setup "$@"; exit 0 ;;
+notes) notes "$@"; exit 0 ;;
 check) check; exit 0 ;;
 deploy) deploy; exit 0 ;;
 update | rollback | restore | phone | pair | start | stop | restart | status | logs | exec) load ;;

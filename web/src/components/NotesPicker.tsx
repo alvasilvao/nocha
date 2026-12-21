@@ -2,14 +2,14 @@
 // each folder with its note count, Obsidian vaults marked — or make a new one. Using another folder
 // restarts Nocha, then the page reloads (server/notes-place.server.ts). In Docker (`mounted`) the notes
 // are the folder bin/nocha setup mounted: the page can pick a folder inside it, and gives
-// the command that mounts another one.
+// the command that lets you choose another one.
 import { ChevronLeft, Folder, FolderPlus, Gem, Loader2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CopyButton } from '#/components/CopyButton'
 import { Button } from '#/components/ui/button'
 import { browseFolders, chooseNotesFolder, makeNotesFolder } from '#/functions/notes-place'
 import type { Browse } from '#/functions/notes-place'
-import { notesCommand } from '#/lib/notes-command'
+import { getSetupState } from '#/functions/welcome'
 import { cn } from '#/lib/utils'
 
 /** Waits for Nocha to answer again after its restart, then reloads the page. */
@@ -27,45 +27,41 @@ async function reloadWhenBack() {
   window.location.reload()
 }
 
-/** In Docker, Nocha sees only the folder it was started with: for another, a command to run on the computer. */
-function OtherNotes({ count, code }: { count: number; code: string | null }) {
+/** For a shell: in single quotes, whatever is in it. */
+const quoted = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
+
+/** In Docker, Nocha sees only the folder it was started with, and a browser never says where a chosen folder
+ * is: a command opens the computer's own window to choose one. This page follows once it's done. */
+function OtherNotes({ shown, count, code }: { shown: string; count: number; code: string | null }) {
   const [open, setOpen] = useState(false)
-  const [typed, setTyped] = useState('')
-  const command = notesCommand(typed, code)
+  useEffect(() => {
+    if (!open) return
+    const t = setInterval(() => {
+      getSetupState().then(
+        (s) => s.notes.shown !== shown && window.location.reload(),
+        () => {}, // starting again
+      )
+    }, 3000)
+    return () => clearInterval(t)
+  }, [open, shown])
   if (!open)
     return (
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
         <Folder className="size-4" /> {count > 0 ? 'Use another folder' : 'I already have notes'}
       </Button>
     )
+  const command = `${code ? `cd ${quoted(code)} && ` : ''}bin/nocha notes`
   return (
     <div className="space-y-2 rounded-lg border p-3">
-      <label className="block space-y-1">
-        <span className="font-medium">Where are they?</span>
-        <input
-          autoFocus
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          placeholder="~/Documents/My vault"
-          spellCheck={false}
-          autoCapitalize="off"
-          className="w-full rounded-md border bg-background px-2 py-1.5 font-mono"
-        />
-      </label>
-      <p className="text-xs text-muted-foreground">
-        The folder’s full path: your Obsidian vault, or any folder of markdown notes. On a Mac: in Finder, right-click it, hold Option, Copy as Pathname.
+      <p>
+        Run this in a terminal on the computer Nocha runs on{code ? '' : ', in the folder you installed it from'}. A window opens to choose the
+        folder: your Obsidian vault, or any folder of markdown notes.
       </p>
-      {command ? (
-        <>
-          <p>
-            Run this in a terminal on the computer Nocha runs on{code ? '' : ', in the folder you installed it from'}. Nocha starts again with those notes, where they are; then reload this page.
-          </p>
-          <pre className="rounded-md bg-muted p-2 text-xs break-all whitespace-pre-wrap">{command}</pre>
-          <CopyButton text={command} label="Copy command" />
-        </>
-      ) : (
-        typed.trim() && <p className="text-muted-foreground">It starts with / or ~/.</p>
-      )}
+      <pre className="rounded-md bg-muted p-2 text-xs break-all whitespace-pre-wrap">{command}</pre>
+      <CopyButton text={command} label="Copy command" />
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Loader2 className="size-3.5 shrink-0 animate-spin" /> Nocha then starts again with your notes, where they are, and this page follows.
+      </p>
     </div>
   )
 }
@@ -136,7 +132,7 @@ export function NotesPicker({ path, shown = path, mounted = false, count, code =
             </>
           )}
         </p>
-        {mounted && <OtherNotes count={count} code={code} />}
+        {mounted && <OtherNotes shown={shown} count={count} code={code} />}
         {/* Mounted and empty, there's nothing inside to choose. */}
         {(!mounted || count > 0) && (
           <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal text-left" onClick={() => go(path)} disabled={busy === 'browse'}>

@@ -21,8 +21,9 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
 - **Docker** with Compose (`docker compose version`). On Linux, Docker Engine 28 or later: before 28,
   other computers on your network could reach a port published on 127.0.0.1, and Nocha has no
   login (`bin/nocha setup` warns). Rootful Docker only: rootless Docker and Podman map users
-  differently, and Nocha's files in your folders wouldn't be yours. Docker Desktop on Mac and
-  Windows isn't tried yet: `bin/nocha update` tells you if its Linux can't confine runs.
+  differently, and Nocha's files in your folders wouldn't be yours. Docker Desktop on a
+  Mac: an up-to-date one (an older one has no Landlock, below; the install says so). On Windows it isn't
+  tried yet.
 - **Linux 5.13 or later with Landlock** (current Ubuntu, Debian, Fedora) where the container runs:
   every run is confined with it and refuses to start without it. Linux 6.7 or later also holds a run's
   network: it connects only to its own proxy, which lets it reach public addresses on ports 80 and 443
@@ -57,7 +58,8 @@ The repo is private for now: the computer needs an SSH key on a GitHub account w
    group (as good as root on this computer). It carries on without logging out and in; plain `docker`
    commands of yours need that once.
 2. **It makes a folder for your notes**, `~/nocha-notes`. Have notes already? `--notes DIR` uses that folder (an
-   Obsidian vault, say); or change it later: Welcome gives you the command. `--data DIR` puts Nocha's data
+   Obsidian vault, say); or change it later with `bin/nocha notes`, which opens a
+   window to choose it. `--data DIR` puts Nocha's data
    somewhere other than `~/nocha`. Both stay outside the code folder.
 3. **It builds Nocha and starts it** (`bin/nocha update`; a few minutes). With `--no-start` it stops
    before this.
@@ -349,7 +351,8 @@ Nothing else: no analytics, no accounts, no hosted service.
 - **"port 8787 is taken"** (or 8788, for trying updates): another program uses it; `NOCHA_PORT=…` in the code folder's
   `.env` (for 8788: `NOCHA_SMOKE_PORT=8798 bin/nocha update`).
 - **"Landlock off" / "older than 5.13"**: runs can't be confined, so they don't run. A newer kernel,
-  or Landlock turned on (`lsm=landlock,…` on the kernel command line).
+  or Landlock turned on (`lsm=landlock,…` on the kernel command line). **"no Landlock in the container"** on a
+  Mac: update Docker Desktop.
 - **"belongs to uid …, and Nocha runs as uid …"**: a folder Docker made itself (the path in `.env`
   didn't exist). `sudo chown -R $(id -u) <the folder>`, or `bin/nocha setup` with the right one.
 - **"Claude's folder isn't as the image made it"**: the `nocha-claude` volume is from an older image
