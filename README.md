@@ -23,7 +23,7 @@ No jobs run until you add one: each run counts towards your Claude subscription'
 - **Linux on amd64** for now (Ubuntu, Debian, Fedora: 5.13 or later, with Landlock). Mac (Docker
   Desktop) and arm64 aren't tried yet.
 - **Docker** with Compose, Docker Engine 28 or later, usable without sudo.
-- **git**, and about 3 GB free for the first build.
+- **git**, and about 3 GB free for the first build (the finished image is under 1 GB).
 - A **Claude Pro, Max or Ultra subscription**.
 
 The details, and what to do when a check fails: [Install](docs/install.md#requirements).

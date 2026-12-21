@@ -6,7 +6,9 @@ the code behind each. To install it: [Install](install.md). To write a job: [Wri
 Conventions:
 - Secrets go in the data folder's `.env` (mode 600, never committed), never in this repo.
 - **Code here, data apart.** This repo is the code: `bin/`, `lib/`, `templates/`, Nocha (`web/`),
-  the image (`docker/`). One person's data is in a **data folder**, `NOCHA_HOME` (default `~/nocha`; `bin/nocha-init`
+  the image (`docker/`). One person's data is in a **data folder** (default `~/nocha`: `NOCHA_DATA` in the code folder's
+  `.env` says where it is on this computer; inside the container it's `/data`, which the scripts know
+  as `NOCHA_HOME`; `bin/nocha-init`
   makes one, `bin/nocha-config` says where things are), its own git repo, never published:
   - `jobs/<name>/`: their jobs (below). A change from a thread is committed there.
   - `state/`: Nocha's database (`nocha.db`), its outbox and replies (gitignored).
@@ -59,7 +61,7 @@ shows it):
 - Optional: `prepare` (executable; its output fills `{{CONTEXT}}`; exit 10 skips the run; try it with
   `bin/job-prepare <job>`), `after` (executable; runs with the result file, outside the run's
   confinement); both run in the job's folder with `JOB_DIR`, `JOB_NAME`, `NOCHA_HOME` and `NOTES_DIR` set.
-  `instructions.md`: my standing instructions, added at `{{INSTRUCTIONS}}` (else at the end). `{{BIN}}`
+  `instructions.md`: your standing instructions, added at `{{INSTRUCTIONS}}` (else at the end). `{{BIN}}`
   in a prompt is this repo's `bin/`. With `post = "none"`, a `.json` result counts too.
 - **Templates** (`templates/<name>/`, see its README): a kind of job shipped with Nocha. A job with
   `template = "<name>"` uses the template's `prompt.md`, `prepare` and `after` (unless it has its own),
@@ -128,7 +130,7 @@ New posts and #alerts come to the phone (and any browser that turned them on) wi
 off the tailnet: Nocha sends each one through the device's push service (Apple's for the iPhone), end-to-end
 encrypted; tapping it opens the message (that part needs Tailscale). **Turn on per device in `/settings`
 › Notifications** (on the iPhone only from the Home Screen app: re-add it once if it was added before the
-manifest existed). Per channel: its menu › Turn off notifications; muted channels and my own posts never
+manifest existed). Per channel: its menu › Turn off notifications; muted channels and your own posts never
 notify, #daily starts off. Posts in one channel within 5 s make one notification ("3 new"); the app icon
 shows the unread count; opening a channel clears its notifications. Keys: `VAPID_*` in the data folder's `.env`
 (without them nothing is sent). Code: `web/src/server/push.server.ts`, `web/src/lib/push.ts`,
@@ -144,27 +146,27 @@ may change, and the vault's rules every conversation follows. Nothing to keep in
 it's all read from those files. Code: `web/src/server/channel-about.server.ts`, `components/ChannelAbout.tsx`.
 
 ### Threads: talking to the jobs
-Posts from a Claude run (`meta.claudeSession`) take replies, and so does a post of mine a job replied under (a job with `post = { thread = "<channel>", under = "<note>" }` posts its run's last words in that note's thread: daily-review under my daily note): **💬 Reply** under the post, or 💬 at the end of
+Posts from a Claude run (`meta.claudeSession`) take replies, and so does a post of yours a job replied under (a job with `post = { thread = "<channel>", under = "<note>" }` posts its run's last words in that note's thread: daily-review under your daily note): **💬 Reply** under the post, or 💬 at the end of
 an item (quotes it). The thread opens as its own screen on the phone, as a pane right of the channel on a
-wide screen, with the post folded on top. My reply starts the reply command (`nocha.toml`'s `reply`, default `bin/nocha-reply`), which runs
+wide screen, with the post folded on top. Your reply starts the reply command (`nocha.toml`'s `reply`, default `bin/nocha-reply`), which runs
 `bin/bot-reply` as a process of its own (3 GB / 20 min limits, confined with Landlock; with
 `reply = ""` nothing answers): it continues the run's Claude conversation in `jobs/<job>/`
 with **only the rules from its `job.toml`** (`--permission-mode dontAsk`, no connectors; `lib/reply-prompt.md`)
 **minus its write rules**, and posts the answer in the thread.
 
-**A thread can change its job's setup, when I ask** ("from now on…", "run at 23:00"): its own
+**A thread can change its job's setup, when you ask** ("from now on…", "run at 23:00"): its own
 `prompt.md` (not a template's, shared with other jobs), `instructions.md` (its standing instructions)
 and the `schedule` line of `job.toml`. Nothing else can be written, and the scheduled runs themselves never get
 this (they read the web: a page mustn't rewrite its job). After the answer, `bot-reply` undoes any
 change to another file of the job, puts back a schedule `bin/job-schedule` refuses and applies a good
 one, commits just the changed files (`<job>: prompt.md changed from a Nocha thread (#<id>)`; other
 uncommitted work stays out), and adds the diff or the old → new schedule under the answer. Undo:
-`git revert <commit>` (then `bin/job-schedule <job>` for a schedule). One answer at a time per job. One answer at a time per thread, **at most 3 Claude runs at once** (lock files in the data folder's
+`git revert <commit>` (then `bin/job-schedule <job>` for a schedule). One answer at a time per job and per thread, **at most 3 Claude runs at once** (lock files in the data folder's
 `state/claude-slots/`). Live progress and Stop in the thread; "✗ Couldn't answer" or "Not answered" get
 Try again. A conversation Claude no longer has (~30 days) starts fresh with the post and thread as
 context. Answers count as unread (per-thread read marker) on the **Threads** page and its sidebar
 row, not in their channel or Catch up (those are for posts); they add to the app badge and notify.
-The conversation is also kept as a note next to the post, `<channel folder>/Threads/<post>.md` (`Jobs/Football/Threads/…`), which the
+The conversation is also kept as a note next to the post, `<channel folder>/Threads/<post>.md` (`Jobs/Football/Threads/…`), which
 Nocha only appends to (search finds it and opens the thread). Transcripts: `logs/<job>-reply-<time>.jsonl` (in the data folder);
 its log: the data folder's `state/replies/<unit>.log`.
 Code: `web/src/server/threads.server.ts`, `web/src/functions/threads.ts`, `web/src/components/Thread.tsx`,
@@ -204,17 +206,16 @@ message's menu adds one at the end of today's note, as do the To-do page's box, 
 finds the message after a job replaces it with a new version), or typed/dictated anywhere as `- [ ]`.
 From a shell: `bin/note --today --section "To do" "- [ ] call the bank"` (`bin/note -h`).
 Code: `web/src/server/todos.server.ts`, `web/src/functions/todos.ts`, `web/src/routes/todo.tsx`, `m.$id.tsx`.
-(Before 2026-12-14 a to-do was a saved copy of a message in the `saved` table; that table now only holds Read later.)
 
 ### The message menu, reactions and reminders
 Long-press a message on the phone (right-click with a mouse) for its menu: a row of emoji reactions,
 then Reply in thread, To-do (the `### item` pressed in, if any), Save link to Read later (the link
-pressed), Remind me…, Copy text or link, Open as note, Mark unread, Hide. My own posts that are notes
+pressed), Remind me…, Copy text or link, Open as note, Mark unread, Hide. Your own posts that are notes
 (#daily) are editors, so on the phone they keep a ⋯ for it. On a wide screen a toolbar shows on hover
 too (react, reply, To-do, copy, ⋯).
 - **Replies**: any post takes replies; on a post from a Claude run the job's Claude answers, on
-  others the thread is just my notes on it. The rule for what an answer may write is the same for
-  every job: in the job, only its setup files (prompt, topic, schedule) when I ask; in the notes,
+  others the thread is just your notes on it. The rule for what an answer may write is the same for
+  every job: in the job, only its setup files (prompt, topic, schedule) when you ask; in the notes,
   what the vault's own rules allow (the vault's `.claude/settings.json` and `CLAUDE.md`, the same as
   `#claude`), so a correction in a #daily thread fixes the note. A scheduled run follows only its
   job's rules. `bin/note` refuses what the vault's deny rules refuse.

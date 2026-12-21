@@ -88,13 +88,13 @@ settings (hooks), `CLAUDE.md`, plugins, skills, agents and other projects' memor
 **every** Claude Code session, including your own interactive ones, unconfined. A run that could
 write there could escape its confinement through your next session.
 
-- **Docker:** Landlock can't make part of a writable folder read-only, so file ownership does it: in
-  the image, `~/.claude` is like `/tmp` (anyone adds files, only an entry's owner may change or remove
-  it) and the config entries belong to root. A run can add a lock file; it can't change a setting.
-  Sessions and memory (`projects/`) are a link, root's, to a folder outside `~/.claude` (the data
-  folder's `state/claude-projects`), and Landlock goes by where a path really is: a run writes its
-  own project folder there and no other job's. `docker/start` refuses to start if any of this isn't
-  so.
+Landlock can't make part of a writable folder read-only, so file ownership does it: in
+the image, `~/.claude` is like `/tmp` (anyone adds files, only an entry's owner may change or remove
+it) and the config entries belong to root. A run can add a lock file; it can't change a setting.
+Sessions and memory (`projects/`) are a link, root's, to a folder outside `~/.claude` (the data
+folder's `state/claude-projects`), and Landlock goes by where a path really is: a run writes its
+own project folder there and no other job's. `docker/start` refuses to start if any of this isn't
+so.
 
 ## Your Claude and Nocha's Claude are separate
 
@@ -117,7 +117,7 @@ write there could escape its confinement through your next session.
 - **A conversation with Claude about the notes** follows the vault's own rules
   (`<vault>/.claude/settings.json`), whichever job it started on, but **the web only as its job
   says**: under a job with `web = false` (a check-in, a daily review) the vault's `WebSearch` and
-  `WebFetch` are dropped and there's no network (`strict_args` and `bin/bot-reply`). Claude in the
+  `WebFetch` are dropped and there's no network (`strict_args` and `bin/bot-reply`). Claude in
   Nocha, on no job, has the vault's.
 
 ## Code that isn't confined
@@ -158,18 +158,15 @@ it. The screen shows the template's access in plain words (`bin/job-info`, lib/j
 `access`), wider access in red, and only Create makes the job (`bin/job-new --when`). Not yet: jobs
 that fit no template, editing a job's rules from the screen, the narrowing after the first run.
 
-Still to come. The rules are only as good as what people put in them, so making a job has to make the narrow choice
-the easy one:
+Templates come with their rules, already narrow (see `templates/`), and `bin/job-schedule --check`
+and `jobs.load` refuse a `job.toml` with a place outside the vault or the job, or a rule they don't
+know.
 
-- **Say what it should do, in words.** Claude drafts `job.toml` and the prompt, starting from the
-  narrowest rules that would work: no shell, its own folder, the web only if it needs it.
-- **See its access in plain words before anything is saved**: "Can read: its own folder, your notes
-  in Study/. Can write: its results, your notes in Study/. Web: yes. Commands: none." Folders are
-  picked from the vault's tree, never typed. Wider access (`shell`, the whole vault) is shown in red
-  with what it means.
-- **A draft can't approve itself.** Nothing is saved until you press Save on what you saw.
+Still to come. The rules are only as good as what people put in them, so making a job has to make the
+narrow choice the easy one:
+
+- **Jobs that fit no template.** Claude drafts `job.toml` and the prompt, starting from the narrowest
+  rules that would work: no shell, its own folder, the web only if it needs it. Folders are picked
+  from the vault's tree, never typed.
 - **A test run, then tighten.** After the first run, show what it actually read, wrote and fetched, and
   offer to narrow the rules to that.
-- **Templates come with their rules**, already narrow (see `templates/`).
-- `bin/job-schedule --check` and `jobs.load` refuse a `job.toml` with a place outside the vault or the
-  job, or a rule they don't know.

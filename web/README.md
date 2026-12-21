@@ -33,7 +33,7 @@ in Nocha sends messages in this format; producing it is the poster's job
 
 ### Channels are folders
 
-Every folder of the notes vault (`~/notes`) starts as a plain folder. One shown as a channel is
+Every folder of the notes vault starts as a plain folder. One shown as a channel is
 tagged: a hidden `.channel` file in it, holding its channel's id (`channel: football-highlights`).
 A tagged folder is a channel, and every note directly in it a post there (`server/feeds.server.ts`).
 `Daily/` is `#daily`, tagged or not. A job's channel gets its folder in `Jobs/`, named after its label
@@ -43,20 +43,20 @@ A folder inside a channel's folder (its `Threads/`) is part of that channel, nev
 The files are the truth; their message rows are an index, so unread, threads, Catch up and search
 work as for any message. Plain folders are notes only.
 
-- Posts by jobs are read-only in channels; my own (#daily) are edited in place, as on a note page.
-- Edits to a post's note (mine in the channel, or any in Obsidian) change it in place and
-  leave it read. A note I add to the folder is a post from me; deleting it takes it out of the
+- Posts by jobs are read-only in channels; your own (#daily) are edited in place, as on a note page.
+- Edits to a post's note (yours in the channel, or any in Obsidian) change it in place and
+  leave it read. A note you add to the folder is a post from you; deleting it takes it out of the
   channel; moving or renaming notes and folders keeps their posts, read state and threads.
-- A folder I tag is a new channel (📁, named after the folder). Moved or renamed, it keeps its
+- A folder you tag is a new channel (📁, named after the folder). Moved or renamed, it keeps its
   channel (the tag names it). Untagged, its notes stay and its channel goes; a job's channel and
   `#daily` can't be untagged.
 - A note in a channel's folder not named by a date (`Training plan`, not `2026-12-14`) is a standing
   note: pinned at the top of the channel, out of the timeline.
 - In the notes tree every folder shows; a channel's folder has a `#`, and its notes open as posts in
   the channel ("Open as note" for the note page, which links back: "Post in #football").
-- A new version of a post whose note I edited rewrites it, with my text kept folded at the end
+- A new version of a post whose note you edited rewrites it, with your text kept folded at the end
   (`> [!quote]- Earlier version …`, newest first, at most 3) and `> [!info] Rewritten by …` on
-  top. If I didn't edit it, it's simply replaced. Callouts show as in Obsidian.
+  top. If you didn't edit it, it's simply replaced. Callouts show as in Obsidian.
 - Posts without `note` (alerts) are messages only, as before.
 - Replies in a thread on a post that's a note are also appended to `<folder>/Threads/<note>.md`
   (`server/threads.server.ts`): a subfolder, so not a post. Nocha only appends to it.

@@ -28,7 +28,7 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
   network: it connects only to its own proxy, which lets it reach public addresses on ports 80 and 443
   (`NOCHA_RUN_PORTS`), never this computer, the local network or the tailnet, so never Nocha; with
   `web = false`, only Claude's own service ([what a job can do](what-a-job-can-do.md)).
-- **git**, to get the code and update it. An amd64 computer (arm64, for Apple Silicon and a Raspberry Pi, is being tried).
+- **git**, to get the code and update it. An amd64 computer (arm64, for Apple Silicon and a Raspberry Pi, isn't tried yet).
 - A **Claude Pro, Max or Ultra subscription**, your own. Jobs and replies run the official Claude Code,
   unchanged, on it, so they count towards its usage like your own sessions do (an API key isn't used:
   runs never get one). Subscription limits assume ordinary personal use: a few jobs a day is that,
@@ -148,7 +148,7 @@ never by itself.
   `bin/nocha restart` after a change. If the vault's rules (`.claude/settings.json`, below) name these
   folders, change them there too. `bin/nocha exec bin/nocha-config` prints what Nocha uses.
 - The vault's own rules for Claude (what a conversation may write, what's off limits) are in the vault,
-  in `.claude/settings.json`. Claude Code reads them there in any conversation in the vault, and the
+  in `.claude/settings.json`. Claude Code reads them there in any conversation in the vault, and
   Nocha applies them to replies in job threads.
 - Each job is a folder in the data folder's `jobs/<name>/` with a `job.toml` ([Write a job](writing-a-job.md)).
   A job made from a template (`template = "study"`) uses the code's `templates/study/` for its prompt
@@ -161,9 +161,11 @@ Welcome makes one from a template, and so does **New job** in Nocha. From the te
 ```sh
 bin/nocha exec bin/job-new --list                       # the templates: brief, check-in, daily-review, lesson, study, watch
 bin/nocha exec bin/job-new daily-review daily-review    # a job from a template (it runs at its job.toml's times)
-bin/nocha exec bin/job-new --blank football --label Football --icon ⚽ --at 07:30   # your own: write its prompt.md
-                                                      # (in the data folder: ~/nocha/jobs/football/prompt.md)
+bin/nocha exec bin/job-new --blank football --label Football --icon ⚽ --at 07:30   # your own
 ```
+
+A job of your own needs its prompt written: `prompt.md` in its folder in the data folder
+(`~/nocha/jobs/football/prompt.md`).
 
 A job's channel appears in Nocha with its first post. To run one now: **Run now** on its page,
 `/run <name>` in Nocha, or `bin/nocha exec bin/nocha-runs start <name>`. How to write one:
