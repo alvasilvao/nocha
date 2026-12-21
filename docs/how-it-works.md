@@ -120,6 +120,8 @@ which costs money (`/api/voice/*`).
   run, with Landlock), what a thread reply may change, `bin/note`, writer sessions. A throwaway home,
   data folder and vault, never yours.
 - All of the above, as before a version goes live: `bin/nocha check`.
+- Running your own Nocha from the clone you work in: `bin/nocha deploy` puts the last commit live
+  (a clean copy of it, checked, then `update`), never uncommitted changes.
 
 ### Push notifications
 New posts and #alerts come to the phone (and any browser that turned them on) with Nocha closed, also

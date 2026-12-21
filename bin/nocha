@@ -9,6 +9,8 @@
 #                                               a run that's going, switch; if it doesn't come up, back
 #   bin/nocha check                               the checks a version passes before it goes live: types,
 #                                               tests and lint of web/ (Node 22 or later), the runner's tests
+#   bin/nocha deploy                              check and update from the last commit only, in a clean copy:
+#                                               uncommitted changes here never go live
 #   bin/nocha rollback                            back to the version before the last update
 #   bin/nocha restore [DUMP]                      the database from the nightly dump (backup/nocha.sql), with
 #                                               Nocha stopped; the one it replaces is kept
@@ -653,11 +655,28 @@ check() {
   say "All checks passed"
 }
 
+# The last commit, live: a clean copy of it (a local clone, so uncommitted changes and other sessions'
+# work in progress stay out), checked, then updated from with this checkout's settings. For running Nocha
+# from a clone you work in; `update` alone builds from the folder as it is.
+deploy() {
+  local tmp sha
+  [[ -f "$ENV_FILE" ]] || fail "no settings yet: bin/nocha setup first"
+  sha="$(git -C "$SRC" rev-parse HEAD)"
+  git -C "$SRC" diff --quiet HEAD && [[ -z "$(git -C "$SRC" ls-files --others --exclude-standard)" ]] ||
+    say "Uncommitted changes here aren't deployed: only $(git -C "$SRC" log -1 --format='%h %s')"
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/nocha-deploy.XXXX")"
+  trap 'rm -rf "$tmp"' EXIT
+  git clone -q --local --no-checkout "$SRC" "$tmp/src" && git -C "$tmp/src" checkout -q --detach "$sha"
+  "$tmp/src/bin/nocha" check || fail "not deployed: the checks didn't pass"
+  NOCHA_ENV_FILE="$ENV_FILE" "$tmp/src/bin/nocha" update
+}
+
 cmd="${1:-}"
 (($#)) && shift
 case "$cmd" in
 setup) setup "$@"; exit 0 ;;
 check) check; exit 0 ;;
+deploy) deploy; exit 0 ;;
 update | rollback | restore | phone | start | stop | restart | status | logs | exec) load ;;
 *) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
