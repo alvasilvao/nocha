@@ -140,13 +140,21 @@ class DmLimits(unittest.TestCase):
         self.assertEqual([r for r in self.rules({"channel": "dm-tutor"})[2] if r.startswith("Bash")],
                          [f"Bash({BIN}/note:*)"])
 
-    def test_the_default_limits_write_nowhere_in_the_notes(self):
-        # Assistant without limits.toml (DEFAULT_LIMITS: the web, its jobs' own folders), its DM in Claude/.
-        lim, own, allow, _d = self.rules({"channel": "claude", "dmFolder": "Claude"})
-        self.assertEqual(bot.claude_run.dm_places(lim, own), [])
-        self.assertFalse(any(r.startswith("Edit") for r in allow))
+    def test_a_new_agents_default_limits_write_nowhere_in_the_notes(self):
+        # An agent without limits.toml (DEFAULT_LIMITS: the web, its jobs' own folders).
+        self.agent("")
+        (NOCHA / "agents" / "tutor" / "limits.toml").unlink()
+        lim, own, allow, _d = self.rules({"channel": "dm-tutor", "dmFolder": "DMs/Tutor"})
+        self.assertEqual(lim.write, ["job"])
+        self.assertEqual([p.relative_to(NOTES).as_posix() for p in bot.claude_run.dm_places(lim, own)], ["DMs/Tutor"])
         self.assertIn("WebSearch", allow)
-        self.assertIn("write no notes", bot.dm_write_text([]))
+
+    def test_assistant_writes_the_notes_the_vault_allows(self):
+        # Assistant without limits.toml (ASSISTANT_LIMITS: all the notes), its DM in Claude/.
+        lim, own, allow, _d = self.rules({"channel": "claude", "dmFolder": "Claude"})
+        self.assertEqual(lim.write, ["job", "notes"])
+        self.assertTrue(any(r.startswith("Edit") for r in allow))
+        self.assertIn("WebSearch", allow)
 
     def test_a_dm_folder_outside_the_vault_is_ignored(self):
         self.agent('write = ["job"]\n')

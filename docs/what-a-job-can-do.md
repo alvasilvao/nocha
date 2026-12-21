@@ -151,9 +151,11 @@ Only Claude runs are confined: what the model decides is what needs holding.
 ## An agent's limits
 
 Every job belongs to an agent (`agents/<id>/` in the data folder), and the agent sets the most its
-jobs may do: `agents/<id>/limits.toml`, the same keys as a job's `[rules]`. Without one, an agent
-(Assistant, the default, included) gets `DEFAULT_LIMITS` in `lib/jobs.py`: the web and the job's own
-folder, no notes, no commands, no helper agents. `jobs.load` refuses a job whose rules ask for more
+jobs may do: `agents/<id>/limits.toml`, the same keys as a job's `[rules]`. Without one, Assistant,
+the default agent, gets `ASSISTANT_LIMITS` in `lib/jobs.py`, so any template, gallery idea or job of
+your own fits it: the web, helper agents, all notes to read and write, and Nocha's own tools (`note`,
+`page`, `video-search`), never any command. Any other agent without one gets `DEFAULT_LIMITS`: the
+web and the job's own folder, no notes, no commands, no helper agents. `jobs.load` refuses a job whose rules ask for more
 (`check_limits`: a place outside the agent's, a command it doesn't list, the web, any command or helper
 agents it doesn't allow), so the scheduler doesn't run it and posts why to #alerts; moving a job to
 an agent it doesn't fit is refused, and so are limits narrower than a job of the agent.

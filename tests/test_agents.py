@@ -43,14 +43,16 @@ class Limits(unittest.TestCase):
     def tearDown(self):
         clean()
 
-    def test_without_limits_an_agent_has_the_web_and_its_jobs_folders(self):
-        lim = jobs.limits(jobs.load_agent("assistant"))
+    def test_without_limits_a_new_agent_has_the_web_and_its_jobs_folders(self):
+        make_agent("tutor")
+        lim = jobs.limits(jobs.load_agent("tutor"))
         self.assertEqual((lim.web, lim.read, lim.write, lim.commands, lim.shell), (True, ["job"], ["job"], [], False))
-        make_job("brief", '[rules]\nweb = true\nread = ["job"]\nwrite = ["job:data"]\n', fit=False)
+        make_job("brief", 'agent = "tutor"\n[rules]\nweb = true\nread = ["job"]\nwrite = ["job:data"]\n', fit=False)
 
     def test_a_job_past_its_agents_limits_isnt_read(self):
-        make_job("diary", '[rules]\nread = ["job", "notes:Daily"]\n', load=False, fit=False)
-        with self.assertRaisesRegex(jobs.JobError, r"needs more than Assistant allows: reading your notes in Daily/"):
+        make_agent("tutor")
+        make_job("diary", 'agent = "tutor"\n[rules]\nread = ["job", "notes:Daily"]\n', load=False, fit=False)
+        with self.assertRaisesRegex(jobs.JobError, r"needs more than Tutor allows: reading your notes in Daily/"):
             jobs.load("diary")
 
     def test_folders_commands_and_switches_fit_inside(self):
@@ -101,6 +103,14 @@ class Limits(unittest.TestCase):
         self.assertIn("limits widened", git("log", "-1", "--format=%s"))
         r = agent("widen", "tutor", "--rules", '{"web": true, "read": ["notes"]}')
         self.assertEqual(r.returncode, 1)  # never the web with all the notes
+
+    def test_assistant_is_capable_from_the_start_but_never_any_command(self):
+        (NOCHA / "agents" / "assistant" / "limits.toml").unlink(missing_ok=True)
+        make_job("eve", '[rules]\nweb = false\nread = ["job", "notes"]\nwrite = ["job:data", "notes:Daily"]\n'
+                        'commands = ["note --day", "video-search"]\nagents = true\n', fit=False)
+        make_job("x", "[rules]\nshell = true\n", load=False, fit=False)
+        with self.assertRaisesRegex(jobs.JobError, "any command"):
+            jobs.load("x")
 
     def test_a_new_agent_gets_the_narrow_limits_and_a_soul(self):
         out = agent("new", "--label", "Coach", "--soul", "A calm coach.")

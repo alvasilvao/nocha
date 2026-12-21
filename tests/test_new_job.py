@@ -22,7 +22,8 @@ class NewJob(unittest.TestCase):
             shutil.rmtree(NOCHA / "jobs" / n, ignore_errors=True)
 
     def test_a_job_of_my_own_gets_its_rules_and_prompt(self):
-        (NOCHA / "agents" / "assistant" / "limits.toml").unlink(missing_ok=True)  # Assistant's own: no notes
+        (NOCHA / "agents" / "assistant").mkdir(parents=True, exist_ok=True)  # Assistant narrowed: no notes
+        (NOCHA / "agents" / "assistant" / "limits.toml").write_text('web = true\nread = ["job"]\nwrite = ["job"]\n')
         label = 'Flats\nmax_minutes = 55'
         r = sh(CODE / "bin/job-new", "--blank", "brief-a", "--label", label, "--no-timer", "--rules",
                '{"web": true, "read": ["notes:Housing"], "write": ["job"]}', "--prompt", "Check flat prices.")

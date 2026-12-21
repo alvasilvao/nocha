@@ -161,7 +161,7 @@ export async function makeCustomJob(j: CustomSpec): Promise<{ name: string }> {
 }
 
 /** What a job from this template needs past its agent's limits, in plain words ([] if it fits): New job
- *  asks before widening them (Nocha decisions, Agents: only I widen limits). */
+ *  asks before widening them (only I widen limits). */
 export async function jobNeeds(template: string, web: boolean, agent?: string): Promise<{ beyond: string[]; agent: string }> {
   const t = (await jobTemplates()).find((x) => x.name === template)
   if (!t) throw new Error(`No template called ${template}`)

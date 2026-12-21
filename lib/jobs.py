@@ -22,9 +22,8 @@ from it) unless it has its own. A folder in jobs/ without a job.toml isn't a job
 Every job belongs to an agent (`agent = "tutor"`; none: the default agent, Assistant). In the data
 folder, agents/<id>/ has agent.toml (its name, icon and what it's for), soul.md (who it is: every run
 of its jobs reads it first) and limits.toml (the most its jobs may do, the same keys as [rules]; none:
-DEFAULT_LIMITS, the web and the job's own folder). A job outside its agent's limits isn't run (load
-refuses it), and no job with the web reads all the notes (rule 4 in Nocha decisions: only folders
-named). `paused = true` keeps a job's times but doesn't run it.
+ASSISTANT_LIMITS for Assistant, DEFAULT_LIMITS for any other). A job outside its agent's limits
+isn't run (load refuses it), and no job with the web reads all the notes (only folders named). `paused = true` keeps a job's times but doesn't run it.
 
 Every run of a job with a job.toml follows its rules (claude_run.strict_args) and writes only to its
 `write` places, enforced by the OS too (claude_run.run, confine). Places and command names, never
@@ -292,9 +291,14 @@ AGENT_FILE = "agent.toml"
 SOUL_FILE = "soul.md"
 LIMITS_FILE = "limits.toml"
 AGENT_KEYS = {"label": str, "icon": str, "about": str}
-# An agent's limits when it has no limits.toml (Assistant, the default, unless widened): the web and
-# the job's own folder; no notes, no commands, no helper agents.
+# A new agent's limits when it has no limits.toml: the web and the job's own folder; no notes, no
+# commands, no helper agents.
 DEFAULT_LIMITS = {"web": True, "agents": False, "shell": False, "read": ["job"], "write": ["job"], "commands": []}
+# Assistant's, the default agent, when it has none: capable from the start, so any template, gallery
+# idea or job of your own fits it. The web, helper agents, all notes to read and write, and Nocha's
+# own tools; never any command. Rule 4 still holds for each job: one with the web names its folders.
+ASSISTANT_LIMITS = {"web": True, "agents": True, "shell": False, "read": ["job", "notes"],
+                    "write": ["job", "notes"], "commands": ["note", "page", "video-search"]}
 DEFAULT_AGENT = "assistant"
 # The default agent, when agents/assistant/ has no agent.toml: it takes any job given no other.
 DEFAULT_AGENT_INFO = {"label": "Assistant", "icon": "🤖", "about": "Takes any job you don't give to another agent."}
@@ -387,11 +391,12 @@ agent_instructions = soul  # its older name
 
 
 def limits(agent):
-    """The most the agent's jobs may do (agents/<id>/limits.toml; none: DEFAULT_LIMITS), as Rules."""
+    """The most the agent's jobs may do (agents/<id>/limits.toml; none: ASSISTANT_LIMITS for the
+    default agent, DEFAULT_LIMITS for any other), as Rules."""
     f = agent.dir / LIMITS_FILE
     where = f"agents/{agent.id}/{LIMITS_FILE}"
     if not f.is_file() or f.is_symlink():
-        return Rules(**DEFAULT_LIMITS)
+        return Rules(**(ASSISTANT_LIMITS if agent.id == DEFAULT_AGENT else DEFAULT_LIMITS))
     try:
         m = tomllib.loads(f.read_text())
     except (tomllib.TOMLDecodeError, OSError) as e:
