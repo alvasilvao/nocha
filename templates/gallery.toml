@@ -1,4 +1,4 @@
-# The gallery: good first jobs, each added in one step (Nocha's Welcome and New job; lib/jobs.py
+# The gallery: good first jobs, each added in one step (Nocha's New job; lib/jobs.py
 # reads it, `bin/job-info --gallery` gives it to Nocha). An idea is a template with its instructions
 # and times already chosen: most ideas need no code of their own.
 #

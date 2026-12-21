@@ -1,4 +1,4 @@
-// Choosing where the notes are, from the page (Welcome's first step): browse folders, see how many
+// Choosing where the notes are, from the page (Settings → Notes): browse folders, see how many
 // notes each has and whether it's an Obsidian vault, make a new one, and use one. Using one writes
 // nocha.toml's `notes` and restarts Nocha (the vault is read when it starts: notes.server's
 // NOTES_DIR); Docker's restart policy brings it back. Browsing stays inside the

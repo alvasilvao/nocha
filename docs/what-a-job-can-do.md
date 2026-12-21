@@ -149,7 +149,7 @@ Only Claude runs are confined: what the model decides is what needs holding.
    finds no other job's notes there, only what runs going at the same time have; transcripts stay
    (`projects/`, each run only its own). One folder per job would close the rest; Nocha keeps one.
 4. **Landlock on Docker Desktop (Mac, Windows) isn't known yet.** Without Landlock runs refuse to
-   start; Welcome says so.
+   start; Settings → Claude says so.
 
 ## An agent's limits
 

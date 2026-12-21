@@ -2,7 +2,7 @@
 # Commits any change in the notes folder (NOTES_DIR, else nocha.toml's `notes`), for history and undo.
 # Run every 15 min by the scheduler, and by bin/nocha-backup. Does nothing if nothing changed.
 #
-# Only once you've chosen it (Welcome's "Your notes", or Settings): the data folder's
+# Only once you've chosen it (Settings → Notes): the data folder's
 # state/notes-history says on or off. Until then it leaves the vault alone, so a vault that is a git
 # repo of yours (synced, pushed somewhere) never gets Nocha's commits unasked. A vault that already
 # has Nocha's commits (from before the choice existed) chose on.

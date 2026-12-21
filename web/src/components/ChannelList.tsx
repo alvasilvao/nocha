@@ -220,9 +220,9 @@ export function ChannelList({
       <>
           {/* Settings: its sections, on a computer. A phone shows this panel only at Home (and under a
               swipe back from Settings, which lands there), so it keeps the channels. */}
+          <SetupList left={setup} />
           {section === 'settings' && <SettingsNav />}
           <div className={cn('contents', section === 'settings' && 'md:hidden')}>
-          <SetupList left={setup} />
           {withUpdates > 0 && (
             <Link
               to="/catch-up"

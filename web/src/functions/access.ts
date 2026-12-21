@@ -1,4 +1,4 @@
-// Reaching Nocha from the phone (server/access.server.ts): Settings → Phone & devices and Welcome. Bodies run on
+// Reaching Nocha from the phone (server/access.server.ts): Settings → Phone & devices. Bodies run on
 // the server only.
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'

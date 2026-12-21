@@ -1,4 +1,4 @@
-// Claude's sign-in from the page (Settings → Claude, Welcome), through bin/claude-login: it runs
+// Claude's sign-in from the page (Settings → Claude), through bin/claude-login: it runs
 // `claude auth login` in a pseudo-terminal, gives the link, takes the code. One sign-in at a time,
 // in memory (a Nocha restart forgets it: start again). Server only.
 import { execFile, spawn } from 'node:child_process'

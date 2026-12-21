@@ -1,7 +1,7 @@
 // Nocha's logo and name, at the top of the side panel: a tap opens this Nocha's menu (what's left to set
 // up, its devices, Claude, voice, housekeeping; Help, About). What's yours is in your emoji's (ProfileMenu).
 import { Link, useLoaderData } from '@tanstack/react-router'
-import { Bell, ChevronDown, CircleHelp, Info, ListChecks, Mic, Palette, Smartphone, Sparkles, UserRound, Wrench } from 'lucide-react'
+import { Bell, ChevronDown, CircleHelp, Info, ListChecks, Mic, NotebookText, Palette, Smartphone, Sparkles, UserRound, Wrench } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,10 +10,11 @@ import {
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
 import { iconUrl } from '#/lib/icon-version'
+import { showSetup } from '#/hooks/use-device-steps'
 import { SETTINGS_SECTIONS } from '#/lib/settings'
 import type { SettingsSection } from '#/lib/settings'
 
-export const SECTION_ICONS = { profile: UserRound, appearance: Palette, notifications: Bell, phone: Smartphone, voice: Mic, claude: Sparkles, housekeeping: Wrench, about: Info }
+export const SECTION_ICONS = { profile: UserRound, appearance: Palette, notifications: Bell, notes: NotebookText, phone: Smartphone, voice: Mic, claude: Sparkles, housekeeping: Wrench, about: Info }
 
 // Roomier rows on a phone, for a finger.
 const item = 'py-2.5 md:py-1.5'
@@ -49,7 +50,7 @@ export function NochaMenu() {
         {left > 0 && (
           <>
             <DropdownMenuItem asChild className={item}>
-              <Link to="/welcome">
+              <Link to="/" onClick={showSetup}>
                 <ListChecks />
                 Finish setting up
               </Link>

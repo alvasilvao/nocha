@@ -34,8 +34,7 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
   unchanged, on it, so they count towards its usage like your own sessions do (an API key isn't used:
   runs never get one). Subscription limits assume ordinary personal use: a few jobs a day is that,
   many jobs running all day may not be. Nocha signs in on its own, with Claude Code's own sign-in, in a
-  terminal on the computer Nocha runs on: `bin/nocha exec claude auth login`. Welcome and
-  Settings → Claude offer the same from the page (a link to open, a code to paste back). Its sign-in
+  terminal on the computer Nocha runs on: `bin/nocha exec claude auth login`. Settings → Claude offers the same from the page (a link to open, a code to paste back). Its sign-in
   is the Docker volume `nocha-claude`, never your `~/.claude`, so jobs
   don't see your own settings, memory or other projects. Your Claude Code agents and skills don't show
   up in Nocha for that reason. Without a sign-in Nocha works, but nothing posts or answers.
@@ -74,8 +73,8 @@ and Nocha starts again with it:
   needs both changed, plus `NOCHA_CLAUDE_VOLUME`, in its own `.env` (`NOCHA_ENV_FILE=path bin/nocha …`).
 
 Then open http://127.0.0.1:8787 on that computer (over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
-from yours, then the same address there). A new install opens on **Welcome**, which walks through the notes it
-found, signing Claude in, the phone, a first job from a template, and running it now. On the first
+from yours, then the same address there). **Finish setting up**, on the left,
+has the rest: your notes, signing Claude in, a DM to an agent, a first job, your phone, dictation. On the first
 start Nocha makes its data folder (`bin/nocha-init`): `jobs/`, `state/`, `logs/`, `nocha.toml`, a
 `.gitignore`, push keys in `.env`, and its own git repo with a first commit.
 
@@ -84,11 +83,11 @@ An existing vault works as it is. A new empty folder fills in as you write (a da
 
 **A history of your notes.** Jobs and Claude write in your notes, so Nocha can keep a history of
 them: every 15 minutes it commits what changed (`bin/notes-commit`), in a git repo inside the folder,
-on this computer only, and any change can be undone. It never does so unasked: Welcome's first step
+on this computer only, and any change can be undone. It never does so unasked: its first step, Settings → Notes,
 asks, and until you choose it leaves the folder alone (and won't make a job that changes notes). If
 your notes are a git repo of yours already, it says so, and warns when that repo has a remote:
 whatever pushes there (you, or a plugin like Obsidian Git) would push Nocha's commits too. The choice
-is kept in the data folder's `state/notes-history` (`on` or `off`). Welcome also lists links in your
+is kept in the data folder's `state/notes-history` (`on` or `off`). Settings → Notes also lists links in your
 notes that point outside the folder: Nocha sees only the folder, so it can't follow them.
 
 ## Run it
@@ -170,7 +169,7 @@ never by itself.
 
 ## Your first job
 
-Welcome makes one from a template, and so does **New job** in Nocha. From the terminal:
+**New job** in Nocha makes one, from a ready idea, a template or your own words. From the terminal:
 
 ```sh
 bin/nocha exec bin/job-new --list                       # the templates: brief, check-in, daily-review, lesson, study, watch
@@ -188,7 +187,7 @@ A job's channel appears in Nocha with its first post. To run one now: **Run now*
 ## Reach it from your phone
 
 One rule: **this computer always gets in, and every other device is added once.** Nothing to install on
-any of them. In **Settings → Phone & devices** (or Welcome):
+any of them. In **Settings → Phone & devices**:
 
 1. **Give Nocha an address**, once: sign in to [Tailscale](https://tailscale.com) (or make a free account)
    from the link there. Nocha comes with its own Tailscale, a second container next to it
@@ -245,7 +244,7 @@ There are two `.env` files:
     `NOCHA_RUN_PORTS` (what a run with `web = true` may reach, 80 and 443), `NOCHA_RUN_READ` (more folders
     runs may read: a tool installed elsewhere).
   - **Voice**: `MODEL_API_KEY`, a key for Meta's speech-to-text (Muse Voice Transcribe, about $0.18 an
-    hour of audio, from dev.meta.ai). Paste it in Welcome or Settings → Voice, which writes it here.
+    hour of audio, from dev.meta.ai). Paste it in Settings → Voice, which writes it here.
     Without it Nocha shows no mic. Your recordings go to Meta to be written out.
   Voice's settings are in `nocha.toml`, all optional:
   ```toml

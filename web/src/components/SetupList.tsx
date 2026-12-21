@@ -1,10 +1,11 @@
-// Finish setting up: what's left of Welcome, on top of the home list until it's done, or put away on
+// Finish setting up: what a new install still needs, on top of the home list until it's done, or put away on
 // this device (server/setup.server.ts), then what this device needs (hooks/use-device-steps.ts). Each row opens the place that
 // does it, or does it.
 import { Link } from '@tanstack/react-router'
-import { Bell, BriefcaseBusiness, MessageCircle, NotebookText, Smartphone, Sparkles, SquarePlus, X } from 'lucide-react'
+import { Bell, BriefcaseBusiness, MessageCircle, Mic, NotebookText, Smartphone, Sparkles, SquarePlus, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
+import { sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
+import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import type { SetupStep } from '#/functions/welcome'
@@ -15,10 +16,12 @@ import { useParts } from '#/styles'
 
 export function SetupList({ left }: { left: SetupStep[] }) {
   const device = useDeviceSteps()
-  // Never lit as the open page: these are things to do (two of them open Welcome).
-  const row = cn(sidebarRow, useParts().panelLink, 'mx-1.5 px-2 data-[status=active]:bg-transparent data-[status=active]:text-muted-foreground')
+  const ui = useParts()
+  // Never lit as the open page: these are things to do.
+  const row = cn(sidebarRow, ui.panelLink, 'mx-1.5 px-2 data-[status=active]:bg-transparent data-[status=active]:text-muted-foreground')
   const deviceRow = cn(row, 'w-[calc(100%-0.75rem)] text-left')
-  if (device.hidden || (left.length === 0 && device.steps.length === 0)) return null
+  const count = left.length + device.steps.length
+  if (device.hidden || count === 0) return null
 
   const hide = () => {
     device.hide()
@@ -27,7 +30,7 @@ export function SetupList({ left }: { left: SetupStep[] }) {
 
   const rows: Record<SetupStep, React.ReactNode> = {
     notes: (
-      <Link key="notes" to="/welcome" hash="notes" className={row}>
+      <Link key="notes" to="/settings" search={{ section: 'notes' }} className={row}>
         <NotebookText className={sidebarIcon} />
         <span className="flex-1 truncate">Set up your notes</span>
       </Link>
@@ -45,9 +48,15 @@ export function SetupList({ left }: { left: SetupStep[] }) {
       </Link>
     ),
     job: (
-      <Link key="job" to="/welcome" hash="job" className={row}>
+      <Link key="job" to="/new-job" search={{ what: undefined }} className={row}>
         <BriefcaseBusiness className={sidebarIcon} />
         <span className="flex-1 truncate">Add a first job</span>
+      </Link>
+    ),
+    voice: (
+      <Link key="voice" to="/settings" search={{ section: 'voice' }} className={row}>
+        <Mic className={sidebarIcon} />
+        <span className="flex-1 truncate">Choose how to dictate</span>
       </Link>
     ),
     phone: (
@@ -62,9 +71,12 @@ export function SetupList({ left }: { left: SetupStep[] }) {
     // A card of its own: something to finish, not one more section of the list.
     <div className="mx-2 mt-3 mb-1 rounded-xl border border-sidebar-foreground/15 bg-[color-mix(in_oklch,var(--sidebar),white_7%)] pb-1.5">
       <div className="flex items-center pt-1 pr-1.5">
-        <Link to="/welcome" className={cn(sectionTrigger, 'mx-1.5 mt-0 mb-0 flex-1 px-2 font-semibold text-sidebar-foreground')}>
+        <h2 className="flex h-8 flex-1 items-center gap-2 px-3.5 text-(length:--sidebar-size) font-semibold text-sidebar-foreground">
           Finish setting up
-        </Link>
+          <Badge className={ui.rowCount} aria-label={`${count} left`}>
+            {count}
+          </Badge>
+        </h2>
         <Button size="icon-sm" variant="ghost" title="Hide on this device" aria-label="Hide Finish setting up" onClick={hide}>
           <X />
         </Button>

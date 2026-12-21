@@ -90,6 +90,6 @@ it does reaches your other files' settings. [Help](/help#jobs) has the details.
 
 ## Where things are
 
-- [Welcome](/welcome): the setup steps again (Claude's sign-in, the phone, a first job).
-- [Settings](/settings): look, notifications, voice, Claude.
+- **Finish setting up**, on top of the list on the left, until it's all done.
+- [Settings](/settings): look, notifications, notes, phone, Claude, voice.
 - [Help](/help): everything Nocha does, part by part.

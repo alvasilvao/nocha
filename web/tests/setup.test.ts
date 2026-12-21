@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
 import { ROOT } from '#/server/paths.server'
-import { claudeIsIn, deviceSeen, setupLeft } from '#/server/setup.server'
+import { claudeIsIn, deviceSeen, ownDictation, setupLeft } from '#/server/setup.server'
 import { TS_DIR, forgetBundled } from '#/server/tailscale.server'
 
 const here = new Request('http://127.0.0.1:8787/')
@@ -28,13 +28,15 @@ beforeEach(() => {
 
 describe('what’s left to set up', () => {
   it('drops each step once it’s done, and nothing is left at the end', () => {
-    expect(setupLeft(here)).toEqual(['notes', 'dm', 'job', 'phone'])
+    expect(setupLeft(here)).toEqual(['notes', 'dm', 'job', 'phone', 'voice'])
     postMessage({ channel: 'claude', body: 'From the agent', author: 'claude' })
     expect(setupLeft(here)).toContain('dm') // the agent's own post isn't mine
     postMessage({ channel: 'claude', body: 'Hi', author: 'me' })
     fs.writeFileSync(history, 'off\n')
     fs.mkdirSync(job, { recursive: true })
     fs.writeFileSync(path.join(job, 'job.toml'), '')
+    expect(setupLeft(here)).toEqual(['phone', 'voice'])
+    ownDictation()
     expect(setupLeft(here)).toEqual(['phone'])
     at('nocha.tail1234.ts.net')
     expect(setupLeft(here)).toEqual(['phone']) // an address, but no device has opened it

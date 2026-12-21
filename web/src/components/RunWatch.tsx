@@ -1,5 +1,5 @@
 // A job's run, started here and watched as it goes (state and last log lines from its run record):
-// Welcome's first run and New job's. Run it now → Running… → Done, open its channel, or why it failed.
+// New job's first run. Run it now → Running… → Done, open its channel, or why it failed.
 import { Link } from '@tanstack/react-router'
 import { Check, Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -7,12 +7,12 @@ import { Button } from '#/components/ui/button'
 import { getRunProgress, startFirstRun } from '#/functions/welcome'
 
 /** A job's run, started here and watched as it goes. autoStart: it starts by itself as soon as it can
- * (Welcome: the job was just added; or Claude was signed in after). */
+ * (an idea just added; or Claude was signed in after). */
 export function RunWatch({
   job,
   canRun,
   autoStart = false,
-  notReady = 'Sign in to Claude first (step 2).',
+  notReady = 'Claude isn’t signed in: Settings → Claude.',
 }: {
   job: string
   canRun: boolean

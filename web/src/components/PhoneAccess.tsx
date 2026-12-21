@@ -1,4 +1,4 @@
-// Phone & devices, in Settings and Welcome (server/access.server.ts): Nocha's address (its own Tailscale,
+// Phone & devices, in Settings (server/access.server.ts): Nocha's address (its own Tailscale,
 // signed in once), then one way in for every device: a one-time link, a passkey (made there, or synced from another), a row in the list. The
 // address is on the internet (Funnel) or, by choice, on the Tailscale network only; adding is the same.
 import { useEffect, useState } from 'react'

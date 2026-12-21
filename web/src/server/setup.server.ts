@@ -1,5 +1,5 @@
-// What's left to set up, for the home list (components/SetupList.tsx) and Welcome: the notes, Claude, a
-// first message to an agent, a first job, the phone. Asked for with every page, so it's cheap: files and settings, and Claude's sign-in
+// What's left to set up, for the home list (components/SetupList.tsx): the notes, Claude, a first
+// message to an agent, a first job, the phone, voice. Asked for with every page, so it's cheap: files and settings, and Claude's sign-in
 // (a command) checked aside. Server only.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -10,7 +10,7 @@ import { claudeStatus } from './claude-login.server'
 import { stmt } from './db.server'
 import { ROOT, replyCommand } from './paths.server'
 
-export type SetupStep = 'notes' | 'claude' | 'dm' | 'job' | 'phone'
+export type SetupStep = 'notes' | 'claude' | 'dm' | 'job' | 'phone' | 'voice'
 
 const has = (key: string) => !!stmt('SELECT 1 FROM settings WHERE key = ?').get(key)
 /** Remembered; open pages are told, so the list there follows. */
@@ -69,7 +69,11 @@ const anyJob = () => {
   }
 }
 
-/** The steps left, in Welcome's order but the phone last. */
+/** The device's own dictation will do: no key asked for any more. */
+export const ownDictation = () => mark('setup_voice')
+export const usesOwnDictation = () => has('setup_voice')
+
+/** The steps left, in order. */
 export function setupLeft(request: Request): SetupStep[] {
   seeDevice(request)
   const left: SetupStep[] = []
@@ -81,5 +85,6 @@ export function setupLeft(request: Request): SetupStep[] {
     if (!anyJob()) left.push('job')
   }
   if (!deviceSeen()) left.push('phone')
+  if (!process.env.MODEL_API_KEY && !has('setup_voice')) left.push('voice')
   return left
 }

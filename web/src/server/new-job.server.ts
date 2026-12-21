@@ -1,4 +1,4 @@
-// New job (routes/new-job.tsx, and Welcome's first job): the templates with their access in plain words
+// New job (routes/new-job.tsx): the templates with their access in plain words
 // (bin/job-info), a draft from a sentence (bin/job-draft: Claude with no tools picks a template and
 // fills it in) and making the job (bin/job-new). Nothing is made until makeJob. Server only.
 import fs from 'node:fs'

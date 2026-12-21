@@ -1,4 +1,4 @@
-// The voice key from the page (Welcome, Settings → Voice): written to the data folder's .env (mode 600,
+// The voice key from the page (Settings → Voice): written to the data folder's .env (mode 600,
 // next to the push keys; docker/start loads it) and used at once, without
 // a restart. The key never goes back to the browser. Server only.
 import fs from 'node:fs'

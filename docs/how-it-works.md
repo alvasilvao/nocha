@@ -203,7 +203,7 @@ the note. "Copy link to this line" copies `[[Note#^k3f9a]]`.
 Selected text in any post or note shows a Quote button by it (`web/src/components/QuoteSelection.tsx`;
 right-click a selection too): it copies the words as a `> …` quote whose last line links back to their
 note (or message). On a phone a job's post is selected through its long-press menu's "Select text". Deleting moves a note to
-the vault's `.trash/`. If you chose a history of your notes (Welcome), the vault is a git repo
+the vault's `.trash/`. If you chose a history of your notes (Settings → Notes), the vault is a git repo
 committed every 15 min by the scheduler's `notes-commit` (`bin/notes-commit`), on this computer only.
 Code: `web/src/server/notes.server.ts` (and `notes-index`, `notes-find`, `notes-text`), `periodic.server.ts`, `web/src/functions/notes.ts`,
 `web/src/components/NotesPanel.tsx`, `NoteEditor.tsx`, `web/src/routes/notes*.tsx`.

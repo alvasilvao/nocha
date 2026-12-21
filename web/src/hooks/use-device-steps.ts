@@ -24,6 +24,15 @@ const isHidden = () => {
   }
 }
 
+/** Back on this device, from Nocha's menu, after its ✕. */
+export function showSetup() {
+  hiddenNow = false
+  try {
+    localStorage.removeItem(KEY)
+  } catch {}
+  for (const f of listeners) f()
+}
+
 /**
  * What this device still needs, for Finish setting up (components/SetupList.tsx): the home screen (a phone
  * that was added, in its browser) and notifications, which a browser gives only from a tap. An iPhone gives

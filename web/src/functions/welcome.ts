@@ -1,7 +1,7 @@
-// The Welcome flow (server/welcome.server.ts). Bodies run on the server only.
+// Setting up a new install (server/welcome.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
 import { listRuns } from '#/server/runs.server'
-import { addIdea, chooseNotesHistory, dismissWelcome, markWelcomeOpened, runFirst, setupState, welcomeNeeded } from '#/server/welcome.server'
+import { addIdea, chooseNotesHistory, markWelcomeOpened, runFirst, setupState, welcomeNeeded } from '#/server/welcome.server'
 
 export type { NotesHistory, SetupState, Template } from '#/server/welcome.server'
 export type { SetupStep } from '#/server/setup.server'
@@ -16,17 +16,12 @@ export const openedWelcome = createServerFn({ method: 'POST' }).handler(() => {
   return { ok: true }
 })
 
-export const finishWelcome = createServerFn({ method: 'POST' }).handler(() => {
-  dismissWelcome()
-  return { ok: true }
-})
-
 /** Keep a history of the vault (Nocha commits its changes), or not. */
 export const setNotesHistory = createServerFn({ method: 'POST' })
   .validator((on: boolean) => on === true)
   .handler(({ data }) => chooseNotesHistory(data))
 
-/** A gallery idea, made someone's with their answer (Welcome's Add). */
+/** A gallery idea, made someone's with their answer (New job's Add). */
 export const addGalleryIdea = createServerFn({ method: 'POST' })
   .validator((d: { id: string; answer: string; agent?: string }) => ({
     id: String(d.id),
@@ -39,7 +34,7 @@ export const startFirstRun = createServerFn({ method: 'POST' })
   .validator((name: string) => String(name))
   .handler(({ data }) => runFirst(data))
 
-/** A job's run as it goes: its state and last log lines (Welcome watches its first run). */
+/** A job's run as it goes: its state and last log lines (New job watches its first run). */
 export const getRunProgress = createServerFn({ method: 'GET' })
   .validator((name: string) => String(name))
   .handler(async ({ data }) => {

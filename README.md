@@ -5,7 +5,7 @@ on top of a folder of markdown notes (an Obsidian vault, or a new one). Claude C
 schedule, such as a morning brief, a daily lesson or a review of yesterday's note, and each posts to
 its own channel. You answer in their threads, and the job's Claude answers back.
 
-![Nocha's Welcome page, on a new install](docs/images/welcome.png)
+![A new install: what's left to set up on the left, the first step open](docs/images/setup.png)
 
 - **Local first.** Your notes stay where they are, as plain markdown. Nocha's data and backups stay on
   this computer. No accounts, no analytics, no hosted service.
@@ -40,12 +40,12 @@ with access to it.) `setup` checks this computer, builds Nocha (a few minutes) a
 folder for your notes, `~/nocha-notes`. Have notes already, an Obsidian vault say? `bin/nocha notes` lets
 you choose their folder.
 
-Then open http://127.0.0.1:8787. Welcome walks you through the rest: your notes, signing Claude in,
-the phone, and a first job, which runs right away.
+Then open http://127.0.0.1:8787. **Finish setting up**, on the left, has the rest, a click each: your notes, Claude,
+a DM to an agent, a first job, your phone, dictation.
 
 ## More
 
 - [Install](docs/install.md): updates, backups, the phone, moving to a new computer, removing it, troubleshooting.
-- [Write a job](docs/writing-a-job.md): your own jobs, beyond the ones Welcome offers.
+- [Write a job](docs/writing-a-job.md): your own jobs, beyond the ones New job offers.
 - [What a job can do](docs/what-a-job-can-do.md): the rules, and what enforces them.
 - [How it works](docs/how-it-works.md): the code, for contributors.

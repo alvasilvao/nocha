@@ -510,7 +510,7 @@ IDEA_KEYS = {"id": str, "title": str, "template": str, "icon": str, "label": str
 def gallery():
     """The gallery's ideas (templates/gallery.toml): good first jobs, each a template with its
     instructions and times chosen. Raises JobError on an idea that isn't right, so a mistake shows in
-    the tests, not on someone's Welcome page."""
+    the tests, not on someone's New job page."""
     import scheduler  # here: scheduler reads jobs
     if not GALLERY.is_file():
         return []

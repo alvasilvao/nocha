@@ -7,6 +7,7 @@ import { PaneHeader } from '#/components/PaneHeader'
 import { ClaudeSignIn } from '#/components/ClaudeSignIn'
 import { Housekeeping } from '#/components/Housekeeping'
 import { VoiceSetup } from '#/components/VoiceSetup'
+import { Confinement, NotesSetup } from '#/components/NotesSetup'
 import { PhoneAccess } from '#/components/PhoneAccess'
 import { PushSettings } from '#/components/PushSettings'
 import { ReorderList } from '#/components/ReorderList'
@@ -175,6 +176,11 @@ function SettingsPage() {
 
         <TabOrder settings={settings} change={change} className={cn('mt-10', shows('appearance'))} />
 
+        <section id="notes" className={cn('space-y-4', shows('notes'))}>
+          <h3 className="text-base font-semibold">Notes</h3>
+          {section === 'notes' && <NotesSetup />}
+        </section>
+
         <section id="phone" className={cn('space-y-4', shows('phone'))}>
           <div>
             <h3 className="text-base font-semibold">Phone & devices</h3>
@@ -197,13 +203,18 @@ function SettingsPage() {
             <h3 className="text-base font-semibold">Claude</h3>
             <p className="text-sm text-muted-foreground">What runs the jobs and answers in threads: Claude Code, signed in with your subscription.</p>
           </div>
-          {section === 'claude' && <ClaudeSignIn />}
+          {section === 'claude' && (
+            <>
+              <Confinement />
+              <ClaudeSignIn onSignedIn={() => void router.invalidate()} />
+            </>
+          )}
         </section>
 
         <section id="voice" className={cn('space-y-2', shows('voice'))}>
           <div>
             <h3 className="text-base font-semibold">Voice</h3>
-            <p className="text-sm text-muted-foreground">Dictation in notes, with Meta’s Muse Voice Transcribe ($0.18 an hour of audio).</p>
+            <p className="text-sm text-muted-foreground">Talk instead of typing.</p>
           </div>
           {voice.keySet ? (
             <p className="text-sm">
@@ -217,7 +228,7 @@ function SettingsPage() {
               </span>
             </p>
           ) : (
-            <VoiceSetup keySet={false} onSaved={() => void router.invalidate()} />
+            <VoiceSetup own={voice.own} onSaved={() => void router.invalidate()} />
           )}
         </section>
 

@@ -1,4 +1,4 @@
-// Where the notes are (Welcome's first step): the folder in use, and a browser to pick another one —
+// Where the notes are (Settings → Notes): the folder in use, and a browser to pick another one —
 // each folder with its note count, Obsidian vaults marked — or make a new one. Using another folder
 // restarts Nocha, then the page reloads (server/notes-place.server.ts). In Docker (`mounted`) the notes
 // are the folder bin/nocha setup mounted: the page can pick a folder inside it, and gives
@@ -53,14 +53,11 @@ function OtherNotes({ shown, count, code }: { shown: string; count: number; code
   const command = `${code ? `cd ${quoted(code)} && ` : ''}bin/nocha notes`
   return (
     <div className="space-y-2 rounded-lg border p-3">
-      <p>
-        Run this in a terminal on the computer Nocha runs on{code ? '' : ', in the folder you installed it from'}. A window opens to choose the
-        folder: your Obsidian vault, or any folder of markdown notes.
-      </p>
+      <p>Run this in a terminal{code ? '' : ', in the folder you installed Nocha from'}, and choose their folder:</p>
       <pre className="rounded-md bg-muted p-2 text-xs break-all whitespace-pre-wrap">{command}</pre>
       <CopyButton text={command} label="Copy command" />
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Loader2 className="size-3.5 shrink-0 animate-spin" /> Nocha then starts again with your notes, where they are, and this page follows.
+        <Loader2 className="size-3.5 shrink-0 animate-spin" /> This page follows. Your notes stay where they are.
       </p>
     </div>
   )
@@ -122,15 +119,8 @@ export function NotesPicker({ path, shown = path, mounted = false, count, code =
     return (
       <div className="space-y-2">
         <p>
-          {count > 0 ? (
-            <>
-              {count.toLocaleString()} notes in <code className="break-all">{shown}</code>. Nocha shows and edits them; jobs read them only where their rules say.
-            </>
-          ) : (
-            <>
-              An empty folder at <code className="break-all">{shown}</code>. Starting fresh? Nothing to do: Nocha writes a note a day in <code>Daily/</code>, and jobs add their own.
-            </>
-          )}
+          <code className="break-all">{shown}</code>{' '}
+          <span className="text-muted-foreground">· {count > 0 ? `${count.toLocaleString()} ${count === 1 ? 'note' : 'notes'}` : 'new and empty'}</span>
         </p>
         {mounted && <OtherNotes shown={shown} count={count} code={code} />}
         {/* Mounted and empty, there's nothing inside to choose. */}

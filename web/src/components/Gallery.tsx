@@ -1,6 +1,6 @@
 // The gallery (templates/gallery.toml, server/new-job.server.ts): good first jobs, each added with one
-// answer. Welcome's first job and New job's ideas.
-import { useRouter } from '@tanstack/react-router'
+// answer. New job's ideas.
+import { Link, useLoaderData, useRouter } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '#/components/ui/button'
@@ -14,22 +14,19 @@ function when(schedule: string[]) {
 }
 
 /** The ideas as cards: pick one, answer its question, Add it. onMade gets the job's name and its label
- * as its channel shows it. historyChosen: false holds back an idea that changes notes (Welcome's step 1). */
+ * as its channel shows it. One that changes notes waits until their
+ * history is chosen (Settings → Notes). */
 export function Gallery({
   ideas,
-  hasNotes = true,
-  historyChosen = true,
   onMade,
   agent,
 }: {
   ideas: Idea[]
   /** The agent the job goes to (New job for an agent); left out: the default agent. */
   agent?: string
-  hasNotes?: boolean
-  historyChosen?: boolean
   onMade: (name: string, label: string) => void
 }) {
-  const offered = ideas.filter((i) => hasNotes || !i.needsNotes)
+  const historyChosen = useLoaderData({ from: '__root__', select: (d) => !d.setup.includes('notes') })
   const [pick, setPick] = useState<Idea | null>(null)
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState(false)
@@ -54,7 +51,7 @@ export function Gallery({
   return (
     <div className="space-y-3">
       <div className="grid gap-2 sm:grid-cols-2">
-        {offered.map((i) => (
+        {ideas.map((i) => (
           <button
             key={i.id}
             type="button"
@@ -96,7 +93,7 @@ export function Gallery({
             Runs {when(pick.schedule)}. {pick.access.map((a) => a.text).join(' · ')}.
           </p>
           {pick.needsNotes && !historyChosen && (
-            <p className="text-muted-foreground">This one changes your notes: choose about their history first (step 1).</p>
+            <p className="text-muted-foreground">This one changes your notes: first choose whether to keep a history of them, in <Link to="/settings" search={{ section: 'notes' }} className="text-primary underline">Settings → Notes</Link>.</p>
           )}
           <Button size="sm" type="submit" disabled={busy || (!!pick.ask && !answer.trim()) || (pick.needsNotes && !historyChosen)}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : 'Add it'}

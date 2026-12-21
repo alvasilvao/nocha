@@ -31,6 +31,7 @@ export const appendDictation = createServerFn({ method: 'POST' })
   .validator((d: { id: string; text: string }) => ({ id: String(d.id), text: String(d.text).slice(0, 100_000) }))
   .handler(async ({ data }) => append(data.id, data.text))
 
+import { ownDictation, usesOwnDictation } from '#/server/setup.server'
 import { setVoiceKey } from '#/server/voice-key.server'
 
 /** Nocha's own voice: its key, pasted in the page (server/voice-key.server.ts). */
@@ -38,4 +39,10 @@ export const saveVoiceKey = createServerFn({ method: 'POST' })
   .validator((key: string) => String(key ?? '').slice(0, 600))
   .handler(({ data }) => setVoiceKey(data))
 
-export const getVoiceUsage = createServerFn({ method: 'GET' }).handler(async () => usageThisMonth())
+/** Dictating with the device's own: that step of Finish setting up is done. */
+export const chooseOwnDictation = createServerFn({ method: 'POST' }).handler(() => {
+  ownDictation()
+  return { ok: true }
+})
+
+export const getVoiceUsage = createServerFn({ method: 'GET' }).handler(async () => ({ ...(await usageThisMonth()), own: usesOwnDictation() }))

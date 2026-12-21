@@ -242,7 +242,7 @@ setup() {
     fix_docker ${args[@]+"${args[@]}"} || fail "fix that, then bin/nocha setup again"
   fi
   asked="$notes"
-  # Nothing to answer: a folder of its own, and Welcome says how to use the notes you have.
+  # Nothing to answer: a folder of its own, and Settings → Notes says how to use the ones you have.
   notes="${notes:-$(get NOCHA_NOTES)}"
   notes="${notes:-$HOME/nocha-notes}"
   notes="$(full "$notes")"
@@ -264,7 +264,7 @@ setup() {
   case "$notes" in
   *"/Library/Mobile Documents/"* | *iCloud* | *Dropbox* | *OneDrive* | *"Google Drive"* | *GoogleDrive* | *Sync*)
     say "Note: your notes are in a synced folder ($notes)."
-    echo "  That's fine; if you let Nocha keep a history of them (Welcome asks), its git repo (.git) syncs too."
+    echo "  That's fine; if you let Nocha keep a history of them (Settings → Notes), its git repo (.git) syncs too."
     ;;
   esac
   tz="${TZ:-$(timedatectl show -p Timezone --value 2>/dev/null || readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||' || echo UTC)}"
@@ -503,7 +503,7 @@ trial() { # image
   [[ $code == 421 ]] || bad+=("foreign Host $code (want 421)")
   curl -s -o /dev/null -D - -m 5 "$url/" | grep -qi "^content-security-policy:.*frame-ancestors 'none'" ||
     bad+=("no frame-ancestors CSP on /")
-  # Runs are confined there (Welcome would say otherwise).
+  # Runs are confined there (Settings → Claude would say otherwise).
   docker exec "$trial_name" python3 -c 'import sys; sys.path.insert(0, "/app/lib"); import landlock; sys.exit(landlock.abi() < 1)' ||
     bad+=("no Landlock in the container: runs would refuse to start$([[ "$(uname -s)" != Darwin ]] || echo ". Update Docker Desktop (its menu › Check for updates), then try again")")
   if docker logs "$trial_name" 2>&1 | grep -qiE 'error'; then
@@ -650,8 +650,8 @@ update() { # [image]
     prune
     say "Live: $image on http://127.0.0.1:$PORT"
     if [[ -z "$prev" ]]; then
-      # Nothing more to ask here: the page has the rest, the phone too.
-      echo "  Open that in a browser on this computer: Welcome does the rest (your notes, Claude, your phone)."
+      # Nothing more to ask here: the page has the rest.
+      echo "  Open that in a browser on this computer: the list on the left has the rest (your notes, Claude, a first job)."
       [[ -z "${SSH_CONNECTION:-}" ]] ||
         echo "  You're here over SSH: on your own computer, ssh -L $PORT:127.0.0.1:$PORT $(id -un)@$(hostname), then open it there."
     fi

@@ -1,4 +1,4 @@
-// Claude's sign-in, in the page (Settings → Claude, the Welcome flow): whether Claude Code is signed
+// Claude's sign-in, in the page (Settings → Claude): whether Claude Code is signed
 // in here, and if not, a link to sign in with and a box for the code it gives (bin/claude-login).
 import { Check, ExternalLink, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -60,14 +60,8 @@ export function ClaudeSignIn({ onSignedIn }: { onSignedIn?: (s: ClaudeStatus) =>
       )
     return (
       <div className="space-y-2">
-        <p className="text-sm">
-          Claude isn’t signed in here, so jobs can’t run and nothing answers in threads. Sign in with your Claude
-          subscription: you open a link, sign in, and paste back the code it shows.
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Or sign in from a terminal on the computer Nocha runs on: <code>bin/nocha exec claude auth login</code>
-        </p>
-        {s.error && <p className="text-xs text-muted-foreground">({s.error})</p>}
+        <p className="text-sm">With your Claude subscription: open a link, then paste back a code.</p>
+        {s.error && <p className="text-xs text-muted-foreground">({s.error}) In a terminal instead: <code>bin/nocha exec claude auth login</code></p>}
         <Button size="sm" onClick={start}>
           Sign in to Claude
         </Button>

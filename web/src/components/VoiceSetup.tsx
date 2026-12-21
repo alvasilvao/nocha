@@ -1,24 +1,28 @@
-// Voice: Nocha's own transcription (a key, pasted here) or none, using the phone's or computer's own
-// dictation (every box takes dictated text). Welcome's voice step and Settings → Voice.
+// Settings → Voice, while Nocha has no key of its own: what your device already does, or Nocha's own
+// transcription, with a key pasted here.
 import { Check, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '#/components/ui/button'
-import { saveVoiceKey } from '#/functions/voice'
+import { chooseOwnDictation, saveVoiceKey } from '#/functions/voice'
 
-export function VoiceSetup({ keySet, onSaved }: { keySet: boolean; onSaved?: () => void }) {
+const Ext = ({ href, children }: { href: string; children: React.ReactNode }) => (
+  <a href={href} target="_blank" rel="noreferrer" className="text-primary underline">
+    {children}
+  </a>
+)
+
+export function VoiceSetup({ own, onSaved }: { own: boolean; onSaved: () => void }) {
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(keySet)
   const [error, setError] = useState<string | null>(null)
 
-  const save = async () => {
+  const act = async (fn: () => Promise<unknown>) => {
     setBusy(true)
     setError(null)
     try {
-      await saveVoiceKey({ data: key })
-      setDone(true)
+      await fn()
       setKey('')
-      onSaved?.()
+      onSaved()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -27,37 +31,66 @@ export function VoiceSetup({ keySet, onSaved }: { keySet: boolean; onSaved?: () 
   }
 
   return (
-    <div className="space-y-2 text-sm">
-      <p className="text-muted-foreground">Two ways to talk instead of typing. Both are fine, and you can change later.</p>
-      <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-        <li>
-          <b className="text-foreground">Your device’s own dictation</b>, nothing to set up: the mic on the iPhone or
-          Android keyboard, or an app like Wispr Flow or macOS dictation on a computer. Every box in Nocha takes it.
-        </li>
-        <li>
-          <b className="text-foreground">Nocha’s own</b>: a mic button in notes and #daily, and voice captures (“task
-          buy milk” becomes a to-do). It uses Meta’s Muse Voice Transcribe, about $0.18 an hour of audio, with your key.
-        </li>
-      </ul>
-      {done ? (
-        <p className="flex items-center gap-2">
-          <Check className="size-4 text-emerald-600" /> Nocha’s voice is on. Settings → Voice shows what it costs.
+    <div className="space-y-3 text-sm">
+      <div className="space-y-2 rounded-lg border p-3">
+        <div className="font-medium">Your device’s own dictation</div>
+        <p className="text-muted-foreground">Free, and works in every box.</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            <b>iPhone, Android:</b> the mic on the keyboard.
+          </li>
+          <li>
+            <b>Mac:</b> System Settings → Keyboard → Dictation.
+          </li>
+          <li>
+            <b>Windows:</b> Win + H.
+          </li>
+          <li>
+            <b>An app:</b> <Ext href="https://wisprflow.ai">Wispr Flow</Ext> or <Ext href="https://superwhisper.com">Superwhisper</Ext>.
+          </li>
+        </ul>
+        {own ? (
+          <p className="flex items-center gap-2">
+            <Check className="size-4 text-emerald-600" /> You use this one.
+          </p>
+        ) : (
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(() => chooseOwnDictation())}>
+            I’ll use this
+          </Button>
+        )}
+      </div>
+
+      <div className="space-y-2 rounded-lg border p-3">
+        <div className="font-medium">Muse Voice Transcribe, in Nocha</div>
+        <p className="text-muted-foreground">
+          Adds a mic button: talk into a note, or say “task buy milk” for a to-do. About $0.18 an hour. Recordings go to Meta.
         </p>
-      ) : (
-        <div className="flex flex-wrap gap-2">
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>
+            Sign in at <Ext href="https://dev.meta.ai">dev.meta.ai</Ext> and create an API key.
+          </li>
+          <li>Paste it here:</li>
+        </ol>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (key.trim()) void act(() => saveVoiceKey({ data: key }))
+          }}
+        >
           <input
             type="password"
             autoComplete="off"
             value={key}
             onChange={(e) => setKey(e.target.value)}
-            placeholder="API key, for Nocha’s own voice"
+            placeholder="API key"
             className="min-w-0 flex-1 rounded-md border bg-background px-3 py-1.5"
           />
-          <Button size="sm" onClick={save} disabled={busy || !key.trim()}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : 'Save key'}
+          <Button size="sm" type="submit" disabled={busy || !key.trim()}>
+            {busy ? <Loader2 className="size-4 animate-spin" /> : 'Save'}
           </Button>
-        </div>
-      )}
+        </form>
+      </div>
       {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
     </div>
   )

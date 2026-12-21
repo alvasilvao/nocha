@@ -40,7 +40,7 @@ done
 if [[ ! -f "$NOCHA_HOME/nocha.toml" ]]; then
   bin/nocha-init --notes "${NOTES_DIR:-/notes}"
 fi
-# From here nocha.toml's `notes` says where the notes are (Welcome can change it: a folder inside /notes),
+# From here nocha.toml's `notes` says where the notes are (Settings → Notes can change it: a folder inside /notes),
 # not NOTES_DIR (-e NOTES_DIR=… sets up the first time only). Not in the image's ENV either: a
 # `docker exec nocha bin/…` would read it, and write notes where Nocha doesn't look.
 unset NOTES_DIR

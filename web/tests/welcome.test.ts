@@ -1,4 +1,4 @@
-// The Welcome flow's server (server/welcome.server.ts): the templates it offers, the first job it makes
+// Setting up a new install (server/welcome.server.ts): the templates it offers, the first job it makes
 // (bin/job-new, for real, on the test's data folder), and when Home opens it.
 
 import { execFileSync } from 'node:child_process'
@@ -6,12 +6,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { clearJobsCache } from '#/server/jobs.server'
-import { makeJob } from '#/server/new-job.server'
+import { galleryIdeas, makeJob } from '#/server/new-job.server'
 import { NOTES_DIR } from '#/server/notes.server'
 import { ROOT } from '#/server/paths.server'
-import { addIdea, chooseNotesHistory, dismissWelcome, markWelcomeOpened, notesHistory, setupState, templates, welcomeNeeded } from '#/server/welcome.server'
+import { addIdea, chooseNotesHistory, markWelcomeOpened, notesHistory, setupState, templates, welcomeNeeded } from '#/server/welcome.server'
 
-describe('Welcome', () => {
+describe('a new install', () => {
   it('offers the templates, those that need no notes first', () => {
     const t = templates()
     const brief = t.find((x) => x.name === 'brief')
@@ -22,7 +22,7 @@ describe('Welcome', () => {
 
   it('offers the gallery, and adds an idea with one answer', async () => {
     fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
-    const { ideas } = await setupState()
+    const ideas = await galleryIdeas()
     const team = ideas.find((i) => i.id === 'your-team')
     expect(team).toMatchObject({ template: 'brief', ask: 'Your team', example: 'Arsenal', needsNotes: false })
     expect(team?.access.map((a) => a.text)).toContain('Can search and read the web')
@@ -46,7 +46,7 @@ describe('Welcome', () => {
     clearJobsCache()
     expect(await welcomeNeeded()).toBe(true)
     const s = await setupState()
-    expect(s).toMatchObject({ needed: true, notes: { count: 0 }, jobs: [] })
+    expect(s).toMatchObject({ notes: { count: 0 }, history: { choice: null } })
 
     const { name } = await makeJob({ template: 'brief', label: 'Berlin', icon: '', schedule: ['06:30'], instructions: 'Berlin: news and the weather.' })
     expect(name).toBe('brief-berlin')
@@ -109,14 +109,5 @@ describe('Welcome', () => {
     markWelcomeOpened()
     expect(await welcomeNeeded()).toBe(false)
     fs.rmSync(path.join(ROOT, 'state', 'welcome-opened'))
-  })
-
-  it('stays away once dismissed', async () => {
-    fs.rmSync(path.join(ROOT, 'jobs'), { recursive: true, force: true })
-    fs.mkdirSync(path.join(ROOT, 'jobs'))
-    clearJobsCache()
-    expect(await welcomeNeeded()).toBe(true)
-    dismissWelcome()
-    expect(await welcomeNeeded()).toBe(false)
   })
 })

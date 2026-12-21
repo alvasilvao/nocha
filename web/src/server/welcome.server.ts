@@ -1,50 +1,36 @@
-// The Welcome flow (routes/welcome.tsx): what's set up on a new install (the notes, Claude, the phone,
-// jobs), the templates to start from, making the first job and starting it. Shown until there's a
-// job or it's dismissed (state/welcomed in the data folder). Server only.
+// Setting up a new install: the notes and their history (Settings → Notes), whether jobs can run here, the
+// templates to start from, making the first job and starting it. What's left: setup.server.ts. Server only.
 import { execFile } from 'node:child_process'
-import { deviceSeen, messagedAgent } from './setup.server'
 import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { listJobs } from '#/server/jobs.server'
-import { galleryIdeas, makeFromIdea } from '#/server/new-job.server'
-import type { Idea } from '#/server/new-job.server'
+import { makeFromIdea } from '#/server/new-job.server'
 import { NOTES_DIR, createNote, fileOf } from '#/server/notes.server'
 import START_HERE from '#/server/start-here.md?raw'
 import { CODE, ROOT } from '#/server/paths.server'
 import { startJob } from '#/server/runs.server'
 
 const run = promisify(execFile)
+// Dismissed, back when it was a page (Welcome).
 const WELCOMED = () => path.join(ROOT, 'state', 'welcomed')
-// The Start here note (server/start-here.md): written once, when Welcome's first step is answered
+// The Start here note (server/start-here.md): written once, when the first step is answered
 // (the notes' history chosen, either way), never before: a new install writes nothing in someone's
 // vault until they've said what Nocha may do there. Deleted, it stays deleted (state/start-here).
 export const START_HERE_ID = 'Start here'
 const START_WRITTEN = () => path.join(ROOT, 'state', 'start-here')
-// Home opens Welcome by itself once: after that it's in Nocha menu (and the Start here note).
+// Home opens the first step (Settings → Notes) by itself, once.
 const OPENED = () => path.join(ROOT, 'state', 'welcome-opened')
 
 export type Template = { name: string; summary: string; label: string; icon: string; at: string; needsNotes: boolean }
 
 export type SetupState = {
-  /** Shown on its own (from Home) until there's a job, or it's been dismissed. */
-  needed: boolean
   /** `path` is where Nocha sees them; `shown`, where they are on your computer (Docker: NOCHA_NOTES, as
    *  compose.yml passes it), for the page. `mounted`: they're a folder Docker mounts (bin/nocha setup
    *  --notes chooses it), so the page can only pick a folder inside it. */
-  notes: { path: string; shown: string; mounted: boolean; count: number; folders: string[]; code: string | null }
+  notes: { path: string; shown: string; mounted: boolean; count: number; code: string | null }
   /** Runs are confined with Landlock: false when this kernel hasn't it (runs refuse to start). */
   confinement: boolean
-  /** Another device has opened Nocha at its address (setup.server.ts). */
-  phone: boolean
-  /** I've written to an agent. */
-  dmed: boolean
-  jobs: { name: string; label: string }[]
-  templates: Template[]
-  /** The gallery: good first jobs, each added in one step. */
-  ideas: Idea[]
-  /** Nocha's own voice has its key (else the device's dictation, or none). */
-  voice: boolean
   /** The Start here note's id, while it's in the vault. */
   startHere: string | null
   history: NotesHistory
@@ -210,61 +196,37 @@ export function templates(): Template[] {
 }
 
 export async function setupState(): Promise<SetupState> {
-  const { jobs } = await listJobs()
-  let folders: string[] = []
-  try {
-    folders = fs
-      .readdirSync(NOTES_DIR, { withFileTypes: true })
-      .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
-      .map((e) => e.name)
-      .sort()
-  } catch {
-    // no vault yet
-  }
   const history = await notesHistory()
   const startHere = ensureStartHere(history.choice !== null) ? START_HERE_ID : null
   return {
-    needed: jobs.length === 0 && !fs.existsSync(WELCOMED()),
     // Start here is Nocha's, not one of yours.
-    notes: { path: NOTES_DIR, shown: onHost(NOTES_DIR), mounted: !!process.env.NOCHA_BROWSE_ROOTS, count: countNotes(NOTES_DIR) - (startHere ? 1 : 0), folders, code: process.env.NOCHA_CODE_ON_HOST || null },
+    notes: { path: NOTES_DIR, shown: onHost(NOTES_DIR), mounted: !!process.env.NOCHA_BROWSE_ROOTS, count: countNotes(NOTES_DIR) - (startHere ? 1 : 0), code: process.env.NOCHA_CODE_ON_HOST || null },
     confinement: await landlockWorks(),
-    phone: deviceSeen(),
-    dmed: messagedAgent(),
-    jobs: jobs.map((j) => ({ name: j.name, label: `${j.icon} ${j.label}` })),
-    templates: templates(),
-    ideas: await galleryIdeas().catch(() => []),
     startHere,
-    voice: !!process.env.MODEL_API_KEY,
     history,
   }
 }
 
-/** Whether Home should open Welcome: no job yet, not dismissed, and not opened before (cheap). */
+/** Whether Home should open the first step of the setup: no job yet, and not opened before (cheap). */
 export async function welcomeNeeded() {
   return !fs.existsSync(OPENED()) && !fs.existsSync(WELCOMED()) && (await listJobs()).jobs.length === 0
 }
 
-/** Welcome was seen: Home goes to Nocha from now on. */
+/** It was: Home goes to #daily from now on. */
 export function markWelcomeOpened() {
   if (fs.existsSync(OPENED())) return
   fs.mkdirSync(path.dirname(OPENED()), { recursive: true })
   fs.writeFileSync(OPENED(), new Date().toISOString() + '\n')
 }
 
-/** Done with Welcome: Home stops opening it. */
-export function dismissWelcome() {
-  fs.mkdirSync(path.dirname(WELCOMED()), { recursive: true })
-  fs.writeFileSync(WELCOMED(), new Date().toISOString() + '\n')
-}
-
-/** Makes a job from a gallery idea (Welcome's Add): its first run is started by the page, when Claude
+/** Makes a job from a gallery idea (New job's Add): its first run is started by the page, when Claude
  * is signed in. */
 export async function addIdea(id: string, answer: string, agent?: string): Promise<{ name: string }> {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error('No such idea')
   return makeFromIdea(id, answer, agent)
 }
 
-/** Starts a job now (its first run): Welcome's last step. */
+/** Starts a job now (its first run). */
 export async function runFirst(name: string) {
   const { jobs } = await listJobs()
   if (!jobs.some((j) => j.name === name)) throw new Error(`No job called ${name}`)

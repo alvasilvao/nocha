@@ -1,5 +1,5 @@
 // Reaching Nocha from the phone: the Tailscale shipped with it (tailscale.server.ts), Funnel, and the
-// devices with a passkey (auth.server.ts), for Settings → Phone & devices and Welcome. Server only.
+// devices with a passkey (auth.server.ts), for Settings → Phone & devices. Server only.
 import { listPasskeys, listSessions, newPairCode, removePasskey, removeSession, sessionHash, sessionOf } from './auth.server'
 import type { Passkey, SignedIn } from './auth.server'
 import { stmt } from './db.server'
@@ -39,7 +39,7 @@ const once = (key: string) => {
 /** Signed in: Nocha goes on the tailnet with Funnel
  * on (once: turned off after, it stays off). Funnel by default: a phone needs nothing installed, and
  * from outside only the sign-in and pairing pages answer without a passkey. However it was signed
- * in: here, Welcome, or bin/nocha phone. */
+ * in: here, or bin/nocha phone. */
 function settle(b = bundled()) {
   if (b.state !== 'running') return
   if (b.wanted === 'off' && once('tailscale_served')) requestServing('funnel')
