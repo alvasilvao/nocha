@@ -1,21 +1,41 @@
-// Nocha's logo and name, at the top of the side panel: a tap opens the app's menu (Welcome,
-// About, Help). Your settings are in your own menu, your emoji (ProfileMenu).
+// Nocha's logo and name, at the top of the side panel: a tap opens this Nocha's menu (what's left to set
+// up, its devices, Claude, voice, housekeeping; Help, About). What's yours is in your emoji's (ProfileMenu).
 import { Link, useLoaderData } from '@tanstack/react-router'
-import { Bell, ChevronDown, CircleHelp, Hand, Info, Mic, PanelBottom, Palette, Smartphone, Sparkles, UserRound, Wrench } from 'lucide-react'
+import { Bell, ChevronDown, CircleHelp, Info, ListChecks, Mic, Palette, Smartphone, Sparkles, UserRound, Wrench } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
 import { iconUrl } from '#/lib/icon-version'
+import { SETTINGS_SECTIONS } from '#/lib/settings'
+import type { SettingsSection } from '#/lib/settings'
 
-export const SECTION_ICONS = { profile: UserRound, appearance: Palette, tabs: PanelBottom, notifications: Bell, phone: Smartphone, voice: Mic, claude: Sparkles, housekeeping: Wrench, about: Info }
+export const SECTION_ICONS = { profile: UserRound, appearance: Palette, notifications: Bell, phone: Smartphone, voice: Mic, claude: Sparkles, housekeeping: Wrench, about: Info }
 
 // Roomier rows on a phone, for a finger.
 const item = 'py-2.5 md:py-1.5'
 
+/** A section of Settings, as a row of a menu (this one, or yours). */
+export function SectionItem({ id, name }: { id: SettingsSection; name: string }) {
+  const Icon = SECTION_ICONS[id]
+  return (
+    <DropdownMenuItem asChild className={item}>
+      <Link to="/settings" search={{ section: id }}>
+        <Icon />
+        {name}
+      </Link>
+    </DropdownMenuItem>
+  )
+}
+
+/** How this Nocha runs; About goes last, with Help. */
+const RUNS = SETTINGS_SECTIONS.filter((x) => x.group === 'nocha' && x.id !== 'about')
+
 export function NochaMenu() {
+  const left = useLoaderData({ from: '__root__', select: (d) => d.setup.length })
   const palette = useLoaderData({ from: '__root__', select: (d) => d.settings.palette })
   return (
     <DropdownMenu>
@@ -26,24 +46,29 @@ export function NochaMenu() {
         <ChevronDown className="size-4 opacity-60" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
-        <DropdownMenuItem asChild className={item}>
-          <Link to="/welcome">
-            <Hand />
-            Welcome
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className={item}>
-          <Link to="/settings" search={{ section: 'about' }}>
-            <Info />
-            About
-          </Link>
-        </DropdownMenuItem>
+        {left > 0 && (
+          <>
+            <DropdownMenuItem asChild className={item}>
+              <Link to="/welcome">
+                <ListChecks />
+                <span className="flex-1">Finish setting up</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{left} left</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        {RUNS.map((x) => (
+          <SectionItem key={x.id} id={x.id} name={x.name} />
+        ))}
+        <DropdownMenuSeparator />
         <DropdownMenuItem asChild className={item}>
           <Link to="/help">
             <CircleHelp />
             Help
           </Link>
         </DropdownMenuItem>
+        <SectionItem id="about" name="About" />
       </DropdownMenuContent>
     </DropdownMenu>
   )

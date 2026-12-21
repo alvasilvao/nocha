@@ -19,7 +19,7 @@ import { getPushConfig } from '#/functions/push'
 import { getVoiceUsage } from '#/functions/voice'
 import { getNochaVersion } from '#/functions/version'
 import type { NochaVersion } from '#/functions/version'
-import { MAX_NAME, MODES, PALETTES, PHONE_TABS, SETTINGS_SECTIONS, STYLES, TODO_REMIND_CHOICES, firstGrapheme, isSettingsSection, tabsOf } from '#/lib/settings'
+import { MAX_NAME, MODES, PALETTES, PHONE_TABS, SETTINGS_GROUPS, SETTINGS_SECTIONS, STYLES, TODO_REMIND_CHOICES, firstGrapheme, isSettingsSection, tabsOf } from '#/lib/settings'
 import { remindLabel } from '#/lib/todo-fields'
 import type { Mode, Settings, SettingsSection, Style, TabId } from '#/lib/settings'
 import { cn } from '#/lib/utils'
@@ -29,7 +29,8 @@ import { failed } from '#/lib/notice'
 // computer Profile (the side panel lists them there).
 export const Route = createFileRoute('/settings')({
   validateSearch: (s: Record<string, unknown>): { section?: SettingsSection } =>
-    isSettingsSection(s.section) ? { section: s.section } : {},
+    // The tab bar's order was a section of its own: old links go to Appearance.
+    s.section === 'tabs' ? { section: 'appearance' } : isSettingsSection(s.section) ? { section: s.section } : {},
   loader: async () => {
     const [settings, voice, push, version] = await Promise.all([getSettings(), getVoiceUsage(), getPushConfig(), getNochaVersion()])
     return { settings, voice, push, version }
@@ -172,11 +173,11 @@ function SettingsPage() {
           </div>
         </section>
 
-        <TabOrder settings={settings} change={change} className={shows('tabs')} />
+        <TabOrder settings={settings} change={change} className={cn('mt-10', shows('appearance'))} />
 
         <section id="phone" className={cn('space-y-4', shows('phone'))}>
           <div>
-            <h3 className="text-base font-semibold">Phone</h3>
+            <h3 className="text-base font-semibold">Phone & devices</h3>
             <p className="text-sm text-muted-foreground">
               Use Nocha on your phone and other devices.
             </p>
@@ -403,9 +404,9 @@ function TabOrder({ settings, change, className }: { settings: Settings; change:
     }
   }
   return (
-    <section id="tabs" className={cn('space-y-3', className)}>
+    <section className={cn('space-y-3', className)}>
       <div>
-        <h3 className="text-base font-semibold">Tab bar</h3>
+        <div className="text-sm font-medium">Tab bar</div>
         <p className="text-sm text-muted-foreground">
           Drag to reorder: the bar along the bottom on a phone, the rail on a computer, and swiping between tabs all follow it. The phone’s bar
           shows the first {PHONE_TABS}; the rest are in the switcher (and the rail).
@@ -424,17 +425,24 @@ function TabOrder({ settings, change, className }: { settings: Settings; change:
 /** Phone, no section named: the sections, each a page of its own (a computer has them in the side panel). */
 function SectionList() {
   return (
-    <nav aria-label="Settings" className="-mx-4 divide-y border-y md:hidden">
-      {SETTINGS_SECTIONS.map((x) => {
-        const Icon = SECTION_ICONS[x.id]
-        return (
-          <Link key={x.id} to="/settings" search={{ section: x.id }} className="flex items-center gap-3 px-4 py-3 active:bg-accent">
-            <Icon className="size-5 text-muted-foreground" />
-            <span className="flex-1">{x.name}</span>
-            <ChevronRight className="size-4 text-muted-foreground" />
-          </Link>
-        )
-      })}
+    <nav aria-label="Settings" className="-mx-4 space-y-6 md:hidden">
+      {SETTINGS_GROUPS.map((g) => (
+        <div key={g.id}>
+          <div className="px-4 pb-1.5 text-sm text-muted-foreground">{g.name}</div>
+          <div className="divide-y border-y">
+            {SETTINGS_SECTIONS.filter((x) => x.group === g.id).map((x) => {
+              const Icon = SECTION_ICONS[x.id]
+              return (
+                <Link key={x.id} to="/settings" search={{ section: x.id }} className="flex items-center gap-3 px-4 py-3 active:bg-accent">
+                  <Icon className="size-5 text-muted-foreground" />
+                  <span className="flex-1">{x.name}</span>
+                  <ChevronRight className="size-4 text-muted-foreground" />
+                </Link>
+              )
+            })}
+          </div>
+        </div>
+      ))}
     </nav>
   )
 }

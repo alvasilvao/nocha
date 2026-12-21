@@ -1,10 +1,10 @@
-// You: your emoji, a tap opens your menu (who you are, then your settings). The right of the
-// phone's header band; the foot of the rail on a computer. The logo's menu (NochaMenu) is the app's:
-// Welcome, About, Help. A hosted Nocha would put its account and sign-out here.
+// You: your emoji, a tap opens your menu (who you are, how Nocha looks and reaches you, and signing out on
+// a device that signed in with a passkey). The right of the phone's header band; the foot of the rail on
+// a computer. The logo's menu (NochaMenu) is this Nocha's: its devices, Claude, voice, Help.
 import { Link, useLoaderData } from '@tanstack/react-router'
-import { Settings } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { IconTile } from '#/components/IconTile'
-import { SECTION_ICONS } from '#/components/NochaMenu'
+import { SectionItem } from '#/components/NochaMenu'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,21 +13,29 @@ import {
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
 import { SETTINGS_SECTIONS } from '#/lib/settings'
+import { failed } from '#/lib/notice'
 import { cn } from '#/lib/utils'
 
-// Roomier rows on a phone, for a finger.
-const item = 'py-2.5 md:py-1.5'
+/** Settings' sections that are yours; Profile is the menu's head. */
+const YOURS = SETTINGS_SECTIONS.filter((x) => x.group === 'you' && x.id !== 'profile')
 
-/** Settings' sections that are yours: Profile is the menu's head, About is in the logo's menu. */
-const YOURS = SETTINGS_SECTIONS.filter((x) => x.id !== 'profile' && x.id !== 'about')
+const signOut = async () => {
+  try {
+    const r = await fetch('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+    if (!r.ok) throw new Error(`Nocha said ${r.status}`)
+    location.assign('/login')
+  } catch (e) {
+    failed(e, "Couldn't sign out")
+  }
+}
 
 export function ProfileMenu({ rail = false, className }: { rail?: boolean; className?: string }) {
-  const me = useLoaderData({ from: '__root__', select: (d) => ({ name: d.settings.name, emoji: d.settings.emoji }) })
+  const me = useLoaderData({ from: '__root__', select: (d) => ({ name: d.settings.name, emoji: d.settings.emoji, signedIn: d.signedIn }) })
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         title={me.name}
-        aria-label={`${me.name}: profile and settings`}
+        aria-label={`${me.name}: your menu`}
         className={cn('rounded-lg outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring', className)}
       >
         <IconTile icon={me.emoji} size={rail ? 'md' : 'sm'} />
@@ -43,24 +51,18 @@ export function ProfileMenu({ rail = false, className }: { rail?: boolean; class
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        {YOURS.map((x) => {
-          const Icon = SECTION_ICONS[x.id]
-          return (
-            <DropdownMenuItem key={x.id} asChild className={item}>
-              <Link to="/settings" search={{ section: x.id }}>
-                <Icon />
-                {x.name}
-              </Link>
+        {YOURS.map((x) => (
+          <SectionItem key={x.id} id={x.id} name={x.name} />
+        ))}
+        {me.signedIn && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="py-2.5 md:py-1.5" onSelect={() => void signOut()}>
+              <LogOut />
+              Sign out on this device
             </DropdownMenuItem>
-          )
-        })}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild className={item}>
-          <Link to="/settings">
-            <Settings />
-            All settings
-          </Link>
-        </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

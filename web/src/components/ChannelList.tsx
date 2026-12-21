@@ -43,7 +43,7 @@ import { orderChannels, orderStars, setChannelFlag, setStarred } from '#/functio
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, unreadNow, useOutbox } from '#/lib/outbox'
 import type { NoteRef } from '#/lib/note-links'
-import { SETTINGS_SECTIONS, isSettingsSection } from '#/lib/settings'
+import { SETTINGS_GROUPS, SETTINGS_SECTIONS, isSettingsSection } from '#/lib/settings'
 import { cn } from '#/lib/utils'
 import { DM_CHANNEL } from '#/lib/dm'
 import { useParts } from '#/styles'
@@ -61,23 +61,27 @@ function SettingsNav() {
   const row = useRow()
   return (
     <div className="hidden md:block">
-      <div className={cn(sectionTrigger, 'pointer-events-none')}>Settings</div>
-      {SETTINGS_SECTIONS.map((x) => {
-        const Icon = SECTION_ICONS[x.id]
-        return (
-          <Link
-            key={x.id}
-            to="/settings"
-            search={{ section: x.id }}
-            // Lit by hand (TanStack's own mark would miss Profile when none is named).
-            activeProps={{ 'data-status': undefined }}
-            className={cn(row, x.id === current && ui.panelLinkOn)}
-          >
-            <Icon className={sidebarIcon} />
-            <span className="flex-1 truncate">{x.name}</span>
-          </Link>
-        )
-      })}
+      {SETTINGS_GROUPS.map((g) => (
+        <div key={g.id}>
+          <div className={cn(sectionTrigger, 'pointer-events-none')}>{g.name}</div>
+          {SETTINGS_SECTIONS.filter((x) => x.group === g.id).map((x) => {
+            const Icon = SECTION_ICONS[x.id]
+            return (
+              <Link
+                key={x.id}
+                to="/settings"
+                search={{ section: x.id }}
+                // Lit by hand (TanStack's own mark would miss Profile when none is named).
+                activeProps={{ 'data-status': undefined }}
+                className={cn(row, x.id === current && ui.panelLinkOn)}
+              >
+                <Icon className={sidebarIcon} />
+                <span className="flex-1 truncate">{x.name}</span>
+              </Link>
+            )
+          })}
+        </div>
+      ))}
     </div>
   )
 }
@@ -204,7 +208,7 @@ export function ChannelList({
     <nav className="flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+1rem)] md:pb-[env(safe-area-inset-bottom)]">
       <header className={cn('sidebar-band', ui.bandHeader)}>
         <h1 className={ui.bandTitle}>
-          {/* The app's menu: Welcome, About, Help (components/NochaMenu.tsx). */}
+          {/* The app's menu: this Nocha's settings, Help (components/NochaMenu.tsx). */}
           <NochaMenu />
         </h1>
         <div className="flex items-center gap-1">

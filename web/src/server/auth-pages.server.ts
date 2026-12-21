@@ -60,7 +60,7 @@ export function loginPage(next: string | null) {
       `<h1>Sign in</h1>
 <p>Use the passkey you made when you added this device (Face ID, a fingerprint or the device’s code).</p>
 <button id="login" data-next="${esc(safeNext(next))}">Sign in with a passkey</button>
-<p style="margin-top:18px">A new device? Add it from one that’s signed in (Settings → Phone), or on the computer Nocha runs on:
+<p style="margin-top:18px">A new device? Add it from one that’s signed in (Settings → Phone &amp; devices), or on the computer Nocha runs on:
 <code>bin/nocha pair</code>.</p>`,
     ),
   )
@@ -72,7 +72,7 @@ export function pairPage(code: string, valid: boolean, name: string) {
       page(
         'Add this device',
         `<h1>This link has expired</h1>
-<p>A pairing link works once, for 10 minutes. Make a new one on a device that’s signed in (Settings → Phone), or on the computer Nocha runs on:
+<p>A pairing link works once, for 10 minutes. Make a new one on a device that’s signed in (Settings → Phone &amp; devices), or on the computer Nocha runs on:
 <code>bin/nocha pair</code>.</p>
 <a class="button" href="/login">Sign in instead</a>`,
       ),

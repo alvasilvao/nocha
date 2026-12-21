@@ -1,5 +1,5 @@
 // Reaching Nocha from the phone: the Tailscale shipped with it (tailscale.server.ts), Funnel, and the
-// devices with a passkey (auth.server.ts), for Settings → Phone and Welcome. Server only.
+// devices with a passkey (auth.server.ts), for Settings → Phone & devices and Welcome. Server only.
 import { listPasskeys, newPairCode, removePasskey, sessionOf } from './auth.server'
 import type { Passkey } from './auth.server'
 import { stmt } from './db.server'
@@ -71,6 +71,9 @@ export function watchAccess() {
   }, 10_000).unref()
 }
 
+/** Whether this device got in with a passkey (it can sign out), not as this computer or the tailnet. */
+export const signedInHere = (request: Request) => !isAllowedCaller(request) && !!sessionOf(request.headers.get('cookie'))
+
 export function accessState(request: Request): Access {
   settle()
   // Read after: just signed in, settle has asked for Funnel, and the page waits for it.
@@ -113,7 +116,7 @@ export function retryServing() {
 /** A one-time link that adds a device (10 minutes), and whether it opens without Tailscale. */
 export function pairLink() {
   const at = address()
-  if (!at) throw new Error('Nocha isn’t on a tailnet yet: connect Tailscale first (Settings → Phone)')
+  if (!at) throw new Error('Nocha isn’t on a tailnet yet: connect Tailscale first (Settings → Phone & devices)')
   const { code, expiresAt } = newPairCode()
   return { url: `${at}/pair?code=${code}`, expiresAt, anywhere: anywhere() }
 }

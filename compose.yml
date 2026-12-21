@@ -55,7 +55,7 @@ services:
         max-file: "3"
   # Tailscale, shipped with Nocha: the phone reaches Nocha at https://<NOCHA_CONTAINER>.<tailnet>.ts.net,
   # on your tailnet or (Funnel, with a passkey to sign in) from anywhere. It does nothing until it's
-  # asked (Settings → Phone, Welcome, bin/nocha phone): no sign-in, no network.
+  # asked (Settings → Phone & devices, Welcome, bin/nocha phone): no sign-in, no network.
   # Nocha never gets its socket: a run with a shell could reach that (Landlock doesn't stop a connection
   # to a socket) and turn Funnel on, or sign the node in to another tailnet. They talk through files in
   # the data folder's state/tailscale/, which runs can neither read nor write (lib/claude_run.py):

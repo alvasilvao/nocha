@@ -26,6 +26,7 @@ import { DEFAULT_AGENT, agentOfDm } from '#/lib/dm'
 import { timelineOrder, ymd } from '#/lib/dates'
 import { folders, replyCommand } from '#/server/paths.server'
 import type { Settings } from '#/lib/settings'
+import { signedInHere } from '#/server/access.server'
 import { setupLeft } from '#/server/setup.server'
 import { searchPosts } from '#/server/search.server'
 import { CHANNEL_ORDER, STAR_KINDS, orderChannels as orderChannelRows, orderStars as orderStarRows, setStar, stars } from '#/server/stars.server'
@@ -169,6 +170,8 @@ export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => 
     readLater: { open: read.n, latest: read.latest },
     // What's left to set up: Finish setting up, on top of the list.
     setup: setupLeft(getRequest()),
+    // This device signed in with a passkey: your menu has Sign out.
+    signedIn: signedInHere(getRequest()),
     // Unread notifications: the bell's dot.
     notifications: unreadNotifications(),
   }

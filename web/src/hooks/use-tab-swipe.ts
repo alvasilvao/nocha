@@ -12,7 +12,7 @@ const FLICK_PX_PER_MS = 0.4
 
 /**
  * Phone: on a tab page (Home, Calendar, To-do, Read later, Search), drag sideways to move to the tab
- * beside it, in the tab bar's order (Settings → Tab bar). The page follows the finger, and the tab beside it comes in
+ * beside it, in the tab bar's order (Settings → Appearance). The page follows the finger, and the tab beside it comes in
  * with it, as the edge swipe back shows the list under a page: a copy of that tab as it was last
  * left (taken as it was left; inert), which the real page replaces as it opens. Let go past a third
  * of the screen, or flick, and both carry on into place; otherwise they spring back. A tab not

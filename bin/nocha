@@ -476,7 +476,7 @@ prune() {
 
 # ---- phone: Nocha on your tailnet ---------------------------------------------------------------
 # Tailscale is the way in from outside this computer, at https://<name>.<tailnet>.ts.net. Usually the one
-# shipped with Nocha (compose.yml: nothing to install), signed in once; with Funnel on (Settings → Phone),
+# shipped with Nocha (compose.yml: nothing to install), signed in once; with Funnel on (Settings → Phone & devices),
 # any device reaches it and signs in with a passkey. With Tailscale already on this computer, that one
 # instead: `tailscale serve`, and Nocha told the name (nocha.toml `hosts`).
 TS_MAC=/Applications/Tailscale.app/Contents/MacOS/Tailscale
@@ -535,7 +535,7 @@ print(d.get("BackendState") or "-", (me.get("DNSName") or "-").rstrip(".") or "-
 }
 
 # Signs in the Tailscale shipped with Nocha: its sign-in link (and QR code), then the address once it's on
-# the tailnet. Settings → Phone does the same in the browser.
+# the tailnet. Settings → Phone & devices does the same in the browser.
 phone_shipped() {
   local state dns auth
   read -r state dns auth < <(shipped_status)
@@ -549,7 +549,7 @@ phone_shipped() {
       [[ $auth != - ]] || fail "no sign-in link from Tailscale yet (bin/nocha logs tailscale): try again in a moment"
       say "Sign Nocha in to Tailscale (or make a free account): $auth"
       command -v qrencode >/dev/null && qrencode -t ansiutf8 -m 2 "$auth"
-      echo "  Waiting for that (Ctrl-C to stop; Settings → Phone carries on from there too)…"
+      echo "  Waiting for that (Ctrl-C to stop; Settings → Phone & devices carries on from there too)…"
       until [[ $state == Running && $dns != - ]]; do sleep 2; read -r state dns auth < <(shipped_status); done
     fi
   fi
@@ -557,7 +557,7 @@ phone_shipped() {
   say "Nocha's address: https://$dns"
   command -v qrencode >/dev/null && qrencode -t ansiutf8 -m 2 "https://$dns"
   echo "  Funnel comes on with it: any phone opens it, no Tailscale app, after bin/nocha pair gives it a passkey."
-  echo "  If Tailscale asks to allow Funnel for your tailnet, Settings → Phone has the link (once)."
+  echo "  If Tailscale asks to allow Funnel for your tailnet, Settings → Phone & devices has the link (once)."
   echo "  Then Share → Add to Home Screen on the phone (push notifications need that)."
 }
 
@@ -626,7 +626,7 @@ print("new", next((p for p in ("443", "8443", "10000") if p not in used), "-"))'
   elif [[ $funnel == off ]]; then
     ts serve --bg --https="$https" "http://127.0.0.1:$PORT" || fail "Tailscale didn't turn Funnel off (tailscale funnel status)"
   fi
-  # As it is now, for Settings → Phone (web/src/server/tailscale.server.ts), which can't ask Tailscale.
+  # As it is now, for Settings → Phone & devices (web/src/server/tailscale.server.ts), which can't ask Tailscale.
   funnel="$(ts serve status --json 2>/dev/null | nochapy '
 import json, sys
 d = json.load(sys.stdin) or {}
@@ -694,7 +694,7 @@ offer_phone() {
     read -r -p "Reach Nocha from your phone too, through Tailscale? [Y/n] " yes
     [[ "$yes" =~ ^[Nn] ]] || { phone || true; return 0; }
   fi
-  echo "  From your phone too: Settings → Phone, or bin/nocha phone (Tailscale)"
+  echo "  From your phone too: Settings → Phone & devices, or bin/nocha phone (Tailscale)"
 }
 
 # The data folder's jobs/ is yours: made here if it isn't there (else the trial's mount of it would

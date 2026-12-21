@@ -1,6 +1,6 @@
-// Reaching Nocha from the phone, for Settings → Phone and Welcome's Phone step (server/access.server.ts):
+// Reaching Nocha from the phone, for Settings → Phone & devices and Welcome's Phone step (server/access.server.ts):
 // connect the Tailscale shipped with Nocha (a sign-in link), Funnel on or off, the steps on the phone (it
-// gets in first, the home screen last), and the devices with a passkey: remove one, sign out on this one.
+// gets in first, the home screen last), and the devices with a passkey: remove one.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { encode } from 'uqr'
@@ -108,15 +108,10 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
   const waitingFunnel = b.wanted === 'funnel' && b.serving !== 'funnel'
   const funnelLink = waitingFunnel && b.https ? b.enableUrl : null
 
-  const signOut = async () => {
-    await fetch('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
-    location.assign('/login')
-  }
-
   const home = (
-    <Step n={3} title="Then add it to the home screen">
+    <Step n={3} title="On a phone, add it to the home screen">
       <p className="text-muted-foreground">
-        Once Nocha opens on the phone. iPhone: Share → Add to Home Screen. Android: the browser’s menu → Install app. Open it from there
+        Once Nocha opens there. iPhone: Share → Add to Home Screen. Android: the browser’s menu → Install app. Open it from there
         {a.anywhere ? ', sign in once more with the same passkey,' : ''} and turn on notifications in Settings → Notifications.
       </p>
     </Step>
@@ -128,12 +123,12 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
     <ol className="space-y-4 rounded-lg border p-3 text-sm">
       {a.anywhere ? (
         <>
-          <Step n={1} title="Give the phone access">
+          <Step n={1} title="Give the device access">
             {pair ? (
               <div className="flex flex-wrap items-start gap-4">
                 <QrCode text={pair.url} className="size-40 shrink-0 rounded" />
                 <div className="min-w-52 flex-1 space-y-2">
-                  <p>Scan it with the phone’s camera, or open the link on the device. Works once, for 10 minutes.</p>
+                  <p>Scan it with a phone’s camera, or open the link on another computer. Works once, for 10 minutes.</p>
                   <p className="break-all text-xs text-muted-foreground">{pair.url}</p>
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={() => copy(pair.url)}>
@@ -167,7 +162,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
         </>
       ) : (
         <>
-          <Step n={1} title="Put the phone on your tailnet">
+          <Step n={1} title="Put the device on your tailnet">
             <p className="text-muted-foreground">
               Install the <Ext href="https://tailscale.com/download">Tailscale app</Ext>, sign in
               {a.tailnetLogin ? <> as <b className="font-medium text-foreground">{a.tailnetLogin}</b></> : ' to the same account'}, and turn it on.
@@ -190,40 +185,33 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
     </ol>
   )
 
-  const devices = (a.passkeys.length > 0 || a.here === 'passkey') && (
+  const devices = a.passkeys.length > 0 && (
     <div className="space-y-2">
       <div className="text-sm font-medium">Devices with a passkey</div>
-      {a.passkeys.length > 0 && (
-        <ul className="divide-y rounded-lg border">
-          {a.passkeys.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-              <div className="min-w-0 flex-1">
-                <div className="truncate">{p.name}</div>
-                <div className="truncate text-xs text-muted-foreground">
-                  Added {when(p.createdAt)}
-                  {p.lastUsedAt ? ` · last used ${when(p.lastUsedAt)}` : ''}
-                </div>
+      <ul className="divide-y rounded-lg border">
+        {a.passkeys.map((p) => (
+          <li key={p.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+            <div className="min-w-0 flex-1">
+              <div className="truncate">{p.name}</div>
+              <div className="truncate text-xs text-muted-foreground">
+                Added {when(p.createdAt)}
+                {p.lastUsedAt ? ` · last used ${when(p.lastUsedAt)}` : ''}
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy}
-                onClick={() => {
-                  if (confirm(`Remove ${p.name}? It’s signed out at once, and needs a new link to come back.`))
-                    void act(() => removeDevice({ data: p.id }), 'Removed')
-                }}
-              >
-                Remove
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {a.here === 'passkey' && (
-        <Button variant="ghost" size="sm" onClick={() => void signOut()}>
-          Sign out on this device
-        </Button>
-      )}
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={() => {
+                if (confirm(`Remove ${p.name}? It’s signed out at once, and needs a new link to come back.`))
+                  void act(() => removeDevice({ data: p.id }), 'Removed')
+              }}
+            >
+              Remove
+            </Button>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 

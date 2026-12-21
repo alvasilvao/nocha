@@ -125,7 +125,7 @@ function Layout() {
   // On a phone the side panel (channels and notes) is the page at Home.
   const atHome = pathname === '/'
   const counts = { unread: totalUnread, todo: todo.open, later: readLater.open }
-  // The tabs' order (Settings → Tab bar): the rail and the tab bar show it, a sideways swipe follows it.
+  // The tabs' order (Settings → Appearance): the rail and the tab bar show it, a sideways swipe follows it.
   // Agents only with something to run jobs (nocha.toml's `reply`); a phone's swipe goes through its bar's tabs.
   const tabOrder = useMemo(() => tabsOf(settings).map((t) => t.path).filter((p) => runner !== false || p !== '/agents'), [settings, runner])
   setTabOrder(tabOrder.slice(0, PHONE_TABS))

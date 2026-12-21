@@ -19,7 +19,7 @@ export function SetupList({ left }: { left: SetupStep[] }) {
   const hide = async () => {
     try {
       await hideSetupList()
-      toast('Hidden. Welcome is in the menu under Nocha’s name.')
+      toast('Hidden. Welcome is in Help, for later.')
     } catch (e) {
       failed(e)
     }
@@ -48,7 +48,7 @@ export function SetupList({ left }: { left: SetupStep[] }) {
     phone: (
       <Link key="phone" to="/settings" search={{ section: 'phone' }} className={row}>
         <Smartphone className={sidebarIcon} />
-        <span className="flex-1 truncate">Add your phone</span>
+        <span className="flex-1 truncate">Add a phone or laptop</span>
       </Link>
     ),
   }

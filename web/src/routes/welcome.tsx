@@ -85,7 +85,7 @@ function Welcome() {
           <ClaudeSignIn onSignedIn={() => setSignedIn(true)} />
         </StepCard>
 
-        <StepCard n={3} title="Your phone" done={s.phone}>
+        <StepCard n={3} title="Phone & devices" done={s.phone}>
           <Phone />
         </StepCard>
 
@@ -238,9 +238,9 @@ function History({ h, onChange }: { h: NotesHistory; onChange: () => void }) {
 function Phone() {
   return (
     <>
-      <p>Nocha on your phone is an app on the home screen, with notifications.</p>
+      <p>Open Nocha on your phone, as an app with notifications, or on another computer.</p>
       <PhoneAccess compact />
-      <p className="text-muted-foreground">You can do this later (Settings → Phone): everything works here meanwhile.</p>
+      <p className="text-muted-foreground">You can do this later (Settings → Phone & devices): everything works here meanwhile.</p>
     </>
   )
 }

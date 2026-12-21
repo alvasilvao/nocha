@@ -2,7 +2,7 @@
 // isn't let in). Server only. This machine and your own tailnet logins never need it (request-checks).
 //
 // - A device is added with a pairing code: one-time, 10 minutes, made only by someone already in (this
-//   machine: bin/nocha pair; a signed-in device or the tailnet: Settings → Phone). Its link opens /pair,
+//   machine: bin/nocha pair; a signed-in device or the tailnet: Settings → Phone & devices). Its link opens /pair,
 //   where the device makes a passkey (Face ID, a fingerprint, the device's PIN).
 // - Signing in is that passkey (/login): no passwords, no accounts, no email. Passkeys are discoverable
 //   (the device offers them, nothing to type) and need user verification.

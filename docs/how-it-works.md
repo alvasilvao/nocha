@@ -87,7 +87,7 @@ TanStack Start + SQLite (the data folder's `state/nocha.db`), served on 127.0.0.
 
 **Where to open it:** http://127.0.0.1:8787 on the computer; from a phone, at
 `https://nocha.<tailnet>.ts.net` through the Tailscale shipped with Nocha (the `tailscale` service in
-`compose.yml`, signed in from Settings → Phone or `bin/nocha phone`), from anywhere with Funnel (on by
+`compose.yml`, signed in from Settings → Phone & devices or `bin/nocha phone`), from anywhere with Funnel (on by
 default), or the tailnet only with it off ([install](install.md#reach-it-from-your-phone)). With Tailscale already on this
 computer, through its `tailscale serve` instead, at the name in `nocha.toml`'s `hosts`. Nocha itself
 listens only on 127.0.0.1 and on its compose network, where only that Tailscale reaches it.

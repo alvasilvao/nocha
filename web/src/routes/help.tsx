@@ -35,9 +35,13 @@ const SECTIONS: Section[] = [
           <b>Channels</b> and the <b>Notes</b> tree. On a phone it's the first tab; on a computer it's always on the left.
         </li>
         <li>
-          The tabs (Home, Calendar, To-do, Read later, Search) can be put in any order in <Link to="/settings" search={{ section: 'tabs' }}>Settings → Tab bar</Link>.
+          The tabs (Home, Calendar, To-do, Read later, Search) can be put in any order in <Link to="/settings" search={{ section: 'appearance' }}>Settings → Appearance</Link>.
           On a phone, swipe sideways to go to the tab beside this one, and swipe in from the left edge to go back.
           Tapping the tab you're already on scrolls back to the top.
+        </li>
+        <li>
+          Two menus: <b>Nocha's logo</b> is how this Nocha runs (phone and devices, Claude, voice, housekeeping, Help), and{' '}
+          <b>your emoji</b> is you (profile, appearance, notifications).
         </li>
         <li>
           <b>Jump to anything:</b> <K>⌘/Ctrl K</K> opens the quick switcher. Type a few letters of a channel, note or

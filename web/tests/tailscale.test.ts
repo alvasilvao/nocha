@@ -67,7 +67,7 @@ describe('the shipped Tailscale', () => {
   })
 })
 
-describe('Settings → Phone', () => {
+describe('Settings → Phone & devices', () => {
   it('turns Funnel on and off once signed in, before any passkey too (a phone pairs through it)', () => {
     put('status.json', { BackendState: 'NeedsLogin', Self: {} })
     expect(() => setFunnel(true)).toThrow(/isn’t signed in/)

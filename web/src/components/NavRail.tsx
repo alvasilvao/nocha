@@ -1,8 +1,8 @@
 // Nocha's top-level places: a rail down the left on a computer, a tab bar along the
-// bottom on a phone. One list for both, in the order set in Settings → Tab bar (the phone shows the
+// bottom on a phone. One list for both, in the order set in Settings → Appearance (the phone shows the
 // first PHONE_TABS). Home is the side panel (the channels, then the notes tree); Agents, Calendar,
-// To-do, Read later and Search are pages of their own. Welcome, About and Help are in the logo's menu (NochaMenu);
-// your settings in your emoji's (ProfileMenu: the rail's foot, the phone's band). Settings shows its own sections
+// To-do, Read later and Search are pages of their own. The logo's menu (NochaMenu) is this Nocha's settings and
+// Help; what's yours is in your emoji's (ProfileMenu: the rail's foot, the phone's band). Settings shows its own sections
 // in the side panel on a computer.
 import { Link, useLoaderData } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
@@ -51,7 +51,7 @@ const PLACES: Record<TabPath, Place> = {
   '/search': { to: '/search', name: 'Search', icon: <Search />, count: () => 0, on: (p) => p === '/search' },
 }
 
-/** The places in the order Settings → Tab bar put them. */
+/** The places in the order Settings → Appearance put them. */
 const placesIn = (order: readonly TabPath[]) => order.map((p) => PLACES[p])
 
 /**
@@ -175,7 +175,7 @@ function BellIcon() {
   return <RailIcon to="/notifications" name={n ? `Notifications, ${n} new` : 'Notifications'} icon={<Bell />} dot={n > 0} />
 }
 
-/** Phone: Notifications and you (ProfileMenu), in the header band of the home screens (the app's menu: the logo, NochaMenu). */
+/** Phone: Notifications and you (ProfileMenu), in the header band of the home screens (this Nocha's menu: the logo, NochaMenu). */
 export function BandIcons() {
   return (
     <div className="flex items-center gap-1.5 md:hidden">
