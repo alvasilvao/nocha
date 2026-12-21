@@ -38,6 +38,8 @@ export type JobInfo = {
   files: Record<'prompt.md' | 'prepare' | 'after', { path: string; template: string | null } | null>
   /** Its own standing instructions (instructions.md, comments aside), added to the prompt. */
   instructions: string
+  /** What it may do, in plain words (lib/jobs.py access); wide: reaches past the job. */
+  access?: { text: string; wide: boolean }[]
 }
 
 const command = () => process.env.JOB_CONFIG || path.join(CODE, 'bin', 'job-config')

@@ -42,6 +42,8 @@ export type AgentJob = {
   last: number | null
   result: RunRow['result']
   log: string[]
+  /** What it may do, in plain words; wide: reaches past the job (all your notes, any command). */
+  access: { text: string; wide: boolean }[]
 }
 
 export type AgentCard = Omit<AgentInfo, 'jobs'> & { jobs: AgentJob[] }
@@ -92,6 +94,7 @@ export async function agentsPage(): Promise<{ agents: AgentCard[]; errors: Recor
           last: r?.last ?? null,
           result: r?.result ?? 'never',
           log: r?.log ?? [],
+          access: j.access ?? [],
         }
       })
       .sort((x, y) => (x.next ?? Infinity) - (y.next ?? Infinity) || x.label.localeCompare(y.label)),

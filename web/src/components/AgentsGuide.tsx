@@ -1,0 +1,107 @@
+// "How agents work", at the top of the Agents page: what an agent and a job are, what a job may do
+// and what holds it to that, how jobs are made and changed, DMs and runs. It says what Nocha does
+// today: keep it in step with lib/jobs.py, bin/job-draft, bin/bot-reply and docs/what-a-job-can-do.md.
+import { BookOpen, ChevronRight } from 'lucide-react'
+import type { ReactNode } from 'react'
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <h3 className="pb-1 text-sm font-semibold">{title}</h3>
+      <div className="space-y-1.5 text-sm text-muted-foreground [&_b]:font-medium [&_b]:text-foreground">{children}</div>
+    </div>
+  )
+}
+
+export function AgentsGuide() {
+  return (
+    <details className="group rounded-xl border bg-card">
+      <summary className="flex cursor-pointer list-none items-center gap-2 p-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+        <BookOpen className="size-4 text-muted-foreground" />
+        How agents work
+        <ChevronRight className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+      </summary>
+      <div className="grid gap-4 border-t p-3 md:grid-cols-2">
+        <Part title="Agents and their jobs">
+          <p>
+            An <b>agent</b> is a coworker: a name, an icon and what it's for. Its <b>jobs</b> are the work it does. Their posts
+            and answers show the agent as the author.
+          </p>
+          <p>
+            Every job belongs to one agent. <b>Assistant</b> is the default: a new job goes to it unless you pick another, and
+            deleting an agent gives its jobs to Assistant. Assistant itself can't be deleted.
+          </p>
+        </Part>
+
+        <Part title="A job">
+          <p>
+            A job is Claude running on its own, with nobody watching. It has <b>a prompt</b> (what to do: its template's,
+            plus your standing instructions), <b>its times</b> (up to 4 a day, an hour apart), <b>where it posts</b> (its own
+            channel, or a thread under a note) and <b>its rules</b>.
+          </p>
+        </Part>
+
+        <Part title="What a job may do">
+          <p>
+            Its rules are the whole list, shown on every job below: what it may <b>read</b> and <b>write</b> (its own folder,
+            a folder of your notes, or all of them), whether it has <b>the web</b>, and which <b>commands</b> it may run.
+            Anything not listed is refused.
+          </p>
+          <p>
+            Two locks hold it: Claude's own permissions, and the operating system, which also holds any program the job
+            starts. A job never reaches your home folder, other jobs, Nocha's database or keys, this computer, your network
+            or the tailnet. <b>⚠</b> marks access that goes past the job itself, like all your notes or any command.
+          </p>
+        </Part>
+
+        <Part title="Making a job">
+          <p>
+            <b>New job</b> on an agent: start from the gallery or a template, or describe it in a sentence. Claude drafts it
+            with no tools at all: it can only pick a template, and only narrow its rules (take the web away), never widen
+            them.
+          </p>
+          <p>You see it all in plain words first, rules included. Nothing is made until you press Create.</p>
+        </Part>
+
+        <Part title="Changing a job">
+          <p>
+            <b>Here</b>: pause it, change its times, move it to another agent, or run it now.
+          </p>
+          <p>
+            <b>In a thread under its post</b>: ask for a change to what it does or when. A reply may change its prompt,
+            your instructions and its times, <b>never its rules</b>: a change to them is undone.
+          </p>
+          <p>
+            <b>Its rules</b> change only in its <code>job.toml</code>, in Nocha's data folder, by you.
+          </p>
+        </Part>
+
+        <Part title="Talking to an agent">
+          <p>
+            <b>Direct messages</b> on Home: each message you send is a post, and the agent answers in its thread, working in
+            your notes with the vault's own rules. It knows its jobs and their latest posts, but doesn't change them: that's
+            a thread under a job's post.
+          </p>
+        </Part>
+
+        <Part title="Runs">
+          <p>
+            Each run's log and prompt are under <b>Last run</b> and <b>Prompt</b> on its job. A run that fails says so in
+            #alerts. A run is stopped after its time, or if it uses more than 3 GB of memory.
+          </p>
+          <p>
+            When a run ends, what it left in Claude's working folder goes. Its conversation stays, so a reply in its thread
+            can carry it on.
+          </p>
+        </Part>
+
+        <Part title="More">
+          <p>
+            Every rule and what enforces it, with what isn't covered yet: <code>docs/what-a-job-can-do.md</code> in Nocha's
+            code. Writing a job by hand: <code>docs/writing-a-job.md</code>.
+          </p>
+        </Part>
+      </div>
+    </details>
+  )
+}

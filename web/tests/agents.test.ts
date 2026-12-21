@@ -30,6 +30,9 @@ describe('the Agents page', () => {
     // Times in ms, as every page's dates are.
     expect(rust.next).toBeGreaterThan(Date.now())
     expect(rust.when).toBe('daily 05:00')
+    // What it may do, in plain words, on every job.
+    expect(rust.access.map((x) => x.text)).toContain('Runs no commands')
+    expect(rust.access.length).toBeGreaterThan(1)
   })
 
   it('makes an agent, moves jobs to it, and its posts are its', async () => {

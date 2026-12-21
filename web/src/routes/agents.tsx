@@ -2,6 +2,7 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { ChevronRight, MoreHorizontal, Pencil, Plus, RotateCw, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { AgentsGuide } from '#/components/AgentsGuide'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
@@ -79,6 +80,7 @@ function AgentsPage() {
           <Empty>Couldn't read the agents: {page.error}</Empty>
         ) : (
           <>
+            <AgentsGuide />
             <NextRuns agents={page.agents} now={now} />
             {adding && <AgentForm onDone={() => setAdding(false)} />}
             {page.agents.map((a) => (
@@ -353,7 +355,26 @@ function JobDetail({ j, agent, agents }: { j: AgentJob; agent: AgentCard; agents
         )}
       </div>
       {editTimes && <TimesForm j={j} onDone={() => setEditTimes(false)} />}
+      <Access j={j} />
       <JobTabs j={j} />
+    </div>
+  )
+}
+
+/** What a job may do (its rules in plain words); ⚠ what reaches past the job. */
+function Access({ j }: { j: AgentJob }) {
+  if (!j.access.length) return null
+  return (
+    <div className="text-xs">
+      <h3 className="pb-1 font-medium">What it may do</h3>
+      <ul className="space-y-0.5 text-muted-foreground">
+        {j.access.map((a) => (
+          <li key={a.text} className={cn(a.wide && 'text-amber-700 dark:text-amber-400')}>
+            {a.wide ? '⚠ ' : '· '}
+            {a.text}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
