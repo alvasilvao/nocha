@@ -2,12 +2,7 @@
 // the job format has one reader. Used by the About panel (channel-about.server.ts) and the Schedule
 // page (agents.server.ts). JOB_CONFIG: the command (the deploy's trial and the tests set it; else
 // bin/job-config in the code). It reads the jobs in the data folder (NOCHA_HOME) and the vault in NOTES_DIR, as we do.
-import { execFile } from 'node:child_process'
-import path from 'node:path'
-import { promisify } from 'node:util'
-import { CODE } from '#/server/paths.server'
-
-const run = promisify(execFile)
+import { binPath, runBin } from '#/server/bin.server'
 
 export type JobRules = {
   web: boolean
@@ -42,15 +37,15 @@ export type JobInfo = {
   access?: { text: string; wide: boolean }[]
 }
 
-const command = () => process.env.JOB_CONFIG || path.join(CODE, 'bin', 'job-config')
+const command = () => process.env.JOB_CONFIG || binPath('job-config')
 
 let cache: { at: number; value: Promise<{ jobs: JobInfo[]; errors: Record<string, string> }> } | null = null
 
 /** Every job (and the ones that don't read, with why). Asked at most once a few seconds. */
 export function listJobs(): Promise<{ jobs: JobInfo[]; errors: Record<string, string> }> {
   if (cache && Date.now() - cache.at < 5000) return cache.value
-  const value = run(command(), ['--all'], { timeout: 10_000, maxBuffer: 4 << 20 })
-    .then(({ stdout }) => JSON.parse(stdout) as { jobs: JobInfo[]; errors: Record<string, string> })
+  const value = runBin(command(), ['--all'], 10_000)
+    .then((stdout) => JSON.parse(stdout) as { jobs: JobInfo[]; errors: Record<string, string> })
     .catch((e: unknown) => ({ jobs: [], errors: { '*': e instanceof Error ? e.message : String(e) } }))
   cache = { at: Date.now(), value }
   return value

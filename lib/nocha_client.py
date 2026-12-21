@@ -99,6 +99,12 @@ def post(msg, queue=True):
     return None
 
 
+def alert(body, source):
+    """A message in #alerts, queued if Nocha is down. The same `source` is posted once."""
+    return post({"channel": "alerts", "channelInfo": {"name": "alerts", "icon": "🚨", "label": "Alerts"},
+                 "body": body, "source": source})
+
+
 # ---- jobs → messages ---------------------------------------------------------------------
 
 def channel_info(job):

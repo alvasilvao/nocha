@@ -36,12 +36,7 @@ def alert(name):
         f"```\n{log or '(nothing in its log)'}\n```\n\n"
         f"Full log: `state/runs/{rec.get('log', name)}` in the data folder\n"
     )
-    nocha_client.post({
-        "channel": "alerts",
-        "channelInfo": {"name": "alerts", "icon": "🚨", "label": "Alerts"},
-        "body": body,
-        "source": f"alert:{name}:{time.strftime('%Y-%m-%d')}",
-    })
+    nocha_client.alert(body, f"alert:{name}:{time.strftime('%Y-%m-%d')}")
 
 
 def main(argv):

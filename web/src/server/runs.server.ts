@@ -1,13 +1,8 @@
 // What runs on a schedule, and starting a job now, asked of bin/nocha-runs (lib/runs.py: bin/nocha-scheduler
 // schedules, bin/run-record records): Nocha reads no schedule or run record itself. Server only.
-import { execFile } from 'node:child_process'
-import path from 'node:path'
-import { promisify } from 'node:util'
-import { CODE } from '#/server/paths.server'
+import { binPath, runBin } from '#/server/bin.server'
 
-const run = promisify(execFile)
-
-const command = () => process.env.NOCHA_RUNS || path.join(CODE, 'bin', 'nocha-runs')
+const command = () => process.env.NOCHA_RUNS || binPath('nocha-runs')
 
 export type RunRow = {
   /** The backend's own name for it (a timer unit today): what log and detail take. */
@@ -29,14 +24,7 @@ export type RunRow = {
   log?: string[]
 }
 
-async function nochaRuns(args: string[], timeout = 15_000) {
-  try {
-    return (await run(command(), args, { timeout, maxBuffer: 8 << 20 })).stdout
-  } catch (e) {
-    const err = (e as { stderr?: string }).stderr?.trim()
-    throw new Error(err ? err.replace(/^nocha-runs: /, '') : e instanceof Error ? e.message : String(e), { cause: e })
-  }
-}
+const nochaRuns = (args: string[], timeout = 15_000) => runBin(command(), args, timeout)
 
 /** Every scheduled thing, or those ids or job names; with `log`, the last lines of each one's log. */
 export async function listRuns(ids: string[] = [], opts: { log?: boolean } = {}): Promise<RunRow[]> {

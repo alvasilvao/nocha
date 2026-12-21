@@ -2,19 +2,14 @@
 // job's times and how its last run went (bin/nocha-runs), and the housekeeping for Settings. Changes go
 // through bin/agent, which checks them with the job reader and commits them. Not agent.server.ts:
 // that one is #claude. Server only.
-import { execFile } from 'node:child_process'
-import path from 'node:path'
-import { promisify } from 'node:util'
+import { binPath, runBin } from '#/server/bin.server'
 import { db } from '#/server/db.server'
 import { clearJobsCache, listJobs } from '#/server/jobs.server'
 import type { JobInfo } from '#/server/jobs.server'
 import { showBotAs } from '#/server/messages.server'
-import { CODE } from '#/server/paths.server'
 import { DM_PREFIX, dmChannelOf } from '#/lib/dm'
 import { listRuns } from '#/server/runs.server'
 import type { RunRow } from '#/server/runs.server'
-
-const run = promisify(execFile)
 
 export type AgentInfo = {
   id: string
@@ -59,16 +54,9 @@ export type AgentCard = Omit<AgentInfo, 'jobs'> & { jobs: AgentJob[] }
 
 export type Housekeeping = Pick<RunRow, 'id' | 'description' | 'when' | 'next' | 'last' | 'result'> & { log: string[] }
 
-const command = () => process.env.NOCHA_AGENT || path.join(CODE, 'bin', 'agent')
+const command = () => process.env.NOCHA_AGENT || binPath('agent')
 
-async function agentTool(args: string[]) {
-  try {
-    return (await run(command(), args, { timeout: 30_000, maxBuffer: 4 << 20 })).stdout
-  } catch (e) {
-    const out = (e as { stderr?: string }).stderr
-    throw new Error(out?.trim().replace(/^✗\s*/, '') || (e instanceof Error ? e.message : String(e)), { cause: e })
-  }
-}
+const agentTool = (args: string[]) => runBin(command(), args, 30_000)
 
 export async function listAgentInfo(): Promise<{ agents: AgentInfo[]; errors: Record<string, string> }> {
   return JSON.parse(await agentTool(['list'])) as { agents: AgentInfo[]; errors: Record<string, string> }
@@ -178,13 +166,7 @@ export type AgentDraft = { label: string; icon: string; about: string; soul: str
 export async function draftAgent(text: string): Promise<AgentDraft> {
   const t = text.trim()
   if (!t) throw new Error('Say who it should be')
-  try {
-    const out = await run(path.join(CODE, 'bin', 'agent-draft'), [t.slice(0, 2000)], { timeout: 200_000, maxBuffer: 4 << 20 })
-    return JSON.parse(out.stdout) as AgentDraft
-  } catch (e) {
-    const out = (e as { stderr?: string }).stderr
-    throw new Error(out?.trim().replace(/^✗\s*/, '') || (e instanceof Error ? e.message : String(e)), { cause: e })
-  }
+  return JSON.parse(await runBin('agent-draft', [t.slice(0, 2000)], 200_000)) as AgentDraft
 }
 
 /** Adds to an agent's limits what `rules` need (after I confirmed it in plain words). */

@@ -60,10 +60,9 @@ def save_held(held):
 
 
 def tell(body, source):
-    """A message in #alerts (queued if Nocha is down)."""
+    """A message in #alerts; one that can't be posted never stops the scheduler."""
     try:
-        nocha_client.post({"channel": "alerts", "channelInfo": {"name": "alerts", "icon": "🚨", "label": "Alerts"},
-                         "body": body, "source": source})
+        nocha_client.alert(body, source)
     except Exception as e:  # noqa: BLE001: never stops the scheduler
         say(f"couldn't post to #alerts: {e!r}")
 
@@ -80,15 +79,8 @@ def alert_refused(job, why):
     once a day per job and reason."""
     if os.environ.get("RUN_ALERT", "1") == "0":
         return
-    try:
-        nocha_client.post({
-            "channel": "alerts",
-            "channelInfo": {"name": "alerts", "icon": "🚨", "label": "Alerts"},
-            "body": f"# 🚨 `{job}` won't run\n\n{why}\n",
-            "source": f"refused:{job}:{time.strftime('%Y-%m-%d')}:{zlib.crc32(why.encode()):08x}",
-        })
-    except Exception as e:  # noqa: BLE001 — the scheduler goes on either way
-        say(f"couldn't post to #alerts: {e}")
+    tell(f"# 🚨 `{job}` won't run\n\n{why}\n",
+         f"refused:{job}:{time.strftime('%Y-%m-%d')}:{zlib.crc32(why.encode()):08x}")
 
 
 def tasks():

@@ -1,15 +1,12 @@
 // New job (routes/new-job.tsx, and Welcome's first job): the templates with their access in plain words
 // (bin/job-info), a draft from a sentence (bin/job-draft: Claude with no tools picks a template and
 // fills it in) and making the job (bin/job-new). Nothing is made until makeJob. Server only.
-import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { promisify } from 'node:util'
+import { runBin } from '#/server/bin.server'
 import { clearJobsCache, listJobs } from '#/server/jobs.server'
-import { CODE, ROOT } from '#/server/paths.server'
+import { ROOT } from '#/server/paths.server'
 import type { Limits } from '#/server/agents.server'
-
-const run = promisify(execFile)
 
 export type Access = { text: string; wide: boolean }
 export type JobTemplate = {
@@ -73,34 +70,24 @@ export type JobSpec = {
   widen?: boolean
 }
 
-/** A bin/ command's output; its own message (stderr, a ✗ line) as the error. */
-async function bin(cmd: string, args: string[], timeout: number) {
-  try {
-    return (await run(path.join(CODE, 'bin', cmd), args, { timeout, maxBuffer: 4 << 20 })).stdout
-  } catch (e) {
-    const out = (e as { stderr?: string; stdout?: string }).stderr || (e as { stdout?: string }).stdout
-    throw new Error(out?.trim().replace(/^✗\s*/, '') || (e instanceof Error ? e.message : String(e)), { cause: e })
-  }
-}
-
 export async function jobTemplates(): Promise<JobTemplate[]> {
-  return JSON.parse(await bin('job-info', ['--templates'], 20_000)) as JobTemplate[]
+  return JSON.parse(await runBin('job-info', ['--templates'], 20_000)) as JobTemplate[]
 }
 
 export async function galleryIdeas(): Promise<Idea[]> {
-  return JSON.parse(await bin('job-info', ['--gallery'], 20_000)) as Idea[]
+  return JSON.parse(await runBin('job-info', ['--gallery'], 20_000)) as Idea[]
 }
 
 /** Makes a job from a gallery idea and the answer to its question (bin/job-info --idea fills it in). */
 export async function makeFromIdea(id: string, answer: string, agent?: string): Promise<{ name: string }> {
-  const made = JSON.parse(await bin('job-info', ['--idea', id, answer.slice(0, 200)], 20_000)) as Omit<JobSpec, 'icon'> & { icon: string }
+  const made = JSON.parse(await runBin('job-info', ['--idea', id, answer.slice(0, 200)], 20_000)) as Omit<JobSpec, 'icon'> & { icon: string }
   return makeJob({ ...made, agent })
 }
 
 export async function draftJob(text: string, agent?: string): Promise<Draft> {
   const t = text.trim()
   if (!t) throw new Error('Say what it should do')
-  return JSON.parse(await bin('job-draft', ['--agent', agentOf(agent), t.slice(0, 2000)], 200_000)) as Draft
+  return JSON.parse(await runBin('job-draft', ['--agent', agentOf(agent), t.slice(0, 2000)], 200_000)) as Draft
 }
 
 const slug = (s: string) =>
@@ -147,7 +134,7 @@ export async function makeCustomJob(j: CustomSpec): Promise<{ name: string }> {
   const name = await freeName(slug(label) || 'job')
   const icon = [...j.icon.trim()].slice(0, 4).join('')
   const agent = agentOf(j.agent)
-  await bin(
+  await runBin(
     'job-new',
     ['--blank', name, '--label', label, ...(icon ? ['--icon', icon] : []), ...(agent !== 'assistant' ? ['--agent', agent] : []),
       ...schedule.flatMap((s) => ['--when', s]), '--rules', JSON.stringify(j.rules), '--prompt', j.prompt.trim().slice(0, 8000)],
@@ -189,7 +176,7 @@ export async function makeJob(j: JobSpec): Promise<{ name: string }> {
     await widenAgent(agentOf(j.agent), rulesOf(t, j.web !== false))
   }
   const agent = j.agent && /^[a-z0-9][a-z0-9-]{0,63}$/.test(j.agent) ? ['--agent', j.agent] : []
-  await bin('job-new', [t.name, name, '--label', label, ...(icon ? ['--icon', icon] : []), ...agent, ...schedule.flatMap((s) => ['--when', s]), ...(j.web === false ? ['--no-web'] : [])], 30_000)
+  await runBin('job-new', [t.name, name, '--label', label, ...(icon ? ['--icon', icon] : []), ...agent, ...schedule.flatMap((s) => ['--when', s]), ...(j.web === false ? ['--no-web'] : [])], 30_000)
   const text = j.instructions.trim().slice(0, 4000)
   if (text) fs.appendFileSync(path.join(ROOT, 'jobs', name, 'instructions.md'), `\n${text}\n`)
   clearJobsCache()
