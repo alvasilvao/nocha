@@ -59,8 +59,20 @@ WEB_TOOLS = ("WebSearch", "WebFetch")
 
 
 def folder_rules(folder):
-    """A folder's allow and deny lists, merged from .claude/settings.json and settings.local.json."""
-    return jobs.folder_rules(folder)
+    """A folder's allow and deny lists, merged from .claude/settings.json and settings.local.json,
+    with Nocha's own tools where they are here (own_tool)."""
+    allow, deny = jobs.folder_rules(folder)
+    return [own_tool(r) for r in allow], deny
+
+
+def own_tool(rule):
+    """A rule for one of Nocha's own tools by another copy's path, e.g. the vault's
+    Bash(/home/me/nocha/bin/note:*) (written for my own sessions on this computer) in Docker, where
+    it's /app/bin/note: the tool where it is here. Other rules as they are."""
+    m = re.fullmatch(r"Bash\((/\S*/bin/([\w.-]+))((?:\s.*?)?)(:\*)?\)", rule, re.S)
+    if not m or not (jobs.BIN / m.group(2)).is_file():
+        return rule
+    return f"Bash({jobs.BIN / m.group(2)}{m.group(3)}{m.group(4) or ''})"
 
 
 def dm_places(limit, own=()):
@@ -304,6 +316,15 @@ def allows_shell(args):
     except (ValueError, IndexError, KeyError, TypeError):
         return False
     return "Bash" in allow
+
+
+def allowed_commands(args):
+    """The Bash rules passed with --settings ("Bash" for any command, Bash(/x/bin/note:*) for one)."""
+    try:
+        allow = json.loads(args[args.index("--settings") + 1])["permissions"]["allow"]
+    except (ValueError, IndexError, KeyError, TypeError):
+        return []
+    return [r for r in allow if r == "Bash" or r.startswith("Bash(")]
 
 
 def outside_commands(args):

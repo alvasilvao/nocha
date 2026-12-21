@@ -168,6 +168,20 @@ class DmLimits(unittest.TestCase):
                               dm_write=bot.claude_run.dm_places(lim, own))
         self.assertIn("only in: `Daily/`, `DMs/Tutor/`", text)
 
+    def test_the_prompt_says_how_to_run_its_commands(self):
+        # Assistant's limits allow the vault's `note`: the prompt names it as the rule matches it
+        # (a call through a variable, or behind cd or &&, is refused).
+        lim = bot.jobs.Rules(**bot.jobs.ASSISTANT_LIMITS)
+        rules = bot.claude_run.strict_args(bot.NOTES, limit=lim)
+        note = bot.claude_run.allowed_commands(rules)
+        self.assertTrue(note, "the test vault allows a command")
+        text = bot.prompt_for({"agent": "claude", "channel": "claude", "text": "hi"}, False,
+                              commands=bot.commands_text(rules))
+        self.assertIn("Commands you may run: `" + note[0][len("Bash("):].removesuffix(":*)"), text)
+        self.assertIn("never through a variable", text)
+        self.assertEqual(bot.commands_text(["--settings", json.dumps({"permissions": {"allow": ["Bash"]}})]), "")
+        self.assertEqual(bot.commands_text(["--settings", json.dumps({"permissions": {"allow": ["Read"]}})]), "")
+
     def test_no_agent_no_answer(self):
         with self.assertRaises(bot.jobs.JobError):
             bot.dm_limits({"channel": "dm-gone"})

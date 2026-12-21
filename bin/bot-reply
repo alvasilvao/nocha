@@ -259,6 +259,20 @@ def editable_text(files, scripts=None):
     return "\n".join(lines)
 
 
+def commands_text(args):
+    """What the run's rules (strict_args) let it run, and how to call it: a rule matches a call only
+    when the call starts with the command as written, so a path kept in a variable, or a call behind
+    cd or &&, is refused (dontAsk never asks)."""
+    rules = claude_run.allowed_commands(args)
+    if not rules or "Bash" in rules:
+        return ""
+    names = [re.fullmatch(r"Bash\((.*?)(?::\*)?\)", r, re.S).group(1) for r in rules]
+    return ("Commands you may run: " + ", ".join(f"`{n}`" for n in names) + ". Run each as a Bash call of "
+            "its own that starts with it exactly as written here: never through a variable (`N=…; $N`), "
+            "and with no `cd`, `&&`, `;` or pipe around it, or it's refused. If CLAUDE.md gives one by "
+            "another path, use the one here. To read files, use Read, Grep and Glob.\n")
+
+
 def vault_instructions():
     """For an answer in a job's thread: the vault's CLAUDE.md, as the notes' rules (where things go,
     the format, what may change). None without one: then the vault's deny rules still hold."""
@@ -286,7 +300,7 @@ def assistant_context():
     return "\n".join(lines) + "\n"
 
 
-def prompt_for(spec, fresh, editable=(), scripts=None, dm_jobs=(), dm_write=None):
+def prompt_for(spec, fresh, editable=(), scripts=None, dm_jobs=(), dm_write=None, commands=""):
     agent = spec.get("agent") == AGENT
     name = "claude-prompt.md" if agent else "reply-prompt.md"
     template = (ROOT / "lib" / name).read_text()
@@ -295,10 +309,10 @@ def prompt_for(spec, fresh, editable=(), scripts=None, dm_jobs=(), dm_write=None
         who = spec.get("dmContext")
         template = template.replace("{{AGENT}}\n", who if isinstance(who, str) and who.strip() else assistant_context())
         where = dm_write_text(dm_write) if dm_write is not None else ""
-        template = template.replace("{{EDITABLE}}\n", where + dm_editable_text(dm_jobs))
+        template = template.replace("{{EDITABLE}}\n", where + commands + dm_editable_text(dm_jobs))
     context = fresh_context(spec) if fresh else ""
     context = context + "\n" if context else ""
-    return (template.replace("{{CONTEXT}}\n", context).replace("{{EDITABLE}}", editable_text(editable, scripts))
+    return (template.replace("{{CONTEXT}}\n", context).replace("{{EDITABLE}}", editable_text(editable, scripts) + (f"\n- {commands.strip()}" if commands else ""))
             .replace("{{REPLY}}", spec["text"].strip()))
 
 
@@ -533,8 +547,9 @@ def main():
             fail(spec, reply_id, f"its agent's limits can't be read ({e})")
             return 1
         dm_write = claude_run.dm_places(lim, own)
-        args = ["-p", prompt_for(spec, fresh, dm_jobs=dm_jobs, dm_write=dm_write),
-                *claude_run.strict_args(job_dir, also=dm_files, limit=lim, own=own)]
+        rules = claude_run.strict_args(job_dir, also=dm_files, limit=lim, own=own)
+        args = ["-p", prompt_for(spec, fresh, dm_jobs=dm_jobs, dm_write=dm_write, commands=commands_text(rules)),
+                *rules]
         run_state["dm"] = [(name, d, editable, w, snapshot(d, w, editable)) for name, d, editable, w in dm_jobs]
     else:  # a job's thread: its allow list, writing only its EDITABLE files and its work places
         editable = editable_files(job_dir)
@@ -543,8 +558,9 @@ def main():
         if scripts:
             scripts.mkdir(exist_ok=True)  # Landlock grants only what exists
         extra = [scripts] if scripts else []
-        args = ["-p", prompt_for(spec, fresh, editable, scripts),
-                *claude_run.strict_args(job_dir, writable=editable + extra + work, vault=NOTES), *vault_instructions()]
+        rules = claude_run.strict_args(job_dir, writable=editable + extra + work, vault=NOTES)
+        args = ["-p", prompt_for(spec, fresh, editable, scripts, commands=commands_text(rules)),
+                *rules, *vault_instructions()]
         run_state.update(editable=editable, work=work, scripts=scripts, before=snapshot(job_dir, work))
     if not fresh:
         args += ["--resume", session]

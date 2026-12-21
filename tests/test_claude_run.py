@@ -355,3 +355,13 @@ class Leftovers(unittest.TestCase):
         self.assertEqual(claude_run.clean_leftovers("", base=base), 0)
         self.assertEqual(claude_run.clean_leftovers("a", base=base), 0)
         self.assertTrue((base / "file-history" / "abc").exists())
+
+
+class OwnTools(unittest.TestCase):
+    def test_a_rule_for_nochas_tool_by_another_path_is_this_ones(self):
+        here = f"Bash({jobs.BIN}/note:*)"
+        self.assertEqual(claude_run.own_tool("Bash(/home/me/nocha/bin/note:*)"), here)
+        self.assertEqual(claude_run.own_tool(here), here)
+        self.assertEqual(claude_run.own_tool("Bash(/x/bin/note --day:*)"), f"Bash({jobs.BIN}/note --day:*)")
+        for other in ("Bash(/x/bin/no-such-tool:*)", "Bash(cargo test:*)", "Bash", "Edit(./**)", "Bash(/x/note:*)"):
+            self.assertEqual(claude_run.own_tool(other), other)
