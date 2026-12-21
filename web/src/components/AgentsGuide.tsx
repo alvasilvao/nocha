@@ -1,6 +1,7 @@
 // "How agents work", at the top of the Agents page: what an agent and a job are, what a job may do
 // and what holds it to that, how jobs are made and changed, DMs and runs. It says what Nocha does
-// today: keep it in step with lib/jobs.py, bin/job-draft, bin/bot-reply and docs/what-a-job-can-do.md.
+// today: keep it in step with lib/jobs.py (souls, limits), bin/agent, bin/job-draft, bin/bot-reply and
+// docs/what-a-job-can-do.md.
 import { BookOpen, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -26,6 +27,10 @@ export function AgentsGuide() {
           <p>
             An <b>agent</b> is a coworker: a name, an icon and what it's for. Its <b>jobs</b> are the work it does. Their posts
             and answers show the agent as the author.
+          </p>
+          <p>
+            Each agent has <b>a soul</b>: who it is, how it talks, what it cares about. Every run of its jobs reads it first, so
+            they all sound like the same coworker. A soul is words it follows, not permissions.
           </p>
           <p>
             Every job belongs to one agent. <b>Assistant</b> is the default: a new job goes to it unless you pick another, and
@@ -54,13 +59,32 @@ export function AgentsGuide() {
           </p>
         </Part>
 
+        <Part title="An agent's limits">
+          <p>
+            Each agent has <b>limits</b>: the most any of its jobs may do. A job's rules must fit inside them, or it doesn't
+            run, and #alerts says why. A new agent, and Assistant, start with the web and each job's own folder: no notes, no
+            commands.
+          </p>
+          <p>
+            <b>A job with the web never reads all your notes</b>, whatever its agent allows: only folders you name. A page
+            could try to steer it, so it can't reach everything.
+          </p>
+          <p>
+            Only you widen limits: here, in <b>Edit</b>, or when a new job needs more and you allow it. Nocha says in plain
+            words what it would add and asks first. A thread, a draft or a run never widens them.
+          </p>
+        </Part>
+
         <Part title="Making a job">
           <p>
             <b>New job</b> on an agent: start from the gallery or a template, or describe it in a sentence. Claude drafts it
             with no tools at all: it can only pick a template, and only narrow its rules (take the web away), never widen
             them.
           </p>
-          <p>You see it all in plain words first, rules included. Nothing is made until you press Create.</p>
+          <p>
+            You see it all in plain words first, rules included. If it needs more than its agent allows, Nocha says what and
+            asks before widening the agent. Nothing is made until you press Create.
+          </p>
         </Part>
 
         <Part title="Changing a job">
@@ -72,7 +96,8 @@ export function AgentsGuide() {
             may change its prompt, your instructions and its times, <b>never its rules</b>: a change to them is undone.
           </p>
           <p>
-            <b>Its rules</b> change only in its <code>job.toml</code>, in Nocha's data folder, by you.
+            <b>Its rules</b> change only in its <code>job.toml</code>, in Nocha's data folder, by you, and still have to fit
+            inside its agent's limits. Moving a job to an agent whose limits it doesn't fit is refused.
           </p>
         </Part>
 

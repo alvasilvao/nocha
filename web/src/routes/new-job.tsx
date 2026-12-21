@@ -7,7 +7,7 @@ import { RunWatch } from '#/components/RunWatch'
 import { Button } from '#/components/ui/button'
 import { getClaudeStatus } from '#/functions/claude-login'
 import { Gallery } from '#/components/Gallery'
-import { createNewJob, draftNewJob, getNewJobPage } from '#/functions/new-job'
+import { createNewJob, draftNewJob, getNewJobPage, newJobNeeds } from '#/functions/new-job'
 import type { Draft, JobTemplate } from '#/functions/new-job'
 import { DAYS, entryWords, formatEntry, parseEntry } from '#/lib/schedule-words'
 import type { Day, Slot } from '#/lib/schedule-words'
@@ -158,12 +158,22 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
   const setSlot = (i: number, p: Partial<Slot>) => set({ slots: form.slots.map((s, j) => (j === i ? { ...s, ...p } : s)) })
   const entries = form.slots.filter((s) => s.days.length).map(formatEntry)
 
-  const create = async () => {
+  // What it needs past its agent's limits: asked before anything is widened (only I widen them).
+  const [needs, setNeeds] = useState<{ beyond: string[]; agent: string } | null>(null)
+  const create = async (widen = false) => {
     setBusy(true)
     setError(null)
     try {
+      if (!widen) {
+        const n = await newJobNeeds({ data: { template: form.template.name, web: form.web, agent } })
+        if (n.beyond.length) {
+          setNeeds(n)
+          return
+        }
+      }
+      setNeeds(null)
       const { name } = await createNewJob({
-        data: { template: form.template.name, label: form.label, icon: form.icon, schedule: entries, instructions: form.instructions, web: form.web, agent },
+        data: { template: form.template.name, label: form.label, icon: form.icon, schedule: entries, instructions: form.instructions, web: form.web, agent, widen },
       })
       onMade(name)
       void router.invalidate()
@@ -258,9 +268,31 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
         </p>
       </div>
 
-      <Button onClick={create} disabled={busy || !entries.length || !form.label.trim()}>
-        {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Create
-      </Button>
+      {needs ? (
+        <div className="space-y-2 rounded-lg border border-amber-500/60 bg-amber-500/5 p-3">
+          <p className="font-medium">This job needs more than {needs.agent} allows</p>
+          <ul className="space-y-0.5">
+            {needs.beyond.map((b) => (
+              <li key={b}>⚠️ {b}</li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">
+            Allowing it widens {needs.agent}’s limits: every job of {needs.agent} could then do this too. Or pick another agent for it on the Agents page.
+          </p>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => void create(true)} disabled={busy}>
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Allow it for {needs.agent} and create
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setNeeds(null)} disabled={busy}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Button onClick={() => void create()} disabled={busy || !entries.length || !form.label.trim()}>
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Create
+        </Button>
+      )}
       {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
     </section>
   )

@@ -66,7 +66,7 @@ export async function dmContext(channel: string): Promise<string> {
   const lines = [
     `You're ${agent.label} ${agent.icon}, ${agent.default ? 'my default agent' : 'one of my agents'} in Nocha${about ? ` (${about})` : ''}.`,
   ]
-  if (agent.instructions.trim()) lines.push('', 'My standing instructions for you:', '', agent.instructions.trim())
+  if (agent.soul.trim()) lines.push('', 'Who you are (your soul: how you talk, what you care about):', '', agent.soul.trim())
   const mine = jobs.filter((j) => j.agent === id)
   if (mine.length) {
     lines.push(

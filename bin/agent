@@ -9,6 +9,7 @@ job reader (lib/jobs.py) and committed in the data folder, as a thread's change 
                                         the default agent (assistant) too: its agent.toml is made then.
                                         --limits replaces its limits.toml; refused if a job of it wouldn't fit
     agent needs <id> --rules JSON       what those rules ask for past the agent's limits: {"beyond": [words]}
+                                        (<id> -: past a new agent's limits, DEFAULT_LIMITS)
     agent widen <id> --rules JSON       adds to its limits what those rules need (Agents page, after I confirm)
     agent delete <id>                   its jobs go to the default agent; the default can't be deleted
     agent move <job> <agent>            the job to another agent
@@ -238,17 +239,21 @@ def main(argv):
         return 0
     if cmd in ("needs", "widen"):
         opts, rest = options(args, ("--rules",))
-        if len(rest) != 1 or not jobs.agent_exists(rest[0]) or "rules" not in opts:
+        new = cmd == "needs" and rest == ["-"]
+        if len(rest) != 1 or not (new or jobs.agent_exists(rest[0])) or "rules" not in opts:
             raise Refused(f"agent {cmd} <id> --rules JSON")
-        agent = jobs.load_agent(rest[0])
         rules = parse_rules(opts["rules"], "--rules")
-        if jobs.web_and_vault(rules):
-            raise Refused("A job with the web can't read all your notes: name the folders it needs")
+        if new:  # an agent's new limits, against a new agent's: what they'd add
+            print(json.dumps({"beyond": jobs.beyond(rules, jobs.Rules(**jobs.DEFAULT_LIMITS)), "agent": ""}))
+            return 0
+        agent = jobs.load_agent(rest[0])
         lim = jobs.limits(agent)
         more = jobs.beyond(rules, lim)
         if cmd == "needs":
             print(json.dumps({"beyond": more, "agent": agent.label}, ensure_ascii=False))
             return 0
+        if jobs.web_and_vault(rules):
+            raise Refused("A job with the web can't read all your notes: name the folders it needs")
         if more:
             f = write_limits(agent.id, jobs.widened(lim, rules))
             commit([f], f"agents/{agent.id}: limits widened: {', '.join(more)} (Agents page)")

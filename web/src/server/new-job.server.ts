@@ -7,6 +7,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { clearJobsCache, listJobs } from '#/server/jobs.server'
 import { CODE, ROOT } from '#/server/paths.server'
+import type { Limits } from '#/server/agents.server'
 
 const run = promisify(execFile)
 
@@ -23,6 +24,8 @@ export type JobTemplate = {
   /** The template has the web; accessNoWeb: its access for a job made without it (--no-web). */
   web: boolean
   accessNoWeb: Access[]
+  /** Its [rules] (an agent's limits must hold them: bin/agent needs). */
+  rules: Limits
 }
 /** A gallery idea (templates/gallery.toml, through bin/job-info --gallery): a template with its
  * instructions and times chosen; `ask` is the one question that makes it someone's ('' for none). */
@@ -46,7 +49,17 @@ export type Idea = {
 export type Draft = { template: string | null; label: string; icon: string; schedule: string[]; instructions: string; web: boolean; why: string }
 /** web: false makes it without the web, even if its template has it (bin/job-new --no-web); there's no
  * way to add it. Left out: as the template says. */
-export type JobSpec = { template: string; label: string; icon: string; schedule: string[]; instructions: string; web?: boolean; agent?: string }
+export type JobSpec = {
+  template: string
+  label: string
+  icon: string
+  schedule: string[]
+  instructions: string
+  web?: boolean
+  agent?: string
+  /** I confirmed adding to the agent's limits what this job needs (jobNeeds said what). */
+  widen?: boolean
+}
 
 /** A bin/ command's output; its own message (stderr, a ✗ line) as the error. */
 async function bin(cmd: string, args: string[], timeout: number) {
@@ -87,6 +100,20 @@ const slug = (s: string) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 40)
 
+const agentOf = (a?: string) => (a && /^[a-z0-9][a-z0-9-]{0,63}$/.test(a) ? a : 'assistant')
+
+/** The rules a job from `template` gets (no web: --no-web). */
+const rulesOf = (t: JobTemplate, web: boolean): Limits => ({ ...t.rules, web: t.rules.web && web })
+
+/** What a job from this template needs past its agent's limits, in plain words ([] if it fits): New job
+ *  asks before widening them (Nocha decisions, Agents: only I widen limits). */
+export async function jobNeeds(template: string, web: boolean, agent?: string): Promise<{ beyond: string[]; agent: string }> {
+  const t = (await jobTemplates()).find((x) => x.name === template)
+  if (!t) throw new Error(`No template called ${template}`)
+  const { limitsNeeded } = await import('#/server/agents.server')
+  return limitsNeeded(agentOf(agent), rulesOf(t, web))
+}
+
 /** Makes the job (bin/job-new, which checks the schedule) with its standing instructions. Its name
  * (and channel) comes from the template and label: brief + "Berlin" → brief-berlin, then -2… */
 export async function makeJob(j: JobSpec): Promise<{ name: string }> {
@@ -102,6 +129,10 @@ export async function makeJob(j: JobSpec): Promise<{ name: string }> {
   let name = base
   for (let i = 2; taken.has(name) || fs.existsSync(path.join(ROOT, 'jobs', name)); i++) name = `${base}-${i}`
   const icon = [...j.icon.trim()].slice(0, 4).join('')
+  if (j.widen) {
+    const { widenAgent } = await import('#/server/agents.server')
+    await widenAgent(agentOf(j.agent), rulesOf(t, j.web !== false))
+  }
   const agent = j.agent && /^[a-z0-9][a-z0-9-]{0,63}$/.test(j.agent) ? ['--agent', j.agent] : []
   await bin('job-new', [t.name, name, '--label', label, ...(icon ? ['--icon', icon] : []), ...agent, ...schedule.flatMap((s) => ['--when', s]), ...(j.web === false ? ['--no-web'] : [])], 30_000)
   const text = j.instructions.trim().slice(0, 4000)

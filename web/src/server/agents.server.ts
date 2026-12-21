@@ -23,9 +23,18 @@ export type AgentInfo = {
   about: string
   /** The default agent (Assistant): new jobs go to it; it can't be deleted. */
   default: boolean
-  instructions: string
+  /** Who it is (agents/<id>/soul.md): every run of its jobs reads it first. Words, not permissions. */
+  soul: string
+  /** The most its jobs may do (agents/<id>/limits.toml); null when it doesn't read (limitsError says why). */
+  limits: Limits | null
+  limitsError: string
+  /** Its limits in plain words; wide: reaches past a job's own folder (all your notes, any command). */
+  limitsAccess: { text: string; wide: boolean }[]
   jobs: string[]
 }
+
+/** A job's [rules], or an agent's limits: the same keys (lib/jobs.py RULE_KEYS). */
+export type Limits = { web: boolean; agents: boolean; shell: boolean; read: string[]; write: string[]; commands: string[] }
 
 export type AgentJob = {
   name: string
@@ -149,10 +158,23 @@ export async function syncAgentAuthors() {
   })()
 }
 
-export type AgentFields = { label?: string; icon?: string; about?: string; instructions?: string }
+export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; limits?: Limits }
 
-const fieldArgs = (f: AgentFields) =>
-  (['label', 'icon', 'about', 'instructions'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]]))
+const fieldArgs = (f: AgentFields) => [
+  ...(['label', 'icon', 'about', 'soul'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]])),
+  ...(f.limits ? ['--limits', JSON.stringify(f.limits)] : []),
+]
+
+/** What `rules` ask for past an agent's limits, in plain words ([] if they fit); agent null: past a
+ *  new agent's limits (the web and its jobs' own folders). For the Agents page's and New job's "this
+ *  needs more" before anything is widened. */
+export async function limitsNeeded(agent: string | null, rules: Limits): Promise<{ beyond: string[]; agent: string }> {
+  return JSON.parse(await agentTool(['needs', agent ?? '-', '--rules', JSON.stringify(rules)])) as { beyond: string[]; agent: string }
+}
+
+/** Adds to an agent's limits what `rules` need (after I confirmed it in plain words). */
+export const widenAgent = (agent: string, rules: Limits) =>
+  changed(agentTool(['widen', agent, '--rules', JSON.stringify(rules)]).then((o) => JSON.parse(o) as { added: string[] }))
 
 const changed = async <T>(p: Promise<T>) => {
   const out = await p

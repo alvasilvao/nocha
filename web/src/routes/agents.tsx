@@ -8,8 +8,8 @@ import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import { Select } from '#/components/ui/select'
-import { changeAgent, createAgent, getAgents, moveJobTo, removeAgent, setJobPaused, setJobSchedule } from '#/functions/agents'
-import type { AgentCard, AgentJob } from '#/functions/agents'
+import { changeAgent, createAgent, getAgents, limitsAdded, moveJobTo, removeAgent, setJobPaused, setJobSchedule } from '#/functions/agents'
+import type { AgentCard, AgentJob, Limits } from '#/functions/agents'
 import { runJobNow } from '#/functions/commands'
 import { getTimerDetail } from '#/functions/schedule'
 import type { TimerDetail } from '#/functions/schedule'
@@ -160,11 +160,7 @@ function AgentSection({ a, agents, now }: { a: AgentCard; agents: AgentCard[]; n
               {a.default && <span className="shrink-0 rounded bg-muted px-1.5 text-xs text-muted-foreground">default</span>}
             </h2>
             {a.about && <p className="text-sm text-muted-foreground">{a.about}</p>}
-            {a.instructions && (
-              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground" title={a.instructions}>
-                Every job of it: {a.instructions}
-              </p>
-            )}
+            <AgentFacts a={a} />
           </div>
           <Button asChild size="sm" variant="outline" className="h-7 shrink-0" title={`New job for ${a.label}`}>
             <Link to="/new-job" search={{ what: undefined, agent: a.id }} aria-label={`New job for ${a.label}`}>
@@ -208,22 +204,126 @@ function AgentSection({ a, agents, now }: { a: AgentCard; agents: AgentCard[]; n
   )
 }
 
-/** New agent (no `agent`), or an agent's name, icon, what it's for and standing instructions. */
+/** Who the agent is (its soul) and what its jobs may do (its limits), side by side: the soul is
+ *  words it follows, the limits are what's enforced. */
+function AgentFacts({ a }: { a: AgentCard }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+      <div className="rounded-lg border bg-background/50 p-2">
+        <div className="font-medium text-muted-foreground">Who it is</div>
+        {a.soul ? (
+          <button type="button" onClick={() => setOpen(!open)} className={cn('mt-0.5 block w-full text-left whitespace-pre-line', !open && 'line-clamp-3')} title={open ? 'Show less' : 'Show all'}>
+            {a.soul}
+          </button>
+        ) : (
+          <p className="mt-0.5 text-muted-foreground">No soul yet: Edit to say who it is and how it talks.</p>
+        )}
+      </div>
+      <div className="rounded-lg border bg-background/50 p-2">
+        <div className="font-medium text-muted-foreground">What its jobs may do, at most</div>
+        {a.limits ? (
+          <ul className="mt-0.5 space-y-0.5">
+            {a.limitsAccess.map((x) => (
+              <li key={x.text} className={cn(x.wide && 'text-amber-700 dark:text-amber-400')}>
+                {x.wide ? '⚠️ ' : '· '}
+                {x.text}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-0.5 text-red-600 dark:text-red-400">{a.limitsError}</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const JOB_ONLY = ['job']
+const NO_LIMITS: Limits = { web: true, agents: false, shell: false, read: JOB_ONLY, write: JOB_ONLY, commands: [] }
+
+/** Notes places (notes, notes:<folder>) in a limit, as the form shows them. */
+type NotesAccess = { all: boolean; folders: string }
+const notesOf = (places: string[]): NotesAccess => ({
+  all: places.includes('notes'),
+  folders: places
+    .filter((p) => p.startsWith('notes:'))
+    .map((p) => p.slice(6))
+    .join(', '),
+})
+const placesOf = (others: string[], n: NotesAccess) => [
+  ...others.filter((p) => !p.startsWith('notes')),
+  ...(n.all
+    ? ['notes']
+    : n.folders
+        .split(',')
+        .map((f) => f.trim().replace(/^\/+|\/+$/g, ''))
+        .filter(Boolean)
+        .map((f) => `notes:${f}`)),
+]
+const SOUL_HINT = `Who I am: a patient tutor who teaches in small steps.
+How I talk: plain words, short, no emoji.
+What I care about: that you try first; sources for every claim.
+Who you are, to me: you learn best from examples.`
+
+/** New agent (no `agent`), or an agent's name, icon, what it's for, soul and limits. Widening the
+ *  limits is said in plain words and asked first. */
 function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void }) {
   const [label, setLabel] = useState(agent?.label ?? '')
   const [icon, setIcon] = useState(agent?.icon ?? '🤖')
   const [about, setAbout] = useState(agent?.about ?? '')
-  const [instructions, setInstructions] = useState(agent?.instructions ?? '')
+  const [soul, setSoul] = useState(agent?.soul ?? '')
+  const base = agent?.limits ?? NO_LIMITS
+  const [lim, setLim] = useState(base)
+  const [read, setRead] = useState(notesOf(base.read))
+  const [write, setWrite] = useState(notesOf(base.write))
+  const [commands, setCommands] = useState(base.commands.join(', '))
   const { busy, change } = useChange()
+  const limits = (): Limits => ({
+    ...lim,
+    read: placesOf(lim.read.length ? lim.read : JOB_ONLY, read),
+    write: placesOf(lim.write.length ? lim.write : JOB_ONLY, write),
+    commands: commands
+      .split(',')
+      .map((c) => c.trim().replace(/\s+/g, ' '))
+      .filter(Boolean),
+  })
   const save = async () => {
-    const fields = { label, icon, about, instructions }
-    const ok = await change(
+    const l = limits()
+    const added = await limitsAdded({ data: { id: agent?.id ?? null, limits: l } }).catch(() => null)
+    if (added?.beyond.length) {
+      const who = label.trim() || 'this agent'
+      const ok = confirm(`Widen ${who}'s limits? Every job of ${who} could then use:\n\n• ${added.beyond.join('\n• ')}`)
+      if (!ok) return
+    }
+    const fields = { label, icon, about, soul, limits: l }
+    const done = await change(
       () => (agent ? changeAgent({ data: { id: agent.id, fields } }) : createAgent({ data: fields })),
       agent ? undefined : `Made ${label.trim()}: give it a job`,
     )
-    if (ok) onDone()
+    if (done) onDone()
   }
   const input = 'mt-1 w-full rounded-md border bg-background px-3 py-1.5'
+  const check = 'flex items-start gap-2'
+  const notesField = (what: string, n: NotesAccess, set: (n: NotesAccess) => void) => (
+    <div>
+      <span className="text-xs text-muted-foreground">Notes its jobs may {what}</span>
+      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <label className={check}>
+          <input type="checkbox" checked={n.all} onChange={(e) => set({ ...n, all: e.target.checked })} className="mt-1" />
+          <span>All my notes {n.all && <span className="text-amber-700 dark:text-amber-400">⚠️ (a job with the web still can’t)</span>}</span>
+        </label>
+        {!n.all && (
+          <input
+            value={n.folders}
+            onChange={(e) => set({ ...n, folders: e.target.value })}
+            placeholder="Folders, e.g. Study, Topics (none: no notes)"
+            className="min-w-48 flex-1 rounded-md border bg-background px-2 py-1"
+          />
+        )}
+      </div>
+    </div>
+  )
   return (
     <div className={cn('space-y-3 p-3 text-sm', !agent && 'rounded-xl border bg-card')}>
       <h2 className="font-medium">{agent ? `Edit ${agent.label}` : 'New agent'}</h2>
@@ -242,16 +342,36 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
         <input value={about} onChange={(e) => setAbout(e.target.value)} maxLength={200} placeholder="Teaches me a little every morning" className={input} />
       </label>
       <label className="block">
-        <span className="text-xs text-muted-foreground">Standing instructions for every job of it (each job's own come after, and win)</span>
-        <textarea
-          value={instructions}
-          onChange={(e) => setInstructions(e.target.value)}
-          rows={3}
-          maxLength={4000}
-          placeholder="Plain words, short sections, links to sources."
-          className={cn(input, 'py-2')}
-        />
+        <span className="text-xs text-muted-foreground">
+          Who it is: its soul, read first in every run of its jobs. Words it follows, not permissions (those are below).
+        </span>
+        <textarea value={soul} onChange={(e) => setSoul(e.target.value)} rows={5} maxLength={6000} placeholder={SOUL_HINT} className={cn(input, 'py-2')} />
       </label>
+      <fieldset className="space-y-2 rounded-lg border p-3">
+        <legend className="px-1 text-xs font-medium text-muted-foreground">What its jobs may do, at most (each job’s own rules must fit inside)</legend>
+        <p className="text-xs text-muted-foreground">Every job may always read and write its own folder.</p>
+        <label className={check}>
+          <input type="checkbox" checked={lim.web} onChange={(e) => setLim({ ...lim, web: e.target.checked })} className="mt-1" />
+          <span>Search and read the web</span>
+        </label>
+        {notesField('read', read, setRead)}
+        {notesField('write', write, setWrite)}
+        <label className="block">
+          <span className="text-xs text-muted-foreground">Commands its jobs may run (Nocha’s tools or programs, e.g. video-search, cargo)</span>
+          <input value={commands} onChange={(e) => setCommands(e.target.value)} placeholder="None" className={input} disabled={lim.shell} />
+        </label>
+        <label className={check}>
+          <input type="checkbox" checked={lim.shell} onChange={(e) => setLim({ ...lim, shell: e.target.checked })} className="mt-1" />
+          <span>
+            Any command{' '}
+            {lim.shell && <span className="text-amber-700 dark:text-amber-400">⚠️ a command can read any file this account can, and reach the network</span>}
+          </span>
+        </label>
+        <label className={check}>
+          <input type="checkbox" checked={lim.agents} onChange={(e) => setLim({ ...lim, agents: e.target.checked })} className="mt-1" />
+          <span>Start helper agents (with the same rules)</span>
+        </label>
+      </fieldset>
       <div className="flex gap-2">
         <Button size="sm" onClick={save} disabled={busy || !label.trim()}>
           {agent ? 'Save' : 'Make it'}

@@ -1,9 +1,9 @@
 // The Agents page (server/agents.server.ts) and Settings → Housekeeping. Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
-import { agentsPage, deleteAgent, editAgent, housekeeping, moveJob, newAgent, pauseJob, scheduleJob } from '#/server/agents.server'
-import type { AgentFields } from '#/server/agents.server'
+import { agentsPage, deleteAgent, editAgent, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, scheduleJob } from '#/server/agents.server'
+import type { AgentFields, Limits } from '#/server/agents.server'
 
-export type { AgentCard, AgentJob, Housekeeping } from '#/server/agents.server'
+export type { AgentCard, AgentJob, Housekeeping, Limits } from '#/server/agents.server'
 
 export const getAgents = createServerFn({ method: 'GET' }).handler(async () => {
   const page = await agentsPage().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }))
@@ -21,11 +21,28 @@ const id = (v: unknown, what: string) => {
   if (!ID.test(s)) throw new Error(`Not ${what}: ${s}`)
   return s
 }
+const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x).trim().slice(0, 200)).filter(Boolean).slice(0, 40) : [])
+/** Limits (or a job's rules) from the page; bin/agent checks every place and command again. */
+export const limitsOf = (l: Partial<Limits> | undefined): Limits => ({
+  web: l?.web === true,
+  agents: l?.agents === true,
+  shell: l?.shell === true,
+  read: list(l?.read),
+  write: list(l?.write),
+  commands: list(l?.commands),
+})
 const fields = (f: AgentFields): AgentFields => {
   const out: AgentFields = {}
-  for (const k of ['label', 'icon', 'about', 'instructions'] as const) if (f?.[k] !== undefined) out[k] = String(f[k]).slice(0, 4000)
+  for (const k of ['label', 'icon', 'about', 'soul'] as const) if (f?.[k] !== undefined) out[k] = String(f[k]).slice(0, 6000)
+  if (f?.limits) out.limits = limitsOf(f.limits)
   return out
 }
+
+/** What new limits for an agent (null: a new one) add to what it has now, in plain words: the page
+ *  asks before saving them. */
+export const limitsAdded = createServerFn({ method: 'POST' })
+  .validator((x: { id: string | null; limits: Limits }) => ({ id: x?.id ? id(x.id, 'an agent') : null, limits: limitsOf(x?.limits) }))
+  .handler(({ data }) => limitsNeeded(data.id, data.limits))
 
 export const createAgent = createServerFn({ method: 'POST' })
   .validator((f: AgentFields) => fields(f))

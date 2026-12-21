@@ -21,6 +21,12 @@ function job(name: string, files: Record<string, string>) {
 const settings = (allow: string[], deny: string[] = []) => JSON.stringify({ permissions: { allow, deny } })
 
 beforeAll(() => {
+  // Assistant, these jobs' agent, may let them do all of this (lib/jobs.py: a job past its agent's limits isn't read).
+  fs.mkdirSync(path.join(ROOT, 'agents', 'assistant'), { recursive: true })
+  fs.writeFileSync(
+    path.join(ROOT, 'agents', 'assistant', 'limits.toml'),
+    'web = true\nagents = true\nshell = true\nread = ["job", "notes"]\nwrite = ["job", "notes"]\ncommands = ["video-search"]\n',
+  )
   const now = Date.now()
   for (const [id, folder] of [
     ['football', 'Jobs/Football'],
@@ -58,7 +64,7 @@ beforeAll(() => {
       'web = true',
       'agents = true',
       'shell = true',
-      'read = ["job", "notes"]',
+      'read = ["job", "notes:Study"]',
       'write = ["job:data", "notes:Study"]',
       'commands = []',
     ].join('\n'),
@@ -115,7 +121,7 @@ describe('channelAbout', () => {
         how: 'posts',
         replyFiles: ['prompt.md', 'job.toml'],
         timer: { when: ['22:00'] },
-        runRules: { web: true, agents: true, anyCommand: true, reads: ['its folder', 'your notes'], writes: ['data/', 'notes: Study/'] },
+        runRules: { web: true, agents: true, anyCommand: true, reads: ['its folder', 'notes: Study/'], writes: ['data/', 'notes: Study/'] },
       },
     ])
   })

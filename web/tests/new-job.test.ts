@@ -7,7 +7,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { entryWords, formatEntry, parseEntry } from '#/lib/schedule-words'
 import { clearJobsCache } from '#/server/jobs.server'
-import { jobTemplates, makeJob } from '#/server/new-job.server'
+import { jobNeeds, jobTemplates, makeJob } from '#/server/new-job.server'
 import { ROOT } from '#/server/paths.server'
 
 describe('schedule words', () => {
@@ -43,9 +43,15 @@ describe('New job', () => {
     expect(fs.readFileSync(path.join(ROOT, 'jobs', name, 'job.toml'), 'utf8')).toMatch(/^web = false$/m)
     const kept = await makeJob({ template: 'brief', label: 'Loud', icon: '', schedule: ['07:00'], instructions: '' })
     expect(fs.readFileSync(path.join(ROOT, 'jobs', kept.name, 'job.toml'), 'utf8')).toMatch(/^web = true$/m)
-    const none = await makeJob({ template: 'check-in', label: 'Eve', icon: '', schedule: ['21:00'], instructions: '', web: true })
+    // check-in reads all the notes: past Assistant's limits, so it asks first (jobNeeds), then widens them.
+    expect((await jobNeeds('brief', true)).beyond).toEqual([])
+    expect((await jobNeeds('check-in', true)).beyond).toContain('reading all your notes')
+    await expect(makeJob({ template: 'check-in', label: 'Eve', icon: '', schedule: ['21:00'], instructions: '' })).rejects.toThrow(/needs more than Assistant allows/)
+    const none = await makeJob({ template: 'check-in', label: 'Eve', icon: '', schedule: ['21:00'], instructions: '', web: true, widen: true })
+    expect((await jobNeeds('check-in', true)).beyond).toEqual([])
     expect(fs.readFileSync(path.join(ROOT, 'jobs', none.name, 'job.toml'), 'utf8')).toMatch(/^web = false$/m)
     for (const n of [name, kept.name, none.name]) fs.rmSync(path.join(ROOT, 'jobs', n), { recursive: true, force: true })
+    fs.rmSync(path.join(ROOT, 'agents', 'assistant', 'limits.toml'), { force: true })
     clearJobsCache()
   })
 

@@ -28,7 +28,7 @@ beforeAll(async () => {
   fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "Italian"\nicon = "🇮🇹"\nschedule = ["07:00"]\n')
   fs.writeFileSync(path.join(dir, 'prompt.md'), '# Italian\n\nA short lesson in Italian every morning. Today is {{DATE}}.\n')
-  await newAgent({ label: 'Tutor', icon: '🎓', about: 'Teaches me a little every morning.', instructions: 'Be patient.' })
+  await newAgent({ label: 'Tutor', icon: '🎓', about: 'Teaches me a little every morning.', soul: 'Be patient.' })
   await moveJob('italian', 'tutor')
 })
 

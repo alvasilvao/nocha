@@ -32,7 +32,8 @@ def info(d, name):
     narrow = jobs.access(dataclasses.replace(j, rules=dataclasses.replace(j.rules, web=False)))
     return {"name": name, "summary": first_line(d / "README.md"), "label": j.label, "icon": j.icon,
             "schedule": j.schedule, "needsNotes": notes, "access": jobs.access(j),
-            "wide": any(a["wide"] for a in jobs.access(j)), "web": j.rules.web, "accessNoWeb": narrow}
+            "wide": any(a["wide"] for a in jobs.access(j)), "web": j.rules.web, "accessNoWeb": narrow,
+            "rules": dataclasses.asdict(j.rules)}
 
 
 def main(argv):
