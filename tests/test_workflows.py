@@ -1,4 +1,4 @@
-"""GitHub workflows a public repo can run safely (Later: Nocha security follow-ups, item 9).
+"""GitHub workflows a public repo can run safely.
 
 A pull request from a fork must never run with secrets or a token that can write. So every workflow in
 .github/workflows/:
