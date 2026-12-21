@@ -183,13 +183,13 @@ you sign it in. Nothing to install on this computer, and with Funnel, nothing on
 1. **Connect Tailscale**: a sign-in link. Sign in, or make a free account; Nocha joins your tailnet as
    a machine called `nocha` and is served at `https://nocha.<tailnet>.ts.net`, with HTTPS. If your
    tailnet hasn't HTTPS certificates on yet, the page gives Tailscale's link to turn them on, once.
-2. **Add a device**: a QR code with a one-time link (10 minutes). Opened on the phone, it makes a
-   passkey there (Face ID, a fingerprint or the device's code).
-3. **Funnel** (optional): turned on, any device reaches the address from anywhere, no Tailscale app,
-   and signs in with its passkey. Tailscale's relays pass the encrypted connection through to this
-   computer without reading it (unlike Cloudflare Tunnel, which decrypts on its servers). It needs a
-   passkey first; removing the last one turns it off. Tailscale may ask you to allow Funnel for the
+2. **Funnel** (optional): turned on, any device reaches the address from anywhere, no Tailscale app,
+   and signs in with a passkey; until then only the sign-in and pairing pages answer. Tailscale's
+   relays pass the encrypted connection through to this computer without reading it (unlike
+   Cloudflare Tunnel, which decrypts on its servers). Tailscale may ask you to allow Funnel for the
    tailnet, once (the page links to it). Funnel is free, in beta, and limited in bandwidth.
+3. **Add a device**: a QR code with a one-time link (10 minutes). Opened on the phone (through Funnel,
+   or on the tailnet), it makes a passkey there (Face ID, a fingerprint or the device's code).
 
 Without Funnel, the address works on your own devices with Tailscale, signed in to the same account.
 

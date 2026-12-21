@@ -1,6 +1,6 @@
 // Reaching Nocha from the phone: the Tailscale shipped with it (tailscale.server.ts), Funnel, and the
 // devices with a passkey (auth.server.ts), for Settings → Phone and Welcome. Server only.
-import { hasPasskeys, listPasskeys, newPairCode, removePasskey, sessionOf } from './auth.server'
+import { listPasskeys, newPairCode, removePasskey, sessionOf } from './auth.server'
 import type { Passkey } from './auth.server'
 import { stmt } from './db.server'
 import { isAllowedCaller, pinOwner, pinnedOwner } from './request-checks.server'
@@ -82,11 +82,12 @@ export function connect() {
   requestLogin()
 }
 
-/** Funnel on (anyone can reach the sign-in page; a passkey gets in) or off (the tailnet only). */
+/** Funnel on (anyone can reach the sign-in and pairing pages; only a passkey gets further) or off (the
+ * tailnet only). On before any device has a passkey is fine, and needed: a phone without Tailscale
+ * opens its pairing link through Funnel. */
 export function setFunnel(on: boolean) {
   const b = bundled()
   if (b.state !== 'running') throw new Error('Tailscale isn’t signed in yet')
-  if (on && !hasPasskeys()) throw new Error('Add a device first: Funnel opens Nocha to the internet, and a passkey is how you get in')
   requestServing(on ? 'funnel' : 'tailnet')
 }
 
@@ -104,9 +105,7 @@ export function pairLink() {
   return { url: `${at}/pair?code=${code}`, expiresAt }
 }
 
-/** Removes a device's passkey (its sessions end). The last one gone, Funnel goes off: nobody could sign in. */
+/** Removes a device's passkey (its sessions end at once). */
 export function forgetDevice(id: string) {
-  const removed = removePasskey(id)
-  if (!hasPasskeys() && bundled().wanted === 'funnel') requestServing('tailnet')
-  return removed
+  return removePasskey(id)
 }

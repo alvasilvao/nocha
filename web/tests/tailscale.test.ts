@@ -68,10 +68,10 @@ describe('the shipped Tailscale', () => {
 })
 
 describe('Settings → Phone', () => {
-  it('turns Funnel on only with a passkey to sign in with', () => {
+  it('turns Funnel on and off once signed in, before any passkey too (a phone pairs through it)', () => {
+    put('status.json', { BackendState: 'NeedsLogin', Self: {} })
+    expect(() => setFunnel(true)).toThrow(/isn’t signed in/)
     put('status.json', running)
-    expect(() => setFunnel(true)).toThrow(/Add a device first/)
-    db.prepare("INSERT INTO passkeys (id, public_key, rp_id, name, created_at) VALUES ('k', x'00', 'nocha.tail1234.ts.net', 'iPhone', 1)").run()
     setFunnel(true)
     expect(fs.readFileSync(path.join(TS_DIR, 'serve'), 'utf8')).toMatch(/^funnel \d+/)
     setFunnel(false)

@@ -265,13 +265,16 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
                   : 'Off: only devices on your tailnet reach it. On, any device opens the address with no Tailscale app, and signs in with a passkey. Tailscale passes the encrypted connection through without reading it.'}
               </p>
               {b.serving !== 'funnel' && a.passkeys.length === 0 && (
-                <p className="mt-1 text-xs text-muted-foreground">Add a device below first: its passkey is how you get in from outside.</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Turn it on before adding a phone without Tailscale: its pairing link opens through Funnel. Until a device has a passkey,
+                  only the sign-in page answers.
+                </p>
               )}
             </div>
             <Button
               size="sm"
               variant={b.serving === 'funnel' ? 'outline' : 'default'}
-              disabled={busy || (b.serving !== 'funnel' && a.passkeys.length === 0) || b.wanted !== b.serving}
+              disabled={busy || b.wanted !== b.serving}
               onClick={() => act(() => changeFunnel({ data: b.serving !== 'funnel' }), b.serving === 'funnel' ? 'Funnel off' : undefined)}
             >
               {b.serving === 'funnel' ? 'Turn off' : 'Turn on'}
