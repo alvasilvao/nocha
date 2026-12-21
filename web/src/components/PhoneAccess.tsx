@@ -1,10 +1,10 @@
 // Phone & devices, in Settings and Welcome (server/access.server.ts): Nocha's address (its own Tailscale,
 // signed in once), then one way in for every device: a one-time link, a passkey (made there, or synced from another), a row in the list. The
 // address is on the internet (Funnel) or, by choice, on the Tailscale network only; adding is the same.
-import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { encode } from 'uqr'
+import { CopyButton } from '#/components/CopyButton'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import { changeFunnel, connectTailscale, getAccess, newPairLink, removeDevice, removePasskeyOf, retryTailscale } from '#/functions/access'
@@ -31,30 +31,6 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
     {children}
   </a>
 )
-
-/** Copies the link, and says so where it was clicked. */
-function CopyLink({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) return
-    const t = setTimeout(() => setCopied(false), 2500)
-    return () => clearTimeout(t)
-  }, [copied])
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(true)
-    } catch {
-      toast.error('Couldn’t copy it: select the link and copy it by hand')
-    }
-  }
-  return (
-    <Button variant="outline" size="sm" onClick={() => void copy()}>
-      {copied ? <Check /> : <Copy />}
-      <span aria-live="polite">{copied ? 'Copied!' : 'Copy link'}</span>
-    </Button>
-  )
-}
 
 /** How long the link shown still works. */
 function TimeLeft({ until }: { until: number }) {
@@ -290,7 +266,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
               {pair.private && <p>The device needs the Tailscale app on, signed in to your network.</p>}
               <p className="break-all text-xs text-muted-foreground">{pair.url}</p>
               <div className="flex gap-2">
-                <CopyLink text={pair.url} />
+                <CopyButton text={pair.url} label="Copy link" />
                 <Button variant="ghost" size="sm" onClick={() => setPair(null)}>
                   Cancel
                 </Button>

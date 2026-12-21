@@ -32,7 +32,7 @@ export type SetupState = {
   /** `path` is where Nocha sees them; `shown`, where they are on your computer (Docker: NOCHA_NOTES, as
    *  compose.yml passes it), for the page. `mounted`: they're a folder Docker mounts (bin/nocha setup
    *  --notes chooses it), so the page can only pick a folder inside it. */
-  notes: { path: string; shown: string; mounted: boolean; count: number; folders: string[] }
+  notes: { path: string; shown: string; mounted: boolean; count: number; folders: string[]; code: string | null }
   /** Runs are confined with Landlock: false when this kernel hasn't it (runs refuse to start). */
   confinement: boolean
   /** Another device has opened Nocha at its address (setup.server.ts). */
@@ -226,7 +226,7 @@ export async function setupState(): Promise<SetupState> {
   return {
     needed: jobs.length === 0 && !fs.existsSync(WELCOMED()),
     // Start here is Nocha's, not one of yours.
-    notes: { path: NOTES_DIR, shown: onHost(NOTES_DIR), mounted: !!process.env.NOCHA_BROWSE_ROOTS, count: countNotes(NOTES_DIR) - (startHere ? 1 : 0), folders },
+    notes: { path: NOTES_DIR, shown: onHost(NOTES_DIR), mounted: !!process.env.NOCHA_BROWSE_ROOTS, count: countNotes(NOTES_DIR) - (startHere ? 1 : 0), folders, code: process.env.NOCHA_CODE_ON_HOST || null },
     confinement: await landlockWorks(),
     phone: deviceSeen(),
     dmed: messagedAgent(),

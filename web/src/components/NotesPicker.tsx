@@ -1,13 +1,15 @@
 // Where the notes are (Welcome's first step): the folder in use, and a browser to pick another one —
 // each folder with its note count, Obsidian vaults marked — or make a new one. Using another folder
 // restarts Nocha, then the page reloads (server/notes-place.server.ts). In Docker (`mounted`) the notes
-// are the folder bin/nocha setup mounted: the page can pick a folder inside it, and says how to use
-// another one.
+// are the folder bin/nocha setup mounted: the page can pick a folder inside it, and gives
+// the command that mounts another one.
 import { ChevronLeft, Folder, FolderPlus, Gem, Loader2 } from 'lucide-react'
 import { useState } from 'react'
+import { CopyButton } from '#/components/CopyButton'
 import { Button } from '#/components/ui/button'
 import { browseFolders, chooseNotesFolder, makeNotesFolder } from '#/functions/notes-place'
 import type { Browse } from '#/functions/notes-place'
+import { notesCommand } from '#/lib/notes-command'
 import { cn } from '#/lib/utils'
 
 /** Waits for Nocha to answer again after its restart, then reloads the page. */
@@ -25,7 +27,50 @@ async function reloadWhenBack() {
   window.location.reload()
 }
 
-export function NotesPicker({ path, shown = path, mounted = false, count }: { path: string; shown?: string; mounted?: boolean; count: number }) {
+/** In Docker, Nocha sees only the folder it was started with: for another, a command to run on the computer. */
+function OtherNotes({ count, code }: { count: number; code: string | null }) {
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const command = notesCommand(typed, code)
+  if (!open)
+    return (
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        <Folder className="size-4" /> {count > 0 ? 'Use another folder' : 'I already have notes'}
+      </Button>
+    )
+  return (
+    <div className="space-y-2 rounded-lg border p-3">
+      <label className="block space-y-1">
+        <span className="font-medium">Where are they?</span>
+        <input
+          autoFocus
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder="~/Documents/My vault"
+          spellCheck={false}
+          autoCapitalize="off"
+          className="w-full rounded-md border bg-background px-2 py-1.5 font-mono"
+        />
+      </label>
+      <p className="text-xs text-muted-foreground">
+        The folder’s full path: your Obsidian vault, or any folder of markdown notes. On a Mac: in Finder, right-click it, hold Option, Copy as Pathname.
+      </p>
+      {command ? (
+        <>
+          <p>
+            Run this in a terminal on the computer Nocha runs on{code ? '' : ', in the folder you installed it from'}. Nocha starts again with those notes, where they are; then reload this page.
+          </p>
+          <pre className="rounded-md bg-muted p-2 text-xs break-all whitespace-pre-wrap">{command}</pre>
+          <CopyButton text={command} label="Copy command" />
+        </>
+      ) : (
+        typed.trim() && <p className="text-muted-foreground">It starts with / or ~/.</p>
+      )}
+    </div>
+  )
+}
+
+export function NotesPicker({ path, shown = path, mounted = false, count, code = null }: { path: string; shown?: string; mounted?: boolean; count: number; code?: string | null }) {
   const [b, setB] = useState<Browse | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [newName, setNewName] = useState('')
@@ -87,20 +132,18 @@ export function NotesPicker({ path, shown = path, mounted = false, count }: { pa
             </>
           ) : (
             <>
-              An empty folder at <code className="break-all">{shown}</code>. Fine for a fresh start: Nocha writes a note a day in <code>Daily/</code>, and jobs add their own.
+              An empty folder at <code className="break-all">{shown}</code>. Starting fresh? Nothing to do: Nocha writes a note a day in <code>Daily/</code>, and jobs add their own.
             </>
           )}
         </p>
-        {mounted && (
-          <p className="text-muted-foreground">
-            {count > 0 ? 'Another vault?' : 'Your Obsidian vault is somewhere else?'} In a terminal, in the folder you installed
-            Nocha from: <code>bin/nocha setup --notes ~/path/to/vault</code>, then <code>bin/nocha start</code>.
-          </p>
+        {mounted && <OtherNotes count={count} code={code} />}
+        {/* Mounted and empty, there's nothing inside to choose. */}
+        {(!mounted || count > 0) && (
+          <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal text-left" onClick={() => go(path)} disabled={busy === 'browse'}>
+            {busy === 'browse' ? <Loader2 className="size-4 animate-spin" /> : <Folder className="size-4" />}
+            {mounted ? 'Use a folder inside it' : count > 0 ? 'Use another folder' : 'Use my Obsidian vault, or another folder'}
+          </Button>
         )}
-        <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal text-left" onClick={() => go(path)} disabled={busy === 'browse'}>
-          {busy === 'browse' ? <Loader2 className="size-4 animate-spin" /> : <Folder className="size-4" />}
-          {mounted ? 'Use a folder inside it' : count > 0 ? 'Use another folder' : 'Use my Obsidian vault, or another folder'}
-        </Button>
         {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
       </div>
     )

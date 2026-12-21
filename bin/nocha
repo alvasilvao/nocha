@@ -103,7 +103,11 @@ check_docker() {
       problem "you can't use Docker without sudo. Add yourself to its group: sudo usermod -aG docker $(id -un), then log out and in again"
     else
       DOCKER_NEEDS=start
-      problem "Docker isn't running (docker info: ${err%%$'\n'*}): start it, then try again"
+      if [[ "$(uname -s)" == Darwin ]]; then
+        problem "Docker isn't running: open Docker Desktop (open -a Docker) and wait until it says it's running"
+      else
+        problem "Docker isn't running (docker info: ${err%%$'\n'*}): start it, then try again"
+      fi
     fi
     return
   fi
@@ -220,7 +224,7 @@ on_exit() {
 
 # ---- setup ---------------------------------------------------------------------------------------
 setup() {
-  local notes="" data="" start=1 tz name email args=("$@")
+  local notes="" asked="" data="" start=1 tz name email args=("$@")
   while (($#)); do
     case "$1" in
     --notes | --data)
@@ -235,9 +239,10 @@ setup() {
   if ! checks; then
     fix_docker ${args[@]+"${args[@]}"} || fail "fix that, then bin/nocha setup again"
   fi
+  asked="$notes"
+  # Nothing to answer: a folder of its own, and Welcome says how to use the notes you have.
   notes="${notes:-$(get NOCHA_NOTES)}"
-  [[ -n "$notes" ]] || read -e -r -p "Your notes folder (an Obsidian vault, or a new empty folder): " notes
-  [[ -n "$notes" ]] || fail "setup needs your notes folder (--notes DIR)"
+  notes="${notes:-$HOME/nocha-notes}"
   notes="$(full "$notes")"
   data="${data:-$(get NOCHA_DATA)}"
   # ~/nocha, unless that's where this code was cloned.
@@ -249,6 +254,8 @@ setup() {
   for d in "$notes" "$data"; do
     [[ ! "$d" -ef "$SRC" && "$d/" != "$SRC/"* ]] || fail "$d is in Nocha's code folder ($SRC): choose one outside it"
   done
+  # Other notes for a Nocha that's here already: a mistyped path isn't a new, empty folder.
+  [[ -z "$asked" || -z "$(get NOCHA_IMAGE)" || -d "$notes" ]] || fail "there's no folder $notes: check the path"
   # Made by you, so they're yours (a folder Docker makes for a mount is root's): jobs/ too, which
   # update's trial mounts on its own before Nocha's first start would make it.
   mkdir -p "$notes" "$data/jobs"
@@ -270,9 +277,14 @@ setup() {
   [[ -n "$email" ]] && put NOCHA_GIT_EMAIL "$email"
   say "Settings in $ENV_FILE:"
   sed 's/^/  /' "$ENV_FILE"
-  # Set up before: only the settings change.
+  # Set up before: only the settings change, and Nocha starts again with them.
   if [[ -n "$(get NOCHA_IMAGE)" ]]; then
-    say "Next: bin/nocha start   (Nocha with these settings)"
+    if [[ -z $start ]]; then
+      say "Next: bin/nocha start   (Nocha with these settings)"
+    else
+      load
+      start_it
+    fi
   elif [[ -z $start ]]; then
     say "Next: bin/nocha update   (builds Nocha and starts it on http://127.0.0.1:$(get NOCHA_PORT | grep . || echo 8787))"
   else
@@ -298,7 +310,7 @@ load() {
 # The sign-in volume of a Nocha from before compose is the same volume, made by docker run: compose says
 # so every time, and uses it.
 compose() {
-  docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" "$@" \
+  NOCHA_SRC="$SRC" docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" "$@" \
     2> >(grep -v 'already exists but was not created by Docker Compose' >&2)
 }
 
@@ -362,6 +374,16 @@ up() { # image
   claude_folder "$1" || say "Claude's folder couldn't be brought up to date (docs/install.md, troubleshooting)" >&2
   NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --force-recreate nocha >/dev/null
   answers "http://127.0.0.1:$PORT/" 90
+}
+
+start_it() {
+  local image
+  image="$(get NOCHA_IMAGE)"
+  [[ -n "$image" ]] || fail "no version yet: bin/nocha update"
+  remove_old
+  if running; then wait_runs; fi
+  up "$image" || fail "it doesn't answer on :$PORT (bin/nocha logs)"
+  say "Up: http://127.0.0.1:$PORT"
 }
 
 # The data folder made for another layout (its notes at a path on this computer, not /notes): moved
@@ -753,13 +775,7 @@ rollback) lock; rollback ;;
 restore) lock; restore "$@" ;;
 phone) lock; phone "$@" ;;
 pair) pair ;;
-start)
-  image="$(get NOCHA_IMAGE)"
-  [[ -n "$image" ]] || fail "no version yet: bin/nocha update"
-  remove_old
-  up "$image" || fail "it doesn't answer on :$PORT (bin/nocha logs)"
-  say "Up: http://127.0.0.1:$PORT"
-  ;;
+start) start_it ;;
 stop) wait_runs; compose stop ;;
 restart) wait_runs; compose restart; answers "http://127.0.0.1:$PORT/" 90 && say "Up: http://127.0.0.1:$PORT" ;;
 status)

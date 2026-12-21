@@ -25,6 +25,7 @@ services:
       NOCHA_GIT_EMAIL: ${NOCHA_GIT_EMAIL:-}
       # Where /notes is on this computer: Welcome shows it (the path, not access to anything else).
       NOCHA_NOTES_ON_HOST: ${NOCHA_NOTES:-}
+      NOCHA_CODE_ON_HOST: ${NOCHA_SRC:-}
       # off: Nocha alone, no jobs (a rehearsal on a copy of the data)
       NOCHA_SCHEDULER: ${NOCHA_SCHEDULER:-on}
     volumes:

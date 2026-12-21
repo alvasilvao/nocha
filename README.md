@@ -36,8 +36,9 @@ git clone git@github.com:alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha &&
 ```
 
 (The repo is private for now: it needs [an SSH key on GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh)
-with access to it.) `setup` checks this computer, asks where your notes are (an Obsidian vault, or a new
-empty folder), then builds Nocha (a few minutes) and starts it.
+with access to it.) `setup` checks this computer, builds Nocha (a few minutes) and starts it, with a new
+folder for your notes, `~/nocha-notes`. Have notes already, an Obsidian vault say? Welcome asks, or add
+`--notes ~/path/to/vault`.
 
 Then open http://127.0.0.1:8787. Welcome walks you through the rest: your notes, signing Claude in,
 the phone, and a first job, which runs right away.

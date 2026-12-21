@@ -166,7 +166,7 @@ function Welcome() {
 }
 
 function Notes({ s }: { s: SetupState }) {
-  return <NotesPicker path={s.notes.path} shown={s.notes.shown} mounted={s.notes.mounted} count={s.notes.count} />
+  return <NotesPicker path={s.notes.path} shown={s.notes.shown} mounted={s.notes.mounted} count={s.notes.count} code={s.notes.code} />
 }
 
 /** The vault's history: before a job may change a note, you choose whether Nocha keeps one (bin/notes-commit). */

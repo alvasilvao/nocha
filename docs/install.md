@@ -56,13 +56,14 @@ The repo is private for now: the computer needs an SSH key on a GitHub account w
    each time: install it with Docker's own script (get.docker.com), start it, or add you to the `docker`
    group (as good as root on this computer). It carries on without logging out and in; plain `docker`
    commands of yours need that once.
-2. **It asks where your notes are** (or `--notes DIR`): an Obsidian vault, or a new empty folder.
-   `--data DIR` puts Nocha's data somewhere other than `~/nocha`. Both stay outside the code folder.
+2. **It makes a folder for your notes**, `~/nocha-notes`. Have notes already? `--notes DIR` uses that folder (an
+   Obsidian vault, say); or change it later: Welcome gives you the command. `--data DIR` puts Nocha's data
+   somewhere other than `~/nocha`. Both stay outside the code folder.
 3. **It builds Nocha and starts it** (`bin/nocha update`; a few minutes). With `--no-start` it stops
    before this.
 
 The settings are in `.env` next to `compose.yml` (git-ignored). To change something, run `setup` again,
-then `bin/nocha start`:
+and Nocha starts again with it:
 - `NOCHA_NOTES`, `NOCHA_DATA`: the two folders, as full paths. It makes the data folder if it isn't there.
 - `NOCHA_UID`, `NOCHA_GID`: you. Nocha runs as you, so what it writes in your folders is yours.
 - `TZ`: this computer's time zone. Jobs run at its times (07:00 is yours, not UTC's).
@@ -284,7 +285,7 @@ folders when you back up to a disk.
 ## Move it
 
 To move the data folder or the notes: `bin/nocha stop`, move the folder, `bin/nocha setup --data DIR`
-(or `--notes DIR`), `bin/nocha start`. Inside the container the paths don't change, so jobs, Claude's
+(or `--notes DIR`), which starts it again. Inside the container the paths don't change, so jobs, Claude's
 sessions and threads go on. To move the code: move the folder, then `bin/nocha start` from the new place
 (`.env` moves with it).
 
