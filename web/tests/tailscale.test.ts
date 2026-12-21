@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { TS_DIR, bundled, forgetBundled } from '#/server/tailscale.server'
-import { pairLink, setFunnel } from '#/server/access.server'
+import { accessState, pairLink, setFunnel } from '#/server/access.server'
 import { db } from '#/server/db.server'
 import { isAllowedHost } from '#/server/request-checks.server'
 
@@ -76,6 +76,18 @@ describe('Settings → Phone', () => {
     expect(fs.readFileSync(path.join(TS_DIR, 'serve'), 'utf8')).toMatch(/^funnel \d+/)
     setFunnel(false)
     expect(fs.readFileSync(path.join(TS_DIR, 'serve'), 'utf8')).toMatch(/^tailnet \d+/)
+  })
+
+  it('puts it on with Funnel once signed in, and leaves a later choice alone', () => {
+    db.exec("DELETE FROM settings WHERE key = 'tailscale_served'")
+    put('status.json', running)
+    const here = new Request('http://127.0.0.1:8787/')
+    accessState(here)
+    expect(fs.readFileSync(path.join(TS_DIR, 'serve'), 'utf8')).toMatch(/^funnel \d+/)
+    setFunnel(false)
+    fs.rmSync(path.join(TS_DIR, 'serve'))
+    accessState(here)
+    expect(fs.existsSync(path.join(TS_DIR, 'serve'))).toBe(false)
   })
 
   it('makes pairing links at the tailnet address', () => {

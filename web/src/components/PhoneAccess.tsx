@@ -137,6 +137,11 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
               Scan it with the phone’s camera, or open the link on the device. It makes a passkey there (Face ID, a fingerprint or
               the device’s code). Works once, for 10 minutes.
             </p>
+            {!a.hostTailscale && b.serving !== 'funnel' && (
+              <p className="text-amber-700 dark:text-amber-400">
+                Funnel is off, so this opens only on a device with Tailscale on. Turn Funnel on below for a phone without it.
+              </p>
+            )}
             <p className="break-all text-xs text-muted-foreground">{pair.url}</p>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => void navigator.clipboard?.writeText(pair.url).then(() => toast('Copied'))}>
@@ -198,7 +203,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
         <div className="space-y-3 text-sm">
           <p>
             Nocha comes with its own Tailscale: sign it in to put Nocha on your tailnet, with HTTPS and an address that stays the same.
-            Nothing to install here; on the phone, nothing either if you turn on Funnel after.
+            Nothing to install here, and nothing on the phone: Funnel comes on with it, so any device opens the address and signs in with a passkey.
           </p>
           {b.authUrl ? (
             <>
@@ -264,10 +269,9 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
                   ? 'On: any device opens the address, with no Tailscale app, and signs in with its passkey. Tailscale passes the encrypted connection through without reading it.'
                   : 'Off: only devices on your tailnet reach it. On, any device opens the address with no Tailscale app, and signs in with a passkey. Tailscale passes the encrypted connection through without reading it.'}
               </p>
-              {b.serving !== 'funnel' && a.passkeys.length === 0 && (
+              {b.serving !== 'funnel' && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Turn it on before adding a phone without Tailscale: its pairing link opens through Funnel. Until a device has a passkey,
-                  only the sign-in page answers.
+                  A phone without Tailscale needs it on, also to open its pairing link. Without a passkey, only the sign-in page answers.
                 </p>
               )}
             </div>

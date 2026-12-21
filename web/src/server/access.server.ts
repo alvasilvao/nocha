@@ -39,12 +39,14 @@ const once = (key: string) => {
   return true
 }
 
-/** Signed in: its login is the tailnet's owner from now on, and Nocha goes on the tailnet (once: a
- * choice made after that stays). However it was signed in: here, Welcome, or bin/nocha phone. */
+/** Signed in: its login is the tailnet's owner from now on, and Nocha goes on the tailnet with Funnel
+ * on (once: turned off after, it stays off). Funnel by default: a phone needs nothing installed, and
+ * from outside only the sign-in and pairing pages answer without a passkey. However it was signed
+ * in: here, Welcome, or bin/nocha phone. */
 function settle(b = bundled()) {
   if (b.state !== 'running') return
   pinOwner()
-  if (b.wanted === 'off' && once('tailscale_served')) requestServing('tailnet')
+  if (b.wanted === 'off' && once('tailscale_served')) requestServing('funnel')
 }
 
 /** Looks every 10 s (src/start.ts starts it). */
@@ -94,7 +96,7 @@ export function setFunnel(on: boolean) {
 /** Try the last request again (after turning HTTPS or Funnel on for the tailnet). */
 export function retryServing() {
   const b = bundled()
-  requestServing(b.wanted === 'off' ? 'tailnet' : b.wanted)
+  requestServing(b.wanted === 'off' ? 'funnel' : b.wanted)
 }
 
 /** A one-time link that adds a device (10 minutes). */

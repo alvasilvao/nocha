@@ -176,22 +176,25 @@ A job's channel appears in Nocha with its first post. To run one now: **Run now*
 
 Nocha listens on 127.0.0.1 only. The way in from elsewhere is [Tailscale](https://tailscale.com), and
 Nocha comes with its own: a second container next to Nocha (`compose.yml`), which does nothing until
-you sign it in. Nothing to install on this computer, and with Funnel, nothing on the phone either.
+you sign it in. Nothing to install on this computer, and nothing on the phone either: Funnel is on by
+default.
 
 **Settings → Phone** (or Welcome's Phone step) does it all in the browser:
 
 1. **Connect Tailscale**: a sign-in link. Sign in, or make a free account; Nocha joins your tailnet as
    a machine called `nocha` and is served at `https://nocha.<tailnet>.ts.net`, with HTTPS. If your
    tailnet hasn't HTTPS certificates on yet, the page gives Tailscale's link to turn them on, once.
-2. **Funnel** (optional): turned on, any device reaches the address from anywhere, no Tailscale app,
-   and signs in with a passkey; until then only the sign-in and pairing pages answer. Tailscale's
+2. **Funnel**, on by default: any device reaches the address from anywhere, no Tailscale app, and
+   signs in with a passkey; without one, only the sign-in and pairing pages answer. Tailscale's
    relays pass the encrypted connection through to this computer without reading it (unlike
    Cloudflare Tunnel, which decrypts on its servers). Tailscale may ask you to allow Funnel for the
-   tailnet, once (the page links to it). Funnel is free, in beta, and limited in bandwidth.
+   tailnet, once (the page links to it); until then Nocha is on the tailnet only. Funnel is free, in
+   beta, and limited in bandwidth. Turned off in Settings → Phone, it stays off.
 3. **Add a device**: a QR code with a one-time link (10 minutes). Opened on the phone (through Funnel,
    or on the tailnet), it makes a passkey there (Face ID, a fingerprint or the device's code).
 
-Without Funnel, the address works on your own devices with Tailscale, signed in to the same account.
+With Funnel off, the address works only on your own devices with Tailscale, signed in to the same
+account.
 
 From a terminal instead: `bin/nocha phone` (the sign-in link, then the address, with QR codes if
 `qrencode` is installed) and `bin/nocha pair` (a link that adds a device). `bin/nocha update` offers

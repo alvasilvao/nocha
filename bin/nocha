@@ -453,11 +453,12 @@ phone_shipped() {
       until [[ $state == Running && $dns != - ]]; do sleep 2; read -r state dns auth < <(shipped_status); done
     fi
   fi
-  # Nocha puts itself on the tailnet within 10 s of seeing that (server/access.server.ts).
-  say "On your tailnet: https://$dns"
+  # Nocha puts itself on the tailnet, Funnel on, within 10 s of seeing that (server/access.server.ts).
+  say "Nocha's address: https://$dns"
   command -v qrencode >/dev/null && qrencode -t ansiutf8 -m 2 "https://$dns"
-  echo "  On a device with Tailscale: open it, then Share → Add to Home Screen (push notifications need that)."
-  echo "  From anywhere, with no Tailscale app: Settings → Phone → Funnel, after adding a device (bin/nocha pair)."
+  echo "  Funnel comes on with it: any phone opens it, no Tailscale app, after bin/nocha pair gives it a passkey."
+  echo "  If Tailscale asks to allow Funnel for your tailnet, Settings → Phone has the link (once)."
+  echo "  Then Share → Add to Home Screen on the phone (push notifications need that)."
 }
 
 phone() {

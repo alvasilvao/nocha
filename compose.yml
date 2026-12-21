@@ -96,7 +96,8 @@ services:
         applied="$$(cat "$$D/applied" 2>/dev/null || echo off)"
         apply() {
           case "$${1%% *}" in
-          funnel) ts serve reset && ts funnel --bg --yes --https=443 "$$TS_TARGET" ;;
+          # On the tailnet first, so it stays reachable there while Funnel waits to be allowed.
+          funnel) ts serve reset && ts serve --bg --yes --https=443 "$$TS_TARGET" && ts funnel --bg --yes --https=443 "$$TS_TARGET" ;;
           tailnet) ts serve reset && ts serve --bg --yes --https=443 "$$TS_TARGET" ;;
           *) ts serve reset ;;
           esac
