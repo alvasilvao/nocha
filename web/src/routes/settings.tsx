@@ -7,6 +7,7 @@ import { PaneHeader } from '#/components/PaneHeader'
 import { ClaudeSignIn } from '#/components/ClaudeSignIn'
 import { Housekeeping } from '#/components/Housekeeping'
 import { VoiceSetup } from '#/components/VoiceSetup'
+import { PhoneAccess } from '#/components/PhoneAccess'
 import { PushSettings } from '#/components/PushSettings'
 import { ReorderList } from '#/components/ReorderList'
 import { Button } from '#/components/ui/button'
@@ -172,6 +173,16 @@ function SettingsPage() {
         </section>
 
         <TabOrder settings={settings} change={change} className={shows('tabs')} />
+
+        <section id="phone" className={cn('space-y-4', shows('phone'))}>
+          <div>
+            <h3 className="text-base font-semibold">Phone</h3>
+            <p className="text-sm text-muted-foreground">
+              Reaching Nocha from your phone and other devices: on your tailnet, or from anywhere with Funnel and a passkey.
+            </p>
+          </div>
+          <PhoneAccess />
+        </section>
 
         <section id="notifications" className={cn('space-y-6', shows('notifications'))}>
           <PushSettings config={push} />

@@ -8,7 +8,7 @@
 #   NOCHA_UID/GID   who Nocha runs as: you, so what it writes in those folders is yours
 #   TZ            the time zone jobs run in, e.g. Europe/Berlin
 #   NOCHA_GIT_NAME, NOCHA_GIT_EMAIL   the name on Nocha's commits in your vault and data folder
-#   NOCHA_PORT      the port on this computer (127.0.0.1 only: no login, see docs/install.md), 8787
+#   NOCHA_PORT      the port on this computer (127.0.0.1 only: this computer gets in without signing in), 8787
 #   NOCHA_CONTAINER the container's name, nocha (a second Nocha on this computer: another name and port)
 #   NOCHA_IMAGE, NOCHA_PREVIOUS   the live version and the one before (bin/nocha update writes them)
 services:
@@ -53,6 +53,91 @@ services:
       options:
         max-size: 10m
         max-file: "3"
+  # Tailscale, shipped with Nocha: the phone reaches Nocha at https://<NOCHA_CONTAINER>.<tailnet>.ts.net,
+  # on your tailnet or (Funnel, with a passkey to sign in) from anywhere. It does nothing until it's
+  # asked (Settings → Phone, Welcome, bin/nocha phone): no sign-in, no network.
+  # Nocha never gets its socket: a run with a shell could reach that (Landlock doesn't stop a connection
+  # to a socket) and turn Funnel on, or sign the node in to another tailnet. They talk through files in
+  # the data folder's state/tailscale/, which runs can neither read nor write (lib/claude_run.py):
+  #   status.json   this machine's status, without the other machines (written every 2 s)
+  #   served.json   what it serves (tailscale serve status)
+  #   login         Nocha asks for a sign-in link (it shows up in status.json's AuthURL; up.log)
+  #   serve         what Nocha wants served: "off", "tailnet" or "funnel", and a number to try again
+  #   applied       the last of those that took; serve.log what the last try said (a link to turn on
+  #                 HTTPS or Funnel for the tailnet, when that's needed)
+  # Its node (keys, the sign-in) is in state/tailscale/node. It runs as you, in userspace (no root, no
+  # devices), and proxies to Nocha over this compose network.
+  tailscale:
+    image: ${NOCHA_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.7}
+    container_name: ${NOCHA_CONTAINER:-nocha}-tailscale
+    user: "${NOCHA_UID:-1000}:${NOCHA_GID:-1000}"
+    restart: unless-stopped
+    environment:
+      TS_HOSTNAME: ${NOCHA_CONTAINER:-nocha}
+      TS_TARGET: http://nocha:8787
+      # tailscaled's own cache of its log settings (else it tries / and says so)
+      HOME: /tmp
+    volumes:
+      - ${NOCHA_DATA:?run bin/nocha setup}/state/tailscale:/nocha
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -u
+        umask 077
+        D=/nocha S=/tmp/tailscaled.sock
+        ts() { tailscale --socket="$$S" "$$@"; }
+        mkdir -p "$$D/node"
+        tailscaled --tun=userspace-networking --statedir="$$D/node" --socket="$$S" &
+        until ts status --json >/dev/null 2>&1; do sleep 0.5; done
+        # A request that's going (serving: its pid; pending: what it applies), the last that took
+        # (applied) and the last that failed (failed: tried again when Nocha changes its number).
+        up="" serving="" pending="" failed=""
+        applied="$$(cat "$$D/applied" 2>/dev/null || echo off)"
+        apply() {
+          case "$${1%% *}" in
+          funnel) ts serve reset && ts funnel --bg --yes --https=443 "$$TS_TARGET" ;;
+          tailnet) ts serve reset && ts serve --bg --yes --https=443 "$$TS_TARGET" ;;
+          *) ts serve reset ;;
+          esac
+        }
+        stop() { pkill -P "$$1" 2>/dev/null; kill "$$1" 2>/dev/null; }
+        while :; do
+          ts status --json --peers=false >"$$D/.status" 2>/dev/null && mv -f "$$D/.status" "$$D/status.json"
+          ts serve status --json >"$$D/.served" 2>/dev/null && mv -f "$$D/.served" "$$D/served.json"
+          if [ -f "$$D/login" ]; then
+            rm -f "$$D/login"
+            [ -n "$$up" ] && stop "$$up"
+            ts up --hostname="$$TS_HOSTNAME" >"$$D/up.log" 2>&1 &
+            up=$$!
+          fi
+          want="$$(cat "$$D/serve" 2>/dev/null || echo off)"
+          if [ -n "$$serving" ]; then
+            if ! kill -0 "$$serving" 2>/dev/null; then
+              if wait "$$serving"; then applied="$$pending"; echo "$$applied" >"$$D/applied"; else failed="$$pending"; fi
+              serving=""
+            elif [ "$$want" != "$$pending" ]; then
+              stop "$$serving"
+            fi
+          fi
+          # Waiting for HTTPS or Funnel to be turned on for the tailnet, the command keeps going (and
+          # serve.log has the link); it takes once that's done.
+          if [ -z "$$serving" ] && [ "$$want" != "$$applied" ] && [ "$$want" != "$$failed" ]; then
+            pending="$$want"
+            apply "$$want" >"$$D/serve.log" 2>&1 &
+            serving=$$!
+          fi
+          sleep 2
+        done
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    logging:
+      options:
+        max-size: 5m
+        max-file: "2"
 volumes:
   claude:
     name: ${NOCHA_CLAUDE_VOLUME:-nocha-claude}

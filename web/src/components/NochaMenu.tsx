@@ -1,7 +1,7 @@
 // Nocha's logo and name, at the top of the side panel: a tap opens the app's menu (Welcome,
 // About, Help). Your settings are in your own menu, your emoji (ProfileMenu).
 import { Link, useLoaderData } from '@tanstack/react-router'
-import { Bell, ChevronDown, CircleHelp, Hand, Info, Mic, PanelBottom, Palette, Sparkles, UserRound, Wrench } from 'lucide-react'
+import { Bell, ChevronDown, CircleHelp, Hand, Info, Mic, PanelBottom, Palette, Smartphone, Sparkles, UserRound, Wrench } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,7 +10,7 @@ import {
 } from '#/components/ui/dropdown-menu'
 import { iconUrl } from '#/lib/icon-version'
 
-export const SECTION_ICONS = { profile: UserRound, appearance: Palette, tabs: PanelBottom, notifications: Bell, voice: Mic, claude: Sparkles, housekeeping: Wrench, about: Info }
+export const SECTION_ICONS = { profile: UserRound, appearance: Palette, tabs: PanelBottom, notifications: Bell, phone: Smartphone, voice: Mic, claude: Sparkles, housekeeping: Wrench, about: Info }
 
 // Roomier rows on a phone, for a finger.
 const item = 'py-2.5 md:py-1.5'

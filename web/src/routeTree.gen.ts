@@ -16,11 +16,13 @@ import { Route as CatchUpRouteImport } from './routes/catch-up'
 import { Route as DraftsRouteImport } from './routes/drafts'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as LaterRouteImport } from './routes/later'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
 import { Route as NewJobRouteImport } from './routes/new-job'
 import { Route as NotesRouteImport } from './routes/notes'
 import { Route as NotesNewsRouteImport } from './routes/notes-news'
 import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as PairRouteImport } from './routes/pair'
 import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -31,6 +33,7 @@ import { Route as ApiEventsRouteImport } from './routes/api/events'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiImgRouteImport } from './routes/api/img'
 import { Route as ApiNotificationsRouteImport } from './routes/api/notifications'
+import { Route as ApiPairCodeRouteImport } from './routes/api/pair-code'
 import { Route as ApiPerfRouteImport } from './routes/api/perf'
 import { Route as ApiPostRouteImport } from './routes/api/post'
 import { Route as ApiThreadStatusRouteImport } from './routes/api/thread-status'
@@ -43,6 +46,7 @@ import { Route as NotesSplatRouteImport } from './routes/notes.$'
 import { Route as NotesTodayRouteImport } from './routes/notes.today'
 import { Route as TagsIndexRouteImport } from './routes/tags.index'
 import { Route as TagsSplatRouteImport } from './routes/tags.$'
+import { Route as ApiAuthActionRouteImport } from './routes/api/auth/$action'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file.$'
 import { Route as ApiVoiceCaptureRouteImport } from './routes/api/voice/capture'
 import { Route as ApiVoiceLiveRouteImport } from './routes/api/voice/live'
@@ -83,6 +87,11 @@ const LaterRoute = LaterRouteImport.update({
   path: '/later',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ManifestDotwebmanifestRoute = ManifestDotwebmanifestRouteImport.update({
   id: '/manifest.webmanifest',
   path: '/manifest.webmanifest',
@@ -106,6 +115,11 @@ const NotesNewsRoute = NotesNewsRouteImport.update({
 const NotificationsRoute = NotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PairRoute = PairRouteImport.update({
+  id: '/pair',
+  path: '/pair',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScheduleRoute = ScheduleRouteImport.update({
@@ -156,6 +170,11 @@ const ApiImgRoute = ApiImgRouteImport.update({
 const ApiNotificationsRoute = ApiNotificationsRouteImport.update({
   id: '/api/notifications',
   path: '/api/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPairCodeRoute = ApiPairCodeRouteImport.update({
+  id: '/api/pair-code',
+  path: '/api/pair-code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPerfRoute = ApiPerfRouteImport.update({
@@ -218,6 +237,11 @@ const TagsSplatRoute = TagsSplatRouteImport.update({
   path: '/tags/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthActionRoute = ApiAuthActionRouteImport.update({
+  id: '/api/auth/$action',
+  path: '/api/auth/$action',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiFileSplatRoute = ApiFileSplatRouteImport.update({
   id: '/api/file/$',
   path: '/api/file/$',
@@ -247,11 +271,13 @@ export interface FileRoutesByFullPath {
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
   '/later': typeof LaterRoute
+  '/login': typeof LoginRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/new-job': typeof NewJobRoute
   '/notes': typeof NotesRouteWithChildren
   '/notes-news': typeof NotesNewsRoute
   '/notifications': typeof NotificationsRoute
+  '/pair': typeof PairRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -262,6 +288,7 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/api/img': typeof ApiImgRoute
   '/api/notifications': typeof ApiNotificationsRoute
+  '/api/pair-code': typeof ApiPairCodeRoute
   '/api/perf': typeof ApiPerfRoute
   '/api/post': typeof ApiPostRoute
   '/api/thread-status': typeof ApiThreadStatusRoute
@@ -274,6 +301,7 @@ export interface FileRoutesByFullPath {
   '/tags/$': typeof TagsSplatRoute
   '/notes/': typeof NotesIndexRoute
   '/tags/': typeof TagsIndexRoute
+  '/api/auth/$action': typeof ApiAuthActionRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/voice/capture': typeof ApiVoiceCaptureRoute
   '/api/voice/live': typeof ApiVoiceLiveRoute
@@ -287,10 +315,12 @@ export interface FileRoutesByTo {
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
   '/later': typeof LaterRoute
+  '/login': typeof LoginRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/new-job': typeof NewJobRoute
   '/notes-news': typeof NotesNewsRoute
   '/notifications': typeof NotificationsRoute
+  '/pair': typeof PairRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -301,6 +331,7 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/api/img': typeof ApiImgRoute
   '/api/notifications': typeof ApiNotificationsRoute
+  '/api/pair-code': typeof ApiPairCodeRoute
   '/api/perf': typeof ApiPerfRoute
   '/api/post': typeof ApiPostRoute
   '/api/thread-status': typeof ApiThreadStatusRoute
@@ -313,6 +344,7 @@ export interface FileRoutesByTo {
   '/tags/$': typeof TagsSplatRoute
   '/notes': typeof NotesIndexRoute
   '/tags': typeof TagsIndexRoute
+  '/api/auth/$action': typeof ApiAuthActionRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/voice/capture': typeof ApiVoiceCaptureRoute
   '/api/voice/live': typeof ApiVoiceLiveRoute
@@ -327,11 +359,13 @@ export interface FileRoutesById {
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
   '/later': typeof LaterRoute
+  '/login': typeof LoginRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/new-job': typeof NewJobRoute
   '/notes': typeof NotesRouteWithChildren
   '/notes-news': typeof NotesNewsRoute
   '/notifications': typeof NotificationsRoute
+  '/pair': typeof PairRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -342,6 +376,7 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/api/img': typeof ApiImgRoute
   '/api/notifications': typeof ApiNotificationsRoute
+  '/api/pair-code': typeof ApiPairCodeRoute
   '/api/perf': typeof ApiPerfRoute
   '/api/post': typeof ApiPostRoute
   '/api/thread-status': typeof ApiThreadStatusRoute
@@ -354,6 +389,7 @@ export interface FileRoutesById {
   '/tags/$': typeof TagsSplatRoute
   '/notes/': typeof NotesIndexRoute
   '/tags/': typeof TagsIndexRoute
+  '/api/auth/$action': typeof ApiAuthActionRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/voice/capture': typeof ApiVoiceCaptureRoute
   '/api/voice/live': typeof ApiVoiceLiveRoute
@@ -369,11 +405,13 @@ export interface FileRouteTypes {
     | '/drafts'
     | '/help'
     | '/later'
+    | '/login'
     | '/manifest.webmanifest'
     | '/new-job'
     | '/notes'
     | '/notes-news'
     | '/notifications'
+    | '/pair'
     | '/schedule'
     | '/search'
     | '/settings'
@@ -384,6 +422,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/img'
     | '/api/notifications'
+    | '/api/pair-code'
     | '/api/perf'
     | '/api/post'
     | '/api/thread-status'
@@ -396,6 +435,7 @@ export interface FileRouteTypes {
     | '/tags/$'
     | '/notes/'
     | '/tags/'
+    | '/api/auth/$action'
     | '/api/file/$'
     | '/api/voice/capture'
     | '/api/voice/live'
@@ -409,10 +449,12 @@ export interface FileRouteTypes {
     | '/drafts'
     | '/help'
     | '/later'
+    | '/login'
     | '/manifest.webmanifest'
     | '/new-job'
     | '/notes-news'
     | '/notifications'
+    | '/pair'
     | '/schedule'
     | '/search'
     | '/settings'
@@ -423,6 +465,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/img'
     | '/api/notifications'
+    | '/api/pair-code'
     | '/api/perf'
     | '/api/post'
     | '/api/thread-status'
@@ -435,6 +478,7 @@ export interface FileRouteTypes {
     | '/tags/$'
     | '/notes'
     | '/tags'
+    | '/api/auth/$action'
     | '/api/file/$'
     | '/api/voice/capture'
     | '/api/voice/live'
@@ -448,11 +492,13 @@ export interface FileRouteTypes {
     | '/drafts'
     | '/help'
     | '/later'
+    | '/login'
     | '/manifest.webmanifest'
     | '/new-job'
     | '/notes'
     | '/notes-news'
     | '/notifications'
+    | '/pair'
     | '/schedule'
     | '/search'
     | '/settings'
@@ -463,6 +509,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/img'
     | '/api/notifications'
+    | '/api/pair-code'
     | '/api/perf'
     | '/api/post'
     | '/api/thread-status'
@@ -475,6 +522,7 @@ export interface FileRouteTypes {
     | '/tags/$'
     | '/notes/'
     | '/tags/'
+    | '/api/auth/$action'
     | '/api/file/$'
     | '/api/voice/capture'
     | '/api/voice/live'
@@ -489,11 +537,13 @@ export interface RootRouteChildren {
   DraftsRoute: typeof DraftsRoute
   HelpRoute: typeof HelpRoute
   LaterRoute: typeof LaterRoute
+  LoginRoute: typeof LoginRoute
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   NewJobRoute: typeof NewJobRoute
   NotesRoute: typeof NotesRouteWithChildren
   NotesNewsRoute: typeof NotesNewsRoute
   NotificationsRoute: typeof NotificationsRoute
+  PairRoute: typeof PairRoute
   ScheduleRoute: typeof ScheduleRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
@@ -504,6 +554,7 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   ApiImgRoute: typeof ApiImgRoute
   ApiNotificationsRoute: typeof ApiNotificationsRoute
+  ApiPairCodeRoute: typeof ApiPairCodeRoute
   ApiPerfRoute: typeof ApiPerfRoute
   ApiPostRoute: typeof ApiPostRoute
   ApiThreadStatusRoute: typeof ApiThreadStatusRoute
@@ -513,6 +564,7 @@ export interface RootRouteChildren {
   MIdRoute: typeof MIdRoute
   TagsSplatRoute: typeof TagsSplatRoute
   TagsIndexRoute: typeof TagsIndexRoute
+  ApiAuthActionRoute: typeof ApiAuthActionRoute
   ApiFileSplatRoute: typeof ApiFileSplatRoute
   ApiVoiceCaptureRoute: typeof ApiVoiceCaptureRoute
   ApiVoiceLiveRoute: typeof ApiVoiceLiveRoute
@@ -570,6 +622,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LaterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/manifest.webmanifest': {
       id: '/manifest.webmanifest'
       path: '/manifest.webmanifest'
@@ -603,6 +662,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/notifications'
       preLoaderRoute: typeof NotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pair': {
+      id: '/pair'
+      path: '/pair'
+      fullPath: '/pair'
+      preLoaderRoute: typeof PairRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/schedule': {
@@ -673,6 +739,13 @@ declare module '@tanstack/react-router' {
       path: '/api/notifications'
       fullPath: '/api/notifications'
       preLoaderRoute: typeof ApiNotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/pair-code': {
+      id: '/api/pair-code'
+      path: '/api/pair-code'
+      fullPath: '/api/pair-code'
+      preLoaderRoute: typeof ApiPairCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/perf': {
@@ -759,6 +832,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TagsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/$action': {
+      id: '/api/auth/$action'
+      path: '/api/auth/$action'
+      fullPath: '/api/auth/$action'
+      preLoaderRoute: typeof ApiAuthActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/file/$': {
       id: '/api/file/$'
       path: '/api/file/$'
@@ -812,11 +892,13 @@ const rootRouteChildren: RootRouteChildren = {
   DraftsRoute: DraftsRoute,
   HelpRoute: HelpRoute,
   LaterRoute: LaterRoute,
+  LoginRoute: LoginRoute,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   NewJobRoute: NewJobRoute,
   NotesRoute: NotesRouteWithChildren,
   NotesNewsRoute: NotesNewsRoute,
   NotificationsRoute: NotificationsRoute,
+  PairRoute: PairRoute,
   ScheduleRoute: ScheduleRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
@@ -827,6 +909,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   ApiImgRoute: ApiImgRoute,
   ApiNotificationsRoute: ApiNotificationsRoute,
+  ApiPairCodeRoute: ApiPairCodeRoute,
   ApiPerfRoute: ApiPerfRoute,
   ApiPostRoute: ApiPostRoute,
   ApiThreadStatusRoute: ApiThreadStatusRoute,
@@ -836,6 +919,7 @@ const rootRouteChildren: RootRouteChildren = {
   MIdRoute: MIdRoute,
   TagsSplatRoute: TagsSplatRoute,
   TagsIndexRoute: TagsIndexRoute,
+  ApiAuthActionRoute: ApiAuthActionRoute,
   ApiFileSplatRoute: ApiFileSplatRoute,
   ApiVoiceCaptureRoute: ApiVoiceCaptureRoute,
   ApiVoiceLiveRoute: ApiVoiceLiveRoute,

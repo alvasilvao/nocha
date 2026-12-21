@@ -18,6 +18,7 @@ import { startOfflineWatch } from '#/lib/offline'
 import { flush as flushOutbox, setOutboxRefresh } from '#/lib/outbox'
 import { failed } from '#/lib/notice'
 import { isUnavailable } from '#/lib/errors'
+import { redirectWhenSignedOut } from '#/lib/signed-out'
 import { measureLive, startPerfLog } from '#/lib/perf'
 import { registerWorker, setBadge, takePendingOpen } from '#/lib/push'
 import { useEdgeSwipeBack } from '#/hooks/use-edge-swipe-back'
@@ -140,6 +141,8 @@ function Layout() {
 
   // Back (the ‹ arrow, the edge swipe) needs to know what came before in history.
   useEffect(() => trackHistory(router), [router])
+  // A device signed in with a passkey whose session ended: to /login rather than errors (lib/signed-out.ts).
+  useEffect(() => redirectWhenSignedOut(), [])
   // The Home Screen app's swipe back, from the left edge of a page.
   const homeRef = useRef<HTMLElement>(null)
   const pageRef = useRef<HTMLElement>(null)

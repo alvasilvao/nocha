@@ -174,32 +174,55 @@ A job's channel appears in Nocha with its first post. To run one now: **Run now*
 
 ## Reach it from your phone
 
-Nocha listens on 127.0.0.1 only. The one way in from elsewhere is [Tailscale](https://tailscale.com/download),
-signed in to the same account on this computer and on the phone: your traffic stays encrypted end to
-end, and the address works only on your own devices. Then:
+Nocha listens on 127.0.0.1 only. The way in from elsewhere is [Tailscale](https://tailscale.com), and
+Nocha comes with its own: a second container next to Nocha (`compose.yml`), which does nothing until
+you sign it in. Nothing to install on this computer, and with Funnel, nothing on the phone either.
 
-```sh
-bin/nocha phone          # bin/nocha update offers it the first time
-```
+**Settings → Phone** (or Welcome's Phone step) does it all in the browser:
 
-It runs `tailscale serve` (HTTPS on your tailnet: `https://<machine>.<tailnet>.ts.net`, or `:8443` if
-443 is taken), adds that name to `hosts` in `nocha.toml` (Nocha refuses names it doesn't know) and
-your Tailscale login to `tailscale_users` (from the tailnet, only you get in), restarts Nocha and
-prints the address (and a QR code, if `qrencode` is installed). Running it again
-changes nothing. If it stops on the way, it says why: Tailscale not signed in, MagicDNS or HTTPS off
-for the tailnet (admin console), or on Linux `sudo tailscale set --operator=$USER`.
+1. **Connect Tailscale**: a sign-in link. Sign in, or make a free account; Nocha joins your tailnet as
+   a machine called `nocha` and is served at `https://nocha.<tailnet>.ts.net`, with HTTPS. If your
+   tailnet hasn't HTTPS certificates on yet, the page gives Tailscale's link to turn them on, once.
+2. **Add a device**: a QR code with a one-time link (10 minutes). Opened on the phone, it makes a
+   passkey there (Face ID, a fingerprint or the device's code).
+3. **Funnel** (optional): turned on, any device reaches the address from anywhere, no Tailscale app,
+   and signs in with its passkey. Tailscale's relays pass the encrypted connection through to this
+   computer without reading it (unlike Cloudflare Tunnel, which decrypts on its servers). It needs a
+   passkey first; removing the last one turns it off. Tailscale may ask you to allow Funnel for the
+   tailnet, once (the page links to it). Funnel is free, in beta, and limited in bandwidth.
+
+Without Funnel, the address works on your own devices with Tailscale, signed in to the same account.
+
+From a terminal instead: `bin/nocha phone` (the sign-in link, then the address, with QR codes if
+`qrencode` is installed) and `bin/nocha pair` (a link that adds a device). `bin/nocha update` offers
+`phone` the first time.
 
 On the phone, open the address and add it to the Home Screen: it installs as an app, and push
-notifications need that. They're tied to the address: a new machine or tailnet name means turning
-them on again.
+notifications need that. On an iPhone the Home Screen app keeps its own sign-in apart from Safari's:
+sign in there once with the same passkey.
 
-There's no login of Nocha's own. Tailscale says who each request is from, and with
-`tailscale_users = ["you@github"]` Nocha lets in only those logins from the tailnet: someone you
-share the tailnet with (a partner, a work tailnet) gets "This Nocha is someone else's". So the phone must
-be signed in to Tailscale as you. This computer itself (127.0.0.1, not through `tailscale serve`) is
-always let in: whatever the request says its Host is, one that came through serve needs a listed
-login. Empty
-`tailscale_users`: anyone on your tailnet can open it.
+**Keep the address.** Passkeys and push notifications belong to it. It's the shipped Tailscale's name and
+your tailnet's, kept in the data folder's `state/tailscale/` (not in git): it stays the same across
+updates and if this computer is renamed. Signing it out, removing that folder or moving to another
+tailnet gives a new address, and every device is added again.
+
+**Who gets in.** This computer always (127.0.0.1, not through serve). From the tailnet: the login the
+shipped Tailscale was first signed in as, plus any in `tailscale_users` in `nocha.toml`; nobody else
+without a passkey. Through Funnel: only with a passkey. Tailscale marks each request (and removes any
+header a sender put there to look like you), so Nocha tells them apart. Passkeys and their sessions:
+Settings → Phone (remove a device there, and it's signed out at once). Lost every passkey? `bin/nocha
+pair` on this computer.
+
+Nocha never gets the Tailscale container's socket: a run with a shell could reach that. They share files
+in `state/tailscale/`, which runs can neither read nor write.
+
+**Tailscale already on this computer?** `bin/nocha phone` uses that one then: it runs `tailscale serve`
+(`https://<machine>.<tailnet>.ts.net`, or `:8443` if 443 is taken), adds that name to `hosts` in
+`nocha.toml` (Nocha refuses names it doesn't know) and your Tailscale login to `tailscale_users`,
+restarts Nocha and prints the address. Running it again changes nothing. If it stops on the way, it
+says why: Tailscale not signed in, MagicDNS or HTTPS off for the tailnet (admin console), or on Linux
+`sudo tailscale set --operator=$USER`. The shipped Tailscale then stays idle. Funnel on that one is
+yours to turn on (`tailscale funnel`); Nocha asks for a passkey for what comes through it all the same.
 
 ## Settings and secrets
 

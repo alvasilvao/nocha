@@ -14,8 +14,10 @@
 #   bin/nocha rollback                            back to the version before the last update
 #   bin/nocha restore [DUMP]                      the database from the nightly dump (backup/nocha.sql), with
 #                                               Nocha stopped; the one it replaces is kept
-#   bin/nocha phone                               reach it from your phone: tailscale serve, and Nocha
-#                                               told its tailnet name (needs Tailscale on this computer)
+#   bin/nocha phone                               reach it from your phone: sign in the Tailscale shipped with
+#                                               Nocha (or, with Tailscale on this computer, tailscale serve)
+#   bin/nocha pair                                a one-time link (and QR code) that adds a device with a
+#                                               passkey, for reaching Nocha from outside the tailnet (Funnel)
 #   bin/nocha start | stop | restart | status | logs
 #   bin/nocha exec CMD...                         a command in Nocha (e.g. bin/nocha-runs start <job>)
 #
@@ -237,9 +239,15 @@ stop_native() {
   done
 }
 
-# Start (or remake) Nocha from an image; true when it answers.
+# Start (or remake) Nocha from an image; true when it answers. The Tailscale shipped with it (compose.yml)
+# is started too, remade only when its settings changed (else Funnel would drop at every update); it not
+# starting (no image to pull, offline) doesn't keep Nocha from starting.
 up() { # image
-  NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --force-recreate --remove-orphans >/dev/null
+  # Its folder in the data folder, made by you (a folder Docker makes for a mount is root's).
+  mkdir -p "$DATA/state/tailscale"
+  NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --remove-orphans tailscale >/dev/null 2>&1 ||
+    say "The Tailscale that comes with Nocha didn't start (bin/nocha logs tailscale): Nocha runs without it" >&2
+  NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --force-recreate nocha >/dev/null
   answers "http://127.0.0.1:$PORT/" 90
 }
 
@@ -367,9 +375,10 @@ prune() {
 }
 
 # ---- phone: Nocha on your tailnet ---------------------------------------------------------------
-# Tailscale on this computer (and the phone) is the one way in from outside it: `tailscale serve`
-# gives https://<machine>.<tailnet>.ts.net, on your own devices only, and Nocha is told that name
-# (nocha.toml `hosts`).
+# Tailscale is the way in from outside this computer, at https://<name>.<tailnet>.ts.net. Usually the one
+# shipped with Nocha (compose.yml: nothing to install), signed in once; with Funnel on (Settings → Phone),
+# any device reaches it and signs in with a passkey. With Tailscale already on this computer, that one
+# instead: `tailscale serve`, and Nocha told the name (nocha.toml `hosts`).
 TS_MAC=/Applications/Tailscale.app/Contents/MacOS/Tailscale
 has_ts() { command -v tailscale >/dev/null || [[ -x $TS_MAC ]]; }
 ts() { if command -v tailscale >/dev/null; then tailscale "$@"; else "$TS_MAC" "$@"; fi; }
@@ -410,13 +419,54 @@ os.replace(p + ".new", p)
 print("added")' "$@"
 }
 
+# The Tailscale shipped with Nocha (compose.yml): its status as Nocha sees it (state/tailscale/status.json),
+# "state dns authurl", - for what isn't there.
+shipped_status() {
+  nochapy '
+import json, time, os
+p = "/data/state/tailscale/status.json"
+try:
+    if time.time() - os.path.getmtime(p) > 30: raise ValueError
+    d = json.load(open(p))
+except (OSError, ValueError):
+    print("Off - -"); raise SystemExit
+me = d.get("Self") or {}
+print(d.get("BackendState") or "-", (me.get("DNSName") or "-").rstrip(".") or "-", d.get("AuthURL") or "-")' 2>/dev/null || echo "Off - -"
+}
+
+# Signs in the Tailscale shipped with Nocha: its sign-in link (and QR code), then the address once it's on
+# the tailnet. Settings → Phone does the same in the browser.
+phone_shipped() {
+  local state dns auth
+  read -r state dns auth < <(shipped_status)
+  [[ $state != Off ]] || fail "the Tailscale that comes with Nocha isn't running: bin/nocha update starts it (bin/nocha logs tailscale)"
+  if [[ $state != Running ]]; then
+    if [[ $auth == - ]]; then
+      date +%s >"$DATA/state/tailscale/login"
+      for _ in $(seq 40); do read -r state dns auth < <(shipped_status); [[ $auth != - || $state == Running ]] && break; sleep 0.5; done
+    fi
+    if [[ $state != Running ]]; then
+      [[ $auth != - ]] || fail "no sign-in link from Tailscale yet (bin/nocha logs tailscale): try again in a moment"
+      say "Sign Nocha in to Tailscale (or make a free account): $auth"
+      command -v qrencode >/dev/null && qrencode -t ansiutf8 -m 2 "$auth"
+      echo "  Waiting for that (Ctrl-C to stop; Settings → Phone carries on from there too)…"
+      until [[ $state == Running && $dns != - ]]; do sleep 2; read -r state dns auth < <(shipped_status); done
+    fi
+  fi
+  # Nocha puts itself on the tailnet within 10 s of seeing that (server/access.server.ts).
+  say "On your tailnet: https://$dns"
+  command -v qrencode >/dev/null && qrencode -t ansiutf8 -m 2 "https://$dns"
+  echo "  On a device with Tailscale: open it, then Share → Add to Home Screen (push notifications need that)."
+  echo "  From anywhere, with no Tailscale app: Settings → Phone → Funnel, after adding a device (bin/nocha pair)."
+}
+
 phone() {
   local status state dns login https how url changed=()
   running || fail "Nocha isn't running: bin/nocha start (or bin/nocha update the first time)"
-  if ! has_ts; then
-    say "To use Nocha from your phone: install Tailscale on this computer and on the phone, signed in"
-    echo "  to the same account (https://tailscale.com/download), then: bin/nocha phone"
-    return 1
+  # No Tailscale on this computer (or it's off): the one that comes with Nocha.
+  if ! has_ts || [[ "$(ts status --json 2>/dev/null | grep -o '"BackendState": *"[A-Za-z]*"' | grep -o '[A-Za-z]*"$' | tr -d '"')" != Running ]]; then
+    phone_shipped
+    return
   fi
   status="$(ts status --json 2>/dev/null || true)"
   read -r state dns login < <(printf '%s' "$status" | nochapy '
@@ -497,15 +547,28 @@ print("new", next((p for p in ("443", "8443", "10000") if p not in used), "-"))'
   echo "  Open it, then Share → Add to Home Screen: it installs as an app (push notifications need that)."
 }
 
+# A one-time link that adds a device: it makes a passkey there, for signing in from outside the tailnet.
+pair() {
+  local out url
+  running || fail "Nocha isn't running: bin/nocha start"
+  out="$(docker exec "$NAME" curl -sS -m 10 -X POST http://127.0.0.1:8787/api/pair-code)" || fail "Nocha didn't answer (bin/nocha logs)"
+  url="$(printf '%s' "$out" | nochapy 'import json, sys; d = json.load(sys.stdin); print(d.get("url") or ""); sys.exit(0 if d.get("url") else 1)')" ||
+    fail "$(printf '%s' "$out" | nochapy 'import json, sys; print(json.load(sys.stdin).get("error", "no link"))' 2>/dev/null || echo "no link")"
+  say "Open this on the device to add it (once, within 10 minutes):"
+  echo "  $url"
+  command -v qrencode >/dev/null && qrencode -t ansiutf8 -m 2 "$url"
+  return 0
+}
+
 # After the first update: offer the phone (asked once, at a terminal); later ones only remind.
 offer_phone() {
-  [[ -n "$(hosts)" ]] && return 0
-  if [[ -t 0 && -t 1 && $1 == first ]] && has_ts; then
+  [[ -n "$(hosts)" || "$(shipped_status | cut -d' ' -f1)" == Running ]] && return 0
+  if [[ -t 0 && -t 1 && $1 == first ]]; then
     local yes
     read -r -p "Reach Nocha from your phone too, through Tailscale? [Y/n] " yes
     [[ "$yes" =~ ^[Nn] ]] || { phone || true; return 0; }
   fi
-  echo "  From your phone too: bin/nocha phone (Tailscale)"
+  echo "  From your phone too: Settings → Phone, or bin/nocha phone (Tailscale)"
 }
 
 # The data folder's jobs/ is yours: made here if it isn't there (else the trial's mount of it would
@@ -677,7 +740,7 @@ case "$cmd" in
 setup) setup "$@"; exit 0 ;;
 check) check; exit 0 ;;
 deploy) deploy; exit 0 ;;
-update | rollback | restore | phone | start | stop | restart | status | logs | exec) load ;;
+update | rollback | restore | phone | pair | start | stop | restart | status | logs | exec) load ;;
 *) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 
@@ -686,6 +749,7 @@ update) lock; checks; update "$@" ;;
 rollback) lock; rollback ;;
 restore) lock; restore "$@" ;;
 phone) lock; phone ;;
+pair) pair ;;
 start)
   image="$(get NOCHA_IMAGE)"
   [[ -n "$image" ]] || fail "no version yet: bin/nocha update"
@@ -696,7 +760,7 @@ start)
 stop) wait_runs; compose stop ;;
 restart) wait_runs; compose restart; answers "http://127.0.0.1:$PORT/" 90 && say "Up: http://127.0.0.1:$PORT" ;;
 status)
-  docker ps -a --filter "name=^$NAME$" --format '{{.Names}}  {{.Status}}  {{.Image}}'
+  docker ps -a --filter "name=^$NAME$" --filter "name=^$NAME-tailscale$" --format '{{.Names}}  {{.Status}}  {{.Image}}'
   docker exec "$NAME" cat /app/web/.output/version.json 2>/dev/null && echo || true
   # Its own check (/api/health: the database answers, the scheduler still looks), and how often
   # Docker has started it again.

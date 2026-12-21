@@ -85,16 +85,19 @@ Every run the scheduler or Run now starts (jobs, and the housekeeping: `nocha-sy
 An inbox for job results: a channel per job, unread counts, newest unread first.
 TanStack Start + SQLite (the data folder's `state/nocha.db`), served on 127.0.0.1:8787 by the container `nocha` (`bin/nocha`, `compose.yml`).
 
-**Where to open it:** http://127.0.0.1:8787 on the computer; from a phone, through `tailscale serve`
-(`bin/nocha phone` sets it up), at the tailnet name listed in `nocha.toml`'s `hosts`
-([install](install.md#reach-it-from-your-phone)). Nocha itself listens only on 127.0.0.1.
-Check with `tailscale serve status`; turn off with `tailscale serve --https=443 off`.
+**Where to open it:** http://127.0.0.1:8787 on the computer; from a phone, at
+`https://nocha.<tailnet>.ts.net` through the Tailscale shipped with Nocha (the `tailscale` service in
+`compose.yml`, signed in from Settings → Phone or `bin/nocha phone`), on your tailnet or, with Funnel
+on, from anywhere ([install](install.md#reach-it-from-your-phone)). With Tailscale already on this
+computer, through its `tailscale serve` instead, at the name in `nocha.toml`'s `hosts`. Nocha itself
+listens only on 127.0.0.1 and on its compose network, where only that Tailscale reaches it.
 
-**Who can reach it:** there's no login of Nocha's own. Anything on this computer that reaches
-127.0.0.1:8787 is let in (every user and program here). From the tailnet, only the Tailscale logins in
-`nocha.toml`'s `tailscale_users` (`bin/nocha phone` adds yours); with it empty, every device on the
-tailnet. Whoever gets in can read messages and notes, post (`/api/post`), start jobs and use voice,
-which costs money (`/api/voice/*`).
+**Who can reach it:** anything on this computer that reaches 127.0.0.1:8787 is let in (every user and
+program here). From the tailnet: the login the shipped Tailscale was first signed in as and those in
+`nocha.toml`'s `tailscale_users`; with neither, every device on the tailnet. Anyone else (Funnel's
+requests, someone else on a shared tailnet) signs in with a passkey (`web/src/server/auth.server.ts`;
+the gate is `web/src/start.ts`); until then only the sign-in pages answer. Whoever gets in can read
+messages and notes, post (`/api/post`), start jobs and use voice, which costs money (`/api/voice/*`).
 
 - Nocha doesn't depend on how jobs store their data: it takes one message format
   (documented in `web/README.md`), and posters produce it. Jobs do so in `lib/nocha_client.py`.

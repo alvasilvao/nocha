@@ -2,6 +2,7 @@
 // jobs), the templates to start from, making the first job and starting it. Shown until there's a
 // job or it's dismissed (state/welcomed in the data folder). Server only.
 import { execFile } from 'node:child_process'
+import { bundledName } from './tailscale.server'
 import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -215,7 +216,9 @@ export function templates(): Template[] {
 
 export async function setupState(): Promise<SetupState> {
   const { jobs } = await listJobs()
-  const hosts = (await config('hosts')).split(',').filter(Boolean)
+  // The computer's own Tailscale (nocha.toml's hosts), and the one shipped with Nocha once it's signed in.
+  const shipped = bundledName()
+  const hosts = [...(await config('hosts')).split(',').filter(Boolean), ...(shipped ? [shipped] : [])]
   let folders: string[] = []
   try {
     folders = fs

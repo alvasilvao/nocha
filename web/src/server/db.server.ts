@@ -318,6 +318,32 @@ const MIGRATIONS: string[] = [
   // as channelInfo.bot. Its posts and answers are shown as the agent; null: as the channel.
   `ALTER TABLE channels ADD COLUMN bot_label TEXT;
    ALTER TABLE channels ADD COLUMN bot_icon TEXT;`,
+  // 33: signing in from outside (Funnel) with a passkey: server/auth.server.ts. A session and a pairing
+  // code are kept as the hash of their token, never the token.
+  `CREATE TABLE passkeys (
+     id           TEXT PRIMARY KEY,     -- the credential's id (base64url)
+     public_key   BLOB NOT NULL,
+     counter      INTEGER NOT NULL DEFAULT 0,
+     transports   TEXT NOT NULL DEFAULT '[]',
+     rp_id        TEXT NOT NULL,        -- the name it was made at: nocha.tail1234.ts.net
+     name         TEXT NOT NULL,        -- the device's, e.g. iPhone
+     created_at   INTEGER NOT NULL,
+     last_used_at INTEGER
+   );
+   CREATE TABLE sessions (
+     token_hash   TEXT PRIMARY KEY,
+     passkey_id   TEXT NOT NULL REFERENCES passkeys(id) ON DELETE CASCADE,
+     created_at   INTEGER NOT NULL,
+     last_seen_at INTEGER NOT NULL,
+     expires_at   INTEGER NOT NULL
+   );
+   CREATE INDEX sessions_passkey ON sessions (passkey_id);
+   CREATE TABLE pair_codes (
+     code_hash  TEXT PRIMARY KEY,
+     created_at INTEGER NOT NULL,
+     expires_at INTEGER NOT NULL,
+     used_at    INTEGER
+   );`,
 ]
 
 function open() {

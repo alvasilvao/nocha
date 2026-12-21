@@ -1,0 +1,249 @@
+// Signing in from outside (server/auth.server.ts) and who needs to (request-checks.server.ts): pairing
+// codes, a passkey made and used by a software authenticator (real signatures, checked as a phone's
+// would be), sessions, and the Funnel and tailnet callers.
+import crypto from 'node:crypto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import {
+  COOKIE,
+  forgetTries,
+  hasPasskeys,
+  listPasskeys,
+  login,
+  loginOptions,
+  mayTry,
+  newPairCode,
+  pairCodeValid,
+  register,
+  registrationOptions,
+  removePasskey,
+  sessionOf,
+  siteOf,
+} from '#/server/auth.server'
+import { db } from '#/server/db.server'
+import { isAllowedCaller, isOpen } from '#/server/request-checks.server'
+import { safeNext } from '#/server/auth-pages.server'
+
+// ---- a tiny authenticator: CBOR, a P-256 key, authenticator data ---------------------------------
+
+function cbor(v: unknown): Buffer {
+  const head = (major: number, n: number) => {
+    if (n < 24) return Buffer.from([(major << 5) | n])
+    if (n < 256) return Buffer.from([(major << 5) | 24, n])
+    return Buffer.from([(major << 5) | 25, n >> 8, n & 255])
+  }
+  if (typeof v === 'number') return v >= 0 ? head(0, v) : head(1, -1 - v)
+  if (typeof v === 'string') return Buffer.concat([head(3, Buffer.byteLength(v)), Buffer.from(v)])
+  if (Buffer.isBuffer(v)) return Buffer.concat([head(2, v.length), v])
+  if (v instanceof Map) return Buffer.concat([head(5, v.size), ...[...v].flatMap(([k, x]) => [cbor(k), cbor(x)])])
+  throw new Error('cbor: ' + typeof v)
+}
+
+const b64u = (b: Buffer) => b.toString('base64url')
+const sha = (b: Buffer | string) => crypto.createHash('sha256').update(b).digest()
+
+class Authenticator {
+  key = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  id = crypto.randomBytes(16)
+  count = 0
+
+  authData(rpId: string, flags: number, attested?: Buffer) {
+    const n = Buffer.alloc(4)
+    n.writeUInt32BE(this.count)
+    return Buffer.concat([sha(rpId), Buffer.from([flags]), n, ...(attested ? [attested] : [])])
+  }
+
+  create(rpId: string, origin: string, challenge: string) {
+    const jwk = this.key.publicKey.export({ format: 'jwk' })
+    const cose = cbor(new Map<number, unknown>([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(jwk.x!, 'base64url')], [-3, Buffer.from(jwk.y!, 'base64url')]]))
+    const len = Buffer.from([this.id.length >> 8, this.id.length & 255])
+    const authData = this.authData(rpId, 0x45, Buffer.concat([Buffer.alloc(16), len, this.id, cose])) // UP, UV, AT
+    const clientData = Buffer.from(JSON.stringify({ type: 'webauthn.create', challenge, origin, crossOrigin: false }))
+    const attestation = cbor(new Map<string, unknown>([['fmt', 'none'], ['attStmt', new Map()], ['authData', authData]]))
+    return {
+      id: b64u(this.id), rawId: b64u(this.id), type: 'public-key' as const, clientExtensionResults: {},
+      response: { clientDataJSON: b64u(clientData), attestationObject: b64u(attestation), transports: ['internal' as const] },
+    }
+  }
+
+  get(rpId: string, origin: string, challenge: string, { uv = true } = {}) {
+    this.count++
+    const authData = this.authData(rpId, uv ? 0x05 : 0x01)
+    const clientData = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge, origin, crossOrigin: false }))
+    const signature = crypto.sign('sha256', Buffer.concat([authData, sha(clientData)]), this.key.privateKey)
+    return {
+      id: b64u(this.id), rawId: b64u(this.id), type: 'public-key' as const, clientExtensionResults: {},
+      response: { clientDataJSON: b64u(clientData), authenticatorData: b64u(authData), signature: b64u(signature) },
+    }
+  }
+}
+
+const site = siteOf('nocha.tailnet-example.ts.net')!
+const cookie = (t: string) => `other=1; ${COOKIE}=${t}`
+
+beforeEach(() => {
+  db.exec('DELETE FROM sessions; DELETE FROM passkeys; DELETE FROM pair_codes')
+  forgetTries()
+})
+
+describe('passkeys', () => {
+  it('adds a device with a pairing code, then signs it in', async () => {
+    const { code } = newPairCode()
+    expect(pairCodeValid(code)).toBe(true)
+    const phone = new Authenticator()
+    const o = await registrationOptions(site, code)
+    expect(o.rp.id).toBe('nocha.tailnet-example.ts.net')
+    expect(o.authenticatorSelection).toMatchObject({ residentKey: 'required', userVerification: 'required' })
+    const first = await register(site, code, phone.create(site.rpId, site.origin, o.challenge), '  iPhone  ')
+    expect(sessionOf(cookie(first))?.passkeyId).toBe(b64u(phone.id))
+    expect(listPasskeys()).toMatchObject([{ id: b64u(phone.id), name: 'iPhone', rpId: site.rpId }])
+    // The code is used up.
+    expect(pairCodeValid(code)).toBe(false)
+
+    const l = await loginOptions(site)
+    const t = await login(site, phone.get(site.rpId, site.origin, l.challenge))
+    expect(sessionOf(cookie(t))).toBeTruthy()
+  })
+
+  it('refuses a used, expired or made-up code', async () => {
+    const now = Date.now()
+    const { code } = newPairCode(now - 11 * 60_000)
+    expect(pairCodeValid(code)).toBe(false)
+    await expect(registrationOptions(site, code)).rejects.toThrow(/expired/)
+    await expect(registrationOptions(site, 'made-up')).rejects.toThrow(/expired/)
+    await expect(registrationOptions(site, '')).rejects.toThrow(/expired/)
+  })
+
+  it('refuses a passkey answer for another challenge, origin or name', async () => {
+    const phone = new Authenticator()
+    const { code } = newPairCode()
+    const o = await registrationOptions(site, code)
+    await expect(register(site, code, phone.create(site.rpId, 'https://evil.example', o.challenge), 'x')).rejects.toThrow()
+    // A challenge is used once: asked again for a fresh one.
+    const o2 = await registrationOptions(site, code)
+    await expect(register(site, code, phone.create('evil.example', site.origin, o2.challenge), 'x')).rejects.toThrow()
+    const o3 = await registrationOptions(site, code)
+    await expect(register(site, code, phone.create(site.rpId, site.origin, 'not-the-challenge'), 'x')).rejects.toThrow()
+    expect(hasPasskeys()).toBe(false)
+    // Still good: nothing used the code up.
+    const o4 = await registrationOptions(site, code)
+    await register(site, code, phone.create(site.rpId, site.origin, o4.challenge), 'x')
+    expect(hasPasskeys()).toBe(true)
+    expect(o3.challenge).not.toBe(o4.challenge)
+  })
+
+  it('refuses signing in without user verification, with another key, or a replayed answer', async () => {
+    const phone = new Authenticator()
+    const { code } = newPairCode()
+    const o = await registrationOptions(site, code)
+    await register(site, code, phone.create(site.rpId, site.origin, o.challenge), 'iPhone')
+
+    const l1 = await loginOptions(site)
+    await expect(login(site, phone.get(site.rpId, site.origin, l1.challenge, { uv: false }))).rejects.toThrow()
+
+    // Same credential id, another key: the signature doesn't check.
+    const thief = new Authenticator()
+    thief.id = phone.id
+    const l2 = await loginOptions(site)
+    await expect(login(site, thief.get(site.rpId, site.origin, l2.challenge))).rejects.toThrow()
+
+    const l3 = await loginOptions(site)
+    const answer = phone.get(site.rpId, site.origin, l3.challenge)
+    await login(site, answer)
+    await expect(login(site, answer)).rejects.toThrow() // its challenge is used up
+
+    // A passkey made at another name isn't Nocha's here.
+    const elsewhere = siteOf('other.tailnet-example.ts.net')!
+    const l4 = await loginOptions(elsewhere)
+    await expect(login(elsewhere, phone.get(elsewhere.rpId, elsewhere.origin, l4.challenge))).rejects.toThrow(/isn’t one of Nocha’s/)
+  })
+
+  it('ends every session of a removed passkey', async () => {
+    const phone = new Authenticator()
+    const { code } = newPairCode()
+    const o = await registrationOptions(site, code)
+    const t = await register(site, code, phone.create(site.rpId, site.origin, o.challenge), 'iPhone')
+    expect(removePasskey(b64u(phone.id))).toBe(true)
+    expect(sessionOf(cookie(t))).toBeNull()
+    expect(hasPasskeys()).toBe(false)
+  })
+
+  it('keeps a session 90 days from its last use, moving that on at most hourly', async () => {
+    const phone = new Authenticator()
+    const { code } = newPairCode()
+    const o = await registrationOptions(site, code)
+    const now = Date.now()
+    const t = await register(site, code, phone.create(site.rpId, site.origin, o.challenge), 'iPhone', now)
+    expect(sessionOf(cookie(t), now + 60_000)?.refresh).toBe(false)
+    // Unused for 91 days: gone.
+    expect(sessionOf(cookie(t), now + 91 * 86_400_000)).toBeNull()
+    // Used: 90 days from then.
+    const l = await loginOptions(site)
+    const u = await login(site, phone.get(site.rpId, site.origin, l.challenge), now)
+    expect(sessionOf(cookie(u), now + 2 * 3600_000)?.refresh).toBe(true)
+    expect(sessionOf(cookie(u), now + 2 * 3600_000 + 89 * 86_400_000)).toBeTruthy()
+    expect(sessionOf(cookie('nonsense'))).toBeNull()
+    expect(sessionOf(null)).toBeNull()
+  })
+
+  it('makes passkeys only at a domain name', () => {
+    expect(siteOf('nocha.tail1.ts.net')).toEqual({ rpId: 'nocha.tail1.ts.net', origin: 'https://nocha.tail1.ts.net' })
+    expect(siteOf('nocha.tail1.ts.net:8443')).toEqual({ rpId: 'nocha.tail1.ts.net', origin: 'https://nocha.tail1.ts.net:8443' })
+    expect(siteOf('nocha.tail1.ts.net:443')?.origin).toBe('https://nocha.tail1.ts.net')
+    expect(siteOf('127.0.0.1:8787')).toBeNull()
+    expect(siteOf('localhost:8787')).toBeNull()
+  })
+
+  it('limits tries per address and in all', () => {
+    const now = Date.now()
+    for (let i = 0; i < 30; i++) expect(mayTry('1.2.3.4', now)).toBe(true)
+    expect(mayTry('1.2.3.4', now)).toBe(false)
+    expect(mayTry('5.6.7.8', now)).toBe(true)
+    expect(mayTry('1.2.3.4', now + 61_000)).toBe(true)
+  })
+})
+
+describe('who signs in', () => {
+  const owner = new Set(['me@github'])
+  const via = (headers: Record<string, string>) =>
+    new Request('http://127.0.0.1:8787/', { headers: { host: 'nocha.tailnet-example.ts.net', 'x-forwarded-for': '203.0.113.9', ...headers } })
+
+  it('never lets Funnel in without a passkey, whatever the tailnet settings', () => {
+    expect(isAllowedCaller(via({ 'tailscale-funnel-request': '?1' }), owner)).toBe(false)
+    expect(isAllowedCaller(via({ 'tailscale-funnel-request': '?1' }), new Set())).toBe(false)
+    // serve removes a login the sender put there and marks it Funnel; both together: still Funnel.
+    expect(isAllowedCaller(via({ 'tailscale-funnel-request': '?1', 'tailscale-user-login': 'me@github' }), owner)).toBe(false)
+    // Even without forwarding headers (it never comes like that, but it says it's from the internet).
+    expect(isAllowedCaller(new Request('http://127.0.0.1:8787/', { headers: { 'tailscale-funnel-request': '?1' } }), owner)).toBe(false)
+  })
+
+  it('lets in the tailnet owner and this machine', () => {
+    expect(isAllowedCaller(via({ 'tailscale-user-login': 'me@github' }), owner)).toBe(true)
+    expect(isAllowedCaller(via({ 'tailscale-user-login': 'partner@example.com' }), owner)).toBe(false)
+    expect(isAllowedCaller(new Request('http://127.0.0.1:8787/', { headers: { host: '127.0.0.1:8787' } }), owner)).toBe(true)
+  })
+
+  it('trusts the login the shipped Tailscale was first signed in as', () => {
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('tailnet_owner', 'me@github')").run()
+    try {
+      expect(isAllowedCaller(via({ 'tailscale-user-login': 'me@github' }))).toBe(true)
+      expect(isAllowedCaller(via({ 'tailscale-user-login': 'someone@else' }))).toBe(false)
+    } finally {
+      db.prepare("DELETE FROM settings WHERE key = 'tailnet_owner'").run()
+    }
+  })
+
+  it('opens only the sign-in pages and static files before signing in', () => {
+    for (const p of ['/login', '/pair', '/api/auth/login', '/api/auth/client.js', '/assets/index-abc.js', '/manifest.webmanifest', '/sw.js'])
+      expect(isOpen(p), p).toBe(true)
+    for (const p of ['/', '/settings', '/api/pair-code', '/api/post', '/api/file/x', '/api/events', '/_serverFn/abc', '/loginx', '/pair/x', '/api/authx'])
+      expect(isOpen(p), p).toBe(false)
+  })
+
+  it('goes back only to a page of Nocha after signing in', () => {
+    expect(safeNext('/c/daily?x=1')).toBe('/c/daily?x=1')
+    expect(safeNext('//evil.example')).toBe('/')
+    expect(safeNext('/\\evil.example')).toBe('/')
+    expect(safeNext('https://evil.example')).toBe('/')
+    expect(safeNext(null)).toBe('/')
+  })
+})

@@ -12,6 +12,7 @@ import { Button } from '#/components/ui/button'
 import { finishWelcome, getSetupState, openedWelcome, setNotesHistory } from '#/functions/welcome'
 import type { NotesHistory, SetupState } from '#/functions/welcome'
 import { noteHref } from '#/lib/switcher'
+import { PhoneAccess } from '#/components/PhoneAccess'
 import { cn } from '#/lib/utils'
 
 // The Welcome flow, for a new install (Home opens it until there's a job): the notes it found, Claude's
@@ -235,28 +236,15 @@ function History({ h, onChange }: { h: NotesHistory; onChange: () => void }) {
 }
 
 function Phone({ s }: { s: SetupState }) {
-  if (s.hosts.length > 0)
-    return (
-      <p>
-        On your tailnet as <code>{s.hosts.join(', ')}</code>: open it on your phone and add it to the home screen.
-      </p>
-    )
   return (
     <>
       <p>
-        For now Nocha is on this computer only. To use it on your phone (an app on the home screen, with
-        notifications), put both on a <a className="text-primary underline" href="https://tailscale.com/download" target="_blank" rel="noreferrer">Tailscale</a>{' '}
-        network: only your own devices can reach it, and it gets HTTPS.
+        {s.hosts.length > 0
+          ? 'On your phone: open the address below and add it to the home screen (an app, with notifications).'
+          : 'To use Nocha on your phone (an app on the home screen, with notifications), put it on a Tailscale network: only your own devices reach it, with HTTPS. Turn on Funnel after to reach it from any device, no Tailscale app needed, signing in with a passkey.'}
       </p>
-      <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
-        <li>Install Tailscale on this computer and your phone, signed in to the same account.</li>
-        <li>
-          In a terminal, in the folder you installed Nocha from: <code>bin/nocha phone</code>. It puts Nocha on your tailnet,
-          lets in only your Tailscale login, and prints the address (and a QR code).
-        </li>
-        <li>On the phone, open that address and add it to the home screen.</li>
-      </ol>
-      <p className="text-muted-foreground">You can do this later: everything works here meanwhile.</p>
+      <PhoneAccess compact />
+      <p className="text-muted-foreground">You can do this later (Settings → Phone): everything works here meanwhile.</p>
     </>
   )
 }
