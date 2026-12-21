@@ -28,7 +28,7 @@ SRC="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 ENV_FILE="${NOCHA_ENV_FILE:-$SRC/.env}"
 SMOKE_PORT="${NOCHA_SMOKE_PORT:-8788}"
 WAIT_RUNS="${WAIT_RUNS:-1500}"
-PAGES=(/ /c/daily /todo /catch-up /search /schedule /later /settings /calendar /help)
+PAGES=(/ /c/daily /todo /catch-up /search /agents /later /settings /calendar /help)
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\033[31mnocha: %s\033[0m\n' "$*" >&2; exit 1; }
