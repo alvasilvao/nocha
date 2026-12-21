@@ -62,8 +62,9 @@ export function AgentsGuide() {
         <Part title="An agent's limits">
           <p>
             Each agent has <b>limits</b>: the most any of its jobs may do. A job's rules must fit inside them, or it doesn't
-            run, and #alerts says why. A new agent, and Assistant, start with the web and each job's own folder: no notes, no
-            commands.
+            run, and #alerts says why. Assistant starts capable, so anything you make fits it: the web, helper agents, all your
+            notes, and Nocha's own tools, but never any command. A new agent starts narrow: the web and each job's own
+            folder, no notes, no commands.
           </p>
           <p>
             <b>A job with the web never reads all your notes</b>, whatever its agent allows: only folders you name. A page
@@ -103,8 +104,9 @@ export function AgentsGuide() {
 
         <Part title="Talking to an agent">
           <p>
-            <b>Direct messages</b> on Home: each message you send is a post, and the agent answers in its thread, working in
-            your notes with the vault's own rules. It knows its jobs and their latest posts, and changes a job's prompt,
+            <b>Direct messages</b> on Home: each message you send is a post, and the agent answers in its thread. It reads
+            your notes as the vault's own rules allow, but writes only where its limits let its jobs write (and in its own
+            DM folder), with the web and commands only as far as its limits go. It knows its jobs and their latest posts, and changes a job's prompt,
             instructions or times when you ask, as a thread under its post would.
           </p>
         </Part>

@@ -428,6 +428,11 @@ export async function startReply(replyId: number) {
     agent: asked ? 'claude' : undefined,
     // A DM's agent: who it is, its instructions, jobs and latest posts (dm.server.ts).
     dmContext: asked ? await import('./dm.server').then((m) => m.dmContext(post.post.channel_id)).catch(() => '') : undefined,
+    // Its own folder in the vault (DMs/Tutor, Claude): it may write there, within the vault's rules.
+    dmFolder: asked
+      ? ((stmt('SELECT folder FROM channels WHERE id = ?').get(post.post.channel_id) as { folder: string | null } | undefined)
+          ?.folder ?? null)
+      : undefined,
     question,
     session: lastSession ?? (isSessionId(meta.claudeSession) ? meta.claudeSession : null),
     text: reply.body,

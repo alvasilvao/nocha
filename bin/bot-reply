@@ -36,7 +36,10 @@ Progress goes to Nocha as it happens (/api/thread-status); the transcript to log
 A direct message with an agent (job "claude", spec.agent; the channel `claude` for the default
 agent, dm-<agent> for another): my questions there and my replies on them, answered as that agent
 (spec.dmContext from Nocha: who it is, its instructions, jobs and latest posts). Same steps, but in the notes vault (NOTES_DIR, ~/notes) with its rules (~/notes/.claude/settings.json,
-allow and deny), writes allowed (it saves research and notes), lib/claude-prompt.md, and 30 min
+allow and deny) narrowed to the agent's limits (agents/<id>/limits.toml): it reads as the vault
+allows, writes only in its limits' notes places and its own DM folder (spec.dmFolder; never where
+the vault forbids), with the web and the vault's commands only as far as its limits go
+(claude_run.strict_args, limit). lib/claude-prompt.md, and 30 min
 (Nocha gives its unit RuntimeMaxSec=1800). A question is its own first reply (spec.question):
 no session yet, so a fresh conversation with just the question.
 When I ask, a DM may also change the agent's jobs as a thread under their posts may: their EDITABLE
@@ -188,6 +191,34 @@ def agent_jobs(agent_id):
     return found
 
 
+def dm_limits(spec):
+    """For a DM: the agent's limits (agents/<id>/limits.toml, as Rules) and its own folder in the
+    vault (spec.dmFolder, from Nocha: DMs/Tutor, Claude). Raises JobError when they can't be read."""
+    agent_id = dm_agent(spec)
+    if agent_id is None:
+        raise jobs.JobError(f"no agent for the DM `{spec.get('channel')}`")
+    lim = jobs.limits(jobs.load_agent(agent_id))
+    folder = spec.get("dmFolder")
+    own = []
+    if isinstance(folder, str) and folder and not folder.startswith("/") and ".." not in folder.split("/"):
+        d = NOTES / folder
+        if d.is_dir() and not d.is_symlink():
+            own.append(d)
+    return lim, own
+
+
+def dm_write_text(places):
+    """For {{EDITABLE}} in lib/claude-prompt.md: where in the notes a DM may write (its agent's limits)."""
+    vault = NOTES.resolve()
+    where = [f"`{p.resolve().relative_to(vault)}/`" if p.resolve() != vault else "anywhere the vault allows"
+             for p in places if p.resolve().is_relative_to(vault)]
+    if not where:
+        return ("Your limits (on the Agents page) let you write no notes: if I ask for one, give its text "
+                "in your answer instead.\n")
+    return (f"Your limits (on the Agents page) let you write notes only in: {', '.join(where)} (and CLAUDE.md's "
+            "rules still hold there). If a note belongs anywhere else, say so and give its text in your answer.\n")
+
+
 def dm_editable_text(dm_jobs):
     """For {{EDITABLE}} in lib/claude-prompt.md: what of its jobs a DM may change, when I ask."""
     if not dm_jobs:
@@ -255,7 +286,7 @@ def assistant_context():
     return "\n".join(lines) + "\n"
 
 
-def prompt_for(spec, fresh, editable=(), scripts=None, dm_jobs=()):
+def prompt_for(spec, fresh, editable=(), scripts=None, dm_jobs=(), dm_write=None):
     agent = spec.get("agent") == AGENT
     name = "claude-prompt.md" if agent else "reply-prompt.md"
     template = (ROOT / "lib" / name).read_text()
@@ -263,7 +294,8 @@ def prompt_for(spec, fresh, editable=(), scripts=None, dm_jobs=()):
         # Who's answering: from Nocha (the DM's agent, its jobs and posts), else the default agent.
         who = spec.get("dmContext")
         template = template.replace("{{AGENT}}\n", who if isinstance(who, str) and who.strip() else assistant_context())
-        template = template.replace("{{EDITABLE}}\n", dm_editable_text(dm_jobs))
+        where = dm_write_text(dm_write) if dm_write is not None else ""
+        template = template.replace("{{EDITABLE}}\n", where + dm_editable_text(dm_jobs))
     context = fresh_context(spec) if fresh else ""
     context = context + "\n" if context else ""
     return (template.replace("{{CONTEXT}}\n", context).replace("{{EDITABLE}}", editable_text(editable, scripts))
@@ -494,7 +526,15 @@ def main():
     dm_jobs = agent_jobs(dm_agent(spec)) if agent else []
     if agent:  # Claude in Nocha writes notes, within the vault's rules
         dm_files = [f for *_, editable, _w in dm_jobs for f in editable]
-        args = ["-p", prompt_for(spec, fresh, dm_jobs=dm_jobs), *claude_run.strict_args(job_dir, also=dm_files)]
+        # Within the agent's limits: it writes only in its limits' notes places and its own DM folder.
+        try:
+            lim, own = dm_limits(spec)
+        except (jobs.JobError, OSError, ValueError) as e:
+            fail(spec, reply_id, f"its agent's limits can't be read ({e})")
+            return 1
+        dm_write = claude_run.dm_places(lim, own)
+        args = ["-p", prompt_for(spec, fresh, dm_jobs=dm_jobs, dm_write=dm_write),
+                *claude_run.strict_args(job_dir, also=dm_files, limit=lim, own=own)]
         run_state["dm"] = [(name, d, editable, w, snapshot(d, w, editable)) for name, d, editable, w in dm_jobs]
     else:  # a job's thread: its allow list, writing only its EDITABLE files and its work places
         editable = editable_files(job_dir)
@@ -515,6 +555,10 @@ def main():
     # A conversation writes only to the vault (its off-limits folders aside) and, in a job's thread, the
     # job's editable files: the OS enforces it, whatever Claude runs (claude_run.confined).
     vault_rw, vault_keep = claude_run.vault_places(NOTES)
+    if agent:  # what's kept read-only inside its write places (Jobs/ in the whole vault, say)
+        vault_rw = dm_write
+        vault_keep = [k for k in vault_keep if any(k.resolve().is_relative_to(p.resolve()) and k.resolve() != p.resolve()
+                                                   for p in dm_write)]
     confine = vault_rw + (dm_files if agent else run_state["editable"] + ([run_state["scripts"]] if run_state.get("scripts") else []) + run_state["work"])
     # The notes it changes are put down to it (Nocha's note Changes): the job, or Claude in Nocha.
     # Notes changed in a DM are put down to it (claude, dm-<agent>: New in notes names the agent).
@@ -524,7 +568,7 @@ def main():
         # only (lib/netproxy.py), never Nocha; in a job's thread only if the job may use it (its
         # web = false holds for its conversations too: claude_run.strict_args drops the vault's web rules).
         read = [NOTES, *dm_files] if agent else [NOTES, job_dir, *jobs.readable(jobs.load(job_dir))]
-        web = True if agent else jobs.load(job_dir).rules.web
+        web = lim.web if agent else jobs.load(job_dir).rules.web
         sid, ok, answer = claude_run.run(args, job_dir, transcript,
                                          on_step=lambda text: status(reply_id, "step", text), timeout=max(60, left),
                                          confine=confine, keep=vault_keep, read=read, web=web)

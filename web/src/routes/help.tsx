@@ -120,8 +120,8 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           Under <b>Direct messages</b> on Home, each agent answers anything you ask in the box at the bottom:{' '}
-          <b>Assistant</b> (your default agent) and every one you make. It can read your notes and knows its jobs and their
-          latest posts; its answer comes in the thread. Ask it to change one of its jobs (what it does, its instructions,
+          <b>Assistant</b> (your default agent) and every one you make. It can read your notes, writes only where its limits
+          on the Agents page allow, and knows its jobs and their latest posts; its answer comes in the thread. Ask it to change one of its jobs (what it does, its instructions,
           when it runs) and it does, as a thread under the job's post would. Its own name, icon and instructions are on the
           Agents page.
         </li>

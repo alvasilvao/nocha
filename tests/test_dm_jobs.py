@@ -4,7 +4,7 @@ import json
 import shutil
 import unittest
 
-from support import NOCHA, git, make_job, script
+from support import NOCHA, NOTES, git, make_job, script, vault_rules
 
 bot = script("bot-reply")
 
@@ -90,6 +90,79 @@ class DmJobs(unittest.TestCase):
         report = "\n".join(bot.settle("swedish", d, before, editable, 7, work, None, where="a Nocha DM", only=editable))
         self.assertIn("only its `schedule` may change", report)
         self.assertNotIn("shell", (d / "job.toml").read_text())
+
+
+BIN = bot.jobs.BIN
+
+
+class DmLimits(unittest.TestCase):
+    """A DM follows its agent's limits: it reads as the vault allows, writes only in its limits' notes
+    places and its own DM folder (never where the vault forbids), with the web and commands only as
+    far as its limits go."""
+
+    def setUp(self):
+        shutil.rmtree(NOCHA / "agents", ignore_errors=True)
+        vault_rules(["Read(./**)", "Edit(./**)", f"Bash({BIN}/note:*)", "WebSearch", "WebFetch"],
+                    ["Edit(./Study/**)", "Edit(./Claude/**)", "Edit(./**/Threads/**)"])
+        for d in ("Daily", "Study", "Claude", "DMs/Tutor"):
+            (NOTES / d).mkdir(parents=True, exist_ok=True)
+
+    def agent(self, limits):
+        a = NOCHA / "agents" / "tutor"
+        a.mkdir(parents=True, exist_ok=True)
+        (a / "agent.toml").write_text('label = "Tutor"\nicon = "🎓"\n')
+        (a / "limits.toml").write_text(limits)
+
+    def rules(self, spec):
+        lim, own = bot.dm_limits(spec)
+        args = bot.claude_run.strict_args(NOTES, limit=lim, own=own)
+        perms = json.loads(args[args.index("--settings") + 1])["permissions"]
+        return lim, own, perms["allow"], perms["deny"]
+
+    def test_it_writes_only_in_its_limits_and_its_own_folder(self):
+        self.agent('web = false\nread = ["job", "notes"]\nwrite = ["job", "notes:Daily", "notes:Study"]\n')
+        lim, own, allow, deny = self.rules({"channel": "dm-tutor", "dmFolder": "DMs/Tutor"})
+        places = [p.relative_to(NOTES).as_posix() for p in bot.claude_run.dm_places(lim, own)]
+        self.assertEqual(places, ["Daily", "DMs/Tutor"])  # Study: the vault keeps it from edits
+        edits = [r for r in allow if r.startswith("Edit")]
+        self.assertEqual(edits, [f"Edit(/{(NOTES / 'Daily').resolve()}/**)", f"Edit(/{(NOTES / 'DMs/Tutor').resolve()}/**)"])
+        self.assertIn("Read(./**)", allow)  # reads as the vault allows (a DM runs in it)
+        self.assertIn("Edit(./Claude/**)", deny)  # the vault's denies still hold
+        self.assertFalse(any(r.startswith("Web") for r in allow))  # web = false
+
+    def test_commands_only_as_far_as_both_go(self):
+        self.agent('commands = ["note --day", "cargo"]\n')
+        _l, _o, allow, _d = self.rules({"channel": "dm-tutor"})
+        self.assertEqual([r for r in allow if r.startswith("Bash")], [f"Bash({BIN}/note --day:*)"])
+        self.agent('commands = []\n')
+        self.assertFalse(any(r.startswith("Bash") for r in self.rules({"channel": "dm-tutor"})[2]))
+        self.agent('shell = true\n')
+        self.assertEqual([r for r in self.rules({"channel": "dm-tutor"})[2] if r.startswith("Bash")],
+                         [f"Bash({BIN}/note:*)"])
+
+    def test_the_default_limits_write_nowhere_in_the_notes(self):
+        # Assistant without limits.toml (DEFAULT_LIMITS: the web, its jobs' own folders), its DM in Claude/.
+        lim, own, allow, _d = self.rules({"channel": "claude", "dmFolder": "Claude"})
+        self.assertEqual(bot.claude_run.dm_places(lim, own), [])
+        self.assertFalse(any(r.startswith("Edit") for r in allow))
+        self.assertIn("WebSearch", allow)
+        self.assertIn("write no notes", bot.dm_write_text([]))
+
+    def test_a_dm_folder_outside_the_vault_is_ignored(self):
+        self.agent('write = ["job"]\n')
+        self.assertEqual(bot.dm_limits({"channel": "dm-tutor", "dmFolder": "../nocha"})[1], [])
+        self.assertEqual(bot.dm_limits({"channel": "dm-tutor", "dmFolder": "/etc"})[1], [])
+
+    def test_the_prompt_says_where_it_may_write(self):
+        self.agent('write = ["job", "notes:Daily"]\n')
+        lim, own = bot.dm_limits({"channel": "dm-tutor", "dmFolder": "DMs/Tutor"})
+        text = bot.prompt_for({"agent": "claude", "channel": "dm-tutor", "text": "hi", "dmContext": "Tutor.\n"}, False,
+                              dm_write=bot.claude_run.dm_places(lim, own))
+        self.assertIn("only in: `Daily/`, `DMs/Tutor/`", text)
+
+    def test_no_agent_no_answer(self):
+        with self.assertRaises(bot.jobs.JobError):
+            bot.dm_limits({"channel": "dm-gone"})
 
 
 if __name__ == "__main__":
