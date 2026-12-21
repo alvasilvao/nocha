@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
 import { ROOT } from '#/server/paths.server'
-import { claudeIsIn, deviceSeen, hideSetup, setupLeft } from '#/server/setup.server'
+import { claudeIsIn, deviceSeen, setupLeft } from '#/server/setup.server'
 import { TS_DIR, forgetBundled } from '#/server/tailscale.server'
 
 const here = new Request('http://127.0.0.1:8787/')
@@ -50,10 +50,5 @@ describe('what’s left to set up', () => {
     expect(deviceSeen()).toBe(false)
     setupLeft(from('old.tail1234.ts.net'))
     expect(deviceSeen()).toBe(false)
-  })
-
-  it('stays away once hidden', () => {
-    hideSetup()
-    expect(setupLeft(here)).toEqual([])
   })
 })

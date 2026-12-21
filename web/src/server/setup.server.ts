@@ -69,10 +69,9 @@ const anyJob = () => {
   }
 }
 
-/** The steps left, in Welcome's order but the phone last; none once hidden. */
+/** The steps left, in Welcome's order but the phone last. */
 export function setupLeft(request: Request): SetupStep[] {
   seeDevice(request)
-  if (has('setup_hidden')) return []
   const left: SetupStep[] = []
   if (!fs.existsSync(path.join(ROOT, 'state', 'notes-history'))) left.push('notes')
   // A plain inbox (nocha.toml's reply = "") runs no jobs.
@@ -83,9 +82,4 @@ export function setupLeft(request: Request): SetupStep[] {
   }
   if (!deviceSeen()) left.push('phone')
   return left
-}
-
-/** Not shown on Home any more (Welcome stays in Nocha's menu). */
-export function hideSetup() {
-  mark('setup_hidden')
 }

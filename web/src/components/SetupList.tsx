@@ -1,38 +1,28 @@
-// Finish setting up: what's left of Welcome, on top of the home list until it's done or put away
-// (server/setup.server.ts), then what this device needs (hooks/use-device-steps.ts). Each row opens the place that
+// Finish setting up: what's left of Welcome, on top of the home list until it's done, or put away on
+// this device (server/setup.server.ts), then what this device needs (hooks/use-device-steps.ts). Each row opens the place that
 // does it, or does it.
-import { Link, useRouter } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { Bell, BriefcaseBusiness, MessageCircle, NotebookText, Smartphone, Sparkles, SquarePlus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/components/ui/dialog'
-import { hideSetupList } from '#/functions/welcome'
 import type { SetupStep } from '#/functions/welcome'
 import { useDeviceSteps } from '#/hooks/use-device-steps'
 import { DM_CHANNEL } from '#/lib/dm'
-import { failed } from '#/lib/notice'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 
 export function SetupList({ left }: { left: SetupStep[] }) {
-  const router = useRouter()
   const device = useDeviceSteps()
   // Never lit as the open page: these are things to do (two of them open Welcome).
   const row = cn(sidebarRow, useParts().panelLink, 'data-[status=active]:bg-transparent data-[status=active]:text-muted-foreground')
   const deviceRow = cn(row, 'w-[calc(100%-1rem)] text-left')
-  if (left.length === 0 && device.steps.length === 0) return null
+  if (device.hidden || (left.length === 0 && device.steps.length === 0)) return null
 
-  const hide = async () => {
-    device.hide() // on this device only
-    if (left.length === 0) return
-    try {
-      await hideSetupList()
-      toast('Hidden. Welcome is in Help, for later.')
-    } catch (e) {
-      failed(e)
-    }
-    void router.invalidate()
+  const hide = () => {
+    device.hide()
+    toast(left.length > 0 ? 'Hidden on this device. It’s in Nocha’s menu, for later.' : 'Hidden on this device. Notifications are in Settings, for later.')
   }
 
   const rows: Record<SetupStep, React.ReactNode> = {
@@ -74,7 +64,7 @@ export function SetupList({ left }: { left: SetupStep[] }) {
         <Link to="/welcome" className={cn(sectionTrigger, 'flex-1')}>
           Finish setting up
         </Link>
-        <Button size="icon-sm" variant="ghost" className="mt-4 mb-0.5" title="Hide this" aria-label="Hide Finish setting up" onClick={() => void hide()}>
+        <Button size="icon-sm" variant="ghost" className="mt-4 mb-0.5" title="Hide on this device" aria-label="Hide Finish setting up" onClick={hide}>
           <X />
         </Button>
       </div>
