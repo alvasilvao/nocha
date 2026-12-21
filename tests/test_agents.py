@@ -236,6 +236,40 @@ class Tool(unittest.TestCase):
         self.assertNotIn("agent", (NOCHA / "jobs" / "t1" / "job.toml").read_text())
         self.assertFalse((NOCHA / "agents" / "tutor").exists())
 
+    def test_a_refused_edit_changes_nothing(self):
+        make_agent("tutor", instructions="Be kind.")
+        make_job("rust", 'agent = "tutor"\n[rules]\nread = ["job", "notes:Study"]\n')
+        d = NOCHA / "agents" / "tutor"
+        before = {f.name: f.read_text() for f in d.iterdir()}
+        for args in (["--limits", '{"web": true, "read": ["job"], "write": ["job"]}'], ["--soul", "x" * 6001]):
+            r = agent("edit", "tutor", "--label", "Teacher", "--soul", "New.", *args)
+            self.assertEqual(r.returncode, 1)
+            self.assertEqual({f.name: f.read_text() for f in d.iterdir()}, before)
+
+    def test_deleting_one_whose_job_cant_move_changes_nothing(self):
+        make_agent("tutor")
+        make_job("a", 'agent = "tutor"\n')
+        first = (NOCHA / "jobs" / "a" / "job.toml").read_text()
+        for toml, says in (('agent = "tutor"\n[rules]\nshell = true\n', "needs more than"),  # than Assistant allows
+                           ('agent = "tutor"\nnonsense = 1\n', "unknown key"),
+                           ('agent = "tutor"\nlabel = \n', "job.toml")):
+            with self.subTest(toml=toml):
+                make_job("b", toml, load=False, fit=False)
+                r = agent("delete", "tutor")
+                self.assertEqual(r.returncode, 1)
+                self.assertIn(says, r.stderr)
+                self.assertTrue(jobs.agent_exists("tutor"))
+                self.assertEqual((NOCHA / "jobs" / "a" / "job.toml").read_text(), first)
+
+    def test_deleting_one_with_a_job_past_its_own_limits(self):
+        # It doesn't read as this agent's, but fits the default agent: it moves with the rest.
+        make_agent("tutor")
+        limits("assistant", 'read = ["job", "notes:Daily"]\n')
+        make_job("diary", 'agent = "tutor"\n[rules]\nread = ["job", "notes:Daily"]\n', load=False, fit=False)
+        r = agent("delete", "tutor")
+        self.assertEqual(json.loads(r.stdout), {"moved": ["diary"]}, r.stderr)
+        self.assertEqual(jobs.load("diary").agent, "assistant")
+
     def test_the_default_agent_stays(self):
         r = agent("delete", "assistant")
         self.assertEqual(r.returncode, 1)

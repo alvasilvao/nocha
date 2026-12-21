@@ -18,6 +18,7 @@ job reader (lib/jobs.py) and committed in the data folder, as a thread's change 
 
 Exit 1 with a ✗ line on stderr when it can't.
 """
+import contextlib
 import fcntl
 import json
 import pathlib
@@ -81,22 +82,27 @@ def toml_str(s):
 def change_job(name, key, value, check, msg):
     """Sets one top-level key of a job's job.toml, checks it reads with `check(job)` true, commits."""
     d = jobs.job_dir(name)
-    f = d / jobs.MANIFEST
     with job_lock(name):
-        before = f.read_text()
-        after = jobs.with_key(before, key, value)
-        if after == before:
-            return jobs.load(d)
-        f.write_text(after)
-        try:
-            job = jobs.load(d)
-            if not check(job):
-                raise jobs.JobError(f"jobs/{name}/{jobs.MANIFEST}: `{key}` didn't read back as it was set")
-        except (jobs.JobError, scheduler.BadSchedule) as e:
-            f.write_text(before)
-            raise Refused(str(e)) from None
-        commit([f], f"{name}: {msg} (Agents page)")
-        return job
+        return set_key(d, key, value, check, msg)
+
+
+def set_key(d, key, value, check, msg):
+    """change_job, with the job's lock held already."""
+    f = d / jobs.MANIFEST
+    before = f.read_text()
+    after = jobs.with_key(before, key, value)
+    if after == before:
+        return jobs.load(d)
+    f.write_text(after)
+    try:
+        job = jobs.load(d)
+        if not check(job):
+            raise jobs.JobError(f"jobs/{d.name}/{jobs.MANIFEST}: `{key}` didn't read back as it was set")
+    except (jobs.JobError, scheduler.BadSchedule) as e:
+        f.write_text(before)
+        raise Refused(str(e)) from None
+    commit([f], f"{d.name}: {msg} (Agents page)")
+    return job
 
 
 def slug(s):
@@ -137,7 +143,23 @@ def write_limits(agent_id, lim):
     return f
 
 
-def write_agent(agent_id, label, icon, about, soul, lim=None):
+def write_agent(agent_id, *args, **kw):
+    """_write_agent, or nothing: refused halfway (limits a job no longer fits, say), every file is put back."""
+    d = jobs.AGENTS / agent_id
+    files = [d / n for n in (jobs.AGENT_FILE, jobs.SOUL_FILE, jobs.LIMITS_FILE, "instructions.md")]
+    before = {f: f.read_bytes() if f.is_file() else None for f in files}
+    try:
+        return _write_agent(agent_id, *args, **kw)
+    except Exception:
+        for f, data in before.items():
+            if data is not None:
+                f.write_bytes(data)
+            else:
+                f.unlink(missing_ok=True)
+        raise
+
+
+def _write_agent(agent_id, label, icon, about, soul, lim=None):
     """agents/<id>/agent.toml (soul.md and limits.toml when given): the fields given, the rest kept."""
     d = jobs.AGENTS / agent_id
     cur = jobs.load_agent(agent_id) if jobs.agent_exists(agent_id) else None
@@ -179,6 +201,40 @@ def jobs_of(agent_id, strict=False):
             if jobs.agent_of(j).id == agent_id:
                 out.append(j)
     return out
+
+
+def names_agent(d, agent_id):
+    """Whether the job's job.toml gives it to the agent, also when the rest of it doesn't read."""
+    text = (d / jobs.MANIFEST).read_text(errors="replace")
+    try:
+        return jobs.tomllib.loads(text).get("agent") == agent_id
+    except jobs.tomllib.TOMLDecodeError:
+        return re.search(rf"""(?m)^\s*agent\s*=\s*["']{re.escape(agent_id)}["']""", text) is not None
+
+
+def delete_agent(agent_id):
+    """Its jobs to the default agent, then its folder away. All or nothing: a job that can't go there
+    (one that doesn't read, or needs more than the default agent allows) is told before any moves; left
+    behind, it would name an agent that's gone and no longer read at all. Returns the jobs moved."""
+    dirs = [d for d in sorted(jobs.JOBS.iterdir()) if jobs.is_job(d) and names_agent(d, agent_id)] if jobs.JOBS.is_dir() else []
+    with contextlib.ExitStack() as locks:
+        for d in dirs:
+            locks.enter_context(job_lock(d.name))
+        for d in dirs:
+            try:
+                text = jobs.with_key((d / jobs.MANIFEST).read_text(), "agent", None)
+                job = jobs.from_manifest(d, text)
+                if job.agent != jobs.DEFAULT_AGENT:
+                    raise jobs.JobError(f"jobs/{d.name}/{jobs.MANIFEST}: its `agent` line can't be taken out")
+                jobs.check_limits(job)
+            except (jobs.JobError, UnicodeDecodeError) as e:
+                raise Refused(f"{e}. It's this agent's job: fix it or move it first") from None
+        for d in dirs:
+            set_key(d, "agent", None, lambda x: x.agent == jobs.DEFAULT_AGENT, f"moved to {jobs.DEFAULT_AGENT}")
+        d = jobs.AGENTS / agent_id
+        shutil.rmtree(d)
+        commit([d], f"agents/{agent_id}: deleted (Agents page); its jobs to {jobs.DEFAULT_AGENT}")
+    return [d.name for d in dirs]
 
 
 def options(args, names):
@@ -265,14 +321,7 @@ def main(argv):
             raise Refused("The default agent can't be deleted: it takes the jobs no other agent has")
         if not jobs.agent_exists(agent_id):
             raise Refused(f"no agent `{agent_id}`")
-        moved = []
-        for j in jobs_of(agent_id):
-            change_job(j.name, "agent", None, lambda x: x.agent == jobs.DEFAULT_AGENT, f"moved to {jobs.DEFAULT_AGENT}")
-            moved.append(j.name)
-        d = jobs.AGENTS / agent_id
-        shutil.rmtree(d)
-        commit([d], f"agents/{agent_id}: deleted (Agents page); its jobs to {jobs.DEFAULT_AGENT}")
-        print(json.dumps({"moved": moved}))
+        print(json.dumps({"moved": delete_agent(agent_id)}))
         return 0
     if cmd == "move" and len(args) == 2:
         name, agent_id = args
