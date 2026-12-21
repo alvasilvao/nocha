@@ -352,6 +352,8 @@ const MIGRATIONS: string[] = [
   // A device is a sign-in, with a name of its own: several can share one passkey (iCloud syncs them).
   `ALTER TABLE sessions ADD COLUMN name TEXT NOT NULL DEFAULT '';
    UPDATE sessions SET name = COALESCE((SELECT p.name FROM passkeys p WHERE p.id = passkey_id), '');`,
+  // A channel's newest post (the sidebar asks for every channel, on each load), without reading its posts.
+  `CREATE INDEX messages_channel_newest ON messages (channel_id, created_at) WHERE thread_id IS NULL AND hidden_at IS NULL;`,
 ]
 
 function open() {

@@ -284,7 +284,26 @@ const clip = (s: string, n = 90) => (s.length > n ? s.slice(0, n - 1).trimEnd() 
  * The title is the link text, or, when that's a bare URL or "Read more", the text just before
  * the link (or before that, if it's only "(2:23)"), so the Read later list says what it's about.
  */
-export function links(md: string): MessageLink[] {
+export function links(md: string): readonly MessageLink[] {
+  let found = linksOf.get(md)
+  if (!found) {
+    found = findLinks(md)
+    if (md.length > MAX_KEPT_CHARS) return found
+    if (linksOf.size >= MAX_RENDERED || linksChars + md.length > MAX_RENDERED_CHARS) {
+      linksOf.clear()
+      linksChars = 0
+    }
+    linksOf.set(md, found)
+    linksChars += md.length
+  }
+  return found
+}
+
+/** Links by their markdown (pages ask for the same messages' on every live update); they don't depend on the notes. */
+const linksOf = new Map<string, readonly MessageLink[]>()
+let linksChars = 0
+
+function findLinks(md: string): MessageLink[] {
   const out = new Map<string, string>()
   let lastContext = ''
   const visitBlock = (block: Token) => {

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { previewFromHtml } from '#/server/link-titles.server'
 import { drain, pendingPreviews, previewedLinks, previewsOf } from '#/server/link-previews.server'
+import { links } from '#/server/markdown.server'
 import { postMessage } from '#/server/messages.server'
 
 describe('previewFromHtml', () => {
@@ -35,6 +36,12 @@ describe('previews of messages', () => {
   it('only for one or two links', () => {
     expect(previewedLinks('See https://a.example/x')).toEqual(['https://a.example/x'])
     expect(previewedLinks('[a](https://a.example) [b](https://b.example) [c](https://c.example)')).toEqual([])
+  })
+
+  it('reads a message’s links once', () => {
+    const md = 'Again https://a.example/once'
+    expect(links(md).map((l) => l.url)).toEqual(['https://a.example/once'])
+    expect(links(md)).toBe(links(md))
   })
 
   it('fetches each page once, then shows it', async () => {

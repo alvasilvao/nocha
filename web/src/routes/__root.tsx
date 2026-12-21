@@ -15,6 +15,7 @@ import { NavProgress } from '#/components/NavProgress'
 import { OfflineBar } from '#/components/OfflineBar'
 import { RouteError } from '#/components/RouteError'
 import { startOfflineWatch } from '#/lib/offline'
+import { liveRefresh } from '#/lib/live-refresh'
 import { flush as flushOutbox, setOutboxRefresh } from '#/lib/outbox'
 import { failed } from '#/lib/notice'
 import { isUnavailable } from '#/lib/errors'
@@ -251,14 +252,14 @@ function Layout() {
   // Live updates: the server says when a channel changes. Also refresh when the page comes
   // back into view, since phones pause background connections.
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    // Not /agents: it asks bin/nocha-runs for every run and its log on each load, and reloads itself every minute.
-    const refresh = () => {
-      clearTimeout(timer)
-      timer = setTimeout(() => void measureLive(() => router.invalidate({ filter: (m) => m.routeId !== '/agents' })), 300)
-    }
+    const live = liveRefresh({
+      // Not /agents: it asks bin/nocha-runs for every run and its log on each load, and reloads itself every minute.
+      all: () => void measureLive(() => router.invalidate({ filter: (m) => m.routeId !== '/agents' })),
+      sidebar: () => void router.invalidate({ filter: (m) => m.routeId === '__root__' }),
+      hidden: () => document.visibilityState === 'hidden',
+    })
     const events = new EventSource('/api/events')
-    events.onmessage = refresh
+    events.onmessage = live.changed
     // A deploy since this page loaded: its server functions and scripts are gone, so saves would fail.
     // Reload when the app comes back into view (unsaved note text is kept as a draft and restored), or
     // at the next page change if no note has unsaved text.
@@ -273,13 +274,13 @@ function Layout() {
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
       if (stale) location.reload()
-      else refresh()
+      else live.refresh()
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => {
       events.close()
       offNav()
-      clearTimeout(timer)
+      live.stop()
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [router])

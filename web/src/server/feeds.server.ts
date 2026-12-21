@@ -261,7 +261,7 @@ function postTime(e: { id: string; mtime: number }) {
   return t < start ? start : t > end ? end : t
 }
 
-type Row = { id: number; channel_id: string; note_id: string; body: string; hidden_at: number | null }
+type Row = { id: number; channel_id: string; note_id: string; hidden_at: number | null }
 
 // __postHash: each post's note's hash when its text was last compared with the post (by message id).
 const synced = globalThis as unknown as { __feedsSyncedAt?: number; __postHash?: Map<number, string> }
@@ -279,7 +279,9 @@ export function syncFeeds({ force = false } = {}) {
   if (!force && synced.__feedsSyncedAt === version) return
   const marks = channelMarks()
   const feedFolders = [...marks.keys()]
-  const rows = stmt('SELECT id, channel_id, note_id, body, hidden_at FROM messages WHERE note_id IS NOT NULL').all() as Row[]
+  const rows = stmt('SELECT id, channel_id, note_id, hidden_at FROM messages WHERE note_id IS NOT NULL').all() as Row[]
+  // Read only for the few posts that need comparing: this runs after every save.
+  const postBody = (r: Row) => stmt('SELECT body FROM messages WHERE id = ?', true).get(r.id) as string
   const byNote = new Map(rows.map((r) => [r.note_id, r]))
   // Oldest first, so posts found together get ids in the order they were written (a channel is
   // in id order); a daily note counts from its day.
@@ -341,7 +343,10 @@ export function syncFeeds({ force = false } = {}) {
     // Files gone from where their row says they are: moved (the same text turns up elsewhere) or deleted.
     const orphans = rows.filter((r) => !present.has(r.note_id))
     const orphanByBody = new Map<string, Row>()
-    for (const r of orphans) if (!orphanByBody.has(r.body)) orphanByBody.set(r.body, r)
+    for (const r of orphans) {
+      const body = postBody(r)
+      if (!orphanByBody.has(body)) orphanByBody.set(body, r)
+    }
 
     // Other tagged folders without a channel: a new tag (its channel, the one it names if that's new),
     // or a folder renamed outside Nocha whose tag names no channel (its notes came from one).
@@ -378,7 +383,7 @@ export function syncFeeds({ force = false } = {}) {
         // Only a note whose hash moved since the last sync is read and compared.
         if (postHash.get(row.id) !== e.hash) {
           const body = text(e)
-          if (row.body !== body) {
+          if (postBody(row) !== body) {
             update.run(body, row.id)
             changed.add(row.channel_id)
           }
