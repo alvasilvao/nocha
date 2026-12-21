@@ -244,6 +244,28 @@ describe('folders and trash', () => {
     expect(read('C')).toBe('[[Jobs/A]], [[Jobs/Sub/B|b]], [[A]]')
   })
 
+  it('renames a folder and the [text](links) written with its path, pictures too', () => {
+    vault({
+      'My work/A note': '',
+      B: [
+        '[n](My%20work/A%20note.md), [h](my%20work/A%20note.md#Some%20part), ![p](My%20work/photo.png)',
+        '[by name](A%20note.md), [web](https://example.com/My%20work/A.md), [other](My%20workshop/A.md)',
+        '`[code](My%20work/A%20note.md)`',
+      ].join('\n'),
+      Picture: '![p](My%20work/photo.png)',
+    })
+    expect(renameFolder('My work', 'Jobs (old)')).toBe(2)
+    expect(read('B')).toBe([
+      '[n](Jobs%20%28old%29/A%20note.md), [h](Jobs%20%28old%29/A%20note.md#Some%20part), ![p](Jobs%20%28old%29/photo.png)',
+      '[by name](A%20note.md), [web](https://example.com/My%20work/A.md), [other](My%20workshop/A.md)',
+      '`[code](My%20work/A%20note.md)`',
+    ].join('\n'))
+    expect(read('Picture')).toBe('![p](Jobs%20%28old%29/photo.png)')
+    // Still a link to it: it's in its backlinks, and a rename after this one finds it too.
+    expect(renameNote('Jobs (old)/A note', 'Jobs (old)/Trip (2026)')).toBe(1)
+    expect(read('B')).toContain('[n](Trip%20%282026%29.md), [h](Trip%20%282026%29.md#Some%20part)')
+  })
+
   it('updates a link written with the end of a path through the folder, only if it would break', () => {
     vault({ 'Parent/Old/Note': '', 'Parent/X/Other': '', C: '[[Old/Note#H|n]] [[X/Other]] [[Note]]' })
     renameFolder('Parent/Old', 'Parent/New')

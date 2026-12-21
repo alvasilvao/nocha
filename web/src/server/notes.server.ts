@@ -203,6 +203,38 @@ const stripCode = (s: string) => s.replace(CODE, '')
 const outsideCode = (s: string, edit: (text: string) => string) =>
   s.split(new RegExp(`(${CODE.source})`)).map((part, i) => (i % 2 ? part : edit(part))).join('')
 
+/** A path in a markdown link: encoded, parentheses too (one would end the link). */
+const encodePath = (p: string) =>
+  p.split('/').map((s) => encodeURIComponent(s).replace(/\(/g, '%28').replace(/\)/g, '%29')).join('/')
+
+/**
+ * A note's text with its links pointed elsewhere, for a rename: `to` gets each link's target (without
+ * .md, #heading or |alias) and gives the new one, or null to leave the link as it is. Both kinds, as in
+ * Obsidian: [[Note#Heading|shown]] and [shown](Folder/Old%20name.md#Heading) (pictures too). Not in code.
+ */
+function retargetLinks(body: string, to: (target: string) => string | null) {
+  return outsideCode(body, (text) => text
+    .replace(WIKILINK, (all: string, bang: string, inner: string) => {
+      const [target, alias] = splitOnce(inner, '|')
+      const [note, heading] = splitOnce(target, '#')
+      const now = note.trim() ? to(note.trim()) : null
+      if (now === null) return all
+      return `${bang}[[${now}${heading !== undefined ? '#' + heading : ''}${alias !== undefined ? '|' + alias : ''}]]`
+    })
+    .replace(/(\[[^\]\n]*\]\()([^)\s]+)\)/g, (all: string, head: string, href: string) => {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return all // http:, mailto:, ...
+      let target = href
+      try {
+        target = decodeURIComponent(href)
+      } catch {}
+      const [file, heading] = splitOnce(target, '#')
+      const note = file.replace(/\.md$/i, '')
+      const now = note ? to(note) : null
+      if (now === null) return all
+      return `${head}${encodePath(now)}${file.slice(note.length)}${heading !== undefined ? '#' + encodeURIComponent(heading) : ''})`
+    }))
+}
+
 function walk(dir: string, rel: string, out: { id: string; file: string }[], dirs: string[], marks: string[]) {
   let items: fs.Dirent[]
   try {
@@ -881,25 +913,7 @@ export function renameNote(id: string, newId: string) {
     const eid = e.id === id ? newId : e.id
     const file = fileOf(eid)
     const body = fs.readFileSync(file, 'utf8')
-    const next = outsideCode(body, (text) => text
-      .replace(WIKILINK, (all, bang, inner: string) => {
-        const [target, alias] = splitOnce(inner, '|')
-        const [note, heading] = splitOnce(target, '#')
-        if (!note.trim() || !wasHere(note.trim())) return all
-        return `${bang}[[${linkText}${heading !== undefined ? '#' + heading : ''}${alias !== undefined ? '|' + alias : ''}]]`
-      })
-      // [text](Old%20name.md#Heading): Obsidian's other kind of link to a note.
-      .replace(/(\[[^\]\n]*\]\()([^)\s]+)\)/g, (all, head: string, href: string) => {
-        if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return all // http:, mailto:, ...
-        let target = href
-        try {
-          target = decodeURIComponent(href)
-        } catch {}
-        const [note, heading] = splitOnce(target, '#')
-        if (!note || !wasHere(note)) return all
-        const enc = linkText.split('/').map(encodeURIComponent).join('/')
-        return `${head}${enc}.md${heading !== undefined ? '#' + encodeURIComponent(heading) : ''})`
-      }))
+    const next = retargetLinks(body, (target) => (wasHere(target) ? linkText : null))
     if (next !== body) {
       writeAtomic(file, next)
       changed++
@@ -930,8 +944,8 @@ export function trashNote(id: string) {
 const folderPath = (folder: string) => path.join(NOTES_DIR, ...folder.split('/'))
 
 /**
- * Renames or moves a folder with everything in it. [[Links]] written with a path that no longer
- * finds the note are updated: the folder's full path ([[Old/Note]]), or the end of a path through it
+ * Renames or moves a folder with everything in it. Links ([[Note]] or [text](Note.md)) written with a
+ * path that no longer finds the note are updated: the folder's full path ([[Old/Note]]), or the end of a path through it
  * ([[Old/Note]] for Parent/Old/Note when Parent/Old moves). Links by name alone keep working anyway.
  * Returns how many notes changed.
  */
@@ -978,17 +992,9 @@ export function renameFolder(from: string, to: string) {
   }
   let changed = 0
   for (const e of index.values()) {
-    // A note without links has none to change: not read.
-    if (!e.targets.length) continue
     const file = fileOf(e.id)
     const body = bodyOf(e)
-    const next = outsideCode(body, (text) => text.replace(WIKILINK, (all: string, bang: string, inner: string) => {
-      const [target, alias] = splitOnce(inner, '|')
-      const [note, heading] = splitOnce(target, '#')
-      const to = retarget(note)
-      if (to === null) return all
-      return `${bang}[[${to}${heading !== undefined ? '#' + heading : ''}${alias !== undefined ? '|' + alias : ''}]]`
-    }))
+    const next = retargetLinks(body, retarget)
     if (next !== body) {
       writeAtomic(file, next)
       changed++
