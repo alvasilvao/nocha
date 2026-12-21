@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
+import { loadNoteEditor } from '#/lib/note-editor'
 import { noteSlug } from '#/lib/note-links'
 import { deleteNote, getNote, markNotesSeen, moveNote } from '#/functions/notes'
 import type { NoteView } from '#/functions/notes'
@@ -29,7 +30,10 @@ import { NoteWhere } from '#/components/NoteWhere'
 // [[Note#^k3f9a]] link's) opens it at that line, highlighted for a moment.
 export const Route = createFileRoute('/notes/$')({
   validateSearch: (s: Record<string, unknown>): { new?: true } => ({ new: s.new === true || s.new === 'true' ? true : undefined }),
-  loader: ({ params }) => getNote({ data: params._splat ?? '' }),
+  loader: ({ params }) => {
+    loadNoteEditor() // along with the note, already on hover or touch
+    return getNote({ data: params._splat ?? '' })
+  },
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.title ?? 'Note'} · Notes · Nocha` }] }),
   component: NotePage,
 })

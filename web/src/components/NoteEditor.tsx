@@ -22,6 +22,7 @@ import { tagKey, tagPath } from '#/lib/tags'
 import { blockIdOf, findRefLine, lineEmbed, newBlockId } from '#/lib/blocks'
 import { embedCards, embedTargets, setEmbeds } from '#/components/embeds'
 import { getEmbeds } from '#/functions/notes'
+import { editorViews } from '#/lib/note-editor'
 import { filesOf, uploadFiles } from '#/lib/upload'
 import { textChanges } from '#/lib/merge3'
 
@@ -301,7 +302,8 @@ function tagCompletion(getTags: () => TagCount[]) {
 export const NoteEditor = forwardRef<
   NoteEditorHandle,
   {
-    initial: string
+    /** The text, asked for once the editor is made: it may have changed while the editor loaded. */
+    initial: () => string
     notes: NoteRef[]
     /** The tags in use, for suggestions as # is typed. */
     tags?: TagCount[]
@@ -319,7 +321,7 @@ export const NoteEditor = forwardRef<
   const view = useRef<EditorView | null>(null)
   const links = useRef(new Compartment())
   // Whether the cursor was ever placed: until then, dictation goes at the end of the note.
-  const touched = useRef(!!autoFocus)
+  const touched = useRef(false)
   // Latest props for callbacks created once with the editor.
   const router = useRouter()
   const latest = useRef({ notes, tags, onChange, onOpenLink, onEscape, router, editTodo: (_v: EditorView, _pos: number) => {} })
@@ -396,7 +398,7 @@ export const NoteEditor = forwardRef<
     const v = new EditorView({
       parent: host.current!,
       state: EditorState.create({
-        doc: initial,
+        doc: initial(),
         extensions: [
           history(),
           keymap.of([
@@ -473,7 +475,10 @@ export const NoteEditor = forwardRef<
       }),
     })
     view.current = v
-    if (autoFocus) {
+    editorViews.set(v.dom, v)
+    // Not if you're writing somewhere else by now (the title, a search): the editor may come a moment later.
+    if (autoFocus && !document.activeElement?.closest('input, textarea, [contenteditable="true"]')) {
+      touched.current = true
       v.focus()
       v.dispatch({ selection: { anchor: v.state.doc.length } })
     }

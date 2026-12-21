@@ -1,0 +1,19 @@
+// The note editor loads only when a note is shown (lib/note-editor.ts): one import of it, or of CodeMirror,
+// from anything else puts its 150 KB back in every page.
+import fs from 'node:fs'
+import path from 'node:path'
+import { expect, it } from 'vitest'
+
+const SRC = path.join(import.meta.dirname, '../src')
+const EDITOR = ['components/NoteEditor.tsx', 'components/embeds.ts', 'components/live-preview.ts']
+
+it('only the editor’s own files import it, or CodeMirror (types aside)', () => {
+  const found = (fs.readdirSync(SRC, { recursive: true }) as string[])
+    .filter((f) => /\.tsx?$/.test(f) && !EDITOR.includes(f))
+    .filter((f) =>
+      /^import (?!type\b)[^;]*?from ['"](@codemirror\/|@lezer\/|#\/components\/(NoteEditor|embeds|live-preview)['"])/m.test(
+        fs.readFileSync(path.join(SRC, f), 'utf8').replace(/^import type .*$/gm, ''),
+      ),
+    )
+  expect(found).toEqual([])
+})

@@ -6,13 +6,13 @@
 // What's quotable is marked with data-quote (lib/quote.ts quoteAttr): posts, note editors, the quote
 // cards in them. In a note editor the words are taken from the markdown, so links stay links.
 // On a phone a job's post isn't selectable (a long-press opens its menu): its menu's "Select text" is.
-import { EditorView } from '@codemirror/view'
 import { useNavigate } from '@tanstack/react-router'
 import { CalendarDays, Copy, FileText, Quote, Search } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { markQuoted, searchNotes } from '#/functions/notes'
+import { editorViews } from '#/lib/note-editor'
 import { noteSlug } from '#/lib/note-links'
 import { quoteMarkdown, readQuoteAttr } from '#/lib/quote'
 import type { QuoteSource } from '#/lib/quote'
@@ -78,7 +78,7 @@ export function quotableSelection() {
   // In a note editor (not one of its quote cards): the markdown selected, links and all.
   const editor = a!.closest('.cm-editor')
   if (editor && !a!.closest('.cm-embed')) {
-    const view = EditorView.findFromDOM(editor as HTMLElement)
+    const view = editorViews.get(editor)
     const r = view?.state.selection.main
     if (view && r && !r.empty) {
       text = view.state.sliceDoc(r.from, r.to)

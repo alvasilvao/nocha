@@ -10,7 +10,6 @@ import { getRouteApi } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { quoteAttr } from '#/lib/quote'
-import { NoteEditor } from '#/components/NoteEditor'
 import type { NoteEditorHandle } from '#/components/NoteEditor'
 import { Button } from '#/components/ui/button'
 import { useCreateAndOpen, useOpenNote } from '#/hooks/use-open-note'
@@ -19,6 +18,7 @@ import { reportNoteConflict, saveNoteBody } from '#/functions/notes'
 import { useVoiceTarget } from '#/lib/voice-target'
 import { isCoarsePointer } from '#/lib/viewport'
 import { isUnavailable } from '#/lib/errors'
+import { useNoteEditor } from '#/lib/note-editor'
 import { onReachable } from '#/lib/offline'
 import { merge3, mergeOrClash, type Clash } from '#/lib/merge3'
 import { BUILD } from '#/lib/build'
@@ -92,7 +92,8 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     } catch {}
     return null
   })
-  const initial = restored?.body ?? note.body
+  /** The text now, for an editor being made. */
+  const current = useCallback(() => text.current, [])
   const [status, setStatus] = useState<Status>(restored?.stale ? 'error' : 'saved')
   const [conflict, setConflict] = useState<{ body: string; hash: string } | null>(() =>
     restored?.stale ? { body: note.body, hash: note.hash } : null,
@@ -242,7 +243,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     else void createAndOpen(name, click)
   }
 
-  return { note, notes, tags, version, editor, claimVoice, initial, status, flush, onChange, conflict, resolveConflict, openLink }
+  return { note, notes, tags, version, editor, claimVoice, current, status, flush, onChange, conflict, resolveConflict, openLink }
 }
 
 export type NoteSession = ReturnType<typeof useNoteSession>
@@ -253,6 +254,7 @@ export const canAutoFocus = () => typeof matchMedia !== 'undefined' && !isCoarse
 /** The note's text in its editor, with the two versions to choose from after a conflict. */
 /** `reveal`: a line to show, briefly highlighted (what follows `#` in a link to it: a heading, or ^ and a block id). */
 export function NoteBody({ s, autoFocus, onEscape, reveal }: { s: NoteSession; autoFocus: boolean; onEscape?: () => void; reveal?: string }) {
+  const NoteEditor = useNoteEditor()
   return (
     <>
       {s.conflict && (
@@ -272,18 +274,35 @@ export function NoteBody({ s, autoFocus, onEscape, reveal }: { s: NoteSession; a
       )}
       {/* Written in, it's where the mic's Insert goes. Its text can be quoted elsewhere (QuoteSelection). */}
       <div onFocusCapture={s.claimVoice} {...quoteAttr({ note: s.note.id, label: s.note.title })}>
-      <NoteEditor
-        ref={s.editor}
-        initial={s.initial}
-        notes={s.notes}
-        tags={s.tags}
-        version={s.version}
-        onChange={s.onChange}
-        onOpenLink={s.openLink}
-        onEscape={onEscape}
-        autoFocus={autoFocus}
-        reveal={reveal}
-      />
+      {NoteEditor && NoteEditor !== 'failed' ? (
+        <NoteEditor
+          ref={s.editor}
+          initial={s.current}
+          notes={s.notes}
+          tags={s.tags}
+          version={s.version}
+          onChange={s.onChange}
+          onOpenLink={s.openLink}
+          onEscape={onEscape}
+          autoFocus={autoFocus}
+          reveal={reveal}
+        />
+      ) : (
+        <>
+          {NoteEditor === 'failed' && (
+            <p className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
+              The editor couldn’t be loaded, so this note can only be read.
+              <Button size="sm" variant="outline" onClick={() => location.reload()}>
+                Reload
+              </Button>
+            </p>
+          )}
+          {/* Its text meanwhile, laid out as the editor will (its theme). The file's: the server has no draft. */}
+          <div className="min-h-[50dvh] pb-8 text-[length:var(--body-size)] leading-normal break-words whitespace-pre-wrap [.message_&]:min-h-12 [.message_&]:pb-2">
+            {s.note.body}
+          </div>
+        </>
+      )}
       </div>
     </>
   )
