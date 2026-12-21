@@ -8,6 +8,7 @@ import { askClaude } from '#/server/agent.server'
 import { deleteAgent, moveJob, newAgent, syncAgentAuthors } from '#/server/agents.server'
 import { ROOT, db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
+import { syncFeeds } from '#/server/feeds.server'
 import { NOTES_DIR } from '#/server/notes.server'
 import { REPLIES_DIR, clearRuns, setLauncher } from '#/server/threads.server'
 import { DM_CHANNEL, agentOfDm, dmChannelOf } from '#/lib/dm'
@@ -26,7 +27,7 @@ beforeAll(async () => {
   const dir = path.join(ROOT, 'jobs', 'italian')
   fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "Italian"\nicon = "🇮🇹"\nschedule = ["07:00"]\n')
-  fs.writeFileSync(path.join(dir, 'prompt.md'), '# Italian\n\nA short lesson in Italian every morning.\n')
+  fs.writeFileSync(path.join(dir, 'prompt.md'), '# Italian\n\nA short lesson in Italian every morning. Today is {{DATE}}.\n')
   await newAgent({ label: 'Tutor', icon: '🎓', about: 'Teaches me a little every morning.', instructions: 'Be patient.' })
   await moveJob('italian', 'tutor')
 })
@@ -65,13 +66,23 @@ describe('asking in a DM', () => {
   it('keeps the question in the agent’s folder and answers it as the agent, knowing its jobs', async () => {
     vault({})
     await syncAgentAuthors()
+    // The default agent's DM has its folder (Claude/, a channel) first: another's isn't inside it.
+    await askClaude('First, the default agent')
     postMessage({ channel: 'italian', author: 'italian', body: 'Oggi: i verbi in -are.' })
     const { id, error } = await askClaude('How am I doing?', 'dm-tutor')
     expect(error).toBeNull()
-    const m = db.prepare('SELECT channel_id, note_id, meta FROM messages WHERE id = ?').get(id) as { channel_id: string; note_id: string; meta: string }
+    // Still there after a sync: in the channel, with its note.
+    syncFeeds({ force: true })
+    const m = db.prepare('SELECT channel_id, note_id, meta, hidden_at FROM messages WHERE id = ?').get(id) as {
+      channel_id: string
+      note_id: string
+      meta: string
+      hidden_at: number | null
+    }
     expect(m.channel_id).toBe('dm-tutor')
-    expect(m.note_id).toMatch(/^Claude\/tutor\/\d{4}-\d{2}-\d{2} \d{4} How am I doing$/)
-    expect(fs.readFileSync(path.join(NOTES_DIR, 'Claude', 'tutor', '.channel'), 'utf8')).toContain('dm-tutor')
+    expect(m.hidden_at).toBeNull()
+    expect(m.note_id).toMatch(/^DMs\/Tutor\/\d{4}-\d{2}-\d{2} \d{4} How am I doing$/)
+    expect(fs.readFileSync(path.join(NOTES_DIR, 'DMs', 'Tutor', '.channel'), 'utf8')).toContain('dm-tutor')
     expect(JSON.parse(m.meta)).toEqual({ agent: 'claude' })
 
     const s = spec(id)
@@ -80,6 +91,7 @@ describe('asking in a DM', () => {
     expect(s.dmContext).toContain('Be patient.')
     expect(s.dmContext).toContain('🇮🇹 Italian (job `italian`): 07:00; posts in #italian.')
     expect(s.dmContext).toContain('A short lesson in Italian every morning.')
+    expect(s.dmContext).not.toContain('{{DATE}}')
     expect(s.dmContext).toContain('#italian: Oggi: i verbi in -are.')
   })
 
@@ -93,10 +105,10 @@ describe('asking in a DM', () => {
   it('makes the folder again when it was deleted or untagged since', async () => {
     vault({})
     await askClaude('One', 'dm-tutor')
-    fs.rmSync(path.join(NOTES_DIR, 'Claude', 'tutor'), { recursive: true })
+    fs.rmSync(path.join(NOTES_DIR, 'DMs', 'Tutor'), { recursive: true })
     const { id } = await askClaude('Two', 'dm-tutor')
-    expect(fs.existsSync(path.join(NOTES_DIR, 'Claude', 'tutor', '.channel'))).toBe(true)
-    expect(db.prepare('SELECT note_id FROM messages WHERE id = ?').get(id)).toEqual({ note_id: expect.stringMatching(/^Claude\/tutor\//) })
+    expect(fs.existsSync(path.join(NOTES_DIR, 'DMs', 'Tutor', '.channel'))).toBe(true)
+    expect(db.prepare('SELECT note_id FROM messages WHERE id = ?').get(id)).toEqual({ note_id: expect.stringMatching(/^DMs\/Tutor\//) })
   })
 
   it('is only in a DM', async () => {

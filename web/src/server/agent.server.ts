@@ -1,8 +1,8 @@
 // Direct messages with agents (lib/dm.ts). Server only.
 //
 // A question I ask is a post of mine in a DM, kept as a note in Claude/ (the default agent's; another
-// agent's in Claude/<agent>/), a folder tagged as the channel, not under Jobs/: these aren't job
-// results. The agent answers in its thread:
+// agent's in DMs/<Agent>/: not inside Claude/, as a channel's folder can't hold another's), a folder
+// tagged as the channel, not under Jobs/: these aren't job results. The agent answers in its thread:
 // the question is its own "reply" for bin/bot-reply (threads.server.ts startReply), which runs in
 // the notes vault with its rules (~/notes/.claude/). Follow-ups are replies, as in any bot thread.
 import fs from 'node:fs'
@@ -21,8 +21,19 @@ export const AGENT = DM_CHANNEL
 const AGENT_FOLDER = folders().claude // nocha.toml's [folders]
 const INFO = { name: DM_CHANNEL, icon: '🤖', label: 'Assistant' }
 
-/** Where a DM's questions are kept: Claude/ for the default agent's, Claude/<agent> for another's. */
-const folderOf = (channel: string, agent: string) => (channel === DM_CHANNEL ? AGENT_FOLDER : `${AGENT_FOLDER}/${agent}`)
+/** Where other agents' DMs are kept, a folder each (DMs/Tutor). Not itself a channel. */
+export const DMS_FOLDER = 'DMs'
+
+/** Where a DM's questions are kept: Claude/ for the default agent's, DMs/<its name> for another's
+ *  (a number after it if that folder is taken). */
+function folderOf(channel: string, agent: string, label: string) {
+  if (channel === DM_CHANNEL) return AGENT_FOLDER
+  const base = `${DMS_FOLDER}/${safeName(label) || agent}`
+  const taken = stmt('SELECT 1 FROM channels WHERE folder = ? COLLATE NOCASE')
+  let folder = base
+  for (let n = 2; taken.get(folder) || fs.existsSync(path.join(NOTES_DIR, ...folder.split('/'))); n++) folder = `${base} ${n}`
+  return folder
+}
 export const MAX_QUESTION = 20_000
 
 /** The default agent's DM (the channel that was #claude), and with `folder` its folder (Claude/,
@@ -42,9 +53,11 @@ export function ensureAgentChannel({ folder: make = true }: { folder?: boolean }
 function dmFolder(channel: string): string {
   const agent = agentOfDm(channel)
   if (!agent) throw new Error('Not a direct message')
-  const row = stmt('SELECT folder FROM channels WHERE id = ?').get(channel) as { folder: string | null } | undefined
+  const row = stmt('SELECT folder, COALESCE(bot_label, label) AS label FROM channels WHERE id = ?').get(channel) as
+    | { folder: string | null; label: string }
+    | undefined
   if (!row) throw new Error('No such direct message')
-  const folder = row.folder ?? folderOf(channel, agent)
+  const folder = row.folder ?? folderOf(channel, agent, row.label)
   // Made, or made again: a folder deleted or untagged since (in Obsidian, say) would take the
   // question's note out of the channel at the next sync.
   const mark = path.join(NOTES_DIR, ...folder.split('/'), CHANNEL_MARK)

@@ -26,12 +26,14 @@ function cut(text: string, max: number) {
   return `${t.slice(0, at > max / 2 ? at : max).trimEnd()}…`
 }
 
-/** What a job does, in its own words: the start of its prompt, without its headings' markup. */
+/** What a job does, in its own words: the start of its prompt, without its headings' markup or placeholders. */
 function promptStart(job: JobInfo) {
   const file = job.files['prompt.md']?.path
   if (!file) return ''
   try {
-    return cut(fs.readFileSync(file, 'utf8').replace(/^#+\s*/gm, ''), PROMPT_CHARS)
+    // Without its template's places to fill ({{DATE}}, {{CONTEXT}}): they mean nothing here.
+    const text = fs.readFileSync(file, 'utf8').replace(/^#+\s*/gm, '').replace(/\{\{[A-Z_]+\}\}/g, '').replace(/[ \t]{2,}/g, ' ')
+    return cut(text, PROMPT_CHARS)
   } catch {
     return ''
   }
