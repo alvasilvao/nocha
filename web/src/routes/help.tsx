@@ -119,9 +119,10 @@ const SECTIONS: Section[] = [
           A draft follows you between devices.
         </li>
         <li>
-          Under <b>Direct messages</b> on Home, <b>Assistant</b> (your default agent) answers anything you ask in the box
-          at the bottom. It can read your notes, and its answer comes in the thread. Its name, icon and instructions are on
-          the Agents page.
+          Under <b>Direct messages</b> on Home, each agent answers anything you ask in the box at the bottom:{' '}
+          <b>Assistant</b> (your default agent) and every one you make. It can read your notes and knows its jobs and their
+          latest posts; its answer comes in the thread. Its name, icon and instructions are on the Agents page; a job's
+          instructions and schedule change in a thread under one of its posts.
         </li>
         <li>
           <K>⌘/Ctrl Enter</K> sends. On a phone, return starts a new line and ➤ sends.

@@ -15,6 +15,7 @@ import { listJobs } from '#/server/jobs.server'
 import type { JobInfo, JobRules } from '#/server/jobs.server'
 import { NOTES_DIR } from '#/server/notes.server'
 import { listRuns } from '#/server/runs.server'
+import { agentOfDm } from '#/lib/dm'
 
 /** A permission list in plain words. */
 export type RuleSummary = {
@@ -45,15 +46,14 @@ export type ChannelJob = {
 }
 
 export type ChannelAbout = {
-  /** jobs: posted by jobs; agent: #claude; notes: just my notes (a folder I tagged, #daily without jobs…). */
+  /** jobs: posted by jobs; agent: a DM with an agent (lib/dm.ts); notes: just my notes (a folder I tagged, #daily without jobs…). */
   kind: 'jobs' | 'agent' | 'notes'
   folder: string | null
   jobs: ChannelJob[]
-  /** What any conversation (a thread reply, #claude) may do in the notes. */
+  /** What any conversation (a thread reply, a DM) may do in the notes. */
   vaultRules: RuleSummary
 }
 
-const AGENT = 'claude'
 
 function read(file: string) {
   try {
@@ -179,7 +179,7 @@ export async function channelAbout(channelId: string): Promise<ChannelAbout | nu
   if (!row) return null
   const vault = folderRules(NOTES_DIR)
   const vaultRules = describeRules(vault.allow, vault.deny, NOTES_DIR)
-  if (channelId === AGENT) return { kind: 'agent', folder: row.folder, jobs: [], vaultRules }
+  if (agentOfDm(channelId) !== null) return { kind: 'agent', folder: row.folder, jobs: [], vaultRules }
   const found = channelJobs((await listJobs()).jobs, channelId)
   const names = [...new Set(found.map((f) => f.job.name))]
   const timers = await jobTimers(names, new Map(found.map((f) => [f.job.name, f.job.schedule])))

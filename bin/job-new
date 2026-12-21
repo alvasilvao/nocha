@@ -84,6 +84,8 @@ def main(argv):
     d = jobs.JOBS / name
     if not jobs.NAME.fullmatch(name):
         sys.exit(f"✗ a job's name is lower case letters, digits and dashes: {name}")
+    if name == "claude" or name.startswith("dm-"):
+        sys.exit(f"✗ {name}: the name of a direct message's channel (claude, dm-<agent>); pick another")
     if d.exists():
         sys.exit(f"✗ jobs/{name} already exists")
     at = opts["--at"]

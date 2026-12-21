@@ -26,14 +26,15 @@ beforeEach(async () => {
 const S1 = '11111111-2222-4333-8444-555555555555'
 const spec = (id: number) => JSON.parse(fs.readFileSync(path.join(REPLIES_DIR(), `${id}.json`), 'utf8'))
 
-describe('the #claude channel', () => {
+describe('the DM with the default agent (the channel that was #claude)', () => {
   it('is made with its folder Claude/, tagged, when asked for it', () => {
     vault({})
     db.prepare('DELETE FROM channels WHERE id = ?').run(AGENT)
     expect(ensureAgentChannel()).toBe('Claude')
     expect(fs.readFileSync(path.join(NOTES_DIR, 'Claude', '.channel'), 'utf8')).toContain(AGENT)
     const ch = db.prepare('SELECT name, icon, label, folder FROM channels WHERE id = ?').get(AGENT)
-    expect(ch).toEqual({ name: 'claude', icon: '✳️', label: 'Claude', folder: 'Claude' })
+    // The default agent's DM (lib/dm.ts): shown as Assistant until the agents' sync names it.
+    expect(ch).toEqual({ name: 'claude', icon: '🤖', label: 'Assistant', folder: 'Claude' })
     expect(ensureAgentChannel()).toBe('Claude') // again: nothing changes
   })
 

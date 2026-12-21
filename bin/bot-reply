@@ -33,8 +33,9 @@ channel, the post (thread) id, the job, the Claude session to continue, and my t
    it), or "✗ Couldn't answer" with meta.failedReply (Nocha shows Try again).
 Progress goes to Nocha as it happens (/api/thread-status); the transcript to logs/<job>-reply-<time>.jsonl.
 
-Claude in Nocha (job "claude", spec.agent): my questions in #claude and my replies on them. Same
-steps, but in the notes vault (NOTES_DIR, ~/notes) with its rules (~/notes/.claude/settings.json,
+A direct message with an agent (job "claude", spec.agent; the channel `claude` for the default
+agent, dm-<agent> for another): my questions there and my replies on them, answered as that agent
+(spec.dmContext from Nocha: who it is, its instructions, jobs and latest posts). Same steps, but in the notes vault (NOTES_DIR, ~/notes) with its rules (~/notes/.claude/settings.json,
 allow and deny), writes allowed (it saves research and notes), lib/claude-prompt.md, and 30 min
 (Nocha gives its unit RuntimeMaxSec=1800). A question is its own first reply (spec.question):
 no session yet, so a fresh conversation with just the question.
@@ -216,7 +217,9 @@ def prompt_for(spec, fresh, editable=(), scripts=None):
     name = "claude-prompt.md" if agent else "reply-prompt.md"
     template = (ROOT / "lib" / name).read_text()
     if agent:
-        template = template.replace("{{AGENT}}\n", assistant_context())
+        # Who's answering: from Nocha (the DM's agent, its jobs and posts), else the default agent.
+        who = spec.get("dmContext")
+        template = template.replace("{{AGENT}}\n", who if isinstance(who, str) and who.strip() else assistant_context())
     context = fresh_context(spec) if fresh else ""
     context = context + "\n" if context else ""
     return (template.replace("{{CONTEXT}}\n", context).replace("{{EDITABLE}}", editable_text(editable, scripts))
@@ -451,7 +454,9 @@ def main():
     vault_rw, vault_keep = claude_run.vault_places(NOTES)
     confine = vault_rw + ([] if agent else run_state["editable"] + ([run_state["scripts"]] if run_state.get("scripts") else []) + run_state["work"])
     # The notes it changes are put down to it (Nocha's note Changes): the job, or Claude in Nocha.
-    with nocha_client.writer_session("claude" if agent else job, "agent" if agent else "reply", vault_rw):
+    # Notes changed in a DM are put down to it (claude, dm-<agent>: New in notes names the agent).
+    dm = str(spec.get("channel") or "claude")
+    with nocha_client.writer_session(dm if agent else job, "agent" if agent else "reply", vault_rw):
         # It reads the vault and, in a job's thread, what the job may read. The web as public addresses
         # only (lib/netproxy.py), never Nocha; in a job's thread only if the job may use it (its
         # web = false holds for its conversations too: claude_run.strict_args drops the vault's web rules).

@@ -21,7 +21,7 @@ import { refreshTitle } from '#/server/link-titles.server'
 import { previewOfUrl } from '#/server/link-previews.server'
 import { setArchived, setSavedReminder as setSavedReminderRow } from '#/server/later.server'
 import { checkUpdate, cleanSettings } from '#/lib/settings'
-import { DEFAULT_AGENT, DM_CHANNEL } from '#/lib/dm'
+import { DEFAULT_AGENT, agentOfDm } from '#/lib/dm'
 import { timelineOrder, ymd } from '#/lib/dates'
 import { folders, replyCommand } from '#/server/paths.server'
 import type { Settings } from '#/lib/settings'
@@ -35,7 +35,7 @@ import type { LinkPreview } from '#/server/link-previews.server'
 
 /** Who a channel is a DM with (lib/dm.ts), or null for a channel. */
 const dmOf = (id: string, label: string | null, icon: string | null): ChannelSummary['dm'] =>
-  id === DM_CHANNEL ? { label: label ?? DEFAULT_AGENT.label, icon: icon ?? DEFAULT_AGENT.icon } : null
+  agentOfDm(id) !== null ? { label: label ?? DEFAULT_AGENT.label, icon: icon ?? DEFAULT_AGENT.icon } : null
 
 export type ChannelSummary = {
   id: string
@@ -49,8 +49,7 @@ export type ChannelSummary = {
   starred: boolean // in Starred, on top, instead of in Channels
   muted: boolean // unread still counted per channel, but left out of totals and Catch up
   push: boolean // 🔔: new messages send a push notification (if not muted)
-  /** A direct message with an agent (under Direct messages on Home, not Channels): who it's with.
-   *  For now only #claude, the DM with the default agent (Assistant). */
+  /** A direct message with an agent (under Direct messages on Home, not Channels; lib/dm.ts): who it's with. */
   dm: { label: string; icon: string } | null
 }
 

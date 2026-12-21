@@ -18,7 +18,7 @@ import type { RunView, ThreadInfo } from '#/server/threads.server'
 import { cn } from '#/lib/utils'
 import { clock } from '#/lib/dates'
 import { failed } from '#/lib/notice'
-import { useAssistant } from '#/hooks/use-assistant'
+import { useAssistant, useDmWith, useOpenDm } from '#/hooks/use-assistant'
 
 // ── In the channel ─────────────────────────────────────────────────────────────────────────
 
@@ -47,7 +47,7 @@ function Elapsed({ since }: { since: number }) {
   return <span className="tabular-nums">{clock(now - since)}</span>
 }
 
-/** Who answers on a post: its bot, or the default agent for a question of mine in our DM (lib/dm.ts). */
+/** Who answers on a post: its bot, or for a question of mine in a DM (lib/dm.ts) that DM's agent. */
 const answererOf = (m: { author: string; authorName: string }, assistant: string) => (m.author === 'me' ? assistant : m.authorName)
 
 /** "⟳ Assistant is answering… 1:23", and with `lastStep` what it's doing now ("· 🌐 1177.se"). */
@@ -75,7 +75,7 @@ function Answering({ run, who, lastStep = false }: { run: RunView; who: string; 
  * answering. Any other post takes replies too (long-press → Reply), without the invitation.
  */
 export function ThreadFooter({ m, t, onOpen }: { m: Message; t: ThreadInfo; onOpen: () => void }) {
-  const assistant = useAssistant().label
+  const assistant = useOpenDm().label
   if (t.replies === 0 && !t.answering && !t.botAnswers) return null
   return (
     <button
@@ -340,8 +340,10 @@ export function ThreadView({
   back?: { label: string; go: () => void }
 }) {
   const router = useRouter()
-  const assistant = useAssistant().label
   const { post, replies, channel } = data
+  const dm = useDmWith(channel.id)
+  const fallback = useAssistant()
+  const assistant = (dm ?? fallback).label
   const [newAfter] = useState(data.lastReadId)
   const end = useRef<HTMLDivElement>(null)
   const lastId = replies.at(-1)?.id ?? 0

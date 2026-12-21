@@ -12,7 +12,7 @@
 // - Archive/: copies kept (the daily review's originals), not news.
 // A note left out only for those is marked seen on the way, so it isn't looked at again.
 import { db, stmt } from './db.server'
-import { DEFAULT_AGENT } from '#/lib/dm'
+import { DEFAULT_AGENT, agentOfDm } from '#/lib/dm'
 import { jobsByName } from './jobs.server'
 import { changesOf, ownsNote, type NoteChange } from './note-changes.server'
 import { bodyOf, refresh } from './notes.server'
@@ -102,8 +102,8 @@ export async function changeLines(rows: NoteChange[]): Promise<ChangeLine[]> {
     if (a === 'me') return 'You'
     if (a === 'outside') return 'Outside Nocha'
     if (a === 'nocha') return 'Nocha'
-    if (a === 'claude') {
-      // The DM with the default agent (lib/dm.ts): named as that agent now.
+    if (agentOfDm(a) !== null) {
+      // A DM (lib/dm.ts; claude, dm-<agent>): named as its agent now.
       const bot = stmt('SELECT bot_label, bot_icon FROM channels WHERE id = ?').get(a) as { bot_label: string | null; bot_icon: string | null } | undefined
       return `${bot?.bot_icon ?? DEFAULT_AGENT.icon} ${bot?.bot_label ?? DEFAULT_AGENT.label}`
     }

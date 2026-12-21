@@ -394,7 +394,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
           </div>
         )}
       </div>
-      {isAgent && <AskBox onAsked={(id) => openThread(id)} />}
+      {channel.dm && <AskBox key={channel.id} channel={channel.id} who={channel.dm.label} onAsked={(id) => openThread(id)} />}
     </div>
   )
 }

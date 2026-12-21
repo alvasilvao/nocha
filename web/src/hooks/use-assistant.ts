@@ -1,12 +1,26 @@
-// Who the DM with the default agent is with (lib/dm.ts): its label and icon, for the words around it
-// ("Ask Assistant…", "Assistant is answering…").
-import { useLoaderData } from '@tanstack/react-router'
+// Who a DM is with (lib/dm.ts): its agent's label and icon, for the words around it ("Ask Tutor…",
+// "Tutor is answering…").
+import { useLoaderData, useMatch } from '@tanstack/react-router'
 import { DEFAULT_AGENT, DM_CHANNEL } from '#/lib/dm'
 
-/** Who the DM is with, by the root loader's channels (the default agent's name before they load). */
-export function useAssistant(): { label: string; icon: string } {
+type Who = { label: string; icon: string }
+
+/** The DM with the default agent (Assistant): the + sheet's Ask, /ask, a voice question. */
+export function useAssistant(): Who {
+  return useDmWith(DM_CHANNEL) ?? DEFAULT_AGENT
+}
+
+/** Who the DM `channelId` is with, by the root loader's channels; null when it isn't a DM. */
+export function useDmWith(channelId: string | undefined): Who | null {
   return useLoaderData({
     from: '__root__',
-    select: (d) => d?.channels?.find((c) => c.id === DM_CHANNEL)?.dm ?? DEFAULT_AGENT,
+    select: (d) => (channelId ? (d?.channels?.find((c) => c.id === channelId)?.dm ?? null) : null),
   })
+}
+
+/** Who the channel page open now is a DM with (a post's footer there), or the default agent. */
+export function useOpenDm(): Who {
+  const open = useMatch({ from: '/c/$channel', shouldThrow: false, select: (m) => m.loaderData?.channel.dm ?? null })
+  const assistant = useAssistant()
+  return open ?? assistant
 }

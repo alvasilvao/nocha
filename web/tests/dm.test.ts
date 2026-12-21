@@ -1,0 +1,106 @@
+// Direct messages with agents (lib/dm.ts): a DM channel per agent, made and named by the agents'
+// sync (agents.server.ts), a question in one kept in that agent's folder and answered with what the
+// agent knows (dm.server.ts), through the real bin/agent and bin/job-config on this test's data folder.
+import fs from 'node:fs'
+import path from 'node:path'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { askClaude } from '#/server/agent.server'
+import { deleteAgent, moveJob, newAgent, syncAgentAuthors } from '#/server/agents.server'
+import { ROOT, db } from '#/server/db.server'
+import { postMessage } from '#/server/messages.server'
+import { NOTES_DIR } from '#/server/notes.server'
+import { REPLIES_DIR, clearRuns, setLauncher } from '#/server/threads.server'
+import { DM_CHANNEL, agentOfDm, dmChannelOf } from '#/lib/dm'
+import { vault } from './helpers'
+
+setLauncher(async () => {})
+beforeEach(() => clearRuns())
+
+const spec = (id: number) => JSON.parse(fs.readFileSync(path.join(REPLIES_DIR(), `${id}.json`), 'utf8'))
+const channel = (id: string) =>
+  db.prepare('SELECT name, bot_label, bot_icon, folder FROM channels WHERE id = ?').get(id) as
+    | { name: string; bot_label: string; bot_icon: string; folder: string | null }
+    | undefined
+
+beforeAll(async () => {
+  const dir = path.join(ROOT, 'jobs', 'italian')
+  fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "Italian"\nicon = "🇮🇹"\nschedule = ["07:00"]\n')
+  fs.writeFileSync(path.join(dir, 'prompt.md'), '# Italian\n\nA short lesson in Italian every morning.\n')
+  await newAgent({ label: 'Tutor', icon: '🎓', about: 'Teaches me a little every morning.', instructions: 'Be patient.' })
+  await moveJob('italian', 'tutor')
+})
+
+describe('the DM channels', () => {
+  it('are the default agent’s (the channel that was #claude) and dm-<agent> for another', () => {
+    expect([dmChannelOf('assistant'), dmChannelOf('tutor')]).toEqual([DM_CHANNEL, 'dm-tutor'])
+    expect([agentOfDm('claude'), agentOfDm('dm-tutor'), agentOfDm('italian'), agentOfDm('dm-'), agentOfDm('dm-A/b')]).toEqual([
+      'assistant',
+      'tutor',
+      null,
+      null,
+      null,
+    ])
+  })
+
+  it('are made for every agent, shown as it, and an empty one goes with its agent', async () => {
+    await syncAgentAuthors()
+    expect(channel('claude')).toMatchObject({ bot_label: 'Assistant', bot_icon: '🤖' })
+    expect(channel('dm-tutor')).toMatchObject({ name: 'dm-tutor', bot_label: 'Tutor', bot_icon: '🎓' })
+    await newAgent({ label: 'Coach', icon: '🏃' })
+    expect(channel('dm-coach')).toMatchObject({ bot_label: 'Coach' })
+    await deleteAgent('coach')
+    expect(channel('dm-coach')).toBeUndefined()
+  })
+
+  it('stays when something was said in it, after its agent went', async () => {
+    await newAgent({ label: 'Chef', icon: '🍝' })
+    postMessage({ channel: 'dm-chef', body: 'An answer' })
+    await deleteAgent('chef')
+    expect(channel('dm-chef')).toMatchObject({ bot_label: 'Chef' })
+  })
+})
+
+describe('asking in a DM', () => {
+  it('keeps the question in the agent’s folder and answers it as the agent, knowing its jobs', async () => {
+    vault({})
+    await syncAgentAuthors()
+    postMessage({ channel: 'italian', author: 'italian', body: 'Oggi: i verbi in -are.' })
+    const { id, error } = await askClaude('How am I doing?', 'dm-tutor')
+    expect(error).toBeNull()
+    const m = db.prepare('SELECT channel_id, note_id, meta FROM messages WHERE id = ?').get(id) as { channel_id: string; note_id: string; meta: string }
+    expect(m.channel_id).toBe('dm-tutor')
+    expect(m.note_id).toMatch(/^Claude\/tutor\/\d{4}-\d{2}-\d{2} \d{4} How am I doing$/)
+    expect(fs.readFileSync(path.join(NOTES_DIR, 'Claude', 'tutor', '.channel'), 'utf8')).toContain('dm-tutor')
+    expect(JSON.parse(m.meta)).toEqual({ agent: 'claude' })
+
+    const s = spec(id)
+    expect(s).toMatchObject({ channel: 'dm-tutor', agent: 'claude', question: true })
+    expect(s.dmContext).toContain("You're Tutor 🎓, one of my agents in Nocha (Teaches me a little every morning).")
+    expect(s.dmContext).toContain('Be patient.')
+    expect(s.dmContext).toContain('🇮🇹 Italian (job `italian`): 07:00; posts in #italian.')
+    expect(s.dmContext).toContain('A short lesson in Italian every morning.')
+    expect(s.dmContext).toContain('#italian: Oggi: i verbi in -are.')
+  })
+
+  it('answers in the default agent’s DM as the default agent', async () => {
+    vault({})
+    const { id } = await askClaude('Hello')
+    expect(spec(id).dmContext).toContain("You're Assistant 🤖, my default agent in Nocha")
+    expect(spec(id).dmContext).not.toContain('Italian')
+  })
+
+  it('makes the folder again when it was deleted or untagged since', async () => {
+    vault({})
+    await askClaude('One', 'dm-tutor')
+    fs.rmSync(path.join(NOTES_DIR, 'Claude', 'tutor'), { recursive: true })
+    const { id } = await askClaude('Two', 'dm-tutor')
+    expect(fs.existsSync(path.join(NOTES_DIR, 'Claude', 'tutor', '.channel'))).toBe(true)
+    expect(db.prepare('SELECT note_id FROM messages WHERE id = ?').get(id)).toEqual({ note_id: expect.stringMatching(/^Claude\/tutor\//) })
+  })
+
+  it('is only in a DM', async () => {
+    await expect(askClaude('Hi', 'italian')).rejects.toThrow('Not a direct message')
+    await expect(askClaude('Hi', 'dm-nobody')).rejects.toThrow('No such direct message')
+  })
+})

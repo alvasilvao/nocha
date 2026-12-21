@@ -1,5 +1,5 @@
-// "Ask Assistant…" at the bottom of the DM with the default agent (lib/dm.ts): my question becomes
-// a post there and the agent answers in its thread, which opens. The draft waits in this browser
+// "Ask Tutor…" at the bottom of a DM with an agent (lib/dm.ts): my question becomes a post there
+// and the agent answers in its thread, which opens. The draft waits in this browser
 // (iOS suspending the app) until it's sent.
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
@@ -7,13 +7,15 @@ import { toast } from 'sonner'
 import { Composer } from '#/components/Composer'
 import { ask } from '#/functions/agent'
 import { failed } from '#/lib/notice'
-import { useAssistant } from '#/hooks/use-assistant'
+import { DM_CHANNEL } from '#/lib/dm'
 
-const DRAFT_KEY = 'nocha:ask-claude-draft'
+// The default agent's DM keeps the key from when it was #claude, so a draft there isn't lost.
+const draftKey = (channel: string) => (channel === DM_CHANNEL ? 'nocha:ask-claude-draft' : `nocha:ask-draft:${channel}`)
 
-export function AskBox({ onAsked }: { onAsked: (postId: number) => void }) {
+/** channel: the DM; who: its agent's name. */
+export function AskBox({ channel, who, onAsked }: { channel: string; who: string; onAsked: (postId: number) => void }) {
   const router = useRouter()
-  const assistant = useAssistant()
+  const DRAFT_KEY = draftKey(channel)
   const ta = useRef<HTMLTextAreaElement>(null)
   const [text, setTextState] = useState(() => (typeof window === 'undefined' ? '' : (localStorage.getItem(DRAFT_KEY) ?? '')))
   const [sending, setSending] = useState(false)
@@ -21,14 +23,14 @@ export function AskBox({ onAsked }: { onAsked: (postId: number) => void }) {
   useEffect(() => {
     if (text) localStorage.setItem(DRAFT_KEY, text)
     else localStorage.removeItem(DRAFT_KEY)
-  }, [text])
+  }, [text, DRAFT_KEY])
 
   const send = async () => {
     const body = text.trim()
     if (!body || sending) return
     setSending(true)
     try {
-      const r = await ask({ data: body })
+      const r = await ask({ data: { text: body, channel } })
       setTextState('')
       if (r.error) toast.error(r.error)
       await router.invalidate()
@@ -45,7 +47,7 @@ export function AskBox({ onAsked }: { onAsked: (postId: number) => void }) {
       ta={ta}
       text={text}
       setText={setTextState}
-      placeholder={`Ask ${assistant.label}…`}
+      placeholder={`Ask ${who}…`}
       send="Ask"
       sending={sending}
       onSend={send}

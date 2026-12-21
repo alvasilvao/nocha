@@ -426,6 +426,8 @@ export async function startReply(replyId: number) {
           ? meta.job
           : (replyJob ?? post.post.channel_id),
     agent: asked ? 'claude' : undefined,
+    // A DM's agent: who it is, its instructions, jobs and latest posts (dm.server.ts).
+    dmContext: asked ? await import('./dm.server').then((m) => m.dmContext(post.post.channel_id)).catch(() => '') : undefined,
     question,
     session: lastSession ?? (isSessionId(meta.claudeSession) ? meta.claudeSession : null),
     text: reply.body,

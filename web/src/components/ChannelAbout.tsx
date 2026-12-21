@@ -64,7 +64,7 @@ export function ChannelAboutButton({ channelId, name, icon }: { channelId: strin
           ) : !data.about ? (
             <p className="py-4 text-sm text-muted-foreground">Couldn't read this channel.</p>
           ) : (
-            <AboutBody about={data.about} now={data.now} />
+            <AboutBody about={data.about} now={data.now} name={name} />
           )}
         </DialogContent>
       </Dialog>
@@ -79,7 +79,8 @@ function soonest(about: About) {
 
 const H = 'pt-4 pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase'
 
-function AboutBody({ about, now }: { about: About; now: number }) {
+/** name: as the header shows it; for a DM, its agent ('Tutor'). */
+function AboutBody({ about, now, name }: { about: About; now: number; name: string }) {
   const assistant = useAssistant().label
   return (
     <div className="text-sm">
@@ -98,10 +99,10 @@ function AboutBody({ about, now }: { about: About; now: number }) {
           </div>
         </>
       )}
-      <h3 className={H}>{about.kind === 'agent' ? `${assistant} here` : 'Replies in a thread'}</h3>
+      <h3 className={H}>{about.kind === 'agent' ? `${name} here` : 'Replies in a thread'}</h3>
       <p className="pb-2 text-xs text-muted-foreground">
         {about.kind === 'agent'
-          ? `${assistant}, your default agent, answers each question in its thread, working in your notes vault. Its instructions are on the Agents page.`
+          ? `${name === assistant ? `${name}, your default agent,` : name} answers each question in its thread, working in your notes vault. It knows its jobs and their latest posts; its instructions are on the Agents page, a job's in a thread under its posts.`
           : about.kind === 'jobs'
             ? "The job's Claude answers, continuing the run that wrote the post. It changes its own files only when you ask (listed above), and your notes as every conversation may:"
             : about.folder

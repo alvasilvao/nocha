@@ -43,6 +43,7 @@ import { enqueue, unreadNow, useOutbox } from '#/lib/outbox'
 import type { NoteRef } from '#/lib/note-links'
 import { SETTINGS_SECTIONS, isSettingsSection } from '#/lib/settings'
 import { cn } from '#/lib/utils'
+import { DM_CHANNEL } from '#/lib/dm'
 import { useParts } from '#/styles'
 
 // A side-panel row: one line, an icon or # before the name. TanStack marks the current page's link
@@ -186,7 +187,10 @@ export function ChannelList({
   }, [stars, channels, notesTree.notes, notes.folderNodes])
   // A starred channel is in Starred instead; a DM is under Direct messages.
   const listed = channels.filter((c) => !c.starred && !c.dm)
-  const dms = channels.filter((c) => c.dm && !c.starred)
+  // The default agent's first (lib/dm.ts), then by name.
+  const dms = channels
+    .filter((c) => c.dm && !c.starred)
+    .sort((a, b) => Number(b.id === DM_CHANNEL) - Number(a.id === DM_CHANNEL) || a.dm!.label.localeCompare(b.dm!.label))
   const [editing, setEditing] = useState<'starred' | 'channels' | null>(null)
   // A note opened that's a channel's post (Jobs/Cycling/…): its channel is marked too, where it lives.
   const noteChannel = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.loaderData?.post?.channel })
@@ -299,7 +303,7 @@ export function ChannelList({
           </Collapsible>
 
           {/* Direct messages: a conversation with an agent, each message a post answered in its thread
-              (lib/dm.ts). For now the one with the default agent. */}
+              (lib/dm.ts): one per agent. */}
           {dms.length > 0 && (
             <Collapsible defaultOpen>
               <SectionHead name="Direct messages" editing={false} onEdit={() => {}} canEdit={false} />

@@ -10,7 +10,7 @@ import { clearJobsCache, listJobs } from '#/server/jobs.server'
 import type { JobInfo } from '#/server/jobs.server'
 import { showBotAs } from '#/server/messages.server'
 import { CODE } from '#/server/paths.server'
-import { DM_CHANNEL } from '#/lib/dm'
+import { DM_PREFIX, dmChannelOf } from '#/lib/dm'
 import { listRuns } from '#/server/runs.server'
 import type { RunRow } from '#/server/runs.server'
 
@@ -108,7 +108,8 @@ export async function housekeeping(): Promise<Housekeeping[]> {
 }
 
 /** Every job's posts and answers shown as its agent now, and its channel told who posts in it; and
- *  the DM with the default agent (the channel that was #claude), whose answers are that agent's. */
+ *  a DM channel for every agent (lib/dm.ts), shown as it, its answers too. A deleted agent's DM goes
+ *  when nothing was said in it; else it stays, as the agent was. */
 export async function syncAgentAuthors() {
   clearJobsCache()
   const [{ agents }, { jobs }] = await Promise.all([listAgentInfo(), listJobs()])
@@ -121,10 +122,26 @@ export async function syncAgentAuthors() {
       setBot.run(a.label, a.icon, j.name)
       showBotAs(j.name, a.label, a.icon)
     }
-    const assistant = agents.find((a) => a.default)
-    if (assistant) {
-      setBot.run(assistant.label, assistant.icon, DM_CHANNEL)
-      showBotAs(DM_CHANNEL, assistant.label, assistant.icon)
+    const makeDm = db.prepare(
+      `INSERT INTO channels (id, name, icon, label, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
+    )
+    const dms = new Set<string>()
+    for (const a of agents) {
+      const id = dmChannelOf(a.id)
+      dms.add(id)
+      makeDm.run(id, id, a.icon, a.label, Date.now())
+      setBot.run(a.label, a.icon, id)
+      showBotAs(id, a.label, a.icon)
+    }
+    const gone = db
+      .prepare(`SELECT id FROM channels c WHERE id LIKE ? AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.channel_id = c.id)`)
+      .all(`${DM_PREFIX}%`) as { id: string }[]
+    for (const { id } of gone) {
+      if (dms.has(id)) continue
+      db.prepare('DELETE FROM reads WHERE channel_id = ?').run(id)
+      db.prepare(`DELETE FROM stars WHERE kind = 'channel' AND ref = ?`).run(id)
+      db.prepare('DELETE FROM saved WHERE channel_id = ?').run(id)
+      db.prepare('DELETE FROM channels WHERE id = ?').run(id)
     }
   })()
 }

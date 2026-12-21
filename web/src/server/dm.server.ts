@@ -1,0 +1,85 @@
+// What an agent knows in its DM (lib/dm.ts), besides the thread: who it is, my standing
+// instructions for it, its jobs (when they run, what they do) and its latest posts. Put in the
+// answer's spec (threads.server.ts startReply) and so in its prompt (bin/bot-reply,
+// lib/claude-prompt.md's {{AGENT}}). Server only.
+//
+// It reads, it doesn't change: a job's instructions and schedule are changed in a thread under one
+// of its posts, an agent's on the Agents page.
+import fs from 'node:fs'
+import { stmt } from './db.server'
+import { listAgentInfo } from './agents.server'
+import { listJobs } from './jobs.server'
+import type { JobInfo } from './jobs.server'
+import { ymd } from '#/lib/dates'
+import { agentOfDm } from '#/lib/dm'
+
+/** Posts of each job shown, newest first, and how much of each. */
+const POSTS_PER_JOB = 3
+const POST_CHARS = 600
+const PROMPT_CHARS = 500
+
+/** The start of a text, cut at a word, with … when there's more. */
+function cut(text: string, max: number) {
+  const t = text.replace(/<!--[\s\S]*?-->/g, '').trim()
+  if (t.length <= max) return t
+  const at = t.lastIndexOf(' ', max)
+  return `${t.slice(0, at > max / 2 ? at : max).trimEnd()}…`
+}
+
+/** What a job does, in its own words: the start of its prompt, without its headings' markup. */
+function promptStart(job: JobInfo) {
+  const file = job.files['prompt.md']?.path
+  if (!file) return ''
+  try {
+    return cut(fs.readFileSync(file, 'utf8').replace(/^#+\s*/gm, ''), PROMPT_CHARS)
+  } catch {
+    return ''
+  }
+}
+
+function where(job: JobInfo) {
+  if (job.post.kind === 'none') return 'posts nowhere'
+  if (job.post.kind === 'thread') return `posts in a thread under ${job.post.under} in #${job.post.channel}`
+  return `posts in #${job.channelName}`
+}
+
+/** Its latest posts (a job's posts and its replies under notes): when, where, and their start. */
+function latestPosts(job: JobInfo): string[] {
+  const rows = stmt(
+    `SELECT m.body, m.created_at, c.name AS channel FROM messages m JOIN channels c ON c.id = m.channel_id
+      WHERE m.author = ? AND m.hidden_at IS NULL ORDER BY m.id DESC LIMIT ?`,
+  ).all(job.name, POSTS_PER_JOB) as { body: string; created_at: number; channel: string }[]
+  return rows.map((r) => `  - ${ymd(new Date(r.created_at))}, #${r.channel}: ${cut(r.body, POST_CHARS).replace(/\n+/g, ' ')}`)
+}
+
+/** The agent's part of the prompt for a question in DM `channel`; '' if it isn't one (or its agent is gone). */
+export async function dmContext(channel: string): Promise<string> {
+  const id = agentOfDm(channel)
+  if (!id) return ''
+  const [{ agents }, { jobs }] = await Promise.all([listAgentInfo(), listJobs()])
+  const agent = agents.find((a) => a.id === id)
+  if (!agent) return ''
+  const about = agent.about.trim().replace(/\.$/, '')
+  const lines = [
+    `You're ${agent.label} ${agent.icon}, ${agent.default ? 'my default agent' : 'one of my agents'} in Nocha${about ? ` (${about})` : ''}.`,
+  ]
+  if (agent.instructions.trim()) lines.push('', 'My standing instructions for you:', '', agent.instructions.trim())
+  const mine = jobs.filter((j) => j.agent === id)
+  if (mine.length) {
+    lines.push(
+      '',
+      "Your jobs: each runs on its schedule and posts on its own. This conversation doesn't change them: a job's " +
+        "instructions and schedule change in a thread under one of its posts, so if I ask for that, say so.",
+    )
+    for (const j of mine) {
+      const when = j.paused ? 'paused' : j.schedule.length ? j.schedule.join(', ') : 'not scheduled'
+      lines.push('', `- ${j.icon} ${j.label} (job \`${j.name}\`): ${when}; ${where(j)}.`)
+      const does = promptStart(j)
+      if (does) lines.push(`  What it does: ${does.replace(/\n+/g, ' ')}`)
+      if (j.instructions.trim()) lines.push(`  My instructions for it: ${cut(j.instructions, PROMPT_CHARS).replace(/\n+/g, ' ')}`)
+      const posts = latestPosts(j)
+      if (posts.length) lines.push('  Its latest posts:', ...posts)
+    }
+  }
+  return lines.join('\n') + '\n'
+}
