@@ -580,17 +580,6 @@ pair() {
   return 0
 }
 
-# After the first update: offer the phone (asked once, at a terminal); later ones only remind.
-offer_phone() {
-  [[ "$(shipped_status | cut -d' ' -f1)" == Running ]] && return 0
-  if [[ -t 0 && -t 1 && $1 == first ]]; then
-    local yes
-    read -r -p "Open Nocha on your phone or another computer too? [Y/n] " yes
-    [[ "$yes" =~ ^[Nn] ]] || { phone || true; return 0; }
-  fi
-  echo "  On your phone too: Settings → Phone & devices, or bin/nocha phone"
-}
-
 # The data folder's jobs/ is yours: made here if it isn't there (else the trial's mount of it would
 # make it, root's, and no job could be made). One Docker made before (installs before 2026-12-20).
 own_jobs() {
@@ -630,11 +619,11 @@ update() { # [image]
     prune
     say "Live: $image on http://127.0.0.1:$PORT"
     if [[ -z "$prev" ]]; then
-      echo "  Open that in a browser on this computer: Welcome does the rest."
+      # Nothing more to ask here: the page has the rest, the phone too.
+      echo "  Open that in a browser on this computer: Welcome does the rest (your notes, Claude, your phone)."
       [[ -z "${SSH_CONNECTION:-}" ]] ||
         echo "  You're here over SSH: on your own computer, ssh -L $PORT:127.0.0.1:$PORT $(id -un)@$(hostname), then open it there."
     fi
-    offer_phone "$([[ -z "$prev" ]] && echo first || echo again)"
     return 0
   fi
   compose logs --tail 30 >&2 || true
