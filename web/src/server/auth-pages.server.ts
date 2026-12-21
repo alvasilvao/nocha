@@ -87,7 +87,7 @@ export function pairPage(code: string, valid: boolean, name: string) {
 <input id="name" maxlength="60" value="${esc(name)}" autocomplete="off">
 <button id="pair" data-code="${esc(code)}">Make a passkey</button>
 <div id="done" hidden>
-<p><strong>Done.</strong> On an iPhone: Share → Add to Home Screen, then open Nocha from there and sign in once with this passkey.</p>
+<p><strong>This device is in.</strong></p>
 <a class="button" href="/">Open Nocha</a>
 </div>`,
     ),

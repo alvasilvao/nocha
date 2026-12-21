@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
 import type { Payload, Subscription } from '#/server/push.server'
-import { checkSubscription, flushAll, listDevices, notificationText, saveSubscription, setSender, shouldPush } from '#/server/push.server'
+import { removePasskey } from '#/server/auth.server'
+import { checkSubscription, claimSubscription, flushAll, listDevices, notificationText, saveSubscription, sendTest, setSender, shouldPush } from '#/server/push.server'
 import { listNotifications, setNotificationsRead } from '#/server/notifications.server'
 import { markThreadRead, markThreadsRead } from '#/server/threads.server'
 
@@ -348,5 +349,44 @@ describe('thread replies on /notifications', () => {
     ])
     expect(sent[0].payload.nid).toBeUndefined()
     expect(sent[1].payload.nid).toBe(replies().find((n) => n.body === 'an answer')!.id)
+  })
+})
+
+describe('notifications go only to devices let in', () => {
+  const sent: string[] = []
+  const session = (h: string, expires = Date.now() + 60_000) => {
+    db.prepare("INSERT OR IGNORE INTO passkeys (id, public_key, counter, transports, rp_id, name, created_at) VALUES ('pk', x'00', 0, '[]', 'x.ts.net', 'iPhone', 0)").run()
+    db.prepare('INSERT INTO sessions (token_hash, passkey_id, created_at, last_seen_at, expires_at) VALUES (?, ?, 0, 0, ?)').run(h, 'pk', expires)
+  }
+  const reach = async () => {
+    sent.length = 0
+    await sendTest()
+    return sent.sort()
+  }
+
+  it('stops with the sign-in, and comes back with a new one', async () => {
+    db.exec('DELETE FROM push_subscriptions; DELETE FROM sessions; DELETE FROM passkeys')
+    setSender(async (s) => {
+      sent.push(s.endpoint.split('/').at(-1)!)
+      return { statusCode: 201, body: '', headers: {} }
+    })
+    saveSubscription(device('here'))
+    session('a')
+    saveSubscription(device('phone'), 'a')
+    session('gone', Date.now() - 1)
+    saveSubscription(device('expired'), 'gone')
+    saveSubscription(device('from-before'), '')
+    expect(await reach()).toEqual(['here', 'phone'])
+    expect(listDevices().map((d) => d.label).sort()).toEqual(['here', 'phone'])
+
+    db.exec("DELETE FROM sessions WHERE token_hash = 'a'") // signed out
+    expect(await reach()).toEqual(['here'])
+    session('b')
+    expect(claimSubscription(device('phone').endpoint, 'b')).toBe(true) // signed in again, opened
+    expect(await reach()).toEqual(['here', 'phone'])
+
+    removePasskey('pk')
+    expect(await reach()).toEqual(['here'])
+    expect(claimSubscription(device('phone').endpoint, null)).toBe(false) // removed: turns itself off
   })
 })

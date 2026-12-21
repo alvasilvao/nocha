@@ -233,8 +233,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
         )}
         {ready && (
           <p className="text-xs text-muted-foreground">
-            On a phone, once Nocha opens: Share → Add to Home Screen (iPhone) or the menu → Install app (Android). Open it from there, sign in with
-            the same passkey, and turn on notifications.
+            On the device, Nocha’s home page then helps you put it on the home screen and turn on notifications.
           </p>
         )}
       </div>

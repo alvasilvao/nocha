@@ -527,7 +527,7 @@ phone() { # [--private | --public]
   say "Nocha's address: https://$dns"
   echo "  If Tailscale asks to allow something for your network, Settings → Phone & devices has the link (once)."
   pair
-  echo "  Then, on a phone: Share → Add to Home Screen (push notifications need that)."
+  echo "  Nocha there then helps with the home screen and notifications."
 }
 
 # A one-time link that adds a device: it makes a passkey there, for signing in from outside the tailnet.

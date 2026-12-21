@@ -99,14 +99,23 @@ export function checkSubscription(raw: unknown): Subscription & { label: string 
   return { endpoint, keys: { p256dh, auth }, label: String(r.label ?? '').slice(0, 60) }
 }
 
-export function saveSubscription(raw: unknown) {
+/** `session`: the device's sign-in (auth.server.ts sessionHash), null for this computer. */
+export function saveSubscription(raw: unknown, session: string | null = null) {
   const s = checkSubscription(raw)
   stmt(
-    `INSERT INTO push_subscriptions (endpoint, p256dh, auth, label, created_at) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO push_subscriptions (endpoint, p256dh, auth, label, created_at, session_hash) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, label = excluded.label,
-       errors = 0, last_error = NULL`,
-  ).run(s.endpoint, s.keys.p256dh, s.keys.auth, s.label, Date.now())
+       session_hash = excluded.session_hash, errors = 0, last_error = NULL`,
+  ).run(s.endpoint, s.keys.p256dh, s.keys.auth, s.label, Date.now(), session)
 }
+
+/** A device that has notifications on opened Nocha: they go with the sign-in it has now. False: Nocha
+ * doesn't have it (removed in the list), so it should turn itself off. */
+export const claimSubscription = (endpoint: string, session: string | null) =>
+  stmt('UPDATE push_subscriptions SET session_hash = ? WHERE endpoint = ?').run(session, endpoint).changes > 0
+
+/** Only devices still let in: this computer, or one whose sign-in is good (not removed, signed out or run out). */
+const LET_IN = `(session_hash IS NULL OR EXISTS (SELECT 1 FROM sessions s WHERE s.token_hash = session_hash AND s.expires_at >= ?))`
 
 export const deleteSubscription = (endpoint: string) =>
   stmt('DELETE FROM push_subscriptions WHERE endpoint = ?').run(endpoint).changes > 0
@@ -115,9 +124,9 @@ export type Device = { endpoint: string; label: string; createdAt: number; lastO
 export const listDevices = (): Device[] =>
   stmt(
       `SELECT endpoint, label, created_at AS createdAt, last_ok_at AS lastOkAt, last_error AS lastError
-       FROM push_subscriptions ORDER BY created_at`,
+       FROM push_subscriptions WHERE ${LET_IN} ORDER BY created_at`,
     )
-    .all() as Device[]
+    .all(Date.now()) as Device[]
 
 // ── What notifies ─────────────────────────────────────────────────────────────────────────────
 
@@ -342,8 +351,8 @@ type SubRow = { endpoint: string; p256dh: string; auth: string }
 async function sendToAll(payload: Payload, urgency: webpush.Urgency, only?: string, ttl = TTL_S) {
   const subs = (
     only
-      ? stmt('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE endpoint = ?').all(only)
-      : stmt('SELECT endpoint, p256dh, auth FROM push_subscriptions').all()
+      ? stmt(`SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE endpoint = ? AND ${LET_IN}`).all(only, Date.now())
+      : stmt(`SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE ${LET_IN}`).all(Date.now())
   ) as SubRow[]
   const body = JSON.stringify(payload)
   // A topic (≤ 32 URL-safe chars) lets the push service drop an undelivered older one for the

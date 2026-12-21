@@ -3,6 +3,7 @@
 import { listPasskeys, newPairCode, removePasskey, sessionOf } from './auth.server'
 import type { Passkey } from './auth.server'
 import { stmt } from './db.server'
+import { postMessage } from './messages.server'
 import { isThisComputer } from './request-checks.server'
 import { bundled, requestLogin, requestServing } from './tailscale.server'
 import type { Bundled } from './tailscale.server'
@@ -93,6 +94,21 @@ export function pairLink() {
   const b = bundled()
   const { code, expiresAt } = newPairCode()
   return { url: `${at}/pair?code=${code}`, expiresAt, private: !!b.dnsName && b.serving !== 'funnel' }
+}
+
+/** A device was added: said in #alerts, so the others notify it (one you didn't add shows). Never throws. */
+export function sayAdded(name: string) {
+  // Its name is what the device sent: plain text, one line.
+  const plain = name.replace(/[^\p{L}\p{N} .,'’()-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'A device'
+  try {
+    postMessage({
+      channel: 'alerts',
+      channelInfo: { name: 'alerts', icon: '🚨', label: 'Alerts' },
+      body: `# 📱 New device: ${plain}\n\nIt can open Nocha from now on. Not you? Remove it in Settings → Phone & devices: it’s signed out at once.`,
+    })
+  } catch (e) {
+    console.error('new device:', e)
+  }
 }
 
 /** Removes a device's passkey (its sessions end at once). */

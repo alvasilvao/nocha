@@ -2,7 +2,7 @@
 // this device, keep the app icon's number and clear a channel's notifications. The server
 // functions /settings calls are in functions/push.ts; the server side in server/push.server.ts.
 //
-import { removePushDevice, savePushSubscription } from '#/functions/push'
+import { claimPushDevice, removePushDevice, savePushSubscription } from '#/functions/push'
 import { isStandalone } from '#/lib/viewport'
 
 /**
@@ -70,6 +70,17 @@ export async function turnOn(publicKey: string) {
   sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) })
   await savePushSubscription({ data: { ...sub.toJSON(), label: deviceLabel() } })
   return sub.endpoint
+}
+
+/** On opening Nocha: this device's notifications go with the sign-in it has now; removed in the list on
+ * another device, they're off here too. */
+export async function syncPush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return
+  try {
+    const sub = await currentSubscription()
+    if (!sub) return
+    if (!(await claimPushDevice({ data: { endpoint: sub.endpoint } })).known) await sub.unsubscribe()
+  } catch {} // offline: next time
 }
 
 export async function turnOff() {

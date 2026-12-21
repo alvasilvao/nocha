@@ -2,7 +2,11 @@
 // page subscribes with (lib/push.ts). Server side: server/push.server.ts.
 import { lateCutoff } from '#/server/late.server'
 import { createServerFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
+import { sessionHash } from '#/server/auth.server'
+import { isThisComputer } from '#/server/request-checks.server'
 import {
+  claimSubscription,
   deleteSubscription,
   listDevices,
   pushConfigured,
@@ -19,12 +23,20 @@ export const getPushConfig = createServerFn({ method: 'GET' }).handler(async () 
   devices: listDevices(),
 }))
 
+/** The sign-in of the device asking: null for this computer, '' for one that has none (no notifications). */
+const session = () => (isThisComputer(getRequest()) ? null : (sessionHash(getRequest().headers.get('cookie')) ?? ''))
+
 export const savePushSubscription = createServerFn({ method: 'POST' })
   .validator((d: unknown) => d)
   .handler(async ({ data }) => {
-    saveSubscription(data)
+    saveSubscription(data, session())
     return { ok: true }
   })
+
+/** This device, with notifications on, opened Nocha: known false when it was removed in the list. */
+export const claimPushDevice = createServerFn({ method: 'POST' })
+  .validator((d: { endpoint: string }) => ({ endpoint: String(d.endpoint) }))
+  .handler(async ({ data }) => ({ known: claimSubscription(data.endpoint, session()) }))
 
 export const removePushDevice = createServerFn({ method: 'POST' })
   .validator((d: { endpoint: string }) => ({ endpoint: String(d.endpoint) }))

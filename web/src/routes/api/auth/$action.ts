@@ -20,6 +20,7 @@ import {
   sessionCookie,
   siteOf,
 } from '#/server/auth.server'
+import { sayAdded } from '#/server/access.server'
 import { HttpError, errorResponse, readJson } from '#/server/http.server'
 
 const MAX_BYTES = 64 * 1024
@@ -50,8 +51,11 @@ export const Route = createFileRoute('/api/auth/$action')({
           switch (params.action) {
             case 'register-options':
               return json(await registrationOptions(site, code))
-            case 'register':
-              return json({ ok: true }, sessionCookie(await register(site, code, body.response as never, String(body.name ?? ''))))
+            case 'register': {
+              const token = await register(site, code, body.response as never, String(body.name ?? ''))
+              sayAdded(String(body.name ?? ''))
+              return json({ ok: true }, sessionCookie(token))
+            }
             case 'login-options':
               return json(await loginOptions(site))
             case 'login':

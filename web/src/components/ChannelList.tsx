@@ -27,6 +27,7 @@ import type { Section } from '#/components/NavRail'
 import { FolderContents, NotesSection, useNotes } from '#/components/NotesSection'
 import { TagsSection } from '#/components/TagsSection'
 import type { Node, Notes, Tree } from '#/components/NotesSection'
+import { DeviceSetup } from '#/components/DeviceSetup'
 import { SetupList } from '#/components/SetupList'
 import { ReorderList } from '#/components/ReorderList'
 import type { ReorderItem } from '#/components/ReorderList'
@@ -223,6 +224,7 @@ export function ChannelList({
           {section === 'settings' && <SettingsNav />}
           <div className={cn('contents', section === 'settings' && 'md:hidden')}>
           <SetupList left={setup} />
+          <DeviceSetup />
           {withUpdates > 0 && (
             <Link
               to="/catch-up"

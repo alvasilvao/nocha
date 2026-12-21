@@ -52,6 +52,8 @@ export const hasPasskeys = () => !!stmt('SELECT 1 FROM passkeys LIMIT 1').get()
 /** Removes a passkey and ends every session made with it. True if there was one. */
 export function removePasskey(id: string) {
   return db.transaction(() => {
+    // Its notifications too (they'd stop anyway: push.server.ts sends only to devices still signed in).
+    stmt('DELETE FROM push_subscriptions WHERE session_hash IN (SELECT token_hash FROM sessions WHERE passkey_id = ?)').run(id)
     stmt('DELETE FROM sessions WHERE passkey_id = ?').run(id)
     return stmt('DELETE FROM passkeys WHERE id = ?').run(id).changes > 0
   })()
@@ -118,6 +120,12 @@ export function sessionOf(cookieHeader: string | null, now = Date.now()): Sessio
   stmt('UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE token_hash = ?').run(now, now + SESSION_MS, h)
   stmt('UPDATE passkeys SET last_used_at = ? WHERE id = ?').run(now, row.passkeyId)
   return { passkeyId: row.passkeyId, token: t, refresh: true }
+}
+
+/** The session this cookie names, as kept (its hash): what a device's notifications are tied to. */
+export function sessionHash(cookieHeader: string | null) {
+  const s = sessionOf(cookieHeader)
+  return s && hash(s.token)
 }
 
 /** Ends the session this cookie names. */

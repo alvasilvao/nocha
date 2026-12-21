@@ -20,7 +20,7 @@ import { failed } from '#/lib/notice'
 import { isUnavailable } from '#/lib/errors'
 import { redirectWhenSignedOut } from '#/lib/signed-out'
 import { measureLive, startPerfLog } from '#/lib/perf'
-import { registerWorker, setBadge, takePendingOpen } from '#/lib/push'
+import { registerWorker, setBadge, syncPush, takePendingOpen } from '#/lib/push'
 import { useEdgeSwipeBack } from '#/hooks/use-edge-swipe-back'
 import { reset } from '#/lib/swipe'
 import { useTabSwipe } from '#/hooks/use-tab-swipe'
@@ -167,7 +167,7 @@ function Layout() {
   // The app can come into view before the worker has saved the link (an iPhone brings it up first,
   // then wakes the worker), so the page looks again for a few seconds after.
   useEffect(() => {
-    void registerWorker()
+    void registerWorker().then(syncPush)
     if (!('serviceWorker' in navigator)) return
     // The same link from two of these within a few seconds (the saved one, then the message): once.
     let last = { path: '', at: 0 }

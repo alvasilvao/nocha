@@ -344,6 +344,11 @@ const MIGRATIONS: string[] = [
      expires_at INTEGER NOT NULL,
      used_at    INTEGER
    );`,
+  // The sign-in a device's notifications belong to (sessions.token_hash; null: this computer, which needs
+  // none): they stop with it (push.server.ts). From before: unknown ('', so silent) until the device opens
+  // Nocha again and says so (lib/push.ts syncPush).
+  `ALTER TABLE push_subscriptions ADD COLUMN session_hash TEXT;
+   UPDATE push_subscriptions SET session_hash = '';`,
 ]
 
 function open() {
