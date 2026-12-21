@@ -1,6 +1,7 @@
 // Phone & devices, in Settings and Welcome (server/access.server.ts): Nocha's address (its own Tailscale,
 // signed in once), then one way in for every device: a one-time link, a passkey (made there, or synced from another), a row in the list. The
 // address is on the internet (Funnel) or, by choice, on the Tailscale network only; adding is the same.
+import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { encode } from 'uqr'
@@ -31,7 +32,40 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
   </a>
 )
 
-const copy = (text: string) => void navigator.clipboard?.writeText(text).then(() => toast('Copied'))
+/** Copies the link, and says so where it was clicked. */
+function CopyLink({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(false), 2500)
+    return () => clearTimeout(t)
+  }, [copied])
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+    } catch {
+      toast.error('Couldn’t copy it: select the link and copy it by hand')
+    }
+  }
+  return (
+    <Button variant="outline" size="sm" onClick={() => void copy()}>
+      {copied ? <Check /> : <Copy />}
+      <span aria-live="polite">{copied ? 'Copied!' : 'Copy link'}</span>
+    </Button>
+  )
+}
+
+/** How long the link shown still works. */
+function TimeLeft({ until }: { until: number }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  const s = Math.max(0, Math.ceil((until - now) / 1000))
+  return <span className="tabular-nums">{`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`}</span>
+}
 
 /** Whether something is on its way, so the panel looks again every 2 s. */
 const waiting = (a: Access | null, pairing: boolean) =>
@@ -75,7 +109,10 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
       toast(`Added ${added.name}`)
       setPair(null)
     }
-    if (pair && Date.now() > pair.expiresAt) setPair(null)
+    if (pair && !added && Date.now() > pair.expiresAt) {
+      toast('The link ran out: make a new one')
+      setPair(null)
+    }
   }, [a, pair])
 
   const act = async (fn: () => Promise<unknown>, done?: string) => {
@@ -248,14 +285,12 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
             <div className="min-w-52 flex-1 space-y-2">
               <p>
                 Scan it with the phone, or open the link on the other computer, and make a passkey there (Face ID, a fingerprint or the device’s
-                code). It works once, for 10 minutes.
+                code). It works once, for another <TimeLeft until={pair.expiresAt} /> minutes.
               </p>
               {pair.private && <p>The device needs the Tailscale app on, signed in to your network.</p>}
               <p className="break-all text-xs text-muted-foreground">{pair.url}</p>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => copy(pair.url)}>
-                  Copy link
-                </Button>
+                <CopyLink text={pair.url} />
                 <Button variant="ghost" size="sm" onClick={() => setPair(null)}>
                   Cancel
                 </Button>
