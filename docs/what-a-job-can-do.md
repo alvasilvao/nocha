@@ -139,11 +139,12 @@ Only Claude runs are confined: what the model decides is what needs holding.
    at all (`outside_commands` in `lib/claude_run.py`). UDP isn't held at all, so a run with a shell can
    send data out over it (name lookups, or any UDP address). With `web = false` a run can still reach
    Claude's own service, which is how it thinks.
-3. **Claude's folder is shared by every run.** A run can read what other sessions left in it (the
-   copies of notes Claude keeps before an edit, its debug logs and to-do lists) and the sign-in itself,
-   and add new files there (only the config entries the image makes are root's). A run with `web =
-   true` could send them out. Each job with a Claude folder of its own, sharing only the sign-in, is
-   the fix.
+3. **Claude's folder is shared by every run.** A run can read the sign-in, and add new files there
+   (only the config entries the image makes are root's); a run with `web = true` could send the
+   sign-in out. What a session leaves there (copies of files before an edit, debug logs, to-do lists,
+   shell snapshots) is removed when its run ends (`clean_leftovers` in `lib/claude_run.py`), so a run
+   finds no other job's notes there, only what runs going at the same time have; transcripts stay
+   (`projects/`, each run only its own). One folder per job would close the rest; Nocha keeps one.
 4. **Landlock on Docker Desktop (Mac, Windows) isn't known yet.** Without Landlock runs refuse to
    start; Welcome says so.
 

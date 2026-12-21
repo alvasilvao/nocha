@@ -184,8 +184,9 @@ export function ChannelList({
       return note ? [{ key, kind: 'note', note }] : []
     })
   }, [stars, channels, notesTree.notes, notes.folderNodes])
-  // A starred channel is in Starred instead.
-  const listed = channels.filter((c) => !c.starred)
+  // A starred channel is in Starred instead; a DM is under Direct messages.
+  const listed = channels.filter((c) => !c.starred && !c.dm)
+  const dms = channels.filter((c) => c.dm && !c.starred)
   const [editing, setEditing] = useState<'starred' | 'channels' | null>(null)
   // A note opened that's a channel's post (Jobs/Cycling/…): its channel is marked too, where it lives.
   const noteChannel = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.loaderData?.post?.channel })
@@ -297,6 +298,19 @@ export function ChannelList({
             </CollapsibleContent>
           </Collapsible>
 
+          {/* Direct messages: a conversation with an agent, each message a post answered in its thread
+              (lib/dm.ts). For now the one with the default agent. */}
+          {dms.length > 0 && (
+            <Collapsible defaultOpen>
+              <SectionHead name="Direct messages" editing={false} onEdit={() => {}} canEdit={false} />
+              <CollapsibleContent>
+                {dms.map((c) => (
+                  <ChannelRow key={c.id} c={c} first />
+                ))}
+              </CollapsibleContent>
+            </Collapsible>
+          )}
+
           {/* The notes tree, under the channels (a folder tagged as a channel shows in both). */}
           <NotesSection notes={notes} />
           <TagsSection tags={notesTree.tags} />
@@ -309,7 +323,7 @@ export function ChannelList({
 
 const starItem = (s: Starred): ReorderItem =>
   s.kind === 'channel'
-    ? { id: s.key, label: s.channel.name, icon: <Hash strokeWidth={2.25} /> }
+    ? { id: s.key, label: s.channel.dm?.label ?? s.channel.name, icon: s.channel.dm ? <span>{s.channel.dm.icon}</span> : <Hash strokeWidth={2.25} /> }
     : s.kind === 'folder'
       ? { id: s.key, label: s.folder.name, icon: <Folder /> }
       : { id: s.key, label: s.note.title, icon: <FileText /> }
@@ -348,6 +362,8 @@ function ChannelRow({ c: given, holdsNote, first }: { c: ChannelSummary; holdsNo
   const unreadCount = unreadNow(given.id, given.unread, useOutbox())
   const c = unreadCount === given.unread ? given : { ...given, unread: unreadCount }
   const unread = c.unread > 0
+  // How it's named in words: #italian, or for a DM the agent ("Assistant").
+  const named = c.dm ? c.dm.label : `#${c.name}`
   // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
   const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
   const ref = useLongPress<HTMLAnchorElement>((_link, _target, at) => setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet'))
@@ -365,7 +381,7 @@ function ChannelRow({ c: given, holdsNote, first }: { c: ChannelSummary; holdsNo
   // Through the outbox: offline, it's kept here and sent when Nocha is back.
   const mark = (read: boolean) =>
     void enqueue({ kind: 'channel-read', channelId: c.id, read }).then(
-      (r) => r === 'queued' && savedOffline(read ? `#${c.name} marked read on this device` : `#${c.name} marked unread on this device`),
+      (r) => r === 'queued' && savedOffline(read ? `${named} marked read on this device` : `${named} marked unread on this device`),
       (e) => failed(e, "Couldn't update the channel"),
     )
   const flag = (f: 'muted' | 'push', on: boolean, done: string) =>
@@ -398,7 +414,7 @@ function ChannelRow({ c: given, holdsNote, first }: { c: ChannelSummary; holdsNo
       label: c.muted ? 'Unmute' : 'Mute',
       icon: c.muted ? <Volume2 /> : <VolumeX />,
       hint: c.muted ? undefined : 'Left out of Catch up',
-      onSelect: () => flag('muted', !c.muted, c.muted ? `#${c.name} unmuted` : `#${c.name} muted: left out of Catch up`),
+      onSelect: () => flag('muted', !c.muted, c.muted ? `${named} unmuted` : `${named} muted: left out of Catch up`),
     },
     // Push notifications for this channel; a muted channel never sends them.
     ...(c.muted
@@ -407,12 +423,12 @@ function ChannelRow({ c: given, holdsNote, first }: { c: ChannelSummary; holdsNo
           {
             label: c.push ? 'Turn off notifications' : 'Turn on notifications',
             icon: c.push ? <BellOff /> : <Bell />,
-            onSelect: () => flag('push', !c.push, c.push ? `#${c.name}: no notifications` : `#${c.name}: notifications on`),
+            onSelect: () => flag('push', !c.push, c.push ? `${named}: no notifications` : `${named}: notifications on`),
           },
         ]),
   ]
   const model: MenuModel = {
-    title: `# ${c.name}`,
+    title: c.dm ? `${c.dm.icon} ${c.dm.label}` : `# ${c.name}`,
     subtitle: c.lastWhen ? `Last post: ${c.lastWhen}` : undefined,
     actions,
     remind: null,
@@ -441,8 +457,14 @@ function ChannelRow({ c: given, holdsNote, first }: { c: ChannelSummary; holdsNo
           )}
           title={c.lastWhen ? `Last post: ${c.lastWhen}` : undefined}
         >
-          <Hash className={cn(sidebarIcon, 'opacity-80')} strokeWidth={2.25} />
-          <span className="truncate">{c.name}</span>
+          {c.dm ? (
+            <span className={cn(sidebarIcon, 'flex items-center justify-center text-[0.95em] leading-none')} aria-hidden>
+              {c.dm.icon}
+            </span>
+          ) : (
+            <Hash className={cn(sidebarIcon, 'opacity-80')} strokeWidth={2.25} />
+          )}
+          <span className="truncate">{c.dm ? c.dm.label : c.name}</span>
           {/* Silent: no notifications (turned off, or muted, which is also left out of the counts). */}
           {(c.muted || !c.push) && (
             <BellOff aria-label={c.muted ? 'Muted' : 'No notifications'} className="size-3 shrink-0 opacity-70" />

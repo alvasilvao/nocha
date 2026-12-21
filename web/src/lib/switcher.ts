@@ -11,10 +11,11 @@ export type SwitchItem = {
   icon?: string // emoji (a channel's, a place's)
   seed?: string // a channel's id, for its avatar tint
   unread?: number
+  dm?: boolean // a channel that's a DM with an agent (lib/dm.ts): no #
   href: string
 }
 
-type ChannelLike = { id: string; name: string; icon: string; unread: number; muted: boolean }
+type ChannelLike = { id: string; name: string; icon: string; unread: number; muted: boolean; dm?: { label: string; icon: string } | null }
 
 /** Nocha's own places, as the rail and side panel name them. */
 export const PLACES: SwitchItem[] = [
@@ -43,8 +44,9 @@ export function switchItems(channels: ChannelLike[], notes: NoteRef[], places: S
     ...channels.map((c) => ({
       key: 'c:' + c.id,
       kind: 'channel' as const,
-      label: c.name,
-      icon: c.icon,
+      label: c.dm?.label ?? c.name,
+      icon: c.dm?.icon ?? c.icon,
+      ...(c.dm ? { dm: true, detail: 'Direct message' } : {}),
       seed: c.id,
       unread: c.muted ? 0 : c.unread,
       href: channelHref(c.name),

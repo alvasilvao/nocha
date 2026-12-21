@@ -18,6 +18,7 @@ import type { RunView, ThreadInfo } from '#/server/threads.server'
 import { cn } from '#/lib/utils'
 import { clock } from '#/lib/dates'
 import { failed } from '#/lib/notice'
+import { useAssistant } from '#/hooks/use-assistant'
 
 // ── In the channel ─────────────────────────────────────────────────────────────────────────
 
@@ -46,10 +47,10 @@ function Elapsed({ since }: { since: number }) {
   return <span className="tabular-nums">{clock(now - since)}</span>
 }
 
-/** Who answers on a post: its bot, or Claude for a question of mine in #claude. */
-const answererOf = (m: { author: string; authorName: string }) => (m.author === 'me' ? 'Claude' : m.authorName)
+/** Who answers on a post: its bot, or the default agent for a question of mine in our DM (lib/dm.ts). */
+const answererOf = (m: { author: string; authorName: string }, assistant: string) => (m.author === 'me' ? assistant : m.authorName)
 
-/** "⟳ Claude is answering… 1:23", and with `lastStep` what it's doing now ("· 🌐 1177.se"). */
+/** "⟳ Assistant is answering… 1:23", and with `lastStep` what it's doing now ("· 🌐 1177.se"). */
 function Answering({ run, who, lastStep = false }: { run: RunView; who: string; lastStep?: boolean }) {
   const step = lastStep ? run.steps.at(-1) : undefined
   return (
@@ -74,6 +75,7 @@ function Answering({ run, who, lastStep = false }: { run: RunView; who: string; 
  * answering. Any other post takes replies too (long-press → Reply), without the invitation.
  */
 export function ThreadFooter({ m, t, onOpen }: { m: Message; t: ThreadInfo; onOpen: () => void }) {
+  const assistant = useAssistant().label
   if (t.replies === 0 && !t.answering && !t.botAnswers) return null
   return (
     <button
@@ -85,7 +87,7 @@ export function ThreadFooter({ m, t, onOpen }: { m: Message; t: ThreadInfo; onOp
       )}
     >
       {t.answering ? (
-        <Answering run={t.answering} who={answererOf(m)} lastStep />
+        <Answering run={t.answering} who={answererOf(m, assistant)} lastStep />
       ) : t.replies === 0 ? (
         <>
           <MessageSquare className="size-3.5" /> Reply
@@ -338,6 +340,7 @@ export function ThreadView({
   back?: { label: string; go: () => void }
 }) {
   const router = useRouter()
+  const assistant = useAssistant().label
   const { post, replies, channel } = data
   const [newAfter] = useState(data.lastReadId)
   const end = useRef<HTMLDivElement>(null)
@@ -448,7 +451,7 @@ export function ThreadView({
           <p className="px-4 py-6 text-center text-sm text-muted-foreground md:px-5">
             {data.botAnswers
               ? post.author === 'me'
-                ? 'Claude will answer here.'
+                ? `${assistant} will answer here.`
                 : `Ask ${post.authorName} about this post. It remembers how it made it.`
               : 'Your notes on this post: nobody answers here.'}
           </p>
@@ -477,7 +480,7 @@ export function ThreadView({
         {data.answering && (
           <div className="px-4 py-2 pl-[3.75rem] text-sm text-muted-foreground md:px-5 md:pl-[4rem]">
             <div className="flex items-center gap-2">
-              <Answering run={data.answering} who={answererOf(post)} />
+              <Answering run={data.answering} who={answererOf(post, assistant)} />
               <Button size="sm" variant="ghost" className="h-7" onClick={() => stop(data.answering!.replyId)}>
                 <Square className="size-3 fill-current" /> Stop
               </Button>

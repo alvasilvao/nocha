@@ -508,9 +508,46 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
             restore()
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)
+        clean_leftovers(sid)
     if why:
         return sid, False, result or f"Stopped: {why[0]}."
     return sid, ok and proc.returncode == 0, result
+
+
+# What a session leaves in Claude's folder that nothing reads again: copies of files before an edit
+# (file-history), its environment, to-do lists, debug logs, shell snapshots and pastes. Every run shares
+# the one folder (a decision), so a later run could read them: they go when the run ends. Not its
+# transcript (projects/), which a thread reply resumes; and prompt caching is Anthropic's, not here.
+LEFTOVER_DIRS = ("file-history", "session-env", "todos", "debug", "shell-snapshots", "paste-cache")
+LEFTOVER_MAX_AGE = 6 * 3600  # older than any run: whatever a run that died left behind
+
+
+def clean_leftovers(sid=None, base=None, now=None):
+    """Removes session `sid`'s leftovers, and any untouched for LEFTOVER_MAX_AGE (another session's
+    still running are newer). Returns how many entries went."""
+    base = pathlib.Path(base) if base else claude_dir()
+    now = time.time() if now is None else now
+    gone = 0
+    for d in LEFTOVER_DIRS:
+        folder = base / d
+        try:
+            entries = list(folder.iterdir())
+        except OSError:
+            continue
+        for e in entries:
+            try:
+                mine = bool(sid) and is_session_id(sid) and e.name.startswith(sid)
+                old = now - e.lstat().st_mtime > LEFTOVER_MAX_AGE
+                if not (mine or old):
+                    continue
+                if e.is_dir() and not e.is_symlink():
+                    shutil.rmtree(e)
+                else:
+                    e.unlink()
+                gone += 1
+            except OSError:
+                pass
+    return gone
 
 
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")

@@ -65,7 +65,9 @@ export const Route = createFileRoute('/c/$channel')({
     }
     return { ...data, thread }
   },
-  head: ({ loaderData }) => ({ meta: loaderData ? [{ title: `#${loaderData.channel.name} · Nocha` }] : [] }),
+  head: ({ loaderData }) => ({
+    meta: loaderData ? [{ title: `${loaderData.channel.dm?.label ?? `#${loaderData.channel.name}`} · Nocha` }] : [],
+  }),
   component: function ChannelRoute() {
     const { thread, ...data } = Route.useLoaderData()
     const search = Route.useSearch()
@@ -167,8 +169,8 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
   // #daily: my daily notes. Today's is made when I start writing it (the button, or arriving at
   // #today from the Notes panel), then opens in its editor here.
   const isDaily = channel.id === 'daily'
-  // #claude: questions to Claude, each answered in its thread (AskBox).
-  const isAgent = channel.id === 'claude'
+  // The DM with the default agent (lib/dm.ts, was #claude): questions, each answered in its thread (AskBox).
+  const isAgent = channel.dm !== null
   const [editId, setEditId] = useState<string | null>(null)
   const dailyFolder = useLoaderData({ from: '__root__', select: (d) => d.dailyFolder ?? 'Daily' }) // ?? an offline copy from before [folders]
   const todayId = dailyNoteId(dailyFolder)
@@ -315,20 +317,30 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
     ))
 
   return (
-    // #claude fills the screen, so its ask box is at the bottom even with little in it.
+    // A DM fills the screen, so its ask box is at the bottom even with little in it.
     <div className={cn(isAgent && 'flex min-h-dvh flex-col lg:min-h-full')}>
       <PaneHeader
         title={
           <>
-            <Hash className="size-[1.1rem] shrink-0" strokeWidth={2.5} />
-            <span className="truncate">{channel.name}</span>
+            {channel.dm ? (
+              <span className="shrink-0 text-[1.05rem] leading-none" aria-hidden>
+                {channel.dm.icon}
+              </span>
+            ) : (
+              <Hash className="size-[1.1rem] shrink-0" strokeWidth={2.5} />
+            )}
+            <span className="truncate">{channel.dm?.label ?? channel.name}</span>
             {channel.silent && (
               <BellOff aria-label="No notifications" className="ml-1 size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.25} />
             )}
           </>
         }
       >
-        <ChannelAboutButton channelId={channel.id} name={channel.name} icon={channel.icon} />
+        <ChannelAboutButton
+          channelId={channel.id}
+          name={channel.dm?.label ?? `#${channel.name}`}
+          icon={channel.dm?.icon ?? channel.icon}
+        />
       </PaneHeader>
       {/* Standing notes in the channel's folder (not named by a date): on top, out of the timeline. */}
       {pinned.length > 0 && (
@@ -348,7 +360,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
         </section>
       )}
       {messages.length === 0 && pinned.length === 0 && (
-        <Empty>{isAgent ? 'Ask Claude anything below: it knows your notes, and answers in a thread.' : 'No messages yet.'}</Empty>
+        <Empty>{channel.dm ? `Ask ${channel.dm.label} anything below: it knows your notes, and answers in a thread.` : 'No messages yet.'}</Empty>
       )}
       <div className={cn('pb-4', isAgent && 'flex-1')}>
         {/* A box per day, so its pill sticks under the header only while that day scrolls by. */}
@@ -363,7 +375,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
         <div ref={now} />
         {days(ahead)}
         {/* Scrolled away: an arrow to the latest message (#daily: to today, up from the days ahead).
-            Centred, clear of the phone's floating mic (bottom right); in #claude, above the ask box. */}
+            Centred, clear of the phone's floating mic (bottom right); in a DM, above the ask box. */}
         {nowAt !== 'here' && messages.length > 0 && (
           <div
             className={cn(

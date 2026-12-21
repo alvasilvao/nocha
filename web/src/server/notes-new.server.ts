@@ -12,6 +12,7 @@
 // - Archive/: copies kept (the daily review's originals), not news.
 // A note left out only for those is marked seen on the way, so it isn't looked at again.
 import { db, stmt } from './db.server'
+import { DEFAULT_AGENT } from '#/lib/dm'
 import { jobsByName } from './jobs.server'
 import { changesOf, ownsNote, type NoteChange } from './note-changes.server'
 import { bodyOf, refresh } from './notes.server'
@@ -93,7 +94,7 @@ export const plainLine = (l: string) =>
 
 const HOW: Record<string, string> = { run: 'a run', after: 'after its run', reply: 'a reply in a thread', agent: 'a conversation' }
 
-/** Who changed it, in words: "You", "🗒 Daily review", "🤖 Claude", "Outside Nocha"; and how. */
+/** Who changed it, in words: "You", "🗒 Daily review", "🤖 Assistant" (the DM), "Outside Nocha"; and how. */
 export async function changeLines(rows: NoteChange[]): Promise<ChangeLine[]> {
   if (!rows.length) return []
   const jobs = await jobsByName()
@@ -101,7 +102,11 @@ export async function changeLines(rows: NoteChange[]): Promise<ChangeLine[]> {
     if (a === 'me') return 'You'
     if (a === 'outside') return 'Outside Nocha'
     if (a === 'nocha') return 'Nocha'
-    if (a === 'claude') return '🤖 Claude'
+    if (a === 'claude') {
+      // The DM with the default agent (lib/dm.ts): named as that agent now.
+      const bot = stmt('SELECT bot_label, bot_icon FROM channels WHERE id = ?').get(a) as { bot_label: string | null; bot_icon: string | null } | undefined
+      return `${bot?.bot_icon ?? DEFAULT_AGENT.icon} ${bot?.bot_label ?? DEFAULT_AGENT.label}`
+    }
     const j = jobs.get(a)
     if (j) return `${j.icon} ${j.label}`.trim()
     const ch = stmt('SELECT icon, label FROM channels WHERE id = ?').get(a) as { icon: string; label: string } | undefined

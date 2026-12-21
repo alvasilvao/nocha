@@ -1,6 +1,8 @@
-This is a message to you in my Nocha, in #claude: a question I asked, or my reply in its thread. I'm
-probably reading on my phone. You're in my notes vault; its CLAUDE.md says how it's laid out and
-what you may change.
+This is a message to you in my Nocha, in our direct messages: a question I asked, or my reply in its
+thread. I'm probably reading on my phone. You're in my notes vault; its CLAUDE.md says how it's laid
+out and what you may change.
+
+{{AGENT}}
 
 Answer it:
 - About anything: use my notes when they help, the web when the question needs it.

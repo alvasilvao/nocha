@@ -40,6 +40,7 @@ import { dailyNoteId, ymd } from '#/lib/dates'
 import { errorText, isUnavailable } from '#/lib/errors'
 import { savedOffline } from '#/lib/notice'
 import { onReachable } from '#/lib/offline'
+import { useAssistant } from '#/hooks/use-assistant'
 
 const MIN_BYTES = 44 + 19_200 // 0.4 s
 
@@ -131,6 +132,7 @@ export function CaptureButton({
   const voice = useLoaderData({ from: '__root__', select: (d) => d.voice ?? true })
   // Something answers questions: the sheet's Ask (?? an offline copy from before this).
   const canAsk = useLoaderData({ from: '__root__', select: (d) => d.runner ?? false })
+  const assistant = useAssistant().label
   const here = target === undefined ? current : target
   // Where this capture goes by default: the big button in the sheet, and where it goes if it stops by itself.
   const [primary, setPrimary] = useState<Primary>('today')
@@ -191,10 +193,10 @@ export function CaptureButton({
       if (r.asked && r.postId) {
         const thread = r.postId
         const openThread = () => openThreadOver(router, 'claude', thread)
-        if (r.error) toast.error(`Asked, but Claude couldn’t start: ${r.error}`)
+        if (r.error) toast.error(`Asked, but ${assistant} couldn’t start: ${r.error}`)
         // Asked just now: its thread opens. Sent late (it waited offline): a toast to open it.
         if (inSheet || Date.now() - p.at < 15_000) return void openThread()
-        return toast('Asked Claude', { icon: '✨', description: preview(r.text), action: { label: 'Open', onClick: openThread } })
+        return toast(`Asked ${assistant}`, { icon: '✨', description: preview(r.text), action: { label: 'Open', onClick: openThread } })
       }
       if (r.notAsked) toast('Nothing answers questions here, so it went in today', { icon: '✨' })
       if (p.to === 'append') {
@@ -216,7 +218,7 @@ export function CaptureButton({
         day: otherDay ? day : undefined,
       })
     },
-    [open, router],
+    [open, router, assistant],
   )
 
   /**
@@ -594,8 +596,8 @@ export function CaptureButton({
   const say = voice ? 'Write or speak' : 'Write'
   const label = compose
     ? here
-      ? `${say}: add note to “${here.title}”, to today, a task${canAsk ? ', or ask Claude' : ''}`
-      : `${say}: to today, a task${canAsk ? ', or ask Claude' : ''}`
+      ? `${say}: add note to “${here.title}”, to today, a task${canAsk ? `, or ask ${assistant}` : ''}`
+      : `${say}: to today, a task${canAsk ? `, or ask ${assistant}` : ''}`
     : here
       ? `Voice: add note to “${here.title}”, or to today`
       : 'Voice note to today, or a task'

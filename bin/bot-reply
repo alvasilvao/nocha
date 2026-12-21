@@ -196,9 +196,27 @@ def vault_instructions():
     return ["--append-system-prompt", head + f.read_text()]
 
 
+def assistant_context():
+    """For the DM with the default agent: who it is (its name, what it's for) and its standing
+    instructions (agents/assistant/instructions.md), edited on the Agents page, never from here."""
+    try:
+        a = jobs.load_agent(jobs.DEFAULT_AGENT)
+    except (jobs.JobError, OSError, ValueError):
+        return ""
+    about = a.about.strip().rstrip(".")
+    lines = [f"You're {a.label} {a.icon}, my default agent in Nocha" + (f" ({about})" if about else "") + "."]
+    shared = jobs.agent_instructions(a)
+    if shared:
+        lines += ["", "My standing instructions for you:", "", shared]
+    return "\n".join(lines) + "\n"
+
+
 def prompt_for(spec, fresh, editable=(), scripts=None):
-    name = "claude-prompt.md" if spec.get("agent") == AGENT else "reply-prompt.md"
+    agent = spec.get("agent") == AGENT
+    name = "claude-prompt.md" if agent else "reply-prompt.md"
     template = (ROOT / "lib" / name).read_text()
+    if agent:
+        template = template.replace("{{AGENT}}\n", assistant_context())
     context = fresh_context(spec) if fresh else ""
     context = context + "\n" if context else ""
     return (template.replace("{{CONTEXT}}\n", context).replace("{{EDITABLE}}", editable_text(editable, scripts))

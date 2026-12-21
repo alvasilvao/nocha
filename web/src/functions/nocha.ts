@@ -21,6 +21,7 @@ import { refreshTitle } from '#/server/link-titles.server'
 import { previewOfUrl } from '#/server/link-previews.server'
 import { setArchived, setSavedReminder as setSavedReminderRow } from '#/server/later.server'
 import { checkUpdate, cleanSettings } from '#/lib/settings'
+import { DEFAULT_AGENT, DM_CHANNEL } from '#/lib/dm'
 import { timelineOrder, ymd } from '#/lib/dates'
 import { folders, replyCommand } from '#/server/paths.server'
 import type { Settings } from '#/lib/settings'
@@ -31,6 +32,10 @@ import type { Star } from '#/server/stars.server'
 export type { Star, StarKind } from '#/server/stars.server'
 export type { LinkPreview } from '#/server/link-previews.server'
 import type { LinkPreview } from '#/server/link-previews.server'
+
+/** Who a channel is a DM with (lib/dm.ts), or null for a channel. */
+const dmOf = (id: string, label: string | null, icon: string | null): ChannelSummary['dm'] =>
+  id === DM_CHANNEL ? { label: label ?? DEFAULT_AGENT.label, icon: icon ?? DEFAULT_AGENT.icon } : null
 
 export type ChannelSummary = {
   id: string
@@ -44,6 +49,9 @@ export type ChannelSummary = {
   starred: boolean // in Starred, on top, instead of in Channels
   muted: boolean // unread still counted per channel, but left out of totals and Catch up
   push: boolean // 🔔: new messages send a push notification (if not muted)
+  /** A direct message with an agent (under Direct messages on Home, not Channels): who it's with.
+   *  For now only #claude, the DM with the default agent (Assistant). */
+  dm: { label: string; icon: string } | null
 }
 
 export type Message = {
@@ -83,7 +91,7 @@ export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => 
   syncFeeds()
   fillHues()
   const rows = stmt(
-      `SELECT c.id, c.name, c.icon, c.hue, c.muted, c.push,
+      `SELECT c.id, c.name, c.icon, c.hue, c.muted, c.push, c.bot_label, c.bot_icon,
          (SELECT COUNT(*) FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL AND m.hidden_at IS NULL
             AND m.id > COALESCE(r.last_read_id, 0))
          -- and its posts whose reminder came due (reminders.server.ts)
@@ -103,6 +111,8 @@ export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => 
     hue: number
     muted: number
     push: number
+    bot_label: string | null
+    bot_icon: string | null
     unread: number
     lastAt: number | null
     lastBody: string | null
@@ -111,8 +121,9 @@ export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => 
   // In your order (stars.server.ts): an unread channel stays in its place, marked by its count.
   const starred = stars()
   const starredChannels = new Set(starred.filter((s) => s.kind === 'channel').map((s) => s.ref))
-  const channels: ChannelSummary[] = rows.map(({ lastBody, ...c }) => ({
+  const channels: ChannelSummary[] = rows.map(({ lastBody, bot_label, bot_icon, ...c }) => ({
     ...c,
+    dm: dmOf(c.id, bot_label, bot_icon),
     starred: starredChannels.has(c.id),
     muted: c.muted === 1,
     push: c.push === 1,
@@ -161,7 +172,7 @@ export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => 
 })
 
 export type ChannelPage = {
-  channel: { id: string; name: string; icon: string; silent: boolean } // silent: no notifications (off, or muted)
+  channel: { id: string; name: string; icon: string; silent: boolean; dm: ChannelSummary['dm'] } // silent: no notifications (off, or muted)
   messages: Message[]
   /** Notes in the channel's folder that aren't named by a date: standing notes, shown on top, out of the timeline. */
   pinned: Message[]
@@ -181,15 +192,15 @@ export const getChannel = createServerFn({ method: 'GET' })
   .handler(async ({ data: { name, from } }): Promise<ChannelPage | { redirectTo: string } | null> => {
     drainOutbox()
     syncFeeds()
-    const row = stmt('SELECT id, name, icon, muted, push FROM channels WHERE name = ?').get(name) as
-      | { id: string; name: string; icon: string; muted: number; push: number }
+    const row = stmt('SELECT id, name, icon, muted, push, bot_label, bot_icon FROM channels WHERE name = ?').get(name) as
+      | { id: string; name: string; icon: string; muted: number; push: number; bot_label: string | null; bot_icon: string | null }
       | undefined
     if (!row) {
       const byId = stmt('SELECT name FROM channels WHERE id = ?', true).get(name) as string | undefined
       return byId ? { redirectTo: byId } : null
     }
-    const { id, muted, push, ...rest } = row
-    const channel = { id, ...rest, silent: muted === 1 || push !== 1 }
+    const { id, muted, push, bot_label, bot_icon, ...rest } = row
+    const channel = { id, ...rest, silent: muted === 1 || push !== 1, dm: dmOf(id, bot_label, bot_icon) }
     const lastReadId =
       (stmt('SELECT last_read_id FROM reads WHERE channel_id = ?', true).get(id) as number | undefined) ?? 0
     const saved = savedState()

@@ -10,6 +10,7 @@ import { clearJobsCache, listJobs } from '#/server/jobs.server'
 import type { JobInfo } from '#/server/jobs.server'
 import { showBotAs } from '#/server/messages.server'
 import { CODE } from '#/server/paths.server'
+import { DM_CHANNEL } from '#/lib/dm'
 import { listRuns } from '#/server/runs.server'
 import type { RunRow } from '#/server/runs.server'
 
@@ -106,7 +107,8 @@ export async function housekeeping(): Promise<Housekeeping[]> {
     .map((r) => ({ id: r.id, description: r.description, when: r.when, next: r.next, last: r.last, result: r.result, log: r.log ?? [] }))
 }
 
-/** Every job's posts and answers shown as its agent now, and its channel told who posts in it. */
+/** Every job's posts and answers shown as its agent now, and its channel told who posts in it; and
+ *  the DM with the default agent (the channel that was #claude), whose answers are that agent's. */
 export async function syncAgentAuthors() {
   clearJobsCache()
   const [{ agents }, { jobs }] = await Promise.all([listAgentInfo(), listJobs()])
@@ -118,6 +120,11 @@ export async function syncAgentAuthors() {
       if (!a) continue
       setBot.run(a.label, a.icon, j.name)
       showBotAs(j.name, a.label, a.icon)
+    }
+    const assistant = agents.find((a) => a.default)
+    if (assistant) {
+      setBot.run(assistant.label, assistant.icon, DM_CHANNEL)
+      showBotAs(DM_CHANNEL, assistant.label, assistant.icon)
     }
   })()
 }

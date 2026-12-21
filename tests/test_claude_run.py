@@ -319,3 +319,39 @@ claude_run.run(["-p", "hi"], {str(self.d / "job")!r}, {str(self.d / "t.jsonl")!r
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Leftovers(unittest.TestCase):
+    """A run's leftovers in the shared Claude folder go when it ends; its transcript stays."""
+
+    def test_cleans_its_own_and_old_ones_only(self):
+        import tempfile
+        base = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, base, True)
+        sid, other = "11111111-2222-3333-4444-555555555555", "99999999-8888-7777-6666-555555555555"
+        for d in ("file-history", "session-env"):
+            (base / d / sid).mkdir(parents=True)
+            (base / d / sid / "note.md").write_text("a copy of a note")
+            (base / d / other).mkdir(parents=True)
+        (base / "todos").mkdir()
+        (base / "todos" / f"{sid}-agent-{sid}.json").write_text("[]")
+        (base / "debug").mkdir()
+        old = base / "debug" / "22222222-2222-3333-4444-555555555555.txt"
+        old.write_text("log")
+        os.utime(old, (time.time() - 7 * 3600,) * 2)
+        (base / "projects" / "-x").mkdir(parents=True)
+        (base / "projects" / "-x" / f"{sid}.jsonl").write_text("{}")
+        self.assertEqual(claude_run.clean_leftovers(sid, base=base), 4)
+        self.assertFalse((base / "file-history" / sid).exists())
+        self.assertTrue((base / "file-history" / other).exists())  # another run, maybe still going
+        self.assertFalse(old.exists())
+        self.assertTrue((base / "projects" / "-x" / f"{sid}.jsonl").exists())  # a reply resumes it
+
+    def test_refuses_a_sid_that_isnt_one(self):
+        import tempfile
+        base = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, base, True)
+        (base / "file-history" / "abc").mkdir(parents=True)
+        self.assertEqual(claude_run.clean_leftovers("", base=base), 0)
+        self.assertEqual(claude_run.clean_leftovers("a", base=base), 0)
+        self.assertTrue((base / "file-history" / "abc").exists())

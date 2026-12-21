@@ -9,6 +9,7 @@ import { RecordingMeter } from '#/components/Voice'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { cn } from '#/lib/utils'
+import { useAssistant } from '#/hooks/use-assistant'
 
 // here: into the editor the sheet was opened from, at its cursor. claude: asked in #claude.
 export type SaveTo = 'today' | 'task' | 'here' | 'claude'
@@ -74,6 +75,7 @@ export function CaptureSheet({
   onCancel: () => void
   onRetry: () => void
 }) {
+  const assistant = useAssistant().label
   const stage = state?.stage
   const live = stage === 'starting' || stage === 'recording'
   const recording = stage === 'recording'
@@ -201,8 +203,8 @@ export function CaptureSheet({
                   name="Ask"
                   onClick={() => onSave('claude')}
                   disabled={!canSave}
-                  label="Ask Claude"
-                  title="Ask Claude: a question in #claude, answered in its thread"
+                  label={`Ask ${assistant}`}
+                  title={`Ask ${assistant}: a question in your DM, answered in its thread`}
                 />
               )}
               {primary === 'here' && !intoToday && (
@@ -237,7 +239,7 @@ export function CaptureSheet({
               {state.to === 'here'
                   ? 'It goes in at the cursor when it’s ready.'
                   : state.to === 'claude'
-                    ? 'Its thread in #claude opens when it’s asked.'
+                    ? 'Its thread opens when it’s asked.'
                     : 'You can close this: it keeps going and tells you when it’s in.'}
             </p>
             <Footer>

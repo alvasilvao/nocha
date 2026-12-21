@@ -11,6 +11,7 @@ import { getTimerDetail } from '#/functions/schedule'
 import type { TimerDetail } from '#/functions/schedule'
 import { fromNow, hm, whenAt } from '#/lib/dates'
 import { cn } from '#/lib/utils'
+import { useAssistant } from '#/hooks/use-assistant'
 
 type Loaded = { about: About | null; now: number }
 
@@ -23,6 +24,7 @@ const RESULT: Record<NonNullable<ChannelJob['timer']>['result'], { dot: string; 
 
 /** The header's button: "next 21:00" when a job of the channel has a next run, and the panel. */
 export function ChannelAboutButton({ channelId, name, icon }: { channelId: string; name: string; icon: string }) {
+  // name: '#italian', or a DM's agent ('Assistant'), as the header shows it.
   const [data, setData] = useState<Loaded | null>(null)
   const [open, setOpen] = useState(false)
   const load = () => getChannelAbout({ data: channelId }).then(setData, () => {})
@@ -36,8 +38,8 @@ export function ChannelAboutButton({ channelId, name, icon }: { channelId: strin
     <>
       <button
         type="button"
-        aria-label={`About #${name}`}
-        title={`About #${name}`}
+        aria-label={`About ${name}`}
+        title={`About ${name}`}
         onClick={() => {
           setOpen(true)
           load()
@@ -54,7 +56,7 @@ export function ChannelAboutButton({ channelId, name, icon }: { channelId: strin
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent variant="sheet" onOpenAutoFocus={(e) => e.preventDefault()} className="gap-0 p-4 md:max-w-lg">
           <DialogTitle className="pr-10 pb-1">
-            {icon} #{name}
+            {icon} {name}
           </DialogTitle>
           <DialogDescription className="sr-only">Who posts in this channel, when, and what Claude may do here.</DialogDescription>
           {!data ? (
@@ -78,6 +80,7 @@ function soonest(about: About) {
 const H = 'pt-4 pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase'
 
 function AboutBody({ about, now }: { about: About; now: number }) {
+  const assistant = useAssistant().label
   return (
     <div className="text-sm">
       {about.folder && (
@@ -95,10 +98,10 @@ function AboutBody({ about, now }: { about: About; now: number }) {
           </div>
         </>
       )}
-      <h3 className={H}>{about.kind === 'agent' ? 'Claude here' : 'Replies in a thread'}</h3>
+      <h3 className={H}>{about.kind === 'agent' ? `${assistant} here` : 'Replies in a thread'}</h3>
       <p className="pb-2 text-xs text-muted-foreground">
         {about.kind === 'agent'
-          ? 'Claude answers each question in its thread, working in your notes vault.'
+          ? `${assistant}, your default agent, answers each question in its thread, working in your notes vault. Its instructions are on the Agents page.`
           : about.kind === 'jobs'
             ? "The job's Claude answers, continuing the run that wrote the post. It changes its own files only when you ask (listed above), and your notes as every conversation may:"
             : about.folder
@@ -107,7 +110,7 @@ function AboutBody({ about, now }: { about: About; now: number }) {
       </p>
       {about.kind !== 'notes' && <Rules r={about.vaultRules} />}
       <p className="pt-4 text-xs text-muted-foreground">
-        Every conversation (a thread, #claude) follows the vault's rules, <code>~/notes/.claude/</code>; a scheduled run
+        Every conversation (a thread, a DM) follows the vault's rules, <code>~/notes/.claude/</code>; a scheduled run
         follows only its job's, <code>jobs/&lt;job&gt;/.claude/settings.json</code>.
       </p>
     </div>
