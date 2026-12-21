@@ -164,9 +164,9 @@ function AgentSection({ a, agents, now }: { a: AgentCard; agents: AgentCard[]; n
               </p>
             )}
           </div>
-          <Button asChild size="sm" variant="outline" className="h-7 shrink-0">
-            <Link to="/new-job" search={{ what: undefined, agent: a.id }}>
-              <Plus /> New job
+          <Button asChild size="sm" variant="outline" className="h-7 shrink-0" title={`New job for ${a.label}`}>
+            <Link to="/new-job" search={{ what: undefined, agent: a.id }} aria-label={`New job for ${a.label}`}>
+              <Plus /> <span className="hidden sm:inline">New job</span>
             </Link>
           </Button>
           <DropdownMenu>
@@ -271,7 +271,11 @@ const RESULT: Record<AgentJob['result'], { dot: string; text: string }> = {
 
 /** Where a job posts, in words: its own channel, or a thread under a note. */
 const postsTo = (j: AgentJob) =>
-  'under' in j.post ? `answers under ${j.post.under.replace('{date}', 'the day')}` : j.post.kind === 'none' ? 'posts nothing' : null
+  'under' in j.post
+    ? `posts in #${j.post.channel}, under ${j.post.under.includes('{date}') ? 'the day’s note' : j.post.under}`
+    : j.post.kind === 'none'
+      ? 'posts nothing'
+      : null
 
 function JobRow({ j, agent, agents, now }: { j: AgentJob; agent: AgentCard; agents: AgentCard[]; now: number }) {
   const [open, setOpen] = useState(false)
