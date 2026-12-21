@@ -9,6 +9,7 @@ import {
   forgetTries,
   hasPasskeys,
   listPasskeys,
+  listSessions,
   login,
   loginOptions,
   mayTry,
@@ -17,6 +18,8 @@ import {
   register,
   registrationOptions,
   removePasskey,
+  removeSession,
+  sessionHash,
   sessionGood,
   sessionOf,
   siteOf,
@@ -172,6 +175,28 @@ describe('passkeys', () => {
     expect(hasPasskeys()).toBe(false)
   })
 
+  it('lists each device sharing a synced passkey, and signs out one or all', async () => {
+    const key = new Authenticator()
+    const first = newPairCode()
+    const o = await registrationOptions(site, first.code)
+    const mac = await register(site, first.code, key.create(site.rpId, site.origin, o.challenge), 'Mac')
+    // The iPhone has the Mac's passkey already: its link signs it in, and is used up.
+    const { code } = newPairCode()
+    const l = await loginOptions(site)
+    const phone = await login(site, key.get(site.rpId, site.origin, l.challenge), 'iPhone', Date.now(), code)
+    expect(pairCodeValid(code)).toBe(false)
+    expect(listSessions().map((d) => d.name)).toEqual(['Mac', 'iPhone'])
+    expect(listPasskeys()).toHaveLength(1)
+
+    expect(removeSession(sessionHash(cookie(phone))!)).toBe(true)
+    expect(sessionOf(cookie(phone))).toBeNull()
+    expect(sessionOf(cookie(mac))).toBeTruthy()
+    removePasskey(b64u(key.id))
+    expect(listSessions()).toEqual([])
+    const l2 = await loginOptions(site)
+    await expect(login(site, key.get(site.rpId, site.origin, l2.challenge))).rejects.toThrow(/isn’t one of Nocha’s/)
+  })
+
   it('keeps a session 90 days from its last use, moving that on at most hourly', async () => {
     const phone = new Authenticator()
     const { code } = newPairCode()
@@ -183,7 +208,7 @@ describe('passkeys', () => {
     expect(sessionOf(cookie(t), now + 91 * 86_400_000)).toBeNull()
     // Used: 90 days from then.
     const l = await loginOptions(site)
-    const u = await login(site, phone.get(site.rpId, site.origin, l.challenge), now)
+    const u = await login(site, phone.get(site.rpId, site.origin, l.challenge), 'iPhone', now)
     expect(sessionOf(cookie(u), now + 2 * 3600_000)?.refresh).toBe(true)
     expect(sessionOf(cookie(u), now + 2 * 3600_000 + 89 * 86_400_000)).toBeTruthy()
     expect(sessionOf(cookie('nonsense'))).toBeNull()

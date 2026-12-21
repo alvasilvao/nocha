@@ -1,11 +1,12 @@
 // Phone & devices, in Settings and Welcome (server/access.server.ts): Nocha's address (its own Tailscale,
-// signed in once), then one way in for every device: a one-time link, a passkey, a row in the list. The
+// signed in once), then one way in for every device: a one-time link, a passkey (made there, or synced from another), a row in the list. The
 // address is on the internet (Funnel) or, by choice, on the Tailscale network only; adding is the same.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { encode } from 'uqr'
 import { Button } from '#/components/ui/button'
-import { changeFunnel, connectTailscale, getAccess, newPairLink, removeDevice, retryTailscale } from '#/functions/access'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
+import { changeFunnel, connectTailscale, getAccess, newPairLink, removeDevice, removePasskeyOf, retryTailscale } from '#/functions/access'
 import type { Access } from '#/functions/access'
 import { failed } from '#/lib/notice'
 
@@ -44,7 +45,8 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
   const [a, setA] = useState<Access | null>(null)
   const [busy, setBusy] = useState(false)
   const [asked, setAsked] = useState(false) // asked for a sign-in link: show that it's coming
-  const [pair, setPair] = useState<{ url: string; expiresAt: number; private: boolean; had: number } | null>(null)
+  const [pair, setPair] = useState<{ url: string; expiresAt: number; private: boolean; asked: number } | null>(null)
+  const [removing, setRemoving] = useState<Access['devices'][number] | null>(null)
 
   const load = async () => {
     try {
@@ -68,8 +70,8 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
   // A device was added with the link shown: say so, and put the link away.
   useEffect(() => {
     if (!a) return
-    if (pair && a.passkeys.length > pair.had) {
-      const added = a.passkeys[a.passkeys.length - 1]
+    const added = pair && a.devices.find((d) => d.createdAt > pair.asked)
+    if (added) {
       toast(`Added ${added.name}`)
       setPair(null)
     }
@@ -97,27 +99,46 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
   // Tailscale waits for the tailnet's owner to allow something, once: HTTPS first, then Funnel.
   const allow = b.state === 'running' && b.serving !== b.wanted ? b.enableUrl : null
 
-  const devices = a.passkeys.length > 0 && (
+  // Passkeys no device here is signed in with: still good to sign in, so they're shown.
+  const unused = a.passkeys.filter((p) => !a.devices.some((d) => d.passkeyId === p.id))
+  const at = (rpId: string) => (here && rpId !== here ? `Added at ${rpId}: add it again at the address Nocha has now` : null)
+  const sharing = removing ? a.devices.filter((d) => d.passkeyId === removing.passkeyId && d.id !== removing.id).map((d) => d.name) : []
+  const remove = (fn: () => Promise<unknown>) => {
+    setRemoving(null)
+    void act(fn, 'Removed')
+  }
+
+  const devices = (a.devices.length > 0 || unused.length > 0) && (
     <div className="space-y-2">
       <div className="text-sm font-medium">Your devices</div>
       <ul className="divide-y rounded-lg border">
-        {a.passkeys.map((p) => (
+        {a.devices.map((d) => (
+          <li key={d.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+            <div className="min-w-0 flex-1">
+              <div className="truncate">
+                {d.name || 'A device'}
+                {d.here && <span className="text-muted-foreground"> · this one</span>}
+              </div>
+              <div className="text-xs text-muted-foreground">{at(d.rpId) ?? `Since ${when(d.createdAt)} · last used ${when(d.lastSeenAt)}`}</div>
+            </div>
+            <Button variant="ghost" size="sm" disabled={busy} aria-label={`Remove ${d.name}`} onClick={() => setRemoving(d)}>
+              Remove
+            </Button>
+          </li>
+        ))}
+        {unused.map((p) => (
           <li key={p.id} className="flex items-center gap-3 px-3 py-2 text-sm">
             <div className="min-w-0 flex-1">
-              <div className="truncate">{p.name}</div>
-              <div className="text-xs text-muted-foreground">
-                {here && p.rpId !== here
-                  ? `Added at ${p.rpId}: add it again at the address Nocha has now`
-                  : `Added ${when(p.createdAt)}${p.lastUsedAt ? ` · last used ${when(p.lastUsedAt)}` : ''}`}
-              </div>
+              <div className="truncate">Passkey from {p.name}</div>
+              <div className="text-xs text-muted-foreground">{at(p.rpId) ?? 'Not signed in anywhere, but it still can be'}</div>
             </div>
             <Button
               variant="ghost"
               size="sm"
               disabled={busy}
+              aria-label={`Remove the passkey from ${p.name}`}
               onClick={() => {
-                if (confirm(`Remove ${p.name}? It’s signed out at once, and needs a new link to come back.`))
-                  void act(() => removeDevice({ data: p.id }), 'Removed')
+                if (confirm(`Remove the passkey from ${p.name}? It can’t sign in any more.`)) void act(() => removePasskeyOf({ data: p.id }), 'Removed')
               }}
             >
               Remove
@@ -125,6 +146,24 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
           </li>
         ))}
       </ul>
+      <Dialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove {removing?.name}?</DialogTitle>
+            <DialogDescription>It’s signed out at once, and its notifications stop.</DialogDescription>
+          </DialogHeader>
+          <p className="text-sm">
+            <b>Lost it?</b> Someone who can unlock it could sign in again with its passkey: remove that too.
+            {sharing.length > 0 && ` It also signs out ${sharing.join(', ')}, which ${sharing.length > 1 ? 'use' : 'uses'} the same passkey; add ${sharing.length > 1 ? 'them' : 'it'} again with a new link.`}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => removing && remove(() => removePasskeyOf({ data: removing.passkeyId }))}>
+              Remove its passkey too
+            </Button>
+            <Button onClick={() => removing && remove(() => removeDevice({ data: removing.id }))}>Sign it out</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 
@@ -226,7 +265,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
         ) : (
           <>
             <p className="text-muted-foreground">A phone or another computer, with a one-time link. This computer always gets in; any other device is added once.</p>
-            <Button disabled={busy} onClick={() => act(async () => setPair({ ...(await newPairLink()), had: a.passkeys.length }))}>
+            <Button disabled={busy} onClick={() => act(async () => setPair({ ...(await newPairLink()), asked: Math.max(0, ...a.devices.map((d) => d.createdAt)) }))}>
               Add a device
             </Button>
           </>

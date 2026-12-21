@@ -6,6 +6,8 @@
 //   where the device makes a passkey (Face ID, a fingerprint, the device's PIN).
 // - Signing in is that passkey (/login): no passwords, no accounts, no email. Passkeys are discoverable
 //   (the device offers them, nothing to type) and need user verification.
+// - A passkey isn't one device: iCloud Keychain and Google sync them. So the devices listed are the
+//   sessions, each with its name, and one that already has the passkey is added by signing in with it.
 // - A session is a random token in a cookie (__Host-, HttpOnly, Secure, SameSite=Lax), kept as its hash
 //   in state/nocha.db, 90 days from its last use. Removing a passkey ends its sessions.
 // - A passkey belongs to the name it was made at (its RP ID: nocha.tail1234.ts.net), so Nocha's address
@@ -50,6 +52,24 @@ export function listPasskeys(): Passkey[] {
 
 export const hasPasskeys = () => !!stmt('SELECT 1 FROM passkeys LIMIT 1').get()
 
+export type SignedIn = { id: string; name: string; passkeyId: string; rpId: string; createdAt: number; lastSeenAt: number }
+
+/** The devices signed in, each by its session (its id: the token's hash, no use to sign in with). */
+export function listSessions(now = Date.now()): SignedIn[] {
+  return stmt(
+    `SELECT s.token_hash AS id, s.name, s.passkey_id AS passkeyId, p.rp_id AS rpId, s.created_at AS createdAt, s.last_seen_at AS lastSeenAt
+     FROM sessions s JOIN passkeys p ON p.id = s.passkey_id WHERE s.expires_at >= ? ORDER BY s.created_at, s.rowid`,
+  ).all(now) as SignedIn[]
+}
+
+/** Signs one device out, its notifications too; its passkey stays good. True if there was one. */
+export function removeSession(id: string) {
+  return db.transaction(() => {
+    stmt('DELETE FROM push_subscriptions WHERE session_hash = ?').run(id)
+    return stmt('DELETE FROM sessions WHERE token_hash = ?').run(id).changes > 0
+  })()
+}
+
 /** Removes a passkey and ends every session made with it. True if there was one. */
 export function removePasskey(id: string) {
   return db.transaction(() => {
@@ -75,6 +95,8 @@ export function deviceName(userAgent: string | null) {
   return 'A device'
 }
 
+const cleanName = (name: string) => name.trim().slice(0, 60) || 'A device'
+
 // ---- pairing codes --------------------------------------------------------------------------------
 
 /** A new one-time code to add a device: its link is https://<host>/pair?code=… */
@@ -90,18 +112,18 @@ export function pairCodeValid(code: string, now = Date.now()) {
   return !!stmt('SELECT 1 FROM pair_codes WHERE code_hash = ? AND used_at IS NULL AND expires_at >= ?').get(hash(code), now)
 }
 
-function usePairCode(code: string, now: number) {
+function spendPairCode(code: string, now: number) {
   return stmt('UPDATE pair_codes SET used_at = ? WHERE code_hash = ? AND used_at IS NULL AND expires_at >= ?').run(now, hash(code), now).changes === 1
 }
 
 // ---- sessions -------------------------------------------------------------------------------------
 
 /** A new session for this passkey: the token goes in the cookie, its hash in the database. */
-function newSession(passkeyId: string, now: number) {
+function newSession(passkeyId: string, name: string, now: number) {
   const t = token()
   stmt('DELETE FROM sessions WHERE expires_at < ?').run(now)
-  stmt('INSERT INTO sessions (token_hash, passkey_id, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?)').run(
-    hash(t), passkeyId, now, now, now + SESSION_MS,
+  stmt('INSERT INTO sessions (token_hash, passkey_id, name, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+    hash(t), passkeyId, name, now, now, now + SESSION_MS,
   )
   return t
 }
@@ -225,14 +247,14 @@ export async function register(site: Site, code: string, response: RegistrationR
   }
   if (!v.verified || !v.registrationInfo) throw new AuthError('The passkey wasn’t accepted')
   const c = v.registrationInfo.credential
-  const label = name.trim().slice(0, 60) || 'A device'
+  const label = cleanName(name)
   return db.transaction(() => {
-    if (!usePairCode(code, now)) throw new AuthError('This link has expired or was used')
+    if (!spendPairCode(code, now)) throw new AuthError('This link has expired or was used')
     stmt(
       `INSERT INTO passkeys (id, public_key, counter, transports, rp_id, name, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET public_key = excluded.public_key, counter = excluded.counter, name = excluded.name`,
     ).run(c.id, Buffer.from(c.publicKey), c.counter, JSON.stringify(c.transports ?? []), site.rpId, label, now, now)
-    return newSession(c.id, now)
+    return newSession(c.id, label, now)
   })()
 }
 
@@ -242,8 +264,9 @@ export async function loginOptions(site: Site) {
   return options
 }
 
-/** Signing in with a passkey: checked against the one kept. Returns a session token. */
-export async function login(site: Site, response: AuthenticationResponseJSON, now = Date.now()) {
+/** Signing in with a passkey: checked against the one kept. Returns a session token. `code`: the pairing
+ * link of a device that already had the passkey, used up with it. */
+export async function login(site: Site, response: AuthenticationResponseJSON, name = '', now = Date.now(), code = '') {
   const row = stmt('SELECT id, public_key AS publicKey, counter, transports FROM passkeys WHERE id = ? AND rp_id = ?').get(
     String(response?.id ?? ''), site.rpId,
   ) as { id: string; publicKey: Buffer; counter: number; transports: string } | undefined
@@ -263,7 +286,8 @@ export async function login(site: Site, response: AuthenticationResponseJSON, no
   }
   if (!v.verified) throw new AuthError('Signing in didn’t work')
   stmt('UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?').run(v.authenticationInfo.newCounter, now, row.id)
-  return newSession(row.id, now)
+  if (code) spendPairCode(code, now)
+  return newSession(row.id, cleanName(name), now)
 }
 
 // ---- how often someone may try --------------------------------------------------------------------

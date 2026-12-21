@@ -1,11 +1,12 @@
 // Reaching Nocha from the phone (server/access.server.ts): Settings → Phone & devices and Welcome. Bodies run on
 // the server only.
 import { createServerFn } from '@tanstack/react-start'
-import { accessState, connect, forgetDevice, pairLink, retryServing, setFunnel } from '#/server/access.server'
+import { getRequest } from '@tanstack/react-start/server'
+import { accessState, connect, forgetDevice, forgetPasskey, pairLink, retryServing, setFunnel } from '#/server/access.server'
 
 export type { Access } from '#/server/access.server'
 
-export const getAccess = createServerFn({ method: 'GET' }).handler(() => accessState())
+export const getAccess = createServerFn({ method: 'GET' }).handler(() => accessState(getRequest()))
 
 export const connectTailscale = createServerFn({ method: 'POST' }).handler(() => {
   connect()
@@ -29,3 +30,7 @@ export const newPairLink = createServerFn({ method: 'POST' }).handler(() => pair
 export const removeDevice = createServerFn({ method: 'POST' })
   .validator((id: string) => String(id))
   .handler(({ data }) => ({ removed: forgetDevice(data) }))
+
+export const removePasskeyOf = createServerFn({ method: 'POST' })
+  .validator((id: string) => String(id))
+  .handler(({ data }) => ({ removed: forgetPasskey(data) }))

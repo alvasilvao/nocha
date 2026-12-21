@@ -92,7 +92,7 @@ export function loginPage(next: string | null) {
     page(
       'Sign in',
       `${h1('Sign in')}
-<p class="${lead}">Use the passkey you made when you added this device: Face ID, a fingerprint or the device’s code.</p>
+<p class="${lead}">Use your Nocha passkey: Face ID, a fingerprint or the device’s code.</p>
 <button type="button" id="login" data-next="${esc(safeNext(next))}" class="${button} mt-5">${FINGERPRINT}Sign in with a passkey</button>
 ${ERROR}
 <div class="${aside}">
@@ -126,6 +126,12 @@ ${h1('Add this device')}
 <button type="button" id="pair" data-code="${esc(pairCode)}" class="${button} mt-4">${FINGERPRINT}Make a passkey</button>
 ${ERROR}
 </div>
+<div id="have" hidden>
+${h1('Your passkey is already here')}
+<p class="${lead}">This device has it from another of yours (iCloud Keychain or Google shares them). Sign in with it, and this device is added.</p>
+<button type="button" id="use" class="${button} mt-5">${FINGERPRINT}Sign in with it</button>
+<p id="use-error" role="alert" class="text-sm text-destructive not-empty:mt-3"></p>
+</div>
 <div id="done" hidden>
 ${h1('This device is in')}
 <p class="${lead}">Next time, sign in with its passkey.</p>
@@ -141,6 +147,7 @@ export const CLIENT_JS = `(() => {
   const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0))
   const err = document.getElementById('error')
   const say = (t) => { err.textContent = t || '' }
+  const app = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true
   const post = async (url, body) => {
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}), credentials: 'same-origin' })
     const j = await r.json().catch(() => ({}))
@@ -149,6 +156,23 @@ export const CLIENT_JS = `(() => {
   }
   const why = (e) => e && e.name === 'NotAllowedError' ? 'Cancelled, or it timed out: try again.' : (e && e.message) || String(e)
   if (!window.PublicKeyCredential) say('This browser can’t use passkeys. Try Safari or Chrome, up to date.')
+
+  const signIn = async (who) => {
+    const o = await post('/api/auth/login-options')
+    const cred = await navigator.credentials.get({ publicKey: {
+      ...o,
+      challenge: bytes(o.challenge),
+      allowCredentials: (o.allowCredentials || []).map((c) => ({ ...c, id: bytes(c.id) })),
+    } })
+    const r = cred.response
+    await post('/api/auth/login', { ...who, response: {
+      id: cred.id, rawId: b64(cred.rawId), type: cred.type,
+      authenticatorAttachment: cred.authenticatorAttachment || undefined,
+      clientExtensionResults: cred.getClientExtensionResults(),
+      response: { clientDataJSON: b64(r.clientDataJSON), authenticatorData: b64(r.authenticatorData), signature: b64(r.signature),
+                  userHandle: r.userHandle ? b64(r.userHandle) : undefined },
+    } })
+  }
 
   const pair = document.getElementById('pair')
   if (pair) pair.addEventListener('click', async () => {
@@ -169,11 +193,27 @@ export const CLIENT_JS = `(() => {
         clientExtensionResults: cred.getClientExtensionResults(),
         response: { clientDataJSON: b64(r.clientDataJSON), attestationObject: b64(r.attestationObject), transports: r.getTransports ? r.getTransports() : [] },
       } })
-      document.getElementById('ask').hidden = true
-      const done = document.getElementById('done')
-      done.hidden = false
-      done.querySelector('a').focus()
-    } catch (e) { say(why(e)); pair.disabled = false }
+      show('done').querySelector('a').focus()
+    } catch (e) {
+      pair.disabled = false
+      // The passkey is on this device already: synced from another one. Signing in with it adds the device
+      // (from a tap of its own: Safari asks for one each time).
+      if (e && e.name === 'InvalidStateError') show('have').querySelector('button').focus()
+      else say(why(e))
+    }
+  })
+  const show = (id) => {
+    for (const s of ['ask', 'have', 'done']) document.getElementById(s).hidden = s !== id
+    return document.getElementById(id)
+  }
+  const use = document.getElementById('use')
+  if (use) use.addEventListener('click', async () => {
+    const oops = document.getElementById('use-error')
+    oops.textContent = ''; use.disabled = true
+    try {
+      await signIn({ code: pair.dataset.code, name: document.getElementById('name').value })
+      show('done').querySelector('a').focus()
+    } catch (e) { oops.textContent = why(e); use.disabled = false }
   })
 
   const login = document.getElementById('login')
@@ -183,20 +223,7 @@ export const CLIENT_JS = `(() => {
   if (login) login.addEventListener('click', async () => {
     say(''); login.disabled = true
     try {
-      const o = await post('/api/auth/login-options')
-      const cred = await navigator.credentials.get({ publicKey: {
-        ...o,
-        challenge: bytes(o.challenge),
-        allowCredentials: (o.allowCredentials || []).map((c) => ({ ...c, id: bytes(c.id) })),
-      } })
-      const r = cred.response
-      await post('/api/auth/login', { response: {
-        id: cred.id, rawId: b64(cred.rawId), type: cred.type,
-        authenticatorAttachment: cred.authenticatorAttachment || undefined,
-        clientExtensionResults: cred.getClientExtensionResults(),
-        response: { clientDataJSON: b64(r.clientDataJSON), authenticatorData: b64(r.authenticatorData), signature: b64(r.signature),
-                    userHandle: r.userHandle ? b64(r.userHandle) : undefined },
-      } })
+      await signIn({ app })
       location.replace(login.dataset.next || '/')
     } catch (e) { say(why(e)); login.disabled = false }
   })

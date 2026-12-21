@@ -349,6 +349,9 @@ const MIGRATIONS: string[] = [
   // Nocha again and says so (lib/push.ts syncPush).
   `ALTER TABLE push_subscriptions ADD COLUMN session_hash TEXT;
    UPDATE push_subscriptions SET session_hash = '';`,
+  // A device is a sign-in, with a name of its own: several can share one passkey (iCloud syncs them).
+  `ALTER TABLE sessions ADD COLUMN name TEXT NOT NULL DEFAULT '';
+   UPDATE sessions SET name = COALESCE((SELECT p.name FROM passkeys p WHERE p.id = passkey_id), '');`,
 ]
 
 function open() {

@@ -1,7 +1,7 @@
 // Reaching Nocha from the phone: the Tailscale shipped with it (tailscale.server.ts), Funnel, and the
 // devices with a passkey (auth.server.ts), for Settings → Phone & devices and Welcome. Server only.
-import { listPasskeys, newPairCode, removePasskey, sessionOf } from './auth.server'
-import type { Passkey } from './auth.server'
+import { listPasskeys, listSessions, newPairCode, removePasskey, removeSession, sessionHash, sessionOf } from './auth.server'
+import type { Passkey, SignedIn } from './auth.server'
 import { stmt } from './db.server'
 import { postMessage } from './messages.server'
 import { isThisComputer } from './request-checks.server'
@@ -18,7 +18,9 @@ export type Access = {
   bundled: Bundled
   /** Where devices open Nocha: https://…ts.net, or null when it has no address yet. */
   address: string | null
-  /** The devices added, each with its passkey. */
+  /** The devices signed in; `here`: the one asking. */
+  devices: (SignedIn & { here: boolean })[]
+  /** The passkeys that can sign in; synced ones, on several devices. */
   passkeys: Passkey[]
 }
 
@@ -60,11 +62,12 @@ export function watchAccess() {
 /** Whether this device got in with a passkey (it can sign out), not as this computer. */
 export const signedInHere = (request: Request) => !isThisComputer(request) && !!sessionOf(request.headers.get('cookie'))
 
-export function accessState(): Access {
+export function accessState(request?: Request): Access {
   settle()
   // Read after: just signed in, settle has asked for Funnel, and the page waits for it.
   const b = bundled()
-  return { bundled: b, address: address(b), passkeys: listPasskeys() }
+  const me = request && !isThisComputer(request) ? sessionHash(request.headers.get('cookie')) : null
+  return { bundled: b, address: address(b), devices: listSessions().map((d) => ({ ...d, here: d.id === me })), passkeys: listPasskeys() }
 }
 
 /** Sign the shipped Tailscale in: a link to open shows up in bundled().authUrl. */
@@ -96,7 +99,7 @@ export function pairLink() {
   return { url: `${at}/pair?code=${code}`, expiresAt, private: !!b.dnsName && b.serving !== 'funnel' }
 }
 
-/** A device was added: said in #alerts, so the others notify it (one you didn't add shows). Never throws. */
+/** A device was added, or signed in again: said in #alerts, so the others notify it (one you didn't add shows). Never throws. */
 export function sayAdded(name: string) {
   // Its name is what the device sent: plain text, one line.
   const plain = name.replace(/[^\p{L}\p{N} .,'’()-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'A device'
@@ -104,14 +107,14 @@ export function sayAdded(name: string) {
     postMessage({
       channel: 'alerts',
       channelInfo: { name: 'alerts', icon: '🚨', label: 'Alerts' },
-      body: `# 📱 New device: ${plain}\n\nIt can open Nocha from now on. Not you? Remove it in Settings → Phone & devices: it’s signed out at once.`,
+      body: `# 📱 New device: ${plain}\n\nIt signed in and can open Nocha. Not you? Remove it, and its passkey, in Settings → Phone & devices.`,
     })
   } catch (e) {
     console.error('new device:', e)
   }
 }
 
-/** Removes a device's passkey (its sessions end at once). */
-export function forgetDevice(id: string) {
-  return removePasskey(id)
-}
+/** Signs a device out. */
+export const forgetDevice = (id: string) => removeSession(id)
+/** Removes a passkey: every device signed in with it is out at once, and it can't sign in again. */
+export const forgetPasskey = (id: string) => removePasskey(id)

@@ -198,8 +198,12 @@ any of them. In **Settings → Phone & devices** (or Welcome):
    installs as an app), then notifications. On an iPhone those need the app, which keeps its own sign-in, apart
    from Safari's: sign in there once with the same passkey.
 
-A new device is posted to `#alerts`, so your other devices tell you. Removing one, or signing out on it,
-stops its notifications too.
+Apple and Google share passkeys between your devices. One that already has yours isn't given another: the
+same link signs it in with the one it has.
+
+Each sign-in is posted to `#alerts`, so your other devices tell you. Removing a device, or signing out on it,
+stops its notifications too. **Lost one?** Choose **Remove its passkey too**, or whoever can unlock it could
+sign in again; the devices sharing that passkey are signed out with it.
 
 From a terminal: `bin/nocha phone` does both steps, `bin/nocha pair` gives a link for one more device. Lost
 every passkey? `bin/nocha pair` on this computer.
