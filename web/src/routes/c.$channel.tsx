@@ -19,6 +19,7 @@ import { reset } from '#/lib/swipe'
 import { closeOverlay } from '#/lib/overlay'
 import { goBack } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
+import { useParts } from '#/styles'
 import { dailyNoteId } from '#/lib/dates'
 import { headingSlug } from '#/lib/blocks'
 import { failed, savedOffline } from '#/lib/notice'
@@ -152,6 +153,7 @@ export const Route = createFileRoute('/c/$channel')({
 type ChannelData = ChannelPage
 
 function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
+  const ui = useParts()
   const router = useRouter()
   // Where the "New" line goes: fixed for this visit, even after the cursor moves.
   const [newAfter, setNewAfter] = useState(lastReadId)
@@ -317,8 +319,9 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
     ))
 
   return (
-    // A DM fills the screen, so its ask box is at the bottom even with little in it.
-    <div className={cn(isAgent && 'flex min-h-dvh flex-col lg:min-h-full')}>
+    // A DM fills the screen (on a computer the pane, the size container in __root.tsx), so its ask
+    // box is at the bottom even with little in it.
+    <div className={cn(isAgent && 'flex min-h-dvh flex-col md:min-h-[100cqh]')}>
       <PaneHeader
         title={
           <>
@@ -345,24 +348,26 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
       {/* Standing notes in the channel's folder (not named by a date): on top, out of the timeline. */}
       {pinned.length > 0 && (
         <section aria-label="Pinned" className="border-b pb-1">
-          <h3 className="flex items-center gap-1.5 px-4 pt-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase md:px-5">
-            <Pin className="size-3" /> Pinned
-          </h3>
-          {pinned.map((m) => (
-            <MessageItem
-              key={m.id}
-              m={m}
-              compact={false}
-              onOpenThread={(item) => openThread(m.id, item)}
-              actions={[{ label: 'Hide message', icon: <EyeOff />, onSelect: () => hide(m), destructive: true }]}
-            />
-          ))}
+          <div className={ui.postColumn}>
+            <h3 className="flex items-center gap-1.5 px-4 pt-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase md:px-5">
+              <Pin className="size-3" /> Pinned
+            </h3>
+            {pinned.map((m) => (
+              <MessageItem
+                key={m.id}
+                m={m}
+                compact={false}
+                onOpenThread={(item) => openThread(m.id, item)}
+                actions={[{ label: 'Hide message', icon: <EyeOff />, onSelect: () => hide(m), destructive: true }]}
+              />
+            ))}
+          </div>
         </section>
       )}
       {messages.length === 0 && pinned.length === 0 && (
         <Empty>{channel.dm ? `Ask ${channel.dm.label} anything below: it knows your notes, and answers in a thread.` : 'No messages yet.'}</Empty>
       )}
-      <div className={cn('pb-4', isAgent && 'flex-1')}>
+      <div className={cn('pb-4', ui.postColumn, isAgent && 'flex-1')}>
         {/* A box per day, so its pill sticks under the header only while that day scrolls by. */}
         {days(upToNow)}
         {isDaily && !hasToday && (

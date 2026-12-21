@@ -14,6 +14,7 @@ import { getJobNames } from '#/functions/commands'
 import { parseCommand, suggestions } from '#/lib/commands'
 import type { Command, Where } from '#/lib/commands'
 import { cn } from '#/lib/utils'
+import { useParts } from '#/styles'
 import { AttachButton } from '#/components/AttachButton'
 import { filesOf, uploadFiles } from '#/lib/upload'
 
@@ -71,6 +72,7 @@ export function Composer({
   postId?: number
 }) {
   useKeyboardSettle()
+  const ui = useParts()
   const router = useRouter()
   const runner = useLoaderData({ from: '__root__', select: (d) => d.runner ?? true })
   const where: Where = useMemo(() => ({ thread: postId !== undefined, runner }), [postId, runner])
@@ -130,78 +132,80 @@ export function Composer({
 
   return (
     <div className="sticky bottom-0 z-10 border-t bg-background/95 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur-md md:px-4">
-      {menu.length > 0 && (
-        <div role="listbox" aria-label="Commands" className="absolute inset-x-3 bottom-full mb-1 max-h-64 overflow-y-auto rounded-lg border bg-popover py-1 text-sm shadow-md md:inset-x-4">
-          {menu.map((m, i) => (
-            <button
-              key={m.fill}
-              role="option"
-              aria-selected={i === at}
-              // Keeps the focus (and the phone's keyboard) in the box.
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseMove={() => setAt(i)}
-              onClick={() => pick(m.fill)}
-              className={cn('flex w-full items-baseline gap-2 px-3 py-1.5 text-left', i === at && 'bg-accent')}
-            >
-              <span className="font-medium whitespace-nowrap">{m.label}</span>
-              <span className="truncate text-xs text-muted-foreground">{m.what}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="flex items-end gap-1.5">
-        <textarea
-          ref={ta}
-          value={text}
-          rows={1}
-          placeholder={placeholder}
-          onChange={(e) => setText(e.target.value)}
-          onFocus={claim}
-          onPaste={(e) => {
-            const files = filesOf(e.clipboardData)
-            if (!files.length) return
-            e.preventDefault()
-            void addFiles(files)
-          }}
-          onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
-          onDrop={(e) => {
-            const files = filesOf(e.dataTransfer)
-            if (!files.length) return
-            e.preventDefault()
-            void addFiles(files)
-          }}
-          onKeyDown={(e) => {
-            // The command menu: ↑/↓ to move, Tab or Enter to take one, Esc to leave it.
-            if (menu.length > 0 && !e.metaKey && !e.ctrlKey) {
-              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                e.preventDefault()
-                setAt((i) => (i + (e.key === 'ArrowDown' ? 1 : menu.length - 1)) % menu.length)
-                return
-              }
-              if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing)) {
-                e.preventDefault()
-                pick(menu[at]?.fill ?? text)
-                return
-              }
-              if (e.key === 'Escape') {
-                e.preventDefault()
-                setText((t) => t + ' ')
-                return
-              }
-            }
-            // Desktop: ⌘/Ctrl+Enter sends. On the phone return is a new line; ➤ sends.
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      <div className={cn('relative', ui.composerColumn)}>
+        {menu.length > 0 && (
+          <div role="listbox" aria-label="Commands" className="absolute inset-x-0 bottom-full mb-3 max-h-64 overflow-y-auto rounded-lg border bg-popover py-1 text-sm shadow-md">
+            {menu.map((m, i) => (
+              <button
+                key={m.fill}
+                role="option"
+                aria-selected={i === at}
+                // Keeps the focus (and the phone's keyboard) in the box.
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseMove={() => setAt(i)}
+                onClick={() => pick(m.fill)}
+                className={cn('flex w-full items-baseline gap-2 px-3 py-1.5 text-left', i === at && 'bg-accent')}
+              >
+                <span className="font-medium whitespace-nowrap">{m.label}</span>
+                <span className="truncate text-xs text-muted-foreground">{m.what}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex items-end gap-1.5">
+          <textarea
+            ref={ta}
+            value={text}
+            rows={1}
+            placeholder={placeholder}
+            onChange={(e) => setText(e.target.value)}
+            onFocus={claim}
+            onPaste={(e) => {
+              const files = filesOf(e.clipboardData)
+              if (!files.length) return
               e.preventDefault()
-              void submit()
-            }
-          }}
-          className="max-h-[33vh] min-h-10 flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-(length:--body-size) leading-snug outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        />
-        <AttachButton size="icon" onFiles={(f) => void addFiles(f)} />
-        <CaptureButton target={target} />
-        <Button size="icon" aria-label={send} title={`${send} (⌘/Ctrl+Enter)`} disabled={!text.trim() || sending || running} onClick={() => void submit()}>
-          {sending || running ? <Loader2 className="animate-spin" /> : <SendHorizontal />}
-        </Button>
+              void addFiles(files)
+            }}
+            onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
+            onDrop={(e) => {
+              const files = filesOf(e.dataTransfer)
+              if (!files.length) return
+              e.preventDefault()
+              void addFiles(files)
+            }}
+            onKeyDown={(e) => {
+              // The command menu: ↑/↓ to move, Tab or Enter to take one, Esc to leave it.
+              if (menu.length > 0 && !e.metaKey && !e.ctrlKey) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  setAt((i) => (i + (e.key === 'ArrowDown' ? 1 : menu.length - 1)) % menu.length)
+                  return
+                }
+                if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing)) {
+                  e.preventDefault()
+                  pick(menu[at]?.fill ?? text)
+                  return
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault()
+                  setText((t) => t + ' ')
+                  return
+                }
+              }
+              // Desktop: ⌘/Ctrl+Enter sends. On the phone return is a new line; ➤ sends.
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault()
+                void submit()
+              }
+            }}
+            className="max-h-[33vh] min-h-10 flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-(length:--body-size) leading-snug outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          />
+          <AttachButton size="icon" onFiles={(f) => void addFiles(f)} />
+          <CaptureButton target={target} />
+          <Button size="icon" aria-label={send} title={`${send} (⌘/Ctrl+Enter)`} disabled={!text.trim() || sending || running} onClick={() => void submit()}>
+            {sending || running ? <Loader2 className="animate-spin" /> : <SendHorizontal />}
+          </Button>
+        </div>
       </div>
     </div>
   )

@@ -9,6 +9,9 @@ export const defaultStyle: Parts = {
   paneFrame: 'min-w-0 md:block md:h-dvh md:py-3 md:pr-3',
   paneFrameTabs: 'pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar))] md:pb-3',
   paneCard: 'bg-background md:h-full md:overflow-hidden md:rounded-lg md:shadow-lg md:shadow-black/20',
+  postColumn: 'mx-auto w-full max-w-[50rem]',
+  // The posts' column less their own padding (message: md:px-5).
+  composerColumn: 'mx-auto w-full max-w-[47.5rem]',
   groupPosts: true,
   message: 'gap-2 px-4 transition-colors hover:bg-muted/50 md:px-5',
   messageFull: 'pt-2 pb-1',

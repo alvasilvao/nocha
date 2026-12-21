@@ -17,6 +17,11 @@ export type Parts = {
   /** The pane itself, holding the page. */
   paneCard: string
 
+  /** A channel's posts: a centred column, its text about as wide as a note's, however wide the pane. */
+  postColumn: string
+  /** The box under them (components/Composer.tsx): in line with the posts, inside its full-width bar. */
+  composerColumn: string
+
   // ── Messages (components/MessageItem.tsx) ──────────────────────────────────────────────
   /** Whether a post by the same author shortly after the last one joins it, without avatar and name. */
   groupPosts: boolean
