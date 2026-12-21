@@ -69,7 +69,8 @@ class NewJob(unittest.TestCase):
         self.assertEqual([a["text"] for a in out["brief"]["access"]],
                          ["Can read: its own folder", "Can write: its results", "Can search and read the web", "Runs no commands"])
         self.assertFalse(out["brief"]["wide"])
-        self.assertTrue(out["study"]["wide"])  # reads all your notes
+        self.assertFalse(out["study"]["wide"])  # only Study/
+        self.assertTrue(out["check-in"]["wide"])  # reads all your notes
 
     def test_shell_is_wide(self):
         j = jobs.load(jobs.TEMPLATES / "brief")
