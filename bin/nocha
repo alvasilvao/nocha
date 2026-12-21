@@ -665,7 +665,7 @@ deploy() {
   git -C "$SRC" diff --quiet HEAD && [[ -z "$(git -C "$SRC" ls-files --others --exclude-standard)" ]] ||
     say "Uncommitted changes here aren't deployed: only $(git -C "$SRC" log -1 --format='%h %s')"
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/nocha-deploy.XXXX")"
-  trap 'rm -rf "$tmp"' EXIT
+  trap "rm -rf '$tmp'" EXIT
   git clone -q --local --no-checkout "$SRC" "$tmp/src" && git -C "$tmp/src" checkout -q --detach "$sha"
   "$tmp/src/bin/nocha" check || fail "not deployed: the checks didn't pass"
   NOCHA_ENV_FILE="$ENV_FILE" "$tmp/src/bin/nocha" update
