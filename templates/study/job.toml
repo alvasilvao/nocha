@@ -16,6 +16,6 @@ template = "study"
 web = true
 agents = false
 shell = false
-read = ["job", "notes"]
+read = ["job", "notes:Study"]
 write = ["job:data", "notes:Study"]
 commands = []
