@@ -58,14 +58,14 @@ export function isCrossSite(request: Request) {
  * - no framing by other sites (a hidden frame could trick taps into deleting or posting, and its
  *   requests would pass the same-origin checks above);
  * - no Referer to other sites (it would name Nocha's tailnet host);
- * - a CSP so a slip in the markdown sanitizer can't load scripts from elsewhere. Inline scripts stay
- *   allowed: TanStack's SSR hydration uses them. blob: is the recorder's AudioWorklet
+ * - a CSP so a slip in the markdown sanitizer can't run script: none from elsewhere, and an inline
+ *   one only with the page's nonce (TanStack puts it on its own: router.tsx). blob: is the recorder's AudioWorklet
  *   (src/lib/recorder.ts). Pictures only from Nocha: one from the web comes through api/img.ts.
  */
 export const SECURITY_HEADERS: Record<string, string> = {
   'content-security-policy': [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' blob:",
+    "script-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
     "img-src 'self' data: blob:",
@@ -83,5 +83,12 @@ export const SECURITY_HEADERS: Record<string, string> = {
 }
 
 /** The SECURITY_HEADERS a path gets: none for /api/file, which sets its own (a stricter, sandboxed CSP). */
-export const securityHeadersFor = (pathname: string): [string, string][] =>
-  pathname.startsWith('/api/file/') ? [] : Object.entries(SECURITY_HEADERS)
+export function securityHeadersFor(pathname: string, nonce?: string): [string, string][] {
+  if (pathname.startsWith('/api/file/')) return []
+  const all = Object.entries(SECURITY_HEADERS)
+  if (!nonce) return all
+  return all.map(([k, v]) => [k, k === 'content-security-policy' ? v.replace("script-src 'self'", `script-src 'self' 'nonce-${nonce}'`) : v])
+}
+
+/** A page's script nonce: fresh each time, so a page someone else wrote can't know it. */
+export const newNonce = () => crypto.randomUUID().replace(/-/g, '')

@@ -1,4 +1,5 @@
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
+import { getGlobalStartContext } from '@tanstack/react-start'
 import { routeTree } from './routeTree.gen'
 import { pageTransition } from './lib/page-transition'
 import { RouteError } from './components/RouteError'
@@ -15,9 +16,21 @@ export function getRouter() {
     defaultViewTransition: pageTransition,
     // A page that can't load (offline and not kept on this device, say) says so in its place.
     defaultErrorComponent: RouteError,
+    // On the server: the page's CSP nonce (start.ts), on every script and style TanStack writes.
+    ssr: { nonce: serverNonce() },
   })
 
   return router
+}
+
+function serverNonce(): string | undefined {
+  if (typeof window !== 'undefined') return undefined
+  try {
+    const nonce = (getGlobalStartContext() as { nonce?: unknown } | undefined)?.nonce
+    return typeof nonce === 'string' ? nonce : undefined
+  } catch {
+    return undefined
+  }
 }
 
 declare module '@tanstack/react-router' {

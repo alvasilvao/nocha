@@ -14,7 +14,7 @@
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start'
 import { setResponseHeader } from '@tanstack/react-start/server'
 import { compressed } from '#/server/compress.server'
-import { isAllowedCaller, isAllowedHost, isCrossSite, securityHeadersFor } from '#/server/request-checks.server'
+import { isAllowedCaller, isAllowedHost, isCrossSite, newNonce, securityHeadersFor } from '#/server/request-checks.server'
 
 const hostCheck = createMiddleware().server(({ request, next }) => {
   if (!isAllowedHost(request.headers.get('host'))) return new Response('Unknown host', { status: 421 })
@@ -33,9 +33,11 @@ const crossSiteWrites = createMiddleware().server(({ request, next }) => {
 
 // Set before the handler runs: TanStack builds the answer's headers from these (changing the returned
 // Response afterwards is lost).
+// A page's inline scripts run only with its nonce (passed on to the router: router.tsx).
 const securityHeaders = createMiddleware().server(({ pathname, next }) => {
-  for (const [name, value] of securityHeadersFor(pathname)) setResponseHeader(name, value)
-  return next()
+  const nonce = newNonce()
+  for (const [name, value] of securityHeadersFor(pathname, nonce)) setResponseHeader(name, value)
+  return next({ context: { nonce } })
 })
 
 // Pages and data compressed (server/compress.server.ts).
