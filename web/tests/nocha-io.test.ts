@@ -6,7 +6,7 @@ import { db } from '#/server/db.server'
 import { TooLarge, readBody } from '#/server/http.server'
 import { drainOutbox } from '#/server/messages.server'
 import { NOTES_DIR, refresh, resolve } from '#/server/notes.server'
-import { isAllowedCaller, isAllowedHost, isCrossSite } from '#/server/request-checks.server'
+import { isAllowedHost, isCrossSite, isThisComputer } from '#/server/request-checks.server'
 import { vault } from './helpers'
 
 const OUTBOX = path.join(process.env.NOCHA_HOME!, 'state', 'outbox')
@@ -94,26 +94,19 @@ describe('request checks', () => {
     [{ origin: 'null' }, true],
   ])('headers %j cross-site: %j', (headers, cross) => expect(isCrossSite(req(headers))).toBe(cross))
 
-  // tailscale_users: through serve (it adds X-Forwarded-For) only listed logins; this machine always.
-  const owner = new Set(['me@github'])
-  const served = (host: string, login?: string) =>
-    new Request('http://127.0.0.1:8787/', {
-      headers: { host, 'x-forwarded-for': '100.64.0.7', ...(login ? { 'tailscale-user-login': login } : {}) },
-    })
+  // Only this computer is let in without a passkey: serve adds X-Forwarded-For to whatever it passes on.
+  const served = (host: string, headers: Record<string, string> = {}) =>
+    new Request('http://127.0.0.1:8787/', { headers: { host, 'x-forwarded-for': '100.64.0.7', ...headers } })
   const here = (host: string) => new Request('http://127.0.0.1:8787/', { headers: { host } })
   it.each([
-    [served('nocha.tailnet-example.ts.net', 'me@github'), owner, true],
-    [served('nocha.tailnet-example.ts.net:8443', 'ME@GitHub'), owner, true],
-    [served('nocha.tailnet-example.ts.net', 'partner@example.com'), owner, false],
-    [served('nocha.tailnet-example.ts.net'), owner, false], // a tagged device: no login
-    [here('127.0.0.1:8787'), owner, true], // bin/post, a browser here
-    [here('localhost:8787'), owner, true],
-    // A device on the tailnet saying it's this machine: serve passes its Host on.
-    [served('localhost'), owner, false],
-    [served('127.0.0.1:8787', 'partner@example.com'), owner, false],
-    [new Request('http://127.0.0.1:8787/', { headers: { host: 'localhost', 'tailscale-user-login': 'x@y' } }), owner, false],
-    [served('nocha.tailnet-example.ts.net', 'partner@example.com'), new Set<string>(), true], // not set: anyone
-  ])('caller %#: %j', (request, users, ok) => expect(isAllowedCaller(request, users)).toBe(ok))
+    [here('127.0.0.1:8787'), true], // bin/post, a browser here
+    [here('localhost:8787'), true],
+    [served('nocha.tailnet-example.ts.net'), false],
+    [served('nocha.tailnet-example.ts.net', { 'tailscale-user-login': 'me@github' }), false], // on the tailnet, as me
+    [served('localhost'), false], // a device saying it's this machine: serve passes its Host on
+    [new Request('http://127.0.0.1:8787/', { headers: { host: 'localhost', 'tailscale-user-login': 'x@y' } }), false],
+    [new Request('http://127.0.0.1:8787/', { headers: { host: 'localhost', 'tailscale-funnel-request': '?1' } }), false],
+  ])('caller %#: %j', (request, ok) => expect(isThisComputer(request)).toBe(ok))
 })
 
 describe('notes index', () => {

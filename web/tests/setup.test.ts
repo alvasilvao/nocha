@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
+import { postMessage } from '#/server/messages.server'
 import { ROOT } from '#/server/paths.server'
 import { claudeIsIn, deviceSeen, hideSetup, setupLeft } from '#/server/setup.server'
 import { TS_DIR, forgetBundled } from '#/server/tailscale.server'
@@ -22,11 +23,15 @@ beforeEach(() => {
   for (const f of [TS_DIR, history, path.join(ROOT, 'jobs')]) fs.rmSync(f, { recursive: true, force: true })
   fs.mkdirSync(path.join(ROOT, 'state'), { recursive: true })
   claudeIsIn()
+  db.exec("DELETE FROM messages WHERE channel_id = 'claude'")
 })
 
 describe('what’s left to set up', () => {
   it('drops each step once it’s done, and nothing is left at the end', () => {
-    expect(setupLeft(here)).toEqual(['notes', 'job', 'phone'])
+    expect(setupLeft(here)).toEqual(['notes', 'dm', 'job', 'phone'])
+    postMessage({ channel: 'claude', body: 'From the agent', author: 'claude' })
+    expect(setupLeft(here)).toContain('dm') // the agent's own post isn't mine
+    postMessage({ channel: 'claude', body: 'Hi', author: 'me' })
     fs.writeFileSync(history, 'off\n')
     fs.mkdirSync(job, { recursive: true })
     fs.writeFileSync(path.join(job, 'job.toml'), '')

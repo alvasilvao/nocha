@@ -3,14 +3,14 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { loginPage, safeNext } from '#/server/auth-pages.server'
 import { sessionOf } from '#/server/auth.server'
-import { isAllowedCaller } from '#/server/request-checks.server'
+import { isThisComputer } from '#/server/request-checks.server'
 
 export const Route = createFileRoute('/login')({
   server: {
     handlers: {
       GET: ({ request }) => {
         const next = new URL(request.url).searchParams.get('next')
-        if (isAllowedCaller(request) || sessionOf(request.headers.get('cookie')))
+        if (isThisComputer(request) || sessionOf(request.headers.get('cookie')))
           return new Response(null, { status: 302, headers: { location: safeNext(next) } })
         return loginPage(next)
       },

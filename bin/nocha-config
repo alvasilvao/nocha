@@ -6,7 +6,6 @@
     nocha-config notes      the notes vault (NOTES_DIR, else nocha.toml's `notes`, else ~/notes)
     nocha-config code       this repo
     nocha-config hosts      nocha.toml's `hosts`, comma-separated (Nocha's NOCHA_HOSTS: docker/start)
-    nocha-config tailscale_users   nocha.toml's `tailscale_users`, comma-separated (NOCHA_TAILSCALE_USERS)
     nocha-config folders    JSON: the vault's folders Nocha and the templates use (nocha.toml's [folders])
     nocha-config reply      the command that answers replies in threads (nocha.toml's `reply`; empty: none)
     nocha-config voice      JSON: voice capture's settings (nocha.toml's [voice])
@@ -19,8 +18,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
 import jobs  # noqa: E402
 
 where = {"home": str(jobs.ROOT), "notes": str(jobs.NOTES), "code": str(jobs.CODE),
-         "hosts": ",".join(jobs.settings().get("hosts", [])),
-         "tailscale_users": ",".join(jobs.settings().get("tailscale_users", [])), "folders": jobs.FOLDERS, "reply": jobs.REPLY, "voice": jobs.VOICE}
+         "hosts": ",".join(jobs.settings().get("hosts", [])), "folders": jobs.FOLDERS, "reply": jobs.REPLY, "voice": jobs.VOICE}
 args = sys.argv[1:]
 if not args:
     print(json.dumps(where))

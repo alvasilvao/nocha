@@ -1,15 +1,16 @@
 // What's left to set up, for the home list (components/SetupList.tsx) and Welcome: the notes, Claude, a
-// first job, the phone. Asked for with every page, so it's cheap: files and settings, and Claude's sign-in
+// first message to an agent, a first job, the phone. Asked for with every page, so it's cheap: files and settings, and Claude's sign-in
 // (a command) checked aside. Server only.
 import fs from 'node:fs'
 import path from 'node:path'
+import { DM_CHANNEL, DM_PREFIX } from '#/lib/dm'
 import { address } from './access.server'
 import { notify } from './bus.server'
 import { claudeStatus } from './claude-login.server'
 import { stmt } from './db.server'
 import { ROOT, replyCommand } from './paths.server'
 
-export type SetupStep = 'notes' | 'claude' | 'job' | 'phone'
+export type SetupStep = 'notes' | 'claude' | 'dm' | 'job' | 'phone'
 
 const has = (key: string) => !!stmt('SELECT 1 FROM settings WHERE key = ?').get(key)
 /** Remembered; open pages are told, so the list there follows. */
@@ -56,6 +57,10 @@ function claudeSignedIn() {
 /** Just signed in from the page: no waiting for the next look. */
 export const claudeIsIn = () => mark('setup_claude')
 
+/** I've written to an agent (lib/dm.ts: `claude`, or dm-<agent>). */
+export const messagedAgent = () =>
+  !!stmt("SELECT 1 FROM messages WHERE author = 'me' AND (channel_id = ? OR substr(channel_id, 1, 3) = ?) LIMIT 1").get(DM_CHANNEL, DM_PREFIX)
+
 const anyJob = () => {
   try {
     return fs.readdirSync(path.join(ROOT, 'jobs')).some((n) => fs.existsSync(path.join(ROOT, 'jobs', n, 'job.toml')))
@@ -73,6 +78,7 @@ export function setupLeft(request: Request): SetupStep[] {
   // A plain inbox (nocha.toml's reply = "") runs no jobs.
   if (replyCommand() !== null) {
     if (claudeSignedIn() === false) left.push('claude')
+    if (!messagedAgent()) left.push('dm')
     if (!anyJob()) left.push('job')
   }
   if (!deviceSeen()) left.push('phone')

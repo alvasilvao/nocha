@@ -14,7 +14,7 @@ Conventions:
   - `state/`: Nocha's database (`nocha.db`), its outbox and replies (gitignored).
   - `logs/`: transcripts and run logs (gitignored).
   - `nocha.toml`: this install's settings: `notes`, the notes vault (`/notes` in the container), `hosts`, the
-    names Nocha answers to (its tailnet name), `tailscale_users`, who gets in from the tailnet, `reply`, what answers replies in threads (default
+    names of your own Nocha answers to, `reply`, what answers replies in threads (default
     `bin/nocha-reply`; `""` for a plain inbox), and `[folders]`, the vault's folders with a meaning
     (daily notes, their template, jobs' channels, your DM with Assistant; [install](install.md#how-the-folders-connect)). The vault's own rules for Claude stay in its `.claude/`
     (Claude Code reads them there).
@@ -85,17 +85,15 @@ Every run the scheduler or Run now starts (jobs, and the housekeeping: `nocha-sy
 An inbox for job results: a channel per job, unread counts, newest unread first.
 TanStack Start + SQLite (the data folder's `state/nocha.db`), served on 127.0.0.1:8787 by the container `nocha` (`bin/nocha`, `compose.yml`).
 
-**Where to open it:** http://127.0.0.1:8787 on the computer; from a phone, at
+**Where to open it:** http://127.0.0.1:8787 on the computer; on any other device, at
 `https://nocha.<tailnet>.ts.net` through the Tailscale shipped with Nocha (the `tailscale` service in
 `compose.yml`, signed in from Settings → Phone & devices or `bin/nocha phone`), from anywhere with Funnel (on by
-default), or the tailnet only with it off ([install](install.md#reach-it-from-your-phone)). With Tailscale already on this
-computer, through its `tailscale serve` instead, at the name in `nocha.toml`'s `hosts`. Nocha itself
+default), or the tailnet only with it off ([install](install.md#reach-it-from-your-phone)). Nocha itself
 listens only on 127.0.0.1 and on its compose network, where only that Tailscale reaches it.
 
 **Who can reach it:** anything on this computer that reaches 127.0.0.1:8787 is let in (every user and
-program here). From the tailnet: the login the shipped Tailscale was first signed in as and those in
-`nocha.toml`'s `tailscale_users`; with neither, every device on the tailnet. Anyone else (Funnel's
-requests, someone else on a shared tailnet) signs in with a passkey (`web/src/server/auth.server.ts`;
+program here). Every other device, on the tailnet or not, is added once and
+signs in with a passkey (`web/src/server/auth.server.ts`;
 the gate is `web/src/start.ts`); until then only the sign-in pages answer. Whoever gets in can read
 messages and notes, post (`/api/post`), start jobs and use voice, which costs money (`/api/voice/*`).
 
@@ -140,7 +138,7 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
 ### Push notifications
 New posts and #alerts come to the phone (and any browser that turned them on) with Nocha closed, also
 off the tailnet: Nocha sends each one through the device's push service (Apple's for the iPhone), end-to-end
-encrypted; tapping it opens the message (that part needs Tailscale). **Turn on per device in `/settings`
+encrypted; tapping it opens the message (that part needs Nocha's address). **Turn on per device in `/settings`
 › Notifications** (on the iPhone only from the Home Screen app: re-add it once if it was added before the
 manifest existed). Per channel: its menu › Turn off notifications; muted channels and your own posts never
 notify, #daily starts off. Posts in one channel within 5 s make one notification ("3 new"); the app icon

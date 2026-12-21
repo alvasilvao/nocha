@@ -1,4 +1,4 @@
-// Direct messages with agents (Home's Direct messages section, under Channels): a channel per
+// Direct messages with agents (Home's DM agents section, under Channels): a channel per
 // agent, each message of mine a post answered in its thread by that agent, in the notes vault with
 // its rules. The default agent's (Assistant's) is the channel that was #claude (its id, history and
 // vault folder kept); another agent's is dm-<agent id>. Their label and icon are the agent's

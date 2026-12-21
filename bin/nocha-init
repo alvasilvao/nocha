@@ -21,12 +21,9 @@ if [[ ! -f "$HOME_DIR/nocha.toml" ]]; then
 # The notes vault, a folder of markdown notes (Obsidian's format). Its rules for Claude (what a
 # conversation may write) are in its own .claude/settings.json: Claude Code reads them there too.
 notes = "$NOTES"
-# Names Nocha answers to besides this machine (127.0.0.1, localhost), e.g. its tailnet name when
-# tailscale serve puts it there: ["me.tailnet-name.ts.net"]. Nocha reads it on start (bin/nocha restart).
+# Names Nocha answers to besides this machine (127.0.0.1, localhost) and its own address (Settings → Phone
+# & devices): only for a proxy of your own, e.g. ["me.tailnet-name.ts.net"] for tailscale serve. Nocha reads it on start (bin/nocha restart).
 hosts = []
-# Tailscale logins allowed in from the tailnet (bin/nocha phone sets yours): ["me@github"]. Empty: anyone
-# on it. This computer itself is always allowed.
-tailscale_users = []
 # What answers my replies in threads and my questions to Assistant (Direct messages): a command with start, stop and
 # running (bin/nocha-reply, the default, runs bin/bot-reply as a process of its own). "" for a plain inbox.
 # reply = "bin/nocha-reply"

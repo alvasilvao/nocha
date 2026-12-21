@@ -138,8 +138,7 @@ never by itself.
   container's (`/notes`, `/data`), not this computer's:
   ```toml
   notes = "/notes"                        # the vault (a folder inside /notes works too)
-  hosts = ["me.tailnet-name.ts.net"]      # names Nocha answers to besides 127.0.0.1 (optional)
-  tailscale_users = ["you@github"]        # who gets in from the tailnet (bin/nocha phone sets it)
+  hosts = ["me.tailnet-name.ts.net"]      # names of your own for Nocha, for your own proxy (optional)
   reply = "bin/nocha-reply"                 # what answers replies in threads (optional; the default)
 
   [folders]                               # folders in the vault with a meaning (optional; the defaults)
@@ -154,7 +153,7 @@ never by itself.
   and `running <unit>` (prints its state, exits 0 while it runs). The default, `bin/nocha-reply`, runs
   Claude on the reply (`bin/bot-reply`) as a process of its own, confined, with memory and time limits.
   A path that isn't absolute is in the code folder. `reply = ""` makes Nocha a plain inbox: posts
-  still take your own replies, but nothing answers them, and Direct messages and Agents aren't there.
+  still take your own replies, but nothing answers them, and DM agents and Agents aren't there.
 
   Set `[folders]` before those folders hold notes (or move a folder when you change its name), and
   `bin/nocha restart` after a change. If the vault's rules (`.claude/settings.json`, below) name these
@@ -185,61 +184,40 @@ A job's channel appears in Nocha with its first post. To run one now: **Run now*
 
 ## Reach it from your phone
 
-Nocha listens on 127.0.0.1 only. The way in from elsewhere is [Tailscale](https://tailscale.com), and
-Nocha comes with its own: a second container next to Nocha (`compose.yml`), which does nothing until
-you sign it in. Nothing to install on this computer, and nothing on the phone either: Funnel is on by
-default.
+One rule: **this computer always gets in, and every other device is added once.** Nothing to install on
+any of them. In **Settings → Phone & devices** (or Welcome):
 
-**Settings → Phone & devices** (or Welcome's Phone step) does it all in the browser:
+1. **Give Nocha an address**, once: sign in to [Tailscale](https://tailscale.com) (or make a free account)
+   from the link there. Nocha comes with its own Tailscale, a second container next to it
+   (`compose.yml`), which does nothing until then. The address is `https://nocha.<tailnet>.ts.net`.
+   Tailscale may ask you to allow HTTPS and Funnel for your network, once each: the page has the link.
+2. **Add a device**: a QR code with a link that works once, for 10 minutes. The device makes a passkey
+   (Face ID, a fingerprint or its code), and is in the list from then on. Remove it there, and it's signed
+   out at once.
+3. **On a phone, add it to the home screen**: it installs as an app, and push notifications need that. On an
+   iPhone the app keeps its own sign-in, apart from Safari's: sign in there once with the same passkey.
 
-1. **Connect Tailscale**: a sign-in link. Sign in, or make a free account; Nocha joins your tailnet as
-   a machine called `nocha` and is served at `https://nocha.<tailnet>.ts.net`, with HTTPS. If your
-   tailnet hasn't HTTPS certificates on yet, the page gives Tailscale's link to turn them on, once.
-2. **Funnel**, on by default: any device reaches the address from anywhere, no Tailscale app, and
-   signs in with a passkey; without one, only the sign-in and pairing pages answer. Tailscale's
-   relays pass the encrypted connection through to this computer without reading it (unlike
-   Cloudflare Tunnel, which decrypts on its servers). Tailscale may ask you to allow Funnel for the
-   tailnet, once (the page links to it); until then Nocha is on the tailnet only. Funnel is free, in
-   beta, and limited in bandwidth. Turned off in Settings → Phone & devices, it stays off.
-3. **Add a device**: a QR code with a one-time link (10 minutes). Opened on the phone (through Funnel,
-   or on the tailnet), it makes a passkey there (Face ID, a fingerprint or the device's code).
+From a terminal: `bin/nocha phone` does both steps, `bin/nocha pair` gives a link for one more device. Lost
+every passkey? `bin/nocha pair` on this computer.
 
-With Funnel off, the address works only on your own devices with Tailscale, signed in to the same
-account.
+**Who can open the address.** By default anyone can load it, from anywhere (Tailscale's Funnel: free, in
+beta, limited in bandwidth), but without a passkey only the sign-in and pairing pages answer. Tailscale's relays
+pass the encrypted connection on without reading it (unlike Cloudflare Tunnel, which decrypts on its
+servers). **Only on my Tailscale network** (or `bin/nocha phone --private`; `--public` undoes it) takes it off
+the internet: a device then also needs the Tailscale app, signed in to your network. You add devices
+the same way, and being on the network isn't enough to get in.
 
-From a terminal instead: `bin/nocha phone` (the sign-in link, then the address, with QR codes if
-`qrencode` is installed) and `bin/nocha pair` (a link that adds a device). `bin/nocha update` offers
-`phone` the first time.
-
-On the phone, open the address and add it to the Home Screen: it installs as an app, and push
-notifications need that. On an iPhone the Home Screen app keeps its own sign-in apart from Safari's:
-sign in there once with the same passkey.
-
-**Keep the address.** Passkeys and push notifications belong to it. It's the shipped Tailscale's name and
-your tailnet's, kept in the data folder's `state/tailscale/` (not in git): it stays the same across
-updates and if this computer is renamed. Signing it out, removing that folder or moving to another
-tailnet gives a new address, and every device is added again.
-
-**Who gets in.** This computer always (127.0.0.1, not through serve). From the tailnet: the login the
-shipped Tailscale was first signed in as, plus any in `tailscale_users` in `nocha.toml`; nobody else
-without a passkey. Through Funnel: only with a passkey. Tailscale marks each request (and removes any
-header a sender put there to look like you), so Nocha tells them apart. Passkeys and their sessions:
-Settings → Phone & devices (remove a device there, and it's signed out at once). Lost every passkey? `bin/nocha
-pair` on this computer.
+**Keep the address.** Passkeys, notifications and the home screen app belong to it. It's kept in the data
+folder's `state/tailscale/` (not in git), so it stays the same across updates, if this computer is renamed, and
+on a new computer the folder moves to. Signing it out, removing that folder or moving to another tailnet
+gives a new address, and every device is added again.
 
 Nocha never gets the Tailscale container's socket: a run with a shell could reach that. They share files
 in `state/tailscale/`, which runs can neither read nor write.
 
-**Tailscale already on this computer?** `bin/nocha phone` uses that one then: it runs `tailscale serve`
-(`https://<machine>.<tailnet>.ts.net`, or `:8443` if 443 is taken), adds that name to `hosts` in
-`nocha.toml` (Nocha refuses names it doesn't know) and your Tailscale login to `tailscale_users`,
-restarts Nocha and prints the address. Running it again changes nothing. If it stops on the way, it
-says why: Tailscale not signed in, MagicDNS or HTTPS off for the tailnet (admin console), or on Linux
-`sudo tailscale set --operator=$USER`. The shipped Tailscale then stays idle, until you
-sign it in (Settings → Phone & devices → Use Nocha's own address): Nocha then has its own name, whatever this computer is called. Funnel on that one is
-yours to turn on: `bin/nocha phone --funnel` (`--no-funnel` turns it off); Nocha asks for a passkey for what
-comes through it all the same. Until then the address is on the tailnet only, and so is the link that adds a device: the phone needs
-Tailscale on to open it (and, signed in as you, needs no passkey).
+**A proxy of your own** (this computer's `tailscale serve`, say): it must send `X-Forwarded-For`, and its
+name goes in `hosts` in `nocha.toml`. Devices are added the same way. A proxy that doesn't send it makes
+everyone look like this computer, so they'd all get in.
 
 ## Settings and secrets
 
@@ -321,10 +299,8 @@ there. Never run both: each would run every job.
    know a newer database.
 3. **Sign Claude in** (Settings → Claude): its sign-in is in a Docker volume, not in the folders. Jobs due
    before that wait for it.
-4. **The phone.** With the Tailscale that comes with Nocha, the address moves with the data folder, and
-   devices go on as before. If the old one used the computer's own Tailscale, the address has that
-   computer's name: run `bin/nocha phone` on the new one, open the new address on the phone, and turn
-   notifications on again there.
+4. **Your devices** go on as before: Nocha's address moves with the data folder. (If the old one was served by
+   the computer's own Tailscale, that address had its name: add each device again.)
 
 Leave the old one stopped (it stays so after a reboot) until the new one has run a job, then
 [remove it](#remove). Until then going back is `bin/nocha start` there, without what changed on the new one.
@@ -336,7 +312,7 @@ bin/nocha stop
 docker compose -p nocha down                  # the container and its network
 docker volume rm nocha-claude                 # Claude's sign-in, if you want it gone too
 docker rmi $(docker images -q nocha)          # Nocha's images (about 1 GB each)
-tailscale serve --https=443 off             # if you used bin/nocha phone (8443 if it took that)
+tailscale serve --https=443 off             # if this computer's own Tailscale served it
 ```
 
 Your data folder and your notes stay where they are.

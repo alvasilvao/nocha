@@ -74,7 +74,6 @@ if ! grep -q '^VAPID_PUBLIC_KEY=' "$NOCHA_HOME/.env" 2>/dev/null; then
 fi
 set -a; . "$NOCHA_HOME/.env"; set +a
 export NOCHA_HOSTS="${NOCHA_HOSTS:-$(bin/nocha-config hosts)}"
-export NOCHA_TAILSCALE_USERS="${NOCHA_TAILSCALE_USERS:-$(bin/nocha-config tailscale_users)}"
 
 # Stopping (docker stop, or one of the two ended): every process of ours gets SIGTERM, runs included
 # (each is a session of its own: bin/run-record), so git can drop its lock files and runs end as

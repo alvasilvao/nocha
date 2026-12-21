@@ -52,7 +52,7 @@ export type ChannelSummary = {
   starred: boolean // in Starred, on top, instead of in Channels
   muted: boolean // unread still counted per channel, but left out of totals and Catch up
   push: boolean // 🔔: new messages send a push notification (if not muted)
-  /** A direct message with an agent (under Direct messages on Home, not Channels; lib/dm.ts): who it's with. */
+  /** A direct message with an agent (under DM agents on Home, not Channels; lib/dm.ts): who it's with. */
   dm: { label: string; icon: string } | null
 }
 

@@ -2,7 +2,7 @@
 // jobs), the templates to start from, making the first job and starting it. Shown until there's a
 // job or it's dismissed (state/welcomed in the data folder). Server only.
 import { execFile } from 'node:child_process'
-import { deviceSeen } from './setup.server'
+import { deviceSeen, messagedAgent } from './setup.server'
 import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -37,6 +37,8 @@ export type SetupState = {
   confinement: boolean
   /** Another device has opened Nocha at its address (setup.server.ts). */
   phone: boolean
+  /** I've written to an agent. */
+  dmed: boolean
   jobs: { name: string; label: string }[]
   templates: Template[]
   /** The gallery: good first jobs, each added in one step. */
@@ -227,6 +229,7 @@ export async function setupState(): Promise<SetupState> {
     notes: { path: NOTES_DIR, shown: onHost(NOTES_DIR), mounted: !!process.env.NOCHA_BROWSE_ROOTS, count: countNotes(NOTES_DIR) - (startHere ? 1 : 0), folders },
     confinement: await landlockWorks(),
     phone: deviceSeen(),
+    dmed: messagedAgent(),
     jobs: jobs.map((j) => ({ name: j.name, label: `${j.icon} ${j.label}` })),
     templates: templates(),
     ideas: await galleryIdeas().catch(() => []),

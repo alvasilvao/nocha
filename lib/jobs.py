@@ -56,7 +56,6 @@ TEMPLATES = CODE / "templates"
 def settings():
     """nocha.toml, the data folder's settings ({} if there's none): `notes`, the vault's folder,
     `hosts`, the names Nocha answers to besides this machine (e.g. its tailnet name),
-    `tailscale_users`, the Tailscale logins allowed in from the tailnet (none: anyone on it),
     `reply`, the command that answers replies in threads (REPLY), `[folders]`, the vault's
     folders Nocha and the templates use (FOLDERS), and `[voice]`, Nocha's voice capture (VOICE)."""
     try:
@@ -70,9 +69,6 @@ def settings():
         raise SystemExit(f"{SETTINGS}: notes is a folder, e.g. \"~/notes\"")
     if "hosts" in s and not (isinstance(s["hosts"], list) and all(isinstance(h, str) and h and "," not in h for h in s["hosts"])):
         raise SystemExit(f"{SETTINGS}: hosts is a list of names, e.g. [\"me.tailnet.ts.net\"]")
-    users = s.get("tailscale_users", [])
-    if not (isinstance(users, list) and all(isinstance(u, str) and u.strip() and "," not in u for u in users)):
-        raise SystemExit(f"{SETTINGS}: tailscale_users is a list of Tailscale logins, e.g. [\"me@github\"]")
     if "reply" in s and not isinstance(s["reply"], str):
         raise SystemExit(f"{SETTINGS}: reply is a command, e.g. \"bin/nocha-reply\" (\"\" for none)")
     folders = s.get("folders", {})

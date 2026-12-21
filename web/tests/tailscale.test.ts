@@ -2,7 +2,7 @@
 // Phone may ask of it (server/access.server.ts): the files compose.yml's tailscale service writes.
 import fs from 'node:fs'
 import path from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { TS_DIR, bundled, forgetBundled } from '#/server/tailscale.server'
 import { accessState, pairLink, setFunnel } from '#/server/access.server'
 import { db } from '#/server/db.server'
@@ -35,12 +35,12 @@ describe('the shipped Tailscale', () => {
 
   it('waits for a sign-in, with its link', () => {
     put('status.json', { BackendState: 'NeedsLogin', AuthURL: 'https://login.tailscale.com/a/abc', Self: {} })
-    expect(bundled()).toMatchObject({ state: 'needs-login', authUrl: 'https://login.tailscale.com/a/abc', dnsName: null, owner: null })
+    expect(bundled()).toMatchObject({ state: 'needs-login', authUrl: 'https://login.tailscale.com/a/abc', dnsName: null })
   })
 
   it('reads its name, owner and what the tailnet allows once signed in', () => {
     put('status.json', running)
-    expect(bundled()).toMatchObject({ state: 'running', authUrl: null, dnsName: 'nocha.tail1234.ts.net', owner: 'me@github', https: true, funnelAllowed: true, serving: 'off' })
+    expect(bundled()).toMatchObject({ state: 'running', authUrl: null, dnsName: 'nocha.tail1234.ts.net', https: true, funnelAllowed: true, serving: 'off' })
     expect(isAllowedHost('nocha.tail1234.ts.net')).toBe(true)
     expect(isAllowedHost('other.tail1234.ts.net')).toBe(false)
   })
@@ -81,12 +81,11 @@ describe('Settings → Phone & devices', () => {
   it('puts it on with Funnel once signed in, and leaves a later choice alone', () => {
     db.exec("DELETE FROM settings WHERE key = 'tailscale_served'")
     put('status.json', running)
-    const here = new Request('http://127.0.0.1:8787/')
-    accessState(here)
+    accessState()
     expect(fs.readFileSync(path.join(TS_DIR, 'serve'), 'utf8')).toMatch(/^funnel \d+/)
     setFunnel(false)
     fs.rmSync(path.join(TS_DIR, 'serve'))
-    accessState(here)
+    accessState()
     expect(fs.existsSync(path.join(TS_DIR, 'serve'))).toBe(false)
   })
 
@@ -101,36 +100,17 @@ describe('just signed in', () => {
   it('says at once that Funnel was asked for, so the page keeps looking', () => {
     db.exec("DELETE FROM settings WHERE key = 'tailscale_served'")
     put('status.json', running)
-    expect(accessState(new Request('http://127.0.0.1:8787/')).bundled).toMatchObject({ wanted: 'funnel', serving: 'off' })
+    expect(accessState().bundled).toMatchObject({ wanted: 'funnel', serving: 'off' })
   })
 })
 
-describe('who can open a pairing link', () => {
-  const web = { 'nocha.tail1234.ts.net:443': { Handlers: { '/': { Proxy: 'http://nocha:8787' } } } }
-
-  it('any device with the shipped Tailscale on Funnel, else only the tailnet', () => {
+describe('a pairing link', () => {
+  it('says when only a device on the Tailscale network can open it', () => {
+    const web = { 'nocha.tail1234.ts.net:443': { Handlers: { '/': { Proxy: 'http://nocha:8787' } } } }
     put('status.json', running)
     put('served.json', { Web: web })
-    expect(pairLink().anywhere).toBe(false)
-    expect(accessState(new Request('http://127.0.0.1:8787/'))).toMatchObject({ anywhere: false, tailnetLogin: 'me@github' })
+    expect(pairLink().private).toBe(true)
     put('served.json', { Web: web, AllowFunnel: { 'nocha.tail1234.ts.net:443': true } })
-    expect(pairLink().anywhere).toBe(true)
-  })
-
-  it('with the computer’s own Tailscale: as bin/nocha phone left it', async () => {
-    vi.stubEnv('NOCHA_HOSTS', 'me.tail1234.ts.net')
-    vi.resetModules()
-    try {
-      const access = await import('#/server/access.server')
-      const state = () => access.accessState(new Request('http://127.0.0.1:8787/'))
-      expect(state()).toMatchObject({ hostTailscale: true, address: 'https://me.tail1234.ts.net', anywhere: false })
-      put('host', 'funnel\n')
-      expect(state().anywhere).toBe(true)
-      put('host', 'tailnet\n')
-      expect(access.pairLink()).toMatchObject({ anywhere: false })
-    } finally {
-      vi.unstubAllEnvs()
-      vi.resetModules()
-    }
+    expect(pairLink().private).toBe(false)
   })
 })

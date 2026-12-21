@@ -1,8 +1,8 @@
-// Signing in from outside: passkeys, for requests that come through Funnel (or from a tailnet login that
-// isn't let in). Server only. This machine and your own tailnet logins never need it (request-checks).
+// Signing in on every device but this computer: passkeys. Server only. This computer never needs one
+// (request-checks).
 //
 // - A device is added with a pairing code: one-time, 10 minutes, made only by someone already in (this
-//   machine: bin/nocha pair; a signed-in device or the tailnet: Settings → Phone & devices). Its link opens /pair,
+//   machine: bin/nocha pair; a signed-in device: Settings → Phone & devices). Its link opens /pair,
 //   where the device makes a passkey (Face ID, a fingerprint, the device's PIN).
 // - Signing in is that passkey (/login): no passwords, no accounts, no email. Passkeys are discoverable
 //   (the device offers them, nothing to type) and need user verification.

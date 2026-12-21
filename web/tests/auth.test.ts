@@ -20,7 +20,7 @@ import {
   siteOf,
 } from '#/server/auth.server'
 import { db } from '#/server/db.server'
-import { isAllowedCaller, isOpen } from '#/server/request-checks.server'
+import { isOpen } from '#/server/request-checks.server'
 import { safeNext } from '#/server/auth-pages.server'
 
 // ---- a tiny authenticator: CBOR, a P-256 key, authenticator data ---------------------------------
@@ -203,35 +203,6 @@ describe('passkeys', () => {
 })
 
 describe('who signs in', () => {
-  const owner = new Set(['me@github'])
-  const via = (headers: Record<string, string>) =>
-    new Request('http://127.0.0.1:8787/', { headers: { host: 'nocha.tailnet-example.ts.net', 'x-forwarded-for': '203.0.113.9', ...headers } })
-
-  it('never lets Funnel in without a passkey, whatever the tailnet settings', () => {
-    expect(isAllowedCaller(via({ 'tailscale-funnel-request': '?1' }), owner)).toBe(false)
-    expect(isAllowedCaller(via({ 'tailscale-funnel-request': '?1' }), new Set())).toBe(false)
-    // serve removes a login the sender put there and marks it Funnel; both together: still Funnel.
-    expect(isAllowedCaller(via({ 'tailscale-funnel-request': '?1', 'tailscale-user-login': 'me@github' }), owner)).toBe(false)
-    // Even without forwarding headers (it never comes like that, but it says it's from the internet).
-    expect(isAllowedCaller(new Request('http://127.0.0.1:8787/', { headers: { 'tailscale-funnel-request': '?1' } }), owner)).toBe(false)
-  })
-
-  it('lets in the tailnet owner and this machine', () => {
-    expect(isAllowedCaller(via({ 'tailscale-user-login': 'me@github' }), owner)).toBe(true)
-    expect(isAllowedCaller(via({ 'tailscale-user-login': 'partner@example.com' }), owner)).toBe(false)
-    expect(isAllowedCaller(new Request('http://127.0.0.1:8787/', { headers: { host: '127.0.0.1:8787' } }), owner)).toBe(true)
-  })
-
-  it('trusts the login the shipped Tailscale was first signed in as', () => {
-    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('tailnet_owner', 'me@github')").run()
-    try {
-      expect(isAllowedCaller(via({ 'tailscale-user-login': 'me@github' }))).toBe(true)
-      expect(isAllowedCaller(via({ 'tailscale-user-login': 'someone@else' }))).toBe(false)
-    } finally {
-      db.prepare("DELETE FROM settings WHERE key = 'tailnet_owner'").run()
-    }
-  })
-
   it('opens only the sign-in pages and static files before signing in', () => {
     for (const p of ['/login', '/pair', '/api/auth/login', '/api/auth/client.js', '/assets/index-abc.js', '/manifest.webmanifest', '/sw.js'])
       expect(isOpen(p), p).toBe(true)

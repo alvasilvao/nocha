@@ -13,6 +13,7 @@ import { finishWelcome, getSetupState, openedWelcome, setNotesHistory } from '#/
 import type { NotesHistory, SetupState } from '#/functions/welcome'
 import { noteHref } from '#/lib/switcher'
 import { PhoneAccess } from '#/components/PhoneAccess'
+import { DM_CHANNEL } from '#/lib/dm'
 import { cn } from '#/lib/utils'
 
 // The Welcome flow, for a new install (Home opens it until there's a job): the notes it found, Claude's
@@ -65,7 +66,7 @@ function Welcome() {
       <div className="mx-auto max-w-2xl space-y-4 px-4 py-6 pb-[30vh]">
         <p className="text-sm text-muted-foreground">
           Nocha is an inbox where your agents post: Claude runs their jobs on a schedule, each in its own channel, and you
-          answer in their threads. Your first job goes to Assistant; make more agents on the Agents page. Everything is kept as markdown notes, on this machine. Six short steps to the first post.
+          answer in their threads. Your first job goes to Assistant; make more agents on the Agents page. Everything is kept as markdown notes, on this machine. A few short steps to the first post.
         </p>
 
         <StepCard n={1} id="notes" title="Your notes" done={s.notes.count > 0 && s.history.choice !== null}>
@@ -85,15 +86,26 @@ function Welcome() {
           <ClaudeSignIn onSignedIn={() => setSignedIn(true)} />
         </StepCard>
 
-        <StepCard n={3} title="Phone & devices" done={s.phone}>
+        <StepCard n={3} title="DM an agent" done={s.dmed}>
+          <p className="text-muted-foreground">
+            Assistant is your first agent. Ask it anything, about your notes too: “What can you do here?” It answers in the message’s thread.
+          </p>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/c/$channel" params={{ channel: DM_CHANNEL }}>
+              Message Assistant
+            </Link>
+          </Button>
+        </StepCard>
+
+        <StepCard n={4} title="Phone & devices" done={s.phone}>
           <Phone />
         </StepCard>
 
-        <StepCard n={4} title="Voice (optional)" done={s.voice}>
+        <StepCard n={5} title="Voice (optional)" done={s.voice}>
           <VoiceSetup keySet={s.voice} onSaved={() => void router.invalidate()} />
         </StepCard>
 
-        <StepCard n={5} id="job" title="A first job" done={!!job || s.jobs.length > 0}>
+        <StepCard n={6} id="job" title="A first job" done={!!job || s.jobs.length > 0}>
           {s.jobs.length > 0 && !job ? (
             <p>
               You have {s.jobs.length} job{s.jobs.length === 1 ? '' : 's'} already: {s.jobs.map((j) => j.label).join(', ')}.
@@ -122,7 +134,7 @@ function Welcome() {
           )}
         </StepCard>
 
-        <StepCard n={6} title="Its first run">
+        <StepCard n={7} title="Its first run">
           {job ? (
             <RunWatch job={job} canRun={signedIn} autoStart />
           ) : (

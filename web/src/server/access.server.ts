@@ -3,11 +3,11 @@
 import { listPasskeys, newPairCode, removePasskey, sessionOf } from './auth.server'
 import type { Passkey } from './auth.server'
 import { stmt } from './db.server'
-import { isAllowedCaller, pinOwner, pinnedOwner, trustedLogins } from './request-checks.server'
-import { bundled, hostFunnel, requestLogin, requestServing } from './tailscale.server'
+import { isThisComputer } from './request-checks.server'
+import { bundled, requestLogin, requestServing } from './tailscale.server'
 import type { Bundled } from './tailscale.server'
 
-/** nocha.toml's hosts: the computer's own Tailscale serving Nocha (bin/nocha phone), if it does. */
+/** nocha.toml's hosts: names of your own for Nocha (the computer's own Tailscale serving it, say). */
 const HOSTS = (process.env.NOCHA_HOSTS ?? '')
   .split(',')
   .map((h) => h.trim().toLowerCase())
@@ -15,31 +15,17 @@ const HOSTS = (process.env.NOCHA_HOSTS ?? '')
 
 export type Access = {
   bundled: Bundled
-  /** Where the phone opens Nocha: https://…ts.net, or null when it isn't on a tailnet yet. */
+  /** Where devices open Nocha: https://…ts.net, or null when it has no address yet. */
   address: string | null
-  /** Served by the computer's own Tailscale (bin/nocha phone) rather than the one shipped with Nocha. */
-  hostTailscale: boolean
-  /** Funnel is on: any device can open the address (and needs a passkey). Else only one on the tailnet can,
-   * a pairing link included. */
-  anywhere: boolean
-  /** The Tailscale login a phone signs in as to get in from the tailnet without a passkey, if one is trusted. */
-  tailnetLogin: string | null
-  /** Who the tailnet's owner is for Nocha, and whether the shipped Tailscale is now signed in as someone else. */
-  owner: string | null
-  ownerChanged: boolean
+  /** The devices added, each with its passkey. */
   passkeys: Passkey[]
-  /** How this request got in: this computer, the tailnet, or a passkey (signed in on this device). */
-  here: 'computer' | 'tailnet' | 'passkey'
 }
 
-/** The address the phone uses: the shipped Tailscale's name, else the computer's own (nocha.toml's hosts). */
+/** The address devices use: the shipped Tailscale's name, else one of your own (nocha.toml's hosts). */
 export function address(b = bundled()) {
   if (b.dnsName) return `https://${b.dnsName}`
   return HOSTS[0] ? `https://${HOSTS[0]}` : null
 }
-
-/** Whether a device that isn't on the tailnet can open the address. */
-const anywhere = (b = bundled()) => (b.dnsName ? b.serving === 'funnel' : HOSTS.length > 0 && hostFunnel())
 
 const once = (key: string) => {
   if (stmt('SELECT 1 FROM settings WHERE key = ?').get(key)) return false
@@ -47,13 +33,12 @@ const once = (key: string) => {
   return true
 }
 
-/** Signed in: its login is the tailnet's owner from now on, and Nocha goes on the tailnet with Funnel
+/** Signed in: Nocha goes on the tailnet with Funnel
  * on (once: turned off after, it stays off). Funnel by default: a phone needs nothing installed, and
  * from outside only the sign-in and pairing pages answer without a passkey. However it was signed
  * in: here, Welcome, or bin/nocha phone. */
 function settle(b = bundled()) {
   if (b.state !== 'running') return
-  pinOwner()
   if (b.wanted === 'off' && once('tailscale_served')) requestServing('funnel')
 }
 
@@ -71,26 +56,14 @@ export function watchAccess() {
   }, 10_000).unref()
 }
 
-/** Whether this device got in with a passkey (it can sign out), not as this computer or the tailnet. */
-export const signedInHere = (request: Request) => !isAllowedCaller(request) && !!sessionOf(request.headers.get('cookie'))
+/** Whether this device got in with a passkey (it can sign out), not as this computer. */
+export const signedInHere = (request: Request) => !isThisComputer(request) && !!sessionOf(request.headers.get('cookie'))
 
-export function accessState(request: Request): Access {
+export function accessState(): Access {
   settle()
   // Read after: just signed in, settle has asked for Funnel, and the page waits for it.
   const b = bundled()
-  const owner = pinnedOwner()
-  const forwarded = request.headers.has('x-forwarded-for') || request.headers.has('tailscale-funnel-request')
-  return {
-    bundled: b,
-    address: address(b),
-    hostTailscale: !b.dnsName && HOSTS.length > 0,
-    anywhere: anywhere(b),
-    tailnetLogin: [...trustedLogins()][0] ?? null,
-    owner,
-    ownerChanged: !!owner && !!b.owner && b.owner.toLowerCase() !== owner,
-    passkeys: listPasskeys(),
-    here: !forwarded ? 'computer' : isAllowedCaller(request) ? 'tailnet' : sessionOf(request.headers.get('cookie')) ? 'passkey' : 'tailnet',
-  }
+  return { bundled: b, address: address(b), passkeys: listPasskeys() }
 }
 
 /** Sign the shipped Tailscale in: a link to open shows up in bundled().authUrl. */
@@ -113,12 +86,13 @@ export function retryServing() {
   requestServing(b.wanted === 'off' ? 'funnel' : b.wanted)
 }
 
-/** A one-time link that adds a device (10 minutes), and whether it opens without Tailscale. */
+/** A one-time link that adds a device (10 minutes); `private`: only one with Tailscale on can open it. */
 export function pairLink() {
   const at = address()
   if (!at) throw new Error('Nocha isn’t on a tailnet yet: connect Tailscale first (Settings → Phone & devices)')
+  const b = bundled()
   const { code, expiresAt } = newPairCode()
-  return { url: `${at}/pair?code=${code}`, expiresAt, anywhere: anywhere() }
+  return { url: `${at}/pair?code=${code}`, expiresAt, private: !!b.dnsName && b.serving !== 'funnel' }
 }
 
 /** Removes a device's passkey (its sessions end at once). */

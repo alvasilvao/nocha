@@ -1,12 +1,11 @@
-// Request checks for everything Nocha serves. It trusts this machine and your tailnet; anyone else
-// (Funnel: the internet) signs in with a passkey. These also keep web pages elsewhere from using a
+// Request checks for everything Nocha serves. It trusts this machine; every other
+// device signs in with a passkey. These also keep web pages elsewhere from using a
 // browser that can reach it.
 //
 // - Host: only Nocha's own names. Stops DNS rebinding (a site pointing its own name at 127.0.0.1
 //   to read and write Nocha as if it were same-origin).
-// - Who: this machine always; from the tailnet, your Tailscale logins (nocha.toml `tailscale_users`,
-//   and the shipped Tailscale's owner) or anyone on it when none is set. Anyone else, Funnel's requests
-//   included, needs a session (a passkey: server/auth.server.ts); without one, only the sign-in pages
+// - Who: this machine always. Any other device, on the tailnet or through Funnel, needs a session (a
+//   passkey, made when it was added: server/auth.server.ts); without one, only the sign-in pages
 //   and what they load (OPEN), a page goes to /login, and anything else is 401 (lib/signed-out.ts).
 // - Server functions: TanStack's CSRF check (Sec-Fetch-Site / Origin must be Nocha). It's the
 //   default when there is no start.ts, so it has to be listed here now that there is one.
@@ -18,16 +17,16 @@ import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/r
 import { setResponseHeader } from '@tanstack/react-start/server'
 import { compressed } from '#/server/compress.server'
 import { sessionCookie, sessionOf } from '#/server/auth.server'
-import { isAllowedCaller, isAllowedHost, isCrossSite, isOpen, newNonce, securityHeadersFor } from '#/server/request-checks.server'
+import { isAllowedHost, isCrossSite, isOpen, isThisComputer, newNonce, securityHeadersFor } from '#/server/request-checks.server'
 import { SIGNED_OUT } from '#/lib/signed-out'
 import { watchAccess } from '#/server/access.server'
 
 const hostCheck = createMiddleware().server(({ request, pathname, next }) => {
-  // The shipped Tailscale signed in (however it was): its owner pinned, Nocha served on the tailnet.
+  // The shipped Tailscale signed in (however it was): Nocha served at its address.
   // Started by the first request: this file is the client's too, where none of that runs.
   watchAccess()
   if (!isAllowedHost(request.headers.get('host'))) return new Response('Unknown host', { status: 421 })
-  if (isAllowedCaller(request)) return next()
+  if (isThisComputer(request)) return next()
   const cookie = request.headers.get('cookie')
   const session = sessionOf(cookie)
   if (session) {

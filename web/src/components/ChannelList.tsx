@@ -194,7 +194,7 @@ export function ChannelList({
       return note ? [{ key, kind: 'note', note }] : []
     })
   }, [stars, channels, notesTree.notes, notes.folderNodes])
-  // A starred channel is in Starred instead; a DM is under Direct messages.
+  // A starred channel is in Starred instead; a DM is under DM agents.
   const listed = channels.filter((c) => !c.starred && !c.dm)
   // The default agent's first (lib/dm.ts), then by name.
   const dms = channels
@@ -312,11 +312,11 @@ export function ChannelList({
             </CollapsibleContent>
           </Collapsible>
 
-          {/* Direct messages: a conversation with an agent, each message a post answered in its thread
+          {/* DM agents: a conversation with an agent, each message a post answered in its thread
               (lib/dm.ts): one per agent. */}
           {dms.length > 0 && (
             <Collapsible defaultOpen>
-              <SectionHead name="Direct messages" editing={false} onEdit={() => {}} canEdit={false} />
+              <SectionHead name="DM agents" editing={false} onEdit={() => {}} canEdit={false} />
               <CollapsibleContent>
                 {dms.map((c) => (
                   <ChannelRow key={c.id} c={c} first />

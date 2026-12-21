@@ -13,7 +13,7 @@ its own channel. You answer in their threads, and the job's Claude answers back.
   that ([what a job can do](docs/what-a-job-can-do.md)).
 - **Your own Claude.** Jobs run the official Claude Code, signed in with your Claude subscription.
   Nocha isn't made by, affiliated with or endorsed by Anthropic.
-- **On your phone** through [Tailscale](https://tailscale.com), as an app on the home screen with
+- **On your phone and other computers**, each added once with a link (through [Tailscale](https://tailscale.com)), with
   notifications. Optional.
 
 No jobs run until you add one: each run counts towards your Claude subscription's usage.

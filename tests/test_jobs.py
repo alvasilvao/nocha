@@ -250,25 +250,6 @@ class Reply(unittest.TestCase):
 
 
 
-class TailscaleUsers(unittest.TestCase):
-    """nocha.toml's `tailscale_users`: the logins allowed in from the tailnet (bin/nocha-config passes them)."""
-
-    def setUp(self):
-        self.before = jobs.SETTINGS.read_text()
-        self.addCleanup(jobs.SETTINGS.write_text, self.before)
-
-    def test_passed_comma_separated(self):
-        jobs.SETTINGS.write_text('tailscale_users = ["me@github", "me@gmail.com"]\n' + self.before)
-        out = subprocess.run([str(CODE / "bin" / "nocha-config"), "tailscale_users"], capture_output=True, text=True, check=True)
-        self.assertEqual(out.stdout.strip(), "me@github,me@gmail.com")
-
-    def test_refuses_what_it_cant_use(self):
-        for toml in ('tailscale_users = "me@github"\n', 'tailscale_users = [""]\n', 'tailscale_users = ["a,b"]\n'):
-            with self.subTest(toml=toml), self.assertRaises(SystemExit):
-                jobs.SETTINGS.write_text(toml + self.before)
-                jobs.settings()
-
-
 class Voice(unittest.TestCase):
     """nocha.toml's [voice]: to-do words, price and keywords note, checked, with the defaults for the rest."""
 

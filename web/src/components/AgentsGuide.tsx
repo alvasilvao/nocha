@@ -104,7 +104,7 @@ export function AgentsGuide() {
 
         <Part title="Talking to an agent">
           <p>
-            <b>Direct messages</b> on Home: each message you send is a post, and the agent answers in its thread. It reads
+            <b>DM agents</b> on Home: each message you send is a post, and the agent answers in its thread. It reads
             your notes as the vault's own rules allow, but writes only where its limits let its jobs write (and in its own
             DM folder), with the web and commands only as far as its limits go. It knows its jobs and their latest posts, and changes a job's prompt,
             instructions or times when you ask, as a thread under its post would.

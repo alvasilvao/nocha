@@ -21,8 +21,6 @@ export type Bundled = {
   authUrl: string | null
   /** Its name on the tailnet (nocha.tail1234.ts.net), once signed in. */
   dnsName: string | null
-  /** The Tailscale login it's signed in as: the tailnet's owner, for Nocha. */
-  owner: string | null
   /** Whether the tailnet lets it have HTTPS certificates and Funnel. */
   https: boolean
   funnelAllowed: boolean
@@ -41,8 +39,7 @@ const STALE_MS = 30_000
 type Status = {
   BackendState?: string
   AuthURL?: string
-  Self?: { DNSName?: string; UserID?: number; CapMap?: Record<string, unknown> | null; Capabilities?: string[] | null }
-  User?: Record<string, { LoginName?: string }> | null
+  Self?: { DNSName?: string; CapMap?: Record<string, unknown> | null; Capabilities?: string[] | null }
 }
 
 function readJson<T>(file: string): { value: T; mtime: number } | null {
@@ -85,14 +82,13 @@ export function bundled(now = Date.now()): Bundled {
   const read = readJson<Status>('status.json')
   const st = read?.value
   const off: Bundled = {
-    state: 'off', authUrl: null, dnsName: null, owner: null, https: false, funnelAllowed: false,
+    state: 'off', authUrl: null, dnsName: null, https: false, funnelAllowed: false,
     serving: 'off', wanted: 'off', enableUrl: null, error: null,
   }
   if (!st || !read || now - read.mtime > STALE_MS) return off
   const self = st.Self
   const backend = st.BackendState ?? ''
   const dnsName = backend === 'Running' && self?.DNSName ? self.DNSName.replace(/\.$/, '') : null
-  const owner = self?.UserID != null ? (st.User?.[String(self.UserID)]?.LoginName ?? null) : null
   const serving = servingOf(dnsName)
   const wanted = modeOf(readText('serve'))
   const applied = modeOf(readText('applied'))
@@ -105,7 +101,6 @@ export function bundled(now = Date.now()): Bundled {
     state: backend === 'Running' ? 'running' : backend === 'NeedsLogin' || backend === 'NeedsMachineAuth' ? 'needs-login' : backend === 'Starting' ? 'starting' : 'needs-login',
     authUrl: backend === 'Running' ? null : st.AuthURL || null,
     dnsName,
-    owner: backend === 'Running' && owner && !owner.includes(' ') ? owner : null,
     https: hasCap(self, 'https'),
     funnelAllowed: hasCap(self, 'funnel'),
     serving,
@@ -114,10 +109,6 @@ export function bundled(now = Date.now()): Bundled {
     error: failed ? log.trim().split('\n').slice(-3).join('\n') : null,
   }
 }
-
-/** Whether the computer's own Tailscale has Funnel on for Nocha, as bin/nocha phone last left it (Nocha
- * can't ask that Tailscale itself). */
-export const hostFunnel = () => readText('host').trim() === 'funnel'
 
 function write(file: string, text: string) {
   fs.mkdirSync(TS_DIR, { recursive: true })
@@ -143,15 +134,7 @@ export function bundledName(now = Date.now()): string | null {
   return cached.name
 }
 
-/** The login it's signed in as, cached like bundledName. */
-let cachedOwner: { at: number; owner: string | null } = { at: 0, owner: null }
-export function bundledOwner(now = Date.now()): string | null {
-  if (now - cachedOwner.at > 5_000) cachedOwner = { at: now, owner: bundled(now).owner }
-  return cachedOwner.owner
-}
-
 /** For tests: forget what was read. */
 export function forgetBundled() {
   cached = { at: 0, name: null }
-  cachedOwner = { at: 0, owner: null }
 }
