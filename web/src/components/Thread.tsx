@@ -5,7 +5,7 @@
 // Data: functions/threads.ts.
 import { useRouter } from '@tanstack/react-router'
 import { openThread } from '#/lib/overlay'
-import { ChevronLeft, Loader2, MessageSquare, Square, X } from 'lucide-react'
+import { ChevronLeft, Loader2, MailOpen, MessageSquare, Square, X } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { MessageItem } from '#/components/MessageItem'
@@ -17,7 +17,8 @@ import { postReply, retryAnswer, saveThreadDraft, setThreadRead, stopAnswer, thr
 import type { RunView, ThreadInfo } from '#/server/threads.server'
 import { cn } from '#/lib/utils'
 import { clock } from '#/lib/dates'
-import { failed } from '#/lib/notice'
+import { failed, savedOffline } from '#/lib/notice'
+import { enqueue } from '#/lib/outbox'
 import { useAssistant, useDmWith, useOpenDm } from '#/hooks/use-assistant'
 
 // ── In the channel ─────────────────────────────────────────────────────────────────────────
@@ -365,6 +366,20 @@ export function ThreadView({
     }
   }, [lastId, data.lastReadId, post.id, router])
 
+  const markUnreadFrom = async (replyId: number) => {
+    // What's here now counts as seen by this visit, so staying on it doesn't mark it read again.
+    marked.current = Math.max(lastId, marked.current)
+    try {
+      if ((await enqueue({ kind: 'thread-read', postId: post.id, read: false, from: replyId })) === 'queued')
+        savedOffline('Marked unread on this device')
+      else toast('Thread marked unread')
+    } catch (e) {
+      failed(e, "Couldn't mark it unread")
+    }
+  }
+  // Only answers can be unread, not my own replies: offered up to the last one.
+  const lastAnswer = Math.max(0, ...replies.filter((r) => r.author !== 'me').map((r) => r.id))
+
   // Arrive at the start of a linked reply (#m<id>), else of the first new one, else of the last
   // one (answers are often longer than the screen: their start, not their end); no replies, the end.
   useEffect(() => {
@@ -461,7 +476,14 @@ export function ThreadView({
         {replies.map((r, i) => (
           <Fragment key={r.id}>
             {showUpdated && i === updatedBefore && <PostUpdated at={post.createdAt} />}
-            <MessageItem m={r} />
+            <MessageItem
+              m={r}
+              actions={
+                r.id <= lastAnswer
+                  ? [{ label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => void markUnreadFrom(r.id) }]
+                  : undefined
+              }
+            />
             {r.failedReply !== null && !data.answering && (
               <div className="px-4 pb-1 pl-[3.75rem] md:px-5 md:pl-[4rem]">
                 <Button size="sm" variant="outline" onClick={() => retry(r.failedReply!)}>

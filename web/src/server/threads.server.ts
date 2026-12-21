@@ -117,6 +117,28 @@ export function markThreadRead(threadId: number, upTo?: number) {
 }
 
 /**
+ * A thread unread again: its answers from `from` on, or its latest one. A thread with no answer
+ * there (only mine) stays as it is: mine are never unread. Returns whether it's unread now.
+ */
+export function markThreadUnread(threadId: number, from?: number) {
+  const answer = stmt(
+    `SELECT ${from === undefined ? 'MAX' : 'MIN'}(id) FROM messages
+     WHERE thread_id = ? AND author != 'me' AND hidden_at IS NULL AND id >= ?`,
+    true,
+  ).get(threadId, from ?? 0) as number | null
+  if (answer === null) return false
+  stmt(
+    `INSERT INTO thread_reads (thread_id, last_read_id) VALUES (?, ?)
+     ON CONFLICT(thread_id) DO UPDATE SET last_read_id = excluded.last_read_id`,
+  ).run(threadId, answer - 1)
+  return true
+}
+
+/** A thread's newest reply stored up to `before` (a Mark read sent late), 0 if none. */
+export const latestReplyId = (threadId: number, before: number) =>
+  (stmt(`SELECT MAX(id) FROM messages m WHERE thread_id = ? AND ${storedAt()} <= ?`, true).get(threadId, before) as number | null) ?? 0
+
+/**
  * Every thread in a channel (or all channels) read: "Mark read" on a channel, "Mark all read".
  * `before`: only replies up to then (a Mark all read sent late: answers since stay unread).
  */
@@ -236,6 +258,8 @@ type ThreadListRow = {
   channel: { id: string; name: string; icon: string }
   postBody: string
   replies: number
+  /** Whether anyone but me replied: only those can be unread. */
+  answered: boolean
   lastAt: number
   last: { authorName: string; authorIcon: string | null; body: string }
   unread: number
@@ -251,7 +275,7 @@ export function listThreads(limit = 200): ThreadListRow[] {
     .prepare(
       `SELECT p.id AS postId, p.body AS postBody, c.id AS channelId, c.name, c.icon,
          COUNT(*) AS replies, MAX(t.created_at) AS lastAt, MAX(t.id) AS lastId,
-         SUM(CASE WHEN ${UNREAD_REPLY} THEN 1 ELSE 0 END) AS unread
+         SUM(CASE WHEN ${UNREAD_REPLY} THEN 1 ELSE 0 END) AS unread, MAX(t.author != 'me') AS answered
        FROM messages t JOIN messages p ON p.id = t.thread_id JOIN channels c ON c.id = p.channel_id
        WHERE t.thread_id IS NOT NULL AND t.hidden_at IS NULL AND p.hidden_at IS NULL
        GROUP BY p.id
@@ -268,6 +292,7 @@ export function listThreads(limit = 200): ThreadListRow[] {
     lastAt: number
     lastId: number
     unread: number
+    answered: number
   }[]
   const lastOf = stmt('SELECT author_name, author_icon, body FROM messages WHERE id = ?')
   return rows.map((r) => {
@@ -277,6 +302,7 @@ export function listThreads(limit = 200): ThreadListRow[] {
       channel: { id: r.channelId, name: r.name, icon: r.icon },
       postBody: r.postBody,
       replies: r.replies,
+      answered: r.answered === 1,
       lastAt: r.lastAt,
       last: { authorName: l.author_name, authorIcon: l.author_icon, body: l.body },
       unread: r.unread,

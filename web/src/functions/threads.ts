@@ -1,6 +1,7 @@
 // Server functions for threads: read one, reply (which starts the bot's answer), mark read, stop
 // an answer, try again. Logic in server/threads.server.ts.
 import { createServerFn } from '@tanstack/react-start'
+import { notify } from '#/server/bus.server'
 import { stmt } from '#/server/db.server'
 import type { DraftRow } from '#/server/drafts.server'
 import type { RemovedDraft } from '#/server/drafts.server'
@@ -11,8 +12,10 @@ import { lateCutoff } from '#/server/late.server'
 import { currentMessageId } from '#/server/todos.server'
 import type { RunView } from '#/server/threads.server'
 import {
+  latestReplyId,
   listThreads,
   markThreadRead,
+  markThreadUnread,
   markThreadsRead,
   replyRunning,
   startReply,
@@ -58,6 +61,8 @@ export type ThreadSummary = {
   when: string // the latest reply's
   last: { who: string; text: string } // the latest reply, one line
   unread: number
+  /** Whether anyone but me replied: only those can be marked unread. */
+  answered: boolean
   answering: RunView | null
   /** A reply I've typed and not sent. */
   hasDraft: boolean
@@ -77,6 +82,7 @@ export const getThreads = createServerFn({ method: 'GET' }).handler(async (): Pr
       text: preview(t.last.body),
     },
     unread: t.unread,
+    answered: t.answered,
     answering: t.answering,
     hasDraft: drafts.has(t.postId),
   }))
@@ -112,6 +118,27 @@ export const markAllThreadsRead = createServerFn({ method: 'POST' })
   .validator((d: { at?: number } | undefined) => ({ before: lateCutoff(d?.at) }))
   .handler(async ({ data }) => {
     markThreadsRead(undefined, data.before)
+    return { ok: true }
+  })
+
+/**
+ * One thread read, or unread again: its latest answer, or everything from the reply `from` on. `at`:
+ * when it was asked for (the outbox's time): read sent late, answers since stay unread.
+ */
+export const markThread = createServerFn({ method: 'POST' })
+  .validator((d: { postId: number; read: boolean; from?: number; at?: number }) => {
+    const from = d.from === undefined ? undefined : Number(d.from)
+    if (from !== undefined && (!Number.isSafeInteger(from) || from < 0)) throw new Error('from must be a message id')
+    return { postId: Number(d.postId), read: Boolean(d.read), from, before: lateCutoff(d.at) }
+  })
+  .handler(async ({ data }) => {
+    // Sent late, the post may have a newer version, which has the thread now.
+    const postId = currentMessageId(data.postId)
+    const channelId = stmt('SELECT channel_id FROM messages WHERE id = ? AND thread_id IS NULL', true).get(postId) as string | undefined
+    if (!channelId) throw new Error('That post is gone')
+    if (data.read) markThreadRead(postId, data.before === undefined ? undefined : latestReplyId(postId, data.before))
+    else markThreadUnread(postId, data.from)
+    notify(channelId)
     return { ok: true }
   })
 

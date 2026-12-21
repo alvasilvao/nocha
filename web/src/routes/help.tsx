@@ -120,6 +120,8 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Threads</b> lists the threads with new answers, and <b>Drafts</b> lists replies you started and didn't send.
+          Opening a thread marks it read. Long-press it in the list (right-click on a computer) for{' '}
+          <b>Mark read / Mark unread</b>, or a reply in it for <b>Mark unread from here</b>.
           A draft follows you between devices.
         </li>
         <li>

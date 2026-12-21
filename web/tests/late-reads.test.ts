@@ -10,7 +10,7 @@ import { postMessage } from '#/server/messages.server'
 import { NOTES_DIR } from '#/server/notes.server'
 import { listNotifications, recordNotification, setNotificationsRead } from '#/server/notifications.server'
 import { clearDueReminders, setReminder } from '#/server/reminders.server'
-import { markThreadsRead } from '#/server/threads.server'
+import { latestReplyId, markThreadRead, markThreadsRead } from '#/server/threads.server'
 import { setTodoDone } from '#/server/todos.server'
 import { vault } from './helpers'
 
@@ -36,6 +36,15 @@ describe('late reads', () => {
     expect(unreadReplies(top)).toBe(1)
     markThreadsRead()
     expect(unreadReplies(top)).toBe(0)
+  })
+
+  it('one thread: an answer after the cutoff stays unread', () => {
+    const top = postMessage({ channel: 'l-thread', body: '# Post' })
+    const old = postMessage({ channel: 'l-thread', body: 'old', threadId: top })
+    postMessage({ channel: 'l-thread', body: 'new', threadId: top })
+    db.prepare('UPDATE messages SET stored_at = 1000 WHERE id = ?').run(old)
+    markThreadRead(top, latestReplyId(top, 2_000))
+    expect(unreadReplies(top)).toBe(1)
   })
 
   it('notifications: those sent after the cutoff stay unread', () => {

@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react'
 import { clearReminders, markAllRead, markChannel, setReadCursor, setReadLater, setSavedDone } from '#/functions/nocha'
 import { markNotesSeen, markQuoted, saveQuote } from '#/functions/notes'
 import { markNotificationsRead } from '#/functions/push'
-import { markAllThreadsRead } from '#/functions/threads'
+import { markAllThreadsRead, markThread } from '#/functions/threads'
 import { addTodoText, setTodoDone } from '#/functions/todos'
 import { errorText, isUnavailable } from '#/lib/errors'
 import { idbStore } from '#/lib/idb'
@@ -37,6 +37,8 @@ export type Op = { id?: number; at: number; failed?: string } & (
   // notes: false: not New in notes (Catch up's Mark all read: posts only).
   | { kind: 'all-read'; notes?: boolean }
   | { kind: 'threads-read' }
+  // One thread read, or unread again: its latest answer, or from a reply on (from).
+  | { kind: 'thread-read'; postId: number; read: boolean; from?: number }
   | { kind: 'notifications-read'; ids: number[] | 'all'; read: boolean }
   // Read later: a link read (done) or back; a link from a message saved (on) or taken off.
   | { kind: 'later-done'; savedId: number; done: boolean }
@@ -57,6 +59,17 @@ export function unreadNow(channelId: string, unread: number, queued: Op[]) {
     if (o.failed) continue
     if (o.kind === 'all-read') n = 0
     else if (o.kind === 'channel-read' && o.channelId === channelId) n = o.read ? 0 : Math.max(n, 1)
+  }
+  return n
+}
+
+/** A thread's unread answers as they'll be once what waits is sent, as unreadNow for a channel. */
+export function threadUnreadNow(postId: number, unread: number, queued: Op[]) {
+  let n = unread
+  for (const o of queued) {
+    if (o.failed) continue
+    if (o.kind === 'all-read' || o.kind === 'threads-read') n = 0
+    else if (o.kind === 'thread-read' && o.postId === postId) n = o.read ? 0 : Math.max(n, 1)
   }
   return n
 }
@@ -169,6 +182,9 @@ async function send(op: Op): Promise<Result> {
       return done
     case 'threads-read':
       await markAllThreadsRead({ data: { at: op.at } })
+      return done
+    case 'thread-read':
+      await markThread({ data: { postId: op.postId, read: op.read, from: op.from, at: op.at } })
       return done
     case 'notifications-read':
       await markNotificationsRead({ data: { ids: op.ids, read: op.read, at: op.at } })

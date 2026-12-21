@@ -13,6 +13,7 @@ import {
   checkStatus,
   clearRuns,
   markThreadRead,
+  markThreadUnread,
   markThreadsRead,
   postNoteOfThreadNote,
   setLauncher,
@@ -187,6 +188,37 @@ describe('unread', () => {
     markThreadRead(job)
     expect(unreadReplies('t-unread')).toBe(0)
     expect(unreadTotal()).toBe(before)
+  })
+
+  it('marked unread again: the latest answer, or from a reply on; my own replies never are', () => {
+    vault({})
+    const job = jobPost('t-again')
+    const q = mine('t-again', job)
+    expect(markThreadUnread(job)).toBe(false) // nothing but mine
+    expect(listThreads().find((t) => t.postId === job)?.answered).toBe(false)
+    answer('t-again', job)
+    const q2 = mine('t-again', job)
+    const last = answer('t-again', job)
+    const thanks = mine('t-again', job)
+    markThreadRead(job)
+    const before = unreadThreadCount()
+
+    expect(markThreadUnread(job)).toBe(true)
+    expect(unreadReplies('t-again')).toBe(1)
+    expect(unreadThreadCount()).toBe(before + 1)
+    expect(listThreads().find((t) => t.postId === job)).toMatchObject({ unread: 1, answered: true })
+    markThreadUnread(job, q)
+    expect(unreadReplies('t-again')).toBe(2)
+    markThreadUnread(job, q2)
+    expect(unreadReplies('t-again')).toBe(1)
+
+    markThreadRead(job)
+    expect(markThreadUnread(job, thanks)).toBe(false) // no answer after it: still read
+    expect(unreadReplies('t-again')).toBe(0)
+    // A hidden answer isn't the latest one.
+    db.prepare('UPDATE messages SET hidden_at = 1 WHERE id = ?').run(last)
+    markThreadUnread(job)
+    expect(unreadReplies('t-again')).toBe(1)
   })
 
   it('marking a channel read marks its threads read; a hidden post hides its answers', () => {
