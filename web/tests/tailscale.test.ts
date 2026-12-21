@@ -97,6 +97,14 @@ describe('Settings → Phone', () => {
   })
 })
 
+describe('just signed in', () => {
+  it('says at once that Funnel was asked for, so the page keeps looking', () => {
+    db.exec("DELETE FROM settings WHERE key = 'tailscale_served'")
+    put('status.json', running)
+    expect(accessState(new Request('http://127.0.0.1:8787/')).bundled).toMatchObject({ wanted: 'funnel', serving: 'off' })
+  })
+})
+
 describe('who can open a pairing link', () => {
   const web = { 'nocha.tail1234.ts.net:443': { Handlers: { '/': { Proxy: 'http://nocha:8787' } } } }
 

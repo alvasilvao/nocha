@@ -72,8 +72,9 @@ export function watchAccess() {
 }
 
 export function accessState(request: Request): Access {
+  settle()
+  // Read after: just signed in, settle has asked for Funnel, and the page waits for it.
   const b = bundled()
-  settle(b)
   const owner = pinnedOwner()
   const forwarded = request.headers.has('x-forwarded-for') || request.headers.has('tailscale-funnel-request')
   return {

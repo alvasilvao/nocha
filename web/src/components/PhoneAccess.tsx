@@ -227,6 +227,33 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
     </div>
   )
 
+  // Signing in the Tailscale shipped with Nocha: ask for a link, then open it.
+  const signIn = b.authUrl ? (
+    <>
+      <Button asChild>
+        <a href={b.authUrl} target="_blank" rel="noreferrer">
+          Sign in to Tailscale
+        </a>
+      </Button>
+      <p className="text-muted-foreground">
+        Sign in, or make a free account (Google, GitHub, Microsoft or Apple). Nocha joins your tailnet as a machine called
+        “nocha”. This page carries on by itself.
+      </p>
+    </>
+  ) : (
+    <Button
+      disabled={busy || asked}
+      onClick={() =>
+        act(async () => {
+          setAsked(true)
+          await connectTailscale()
+        })
+      }
+    >
+      {asked ? 'Getting a sign-in link…' : 'Connect Tailscale'}
+    </Button>
+  )
+
   // Served by the computer's own Tailscale (bin/nocha phone): Funnel is turned on there, not from here.
   if (a.hostTailscale) {
     const command = `bin/nocha phone ${a.anywhere ? '--no-funnel' : '--funnel'}`
@@ -246,6 +273,17 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
             </Button>
           </div>
         </div>
+        {b.state !== 'off' && (
+          <div className="space-y-2 rounded-lg border p-3 text-sm">
+            <div className="font-medium">Use Nocha’s own address</div>
+            <p className="text-muted-foreground">
+              {a.address} is this computer’s name. Nocha comes with its own Tailscale: signed in, it’s at an address of its own (nocha.…ts.net)
+              that moves with it to another computer, and any device can open it with a passkey (Funnel). Do it before adding devices:
+              passkeys, notifications and the home screen app belong to the address.
+            </p>
+            {signIn}
+          </div>
+        )}
         {steps}
         {!compact && devices}
       </div>
@@ -272,31 +310,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
             Nocha comes with its own Tailscale: sign it in to put Nocha on your tailnet, with HTTPS and an address that stays the same.
             Nothing to install here, and nothing on the phone: Funnel comes on with it, so any device opens the address and signs in with a passkey.
           </p>
-          {b.authUrl ? (
-            <>
-              <Button asChild>
-                <a href={b.authUrl} target="_blank" rel="noreferrer">
-                  Sign in to Tailscale
-                </a>
-              </Button>
-              <p className="text-muted-foreground">
-                Sign in, or make a free account (Google, GitHub, Microsoft or Apple). Nocha joins your tailnet as a machine called
-                “nocha”. This page carries on by itself.
-              </p>
-            </>
-          ) : (
-            <Button
-              disabled={busy || asked}
-              onClick={() =>
-                act(async () => {
-                  setAsked(true)
-                  await connectTailscale()
-                })
-              }
-            >
-              {asked ? 'Getting a sign-in link…' : 'Connect Tailscale'}
-            </Button>
-          )}
+          {signIn}
         </div>
       ) : (
         <div className="space-y-3 text-sm">

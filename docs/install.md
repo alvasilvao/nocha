@@ -235,7 +235,8 @@ in `state/tailscale/`, which runs can neither read nor write.
 `nocha.toml` (Nocha refuses names it doesn't know) and your Tailscale login to `tailscale_users`,
 restarts Nocha and prints the address. Running it again changes nothing. If it stops on the way, it
 says why: Tailscale not signed in, MagicDNS or HTTPS off for the tailnet (admin console), or on Linux
-`sudo tailscale set --operator=$USER`. The shipped Tailscale then stays idle. Funnel on that one is
+`sudo tailscale set --operator=$USER`. The shipped Tailscale then stays idle, until you
+sign it in (Settings → Phone → Use Nocha's own address): Nocha then has its own name, whatever this computer is called. Funnel on that one is
 yours to turn on: `bin/nocha phone --funnel` (`--no-funnel` turns it off); Nocha asks for a passkey for what
 comes through it all the same. Until then the address is on the tailnet only, and so is the link that adds a device: the phone needs
 Tailscale on to open it (and, signed in as you, needs no passkey).

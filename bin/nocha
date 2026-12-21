@@ -570,8 +570,8 @@ phone() { # [--funnel | --no-funnel]
   *) fail "phone: unknown $1 (bin/nocha phone [--funnel | --no-funnel])" ;;
   esac
   running || fail "Nocha isn't running: bin/nocha start (or bin/nocha update the first time)"
-  # No Tailscale on this computer (or it's off): the one that comes with Nocha.
-  if ! has_ts || [[ "$(ts status --json 2>/dev/null | grep -o '"BackendState": *"[A-Za-z]*"' | grep -o '[A-Za-z]*"$' | tr -d '"')" != Running ]]; then
+  # The one that comes with Nocha when it's signed in, or with no Tailscale on this computer (or it's off).
+  if [[ "$(shipped_status | cut -d' ' -f1)" == Running ]] || ! has_ts || [[ "$(ts status --json 2>/dev/null | grep -o '"BackendState": *"[A-Za-z]*"' | grep -o '[A-Za-z]*"$' | tr -d '"')" != Running ]]; then
     phone_shipped
     [[ -z $funnel ]] || printf '%s %s\n' "$([[ $funnel == on ]] && echo funnel || echo tailnet)" "$(date +%s)" >"$DATA/state/tailscale/serve"
     return
