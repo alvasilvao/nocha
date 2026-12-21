@@ -70,6 +70,14 @@ def db_rows(sql, args=()):
         db.close()
 
 
+def day_of(text):
+    """The day `2026-12-14` names; None for anything else (`2026-12-10 Ride`, 2026-02-31)."""
+    try:
+        return dt.date.fromisoformat(text) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text) else None
+    except ValueError:
+        return None
+
+
 def note_path(day):
     return NOTES / DAILY / f"{day:%Y-%m-%d}.md"
 
@@ -135,8 +143,8 @@ def todos(today):
         for line in f.read_text(errors="replace").splitlines():
             m = DUE.search(line)
             if m and re.match(r"\s*[-*+]\s+\[ \]", line):
-                due = dt.date.fromisoformat(m.group(1))
-                if due <= today + dt.timedelta(days=1):
+                due = day_of(m.group(1))
+                if due and due <= today + dt.timedelta(days=1):
                     lines.append(line.strip())
     return lines
 
@@ -196,10 +204,9 @@ def main():
     text = own_text(f.read_text(errors="replace")).strip() if f.exists() else ""
     show(f"Today's note ({today:%A %Y-%m-%d})", f"````markdown\n{text[:NOTE_CHARS]}\n````" if text else "Nothing written yet.")
 
-    earlier = sorted((p for p in (NOTES / DAILY).glob("*.md") if p.stem < f"{today:%Y-%m-%d}"), reverse=True)
-    for p in earlier[:RECENT_NOTES]:
+    earlier = sorted(((day, p) for p in (NOTES / DAILY).glob("*.md") if (day := day_of(p.stem)) and day < today), reverse=True)
+    for day, p in earlier[:RECENT_NOTES]:
         body = FRONTMATTER.sub("", p.read_text(errors="replace")).strip()
-        day = dt.date.fromisoformat(p.stem)
         show(f"My note from {day:%A %Y-%m-%d}", f"````markdown\n{body[:NOTE_CHARS]}\n````")
 
     due = todos(today)
