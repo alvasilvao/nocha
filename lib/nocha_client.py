@@ -29,6 +29,10 @@ class Rejected(Exception):
     """Nocha refused the message (it doesn't fit the format)."""
 
 
+class BadResult(Exception):
+    """A result file that can't be posted: unreadable, or a link out of its job's data/."""
+
+
 class writer_session:
     """Tells Nocha that `author` is about to write notes in `places` (folders or files in the vault),
     so the changes it makes there are put down to it (the note's Changes; POST /api/writers):
@@ -127,8 +131,18 @@ def result_files(job):
 def result_message(job, md, meta=None):
     """Nocha message for one result file, kept as a note named after the file (the day) in the
     channel's folder in the notes vault (Jobs/<label>/). Re-posting an unchanged file is a no-op;
-    a rewritten file (same path, new mtime) rewrites the note, keeping my edits folded at its end."""
-    md = pathlib.Path(md).resolve()
+    a rewritten file (same path, new mtime) rewrites the note, keeping my edits folded at its end.
+    Raises BadResult for a file that can't be read, or a link out of the job's data/: this runs
+    unconfined, so it would post what the job itself may not read."""
+    try:
+        return _result_message(job, pathlib.Path(md).resolve(strict=True), meta)
+    except (OSError, RuntimeError, UnicodeDecodeError) as e:  # RuntimeError: a link to itself
+        raise BadResult(f"can't be read ({e})") from None
+
+
+def _result_message(job, md, meta):
+    if not md.is_relative_to(JOBS / job / "data"):
+        raise BadResult(f"not in jobs/{job}/data/ (a link out of it?)")
     mtime_ms = md.stat().st_mtime_ns // 1_000_000
     msg = {
         "channel": job,

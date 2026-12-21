@@ -7,7 +7,8 @@
 Results are jobs/<job>/data/**/*.md; the channel is the job, shown as its label file says.
 Unchanged files are skipped by Nocha; a rewritten file replaces its message (as unread).
 --all runs every 2 min (bin/nocha-scheduler's nocha-sync) to pick up results edited by hand or
-written by something other than bin/claude-job.
+written by something other than bin/claude-job. A file that can't be posted (a broken link, say) is
+reported, and the rest go on.
 """
 import argparse
 import pathlib
@@ -15,6 +16,14 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
 import nocha_client  # noqa: E402
+
+
+def written(f):
+    """When a file was written, the link itself if it's one; 0 if it's gone meanwhile."""
+    try:
+        return f.lstat().st_mtime
+    except OSError:
+        return 0
 
 
 def main():
@@ -27,7 +36,7 @@ def main():
 
     if a.all:
         todo = [(job, f, None) for job in nocha_client.jobs() for f in nocha_client.result_files(job)]
-        todo.sort(key=lambda t: t[1].stat().st_mtime)  # oldest first, so ids follow write order
+        todo.sort(key=lambda t: written(t[1]))  # oldest first, so ids follow write order
     elif a.job and a.file:
         todo = [(a.job, pathlib.Path(a.file), dict(m.split("=", 1) for m in a.meta) or None)]
     else:
@@ -37,8 +46,9 @@ def main():
     for job, f, meta in todo:
         try:
             msg_id = nocha_client.post(nocha_client.result_message(job, f, meta), queue=not a.all)
-        except nocha_client.Rejected as e:
-            print(f"{f}: rejected: {e}", file=sys.stderr)
+        except (nocha_client.Rejected, nocha_client.BadResult) as e:
+            why = "rejected: " if isinstance(e, nocha_client.Rejected) else ""
+            print(f"{f}: {why}{e}", file=sys.stderr)
             failed = True
             continue
         if not a.all:
