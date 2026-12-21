@@ -351,7 +351,8 @@ Nothing else: no analytics, no accounts, no hosted service.
   or Landlock turned on (`lsm=landlock,…` on the kernel command line).
 - **"belongs to uid …, and Nocha runs as uid …"**: a folder Docker made itself (the path in `.env`
   didn't exist). `sudo chown -R $(id -u) <the folder>`, or `bin/nocha setup` with the right one.
-- **"Claude's folder isn't as the image made it"**: the `nocha-claude` volume is from an older image.
+- **"Claude's folder isn't as the image made it"**: the `nocha-claude` volume is from an older image
+  (`bin/nocha start` or `update` brings it up to date; if it still says so:)
   `docker volume rm nocha-claude`, `bin/nocha start`, and sign Claude in again.
 - **Jobs held, "Claude isn't signed in"** (in `#alerts`): Settings → Claude. Jobs due meanwhile run
   once it's signed in again, within a week.

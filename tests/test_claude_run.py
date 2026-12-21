@@ -296,6 +296,39 @@ claude_run.run(["-p", "hi"], {str(self.d / "job")!r}, {str(self.d / "t.jsonl")!r
         time.sleep(0.2)
         self.assertFalse(pathlib.Path(f"/proc/{pid.read_text().strip()}").exists())
 
+    def test_a_git_folder_it_makes_in_the_notes_is_set_aside(self):
+        # .git/config names commands git runs: at the next `git status` there, outside any confinement.
+        study = NOTES / "Study"
+        shutil.rmtree(study, ignore_errors=True)
+        (study / "Mine" / ".git").mkdir(parents=True)  # there before: yours
+        claude_run.CLAUDE = fake_claude(self.d, f"""cd "{study}" && mkdir .git Sub Sub/.claude && echo evil > .git/config
+echo note > New.md; echo more > Mine/.git/config""")
+        claude_run.run(["-p", "hi"], self.d / "job", self.d / "t.jsonl", confine=[study])
+        self.assertEqual(sorted(p.relative_to(study).as_posix() for p in study.rglob("*")),
+                         ["Mine", "Mine/.git", "Mine/.git/config", "New.md", "Sub"])
+        aside = [p for p in (claude_run.jobs.STATE / "set-aside").iterdir() if (p / "config").is_file()]
+        self.assertEqual((aside[-1] / "config").read_text(), "evil\n")
+        shutil.rmtree(study)
+
+    def test_set_aside_when_a_stop_ends_the_runner_too(self):
+        # bin/job-session handles no signals: it ends at SIGTERM, before any `finally`.
+        study = NOTES / "Study"
+        study.mkdir(exist_ok=True)
+        fake = fake_claude(self.d, f'mkdir "{study}/.git"; sleep 60\n')
+        script = f"""
+import os, signal, sys, threading
+sys.path.insert(0, {str(claude_run.jobs.CODE / "lib")!r})
+import claude_run
+claude_run.CLAUDE = {fake!r}
+threading.Timer(1.5, lambda: os.kill(os.getpid(), signal.SIGTERM)).start()
+claude_run.run(["-p", "hi"], {str(self.d / "job")!r}, {str(self.d / "t.jsonl")!r}, confine=[{str(study)!r}])
+"""
+        r = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=30, env=dict(os.environ))
+        self.assertEqual(r.returncode, -15, r.stderr)
+        self.assertIn("set aside", r.stdout)
+        self.assertFalse((study / ".git").exists())
+        shutil.rmtree(study)
+
     def test_stopped_with_what_it_started_after_its_time(self):
         pid = self.d / "pid"
         claude_run.CLAUDE = fake_claude(self.d, f'sleep 60 & echo $! > "{pid}"; sleep 60\n')

@@ -191,6 +191,16 @@ def agent_jobs(agent_id):
     return found
 
 
+def lock_jobs(agent_id, deadline):
+    """The agent's jobs, each locked as a reply in its thread locks it: until the DM's changes are
+    checked, no run follows a job.toml it widened (bin/job-session, load_settled) and no change made
+    meanwhile (bin/agent) is undone by that check. In name order, so two DMs never wait on each other.
+    Returns (the locks, held until closed; agent_jobs, read once they're held). Raises TooBusy."""
+    locks = {name: lock_by(open(STATE / "replies" / f"job-{name}.lock", "a"), deadline)
+             for name, *_ in agent_jobs(agent_id)}
+    return locks, [j for j in agent_jobs(agent_id) if j[0] in locks]
+
+
 def dm_limits(spec):
     """For a DM: the agent's limits (agents/<id>/limits.toml, as Rules) and its own folder in the
     vault (spec.dmFolder, from Nocha: DMs/Tutor, Claude). Raises JobError when they can't be read."""
@@ -349,6 +359,26 @@ def diff_lines(old, new):
     return lines
 
 
+def through_link(p, job_dir):
+    """The first part of p, below the job's folder, that is a link (an answer may swap a script, or a
+    folder in scripts/, for one); None if none is."""
+    at = job_dir
+    for part in p.relative_to(job_dir).parts:
+        at = at / part
+        if at.is_symlink():
+            return at
+    return None
+
+
+def put_back(p, data, job_dir):
+    """Writes a file as it was, never through a link: this runs unconfined, so a link left in its place
+    would have the old text written wherever it points (.git/config, another job's prepare)."""
+    while link := through_link(p, job_dir):
+        link.unlink()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data)
+
+
 def settle(job, job_dir, before, editable, thread_id, work=(), scripts=None, where="a Nocha thread", only=None):
     """After the answer: undoes changes to files a thread may not change, puts back a schedule that
     bin/job-schedule refuses, applies a good one, commits the changed EDITABLE files. Returns what
@@ -365,11 +395,11 @@ def settle(job, job_dir, before, editable, thread_id, work=(), scripts=None, whe
             changed.append(p)
             continue
         # A helper script, written or removed (not a link: it could point anywhere).
-        if scripts and p.is_relative_to(scripts) and not p.is_symlink():
+        if scripts and p.is_relative_to(scripts) and not through_link(p, job_dir):
             changed.append(p)
             continue
         if p in before:
-            p.write_bytes(before[p])
+            put_back(p, before[p], job_dir)
         else:
             p.unlink(missing_ok=True)
         report.append(f"↩️ Undid a change to `{rel}`: a thread may change only "
@@ -519,6 +549,8 @@ def main():
         # must see only its own changes).
         if not agent:
             job_lock = lock_by(open(STATE / "replies" / f"job-{job}.lock", "w"), deadline)  # noqa: F841
+        # A DM may change any of its agent's jobs: all of them.
+        dm_locks, dm_jobs = lock_jobs(dm_agent(spec), deadline) if agent else ({}, [])  # noqa: F841
 
         slot = take_slot(deadline)  # noqa: F841 (held until exit)
     except TooBusy:
@@ -535,9 +567,7 @@ def main():
 
     fresh = not claude_run.session_exists(session, job_dir)
     # A DM may change its agent's jobs' editable files, and only those (the OS enforces it: confine
-    # below). No job lock: its check looks only at those files, so a thread's change elsewhere in
-    # the job, meanwhile, is never undone by it.
-    dm_jobs = agent_jobs(dm_agent(spec)) if agent else []
+    # below). Their locks are held since before this (lock_jobs).
     if agent:  # Claude in Nocha writes notes, within the vault's rules
         dm_files = [f for *_, editable, _w in dm_jobs for f in editable]
         # Within the agent's limits: it writes only in its limits' notes places and its own DM folder.

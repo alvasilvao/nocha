@@ -83,6 +83,23 @@ class DmJobs(unittest.TestCase):
         self.assertEqual(bot.settle("rust", d, before, editable, 7, work, None, where="a Nocha DM", only=editable), [])
         self.assertIn("changed elsewhere", (d / "prepare").read_text())
 
+    def test_its_jobs_are_locked_while_it_answers(self):
+        import fcntl
+        import time
+
+        (NOCHA / "state" / "replies").mkdir(parents=True, exist_ok=True)
+        locks, dm_jobs = bot.lock_jobs("tutor", time.monotonic() + 1)
+        self.assertEqual([n for n, *_ in dm_jobs], ["rust", "swedish"])
+        agent = script("agent")
+        with open(NOCHA / "state/replies/job-rust.lock", "a") as f, self.assertRaises(BlockingIOError):
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with self.assertRaises(bot.TooBusy):  # another DM with the same agent waits
+            bot.lock_jobs("tutor", time.monotonic() - 1)
+        agent.job_lock("news").close()  # another agent's job isn't held
+        for f in locks.values():
+            f.close()
+        agent.job_lock("rust").close()
+
     def test_only_the_schedule_of_job_toml(self):
         d, editable, work = self.settle("swedish")
         before = bot.snapshot(d, work, editable)

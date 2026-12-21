@@ -152,6 +152,38 @@ def protected(places):
     return out
 
 
+def nested_config(places):
+    """Every PROTECTED entry inside the vault's folders among `places`, not the vault's own (Landlock
+    keeps those: protected)."""
+    vault = pathlib.Path(jobs.NOTES).resolve()
+    found = set()
+    for place in places:
+        place = pathlib.Path(place).resolve()
+        if not place.is_dir() or not place.is_relative_to(vault):
+            continue
+        for here, dirs, files in os.walk(place):
+            if pathlib.Path(here) != vault:
+                found.update(pathlib.Path(here) / n for n in (*dirs, *files) if n in PROTECTED)
+            dirs[:] = [d for d in dirs if d not in PROTECTED]
+    return found
+
+
+def set_aside(places, before):
+    """After a run: moves the PROTECTED entries it made in the vault's folders (those not in `before`)
+    to the data folder's state/set-aside/. Landlock can't refuse a new name in a folder it grants, and a
+    .git there runs its config's commands at the next `git status` in that folder. Never fails the run."""
+    for p in sorted(nested_config(places) - before):
+        try:
+            # First out of the way under a name nothing follows (at once), then out of the vault.
+            aside = p.with_name(f".set-aside-{p.name.lstrip('.')}-{time.time_ns()}")
+            p.rename(aside)
+            print(f"set aside {p}: a run may not make one", flush=True)
+            (jobs.STATE / "set-aside").mkdir(parents=True, exist_ok=True)
+            shutil.move(aside, jobs.STATE / "set-aside" / aside.name.lstrip("."))
+        except (OSError, shutil.Error) as e:
+            print(f"couldn't move {p} away ({e})", file=sys.stderr, flush=True)
+
+
 def anchored(rule, folder):
     """A rule written for a run in folder (Edit(./Daily/**)), for a run elsewhere: its ./ path made
     absolute (Edit(//home/me/notes/Daily/**)). Rules without a ./ path (WebSearch, Bash(/bin/x:*))
@@ -451,9 +483,10 @@ def kill_session(sid, sig=9):
             pass
 
 
-def forward_signals(sid):
+def forward_signals(sid, last=lambda: None):
     """From now on SIGTERM and SIGINT go to session `sid` too, then to what handled them before.
-    Returns what puts the old handlers back. Only in the main thread (signals are handled there)."""
+    With nothing to handle them, this process ends there: `last` is called first, once the session is
+    gone (2 s, then killed). Returns what puts the old handlers back. Only in the main thread (signals are handled there)."""
     import signal
     import threading as _t
 
@@ -467,6 +500,12 @@ def forward_signals(sid):
         if callable(prev):
             prev(signum, frame)
         elif prev != signal.SIG_IGN:
+            # Its zombies (not reaped yet) use no memory.
+            until = time.monotonic() + 2
+            while any(rss for _, rss in session_procs(sid)) and time.monotonic() < until:
+                time.sleep(0.05)
+            kill_session(sid)
+            last()
             signal.signal(signum, signal.SIG_DFL)
             os.kill(os.getpid(), signum)
 
@@ -522,6 +561,7 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
         cmd, tmp = landlocked(cmd, cwd, env, confine, keep,
                               read=None if read is None else read_places(cwd, read), port=port)
 
+    had = nested_config(confine or ())
     why = []  # why it was stopped, if it was
 
     def stop(reason):
@@ -544,7 +584,7 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
             # A SIGTERM or SIGINT for whoever runs this (Stop in a thread, a reply's time, docker stop,
             # bin/run-record passing one on) reaches Claude too, in its session of its own; then
             # what was there before runs (bot-reply's on_term, or the default: the end).
-            restore = forward_signals(proc.pid)
+            restore = forward_signals(proc.pid, lambda: set_aside(confine or (), had))
             if prompt is not None:
                 proc.stdin.write(prompt)
                 proc.stdin.close()
@@ -582,6 +622,7 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
             restore()
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)
+        set_aside(confine or (), had)
         clean_leftovers(sid)
     if why:
         return sid, False, result or f"Stopped: {why[0]}."

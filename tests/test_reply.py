@@ -3,7 +3,7 @@ own prompt and instructions, and the schedule line); the rest is put back. A rep
 import os
 import unittest
 
-from support import git, make_job, script
+from support import NOCHA, git, make_job, script
 
 bot = script("bot-reply")
 
@@ -107,6 +107,33 @@ class Scripts(unittest.TestCase):
         (self.d / "scripts" / "x").symlink_to("/etc/passwd")
         self.assertIn("Undid a change to `scripts/x`", self.settle())
         self.assertFalse((self.d / "scripts" / "x").is_symlink())
+
+    def test_a_script_swapped_for_a_link_is_put_back_not_written_through(self):
+        # settle runs unconfined: writing through the link would put the script's text in the other file.
+        target = NOCHA / "elsewhere"
+        target.write_text("mine\n")
+        (self.d / "scripts" / "old.py").unlink()
+        (self.d / "scripts" / "old.py").symlink_to(target)
+        self.assertIn("Undid a change to `scripts/old.py`", self.settle())
+        self.assertEqual(target.read_text(), "mine\n")
+        self.assertFalse((self.d / "scripts" / "old.py").is_symlink())
+        self.assertEqual((self.d / "scripts" / "old.py").read_text(), "print(1)\n")
+
+    def test_a_folder_of_scripts_swapped_for_a_link(self):
+        import shutil
+
+        (self.d / "scripts" / "sub").mkdir()
+        (self.d / "scripts" / "sub" / "a.py").write_text("print(2)\n")
+        self.before = bot.snapshot(self.d, [])
+        other = NOCHA / "other"
+        other.mkdir(exist_ok=True)
+        (other / "a.py").write_text("mine\n")
+        shutil.rmtree(self.d / "scripts" / "sub")
+        (self.d / "scripts" / "sub").symlink_to(other)
+        self.settle()
+        self.assertEqual((other / "a.py").read_text(), "mine\n")
+        self.assertFalse((self.d / "scripts" / "sub").is_symlink())
+        self.assertEqual((self.d / "scripts" / "sub" / "a.py").read_text(), "print(2)\n")
 
     def test_an_empty_scripts_folder_is_removed(self):
         (self.d / "scripts" / "old.py").unlink()

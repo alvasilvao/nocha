@@ -45,6 +45,9 @@ Each rule is enforced twice where it can be:
      Obsidian plugins, Claude Code hooks), nor, when it may write its whole job folder, the job's
      `job.toml`, `prompt.md`, `instructions.md`, `prepare` and `after` (`PROTECTED` in
      `lib/claude_run.py`). The vault's `.claude` is made if it's missing, so a run can't make one.
+     In a folder inside the vault Landlock can't refuse a new `.git`, `.obsidian` or `.claude`: one a run
+     makes there is moved to the data folder's `state/set-aside/` when the run ends (`set_aside`), so it's
+     there only while the run goes (or if the runner itself is killed).
      A place that is a link (`notes:Daily` pointing elsewhere) is refused, and links in a place
      aren't granted: Landlock holds where a path really is, so a link could widen it.
    - **Reads**: only the job's `read` and `write` places, its own folder, the system's folders
@@ -84,7 +87,7 @@ what it writes, reads and reaches on the network, but not for which commands it 
 
 A run needs to write in Claude's folder: its session (so a thread reply can resume it), Claude's
 working state, and the sign-in (a token refresh rewrites it). But the same folder holds Claude's
-settings (hooks), `CLAUDE.md`, plugins, skills, agents and other projects' memory, which are read by
+settings (hooks), `CLAUDE.md`, `rules/`, plugins, skills, agents and other projects' memory, which are read by
 **every** Claude Code session, including your own interactive ones, unconfined. A run that could
 write there could escape its confinement through your next session.
 

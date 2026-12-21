@@ -53,11 +53,11 @@ RUN [ -z "$NOCHA_VERSION_JSON" ] || printf '%s\n' "$NOCHA_VERSION_JSON" > web/.o
 # another job's sessions or memory (lib/claude_run.py, landlocked).
 RUN mkdir -p /data /notes /home/node/.claude \
     && cd /home/node/.claude \
-    && mkdir -p agents commands hooks output-styles skills plugins \
+    && mkdir -p agents commands hooks output-styles rules skills plugins \
     && echo '{}' > settings.json && echo '{}' > settings.local.json && : > CLAUDE.md \
     && ln -s /home/node/.claude-projects projects \
-    && chown -R root:root agents commands hooks output-styles skills plugins settings.json settings.local.json CLAUDE.md \
-    && chmod 0755 agents commands hooks output-styles skills plugins && chmod 0644 settings.json settings.local.json CLAUDE.md \
+    && chown -R root:root agents commands hooks output-styles rules skills plugins settings.json settings.local.json CLAUDE.md \
+    && chmod 0755 agents commands hooks output-styles rules skills plugins && chmod 0644 settings.json settings.local.json CLAUDE.md \
     && chown root:root /home/node/.claude && chmod 1777 /home/node/.claude \
     && chown node:node /data /notes
 # Nocha runs as you (compose.yml's user: your uid, so what it writes in your folders is yours), which
