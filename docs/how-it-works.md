@@ -141,7 +141,7 @@ off the tailnet: Nocha sends each one through the device's push service (Apple's
 encrypted; tapping it opens the message (that part needs Nocha's address). **Turn on per device in `/settings`
 › Notifications** (on the iPhone only from the Home Screen app: re-add it once if it was added before the
 manifest existed). Per channel: its menu › Turn off notifications; muted channels and your own posts never
-notify, #daily starts off. Posts in one channel within 5 s make one notification ("3 new"); the app icon
+notify. Posts in one channel within 5 s make one notification ("3 new"); the app icon
 shows the unread count; opening a channel clears its notifications. Keys: `VAPID_*` in the data folder's `.env`
 (without them nothing is sent). Code: `web/src/server/push.server.ts`, `web/src/lib/push.ts`,
 `web/public/sw.js` (no caching, no fetch handler), `web/src/routes/manifest[.]webmanifest.ts`,

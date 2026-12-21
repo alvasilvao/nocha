@@ -354,6 +354,8 @@ const MIGRATIONS: string[] = [
    UPDATE sessions SET name = COALESCE((SELECT p.name FROM passkeys p WHERE p.id = passkey_id), '');`,
   // A channel's newest post (the sidebar asks for every channel, on each load), without reading its posts.
   `CREATE INDEX messages_channel_newest ON messages (channel_id, created_at) WHERE thread_id IS NULL AND hidden_at IS NULL;`,
+  // #daily notifies like any channel: your own posts never do, but an agent's answer under a day should.
+  `UPDATE channels SET push = 1 WHERE id = 'daily';`,
 ]
 
 function open() {
