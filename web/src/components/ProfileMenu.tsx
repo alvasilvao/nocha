@@ -38,7 +38,8 @@ export function ProfileMenu({ rail = false, className }: { rail?: boolean; class
         aria-label={`${me.name}: your menu`}
         className={cn('rounded-lg outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring', className)}
       >
-        <IconTile icon={me.emoji} size={rail ? 'md' : 'sm'} />
+        {/* On a phone, between the two sizes: easy to tap, and it fits the band. */}
+        <IconTile icon={me.emoji} className={rail ? undefined : 'size-8 text-lg'} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align={rail ? 'start' : 'end'} side={rail ? 'right' : 'bottom'} className="w-56">
         <DropdownMenuItem asChild className="py-2">

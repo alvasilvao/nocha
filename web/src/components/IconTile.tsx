@@ -11,7 +11,7 @@ export const HuesContext = createContext<ReadonlyMap<string, number>>(new Map())
  * `seed` (a bot or channel id) tints the square with that id's own hue (.icon-tint in styles.css),
  * so bots are told apart at a glance; without it (me, page icons) it's the plain muted square.
  */
-export function IconTile({ icon, size = 'md', seed }: { icon: string; size?: 'sm' | 'md'; seed?: string }) {
+export function IconTile({ icon, size = 'md', seed, className }: { icon: string; size?: 'sm' | 'md'; seed?: string; className?: string }) {
   const hues = useContext(HuesContext)
   const ui = useParts()
   const hue = seed === undefined ? undefined : (hues.get(seed) ?? hashHue(seed))
@@ -21,6 +21,7 @@ export function IconTile({ icon, size = 'md', seed }: { icon: string; size?: 'sm
         'grid shrink-0 place-items-center',
         hue === undefined ? 'bg-muted' : 'icon-tint',
         size === 'md' ? ui.tileMd : ui.tileSm,
+        className,
       )}
       style={hue === undefined ? undefined : ({ '--tint-hue': hue } as CSSProperties)}
     >
