@@ -1,9 +1,9 @@
-// On a phone, pages slide like an iOS navigation stack: a channel (or any page) slides in from the
-// right over the channel list, and Back slides it away again. A thread is a page too, though it's
-// only ?thread on its channel's address. The router runs each navigation in a
-// view transition with a type, 'forward' or 'back'; styles.css animates those types.
-// Wide screens, live refreshes (router.invalidate) and moves between two pages of the same level
-// don't animate.
+// On a phone, every move to another page slides, as in an iOS navigation stack: the new page comes
+// in from the right, and going back slides it away again. A thread and a Settings section are pages
+// too, though they're only in the address's search. Between two tabs, the slide follows the tab
+// bar's order. The router runs each navigation in a view transition with a type; styles.css
+// animates those types. Wide screens, live refreshes (router.invalidate) and addresses rewritten in
+// place (a redirect, a renamed note) don't animate.
 import { useRouterState } from '@tanstack/react-router'
 import type { AnyRouter } from '@tanstack/react-router'
 import { TABS } from '#/lib/settings'
@@ -24,12 +24,8 @@ export const isTabPage = (pathname: string) => TABS.some((t) => t.path === pathn
 /** Which tab `pathname` is, in the current order, or -1 off the tab pages. */
 export const tabIndex = (pathname: string) => (tabOrder as readonly string[]).indexOf(pathname)
 
-/** Tab pages are level 0 (moving between them doesn't slide, and they have no Back); every page opened from them is 1. */
-const level = (pathname: string) => (isTabPage(pathname) ? 0 : 1)
-
 /** Whether a page has Back on a phone: not a tab page, which is a top level. */
-export const hasPhoneBack = (pathname: string) => level(pathname) !== 0
-
+export const hasPhoneBack = (pathname: string) => !isTabPage(pathname)
 
 let popped = false
 if (typeof window !== 'undefined') window.addEventListener('popstate', () => (popped = true))
@@ -43,7 +39,11 @@ export const leavingBy = (by: 'arrow' | 'swipe') => {
   next = by
 }
 
-const hasThread = (location: { search: unknown }) => !!(location.search as { thread?: number }).thread
+/** What of the search makes it another page: a channel's thread, a Settings section. */
+const inSearch = (location: { search: unknown }) => {
+  const { thread, section } = location.search as { thread?: number; section?: string }
+  return String(thread ?? section ?? '')
+}
 
 export const pageTransition: ViewTransitionOptions = {
   types: ({ fromLocation, toLocation, pathChanged }) => {
@@ -56,15 +56,16 @@ export const pageTransition: ViewTransitionOptions = {
     // Safari in a tab animates its own swipe-back (a history pop): don't slide a second time then.
     // The Home Screen app has no such gesture, so it slides on pops too.
     if (wasPop && !isStandalone() && by !== 'arrow') return false
-    let deeper = level(toLocation.pathname) - level(fromLocation.pathname)
-    // Between pages of one level, a thread opening or closing is the step. (Leaving a thread for
-    // another page is one only on the way back: a note opened from it isn't.)
-    if (!deeper) {
-      deeper = Number(hasThread(toLocation)) - Number(hasThread(fromLocation))
-      if (pathChanged && deeper < 0 && !wasPop) deeper = 0
-    }
-    if (!deeper) return false
-    return [deeper > 0 ? 'forward' : 'back']
+    if (!pathChanged && inSearch(fromLocation) === inSearch(toLocation)) return false
+    // How far along the history each is: the same, the entry was rewritten in place.
+    const moved = indexOf(toLocation) - indexOf(fromLocation)
+    if (!moved && by !== 'arrow') return false
+    const fromTab = tabIndex(fromLocation.pathname)
+    const toTab = tabIndex(toLocation.pathname)
+    if (fromTab >= 0 && toTab >= 0) return [toTab > fromTab ? 'tab-next' : 'tab-prev']
+    // Back: the ‹ arrow or an earlier entry, a tab from a page over one, a thread or section closed.
+    const closed = !pathChanged && !inSearch(toLocation)
+    return [by === 'arrow' || moved < 0 || toTab >= 0 || closed ? 'back' : 'forward']
   },
 }
 
