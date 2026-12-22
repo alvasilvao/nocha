@@ -1,31 +1,59 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { CheckCheck, CircleDot, ExternalLink, Loader2, SquarePen } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { IconTile } from '#/components/IconTile'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuModel } from '#/components/MessageMenu'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
+import { ThreadView } from '#/components/Thread'
 import { Button } from '#/components/ui/button'
-import { getThreads } from '#/functions/threads'
+import { getThread, getThreads } from '#/functions/threads'
 import type { ThreadSummary } from '#/functions/threads'
 import { useLongPress } from '#/hooks/use-long-press'
+import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, threadUnreadNow, useOutbox } from '#/lib/outbox'
+import { closeOverlay, openOverlay } from '#/lib/overlay'
+import { leavingBy } from '#/lib/page-transition'
+import { reset } from '#/lib/swipe'
 import { cn } from '#/lib/utils'
 
 // Threads: every conversation with a bot, those with new answers first. New answers
 // count here (the sidebar's Threads row), not in their channel or Catch up, which are for posts.
-// A row opens the thread, which marks it read; a long-press (or a right-click) marks it read or
-// unread without opening it.
+// A row opens the thread (?thread=<post id>: the whole screen on a phone, a pane on the right when
+// wide), which marks it read. Without opening it: the ✓✓ on a new one marks it read, and a
+// long-press (or a right-click) marks it read or unread.
 export const Route = createFileRoute('/threads')({
-  loader: () => getThreads(),
+  validateSearch: (s: Record<string, unknown>): { thread?: number } => {
+    const n = Number(s.thread)
+    return Number.isSafeInteger(n) && n > 0 ? { thread: n } : {}
+  },
+  loaderDeps: ({ search }) => ({ thread: search.thread }),
+  loader: async ({ deps }) => {
+    const [threads, thread] = await Promise.all([getThreads(), deps.thread ? getThread({ data: deps.thread }) : Promise.resolve(null)])
+    return { threads, thread }
+  },
   head: () => ({ meta: [{ title: 'Threads · Nocha' }] }),
   component: ThreadsPage,
 })
 
 function ThreadsPage() {
   const queued = useOutbox()
-  const threads = Route.useLoaderData().map((t) => ({ ...t, unread: threadUnreadNow(t.postId, t.unread, queued) }))
+  const router = useRouter()
+  const { thread } = Route.useLoaderData()
+  const selected = Route.useSearch().thread
+  const open = !!selected
+  // Back to the list as it was (lib/overlay.ts). by: the ‹ arrow, or a swipe, which has moved the page.
+  const close = (by: 'arrow' | 'swipe' = 'arrow') => {
+    leavingBy(by)
+    closeOverlay(router, router.buildLocation({ to: '/threads' }).href)
+  }
+  const threadBox = useRef<HTMLDivElement>(null)
+  const listBox = useRef<HTMLDivElement>(null)
+  useSwipeToClose(threadBox, () => close('swipe'), { under: () => listBox.current, key: thread?.post.id })
+  useLayoutEffect(() => reset(listBox.current), [open])
+  const threads = Route.useLoaderData().threads.map((t) => ({ ...t, unread: threadUnreadNow(t.postId, t.unread, queued) }))
   const unread = threads.filter((t) => t.unread > 0).length
 
   // Through the outbox (lib/outbox.ts): offline, it's kept here and sent when Nocha is back.
@@ -38,33 +66,75 @@ function ThreadsPage() {
   }
 
   return (
-    <div>
-      <PaneHeader title="Threads">
-        {unread > 0 && (
-          <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={markAll}>
-            Mark all read
-          </Button>
-        )}
-      </PaneHeader>
-      <div className="pb-[30vh]">
-        {threads.length === 0 && <Empty>No threads yet. Reply to a bot's post to start one.</Empty>}
-        <div className="divide-y">
-          {threads.map((t) => (
-            <ThreadRow key={t.postId} t={t} />
-          ))}
+    // Wide: the thread starts under the page's header, which runs across both (components/PaneTop.tsx).
+    <div
+      className={cn(
+        open &&
+          'relative lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)] lg:grid-rows-[var(--pane-header)_minmax(0,1fr)]',
+      )}
+    >
+      <div ref={listBox} className={cn(open && 'max-lg:hidden lg:row-span-2 lg:h-full lg:overflow-y-auto')}>
+        <PaneHeader title="Threads">
+          {unread > 0 && (
+            <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={markAll}>
+              Mark all read
+            </Button>
+          )}
+        </PaneHeader>
+        <div className="pb-[30vh]">
+          {threads.length === 0 && <Empty>No threads yet. Reply to a bot's post to start one.</Empty>}
+          <div className="divide-y">
+            {threads.map((t) => (
+              <ThreadRow key={t.postId} t={t} selected={t.postId === selected} open={open} />
+            ))}
+          </div>
         </div>
       </div>
+      {open && (
+        <>
+          <PaneTopFill />
+          <PaneTopLine top="var(--pane-header)" />
+        </>
+      )}
+      {open &&
+        (thread ? (
+          <div ref={threadBox} data-swipe-close className="lg:col-start-2 lg:row-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
+            <ThreadView
+              key={thread.post.id}
+              data={thread}
+              onClose={() => close()}
+              onChannel={() =>
+                void router.navigate({
+                  to: '/c/$channel',
+                  params: { channel: thread.channel.name },
+                  search: { at: thread.post.id },
+                  hash: `m${thread.post.id}`,
+                })
+              }
+              back={{ label: 'Threads', go: () => close(), phoneOnly: true }}
+            />
+          </div>
+        ) : (
+          <Empty>
+            That post is gone.{' '}
+            <button type="button" className="text-primary hover:underline" onClick={() => close()}>
+              Back
+            </button>
+          </Empty>
+        ))}
     </div>
   )
 }
 
-function ThreadRow({ t }: { t: ThreadSummary }) {
+function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean; open: boolean }) {
   const router = useRouter()
   const isNew = t.unread > 0
   // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
   const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
   const ref = useLongPress<HTMLAnchorElement>((_link, _target, at) => setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet'))
-  const to = { to: '/c/$channel', params: { channel: t.channel.name }, search: { thread: t.postId, from: 'threads' } } as const
+  const to = { to: '/threads', search: { thread: t.postId } } as const
+  // Over this page, in place of a thread already open, so one Back closes it (lib/overlay.ts).
+  const show = () => openOverlay(router, router.buildLocation(to).href, { open })
 
   // Through the outbox, as Mark all read.
   const mark = async (read: boolean) => {
@@ -84,7 +154,7 @@ function ThreadRow({ t }: { t: ThreadSummary }) {
         : t.answered
           ? [{ label: 'Mark unread', icon: <CircleDot />, onSelect: () => void mark(false) }]
           : []),
-      { label: 'Open', icon: <ExternalLink />, onSelect: () => void router.navigate(to) },
+      { label: 'Open', icon: <ExternalLink />, onSelect: show },
     ],
     remind: null,
   }
@@ -94,8 +164,15 @@ function ThreadRow({ t }: { t: ThreadSummary }) {
       <Link
         ref={ref}
         {...to}
+        onClick={(e) => {
+          // A new tab or window is the browser's.
+          if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+          e.preventDefault()
+          show()
+        }}
+        aria-current={selected ? 'true' : undefined}
         data-menu={menu ? '' : undefined}
-        className="flex items-start gap-3 px-4 py-3 transition-colors select-none [-webkit-touch-callout:none] hover:bg-muted/50 data-[menu]:bg-muted/50 data-[pressed]:bg-muted/80 md:px-5"
+        className="flex items-start gap-3 px-4 py-3 transition-colors select-none [-webkit-touch-callout:none] hover:bg-muted/50 data-[menu]:bg-muted/50 data-[pressed]:bg-muted/80 aria-[current]:bg-muted md:px-5"
       >
         <IconTile icon={t.channel.icon} size="sm" seed={t.channel.id} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -127,6 +204,19 @@ function ThreadRow({ t }: { t: ThreadSummary }) {
           </span>
         </span>
       </Link>
+      {isNew && (
+        // Beside the link, not in it: it doesn't open the thread.
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Mark read"
+          title="Mark read"
+          className="absolute right-2 bottom-1.5 text-muted-foreground md:right-3"
+          onClick={() => void mark(true)}
+        >
+          <CheckCheck />
+        </Button>
+      )}
       <MessageSheet model={model} open={menu === 'sheet'} onClose={() => setMenu(null)} />
       {menu !== 'sheet' && <PointMenu model={model} at={menu} onClose={() => setMenu(null)} onView={() => {}} />}
     </div>

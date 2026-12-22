@@ -27,9 +27,9 @@ import { enqueue } from '#/lib/outbox'
 
 export const Route = createFileRoute('/c/$channel')({
   // ?thread=<post id>: that post's thread is open (phone: the whole screen; wide: a pane on the right).
-  // &from=threads (or drafts, catch-up): opened from that page, which its ‹ names (Back, lib/page-transition.ts).
+  // &from=drafts (or catch-up): opened from that page, which its ‹ names (Back, lib/page-transition.ts).
   // ?at=<post id>: opened at that post (with #m<id>, which scrolls to it). See the loader.
-  validateSearch: (s: Record<string, unknown>): { thread?: number; from?: 'threads' | 'drafts' | 'catch-up'; at?: number } => {
+  validateSearch: (s: Record<string, unknown>): { thread?: number; from?: 'drafts' | 'catch-up'; at?: number } => {
     const id = (v: unknown) => {
       const n = Number(v)
       return Number.isSafeInteger(n) && n > 0 ? n : undefined
@@ -39,7 +39,7 @@ export const Route = createFileRoute('/c/$channel')({
       const at = id(s.at)
       return at ? { at } : {}
     }
-    return s.from === 'threads' || s.from === 'drafts' || s.from === 'catch-up' ? { thread, from: s.from } : { thread }
+    return s.from === 'drafts' || s.from === 'catch-up' ? { thread, from: s.from } : { thread }
   },
   loaderDeps: ({ search }) => ({ thread: search.thread, at: search.at }),
   loader: async ({ params, location, deps }) => {
@@ -75,9 +75,7 @@ export const Route = createFileRoute('/c/$channel')({
     const hash = useLocation({ select: (l) => l.hash })
     const router = useRouter()
     const back =
-      search.from === 'threads'
-        ? { label: 'Threads', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
-        : search.from === 'drafts'
+      search.from === 'drafts'
           ? { label: 'Drafts', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
           : search.from === 'catch-up'
             ? { label: 'Catch up', go: (by: 'arrow' | 'swipe') => goBack(router, by) }

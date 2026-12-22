@@ -1,7 +1,7 @@
 // Threads: the footer on a post in its channel (💬 Reply · replies · answering), the 💬 on each
 // `### item`, and the thread itself (folded post on top, replies, the reply box with 🎤).
-// Phone: the thread is the whole screen; wide: a pane right of the channel (c.$channel.tsx). Opened
-// from the Threads page, its header has ‹ Threads back there.
+// Phone: the thread is the whole screen; wide: a pane right of the channel (c.$channel.tsx) or of the
+// Threads page (threads.tsx).
 // Data: functions/threads.ts.
 import { useRouter } from '@tanstack/react-router'
 import { openThread } from '#/lib/overlay'
@@ -328,17 +328,20 @@ function PostUpdated({ at }: { at: number }) {
 }
 
 /**
- * The thread. `onClose` shows the channel alone; `back`, when it was opened from elsewhere (the
- * Threads page), is a ‹ to there, on every screen.
+ * The thread. `onClose` closes it; `onChannel` (the #channel in the header) shows its channel, else
+ * closing does. `back`, when it was opened from elsewhere, is a ‹ to there: on every screen, or
+ * with `phoneOnly` where that page isn't beside it (the Threads page).
  */
 export function ThreadView({
   data,
   onClose,
+  onChannel = onClose,
   back,
 }: {
   data: ThreadPage
   onClose: () => void
-  back?: { label: string; go: (by: 'arrow') => void }
+  onChannel?: () => void
+  back?: { label: string; go: (by: 'arrow') => void; phoneOnly?: boolean }
 }) {
   const router = useRouter()
   const { post, replies, channel } = data
@@ -385,10 +388,27 @@ export function ThreadView({
   useEffect(() => {
     const target = /^#m\d+$/.test(window.location.hash) ? document.getElementById(window.location.hash.slice(1)) : null
     const at = replies.find((r) => r.id > newAfter && r.author !== 'me') ?? replies.at(-1)
-    const go = () =>
-      (target ?? (at ? document.getElementById(`m${at.id}`) : null))?.scrollIntoView({ block: 'start' }) ??
-      end.current?.scrollIntoView({ block: 'end' })
+    const start = target ?? (at ? document.getElementById(`m${at.id}`) : null)
+    const go = () => (start ? start.scrollIntoView({ block: 'start' }) : end.current?.scrollIntoView({ block: 'end' }))
     go()
+    // Stay there while the page settles (the router's scroll reset comes after this effect, more
+    // than once on a phone, and pictures load), until I scroll myself (as in c.$channel.tsx).
+    const unsub = router.subscribe('onRendered', go)
+    const list = end.current?.parentElement
+    const settle = list ? new ResizeObserver(go) : null
+    if (list) settle!.observe(list)
+    const events = ['wheel', 'touchstart', 'keydown', 'pointerdown']
+    const stop = () => {
+      unsub()
+      settle?.disconnect()
+      for (const e of events) window.removeEventListener(e, stop, true)
+    }
+    for (const e of events) window.addEventListener(e, stop, true)
+    const timer = setTimeout(stop, 2500)
+    return () => {
+      stop()
+      clearTimeout(timer)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
   }, [])
   // A new answer (or my reply) while open: follow it down.
@@ -424,7 +444,10 @@ export function ThreadView({
             type="button"
             onClick={() => back.go('arrow')}
             aria-label={`Back to ${back.label}`}
-            className="-ml-1.5 flex h-8 shrink-0 items-center rounded-md pr-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+            className={cn(
+              '-ml-1.5 flex h-8 shrink-0 items-center rounded-md pr-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground',
+              back.phoneOnly && 'lg:hidden',
+            )}
           >
             <ChevronLeft className="size-5" />
             {back.label}
@@ -444,7 +467,7 @@ export function ThreadView({
           {/* The channel it's in: tapping it shows the channel (the thread closes). */}
           <button
             type="button"
-            onClick={onClose}
+            onClick={onChannel}
             title={`Show #${channel.name}`}
             className="truncate text-sm font-normal text-muted-foreground hover:text-foreground hover:underline"
           >
