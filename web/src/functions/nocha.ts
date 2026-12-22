@@ -4,6 +4,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { db, stmt } from '#/server/db.server'
 import { links, preview, renderMarkdown, shortUrl } from '#/server/markdown.server'
+import { voiceProvider } from '#/server/voice-providers.server'
 import { channelMessages, drainOutbox, unreadByChannel } from '#/server/messages.server'
 import { renameMyPosts } from '#/server/me.server'
 import { notify } from '#/server/bus.server'
@@ -157,8 +158,8 @@ export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => 
     dailyFolder: folders().daily,
     // Whether something answers replies and runs jobs (nocha.toml's `reply`): Schedule shows only then.
     runner: replyCommand() !== null,
-    // Whether voice works (a key in the data folder's .env): the mic shows only then.
-    voice: !!process.env.MODEL_API_KEY,
+    // Whether voice works (a provider set up and chosen, Settings → Voice): the mic shows only then.
+    voice: !!voiceProvider(),
     // Starred, in order: channels by id, folders and notes by path (the panel leaves out any gone since).
     stars: starred,
     // The app badge: new posts and new thread answers (as push.server's unreadTotal).

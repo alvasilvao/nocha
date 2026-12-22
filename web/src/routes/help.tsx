@@ -298,8 +298,8 @@ const SECTIONS: Section[] = [
           and opens its thread for the answer.
         </li>
         <li>
-          A recording made offline waits and is sent later. Voice needs a key for Meta's speech-to-text (your
-          recordings go to Meta to be written out): paste it in{' '}
+          A recording made offline waits and is sent later. Voice needs a speech-to-text provider (Meta, OpenAI,
+          Groq, ElevenLabs, Mistral, Deepgram or your own server; your recordings go there to be written out): add its key in{' '}
           <Link to="/settings" search={{ section: 'voice' }}>Settings → Voice</Link>, which also shows what it cost this month.
         </li>
       </ul>

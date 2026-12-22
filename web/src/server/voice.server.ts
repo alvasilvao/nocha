@@ -1,5 +1,5 @@
-// Voice → text with Meta's Muse Voice Transcribe (docs: dev.meta.ai, "speech to text"). Server only:
-// the API key (MODEL_API_KEY, from the data folder's .env via docker/start) never reaches the browser.
+// Voice → text with the provider chosen in Settings → Voice (server/voice-providers.server.ts). Server only:
+// its API key (from the data folder's .env via docker/start) never reaches the browser.
 // The browser sends a WAV (mono, 16-bit, 24 kHz), we forward it and log how much audio it was.
 import { stmt } from '#/server/db.server'
 import { HttpError } from '#/server/http.server'
@@ -8,13 +8,15 @@ import { Conflict, hashOf, insertUnderHeading, readNoteFile, refresh, resolve, s
 import { addTodo } from '#/server/todos.server'
 import { errorText } from '#/lib/errors'
 import { folders, voiceSettings } from '#/server/paths.server'
+import { PROVIDERS, chosen, customServer, isProvider, isSetUp, keyOf, voiceProvider } from '#/server/voice-providers.server'
+import type { ProviderId } from '#/server/voice-providers.server'
 
 /** The daily template's folder ('Templates/'): its notes aren't words to listen for. */
 const TEMPLATES = folders().dailyTemplate.replace(/[^/]*$/, '') || '\0'
 
 const MUSE_URL = process.env.MUSE_URL || 'https://api.meta.ai/v1/asr/transcribe'
 export const MODEL = process.env.MUSE_MODEL || 'muse-voice-transcribe-1.0'
-/** Muse's limits: 32 MB a request, 10 minutes of audio. */
+/** The most any provider takes (Muse: 32 MB, 10 minutes); each has its own in PROVIDERS. */
 export const MAX_BYTES = 32 * 1024 * 1024
 /** nocha.toml's [voice]: the to-do words, the price and the keywords note. */
 const VOICE = voiceSettings()
@@ -37,7 +39,7 @@ export class VoiceError extends HttpError {
   }
 }
 
-/** A RIFF/WAVE file, mono 16-bit PCM at 16 or 24 kHz: the only audio Muse takes. */
+/** A RIFF/WAVE file, mono 16-bit PCM at 16 or 24 kHz: what the app records, and the only audio Muse takes. */
 function checkWav(wav: Buffer) {
   if (wav.length > MAX_BYTES) throw new VoiceError('Recording too long (max 10 minutes)', 413)
   if (wav.length < 44 || wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE')
@@ -70,68 +72,127 @@ export function keywords() {
   return [...out].slice(0, MAX_KEYWORDS)
 }
 
-type MuseResponse = {
-  transcript?: string
-  audioDurationMs?: number
-  turns?: { transcript: string }[]
-}
+/** USD an hour of audio: muse's is nocha.toml's [voice] price. */
+const priceOf = (id: ProviderId) => PROVIDERS[id].price ?? VOICE.pricePerHour
 
-export function logUsage(audioMs: number, mode: VoiceMode, error?: string) {
+export function logUsage(audioMs: number, mode: VoiceMode, error?: string, provider: ProviderId = 'muse') {
   try {
-    stmt('INSERT INTO transcriptions (created_at, audio_ms, mode, ok, error) VALUES (?, ?, ?, ?, ?)').run(
+    stmt('INSERT INTO transcriptions (created_at, audio_ms, mode, ok, error, price) VALUES (?, ?, ?, ?, ?, ?)').run(
       Date.now(),
       audioMs,
       mode,
       error ? 0 : 1,
       error ?? null,
+      priceOf(provider),
     )
   } catch {}
 }
 
-/** The text of a WAV (the fallback when live streaming fails, and voice captures). */
-export async function transcribe(wav: Buffer, mode: VoiceMode): Promise<string> {
-  const key = process.env.MODEL_API_KEY
-  if (!key) throw new VoiceError('Voice needs MODEL_API_KEY in the data folder’s .env (then restart Nocha)', 503)
-  const audioMs = checkWav(wav)
-  const request = {
-    model: MODEL,
-    audioEncoding: 'WAV',
-    mode: 'PUSH_TO_TALK',
-    languageBias: LANGUAGES,
-    keywords: keywords(),
-  }
+/** nocha.toml's language names as the codes the OpenAI-like APIs take; [] if one isn't known (they then guess). */
+export function languageCodes(names: string[] = LANGUAGES) {
+  const display = new Intl.DisplayNames(['en'], { type: 'language' })
+  const codes = 'ar bg bn ca cs da de el en es et fa fi fr he hi hr hu id it ja ko lt lv ms nl no pl pt ro ru sk sl sr sv sw ta th tl tr uk ur vi zh'.split(' ')
+  const out = names.map((n) => codes.find((c) => display.of(c)?.toLowerCase() === n.trim().toLowerCase()))
+  return out.every(Boolean) ? (out as string[]) : []
+}
+
+type Request_ = { url: string; headers: Record<string, string>; body: FormData | Blob }
+
+/**
+ * The request for a provider, each in its own shape. The vault's words go along where they cost nothing
+ * extra: ElevenLabs and Deepgram charge for them, so those two get none.
+ */
+function request(id: ProviderId, wav: Buffer): Request_ {
+  const audio = new Blob([new Uint8Array(wav)], { type: 'audio/wav' })
   const form = new FormData()
-  form.append('request', new Blob([JSON.stringify(request)], { type: 'application/json' }))
-  form.append('audio', new Blob([new Uint8Array(wav)], { type: 'audio/wav' }), 'audio.wav')
+  const key = keyOf(id)
+  const bearer: Record<string, string> = key ? { Authorization: `Bearer ${key}` } : {}
+  if (id === 'muse') {
+    const spec = { model: MODEL, audioEncoding: 'WAV', mode: 'PUSH_TO_TALK', languageBias: LANGUAGES, keywords: keywords() }
+    form.append('request', new Blob([JSON.stringify(spec)], { type: 'application/json' }))
+    form.append('audio', audio, 'audio.wav')
+    return { url: MUSE_URL, headers: bearer, body: form }
+  }
+  const own = customServer()
+  const url = id === 'custom' ? `${own.url}/audio/transcriptions` : PROVIDERS[id].url!
+  const model = id === 'custom' ? own.model : PROVIDERS[id].model!
+  const languages = languageCodes()
+  const only = languages.length === 1 ? languages[0] : null
+
+  // Deepgram takes the file itself, and its settings in the address.
+  if (id === 'deepgram') {
+    const q = new URLSearchParams({ model, smart_format: 'true', language: only ?? 'multi' })
+    return { url: `${url}?${q}`, headers: { Authorization: `Token ${key}`, 'Content-Type': 'audio/wav' }, body: audio }
+  }
+  form.append('file', audio, 'audio.wav')
+  if (id === 'elevenlabs') {
+    form.append('model_id', model)
+    if (only) form.append('language_code', only)
+    return { url, headers: { 'xi-api-key': key }, body: form }
+  }
+  form.append('model', model)
+  if (id === 'openai') {
+    for (const l of languages) form.append('languages[]', l)
+    // One < or > in a keyword and the whole request is refused.
+    for (const k of keywords()) if (!/[<>\r\n]/.test(k)) form.append('keywords[]', k)
+  } else {
+    if (only) form.append('language', only)
+    // Whisper takes the words as a prompt, of at most 224 tokens.
+    const words = keywords().join(', ').slice(0, 600)
+    if (id === 'groq' && words) form.append('prompt', words)
+    // Mistral takes single words only.
+    if (id === 'mistral') for (const k of keywords()) if (!/[\s,]/.test(k)) form.append('context_bias', k)
+  }
+  return { url, headers: bearer, body: form }
+}
+
+type Heard = {
+  text?: string
+  transcript?: string
+  audioDurationMs?: number
+  turns?: { transcript: string }[]
+  results?: { channels?: { alternatives?: { transcript?: string }[] }[] }
+}
+
+/** The text of a WAV (the fallback when live streaming fails, voice captures, and providers with no live text). */
+export async function transcribe(wav: Buffer, mode: VoiceMode): Promise<string> {
+  const id = voiceProvider()
+  if (!id) throw new VoiceError('Voice isn’t set up: Settings → Voice', 503)
+  const { name, maxBytes } = PROVIDERS[id]
+  const audioMs = checkWav(wav)
+  if (wav.length > maxBytes) throw new VoiceError(`Recording too long for ${name}`, 413)
+  const { url, headers, body } = request(id, wav)
 
   let res: Response
   try {
-    res = await fetch(MUSE_URL, {
+    res = await fetch(url, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' },
-      body: form,
+      headers: { ...headers, Accept: 'application/json' },
+      body,
       signal: AbortSignal.timeout(120_000),
     })
   } catch (e) {
-    logUsage(audioMs, mode, 'network')
-    throw new VoiceError(`Couldn't reach Meta: ${errorText(e)}`, 502)
+    logUsage(audioMs, mode, 'network', id)
+    throw new VoiceError(`Couldn't reach ${name}: ${errorText(e)}`, 502)
   }
   if (!res.ok) {
     const body = await res.text().catch(() => '')
     let msg = body.slice(0, 300)
     try {
       const j = JSON.parse(body)
-      msg = j.error?.message ?? j.message ?? msg
+      // ElevenLabs says it in detail.message, Deepgram in err_msg.
+      msg = j.error?.message ?? j.detail?.message ?? j.err_msg ?? j.message ?? msg
     } catch {}
-    logUsage(audioMs, mode, `${res.status} ${msg}`.slice(0, 300))
+    logUsage(audioMs, mode, `${res.status} ${msg}`.slice(0, 300), id)
     throw new VoiceError(
-      res.status === 429 ? 'Meta is rate-limiting voice right now. Try again in a moment.' : `Meta said ${res.status}: ${msg}`,
+      res.status === 429 ? `Voice is rate-limited by ${name} right now. Try again in a moment.` : `${name} said ${res.status}: ${msg}`,
       res.status === 429 ? 429 : 502,
     )
   }
-  const data = (await res.json()) as MuseResponse
-  logUsage(data.audioDurationMs ?? audioMs, mode)
-  return (data.transcript ?? (data.turns ?? []).map((t) => t.transcript).join(' ')).trim()
+  const data = (await res.json()) as Heard
+  logUsage(data.audioDurationMs ?? audioMs, mode, undefined, id)
+  const said = data.text ?? data.transcript ?? data.results?.channels?.[0]?.alternatives?.[0]?.transcript
+  return (said ?? (data.turns ?? []).map((t) => t.transcript).join(' ')).trim()
 }
 
 // ── Into notes ───────────────────────────────────────────────────────────────────────────
@@ -204,12 +265,17 @@ export function appendDictation(id: string, text: string) {
   return { id }
 }
 
-/** Minutes transcribed this month and what they cost (nocha.toml's [voice] price; failed requests aren't billed). */
+/** Minutes transcribed this month and what they cost (each at its provider's price; failed requests aren't billed). */
 export function usageThisMonth(now = new Date()) {
   const start = new Date(now.getFullYear(), now.getMonth(), 1).getTime()
-  const r = stmt('SELECT COALESCE(SUM(CASE WHEN ok THEN audio_ms END), 0) AS ms, COUNT(*) AS n, SUM(ok = 0) AS failed FROM transcriptions WHERE created_at >= ?')
-    .get(start) as { ms: number; n: number; failed: number | null }
-  const minutes = r.ms / 60_000
-  return { minutes, requests: r.n, failed: r.failed ?? 0, cost: (minutes / 60) * VOICE.pricePerHour, keySet: !!process.env.MODEL_API_KEY }
+  const r = stmt(
+    'SELECT COALESCE(SUM(CASE WHEN ok THEN audio_ms END), 0) AS ms, COALESCE(SUM(CASE WHEN ok THEN audio_ms * COALESCE(price, ?) END), 0) AS cost, COUNT(*) AS n, SUM(ok = 0) AS failed FROM transcriptions WHERE created_at >= ?',
+  ).get(VOICE.pricePerHour, start) as { ms: number; cost: number; n: number; failed: number | null }
+  return { minutes: r.ms / 60_000, requests: r.n, failed: r.failed ?? 0, cost: r.cost / 3_600_000 }
 }
 
+/** What Settings → Voice shows: what's chosen and which are set up. No keys. */
+export function voiceSetup() {
+  const setUp = Object.keys(PROVIDERS).filter((id) => isProvider(id) && isSetUp(id)) as ProviderId[]
+  return { chosen: chosen(), setUp, custom: customServer(), musePrice: VOICE.pricePerHour }
+}

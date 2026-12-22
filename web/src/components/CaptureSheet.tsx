@@ -38,6 +38,7 @@ export function CaptureSheet({
   onText,
   partial,
   liveFailed,
+  noLive,
   onClose,
   onSave,
   onRecord,
@@ -59,6 +60,8 @@ export function CaptureSheet({
   partial: string
   /** The live text stopped coming: the recording is written out when it stops instead. */
   liveFailed: boolean
+  /** The provider has no live text. */
+  noLive?: boolean
   onClose: () => void
   onSave: (to: SaveTo) => void
   /** The mic in the box: start recording. None: no mic (no voice key). */
@@ -169,7 +172,7 @@ export function CaptureSheet({
                     ? 'Opening the microphone…'
                     : stage === 'writing'
                       ? 'Writing it out…'
-                      : liveFailed
+                      : liveFailed || noLive
                         ? 'Recording…'
                         : 'Listening…'
               }
@@ -179,7 +182,7 @@ export function CaptureSheet({
               )}
             />
             <p className="mt-2 min-h-5 truncate text-center text-xs text-muted-foreground">
-              {live && liveFailed ? 'Live text isn’t available right now: it’s written out when you stop.' : ''}
+              {live && liveFailed ? 'Live text isn’t available right now: it’s written out when you stop.' : live && noLive ? 'Your words appear when you stop.' : ''}
             </p>
             {/* The mic and the other places small, then the big button: beside them, or with a note's name, on a row of its own under them. */}
             <div className={cn('mt-1 flex gap-1.5', primary === 'here' && 'flex-wrap [&>[data-small]]:grow')}>

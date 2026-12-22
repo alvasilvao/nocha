@@ -1,25 +1,27 @@
 // Settings → AI: what runs jobs and answers. You pick whose subscription or API key to use and sign in;
 // the program that runs it (Claude Code for Claude, pi for the rest) follows from that and is only named.
 import { useEffect, useState } from 'react'
+import { Choice, ChoiceList } from '#/components/ChoiceList'
 import { ClaudeSignIn } from '#/components/ClaudeSignIn'
 import { ModelSelect } from '#/components/ModelSelect'
 import { Button } from '#/components/ui/button'
 import { getAi, setAi } from '#/functions/claude-login'
 import type { Engine, PiStatus } from '#/functions/claude-login'
 
-// 'claude' is Claude's own sign-in; the others are pi's provider ids.
-const SUBSCRIPTIONS: Record<string, string> = {
-  claude: 'Claude',
-  'openai-codex': 'ChatGPT',
-  'github-copilot': 'GitHub Copilot',
-  'kimi-coding': 'Kimi Code',
-  xai: 'SuperGrok / X Premium',
-  'opencode-go': 'OpenCode Go',
-  zai: 'Z.AI Coding Plan',
+// 'claude' is Claude's own sign-in; the others are pi's provider ids. Name, then what it takes.
+type Names = Record<string, [string, string]>
+const SUBSCRIPTIONS: Names = {
+  claude: ['Claude', 'A Claude Pro or Max plan'],
+  'openai-codex': ['ChatGPT', 'A ChatGPT plan'],
+  'github-copilot': ['GitHub Copilot', 'A Copilot plan'],
+  'kimi-coding': ['Kimi Code', 'A Kimi plan'],
+  xai: ['Grok', 'SuperGrok or X Premium'],
+  'opencode-go': ['OpenCode Go', 'The key of your Go plan'],
+  zai: ['Z.AI', 'The key of your GLM Coding Plan'],
 }
-const API_KEYS: Record<string, string> = {
-  openai: 'OpenAI',
-  openrouter: 'OpenRouter',
+const API_KEYS: Names = {
+  openai: ['OpenAI API', 'An OpenAI key'],
+  openrouter: ['OpenRouter', 'Many models on one key'],
 }
 const NAMES = { ...SUBSCRIPTIONS, ...API_KEYS }
 const field = 'w-full rounded-md border bg-background px-3 py-1.5 text-sm'
@@ -29,6 +31,7 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
   const [saved, setSaved] = useState<Engine | null>(null)
   const [pi, setPi] = useState<PiStatus>({ loggedIn: [], models: {} })
   const [provider, setProvider] = useState('claude')
+  const [open, setOpen] = useState(true)
   const [error, setError] = useState('')
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e))
@@ -73,49 +76,61 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
     }
   }
 
-  const buttons = (title: string, names: Record<string, string>) => (
-    <div className="space-y-1.5">
-      <p className="text-sm font-medium">{title}</p>
-      <div className="flex flex-wrap gap-2">
-        {Object.entries(names).map(([id, name]) => (
-          <Button key={id} size="sm" variant={provider === id ? 'default' : 'outline'} aria-pressed={provider === id} onClick={() => setProvider(id)}>
-            {name}
-            {inUse === id && <span className="text-xs opacity-70">· in use</span>}
+  const name = NAMES[provider]?.[0] ?? provider
+  const pick = (id: string) => {
+    setError('')
+    setOpen(id !== provider || !open)
+    setProvider(id)
+  }
+  const panel = (
+    <>
+      <ClaudeSignIn
+        key={`${provider}-${signedIn}`}
+        provider={provider === 'claude' ? null : provider}
+        name={name}
+        apiKey={provider in API_KEYS}
+        signedIn={signedIn}
+        onSignedIn={(_, fresh) => void onSignedIn(fresh)}
+      />
+      {inUse !== provider ? (
+        (provider === 'claude' || signedIn) && (
+          <Button size="sm" variant="outline" disabled={provider !== 'claude' && !models.length} onClick={() => void choose()}>
+            Use {name}
           </Button>
-        ))}
-      </div>
-    </div>
+        )
+      ) : (
+        <label className="block space-y-1 text-sm">
+          <span>Default model</span>
+          <ModelSelect value={saved.model} none={provider === 'claude' ? 'Claude’s own' : null} className={field} onChange={(model) => void save({ engine: saved.engine, model })} />
+        </label>
+      )}
+      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <p className="text-xs text-muted-foreground">Nocha runs {name} with {provider === 'claude' ? 'Claude Code' : 'pi'}.</p>
+    </>
+  )
+
+  const list = (title: string, names: Names) => (
+    <ChoiceList title={title}>
+      {Object.entries(names).map(([id, [label, hint]]) => (
+        <Choice
+          key={id}
+          name={label}
+          hint={hint}
+          inUse={inUse === id}
+          status={pi.loggedIn.includes(id) ? 'Signed in' : undefined}
+          open={open && provider === id}
+          onToggle={() => pick(id)}
+        >
+          {panel}
+        </Choice>
+      ))}
+    </ChoiceList>
   )
 
   return (
     <div className="space-y-4">
-      {buttons('Your subscription', SUBSCRIPTIONS)}
-      {buttons('Or an API key (pay per use)', API_KEYS)}
-
-      <div className="space-y-3 rounded-md border p-3">
-        <ClaudeSignIn
-          key={`${provider}-${signedIn}`}
-          provider={provider === 'claude' ? null : provider}
-          name={NAMES[provider] ?? provider}
-          apiKey={provider in API_KEYS}
-          signedIn={signedIn}
-          onSignedIn={(_, fresh) => void onSignedIn(fresh)}
-        />
-        {inUse !== provider ? (
-          (provider === 'claude' || signedIn) && (
-            <Button size="sm" variant="outline" disabled={provider !== 'claude' && !models.length} onClick={() => void choose()}>
-              Use {NAMES[provider] ?? provider}
-            </Button>
-          )
-        ) : (
-          <label className="block space-y-1 text-sm">
-            <span>Default model</span>
-            <ModelSelect value={saved.model} none={provider === 'claude' ? 'Claude’s own' : null} className={field} onChange={(model) => void save({ engine: saved.engine, model })} />
-          </label>
-        )}
-        <p className="text-xs text-muted-foreground">Nocha runs {NAMES[provider] ?? provider} with {provider === 'claude' ? 'Claude Code' : 'pi'}.</p>
-      </div>
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {list('Your subscription', SUBSCRIPTIONS)}
+      {list('Or an API key, paid per use', API_KEYS)}
     </div>
   )
 }

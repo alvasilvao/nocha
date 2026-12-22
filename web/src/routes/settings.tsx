@@ -217,7 +217,7 @@ function SettingsPage() {
             <h3 className="text-base font-semibold">Voice</h3>
             <p className="text-sm text-muted-foreground">Talk instead of typing.</p>
           </div>
-          {voice.keySet ? (
+          {voice.requests > 0 && (
             <p className="text-sm">
               This month: <span className="font-medium tabular-nums">{voice.minutes.toFixed(1)} min</span>
               {' · '}
@@ -228,8 +228,9 @@ function SettingsPage() {
                 {voice.failed ? `, ${voice.failed} failed` : ''}
               </span>
             </p>
-          ) : (
-            <VoiceSetup own={voice.own} onSaved={() => void router.invalidate()} />
+          )}
+          {section === 'voice' && (
+            <VoiceSetup chosen={voice.chosen} setUp={voice.setUp} custom={voice.custom} musePrice={voice.musePrice} onSaved={() => void router.invalidate()} />
           )}
         </section>
 

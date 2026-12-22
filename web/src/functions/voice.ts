@@ -1,6 +1,9 @@
 // Server functions for voice (the audio itself goes through /api/voice/*, as a raw WAV).
 import { createServerFn } from '@tanstack/react-start'
-import { appendDictation as append, saveCaptureText, undoCapture as undo, usageThisMonth } from '#/server/voice.server'
+import { ownDictation } from '#/server/setup.server'
+import { removeVoiceKey, setCustomVoice, setVoiceKey, switchVoice } from '#/server/voice-key.server'
+import { isProvider } from '#/server/voice-providers.server'
+import { appendDictation as append, saveCaptureText, undoCapture as undo, usageThisMonth, voiceSetup } from '#/server/voice.server'
 
 /**
  * A capture whose text came live (streamed while speaking): saved like /api/voice/capture saves a
@@ -31,18 +34,34 @@ export const appendDictation = createServerFn({ method: 'POST' })
   .validator((d: { id: string; text: string }) => ({ id: String(d.id), text: String(d.text).slice(0, 100_000) }))
   .handler(async ({ data }) => append(data.id, data.text))
 
-import { ownDictation, usesOwnDictation } from '#/server/setup.server'
-import { setVoiceKey } from '#/server/voice-key.server'
+const provider = (id: unknown) => {
+  if (!isProvider(id)) throw new Error('Unknown provider')
+  return id
+}
 
-/** Nocha's own voice: its key, pasted in the page (server/voice-key.server.ts). */
+/** A key pasted in the page (server/voice-key.server.ts): saved, and that provider used. */
 export const saveVoiceKey = createServerFn({ method: 'POST' })
-  .validator((key: string) => String(key ?? '').slice(0, 600))
-  .handler(({ data }) => setVoiceKey(data))
+  .validator((d: { provider: string; key: string }) => ({ provider: provider(d.provider), key: String(d.key ?? '').slice(0, 600) }))
+  .handler(({ data }) => setVoiceKey(data.provider, data.key))
 
-/** Dictating with the device's own: that step of Finish setting up is done. */
-export const chooseOwnDictation = createServerFn({ method: 'POST' }).handler(() => {
-  ownDictation()
-  return { ok: true }
-})
+export const saveCustomVoice = createServerFn({ method: 'POST' })
+  .validator((d: { url: string; model: string; key: string }) => ({
+    url: String(d.url ?? '').slice(0, 600),
+    model: String(d.model ?? '').slice(0, 200),
+    key: String(d.key ?? '').slice(0, 600),
+  }))
+  .handler(({ data }) => setCustomVoice(data.url, data.model, data.key))
 
-export const getVoiceUsage = createServerFn({ method: 'GET' }).handler(async () => ({ ...(await usageThisMonth()), own: usesOwnDictation() }))
+export const forgetVoiceKey = createServerFn({ method: 'POST' })
+  .validator((id: string) => provider(id))
+  .handler(({ data }) => removeVoiceKey(data))
+
+/** Which one writes out what you say; 'device': the device's own dictation (that step of Finish setting up is done). */
+export const chooseVoice = createServerFn({ method: 'POST' })
+  .validator((id: string) => (id === 'device' ? ('device' as const) : provider(id)))
+  .handler(({ data }) => {
+    switchVoice(data)
+    if (data === 'device') ownDictation()
+  })
+
+export const getVoiceUsage = createServerFn({ method: 'GET' }).handler(async () => ({ ...usageThisMonth(), ...voiceSetup() }))

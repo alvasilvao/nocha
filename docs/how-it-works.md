@@ -251,15 +251,16 @@ Both move to a new version of the post. Code: `web/src/components/MessageMenu.ts
 
 ### Voice
 🎤 in a note's header (and round at the bottom right on the phone) dictates at the cursor: what you say
-streams to Muse and shows in grey as you speak; Insert puts the final text in (~0.3 s), autosaved like
+streams to Muse and shows in grey as you speak (other providers: the text comes when you stop); Insert puts the final text in (~0.3 s), autosaved like
 typing. If streaming fails, the recording is sent as a file instead (slower). 🎤 next to Today in the Notes panel
 records a thought into today's note (`- HH:MM text`, under `## Log` if there is one; Undo in the toast) or,
 with Task, as a to-do there. Captures wait in the browser until saved, so they survive no connection.
-Speech → text is Meta's Muse Voice Transcribe ($0.18/h), called by Nocha server with `MODEL_API_KEY`
-from the data folder's `.env` (git-ignored, mode 600, loaded by `docker/start`; paste it in Settings → Voice).
-Your recordings go to Meta to be written out. Without a key there's no mic
+Speech → text is done by the provider chosen in Settings → Voice: Meta's Muse, OpenAI, Groq, ElevenLabs, Mistral,
+Deepgram or your own
+OpenAI-compatible server, called by Nocha's server with that provider's key from the data folder's `.env`
+(git-ignored, mode 600, loaded by `docker/start`). Your recordings go there to be written out. With none there's no mic
 (the + still opens the box to type). Usage this month is on `/settings`. `nocha.toml`'s `[voice]`: the
 to-do words (`task_words`, default `["task"]`; add your own language's too), the price (`price_per_hour`) and
 the note whose lines help spell names (`keywords`, default `Voice/Keywords`).
-Code: `web/src/server/voice.server.ts`, `voice-live.server.ts`, `web/src/routes/api/voice/`, `web/src/lib/recorder.ts`, `live.ts`,
+Code: `web/src/server/voice.server.ts`, `voice-providers.server.ts`, `voice-live.server.ts`, `web/src/routes/api/voice/`, `web/src/lib/recorder.ts`, `live.ts`,
 `web/src/components/NoteDictation.tsx`, `CaptureButton.tsx`.

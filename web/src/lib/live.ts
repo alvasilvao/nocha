@@ -18,6 +18,9 @@ async function post(url: string, init: RequestInit = {}) {
   return res
 }
 
+/** `failed` when the provider has no live text: not a failure, the recording is written out at the end. */
+export const NO_LIVE = 'no live text'
+
 export class LiveStream {
   failed: string | null = null
   private id: Promise<string>
@@ -30,7 +33,10 @@ export class LiveStream {
   constructor(mode: 'note' | 'capture', onPartial: (text: string) => void) {
     this.id = post(`/api/voice/live?op=start&mode=${mode}`)
       .then((r) => r.json())
-      .then(({ id }: { id: string }) => id)
+      .then(({ id }: { id: string | null }) => {
+        if (!id) throw new Error(NO_LIVE)
+        return id
+      })
     this.id.then(
       (id) => {
         if (this.done) return

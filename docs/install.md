@@ -276,9 +276,12 @@ There are two `.env` files:
   - **Limits**: `NOCHA_MEMORY_MB` (Nocha's own, 2048), `NOCHA_RUN_MEMORY` (a run's, in MB, 3072),
     `NOCHA_RUN_PORTS` (what a run with `web = true` may reach, 80 and 443), `NOCHA_RUN_READ` (more folders
     runs may read: a tool installed elsewhere).
-  - **Voice**: `MODEL_API_KEY`, a key for Meta's speech-to-text (Muse Voice Transcribe, about $0.18 an
-    hour of audio, from dev.meta.ai). Paste it in Settings → Voice, which writes it here.
-    Without it Nocha shows no mic. Your recordings go to Meta to be written out.
+  - **Voice**: set in Settings → Voice, which writes it here. `VOICE_PROVIDER` (`muse`, `openai`,
+    `groq`, `elevenlabs`, `mistral`, `deepgram`, `custom` or `device`) and that provider's key: `MODEL_API_KEY` (Meta's Muse),
+    `OPENAI_VOICE_KEY`, `GROQ_VOICE_KEY`, `ELEVENLABS_VOICE_KEY`, `MISTRAL_VOICE_KEY`,
+    `DEEPGRAM_VOICE_KEY`, or `CUSTOM_VOICE_URL`, `CUSTOM_VOICE_MODEL` and
+    `CUSTOM_VOICE_KEY` (a server of your own with OpenAI's transcription API). With none, or `device`,
+    Nocha shows no mic. Your recordings go to the provider to be written out.
   Voice's settings are in `nocha.toml`, all optional:
   ```toml
   [voice]

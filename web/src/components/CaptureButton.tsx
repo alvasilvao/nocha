@@ -26,7 +26,7 @@ import { MicButton } from '#/components/Voice'
 import { CaptureSheet, joinWords } from '#/components/CaptureSheet'
 import type { Primary, SaveTo, SheetState } from '#/components/CaptureSheet'
 import { useRecorder } from '#/hooks/use-recorder'
-import { LiveStream } from '#/lib/live'
+import { LiveStream, NO_LIVE } from '#/lib/live'
 import { noteSlug } from '#/lib/note-links'
 import { postWav } from '#/lib/recorder'
 import { appendDictation, saveCapture } from '#/functions/voice'
@@ -642,7 +642,8 @@ export function CaptureButton({
         onText={setText}
         partial={partial}
         // Read on each tick of the timer (it re-renders every 100 ms while recording).
-        liveFailed={!!live.current?.failed}
+        liveFailed={!!live.current?.failed && live.current.failed !== NO_LIVE}
+        noLive={live.current?.failed === NO_LIVE}
         onClose={close}
         onSave={(to) => (rec.phase === 'idle' ? saveTyped(to) : stopTo(to))}
         onRecord={voice ? () => void record() : undefined}

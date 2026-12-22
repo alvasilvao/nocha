@@ -371,6 +371,8 @@ const MIGRATIONS: string[] = [
   // A notification I marked unread myself (server/notifications.server.ts): a to-do alert whose
   // to-do is settled isn't read again on its own.
   `ALTER TABLE notifications ADD COLUMN kept_unread INTEGER NOT NULL DEFAULT 0;`,
+  // 31: what an hour cost with the provider that wrote it out (USD), now that there's a choice.
+  `ALTER TABLE transcriptions ADD COLUMN price REAL;`,
 ]
 
 function open() {

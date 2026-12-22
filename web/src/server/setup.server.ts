@@ -9,6 +9,7 @@ import { notify } from './bus.server'
 import { aiStatus } from './claude-login.server'
 import { stmt } from './db.server'
 import { ROOT, replyCommand } from './paths.server'
+import { voiceProvider } from '#/server/voice-providers.server'
 
 export type SetupStep = 'notes' | 'profile' | 'claude' | 'dm' | 'job' | 'phone' | 'voice'
 
@@ -88,6 +89,6 @@ export function setupSteps(request: Request): { left: SetupStep[]; done: SetupSt
   step('profile', has('name')) // Settings → Profile saved one
   if (runs) step('dm', messagedAgent())
   step('phone', deviceSeen())
-  step('voice', !!process.env.MODEL_API_KEY || has('setup_voice'))
+  step('voice', !!voiceProvider() || has('setup_voice'))
   return { left, done }
 }

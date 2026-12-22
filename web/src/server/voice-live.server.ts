@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { LANGUAGES, MODEL, VoiceError, keywords, logUsage } from '#/server/voice.server'
 import type { VoiceMode } from '#/server/voice.server'
+import { keyOf, voiceProvider } from '#/server/voice-providers.server'
 
 const WS_URL = process.env.MUSE_WS_URL || 'wss://api.meta.ai/v1/asr/realtime'
 const BYTES_PER_SECOND = 48_000 // 24 kHz, 16-bit, mono (PCM_24KHZ)
@@ -168,9 +169,12 @@ g.__liveSweep ??= setInterval(() => {
   for (const s of sessions.values()) if (!s.isClosed && (now - s.lastSeen > IDLE_MS || now - s.started > MAX_MS)) s.cancel()
 }, 5_000).unref()
 
+/** A new session's id; null when the provider chosen writes out recordings only (only Muse streams). */
 export function startLive(mode: VoiceMode) {
-  const key = process.env.MODEL_API_KEY
-  if (!key) throw new VoiceError('Voice needs MODEL_API_KEY in the data folder’s .env (then restart Nocha)', 503)
+  const provider = voiceProvider()
+  if (!provider) throw new VoiceError('Voice isn’t set up: Settings → Voice', 503)
+  if (provider !== 'muse') return null
+  const key = keyOf('muse')
   if ([...sessions.values()].filter((s) => !s.isClosed).length >= 4) throw new VoiceError('Too many dictations at once', 429)
   const s = new LiveSession(key, mode)
   sessions.set(s.id, s)
