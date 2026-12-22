@@ -1,182 +1,153 @@
-// New versions of Nocha: what the helper on this computer (bin/nocha-helper) found, and asking it to look
-// again or to update. Server only.
+// New versions of Nocha: asks GitHub for the newest release a few times a day (Settings → Updates turns that
+// off) and says so when it's newer than the live one. Server only.
 //
-// Nocha's container can reach neither Docker nor the code folder, on purpose. They share the data folder's
-// state/update/ instead, which confined runs can neither read nor write (bin/nocha-helper says what each
-// file is). What Nocha writes there is only a time: it can ask for an update, never say to what or how.
-import fs from 'node:fs'
-import path from 'node:path'
+// It only says so: Nocha's container reaches neither Docker nor the code folder, on purpose, so the update
+// itself is `git pull && bin/nocha update` on its computer. GitHub learns this computer's address, as with
+// any web page, and nothing about the notes or this Nocha.
 import { hm, ymd } from '#/lib/dates'
 import { notify } from './bus.server'
 import { stmt } from './db.server'
 import { postMessage } from './messages.server'
-import { ROOT } from './paths.server'
-import { liveCommit } from './version.server'
+import { liveVersion } from './version.server'
 
-export const UPDATE_DIR = path.join(ROOT, 'state', 'update')
-/** `alive` is written every 30 s or less: older than this, the helper isn't running. */
-const STALE_S = 150
-/** A request the helper hasn't taken yet counts as going for this long. */
-const ASKED_S = 60
-/** Until there are releases, everything on the branch is new: #nocha-updates says so at most this often. */
-const TELL_EVERY_MS = 24 * 3_600_000
+const REPO = 'alvasilvao/nocha'
+const EVERY_MS = 6 * 3_600_000
+/** Couldn't look (offline, say): again sooner. */
+const RETRY_MS = 3_600_000
+const TIMEOUT_MS = 10_000
+const MAX_NOTES = 3000
 
 export type UpdateState = {
-  /** The helper is running: Nocha can look and update by itself. */
-  helper: boolean
+  /** Looks by itself. */
+  auto: boolean
   /** When it last looked, YYYY-MM-DD HH:MM; null: not yet. */
   checkedAt: string | null
   /** Why it couldn't look. */
   problem: string | null
-  /** Why it can't be updated from here, though there may be something new. */
-  blocked: string | null
-  /** The new version, if there is one: its name (a release's), and what changed, newest first. */
-  available: { target: string; release: string | null; count: number; changes: string[] } | null
-  /** Asked to look, not back yet. */
-  checking: boolean
-  /** The last update asked for from here. */
-  run: { state: 'updating' | 'done' | 'failed'; at: string | null; step: string | null; problem: string | null } | null
-  /** Nocha's folder on its computer, for the commands. */
+  /** There's a release to compare with (none yet: nothing can be new). */
+  released: boolean
+  /** The newer release, if there is one, and its page on GitHub. */
+  available: { release: string; url: string } | null
+  /** Nocha's folder on its computer, for the command. */
   code: string | null
 }
 
-const text = (file: string) => {
+/** What the last look found. */
+type Found = { at: number; problem: string | null; release: string | null; commit: string | null; notes: string }
+export type Live = { release: string | null; commit: string | null }
+type Get = (url: string, init: RequestInit) => Promise<Response>
+
+const read = (key: string) => stmt('SELECT value FROM settings WHERE key = ?', true).get(key) as string | undefined
+const write = (key: string, value: string) =>
+  stmt('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(key, value)
+
+function found(): Found | null {
   try {
-    return fs.readFileSync(path.join(UPDATE_DIR, file), 'utf8')
+    return JSON.parse(read('update_found') ?? 'null') as Found | null
   } catch {
-    return ''
+    return null
   }
 }
-/** name=value lines; `commit` comes many times. */
-function fields(file: string) {
-  const one: Record<string, string> = {}
-  const commits: string[] = []
-  for (const line of text(file).split('\n')) {
-    const eq = line.indexOf('=')
-    if (eq < 1) continue
-    const [k, v] = [line.slice(0, eq), line.slice(eq + 1)]
-    if (k === 'commit') commits.push(v)
-    else one[k] = v
-  }
-  return { one, commits }
-}
-const when = (s: string | undefined) => {
-  const d = new Date(Number(s) * 1000)
-  return s && Number(s) > 0 && !isNaN(+d) ? `${ymd(d)} ${hm(d)}` : null
-}
-const within = (s: string, seconds: number, now: number) => Number(s) > 0 && now / 1000 - Number(s) < seconds
 
-/** What bin/nocha update is doing, from the last heading (bold) in what it said. */
-export function stepOf(log: string) {
-  // eslint-disable-next-line no-control-regex
-  const said = [...log.matchAll(/^\x1b\[1m(.*?)\x1b\[0m/gm)].at(-1)?.[1] ?? ''
-  if (said.startsWith('Building')) return 'Building the new version (a few minutes)'
-  if (said.startsWith('Trying')) return 'Trying it on a copy of your data'
-  if (said.startsWith('A run is going')) return 'Waiting for a run to end'
-  if (/^(Switching|Moving|Replacing|Live)/.test(said)) return 'Switching: Nocha is away for a moment'
-  return 'Getting the new version'
+const parts = (v: string | null) => /^v(\d+)\.(\d+)\.(\d+)$/.exec(v ?? '')?.slice(1).map(Number) ?? null
+/** v0.10.0 is newer than v0.9.1, and any release than none; v1.0.0-rc1 isn't a release. */
+export function newer(a: string | null, b: string | null) {
+  const [x, y] = [parts(a), parts(b)]
+  if (!x || !y) return !!x
+  const i = x.findIndex((n, j) => n !== y[j])
+  return i >= 0 && x[i] > y[i]
+}
+/** The release found, when it's newer than the live version. Its commit counts too: one tagged after it went live. */
+const isNew = (f: Found | null, live: Live) => (f?.release && newer(f.release, live.release) && f.commit !== live.commit ? f.release : null)
+
+export const checksItself = () => read('update_check') !== 'off'
+export function setChecksItself(on: boolean) {
+  write('update_check', on ? 'on' : 'off')
+  notify('update')
 }
 
-export function updateState(now = Date.now(), live = liveCommit()): UpdateState {
-  const helper = within(text('alive'), STALE_S, now)
-  const { one: s, commits } = fields('status')
-  const { one: r } = fields('run')
-  const asked = helper && within(text('update'), ASKED_S, now)
-  const count = Number(s.count) || 0
-  // Put in by hand since the helper looked: nothing new.
-  const isNew = count > 0 && !!s.target && s.target !== live
-  let run: UpdateState['run'] = null
-  if (asked) run = { state: 'updating', at: null, step: 'Starting', problem: null }
-  else if (r.state === 'updating')
-    run = helper
-      ? { state: 'updating', at: when(r.started), step: stepOf(text('update.log')), problem: null }
-      : { state: 'failed', at: when(r.started), step: null, problem: 'The helper stopped during the update' }
-  else if (r.state === 'done' || r.state === 'failed') run = { state: r.state, at: when(r.ended), step: null, problem: r.problem || null }
+export function updateState(live: Live = liveVersion()): UpdateState {
+  const f = found()
+  const release = isNew(f, live)
+  const d = f ? new Date(f.at) : null
   return {
-    helper,
-    checkedAt: when(s.checked),
-    problem: s.problem || null,
-    blocked: s.blocked || null,
-    available: isNew
-      ? {
-          target: s.target,
-          release: s.release || null,
-          count: Math.max(commits.length, commits.length < 50 ? 0 : count) || count,
-          changes: commits.map((c) => c.slice(c.indexOf(' ') + 1)),
-        }
-      : null,
-    checking: helper && within(text('check'), ASKED_S, now),
-    run,
+    auto: checksItself(),
+    checkedAt: d ? `${ymd(d)} ${hm(d)}` : null,
+    problem: f?.problem ?? null,
+    released: !!f?.release,
+    available: release ? { release, url: releasePage(release) } : null,
     code: process.env.NOCHA_CODE_ON_HOST || null,
   }
 }
+const releasePage = (release: string) => `https://github.com/${REPO}/releases/tag/${release}`
 
-/** The home list's row: something to put in, one going in, or one that didn't. */
-export function updateRow(s = updateState()): 'available' | 'updating' | 'failed' | null {
-  if (!s.helper) return null
-  if (s.run?.state === 'updating') return 'updating'
-  if (!s.available) return null
-  if (s.run?.state === 'failed') return 'failed'
-  return s.blocked ? null : 'available'
+/** The home list's row: there's a new version. */
+export const updateRow = (live: Live = liveVersion()) => !!isNew(found(), live)
+
+async function ask(get: Get, path: string, accept: string) {
+  const res = await get(`https://api.github.com/repos/${REPO}/${path}`, {
+    headers: { accept, 'user-agent': 'Nocha' },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+  // Nothing there: no release yet (or the repo isn't public).
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`GitHub answered ${res.status}`)
+  return res.text()
 }
 
-function ask(file: 'check' | 'update') {
-  const p = path.join(UPDATE_DIR, file)
-  fs.writeFileSync(p + '.new', String(Math.floor(Date.now() / 1000)), { mode: 0o600 })
-  fs.renameSync(p + '.new', p)
+async function look(live: Live, get: Get, now: number) {
+  const was = found()
+  const f: Found = { at: now, problem: null, release: null, commit: null, notes: '' }
+  try {
+    const latest = await ask(get, 'releases/latest', 'application/vnd.github+json')
+    if (latest) {
+      const r = JSON.parse(latest) as { tag_name?: unknown; body?: unknown }
+      if (typeof r.tag_name === 'string' && parts(r.tag_name)) f.release = r.tag_name
+      if (typeof r.body === 'string') f.notes = r.body.trim().slice(0, MAX_NOTES)
+      if (f.release && newer(f.release, live.release))
+        f.commit = (await ask(get, `commits/${f.release}`, 'application/vnd.github.sha'))?.trim() || null
+    }
+  } catch (e) {
+    // What was found before still stands.
+    const why = e instanceof Error && e.name === 'TimeoutError' ? 'GitHub took too long to answer' : e instanceof TypeError ? 'GitHub can’t be reached' : e instanceof SyntaxError ? 'GitHub’s answer made no sense' : String(e instanceof Error ? e.message : e)
+    Object.assign(f, was, { at: now, problem: why })
+  }
+  write('update_found', JSON.stringify(f))
+  tell(f, live)
   notify('update')
 }
-const needHelper = (s: UpdateState) => {
-  if (!s.helper) throw new Error('Nocha’s helper isn’t running on its computer: bin/nocha helper on')
+
+/** Posts a new release to #nocha-updates (one post, replaced by the next), once each. */
+function tell(f: Found, live: Live) {
+  const release = isNew(f, live)
+  if (!release || read('update_told') === release) return
+  postMessage({
+    channel: 'nocha-updates',
+    channelInfo: { name: 'nocha-updates', icon: '⬆️', label: 'Nocha updates' },
+    source: 'nocha-update',
+    version: release,
+    body: [`# Nocha ${release} is out`, f.notes, `[On GitHub](${releasePage(release)}). How to update: Settings → Updates.`].filter(Boolean).join('\n\n'),
+  })
+  write('update_told', release)
 }
 
-/** Look for a new version now. */
-export function requestCheck() {
-  needHelper(updateState())
-  ask('check')
+let going: Promise<void> | null = null
+/** Look for a new version now. One look at a time. */
+export function checkNow(live: Live = liveVersion(), get: Get = fetch, now = Date.now()) {
+  going ??= look(live, get, now).finally(() => (going = null))
+  return going
 }
 
-/** Update to the newest version. */
-export function requestUpdate() {
-  const s = updateState()
-  needHelper(s)
-  if (s.run?.state === 'updating') return
-  if (s.blocked) throw new Error(s.blocked)
-  if (!s.available) throw new Error('There’s nothing new to update to')
-  ask('update')
-}
-
-const plain = (s: string) => s.replace(/[\\`*_[\]<>#|~]/g, '\\$&').slice(0, 200)
-
-let seen: string | null = null
 /**
- * Tells open pages when what the helper says changed, and posts a new version to #nocha-updates (one post,
- * replaced by the next), once each. Without releases, at most once a day. Never throws.
+ * Looks when it's time to (the background timer calls it often). Not when it's turned off, in dev, or in
+ * the trial of a new version on a copy of the data (bin/nocha update). Never throws.
  */
-export function watchUpdates(now = Date.now(), live = liveCommit()) {
+export async function watchUpdates(live: Live & { deployed?: boolean } = liveVersion(), get: Get = fetch, now = Date.now()) {
   try {
-    const s = updateState(now, live)
-    const print = JSON.stringify([updateRow(s), s.available?.target, s.helper])
-    if (seen !== null && seen !== print) notify('update')
-    seen = print
-    const a = s.available
-    if (!a || updateRow(s) !== 'available') return
-    const told = String(stmt("SELECT value FROM settings WHERE key = 'update_told'", true).get() ?? '')
-    const [target, at] = told.split(' ')
-    if (target === a.target || (!a.release && now - Number(at || 0) < TELL_EVERY_MS)) return
-    const more = a.count - Math.min(a.changes.length, 10)
-    postMessage({
-      channel: 'nocha-updates',
-      channelInfo: { name: 'nocha-updates', icon: '⬆️', label: 'Nocha updates' },
-      source: 'nocha-update',
-      version: a.target,
-      body: [
-        `# ${a.release ? `Nocha ${a.release} is out` : 'There’s a new version of Nocha'}`,
-        a.changes.slice(0, 10).map((c) => `- ${plain(c)}`).join('\n') + (more > 0 ? `\n- and ${more} more` : ''),
-        'Update in Settings → Updates.',
-      ].join('\n\n'),
-    })
-    stmt("INSERT INTO settings (key, value) VALUES ('update_told', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(`${a.target} ${now}`)
+    if (!live.deployed || process.env.NOCHA_SCHEDULER === 'off' || !checksItself()) return
+    const f = found()
+    if (f && now - f.at < (f.problem ? RETRY_MS : EVERY_MS)) return
+    await checkNow(live, get, now)
   } catch (e) {
     console.error('updates:', e)
   }

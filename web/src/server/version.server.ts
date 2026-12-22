@@ -12,6 +12,8 @@ export type NochaVersion = {
   version: string
   commit: string
   subject: string
+  /** The newest release (v1.2.3) this version has in it; null: none. */
+  release?: string | null
   /** Times as YYYY-MM-DD HH:MM in Nocha computer's time (formatted here: the page's would differ per device). */
   committedAt: string
   builtAt: string | null
@@ -50,8 +52,8 @@ const stamp: Omit<NochaVersion, 'startedAt' | 'notLive'> | null = (() => {
   }
 })()
 
-/** The commit that's live, if it's known. */
-export const liveCommit = () => stamp?.commit ?? null
+/** What's live, to compare with a release (update.server.ts); deployed: not dev. */
+export const liveVersion = () => ({ release: stamp?.release || null, commit: stamp?.commit ?? null, deployed: !!stamp?.fromRelease })
 
 export function nochaVersion(): NochaVersion | null {
   if (!stamp) return null

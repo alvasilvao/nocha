@@ -109,7 +109,7 @@ export async function fireDue() {
 
 /**
  * Look for due reminders, timed to-dos about to start (todo-alerts.server.ts) and a new version of
- * Nocha (update.server.ts), every CHECK_MS
+ * Nocha (update.server.ts, a few times a day), every CHECK_MS
  * in the background (started with the server: plugins/background.ts).
  */
 export function startReminders() {
@@ -119,6 +119,6 @@ export function startReminders() {
     void fireDue()
     void fireTodoAlerts()
     void fireSavedReminders()
-    watchUpdates()
+    void watchUpdates()
   }, CHECK_MS).unref()
 }

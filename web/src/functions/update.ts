@@ -1,17 +1,20 @@
 // New versions of Nocha (server/update.server.ts): Settings → Updates. Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
-import { requestCheck, requestUpdate, updateState } from '#/server/update.server'
+import { checkNow, setChecksItself, updateState } from '#/server/update.server'
 
 export type { UpdateState } from '#/server/update.server'
 
 export const getUpdate = createServerFn({ method: 'GET' }).handler(() => updateState())
 
-export const checkForUpdate = createServerFn({ method: 'POST' }).handler(() => {
-  requestCheck()
-  return { ok: true }
+export const checkForUpdate = createServerFn({ method: 'POST' }).handler(async () => {
+  await checkNow()
+  return updateState()
 })
 
-export const startUpdate = createServerFn({ method: 'POST' }).handler(() => {
-  requestUpdate()
-  return { ok: true }
-})
+/** Whether Nocha looks by itself. */
+export const setUpdateCheck = createServerFn({ method: 'POST' })
+  .validator((on: boolean) => on === true)
+  .handler(({ data }) => {
+    setChecksItself(data)
+    return updateState()
+  })

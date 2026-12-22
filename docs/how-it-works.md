@@ -108,10 +108,10 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
 - Pages update live (server-sent events). ⚡ Catch up shows each channel with updates in turn, then each
   folder of notes someone else (a job, a reply, Claude, an edit outside Nocha) changed since you last
   saw them, with the lines they added. A note’s page shows the same at the top, and its Changes at the end.
-- Updating from the page (Settings → Updates): `bin/nocha-helper` runs on the computer itself, looks for new
-  versions and runs `bin/nocha update` when asked; the container talks to it through files in `state/update/`
-  (`web/src/server/update.server.ts`). A release is a `v1.2.3` tag pushed to the repo; with none yet, the branch.
-- Updating by hand: `git pull`, then `bin/nocha update` (builds an image, tries it on a copy of the data on port
+- New versions (Settings → Updates): Nocha asks GitHub for the newest release every 6 hours
+  (`web/src/server/update.server.ts`) and compares it with the newest `v1.2.3` tag in the live version, which
+  `bin/nocha` stamps in the image. It only says so: nothing in the container can update it.
+- Updating: `git pull`, then `bin/nocha update` (builds an image, tries it on a copy of the data on port
   8788, waits for a run that's going, switches); Settings → About says which version is live.
   `bin/nocha rollback` goes back one version.
 - Agents (🤖 in the rail and the tab bar, `/agents`): every agent with its jobs, each with its next and

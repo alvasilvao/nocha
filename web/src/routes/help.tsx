@@ -416,7 +416,7 @@ const SECTIONS: Section[] = [
           first job, your phone, dictation. Each goes away once it’s done; ✕ hides them on this device.
         </li>
         <li>
-          <b>Updates</b> says whether there’s a new version of Nocha and what’s in it, and installs it. When there is one, the
+          <b>Updates</b> says whether there’s a new version of Nocha, and the command that installs it. When there is one, the
           home list has <b>Update available</b> on top, and #nocha-updates a post.
         </li>
         <li>

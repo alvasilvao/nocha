@@ -105,31 +105,17 @@ looks every minute); `docker ps` shows it as healthy or unhealthy.
 
 ## Update
 
-**From the page: Settings → Updates.** It says whether there's a new version and what's in it, looks for
-one now (**Check now**), and installs it (**Update**). When there's one, the home list has **Update
-available** on top and `#nocha-updates` a post, which reaches your phone like any other.
-
-Nocha's container can reach neither Docker nor the code folder, so a small **helper** on this computer does
-the work (`bin/nocha-helper`, kept running by launchd on a Mac, by your systemd on Linux). `setup` turns
-it on; `bin/nocha helper on` and `bin/nocha helper off` change that.
-- It looks every 6 hours (`git fetch`). A new version is a release: the highest `v1.2.3` tag. Until the repo has
-  one, it's whatever is new on the branch, and the post comes at most once a day.
-- Nocha can only ask it to look or to update, through a file in the data folder's `state/update/`: never to
-  what version, or to run anything else. Confined runs can't write there.
-- It only fast-forwards the code folder. With changes or commits of your own there, it says so and leaves it alone.
-- It reaches the repo with your git settings and never asks for a password: if you cloned over SSH, your key
-  must work without typing its passphrase (in the keychain or an agent).
-- On a Mac, macOS may keep it out of Documents, Desktop, Downloads and iCloud. If the code folder or your notes are
-  there and Settings → Updates says it can't read them: System Settings › Privacy & Security › Full Disk Access,
-  and allow bash.
-- After you move the code folder: `bin/nocha helper on` from the new place.
-
-**From a terminal**, the same by hand:
+On the computer Nocha runs on, in the code folder:
 
 ```sh
 git pull
 bin/nocha update
 ```
+
+**Settings → Updates** says when there's a new version and has that command to copy. When there's one, the home
+list has **Update available** on top and `#nocha-updates` a post, which reaches your phone like any other. Nocha
+asks GitHub for the newest release every 6 hours (untick **Look for new versions** to stop that). It can't update
+itself: its container can reach neither Docker nor the code folder.
 
 `update` puts a new version live only once it has shown it works, so a failed update leaves Nocha
 as it was:
@@ -308,7 +294,7 @@ folders when you back up to a disk.
 ## Move it
 
 To move the data folder or the notes: `bin/nocha stop`, move the folder, `bin/nocha setup --data DIR`
-(or `--notes DIR`), which starts it again (and the helper). Inside the container the paths don't change, so jobs, Claude's
+(or `--notes DIR`), which starts it again. Inside the container the paths don't change, so jobs, Claude's
 sessions and threads go on. To move the code: move the folder, then `bin/nocha start` from the new place
 (`.env` moves with it).
 
@@ -340,7 +326,6 @@ Leave the old one stopped (it stays so after a reboot) until the new one has run
 ## Remove
 
 ```sh
-bin/nocha helper off                          # the helper that looks for updates
 bin/nocha stop
 docker compose -p nocha down                  # the container and its network
 docker volume rm nocha-claude                 # Claude's sign-in, if you want it gone too
@@ -360,6 +345,8 @@ Nocha keeps your notes, posts and conversations here, and its backups too. What 
 - **Voice**, only with a voice key: your recordings, to Meta, to be written out.
 - **Push notifications**: through your phone's push service (Apple's, Google's or Mozilla's),
   encrypted so they can't read them.
+- **To GitHub**, every 6 hours: the question which release of Nocha is the newest, with nothing about you or your
+  notes (GitHub sees your address, as any site does). Settings → Updates turns it off.
 - **Tailscale**, if you use it: its coordination server knows your devices; the traffic between them
   is encrypted end to end.
 

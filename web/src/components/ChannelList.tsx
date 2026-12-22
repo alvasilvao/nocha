@@ -179,7 +179,7 @@ export function ChannelList({
   notesTree,
   newNotes = 0,
   setup = [],
-  update = null,
+  update = false,
 }: {
   /** What the panel shows: Home (Starred, channels, then notes), or Settings' sections on a computer. */
   section: Section
@@ -193,7 +193,7 @@ export function ChannelList({
   /** What's left to set up: Finish setting up shows it, first. */
   setup?: SetupStep[]
   /** A new version of Nocha (Settings → Updates). */
-  update?: 'available' | 'updating' | 'failed' | null
+  update?: boolean
 }) {
   const router = useRouter()
   const ui = useParts()
@@ -248,7 +248,7 @@ export function ChannelList({
           {update && (
             <Link to="/settings" search={{ section: 'updates' }} activeProps={{ 'data-status': undefined }} className={cn(row, 'mt-1 font-bold text-foreground')}>
               <CircleArrowUp className={sidebarIcon} />
-              <span className="flex-1 truncate">{update === 'updating' ? 'Updating Nocha…' : update === 'failed' ? 'The update didn’t go in' : 'Update available'}</span>
+              <span className="flex-1 truncate">Update available</span>
             </Link>
           )}
           {section === 'settings' && <SettingsNav />}
