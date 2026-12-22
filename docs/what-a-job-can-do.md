@@ -152,7 +152,8 @@ Only Claude runs are confined: what the model decides is what needs holding.
    shell snapshots) is removed when its run ends (`clean_leftovers` in `lib/claude_run.py`), so a run
    finds no other job's notes there, only what runs going at the same time have; transcripts stay
    (`projects/`, each run only its own). One folder per job would close the rest; Nocha keeps one.
-4. **Landlock on Docker Desktop (Mac, Windows) isn't known yet.** Without Landlock runs refuse to
+4. **Docker Desktop is barely tested.** On a Mac, an up-to-date one has Landlock and an older one didn't;
+   a job's run isn't tested there yet, and Windows isn't tried. Without Landlock runs refuse to
    start; Settings → Claude says so.
 
 ## An agent's limits

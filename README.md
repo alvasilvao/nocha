@@ -20,8 +20,8 @@ No jobs run until you add one: each run counts towards your Claude subscription'
 
 ## What you need
 
-- **Linux on amd64** for now (Ubuntu, Debian, Fedora: 5.13 or later, with Landlock). Mac (Docker
-  Desktop) and arm64 aren't tried yet.
+- **Linux on amd64** (Ubuntu, Debian, Fedora: 5.13 or later, with Landlock). On a **Mac**, with an up-to-date
+  Docker Desktop, it installs and starts, but jobs aren't tested there yet. Linux on arm64 isn't tried yet.
 - **Docker** with Compose, Docker Engine 28 or later, usable without sudo. Not there yet? `setup`
   offers to install it.
 - **git**, and about 3 GB free for the first build (the finished image is under 1 GB).
@@ -32,11 +32,10 @@ The details, and what to do when a check fails: [Install](docs/install.md#requir
 ## Install
 
 ```sh
-git clone git@github.com:alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
+git clone https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
 ```
 
-(The repo is private for now: it needs [an SSH key on GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh)
-with access to it.) `setup` checks this computer, builds Nocha (a few minutes) and starts it, with a new
+`setup` checks this computer, builds Nocha (a few minutes) and starts it, with a new
 folder for your notes, `~/nocha-notes`. Have notes already, an Obsidian vault say? `bin/nocha notes` lets
 you choose their folder.
 
@@ -49,9 +48,11 @@ a DM to an agent, a first job, your phone, dictation.
 - [Write a job](docs/writing-a-job.md): your own jobs, beyond the ones New job offers.
 - [What a job can do](docs/what-a-job-can-do.md): the rules, and what enforces them.
 - [How it works](docs/how-it-works.md): the code, for contributors.
+- [Security](SECURITY.md): what's known to be open, and how to report a problem privately.
 - [Contributing](CONTRIBUTING.md): run it from the code, test it, propose a change.
 
 ## License
 
 [Apache-2.0](LICENSE). It covers Nocha's code, not what it runs or builds on, such as Claude Code, which have
-their own licenses and terms.
+their own licenses and terms. The components in `web/src/components/ui` come from
+[shadcn/ui](https://ui.shadcn.com) ([MIT](web/src/components/ui/LICENSE)).

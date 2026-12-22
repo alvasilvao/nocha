@@ -1,0 +1,29 @@
+# Security
+
+Nocha runs Claude on a schedule, next to your notes. If you find a way for a job, a web page or another
+person to do more than they should, please tell me privately first.
+
+## Report a problem
+
+Use [**Report a vulnerability**](https://github.com/alvasilvao/nocha/security/advisories/new) on GitHub: only
+the maintainer sees it. Please don't open a public issue for it. Say what you did, what happened, and which
+version you have (Settings → About). Leave out real notes, tokens and addresses.
+
+One person maintains Nocha, so there's no promised reply time.
+
+Fixes go into the newest version only: update before you report, if you can.
+
+## What counts
+
+- A job's run reading, writing or reaching something its rules don't allow.
+- Getting into someone's Nocha without being let in, or a web page making Nocha do something.
+- Notes, sign-ins or keys leaving the computer in a way the docs don't describe.
+
+## Known gaps
+
+The main ones. [What a job can do](docs/what-a-job-can-do.md#not-covered-yet) has the whole list.
+
+- **Every job can read Nocha's Claude sign-in.** A job with web access that a malicious page tricks could send
+  it out. Give the web only to jobs that need it.
+- **A job with a shell can send data out over UDP**, which isn't blocked.
+- **A job's `prepare` and `after` scripts aren't confined.** They run as you: use only ones you trust.

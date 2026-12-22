@@ -29,7 +29,8 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
   network: it connects only to its own proxy, which lets it reach public addresses on ports 80 and 443
   (`NOCHA_RUN_PORTS`), never this computer, the local network or the tailnet, so never Nocha; with
   `web = false`, only Claude's own service ([what a job can do](what-a-job-can-do.md)).
-- **git**, to get the code and update it. An amd64 computer (arm64, for Apple Silicon and a Raspberry Pi, isn't tried yet).
+- **git**, to get the code and update it. An amd64 computer with Linux, or a Mac (it installs and
+  starts there; jobs aren't tested yet). Linux on arm64, such as a Raspberry Pi, isn't tried yet.
 - A **Claude Pro, Max or Ultra subscription**, your own. Jobs and replies run the official Claude Code,
   unchanged, on it, so they count towards its usage like your own sessions do (an API key isn't used:
   runs never get one). Subscription limits assume ordinary personal use: a few jobs a day is that,
@@ -43,11 +44,8 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
 ## Install
 
 ```sh
-git clone git@github.com:alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
+git clone https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
 ```
-
-The repo is private for now: the computer needs an SSH key on a GitHub account with access to it
-(`ssh-keygen -t ed25519`, then `~/.ssh/id_ed25519.pub` in GitHub → Settings → SSH and GPG keys).
 
 `setup` is the whole install:
 1. **It checks this computer** and lists everything that's missing at once: Docker and Compose, that you
@@ -119,8 +117,8 @@ it on; `bin/nocha helper on` and `bin/nocha helper off` change that.
 - Nocha can only ask it to look or to update, through a file in the data folder's `state/update/`: never to
   what version, or to run anything else. Confined runs can't write there.
 - It only fast-forwards the code folder. With changes or commits of your own there, it says so and leaves it alone.
-- It reaches the repo with your git settings and never asks for a password: while the repo is private, your SSH
-  key must work without typing its passphrase (in the keychain or an agent).
+- It reaches the repo with your git settings and never asks for a password: if you cloned over SSH, your key
+  must work without typing its passphrase (in the keychain or an agent).
 - On a Mac, macOS may keep it out of Documents, Desktop, Downloads and iCloud. If the code folder or your notes are
   there and Settings → Updates says it can't read them: System Settings › Privacy & Security › Full Disk Access,
   and allow bash.
@@ -327,7 +325,7 @@ there. Never run both: each would run every job.
    ```
 2. **On the new one**, install as above, with those folders:
    ```sh
-   git clone git@github.com:alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup --notes ~/notes --data ~/nocha
+   git clone https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup --notes ~/notes --data ~/nocha
    ```
    Use the same version or a newer one than the old computer ran (`git log -1`): an older one doesn't
    know a newer database.
