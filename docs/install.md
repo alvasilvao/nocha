@@ -341,7 +341,8 @@ Your data folder and your notes stay where they are.
 Nocha keeps your notes, posts and conversations here, and its backups too. What goes out:
 - **To Anthropic**, by Claude Code: what a job or a reply works on (its prompt, the notes and pages
   it reads), as with any Claude Code session.
-- **To OpenAI or GitHub**, by pi: the same, for jobs you set to `engine = "pi"`.
+- **To the provider you sign pi in with** (OpenAI, GitHub, Moonshot AI for Kimi, xAI, OpenCode, Z.AI or
+  OpenRouter, which passes it on to the model's maker): the same, for what you set to run on pi.
 - **Web pages**: a job with `web = true` searches and reads the web. Nocha itself fetches the
   pages you link in posts and notes, for their titles and previews (and YouTube's oEmbed for videos).
 - **Voice**, only with a voice key: your recordings, to Meta, to be written out.

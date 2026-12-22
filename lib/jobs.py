@@ -106,7 +106,7 @@ def settings():
 # What runs a job or a conversation: Claude Code (the default) or pi (lib/pi_run.py), with these
 # subscriptions. job.toml says for a job; nocha.toml for the rest.
 ENGINES = ("claude", "pi")
-PI_PROVIDERS = ("openai-codex", "openai", "github-copilot")
+PI_PROVIDERS = ("openai-codex", "github-copilot", "kimi-coding", "xai", "opencode-go", "zai", "openai", "openrouter")
 
 
 def default_engine():

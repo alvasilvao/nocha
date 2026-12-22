@@ -24,6 +24,15 @@ class Manifest(unittest.TestCase):
         self.assertEqual((j.engine, j.model), ("pi", "openai-codex/some-model"))
         self.assertEqual(pi_run.engine_of(j).hosts(), ("chatgpt.com", "auth.openai.com"))
 
+    def test_every_provider_has_hosts_a_sign_in_and_a_name(self):
+        login = (jobs.CODE / "bin" / "pi-login").read_text()
+        page = (jobs.CODE / "web" / "src" / "components" / "AiSettings.tsx").read_text()
+        self.assertEqual(set(pi_run.HOSTS), set(jobs.PI_PROVIDERS))
+        for p in jobs.PI_PROVIDERS:
+            with self.subTest(p):
+                self.assertRegex(login, rf'(?m)^(const PROVIDERS = .*"{p}"|  "?{p}"?: "https)')
+                self.assertRegex(page, rf"(?m)^  '?{p}'?: '")
+
     def test_the_job_over_its_agent_over_the_default(self):
         self.assertEqual(jobs.model_for("claude", "", "opus", "sonnet"), "opus")
         self.assertEqual(jobs.model_for("claude", "haiku", "opus"), "haiku")

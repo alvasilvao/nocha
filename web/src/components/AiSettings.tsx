@@ -9,7 +9,12 @@ import type { Engine, PiStatus } from '#/functions/claude-login'
 const PROVIDERS: Record<string, string> = {
   'openai-codex': 'ChatGPT subscription',
   'github-copilot': 'GitHub Copilot',
+  'kimi-coding': 'Kimi Code',
+  xai: 'SuperGrok or X Premium',
+  'opencode-go': 'OpenCode Go',
+  zai: 'Z.AI GLM Coding Plan',
   openai: 'OpenAI API key',
+  openrouter: 'OpenRouter API key (pay per use)',
 }
 const field = 'w-full rounded-md border bg-background px-3 py-1.5 text-sm'
 

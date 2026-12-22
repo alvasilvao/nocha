@@ -3,9 +3,16 @@
 //
 //   pi-login status            {"loggedIn": [providers signed in], "models": {provider: [ids]}}
 //   pi-login start <provider>  out {"url", "say", "code": bool}   open it; code: paste something back
-//                              in  a line: an API key (openai; the others show a code to type there)
+//                              in  a line: an API key (those in KEYS; the others show a code to type there)
 //                              out {"done": true, "ok": bool, "said"}
-const PROVIDERS = ["openai-codex", "github-copilot", "openai"];
+// Signed in with an API key: where to make one.
+const KEYS = {
+  "opencode-go": "https://opencode.ai/auth",
+  zai: "https://z.ai/manage-apikey/apikey-list", // the Coding Plan's key
+  openai: "https://platform.openai.com/api-keys",
+  openrouter: "https://openrouter.ai/settings/keys",
+};
+const PROVIDERS = ["openai-codex", "github-copilot", "kimi-coding", "xai", ...Object.keys(KEYS)];
 const PACKAGE = process.env.PI_PACKAGE || "/usr/local/lib/node_modules/@earendil-works/pi-coding-agent";
 const say = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
 
@@ -36,14 +43,14 @@ async function main([command, provider]) {
     process.exit(0);
   }, 600_000);
 
-  const key = provider === "openai";
+  const key = provider in KEYS;
   await runtime.login(provider, key ? "api_key" : "oauth", {
     signal: new AbortController().signal,
     async prompt(p) {
       // ChatGPT: the code to type on OpenAI's page (a browser here would have to reach this container).
       if (p.type === "select") return (p.options.find((o) => o.id === "device_code") || p.options[0]).id;
       if (p.type === "text") return ""; // Copilot: an Enterprise domain (none)
-      if (key) say({ url: "https://platform.openai.com/api-keys", say: "Make an API key and paste it here.", code: true });
+      if (key) say({ url: KEYS[provider], say: "Make an API key and paste it here.", code: true });
       return line();
     },
     notify(event) {

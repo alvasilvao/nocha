@@ -87,18 +87,30 @@ do with `bin/nocha exec bin/job-config <name>`, or open the ⓘ in its channel i
 
 ### Running a job on pi
 
-A job runs on Claude Code. It can run on [pi](https://github.com/earendil-works/pi) instead, with a
-ChatGPT or GitHub Copilot subscription (or an OpenAI API key):
+A job runs on Claude Code. It can run on [pi](https://github.com/earendil-works/pi) instead, with one
+of these:
+
+| `<provider>` | What you sign in with |
+| --- | --- |
+| `openai-codex` | ChatGPT subscription |
+| `github-copilot` | GitHub Copilot |
+| `kimi-coding` | Kimi Code |
+| `xai` | SuperGrok or X Premium |
+| `opencode-go` | OpenCode Go (API key) |
+| `zai` | Z.AI GLM Coding Plan, global (API key) |
+| `openai` | OpenAI API key |
+| `openrouter` | OpenRouter API key, paid per use |
 
 ```toml
 engine = "pi"
-model = "openai-codex/<model>"    # or "openai/<model>", "github-copilot/<model>"
+model = "<provider>/<model>"
 ```
 
 To run everything on pi, thread replies and DMs included, put the same two lines in the data folder's
 `nocha.toml`; a job's own `engine` wins.
 
-Sign pi in once, in a terminal: `bin/nocha exec pi`, then `/login`; `/model` lists the model names.
+Sign in and pick a model in Settings → AI, or in a terminal: `bin/nocha exec pi`, then `/login`; `/model`
+lists the model names.
 
 **Models.** A run uses the job's `model`, else its agent's (Agents page, or `model` in `agent.toml`),
 else the default in Settings → AI. A DM uses its agent's. One that belongs to the other engine (`opus`
@@ -108,12 +120,7 @@ Pi gets the same rules as Claude: a job's, and in a conversation the vault's `AG
 and deny lists. `read`, `write` and `web` are also held by the operating system. pi has no permission
 rules of its own, so Nocha adds them (`lib/pi-rules.ts`): with `shell = false`, one plain command at a
 time (no `;`, pipes, redirects or `$`). Web search is the provider's own, for `openai` and
-`openai-codex` models; `github-copilot` models can only fetch pages.
-
-What pi doesn't have yet:
-- helper agents (`agents = true` does nothing)
-- waiting out a usage limit: a run refused at it fails (and Claude's limit holds pi jobs too)
-- drafting a new job or agent from your description, which still needs Claude
+`openai-codex` models; the other providers' models can only fetch pages.
 
 A time missed while the computer was off or asleep isn't lost: the job runs once when it's back,
 however many of its times went by (`CATCH_UP` in `lib/scheduler.py`).

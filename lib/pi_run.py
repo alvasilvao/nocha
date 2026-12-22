@@ -20,6 +20,11 @@ HOSTS = {
     "openai-codex": ("chatgpt.com", "auth.openai.com"),
     "openai": ("api.openai.com", "auth.openai.com"),
     "github-copilot": ("githubcopilot.com", "api.github.com"),
+    "kimi-coding": ("api.kimi.com", "auth.kimi.com"),
+    "xai": ("api.x.ai", "auth.x.ai"),
+    "opencode-go": ("opencode.ai",),
+    "zai": ("api.z.ai",),
+    "openrouter": ("openrouter.ai",),
 }
 
 
