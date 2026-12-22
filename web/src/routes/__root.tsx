@@ -22,6 +22,7 @@ import { isUnavailable } from '#/lib/errors'
 import { redirectWhenSignedOut } from '#/lib/signed-out'
 import { measureLive, startPerfLog } from '#/lib/perf'
 import { registerWorker, setBadge, syncPush, takePendingOpen } from '#/lib/push'
+import { useKeyboardSettle } from '#/hooks/use-keyboard-settle'
 import { useEdgeSwipeBack } from '#/hooks/use-edge-swipe-back'
 import { reset } from '#/lib/swipe'
 import { useTabSwipe } from '#/hooks/use-tab-swipe'
@@ -144,6 +145,8 @@ function Layout() {
   useEffect(() => trackHistory(router), [router])
   // A device signed in with a passkey whose session ended: to /login rather than errors (lib/signed-out.ts).
   useEffect(() => redirectWhenSignedOut(), [])
+  // iOS can leave the page shifted once the keyboard is gone.
+  useKeyboardSettle()
   // The Home Screen app's swipe back, from the left edge of a page.
   const homeRef = useRef<HTMLElement>(null)
   const pageRef = useRef<HTMLElement>(null)
@@ -312,8 +315,9 @@ function Layout() {
         <aside
           ref={homeRef}
           data-home-panel
+          data-scroll-restoration-id="home"
           className={cn(
-            'sidebar-scope md:sticky md:top-0 md:block md:h-dvh md:overflow-y-auto',
+            'sidebar-scope h-full overflow-y-auto md:sticky md:top-0 md:block md:h-dvh',
             !atHome && 'hidden',
           )}
         >
@@ -339,7 +343,7 @@ function Layout() {
               side && 'relative lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)]',
             )}
           >
-            <div id="pane" ref={paneRef} className={cn('md:h-full md:overflow-y-auto md:[container-type:size] pane-scroll', side && 'lg:row-span-2')}>
+            <div id="pane" data-scroll-restoration-id="pane" ref={paneRef} className={cn('h-full overflow-y-auto md:[container-type:size] pane-scroll', side && 'lg:row-span-2')}>
               <Outlet />
             </div>
             {side && (

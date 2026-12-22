@@ -2,12 +2,17 @@ import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 import { getGlobalStartContext } from '@tanstack/react-start'
 import { routeTree } from './routeTree.gen'
 import { pageTransition } from './lib/page-transition'
+import { isNarrow } from './lib/viewport'
 import { RouteError } from './components/RouteError'
 
 export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
     scrollRestoration: true,
+    // Phone: a page opens at its top. Its panes scroll, not the window, which is all the router resets.
+    scrollToTopSelectors: ['pane', 'home'].map(
+      (id) => () => (isNarrow() ? document.querySelector(`[data-scroll-restoration-id="${id}"]`) : null),
+    ),
     defaultPreload: 'intent',
     // What a touch (or an unread channel in view) preloaded is used for 30 s. Live updates
     // (__root.tsx) invalidate preloads too, so it's never older than the last change.

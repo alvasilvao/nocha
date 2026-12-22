@@ -1,41 +1,37 @@
-// iOS, in the home-screen app: the page scrolls up to make room for the keyboard and, once the
-// keyboard is gone, can stay scrolled past its end. A sticky composer at the bottom (a thread's
-// reply box, #claude's ask box) then floats where the keyboard's top was, with the page showing
-// under it. When the keyboard closes (or the box loses focus), scroll back within the page.
+// iOS shifts the whole page up to make room for the keyboard and, once it's gone, can leave it
+// shifted: the header off the top, the ask box or tab bar floating mid-screen with the page showing
+// under it. Nocha's page itself never scrolls (its panes do: the shell in styles/default.ts), so any
+// shift left with nothing being typed in is wrong: put it back to 0. Once, in the layout, not in the
+// boxes: the page can change (a question opens its thread) before the keyboard has gone.
 import { useEffect } from 'react'
 
-/** The keyboard is open when the visible part is this much shorter than the window. */
-const KEYBOARD_MIN = 120
+/** The keyboard takes about 300 ms to go, and iOS can shift the page until it has. */
+const SETTLE_MS = [0, 150, 400, 800]
 
-function settle() {
-  requestAnimationFrame(() => {
-    const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
-    const y = Math.min(window.scrollY, max)
-    // A real scroll (1 px away and back) makes iOS lay sticky and fixed boxes out again, even when
-    // the page isn't past its end.
-    window.scrollTo(window.scrollX, Math.max(0, y - 1))
-    window.scrollTo(window.scrollX, y)
-  })
+/** Whether a field on screen has the focus (Safari can leave it on one that has been hidden). */
+function typing() {
+  const el = document.activeElement
+  if (!(el instanceof HTMLElement) || !el.getClientRects().length) return false
+  return el.isContentEditable || el.matches('input, textarea, select')
 }
 
 export function useKeyboardSettle() {
   useEffect(() => {
+    let timers: ReturnType<typeof setTimeout>[] = []
+    const stop = () => timers.forEach(clearTimeout)
+    const settle = () => {
+      stop()
+      timers = SETTLE_MS.map((ms) => setTimeout(() => !typing() && window.scrollTo(0, 0), ms))
+    }
     const vv = window.visualViewport
-    let open = vv ? window.innerHeight - vv.height > KEYBOARD_MIN : false
-    const onResize = () => {
-      if (!vv) return
-      const now = window.innerHeight - vv.height > KEYBOARD_MIN
-      if (open && !now) settle()
-      open = now
-    }
-    const onFocusOut = (e: FocusEvent) => {
-      if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) setTimeout(settle, 150)
-    }
-    vv?.addEventListener('resize', onResize)
-    document.addEventListener('focusout', onFocusOut)
+    vv?.addEventListener('resize', settle)
+    document.addEventListener('focusout', settle)
+    document.addEventListener('visibilitychange', settle)
     return () => {
-      vv?.removeEventListener('resize', onResize)
-      document.removeEventListener('focusout', onFocusOut)
+      stop()
+      vv?.removeEventListener('resize', settle)
+      document.removeEventListener('focusout', settle)
+      document.removeEventListener('visibilitychange', settle)
     }
   }, [])
 }

@@ -62,8 +62,8 @@ const placesIn = (order: readonly TabPath[]) => order.map((p) => PLACES[p])
 function tapAgain(e: React.MouseEvent, place: Place, pathname: string) {
   if (pathname !== place.to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
   e.preventDefault()
-  // The phone scrolls the page; a computer the side panel and the pane, each on its own.
-  const scrollers = [document.scrollingElement, document.getElementById('pane'), document.querySelector('[data-home-panel]')]
+  // The side panel and the pane each scroll on their own.
+  const scrollers = [document.getElementById('pane'), document.querySelector('[data-home-panel]')]
   const up = scrollers.filter((el): el is Element => !!el && el.scrollTop > 0)
   if (up.length) {
     const behavior = prefersReducedMotion() ? 'auto' : 'smooth'
@@ -192,7 +192,7 @@ export function TabBar({ pathname, counts, order }: { pathname: string; counts: 
   const add = useRef<HTMLDivElement>(null)
   const shown = isTabPage(pathname)
   // A drag that starts on the bar or the + doesn't scroll the page under them. touch-action: none
-  // (styles.css) says so; iOS Safari doesn't always honour it on a fixed element, so also here.
+  // (styles.css) says so; iOS Safari doesn't always honour it on a bar over the page, so also here.
   useEffect(() => {
     if (!shown) return
     const stop = (e: TouchEvent) => e.cancelable && e.preventDefault()
@@ -205,7 +205,7 @@ export function TabBar({ pathname, counts, order }: { pathname: string; counts: 
   if (!shown) return null
   return (
     <>
-      <div ref={add} data-no-swipe className="tab-add fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+0.75rem)] z-40 md:hidden">
+      <div ref={add} data-no-swipe className="tab-add absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+0.75rem)] z-40 md:hidden">
         <CaptureButton compose floating />
       </div>
       <nav

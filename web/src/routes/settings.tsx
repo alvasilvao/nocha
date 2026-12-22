@@ -57,7 +57,7 @@ function SettingsPage() {
     if (!section && isSettingsSection(hash)) void navigate({ to: '/settings', search: { section: hash }, hash: '', replace: true })
   }, [section, hash, navigate])
 
-  // Each section starts at its top: the router resets the window, not the pane (a computer's scroller).
+  // Each section starts at its top: on a computer the router doesn't reset the pane.
   useEffect(() => {
     window.scrollTo(0, 0)
     document.getElementById('pane')?.scrollTo(0, 0)

@@ -171,8 +171,9 @@ export function useTabSwipe(home: RefObject<HTMLElement | null>, page: RefObject
 /** The tabs as last left, by path: what a swipe shows beside the page. Kept for the app's life. */
 const copies = new Map<string, HTMLElement>()
 
-/** Things that scroll inside a page (the calendar's hours): their copies keep the place. */
-const SCROLLERS = '.overflow-y-auto, .overflow-auto, .overflow-x-auto'
+/** Things that scroll inside a page (the calendar's hours): their copies keep the place. Not the pane
+ *  itself: a tab opens at its top. */
+const SCROLLERS = '.overflow-y-auto:not(#pane), .overflow-auto, .overflow-x-auto'
 
 /** A still copy of a tab's page as it is now (without what a swipe put on it). */
 function copyOf(el: HTMLElement) {

@@ -5,10 +5,12 @@ import type { Parts } from '#/styles/parts'
  * avatars, a toolbar on hover, day pills on a line. Its values are in default.css.
  */
 export const defaultStyle: Parts = {
-  shell: 'min-h-dvh md:grid md:grid-cols-[4.5rem_280px_1fr] md:bg-sidebar',
-  paneFrame: 'min-w-0 md:block md:h-dvh md:py-3 md:pr-3',
+  // Phone: exactly the screen, and nothing in it scrolls but the panes. With the page scrolling under
+  // them, iOS could leave the headers, ask box and tab bar floating mid-screen after the keyboard.
+  shell: 'max-md:relative max-md:h-dvh max-md:overflow-clip md:min-h-dvh md:grid md:grid-cols-[4.5rem_280px_1fr] md:bg-sidebar',
+  paneFrame: 'min-w-0 max-md:h-full md:block md:h-dvh md:py-3 md:pr-3',
   paneFrameTabs: 'pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar))] md:pb-3',
-  paneCard: 'bg-background md:h-full md:overflow-hidden md:rounded-lg md:shadow-lg md:shadow-black/20',
+  paneCard: 'h-full bg-background md:overflow-hidden md:rounded-lg md:shadow-lg md:shadow-black/20',
   postColumn: 'mx-auto w-full max-w-[50rem]',
   // The posts' column less their own padding (message: md:px-5).
   composerColumn: 'mx-auto w-full max-w-[47.5rem]',
@@ -50,7 +52,7 @@ export const defaultStyle: Parts = {
   railIcon:
     'grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground [&_svg]:size-[18px]',
   railAdd: "mt-1 size-10 rounded-lg border bg-background [&_svg:not([class*='size-'])]:size-5",
-  tabBar: 'fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] md:hidden',
+  tabBar: 'absolute inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] md:hidden',
   tabItem:
     'group flex h-(--tab-bar) flex-col items-center justify-center gap-1 text-[11px] font-bold text-muted-foreground aria-[current=page]:text-foreground',
   tabItemIcon:

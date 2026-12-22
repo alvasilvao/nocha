@@ -377,7 +377,8 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
             </Button>
           </div>
         )}
-        <div ref={now} />
+        {/* In a DM, landing here stops above the ask box, not behind it. */}
+        <div ref={now} className={cn(isAgent && 'scroll-mb-[calc(env(safe-area-inset-bottom)+4.75rem)]')} />
         {days(ahead)}
         {/* Scrolled away: an arrow to the latest message (#daily: to today, up from the days ahead).
             Centred, clear of the phone's floating mic (bottom right); in a DM, above the ask box. */}

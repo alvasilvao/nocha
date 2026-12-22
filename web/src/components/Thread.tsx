@@ -520,7 +520,8 @@ export function ThreadView({
             )}
           </div>
         )}
-        <div ref={end} />
+        {/* Scrolled to, it stops above the reply box, not behind it. */}
+        <div ref={end} className="scroll-mb-[calc(env(safe-area-inset-bottom)+4.75rem)]" />
       </div>
 
       {data.canReply && (

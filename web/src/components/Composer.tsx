@@ -7,7 +7,6 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useSt
 import { CaptureButton } from '#/components/CaptureButton'
 import type { NoteEditorHandle } from '#/components/NoteEditor'
 import { Button } from '#/components/ui/button'
-import { useKeyboardSettle } from '#/hooks/use-keyboard-settle'
 import { useVoiceTarget } from '#/lib/voice-target'
 import { runSlash } from '#/components/slash'
 import { getJobNames } from '#/functions/commands'
@@ -71,7 +70,6 @@ export function Composer({
   voice: { id: string; label: string }
   postId?: number
 }) {
-  useKeyboardSettle()
   const ui = useParts()
   const router = useRouter()
   const runner = useLoaderData({ from: '__root__', select: (d) => d.runner ?? true })

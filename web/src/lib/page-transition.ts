@@ -66,7 +66,7 @@ export const useShownPathname = () =>
   useRouterState({ select: (s) => s.matches.at(-1)?.pathname ?? s.location.pathname })
 
 // Each history entry Nocha has shown, by its position in the tab's history: its path, so Back can
-// tell whether the entry before this one is where it is going, and how far down it was scrolled,
+// tell whether the entry before this one is where it is going, and how far down Home's list was,
 // so the edge swipe can show it there underneath.
 const shown = new Map<number, { path: string; y: number }>()
 const indexOf = (location: { state: unknown }) => (location.state as { __TSR_index?: number }).__TSR_index ?? 0
@@ -82,7 +82,7 @@ export function trackHistory(router: AnyRouter) {
   // Still the old page on screen here, so this is how far down it was.
   const offLeave = router.subscribe('onBeforeNavigate', (e) => {
     const entry = e.fromLocation && shown.get(indexOf(e.fromLocation))
-    if (entry) entry.y = window.scrollY
+    if (entry) entry.y = document.querySelector('[data-home-panel]')?.scrollTop ?? 0
   })
   return () => {
     offResolved()
@@ -98,7 +98,7 @@ export function trackHistory(router: AnyRouter) {
 /** Whether this tab's history has a Nocha page before this one (its position survives a reload). */
 export const canStepBack = (router: AnyRouter) => indexOf(router.history.location) > 0
 
-/** The entry Back goes to, when this tab has shown it: its path and how far down it was left. */
+/** The entry Back goes to, when this tab has shown it: its path and how far down Home's list was left. */
 export function backEntry(router: AnyRouter) {
   return canStepBack(router) ? shown.get(indexOf(router.history.location) - 1) : undefined
 }
