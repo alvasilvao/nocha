@@ -1,9 +1,32 @@
-// Claude's sign-in from the page (server/claude-login.server.ts). Bodies run on the server only.
+// The AI's choice and sign-in from the page (server/claude-login.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
 import { claudeIsIn } from '#/server/setup.server'
-import { cancelClaudeLogin, claudeStatus, sendClaudeCode, startClaudeLogin } from '#/server/claude-login.server'
+import {
+  aiStatus,
+  cancelClaudeLogin,
+  chooseEngine,
+  claudeStatus,
+  engineChoice,
+  piStatus,
+  sendClaudeCode,
+  startClaudeLogin,
+} from '#/server/claude-login.server'
+import type { Engine } from '#/server/claude-login.server'
 
-export type { ClaudeStatus } from '#/server/claude-login.server'
+export type { ClaudeStatus, Engine, Link, PiStatus } from '#/server/claude-login.server'
+
+/** Whether the chosen AI is signed in (setup, New job). */
+export const getAiStatus = createServerFn({ method: 'GET' }).handler(async () => {
+  const s = await aiStatus()
+  if (s.loggedIn) claudeIsIn()
+  return s
+})
+
+export const getAi = createServerFn({ method: 'GET' }).handler(async () => ({ choice: await engineChoice(), pi: await piStatus() }))
+
+export const setAi = createServerFn({ method: 'POST' })
+  .validator((c: Engine): Engine => ({ engine: c.engine === 'pi' ? 'pi' : 'claude', model: String(c.model).slice(0, 200) }))
+  .handler(({ data }) => chooseEngine(data))
 
 export const getClaudeStatus = createServerFn({ method: 'GET' }).handler(async () => {
   const s = await claudeStatus()
@@ -11,7 +34,9 @@ export const getClaudeStatus = createServerFn({ method: 'GET' }).handler(async (
   return s
 })
 
-export const beginClaudeLogin = createServerFn({ method: 'POST' }).handler(() => startClaudeLogin())
+export const beginClaudeLogin = createServerFn({ method: 'POST' })
+  .validator((provider: string | null) => (provider ? String(provider).slice(0, 40) : null))
+  .handler(({ data }) => startClaudeLogin(data))
 
 export const finishClaudeLogin = createServerFn({ method: 'POST' })
   .validator((code: string) => String(code).slice(0, 4000))

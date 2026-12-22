@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SECTION_ICONS } from '#/components/NochaMenu'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
-import { ClaudeSignIn } from '#/components/ClaudeSignIn'
+import { AiSettings } from '#/components/AiSettings'
 import { Housekeeping } from '#/components/Housekeeping'
 import { VoiceSetup } from '#/components/VoiceSetup'
 import { Confinement, NotesSetup } from '#/components/NotesSetup'
@@ -201,13 +201,13 @@ function SettingsPage() {
 
         <section id="claude" className={cn('space-y-2', shows('claude'))}>
           <div>
-            <h3 className="text-base font-semibold">Claude</h3>
-            <p className="text-sm text-muted-foreground">What runs the jobs and answers in threads: Claude Code, signed in with your subscription.</p>
+            <h3 className="text-base font-semibold">AI</h3>
+            <p className="text-sm text-muted-foreground">What runs the jobs and answers in threads: Claude Code or pi, signed in with your subscription.</p>
           </div>
           {section === 'claude' && (
             <>
               <Confinement />
-              <ClaudeSignIn onSignedIn={() => void router.invalidate()} />
+              <AiSettings onChanged={() => void router.invalidate()} />
             </>
           )}
         </section>

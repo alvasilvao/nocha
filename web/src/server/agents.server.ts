@@ -16,6 +16,7 @@ export type AgentInfo = {
   label: string
   icon: string
   about: string
+  model: string
   /** The default agent (Assistant): new jobs go to it; it can't be deleted. */
   default: boolean
   /** Who it is (agents/<id>/soul.md): every run of its jobs reads it first. Words, not permissions. */
@@ -151,10 +152,10 @@ export async function syncAgentAuthors() {
   })()
 }
 
-export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; limits?: Limits }
+export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; model?: string; limits?: Limits }
 
 const fieldArgs = (f: AgentFields) => [
-  ...(['label', 'icon', 'about', 'soul'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]])),
+  ...(['label', 'icon', 'about', 'soul', 'model'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]])),
   ...(f.limits ? ['--limits', JSON.stringify(f.limits)] : []),
 ]
 

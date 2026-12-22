@@ -1,19 +1,19 @@
-// Claude's sign-in, in the page (Settings → Claude): whether Claude Code is signed
-// in here, and if not, a link to sign in with and a box for the code it gives (bin/claude-login).
+// Signing in, in the page (Settings → AI): Claude (bin/claude-login), or with a provider, pi (bin/pi-login):
+// a link to sign in with, and a box for what it gives back.
 import { Check, ExternalLink, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '#/components/ui/button'
 import { beginClaudeLogin, finishClaudeLogin, getClaudeStatus, stopClaudeLogin } from '#/functions/claude-login'
-import type { ClaudeStatus } from '#/functions/claude-login'
+import type { ClaudeStatus, Link } from '#/functions/claude-login'
 
-type Step = { at: 'checking' } | { at: 'status'; s: ClaudeStatus } | { at: 'starting' } | { at: 'code'; url: string; error?: string } | { at: 'sending'; url: string }
+type Step = { at: 'checking' } | { at: 'status'; s: ClaudeStatus } | { at: 'starting' } | { at: 'code'; link: Link; error?: string } | { at: 'sending'; link: Link }
 
-export function ClaudeSignIn({ onSignedIn }: { onSignedIn?: (s: ClaudeStatus) => void }) {
+export function ClaudeSignIn({ onSignedIn, provider = null, signedIn }: { onSignedIn?: (s: ClaudeStatus) => void; provider?: string | null; signedIn?: boolean }) {
   const [step, setStep] = useState<Step>({ at: 'checking' })
   const [code, setCode] = useState('')
 
   const check = () =>
-    getClaudeStatus().then(
+    (provider ? Promise.resolve({ loggedIn: !!signedIn, authMethod: provider }) : getClaudeStatus()).then(
       (s) => {
         setStep({ at: 'status', s })
         if (s.loggedIn) onSignedIn?.(s)
@@ -26,28 +26,28 @@ export function ClaudeSignIn({ onSignedIn }: { onSignedIn?: (s: ClaudeStatus) =>
   const start = async () => {
     setStep({ at: 'starting' })
     try {
-      const { url } = await beginClaudeLogin()
-      setStep({ at: 'code', url })
+      const link = await beginClaudeLogin({ data: provider })
+      setStep({ at: 'code', link })
     } catch (e) {
       setStep({ at: 'status', s: { loggedIn: false, error: e instanceof Error ? e.message : String(e) } })
     }
   }
 
-  const send = async (url: string) => {
-    setStep({ at: 'sending', url })
+  const send = async (link: Link) => {
+    setStep({ at: 'sending', link })
     try {
       const s = await finishClaudeLogin({ data: code })
       if (s.loggedIn) {
         setCode('')
         setStep({ at: 'status', s })
         onSignedIn?.(s)
-      } else setStep({ at: 'code', url, error: s.said || s.error || 'Not signed in: try the code again, or start over' })
+      } else setStep({ at: 'code', link, error: s.said || s.error || 'Not signed in: try again, or start over' })
     } catch (e) {
-      setStep({ at: 'code', url, error: e instanceof Error ? e.message : String(e) })
+      setStep({ at: 'code', link, error: e instanceof Error ? e.message : String(e) })
     }
   }
 
-  if (step.at === 'checking') return <p className="text-sm text-muted-foreground">Checking Claude…</p>
+  if (step.at === 'checking') return <p className="text-sm text-muted-foreground">Checking the sign-in…</p>
 
   if (step.at === 'status') {
     const s = step.s
@@ -60,10 +60,10 @@ export function ClaudeSignIn({ onSignedIn }: { onSignedIn?: (s: ClaudeStatus) =>
       )
     return (
       <div className="space-y-2">
-        <p className="text-sm">With your Claude subscription: open a link, then paste back a code.</p>
+        {!provider && <p className="text-sm">With your Claude subscription: open a link, then paste back a code.</p>}
         {s.error && <p className="text-xs text-muted-foreground">({s.error}) In a terminal instead: <code>bin/nocha exec claude auth login</code></p>}
         <Button size="sm" onClick={start}>
-          Sign in to Claude
+          {provider ? 'Sign in' : 'Sign in to Claude'}
         </Button>
       </div>
     )
@@ -76,35 +76,35 @@ export function ClaudeSignIn({ onSignedIn }: { onSignedIn?: (s: ClaudeStatus) =>
       </p>
     )
 
-  const url = step.url
+  const link = step.link
+  const paste = !provider || link.code
   return (
     <div className="space-y-3">
-      <ol className="list-decimal space-y-2 pl-5 text-sm">
-        <li>
-          <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary underline">
-            Open Claude’s sign-in page <ExternalLink className="size-3.5" />
-          </a>{' '}
-          and sign in.
-        </li>
-        <li>Copy the code it shows, and paste it here:</li>
-      </ol>
+      <p className="text-sm">
+        <a href={link.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary underline">
+          Open the sign-in page <ExternalLink className="size-3.5" />
+        </a>{' '}
+        {link.say || 'Sign in, then copy the code it shows and paste it here.'}
+      </p>
       <form
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault()
-          if (code.trim()) void send(url)
+          if (!paste || code.trim()) void send(link)
         }}
       >
-        <input
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="The code"
-          autoComplete="off"
-          spellCheck={false}
-          className="min-w-0 flex-1 rounded-md border bg-background px-3 py-1.5 font-mono text-sm"
-        />
-        <Button size="sm" type="submit" disabled={!code.trim() || step.at === 'sending'}>
-          {step.at === 'sending' ? <Loader2 className="size-4 animate-spin" /> : 'Sign in'}
+        {paste && (
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Paste it here"
+            autoComplete="off"
+            spellCheck={false}
+            className="min-w-0 flex-1 rounded-md border bg-background px-3 py-1.5 font-mono text-sm"
+          />
+        )}
+        <Button size="sm" type="submit" disabled={(paste && !code.trim()) || step.at === 'sending'}>
+          {step.at === 'sending' ? <Loader2 className="size-4 animate-spin" /> : paste ? 'Sign in' : 'I’ve signed in'}
         </Button>
       </form>
       {step.at === 'code' && step.error && <p className="text-sm text-red-600 dark:text-red-400">{step.error}</p>}

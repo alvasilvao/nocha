@@ -40,7 +40,7 @@ export function AgentsGuide() {
 
         <Part title="A job">
           <p>
-            A job is Claude running on its own, with nobody watching. It has <b>a prompt</b> (what to do: its template's,
+            A job is an AI running on its own, with nobody watching. It has <b>a prompt</b> (what to do: its template's,
             plus your standing instructions), <b>its times</b> (up to 24 a day, an hour apart), <b>where it posts</b> (its own
             channel, or a thread under a note) and <b>its rules</b>.
           </p>
@@ -53,7 +53,7 @@ export function AgentsGuide() {
             Anything not listed is refused.
           </p>
           <p>
-            Two locks hold it: Claude's own permissions, and the operating system, which also holds any program the job
+            Two locks hold it: the AI's own permissions, and the operating system, which also holds any program the job
             starts. A job never reaches your home folder, other jobs, Nocha's database or keys, this computer, your network
             or the tailnet. <b>⚠</b> marks access that goes past the job itself, like all your notes or any command.
           </p>
@@ -78,7 +78,7 @@ export function AgentsGuide() {
 
         <Part title="Making a job">
           <p>
-            <b>New job</b> on an agent: start from the gallery or a template, or describe it in a sentence. Claude drafts it
+            <b>New job</b> on an agent: start from the gallery or a template, or describe it in a sentence. It’s drafted
             with no tools at all: it can only pick a template, and only narrow its rules (take the web away), never widen
             them.
           </p>
@@ -117,7 +117,7 @@ export function AgentsGuide() {
             #alerts. A run is stopped after its time, or if it uses more than 3 GB of memory.
           </p>
           <p>
-            When a run ends, what it left in Claude's working folder goes. Its conversation stays, so a reply in its thread
+            When a run ends, what it left in the AI's working folder goes. Its conversation stays, so a reply in its thread
             can carry it on.
           </p>
         </Part>

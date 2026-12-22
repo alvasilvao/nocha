@@ -107,14 +107,15 @@ so.
   doesn't touch the other. Nocha's jobs never see your own settings, memory, plugins or other
   projects. Don't mount your own `~/.claude` into the container.
 
-## Jobs on pi
+## Runs on pi
 
-A job with `engine = "pi"` ([Write a job](writing-a-job.md)) is confined the same way. pi's sign-in is in
-its own volume (`/home/node/.pi/agent`), whose config is root's, and a pi run loads no extensions,
-skills or context files but Nocha's rules (`lib/pi-rules.ts`). Those rules keep pi's file tools out of
-its folder and hold `commands`. A job with `shell = true` can read pi's sign-in with a command, as a
-Claude job with a shell can read Claude's. With `web = false`, a run reaches only its provider's own
-addresses (`lib/pi_run.py`).
+A job or conversation on pi ([Write a job](writing-a-job.md)) is confined the same way. pi's sign-in is
+in its own volume (`/home/node/.pi/agent`), whose config is root's, and a pi run loads no extensions,
+skills or context files but Nocha's. `lib/pi-rules.ts` holds the run's allow and deny lists and keeps
+pi's file tools out of its folder. A run with `shell = true` can read pi's sign-in with a command, as
+a Claude run with a shell can read Claude's. With `web = false`, a run reaches only its provider's own
+addresses (`lib/pi_run.py`). Its conversations are kept in the data folder's `state/pi-sessions/`, and
+a run sees only those of its own folder.
 
 ## Thread replies and conversations
 
@@ -163,7 +164,7 @@ Only Claude runs are confined: what the model decides is what needs holding.
    (`projects/`, each run only its own). One folder per job would close the rest; Nocha keeps one.
 4. **Docker Desktop is barely tested.** On a Mac, an up-to-date one has Landlock and an older one didn't;
    a job's run isn't tested there yet, and Windows isn't tried. Without Landlock runs refuse to
-   start; Settings → Claude says so.
+   start; Settings → AI says so.
 
 ## An agent's limits
 

@@ -1,3 +1,4 @@
+import { ModelSelect } from '#/components/ModelSelect'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { ChevronRight, Loader2, MoreHorizontal, Pencil, Plus, RotateCw, Sparkles, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -277,6 +278,7 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
   const [icon, setIcon] = useState(agent?.icon ?? '🤖')
   const [about, setAbout] = useState(agent?.about ?? '')
   const [soul, setSoul] = useState(agent?.soul ?? '')
+  const [model, setModel] = useState(agent?.model ?? '')
   const base = agent?.limits ?? NO_LIMITS
   const [lim, setLim] = useState(base)
   const [read, setRead] = useState(notesOf(base.read))
@@ -321,7 +323,7 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
       const ok = confirm(`Widen ${who}'s limits? Every job of ${who} could then use:\n\n• ${added.beyond.join('\n• ')}`)
       if (!ok) return
     }
-    const fields = { label, icon, about, soul, limits: l }
+    const fields = { label, icon, about, soul, model, limits: l }
     const done = await change(
       () => (agent ? changeAgent({ data: { id: agent.id, fields } }) : createAgent({ data: fields })),
       agent ? undefined : `Made ${label.trim()}: give it a job`,
@@ -354,7 +356,7 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
       <h2 className="font-medium">{agent ? `Edit ${agent.label}` : 'New agent'}</h2>
       {!agent && (
         <div className="space-y-2 rounded-lg border border-dashed p-3">
-          <span className="text-xs text-muted-foreground">Describe it, and Claude drafts the rest below for you to check. Or fill it in yourself.</span>
+          <span className="text-xs text-muted-foreground">Describe it to have the rest below drafted for you to check. Or fill it in yourself.</span>
           <textarea
             value={describe}
             onChange={(e) => setDescribe(e.target.value)}
@@ -387,6 +389,10 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
           Who it is: its soul, read first in every run of its jobs. Words it follows, not permissions (those are below).
         </span>
         <textarea value={soul} onChange={(e) => setSoul(e.target.value)} rows={5} maxLength={6000} placeholder={SOUL_HINT} className={cn(input, 'py-2')} />
+      </label>
+      <label className="block">
+        <span className="text-xs text-muted-foreground">Model, for its jobs and your messages with it</span>
+        <ModelSelect value={model} onChange={setModel} className={input} />
       </label>
       <fieldset className="space-y-2 rounded-lg border p-3">
         <legend className="px-1 text-xs font-medium text-muted-foreground">What its jobs may do, at most (each job’s own rules must fit inside)</legend>

@@ -1,0 +1,65 @@
+#!/usr/bin/env node
+// Sign pi in from Nocha's page (Settings → AI), speaking bin/claude-login's JSON lines.
+//
+//   pi-login status            {"loggedIn": [providers signed in], "models": {provider: [ids]}}
+//   pi-login start <provider>  out {"url", "say", "code": bool}   open it; code: paste something back
+//                              in  a line: an API key (openai; the others show a code to type there)
+//                              out {"done": true, "ok": bool, "said"}
+const PROVIDERS = ["openai-codex", "github-copilot", "openai"];
+const PACKAGE = process.env.PI_PACKAGE || "/usr/local/lib/node_modules/@earendil-works/pi-coding-agent";
+const say = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
+
+async function main([command, provider]) {
+  const { ModelRuntime } = await import(`${PACKAGE}/dist/index.js`);
+  const runtime = await ModelRuntime.create({ allowModelNetwork: false });
+  if (command === "status") {
+    const models = Object.fromEntries(PROVIDERS.map((p) => [p, runtime.getModels(p).map((m) => m.id)]));
+    const stored = (await runtime.listCredentials()).map((c) => c.providerId);
+    return say({ loggedIn: PROVIDERS.filter((p) => stored.includes(p)), models });
+  }
+  if (command !== "start" || !PROVIDERS.includes(provider)) throw new Error("usage: pi-login status|start <provider>");
+
+  const input = require("node:readline").createInterface({ input: process.stdin });
+  // Whoever asked has gone (Cancel, a restart): a code would be waited for to no end.
+  let over = false;
+  input.on("close", () => {
+    if (!over) setTimeout(() => process.exit(0), 200);
+  });
+  const lines = input[Symbol.asyncIterator]();
+  const line = async () => {
+    const { value, done } = await lines.next();
+    if (done) throw new Error("The sign-in was stopped.");
+    return value.trim();
+  };
+  setTimeout(() => {
+    say({ done: true, ok: false, said: "Gave up after 10 minutes." });
+    process.exit(0);
+  }, 600_000);
+
+  const key = provider === "openai";
+  await runtime.login(provider, key ? "api_key" : "oauth", {
+    signal: new AbortController().signal,
+    async prompt(p) {
+      // ChatGPT: the code to type on OpenAI's page (a browser here would have to reach this container).
+      if (p.type === "select") return (p.options.find((o) => o.id === "device_code") || p.options[0]).id;
+      if (p.type === "text") return ""; // Copilot: an Enterprise domain (none)
+      if (key) say({ url: "https://platform.openai.com/api-keys", say: "Make an API key and paste it here.", code: true });
+      return line();
+    },
+    notify(event) {
+      if (event.type === "device_code")
+        say({ url: event.verificationUri, say: `Enter this code there: ${event.userCode}. Then come back.`, code: false });
+      else if (event.type === "auth_url") say({ url: event.url, say: event.instructions || "", code: false });
+    },
+  });
+  over = true;
+  say({ done: true, ok: true, said: "" });
+}
+
+main(process.argv.slice(2)).then(
+  () => process.exit(0),
+  (e) => {
+    say({ done: true, ok: false, said: String(e?.message || e).slice(0, 400) });
+    process.exit(0);
+  },
+);

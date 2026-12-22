@@ -23,7 +23,7 @@ channel, the post (thread) id, the job, the Claude session to continue, and my t
    Never in the job's scheduled runs: they read the web, and a page must not rewrite the job.
    The notes: a conversation with me follows the vault's rules, whichever job it's on (one rule, no
    job's own): its allow and deny lists (~/notes/.claude/settings.json, anchored to the vault) and its
-   CLAUDE.md (appended to the system prompt: the job's folder isn't the vault, so Claude wouldn't
+   AGENTS.md (appended to the system prompt: the job's folder isn't the vault, so Claude wouldn't
    read it). A scheduled run follows only its job's rules.
 3. Checks what changed in jobs/<job>/ (data/ and scratch/ aside): a change to any other file is
    undone; a schedule bin/job-schedule refuses is put back; the scheduler reads a good one. The
@@ -67,6 +67,7 @@ sys.path.insert(0, str(ROOT / "lib"))
 import claude_run  # noqa: E402
 import limits  # noqa: E402
 import nocha_client  # noqa: E402
+import pi_run  # noqa: E402
 import jobs  # noqa: E402
 
 LOGS = jobs.LOGS  # the data folder's (NOCHA_HOME)
@@ -245,7 +246,7 @@ def dm_write_text(places):
     if not where:
         return ("Your limits (on the Agents page) let you write no notes: if I ask for one, give its text "
                 "in your answer instead.\n")
-    return (f"Your limits (on the Agents page) let you write notes only in: {', '.join(where)} (and CLAUDE.md's "
+    return (f"Your limits (on the Agents page) let you write notes only in: {', '.join(where)} (and your instructions' "
             "rules still hold there). If a note belongs anywhere else, say so and give its text in your answer.\n")
 
 
@@ -370,20 +371,20 @@ def commands_text(args):
     names = [re.fullmatch(r"Bash\((.*?)(?::\*)?\)", r, re.S).group(1) for r in rules]
     return ("Commands you may run: " + ", ".join(f"`{n}`" for n in names) + ". Run each as a Bash call of "
             "its own that starts with it exactly as written here: never through a variable (`N=…; $N`), "
-            "and with no `cd`, `&&`, `;` or pipe around it, or it's refused. If CLAUDE.md gives one by "
+            "and with no `cd`, `&&`, `;` or pipe around it, or it's refused. If your instructions give one by "
             "another path, use the one here. To read files, use Read, Grep and Glob.\n")
 
 
 def vault_instructions():
-    """For an answer in a job's thread: the vault's CLAUDE.md, as the notes' rules (where things go,
-    the format, what may change). None without one: then the vault's deny rules still hold."""
-    f = NOTES / ".claude" / "CLAUDE.md"
-    if not f.is_file():
+    """For an answer in a job's thread: the vault's AGENTS.md, as the notes' rules (where
+    things go, the format, what may change). None without one: then the vault's deny rules still hold."""
+    files = jobs.instructions_files(NOTES)
+    if not files:
         return []
     head = (f"My notes vault is {NOTES}. You're in a job's folder, not in it: paths in its instructions "
             f"below are relative to {NOTES}, so use the full path (`{NOTES}/{jobs.FOLDERS['daily']}/…`). When you read or "
             "change notes, follow them.\n\n")
-    return ["--append-system-prompt", head + f.read_text()]
+    return ["--append-system-prompt", head + "\n\n".join(f.read_text() for f in files)]
 
 
 def assistant_context():
@@ -656,7 +657,15 @@ def main():
         session = None
     status(reply_id, "running")
 
-    fresh = not claude_run.session_exists(session, job_dir)
+    who = None
+    if agent and dm_agent(spec):  # a DM: its agent's model
+        with_agent = jobs.load_agent(dm_agent(spec))
+        engine, default = jobs.default_engine()
+        who, model = with_agent, jobs.model_for(engine, with_agent.model, default)
+    else:
+        model = "" if agent else jobs.load(job_dir).model
+    pi = pi_run.engine_of(None, who) if agent else pi_run.engine_of(jobs.load(job_dir))
+    fresh = not (pi.session_exists(session, job_dir) if pi else claude_run.session_exists(session, job_dir))
     # A DM may change its agent's jobs' editable files, and only those (the OS enforces it: confine
     # below). Their locks are held since before this (lock_jobs).
     if agent:  # Claude in Nocha writes notes, within the vault's rules
@@ -683,6 +692,8 @@ def main():
         args = ["-p", prompt_for(spec, fresh, editable, scripts, commands=commands_text(rules)),
                 *rules, *vault_instructions()]
         run_state.update(editable=editable, work=work, scripts=scripts, before=snapshot(job_dir, work))
+    if model and not pi:
+        args += ["--model", model]
     if not fresh:
         args += ["--resume", session]
     LOGS.mkdir(exist_ok=True)
@@ -708,7 +719,7 @@ def main():
         web = lim.web if agent else jobs.load(job_dir).rules.web
         sid, ok, answer = claude_run.run(args, job_dir, transcript,
                                          on_step=lambda text: status(reply_id, "step", text), timeout=max(60, left),
-                                         confine=confine, keep=vault_keep, read=read, web=web)
+                                         confine=confine, keep=vault_keep, read=read, web=web, pi=pi)
     answer = (answer or "").strip()
     report = settle_once()
     if ok and answer:
@@ -735,10 +746,11 @@ def main():
         spec_file.unlink(missing_ok=True)
         print(f"answered: {len(answer)} chars", flush=True)
         return 0
-    until = None if ok else limits.reached(transcript)
+    until = None if ok else (limits.pi_reached if pi else limits.reached)(transcript)
     if until:
-        limits.hold(until)
-        fail(spec, reply_id, f"Claude's usage limit is reached: ask again after {limits.when(until)}", report=report)
+        limits.hold(until, engine="pi" if pi else "claude")
+        whose = "pi's" if pi else "Claude's"
+        fail(spec, reply_id, f"{whose} usage limit is reached: ask again after {limits.when(until)}", report=report)
         return 1
     fail(spec, reply_id, "the run failed" if not ok else "the answer was empty", transcript, report)
     return 1

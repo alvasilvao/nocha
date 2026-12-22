@@ -40,7 +40,7 @@ const SECTIONS: Section[] = [
           Tapping the tab you're already on scrolls back to the top.
         </li>
         <li>
-          Two menus: <b>Nocha's logo</b> is how this Nocha runs (phone and devices, Claude, voice, housekeeping, Help), and{' '}
+          Two menus: <b>Nocha's logo</b> is how this Nocha runs (phone and devices, AI, voice, housekeeping, Help), and{' '}
           <b>your emoji</b> is you (profile, appearance, notifications).
         </li>
         <li>
@@ -72,7 +72,7 @@ const SECTIONS: Section[] = [
           <b>Catch up</b> shows one channel with new posts at a time: <b>Mark read</b> or <b>Keep unread</b>.
         </li>
         <li>
-          <b>New in notes</b> shows notes someone else changed (a job, Claude, Obsidian), one run at a time: who, when, and
+          <b>New in notes</b> shows notes someone else changed (a job, an agent, Obsidian), one run at a time: who, when, and
           the lines added. What a post already told you isn't repeated there (a lesson's topic note updated with it), nor
           the copies in Archive/.
         </li>
@@ -116,7 +116,7 @@ const SECTIONS: Section[] = [
       <ul>
         <li>
           Any post takes replies. On a post from a job's run, the bot answers your reply: it picks up the same
-          Claude session the post came from. You can stop or retry an answer.
+          conversation the post came from. You can stop or retry an answer.
           Your message shows how it's going: ⏳ waiting, 👀 working on it, ✅ done (nothing to add), ✋ it needs your
           answer, ⚠️ it failed (tap to try again).
         </li>
@@ -187,7 +187,7 @@ const SECTIONS: Section[] = [
           <C>![[Note#Heading]]</C> on its own line shows that part of another note, as it is now.
         </li>
         <li>
-          A note's page lists the notes linking to it, and who changed it (you, a job, Claude, or outside Nocha).
+          A note's page lists the notes linking to it, and who changed it (you, a job, an agent, or outside Nocha).
         </li>
         <li>
           The notes tree: long-press or right-click a note or folder to rename, move, star, delete, or make a new note or
@@ -354,7 +354,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <Link to="/new-job" search={{ what: undefined }}>New job</Link> (on Agents, or <C>/new &lt;what it should do&gt;</C>):
-          say what you want and when, and Claude drafts it from a template, with no tools of its own. You check its
+          say what you want and when, and it’s drafted from a template, with no tools of its own. You check its
           name, days and times, instructions and what it may do (wider access in red) before Create, then run it now.
         </li>
       </ul>
@@ -408,11 +408,11 @@ const SECTIONS: Section[] = [
       <ul>
         <li>
           <Link to="/settings">Settings</Link> holds your name and avatar, the look (style, palette, light or dark), the
-          tab bar's order, notifications and quiet hours, voice, and <b>Claude</b>: whether Claude Code is signed in, and
+          tab bar's order, notifications and quiet hours, voice, and <b>AI</b>: Claude Code or pi, whether it’s signed in, and
           signing it in from the page (a link to open, a code to paste back).
         </li>
         <li>
-          <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your notes, your name, Claude, a DM, a
+          <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your notes, your name, the AI’s sign-in, a DM, a
           first job, your phone, dictation. Each goes away once it’s done; ✕ hides them on this device.
         </li>
         <li>

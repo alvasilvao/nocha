@@ -44,7 +44,7 @@ export function SetupList({ left }: { left: SetupStep[] }) {
     claude: (
       <Link key="claude" to="/settings" search={{ section: 'claude' }} className={row}>
         <Sparkles className={sidebarIcon} />
-        <span className="flex-1 truncate">Sign in to Claude</span>
+        <span className="flex-1 truncate">Sign in to your AI</span>
       </Link>
     ),
     dm: (

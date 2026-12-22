@@ -36,7 +36,7 @@ class VaultRules(unittest.TestCase):
         shutil.rmtree(NOTES / ".claude", ignore_errors=True)
         (NOTES / ".git").mkdir(exist_ok=True)
         kept = claude_run.protected([NOTES, NOTES / "Daily-missing", HOME / "nowhere.md"])
-        self.assertEqual(kept, [NOTES / ".git", NOTES / ".obsidian", NOTES / ".claude", NOTES / ".pi"])
+        self.assertEqual(kept, [NOTES / ".git", NOTES / ".obsidian", NOTES / ".claude", NOTES / ".pi", NOTES / "AGENTS.md", NOTES / "CLAUDE.md"])
         self.assertTrue((NOTES / ".claude").is_dir())  # made, so a run can't make its own
 
     def test_a_jobs_setup_stays_read_only_when_it_may_write_its_folder(self):

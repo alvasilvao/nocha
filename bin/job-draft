@@ -12,13 +12,11 @@ it asks past the agent's limits, New job says in plain words and asks me first (
 import json
 import os
 import pathlib
-import subprocess
 import sys
-import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
-import claude_run  # noqa: E402
+import ask  # noqa: E402
 import jobs  # noqa: E402
 import scheduler  # noqa: E402
 
@@ -106,24 +104,10 @@ def main(argv):
     request = argv[0].strip()[:MAX_LEN]
     ts = templates()
     allowed = jobs.limits(jobs.load_agent(agent)).commands
-    with tempfile.TemporaryDirectory(prefix="job-draft-") as cwd:
-        r = subprocess.run(
-            [claude_run.CLAUDE, "-p", prompt(request, ts, allowed), "--tools", "", "--strict-mcp-config",
-             "--permission-mode", "dontAsk", "--output-format", "json", "--json-schema", json.dumps(SCHEMA),
-             "--model", os.environ.get("JOB_DRAFT_MODEL", "sonnet")],
-            cwd=cwd, capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL)
     try:
-        out = json.loads(r.stdout)
-    except json.JSONDecodeError:
-        sys.exit(f"✗ Claude didn't answer: {(r.stderr or r.stdout).strip()[:300]}")
-    if out.get("is_error"):
-        sys.exit(f"✗ {str(out.get('result') or 'Claude failed')[:300]}")
-    d = out.get("structured_output")
-    if not isinstance(d, dict):
-        try:
-            d = json.loads(out.get("result") or "")
-        except json.JSONDecodeError:
-            sys.exit("✗ Claude's draft wasn't in the expected shape")
+        d = ask.draft(prompt(request, ts, allowed), SCHEMA)
+    except ask.Failed as e:
+        sys.exit(f"✗ {e}")
     names = {t for t, _, _ in ts}
     template = d.get("template") if d.get("template") in names else None
     schedule = [" ".join(str(s).split()) for s in d.get("schedule") or []][:4]

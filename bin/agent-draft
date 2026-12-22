@@ -8,13 +8,11 @@ limits name notes folders only from the vault's top folders, and no commands (I 
 import json
 import os
 import pathlib
-import subprocess
 import sys
-import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
-import claude_run  # noqa: E402
+import ask  # noqa: E402
 import jobs  # noqa: E402
 
 MAX_LEN = 2000
@@ -56,21 +54,10 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     folders = vault_folders()
-    with tempfile.TemporaryDirectory(prefix="agent-draft-") as cwd:
-        r = subprocess.run(
-            [claude_run.CLAUDE, "-p", prompt(argv[0].strip()[:MAX_LEN], folders), "--tools", "", "--strict-mcp-config",
-             "--permission-mode", "dontAsk", "--output-format", "json", "--json-schema", json.dumps(SCHEMA),
-             "--model", os.environ.get("JOB_DRAFT_MODEL", "sonnet")],
-            cwd=cwd, capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL)
     try:
-        out = json.loads(r.stdout)
-    except json.JSONDecodeError:
-        sys.exit(f"✗ Claude didn't answer: {(r.stderr or r.stdout).strip()[:300]}")
-    if out.get("is_error"):
-        sys.exit(f"✗ {str(out.get('result') or 'Claude failed')[:300]}")
-    d = out.get("structured_output")
-    if not isinstance(d, dict):
-        sys.exit("✗ Claude's draft wasn't in the expected shape")
+        d = ask.draft(prompt(argv[0].strip()[:MAX_LEN], folders), SCHEMA)
+    except ask.Failed as e:
+        sys.exit(f"✗ {e}")
     named = lambda xs: [f"notes:{n}" for n in dict.fromkeys(str(x).strip().strip("/") for x in xs or []) if n in folders][:10]  # noqa: E731
     limits = {"web": d.get("web") is True, "agents": False, "shell": False,
               "read": ["job", *named(d.get("notes_read"))], "write": ["job", *named(d.get("notes_write"))], "commands": []}

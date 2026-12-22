@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Which AI runs what doesn't say otherwise (Settings → AI): nocha.toml's `engine` and `model`.
+
+    ai-config                      JSON: {"engine", "model"}
+    ai-config set claude [<model>]     no model: Claude Code's own default
+    ai-config set pi <provider>/<model>
+"""
+import json
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+import jobs  # noqa: E402
+
+
+def main(args):
+    if not args:
+        engine, model = jobs.default_engine()
+        print(json.dumps({"engine": engine, "model": model}))
+    elif args[:2] in (["set", "claude"], ["set", "pi"]) and len(args) <= 3 and (
+            jobs.pi_model(args[2]) if args[1] == "pi" and len(args) == 3 else
+            args[1] == "claude" and (len(args) == 2 or jobs.claude_model(args[2]))):
+        text = jobs.SETTINGS.read_text() if jobs.SETTINGS.exists() else ""
+        text = jobs.with_key(text, "engine", json.dumps(args[1]))
+        text = jobs.with_key(text, "model", json.dumps(args[2]) if len(args) == 3 else None)
+        tmp = jobs.SETTINGS.with_suffix(".tmp")
+        tmp.write_text(text)
+        tmp.replace(jobs.SETTINGS)
+    else:
+        sys.exit(__doc__)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

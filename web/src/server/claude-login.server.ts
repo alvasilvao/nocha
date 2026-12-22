@@ -1,6 +1,6 @@
-// Claude's sign-in from the page (Settings → Claude), through bin/claude-login: it runs
-// `claude auth login` in a pseudo-terminal, gives the link, takes the code. One sign-in at a time,
-// in memory (a Nocha restart forgets it: start again). Server only.
+// Signing in from the page (Settings → AI): Claude through bin/claude-login (`claude auth login` in a
+// pseudo-terminal), pi through bin/pi-login. Both give a link and take what comes back. One sign-in at a
+// time, in memory (a Nocha restart forgets it: start again). Server only.
 import { execFile, spawn } from 'node:child_process'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import path from 'node:path'
@@ -10,6 +10,42 @@ import { CODE } from '#/server/paths.server'
 
 const run = promisify(execFile)
 const tool = () => process.env.CLAUDE_LOGIN || path.join(CODE, 'bin', 'claude-login')
+const piTool = () => process.env.PI_LOGIN || path.join(CODE, 'bin', 'pi-login')
+const aiConfig = () => path.join(CODE, 'bin', 'ai-config')
+
+export type Engine = { engine: 'claude' | 'pi'; model: string }
+export type PiStatus = { loggedIn: string[]; models: Record<string, string[]> }
+export type Link = { url: string; say?: string; code?: boolean }
+
+/** Which AI runs what doesn't say otherwise (nocha.toml). */
+export async function engineChoice(): Promise<Engine> {
+  try {
+    return JSON.parse((await run(aiConfig(), [], { timeout: 30_000 })).stdout) as Engine
+  } catch {
+    return { engine: 'claude', model: '' }
+  }
+}
+
+export async function chooseEngine(c: Engine) {
+  await run(aiConfig(), c.engine === 'pi' ? ['set', 'pi', c.model] : ['set', 'claude'], { timeout: 30_000 })
+  return engineChoice()
+}
+
+export async function piStatus(): Promise<PiStatus> {
+  try {
+    return JSON.parse((await run(piTool(), ['status'], { timeout: 30_000, maxBuffer: 5_000_000 })).stdout) as PiStatus
+  } catch {
+    return { loggedIn: [], models: {} }
+  }
+}
+
+/** Whether the chosen AI is signed in. */
+export async function aiStatus(): Promise<ClaudeStatus> {
+  const c = await engineChoice()
+  if (c.engine !== 'pi') return claudeStatus()
+  const provider = c.model.split('/')[0]!
+  return { loggedIn: (await piStatus()).loggedIn.includes(provider), authMethod: provider }
+}
 
 export type ClaudeStatus = { loggedIn: boolean; authMethod?: string; email?: string; subscription?: string; error?: string }
 
@@ -31,26 +67,26 @@ export async function claudeStatus(): Promise<ClaudeStatus> {
 }
 
 type Ended = { ok: boolean; said: string; retry?: boolean }
-type Login = { child: ChildProcessWithoutNullStreams; url: Promise<string>; done: Promise<Ended>; next: () => Promise<Ended> }
+type Login = { who: string; child: ChildProcessWithoutNullStreams; url: Promise<Link>; done: Promise<Ended>; next: () => Promise<Ended> }
 const g = globalThis as unknown as { __claudeLogin?: Login }
 
-function begin(): Login {
-  const child = spawn(tool(), ['start'], { stdio: ['pipe', 'pipe', 'pipe'] })
+function begin(provider: string | null): Login {
+  const child = spawn(provider ? piTool() : tool(), provider ? ['start', provider] : ['start'], { stdio: ['pipe', 'pipe', 'pipe'] })
   const lines = createInterface({ input: child.stdout })
-  let gotUrl: (u: string) => void = () => {}
+  let gotUrl: (u: Link) => void = () => {}
   let gotDone: (d: Ended) => void = () => {}
   let gotRetry: ((d: Ended) => void) | null = null
-  const url = new Promise<string>((resolve, reject) => {
+  const url = new Promise<Link>((resolve, reject) => {
     gotUrl = resolve
-    setTimeout(() => reject(new Error('Claude didn’t give a sign-in link (try again)')), 30_000).unref()
+    setTimeout(() => reject(new Error('No sign-in link came (try again)')), 30_000).unref()
   })
   const done = new Promise<Ended>((resolve) => (gotDone = resolve))
   // The answer to the code just sent: refused (another try, same sign-in) or the end.
   const next = () => Promise.race([done, new Promise<Ended>((r) => (gotRetry = r))])
   lines.on('line', (l) => {
     try {
-      const m = JSON.parse(l) as { url?: string; done?: boolean; ok?: boolean; said?: string; retry?: string }
-      if (m.url) gotUrl(m.url)
+      const m = JSON.parse(l) as { url?: string; say?: string; code?: boolean; done?: boolean; ok?: boolean; said?: string; retry?: string }
+      if (m.url) gotUrl({ url: m.url, say: m.say, code: m.code })
       if (m.retry !== undefined) gotRetry?.({ ok: false, said: m.retry, retry: true })
       if (m.done) gotDone({ ok: !!m.ok, said: m.said ?? '' })
     } catch {
@@ -62,31 +98,37 @@ function begin(): Login {
     if (g.__claudeLogin?.child === child) g.__claudeLogin = undefined
   })
   url.catch(() => child.kill())
-  return { child, url, done, next }
+  return { who: provider ?? 'claude', child, url, done, next }
 }
 
-/** Starts a sign-in (or goes on with the one started): the link to open. */
-export async function startClaudeLogin(): Promise<{ url: string }> {
+/** Starts a sign-in (or goes on with the one started): Claude's, or with a provider pi's. */
+export async function startClaudeLogin(provider: string | null = null): Promise<Link> {
   const cur = g.__claudeLogin
-  if (cur && cur.child.exitCode === null) return { url: await cur.url }
-  g.__claudeLogin = begin()
-  return { url: await g.__claudeLogin.url }
+  if (cur && cur.child.exitCode === null && cur.who === (provider ?? 'claude')) return cur.url
+  cur?.child.kill()
+  g.__claudeLogin = begin(provider)
+  return g.__claudeLogin.url
 }
 
-/** The code the sign-in page gave: typed into the login; then whether it worked. */
+/** What the sign-in page gave, typed into the login ('' when there's nothing to paste: wait for it);
+ * then whether it worked. */
 export async function sendClaudeCode(code: string): Promise<ClaudeStatus & { said?: string }> {
   const cur = g.__claudeLogin
   const c = code.trim()
-  if (!cur || cur.child.exitCode !== null) throw new Error('No sign-in going: start again')
-  if (!/^[\w#.~-]{8,2000}$/.test(c)) throw new Error('That doesn’t look like the code: copy it whole')
+  if (!cur) throw new Error('No sign-in going: start again')
+  if (c && !/^[\w#.~:/?&=%+-]{8,4000}$/.test(c)) throw new Error('That doesn’t look right: copy it whole')
   const answer = cur.next()
-  cur.child.stdin.write(`${c}\n`)
-  const timeout = new Promise<Ended>((r) => setTimeout(() => r({ ok: false, said: 'No answer from Claude yet.' }), 60_000).unref())
+  if (c && cur.child.exitCode === null) cur.child.stdin.write(`${c}\n`)
+  const timeout = new Promise<Ended>((r) => setTimeout(() => r({ ok: false, said: 'No answer yet.', retry: true }), 60_000).unref())
   const end = await Promise.race([answer, timeout])
   if (end.retry) return { loggedIn: false, said: end.said }
   cur.child.stdin.end()
-  const status = await claudeStatus()
-  return { ...status, said: status.loggedIn ? undefined : end.said }
+  if (cur.who === 'claude') {
+    const status = await claudeStatus()
+    return { ...status, said: status.loggedIn ? undefined : end.said }
+  }
+  g.__claudeLogin = undefined
+  return { loggedIn: end.ok, authMethod: cur.who, said: end.ok ? undefined : end.said }
 }
 
 /** Stops a sign-in going. */

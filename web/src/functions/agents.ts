@@ -34,7 +34,7 @@ export const limitsOf = (l: Partial<Limits> | undefined): Limits => ({
 })
 const fields = (f: AgentFields): AgentFields => {
   const out: AgentFields = {}
-  for (const k of ['label', 'icon', 'about', 'soul'] as const) if (f?.[k] !== undefined) out[k] = String(f[k]).slice(0, 6000)
+  for (const k of ['label', 'icon', 'about', 'soul', 'model'] as const) if (f?.[k] !== undefined) out[k] = String(f[k]).slice(0, 6000)
   if (f?.limits) out.limits = limitsOf(f.limits)
   return out
 }

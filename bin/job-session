@@ -46,20 +46,22 @@ def run_claude(job, prompt):
     (claude_run.strict_args, claude_run.run confine)."""
     job_dir = job.dir
     start = time.time()
-    pi = pi_run.Pi(job) if job.engine == "pi" else None
-    strict = [] if pi else claude_run.strict_args(job_dir)
+    pi = pi_run.engine_of(job)
+    strict = claude_run.strict_args(job_dir)
     transcript = LOGS / f"{job_dir.name}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
     sid, ok, answer = claude_run.run(
-        ["-p", prompt, *strict], job_dir, transcript,
+        ["-p", prompt, *strict, *(["--model", job.model] if job.model and not pi else [])], job_dir, transcript,
         on_step=lambda text: print(f"  {int(time.time() - start):>4}s  {text[:80]}", flush=True),
         confine=jobs.writable(job), timeout=job.max_minutes * 60,
         read=[*jobs.readable(job), *claude_run.program_places(jobs.programs(job))], web=job.rules.web, pi=pi,
     )
     print(f"\n  done in {int(time.time() - start)}s", flush=True)
-    until = None if ok or pi else limits.reached(transcript)
+    engine = "pi" if pi else "claude"
+    until = None if ok else (limits.pi_reached if pi else limits.reached)(transcript)
     if until:
-        limits.hold(until, job_dir.name)
-        print(f"⏸ Claude's usage limit is reached: {job_dir.name} runs again after {limits.when(until)}.", flush=True)
+        limits.hold(until, job_dir.name, engine)
+        whose = "pi's" if pi else "Claude's"
+        print(f"⏸ {whose} usage limit is reached: {job_dir.name} runs again after {limits.when(until)}.", flush=True)
         log(f"limit {job_dir.name}: until {until} claude_session={sid}")
         sys.exit(limits.EXIT)
     return sid, ok, (answer or "").strip()

@@ -96,7 +96,52 @@ def settings():
     langs = voice.get("languages", ["English"])
     if not isinstance(langs, list) or not langs or not all(isinstance(w, str) and w.strip() for w in langs):
         raise SystemExit(f"{SETTINGS}: voice.languages is a list of languages, e.g. [\"English\", \"Spanish\"]")
+    engine, model = s.get("engine", "claude"), s.get("model", "")
+    if engine not in ENGINES or (engine == "pi" and not pi_model(model)) or (model and not any_model(model)):
+        raise SystemExit(f'{SETTINGS}: engine is "claude" or "pi", and pi needs model = "<provider>/<model>", the '
+                         f'provider one of {", ".join(PI_PROVIDERS)}')
     return s
+
+
+# What runs a job or a conversation: Claude Code (the default) or pi (lib/pi_run.py), with these
+# subscriptions. job.toml says for a job; nocha.toml for the rest.
+ENGINES = ("claude", "pi")
+PI_PROVIDERS = ("openai-codex", "openai", "github-copilot")
+
+
+def default_engine():
+    """(engine, pi's model) for whatever doesn't say, read fresh: Settings → AI changes it while the
+    scheduler runs."""
+    s = settings()
+    return s.get("engine", "claude"), s.get("model", "")
+
+
+def instructions_files(folder):
+    """A folder's instructions for both engines: AGENTS.md and .claude/AGENTS.md, those that are there.
+    Claude Code reads them itself where the folder has no CLAUDE.md, which would win over them."""
+    folder = pathlib.Path(folder)
+    return [f for f in (folder / "AGENTS.md", folder / ".claude" / "AGENTS.md") if f.is_file()]
+
+
+def pi_model(model):
+    provider, _, name = model.partition("/") if isinstance(model, str) else ("", "", "")
+    return provider in PI_PROVIDERS and bool(name)
+
+
+def claude_model(model):
+    """A name Claude Code takes: an alias (sonnet, opus) or a full id, never pi's provider/model."""
+    return isinstance(model, str) and re.fullmatch(r"[a-z][\w.\[\]-]*", model) is not None
+
+
+def any_model(model):
+    return claude_model(model) or pi_model(model)
+
+
+def model_for(engine, *choices):
+    """The first of the choices (a job's, its agent's, the default) this engine has; "" if none. One
+    for the other engine is passed over, and counts again when the engine is switched back."""
+    fits = pi_model if engine == "pi" else claude_model
+    return next((m for m in choices if m and fits(m)), "")
 
 
 
@@ -144,9 +189,6 @@ SHARED = ("prompt.md", "prepare", "after")
 POSTS = ("channel", "none")
 RULE_KEYS = {"web": bool, "agents": bool, "shell": bool, "read": list, "write": list, "commands": list}
 TOP_KEYS = {"label", "icon", "agent", "paused", "schedule", "post", "template", "rules", "max_minutes", "engine", "model"}
-# What runs a job: Claude Code (the default) or pi (lib/pi_run.py), with these subscriptions.
-ENGINES = ("claude", "pi")
-PI_PROVIDERS = ("openai-codex", "openai", "github-copilot")
 MAX_MINUTES = 20   # a run's default time limit; the unit's TimeoutStartSec=1h is the backstop
 
 
@@ -178,7 +220,7 @@ class Job:
     agent: str = "assistant"         # the agent it belongs to (agents/<id>/; DEFAULT_AGENT if not set)
     paused: bool = False             # its times are kept, but it doesn't run on them
     engine: str = "claude"           # what runs it (ENGINES)
-    model: str = ""                  # pi's "provider/model" (engine = "pi" only)
+    model: str = ""                  # its own, else its agent's, else the default ("": the engine's)
 
     @property
     def channel_name(self):
@@ -280,20 +322,16 @@ def from_manifest(d, text):
     if web_and_vault(rules):
         raise JobError(f"{where}: a job with the web can't read all your notes: name the folders it needs "
                        "(notes:<folder>)")
-    engine, model = m.get("engine", "claude"), m.get("model", "")
+    default, default_model = default_engine()
+    engine, own = m.get("engine", default), m.get("model", "")
     if engine not in ENGINES:
         raise JobError(f'{where}: engine is "claude" or "pi"')
-    if engine == "claude" and model:
-        raise JobError(f'{where}: model goes with engine = "pi"')
-    if engine == "pi":
-        provider, _, name = model.partition("/") if isinstance(model, str) else ("", "", "")
-        if provider not in PI_PROVIDERS or not name:
-            raise JobError(f'{where}: engine = "pi" needs model = "<provider>/<model>", the provider one of '
-                           f'{", ".join(PI_PROVIDERS)}')
-        if rules.agents:
-            raise JobError(f"{where}: pi has no helper agents (rules.agents = false)")
-        if post["kind"] == "thread":
-            raise JobError(f'{where}: a pi job posts to its "channel" or "none"')
+    if own and not any_model(own):
+        raise JobError(f'{where}: model is a Claude model ("sonnet") or pi\'s "<provider>/<model>", the provider '
+                       f'one of {", ".join(PI_PROVIDERS)}')
+    model = model_for(engine, own, load_agent(agent).model, default_model)
+    if engine == "pi" and not model:
+        raise JobError(f'{where}: engine = "pi" needs a model (here, its agent\'s, or Settings → AI)')
     return Job(d.name, d, label, icon, [s.strip() for s in schedule], post, template, rules, max_minutes, agent, paused,
                engine, model)
 
@@ -303,7 +341,7 @@ def from_manifest(d, text):
 AGENT_FILE = "agent.toml"
 SOUL_FILE = "soul.md"
 LIMITS_FILE = "limits.toml"
-AGENT_KEYS = {"label": str, "icon": str, "about": str}
+AGENT_KEYS = {"label": str, "icon": str, "about": str, "model": str}
 # A new agent's limits when it has no limits.toml: the web and the job's own folder; no notes, no
 # commands, no helper agents.
 DEFAULT_LIMITS = {"web": True, "agents": False, "shell": False, "read": ["job"], "write": ["job"], "commands": []}
@@ -324,6 +362,7 @@ class Agent:
     label: str
     icon: str
     about: str
+    model: str = ""             # its jobs' and DM's model, unless a job has its own
 
     @property
     def default(self):
@@ -349,10 +388,10 @@ def load_agent(agent_id):
             raise JobError(f"agents/{agent_id}/{AGENT_FILE}: {e}") from None
     where = f"agents/{agent_id}/{AGENT_FILE}"
     if set(m) - set(AGENT_KEYS) or not all(isinstance(m.get(k, ""), t) for k, t in AGENT_KEYS.items()):
-        raise JobError(f"{where}: it has label, icon and about, each text")
+        raise JobError(f"{where}: it has label, icon and about (and model), each text")
     base = DEFAULT_AGENT_INFO if agent_id == DEFAULT_AGENT else {"label": agent_id, "icon": "🤖", "about": ""}
     return Agent(agent_id, d, m.get("label") or base["label"], m.get("icon") or base["icon"],
-                 m.get("about", base["about"]).strip())
+                 m.get("about", base["about"]).strip(), m.get("model", ""))
 
 
 def all_agents():
@@ -510,7 +549,7 @@ def describe_agent(agent):
         lim, lim_d, lim_err = Rules(), None, str(e)
     text = soul(agent)
     return {"id": agent.id, "label": agent.label, "icon": agent.icon, "about": agent.about,
-            "default": agent.default, "soul": text, "instructions": text,
+            "model": agent.model, "default": agent.default, "soul": text, "instructions": text,
             "limits": lim_d, "limitsError": lim_err, "limitsAccess": access_of(lim) if lim_d else []}
 
 

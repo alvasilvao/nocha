@@ -6,7 +6,7 @@ import path from 'node:path'
 import { DM_PREFIX } from '#/lib/dm'
 import { address } from './access.server'
 import { notify } from './bus.server'
-import { claudeStatus } from './claude-login.server'
+import { aiStatus } from './claude-login.server'
 import { stmt } from './db.server'
 import { ROOT, replyCommand } from './paths.server'
 
@@ -45,7 +45,7 @@ function claudeSignedIn() {
   if (has('setup_claude')) return true
   if (Date.now() - look.at > 20_000) {
     look.at = Date.now()
-    void claudeStatus().then((s) => {
+    void aiStatus().then((s) => {
       const first = look.signedIn === null
       look.signedIn = s.loggedIn
       if (s.loggedIn) mark('setup_claude')

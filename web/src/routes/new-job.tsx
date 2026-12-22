@@ -5,7 +5,7 @@ import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { RunWatch } from '#/components/RunWatch'
 import { Button } from '#/components/ui/button'
-import { getClaudeStatus } from '#/functions/claude-login'
+import { getAiStatus } from '#/functions/claude-login'
 import { Gallery } from '#/components/Gallery'
 import { createCustomJob, createNewJob, customJobNeeds, draftNewJob, getNewJobPage, newJobNeeds } from '#/functions/new-job'
 import type { Draft, JobTemplate } from '#/functions/new-job'
@@ -109,8 +109,8 @@ function NewJob() {
             <section className="space-y-2 rounded-xl border bg-card p-4">
               <h2 className="font-medium">{ideas.length > 0 ? 'Or say what it should do' : 'What should it do?'}</h2>
               <p className="text-muted-foreground">
-                A job is Claude doing one thing on a schedule and posting it in its own channel. Say what you want, and
-                when: Claude drafts it, from one of the templates below or as a job of its own, and you check it, what it
+                A job is your AI doing one thing on a schedule and posting it in its own channel. Say what you want, and
+                when: it’s drafted for you, from one of the templates below or as a job of its own, and you check it, what it
                 may do included, before anything is made.
               </p>
               <textarea
@@ -412,7 +412,7 @@ function OwnRules({ rules, onChange }: { rules: Limits; onChange: (r: Limits) =>
 function Made({ name, label, autoStart = false }: { name: string; label: string; autoStart?: boolean }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
   useEffect(() => {
-    getClaudeStatus().then(
+    getAiStatus().then(
       (s) => setSignedIn(s.loggedIn),
       () => setSignedIn(false),
     )
@@ -431,7 +431,7 @@ function Made({ name, label, autoStart = false }: { name: string; label: string;
           job={name}
           canRun={signedIn}
           autoStart={autoStart}
-          notReady="Claude isn’t signed in: Settings → Claude, then run it here or with /run."
+          notReady="Not signed in: Settings → AI, then run it here or with /run."
         />
       )}
       <div className="flex gap-3">

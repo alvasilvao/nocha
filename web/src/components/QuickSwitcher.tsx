@@ -34,7 +34,7 @@ const currentChannel = () => {
 
 export const SHORTCUTS: [keys: string, what: string][] = [
   ['⌘/Ctrl K', 'Jump to a channel, note or place'],
-  ['+', 'Add a note or a task, or ask Claude'],
+  ['+', 'Add a note or a task, or ask your agent'],
   ['Alt ↑ / ↓', 'Channel above or below'],
   ['Alt Shift ↑ / ↓', 'Next channel with unread posts'],
   ['Shift Esc', 'Mark everything read'],

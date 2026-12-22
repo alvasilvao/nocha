@@ -59,7 +59,7 @@ export function ChannelAboutButton({ channelId, name, icon }: { channelId: strin
           <DialogTitle className="pr-10 pb-1">
             {icon} {name}
           </DialogTitle>
-          <DialogDescription className="sr-only">Who posts in this channel, when, and what Claude may do here.</DialogDescription>
+          <DialogDescription className="sr-only">Who posts in this channel, when, and what may be done here.</DialogDescription>
           {!data ? (
             <p className="py-4 text-sm text-muted-foreground">Loading…</p>
           ) : !data.about ? (
@@ -105,10 +105,10 @@ function AboutBody({ about, now, name }: { about: About; now: number; name: stri
         {about.kind === 'agent'
           ? `${name === assistant ? `${name}, your default agent,` : name} answers each question in its thread. It reads your notes, and writes only where its limits on the Agents page allow. It knows its jobs and their latest posts, and changes a job's prompt, instructions or times when you ask; its own instructions are on the Agents page.`
           : about.kind === 'jobs'
-            ? "The job's Claude answers, continuing the run that wrote the post. It changes its own files only when you ask (listed above), and your notes as every conversation may:"
+            ? "The job answers, continuing the run that wrote the post. It changes its own files only when you ask (listed above), and your notes as every conversation may:"
             : about.folder
-              ? 'No job posts here: a thread is just your notes on a post. Claude doesn\'t answer.'
-              : 'No job posts here: messages come from scripts on this machine. Claude doesn\'t answer.'}
+              ? 'No job posts here: a thread is just your notes on a post. Nothing answers.'
+              : 'No job posts here: messages come from scripts on this machine. Nothing answers.'}
       </p>
       {about.kind !== 'notes' && <Rules r={about.vaultRules} />}
       <p className="pt-4 text-xs text-muted-foreground">

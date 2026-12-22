@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sign Claude Code in from Nocha's page (Settings → Claude): no terminal needed,
+"""Sign Claude Code in from Nocha's page (Settings → AI): no terminal needed,
 which is what a Docker install lacks.
 
     claude-login status   JSON: `claude auth status --json` (loggedIn, authMethod, …)

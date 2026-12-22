@@ -508,7 +508,7 @@ trial() { # image
   [[ $code == 421 ]] || bad+=("foreign Host $code (want 421)")
   curl -s -o /dev/null -D - -m 5 "$url/" | grep -qi "^content-security-policy:.*frame-ancestors 'none'" ||
     bad+=("no frame-ancestors CSP on /")
-  # Runs are confined there (Settings → Claude would say otherwise).
+  # Runs are confined there (Settings → AI would say otherwise).
   docker exec "$trial_name" python3 -c 'import sys; sys.path.insert(0, "/app/lib"); import landlock; sys.exit(landlock.abi() < 1)' ||
     bad+=("no Landlock in the container: runs would refuse to start$([[ "$(uname -s)" != Darwin ]] || echo ". Update Docker Desktop (its menu › Check for updates), then try again")")
   if docker logs "$trial_name" 2>&1 | grep -qiE 'error'; then

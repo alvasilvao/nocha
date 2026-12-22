@@ -6,7 +6,7 @@
     nocha-scheduler --list            what it schedules: tasks and jobs, and refused schedules
 
 A job due while Claude isn't signed in isn't run (it would only fail): it's held, #alerts says so once,
-and it runs as soon as Claude is signed in again (Settings → Claude), if that's within HELD_FOR.
+and it runs as soon as Claude is signed in again (Settings → AI), if that's within HELD_FOR.
 Likewise at Claude's usage limit (lib/limits.py): the run it refused and the jobs due meanwhile wait, and
 run when it resets.
 
@@ -26,16 +26,33 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
 import nocha_client  # noqa: E402
 import jobs  # noqa: E402
 import limits  # noqa: E402
+import pi_run  # noqa: E402
 import runs  # noqa: E402
 import scheduler  # noqa: E402
 
 HELD_FOR = scheduler.CATCH_UP  # a held run older than this is dropped, as a missed time is
 
 
-def signed_in():
-    """Whether Claude is signed in here (bin/claude-login status). NOCHA_SIGNED_IN=0/1 decides instead (tests)."""
+def engine_of(name):
+    """What runs a job: ("claude", "") or ("pi", its model)."""
+    try:
+        job = jobs.load(name)
+        return job.engine, job.model
+    except jobs.JobError:
+        return "claude", ""
+
+
+def called(engine):
+    return "Claude" if engine == "claude" else "pi"
+
+
+def signed_in(engine="claude", model=""):
+    """Whether the engine is signed in here (bin/claude-login status; pi's auth.json).
+    NOCHA_SIGNED_IN=0/1 decides instead (tests)."""
     if os.environ.get("NOCHA_SIGNED_IN") in ("0", "1"):
         return os.environ["NOCHA_SIGNED_IN"] == "1"
+    if engine == "pi":
+        return pi_run.signed_in(model)
     try:
         r = subprocess.run([str(jobs.CODE / "bin/claude-login"), "status"], capture_output=True, text=True, timeout=60)
         return bool(json.loads(r.stdout).get("loggedIn"))
@@ -104,20 +121,21 @@ def start(task):
         return False
 
 
-def at_limit(now, by_name, ok):
-    """What waits for Claude's usage limit (lib/limits.py): said once while it lasts, run once it's over."""
-    lim = limits.load()
+def at_limit(now, by_name, ok, engine):
+    """What waits for an engine's usage limit (lib/limits.py): said once while it lasts, run once it's over."""
+    lim = limits.load(engine)
+    who = "Claude's" if engine == "claude" else "pi's"
     if not lim:
         return
     if now.timestamp() < lim["until"]:
         if not lim["told"]:
             waiting = f"Waiting: {', '.join(sorted(lim['jobs']))}.\n" if lim["jobs"] else ""
-            tell("# ⏸ Claude's usage limit is reached\nNothing failed: jobs due meanwhile wait, and run when it "
+            tell(f"# ⏸ {who} usage limit is reached\nNothing failed: jobs due meanwhile wait, and run when it "
                  f"resets, around {limits.when(lim['until'], now.timestamp())}.\n{waiting}", f"limit:{lim['until']}")
-            with limits.changing() as box:
+            with limits.changing(engine) as box:
                 box["limit"]["told"] = True
         return
-    if lim["jobs"] and not (signed_in() if ok is None else ok):
+    if lim["jobs"] and not all(ok(n) for n in lim["jobs"] if n in by_name):
         return
     ran, left = [], []
     for name in sorted(lim["jobs"]):
@@ -130,14 +148,14 @@ def at_limit(now, by_name, ok):
                 continue
             task = scheduler.Task(name, ["bin/claude-job", name], (), job=name)
         (ran if start(task) else left).append(name)
-    with limits.changing() as box:
+    with limits.changing(engine) as box:
         cur = box["limit"]
         # A run that hit it again meanwhile has set a later time: that stays.
         keep = [j for j in cur["jobs"] if j not in ran and (j in left or j not in lim["jobs"])]
         box["limit"] = {**cur, "jobs": keep} if keep or cur["until"] > now.timestamp() else None
     if ran:
-        say(f"started {', '.join(ran)} (Claude's usage limit has reset)")
-        tell(f"# ✅ Claude's usage limit has reset\nRunning what waited: {', '.join(ran)}.\n", f"limit-over:{lim['until']}")
+        say(f"started {', '.join(ran)} ({who} usage limit has reset)")
+        tell(f"# ✅ {who} usage limit has reset\nRunning what waited: {', '.join(ran)}.\n", f"limit-over:{lim['until']}")
 
 
 def look(state, now, started, refused):
@@ -153,24 +171,34 @@ def look(state, now, started, refused):
     before = dict(held)
     by_name = {t.name: t for t in all_tasks}
     held = {k: v for k, v in held.items() if k in by_name and now - v < HELD_FOR}
-    ok = None  # signed in? asked only when a job is due or held
-    lim = limits.load()
-    limited = bool(lim) and now.timestamp() < lim["until"]
+    asked = {}  # signed in? asked only when a job is due or held, once per sign-in
+
+    def ok(name):
+        engine, model = engine_of(name)
+        key = (engine, model.partition("/")[0])
+        if key not in asked:
+            asked[key] = signed_in(engine, model)
+        return asked[key]
+
+    def limited(engine):
+        lim = limits.load(engine)
+        return bool(lim) and now.timestamp() < lim["until"]
+
     for t in all_tasks:
         why = scheduler.due(t, now, state.tick, state.last.get(t.name), started)
         if not why:
             continue
         if t.job:
-            ok = signed_in() if ok is None else ok
-            if not ok:
+            engine = engine_of(t.job)[0]
+            if not ok(t.job):
                 if t.name not in held:
-                    say(f"holding {t.name} ({why}): Claude isn't signed in")
+                    say(f"holding {t.name} ({why}): {called(engine)} isn't signed in")
                     held[t.name] = now
                 state.last[t.name] = now
                 continue
-            if limited:
-                say(f"holding {t.name} ({why}): Claude's usage limit is reached")
-                limits.hold(job=t.name)
+            if limited(engine):
+                say(f"holding {t.name} ({why}): {called(engine)}'s usage limit is reached")
+                limits.hold(job=t.name, engine=engine)
                 state.last[t.name] = now
                 continue
         if start(t):
@@ -178,25 +206,27 @@ def look(state, now, started, refused):
             state.last[t.name] = now
             held.pop(t.name, None)  # once per job: this run is the held one too
     if held:
-        ok = signed_in() if ok is None else ok
-        if ok:
-            ran = []
-            for name in sorted(held):
-                if start(by_name[name]):
-                    say(f"started {name} (held since {held[name]:%H:%M}: Claude is signed in again)")
-                    ran.append(name)
-            for name in ran:
-                held.pop(name)
-            if ran:
-                tell(f"# ✅ Claude is signed in again\nRunning what was held: {', '.join(ran)}.\n",
-                     f"held:{now:%Y-%m-%dT%H:%M}")
-        elif not before:
-            tell("# 🔑 Claude isn't signed in\nJobs aren't running: each one due is held and runs as soon as "
-                 "Claude is signed in again (Settings → Claude), within a week.\n"
-                 f"Waiting: {', '.join(sorted(held))}.\n", f"signed-out:{now:%Y-%m-%dT%H:%M}")
+        ran, waiting = [], []
+        for name in sorted(held):
+            if not ok(by_name[name].job or name):
+                waiting.append(name)
+            elif start(by_name[name]):
+                say(f"started {name} (held since {held[name]:%H:%M}: {called(engine_of(name)[0])} is signed in again)")
+                ran.append(name)
+        for name in ran:
+            held.pop(name)
+        if ran:
+            who = " and ".join(sorted({called(engine_of(n)[0]) for n in ran}))
+            tell(f"# ✅ {who} is signed in again\nRunning what was held: {', '.join(ran)}.\n", f"held:{now:%Y-%m-%dT%H:%M}")
+        if waiting and not before:
+            who = " and ".join(sorted({called(engine_of(n)[0]) for n in waiting}))
+            tell(f"# 🔑 {who} isn't signed in\nJobs aren't running: each one due is held and runs as soon as "
+                 "it's signed in again (Settings → AI), within a week.\n"
+                 f"Waiting: {', '.join(waiting)}.\n", f"signed-out:{now:%Y-%m-%dT%H:%M}")
     if held != before:
         save_held(held)
-    at_limit(now, by_name, ok)
+    for engine in jobs.ENGINES:
+        at_limit(now, by_name, ok, engine)
     state.tick = now
     state.save()
     return bad

@@ -12,7 +12,7 @@ export function RunWatch({
   job,
   canRun,
   autoStart = false,
-  notReady = 'Claude isn’t signed in: Settings → Claude.',
+  notReady = 'Not signed in: Settings → AI.',
 }: {
   job: string
   canRun: boolean
@@ -65,7 +65,7 @@ export function RunWatch({
       )}
       {(state === 'starting' || state === 'running') && (
         <p className="flex items-center gap-2 text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Running: Claude is on it (a minute or a few).
+          <Loader2 className="size-4 animate-spin" /> Running: it’s on it (a minute or a few).
         </p>
       )}
       {state === 'success' && (
@@ -77,7 +77,7 @@ export function RunWatch({
         </p>
       )}
       {state === 'limit' && (
-        <p className="text-amber-700 dark:text-amber-400">Claude’s usage limit is reached. Nothing is wrong: it runs by itself when the limit resets.</p>
+        <p className="text-amber-700 dark:text-amber-400">The usage limit is reached. Nothing is wrong: it runs by itself when the limit resets.</p>
       )}
       {state === 'failed' && (
         <p className="text-red-600 dark:text-red-400">

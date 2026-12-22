@@ -48,37 +48,61 @@ def reached(transcript, now=None):
     return int(max(later) if later else now + RETRY)
 
 
-def path():
-    return jobs.STATE / "scheduler" / "limit.json"
+# pi's providers say it in the error's words; ChatGPT's also when: "Try again in ~42 min."
+PI_SAID = re.compile(r"(?i)usage limit|rate.?limit|\bquota\b|\b429\b")
+PI_WHEN = re.compile(r"(?i)try again in ~?(\d+) min")
 
 
-def load():
+def pi_reached(transcript, now=None):
+    """reached() for a pi run."""
+    now = time.time() if now is None else now
+    said = ""
     try:
-        m = json.loads(path().read_text())
+        with open(transcript, encoding="utf-8", errors="replace") as lines:
+            for line in lines:
+                if line.startswith('{"type":"agent_end"'):
+                    messages = json.loads(line).get("messages") or []
+                    said = str(messages[-1].get("errorMessage") or "") if messages else ""
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not PI_SAID.search(said):
+        return None
+    m = PI_WHEN.search(said)
+    return int(now + (int(m.group(1)) * 60 if m else RETRY))
+
+
+def path(engine="claude"):
+    """Each engine's limit is its own."""
+    return jobs.STATE / "scheduler" / ("limit.json" if engine == "claude" else f"limit-{engine}.json")
+
+
+def load(engine="claude"):
+    try:
+        m = json.loads(path(engine).read_text())
         return {"until": int(m["until"]), "jobs": [str(j) for j in m["jobs"]], "told": bool(m.get("told"))}
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
 
 @contextlib.contextmanager
-def changing():
+def changing(engine="claude"):
     """The limit as it is (or an empty one), written back after; None in it (`clear`) removes it."""
-    path().parent.mkdir(parents=True, exist_ok=True)
-    with open(path().with_suffix(".lock"), "a") as lock:
+    path(engine).parent.mkdir(parents=True, exist_ok=True)
+    with open(path(engine).with_suffix(".lock"), "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        box = {"limit": load() or {"until": 0, "jobs": [], "told": False}}
+        box = {"limit": load(engine) or {"until": 0, "jobs": [], "told": False}}
         yield box
         if box["limit"] is None:
-            path().unlink(missing_ok=True)
+            path(engine).unlink(missing_ok=True)
             return
-        tmp = path().with_suffix(".tmp")
+        tmp = path(engine).with_suffix(".tmp")
         tmp.write_text(json.dumps(box["limit"]))
         tmp.replace(path())
 
 
-def hold(until=0, job=None):
+def hold(until=0, job=None, engine="claude"):
     """The limit is reached until `until` (or what's known already, if later); `job` waits for it."""
-    with changing() as box:
+    with changing(engine) as box:
         lim = box["limit"]
         lim["until"] = max(lim["until"], until)
         if job and job not in lim["jobs"]:

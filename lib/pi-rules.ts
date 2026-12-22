@@ -1,27 +1,41 @@
-// A job's rules inside pi (lib/pi_run.py passes them in NOCHA_PI_RULES): which commands bash may run,
-// pi's own folder (its sign-in) closed to its file tools, and web_fetch, since pi has no web tool.
-// Where a run reads, writes and connects is held by Landlock and the proxy (lib/claude_run.py).
+// A run's rules inside pi (lib/pi_run.py passes Claude's allow and deny lists in NOCHA_PI_RULES): what
+// may be written and not read, which commands bash may run, pi's own folder (its sign-in) closed to its
+// file tools; and the web, since pi has no web tool: the provider's own search, and web_fetch.
+// Where a run reads, writes and connects is also held by Landlock and the proxy (lib/claude_run.py).
 import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { allowed } from "./pi-words.ts";
+import { allowed, matches, type Command } from "./pi-words.ts";
 
-type Rules = { commands: "any" | string[][]; closed: string };
+type Rules = {
+  write: string[];
+  noRead: string[];
+  noWrite: string[];
+  commands: "any" | Command[];
+  web: boolean;
+  search: boolean;
+  closed: string;
+  child: string[];
+};
 
+// Providers whose own API searches the web when asked to (the Responses API's web_search).
+const SEARCHES = ["openai", "openai-codex"];
+
+// Where a path really is, also for a file that isn't there yet.
 function real(path: string): string {
   const full = resolve(path.replace(/^@/, "").replace(/^~(?=$|\/)/, homedir()));
   try {
     return realpathSync(full);
   } catch {
-    return full;
+    const up = dirname(full);
+    return up === full ? full : join(real(up), basename(full));
   }
 }
 
 export default function (pi: ExtensionAPI) {
-  // No rules, or ones that don't parse: throwing stops the extension, so check in the hook too.
   const rules: Rules | null = JSON.parse(process.env.NOCHA_PI_RULES || "null");
 
   pi.on("tool_call", async (event) => {
@@ -31,15 +45,59 @@ export default function (pi: ExtensionAPI) {
       if (rules.commands !== "any" && !allowed(input.command ?? "", rules.commands))
         return {
           block: true,
-          reason: `This run may only run one plain command at a time, starting with: ${rules.commands.map((c) => c.join(" ")).join("; ")}`,
+          reason: `This run may only run one plain command at a time: ${rules.commands.map((c) => c.words.join(" ")).join("; ")}`,
         };
-    } else if (input.path !== undefined) {
-      const path = real(input.path);
-      const closed = real(rules.closed);
-      if (path === closed || path.startsWith(closed + sep) || closed.startsWith(path + sep))
-        return { block: true, reason: "That folder is closed to runs" };
+      return;
     }
+    const writes = event.toolName === "edit" || event.toolName === "write";
+    if (input.path === undefined && !writes) return;
+    const path = real(input.path ?? ".");
+    const closed = real(rules.closed);
+    if (path === closed || path.startsWith(closed + sep) || closed.startsWith(path + sep))
+      return { block: true, reason: "That folder is closed to runs" };
+    const covered = (globs: string[]) => globs.some((g) => matches(path, g));
+    if (covered(rules.noRead) || (writes && (covered(rules.noWrite) || !covered(rules.write))))
+      return { block: true, reason: `The rules don't allow ${writes ? "changing" : "reading"} that` };
   });
+
+  pi.on("before_provider_request", (event, ctx) => {
+    if (!rules?.search || !SEARCHES.includes(ctx.model?.provider ?? "")) return;
+    const payload = event.payload as { tools?: unknown[] };
+    return { ...payload, tools: [...(payload.tools ?? []), { type: "web_search" }] };
+  });
+
+  if (rules?.child.length) {
+    pi.registerTool({
+      name: "agent",
+      label: "Helper agent",
+      description: "Give a self-contained task to a helper with the same tools and rules; returns its answer",
+      parameters: Type.Object({
+        description: Type.String({ description: "A few words saying what it's for" }),
+        prompt: Type.String({ description: "The task, with everything it needs to know" }),
+      }),
+      async execute(_id, params, signal) {
+        const [program, ...args] = rules.child;
+        const env = { ...process.env, NOCHA_PI_RULES: JSON.stringify({ ...rules, child: [] }) };
+        const out = await new Promise<string>((done, fail) => {
+          const run = execFile(program, args, { env, signal, maxBuffer: 50_000_000 }, (err, stdout, stderr) =>
+            err ? fail(new Error(stderr || err.message)) : done(stdout),
+          );
+          run.stdin?.end(params.prompt);
+        });
+        const end = out
+          .split("\n")
+          .filter((l) => l.startsWith('{"type":"agent_end"'))
+          .pop();
+        const messages: { role: string; errorMessage?: string; content: { type: string; text?: string }[] }[] = end
+          ? JSON.parse(end).messages
+          : [];
+        const last = messages.filter((m) => m.role === "assistant").pop();
+        const text = last?.content.map((c) => (c.type === "text" ? c.text : "")).join("");
+        if (!text) throw new Error(last?.errorMessage || "the helper gave no answer");
+        return { content: [{ type: "text", text }], details: {} };
+      },
+    });
+  }
 
   pi.registerTool({
     name: "web_fetch",

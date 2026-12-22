@@ -95,17 +95,25 @@ engine = "pi"
 model = "openai-codex/<model>"    # or "openai/<model>", "github-copilot/<model>"
 ```
 
+To run everything on pi, thread replies and DMs included, put the same two lines in the data folder's
+`nocha.toml`; a job's own `engine` wins.
+
 Sign pi in once, in a terminal: `bin/nocha exec pi`, then `/login`; `/model` lists the model names.
 
-The rules work as for Claude: `read`, `write` and `web` are held by the operating system. pi has no
-permission rules of its own, so Nocha adds them: with `shell = false`, one plain command at a time,
-starting with one of `commands` (no `;`, pipes, redirects or `$`).
+**Models.** A run uses the job's `model`, else its agent's (Agents page, or `model` in `agent.toml`),
+else the default in Settings → AI. A DM uses its agent's. One that belongs to the other engine (`opus`
+while on pi) is passed over, and counts again when you switch back.
 
-What a pi job doesn't have yet:
-- web search: with `web = true` it can fetch pages it has the address of
-- helper agents (`agents = true`), and `post = { thread = … }`
-- its own thread replies: a reply under its post is answered by Claude, so it needs Claude signed in
+Pi gets the same rules as Claude: a job's, and in a conversation the vault's `AGENTS.md` and its allow
+and deny lists. `read`, `write` and `web` are also held by the operating system. pi has no permission
+rules of its own, so Nocha adds them (`lib/pi-rules.ts`): with `shell = false`, one plain command at a
+time (no `;`, pipes, redirects or `$`). Web search is the provider's own, for `openai` and
+`openai-codex` models; `github-copilot` models can only fetch pages.
+
+What pi doesn't have yet:
+- helper agents (`agents = true` does nothing)
 - waiting out a usage limit: a run refused at it fails (and Claude's limit holds pi jobs too)
+- drafting a new job or agent from your description, which still needs Claude
 
 A time missed while the computer was off or asleep isn't lost: the job runs once when it's back,
 however many of its times went by (`CATCH_UP` in `lib/scheduler.py`).

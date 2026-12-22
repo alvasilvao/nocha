@@ -35,7 +35,7 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
   unchanged, on it, so they count towards its usage like your own sessions do (an API key isn't used:
   runs never get one). Subscription limits assume ordinary personal use: a few jobs a day is that,
   many jobs running all day may not be. Nocha signs in on its own, with Claude Code's own sign-in, in a
-  terminal on the computer Nocha runs on: `bin/nocha exec claude auth login`. Settings → Claude offers the same from the page (a link to open, a code to paste back). Its sign-in
+  terminal on the computer Nocha runs on: `bin/nocha exec claude auth login`. Settings → AI offers the same from the page (a link to open, a code to paste back). Its sign-in
   is the Docker volume `nocha-claude`, never your `~/.claude`, so jobs
   don't see your own settings, memory or other projects. Your Claude Code agents and skills don't show
   up in Nocha for that reason. Without a sign-in Nocha works, but nothing posts or answers.
@@ -315,7 +315,7 @@ there. Never run both: each would run every job.
    ```
    Use the same version or a newer one than the old computer ran (`git log -1`): an older one doesn't
    know a newer database.
-3. **Sign Claude in** (Settings → Claude): its sign-in is in a Docker volume, not in the folders. Jobs due
+3. **Sign Claude in** (Settings → AI): its sign-in is in a Docker volume, not in the folders. Jobs due
    before that wait for it.
 4. **Your devices** go on as before: Nocha's address moves with the data folder. (If the old one was served by
    the computer's own Tailscale, that address had its name: add each device again.)
@@ -369,7 +369,7 @@ Nothing else: no analytics, no accounts, no hosted service.
 - **"Claude's folder isn't as the image made it"**: the `nocha-claude` volume is from an older image
   (`bin/nocha start` or `update` brings it up to date; if it still says so:)
   `docker volume rm nocha-claude`, `bin/nocha start`, and sign Claude in again.
-- **Jobs held, "Claude isn't signed in"** (in `#alerts`): Settings → Claude. Jobs due meanwhile run
+- **Jobs held, "Claude isn't signed in"** (in `#alerts`): Settings → AI. Jobs due meanwhile run
   once it's signed in again, within a week.
 - **"Claude's usage limit is reached"** (in `#alerts`): nothing to do. The run it refused and the jobs due
   meanwhile wait, and run when the limit resets. A reply refused at the limit says when to ask again.
