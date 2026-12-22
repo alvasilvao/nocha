@@ -15,7 +15,7 @@ import { NavProgress } from '#/components/NavProgress'
 import { OfflineBar } from '#/components/OfflineBar'
 import { RouteError } from '#/components/RouteError'
 import { startOfflineWatch } from '#/lib/offline'
-import { liveRefresh } from '#/lib/live-refresh'
+import { liveRefresh, notAgents, trackReloads } from '#/lib/live-refresh'
 import { flush as flushOutbox, setOutboxRefresh } from '#/lib/outbox'
 import { failed } from '#/lib/notice'
 import { isUnavailable } from '#/lib/errors'
@@ -244,12 +244,12 @@ function Layout() {
   // into view. Sending one brings the page up to date before it leaves the queue.
   useEffect(() => {
     startOfflineWatch()
-    setOutboxRefresh(() => router.invalidate({ filter: (m) => m.routeId !== '/agents' }))
+    setOutboxRefresh(() => router.invalidate({ filter: notAgents }))
     const send = () => document.visibilityState === 'visible' && void flushOutbox()
     // Back online: live data in place of the kept copy.
     const online = () => {
       send()
-      void router.invalidate({ filter: (m) => m.routeId !== '/agents' })
+      void router.invalidate({ filter: notAgents })
     }
     // Anything else done offline that had no say of its own (making a note, renaming one…): a note
     // that it didn't go through because Nocha can't be reached, not a silent failure.
@@ -272,9 +272,10 @@ function Layout() {
   // Live updates: the server says when a channel changes. Also refresh when the page comes
   // back into view, since phones pause background connections.
   useEffect(() => {
+    const reloads = trackReloads(router)
     const live = liveRefresh({
-      // Not /agents: it asks bin/nocha-runs for every run and its log on each load, and reloads itself every minute.
-      all: () => void measureLive(() => router.invalidate({ filter: (m) => m.routeId !== '/agents' })),
+      reloadedAt: reloads.reloadedAt,
+      all: () => void measureLive(() => router.invalidate({ filter: notAgents })),
       sidebar: () => void router.invalidate({ filter: (m) => m.routeId === '__root__' }),
       hidden: () => document.visibilityState === 'hidden',
     })
@@ -301,6 +302,7 @@ function Layout() {
       events.close()
       offNav()
       live.stop()
+      reloads.stop()
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [router])
