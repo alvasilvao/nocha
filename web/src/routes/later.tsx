@@ -97,7 +97,8 @@ function LinkRow({
           <img
             src={item.image}
             alt=""
-            loading="lazy"
+            // With the row, not after it: a kept picture (public/sw.js) shows at once.
+            decoding="sync"
             referrerPolicy="no-referrer"
             onError={() => setBroken(true)}
             className={cn('size-12 shrink-0 rounded-md border object-cover', read && 'opacity-60')}

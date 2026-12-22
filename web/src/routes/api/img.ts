@@ -53,6 +53,9 @@ export const Route = createFileRoute('/api/img')({
         if (isCrossSite(request)) return new Response('Forbidden', { status: 403 })
         const url = new URL(request.url).searchParams.get('u') ?? ''
         if (!/^https?:\/\//i.test(url) || url.length > 4000) return new Response('Not a picture address', { status: 400 })
+        // Temporary: a picture the phone kept never gets here, so this shows what it asks for again.
+        const phone = /iPhone|iPad/.test(request.headers.get('user-agent') ?? '')
+        console.log(`img ${new Date().toISOString()} ${phone ? 'phone' : 'other'} ${kept.has(url) ? 'from memory' : 'fetched'} ${url.slice(0, 120)}`)
         const k = await load(url)
         if (!('bytes' in k)) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } })
         return new Response(new Uint8Array(k.bytes), {
