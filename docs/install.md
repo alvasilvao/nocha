@@ -224,6 +224,10 @@ any of them. In **Settings → Phone & devices**:
 Apple and Google share passkeys between your devices. One that already has yours isn't given another: the
 same link signs it in with the one it has.
 
+A device that can't keep a passkey can use your phone's: on Nocha's sign-in page, choose to use a phone and scan
+the code with it (Bluetooth on, on both). Its browser has to know passkeys, though: without that, only this
+computer gets in.
+
 Each sign-in is posted to `#alerts`, so your other devices tell you. Removing a device, or signing out on it,
 stops its notifications too. **Lost one?** Choose **Remove its passkey too**, or whoever can unlock it could
 sign in again; the devices sharing that passkey are signed out with it.

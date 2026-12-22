@@ -96,7 +96,9 @@ export function loginPage(next: string | null) {
 <button type="button" id="login" data-next="${esc(safeNext(next))}" class="${button} mt-5">${FINGERPRINT}Sign in with a passkey</button>
 ${ERROR}
 <div class="${aside}">
-<p class="font-bold text-foreground">A new device?</p>
+<p class="font-bold text-foreground">No passkey on this device?</p>
+<p class="mt-1">Use your phone’s: tap the button, choose to use a phone, and scan the code with one that has your Nocha passkey. Bluetooth has to be on, on both.</p>
+<p class="mt-4 font-bold text-foreground">A new device?</p>
 <p class="mt-1">Add it from one that’s signed in (Settings → Phone &amp; devices), or on the computer Nocha runs on: ${code('bin/nocha pair')}</p>
 </div>`,
     ),
@@ -125,6 +127,10 @@ ${h1('Add this device')}
 <input id="name" maxlength="60" value="${esc(name)}" autocomplete="off" class="mt-1.5 h-11 w-full rounded-md border bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50">
 <button type="button" id="pair" data-code="${esc(pairCode)}" class="${button} mt-4">${FINGERPRINT}Make a passkey</button>
 ${ERROR}
+<div class="${aside}">
+<p class="font-bold text-foreground">Can’t make one here?</p>
+<p class="mt-1">If your phone has a Nocha passkey, <a href="/login" class="text-foreground underline underline-offset-2">sign in with your phone</a> instead: this device doesn’t need its own.</p>
+</div>
 </div>
 <div id="have" hidden>
 ${h1('Your passkey is already here')}
@@ -154,7 +160,12 @@ export const CLIENT_JS = `(() => {
     if (!r.ok) throw new Error(j.error || ('Nocha said ' + r.status))
     return j
   }
-  const why = (e) => e && e.name === 'NotAllowedError' ? 'Cancelled, or it timed out: try again.' : (e && e.message) || String(e)
+  // Browsers say NotAllowedError for a cancel, a timeout and often no passkey here alike: the way out is said too.
+  const why = (e) => {
+    if (e && e.name === 'NotAllowedError') return 'That didn’t go through: it was cancelled, timed out, or there’s no passkey to use here. Try again, or use your phone’s passkey.'
+    if (e && (e.name === 'NotSupportedError' || e.name === 'ConstraintError')) return 'This device can’t keep a passkey as it is. Set a screen lock (a code or fingerprint) and try again, or use your phone’s passkey.'
+    return (e && e.message) || String(e)
+  }
   if (!window.PublicKeyCredential) say('This browser can’t use passkeys. Try Safari or Chrome, up to date.')
 
   const signIn = async (who) => {
