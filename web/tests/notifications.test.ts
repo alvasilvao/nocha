@@ -92,4 +92,18 @@ describe('notifications page', () => {
     await fireTodoAlerts(at(14, 0))
     expect(unreadNotifications(at(14, 0))).toBe(0)
   })
+
+  it('leaves a done to-do’s alert unread once I mark it so', async () => {
+    await alertDentist()
+    vault({ [NOTE]: '# Today\n\n- [x] dentist 📅 2026-12-20 14:00-15:00\n' })
+    const [n] = listNotifications(at(14, 0))
+    expect(n.read).toBe(true)
+    setNotificationsRead([n.id], false)
+    // Neither the page nor the alerts' timer reads it again.
+    expect(listNotifications(at(14, 1))[0].read).toBe(false)
+    await fireTodoAlerts(at(14, 2))
+    expect(unreadNotifications(at(14, 2))).toBe(1)
+    setNotificationsRead([n.id], true, at(14, 3))
+    expect(listNotifications(at(14, 3))[0].read).toBe(true)
+  })
 })

@@ -368,6 +368,9 @@ const MIGRATIONS: string[] = [
    UPDATE stars SET ref = 'dm-assistant' WHERE kind = 'channel' AND ref = 'claude';
    UPDATE note_changes SET author = 'dm-assistant' WHERE author = 'claude';
    UPDATE writer_sessions SET author = 'dm-assistant' WHERE author = 'claude';`,
+  // A notification I marked unread myself (server/notifications.server.ts): a to-do alert whose
+  // to-do is settled isn't read again on its own.
+  `ALTER TABLE notifications ADD COLUMN kept_unread INTEGER NOT NULL DEFAULT 0;`,
 ]
 
 function open() {

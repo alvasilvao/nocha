@@ -7,7 +7,8 @@
 // marked read from its menu or with Mark all read, or when what it was about is read: the post
 // (its channel opened, its thread, the channel marked read), the thread read to its end, the Read
 // later list, the to-do's note.
-// A to-do alert whose to-do is done, moved or gone is read too: there's nothing left to do about it.
+// A to-do alert whose to-do is done, moved or gone is read too: there's nothing left to do about it
+// (unless I've marked it unread myself).
 //
 // A to-do alert keeps its to-do's note and words, so the page can say what became of it: still
 // open, done, moved to another time, or gone (deleted, or its words changed).
@@ -80,7 +81,7 @@ export function setNotificationsRead(ids: number[] | 'all', read = true, now = D
       : db.transaction(() => {
           const one = read
             ? stmt('UPDATE notifications SET read_at = ? WHERE id = ? AND read_at IS NULL')
-            : stmt('UPDATE notifications SET read_at = NULL WHERE id = ? AND read_at IS NOT NULL')
+            : stmt('UPDATE notifications SET read_at = NULL, kept_unread = 1 WHERE id = ? AND read_at IS NOT NULL')
           let n = 0
           for (const id of ids) n += (read ? one.run(now, id) : one.run(id)).changes
           return n
@@ -179,7 +180,7 @@ function todoNow(ref: TodoRef, todos: TodoLine[], today: string): { todo: TodoSt
  */
 export function readSettledTodoAlerts(todos: TodoLine[], now = Date.now()) {
   try {
-    const rows = stmt(`SELECT id, ref FROM notifications WHERE kind = 'todo' AND ref IS NOT NULL AND read_at IS NULL`).all() as {
+    const rows = stmt(`SELECT id, ref FROM notifications WHERE kind = 'todo' AND ref IS NOT NULL AND read_at IS NULL AND kept_unread = 0`).all() as {
       id: number
       ref: string
     }[]
@@ -199,12 +200,12 @@ export function readSettledTodoAlerts(todos: TodoLine[], now = Date.now()) {
   }
 }
 
-type Row = { id: number; kind: NotificationKind; title: string; body: string; url: string; ref: string | null; sent_at: number; read_at: number | null }
+type Row = { id: number; kind: NotificationKind; title: string; body: string; url: string; ref: string | null; sent_at: number; read_at: number | null; kept_unread: number }
 
 /** Newest first. A to-do alert found settled (its to-do done, moved or gone) is marked read on the way. */
 export function listNotifications(now = Date.now(), todos?: TodoLine[]): NotificationItem[] {
   const rows = stmt(
-    `SELECT id, kind, title, body, url, ref, sent_at, read_at FROM notifications
+    `SELECT id, kind, title, body, url, ref, sent_at, read_at, kept_unread FROM notifications
      WHERE sent_at >= ? ORDER BY sent_at DESC, id DESC LIMIT ?`,
   ).all(now - KEEP_MS, LIMIT) as Row[]
   const today = ymd(new Date(now))
@@ -227,7 +228,7 @@ export function listNotifications(now = Date.now(), todos?: TodoLine[]): Notific
         const now = todoNow(JSON.parse(r.ref) as TodoRef, (all ??= allTodos()), today)
         item.todo = now.todo
         if (now.url) item.url = now.url
-        if (!item.read && now.todo.state !== 'open') {
+        if (!item.read && !r.kept_unread && now.todo.state !== 'open') {
           item.read = true
           settled.push(r.id)
         }
