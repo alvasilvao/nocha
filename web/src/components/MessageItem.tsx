@@ -14,7 +14,7 @@ import {
   SmilePlus,
   TextSelect,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { AgentMark } from '#/components/AgentMark'
 import { IconTile } from '#/components/IconTile'
@@ -38,6 +38,9 @@ import { enqueue } from '#/lib/outbox'
 
 type MessageAction = { label: string; onSelect: () => void; destructive?: boolean; icon?: React.ReactNode }
 
+/** What keeps its own click inside a post: links, controls, the post's editor, media. */
+const OWN_CLICK = 'a, button, input, textarea, select, label, summary, img, audio, video, [contenteditable="true"], .cm-editor, [data-selecting]'
+
 /** Posts by the same author this close together read as one: no second avatar or name. */
 const GROUP_MS = 5 * 60_000
 export const continues = (prev: Message | undefined, m: Message) =>
@@ -60,6 +63,7 @@ export function byDay(messages: Message[]) {
  * link: Read later, Open, Copy; an item: its To-do, a line in today's note linking back here; a
  * selection: Quote, Copy), then the message's own lines in a fixed order: Reply in thread, To-do,
  * Remind me, Copy, Open as note, then `actions` (the page's own: Mark unread, Hide).
+ * On channel pages a click or a tap on it opens its thread.
  * On a wide screen a toolbar shows on hover too: react, reply, To-do, copy, ⋯.
  * `compact`: it follows the same author's post (continues): no avatar or name, the time on hover,
  * in a style that groups posts (Parts.groupPosts).
@@ -358,10 +362,26 @@ export function MessageItem({
 
   const tool = ui.messageTool
 
+  // A click or a tap on a post opens its thread (channel pages), unless it's on something that does
+  // its own thing, or it's about selecting text. A long-press's click never gets here (useLongPress).
+  const hadSelection = useRef(false)
+  const openOnClick = (e: React.MouseEvent) => {
+    if (!onOpenThread || m.isReply || menu || sheet !== null) return
+    const target = e.target as Element
+    // Menus and sheets are portals: their clicks bubble here in React, though not in the page.
+    if (!ref.current?.contains(target) || target.closest(OWN_CLICK)) return
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    // Dragging over text, or a tap that only clears a selection, isn't a click on the post.
+    if (hadSelection.current || document.getSelection()?.isCollapsed === false) return
+    onOpenThread()
+  }
+
   return (
     <article
       ref={ref}
       id={`m${m.id}`}
+      onPointerDown={() => (hadSelection.current = document.getSelection()?.isCollapsed === false)}
+      onClick={openOnClick}
       className={cn(
         'message group relative flex scroll-mt-[calc(var(--pane-header)+0.5rem)]',
         ui.message,
