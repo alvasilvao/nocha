@@ -83,7 +83,12 @@ export type Parts = {
   /** Its top band: the "Nocha" title row. */
   bandHeader: string
   bandTitle: string
-  /** A plain row (Catch up, Threads, Drafts, Settings' sections) and the open one. */
+  /** What's waiting (Catch up, New in notes, Threads, Drafts): their box, each one (a card on a
+   *  phone, a row on a computer; data-lit: something new in it), and its count. */
+  shortcuts: string
+  shortcut: string
+  shortcutCount: string
+  /** A plain row (Settings' sections, an update) and the open one. */
   panelLink: string
   panelLinkOn: string
   /** A channel's row: at rest, then its states (hover, open, pressed). */
@@ -91,6 +96,8 @@ export type Parts = {
   /** The name of an unread channel, of a read one. */
   channelUnread: string
   channelRead: string
-  /** A count on a row (unread posts: with countUnread). */
+  /** How many unread posts, on a channel's row: plain text, the bold name does the calling. */
   rowCount: string
+  /** The count beside a heading (Finish setting up). */
+  headCount: string
 }

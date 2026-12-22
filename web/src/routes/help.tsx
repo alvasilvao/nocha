@@ -64,7 +64,7 @@ const SECTIONS: Section[] = [
           notes and each post is a note in it. Any folder can become a channel from its menu (“Show as channel”).
         </li>
         <li>
-          Unread channels are bold, with a count. A line marks where the new posts start. Opening a channel marks it
+          Unread channels are bold, with a count when there's more than one new post. A line marks where the new posts start. Opening a channel marks it
           read. Long-press a channel (right-click on a computer) for <b>Mark read / Mark unread</b>, <b>Star</b>,
           <b> Move to top</b>, mute 🔕 (counted apart, left out of Catch up and the app badge) and its 🔔 push notifications.
         </li>

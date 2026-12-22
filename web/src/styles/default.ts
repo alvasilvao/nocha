@@ -61,6 +61,13 @@ export const defaultStyle: Parts = {
 
   bandHeader: 'mb-1 flex h-14 items-center justify-between px-4 md:mb-0',
   bandTitle: 'text-lg font-black tracking-tight',
+  shortcuts: 'flex gap-2 overflow-x-auto px-3 pt-1 [scrollbar-width:none] md:block md:overflow-visible md:px-0',
+  shortcut: [
+    'group/short flex text-muted-foreground transition-colors data-[lit]:font-bold data-[lit]:text-foreground data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground',
+    'max-md:min-w-[6.5rem] max-md:flex-1 max-md:basis-0 max-md:flex-col max-md:items-start max-md:rounded-xl max-md:bg-[color-mix(in_oklch,var(--sidebar),white_8%)] max-md:px-3 max-md:py-2.5 max-md:text-[15px] max-md:leading-snug max-md:active:bg-[color-mix(in_oklch,var(--sidebar),white_14%)]',
+    'md:mx-2 md:items-center md:gap-2.5 md:rounded-md md:px-3 md:hover:bg-accent',
+  ].join(' '),
+  shortcutCount: 'text-[13px] font-normal tabular-nums group-data-[lit]/short:font-semibold group-data-[lit]/short:text-unread group-data-[status=active]/short:text-inherit',
   panelLink:
     'mx-2 flex items-center gap-2.5 rounded-md px-3 text-muted-foreground transition-colors hover:bg-accent data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground',
   panelLinkOn: 'bg-sidebar-accent text-sidebar-accent-foreground',
@@ -75,5 +82,6 @@ export const defaultStyle: Parts = {
   ].join(' '),
   channelUnread: 'font-bold text-foreground',
   channelRead: 'text-muted-foreground',
-  rowCount: 'h-5 min-w-5 shrink-0 justify-center rounded-full px-1.5 text-xs font-bold tabular-nums',
+  rowCount: 'shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground group-data-[status=active]/row:text-inherit',
+  headCount: 'h-5 min-w-5 shrink-0 justify-center rounded-full px-1.5 text-xs font-bold tabular-nums',
 }

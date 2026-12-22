@@ -5,7 +5,7 @@ import { Link, useLocation } from '@tanstack/react-router'
 import { ChevronRight, Hash } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
-import { sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
+import { sectionArrow, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { tagKey, tagPath } from '#/lib/tags'
 import { cn } from '#/lib/utils'
 
@@ -32,7 +32,7 @@ export function TagsSection({ tags }: { tags: { tag: string; count: number }[] }
     <Collapsible open={open} onOpenChange={fold} asChild>
       <section aria-label="Tags" className="flex flex-col pb-4">
         <CollapsibleTrigger className={sectionTrigger}>
-          <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
+          <ChevronRight className={sectionArrow} />
           Tags
         </CollapsibleTrigger>
         <CollapsibleContent>

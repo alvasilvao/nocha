@@ -20,6 +20,7 @@ import {
   Zap,
   CircleArrowUp,
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { BandIcons } from '#/components/NavRail'
@@ -32,8 +33,7 @@ import { SetupList } from '#/components/SetupList'
 import { ReorderList } from '#/components/ReorderList'
 import type { ReorderItem } from '#/components/ReorderList'
 import { Button } from '#/components/ui/button'
-import { sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
-import { Badge } from '#/components/ui/badge'
+import { sectionArrow, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
@@ -87,12 +87,31 @@ function SettingsNav() {
   )
 }
 
-function Count({ n }: { n: number }) {
+/**
+ * What's waiting (Catch up, New in notes, Threads, Drafts). On a phone, cards side by side over the
+ * list; on a computer the panel is narrow, so rows like the others. Lit: something new in it.
+ */
+function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit }: {
+  to: '/catch-up' | '/notes-news' | '/threads' | '/drafts'
+  icon: LucideIcon
+  name: string
+  /** The card's name, where the whole one doesn't fit. */
+  short?: string
+  n: number
+  /** The card's count in words, after the number ("channels"); alone when there's none. */
+  what: string
+  title: string
+  lit: boolean
+}) {
   const ui = useParts()
   return (
-    <Badge className={cn(ui.rowCount, ui.countUnread)}>
-      {n}
-    </Badge>
+    <Link to={to} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
+      <Icon className={sidebarIcon} />
+      <span className="max-w-full truncate max-md:mt-1.5 md:hidden">{short}</span>
+      <span className="hidden flex-1 truncate md:block">{name}</span>
+      <span className={cn(ui.shortcutCount, 'max-w-full truncate md:hidden')}>{n > 0 ? `${n} ${what}` : what}</span>
+      {n > 0 && <span className={cn(ui.shortcutCount, 'hidden md:block')}>{n}</span>}
+    </Link>
   )
 }
 
@@ -104,7 +123,7 @@ function SectionHead({ name, editing, onEdit, canEdit }: { name: string; editing
   return (
     <div className="flex items-center pr-2">
       <CollapsibleTrigger className={cn(sectionTrigger, 'flex-1')}>
-        <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
+        <ChevronRight className={sectionArrow} />
         {name}
       </CollapsibleTrigger>
       {editing ? (
@@ -116,7 +135,7 @@ function SectionHead({ name, editing, onEdit, canEdit }: { name: string; editing
           <Button
             size="icon-sm"
             variant="ghost"
-            className="mt-4 mb-0.5"
+            className="mt-4 mb-0.5 text-muted-foreground"
             title={`Edit order of ${name}`}
             aria-label={`Edit order of ${name}`}
             onClick={() => onEdit(true)}
@@ -234,52 +253,57 @@ export function ChannelList({
           )}
           {section === 'settings' && <SettingsNav />}
           <div className={cn('contents', section === 'settings' && 'md:hidden')}>
-          {withUpdates > 0 && (
-            <Link
-              to="/catch-up"
-              className={cn(row, 'mt-1 font-bold text-foreground')}
-              title={`${withUpdates} ${withUpdates === 1 ? 'channel' : 'channels'} with new posts`}
-            >
-              <Zap className={sidebarIcon} />
-              <span className="flex-1 truncate">Catch up</span>
-              <Count n={withUpdates} />
-            </Link>
-          )}
-          {/* Notes others changed (jobs, Claude, Obsidian), a card a run; not what a post already says. */}
-          {newNotes > 0 && (
-            <Link
-              to="/notes-news"
-              className={cn(row, 'font-bold text-foreground', withUpdates === 0 && 'mt-1')}
-              title={`${newNotes} ${newNotes === 1 ? 'run' : 'runs'} changed notes`}
-            >
-              <NotebookPen className={sidebarIcon} />
-              <span className="flex-1 truncate">New in notes</span>
-              <Count n={newNotes} />
-            </Link>
-          )}
-          {/* Your conversations with the bots: new answers count here, not in channels. */}
-          {threads.any && (
-            <Link
-              to="/threads"
-              className={cn(row, threads.unread > 0 && 'font-bold text-foreground', withUpdates === 0 && newNotes === 0 && 'mt-1')}
-              title={threads.unread ? `New answers in ${threads.unread} ${threads.unread === 1 ? 'thread' : 'threads'}` : 'Threads'}
-            >
-              <MessagesSquare className={sidebarIcon} />
-              <span className="flex-1 truncate">Threads</span>
-              {threads.unread > 0 && <Count n={threads.unread} />}
-            </Link>
-          )}
-          {/* Replies typed and not sent, on any device. Not unread: a plain count. */}
-          {drafts > 0 && (
-            <Link
-              to="/drafts"
-              className={cn(row, withUpdates === 0 && newNotes === 0 && !threads.any && 'mt-1')}
-              title={`${drafts} ${drafts === 1 ? 'reply' : 'replies'} not sent`}
-            >
-              <SquarePen className={sidebarIcon} />
-              <span className="flex-1 truncate">Drafts</span>
-              <span className="shrink-0 px-1.5 text-xs tabular-nums">{drafts}</span>
-            </Link>
+          {(withUpdates > 0 || newNotes > 0 || threads.any || drafts > 0) && (
+            <div className={ui.shortcuts}>
+              {withUpdates > 0 && (
+                <Shortcut
+                  to="/catch-up"
+                  icon={Zap}
+                  name="Catch up"
+                  n={withUpdates}
+                  what={withUpdates === 1 ? 'channel' : 'channels'}
+                  title={`${withUpdates} ${withUpdates === 1 ? 'channel' : 'channels'} with new posts`}
+                  lit
+                />
+              )}
+              {/* Notes others changed (jobs, Claude, Obsidian), a card a run; not what a post already says. */}
+              {newNotes > 0 && (
+                <Shortcut
+                  to="/notes-news"
+                  icon={NotebookPen}
+                  name="New in notes"
+                  short="Notes"
+                  n={newNotes}
+                  what={newNotes === 1 ? 'update' : 'updates'}
+                  title={`${newNotes} ${newNotes === 1 ? 'run' : 'runs'} changed notes`}
+                  lit
+                />
+              )}
+              {/* Your conversations with the bots: new answers count here, not in channels. */}
+              {threads.any && (
+                <Shortcut
+                  to="/threads"
+                  icon={MessagesSquare}
+                  name="Threads"
+                  n={threads.unread}
+                  what={threads.unread > 0 ? 'new' : 'None new'}
+                  title={threads.unread ? `New answers in ${threads.unread} ${threads.unread === 1 ? 'thread' : 'threads'}` : 'No new answers'}
+                  lit={threads.unread > 0}
+                />
+              )}
+              {/* Replies typed and not sent, on any device. Not unread: never lit. */}
+              {drafts > 0 && (
+                <Shortcut
+                  to="/drafts"
+                  icon={SquarePen}
+                  name="Drafts"
+                  n={drafts}
+                  what="unsent"
+                  title={`${drafts} ${drafts === 1 ? 'reply' : 'replies'} not sent`}
+                  lit={false}
+                />
+              )}
+            </div>
           )}
           {/* Starred: channels, folders and notes, in the order you drag them (stars.server.ts). */}
           {starred.length > 0 && (
@@ -470,6 +494,7 @@ function ChannelRow({ c: given, holdsNote, first }: { c: ChannelSummary; holdsNo
         data-status={holdsNote ? 'active' : undefined}
         data-menu={menu ? '' : undefined}
         className={cn(sidebarRow, ui.channelRow)}
+        aria-label={unread && !c.muted ? `${named}, ${c.unread} new` : undefined}
       >
         {/* # and the name, no preview. Unread channels stand out in bold white, read ones
             are dimmed; the open one takes the accent (and white text, from the row). */}
@@ -495,7 +520,8 @@ function ChannelRow({ c: given, holdsNote, first }: { c: ChannelSummary; holdsNo
             <BellOff aria-label={c.muted ? 'Muted' : 'No notifications'} className="size-3 shrink-0 opacity-70" />
           )}
         </span>
-        {unread && !c.muted && <Count n={c.unread} />}
+        {/* Bold already says there's something new: a number only when it's more than one. */}
+        {c.unread > 1 && !c.muted && <span className={ui.rowCount}>{c.unread}</span>}
       </Link>
       <MessageSheet model={model} open={menu === 'sheet'} onClose={() => setMenu(null)} />
       {menu !== 'sheet' && <PointMenu model={model} at={menu} onClose={() => setMenu(null)} onView={() => {}} />}

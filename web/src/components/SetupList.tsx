@@ -79,7 +79,7 @@ export function SetupList({ left }: { left: SetupStep[] }) {
       <div className="flex items-center pt-1 pr-1.5">
         <h2 className="flex h-8 flex-1 items-center gap-2 px-3.5 text-(length:--sidebar-size) font-semibold text-sidebar-foreground">
           Finish setting up
-          <Badge className={ui.rowCount} aria-label={`${count} left`}>
+          <Badge className={ui.headCount} aria-label={`${count} left`}>
             {count}
           </Badge>
         </h2>

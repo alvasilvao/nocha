@@ -30,7 +30,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '#/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
-import { sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
+import { sectionArrow, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { useLongPress } from '#/hooks/use-long-press'
@@ -297,10 +297,10 @@ export function NotesSection({ notes }: { notes: Notes }) {
       {/* Headed like "Channels": the name folds the tree away; today's note, new note and new folder beside it. */}
       <div className="flex items-center pr-2">
         <CollapsibleTrigger className={cn(sectionTrigger, 'flex-1')}>
-          <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
+          <ChevronRight className={sectionArrow} />
           Notes
         </CollapsibleTrigger>
-        <div className="mt-4 mb-0.5 flex">
+        <div className="mt-4 mb-0.5 flex text-muted-foreground">
           <Button size="icon-sm" variant="ghost" title="Today’s note" aria-label="Today’s note" onClick={actions.today}>
             <CalendarDays />
           </Button>
