@@ -291,10 +291,10 @@ describe('who signs in', () => {
       return gone
     }
     const kept = run('login')
-    expect(kept).toHaveLength(2)
+    expect(kept).toHaveLength(3)
     // The service worker's own names for them.
     const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')
-    for (const k of kept) expect(sw).toMatch(new RegExp(`const (DATA|PAGES) = '${k}'`))
+    for (const k of kept) expect(sw).toMatch(new RegExp(`const (DATA|PAGES|PICTURES) = '${k}'`))
     expect(run('pair')).toEqual([])
   })
 

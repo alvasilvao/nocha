@@ -8,19 +8,23 @@
 //   The URL is the same each time for the same view, so a channel opened before opens again offline.
 // - Pages (a full load: the app starting): the latest copy of each, by URL; offline, / for any other.
 //   Nocha down with no copy (restarting after a deploy, say): a page that waits for it (waitPage).
-// Online, the network always comes first; a copy is used only if Nocha doesn't answer within
+// - Pictures from the web (GET /api/img, through Nocha): kept when first shown and used from then
+//   on, so a phone doesn't fetch them again (iOS drops its own cache when it likes).
+// Online, the network always comes first for data and pages; a copy is used only if Nocha doesn't answer within
 // WAIT_MS (or at all). Pages are told (message 'net') whether what they see is live or a copy.
 // Never touched: anything not GET (writes go straight to Nocha; offline they wait in the outbox,
-// src/lib/outbox.ts), /api/… (live updates, voice, events), other sites.
+// src/lib/outbox.ts), the rest of /api/… (live updates, voice, events), other sites.
 
 const ASSETS = 'nocha-assets'
 const DATA = 'nocha-data-v1'
 const PAGES = 'nocha-pages-v1'
 const META = 'nocha-offline-meta'
-const KEEP = new Set([ASSETS, DATA, PAGES, META, 'nocha-pending-open'])
+const PICTURES = 'nocha-pictures-v1'
+const KEEP = new Set([ASSETS, DATA, PAGES, META, PICTURES, 'nocha-pending-open'])
 const WAIT_MS = 6000
 const MAX_DATA = 400 // copies of data kept, the least recently fetched dropped first
 const MAX_PAGES = 40
+const MAX_PICTURES = 200 // the oldest dropped first
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -93,6 +97,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return
   const path = url.pathname
+  if (path === '/api/img') return event.respondWith(picture(event))
   if (path.startsWith('/api/') || path === '/sw.js' || path === '/offline-assets.json') return
   if ((req.headers.get('accept') || '').includes('text/event-stream')) return
   if (path.startsWith('/assets/')) return event.respondWith(fromAssets(req))
@@ -109,6 +114,25 @@ async function fromAssets(req) {
   if (hit) return hit
   const res = await fetch(req)
   if (res.ok) await cache.put(req, res.clone()).catch(() => {})
+  return res
+}
+
+/** A picture from the web: the kept one, else Nocha's, kept for next time (not a failure). */
+async function picture(event) {
+  const cache = await caches.open(PICTURES)
+  const hit = await cache.match(event.request)
+  if (hit) return hit
+  const res = await fetch(event.request)
+  if (res.ok) {
+    const copy = res.clone()
+    // Trimmed at every put: a phone stops the worker too often to count puts between trims.
+    event.waitUntil(
+      cache
+        .put(event.request, copy)
+        .then(() => trim(cache, MAX_PICTURES))
+        .catch(() => {}),
+    )
+  }
   return res
 }
 
