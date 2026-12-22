@@ -1,5 +1,6 @@
 // On a phone, pages slide like an iOS navigation stack: a channel (or any page) slides in from the
-// right over the channel list, and Back slides it away again. The router runs each navigation in a
+// right over the channel list, and Back slides it away again. A thread is a page too, though it's
+// only ?thread on its channel's address. The router runs each navigation in a
 // view transition with a type, 'forward' or 'back'; styles.css animates those types.
 // Wide screens, live refreshes (router.invalidate) and moves between two pages of the same level
 // don't animate.
@@ -37,21 +38,33 @@ if (typeof window !== 'undefined') window.addEventListener('popstate', () => (po
 // A tab swipe slides sideways instead: 'tab-next' from the right, 'tab-prev' from the left.
 let next: 'arrow' | 'swipe' | 'tab-next' | 'tab-prev' | null = null
 
+/** Says how Nocha itself is about to leave what's open over a page (closing a thread). */
+export const leavingBy = (by: 'arrow' | 'swipe') => {
+  next = by
+}
+
+const hasThread = (location: { search: unknown }) => !!(location.search as { thread?: number }).thread
+
 export const pageTransition: ViewTransitionOptions = {
   types: ({ fromLocation, toLocation, pathChanged }) => {
     const wasPop = popped
     const by = next
     popped = false
     next = null
-    if (!fromLocation || !pathChanged || !isNarrow() || prefersReducedMotion() || by === 'swipe') return false
+    if (!fromLocation || !isNarrow() || prefersReducedMotion() || by === 'swipe') return false
     if (by === 'tab-next' || by === 'tab-prev') return [by]
     // Safari in a tab animates its own swipe-back (a history pop): don't slide a second time then.
     // The Home Screen app has no such gesture, so it slides on pops too.
     if (wasPop && !isStandalone() && by !== 'arrow') return false
-    const from = level(fromLocation.pathname)
-    const to = level(toLocation.pathname)
-    if (from === to) return false
-    return [to > from ? 'forward' : 'back']
+    let deeper = level(toLocation.pathname) - level(fromLocation.pathname)
+    // Between pages of one level, a thread opening or closing is the step. (Leaving a thread for
+    // another page is one only on the way back: a note opened from it isn't.)
+    if (!deeper) {
+      deeper = Number(hasThread(toLocation)) - Number(hasThread(fromLocation))
+      if (pathChanged && deeper < 0 && !wasPop) deeper = 0
+    }
+    if (!deeper) return false
+    return [deeper > 0 ? 'forward' : 'back']
   },
 }
 

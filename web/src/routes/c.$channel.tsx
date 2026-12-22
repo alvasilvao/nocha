@@ -17,7 +17,7 @@ import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { reset } from '#/lib/swipe'
 import { closeOverlay } from '#/lib/overlay'
-import { goBack } from '#/lib/page-transition'
+import { goBack, leavingBy } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 import { dailyNoteId } from '#/lib/dates'
@@ -27,9 +27,9 @@ import { enqueue } from '#/lib/outbox'
 
 export const Route = createFileRoute('/c/$channel')({
   // ?thread=<post id>: that post's thread is open (phone: the whole screen; wide: a pane on the right).
-  // &from=threads (or drafts): opened from the Threads (Drafts) page, which its ‹ names (Back, lib/page-transition.ts).
+  // &from=threads (or drafts, catch-up): opened from that page, which its ‹ names (Back, lib/page-transition.ts).
   // ?at=<post id>: opened at that post (with #m<id>, which scrolls to it). See the loader.
-  validateSearch: (s: Record<string, unknown>): { thread?: number; from?: 'threads' | 'drafts'; at?: number } => {
+  validateSearch: (s: Record<string, unknown>): { thread?: number; from?: 'threads' | 'drafts' | 'catch-up'; at?: number } => {
     const id = (v: unknown) => {
       const n = Number(v)
       return Number.isSafeInteger(n) && n > 0 ? n : undefined
@@ -39,7 +39,7 @@ export const Route = createFileRoute('/c/$channel')({
       const at = id(s.at)
       return at ? { at } : {}
     }
-    return s.from === 'threads' || s.from === 'drafts' ? { thread, from: s.from } : { thread }
+    return s.from === 'threads' || s.from === 'drafts' || s.from === 'catch-up' ? { thread, from: s.from } : { thread }
   },
   loaderDeps: ({ search }) => ({ thread: search.thread, at: search.at }),
   loader: async ({ params, location, deps }) => {
@@ -76,12 +76,16 @@ export const Route = createFileRoute('/c/$channel')({
     const router = useRouter()
     const back =
       search.from === 'threads'
-        ? { label: 'Threads', go: () => goBack(router, 'arrow') }
+        ? { label: 'Threads', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
         : search.from === 'drafts'
-          ? { label: 'Drafts', go: () => goBack(router, 'arrow') }
-          : undefined
+          ? { label: 'Drafts', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
+          : search.from === 'catch-up'
+            ? { label: 'Catch up', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
+            : undefined
     // Closing the thread (lib/overlay.ts): back to the channel as it was, or else the channel at its post.
-    const close = () =>
+    // by: the ‹ arrow (the channel slides back in), or a swipe, which has already moved the page.
+    const close = (by: 'arrow' | 'swipe' = 'arrow') => {
+      leavingBy(by)
       closeOverlay(
         router,
         router.buildLocation({
@@ -91,12 +95,13 @@ export const Route = createFileRoute('/c/$channel')({
           hash: thread ? `m${thread.post.id}` : undefined,
         }).href,
       )
+    }
     const open = !!search.thread
     // Phone: a swipe right closes the thread, the channel showing under it, at the post (or back
-    // to the Threads page, when it came from there).
+    // to the page it was opened from).
     const threadBox = useRef<HTMLDivElement>(null)
     const channelBox = useRef<HTMLDivElement>(null)
-    useSwipeToClose(threadBox, () => (back ? back.go() : close()), {
+    useSwipeToClose(threadBox, () => (back ? back.go('swipe') : close('swipe')), {
       under: () => (back ? null : channelBox.current),
       reveal: (under) => {
         const post = thread && under.querySelector<HTMLElement>(`#m${thread.post.id}`)
@@ -127,12 +132,12 @@ export const Route = createFileRoute('/c/$channel')({
         {open &&
           (thread ? (
             <div ref={threadBox} data-swipe-close className="lg:col-start-2 lg:row-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
-              <ThreadView key={thread.post.id} data={thread} onClose={close} back={back} />
+              <ThreadView key={thread.post.id} data={thread} onClose={() => close()} back={back} />
             </div>
           ) : (
             <Empty>
               That post is gone.{' '}
-              <button type="button" className="text-primary hover:underline" onClick={close}>
+              <button type="button" className="text-primary hover:underline" onClick={() => close()}>
                 Back
               </button>
             </Empty>

@@ -29,9 +29,9 @@ export function openOverlay(router: AnyRouter, href: string, { open, stack = fal
   else router.history.push(href, { overlay: depth + 1 } satisfies OverlayState)
 }
 
-/** Opens a thread over its channel. */
-export function openThread(router: AnyRouter, channelName: string, postId: number) {
-  const { href } = router.buildLocation({ to: '/c/$channel', params: { channel: channelName }, search: { thread: postId } })
+/** Opens a thread over its channel. `from`: the page its ‹ names, when opened from another one. */
+export function openThread(router: AnyRouter, channelName: string, postId: number, from?: 'catch-up') {
+  const { href } = router.buildLocation({ to: '/c/$channel', params: { channel: channelName }, search: { thread: postId, from } })
   const here = new URLSearchParams(router.history.location.search)
   openOverlay(router, href, { open: here.has('thread') || here.has('side') })
 }

@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { CardsPage } from '#/components/CardsPage'
 import { IconTile } from '#/components/IconTile'
 import { MessageItem, byDay, continues } from '#/components/MessageItem'
+import { useOpenThread } from '#/components/Thread'
 import { DayDivider } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
 import { getCatchUp } from '#/functions/nocha'
@@ -22,14 +23,23 @@ export const Route = createFileRoute('/catch-up')({
   component: CatchUp,
 })
 
+/** The pass as it was when a thread was opened from it, for that history entry: Back returns to it. */
+let left: { key: string | undefined; cards: CatchUpCard[]; i: number; read: number; y: number } | null = null
+
 function CatchUp() {
   const router = useRouter()
   // A snapshot for this pass: live updates mustn't reshuffle the cards under your thumb.
   const loaded: CatchUpCard[] = Route.useLoaderData()
-  const [cards] = useState(loaded)
-  const [i, setI] = useState(0)
-  const [read, setRead] = useState(0)
+  const entry = router.history.location.state.__TSR_key
+  const [resumed] = useState(() => (left && left.key === entry ? left : null))
+  const [cards] = useState(resumed?.cards ?? loaded)
+  const [i, setI] = useState(resumed?.i ?? 0)
+  const [read, setRead] = useState(resumed?.read ?? 0)
   const card = cards[i]
+  const leave = () => {
+    const y = document.querySelector('[data-cards-scroll]')?.scrollTop ?? 0
+    left = { key: entry, cards, i, read, y }
+  }
 
   // Nothing (left) to catch up on: no empty page, go back home and say so in a toast.
   useEffect(() => {
@@ -84,6 +94,7 @@ function CatchUp() {
     <CardsPage
       title="Catch up"
       at={i}
+      startAt={resumed?.i === i ? resumed.y : 0}
       extra={
         <>
           <span className="text-sm text-muted-foreground tabular-nums">
@@ -105,12 +116,17 @@ function CatchUp() {
         </>
       }
     >
-      <ChannelCard card={card} />
+      <ChannelCard card={card} onLeave={leave} />
     </CardsPage>
   )
 }
 
-function ChannelCard({ card }: { card: CatchUpChannel }) {
+function ChannelCard({ card, onLeave }: { card: CatchUpChannel; onLeave: () => void }) {
+  const open = useOpenThread(card.channel.name, 'catch-up')
+  const openThread = (postId: number, item?: string) => {
+    onLeave()
+    open(postId, item)
+  }
   return (
         <>
           <div className="flex items-center gap-3 px-4 pt-4 pb-1 md:px-5">
@@ -139,7 +155,7 @@ function ChannelCard({ card }: { card: CatchUpChannel }) {
             {card.reminders.length > 0 && (
               <section className="border-b pb-2">
                 {card.reminders.map((m) => (
-                  <MessageItem key={m.id} m={m} />
+                  <MessageItem key={m.id} m={m} onOpenThread={(item) => openThread(m.id, item)} />
                 ))}
               </section>
             )}
@@ -147,7 +163,12 @@ function ChannelCard({ card }: { card: CatchUpChannel }) {
               <section key={day + ms[0].id} className="relative">
                 <DayDivider day={day} />
                 {ms.map((m, j) => (
-                  <MessageItem key={m.id} m={m} compact={continues(ms[j - 1], m)} />
+                  <MessageItem
+                    key={m.id}
+                    m={m}
+                    compact={continues(ms[j - 1], m)}
+                    onOpenThread={(item) => openThread(m.id, item)}
+                  />
                 ))}
               </section>
             ))}

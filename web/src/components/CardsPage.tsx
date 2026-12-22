@@ -8,11 +8,13 @@ import { PaneHeader } from '#/components/PaneHeader'
  * fixed bar, iOS could leave the header and the bar behind, floating in the middle of the text.
  * `at`: which card it is; each starts at its top.
  */
-export function CardsPage({ title, extra, at, actions, children }: {
+export function CardsPage({ title, extra, at, startAt = 0, actions, children }: {
   title: string
   /** At the header's right: how far along, and Mark all. */
   extra?: React.ReactNode
   at: number
+  /** How far down the card starts: where it was left, when coming back to it. */
+  startAt?: number
   /** The buttons along the bottom. */
   actions: React.ReactNode
   children: React.ReactNode
@@ -24,7 +26,7 @@ export function CardsPage({ title, extra, at, actions, children }: {
   useEffect(() => {
     const top = () => {
       window.scrollTo(0, 0)
-      scroller.current?.scrollTo(0, 0)
+      scroller.current?.scrollTo(0, startAt)
     }
     top()
     const unsub = router.subscribe('onRendered', () => {
@@ -36,6 +38,7 @@ export function CardsPage({ title, extra, at, actions, children }: {
       unsub()
       clearTimeout(timer)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- startAt is where this card starts, read as it's shown
   }, [at, router])
 
   return (

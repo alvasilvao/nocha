@@ -29,11 +29,11 @@ const quoteKey = (postId: number) => `nocha:thread-quote:${postId}`
 const draftKey = (postId: number) => `nocha:thread-draft:${postId}`
 
 /** Opens a post's thread; with `item` (an item's heading), quoted in the reply box. */
-export function useOpenThread(channelName: string) {
+export function useOpenThread(channelName: string, from?: 'catch-up') {
   const router = useRouter()
   return (postId: number, item?: string) => {
     if (item) sessionStorage.setItem(quoteKey(postId), item)
-    openThread(router, channelName, postId)
+    openThread(router, channelName, postId, from)
   }
 }
 
@@ -338,7 +338,7 @@ export function ThreadView({
 }: {
   data: ThreadPage
   onClose: () => void
-  back?: { label: string; go: () => void }
+  back?: { label: string; go: (by: 'arrow') => void }
 }) {
   const router = useRouter()
   const { post, replies, channel } = data
@@ -422,7 +422,7 @@ export function ThreadView({
         {back ? (
           <button
             type="button"
-            onClick={back.go}
+            onClick={() => back.go('arrow')}
             aria-label={`Back to ${back.label}`}
             className="-ml-1.5 flex h-8 shrink-0 items-center rounded-md pr-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
           >
