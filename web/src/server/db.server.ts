@@ -356,6 +356,18 @@ const MIGRATIONS: string[] = [
   `CREATE INDEX messages_channel_newest ON messages (channel_id, created_at) WHERE thread_id IS NULL AND hidden_at IS NULL;`,
   // #daily notifies like any channel: your own posts never do, but an agent's answer under a day should.
   `UPDATE channels SET push = 1 WHERE id = 'daily';`,
+  // The DM with the default agent was the channel 'claude': dm-assistant now, as every agent's is
+  // dm-<agent> (lib/dm.ts). Its folder moves after, on start (agent.server.ts moveOldDmFolder).
+  // Message meta.agent 'claude' stays: it says who answers, not where.
+  `PRAGMA defer_foreign_keys = ON;
+   UPDATE channels SET id = 'dm-assistant', name = 'dm-assistant', label = 'Assistant', icon = '🤖' WHERE id = 'claude';
+   UPDATE messages SET channel_id = 'dm-assistant' WHERE channel_id = 'claude';
+   UPDATE messages SET author = 'dm-assistant' WHERE author = 'claude';
+   UPDATE reads SET channel_id = 'dm-assistant' WHERE channel_id = 'claude';
+   UPDATE saved SET channel_id = 'dm-assistant' WHERE channel_id = 'claude';
+   UPDATE stars SET ref = 'dm-assistant' WHERE kind = 'channel' AND ref = 'claude';
+   UPDATE note_changes SET author = 'dm-assistant' WHERE author = 'claude';
+   UPDATE writer_sessions SET author = 'dm-assistant' WHERE author = 'claude';`,
 ]
 
 function open() {

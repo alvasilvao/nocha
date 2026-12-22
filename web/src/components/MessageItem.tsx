@@ -85,7 +85,7 @@ export function MessageItem({
   const compact = continued && ui.groupPosts
   // My own posts that are notes (#daily) are edited where they are, always: the editor is the post,
   // as on a note page (PostEditor). Posts by jobs are read-only in channels.
-  // Not a question to Claude (#claude): it's answered as asked, so it reads as a message.
+  // Not a question to an agent (in its DM): it's answered as asked, so it reads as a message.
   const editable = !!(m.noteId && m.noteBody !== null && m.noteHash && m.author === 'me' && !m.thread?.botAnswers)
   const [active, setActive] = useState(primary || startEditing)
   useEffect(() => {

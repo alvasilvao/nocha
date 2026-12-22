@@ -168,8 +168,7 @@ never by itself.
   daily = "Daily"                         # a note a day, shown as #daily
   daily_template = "Templates/Daily"      # a new daily note starts from this note, if it's there
   jobs = "Jobs"                           # a job's channel gets its folder here: Jobs/<label>
-  claude = "Claude"                       # your direct messages with Assistant: questions and answers
-  dms = "DMs"                             # your DMs with other agents, a folder each (DMs/Tutor)
+  dms = "DMs"                             # your DMs with your agents, a folder each (DMs/Assistant)
   attachments = "Attachments"             # pictures and files you paste or drop in Nocha
   ```
   `reply` is a command with three subcommands: `start <unit> <max-seconds> <spec-file>`, `stop <unit>`
@@ -392,4 +391,4 @@ Nothing else: no analytics, no accounts, no hosted service.
 ## What's still specific to one person
 
 Nocha is single-user, without a login (the tailnet is the lock). The vault's folders are settings
-(`[folders]` above); the `#daily` channel and the DM with Assistant (the channel `claude` underneath) are Nocha's own and keep those names.
+(`[folders]` above); the `#daily` channel and the DM with Assistant (`dm-assistant`) are Nocha's own and keep those names.

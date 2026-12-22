@@ -31,10 +31,10 @@ class DmJobs(unittest.TestCase):
         git("commit", "-q", "--allow-empty", "-m", "the jobs")
 
     def test_which_agent_a_dm_is_with(self):
-        self.assertEqual(bot.dm_agent({"channel": "claude"}), "assistant")
+        self.assertEqual(bot.dm_agent({"channel": "dm-assistant"}), "assistant")
         self.assertEqual(bot.dm_agent({"channel": "dm-tutor"}), "tutor")
         self.assertIsNone(bot.dm_agent({"channel": "dm-gone"}))
-        self.assertIsNone(bot.dm_agent({"channel": "dm-assistant"}))
+        self.assertIsNone(bot.dm_agent({"channel": "claude"}))
         self.assertIsNone(bot.dm_agent({"channel": "daily"}))
 
     def test_only_its_own_jobs(self):
@@ -110,7 +110,7 @@ class DmJobs(unittest.TestCase):
 
 
     def test_the_default_agent_sees_every_jobs_times(self):
-        text = bot.prompt_for({"agent": "claude", "channel": "claude", "text": "hi"}, False)
+        text = bot.prompt_for({"agent": "claude", "channel": "dm-assistant", "text": "hi"}, False)
         self.assertIn('Rust (`rust`, Tutor\'s): ["07:30"]', text)
         self.assertIn('News (`news`, Assistant\'s): ["07:30"]', text)
         self.assertEqual(bot.all_times_text({"channel": "dm-tutor"}), "")
@@ -193,8 +193,8 @@ class DmLimits(unittest.TestCase):
         self.assertIn("WebSearch", allow)
 
     def test_assistant_writes_the_notes_the_vault_allows(self):
-        # Assistant without limits.toml (ASSISTANT_LIMITS: all the notes), its DM in Claude/.
-        lim, own, allow, _d = self.rules({"channel": "claude", "dmFolder": "Claude"})
+        # Assistant without limits.toml (ASSISTANT_LIMITS: all the notes), its DM in DMs/Assistant/.
+        lim, own, allow, _d = self.rules({"channel": "dm-assistant", "dmFolder": "DMs/Assistant"})
         self.assertEqual(lim.write, ["job", "notes"])
         self.assertTrue(any(r.startswith("Edit") for r in allow))
         self.assertIn("WebSearch", allow)
@@ -218,7 +218,7 @@ class DmLimits(unittest.TestCase):
         rules = bot.claude_run.strict_args(bot.NOTES, limit=lim)
         note = bot.claude_run.allowed_commands(rules)
         self.assertTrue(note, "the test vault allows a command")
-        text = bot.prompt_for({"agent": "claude", "channel": "claude", "text": "hi"}, False,
+        text = bot.prompt_for({"agent": "claude", "channel": "dm-assistant", "text": "hi"}, False,
                               commands=bot.commands_text(rules))
         self.assertIn("Commands you may run: `" + note[0][len("Bash("):].removesuffix(":*)"), text)
         self.assertIn("never through a variable", text)

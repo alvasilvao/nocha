@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 fs.mkdirSync(process.env.NOCHA_HOME!, { recursive: true })
 fs.writeFileSync(
   path.join(process.env.NOCHA_HOME!, 'nocha.toml'),
-  '[folders]\ndaily = "Journal/Days"\ndaily_template = "Meta/Day"\njobs = "Bots"\nclaude = "Ask"\ndms = "Talk"\n',
+  '[folders]\ndaily = "Journal/Days"\ndaily_template = "Meta/Day"\njobs = "Bots"\ndms = "Talk"\n',
 )
 
 const { folders } = await import('#/server/paths.server')
@@ -21,7 +21,7 @@ const { ymd } = await import('#/lib/dates')
 
 describe('folders from nocha.toml', () => {
   it('reads them through bin/nocha-config', () => {
-    expect(folders()).toEqual({ daily: 'Journal/Days', dailyTemplate: 'Meta/Day', jobs: 'Bots', claude: 'Ask', dms: 'Talk', attachments: 'Attachments' })
+    expect(folders()).toEqual({ daily: 'Journal/Days', dailyTemplate: 'Meta/Day', jobs: 'Bots', dms: 'Talk', attachments: 'Attachments' })
   })
 
   it('makes daily notes in the daily folder, from its template, and #daily is that folder', () => {
@@ -33,9 +33,9 @@ describe('folders from nocha.toml', () => {
     expect(stmt("SELECT folder FROM channels WHERE id = 'daily'", true).get()).toBe('Journal/Days')
   })
 
-  it("gives a job's channel a folder in the jobs folder, and #claude its own", () => {
+  it("gives a job's channel a folder in the jobs folder, and the default agent's DM one in the DMs' folder", () => {
     stmt("INSERT INTO channels (id, name, icon, label, created_at) VALUES ('weather', 'weather', '🌦', 'Weather', 0)").run()
     expect(channelFolder('weather')).toBe('Bots/Weather')
-    expect(ensureAgentChannel()).toBe('Ask')
+    expect(ensureAgentChannel()).toBe('Talk/Assistant')
   })
 })

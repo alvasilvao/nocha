@@ -34,8 +34,7 @@ hosts = []
 # daily = "Daily"                     # a note a day: #daily
 # daily_template = "Templates/Daily"  # a new daily note starts from this note, if it's there
 # jobs = "Jobs"                       # a job's channel gets its folder here: Jobs/<label>
-# claude = "Claude"                   # Direct messages with Assistant: questions and answers
-# dms = "DMs"                         # direct messages with other agents, a folder each: DMs/Tutor
+# dms = "DMs"                         # direct messages with your agents, a folder each: DMs/Assistant
 
 # Voice capture (needs MODEL_API_KEY in .env; these are the defaults).
 # [voice]

@@ -321,7 +321,7 @@ class Answers(unittest.TestCase):
         bot_reply.nocha_client.post = sent.append
         try:
             bot_reply.post({"channel": "daily", "threadId": 1, "job": "t1"}, "hi", {})
-            bot_reply.post({"channel": "claude", "threadId": 2, "job": "claude", "agent": bot_reply.AGENT}, "hi", {})
+            bot_reply.post({"channel": "dm-assistant", "threadId": 2, "job": "claude", "agent": bot_reply.AGENT}, "hi", {})
         finally:
             bot_reply.nocha_client.post = real
             shutil.rmtree(NOCHA / "agents", ignore_errors=True)

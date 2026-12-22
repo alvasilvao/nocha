@@ -3,7 +3,7 @@
 // (a command) checked aside. Server only.
 import fs from 'node:fs'
 import path from 'node:path'
-import { DM_CHANNEL, DM_PREFIX } from '#/lib/dm'
+import { DM_PREFIX } from '#/lib/dm'
 import { address } from './access.server'
 import { notify } from './bus.server'
 import { claudeStatus } from './claude-login.server'
@@ -57,9 +57,9 @@ function claudeSignedIn() {
 /** Just signed in from the page: no waiting for the next look. */
 export const claudeIsIn = () => mark('setup_claude')
 
-/** I've written to an agent (lib/dm.ts: `claude`, or dm-<agent>). */
+/** I've written to an agent (lib/dm.ts: dm-<agent>). */
 export const messagedAgent = () =>
-  !!stmt("SELECT 1 FROM messages WHERE author = 'me' AND (channel_id = ? OR substr(channel_id, 1, 3) = ?) LIMIT 1").get(DM_CHANNEL, DM_PREFIX)
+  !!stmt("SELECT 1 FROM messages WHERE author = 'me' AND substr(channel_id, 1, 3) = ? LIMIT 1").get(DM_PREFIX)
 
 const anyJob = () => {
   try {

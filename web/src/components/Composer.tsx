@@ -1,4 +1,4 @@
-// The box at the bottom of a thread (Thread.tsx's reply box) and of #claude (AskBox.tsx): a textarea
+// The box at the bottom of a thread (Thread.tsx's reply box) and of a DM (AskBox.tsx): a textarea
 // that grows with its text, the 🎤 (its Insert goes in at the cursor) and ➤. What's typed, its draft
 // and sending are the caller's.
 import { useLoaderData, useRouter } from '@tanstack/react-router'

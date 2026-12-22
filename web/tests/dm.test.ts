@@ -33,9 +33,10 @@ beforeAll(async () => {
 })
 
 describe('the DM channels', () => {
-  it('are the default agent’s (the channel that was #claude) and dm-<agent> for another', () => {
-    expect([dmChannelOf('assistant'), dmChannelOf('tutor')]).toEqual([DM_CHANNEL, 'dm-tutor'])
-    expect([agentOfDm('claude'), agentOfDm('dm-tutor'), agentOfDm('italian'), agentOfDm('dm-'), agentOfDm('dm-A/b')]).toEqual([
+  it('are dm-<agent>, the default agent’s too', () => {
+    expect([dmChannelOf('assistant'), dmChannelOf('tutor')]).toEqual(['dm-assistant', 'dm-tutor'])
+    expect(DM_CHANNEL).toBe('dm-assistant')
+    expect([agentOfDm('dm-assistant'), agentOfDm('dm-tutor'), agentOfDm('italian'), agentOfDm('dm-'), agentOfDm('dm-A/b')]).toEqual([
       'assistant',
       'tutor',
       null,
@@ -46,7 +47,7 @@ describe('the DM channels', () => {
 
   it('are made for every agent, shown as it, and an empty one goes with its agent', async () => {
     await syncAgentAuthors()
-    expect(channel('claude')).toMatchObject({ bot_label: 'Assistant', bot_icon: '🤖' })
+    expect(channel('dm-assistant')).toMatchObject({ bot_label: 'Assistant', bot_icon: '🤖' })
     expect(channel('dm-tutor')).toMatchObject({ name: 'dm-tutor', bot_label: 'Tutor', bot_icon: '🎓' })
     await newAgent({ label: 'Coach', icon: '🏃' })
     expect(channel('dm-coach')).toMatchObject({ bot_label: 'Coach' })
@@ -66,7 +67,7 @@ describe('asking in a DM', () => {
   it('keeps the question in the agent’s folder and answers it as the agent, knowing its jobs', async () => {
     vault({})
     await syncAgentAuthors()
-    // The default agent's DM has its folder (Claude/, a channel) first: another's isn't inside it.
+    // The default agent's DM has its folder (DMs/Assistant/) first: another's is beside it.
     await askClaude('First, the default agent')
     postMessage({ channel: 'italian', author: 'italian', body: 'Oggi: i verbi in -are.' })
     const { id, error } = await askClaude('How am I doing?', 'dm-tutor')

@@ -22,7 +22,7 @@ import { refreshTitle } from '#/server/link-titles.server'
 import { previewOfUrl } from '#/server/link-previews.server'
 import { setArchived, setSavedReminder as setSavedReminderRow } from '#/server/later.server'
 import { checkUpdate, cleanSettings } from '#/lib/settings'
-import { DEFAULT_AGENT, agentOfDm } from '#/lib/dm'
+import { DEFAULT_AGENT, DM_CHANNEL, OLD_DM_CHANNEL, agentOfDm } from '#/lib/dm'
 import { timelineOrder, ymd } from '#/lib/dates'
 import { folders, replyCommand } from '#/server/paths.server'
 import type { Settings } from '#/lib/settings'
@@ -207,6 +207,7 @@ export const getChannel = createServerFn({ method: 'GET' })
       | { id: string; name: string; icon: string; muted: number; push: number; bot_label: string | null; bot_icon: string | null }
       | undefined
     if (!row) {
+      if (name === OLD_DM_CHANNEL) return { redirectTo: DM_CHANNEL } // an old link
       const byId = stmt('SELECT name FROM channels WHERE id = ?', true).get(name) as string | undefined
       return byId ? { redirectTo: byId } : null
     }

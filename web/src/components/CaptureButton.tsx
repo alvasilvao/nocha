@@ -2,7 +2,7 @@
 // words, a mic that streams what you say into it, and where it goes: "Insert" (into the note, post or
 // reply being edited, at its cursor: lib/voice-target.ts), "Today" (a `- HH:MM text` line in today's
 // note), "Task" (a to-do; also when the words start with a to-do word, "task" unless nocha.toml says), "Ask" (a
-// question for Claude in #claude, as its "Ask Claude…" box does; its thread opens; only when something
+// question for the default agent in its DM, as its "Ask Assistant…" box does; its thread opens; only when something
 // answers, nocha.toml's reply). With an editor on screen, Insert is the big button; without one, Add to today.
 //
 // Two ways in: the mic (starts recording at once) and the + (`compose`: opens the box to type; on
@@ -40,6 +40,7 @@ import { dailyNoteId, ymd } from '#/lib/dates'
 import { errorText, isUnavailable } from '#/lib/errors'
 import { savedOffline } from '#/lib/notice'
 import { onReachable } from '#/lib/offline'
+import { DM_CHANNEL } from '#/lib/dm'
 import { useAssistant } from '#/hooks/use-assistant'
 
 const MIN_BYTES = 44 + 19_200 // 0.4 s
@@ -58,7 +59,7 @@ async function withQueueLock(fn: () => Promise<void>) {
     localBusy = false
   }
 }
-// asked: put to Claude (postId: the question's post in #claude; error: its answer couldn't start). notAsked:
+// asked: put to the default agent (postId: the question's post in its DM; error: its answer couldn't start). notAsked:
 // a recording meant for Claude with nothing to answer it, so it went in today's note.
 type Saved = {
   id: string
@@ -76,7 +77,7 @@ type Saved = {
 /** Asks Claude, answering as the capture route does for to=claude. */
 const askNow = async (text: string): Promise<Saved> => {
   const r = await ask({ data: text })
-  return { id: 'claude', postId: r.id, error: r.error, text, asked: true }
+  return { id: DM_CHANNEL, postId: r.id, error: r.error, text, asked: true }
 }
 
 const captureUrl = (p: Pending) =>
@@ -192,7 +193,7 @@ export function CaptureButton({
       if (inSheet) setSheet(null)
       if (r.asked && r.postId) {
         const thread = r.postId
-        const openThread = () => openThreadOver(router, 'claude', thread)
+        const openThread = () => openThreadOver(router, DM_CHANNEL, thread)
         if (r.error) toast.error(`Asked, but ${assistant} couldn’t start: ${r.error}`)
         // Asked just now: its thread opens. Sent late (it waited offline): a toast to open it.
         if (inSheet || Date.now() - p.at < 15_000) return void openThread()

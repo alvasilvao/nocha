@@ -9,7 +9,7 @@ import { ask } from '#/functions/agent'
 import { failed } from '#/lib/notice'
 import { DM_CHANNEL } from '#/lib/dm'
 
-// The default agent's DM keeps the key from when it was #claude, so a draft there isn't lost.
+// The default agent's DM keeps the key it had before other agents had DMs, so a draft there isn't lost.
 const draftKey = (channel: string) => (channel === DM_CHANNEL ? 'nocha:ask-claude-draft' : `nocha:ask-draft:${channel}`)
 
 /** channel: the DM; who: its agent's name. */

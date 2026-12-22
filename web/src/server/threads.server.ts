@@ -170,7 +170,7 @@ export function canReply(post: { thread_id: number | null }) {
   return post.thread_id === null
 }
 
-/** A question of mine to Claude (#claude, agent.server.ts): the post is its own first "reply". */
+/** A question of mine to an agent (in its DM, agent.server.ts): the post is its own first "reply". */
 function isQuestion(post: { thread_id: number | null; author: string; meta: string | null }) {
   return post.thread_id === null && post.author === 'me' && metaOf(post.meta).agent === 'claude'
 }
@@ -502,7 +502,7 @@ export async function startReply(replyId: number) {
     agent: asked ? 'claude' : undefined,
     // A DM's agent: who it is, its instructions, jobs and latest posts (dm.server.ts).
     dmContext: asked ? await import('./dm.server').then((m) => m.dmContext(post.post.channel_id)).catch(() => '') : undefined,
-    // Its own folder in the vault (DMs/Tutor, Claude): it may write there, within the vault's rules.
+    // Its own folder in the vault (DMs/Tutor): it may write there, within the vault's rules.
     dmFolder: asked
       ? ((stmt('SELECT folder FROM channels WHERE id = ?').get(post.post.channel_id) as { folder: string | null } | undefined)
           ?.folder ?? null)

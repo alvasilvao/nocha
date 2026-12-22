@@ -213,7 +213,7 @@ class Folders(unittest.TestCase):
         return {**jobs.DEFAULT_FOLDERS, **jobs.settings().get("folders", {})}
 
     def test_defaults(self):
-        self.assertEqual(jobs.FOLDERS, {"daily": "Daily", "daily_template": "Templates/Daily", "jobs": "Jobs", "claude": "Claude",
+        self.assertEqual(jobs.FOLDERS, {"daily": "Daily", "daily_template": "Templates/Daily", "jobs": "Jobs",
                                        "dms": "DMs", "attachments": "Attachments"})
 
     def test_some_set(self):
@@ -227,7 +227,7 @@ class Folders(unittest.TestCase):
                 self.folders(toml)
 
     def test_dms_not_in_a_channels_folder(self):
-        for toml in ('dms = "Claude/Agents"\n', 'dms = "claude"\n', 'dms = "Daily/DMs"\n', 'claude = "Chat"\ndms = "Chat/DMs"\n'):
+        for toml in ('dms = "Daily/DMs"\n', 'dms = "daily"\n', 'daily = "Log"\ndms = "Log/DMs"\n'):
             with self.subTest(toml=toml), self.assertRaises(SystemExit):
                 self.folders(toml)
         self.assertEqual(self.folders('dms = "Agents/DMs"\n')["dms"], "Agents/DMs")

@@ -18,7 +18,7 @@ import { db, stmt } from './db.server'
 import { hashOf } from './hash.server'
 import { notesDir } from './paths.server'
 
-/** Who changed it: `me`, `nocha` (its own upkeep: aliases, links), a job's name, `claude`, or `outside`. */
+/** Who changed it: `me`, `nocha` (its own upkeep: aliases, links), a job's name, a DM (dm-<agent>), or `outside`. */
 export type NoteChange = { id: number; noteId: string; author: string; via: string; at: number; summary: string }
 
 const VIA = ['nocha', 'run', 'after', 'reply', 'agent'] as const

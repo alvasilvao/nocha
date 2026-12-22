@@ -5,13 +5,14 @@
 // `- [ ] text` at the end of the day's note → { id, line, text, task: true }.
 // append&id=<note id>: words meant for a note's cursor that couldn't go in then: added to the end of
 // that note → { id, text, appended: true } (or, the note gone, in today's note like today → { id, line, text }).
-// claude: the words asked in #claude (server/agent.server.ts) → { id: 'claude', postId, error, text, asked: true };
+// claude: the words asked in the default agent's DM (server/agent.server.ts) → { id: its channel, postId, error, text, asked: true };
 // with nothing to answer (nocha.toml's reply empty) they go in today's note instead, so they aren't lost → { …today, notAsked: true }.
 import { createFileRoute } from '@tanstack/react-router'
 import { appendDictation, saveCaptureText, transcribe } from '#/server/voice.server'
 import { readWav } from '#/server/voice-http.server'
 import { errorResponse } from '#/server/http.server'
 import { askClaude } from '#/server/agent.server'
+import { DM_CHANNEL } from '#/lib/dm'
 import { replyCommand } from '#/server/paths.server'
 
 export const Route = createFileRoute('/api/voice/capture')({
@@ -32,7 +33,7 @@ export const Route = createFileRoute('/api/voice/capture')({
           if (to === 'claude') {
             if (!replyCommand()) return Response.json({ ...saveCaptureText(text, 'today', when), text, notAsked: true })
             const r = await askClaude(text)
-            return Response.json({ id: 'claude', postId: r.id, error: r.error, text, asked: true })
+            return Response.json({ id: DM_CHANNEL, postId: r.id, error: r.error, text, asked: true })
           }
           if (to === 'append') {
             // The note was deleted meanwhile: the words go in today's note.

@@ -1,6 +1,6 @@
 // The capture sheet (CaptureButton): a box for the words, typed or spoken, and where they go. The mic
 // streams what you say into the box; Stop leaves it there to fix, a place's button saves it there at
-// once (Ask: a question for Claude, in #claude, whose thread then opens). Then what it's doing until the words are in (or why not). Once saved it closes and a toast
+// once (Ask: a question for the default agent, in its DM, whose thread then opens). Then what it's doing until the words are in (or why not). Once saved it closes and a toast
 // says where. Centred on every screen. Rendered in a portal, so it takes the page's colours, not the
 // dark side panel's.
 import { CalendarPlus, CircleAlert, CloudOff, ListTodo, Loader2, Mic, MicOff, Sparkles, Square, TextCursorInput, X } from 'lucide-react'
@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/compone
 import { cn } from '#/lib/utils'
 import { useAssistant } from '#/hooks/use-assistant'
 
-// here: into the editor the sheet was opened from, at its cursor. claude: asked in #claude.
+// here: into the editor the sheet was opened from, at its cursor. claude: asked in the default agent's DM.
 export type SaveTo = 'today' | 'task' | 'here' | 'claude'
 /** The big button: Insert (an editor is on screen) or Add to today. */
 export type Primary = 'today' | 'here'

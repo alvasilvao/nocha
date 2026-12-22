@@ -1,5 +1,5 @@
 // A Nocha with nothing to answer replies (nocha.toml's `reply = ""`): a plain inbox. Posts still take my
-// replies; no bot answers them, #claude takes no questions and Schedule is hidden. Set before the
+// replies; no bot answers them, the DMs take no questions and Schedule is hidden. Set before the
 // server modules load, as an install's nocha.toml would be.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -29,7 +29,7 @@ describe('no reply command', () => {
     await expect(startReply(reply)).rejects.toThrow('No bot answers')
   })
 
-  it('takes no questions in #claude', async () => {
+  it('takes no questions in a DM', async () => {
     await expect(askClaude('What did I write yesterday?')).rejects.toThrow('Nothing answers questions')
   })
 })

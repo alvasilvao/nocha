@@ -1,7 +1,7 @@
 // The Agents page: every agent (agents/<id>/ in the data folder, through bin/agent) with its jobs, each
 // job's times and how its last run went (bin/nocha-runs), and the housekeeping for Settings. Changes go
 // through bin/agent, which checks them with the job reader and commits them. Not agent.server.ts:
-// that one is #claude. Server only.
+// that one asks an agent in its DM. Server only.
 import { binPath, runBin } from '#/server/bin.server'
 import { db } from '#/server/db.server'
 import { clearJobsCache, listJobs } from '#/server/jobs.server'

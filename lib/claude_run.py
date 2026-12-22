@@ -78,7 +78,7 @@ def own_tool(rule):
 def dm_places(limit, own=()):
     """Where a DM with an agent may write in the vault: its limits' notes places (`notes`, `notes:Study`;
     `job` places are its jobs' own) and its own DM folder. The vault's deny rules still hold there, and
-    a place inside a folder they keep from edits (Claude/, Study/ in mine) is left out."""
+    a place inside a folder they keep from edits (Study/ in mine) is left out."""
     keep = [k.resolve() for k in vault_places(jobs.NOTES)[1]]
     places = [jobs.place_path(jobs.NOTES, p) for p in limit.write if p.partition(":")[0] == "notes"]
     out = []

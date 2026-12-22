@@ -1,33 +1,30 @@
 // Direct messages with agents (lib/dm.ts). Server only.
 //
-// A question I ask is a post of mine in a DM, kept as a note in Claude/ (the default agent's; another
-// agent's in DMs/<Agent>/: not inside Claude/, as a channel's folder can't hold another's), a folder
-// tagged as the channel, not under Jobs/: these aren't job results. The agent answers in its thread:
+// A question I ask is a post of mine in a DM, kept as a note in DMs/<Agent>/ (DMs/Assistant/ for the
+// default agent), a folder tagged as the channel, not under Jobs/: these aren't job results. The agent answers in its thread:
 // the question is its own "reply" for bin/bot-reply (threads.server.ts startReply), which runs in
 // the notes vault with its rules (~/notes/.claude/). Follow-ups are replies, as in any bot thread.
 import fs from 'node:fs'
 import path from 'node:path'
 import { stmt } from './db.server'
-import { safeName } from './feeds.server'
+import { safeName, syncFeeds } from './feeds.server'
 import { postMessage } from './messages.server'
-import { CHANNEL_MARK, NOTES_DIR, writeChannelMark } from './notes.server'
+import { CHANNEL_MARK, NOTES_DIR, refresh, renameFolder, writeChannelMark } from './notes.server'
 import { startReply } from './threads.server'
 import { hm, ymd } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
 import { folders, replyCommand } from './paths.server'
-import { DM_CHANNEL, agentOfDm } from '#/lib/dm'
+import { DEFAULT_AGENT, DM_CHANNEL, agentOfDm } from '#/lib/dm'
 
-export const AGENT = DM_CHANNEL
-const AGENT_FOLDER = folders().claude // nocha.toml's [folders]
-const INFO = { name: DM_CHANNEL, icon: '🤖', label: 'Assistant' }
+/** What marks a question of mine as one for an agent (its post's meta.agent, its spec's agent and job;
+ *  bin/bot-reply's AGENT): answered by Claude in the notes vault. Not a channel. */
+export const AGENT = 'claude'
 
-/** Where other agents' DMs are kept, a folder each (DMs/Tutor; nocha.toml's [folders] dms). Not itself a channel. */
+/** Where DMs are kept, a folder each (DMs/Assistant, DMs/Tutor; nocha.toml's [folders] dms). Not itself a channel. */
 export const DMS_FOLDER = folders().dms
 
-/** Where a DM's questions are kept: Claude/ for the default agent's, DMs/<its name> for another's
- *  (a number after it if that folder is taken). */
-function folderOf(channel: string, agent: string, label: string) {
-  if (channel === DM_CHANNEL) return AGENT_FOLDER
+/** Where a DM's questions are kept: DMs/<its agent's name> (a number after it if that folder is taken). */
+function folderOf(agent: string, label: string) {
   const base = `${DMS_FOLDER}/${safeName(label) || agent}`
   const taken = stmt('SELECT 1 FROM channels WHERE folder = ? COLLATE NOCASE')
   let folder = base
@@ -36,7 +33,7 @@ function folderOf(channel: string, agent: string, label: string) {
 }
 export const MAX_QUESTION = 20_000
 
-/** The default agent's DM (the channel that was #claude), and with `folder` its folder (Claude/,
+/** The default agent's DM, and with `folder` its folder (DMs/Assistant/,
  *  tagged): the folder is made with the first question, not before, so a new install writes nothing
  *  in the vault until it's asked to. Returns the folder, or null while there's none. Another agent's
  *  DM channel is made by agents.server.ts syncAgentAuthors; its folder, here, with its first question. */
@@ -45,8 +42,28 @@ export function ensureAgentChannel(opts?: { folder?: true }): string
 export function ensureAgentChannel({ folder: make = true }: { folder?: boolean } = {}) {
   stmt(
     `INSERT INTO channels (id, name, icon, label, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
-  ).run(AGENT, INFO.name, INFO.icon, INFO.label, Date.now())
-  return make ? dmFolder(AGENT) : (stmt('SELECT folder FROM channels WHERE id = ?', true).get(AGENT) as string | null)
+  ).run(DM_CHANNEL, DM_CHANNEL, DEFAULT_AGENT.icon, DEFAULT_AGENT.label, Date.now())
+  return make ? dmFolder(DM_CHANNEL) : (stmt('SELECT folder FROM channels WHERE id = ?', true).get(DM_CHANNEL) as string | null)
+}
+
+/** The folder the default agent's DM had when it was #claude. */
+const OLD_FOLDER = 'Claude'
+
+/**
+ * Once, on start: the default agent's DM from Claude/ to DMs/Assistant/, with its posts, threads and
+ * the links to them (the channel itself was renamed in db.server.ts). Left where it is if it can't
+ * be moved: it works there too (notes-index.server.ts reads its old tag as this DM's).
+ */
+export function moveOldDmFolder() {
+  const row = stmt('SELECT folder, COALESCE(bot_label, label) AS label FROM channels WHERE id = ?').get(DM_CHANNEL) as
+    | { folder: string | null; label: string }
+    | undefined
+  if (row?.folder !== OLD_FOLDER || !fs.existsSync(path.join(NOTES_DIR, OLD_FOLDER, CHANNEL_MARK))) return
+  const folder = folderOf(DEFAULT_AGENT.id, row.label)
+  renameFolder(OLD_FOLDER, folder)
+  writeChannelMark(folder, DM_CHANNEL)
+  refresh({ force: true })
+  syncFeeds({ force: true })
 }
 
 /** The DM's folder in the vault, made (and tagged as the channel) if it has none yet. */
@@ -57,7 +74,7 @@ function dmFolder(channel: string): string {
     | { folder: string | null; label: string }
     | undefined
   if (!row) throw new Error('No such direct message')
-  const folder = row.folder ?? folderOf(channel, agent, row.label)
+  const folder = row.folder ?? folderOf(agent, row.label)
   // Made, or made again: a folder deleted or untagged since (in Obsidian, say) would take the
   // question's note out of the channel at the next sync.
   const mark = path.join(NOTES_DIR, ...folder.split('/'), CHANNEL_MARK)
@@ -82,7 +99,7 @@ export function questionNoteName(text: string, at = new Date()) {
   return words ? `${when} ${words}` : when
 }
 
-/** A free note name in Claude/ (a number after it if two questions share a minute and words). */
+/** A free note name in the DM's folder (a number after it if two questions share a minute and words). */
 function freeNoteName(base: string, folder: string) {
   let name = base
   for (let n = 2; fs.existsSync(path.join(NOTES_DIR, ...folder.split('/'), `${name}.md`)); n++) name = `${base} ${n}`
@@ -94,12 +111,12 @@ function freeNoteName(base: string, folder: string) {
  * and starts its answer. Returns the question's id (the thread) and, if the answer couldn't start,
  * why (the thread shows "Not answered · Try again").
  */
-export async function askClaude(text: string, channel: string = AGENT): Promise<{ id: number; error: string | null }> {
+export async function askClaude(text: string, channel: string = DM_CHANNEL): Promise<{ id: number; error: string | null }> {
   const t = text.trim()
   if (!t) throw new Error('Nothing to ask')
   if (t.length > MAX_QUESTION) throw new Error('Too long')
   if (!replyCommand()) throw new Error('Nothing answers questions here (nocha.toml’s reply)')
-  if (channel === AGENT) ensureAgentChannel({ folder: false })
+  if (channel === DM_CHANNEL) ensureAgentChannel({ folder: false })
   const folder = dmFolder(channel)
   const id = postMessage({
     channel,

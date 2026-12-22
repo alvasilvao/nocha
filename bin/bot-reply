@@ -89,7 +89,7 @@ EDITABLE = {
 }
 SKIP_DIRS = {"data"}  # the job's own output, not its setup (its work places too: jobs.work_places)
 DIFF_LINES = 40  # longer diffs are cut in the thread (the commit has it all)
-AGENT = "claude"
+AGENT = "claude"  # spec.agent of a question in a DM: answered in the notes vault (not a channel)
 NOTES = jobs.NOTES  # NOTES_DIR, else nocha.toml's `notes`, else ~/notes
 
 
@@ -188,12 +188,10 @@ def editable_files(job_dir):
 
 
 def dm_agent(spec):
-    """The agent a DM is with: the default one in `claude`, <agent> in dm-<agent>; None if neither."""
-    channel = str(spec.get("channel") or AGENT)
-    if channel == AGENT:
-        return jobs.DEFAULT_AGENT
+    """The agent a DM is with: <agent> in dm-<agent> (the default one if no channel is given); None if it isn't one."""
+    channel = str(spec.get("channel") or f"dm-{jobs.DEFAULT_AGENT}")
     agent_id = channel[3:] if channel.startswith("dm-") else ""
-    return agent_id if agent_id and agent_id != jobs.DEFAULT_AGENT and jobs.agent_exists(agent_id) else None
+    return agent_id if agent_id and jobs.agent_exists(agent_id) else None
 
 
 def agent_jobs(agent_id):
@@ -224,7 +222,7 @@ def lock_jobs(agent_id, deadline):
 
 def dm_limits(spec):
     """For a DM: the agent's limits (agents/<id>/limits.toml, as Rules) and its own folder in the
-    vault (spec.dmFolder, from Nocha: DMs/Tutor, Claude). Raises JobError when they can't be read."""
+    vault (spec.dmFolder, from Nocha: DMs/Tutor). Raises JobError when they can't be read."""
     agent_id = dm_agent(spec)
     if agent_id is None:
         raise jobs.JobError(f"no agent for the DM `{spec.get('channel')}`")
@@ -699,8 +697,8 @@ def main():
                                                    for p in dm_write)]
     confine = vault_rw + (dm_files if agent else run_state["editable"] + ([run_state["scripts"]] if run_state.get("scripts") else []) + run_state["work"])
     # The notes it changes are put down to it (Nocha's note Changes): the job, or Claude in Nocha.
-    # Notes changed in a DM are put down to it (claude, dm-<agent>: New in notes names the agent).
-    dm = str(spec.get("channel") or "claude")
+    # Notes changed in a DM are put down to it (dm-<agent>: New in notes names the agent).
+    dm = str(spec.get("channel") or f"dm-{jobs.DEFAULT_AGENT}")
     with nocha_client.writer_session(dm if agent else job, "agent" if agent else "reply", vault_rw):
         # It reads the vault and, in a job's thread, what the job may read. The web as public addresses
         # only (lib/netproxy.py), never Nocha; in a job's thread only if the job may use it (its

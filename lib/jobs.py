@@ -78,12 +78,10 @@ def settings():
         parts = f.split("/") if isinstance(f, str) else []
         if not parts or any(p in ("", ".", "..") or p.startswith(".") for p in parts):
             raise SystemExit(f"{SETTINGS}: folders.{key} is a folder in the vault, e.g. \"{DEFAULT_FOLDERS[key]}\"")
-    # The agents' DM folders can't be in a channel's folder (#daily's, Assistant's): a channel's folder
-    # doesn't hold another channel's.
+    # The agents' DM folders can't be in #daily's: a channel's folder doesn't hold another channel's.
     every = {**DEFAULT_FOLDERS, **folders}
-    for key in ("daily", "claude"):
-        if isinstance(every["dms"], str) and (every["dms"] + "/").lower().startswith(every[key].lower() + "/"):
-            raise SystemExit(f"{SETTINGS}: folders.dms can't be in folders.{key} ({every[key]}): that's a channel's folder")
+    if (every["dms"] + "/").lower().startswith(every["daily"].lower() + "/"):
+        raise SystemExit(f"{SETTINGS}: folders.dms can't be in folders.daily ({every['daily']}): that's a channel's folder")
     voice = s.get("voice", {})
     if not isinstance(voice, dict) or set(voice) - set(DEFAULT_VOICE):
         raise SystemExit(f"{SETTINGS}: [voice] has {', '.join(DEFAULT_VOICE)}")
@@ -117,8 +115,7 @@ DEFAULT_FOLDERS = {
     "daily": "Daily",                      # a note a day: #daily
     "daily_template": "Templates/Daily",   # a new daily note starts from this note, if it's there
     "jobs": "Jobs",                        # a job's channel gets its folder here: Jobs/<label>
-    "claude": "Claude",                    # Direct messages with Assistant: my questions and its answers
-    "dms": "DMs",                          # direct messages with my other agents, a folder each: DMs/Tutor
+    "dms": "DMs",                          # direct messages with my agents, a folder each: DMs/Assistant
     "attachments": "Attachments",          # pictures and files pasted or dropped in Nocha: ![[name.png]]
 }
 
@@ -129,7 +126,7 @@ FOLDERS = {**DEFAULT_FOLDERS, **settings().get("folders", {})}
 VOICE = {**DEFAULT_VOICE, **settings().get("voice", {})}
 # What answers my replies in threads (nocha.toml's `reply`): a command with start/stop/running, as
 # bin/nocha-reply, the default. A relative path is in this repo; "" means none: Nocha is a plain inbox
-# (no bot answers, no #claude, no Schedule).
+# (no bot answers, no DMs, no Schedule).
 _reply = settings().get("reply", "bin/nocha-reply")
 REPLY = str((CODE / pathlib.Path(_reply).expanduser()).resolve()) if _reply else ""
 MANIFEST = "job.toml"

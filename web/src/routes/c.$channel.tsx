@@ -171,7 +171,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
   // #daily: my daily notes. Today's is made when I start writing it (the button, or arriving at
   // #today from the Notes panel), then opens in its editor here.
   const isDaily = channel.id === 'daily'
-  // The DM with the default agent (lib/dm.ts, was #claude): questions, each answered in its thread (AskBox).
+  // The DM with the default agent (lib/dm.ts): questions, each answered in its thread (AskBox).
   const isAgent = channel.dm !== null
   const [editId, setEditId] = useState<string | null>(null)
   const dailyFolder = useLoaderData({ from: '__root__', select: (d) => d.dailyFolder ?? 'Daily' }) // ?? an offline copy from before [folders]

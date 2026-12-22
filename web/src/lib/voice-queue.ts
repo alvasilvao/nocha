@@ -3,7 +3,7 @@
 import { idbStore } from '#/lib/idb'
 
 // append: words meant for a note's cursor, added to the end of that note (noteId) when sent.
-// note: from before the Note button went; sent as today. claude: a question for Claude, in #claude.
+// note: from before the Note button went; sent as today. claude: a question for the default agent, in its DM.
 // Either a recording (wav) or words typed or already written out (text).
 export type Pending = { id?: number; wav?: Blob; text?: string; to: 'today' | 'note' | 'task' | 'append' | 'claude'; at: number; noteId?: string; title?: string }
 

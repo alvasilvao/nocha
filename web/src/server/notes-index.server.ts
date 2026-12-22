@@ -1,5 +1,6 @@
 // The index of the notes folder (notes.server.ts says how it works): paths, the walk, the watchers, which
 // note a link means, and the folders tagged as channels. Server only.
+import { DM_CHANNEL, OLD_DM_CHANNEL } from '#/lib/dm'
 import fs from 'node:fs'
 import path from 'node:path'
 import { noteSlug } from '#/lib/note-links'
@@ -493,7 +494,8 @@ function readChannelMarks(marked: string[], dirs: string[]) {
     let id = ALWAYS_CHANNELS[folder] ?? ''
     try {
       const m = /^\s*channel\s*:\s*(\S+)\s*$/m.exec(fs.readFileSync(path.join(folderPath(folder), CHANNEL_MARK), 'utf8'))
-      if (m) id = m[1]
+      // The default agent's DM, by the name it had (a folder not moved yet, or back from a backup).
+      if (m) id = m[1] === OLD_DM_CHANNEL ? DM_CHANNEL : m[1]
     } catch {}
     out.set(folder, id)
   }

@@ -31,7 +31,7 @@ beforeAll(() => {
   for (const [id, folder] of [
     ['football', 'Jobs/Football'],
     ['daily', 'Daily'],
-    ['claude', 'Claude'],
+    ['dm-assistant', 'DMs/Assistant'],
     ['folder:Trips', 'Trips'],
   ])
     stmt(`INSERT OR IGNORE INTO channels (id, name, icon, label, folder, created_at) VALUES (?, ?, '#', ?, ?, ?)`).run(id, id, id, folder, now)
@@ -158,8 +158,8 @@ describe('channelAbout', () => {
     expect(about?.jobs).toMatchObject([{ job: 'study-yoga', how: 'posts', replyFiles: ['instructions.md', 'job.toml'] }])
   })
 
-  it('#claude is the agent; a tagged folder is just notes; an unknown channel is null', async () => {
-    expect((await channelAbout('claude'))?.kind).toBe('agent')
+  it('a DM is the agent; a tagged folder is just notes; an unknown channel is null', async () => {
+    expect((await channelAbout('dm-assistant'))?.kind).toBe('agent')
     expect(await channelAbout('folder:Trips')).toMatchObject({ kind: 'notes', jobs: [] })
     expect(await channelAbout('nope')).toBeNull()
   })

@@ -103,7 +103,7 @@ export async function changeLines(rows: NoteChange[]): Promise<ChangeLine[]> {
     if (a === 'outside') return 'Outside Nocha'
     if (a === 'nocha') return 'Nocha'
     if (agentOfDm(a) !== null) {
-      // A DM (lib/dm.ts; claude, dm-<agent>): named as its agent now.
+      // A DM (lib/dm.ts, dm-<agent>): named as its agent now.
       const bot = stmt('SELECT bot_label, bot_icon FROM channels WHERE id = ?').get(a) as { bot_label: string | null; bot_icon: string | null } | undefined
       return `${bot?.bot_icon ?? DEFAULT_AGENT.icon} ${bot?.bot_label ?? DEFAULT_AGENT.label}`
     }

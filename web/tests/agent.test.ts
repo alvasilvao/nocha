@@ -1,13 +1,15 @@
-// Claude in Nocha: a question in #claude is a note post of mine in Claude/, Claude answers in
+// The DM with the default agent: a question in it is a note post of mine in DMs/Assistant/, answered in
 // its thread (the question is its own first "reply"), follow-ups continue it. The reply command is
 // never started: setLauncher replaces it.
 import fs from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { AGENT, askClaude, ensureAgentChannel, questionNoteName } from '#/server/agent.server'
+import { AGENT, askClaude, ensureAgentChannel, moveOldDmFolder, questionNoteName } from '#/server/agent.server'
+import { DM_CHANNEL } from '#/lib/dm'
+import { syncFeeds } from '#/server/feeds.server'
 import { db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
-import { NOTES_DIR } from '#/server/notes.server'
+import { NOTES_DIR, refresh } from '#/server/notes.server'
 import { flushAll } from '#/server/push.server'
 import { REPLIES_DIR, applyStatus, clearRuns, setLauncher, startReply, threadInfo } from '#/server/threads.server'
 import { read, vault } from './helpers'
@@ -26,26 +28,26 @@ beforeEach(async () => {
 const S1 = '11111111-2222-4333-8444-555555555555'
 const spec = (id: number) => JSON.parse(fs.readFileSync(path.join(REPLIES_DIR(), `${id}.json`), 'utf8'))
 
-describe('the DM with the default agent (the channel that was #claude)', () => {
-  it('is made with its folder Claude/, tagged, when asked for it', () => {
+describe('the DM with the default agent', () => {
+  it('is made with its folder DMs/Assistant/, tagged, when asked for it', () => {
     vault({})
-    db.prepare('DELETE FROM channels WHERE id = ?').run(AGENT)
-    expect(ensureAgentChannel()).toBe('Claude')
-    expect(fs.readFileSync(path.join(NOTES_DIR, 'Claude', '.channel'), 'utf8')).toContain(AGENT)
-    const ch = db.prepare('SELECT name, icon, label, folder FROM channels WHERE id = ?').get(AGENT)
+    db.prepare('DELETE FROM channels WHERE id = ?').run(DM_CHANNEL)
+    expect(ensureAgentChannel()).toBe('DMs/Assistant')
+    expect(fs.readFileSync(path.join(NOTES_DIR, 'DMs', 'Assistant', '.channel'), 'utf8')).toContain(DM_CHANNEL)
+    const ch = db.prepare('SELECT name, icon, label, folder FROM channels WHERE id = ?').get(DM_CHANNEL)
     // The default agent's DM (lib/dm.ts): shown as Assistant until the agents' sync names it.
-    expect(ch).toEqual({ name: 'claude', icon: '🤖', label: 'Assistant', folder: 'Claude' })
-    expect(ensureAgentChannel()).toBe('Claude') // again: nothing changes
+    expect(ch).toEqual({ name: DM_CHANNEL, icon: '🤖', label: 'Assistant', folder: 'DMs/Assistant' })
+    expect(ensureAgentChannel()).toBe('DMs/Assistant') // again: nothing changes
   })
 
   it('is there without a folder until the first question: nothing written in the vault on start', () => {
     vault({})
-    db.prepare('DELETE FROM channels WHERE id = ?').run(AGENT)
+    db.prepare('DELETE FROM channels WHERE id = ?').run(DM_CHANNEL)
     expect(ensureAgentChannel({ folder: false })).toBeNull()
-    expect(fs.existsSync(path.join(NOTES_DIR, 'Claude'))).toBe(false)
-    expect(db.prepare('SELECT id FROM channels WHERE id = ?').get(AGENT)).toEqual({ id: AGENT })
-    expect(ensureAgentChannel()).toBe('Claude')
-    expect(fs.existsSync(path.join(NOTES_DIR, 'Claude', '.channel'))).toBe(true)
+    expect(fs.existsSync(path.join(NOTES_DIR, 'DMs', 'Assistant'))).toBe(false)
+    expect(db.prepare('SELECT id FROM channels WHERE id = ?').get(DM_CHANNEL)).toEqual({ id: DM_CHANNEL })
+    expect(ensureAgentChannel()).toBe('DMs/Assistant')
+    expect(fs.existsSync(path.join(NOTES_DIR, 'DMs', 'Assistant', '.channel'))).toBe(true)
   })
 
   it('names a question’s note after when and its first words', () => {
@@ -56,8 +58,37 @@ describe('the DM with the default agent (the channel that was #claude)', () => {
   })
 })
 
+describe('its folder from when it was #claude', () => {
+  it('moves to DMs/Assistant/ with its posts, threads and links, and #claude never comes back', async () => {
+    vault({
+      'Claude/2026-12-15 1629 Hello': 'Hello?\n',
+      'Claude/Threads/2026-12-15 1629 Hello': 'Thread on [[Claude/2026-12-15 1629 Hello]]\n',
+      'Topics/Links': 'See [[Claude/2026-12-15 1629 Hello]].\n',
+    })
+    fs.writeFileSync(path.join(NOTES_DIR, 'Claude', '.channel'), 'channel: claude\n')
+    ensureAgentChannel({ folder: false })
+    db.prepare('UPDATE channels SET folder = NULL WHERE folder = ?').run('Claude')
+    db.prepare('UPDATE channels SET folder = ? WHERE id = ?').run('Claude', DM_CHANNEL)
+    refresh({ force: true })
+    syncFeeds({ force: true }) // the old tag is read as this DM's
+    const post = () => db.prepare(`SELECT id, channel_id, hidden_at FROM messages WHERE note_id = ?`)
+    const before = post().get('Claude/2026-12-15 1629 Hello') as { id: number; channel_id: string }
+    expect(before.channel_id).toBe(DM_CHANNEL)
+
+    moveOldDmFolder()
+    expect(fs.existsSync(path.join(NOTES_DIR, 'Claude'))).toBe(false)
+    expect(post().get('DMs/Assistant/2026-12-15 1629 Hello')).toEqual({ id: before.id, channel_id: DM_CHANNEL, hidden_at: null })
+    expect(read('DMs/Assistant/Threads/2026-12-15 1629 Hello')).toContain('[[DMs/Assistant/2026-12-15 1629 Hello]]')
+    expect(read('Topics/Links')).toContain('[[DMs/Assistant/2026-12-15 1629 Hello]]')
+    expect(fs.readFileSync(path.join(NOTES_DIR, 'DMs', 'Assistant', '.channel'), 'utf8')).toContain(`channel: ${DM_CHANNEL}`)
+    expect(db.prepare("SELECT 1 FROM channels WHERE id = 'claude'").get()).toBeUndefined()
+    moveOldDmFolder() // again: nothing to move
+    expect(ensureAgentChannel()).toBe('DMs/Assistant')
+  })
+})
+
 describe('asking', () => {
-  it('posts my question as a note in Claude/ and starts an answer on it, in the notes vault', async () => {
+  it('posts my question as a note in DMs/Assistant/ and starts an answer on it, in the notes vault', async () => {
     vault({})
     const { id, error } = await askClaude('  What about sourdough starter?  ')
     expect(error).toBeNull()
@@ -69,17 +100,17 @@ describe('asking', () => {
       meta: string
       thread_id: number | null
     }
-    expect(m.channel_id).toBe(AGENT)
+    expect(m.channel_id).toBe(DM_CHANNEL)
     expect(m.author).toBe('me')
     expect(m.thread_id).toBeNull()
-    expect(m.note_id).toMatch(/^Claude\/\d{4}-\d{2}-\d{2} \d{4} What about sourdough starter$/)
+    expect(m.note_id).toMatch(/^DMs\/Assistant\/\d{4}-\d{2}-\d{2} \d{4} What about sourdough starter$/)
     expect(read(m.note_id)).toContain('What about sourdough starter?')
     expect(JSON.parse(m.meta)).toEqual({ agent: AGENT })
 
     expect(launched).toHaveLength(1)
     expect(launched[0].maxSec).toBe(1800)
     const s = spec(id)
-    expect(s).toMatchObject({ replyId: id, threadId: id, channel: AGENT, job: AGENT, agent: AGENT, question: true, session: null })
+    expect(s).toMatchObject({ replyId: id, threadId: id, channel: DM_CHANNEL, job: AGENT, agent: AGENT, question: true, session: null })
     expect(s.text.trim()).toBe('What about sourdough starter?')
     expect(s.history).toEqual([])
 
@@ -102,8 +133,8 @@ describe('asking', () => {
     const { id } = await askClaude('First question')
     clearRuns()
     launched = []
-    postMessage({ channel: AGENT, body: 'An answer', threadId: id, meta: { claudeSession: S1, replyTo: id } })
-    const reply = postMessage({ channel: AGENT, body: 'And then?', author: 'me', threadId: id })
+    postMessage({ channel: DM_CHANNEL, body: 'An answer', threadId: id, meta: { claudeSession: S1, replyTo: id } })
+    const reply = postMessage({ channel: DM_CHANNEL, body: 'And then?', author: 'me', threadId: id })
     await startReply(reply)
     const s = spec(reply)
     expect(s).toMatchObject({ threadId: id, job: AGENT, agent: AGENT, question: false, session: S1 })
@@ -111,7 +142,7 @@ describe('asking', () => {
     expect(launched[0].maxSec).toBe(1800)
   })
 
-  it('only my questions in #claude are answered as questions; a job’s answers keep their limit', async () => {
+  it('only my questions in a DM are answered as questions; a job’s answers keep their limit', async () => {
     vault({})
     const plain = postMessage({ channel: 't-plain', body: 'mine', author: 'me' })
     await expect(startReply(plain)).rejects.toThrow()
