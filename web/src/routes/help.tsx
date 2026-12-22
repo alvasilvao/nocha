@@ -408,8 +408,8 @@ const SECTIONS: Section[] = [
       <ul>
         <li>
           <Link to="/settings">Settings</Link> holds your name and avatar, the look (style, palette, light or dark), the
-          tab bar's order, notifications and quiet hours, voice, and <b>AI</b>: Claude Code or pi, whether it’s signed in, and
-          signing it in from the page (a link to open, a code to paste back).
+          tab bar's order, notifications and quiet hours, voice, and <b>AI</b>: whose subscription or API key Nocha uses, and
+          signing in from the page (a link to open, then a code or key).
         </li>
         <li>
           <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your notes, your name, the AI’s sign-in, a DM, a

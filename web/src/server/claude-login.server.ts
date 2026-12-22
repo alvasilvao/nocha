@@ -33,7 +33,9 @@ export async function chooseEngine(c: Engine) {
 
 export async function piStatus(): Promise<PiStatus> {
   try {
-    return JSON.parse((await run(piTool(), ['status'], { timeout: 30_000, maxBuffer: 5_000_000 })).stdout) as PiStatus
+    const s = JSON.parse((await run(piTool(), ['status'], { timeout: 30_000, maxBuffer: 5_000_000 })).stdout) as Partial<PiStatus>
+    // Where pi can't load, pi-login says why instead: nobody signed in, no models.
+    return { loggedIn: s.loggedIn ?? [], models: s.models ?? {} }
   } catch {
     return { loggedIn: [], models: {} }
   }

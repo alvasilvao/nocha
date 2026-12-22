@@ -8,7 +8,20 @@ import type { ClaudeStatus, Link } from '#/functions/claude-login'
 
 type Step = { at: 'checking' } | { at: 'status'; s: ClaudeStatus } | { at: 'starting' } | { at: 'code'; link: Link; error?: string } | { at: 'sending'; link: Link }
 
-export function ClaudeSignIn({ onSignedIn, provider = null, signedIn }: { onSignedIn?: (s: ClaudeStatus) => void; provider?: string | null; signedIn?: boolean }) {
+export function ClaudeSignIn({
+  onSignedIn,
+  provider = null,
+  signedIn,
+  name = 'Claude',
+  apiKey = false,
+}: {
+  /** fresh: signed in just now, not found signed in already. */
+  onSignedIn?: (s: ClaudeStatus, fresh: boolean) => void
+  provider?: string | null
+  signedIn?: boolean
+  name?: string
+  apiKey?: boolean
+}) {
   const [step, setStep] = useState<Step>({ at: 'checking' })
   const [code, setCode] = useState('')
 
@@ -16,7 +29,7 @@ export function ClaudeSignIn({ onSignedIn, provider = null, signedIn }: { onSign
     (provider ? Promise.resolve({ loggedIn: !!signedIn, authMethod: provider }) : getClaudeStatus()).then(
       (s) => {
         setStep({ at: 'status', s })
-        if (s.loggedIn) onSignedIn?.(s)
+        if (s.loggedIn) onSignedIn?.(s, false)
       },
       (e) => setStep({ at: 'status', s: { loggedIn: false, error: e instanceof Error ? e.message : String(e) } }),
     )
@@ -40,7 +53,7 @@ export function ClaudeSignIn({ onSignedIn, provider = null, signedIn }: { onSign
       if (s.loggedIn) {
         setCode('')
         setStep({ at: 'status', s })
-        onSignedIn?.(s)
+        onSignedIn?.(s, true)
       } else setStep({ at: 'code', link, error: s.said || s.error || 'Not signed in: try again, or start over' })
     } catch (e) {
       setStep({ at: 'code', link, error: e instanceof Error ? e.message : String(e) })
@@ -55,7 +68,7 @@ export function ClaudeSignIn({ onSignedIn, provider = null, signedIn }: { onSign
       return (
         <p className="flex items-center gap-2 text-sm">
           <Check className="size-4 text-emerald-600" /> Signed in{s.email ? ` as ${s.email}` : ''}
-          {s.subscription ? ` (${s.subscription})` : s.authMethod ? ` (${s.authMethod})` : ''}.
+          {s.subscription ? ` (${s.subscription})` : ''}.
         </p>
       )
     return (
@@ -63,7 +76,7 @@ export function ClaudeSignIn({ onSignedIn, provider = null, signedIn }: { onSign
         {!provider && <p className="text-sm">With your Claude subscription: open a link, then paste back a code.</p>}
         {s.error && <p className="text-xs text-muted-foreground">({s.error}) In a terminal instead: <code>bin/nocha exec claude auth login</code></p>}
         <Button size="sm" onClick={start}>
-          {provider ? 'Sign in' : 'Sign in to Claude'}
+          {apiKey ? `Add ${name} API key` : `Sign in to ${name}`}
         </Button>
       </div>
     )

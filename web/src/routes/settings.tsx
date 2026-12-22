@@ -202,7 +202,7 @@ function SettingsPage() {
         <section id="claude" className={cn('space-y-2', shows('claude'))}>
           <div>
             <h3 className="text-base font-semibold">AI</h3>
-            <p className="text-sm text-muted-foreground">What runs the jobs and answers in threads: Claude Code or pi, signed in with your subscription.</p>
+            <p className="text-sm text-muted-foreground">What runs the jobs and answers in threads. Bring your own subscription or API key.</p>
           </div>
           {section === 'claude' && (
             <>
