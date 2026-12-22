@@ -49,3 +49,9 @@ a DM to an agent, a first job, your phone, dictation.
 - [Write a job](docs/writing-a-job.md): your own jobs, beyond the ones New job offers.
 - [What a job can do](docs/what-a-job-can-do.md): the rules, and what enforces them.
 - [How it works](docs/how-it-works.md): the code, for contributors.
+- [Contributing](CONTRIBUTING.md): run it from the code, test it, propose a change.
+
+## License
+
+[Apache-2.0](LICENSE). It covers Nocha's code, not what it runs or builds on, such as Claude Code, which have
+their own licenses and terms.
