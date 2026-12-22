@@ -1,4 +1,4 @@
-// "How agents work", at the top of the Agents page: what an agent and a job are, what a job may do
+// "How agents work", at the foot of the Agents page: what an agent and a job are, what a job may do
 // and what holds it to that, how jobs are made and changed, DMs and runs. It says what Nocha does
 // today: keep it in step with lib/jobs.py (souls, limits), bin/agent, bin/job-draft, bin/bot-reply and
 // docs/what-a-job-can-do.md.
@@ -48,7 +48,7 @@ export function AgentsGuide() {
 
         <Part title="What a job may do">
           <p>
-            Its rules are the whole list, shown on every job below: what it may <b>read</b> and <b>write</b> (its own folder,
+            Its rules are the whole list, shown on every job above: what it may <b>read</b> and <b>write</b> (its own folder,
             a folder of your notes, or all of them), whether it has <b>the web</b>, and which <b>commands</b> it may run.
             Anything not listed is refused.
           </p>
@@ -104,7 +104,7 @@ export function AgentsGuide() {
 
         <Part title="Talking to an agent">
           <p>
-            <b>DM agents</b> on Home: each message you send is a post, and the agent answers in its thread. It reads
+            <b>DM</b> on an agent, or <b>DM agents</b> on Home: each message you send is a post, and the agent answers in its thread. It reads
             your notes as the vault's own rules allow, but writes only where its limits let its jobs write (and in its own
             DM folder), with the web and commands only as far as its limits go. It knows its jobs and their latest posts, and changes a job's prompt,
             instructions or times when you ask, as a thread under its post would.

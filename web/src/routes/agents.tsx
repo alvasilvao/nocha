@@ -1,6 +1,6 @@
 import { ModelSelect } from '#/components/ModelSelect'
-import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { ChevronRight, Loader2, MoreHorizontal, Pencil, Plus, RotateCw, Sparkles, Trash2, X } from 'lucide-react'
+import { Link, createFileRoute, useRouter, useRouterState } from '@tanstack/react-router'
+import { ChevronRight, Loader2, MessageCircle, MoreHorizontal, Pencil, Plus, RotateCw, Sparkles, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { AgentsGuide } from '#/components/AgentsGuide'
@@ -15,13 +15,14 @@ import { runJobNow } from '#/functions/commands'
 import { getTimerDetail } from '#/functions/schedule'
 import type { TimerDetail } from '#/functions/schedule'
 import { fromNow, whenAt } from '#/lib/dates'
+import { dmChannelOf } from '#/lib/dm'
 import { MAX_TIMES, entryWords } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
 
-// The agents (server/agents.server.ts): each with what it's for and its jobs, every job with its
-// times, its next and last run, and what can be changed here (on or paused, its times, its agent,
-// Run now, Edit, Delete); its log and prompt when opened. New agent; New job for an agent. Today's runs of every
-// agent along the top.
+// The agents (server/agents.server.ts). At first only the agents, each with DM and New job. Opened, an
+// agent shows who it is, its limits and its jobs: every job with its times, its next and last run, and
+// what can be changed here (on or paused, its times, its agent, Run now, Edit, Delete); its log and
+// prompt when opened. Show all jobs opens every agent, with today's runs on top. New agent below.
 export const Route = createFileRoute('/agents')({
   loader: () => getAgents(),
   head: () => ({ meta: [{ title: 'Agents · Nocha' }] }),
@@ -56,6 +57,25 @@ function AgentsPage() {
   const router = useRouter()
   const [now, setNow] = useState(loadedAt)
   const [adding, setAdding] = useState(false)
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
+  const agents = 'error' in page ? [] : page.agents
+  const allOpen = agents.length > 0 && agents.every((a) => opened.has(a.id))
+  const toggle = (id: string) =>
+    setOpened((was) => {
+      const next = new Set(was)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  // A link to a job (#job-<name>: a channel's About, the calendar) opens its agent and goes there.
+  const hash = useRouterState({ select: (s) => s.location.hash })
+  const linked = agents.find((a) => a.jobs.some((j) => `job-${j.name}` === hash))?.id
+  useEffect(() => {
+    if (linked) setOpened((was) => new Set(was).add(linked))
+  }, [linked, hash])
+  const linkedOpen = !!linked && opened.has(linked)
+  useEffect(() => {
+    if (linkedOpen) document.getElementById(hash)?.scrollIntoView({ block: 'start' })
+  }, [linkedOpen, hash])
   // Countdowns move on their own; the data reloads every minute.
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 15_000)
@@ -69,9 +89,11 @@ function AgentsPage() {
   return (
     <div>
       <PaneHeader title="Agents" icon={<IconTile icon="🤖" size="sm" />}>
-        <Button size="sm" variant="outline" className="h-7" onClick={() => setAdding(true)} disabled={adding}>
-          <Plus /> New agent
-        </Button>
+        {agents.some((a) => a.jobs.length > 0) && (
+          <Button size="sm" variant="outline" className="h-7" onClick={() => setOpened(new Set(allOpen ? [] : agents.map((a) => a.id)))}>
+            {allOpen ? 'Hide jobs' : 'Show all jobs'}
+          </Button>
+        )}
         <Button variant="ghost" size="icon-sm" aria-label="Reload" onClick={() => router.invalidate()}>
           <RotateCw />
         </Button>
@@ -81,12 +103,17 @@ function AgentsPage() {
           <Empty>Couldn't read the agents: {page.error}</Empty>
         ) : (
           <>
-            <AgentsGuide />
-            <NextRuns agents={page.agents} now={now} />
-            {adding && <AgentForm onDone={() => setAdding(false)} />}
+            {allOpen && <NextRuns agents={page.agents} now={now} />}
             {page.agents.map((a) => (
-              <AgentSection key={a.id} a={a} agents={page.agents} now={now} />
+              <AgentSection key={a.id} a={a} agents={page.agents} now={now} open={opened.has(a.id)} onToggle={() => toggle(a.id)} />
             ))}
+            {adding ? (
+              <AgentForm onDone={() => setAdding(false)} />
+            ) : (
+              <Button variant="outline" className="w-full border-dashed text-muted-foreground" onClick={() => setAdding(true)}>
+                <Plus /> New agent
+              </Button>
+            )}
             {Object.keys(page.errors).length > 0 && (
               <section className="rounded-xl border border-red-300 bg-card p-3 text-xs dark:border-red-900">
                 <h2 className="pb-1 font-medium text-red-700 dark:text-red-400">These don't read</h2>
@@ -99,6 +126,7 @@ function AgentsPage() {
                 </ul>
               </section>
             )}
+            <AgentsGuide />
           </>
         )}
       </div>
@@ -140,7 +168,7 @@ function NextRuns({ agents, now }: { agents: AgentCard[]; now: number }) {
   )
 }
 
-function AgentSection({ a, agents, now }: { a: AgentCard; agents: AgentCard[]; now: number }) {
+function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard; agents: AgentCard[]; now: number; open: boolean; onToggle: () => void }) {
   const [editing, setEditing] = useState(false)
   const { busy, change } = useChange()
   const remove = () => {
@@ -148,57 +176,67 @@ function AgentSection({ a, agents, now }: { a: AgentCard; agents: AgentCard[]; n
     if (!confirm(`Delete ${a.label}?${what}`)) return
     void change(() => removeAgent({ data: a.id }), `Deleted ${a.label}`)
   }
+  const failed = a.jobs.filter((j) => j.result === 'failed').length
   return (
     <section className="rounded-xl border bg-card">
       {editing ? (
         <AgentForm agent={a} onDone={() => setEditing(false)} />
       ) : (
-        <div className="flex items-start gap-3 p-3">
-          <IconTile icon={a.icon} seed={a.id} />
-          <div className="min-w-0 flex-1">
-            <h2 className="flex items-baseline gap-2">
-              <span className="truncate font-semibold">{a.label}</span>
-              {a.default && <span className="shrink-0 rounded bg-muted px-1.5 text-xs text-muted-foreground">default</span>}
-            </h2>
-            {a.about && <p className="text-sm text-muted-foreground">{a.about}</p>}
+        <div className="space-y-2.5 p-3">
+          <div className="flex items-start gap-3">
+            <IconTile icon={a.icon} seed={a.id} />
+            <div className="min-w-0 flex-1">
+              <h2 className="flex items-baseline gap-2">
+                <span className="truncate font-semibold">{a.label}</span>
+                {a.default && <span className="shrink-0 rounded bg-muted px-1.5 text-xs text-muted-foreground">default</span>}
+              </h2>
+              {a.about && <p className="text-sm text-muted-foreground">{a.about}</p>}
+            </div>
+            {open && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon-sm" aria-label={`${a.label}: more`} disabled={busy}>
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => setEditing(true)}>
+                    <Pencil /> Edit
+                  </DropdownMenuItem>
+                  {!a.default && (
+                    <DropdownMenuItem onSelect={remove} className="text-red-600 dark:text-red-400">
+                      <Trash2 /> Delete
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
-          <Button asChild size="sm" variant="outline" className="h-7 shrink-0" title={`New job for ${a.label}`}>
-            <Link to="/new-job" search={{ what: undefined, agent: a.id }} aria-label={`New job for ${a.label}`}>
-              <Plus /> <span className="hidden sm:inline">New job</span>
-            </Link>
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label={`${a.label}: more`} disabled={busy}>
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setEditing(true)}>
-                <Pencil /> Edit
-              </DropdownMenuItem>
-              {!a.default && (
-                <DropdownMenuItem onSelect={remove} className="text-red-600 dark:text-red-400">
-                  <Trash2 /> Delete
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild size="sm" variant="outline" className="h-7">
+              <Link to="/c/$channel" params={{ channel: dmChannelOf(a.id) }} aria-label={`DM ${a.label}`}>
+                <MessageCircle /> DM
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="outline" className="h-7">
+              <Link to="/new-job" search={{ what: undefined, agent: a.id }} aria-label={`New job for ${a.label}`}>
+                <Plus /> New job
+              </Link>
+            </Button>
+            <Button variant="ghost" size="sm" className="ml-auto h-7 text-muted-foreground" aria-expanded={open} onClick={onToggle}>
+              {a.jobs.length === 0 ? 'No jobs' : a.jobs.length === 1 ? '1 job' : `${a.jobs.length} jobs`}
+              {failed > 0 && <span className="text-red-600 dark:text-red-400">· {failed} failed</span>}
+              <ChevronRight className={cn('transition-transform', open && 'rotate-90')} />
+            </Button>
+          </div>
         </div>
       )}
-      {!editing && (
+      {open && !editing && (
         <div className="px-3 pb-3">
           <AgentFacts a={a} />
         </div>
       )}
-      {a.jobs.length === 0 ? (
-        <div className="border-t px-3 py-3 text-sm text-muted-foreground">
-          No jobs yet.{' '}
-          <Link to="/new-job" search={{ what: undefined, agent: a.id }} className="text-primary underline underline-offset-4">
-            Give it its first job
-          </Link>
-        </div>
-      ) : (
+      {open && a.jobs.length > 0 && (
         <ul className="divide-y border-t">
           {a.jobs.map((j) => (
             <JobRow key={j.name} j={j} agent={a} agents={agents} now={now} />

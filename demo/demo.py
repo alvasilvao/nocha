@@ -311,6 +311,7 @@ def shoot(demo, out):
     italian = demo.ids["italian:0"]
 
     def open_job(page):
+        page.get_by_role("button", name="Show all jobs").click()
         page.locator("#job-italian > button").click()
         page.locator("#job-italian").evaluate("e => e.scrollIntoView({block: 'start'})")
 

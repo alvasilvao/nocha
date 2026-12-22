@@ -114,9 +114,9 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
 - Updating: `git pull`, then `bin/nocha update` (builds an image, tries it on a copy of the data on port
   8788, waits for a run that's going, switches); Settings → About says which version is live.
   `bin/nocha rollback` goes back one version.
-- Agents (🤖 in the rail and the tab bar, `/agents`): every agent with its jobs, each with its next and
-  last run, its last result, log and prompt; Pause, Change times, move to another agent and Run now;
-  New agent, and New job for an agent (`web/src/server/agents.server.ts`, through `bin/agent` and
+- Agents (🤖 in the rail and the tab bar, `/agents`): the agents, each with DM and New job, and New
+  agent; opened (or Show all jobs), its jobs, each with its next and last run, its last result, log and
+  prompt, Pause, Change times, move to another agent and Run now (`web/src/server/agents.server.ts`, through `bin/agent` and
   `bin/nocha-runs`). The housekeeping is in Settings → Housekeeping. `/schedule` redirects here.
 - **Agents** (`agents/<id>/` in the data folder: `agent.toml` with `label`, `icon` and `about`, and
   optionally `instructions.md`): every job belongs to one (`agent = "<id>"` in its `job.toml`; none:
