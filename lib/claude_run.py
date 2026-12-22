@@ -132,7 +132,7 @@ def vault_places(vault):
 # plugins, Claude Code's settings and hooks (your own sessions there). In a job's folder (write =
 # ["job"]): its settings, prompt and scripts (prepare and after run unconfined). A reply changes the
 # ones it may as places of their own (bin/bot-reply), which this doesn't touch.
-PROTECTED = (".git", ".obsidian", ".claude")
+PROTECTED = (".git", ".obsidian", ".claude", ".pi")
 JOB_SETUP = jobs.SETUP
 
 
@@ -418,17 +418,21 @@ def claude_read_places(cwd):
     return [base / n for n in sorted(os.listdir(base)) if n != "projects"] + [project_dir(cwd)]
 
 
-def read_places(cwd, places=(), programs=()):
+def read_places(cwd, places=(), programs=(), pi=None):
     """Everything a confined run may read: SYSTEM_READ, its working folder and `places`, the code's
     bin/, lib/ and templates/, nocha.toml, Claude's folder (claude_read_places), git's settings, and where
     Claude, Node, Python, git and `programs` are installed."""
     home = pathlib.Path.home()
+    if pi is not None:  # pi's folder instead of Claude's: neither reads the other's sign-in
+        own, engine = [pi.folder()], pi.program
+    else:
+        own, engine = [home / ".claude.json", *claude_read_places(cwd)], CLAUDE
     return [*SYSTEM_READ, cwd, *places, *(jobs.CODE / d for d in ("bin", "lib", "templates")), jobs.SETTINGS,
-            home / ".gitconfig", home / ".config" / "git", home / ".claude.json", *claude_read_places(cwd),
-            *program_places([CLAUDE, "node", sys.executable, "python3", "git", *programs]), *EXTRA_READ]
+            home / ".gitconfig", home / ".config" / "git", *own,
+            *program_places([engine, "node", sys.executable, "python3", "git", *programs]), *EXTRA_READ]
 
 
-def landlocked(cmd, cwd, env, writable, keep=(), read=None, port=None):
+def landlocked(cmd, cwd, env, writable, keep=(), read=None, port=None, own=None):
     """cmd confined with Landlock (lib/landlock.py): it, and whatever it runs, writes only to
     `writable`, what it needs of Claude's folder (claude_places), /dev (null, tty) and a temp folder
     of its own (TMPDIR); reads only `read` and those (None: anywhere); and connects only to `port`,
@@ -441,7 +445,7 @@ def landlocked(cmd, cwd, env, writable, keep=(), read=None, port=None):
     tmp = tempfile.mkdtemp(prefix="claude-run-")
     os.chmod(tmp, 0o700)
     env["TMPDIR"] = tmp
-    rw = [*claude_places(cwd), "/dev", tmp, *[p for p in writable if pathlib.Path(p).exists()]]
+    rw = [*(claude_places(cwd) if own is None else own), "/dev", tmp, *[p for p in writable if pathlib.Path(p).exists()]]
     args = [shutil.which("python3") or "python3", str(jobs.CODE / "lib" / "landlock.py"),
             "--write", *map(str, rw)]
     kept = [str(p) for p in keep if pathlib.Path(p).exists()]
@@ -519,7 +523,7 @@ def forward_signals(sid, last=lambda: None):
     return restore
 
 
-def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=(), read=None, web=True):
+def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=(), read=None, web=True, pi=None):
     """Run `claude <args> --output-format stream-json --verbose` in cwd, writing every line to
     transcript. on_step(text) gets a progress line per tool call. Stopped, with everything it
     started, after `timeout` seconds (even if it prints nothing meanwhile) or when it uses more than
@@ -527,15 +531,22 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
     confine (a list of folders and files): the run may write only there (and Claude's own folder),
     whatever it runs: see landlocked(). None: not confined (an old job, not converted yet).
     read (places): with confine, what it may read besides the system's and Claude's (read_places);
-    None: anywhere. web: with confine, whether it may reach the web, or only Claude's own service
+    None: anywhere. pi (lib/pi_run.py's Pi): run pi instead of Claude; args is then just ["-p", prompt], the
+    session id returned is None. web: with confine, whether it may reach the web, or only Claude's own service
     (lib/netproxy.py). A run never gets Nocha's secrets in its environment (run_env)."""
     prune_transcripts(pathlib.Path(transcript).parent)
     args, prompt = list(args), None
     if len(args) > 1 and args[0] == "-p":
         # The prompt goes in on stdin: no limit on its length, and it's not in `ps`.
         prompt, args = args[1], ["-p", *args[2:]]
-    cmd = [CLAUDE, *args, "--output-format", "stream-json", "--verbose"]
     env, tmp, proxy = run_env(), None, None
+    if pi is None:
+        cmd = [CLAUDE, *args, "--output-format", "stream-json", "--verbose"]
+    else:
+        if confine is None:
+            raise ConfineError("a pi run is always confined")
+        cmd = pi.command()
+        env.update(pi.env())
     if confine is not None:
         import landlock
         import netproxy
@@ -543,23 +554,24 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
         if landlock.abi() < 1:
             raise ConfineError("this run must be confined (it writes only where its rules say), and that needs "
                                "Landlock (Linux 5.13 or later)")
-        if allows_shell(args) and user_runtime() and os.environ.get("NOCHA_NATIVE_SHELL") != "1":
+        if (pi.shell if pi else allows_shell(args)) and user_runtime() and os.environ.get("NOCHA_NATIVE_SHELL") != "1":
             raise ConfineError(f"this job may run any command (shell = true), and on this machine a command could get "
                                f"out of its confinement through {user_runtime()} (your user's systemd and agents). "
                                "Run Nocha in Docker, give the job `commands` instead, or, if you accept it, set "
                                "NOCHA_NATIVE_SHELL=1 (docs/what-a-job-can-do.md)")
-        if landlock.abi() < 4 and outside_commands(args):
+        if landlock.abi() < 4 and (pi.outside_commands() if pi else outside_commands(args)):
             raise ConfineError("this job may run commands (shell or `commands`), and on Linux older than 6.7 nothing "
                                "keeps a command from reaching Nocha itself, which would let it act as you. Use a newer "
                                "kernel (uname -r), or give the job no commands (docs/what-a-job-can-do.md)")
-        proxy = netproxy.Proxy(web)
+        proxy = netproxy.Proxy(web, service=pi.hosts() if pi else netproxy.CLAUDE_HOSTS)
         port = proxy.start()
         env.update(proxy.env(port))
         for k in ("NO_PROXY", "no_proxy"):
             env.pop(k, None)
         keep = [*keep, *protected(confine)]
         cmd, tmp = landlocked(cmd, cwd, env, confine, keep,
-                              read=None if read is None else read_places(cwd, read), port=port)
+                              read=None if read is None else read_places(cwd, read, pi=pi), port=port,
+                              own=None if pi is None else [pi.folder()])
 
     had = nested_config(confine or ())
     why = []  # why it was stopped, if it was
@@ -598,6 +610,13 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
                 try:
                     ev = json.loads(line)
                 except ValueError:
+                    continue
+                if pi is not None:
+                    for text in pi.steps(ev):
+                        if on_step:
+                            on_step(text)
+                    if (end := pi.end(ev)) is not None:
+                        ok, result = end
                     continue
                 sid = ev.get("session_id") or sid
                 if ev.get("type") == "assistant":

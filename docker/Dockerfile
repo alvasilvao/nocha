@@ -14,12 +14,15 @@ FROM node:22-bookworm-slim
 LABEL org.opencontainers.image.title=nocha
 # Claude Code, pinned so two builds are the same image; a new one: --build-arg CLAUDE_CODE_VERSION=x.y.z.
 ARG CLAUDE_CODE_VERSION=2.1.353
+# pi (MIT), the second engine a job can run on (lib/pi_run.py), pinned too.
+ARG PI_VERSION=1.11.0
 # python3 (bin/, lib/: 3.11 has tomllib), git (the data folder and the vault are git repos), curl (jobs
 # use it), tini (reaps the runs it starts), sqlite3 (bin/nocha-backup's nightly dump), the claude CLI.
 # tzdata: jobs run at local times (TZ, e.g. Europe/Stockholm: docker/README.md).
 RUN apt-get update && apt-get install -y --no-install-recommends python3 git curl ca-certificates tini procps tzdata sqlite3 \
     && rm -rf /var/lib/apt/lists/* \
     && npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" --no-audit --no-fund \
+    && npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}" --no-audit --no-fund \
     && npm cache clean --force
 ENV HOME=/home/node \
     NOCHA_CODE=/app \
@@ -28,6 +31,7 @@ ENV HOME=/home/node \
     PORT=8787 HOST=0.0.0.0 NODE_ENV=production \
     CLAUDE_BIN=/usr/local/bin/claude \
     DISABLE_AUTOUPDATER=1 \
+    PI_CODING_AGENT_DIR=/home/node/.pi/agent PI_OFFLINE=1 PI_TELEMETRY=0 \
     PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 # The code is root's, read-only for Nocha: what Nocha runs unconfined (a job's prepare and after,
@@ -60,6 +64,14 @@ RUN mkdir -p /data /notes /home/node/.claude \
     && chmod 0755 agents commands hooks output-styles rules skills plugins && chmod 0644 settings.json settings.local.json CLAUDE.md \
     && chown root:root /home/node/.claude && chmod 1777 /home/node/.claude \
     && chown node:node /data /notes
+# pi's folder, the same way: its sign-in (auth.json) is added to it, its config is root's.
+RUN mkdir -p /home/node/.pi/agent \
+    && cd /home/node/.pi/agent \
+    && mkdir -p extensions skills prompts themes bin npm git \
+    && echo '{"transport": "sse"}' > settings.json && echo '{"providers": {}}' > models.json \
+    && : > AGENTS.md && : > APPEND_SYSTEM.md && echo '{}' > trust.json \
+    && chmod 0755 extensions skills prompts themes bin npm git && chmod 0644 settings.json models.json AGENTS.md APPEND_SYSTEM.md trust.json \
+    && chmod 1777 /home/node/.pi/agent
 # Nocha runs as you (compose.yml's user: your uid, so what it writes in your folders is yours), which
 # may not be node's 1000: docker/start then adds you to /etc/passwd (Node and Claude need a name for
 # the uid), and HOME is for anyone to add to, like /tmp. A writable passwd can't make anyone root:
@@ -67,6 +79,6 @@ RUN mkdir -p /data /notes /home/node/.claude \
 RUN chmod 1777 /home/node && chmod 0666 /etc/passwd /etc/group \
     && find / -xdev -type f -perm /6000 -exec chmod a-s {} +
 USER node
-VOLUME ["/data", "/notes", "/home/node/.claude"]
+VOLUME ["/data", "/notes", "/home/node/.claude", "/home/node/.pi/agent"]
 EXPOSE 8787
 ENTRYPOINT ["/usr/bin/tini", "--", "/app/docker/start"]

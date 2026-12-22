@@ -329,6 +329,7 @@ Leave the old one stopped (it stays so after a reboot) until the new one has run
 bin/nocha stop
 docker compose -p nocha down                  # the container and its network
 docker volume rm nocha-claude                 # Claude's sign-in, if you want it gone too
+docker volume rm nocha-pi                     # pi's, if you signed it in
 docker rmi $(docker images -q nocha)          # Nocha's images (about 1 GB each)
 tailscale serve --https=443 off             # if this computer's own Tailscale served it
 ```
@@ -340,6 +341,7 @@ Your data folder and your notes stay where they are.
 Nocha keeps your notes, posts and conversations here, and its backups too. What goes out:
 - **To Anthropic**, by Claude Code: what a job or a reply works on (its prompt, the notes and pages
   it reads), as with any Claude Code session.
+- **To OpenAI or GitHub**, by pi: the same, for jobs you set to `engine = "pi"`.
 - **Web pages**: a job with `web = true` searches and reads the web. Nocha itself fetches the
   pages you link in posts and notes, for their titles and previews (and YouTube's oEmbed for videos).
 - **Voice**, only with a voice key: your recordings, to Meta, to be written out.

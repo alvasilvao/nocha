@@ -107,6 +107,15 @@ so.
   doesn't touch the other. Nocha's jobs never see your own settings, memory, plugins or other
   projects. Don't mount your own `~/.claude` into the container.
 
+## Jobs on pi
+
+A job with `engine = "pi"` ([Write a job](writing-a-job.md)) is confined the same way. pi's sign-in is in
+its own volume (`/home/node/.pi/agent`), whose config is root's, and a pi run loads no extensions,
+skills or context files but Nocha's rules (`lib/pi-rules.ts`). Those rules keep pi's file tools out of
+its folder and hold `commands`. A job with `shell = true` can read pi's sign-in with a command, as a
+Claude job with a shell can read Claude's. With `web = false`, a run reaches only its provider's own
+addresses (`lib/pi_run.py`).
+
 ## Thread replies and conversations
 
 - **A reply under a job's post** runs as that job, with its rules, except that it may not write the

@@ -7,7 +7,8 @@ operating system too, not only by Claude's own permissions (docs/what-a-job-can-
 
 - `web = true`: any public address on ports 80 and 443 (NOCHA_RUN_PORTS). Never this machine, the local
   network or the tailnet (100.64.0.0/10), so not Nocha, whatever address it's reached at.
-- `web = false`: only Claude's own service (anthropic.com, claude.ai, claude.com) on 443, which the
+- `web = false`: only Claude's own service (anthropic.com, claude.ai, claude.com; a pi job: its
+  provider's) on 443, which the
   run needs to think at all. A shell command can't fetch a page or send a note anywhere else.
 
 The name is looked up here and the connection made to the address that was checked, so a name that
@@ -24,9 +25,10 @@ PORTS = tuple(int(p) for p in os.environ.get("NOCHA_RUN_PORTS", "80,443").split(
 HEAD_MAX = 64 * 1024
 
 
-def is_claude(host):
+def is_service(host, service=CLAUDE_HOSTS):
+    """Whether host is one of the domains the run's model is served from."""
     host = host.lower().rstrip(".")
-    return any(host == d or host.endswith("." + d) for d in CLAUDE_HOSTS)
+    return any(host == d or host.endswith("." + d) for d in service)
 
 
 class Refused(Exception):
@@ -36,8 +38,9 @@ class Refused(Exception):
 class Proxy:
     """Proxy(web).start() → its port on 127.0.0.1; close() when the run is over."""
 
-    def __init__(self, web, resolve=socket.getaddrinfo):
+    def __init__(self, web, resolve=socket.getaddrinfo, service=CLAUDE_HOSTS):
         self.web = web
+        self.service = service
         self.resolve = resolve
         self.refused = []  # "host:port: why", in order, without repeats
         self.sock = None
@@ -46,7 +49,7 @@ class Proxy:
 
     def address(self, host, port):
         """The address to connect to for host:port, or Refused with why."""
-        if not self.web and not is_claude(host):
+        if not self.web and not is_service(host, self.service):
             raise Refused("this job has no web access (web = false)")
         if port not in (PORTS if self.web else (443,)):
             raise Refused(f"port {port} isn't open to runs")

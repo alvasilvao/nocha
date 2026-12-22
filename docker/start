@@ -28,6 +28,15 @@ if (( ${#bad[@]} )); then
   printf 'an older image: docker volume rm it and start again (then sign Claude in again).\n' >&2
   exit 1
 fi
+# pi's folder the same way (jobs with engine = "pi"): its config root's, so a run can't change what
+# later runs load.
+pi_dir=/home/node/.pi/agent
+for e in "" extensions skills prompts themes bin npm git settings.json models.json AGENTS.md APPEND_SYSTEM.md trust.json; do
+  if [[ ! -e "$pi_dir/$e" || "$(stat -c '%u' "$pi_dir/$e")" != 0 ]]; then
+    printf "pi's folder isn't as the image made it (%s). Use a named volume for it (compose.yml), not a folder.\n" "$pi_dir/$e" >&2
+    exit 1
+  fi
+done
 # A folder docker made for a mount that wasn't there is root's: say what to do rather than fail later.
 for d in "$NOCHA_HOME" "${NOTES_DIR:-/notes}"; do
   if [[ -d "$d" && ! -w "$d" ]]; then

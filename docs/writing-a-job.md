@@ -85,6 +85,28 @@ questions asked. Claude is also confined by the operating system (Landlock): it 
 ([What a job can do](what-a-job-can-do.md)). Check what a job may
 do with `bin/nocha exec bin/job-config <name>`, or open the ⓘ in its channel in Nocha.
 
+### Running a job on pi
+
+A job runs on Claude Code. It can run on [pi](https://github.com/earendil-works/pi) instead, with a
+ChatGPT or GitHub Copilot subscription (or an OpenAI API key):
+
+```toml
+engine = "pi"
+model = "openai-codex/<model>"    # or "openai/<model>", "github-copilot/<model>"
+```
+
+Sign pi in once, in a terminal: `bin/nocha exec pi`, then `/login`; `/model` lists the model names.
+
+The rules work as for Claude: `read`, `write` and `web` are held by the operating system. pi has no
+permission rules of its own, so Nocha adds them: with `shell = false`, one plain command at a time,
+starting with one of `commands` (no `;`, pipes, redirects or `$`).
+
+What a pi job doesn't have yet:
+- web search: with `web = true` it can fetch pages it has the address of
+- helper agents (`agents = true`), and `post = { thread = … }`
+- its own thread replies: a reply under its post is answered by Claude, so it needs Claude signed in
+- waiting out a usage limit: a run refused at it fails (and Claude's limit holds pi jobs too)
+
 A time missed while the computer was off or asleep isn't lost: the job runs once when it's back,
 however many of its times went by (`CATCH_UP` in `lib/scheduler.py`).
 

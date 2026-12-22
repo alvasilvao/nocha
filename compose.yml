@@ -34,6 +34,8 @@ services:
       # Claude's sign-in, Nocha's own (never your ~/.claude): a named volume, so its config stays
       # root's and runs can't change it (docker/start checks).
       - claude:/home/node/.claude
+      # pi's sign-in (bin/nocha exec pi, then /login), for jobs with engine = "pi".
+      - pi:/home/node/.pi/agent
     # A setuid program can't make anyone root in it (the image has none; this is in case).
     security_opt:
       - no-new-privileges:true
@@ -143,3 +145,5 @@ services:
 volumes:
   claude:
     name: ${NOCHA_CLAUDE_VOLUME:-nocha-claude}
+  pi:
+    name: ${NOCHA_PI_VOLUME:-${NOCHA_CONTAINER:-nocha}-pi}

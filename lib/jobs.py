@@ -143,7 +143,10 @@ SETUP = (MANIFEST, *EDITABLE, "prepare", "after", SCRIPTS)
 SHARED = ("prompt.md", "prepare", "after")
 POSTS = ("channel", "none")
 RULE_KEYS = {"web": bool, "agents": bool, "shell": bool, "read": list, "write": list, "commands": list}
-TOP_KEYS = {"label", "icon", "agent", "paused", "schedule", "post", "template", "rules", "max_minutes"}
+TOP_KEYS = {"label", "icon", "agent", "paused", "schedule", "post", "template", "rules", "max_minutes", "engine", "model"}
+# What runs a job: Claude Code (the default) or pi (lib/pi_run.py), with these subscriptions.
+ENGINES = ("claude", "pi")
+PI_PROVIDERS = ("openai-codex", "openai", "github-copilot")
 MAX_MINUTES = 20   # a run's default time limit; the unit's TimeoutStartSec=1h is the backstop
 
 
@@ -174,6 +177,8 @@ class Job:
     max_minutes: int = MAX_MINUTES   # a run is stopped after this long
     agent: str = "assistant"         # the agent it belongs to (agents/<id>/; DEFAULT_AGENT if not set)
     paused: bool = False             # its times are kept, but it doesn't run on them
+    engine: str = "claude"           # what runs it (ENGINES)
+    model: str = ""                  # pi's "provider/model" (engine = "pi" only)
 
     @property
     def channel_name(self):
@@ -275,7 +280,22 @@ def from_manifest(d, text):
     if web_and_vault(rules):
         raise JobError(f"{where}: a job with the web can't read all your notes: name the folders it needs "
                        "(notes:<folder>)")
-    return Job(d.name, d, label, icon, [s.strip() for s in schedule], post, template, rules, max_minutes, agent, paused)
+    engine, model = m.get("engine", "claude"), m.get("model", "")
+    if engine not in ENGINES:
+        raise JobError(f'{where}: engine is "claude" or "pi"')
+    if engine == "claude" and model:
+        raise JobError(f'{where}: model goes with engine = "pi"')
+    if engine == "pi":
+        provider, _, name = model.partition("/") if isinstance(model, str) else ("", "", "")
+        if provider not in PI_PROVIDERS or not name:
+            raise JobError(f'{where}: engine = "pi" needs model = "<provider>/<model>", the provider one of '
+                           f'{", ".join(PI_PROVIDERS)}')
+        if rules.agents:
+            raise JobError(f"{where}: pi has no helper agents (rules.agents = false)")
+        if post["kind"] == "thread":
+            raise JobError(f'{where}: a pi job posts to its "channel" or "none"')
+    return Job(d.name, d, label, icon, [s.strip() for s in schedule], post, template, rules, max_minutes, agent, paused,
+               engine, model)
 
 
 # ---- agents ------------------------------------------------------------------------------------
