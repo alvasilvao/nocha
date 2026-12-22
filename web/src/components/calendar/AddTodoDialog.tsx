@@ -23,12 +23,27 @@ export function AddTodoDialog({ draft, today, length, onClose }: { draft: Draft 
   const [allDay, setAllDay] = useState(true)
   const [from, setFrom] = useState('09:00')
   const [to, setTo] = useState('10:00')
+  // How long it is, in minutes: moving the start moves the end by it. Kept apart from the fields, so
+  // an end held back by midnight gets its length again when the start moves earlier.
+  const span = useRef(60)
+  const pickFrom = (value: string) => {
+    setFrom(value)
+    const min = toMin(value)
+    if (min !== null) setTo(hhmm(Math.min(min + span.current, 24 * 60 - 1)))
+  }
+  const pickTo = (value: string) => {
+    setTo(value)
+    const a = toMin(from)
+    const b = toMin(value)
+    if (a !== null && b !== null && b > a) span.current = b - a
+  }
   // Unticking All day: a timeframe of the default length from 09:00, or from now on today.
   const untick = (checked: boolean) => {
     setAllDay(checked)
     if (checked || shown.current?.start != null) return
     const now = new Date()
     const start = shown.current?.day === today ? Math.min(23 * 60, Math.ceil((now.getHours() * 60 + now.getMinutes()) / SNAP) * SNAP) : 9 * 60
+    span.current = length
     setFrom(hhmm(start))
     setTo(hhmm(Math.min(start + length, 24 * 60 - 1)))
   }
@@ -40,7 +55,8 @@ export function AddTodoDialog({ draft, today, length, onClose }: { draft: Draft 
     if (allDay === timed) setAllDay(!timed)
     if (timed) {
       if (from !== hhmm(draft.start!)) setFrom(hhmm(draft.start!))
-      const end = hhmm(Math.min(draft.end ?? draft.start! + length, 24 * 60 - 1))
+      span.current = (draft.end ?? draft.start! + length) - draft.start!
+      const end = hhmm(Math.min(draft.start! + span.current, 24 * 60 - 1))
       if (to !== end) setTo(end)
     }
   }
@@ -109,7 +125,7 @@ export function AddTodoDialog({ draft, today, length, onClose }: { draft: Draft 
                 type="time"
                 step={SNAP * 60}
                 value={from}
-                onChange={(e) => setFrom(e.target.value)}
+                onChange={(e) => pickFrom(e.target.value)}
                 aria-label="From"
                 className="min-w-0 flex-1 rounded-md border bg-card px-2 py-1 text-[16px] tabular-nums"
               />
@@ -118,7 +134,7 @@ export function AddTodoDialog({ draft, today, length, onClose }: { draft: Draft 
                 type="time"
                 step={SNAP * 60}
                 value={to}
-                onChange={(e) => setTo(e.target.value)}
+                onChange={(e) => pickTo(e.target.value)}
                 aria-label="Until"
                 className="min-w-0 flex-1 rounded-md border bg-card px-2 py-1 text-[16px] tabular-nums"
                 />
