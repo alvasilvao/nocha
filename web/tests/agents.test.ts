@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { agentsPage, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, scheduleJob, editAgent, deleteAgent } from '#/server/agents.server'
+import { agentsPage, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, scheduleJob, editAgent, deleteAgent, editJob, deleteJob } from '#/server/agents.server'
 import { ROOT, db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
 
@@ -87,5 +87,19 @@ describe('the Agents page', () => {
   it('leaves the housekeeping to Settings', async () => {
     const rows = await housekeeping()
     expect(rows.map((r) => r.id)).toEqual(expect.arrayContaining(['nocha-sync', 'notes-commit', 'nocha-backup']))
+  })
+})
+
+describe('a job, edited and deleted', () => {
+  it('shows its new name in its channel at once, then is gone while its posts stay', async () => {
+    job('news', 'label = "News"\nicon = "📰"\n')
+    const post = postMessage({ channel: 'news', channelInfo: { name: 'news', label: 'News', icon: '📰' }, body: 'Today' })
+    await editJob('news', { label: 'World news', icon: '🌍', instructions: 'Short.' })
+    expect(db.prepare('SELECT name, label, icon FROM channels WHERE id = ?').get('news')).toEqual({ name: 'world-news', label: 'World news', icon: '🌍' })
+    const card = (await agentsPage()).agents[0].jobs.find((j) => j.name === 'news')!
+    expect([card.instructions, card.ownPrompt]).toEqual(['Short.', true])
+    await deleteJob('news')
+    expect((await agentsPage()).agents[0].jobs.map((j) => j.name)).not.toContain('news')
+    expect(db.prepare('SELECT body FROM messages WHERE id = ?').get(post)).toBeTruthy()
   })
 })

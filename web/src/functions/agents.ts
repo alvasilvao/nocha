@@ -1,8 +1,8 @@
 // The Agents page (server/agents.server.ts) and Settings → Housekeeping. Bodies run on the server only.
 import { MAX_TIMES } from '#/lib/schedule-words'
 import { createServerFn } from '@tanstack/react-start'
-import { agentsPage, deleteAgent, draftAgent, editAgent, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, scheduleJob } from '#/server/agents.server'
-import type { AgentFields, Limits } from '#/server/agents.server'
+import { agentsPage, deleteAgent, deleteJob, draftAgent, editAgent, editJob, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, scheduleJob } from '#/server/agents.server'
+import type { AgentFields, JobFields, Limits } from '#/server/agents.server'
 
 export type { AgentCard, AgentDraft, AgentJob, Housekeeping, Limits } from '#/server/agents.server'
 
@@ -71,6 +71,18 @@ export const setJobSchedule = createServerFn({ method: 'POST' })
     times: (Array.isArray(x?.times) ? x.times : []).map((t) => String(t).trim().slice(0, 40)).filter(Boolean).slice(0, MAX_TIMES),
   }))
   .handler(({ data }) => scheduleJob(data.job, data.times))
+
+export const changeJob = createServerFn({ method: 'POST' })
+  .validator((x: { job: string; fields: JobFields }) => {
+    const out: JobFields = {}
+    for (const k of ['label', 'icon', 'instructions', 'prompt'] as const) if (x?.fields?.[k] !== undefined) out[k] = String(x.fields[k]).slice(0, 30_000)
+    return { job: id(x?.job, 'a job'), fields: out }
+  })
+  .handler(({ data }) => editJob(data.job, data.fields))
+
+export const removeJob = createServerFn({ method: 'POST' })
+  .validator((x: string) => id(x, 'a job'))
+  .handler(({ data }) => deleteJob(data))
 
 /** New agent from a sentence: a draft for the form, nothing made. */
 export const draftNewAgent = createServerFn({ method: 'POST' })

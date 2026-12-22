@@ -17,6 +17,12 @@ job reader (lib/jobs.py) and committed in the data folder, as a thread's change 
     agent schedule <job> [TIME...]      its times (job.toml's schedule; none: off), checked as bin/job-schedule does
                                         (--from TEXT: who asked, for the commit; else the Agents page)
 
+    agent job-edit <job> [--label TEXT] [--icon EMOJI] [--instructions TEXT] [--prompt TEXT]
+                                        the job's name, icon, instructions.md and own prompt.md (not a
+                                        template's). A study topic keeps its name: its topic note has it
+    agent job-delete <job>              off the list; its folder and run history to state/deleted-jobs/,
+                                        its posts stay. Refused while it runs or a reply is changing it
+
 Exit 1 with a ✗ line on stderr when it can't.
 """
 import contextlib
@@ -33,9 +39,11 @@ import unicodedata
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 import jobs  # noqa: E402
+import runlog  # noqa: E402
 import scheduler  # noqa: E402
 
 MAX_LABEL, MAX_ABOUT, MAX_SOUL = 40, 200, 6000
+MAX_TEXT = 20000  # a job's instructions.md, or its prompt.md
 SOUL_HEAD = """<!-- Who this agent is: every run of its jobs reads it first. Words, not permissions: what its
 jobs may do is limits.toml. Changed on the Agents page, or by hand; a thread never changes it. -->
 """
@@ -238,6 +246,80 @@ def delete_agent(agent_id):
     return [d.name for d in dirs]
 
 
+def with_comment(path, text):
+    """`text` for a job's instructions.md, under the comment the file starts with (who may change it)."""
+    head = re.match(r"(?s)\s*<!--.*?-->[ \t]*\n?", path.read_text()) if path.is_file() else None
+    return (head.group(0).strip() + "\n" if head else "") + (f"\n{text}\n" if text else "")
+
+
+def edit_job(name, label=None, icon=None, instructions=None, prompt=None):
+    """The job's name, icon, instructions and own prompt: all checked first, then written and committed.
+    None of them changes what it may do (its rules are job.toml's [rules], which this leaves alone)."""
+    d = jobs.job_dir(name)
+    with job_lock(name):
+        job = jobs.load(d)
+        manifest = (d / jobs.MANIFEST).read_text()
+        after = manifest
+        if label is not None:
+            label = clean_line(label, MAX_LABEL, "A name")
+            if not label:
+                raise Refused("A job needs a name")
+            if label != job.label:
+                if job.template == "study":
+                    raise Refused("A study topic keeps its name: its topic note and lessons go by it")
+                after = jobs.with_key(after, "label", toml_str(label))
+        if icon is not None:
+            icon = "".join(list(icon.strip())[:4])
+            if icon and icon != job.icon:
+                after = jobs.with_key(after, "icon", toml_str(icon))
+        writes = {}
+        for what, text in (("instructions.md", instructions), ("prompt.md", prompt)):
+            if text is None:
+                continue
+            text = text.replace("\r\n", "\n").strip()
+            if len(text) > MAX_TEXT:
+                raise Refused(f"{what} is at most {MAX_TEXT} characters")
+            f = d / what
+            if f.is_symlink():
+                raise Refused(f"{what} is a link: change it where it points")
+            if what == "prompt.md":
+                if not f.is_file():
+                    raise Refused("Its prompt is its template's: say what to change in its instructions")
+                if not text:
+                    raise Refused("A prompt can't be empty")
+                writes[f] = text + "\n"
+            elif text != jobs.instructions(job):
+                writes[f] = with_comment(f, text)
+        if after != manifest:
+            jobs.from_manifest(d, after)  # reads, or nothing is written
+            writes[d / jobs.MANIFEST] = after
+        writes = {f: t for f, t in writes.items() if not f.is_file() or f.read_text() != t}
+        for f, text in writes.items():
+            f.write_text(text)
+        if writes:
+            commit(list(writes), f"{name}: changed {', '.join(sorted(f.name for f in writes))} (Agents page)")
+        return jobs.load(d)
+
+
+def delete_job(name):
+    """The job's folder, and its run history, out of the way to state/deleted-jobs/ (nothing is lost;
+    it's out of git's sight there). Its channel and posts are notes, and stay. Returns where it went."""
+    d = jobs.job_dir(name)
+    with job_lock(name):
+        if runlog.current(name):
+            raise Refused("It's running: wait for it to finish, then delete it")
+        kept = jobs.STATE / "deleted-jobs" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}"
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(d, kept)
+        runs = runlog.folder()
+        # A new job by this name starts with a clean history.
+        for src, dst in ((runs / name, "runs"), (runs / f"{name}.jsonl", "runs.jsonl")):
+            if src.exists():
+                shutil.move(src, kept / dst)
+        commit([d], f"{name}: deleted (Agents page)")
+    return kept
+
+
 def options(args, names):
     """--name VALUE pairs (each once) and the rest."""
     opts, rest, i = {}, [], 0
@@ -330,6 +412,17 @@ def main(argv):
             raise Refused(f"no agent `{agent_id}`")
         value = None if agent_id == jobs.DEFAULT_AGENT else toml_str(agent_id)
         change_job(name, "agent", value, lambda x: x.agent == agent_id, f"moved to agent {agent_id}")
+        return 0
+    if cmd == "job-edit":
+        opts, rest = options(args, ("--label", "--icon", "--instructions", "--prompt"))
+        if len(rest) != 1:
+            raise Refused("agent job-edit <job> [--label TEXT] [--icon EMOJI] [--instructions TEXT] [--prompt TEXT]")
+        job = edit_job(rest[0], **opts)
+        print(json.dumps({"name": job.name, "label": job.label, "icon": job.icon, "channelName": job.channel_name},
+                         ensure_ascii=False))
+        return 0
+    if cmd == "job-delete" and len(args) == 1:
+        print(json.dumps({"kept": str(delete_job(args[0]).relative_to(jobs.ROOT))}))
         return 0
     if cmd in ("pause", "resume") and len(args) == 1:
         on = cmd == "pause"

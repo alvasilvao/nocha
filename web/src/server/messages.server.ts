@@ -203,6 +203,11 @@ function ensureChannel(id: string, info: ChannelInfo = {}) {
   showBotAs(id, bot.label ?? next.label, bot.icon ?? next.icon)
 }
 
+/** A job's channel shown by its new name and icon at once, if it has one yet (it keeps its folder). */
+export function showChannelAs(id: string, info: ChannelInfo) {
+  if (stmt('SELECT 1 FROM channels WHERE id = ?').get(id)) ensureChannel(id, info)
+}
+
 /** Every message by this bot (a job: its posts, and its answers in any thread) shown with this name and icon. */
 export function showBotAs(author: string, name: string, icon: string) {
   if (author === 'me') return

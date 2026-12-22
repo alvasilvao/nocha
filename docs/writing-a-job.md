@@ -100,6 +100,13 @@ them on the Agents page, or with `bin/nocha exec bin/agent` (`new`, `edit`, `del
 After changing `schedule` by hand, `bin/nocha exec bin/job-schedule <name>` checks it and gives the next run; the
 scheduler reads it again within a minute. Other changes need nothing: each run reads `job.toml` fresh.
 
+## Changing and deleting a job
+
+On **Agents**, open the job: **Edit** changes its name, icon, instructions and its own prompt (a template's
+prompt is shared, so change what it does in the instructions). A study topic keeps its name. **Delete**
+stops it: its channel and posts stay, and its folder moves to `state/deleted-jobs/` in the data folder.
+From the terminal: `bin/nocha exec bin/agent job-edit <job> …` and `job-delete <job>`.
+
 ## `prompt.md`
 
 Plain instructions for Claude. These are filled in before each run:

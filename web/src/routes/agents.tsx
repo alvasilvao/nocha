@@ -8,7 +8,7 @@ import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import { Select } from '#/components/ui/select'
-import { changeAgent, createAgent, draftNewAgent, getAgents, limitsAdded, moveJobTo, removeAgent, setJobPaused, setJobSchedule } from '#/functions/agents'
+import { changeAgent, changeJob, createAgent, draftNewAgent, getAgents, limitsAdded, moveJobTo, removeAgent, removeJob, setJobPaused, setJobSchedule } from '#/functions/agents'
 import type { AgentCard, AgentJob, Limits } from '#/functions/agents'
 import { runJobNow } from '#/functions/commands'
 import { getTimerDetail } from '#/functions/schedule'
@@ -19,8 +19,8 @@ import { cn } from '#/lib/utils'
 
 // The agents (server/agents.server.ts): each with what it's for and its jobs, every job with its
 // times, its next and last run, and what can be changed here (on or paused, its times, its agent,
-// Run now); its log and prompt when opened. New agent; New job for an agent. Today's runs of every
-// agent along the top. A job's prompt is changed in its thread, or its files.
+// Run now, Edit, Delete); its log and prompt when opened. New agent; New job for an agent. Today's runs of every
+// agent along the top.
 export const Route = createFileRoute('/agents')({
   loader: () => getAgents(),
   head: () => ({ meta: [{ title: 'Agents · Nocha' }] }),
@@ -477,6 +477,11 @@ function JobRow({ j, agent, agents, now }: { j: AgentJob; agent: AgentCard; agen
 function JobDetail({ j, agent, agents }: { j: AgentJob; agent: AgentCard; agents: AgentCard[] }) {
   const { busy, change } = useChange()
   const [editTimes, setEditTimes] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const remove = () => {
+    if (!confirm(`Delete ${j.label}? It stops running. Its channel and posts stay, and its files are kept in the data folder (state/deleted-jobs).`)) return
+    void change(() => removeJob({ data: j.name }), `Deleted ${j.label}`)
+  }
   return (
     <div className="space-y-3 px-3 pb-3 pl-8.5">
       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -493,6 +498,14 @@ function JobDetail({ j, agent, agents }: { j: AgentJob; agent: AgentCard; agents
         <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setEditTimes(!editTimes)}>
           Change times
         </Button>
+        <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setEditing(!editing)}>
+          <Pencil /> Edit
+        </Button>
+        {j.result !== 'running' && (
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-red-600 dark:text-red-400" disabled={busy} onClick={remove}>
+            <Trash2 /> Delete
+          </Button>
+        )}
         {agents.length > 1 && (
           <span className="inline-flex items-center gap-1 text-muted-foreground">
             Agent
@@ -516,8 +529,9 @@ function JobDetail({ j, agent, agents }: { j: AgentJob; agent: AgentCard; agents
         )}
       </div>
       {editTimes && <TimesForm j={j} onDone={() => setEditTimes(false)} />}
+      {editing && <JobForm j={j} onDone={() => setEditing(false)} />}
       <Access j={j} />
-      <JobTabs j={j} />
+      {!editing && <JobTabs j={j} />}
     </div>
   )
 }
@@ -536,6 +550,69 @@ function Access({ j }: { j: AgentJob }) {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/** A job's name, icon, standing instructions and, when it's its own, its prompt. What it may do isn't
+ *  changed here. */
+function JobForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
+  const [label, setLabel] = useState(j.label)
+  const [icon, setIcon] = useState(j.icon)
+  const [instructions, setInstructions] = useState(j.instructions)
+  // Its own prompt.md, loaded with the form; null until then (and for a template's).
+  const [prompt, setPrompt] = useState<string | null>(null)
+  const { busy, change } = useChange()
+  useEffect(() => {
+    if (!j.ownPrompt) return
+    getTimerDetail({ data: j.name }).then(
+      (d) => setPrompt(d.prompt.find((f) => f.file === 'prompt.md')?.text.trim() ?? null),
+      (e) => toast.error(errorText(e)),
+    )
+  }, [j.name, j.ownPrompt])
+  const save = async () => {
+    const fields = { label, icon, instructions, ...(prompt === null ? {} : { prompt }) }
+    if (await change(() => changeJob({ data: { job: j.name, fields } }), `Saved ${label.trim()}`)) onDone()
+  }
+  const input = 'mt-1 w-full rounded-md border bg-background px-3 py-1.5'
+  return (
+    <div className="space-y-3 rounded-lg border p-3 text-sm">
+      <div className="flex gap-2">
+        <label className="w-16">
+          <span className="text-xs text-muted-foreground">Icon</span>
+          <input value={icon} onChange={(e) => setIcon(e.target.value)} className={cn(input, 'px-2 text-center')} />
+        </label>
+        <label className="flex-1">
+          <span className="text-xs text-muted-foreground">
+            Name{j.template === 'study' && ' (a study topic keeps its name: its notes go by it)'}
+          </span>
+          <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} disabled={j.template === 'study'} className={input} />
+        </label>
+      </div>
+      <label className="block">
+        <span className="text-xs text-muted-foreground">Your instructions: what to stress or skip, how long, in what style. Read in every run.</span>
+        <textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={5} className={cn(input, 'py-2')} />
+      </label>
+      {j.ownPrompt && (
+        <label className="block">
+          <span className="text-xs text-muted-foreground">What it does (its prompt)</span>
+          <textarea
+            value={prompt ?? ''}
+            disabled={prompt === null}
+            onChange={(e) => setPrompt(e.target.value)}
+            rows={10}
+            className={cn(input, 'py-2 font-mono text-xs')}
+          />
+        </label>
+      )}
+      <div className="flex gap-2">
+        <Button size="sm" onClick={save} disabled={busy || !label.trim() || (j.ownPrompt && prompt === null)}>
+          Save
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onDone} disabled={busy}>
+          Cancel
+        </Button>
+      </div>
     </div>
   )
 }

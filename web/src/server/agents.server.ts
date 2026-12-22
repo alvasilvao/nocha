@@ -6,7 +6,7 @@ import { binPath, runBin } from '#/server/bin.server'
 import { db } from '#/server/db.server'
 import { clearJobsCache, listJobs } from '#/server/jobs.server'
 import type { JobInfo } from '#/server/jobs.server'
-import { showBotAs } from '#/server/messages.server'
+import { showBotAs, showChannelAs } from '#/server/messages.server'
 import { DM_PREFIX, dmChannelOf } from '#/lib/dm'
 import { listRuns } from '#/server/runs.server'
 import type { RunRow } from '#/server/runs.server'
@@ -38,6 +38,9 @@ export type AgentJob = {
   /** Where it posts: its own channel, a thread under a note in another channel, or nowhere. */
   post: JobInfo['post']
   template: string | null
+  /** Its own standing instructions, and whether prompt.md is its own (not its template's). */
+  instructions: string
+  ownPrompt: boolean
   schedule: string[]
   paused: boolean
   /** "Daily 07:00", "off", "paused · daily 07:00". */
@@ -84,6 +87,8 @@ export async function agentsPage(): Promise<{ agents: AgentCard[]; errors: Recor
           icon: j.icon,
           post: j.post,
           template: j.template,
+          instructions: j.instructions,
+          ownPrompt: !!j.files['prompt.md'] && !j.files['prompt.md'].template,
           schedule: j.schedule,
           paused: j.paused,
           when: r?.when ?? (j.schedule.length ? j.schedule.join(' · ') : 'off'),
@@ -185,5 +190,18 @@ export const deleteAgent = (id: string) => changed(agentTool(['delete', id]).the
 export const moveJob = (job: string, agent: string) => changed(agentTool(['move', job, agent]).then(() => ({ job, agent })))
 export const pauseJob = (job: string, paused: boolean) =>
   changed(agentTool([paused ? 'pause' : 'resume', job]).then(() => ({ job, paused })))
+export type JobFields = { label?: string; icon?: string; instructions?: string; prompt?: string }
+
+export const editJob = (job: string, f: JobFields) =>
+  changed(
+    agentTool(['job-edit', job, ...(['label', 'icon', 'instructions', 'prompt'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]]))]).then(
+      (o) => {
+        const out = JSON.parse(o) as { name: string; label: string; icon: string; channelName: string }
+        showChannelAs(job, { name: out.channelName, label: out.label, icon: out.icon })
+        return out
+      },
+    ),
+  )
+export const deleteJob = (job: string) => changed(agentTool(['job-delete', job]).then((o) => JSON.parse(o) as { kept: string }))
 export const scheduleJob = (job: string, times: string[]) =>
   changed(agentTool(['schedule', job, ...times]).then((o) => JSON.parse(o) as { schedule: string[] }))

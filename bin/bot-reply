@@ -584,7 +584,7 @@ def main():
     else:
         job_dir = jobs.JOBS / job
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", job) or not jobs.is_job(job_dir):
-            fail(spec, reply_id, f"no job `{job}` here")
+            fail(spec, reply_id, f"no job `{job}` here: it was deleted, so nothing answers under its posts")
             return 1
 
     # Set once the run starts: what the job's files were, to check them after (settle).

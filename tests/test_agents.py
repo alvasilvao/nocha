@@ -37,6 +37,39 @@ def limits(agent_id, text):
     (d / "limits.toml").write_text(text)
 
 
+class EditAndDelete(unittest.TestCase):
+    def tearDown(self):
+        clean()
+        shutil.rmtree(NOCHA / "state" / "deleted-jobs", ignore_errors=True)
+
+    def test_a_job_is_renamed_and_told_what_to_do_without_touching_its_rules(self):
+        make_job("weather", 'label = "Weather"\nicon = "🌦"\n[rules]\nweb = true\n',
+                 {"prompt.md": "Old.\n", "instructions.md": "<!-- mine -->\n"})
+        r = agent("job-edit", "weather", "--label", "Sky", "--icon", "☀️", "--instructions", "Short.", "--prompt", "New.")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        job = jobs.load("weather")
+        self.assertEqual((job.label, job.icon, job.rules.web, jobs.instructions(job)), ("Sky", "☀️", True, "Short."))
+        d = NOCHA / "jobs" / "weather"
+        self.assertEqual((d / "prompt.md").read_text(), "New.\n")
+        self.assertTrue((d / "instructions.md").read_text().startswith("<!-- mine -->\n"))
+
+    def test_a_refused_edit_writes_nothing(self):
+        make_job("weather", 'label = "Weather"\n', {"prompt.md": "Old.\n"})
+        r = agent("job-edit", "weather", "--label", "Sky", "--prompt", "  ")
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(jobs.load("weather").label, "Weather")
+
+    def test_a_deleted_job_is_gone_but_kept(self):
+        make_job("weather", 'label = "Weather"\n', {"prompt.md": "Do.\n"})
+        r = agent("job-delete", "weather")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse((NOCHA / "jobs" / "weather").exists())
+        kept = NOCHA / json.loads(r.stdout)["kept"]
+        self.assertEqual((kept / "prompt.md").read_text(), "Do.\n")
+        self.assertEqual(agent("job-delete", "weather").returncode, 1)
+        self.assertEqual(agent("job-delete", "../agents").returncode, 1)
+
+
 class Limits(unittest.TestCase):
     """An agent sets the most its jobs may do (Nocha decisions, Agents: 2 to 5)."""
 
