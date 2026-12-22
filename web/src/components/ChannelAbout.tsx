@@ -19,6 +19,7 @@ const RESULT: Record<NonNullable<ChannelJob['timer']>['result'], { dot: string; 
   success: { dot: 'bg-emerald-500', text: 'OK' },
   failed: { dot: 'bg-red-500', text: 'Failed' },
   running: { dot: 'bg-amber-500 animate-pulse', text: 'Running' },
+  limit: { dot: 'bg-amber-500', text: 'Waiting for usage limit' },
   never: { dot: 'bg-muted-foreground/40', text: 'Not run yet' },
 }
 

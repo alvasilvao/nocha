@@ -25,6 +25,9 @@ from datetime import datetime
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
 
 
+LIMIT_EXIT = 75  # lib/limits.py EXIT: Claude's usage limit; the run waits, it didn't fail
+
+
 def warn(msg):
     print(f"run-record: {msg}", file=sys.stderr, flush=True)
 
@@ -162,7 +165,8 @@ def main(argv):
             if out:
                 out.close()
             rec = {"start": start, "end": int(time.time()), "exit": code,
-                   "result": "timed out" if timed_out.is_set() else "success" if code == 0 else "failed",
+                   "result": "timed out" if timed_out.is_set() else "success" if code == 0
+               else "limit" if code == LIMIT_EXIT else "failed",
                    "log": log_name}
             with open(folder / f"{job}.jsonl", "a", encoding="utf-8") as f:
                 f.write(json.dumps(rec) + "\n")
@@ -171,7 +175,7 @@ def main(argv):
         except Exception as e:  # noqa: BLE001
             warn(f"couldn't record the end ({e})")
     # A failed run is posted to #alerts (bin/job-alert).
-    if code != 0 and log_name and os.environ.get("RUN_ALERT", "1") != "0":
+    if code not in (0, LIMIT_EXIT) and log_name and os.environ.get("RUN_ALERT", "1") != "0":
         try:
             subprocess.run([str(pathlib.Path(__file__).resolve().parent / "job-alert"), job],
                            timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

@@ -1,0 +1,78 @@
+"""Claude's usage limit (lib/limits.py): a run refused at it waits instead of failing, and runs when it
+resets. With a stand-in for Claude, through the real bin/claude-job and bin/nocha-scheduler."""
+import datetime as dt
+import json
+import os
+import subprocess
+import time
+import unittest
+
+from support import CODE, NOCHA, make_job
+
+import landlock
+import limits
+import runlog
+
+RESETS = int(time.time()) + 3 * 3600
+
+
+def event(status, resets=RESETS):
+    return {"type": "rate_limit_event", "rate_limit_info": {
+        "status": status, "resetsAt": resets, "rateLimitType": "five_hour",
+        "unifiedWindows": {"five_hour": {"status": status, "resetsAt": resets}}}}
+
+
+ERROR = {"type": "result", "subtype": "success", "is_error": True, "result": "You've hit your limit · resets 3pm"}
+
+
+class Reached(unittest.TestCase):
+    def reached(self, *events):
+        f = NOCHA / "logs" / "t.jsonl"
+        f.write_text("".join(json.dumps(e) + "\n" for e in events) + "not json\n")
+        self.addCleanup(f.unlink)
+        return limits.reached(f, now=RESETS - 100)
+
+    def test_the_event_says_when_it_resets(self):
+        self.assertEqual(self.reached(event("rejected"), ERROR), RESETS)
+
+    def test_near_the_limit_isnt_at_it(self):
+        self.assertIsNone(self.reached(event("allowed_warning"), {"type": "result", "is_error": True, "result": "boom"}))
+
+    def test_only_its_words_means_try_again_in_an_hour(self):
+        self.assertEqual(self.reached(ERROR), RESETS - 100 + limits.RETRY)
+
+    def test_a_result_that_talks_about_limits_is_not_one(self):
+        self.assertIsNone(self.reached({"type": "result", "is_error": False, "result": "You've hit your limit"}))
+
+
+@unittest.skipUnless(landlock.abi() >= 1, "needs Landlock")
+class Waits(unittest.TestCase):
+    def setUp(self):
+        self.fake = NOCHA / "fake-claude"
+        self.fake.write_text("#!/bin/sh\ncat >/dev/null\ncat <<'EOF'\n"
+                             + "".join(json.dumps(e) + "\n" for e in (event("rejected"), ERROR)) + "EOF\nexit 1\n")
+        self.fake.chmod(0o755)
+        self.addCleanup(self.fake.unlink)
+        self.addCleanup(limits.path().unlink, missing_ok=True)
+        make_job("weather", 'label = "Weather"\nschedule = ["07:00"]\n', {"prompt.md": "Do.\n"})
+
+    def run_it(self, *cmd):
+        env = {**os.environ, "CLAUDE_BIN": str(self.fake), "NOCHA_SIGNED_IN": "1"}
+        return subprocess.run([str(c) for c in cmd], capture_output=True, text=True, env=env, timeout=60)
+
+    def test_a_run_at_the_limit_waits_and_is_started_once_it_resets(self):
+        r = self.run_it(CODE / "bin/claude-job", "weather")
+        self.assertEqual(r.returncode, limits.EXIT, r.stdout + r.stderr)
+        self.assertEqual(runlog.state("weather")["result"], "limit")
+        self.assertEqual(limits.load(), {"until": RESETS, "jobs": ["weather"], "told": False})
+        scheduler = CODE / "bin/nocha-scheduler"
+        before = dt.datetime.fromtimestamp(RESETS - 60).isoformat(timespec="seconds")
+        self.run_it(scheduler, "--run", "--once", before)
+        self.assertEqual((limits.load()["jobs"], limits.load()["told"]), (["weather"], True))
+        after = dt.datetime.fromtimestamp(RESETS + 60).isoformat(timespec="seconds")
+        out = self.run_it(scheduler, "--run", "--once", after)
+        self.assertIn("started weather (Claude's usage limit has reset)", out.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

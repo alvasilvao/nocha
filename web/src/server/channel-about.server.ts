@@ -38,7 +38,7 @@ export type ChannelJob = {
   how: 'posts' | 'thread'
   /** For how=thread: under which note, e.g. Daily/{date}. */
   under: string | null
-  timer: { when: string[]; next: number | null; last: number | null; result: 'success' | 'failed' | 'running' | 'never'; enabled: boolean } | null
+  timer: { when: string[]; next: number | null; last: number | null; result: 'success' | 'failed' | 'limit' | 'running' | 'never'; enabled: boolean } | null
   /** A scheduled run's rules (job.toml): it follows them and writes only to its places (the OS enforces it). */
   runRules: RuleSummary
   /** What a reply in its thread may change in the job, when I ask (bin/bot-reply). */

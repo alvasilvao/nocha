@@ -65,6 +65,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 import claude_run  # noqa: E402
+import limits  # noqa: E402
 import nocha_client  # noqa: E402
 import jobs  # noqa: E402
 
@@ -734,6 +735,11 @@ def main():
         spec_file.unlink(missing_ok=True)
         print(f"answered: {len(answer)} chars", flush=True)
         return 0
+    until = None if ok else limits.reached(transcript)
+    if until:
+        limits.hold(until)
+        fail(spec, reply_id, f"Claude's usage limit is reached: ask again after {limits.when(until)}", report=report)
+        return 1
     fail(spec, reply_id, "the run failed" if not ok else "the answer was empty", transcript, report)
     return 1
 

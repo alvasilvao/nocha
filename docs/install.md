@@ -369,6 +369,8 @@ Nothing else: no analytics, no accounts, no hosted service.
   `docker volume rm nocha-claude`, `bin/nocha start`, and sign Claude in again.
 - **Jobs held, "Claude isn't signed in"** (in `#alerts`): Settings → Claude. Jobs due meanwhile run
   once it's signed in again, within a week.
+- **"Claude's usage limit is reached"** (in `#alerts`): nothing to do. The run it refused and the jobs due
+  meanwhile wait, and run when the limit resets. A reply refused at the limit says when to ask again.
 - **A job failed**: its post in `#alerts` says why; the whole run is in the data folder's
   `state/runs/<job>/`. `bin/nocha exec bin/nocha-runs start <job>` tries it again.
 - **unhealthy** in `docker ps`: `bin/nocha logs`, then `bin/nocha restart`.

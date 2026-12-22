@@ -10,7 +10,7 @@ A row (list_runs()):
     name      the same as id
     description, when ("Daily 22:00"), schedule (job.toml's lines), command
     next, last  epoch seconds, or None
-    result    success | failed | running | never
+    result    success | failed | limit | running | never
     enabled   bool
     log       the last lines of its log (only with log=True)
 """

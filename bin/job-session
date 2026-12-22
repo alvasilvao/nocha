@@ -14,7 +14,8 @@ Progress goes to stdout (bin/run-record keeps it in the data folder's state/runs
    my replies there continue this run's conversation (bin/bot-reply), as on a job's own post.
    A run that saves data/skipped.txt (one line: why) instead of a result has decided there's nothing
    worth posting today: nothing is posted, and it isn't a failure.
-Exits 0 when the result is saved (and its `after` worked) or the run skipped, 1 otherwise.
+Exits 0 when the result is saved (and its `after` worked) or the run skipped, 75 when Claude's usage
+limit refused it (it runs again when that resets: lib/limits.py), 1 otherwise.
 """
 import fcntl
 import os
@@ -26,6 +27,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 import claude_run  # noqa: E402
+import limits  # noqa: E402
 import nocha_client  # noqa: E402
 import jobs  # noqa: E402
 
@@ -52,6 +54,12 @@ def run_claude(job, prompt):
         read=[*jobs.readable(job), *claude_run.program_places(jobs.programs(job))], web=job.rules.web,
     )
     print(f"\n  done in {int(time.time() - start)}s", flush=True)
+    until = None if ok else limits.reached(transcript)
+    if until:
+        limits.hold(until, job_dir.name)
+        print(f"⏸ Claude's usage limit is reached: {job_dir.name} runs again after {limits.when(until)}.", flush=True)
+        log(f"limit {job_dir.name}: until {until} claude_session={sid}")
+        sys.exit(limits.EXIT)
     return sid, ok, (answer or "").strip()
 
 

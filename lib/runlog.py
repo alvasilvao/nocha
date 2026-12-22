@@ -2,7 +2,7 @@
 runs, written by bin/run-record for every run the scheduler or Run now starts.
 
     state/runs/<job>.jsonl          one line per finished run: {"start", "end", "exit", "result", "log"}
-                                    (epoch seconds; result: success | failed; log: the file below)
+                                    (epoch seconds; result: success | failed | limit; log: the file below)
     state/runs/<job>.current.json   while a run is going: {"start", "pid", "log"}
     state/runs/<job>/<start>.log    its output, each line with its time: "2026-12-19T07:30:53+01:00 text"
 
@@ -108,7 +108,8 @@ def state(job):
     if not rec:
         return None
     # "timed out" and "killed" (bin/run-record) are failures to Nocha; the log says which.
-    return {"last": int(rec.get("start") or 0), "result": "success" if rec.get("result") == "success" else "failed",
+    result = rec.get("result") if rec.get("result") in ("success", "limit") else "failed"
+    return {"last": int(rec.get("start") or 0), "result": result,
             "log": tail(rec.get("log") or "")}
 
 

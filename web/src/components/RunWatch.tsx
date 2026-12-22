@@ -19,7 +19,7 @@ export function RunWatch({
   autoStart?: boolean
   notReady?: string
 }) {
-  const [state, setState] = useState<'idle' | 'starting' | 'running' | 'success' | 'failed'>('idle')
+  const [state, setState] = useState<'idle' | 'starting' | 'running' | 'success' | 'failed' | 'limit'>('idle')
   const [log, setLog] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
 
@@ -29,7 +29,7 @@ export function RunWatch({
       const p = await getRunProgress({ data: job }).catch(() => null)
       if (!p) return
       setLog(p.log)
-      if (p.result === 'success' || p.result === 'failed') setState(p.result)
+      if (p.result === 'success' || p.result === 'failed' || p.result === 'limit') setState(p.result)
     }, 2000)
     return () => clearInterval(t)
   }, [state, job])
@@ -75,6 +75,9 @@ export function RunWatch({
             Open its channel
           </Link>
         </p>
+      )}
+      {state === 'limit' && (
+        <p className="text-amber-700 dark:text-amber-400">Claude’s usage limit is reached. Nothing is wrong: it runs by itself when the limit resets.</p>
       )}
       {state === 'failed' && (
         <p className="text-red-600 dark:text-red-400">

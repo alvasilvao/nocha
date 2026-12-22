@@ -19,7 +19,7 @@ export type RunRow = {
   /** Epoch ms (bin/nocha-runs says seconds: listRuns turns them into ms, as every page's dates are). */
   next: number | null
   last: number | null
-  result: 'success' | 'failed' | 'running' | 'never'
+  result: 'success' | 'failed' | 'limit' | 'running' | 'never'
   enabled: boolean
   log?: string[]
 }
