@@ -31,7 +31,7 @@ class Manifest(unittest.TestCase):
         for p in jobs.PI_PROVIDERS:
             with self.subTest(p):
                 self.assertRegex(login, rf'(?m)^(const PROVIDERS = .*"{p}"|  "?{p}"?: "https)')
-                self.assertRegex(page, rf"(?m)^  '?{p}'?: '")
+                self.assertRegex(page, rf"(?m)^  '?{p}'?: \['")
 
     def test_the_job_over_its_agent_over_the_default(self):
         self.assertEqual(jobs.model_for("claude", "", "opus", "sonnet"), "opus")
