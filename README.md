@@ -5,7 +5,7 @@ on top of a folder of markdown notes (an Obsidian vault, or a new one). Claude C
 schedule, such as a morning brief, a daily lesson or a review of yesterday's note, and each posts to
 its own channel. You answer in their threads, and the job's Claude answers back.
 
-![A new install: what's left to set up on the left, the first step open](docs/images/setup.png)
+![A morning in Nocha: a channel per job on the left, today's brief open](docs/images/inbox.png)
 
 - **Local first.** Your notes stay where they are, as plain markdown. Nocha's data and backups stay on
   this computer. No accounts, no analytics, no hosted service.
@@ -17,6 +17,23 @@ its own channel. You answer in their threads, and the job's Claude answers back.
   notifications. Optional.
 
 No jobs run until you add one: each run counts towards your Claude subscription's usage.
+
+## What it looks like
+
+| | |
+|---|---|
+| ![A lesson with a question answered in its thread](docs/images/thread.png) Reply under a post, and the job answers. | ![Catch up, one channel at a time](docs/images/catch-up.png) Catch up on what's new, one channel at a time. |
+| ![The Agents page](docs/images/agents.png) Agents, their jobs, and what each may do. | ![New job: ready ideas and templates](docs/images/new-job.png) Add a ready job, or say what you want. |
+| ![A daily note in #daily](docs/images/daily.png) Your daily note is a channel. | ![The calendar](docs/images/calendar.png) To-dos and runs on a calendar. |
+
+<p>
+  <img src="docs/images/phone-home.png" width="24%" alt="Home on a phone">
+  <img src="docs/images/phone-catch-up.png" width="24%" alt="Catch up on a phone">
+  <img src="docs/images/phone-thread.png" width="24%" alt="A thread on a phone">
+  <img src="docs/images/phone-todo.png" width="24%" alt="To-do on a phone">
+</p>
+
+The person and everything they read here are made up (`demo/demo.py`).
 
 ## What you need
 
@@ -39,7 +56,11 @@ git clone https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/noch
 folder for your notes, `~/nocha-notes`. Have notes already, an Obsidian vault say? `bin/nocha notes` lets
 you choose their folder.
 
-Then open http://127.0.0.1:8787. **Finish setting up**, on the left, has the rest, a click each: your notes, your name, Claude,
+Then open http://127.0.0.1:8787.
+
+![A new install: what's left to set up on the left, the first step open](docs/images/setup.png)
+
+**Finish setting up**, on the left, has the rest, a click each: your notes, your name, Claude,
 a DM to an agent, a first job, your phone, dictation.
 
 ## More

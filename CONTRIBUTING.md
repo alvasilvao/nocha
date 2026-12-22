@@ -27,6 +27,17 @@ This runs the pages, not the scheduled jobs. To try the whole thing in Docker, s
 
 [How it works](docs/how-it-works.md) explains how they fit together.
 
+## Screenshots
+
+`demo/demo.py` runs Nocha on a made-up person's data, in a throwaway folder. After a change to how a page
+looks, build and retake the README's pictures (Python's `playwright`, with Chromium):
+
+```sh
+(cd web && npm run build) && demo/demo.py shoot
+```
+
+`demo/demo.py serve` leaves it running, to click around.
+
 ## Before you open a pull request
 
 ```sh
