@@ -72,6 +72,18 @@ if (jank.length) {
   console.log(`\n${jank.length} frozen frames in all; longest ${Math.max(...jank.map((r) => r.ms))} ms`)
 }
 
+// Link taps that opened no page, or took over half a second to start: where each stopped.
+const links = by.get('link') ?? []
+if (links.length) {
+  const bad = links.filter((r) => r.nav === undefined || r.nav > 500)
+  console.log(`\nLink taps: ${links.length}, of which ${bad.length} opened nothing or started over 500 ms late`)
+  for (const r of bad.slice(-20))
+    console.log(
+      `  ${new Date(r.at).toLocaleString('sv')}  ${r.dev ?? '?'}  ${r.click === undefined ? 'no click' : `click ${r.click} ms`}, ` +
+        `${r.nav === undefined ? 'no page' : `page ${r.nav} ms`}, finger down ${r.held ?? '?'} ms  ${r.what}  (${pageKind(r.path)})`,
+    )
+}
+
 // Slow taps (over 1 s), split: which device, and how long the page had been open and since its build.
 // Only entries that say (logged since lib/perf.ts sends dev, up and build).
 const taps = (by.get('tap') ?? []).filter((r) => r.dev)

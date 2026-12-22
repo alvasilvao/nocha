@@ -9,6 +9,9 @@
 // - jank: a frame that took over 100 ms, in the 1.5 s after a tap or a route change. Not a gap the
 //   app spent off screen (it used to report minutes in the background as one frozen frame).
 // - boot: from the page starting to load to the app running.
+// - link: every tap on a link to another page, also when nothing came of it (tap, above, drops
+//   those): when the browser sent the click and when the app began to move, or neither; and how
+//   long the finger was down.
 // - live: a live update (__root.tsx: the server said something changed) from reloading the page's
 //   data to it shown.
 // Each says the device, how long the page had been open (up) and its build, so slow ones can be told
@@ -18,7 +21,17 @@ import type { AnyRouter } from '@tanstack/react-router'
 import { BUILD } from '#/lib/build'
 import { isNarrow, isStandalone } from '#/lib/viewport'
 
-type Entry = { kind: 'tap' | 'nav' | 'jank' | 'boot' | 'live'; ms: number; at: number; path: string; what?: string; doneMs?: number }
+type Entry = {
+  kind: 'tap' | 'nav' | 'jank' | 'boot' | 'live' | 'link'
+  ms: number
+  at: number
+  path: string
+  what?: string
+  doneMs?: number
+  click?: number
+  nav?: number
+  held?: number
+}
 
 /** The kind of device, from its user agent (an iPad's Safari says Macintosh, but has touch). */
 export function device() {
@@ -48,6 +61,7 @@ const QUIET_MS = 400 // no change for this long: the tap's effect is over
 const MAX_MS = 3000 // a tap's changes counted for at most this long
 const JANK_MS = 100
 const PAUSED_MS = 5000 // a "frame" this long is the page paused (iOS freezing it), not jank
+const LINK_MS = 3000 // a link tap with no page move by now led nowhere
 
 export function startPerfLog(router: AnyRouter) {
   const queue: (Entry & { app: string; dev: string; up: number; build: string })[] = []
@@ -137,6 +151,32 @@ export function startPerfLog(router: AnyRouter) {
   }
   // Dropped without a record (what it measured wasn't Nocha).
   const drop = () => void stop()
+  // Link taps: what came of each. ms: until the app began to move, else how long it was watched.
+  type Link = { t0: number; what: string; path: string; held: number; click?: number; nav?: number; cap: ReturnType<typeof setTimeout> }
+  let link: Link | null = null
+  let downAt = 0
+  const finishLink = () => {
+    const l = link
+    if (!l) return
+    link = null
+    clearTimeout(l.cap)
+    const { t0, cap: _, ...rest } = l
+    push({ kind: 'link', ms: l.nav ?? performance.now() - t0, at: wall(t0), ...rest })
+  }
+  // The other page a tapped link goes to (null: not one, or it opens outside the app).
+  const goesTo = (target: EventTarget | null) => {
+    // (A button or tick inside a link is its own thing, not a tap on the link.)
+    const a = target instanceof Element ? target.closest('a[href],button,[role=button],[role=checkbox]') : null
+    if (!(a instanceof HTMLAnchorElement) || a.target === '_blank' || a.origin !== location.origin) return null
+    return a.pathname === location.pathname ? null : a.pathname
+  }
+  const onDown = (e: PointerEvent) => (downAt = e.timeStamp)
+  // On window, on the way down: before anything on the page can stop it.
+  const onClick = (e: MouseEvent) => {
+    if (link && link.click === undefined) link.click = Math.max(0, e.timeStamp - link.t0)
+  }
+  document.addEventListener('pointerdown', onDown, { capture: true, passive: true })
+  window.addEventListener('click', onClick, { capture: true, passive: true })
   // Typing: before the tap changed anything, the change to come is the typing (drop it); after,
   // the tap's own change is over.
   const onKey = () => {
@@ -150,6 +190,11 @@ export function startPerfLog(router: AnyRouter) {
     finish()
     lastWhat = label(e.target)
     watchFrames()
+    finishLink()
+    if (goesTo(e.target)) {
+      const t0 = e.timeStamp || performance.now()
+      link = { t0, what: lastWhat, path: here(), held: Math.max(0, t0 - downAt), cap: setTimeout(finishLink, LINK_MS) }
+    }
     if (!tappable(e.target instanceof Element ? e.target : null)) return
     tap = { t0: e.timeStamp || performance.now(), what: lastWhat, path: here() }
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
@@ -161,6 +206,8 @@ export function startPerfLog(router: AnyRouter) {
   let navStart: { t: number; to: string } | null = null
   const offs = [
     router.subscribe('onBeforeNavigate', (e) => {
+      // For a link tap, any new address counts: an item opened over the page only changes ?open=.
+      if (link && link.nav === undefined && e.hrefChanged) link.nav = performance.now() - link.t0
       if (!e.pathChanged) return
       navStart = { t: performance.now(), to: e.toLocation.pathname }
       watchFrames()
@@ -188,6 +235,7 @@ export function startPerfLog(router: AnyRouter) {
     lastVisibility = performance.now()
     if (document.visibilityState !== 'hidden') return
     drop()
+    finishLink()
     navStart = null
     flush()
   }
@@ -196,11 +244,14 @@ export function startPerfLog(router: AnyRouter) {
   const timer = setInterval(flush, 30_000)
   return () => {
     finish()
+    finishLink()
     flush()
     offs.forEach((off) => off())
     clearInterval(timer)
     timeLive = null
     document.removeEventListener('pointerup', onUp, { capture: true })
+    document.removeEventListener('pointerdown', onDown, { capture: true })
+    window.removeEventListener('click', onClick, { capture: true })
     document.removeEventListener('beforeinput', onKey, { capture: true })
     document.removeEventListener('keydown', onKey, { capture: true })
     document.removeEventListener('visibilitychange', onHide)

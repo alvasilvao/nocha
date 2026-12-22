@@ -34,6 +34,7 @@ import {
   useServerTodo,
 } from "#/components/TodoEditor";
 import type { CalItem } from "#/functions/calendar";
+import { useInstantDone } from "#/hooks/use-instant-done";
 import { hm } from "#/lib/dates";
 import { plainLinks } from "#/lib/note-links";
 import { haptic } from "#/lib/haptics";
@@ -366,6 +367,7 @@ function TodoDetail({
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const fallback = useDefaultRemind();
+  const [done, instant] = useInstantDone(!!item.done);
   const f = item.fields;
   if (!f) return null;
   const source =
@@ -382,7 +384,6 @@ function TodoDetail({
       />
     );
 
-  const done = !!item.done;
   const time =
     f.start === null
       ? "All day"
@@ -408,7 +409,7 @@ function TodoDetail({
           type="button"
           onClick={() => {
             haptic();
-            void server.onToggleDone();
+            void instant(!done, server.onToggleDone);
           }}
           aria-label={done ? "Mark as not done" : "Mark as done"}
           className={cn(

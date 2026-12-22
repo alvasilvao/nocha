@@ -33,6 +33,11 @@ describe('perf timings', () => {
     ])
   })
 
+  it('keeps a link tap, with or without its click and page', () => {
+    const tap = { kind: 'link', ms: 3000, at: now, path: '/', what: '🗞 Stockholm', held: 90 }
+    expect(checkPerf([tap, { ...tap, click: 4, nav: 6.4 }])).toEqual([tap, { ...tap, click: 4, nav: 6 }])
+  })
+
   it('refuses a body that is not a list, and cuts long text', () => {
     expect(() => checkPerf({ kind: 'tap' })).toThrow()
     const [e] = checkPerf([{ kind: 'tap', ms: 1, at: now, path: '/' + 'p'.repeat(500), what: 'w'.repeat(500) }])

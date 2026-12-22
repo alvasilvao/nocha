@@ -7,6 +7,7 @@ import { getRouteApi, useRouter } from '@tanstack/react-router'
 import { Bell, CalendarDays, CalendarSearch, Clock, Loader2, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { useInstantDone } from '#/hooks/use-instant-done'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { Select } from '#/components/ui/select'
@@ -51,7 +52,7 @@ export type TodoEditorProps = {
   source?: { label: string; href: string }
   /** Saves; resolves to whether it worked (the editor stays open when it didn't). */
   onSave: (f: TodoFields) => Promise<boolean>
-  onToggleDone: () => void
+  onToggleDone: () => unknown
   onDelete: () => Promise<boolean>
   /** After a save or a delete that worked. */
   onDone?: () => void
@@ -72,7 +73,8 @@ function Row({ icon, title, note, children }: { icon: React.ReactNode; title: st
   )
 }
 
-export function TodoEditor({ fields, done, source, onSave, onToggleDone, onDelete, onDone, autoFocus }: TodoEditorProps) {
+export function TodoEditor({ fields, done: saved, source, onSave, onToggleDone, onDelete, onDone, autoFocus }: TodoEditorProps) {
+  const [done, instant] = useInstantDone(saved)
   const fallback = useDefaultRemind()
   const today = ymd(new Date())
   const [text, setText] = useState(fields.text)
@@ -154,7 +156,7 @@ export function TodoEditor({ fields, done, source, onSave, onToggleDone, onDelet
           type="button"
           onClick={() => {
             haptic()
-            onToggleDone()
+            void instant(!done, onToggleDone)
           }}
           aria-label={done ? 'Mark as not done' : 'Mark as done'}
           className={cn(

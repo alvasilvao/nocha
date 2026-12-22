@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import type { CalItem, CalKind } from '#/functions/calendar'
 import { setTodoDone } from '#/functions/todos'
+import { useInstantDone } from '#/hooks/use-instant-done'
 import { DOT, keyOf } from '#/lib/calendar'
 import { hm } from '#/lib/dates'
 import { haptic } from '#/lib/haptics'
@@ -26,8 +27,7 @@ export const CHIP: Partial<Record<CalKind, string>> = {
  */
 export function TodoTick({ item, className, big }: { item: CalItem; className?: string; big?: boolean }) {
   const router = useRouter()
-  const [busy, setBusy] = useState(false)
-  const done = !!item.done
+  const [done, instant] = useInstantDone(!!item.done)
   const set = async (to: boolean, raw: string) => {
     const r = await setTodoDone({ data: { noteId: item.ref!.noteId, line: item.ref!.line, raw, done: to } }).catch(() => null)
     if (!r?.ok) toast.error(r?.error ?? "Couldn't change it")
@@ -37,17 +37,17 @@ export function TodoTick({ item, className, big }: { item: CalItem; className?: 
   const tick = async (e: React.MouseEvent | React.KeyboardEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    if (!item.ref || busy) return
+    const ref = item.ref
+    if (!ref) return
     haptic()
-    setBusy(true)
-    const r = await set(!done, item.ref.raw).finally(() => setBusy(false))
+    const r = await instant(!done, () => set(!done, ref.raw))
     if (!r) return
     toast(done ? 'Not done' : 'Done', {
       icon: done ? '☐' : '✅',
       action: {
         label: 'Undo',
         onClick: () => {
-          void set(done, r.raw)
+          void instant(done, () => set(done, r.raw))
         },
       },
     })
@@ -82,7 +82,6 @@ export function TodoTick({ item, className, big }: { item: CalItem; className?: 
       className={cn(
         // The hit area reaches past the circle, for a finger.
         '-m-1.5 shrink-0 cursor-pointer rounded-full p-1.5 hover:bg-black/10 dark:hover:bg-white/15',
-        busy && 'opacity-50',
         className,
       )}
     >

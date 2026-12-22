@@ -12,7 +12,7 @@ const MAX_BYTES = 5_000_000
 
 type PerfEntry = {
   /** tap: pointer down to the first paint that changed the page; nav: a route change to its page shown; jank: a frozen frame; boot: page load to the app running. */
-  kind: 'tap' | 'nav' | 'jank' | 'boot' | 'live'
+  kind: 'tap' | 'nav' | 'jank' | 'boot' | 'live' | 'link'
   ms: number
   /** When it happened (ms since 1970). */
   at: number
@@ -22,6 +22,11 @@ type PerfEntry = {
   what?: string
   /** For a tap: until the screen stopped changing. */
   doneMs?: number
+  /** For a link tap (kind link): from lifting the finger to the browser's click, and to the app
+   *  beginning to move (left out: it never did), and how long the finger was down. */
+  click?: number
+  nav?: number
+  held?: number
   /** Home Screen app, Safari tab or wide screen. */
   app?: string
   /** iphone, ipad, mac, linux, … (lib/perf.ts device()). */
@@ -32,7 +37,7 @@ type PerfEntry = {
   build?: string
 }
 
-const KINDS = new Set(['tap', 'nav', 'jank', 'boot', 'live'])
+const KINDS = new Set(['tap', 'nav', 'jank', 'boot', 'live', 'link'])
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined)
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 600_000 ? Math.round(v) : undefined)
 
@@ -54,6 +59,9 @@ export function checkPerf(body: unknown): PerfEntry[] {
       path: str(r.path, 200) ?? '',
       ...(str(r.what, 80) ? { what: str(r.what, 80) } : {}),
       ...(num(r.doneMs) !== undefined ? { doneMs: num(r.doneMs) } : {}),
+      ...(num(r.click) !== undefined ? { click: num(r.click) } : {}),
+      ...(num(r.nav) !== undefined ? { nav: num(r.nav) } : {}),
+      ...(num(r.held) !== undefined ? { held: num(r.held) } : {}),
       ...(str(r.app, 20) ? { app: str(r.app, 20) } : {}),
       ...(typeof r.dev === 'string' && /^[a-z]{1,12}$/.test(r.dev) ? { dev: r.dev } : {}),
       ...(typeof r.up === 'number' && Number.isFinite(r.up) && r.up >= 0 && r.up < 1e10 ? { up: Math.round(r.up) } : {}),
