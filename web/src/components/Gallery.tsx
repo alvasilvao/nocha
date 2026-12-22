@@ -26,7 +26,7 @@ export function Gallery({
   agent?: string
   onMade: (name: string, label: string) => void
 }) {
-  const historyChosen = useLoaderData({ from: '__root__', select: (d) => !d.setup.includes('notes') })
+  const historyChosen = useLoaderData({ from: '__root__', select: (d) => !d.setup.left.includes('notes') })
   const [pick, setPick] = useState<Idea | null>(null)
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState(false)

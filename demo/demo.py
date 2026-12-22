@@ -3,9 +3,10 @@
 in a throwaway folder with its own HOME, data and notes. Nothing of yours is read or written.
 
     demo/demo.py shoot [--out docs/images]   build it, start Nocha on it, take the screenshots
+    demo/demo.py setup [--out docs/images]   only setup.png, a new install's first page
     demo/demo.py serve                       the same, left running to look around (Ctrl-C ends it)
 
-Needs web/ built (npm run build) and, for shoot, Python's playwright with Chromium.
+Needs web/ built (npm run build) and, for screenshots, Python's playwright with Chromium.
 """
 import argparse
 import datetime as dt
@@ -255,7 +256,11 @@ def seed(root):
 
 
 class Demo:
-    """Nocha running on the demo data, in a folder that goes when it ends."""
+    """Nocha running on the demo data, in a folder that goes when it ends; `fresh`, a new install with nothing
+    in it yet."""
+
+    def __init__(self, fresh=False):
+        self.fresh = fresh
 
     def __enter__(self):
         server = CODE / "web" / ".output" / "server" / "index.mjs"
@@ -264,12 +269,17 @@ class Demo:
         self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="nocha-demo-"))
         home, root, vault = self.tmp / "home", self.tmp / "nocha", self.tmp / "notes"
         home.mkdir()
-        notes(vault)
-        data_folder(root, vault)
-        (root / "state").mkdir(exist_ok=True)
-        (root / "state" / "notes-history").write_text("off\n")
+        (root / "state").mkdir(parents=True)
+        if self.fresh:
+            vault.mkdir()
+            write(root / "nocha.toml", f'notes = "{vault}"\n')
+        else:
+            notes(vault)
+            data_folder(root, vault)
+            (root / "state" / "notes-history").write_text("off\n")
         login = self.tmp / "claude-login"
-        write(login, '#!/bin/sh\necho \'{"loggedIn": true, "subscription": "max"}\'\n')
+        status = {"loggedIn": False} if self.fresh else {"loggedIn": True, "subscription": "max"}
+        write(login, f"#!/bin/sh\necho '{json.dumps(status)}'\n")
         login.chmod(0o755)
         # Only what it needs: none of this shell's keys or folders.
         env = {"PATH": os.environ["PATH"], "HOME": str(home), "NOCHA_HOME": str(root), "NOTES_DIR": str(vault),
@@ -277,6 +287,8 @@ class Demo:
                "NITRO_PORT": str(PORT), "NITRO_HOST": "127.0.0.1", "LANG": "C.UTF-8",
                # Python before 3.11 reads TOML with tomli, which may be installed for this user only.
                "PYTHONUSERBASE": site.getuserbase()}
+        if self.fresh:  # as in Docker, where the page shows the folder's place on the computer
+            env |= {"NOCHA_BROWSE_ROOTS": str(vault), "NOCHA_NOTES_ON_HOST": "/home/you/nocha-notes"}
         try:
             urllib.request.urlopen(URL, timeout=2)
             sys.exit(f"demo: port {PORT} is taken (DEMO_PORT=… picks another)")
@@ -293,8 +305,9 @@ class Demo:
                     break
                 time.sleep(0.2)
         self.root = root
-        self.ids = seed(root)
-        unread(root, self.ids)
+        if not self.fresh:
+            self.ids = seed(root)
+            unread(root, self.ids)
         return self
 
     def __exit__(self, *exc):
@@ -359,20 +372,39 @@ def shoot(demo, out):
         browser.close()
 
 
+def shoot_setup(out):
+    """setup.png: a new install, as it opens the first time."""
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_context(viewport={"width": 1100, "height": 800}, color_scheme="light", service_workers="block").new_page()
+        page.goto(URL, wait_until="load")
+        page.wait_for_timeout(1500)
+        page.screenshot(path=out / "setup.png")
+        print("setup.png")
+        browser.close()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=("shoot", "serve"))
+    ap.add_argument("what", choices=("shoot", "setup", "serve"))
     ap.add_argument("--out", type=pathlib.Path, default=CODE / "docs" / "images")
     args = ap.parse_args()
-    with Demo() as demo:
-        if args.what == "shoot":
-            shoot(demo, args.out)
-        else:
+    if args.what == "serve":
+        with Demo() as demo:
             print(f"the demo Nocha: {URL}  (Ctrl-C ends it)")
             try:
                 demo.proc.wait()
             except KeyboardInterrupt:
                 pass
+        return
+    args.out.mkdir(parents=True, exist_ok=True)
+    if args.what == "shoot":
+        with Demo() as demo:
+            shoot(demo, args.out)
+    with Demo(fresh=True):
+        shoot_setup(args.out)
 
 
 if __name__ == "__main__":

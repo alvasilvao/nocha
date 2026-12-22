@@ -11,12 +11,13 @@ its own channel. You answer in their threads, and the job's Claude answers back.
   this computer. No accounts, no analytics, no hosted service.
 - **Confined jobs.** Each job says what it may read and write, and the operating system holds it to
   that ([what a job can do](docs/what-a-job-can-do.md)).
-- **Your own Claude.** Jobs run the official Claude Code, signed in with your Claude subscription.
+- **Your own AI.** Jobs run the official Claude Code, signed in with your Claude subscription, or
+  [pi](docs/writing-a-job.md#running-a-job-on-pi), with ChatGPT, GitHub Copilot, Kimi, an API key and more.
   Nocha isn't made by, affiliated with or endorsed by Anthropic.
 - **On your phone and other computers**, each added once with a link (through [Tailscale](https://tailscale.com)), with
   notifications. Optional.
 
-No jobs run until you add one: each run counts towards your Claude subscription's usage.
+No jobs run until you add one: each run counts towards your subscription's usage, or your API key's bill.
 
 ## What it looks like
 
@@ -42,7 +43,8 @@ The person and everything they read here are made up (`demo/demo.py`).
 - **Docker** with Compose, Docker Engine 28 or later, usable without sudo. Not there yet? `setup`
   offers to install it.
 - **git**, and about 3 GB free for the first build (the finished image is under 1 GB).
-- A **Claude Pro, Max or Ultra subscription**.
+- An **AI to sign in to**: a Claude Pro, Max or Ultra subscription, or one of the
+  [others Nocha can use](docs/writing-a-job.md#running-a-job-on-pi) (ChatGPT, GitHub Copilot, an API key…).
 
 The details, and what to do when a check fails: [Install](docs/install.md#requirements).
 
@@ -60,8 +62,10 @@ Then open http://127.0.0.1:8787.
 
 ![A new install: what's left to set up on the left, the first step open](docs/images/setup.png)
 
-**Finish setting up**, on the left, has the rest, a click each: your notes, your name, Claude,
-a DM to an agent, a first job, your phone, dictation.
+**Finish setting up**, on the left, has the rest, a click each. Three get you started: your notes, signing
+in to your AI and a first job. Your name, a DM to an agent, your phone and dictation can wait.
+
+Step by step, with what you should see: [From zero to your first job](docs/install.md#from-zero-to-your-first-job).
 
 ## More
 

@@ -1,8 +1,36 @@
 # Install Nocha and its jobs
 
+## From zero to your first job
+
+On the computer Nocha will run on: Linux on amd64, or a Mac with Docker Desktop (jobs aren't tested there yet).
+You need git, about 3 GB free, and a Claude subscription or
+[another AI Nocha can use](writing-a-job.md#running-a-job-on-pi).
+
+1. **Get it and set it up**, in a terminal:
+   ```sh
+   git clone https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
+   ```
+   It says what's missing, if anything is, and on Linux offers to install Docker. Then it builds Nocha, which takes a
+   few minutes, and ends with `Live: … on http://127.0.0.1:8787`.
+2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
+   from yours first.) **Finish setting up** is on the left, with the next three steps under **To get started**.
+3. **Set up your notes.** Nocha made an empty folder, `~/nocha-notes`; **I already have notes** says how to use
+   yours, an Obsidian vault say. Choose whether to keep a history, so changes can be undone, and **Save**.
+4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code or a key to paste. On pi, pick a model too.
+5. **Add a first job.** Pick a ready one, or say what you want. Its channel appears on the left with its first post;
+   write under the post, and the job answers.
+
+That's all Nocha needs. **When you want**, below those three, has the rest: your name, a DM to an agent,
+[your phone](#reach-it-from-your-phone) and dictation.
+
+Something didn't work? [When something's wrong](#when-somethings-wrong). The rest of this page is the
+reference: what each part does, and how to change, update, back up and move it.
+
+## What runs, and where things are
+
 Nocha runs in Docker, one way on every computer: `bin/nocha`, which sets it up, updates it and starts
 it from [compose.yml](../compose.yml). One container has it all: Nocha (the web page), its scheduler
-(jobs at their times, the housekeeping), the jobs' runner (Claude Code, confined with Landlock) and
+(jobs at their times, the housekeeping), the jobs' runner (Claude Code or pi, confined with Landlock) and
 thread replies.
 
 Three folders, kept apart:
@@ -10,7 +38,7 @@ Three folders, kept apart:
 | | What | Where | Git |
 |---|---|---|---|
 | **The code** | this repo: Nocha (`web/`), the scripts (`bin/`, `lib/`), the job templates (`templates/`), the image (`docker/`) | wherever you clone it | this repo; `bin/nocha update` puts a new version live |
-| **Your notes** | a folder of markdown notes in Obsidian's format: an existing vault, or a new empty folder | anywhere (`NOCHA_NOTES`) | yours; Nocha keeps a history in it only if you choose so (Welcome) |
+| **Your notes** | a folder of markdown notes in Obsidian's format: an existing vault, or a new empty folder | anywhere (`NOCHA_NOTES`) | yours; Nocha keeps a history in it only if you choose so (Settings → Notes) |
 | **Nocha's data** | your jobs (`jobs/`), Nocha's database and outbox (`state/`), transcripts (`logs/`), settings (`nocha.toml`), secrets (`.env`) | `~/nocha` by default (`NOCHA_DATA`) | its own repo, private: never push it anywhere public |
 
 Your notes and the data folder are **mounted, never copied**: Nocha works on them where they are, so
@@ -31,7 +59,8 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
   `web = false`, only Claude's own service ([what a job can do](what-a-job-can-do.md)).
 - **git**, to get the code and update it. An amd64 computer with Linux, or a Mac (it installs and
   starts there; jobs aren't tested yet). Linux on arm64, such as a Raspberry Pi, isn't tried yet.
-- A **Claude Pro, Max or Ultra subscription**, your own. Jobs and replies run the official Claude Code,
+- An **AI of your own to sign in to**: a Claude Pro, Max or Ultra subscription, or another one through pi
+  ([which ones](writing-a-job.md#running-a-job-on-pi)). With Claude, jobs and replies run the official Claude Code,
   unchanged, on it, so they count towards its usage like your own sessions do (an API key isn't used:
   runs never get one). Subscription limits assume ordinary personal use: a few jobs a day is that,
   many jobs running all day may not be. Nocha signs in on its own, with Claude Code's own sign-in, in a
@@ -41,13 +70,9 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
   up in Nocha for that reason. Without a sign-in Nocha works, but nothing posts or answers.
 - Optional: **Tailscale**, to reach Nocha from your phone.
 
-## Install
+## What setup does
 
-```sh
-git clone https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
-```
-
-`setup` is the whole install:
+`bin/nocha setup` is the whole install:
 1. **It checks this computer** and lists everything that's missing at once: Docker and Compose, that you
    can use Docker without sudo, Landlock in the kernel, the ports (8787, and 8788 for trying updates),
    and 3 GB free for the image. If only Docker is in the way (on Linux), it offers to fix it, asking
@@ -72,7 +97,7 @@ and Nocha starts again with it:
 
 Then open http://127.0.0.1:8787 on that computer (over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
 from yours, then the same address there). **Finish setting up**, on the left,
-has the rest: your notes, your name, signing Claude in, a DM to an agent, a first job, your phone, dictation. On the first
+has the rest ([above](#from-zero-to-your-first-job)). On the first
 start Nocha makes its data folder (`bin/nocha-init`): `jobs/`, `state/`, `logs/`, `nocha.toml`, a
 `.gitignore`, push keys in `.env`, and its own git repo with a first commit.
 

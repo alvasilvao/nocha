@@ -27,7 +27,7 @@ import { timelineOrder, ymd } from '#/lib/dates'
 import { folders, replyCommand } from '#/server/paths.server'
 import type { Settings } from '#/lib/settings'
 import { signedInHere } from '#/server/access.server'
-import { setupLeft } from '#/server/setup.server'
+import { setupSteps } from '#/server/setup.server'
 import { updateRow } from '#/server/update.server'
 import { searchPosts } from '#/server/search.server'
 import { CHANNEL_ORDER, STAR_KINDS, orderChannels as orderChannelRows, orderStars as orderStarRows, setStar, stars } from '#/server/stars.server'
@@ -171,8 +171,8 @@ export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => 
     drafts: draftCount(),
     todo: { open: openTodos.length, latest: openTodos.at(-1)?.text ?? null },
     readLater: { open: read.n, latest: read.latest },
-    // What's left to set up: Finish setting up, on top of the list.
-    setup: setupLeft(getRequest()),
+    // What's left to set up, and what's done: Finish setting up, on top of the list.
+    setup: setupSteps(getRequest()),
     // A new version of Nocha to install, or one going in: a row on top of the list.
     update: updateRow(),
     // This device signed in with a passkey: your menu has Sign out.

@@ -5,9 +5,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
 import { ROOT } from '#/server/paths.server'
-import { claudeIsIn, deviceSeen, ownDictation, setupLeft } from '#/server/setup.server'
+import { claudeIsIn, deviceSeen, ownDictation, setupSteps } from '#/server/setup.server'
 import { TS_DIR, forgetBundled } from '#/server/tailscale.server'
 
+const setupLeft = (r: Request) => setupSteps(r).left
 const here = new Request('http://127.0.0.1:8787/')
 const from = (host: string) => new Request('http://127.0.0.1:8787/', { headers: { host, 'x-forwarded-for': '100.64.0.7' } })
 const at = (name: string) => {
@@ -28,7 +29,7 @@ beforeEach(() => {
 
 describe('what’s left to set up', () => {
   it('drops each step once it’s done, and nothing is left at the end', () => {
-    expect(setupLeft(here)).toEqual(['notes', 'profile', 'dm', 'job', 'phone', 'voice'])
+    expect(setupLeft(here)).toEqual(['notes', 'job', 'profile', 'dm', 'phone', 'voice'])
     postMessage({ channel: 'dm-assistant', body: 'From the agent', author: 'dm-assistant' })
     expect(setupLeft(here)).toContain('dm') // the agent's own post isn't mine
     postMessage({ channel: 'dm-assistant', body: 'Hi', author: 'me' })
@@ -37,12 +38,18 @@ describe('what’s left to set up', () => {
     fs.mkdirSync(job, { recursive: true })
     fs.writeFileSync(path.join(job, 'job.toml'), '')
     expect(setupLeft(here)).toEqual(['phone', 'voice'])
+    expect(setupSteps(here).done).toEqual(['notes', 'claude', 'job', 'profile', 'dm'])
     ownDictation()
     expect(setupLeft(here)).toEqual(['phone'])
     at('nocha.tail1234.ts.net')
     expect(setupLeft(here)).toEqual(['phone']) // an address, but no device has opened it
     expect(setupLeft(from('nocha.tail1234.ts.net'))).toEqual([])
     expect(setupLeft(here)).toEqual([])
+  })
+
+  it('asks for the AI’s sign-in from the first page, before it has been looked at', () => {
+    db.exec("DELETE FROM settings WHERE key = 'setup_claude'")
+    expect(setupLeft(here).slice(0, 3)).toEqual(['notes', 'claude', 'job'])
   })
 
   it('asks for the phone again at a new address', () => {

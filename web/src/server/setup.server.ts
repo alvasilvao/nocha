@@ -39,17 +39,16 @@ export const deviceSeen = () => {
 }
 
 /** Claude's sign-in, once seen, stays done here (signed out later, #alerts says so). Looked at aside, at
- * most every 20 s; null until the first look is back. */
-const look: { at: number; signedIn: boolean | null } = { at: 0, signedIn: null }
+ * most every 20 s. Until a look finds it signed in it's still to do: a new install's first page is often
+ * drawn before the look is back, and before it hears of changes. */
+const look = { at: 0, signedIn: false }
 function claudeSignedIn() {
   if (has('setup_claude')) return true
   if (Date.now() - look.at > 20_000) {
     look.at = Date.now()
     void aiStatus().then((s) => {
-      const first = look.signedIn === null
       look.signedIn = s.loggedIn
       if (s.loggedIn) mark('setup_claude')
-      else if (first) notify('setup')
     })
   }
   return look.signedIn
@@ -73,19 +72,22 @@ const anyJob = () => {
 export const ownDictation = () => mark('setup_voice')
 export const usesOwnDictation = () => has('setup_voice')
 
-/** The steps left, in order. */
-export function setupLeft(request: Request): SetupStep[] {
+/** Every step this Nocha has, in order, and whether it's done: ticked in the list until all are. */
+export function setupSteps(request: Request): { left: SetupStep[]; done: SetupStep[] } {
   seeDevice(request)
   const left: SetupStep[] = []
-  if (!fs.existsSync(path.join(ROOT, 'state', 'notes-history'))) left.push('notes')
-  if (!has('name')) left.push('profile') // Settings → Profile saved one
+  const done: SetupStep[] = []
+  const step = (name: SetupStep, isDone: boolean) => void (isDone ? done : left).push(name)
+  step('notes', fs.existsSync(path.join(ROOT, 'state', 'notes-history')))
   // A plain inbox (nocha.toml's reply = "") runs no jobs.
-  if (replyCommand() !== null) {
-    if (claudeSignedIn() === false) left.push('claude')
-    if (!messagedAgent()) left.push('dm')
-    if (!anyJob()) left.push('job')
+  const runs = replyCommand() !== null
+  if (runs) {
+    step('claude', claudeSignedIn())
+    step('job', anyJob())
   }
-  if (!deviceSeen()) left.push('phone')
-  if (!process.env.MODEL_API_KEY && !has('setup_voice')) left.push('voice')
-  return left
+  step('profile', has('name')) // Settings → Profile saved one
+  if (runs) step('dm', messagedAgent())
+  step('phone', deviceSeen())
+  step('voice', !!process.env.MODEL_API_KEY || has('setup_voice'))
+  return { left, done }
 }

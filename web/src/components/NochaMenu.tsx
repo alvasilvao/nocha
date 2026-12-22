@@ -36,7 +36,7 @@ export function SectionItem({ id, name }: { id: SettingsSection; name: string })
 const RUNS = SETTINGS_SECTIONS.filter((x) => x.group === 'nocha' && x.id !== 'about')
 
 export function NochaMenu() {
-  const left = useLoaderData({ from: '__root__', select: (d) => d.setup.length })
+  const left = useLoaderData({ from: '__root__', select: (d) => d.setup.left.length })
   const palette = useLoaderData({ from: '__root__', select: (d) => d.settings.palette })
   return (
     <DropdownMenu>
