@@ -14,7 +14,7 @@ const SHOWN = 8
 
 const row = cn(
   sidebarRow,
-  'group mx-2 flex items-center gap-1.5 rounded-md pr-2 pl-3 text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[current]:bg-sidebar-accent data-[current]:text-sidebar-accent-foreground',
+  'group mx-2 flex items-center gap-1.5 rounded-md pr-2 pl-3 max-md:pl-2 text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[current]:bg-sidebar-accent data-[current]:text-sidebar-accent-foreground',
 )
 
 export function TagsSection({ tags }: { tags: { tag: string; count: number }[] }) {
