@@ -244,7 +244,9 @@ function Layout() {
   // into view. Sending one brings the page up to date before it leaves the queue.
   useEffect(() => {
     startOfflineWatch()
-    setOutboxRefresh(() => router.invalidate({ filter: notAgents }))
+    // sync: it resolves only once the new data is in. Without it the loaders run in the background, and
+    // the queued change goes first: the page shows the old state again for a moment.
+    setOutboxRefresh(() => router.invalidate({ filter: notAgents, sync: true }))
     const send = () => document.visibilityState === 'visible' && void flushOutbox()
     // Back online: live data in place of the kept copy.
     const online = () => {
