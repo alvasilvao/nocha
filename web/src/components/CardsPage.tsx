@@ -1,0 +1,53 @@
+import { useRouter } from '@tanstack/react-router'
+import { useEffect, useRef } from 'react'
+import { PaneHeader } from '#/components/PaneHeader'
+
+/**
+ * A page that goes through cards one at a time (Catch up, New in notes): its header, the card, and
+ * the buttons that move on. Only the card scrolls, on a phone too: with the page scrolling under a
+ * fixed bar, iOS could leave the header and the bar behind, floating in the middle of the text.
+ * `at`: which card it is; each starts at its top.
+ */
+export function CardsPage({ title, extra, at, actions, children }: {
+  title: string
+  /** At the header's right: how far along, and Mark all. */
+  extra?: React.ReactNode
+  at: number
+  /** The buttons along the bottom. */
+  actions: React.ReactNode
+  children: React.ReactNode
+}) {
+  const router = useRouter()
+  const scroller = useRef<HTMLDivElement>(null)
+  // The router's scroll restoration runs on 'onRendered', after this effect: after "Mark read"
+  // (router.invalidate) it puts back how far down I'd read the last card. So scroll again then.
+  useEffect(() => {
+    const top = () => {
+      window.scrollTo(0, 0)
+      scroller.current?.scrollTo(0, 0)
+    }
+    top()
+    const unsub = router.subscribe('onRendered', () => {
+      top()
+      unsub()
+    })
+    const timer = setTimeout(unsub, 3000)
+    return () => {
+      unsub()
+      clearTimeout(timer)
+    }
+  }, [at, router])
+
+  return (
+    <div className="flex h-dvh flex-col md:h-full">
+      <div className="shrink-0">
+        <PaneHeader title={title}>{extra}</PaneHeader>
+      </div>
+      {/* The header is outside: the day pills stick to the top of this box. */}
+      <div key={at} ref={scroller} data-cards-scroll className="pane-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 [--pane-header:0px]">
+        {children}
+      </div>
+      <div className="flex shrink-0 gap-2.5 border-t bg-background px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">{actions}</div>
+    </div>
+  )
+}

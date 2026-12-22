@@ -2,9 +2,10 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { toast } from 'sonner'
+import { CardsPage } from '#/components/CardsPage'
 import { IconTile } from '#/components/IconTile'
 import { MessageItem, byDay, continues } from '#/components/MessageItem'
-import { DayDivider, PaneHeader } from '#/components/PaneHeader'
+import { DayDivider } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
 import { getCatchUp } from '#/functions/nocha'
 import type { CatchUpCard, CatchUpChannel } from '#/functions/nocha'
@@ -42,27 +43,6 @@ function CatchUp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the cards run out (read and the count are final then)
   }, [card])
 
-  // Each card starts at its top (its first new message). The router's scroll restoration runs on
-  // 'onRendered', after this effect: on arrival it puts back the scroll of the page I came from, and
-  // after "Mark read" (router.invalidate) how far down I'd read the last card. So scroll again then.
-  useEffect(() => {
-    // Wide screens scroll the pane, phones the page.
-    const top = () => {
-      window.scrollTo(0, 0)
-      document.getElementById('pane')?.scrollTo(0, 0)
-    }
-    top()
-    const unsub = router.subscribe('onRendered', () => {
-      top()
-      unsub()
-    })
-    const timer = setTimeout(unsub, 3000)
-    return () => {
-      unsub()
-      clearTimeout(timer)
-    }
-  }, [i, router])
-
   // Marking read goes through the outbox (lib/outbox.ts): offline, it's kept here and sent when the
   // Nocha is back, and Catch up moves on all the same.
   const next = async (markRead: boolean) => {
@@ -99,35 +79,34 @@ function CatchUp() {
     goBack(router, 'arrow')
   }
 
+  if (!card) return null
   return (
-    <div>
-      <PaneHeader title="Catch up">
-        {card && (
-          <>
-            <span className="text-sm text-muted-foreground tabular-nums">
-              {i + 1} of {cards.length}
-            </span>
-            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={markAll}>
-              Mark all read
-            </Button>
-          </>
-        )}
-      </PaneHeader>
-
-      {card ? (
+    <CardsPage
+      title="Catch up"
+      at={i}
+      extra={
         <>
-          <ChannelCard card={card} />
-          <div className="fixed inset-x-0 bottom-0 z-10 flex gap-2.5 border-t bg-background/90 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-md md:right-3 md:bottom-3 md:left-[calc(4.5rem+280px)] md:rounded-b-lg">
-            <Button variant="outline" size="lg" className="flex-1" onClick={() => next(false)}>
-              Keep unread
-            </Button>
-            <Button size="lg" className="flex-1" onClick={() => next(true)}>
-              Mark read <Check />
-            </Button>
-          </div>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {i + 1} of {cards.length}
+          </span>
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={markAll}>
+            Mark all read
+          </Button>
         </>
-      ) : null}
-    </div>
+      }
+      actions={
+        <>
+          <Button variant="outline" size="lg" className="flex-1" onClick={() => next(false)}>
+            Keep unread
+          </Button>
+          <Button size="lg" className="flex-1" onClick={() => next(true)}>
+            Mark read <Check />
+          </Button>
+        </>
+      }
+    >
+      <ChannelCard card={card} />
+    </CardsPage>
   )
 }
 
@@ -156,7 +135,7 @@ function ChannelCard({ card }: { card: CatchUpChannel }) {
               </div>
             </div>
           </div>
-          <div className="pb-32">
+          <div>
             {card.reminders.length > 0 && (
               <section className="border-b pb-2">
                 {card.reminders.map((m) => (

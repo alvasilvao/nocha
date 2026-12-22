@@ -2,8 +2,8 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { toast } from 'sonner'
+import { CardsPage } from '#/components/CardsPage'
 import { IconTile } from '#/components/IconTile'
-import { PaneHeader } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
 import { getNotesNews } from '#/functions/nocha'
 import type { NewRun } from '#/functions/nocha'
@@ -40,11 +40,6 @@ function NotesNews() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the cards run out
   }, [card])
 
-  useEffect(() => {
-    window.scrollTo(0, 0)
-    document.getElementById('pane')?.scrollTo(0, 0)
-  }, [i])
-
   // Each in the version on its card: one changed since stays new.
   const markSeen = async (notes: { id: string; hash: string }[]) => {
     const r = await enqueue({ kind: 'notes-seen', notes })
@@ -73,35 +68,34 @@ function NotesNews() {
     goBack(router, 'arrow')
   }
 
+  if (!card) return null
   return (
-    <div>
-      <PaneHeader title="New in notes">
-        {card && (
-          <>
-            <span className="text-sm text-muted-foreground tabular-nums">
-              {i + 1} of {cards.length}
-            </span>
-            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={markAll}>
-              Mark all seen
-            </Button>
-          </>
-        )}
-      </PaneHeader>
-
-      {card ? (
+    <CardsPage
+      title="New in notes"
+      at={i}
+      extra={
         <>
-          <RunCard card={card} />
-          <div className="fixed inset-x-0 bottom-0 z-10 flex gap-2.5 border-t bg-background/90 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-md md:right-3 md:bottom-3 md:left-[calc(4.5rem+280px)] md:rounded-b-lg">
-            <Button variant="outline" size="lg" className="flex-1" onClick={() => next(false)}>
-              Keep unseen
-            </Button>
-            <Button size="lg" className="flex-1" onClick={() => next(true)}>
-              Mark seen <Check />
-            </Button>
-          </div>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {i + 1} of {cards.length}
+          </span>
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={markAll}>
+            Mark all seen
+          </Button>
         </>
-      ) : null}
-    </div>
+      }
+      actions={
+        <>
+          <Button variant="outline" size="lg" className="flex-1" onClick={() => next(false)}>
+            Keep unseen
+          </Button>
+          <Button size="lg" className="flex-1" onClick={() => next(true)}>
+            Mark seen <Check />
+          </Button>
+        </>
+      }
+    >
+      <RunCard card={card} />
+    </CardsPage>
   )
 }
 
@@ -127,7 +121,7 @@ function RunCard({ card }: { card: NewRun }) {
           </div>
         </div>
       </div>
-      <div className="flex flex-col gap-4 px-4 pt-3 pb-32 md:px-5">
+      <div className="flex flex-col gap-4 px-4 pt-3 md:px-5">
         {card.notes.map((n) => (
           <article key={n.id} className="rounded-lg border p-3">
             <Link to="/notes/$" params={{ _splat: noteSlug(n.id) }} search={{}} className="font-medium hover:underline underline-offset-4">
