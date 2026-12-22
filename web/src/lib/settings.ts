@@ -10,12 +10,12 @@ export const STYLES = [
 ] as const
 
 export const PALETTES = [
+  { id: 'cobalt', name: 'Cream & cobalt', description: 'Cobalt panel, cream paper' },
   { id: 'graphite', name: 'Graphite', description: 'Aubergine panel, violet accent' },
   { id: 'ocean', name: 'Ocean', description: 'Slate panel, blue accent' },
   { id: 'ember', name: 'Ember', description: 'Espresso panel, orange accent' },
   { id: 'forest', name: 'Forest', description: 'Pine panel, green accent' },
   { id: 'rose', name: 'Rose', description: 'Wine panel, rose accent' },
-  { id: 'cobalt', name: 'Cream & cobalt', description: 'Cobalt panel, cream paper' },
 ] as const
 
 export const MODES = [
@@ -71,7 +71,7 @@ export type TabPath = (typeof TABS)[number]['path']
 
 export const DEFAULT_SETTINGS: Settings = {
   style: 'default',
-  palette: 'graphite',
+  palette: 'cobalt',
   mode: 'system',
   quietFrom: '',
   quietTo: '',
@@ -192,12 +192,12 @@ export function checkUpdate(raw: unknown): Partial<Settings> {
 
 /** Browser chrome colour (theme-color) per palette: its page background, light and dark. */
 export const THEME_COLOR: Record<Palette, { light: string; dark: string }> = {
+  cobalt: { light: '#f6f1e7', dark: '#13141c' },
   graphite: { light: '#ffffff', dark: '#0a0a0a' },
   ocean: { light: '#ffffff', dark: '#0c0d10' },
   ember: { light: '#fbfaf8', dark: '#0c0a09' },
   forest: { light: '#f8fbf9', dark: '#060d09' },
   rose: { light: '#fdf9f9', dark: '#11090a' },
-  cobalt: { light: '#f6f1e7', dark: '#13141c' },
 }
 
 /** theme-color meta tags for a palette and mode: one, or a light/dark pair when following the system. */

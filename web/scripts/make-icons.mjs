@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Draws Nocha's icons into public/icons/ and its logo into public/brand/.
-// The mark is Cards: two rounded cards, one over the other, with a gap cut between them, on a cream tile.
-// The card behind takes the palette's accent, the one in front is orange (cobalt on Ember and Rose, where orange would clash).
+// The mark is Cards: two rounded cards, one over the other, with a gap cut between them, on a tile.
+// All three take the palette's colours (COLOURS).
 //   icon-<palette>.svg       browser tab
 //   icon-<palette>-dot.svg   browser tab with unread messages (a dot, top right)
 //   apple-touch-<palette>.png  iPhone Home Screen, 180×180, full-bleed (iOS rounds the corners)
@@ -17,19 +17,20 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import sharp from 'sharp'
 
-// The palettes' light-mode --primary (styles.css), as hex.
-const ACCENT = {
-  graphite: '#7c3aed',
-  ocean: '#2563eb',
-  ember: '#ea580c',
-  forest: '#15803d',
-  rose: '#e11d48',
-  cobalt: '#2a3fd1',
-}
+// Each palette's icon, in its light-mode colours (styles.css) as hex: the tile (--subtle), the card behind
+// (--primary) and the one in front (--sidebar, the panel). Cream & cobalt is Nocha's own: cream, cobalt, orange.
 const CREAM = '#f3ede1'
 const INK = '#1a1c2b'
+const COBALT = '#2a3fd1'
 const ORANGE = '#ff5a36'
-const SECOND = { ember: '#2a3fd1', rose: '#2a3fd1' }
+const COLOURS = {
+  cobalt: { tile: CREAM, back: COBALT, front: ORANGE },
+  graphite: { tile: '#f2f2f2', back: '#7c3aed', front: '#3c1b46' },
+  ocean: { tile: '#f0f2f4', back: '#2563eb', front: '#1c2430' },
+  ember: { tile: '#f3ebe3', back: '#ea580c', front: '#472215' },
+  forest: { tile: '#e8f1e9', back: '#15803d', front: '#0b3627' },
+  rose: { tile: '#f8ebec', back: '#e11d48', front: '#4b1b29' },
+}
 // Unread dot: red, except on rose, where red would not stand out.
 const DOT = { rose: '#f59e0b' }
 
@@ -44,10 +45,10 @@ function mark(a, b, id = 'gap') {
     `<rect x="11" y="11" width="32" height="32" rx="9" fill="${a}" mask="url(#${id})"/>` +
     `<rect x="24" y="24" width="29" height="29" rx="9" fill="${b}"/>`
 }
-const colours = (p) => [ACCENT[p], SECOND[p] ?? ORANGE]
+const cards = (p) => mark(COLOURS[p].back, COLOURS[p].front)
 
 function svg(palette, { dot = false } = {}) {
-  const tile = `<rect width="64" height="64" rx="14" fill="${CREAM}"/>${mark(...colours(palette))}`
+  const tile = `<rect width="64" height="64" rx="14" fill="${COLOURS[palette].tile}"/>${cards(palette)}`
   if (!dot) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${tile}</svg>\n`
   // The dot is cut out of the icon with a transparent ring, so it reads on any tab bar.
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">` +
@@ -60,7 +61,7 @@ function svg(palette, { dot = false } = {}) {
 // so iOS's rounded corners and Android's masks don't crowd it.
 function squarePng(palette, size) {
   const s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 84 84" width="${size}" height="${size}">` +
-    `<rect x="-10" y="-10" width="84" height="84" fill="${CREAM}"/>${mark(...colours(palette))}</svg>`
+    `<rect x="-10" y="-10" width="84" height="84" fill="${COLOURS[palette].tile}"/>${cards(palette)}</svg>`
   return sharp(Buffer.from(s)).png().toBuffer()
 }
 
@@ -79,15 +80,15 @@ function put(path, data) {
 
 mkdirSync(OUT, { recursive: true })
 mkdirSync(BRAND, { recursive: true })
-for (const p of Object.keys(ACCENT)) {
+for (const p of Object.keys(COLOURS)) {
   put(join(OUT, `icon-${p}.svg`), svg(p))
   put(join(OUT, `icon-${p}-dot.svg`), svg(p, { dot: true }))
   for (const [size, name] of [[180, `apple-touch-${p}.png`], [192, `icon-${p}-192.png`], [512, `icon-${p}-512.png`]]) {
     put(join(OUT, name), await squarePng(p, size))
   }
 }
-put(join(BRAND, 'nocha-mark.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="9 9 46 46" role="img" aria-label="Nocha">${mark(ACCENT.cobalt, ORANGE)}</svg>\n`)
-put(join(BRAND, 'nocha-logo.svg'), logo(ACCENT.cobalt, ORANGE, INK))
+put(join(BRAND, 'nocha-mark.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="9 9 46 46" role="img" aria-label="Nocha">${mark(COBALT, ORANGE)}</svg>\n`)
+put(join(BRAND, 'nocha-logo.svg'), logo(COBALT, ORANGE, INK))
 put(join(BRAND, 'nocha-logo-light.svg'), logo(CREAM, ORANGE, CREAM))
 writeFileSync('src/lib/icon-version.ts',
   '// Written by scripts/make-icons.mjs: a hash of the icons and logo it drew. Don\'t edit.\n' +

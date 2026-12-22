@@ -100,7 +100,7 @@ export function ThreadFooter({ m, t, onOpen }: { m: Message; t: ThreadInfo; onOp
           {t.lastAt && <span className="font-normal text-muted-foreground">· {shortTime(t.lastAt)}</span>}
           {t.unread > 0 && (
             <span className="inline-flex items-center gap-1">
-              · <span className="size-1.5 rounded-full bg-primary" /> {t.unread} new
+              · <span className="size-1.5 rounded-full bg-unread" /> {t.unread} new
             </span>
           )}
         </>

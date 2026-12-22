@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, STYLES, checkUpdate, cleanSettings, tabsOf } from '#/lib/settings'
+import { DEFAULT_SETTINGS, PALETTES, STYLES, checkUpdate, cleanSettings, tabsOf } from '#/lib/settings'
 import { PARTS } from '#/styles'
 
 describe('style setting', () => {
@@ -15,6 +15,15 @@ describe('style setting', () => {
   })
   it('has a recipe for every style', () => {
     for (const s of STYLES) expect(PARTS[s.id]).toBeDefined()
+  })
+})
+
+describe('palette setting', () => {
+  it('defaults to Cream & cobalt, the first one offered, and keeps a chosen one', () => {
+    expect(PALETTES[0].id).toBe('cobalt')
+    expect(cleanSettings({}).palette).toBe('cobalt')
+    expect(cleanSettings({ palette: 'nope' }).palette).toBe('cobalt')
+    expect(cleanSettings({ palette: 'graphite' }).palette).toBe('graphite')
   })
 })
 

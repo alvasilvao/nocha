@@ -88,8 +88,9 @@ function SettingsNav() {
 }
 
 function Count({ n }: { n: number }) {
+  const ui = useParts()
   return (
-    <Badge className={useParts().rowCount}>
+    <Badge className={cn(ui.rowCount, ui.countUnread)}>
       {n}
     </Badge>
   )

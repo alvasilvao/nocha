@@ -163,7 +163,7 @@ function Row({ item, today, mark }: { item: Item; today: string; mark: (ids: num
           {note && <span className="mt-0.5 text-xs text-muted-foreground">{note}</span>}
         </span>
         <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-xs text-muted-foreground tabular-nums">
-          {unread && <span aria-label="Unread" className="size-2 rounded-full bg-primary" />}
+          {unread && <span aria-label="Unread" className="size-2 rounded-full bg-unread" />}
           {item.time}
         </span>
       </a>

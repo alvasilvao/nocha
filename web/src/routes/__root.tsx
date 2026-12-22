@@ -92,7 +92,7 @@ export const Route = createRootRoute({
 /** After the app comes into view, when to look again for a tapped notification's link. */
 const PENDING_RETRY_MS = [300, 800, 1500, 3000, 5000]
 
-/** Tab icon and Home Screen icon in the palette's accent; the tab one gets a dot while there are unread
+/** Tab icon and Home Screen icon in the palette's colours; the tab one gets a dot while there are unread
  *  messages. Drawn by scripts/make-icons.mjs into public/icons/. */
 function iconLinks(palette: string, unread: boolean) {
   return [

@@ -78,7 +78,7 @@ function tapAgain(e: React.MouseEvent, place: Place, pathname: string) {
   window.dispatchEvent(new CustomEvent<TabPath>(TAB_AGAIN, { detail: place.to }))
 }
 
-/** A count in the corner. The accent only for unread (Home); open to-dos and articles are a quiet grey. */
+/** A count in the corner. The unread colour only for unread (Home); open to-dos and articles are a quiet grey. */
 function Dot({ n, unread, className }: { n: number; unread: boolean; className?: string }) {
   const ui = useParts()
   if (n <= 0) return null

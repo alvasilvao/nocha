@@ -56,7 +56,7 @@ export const defaultStyle: Parts = {
   tabItemIcon:
     'relative grid h-8 w-12 place-items-center rounded-lg transition-colors group-aria-[current=page]:bg-sidebar-accent group-aria-[current=page]:text-sidebar-accent-foreground [&_svg]:size-5',
   count: 'absolute grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] font-bold tabular-nums',
-  countUnread: 'bg-primary text-primary-foreground',
+  countUnread: 'bg-unread text-unread-foreground',
   countQuiet: 'bg-muted-foreground/25 text-foreground',
 
   bandHeader: 'mb-1 flex h-14 items-center justify-between px-4 md:mb-0',

@@ -6,7 +6,7 @@
 /*
  * Theme. Three attributes on <html>, set from the Settings page:
  *   data-style   = default              (the design: type, shapes, density, where the panel colour goes; one for now)
- *   data-palette = graphite | ocean | ember | forest | rose | cobalt
+ *   data-palette = cobalt | graphite | ocean | ember | forest | rose
  *   data-mode    = light | dark | system
  * A style is a recipe of classes for its parts (src/styles/<style>.ts, used through useParts()) and
  * the values they read (src/styles/<style>.css): --font-body, --radius, --body-size, --sidebar-size,
@@ -64,6 +64,10 @@
   --sidebar-ring: var(--ring);
   /* The panel's colour, kept under its own name: on a phone the list sets --sidebar to the page's. */
   --panel: var(--sidebar);
+  /* Unread counts and dots: the accent (where they are: the panel has its own), unless the palette
+     sets a colour for them. initial, so a preview doesn't take the page's palette's. */
+  --unread: initial;
+  --unread-foreground: initial;
 }
 
 /* A bot's or channel's avatar square (components/IconTile.tsx with a seed): its own hue, half
@@ -76,8 +80,31 @@
 [data-mode='light'] { color-scheme: light; }
 [data-mode='dark'] { color-scheme: dark; }
 
-/* Graphite: neutral greys, violet accent. The default. */
+/* Cream & cobalt: warm cream paper, cobalt accent and panel (Nocha's own colours, as its icon).
+   The default. */
 :root,
+[data-palette='cobalt'] {
+  --background: light-dark(#f6f1e7, #13141c);
+  --foreground: light-dark(#1a1c2b, #f3ede1);
+  --surface: light-dark(#fffdf8, #1c1e2a);
+  --subtle: light-dark(#ece5d6, #272a3a);
+  --muted-foreground: light-dark(#5f5a4f, #a8a395);
+  --border: light-dark(#ded4c0, #30334a);
+  --primary: light-dark(#2a3fd1, #8c9bff);
+  --primary-foreground: light-dark(#fffdf8, #13141c);
+  --ring: light-dark(#8c9bff, #2a3fd1);
+  /* The side panel: deep cobalt in both modes. Its accent marks the open channel. */
+  --hue: 268;
+  --sidebar: light-dark(#1a2366, #0f1440);
+  --sidebar-accent: #2a3fd1;
+}
+/* Unread counts and dots: the orange of the icon. Not on :root, or every palette would get it. */
+[data-palette='cobalt'] {
+  --unread: #ff5a36;
+  --unread-foreground: #1a1c2b;
+}
+
+/* Graphite: neutral greys, violet accent. */
 [data-palette='graphite'] {
   --background: light-dark(oklch(1 0 0), oklch(0.145 0 0));
   --foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
@@ -164,23 +191,6 @@
   --sidebar-accent: oklch(0.52 0.17 15);
 }
 
-/* Cream & cobalt: warm cream paper, cobalt accent and panel (Nocha's own colours, as its icon). */
-[data-palette='cobalt'] {
-  --background: light-dark(#f6f1e7, #13141c);
-  --foreground: light-dark(#1a1c2b, #f3ede1);
-  --surface: light-dark(#fffdf8, #1c1e2a);
-  --subtle: light-dark(#ece5d6, #272a3a);
-  --muted-foreground: light-dark(#5f5a4f, #a8a395);
-  --border: light-dark(#ded4c0, #30334a);
-  --primary: light-dark(#2a3fd1, #8c9bff);
-  --primary-foreground: light-dark(#fffdf8, #13141c);
-  --ring: light-dark(#8c9bff, #2a3fd1);
-  /* The side panel: deep cobalt in both modes. Its accent marks the open channel. */
-  --hue: 268;
-  --sidebar: light-dark(#1a2366, #0f1440);
-  --sidebar-accent: #2a3fd1;
-}
-
 /* Names and titles outside the recipes (a thread's author and title, Catch up's channels, a note's
    title): as heavy as the style's --title-weight. */
 @utility font-title {
@@ -200,6 +210,8 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-unread: var(--unread, var(--primary));
+  --color-unread-foreground: var(--unread-foreground, var(--primary-foreground));
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);

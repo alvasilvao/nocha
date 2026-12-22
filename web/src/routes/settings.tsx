@@ -593,7 +593,7 @@ function PalettePreview({ palette }: { palette: string }) {
         <div className="h-1.5 w-2/3 rounded-full bg-foreground/70" />
         <div className="flex items-center gap-1 rounded bg-sidebar-accent p-1">
           <div className="h-1.5 flex-1 rounded-full bg-foreground/50" />
-          <div className="size-2 rounded-full bg-primary" />
+          <div className="size-2 rounded-full bg-unread" />
         </div>
         <div className="h-1.5 w-4/5 rounded-full bg-muted-foreground/40" />
       </div>

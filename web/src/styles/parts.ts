@@ -74,7 +74,7 @@ export type Parts = {
   tabBar: string
   tabItem: string
   tabItemIcon: string
-  /** A count in a place's corner; unread (the accent) or a quiet one. */
+  /** A count in a place's corner; unread (the palette's unread colour) or a quiet one. */
   count: string
   countUnread: string
   countQuiet: string
@@ -91,6 +91,6 @@ export type Parts = {
   /** The name of an unread channel, of a read one. */
   channelUnread: string
   channelRead: string
-  /** The count of unread posts on a row. */
+  /** A count on a row (unread posts: with countUnread). */
   rowCount: string
 }

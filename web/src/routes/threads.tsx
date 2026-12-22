@@ -120,7 +120,7 @@ function ThreadRow({ t }: { t: ThreadSummary }) {
             ) : (
               isNew && (
                 <span className="inline-flex items-center gap-1 font-semibold text-primary">
-                  · <span className="size-1.5 rounded-full bg-primary" /> {t.unread} new
+                  · <span className="size-1.5 rounded-full bg-unread" /> {t.unread} new
                 </span>
               )
             )}

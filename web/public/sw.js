@@ -188,7 +188,7 @@ async function page(event) {
 
 /**
  * "Nocha is restarting" / "can't be reached": checks every 2 s and loads the page when it answers.
- * In the palette's colours, as the app last sent them (src/lib/offline.ts); else the system's.
+ * In the palette's colours, as the app last sent them (src/lib/offline.ts); else Cream & cobalt's.
  */
 async function waitPage(why) {
   const down = why === 'down'
@@ -200,8 +200,8 @@ async function waitPage(why) {
   const themed = t && ['bg', 'fg', 'accent', 'line', 'mute'].every((k) => ok(t[k]))
   const vars = themed
     ? `:root { color-scheme: ${t.dark ? 'dark' : 'light'}; --bg: ${t.bg}; --fg: ${t.fg}; --mute: ${t.mute}; --line: ${t.line}; --accent: ${t.accent} }`
-    : `:root { color-scheme: light dark; --bg: #f7f7f5; --fg: #1f1f1f; --mute: #6b6b6b; --line: #e2e2de; --accent: #4f46e5 }
-  @media (prefers-color-scheme: dark) { :root { --bg: #17171a; --fg: #ececec; --mute: #9a9aa2; --line: #2c2c31; --accent: #8b87f5 } }`
+    : `:root { color-scheme: light dark; --bg: #f6f1e7; --fg: #1a1c2b; --mute: #5f5a4f; --line: #ded4c0; --accent: #2a3fd1 }
+  @media (prefers-color-scheme: dark) { :root { --bg: #13141c; --fg: #f3ede1; --mute: #a8a395; --line: #30334a; --accent: #8c9bff } }`
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

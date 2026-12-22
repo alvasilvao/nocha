@@ -85,4 +85,5 @@ Colours live only in `src/styles.css`: one block of variables per palette (`data
 with light and dark values via `light-dark()`. Components use the tokens (`bg-primary`,
 `text-muted-foreground`, ...), never raw colours. Palette and mode are chosen on `/settings` and stored
 in the `settings` table, so the server renders them with the page. To add a palette: copy a block in
-`styles.css` and add it to `PALETTES` in `src/lib/settings.ts` (and `THEME_COLOR`).
+`styles.css`, add it to `PALETTES` in `src/lib/settings.ts` (and `THEME_COLOR`) and to `COLOURS` in
+`scripts/make-icons.mjs`, and run that: each palette has its own icon.
