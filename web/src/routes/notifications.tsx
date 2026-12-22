@@ -1,13 +1,9 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { useState } from 'react'
-import { AlarmClock, Bell, CheckCheck, CircleDot, ExternalLink, ListTodo, MessagesSquare } from 'lucide-react'
+import { AlarmClock, Bell, CheckCheck, CircleDot, ListTodo, MessagesSquare } from 'lucide-react'
 import { IconTile } from '#/components/IconTile'
-import { MessageSheet, PointMenu } from '#/components/MessageMenu'
-import type { MenuModel } from '#/components/MessageMenu'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
 import { getNotifications } from '#/functions/push'
-import { useLongPress } from '#/hooks/use-long-press'
 import { dayLabel } from '#/lib/todo-fields'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, useOutbox } from '#/lib/outbox'
@@ -17,9 +13,8 @@ import { cn } from '#/lib/utils'
 // to-do alerts, reminders, thread replies, test pushes, for 30 days. A tap goes where the
 // notification went (a to-do: where it is now) and marks it read. Unread ones are bold, with a
 // dot; they're also read once what they were about is read (the post, the thread to its end, the
-// to-do's note, Read later). A long-press (or a
-// right-click) marks one read or unread; Mark all read, all of them. Not a sideways swipe: on a
-// phone that's the tab swipe and the swipe back.
+// to-do's note, Read later). The button on a row marks it read or unread without opening it; Mark all
+// read, all of them. Not a sideways swipe: on a phone that's the tab swipe and the swipe back.
 export const Route = createFileRoute('/notifications')({
   loader: () => getNotifications(),
   head: () => ({ meta: [{ title: 'Notifications · Nocha' }] }),
@@ -87,7 +82,7 @@ function NotificationsPage() {
             </h2>
             <div className="divide-y">
               {d.items.map((i) => (
-                <Row key={i.id} item={i} today={today} mark={mark} />
+                <Row key={i.id} item={i} mark={mark} />
               ))}
             </div>
           </section>
@@ -105,37 +100,19 @@ function todoNote(t: NonNullable<Item['todo']>) {
   return null
 }
 
-function Row({ item, today, mark }: { item: Item; today: string; mark: (ids: number[], read?: boolean) => Promise<void> }) {
+function Row({ item, mark }: { item: Item; mark: (ids: number[], read?: boolean) => Promise<void> }) {
   const router = useRouter()
   const note = item.todo ? todoNote(item.todo) : null
   const settled = item.todo && item.todo.state !== 'open'
   const unread = !item.read
-  // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
-  const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
-  const ref = useLongPress<HTMLAnchorElement>((_link, _target, at) => setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet'))
-
   const open = () => {
     if (unread) void mark([item.id])
     router.history.push(item.url)
   }
-  const model: MenuModel = {
-    title: item.title,
-    subtitle: `${dayLabel(item.day, today)} · ${item.time}`,
-    actions: [
-      unread
-        ? { label: 'Mark read', icon: <CheckCheck />, onSelect: () => void mark([item.id]) }
-        : { label: 'Mark unread', icon: <CircleDot />, onSelect: () => void mark([item.id], false) },
-      { label: 'Open', icon: <ExternalLink />, onSelect: open },
-    ],
-    remind: null,
-  }
-
   return (
     <div className="relative">
       <a
-        ref={ref}
         href={item.url}
-        data-menu={menu ? '' : undefined}
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
             if (unread) void mark([item.id])
@@ -144,7 +121,7 @@ function Row({ item, today, mark }: { item: Item; today: string; mark: (ids: num
           e.preventDefault()
           open()
         }}
-        className="flex items-start gap-3 px-4 py-3 hover:bg-accent/50 data-[menu]:bg-accent/50"
+        className="flex min-h-[4.25rem] items-start gap-3 px-4 py-3 hover:bg-accent/50"
       >
         <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground [&_svg]:size-4">
           {KIND_ICON[item.kind]}
@@ -167,8 +144,17 @@ function Row({ item, today, mark }: { item: Item; today: string; mark: (ids: num
           {item.time}
         </span>
       </a>
-      <MessageSheet model={model} open={menu === 'sheet'} onClose={() => setMenu(null)} />
-      {menu !== 'sheet' && <PointMenu model={model} at={menu} onClose={() => setMenu(null)} onView={() => {}} />}
+      {/* Beside the link, not in it: it doesn't open the notification. */}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={unread ? 'Mark read' : 'Mark unread'}
+        title={unread ? 'Mark read' : 'Mark unread'}
+        className="absolute right-2 bottom-1 text-muted-foreground"
+        onClick={() => void mark([item.id], unread)}
+      >
+        {unread ? <CheckCheck /> : <CircleDot />}
+      </Button>
     </div>
   )
 }
