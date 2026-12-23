@@ -144,15 +144,18 @@ services:
       options:
         max-size: 5m
         max-file: "2"
-  # Updates Nocha when its page asks (Settings → Updates): bin/nocha-updater, which runs `bin/nocha update` in a
+  # Updates Nocha when its page asks (Settings → Updates), and lists this computer's folders and switches the notes
+  # to the one picked (Settings → Notes): bin/nocha-updater, which runs `bin/nocha update` in a
   # container of its own next to this one. It has Docker's socket, which is as good as root on this computer, so:
   #   - only it has that, never Nocha, whose jobs read the web;
   #   - Nocha asks through a file in the data folder's state/update/ that says only "now", never what to install (or, the same way, to start
   #     Tailscale again);
   #   - what it installs is the newest published release (NOCHA_PUBLISHED), nothing else;
-  #   - it listens on no port, and isn't on Nocha's network.
+  #   - it listens on no port, and isn't on Nocha's network;
+  #   - it sees your home folder, read-only; Nocha gets folder names and note counts from it (lib/folders.py), and
+  #     asks to use one: never hidden folders, never around Nocha's own.
   # The folders are at the same paths as on the computer, since bin/nocha hands them to Docker. bin/nocha starts
-  # it, only for a code folder on the release branch.
+  # it. For a clone you work in it runs the scripts in its image (/app) and never updates it.
   updater:
     image: ${NOCHA_UPDATER_IMAGE:-nocha-updater}
     container_name: ${NOCHA_CONTAINER:-nocha}-updater
@@ -167,14 +170,19 @@ services:
       NOCHA_UPDATER_IMAGE: ${NOCHA_UPDATER_IMAGE:-nocha-updater}
       NOCHA_DOCKER_GID: ${NOCHA_DOCKER_GID:-0}
       NOCHA_PUBLISHED: ${NOCHA_PUBLISHED:-ghcr.io/alvasilvao/nocha}
+      NOCHA_HOST_SRC: ${NOCHA_SRC:-}
+      NOCHA_HOST_INSTALLED: ${NOCHA_INSTALLED:-}
+      NOCHA_ENV_FILE: ${NOCHA_SRC:-/code}/.env
+      NOCHA_BROWSE_HOME: ${NOCHA_BROWSE_HOME:-}
       TMPDIR: ${NOCHA_DATA:?run bin/nocha setup}/state/update/tmp
       HOME: /tmp
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - ${NOCHA_BROWSE_HOME:-/var/empty}:${NOCHA_BROWSE_HOME:-/var/empty}:ro
       - ${NOCHA_SRC:-.}:${NOCHA_SRC:-/code}
       - ${NOCHA_DATA:?run bin/nocha setup}:${NOCHA_DATA:?run bin/nocha setup}
       - ${NOCHA_NOTES:?run bin/nocha setup}:${NOCHA_NOTES:?run bin/nocha setup}:ro
-    entrypoint: ["/usr/bin/tini", "--", "/bin/bash", "${NOCHA_SRC:-/code}/bin/nocha-updater"]
+    entrypoint: ["/usr/bin/tini", "--", "/bin/bash", "${NOCHA_UPDATER_CODE:-${NOCHA_SRC:-/code}}/bin/nocha-updater"]
     command: ["listen"]
     healthcheck:
       disable: true

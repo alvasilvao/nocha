@@ -51,6 +51,8 @@ PUBLISHED="${NOCHA_PUBLISHED-ghcr.io/alvasilvao/nocha}"
 # below) with its release in RELEASE, and never builds from code. Otherwise it's a clone of the repo, to work on.
 INSTALLED=""
 [[ ! -f "$SRC/RELEASE" ]] || INSTALLED=1
+# In a clone's updater this runs from the image (/app), which has a RELEASE either way: compose.yml says which it is.
+[[ -z "${NOCHA_HOST_INSTALLED+set}" ]] || INSTALLED="$NOCHA_HOST_INSTALLED"
 APP="${NOCHA_APP:-$HOME/.local/share/nocha}"
 PAGES=(/ /c/daily /todo /catch-up /search /agents /later /settings /calendar /help)
 
@@ -616,7 +618,7 @@ load() {
 # The sign-in volume of a Nocha from before compose is the same volume, made by docker run: compose says
 # so every time, and uses it.
 compose() {
-  NOCHA_SRC="$SRC" NOCHA_INSTALLED="$INSTALLED" docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" "$@" \
+  NOCHA_SRC="${NOCHA_HOST_SRC:-$SRC}" NOCHA_INSTALLED="$INSTALLED" NOCHA_BROWSE_HOME="${NOCHA_BROWSE_HOME:-$HOME}" docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" "$@" \
     2> >(grep -v 'already exists but was not created by Docker Compose' >&2)
 }
 
@@ -739,32 +741,81 @@ tailscale_off() { # what was said
   printf '%s\n' "${1:-nothing (bin/nocha logs tailscale)}" | tail -5 | sed 's/^/  /' >&2
 }
 
-# The updater (compose.yml): Settings → Updates' button. Only for an installed Nocha: a clone you work in is
-# yours to update.
+# The updater (compose.yml): Settings → Updates' button, and Settings → Notes' folder picker. An installed Nocha's is
+# its release's image and runs this folder's scripts. A clone you work in gets one too (Nocha's own image plus
+# Docker's commands), which runs the image's scripts, never your working copy, and never updates it.
 updater() {
-  local rel image gid
+  local rel image gid folder="" code=""
   # The updater itself starting Nocha again: it can't remake itself.
   [[ -z "${NOCHA_KEEP_UPDATER:-}" ]] || return 0
-  rel="$(exact_release)"
-  if [[ -z "$PUBLISHED" || -z "$INSTALLED" || -z "$rel" || "$ENV_FILE" != "$SRC/.env" ]]; then
-    compose rm -sf updater >/dev/null 2>&1 || true
-    return 0
-  fi
-  image="$PUBLISHED:$rel-updater"
-  if ! docker image inspect "$image" >/dev/null 2>&1 && ! docker pull -q "$image" >/dev/null 2>&1; then
-    say "The updater couldn't be downloaded: Settings → Updates has the command instead of a button" >&2
-    return 0
+  if [[ -n $INSTALLED ]]; then
+    rel="$(exact_release)"
+    if [[ -z "$PUBLISHED" || -z "$rel" || "$ENV_FILE" != "$SRC/.env" ]]; then
+      compose rm -sf updater >/dev/null 2>&1 || true
+      return 0
+    fi
+    image="$PUBLISHED:$rel-updater"
+    if ! docker image inspect "$image" >/dev/null 2>&1 && ! docker pull -q "$image" >/dev/null 2>&1; then
+      say "The updater couldn't be downloaded: Settings → Updates has the command instead of a button" >&2
+      return 0
+    fi
+  elif [[ -n $INSIDE ]]; then
+    image="$NOCHA_UPDATER_IMAGE" folder="$NOCHA_HOST_SRC" code=/app
+  else
+    # It reads and writes the settings file's folder, as <folder>/.env.
+    if [[ "$ENV_FILE" != */.env ]]; then
+      compose rm -sf updater >/dev/null 2>&1 || true
+      return 0
+    fi
+    image="$NAME-updater:local" folder="$(dirname "$ENV_FILE")" code=/app
+    if ! printf 'FROM docker:29.10.2-cli AS cli\nFROM %s\nCOPY --from=cli /usr/local/bin/docker /usr/local/bin/docker\nCOPY --from=cli /usr/local/libexec/docker/cli-plugins/ /usr/local/libexec/docker/cli-plugins/\n' "$(get NOCHA_IMAGE)" |
+      docker build -q -t "$image" - >/dev/null 2>&1; then
+      say "The updater couldn't be built: Settings → Notes has the command instead of a list of folders" >&2
+      return 0
+    fi
   fi
   # Whose Docker's socket is, seen from a container (a Mac's is its VM's).
   gid="$(docker run --rm --network none --entrypoint stat -v /var/run/docker.sock:/s "$image" -c %g /s 2>/dev/null || echo 0)"
   mkdir -p "$DATA/state/update/tmp"
-  NOCHA_UPDATER_IMAGE="$image" NOCHA_DOCKER_GID="$gid" compose --progress quiet up -d --no-build updater >/dev/null 2>&1 ||
-    say "The updater didn't start (bin/nocha logs updater): Settings → Updates has the command instead of a button" >&2
+  NOCHA_HOST_SRC="$folder" NOCHA_UPDATER_CODE="$code" NOCHA_UPDATER_IMAGE="$image" NOCHA_DOCKER_GID="$gid" \
+    compose --progress quiet up -d --no-build updater >/dev/null 2>&1 ||
+    say "The updater didn't start (bin/nocha logs updater): the page has commands instead of its buttons" >&2
   # The ones of versions before.
   local old
-  while read -r old; do
+  [[ -z $INSTALLED ]] || while read -r old; do
     [[ "$old" != *-updater || "$old" == "$image" ]] || docker rmi "$old" >/dev/null 2>&1 || true
   done < <(docker images --format '{{.Repository}}:{{.Tag}}' "$PUBLISHED")
+}
+
+# The folder picked in Settings → Notes (the updater runs this; lib/folders.py has checked it). If Nocha doesn't
+# come up with it, back to the notes before.
+use_notes() { # folder
+  local dir="${1:-}" was toml="$DATA/nocha.toml" history="$DATA/state/notes-history" t
+  # By its owner and mode, not -w: the updater sees your home folder read-only.
+  [[ "$dir" == /* && -d "$dir" ]] && { [[ "$(stat -c %u "$dir")" == "$NOCHA_UID" ]] || ((8#$(stat -c %a "$dir") & 022)); } ||
+    fail "Nocha can't write in $dir: nothing changed"
+  [[ "$DATA" != "$dir" && "$DATA/" != "$dir/"* && "$dir/" != "$DATA/"* ]] || fail "the data folder and the notes must be apart"
+  was="$NOTES"
+  [[ "$dir" != "$was" ]] || return 0
+  [[ ! -L "$toml" && ! -L "$DATA/state" ]] || fail "$toml is a link: nothing changed"
+  # A folder inside the old notes, chosen before (nocha.toml), isn't in these: all of the new one.
+  if [[ -f "$toml" ]]; then
+    cp "$toml" "$toml.before"
+    t="$(mktemp "$toml.XXXXXX")" && sed 's|^notes[[:space:]]*=.*|notes = "/notes"|' "$toml.before" >"$t" && mv -f "$t" "$toml"
+  fi
+  # A history was agreed for the other folder: asked again for this one.
+  [[ ! -f "$history" || -L "$history" ]] || mv -f "$history" "$history.before"
+  put NOCHA_NOTES "$dir"
+  NOTES="$dir"
+  if ! (start_it); then
+    put NOCHA_NOTES "$was"
+    NOTES="$was"
+    [[ ! -f "$toml.before" ]] || mv -f "$toml.before" "$toml"
+    [[ ! -f "$history.before" ]] || mv -f "$history.before" "$history"
+    (start_it) || true
+    fail "Nocha didn't start with $dir: back on the notes before"
+  fi
+  rm -f "$toml.before" "$history.before"
 }
 
 # Landlock can be there and still refuse Nocha's own folders (lib/landlock.py, --check: exit 3), so every run
@@ -1207,7 +1258,7 @@ case "$cmd" in
 check) check; exit 0 ;;
 image) image "$@"; exit 0 ;;
 deploy) deploy; exit 0 ;;
-update | rollback | restore | phone | pair | start | stop | restart | tailscale | status | logs | exec) load ;;
+use-notes | update | rollback | restore | phone | pair | start | stop | restart | tailscale | status | logs | exec) load ;;
 *) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 
@@ -1227,6 +1278,7 @@ update)
   update "$@"
   ;;
 rollback) lock; rollback ;;
+use-notes) lock; use_notes "$@" ;;
 restore) lock; restore "$@" ;;
 phone) lock; phone "$@" ;;
 pair) pair ;;

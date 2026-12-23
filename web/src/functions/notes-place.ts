@@ -1,8 +1,8 @@
 // Choosing where the notes are (server/notes-place.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
-import { browse, makeFolder, chooseFolder } from '#/server/notes-place.server'
+import { browse, browseHost, chooseFolder, chooseHost, hostSwitch, makeFolder } from '#/server/notes-place.server'
 
-export type { Browse, FolderEntry } from '#/server/notes-place.server'
+export type { Browse, FolderEntry, HostBrowse } from '#/server/notes-place.server'
 
 export const browseFolders = createServerFn({ method: 'GET' })
   .validator((dir: string | undefined) => (dir ? String(dir).slice(0, 1000) : undefined))
@@ -15,3 +15,13 @@ export const makeNotesFolder = createServerFn({ method: 'POST' })
 export const chooseNotesFolder = createServerFn({ method: 'POST' })
   .validator((dir: string) => String(dir ?? '').slice(0, 1000))
   .handler(({ data }) => chooseFolder(data))
+
+export const browseHostFolders = createServerFn({ method: 'GET' })
+  .validator((dir: string | undefined) => (dir ? String(dir).slice(0, 1000) : undefined))
+  .handler(({ data }) => browseHost(data))
+
+export const chooseHostFolder = createServerFn({ method: 'POST' })
+  .validator((dir: string) => String(dir ?? '').slice(0, 1000))
+  .handler(({ data }) => chooseHost(data))
+
+export const hostSwitchState = createServerFn({ method: 'GET' }).handler(() => hostSwitch())

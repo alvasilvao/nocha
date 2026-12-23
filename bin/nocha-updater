@@ -5,11 +5,15 @@
 #   listen   waits for the request, and starts `once` in a container of its own (<name>-updating): an update
 #            remakes the containers, this one too, so it can't run in one of them
 #   once     runs bin/nocha update, which downloads the newest release and puts it in
+#   once-notes DIR   runs bin/nocha use-notes: the folder picked in Settings → Notes
 #
+# listen also answers which folders this computer has (lib/folders.py).
 # It also starts Nocha's Tailscale again when Settings → Phone & devices asks (bin/nocha tailscale).
 #
 # They talk through files in the data folder's state/update/, which confined runs can neither read nor write.
-# Nocha writes one, and all it says is when:
+#   browse     {"id", "path"}: which folders are in this one? Answered in folders.json
+#   notes      {"path"}: use this folder for the notes (checked by lib/folders.py); then notes.run and notes.log
+# For the others, all it says is when:
 #   update     update to the newest release now. Never what or how: no version, no command
 #   tailscale  start Tailscale now: again, only when
 # and reads these (web/src/server/update.server.ts):
@@ -20,7 +24,11 @@
 set -uo pipefail
 
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
-ENV_FILE="$SRC/.env"
+ENV_FILE="${NOCHA_ENV_FILE:-$SRC/.env}"
+FOLDERS="$(cd "$(dirname "$0")/.." && pwd)/lib/folders.py"
+[[ -f "$FOLDERS" ]] || FOLDERS=/app/lib/folders.py
+# Nocha's own folders: never listed or chosen.
+HOST_SRC="${NOCHA_HOST_SRC:-$SRC}"
 FRESH=600 # a request older than this isn't followed: made while this was off
 get() { sed -n "s/^$1=//p" "$ENV_FILE" 2>/dev/null | tail -1 | sed 's/^"\(.*\)"$/\1/'; }
 DATA="$(get NOCHA_DATA)" NAME="$(get NOCHA_CONTAINER)"
@@ -74,6 +82,28 @@ once() {
   fi
 }
 
+switched() { # state [problem]
+  printf 'state=%s\nat=%s\nproblem=%s\n' "$1" "$(now)" "$(printf '%s' "${2:-}" | tr '\n\r' '  ' | cut -c1-400)" | write notes.run
+}
+
+once_notes() { # folder
+  local log why
+  log="$(mktemp "$DIR/.log.XXXXXX")" && mv -fT "$log" "$DIR/notes.log"
+  if "$SRC/bin/nocha" use-notes "$1" >"$DIR/notes.log" 2>&1 </dev/null; then
+    switched "done"
+  else
+    why="$(LC_ALL=C sed $'s/\033\\[[0-9;]*m//g' "$DIR/notes.log" | sed -n 's/^nocha: //p' | tail -1)"
+    switched failed "${why:-It stopped before it was done}"
+  fi
+}
+
+# A container of its own next to this one, as switching remakes this one too.
+beside() { # command...
+  docker rm -f "$NAME-updating" >/dev/null 2>&1
+  NOCHA_SRC="$HOST_SRC" docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" run -d --rm --no-deps \
+    --name "$NAME-updating" updater "$@" 2>&1
+}
+
 # ---- listen --------------------------------------------------------------------------------------
 updating() { [[ "$(docker inspect -f '{{.State.Running}}' "$NAME-updating" 2>/dev/null)" == true ]]; }
 
@@ -103,8 +133,12 @@ tailscale() { # beside the loop, as its image may take a while to download
 }
 
 listen() {
-  local beat=0 out ts=""
-  trap 'rm -f "$DIR/alive"; exit 0' TERM INT
+  local beat=0 out ts="" dir code lister=""
+  if [[ -n "${NOCHA_BROWSE_HOME:-}" ]]; then
+    python3 "$FOLDERS" watch "$DIR" "$NOCHA_BROWSE_HOME" "$DATA" "$HOST_SRC" &
+    lister=$!
+  fi
+  trap 'rm -f "$DIR/alive" "$DIR/folders.alive"; [[ -z "$lister" ]] || kill "$lister" 2>/dev/null; exit 0' TERM INT
   while :; do
     if (($(now) - beat >= 20)); then
       beat="$(now)"
@@ -116,6 +150,23 @@ listen() {
         ((beat - ${STARTED:-0} < 30)) || [[ "$(field state)" != updating ]] || interrupted
       fi
     fi
+    if [[ -n "${NOCHA_BROWSE_HOME:-}" && -f "$DIR/notes" ]] && [[ -z "$ts" ]] && ! updating; then
+      code=0
+      dir="$(python3 "$FOLDERS" take "$DIR" "$NOCHA_BROWSE_HOME" "$DATA" "$HOST_SRC")" || code=$?
+      if ((code == 0)); then
+        switched switching
+        out="$(beside once-notes "$dir")" || switched failed "It couldn't start: $out"
+      elif ((code == 2)); then
+        switched failed "$dir"
+      fi
+    fi
+    # Cut short, Nocha may be stopped.
+    if [[ "$(sed -n 's/^state=//p' "$DIR/notes.run" 2>/dev/null)" == switching ]] && ! updating &&
+      (($(now) - $(sed -n 's/^at=//p' "$DIR/notes.run") > 30)); then
+      [[ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null)" == true ]] ||
+        NOCHA_KEEP_UPDATER=1 "$SRC/bin/nocha" start >>"$DIR/notes.log" 2>&1 </dev/null
+      switched failed "Switching folders was interrupted"
+    fi
     if [[ -n "$ts" ]] && ! kill -0 "$ts" 2>/dev/null; then ts=""; fi
     if [[ -z "$ts" ]] && ! updating && asked tailscale; then
       printf 'state=starting\nat=%s\nproblem=\n' "$(now)" | write tailscale.run
@@ -126,9 +177,7 @@ listen() {
     if [[ -z "$ts" ]] && asked update && ! updating; then
       STARTED="$(now)"
       ran updating
-      docker rm -f "$NAME-updating" >/dev/null 2>&1
-      out="$(NOCHA_SRC="$SRC" docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" run -d --rm --no-deps \
-        --name "$NAME-updating" updater once 2>&1)" || ran failed "The update couldn't start: $out"
+      out="$(beside once)" || ran failed "The update couldn't start: $out"
     fi
     sleep 2 &
     wait $!
@@ -138,5 +187,6 @@ listen() {
 case "${1:-}" in
 listen) listen ;;
 once) once ;;
-*) echo "nocha-updater listen | once (compose.yml runs it)" >&2; exit 2 ;;
+once-notes) once_notes "${2:-}" ;;
+*) echo "nocha-updater listen | once | once-notes DIR (compose.yml runs it)" >&2; exit 2 ;;
 esac

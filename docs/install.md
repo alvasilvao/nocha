@@ -153,6 +153,12 @@ Docker's socket, which is as good as root on this computer, so only it has that,
 ask for an update, and the updater then installs the newest release, nothing else; or for its Tailscale to be started
 again (Settings → Phone & devices, when it isn't running).
 
+It's also how **Settings → Notes** can use any folder in your home: the updater sees your home folder, read-only,
+and tells Nocha only folder names, how many notes each holds and which are Obsidian vaults. Picking one restarts
+Nocha with it (and back to the one before if it doesn't come up). Hidden folders and Nocha's own are never listed.
+Anyone signed in to Nocha can do this, from any device. A Nocha run from a clone of the code has an updater too,
+for this and Tailscale: it never updates the clone.
+
 `update` puts a new version live only once it has shown it works, so a failed update leaves Nocha
 as it was:
 1. It downloads the newest release's image (`ghcr.io/alvasilvao/nocha`), takes the install folder's files from it,

@@ -4,6 +4,7 @@
 // NOTES_DIR); Docker's restart policy brings it back. Browsing stays inside the
 // places a vault may be: NOCHA_BROWSE_ROOTS (colon-separated; Docker: /notes), else the home folder,
 // never hidden folders, the data folder or the code. Server only.
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -12,6 +13,8 @@ import { CODE, ROOT } from '#/server/paths.server'
 
 export type FolderEntry = { name: string; path: string; notes: number; vault: boolean }
 export type Browse = { path: string; parent: string | null; roots: string[]; current: string; folders: FolderEntry[]; here: FolderEntry }
+/** The same for the computer's folders, as the updater lists them (lib/folders.py). `usable`: the notes may be `path`. */
+export type HostBrowse = { path: string; parent: string | null; home: string; folders: FolderEntry[]; here: FolderEntry; usable: boolean }
 
 export const roots = () =>
   (process.env.NOCHA_BROWSE_ROOTS || os.homedir())
@@ -84,6 +87,55 @@ export function browse(dir?: string): Browse {
     folders: folders.sort((a, b) => Number(b.vault) - Number(a.vault) || b.notes - a.notes || a.name.localeCompare(b.name)),
     here: entry(at),
   }
+}
+
+// In Docker, Nocha sees only the notes folder. The updater, a container next to it, sees your home folder
+// read-only: asked through files in state/update/ (bin/nocha-updater), it lists folders and switches the notes.
+const UPDATE = () => path.join(ROOT, 'state', 'update')
+const read = (file: string) => {
+  try {
+    return fs.readFileSync(path.join(UPDATE(), file), 'utf8')
+  } catch {
+    return ''
+  }
+}
+function ask(file: string, what: object) {
+  const p = path.join(UPDATE(), file)
+  fs.writeFileSync(p + '.new', JSON.stringify(what), { mode: 0o600 })
+  fs.renameSync(p + '.new', p)
+}
+
+/** The updater is there to list the computer's folders. */
+export const hostPicker = (now = Date.now()) => !!process.env.NOCHA_NOTES_ON_HOST && now / 1000 - Number(read('folders.alive')) < 90
+
+export async function browseHost(dir?: string, wait = 8000): Promise<HostBrowse> {
+  if (!hostPicker()) throw new Error('Nocha’s updater isn’t running')
+  const id = randomUUID()
+  ask('browse', { id, path: dir ?? '' })
+  for (const until = Date.now() + wait; Date.now() < until; ) {
+    await new Promise((r) => setTimeout(r, 100))
+    try {
+      const answer = JSON.parse(read('folders.json')) as HostBrowse & { id?: string; problem?: string }
+      if (answer.id !== id) continue
+      if (answer.problem) throw new Error(answer.problem)
+      return answer
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e // not written yet
+    }
+  }
+  throw new Error('The folders didn’t come back: try again')
+}
+
+export function chooseHost(dir: string) {
+  if (!hostPicker()) throw new Error('Nocha’s updater isn’t running')
+  fs.rmSync(path.join(UPDATE(), 'notes.run'), { force: true })
+  ask('notes', { path: dir })
+}
+
+/** Why the last switch didn't happen, or that it's going. */
+export function hostSwitch() {
+  const r = Object.fromEntries(read('notes.run').split('\n').map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]))
+  return { failed: r.state === 'failed' ? r.problem || 'It didn’t work' : null }
 }
 
 /** A new, empty folder for notes, in `parent`. */

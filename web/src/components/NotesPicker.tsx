@@ -1,14 +1,16 @@
 // Where the notes are (Settings → Notes): the folder in use, and a browser to pick another one —
 // each folder with its note count, Obsidian vaults marked — or make a new one. Using another folder
 // restarts Nocha, then the page reloads (server/notes-place.server.ts). In Docker (`mounted`) the notes
-// are the folder bin/nocha setup mounted: the page can pick a folder inside it, and gives
-// the command that lets you choose another one.
+// are the folder bin/nocha setup mounted. With the updater (`host`: that folder's path), any folder in your
+// home can be picked (HostPicker); without it, the page picks a folder inside the mounted one and gives the
+// command that lets you choose another.
 import { ChevronLeft, Folder, FolderPlus, Gem, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { askConfirm } from '#/components/Ask'
 import { CopyButton } from '#/components/CopyButton'
 import { Button } from '#/components/ui/button'
-import { browseFolders, chooseNotesFolder, makeNotesFolder } from '#/functions/notes-place'
-import type { Browse } from '#/functions/notes-place'
+import { browseFolders, browseHostFolders, chooseHostFolder, chooseNotesFolder, hostSwitchState, makeNotesFolder } from '#/functions/notes-place'
+import type { Browse, FolderEntry, HostBrowse } from '#/functions/notes-place'
 import { getSetupState } from '#/functions/welcome'
 import { cn } from '#/lib/utils'
 
@@ -63,7 +65,138 @@ function OtherNotes({ shown, count, code }: { shown: string; count: number; code
   )
 }
 
-export function NotesPicker({ path, shown = path, mounted = false, count, code = null }: { path: string; shown?: string; mounted?: boolean; count: number; code?: string | null }) {
+const notesSaid = (n: number) => (n ? `${n >= 5000 ? '5000+' : n} ${n === 1 ? 'note' : 'notes'}` : '')
+
+function FolderList({ folders, current, open }: { folders: FolderEntry[]; current: string; open: (path: string) => void }) {
+  return (
+    <div className="max-h-72 overflow-auto rounded-lg border">
+      {folders.length === 0 && <p className="p-3 text-muted-foreground">No folders here.</p>}
+      {folders.map((f) => (
+        <button
+          key={f.path}
+          type="button"
+          onClick={() => open(f.path)}
+          className={cn('flex w-full items-center gap-2 border-b px-3 py-1.5 text-left last:border-b-0 hover:bg-accent', f.path === current && 'bg-accent')}
+        >
+          {f.vault ? <Gem className="size-4 text-violet-500" /> : <Folder className="size-4 text-muted-foreground" />}
+          <span className="flex-1 truncate">{f.name}</span>
+          {f.vault && <span className="text-xs text-violet-600 dark:text-violet-400">Obsidian vault</span>}
+          <span className="text-xs text-muted-foreground tabular-nums">{notesSaid(f.notes)}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** This computer's folders, from your home down (the updater lists them); Use switches the notes and restarts Nocha. */
+function HostPicker({ shown, current, count }: { shown: string; current: string; count: number }) {
+  const [b, setB] = useState<HostBrowse | null>(null)
+  const [busy, setBusy] = useState<'browse' | 'use' | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const said = (e: unknown) => setError(e instanceof Error ? e.message : String(e))
+
+  const go = async (dir?: string) => {
+    setBusy('browse')
+    setError(null)
+    try {
+      setB(await browseHostFolders({ data: dir }))
+    } catch (e) {
+      said(e)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const use = async (dir: string, name: string) => {
+    const ok = await askConfirm({
+      title: `Use “${name}” for your notes?`,
+      body: 'Nocha restarts with it, and your agents and jobs work on these notes. Your current notes stay where they are.',
+      action: 'Use it',
+    })
+    if (!ok) return
+    setError(null)
+    try {
+      await chooseHostFolder({ data: dir })
+      setBusy('use')
+    } catch (e) {
+      said(e)
+    }
+  }
+
+  // Switching: until Nocha is back with the new folder, or says why not.
+  useEffect(() => {
+    if (busy !== 'use') return
+    const t = setInterval(() => {
+      getSetupState().then(
+        (s) => s.notes.host && s.notes.host !== current && window.location.reload(),
+        () => {}, // restarting
+      )
+      hostSwitchState().then(
+        (s) => {
+          if (!s.failed) return
+          setBusy(null)
+          setError(s.failed)
+        },
+        () => {},
+      )
+    }, 2000)
+    return () => clearInterval(t)
+  }, [busy, current])
+
+  const home = (p: string) => (b && (p === b.home || p.startsWith(b.home + '/')) ? '~' + p.slice(b.home.length) : p)
+
+  if (busy === 'use')
+    return (
+      <p className="flex items-center gap-2 text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" /> Switching to that folder: Nocha restarts, this page comes back when it’s ready.
+      </p>
+    )
+
+  return (
+    <div className="space-y-2">
+      {!b ? (
+        <>
+          <p>
+            <code className="break-all">{shown}</code>{' '}
+            <span className="text-muted-foreground">· {count > 0 ? `${count.toLocaleString()} ${count === 1 ? 'note' : 'notes'}` : 'new and empty'}</span>
+          </p>
+          <Button size="sm" variant="outline" onClick={() => void go()} disabled={busy === 'browse'}>
+            {busy === 'browse' ? <Loader2 className="size-4 animate-spin" /> : <Folder className="size-4" />} Use another folder
+          </Button>
+        </>
+      ) : (
+        <>
+          <div className="flex items-center gap-1">
+            {b.parent && (
+              <Button size="icon" variant="ghost" className="size-7" aria-label="Up" onClick={() => void go(b.parent!)}>
+                <ChevronLeft className="size-4" />
+              </Button>
+            )}
+            <code className="truncate">{home(b.path)}</code>
+            {busy === 'browse' && <Loader2 className="size-4 animate-spin" />}
+          </div>
+          <FolderList folders={b.folders} current={current} open={(p) => void go(p)} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" onClick={() => void use(b.path, b.here.name)} disabled={!!busy || !b.usable || b.path === current}>
+              {b.path === current ? 'In use' : b.usable ? `Use ${b.here.name}${b.here.notes ? ` (${notesSaid(b.here.notes)})` : ''}` : 'Open a folder'}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setB(null)}>
+              Cancel
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Open a folder to look inside; “Use” takes the one you’re in. Hidden folders aren’t listed.</p>
+        </>
+      )}
+      {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+    </div>
+  )
+}
+
+export function NotesPicker({ host = null, ...props }: { path: string; shown?: string; mounted?: boolean; count: number; code?: string | null; host?: string | null }) {
+  return host ? <HostPicker shown={props.shown ?? props.path} current={host} count={props.count} /> : <LocalPicker {...props} />
+}
+
+function LocalPicker({ path, shown = path, mounted = false, count, code = null }: { path: string; shown?: string; mounted?: boolean; count: number; code?: string | null }) {
   const [b, setB] = useState<Browse | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [newName, setNewName] = useState('')
@@ -145,22 +278,7 @@ export function NotesPicker({ path, shown = path, mounted = false, count, code =
         <code className="truncate">{b.path === path || b.path.startsWith(path + '/') ? shown + b.path.slice(path.length) : b.path}</code>
         {busy === 'browse' && <Loader2 className="size-4 animate-spin" />}
       </div>
-      <div className="max-h-72 overflow-auto rounded-lg border">
-        {b.folders.length === 0 && <p className="p-3 text-muted-foreground">No folders here.</p>}
-        {b.folders.map((f) => (
-          <button
-            key={f.path}
-            type="button"
-            onClick={() => go(f.path)}
-            className={cn('flex w-full items-center gap-2 border-b px-3 py-1.5 text-left last:border-b-0 hover:bg-accent', f.path === b.current && 'bg-accent')}
-          >
-            {f.vault ? <Gem className="size-4 text-violet-500" /> : <Folder className="size-4 text-muted-foreground" />}
-            <span className="flex-1 truncate">{f.name}</span>
-            {f.vault && <span className="text-xs text-violet-600 dark:text-violet-400">Obsidian vault</span>}
-            <span className="text-xs text-muted-foreground tabular-nums">{f.notes ? `${f.notes >= 5000 ? '5000+' : f.notes} notes` : ''}</span>
-          </button>
-        ))}
-      </div>
+      <FolderList folders={b.folders} current={b.current} open={go} />
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={() => use(b.path)} disabled={!!busy || b.path === b.current || b.roots.includes(b.path)}>
           {b.path === b.current ? 'In use' : `Use ${b.here.name}${b.here.notes ? ` (${b.here.notes >= 5000 ? '5000+' : b.here.notes} notes)` : ''}`}

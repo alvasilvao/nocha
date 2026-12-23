@@ -165,7 +165,8 @@ export function requestUpdate(live: Live = liveVersion(), now = Date.now()) {
 }
 
 export function updateState(live: Live = liveVersion(), now = Date.now()): UpdateState {
-  const updater = within(text('alive'), STALE_S, now)
+  // A clone's updater is for the folder picker and Tailscale: it never updates the clone.
+  const updater = within(text('alive'), STALE_S, now) && !!process.env.NOCHA_INSTALLED
   const f = found()
   const release = isNew(f, live)
   const d = f ? new Date(f.at) : null

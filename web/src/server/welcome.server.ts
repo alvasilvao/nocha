@@ -1,5 +1,6 @@
 // Setting up a new install: the notes and their history (Settings → Notes), whether jobs can run here, the
 // templates to start from, making the first job and starting it. What's left: setup.server.ts. Server only.
+import { hostPicker } from '#/server/notes-place.server'
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -28,7 +29,7 @@ export type SetupState = {
   /** `path` is where Nocha sees them; `shown`, where they are on your computer (Docker: NOCHA_NOTES, as
    *  compose.yml passes it), for the page. `mounted`: they're a folder Docker mounts (bin/nocha setup
    *  --notes chooses it), so the page can only pick a folder inside it. */
-  notes: { path: string; shown: string; mounted: boolean; count: number; code: string | null }
+  notes: { path: string; shown: string; mounted: boolean; count: number; code: string | null; host: string | null }
   /** Runs are confined with Landlock. 'missing': this kernel hasn't it; 'refused': it refuses Nocha's own folders
    *  (Docker Desktop with VirtioFS). Either way runs don't start. */
   confinement: 'works' | 'missing' | 'refused'
@@ -207,7 +208,7 @@ export async function setupState(): Promise<SetupState> {
   const startHere = ensureStartHere(history.choice !== null) ? START_HERE_ID : null
   return {
     // Start here is Nocha's, not one of yours.
-    notes: { path: NOTES_DIR, shown: onHost(NOTES_DIR), mounted: !!process.env.NOCHA_BROWSE_ROOTS, count: countNotes(NOTES_DIR) - (startHere ? 1 : 0), code: process.env.NOCHA_CODE_ON_HOST || null },
+    notes: { path: NOTES_DIR, shown: onHost(NOTES_DIR), mounted: !!process.env.NOCHA_BROWSE_ROOTS, host: hostPicker() ? process.env.NOCHA_NOTES_ON_HOST! : null, count: countNotes(NOTES_DIR) - (startHere ? 1 : 0), code: process.env.NOCHA_CODE_ON_HOST || null },
     confinement: await confinement(),
     startHere,
     history,

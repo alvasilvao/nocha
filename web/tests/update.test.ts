@@ -96,7 +96,11 @@ describe('the updater', () => {
     fs.mkdirSync(UPDATE_DIR, { recursive: true })
     fs.writeFileSync(path.join(UPDATE_DIR, file), body)
   }
-  beforeEach(() => fs.rmSync(UPDATE_DIR, { recursive: true, force: true }))
+  beforeEach(() => {
+    fs.rmSync(UPDATE_DIR, { recursive: true, force: true })
+    vi.stubEnv('NOCHA_INSTALLED', '1') // a clone's updater never updates it
+    return () => void vi.unstubAllEnvs()
+  })
 
   it('is a button only while it runs, and asks with nothing but the time', async () => {
     await checkNow(live, github('v0.2.0'), now)

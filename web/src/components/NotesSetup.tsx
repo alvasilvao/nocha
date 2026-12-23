@@ -76,7 +76,7 @@ function Folder({ s, onDone }: { s: SetupState; onDone: () => Promise<void> }) {
   }
   return (
     <>
-      <NotesPicker path={s.notes.path} shown={s.notes.shown} mounted={s.notes.mounted} count={s.notes.count} code={s.notes.code} />
+      <NotesPicker path={s.notes.path} shown={s.notes.shown} mounted={s.notes.mounted} count={s.notes.count} code={s.notes.code} host={s.notes.host} />
       <label className="flex items-start gap-2">
         <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="mt-0.5 size-4 accent-primary" />
         <span>
