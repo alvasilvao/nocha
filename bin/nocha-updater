@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Updates Nocha when its page asks (Settings → Updates). Runs in the updater's container (compose.yml), which
-# has Docker and the code folder; Nocha's has neither.
+# has Docker and Nocha's install folder; Nocha's has neither.
 #
 #   listen   waits for the request, and starts `once` in a container of its own (<name>-updating): an update
 #            remakes the containers, this one too, so it can't run in one of them
-#   once     brings the code folder to the newest release, then runs its bin/nocha update
+#   once     runs bin/nocha update, which downloads the newest release and puts it in
 #
 # They talk through files in the data folder's state/update/, which confined runs can neither read nor write.
 # Nocha writes one, and all it says is when:
@@ -40,24 +40,17 @@ ran() { # state [problem]
 }
 
 # ---- once ----------------------------------------------------------------------------------------
-export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'
-g() { git -C "$SRC" "$@"; }
 give_up() { ran failed "$1"; exit 1; }
 
 once() {
-  local why target log
+  local why log
   STARTED="$(now)"
   ran updating
   log="$(mktemp "$DIR/.log.XXXXXX")" && mv -fT "$log" "$DIR/update.log"
   # Stopped (this computer restarts, say): bin/nocha puts the version before back, then this says so.
   trap 'STOPPED=1; [[ -z "${CHILD:-}" ]] || kill -TERM "$CHILD" 2>/dev/null' TERM INT
-  [[ "$(g symbolic-ref -q --short HEAD)" == release ]] || give_up "Nocha's code folder isn't on the release branch"
-  [[ -z "$(g status --porcelain)" ]] || give_up "Nocha's code folder has changes of its own ($SRC)"
-  why="$(g fetch --quiet --tags origin release 2>&1)" || give_up "Couldn't get the new version: ${why:-git fetch failed}"
-  target="$(g rev-parse -q --verify 'FETCH_HEAD^{commit}')"
-  g tag --points-at "$target" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' || give_up "The release branch isn't at a release"
-  why="$(g merge --ff-only --quiet "$target" 2>&1)" || give_up "git couldn't bring the new version in: $why"
-  # Its own process: the new version's by now.
+  [[ -f "$SRC/RELEASE" ]] || give_up "Nocha runs from a copy of its code here ($SRC): update it there"
+  # A process of its own, which goes on as the new release's once it has it.
   "$SRC/bin/nocha" update >"$DIR/update.log" 2>&1 </dev/null &
   CHILD=$!
   # A signal ends a wait early: the code that counts is from the wait after which it's gone.

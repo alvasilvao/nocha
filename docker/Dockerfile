@@ -45,6 +45,10 @@ COPY bin/ bin/
 COPY lib/ lib/
 COPY templates/ templates/
 COPY docker/ docker/
+# What an installed Nocha keeps on its computer is taken from here (bin/nocha, fetch): these and bin/.
+COPY compose.yml ./
+ARG NOCHA_RELEASE=""
+RUN printf '%s\n' "$NOCHA_RELEASE" > RELEASE
 COPY --from=build /app/web/.output web/.output
 COPY --from=build /app/web/node_modules web/node_modules
 COPY --from=build /app/web/package.json web/package.json

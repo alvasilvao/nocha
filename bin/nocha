@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Nocha on this computer: the one way to set it up, update it and run it. It runs in Docker, from
 # compose.yml, with the settings in .env next to it (written by `setup`). docs/install.md.
+# Installed (install.sh), this folder holds a release's few files; in a clone of the repo, the code (CONTRIBUTING.md).
 #
 #   bin/nocha setup [--notes DIR] [--data DIR] [--no-start]
 #                                               the whole install: check this computer (and offer to
 #                                               install Docker), ask which notes, write .env (where your notes and Nocha's
 #                                               data are, your uid, time zone, git name), make the data
 #                                               folder, then build and start Nocha (the first time)
-#   bin/nocha update [IMAGE]                      put a new version live: get this checkout's release, or
-#                                               build one from it (or use IMAGE), back up, try it on a copy of the data, wait for
-#                                               a run that's going, switch; if it doesn't come up, back
+#   bin/nocha update [IMAGE]                      put a new version live: get the newest release (in a clone:
+#                                               this checkout's release, or build one from it), or use IMAGE, back up,
+#                                               try it on a copy of the data, wait for a run that's going, switch; if it
+#                                               doesn't come up, back
 #   bin/nocha check                               the checks a version passes before it goes live: types,
 #                                               tests and lint of web/ (Node 22 or later), the runner's tests
 #   bin/nocha deploy                              check and update from the last commit only, in a clean copy:
@@ -44,6 +46,11 @@ INSIDE="${NOCHA_INSIDE:-}"
 WAIT_RUNS="${WAIT_RUNS:-1500}"
 # Where releases' images are (<this>:v1.2.3). NOCHA_PUBLISHED= (empty): always build from the code.
 PUBLISHED="${NOCHA_PUBLISHED-ghcr.io/alvasilvao/nocha}"
+# Installed (install.sh): this folder has only what runs on the computer, taken from the release's image (fetch
+# below) with its release in RELEASE, and never builds from code. Otherwise it's a clone of the repo, to work on.
+INSTALLED=""
+[[ ! -f "$SRC/RELEASE" ]] || INSTALLED=1
+APP="${NOCHA_APP:-$HOME/.local/share/nocha}"
 PAGES=(/ /c/daily /todo /catch-up /search /agents /later /settings /calendar /help)
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
@@ -403,18 +410,73 @@ setup() {
     if [[ -z $start ]]; then
       say "Next: bin/nocha start   (Nocha with these settings)"
     else
+      [[ -z $INSTALLED || -f "$SRC/compose.yml" ]] || fetch "$SRC"
       load
       start_it
     fi
   elif [[ -z $start ]]; then
-    say "Next: bin/nocha update   (builds Nocha and starts it on http://127.0.0.1:$(get NOCHA_PORT | grep . || echo 8787))"
+    say "Next: bin/nocha update   (gets Nocha and starts it on http://127.0.0.1:$(get NOCHA_PORT | grep . || echo 8787))"
   else
     load
     lock
     step "3 of 4  Getting Nocha (a few minutes, mostly downloading)"
+    [[ -z $INSTALLED ]] || fetch "$SRC"
     update
     outro "$before"
   fi
+}
+
+# ---- an installed Nocha's own files ------------------------------------------------------------
+# The newest release's image, and from it the files of this folder ($1): the launcher, compose.yml, the Dockerfile
+# that adds Claude Code and the release's number, so what runs here and what's in the image are one version.
+# Each file is moved into place, so a script that's running (this one) goes on with the one it opened.
+fetch() { # folder
+  local dir="$1" log tmp rel f
+  local files=(bin/nocha bin/nocha-updater compose.yml docker/Dockerfile RELEASE)
+  [[ -n "$PUBLISHED" ]] || fail "NOCHA_PUBLISHED is empty: an installed Nocha runs published releases only"
+  log="$(mktemp)"
+  doing "Downloading Nocha" "$log" docker pull "$PUBLISHED:latest" ||
+    fail "couldn't download Nocha ($(tail -1 "$log")): nothing changed"
+  rm -f "$log"
+  rel="$(docker run --rm --network none --entrypoint cat "$PUBLISHED:latest" /app/RELEASE 2>/dev/null || true)"
+  [[ "$rel" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$PUBLISHED:latest doesn't say which release it is: nothing changed"
+  docker tag "$PUBLISHED:latest" "$PUBLISHED:$rel"
+  docker rmi "$PUBLISHED:latest" >/dev/null 2>&1 || true
+  tmp="$(mktemp -d)"
+  docker run --rm --network none --entrypoint tar "$PUBLISHED:$rel" -C /app -cf - "${files[@]}" | tar -C "$tmp" -xf - ||
+    { rm -rf "$tmp"; fail "couldn't take Nocha $rel's files out of its image: nothing changed"; }
+  mkdir -p "$dir/bin" "$dir/docker"
+  chmod +x "$tmp/bin/nocha" "$tmp/bin/nocha-updater"
+  # RELEASE last: it says the others are that release's.
+  for f in "${files[@]}"; do
+    cp "$tmp/$f" "$dir/$f.new"
+    [[ $f != bin/* ]] || chmod +x "$dir/$f.new"
+    mv -f "$dir/$f.new" "$dir/$f"
+  done
+  rm -rf "$tmp"
+}
+
+# `nocha` as a command, where a folder for your own commands is usual. Never over something else.
+link_command() { # folder
+  local link="$HOME/.local/bin/nocha"
+  [[ ! -e "$link" || -L "$link" ]] || return 0
+  mkdir -p "$HOME/.local/bin" 2>/dev/null && ln -sfn "$1/bin/nocha" "$link" 2>/dev/null || true
+}
+
+# A clone that follows the releases is how Nocha was installed before (git clone -b release): its next update
+# moves it to the installed layout, with its settings. Its notes, data and sign-ins stay where they are.
+clone_install() {
+  [[ -z "$INSTALLED$INSIDE" && -n "$PUBLISHED" && "$ENV_FILE" == "$SRC/.env" ]] &&
+    [[ "$(git -C "$SRC" symbolic-ref -q --short HEAD)" == release && -z "$(git -C "$SRC" status --porcelain)" ]]
+}
+move_to_app() {
+  [[ ! -e "$APP/.env" ]] || fail "there's a Nocha's settings in $(short "$APP") already: update from there (nothing changed)"
+  say "Nocha no longer runs from a copy of its code: moving to $(short "$APP")"
+  fetch "$APP"
+  mv "$ENV_FILE" "$APP/.env"
+  link_command "$APP"
+  say "Moved. From now on: $(short "$APP")/bin/nocha (this folder, $(short "$SRC"), can be deleted afterwards)"
+  NOCHA_FETCHED=1 exec "$APP/bin/nocha" update
 }
 
 # A Nocha set up from another copy of the code has this name already: setting up here would put this one in
@@ -423,7 +485,7 @@ not_another() {
   local name from
   name="$(get NOCHA_CONTAINER)"; name="${name:-nocha}"
   from="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$name" 2>/dev/null || true)"
-  [[ -n "$from" && ! "$from" -ef "$SRC/compose.yml" ]] || return 0
+  [[ -n "$from" && ! "$(dirname "$from")" -ef "$SRC" ]] || return 0
   fail "there's a Nocha on this computer already, set up from $(short "$(dirname "$from")"). Nothing changed.
   To use or update that one, run bin/nocha there. To replace it from here: docker rm -f $name, then setup again (its notes and data stay).
   For a second one beside it: NOCHA_CONTAINER=nocha2 and NOCHA_PORT=8797 in $ENV_FILE, then bin/nocha setup --data ~/nocha2"
@@ -468,10 +530,16 @@ Next, in the browser, "Finish setting up" has the rest, a click each:
 Nothing runs until you add a job. After that, when you like: your phone, your name, dictation.
 END
   fi
+  local n="bin/nocha" get="git pull && bin/nocha update"
   printf '\nGood to know:\n'
-  printf '  %-34s %s\n' "cd $(short "$SRC")" "Nocha's commands run from here"
-  printf '  %-34s %s\n' "bin/nocha status" "is it running?" "bin/nocha stop, bin/nocha start" "turn it off and on" \
-    "git pull && bin/nocha update" "get a new version (Nocha says when there is one)"
+  [[ -z $INSTALLED ]] || get="bin/nocha update"
+  if [[ -n $INSTALLED && "$(command -v nocha || true)" -ef "$SRC/bin/nocha" ]]; then
+    n=nocha get="nocha update"
+  else
+    printf '  %-34s %s\n' "cd $(short "$SRC")" "Nocha's commands run from here"
+  fi
+  printf '  %-34s %s\n' "$n status" "is it running?" "$n stop, $n start" "turn it off and on" \
+    "$get" "get a new version (Nocha says when there is one)"
   [[ -t 0 && -t 1 && -z "${SSH_CONNECTION:-}" ]] || return 0
   if [[ "$(uname -s)" == Darwin ]]; then
     opener=open
@@ -545,7 +613,7 @@ load() {
 # The sign-in volume of a Nocha from before compose is the same volume, made by docker run: compose says
 # so every time, and uses it.
 compose() {
-  NOCHA_SRC="$SRC" docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" "$@" \
+  NOCHA_SRC="$SRC" NOCHA_INSTALLED="$INSTALLED" docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" "$@" \
     2> >(grep -v 'already exists but was not created by Docker Compose' >&2)
 }
 
@@ -621,14 +689,14 @@ up() { # image
   running && answers_inside "$NAME" 90 && { [[ -n $INSIDE ]] || answers "http://127.0.0.1:$PORT/" 10; }
 }
 
-# The updater (compose.yml): Settings → Updates' button. Only for a code folder that follows the releases
-# (the release branch, exactly a release): one you work in is yours to update.
+# The updater (compose.yml): Settings → Updates' button. Only for an installed Nocha: a clone you work in is
+# yours to update.
 updater() {
   local rel image gid
   # The updater itself starting Nocha again: it can't remake itself.
   [[ -z "${NOCHA_KEEP_UPDATER:-}" ]] || return 0
   rel="$(exact_release)"
-  if [[ -z "$PUBLISHED" || -z "$rel" || "$ENV_FILE" != "$SRC/.env" || "$(git -C "$SRC" symbolic-ref -q --short HEAD)" != release ]]; then
+  if [[ -z "$PUBLISHED" || -z "$INSTALLED" || -z "$rel" || "$ENV_FILE" != "$SRC/.env" ]]; then
     compose rm -sf updater >/dev/null 2>&1 || true
     return 0
   fi
@@ -682,6 +750,7 @@ backup_db() { # image
 
 # The newest release (the highest v1.2.3 tag) in this version, or nothing: Nocha compares GitHub's with it.
 release() {
+  [[ -z $INSTALLED ]] || { cat "$SRC/RELEASE"; return; }
   git -C "$SRC" tag --merged HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed -n 1p || true
 }
 # The version stamp Settings → About shows: when, the commit, its subject, the release.
@@ -695,6 +764,7 @@ stamp() { # version
 
 # This checkout's release (v1.2.3), when it's exactly that: its commit has the tag, and no file differs.
 exact_release() {
+  [[ -z $INSTALLED ]] || { cat "$SRC/RELEASE"; return; }
   [[ -z "$(git -C "$SRC" status --porcelain)" ]] || return 0
   git -C "$SRC" tag --points-at HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed -n 1p || true
 }
@@ -705,30 +775,40 @@ image() { # name [stage: app, or updater]
   [[ -n "${1:-}" ]] || fail "image needs a name: bin/nocha image nocha-app"
   version="$(exact_release)"
   version="${version:-$(date +%Y%m%d-%H%M%S)-$(git -C "$SRC" rev-parse --short HEAD)}"
-  docker build --target "${2:-app}" -f "$SRC/docker/Dockerfile" -t "$1" --build-arg NOCHA_VERSION_JSON="$(stamp "$version")" "$SRC"
+  docker build --target "${2:-app}" -f "$SRC/docker/Dockerfile" -t "$1" --build-arg NOCHA_VERSION_JSON="$(stamp "$version")" --build-arg NOCHA_RELEASE="$(exact_release)" "$SRC"
 }
 
-# The image to run: this checkout's release, pulled, or built from the code when it isn't one (or can't be
-# pulled); then Claude Code on top, from npm.
+# The image to run: the release's, with Claude Code on top, from npm. An installed Nocha has only that; a clone
+# gets its release's too when it's exactly one, and else builds from the code.
 build() { # → the image's name on stdout
   local version log rel base=app
   # Ctrl-C ends it all: docker stops on it as if it had only failed, and what follows a failed download is a
   # build. (This runs in a subshell, so the trap ends with it.)
   trap 'printf "\r\033[K%s\n" "Stopped: bin/nocha ${cmd:-update} to try again" >&2; exit 130' INT
-  version="$(date +%Y%m%d-%H%M%S)-$(git -C "$SRC" rev-parse --short HEAD)"
-  git -C "$SRC" diff --quiet HEAD || version+="-dirty"
+  local context="$SRC" stamped=()
+  if [[ -n $INSTALLED ]]; then
+    # The published image has its version stamp already, and there's no code here to send along.
+    version="$(date +%Y%m%d-%H%M%S)-$(release)"
+    context="$SRC/docker"
+  else
+    version="$(date +%Y%m%d-%H%M%S)-$(git -C "$SRC" rev-parse --short HEAD)"
+    git -C "$SRC" diff --quiet HEAD || version+="-dirty"
+    stamped=(--build-arg NOCHA_VERSION_JSON="$(stamp "$version")")
+  fi
   log="$(mktemp)"
   rel="$(exact_release)"
   if [[ -n "$PUBLISHED" && -n "$rel" ]]; then
     if doing "Downloading Nocha $rel" "$log" docker pull "$PUBLISHED:$rel"; then
       base="$PUBLISHED:$rel"
+    elif [[ -n $INSTALLED ]]; then
+      fail "couldn't download Nocha $rel ($(tail -1 "$log")): nothing changed"
     else
       echo "  Couldn't download it ($(tail -1 "$log")), so it's built here instead" >&2
     fi
   fi
   local what="Adding Claude Code, which runs your jobs"
   [[ $base != app ]] || what="Building Nocha from the code (a few minutes)"
-  doing "$what" "$log" docker build -f "$SRC/docker/Dockerfile" -t "$REPO:$version" --build-arg NOCHA_BASE="$base" --build-arg NOCHA_VERSION_JSON="$(stamp "$version")" "$SRC" ||
+  doing "$what" "$log" docker build -f "$SRC/docker/Dockerfile" -t "$REPO:$version" --build-arg NOCHA_BASE="$base" ${stamped[@]+"${stamped[@]}"} "$context" ||
     { tail -40 "$log" >&2; rm -f "$log"; fail "the build failed; Nocha is as it was"; }
   rm -f "$log"
   # Its layers stay, in the image made from it; the name would keep them after that one is gone.
@@ -1057,6 +1137,10 @@ cmd="${1:-}"
 case "$cmd" in
 setup) setup "$@"; exit 0 ;;
 notes) notes "$@"; exit 0 ;;
+check | image | deploy)
+  [[ -z $INSTALLED ]] || fail "$cmd is for working on Nocha's code: clone the repo for that (CONTRIBUTING.md)" ;;
+esac
+case "$cmd" in
 check) check; exit 0 ;;
 image) image "$@"; exit 0 ;;
 deploy) deploy; exit 0 ;;
@@ -1065,7 +1149,20 @@ update | rollback | restore | phone | pair | start | stop | restart | status | l
 esac
 
 case "$cmd" in
-update) lock; checks || exit 1; update "$@" ;;
+update)
+  checks || exit 1
+  # First the newest release's own files, then its launcher does the rest.
+  if [[ -z "${NOCHA_FETCHED:-}" && $# == 0 ]]; then
+    if clone_install; then move_to_app; fi
+    if [[ -n $INSTALLED ]]; then
+      fetch "$SRC"
+      NOCHA_FETCHED=1 exec "$SRC/bin/nocha" update
+    fi
+  fi
+  unset NOCHA_FETCHED
+  lock
+  update "$@"
+  ;;
 rollback) lock; rollback ;;
 restore) lock; restore "$@" ;;
 phone) lock; phone "$@" ;;

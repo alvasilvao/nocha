@@ -1,5 +1,6 @@
 # A version tag (git push origin v1.2.3) publishes a release: checked, an image built and tried on amd64
-# and arm64, then the image's name, the `release` branch people install from, and GitHub's release, which
+# and arm64, then the image's name, the `release` branch (install.sh is read from it), `latest` (the image installs and updates
+# download), and GitHub's release, which
 # every Nocha looks for (web/src/server/update.server.ts). So nobody hears of a version before its image is there.
 #
 # The image is Nocha without Claude Code: docker/Dockerfile says why.
@@ -89,4 +90,10 @@ jobs:
           docker logout ghcr.io
       - name: The release branch, only ever forward
         run: git push origin "HEAD:refs/heads/release"
+      # What installs and updates download. After the branch, so a tag that isn't ahead never becomes it.
+      - name: The newest release
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$TAG"
+          docker logout ghcr.io
       - run: gh release create "$TAG" --verify-tag --generate-notes

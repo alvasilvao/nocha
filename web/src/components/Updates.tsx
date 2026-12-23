@@ -89,7 +89,7 @@ export function Updates() {
         <p className="text-muted-foreground">You can keep using Nocha. If the new version doesn’t work, it goes back to this one.</p>
       </div>
     )
-  const command = `${s.code ? `cd ${quoted(s.code)} && ` : ''}git pull && bin/nocha update`
+  const command = `${s.code ? `cd ${quoted(s.code)} && ` : ''}${s.installed ? '' : 'git pull && '}bin/nocha update`
   return (
     <div className="space-y-4 text-sm">
       {a ? (

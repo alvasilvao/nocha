@@ -26,6 +26,8 @@ services:
       # Where /notes is on this computer: Welcome shows it (the path, not access to anything else).
       NOCHA_NOTES_ON_HOST: ${NOCHA_NOTES:-}
       NOCHA_CODE_ON_HOST: ${NOCHA_SRC:-}
+      # 1: installed, not a clone of the code (Settings → Updates' command differs).
+      NOCHA_INSTALLED: ${NOCHA_INSTALLED:-}
       # off: Nocha alone, no jobs (a rehearsal on a copy of the data)
       NOCHA_SCHEDULER: ${NOCHA_SCHEDULER:-on}
     volumes:
@@ -146,7 +148,7 @@ services:
   # container of its own next to this one. It has Docker's socket, which is as good as root on this computer, so:
   #   - only it has that, never Nocha, whose jobs read the web;
   #   - Nocha asks through a file in the data folder's state/update/ that says only "now", never what to install;
-  #   - what it installs is the newest release of the repo this code folder was cloned from, nothing else;
+  #   - what it installs is the newest published release (NOCHA_PUBLISHED), nothing else;
   #   - it listens on no port, and isn't on Nocha's network.
   # The folders are at the same paths as on the computer, since bin/nocha hands them to Docker. bin/nocha starts
   # it, only for a code folder on the release branch.

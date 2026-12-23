@@ -1,10 +1,10 @@
 // New versions of Nocha: asks GitHub for the newest release a few times a day (Settings → Updates turns that
 // off) and says so when it's newer than the live one. Server only.
 //
-// Nocha's container reaches neither Docker nor the code folder, on purpose, so it can't update itself. The
+// Nocha's container reaches neither Docker nor its folder on the computer, on purpose, so it can't update itself. The
 // updater can, a container next to it (bin/nocha-updater says how they talk): Nocha asks, with a file that holds
-// only the time, never what to install. Without one (a code folder someone works in), it's
-// `git pull && bin/nocha update` on its computer. GitHub learns this computer's address, as with
+// only the time, never what to install. Without one, it's a
+// command on its computer: `bin/nocha update`, after `git pull` in a clone someone works in. GitHub learns this computer's address, as with
 // any web page, and nothing about the notes or this Nocha.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -49,6 +49,8 @@ export type UpdateState = {
   run: { state: 'updating' | 'done' | 'failed'; at: string | null; step: string | null; problem: string | null } | null
   /** Nocha's folder on its computer, for the command. */
   code: string | null
+  /** Installed, not run from a clone of the code: the command differs. */
+  installed: boolean
 }
 
 /** What the last look found. */
@@ -144,6 +146,7 @@ export function updateState(live: Live = liveVersion(), now = Date.now()): Updat
     run: lastRun(updater, now),
     available: release ? { release, url: releasePage(release) } : null,
     code: process.env.NOCHA_CODE_ON_HOST || null,
+    installed: !!process.env.NOCHA_INSTALLED,
   }
 }
 const releasePage = (release: string) => `https://github.com/${REPO}/releases/tag/${release}`
