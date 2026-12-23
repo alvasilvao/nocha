@@ -15,7 +15,7 @@ export const EXAMPLES: Example[] = [
     tab: 'Your day, tidied',
     icon: '🗒',
     why: 'Write or dictate into today’s note as the day goes, without tidying. Overnight it’s organized, your original is kept, and the people and topics you mention get pages of their own.',
-    where: '#daily',
+    where: 'Journal',
     entries: [
       {
         who: 'You',

@@ -2,7 +2,7 @@
 //
 // A folder of the notes vault tagged as a channel (a `.channel` file in it, notes.server.ts) is a
 // channel; every note directly in it is a post there. Jobs' channels are in Jobs/ (Jobs/Football →
-// #football), #daily is Daily/, and any other folder can be tagged too (setChannel). The files are
+// #football), the Journal is Daily/, and any other folder can be tagged too (setChannel). The files are
 // the truth: the message rows of those posts are their index (note_id), so unread state, threads,
 // Catch up and search work as for any message. The tag names its channel, so a tagged folder moved
 // or renamed keeps its channel, posts and read state.
@@ -173,7 +173,7 @@ function channelForNewFolder(folder: string, id = freeChannelId(folder)) {
   return id
 }
 
-/** Whether a channel's folder can stop being one: not a job's (it writes there) nor #daily. */
+/** Whether a channel's folder can stop being one: not a job's (it writes there) nor the Journal. */
 export const canUntag = (channelId: string) => channelId.startsWith('folder:')
 
 /**
@@ -193,7 +193,7 @@ export function setChannel(folder: string, on: boolean) {
   } else {
     if (!isChannelFolder(folder)) return null
     const id = channelMarks().get(folder) || (stmt('SELECT id FROM channels WHERE folder = ?', true).get(folder) as string | undefined)
-    if (id && !canUntag(id)) throw new Error('This is a job’s channel (or #daily): it stays one')
+    if (id && !canUntag(id)) throw new Error('This is a job’s channel (or the Journal): it stays one')
     removeChannelMark(folder)
   }
   syncFeeds()
@@ -515,7 +515,7 @@ export function syncFeeds({ force = false } = {}) {
 /**
  * Notes changed: sync the posts now, not on the next page load. The channels' events then go out
  * with the notes' one, and the page refreshes once; before, the refresh's own sync found the change
- * and announced it, and the page refreshed a second time (each save while typing in #daily: twice
+ * and announced it, and the page refreshed a second time (each save while typing in the Journal: twice
  * everything). After the current work (setImmediate): a job's post is written through its note, and
  * its row must be in place before a sync looks.
  */

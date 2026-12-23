@@ -51,6 +51,9 @@ export class PostRejected extends HttpError {
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 /** Checks a post against the format and returns it typed; throws a readable error if it doesn't fit. */
+/** The Journal keeps the id it had as the Journal: posts to either name go to it. */
+const channelId = (name: string) => (name === 'journal' ? 'daily' : name)
+
 function parsePostInput(x: unknown): PostInput {
   const errors: string[] = []
   const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
@@ -103,7 +106,7 @@ function parsePostInput(x: unknown): PostInput {
   }
   const version = o.version
   const input: PostInput = {
-    channel: channel!,
+    channel: channelId(channel!),
     channelInfo,
     body: body!,
     author: str('author'),

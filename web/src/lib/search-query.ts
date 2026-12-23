@@ -79,7 +79,7 @@ export const notesApply = (s: SearchQuery) => s.from === undefined && s.has.ever
 
 /** Each filter with an example, for the Search page and Help. */
 export const SEARCH_TIPS: [example: string, what: string][] = [
-  ['in:#daily', 'in a channel, or a notes folder'],
+  ['in:#journal', 'in a channel, or a notes folder'],
   ['from:me', 'by me, or by a bot (its id or name)'],
   ['after:2026-12-01', 'after a day (also today, yesterday)'],
   ['before:2026-12', 'before a day or a month'],

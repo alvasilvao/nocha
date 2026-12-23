@@ -10,7 +10,7 @@ back).
 
 **Superpower your notes.** Writing notes and keeping track of your ideas is a good habit, and AI can help
 you get more out of it. Write things down
-in today's note (**#daily**) as they come, rough is fine: it gets tidied overnight, you're asked about quiet
+in today's note (the **Journal**) as they come, rough is fine: it gets tidied overnight, you're asked about quiet
 days, and what you're curious about comes back with something to read or watch.
 
 Every morning, things you care about are already done: the news for your city, the next lesson of
@@ -39,7 +39,7 @@ delete. Nocha is a way of reading and answering them; close it and the notes are
   messages arrive in a chat. A note named by a date ("2026-12-20") is that day's post; a note with
   any other name ("Training plan") is pinned at the top of the channel.
 - **A job's channel** is made for it: its folder is named after it (`Jobs/Football`), and each run adds a note.
-- **#daily** is the daily notes' folder: a note a day, which you write in.
+- **Journal** is the daily notes' folder: a note a day, which you write in.
 - **Any folder can be a channel**: in the notes tree, its menu → *Show as channel*. Nocha puts a
   small hidden file (`.channel`) in it, so the channel moves with the folder. Good for a folder
   something else fills: a Readwise export, a clippings folder, meeting notes.

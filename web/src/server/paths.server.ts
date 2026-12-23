@@ -38,7 +38,7 @@ export function notesDir(): string {
 
 /** The vault's folders with a meaning: nocha.toml's [folders] (lib/jobs.py has the defaults, these are the same). */
 export type Folders = {
-  /** A note a day: #daily ('Daily'). */
+  /** A note a day: the Journal ('Daily'). */
   daily: string
   /** A new daily note starts from this note, if it's there ('Templates/Daily'). */
   dailyTemplate: string

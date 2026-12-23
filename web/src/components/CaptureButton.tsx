@@ -161,13 +161,13 @@ export function CaptureButton({
   // iOS only raises the keyboard for a focus made in the tap itself: this takes it until the box is up.
   const keyboard = useRef<HTMLInputElement>(null)
 
-  // A daily note is a post in #daily; any other note opens on its page.
+  // A daily note is a post in the Journal; any other note opens on its page.
   const open = useCallback(
     (id: string) =>
-      /^Daily\/[^/]+$/.test(id)
-        ? navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'daily', thread: undefined } })
+      id.startsWith(`${dailyFolder}/`) && !id.slice(dailyFolder.length + 1).includes('/')
+        ? navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'journal', thread: undefined } })
         : navigate({ to: '/notes/$', params: { _splat: noteSlug(id) }, search: {} }),
-    [navigate],
+    [navigate, dailyFolder],
   )
 
   /** The editor's mark goes (the words went elsewhere, or nowhere). */

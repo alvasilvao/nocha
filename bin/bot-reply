@@ -552,7 +552,7 @@ def settle(job, job_dir, before, editable, thread_id, work=(), scripts=None, whe
 def post(spec, body, meta):
     msg = {"channel": spec["channel"], "threadId": spec["threadId"], "body": body, "meta": meta}
     if spec.get("agent") != AGENT:
-        # A job's answer is its agent's, also in another channel's thread (check-in's, under #daily).
+        # A job's answer is its agent's, also in another channel's thread (check-in's, under the Journal).
         try:
             who = nocha_client.author_of(jobs.load(str(spec["job"])))
             msg.update(author=str(spec["job"]), authorName=who["label"], authorIcon=who["icon"])

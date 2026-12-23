@@ -33,7 +33,7 @@ export function cachedTree() {
 
 /**
  * The panel: every folder (empty ones too) and every note's name; the folders that are channels
- * (fixed: a job's or #daily, which stay channels); and where each post opens in its channel.
+ * (fixed: a job's or the Journal, which stay channels); and where each post opens in its channel.
  */
 export function buildTree() {
   const notes = [...refresh().values()].map((e) => ({ id: e.id, title: e.title, folder: e.folder }))

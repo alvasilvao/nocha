@@ -63,7 +63,7 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
-          Every job posts in its own channel, and <b>#daily</b> holds your daily notes. A channel is a folder in your
+          Every job posts in its own channel, and the <b>Journal</b> holds your daily notes. A channel is a folder in your
           notes and each post is a note in it. Any folder can become a channel from its menu (“Show as channel”).
         </li>
         <li>
@@ -87,7 +87,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>A note in a channel's folder that isn't named by a date (“Training plan”) is pinned at the top of the channel.</li>
         <li>
-          Your own posts in #daily can be edited right there, like a note. Posts by jobs can't be edited. When a job
+          Your own days in the Journal can be edited right there, like a note. Posts by jobs can't be edited. When a job
           writes a new version of a post you edited, your text is kept, folded, at the end.
         </li>
         <li>

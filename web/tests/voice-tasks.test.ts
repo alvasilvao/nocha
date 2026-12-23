@@ -5,7 +5,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 fs.mkdirSync(process.env.NOCHA_HOME!, { recursive: true })
-fs.writeFileSync(path.join(process.env.NOCHA_HOME!, 'nocha.toml'), '[voice]\ntask_words = ["task", "todo"]\nprice_per_hour = 0.5\n')
+fs.writeFileSync(path.join(process.env.NOCHA_HOME!, 'nocha.toml'), '[voice]\ntask_words = ["task", "todo"]\nprice_per_hour = 0.5\n[folders]\ndaily = "Daily"\n')
 
 const { saveCaptureText, taskCue, taskCuePattern, undoCapture, usageThisMonth, logUsage } = await import('#/server/voice.server')
 const { read, vault } = await import('./helpers')

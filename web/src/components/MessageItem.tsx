@@ -82,7 +82,7 @@ export function MessageItem({
   /** Opens this post's thread (with `item`: that item quoted). Given on channel pages. */
   onOpenThread?: (item?: string) => void
   compact?: boolean
-  startEditing?: boolean // a post that's a note opens in its editor, focused (e.g. today's note in #daily)
+  startEditing?: boolean // a post that's a note opens in its editor, focused (e.g. today's note in the Journal)
   primary?: boolean // the channel's active post to start with (the latest of mine): it has the mic
   // The post at the head of its own thread: read there (edited in its channel), and without the
   // #m<id> anchor, which is the channel's (beside it on a wide screen).
@@ -91,7 +91,7 @@ export function MessageItem({
   const router = useRouter()
   const ui = useParts()
   const compact = continued && ui.groupPosts
-  // My own posts that are notes (#daily) are edited where they are, always: the editor is the post,
+  // My own posts that are notes (the Journal) are edited where they are, always: the editor is the post,
   // as on a note page (PostEditor). Posts by jobs are read-only in channels.
   // Not a question to an agent (in its DM): it's answered as asked, so it reads as a message.
   const editable = !inThread && !!(m.noteId && m.noteBody !== null && m.noteHash && m.author === 'me' && !m.thread?.botAnswers)

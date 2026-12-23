@@ -1,6 +1,6 @@
 // Notes in Nocha's side panel (Home), under the channels.
 // Every folder is here, and starts as a plain folder. A folder tagged as a channel (Jobs/Football is
-// #football, Daily/ is #daily) shows a # and its notes open as posts in the channel ("Open as note" for
+// #football, Daily/ is the Journal) shows a # and its notes open as posts in the channel ("Open as note" for
 // the editor). "Show as channel" / "Show as folder" in a folder's menu tag and untag it.
 // the notes folder as a tree (folders open and close, remembered in the browser; each folder shows
 // its first few notes until you ask for more), today's note,
@@ -166,8 +166,8 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
   }
   const openChannel = (name: string) => navigate({ to: '/c/$channel/{-$thread}', params: { channel: name, thread: undefined } })
 
-  // Today's note is a post in #daily, opened there to write in.
-  const today = () => navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'daily', thread: undefined }, hash: 'today' })
+  // Today's note is a post in the Journal, opened there to write in.
+  const today = () => navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'journal', thread: undefined }, hash: 'today' })
 
   // ── Long-press (right-click with a mouse) menus ──
   const done = async (r: { ok: true } | { ok: false; error: string }) => {

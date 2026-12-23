@@ -195,7 +195,7 @@ clone can be deleted afterwards.
   reply = "bin/nocha-reply"                 # what answers replies in threads (optional; the default)
 
   [folders]                               # folders in the vault with a meaning (optional; the defaults)
-  daily = "Daily"                         # a note a day, shown as #daily
+  daily = "Journal"                       # a note a day, shown as the Journal (see below)
   daily_template = "Templates/Daily"      # a new daily note starts from this note, if it's there
   jobs = "Jobs"                           # a job's channel gets its folder here: Jobs/<label>
   dms = "DMs"                             # your DMs with your agents, a folder each (DMs/Assistant)
@@ -206,6 +206,9 @@ clone can be deleted afterwards.
   Claude on the reply (`bin/bot-reply`) as a process of its own, confined, with memory and time limits.
   A path that isn't absolute is in Nocha's code, in the image. `reply = ""` makes Nocha a plain inbox: posts
   still take your own replies, but nothing answers them, and DM agents and Agents aren't there.
+
+  Without `daily`, the daily notes go in the folder set in Obsidian's Daily notes plugin, else in a
+  `Daily/` that already holds them, else in `Journal/`. Their files are named `YYYY-MM-DD`.
 
   Set `[folders]` before those folders hold notes (or move a folder when you change its name), and
   `bin/nocha restart` after a change. If the vault's rules (`.claude/settings.json`, below) name these
@@ -442,4 +445,4 @@ Nothing else: no analytics, no accounts, no hosted service.
 ## What's still specific to one person
 
 Nocha is single-user, without a login (the tailnet is the lock). The vault's folders are settings
-(`[folders]` above); the `#daily` channel and the DM with Assistant (`dm-assistant`) are Nocha's own and keep those names.
+(`[folders]` above); the Journal and the DM with Assistant (`dm-assistant`) are Nocha's own and keep those names.

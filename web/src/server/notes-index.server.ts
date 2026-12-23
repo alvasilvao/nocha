@@ -480,7 +480,7 @@ export const folderPath = (folder: string) => path.join(NOTES_DIR, ...folder.spl
 // `.channel`, and Nocha shows it as a channel: each note directly in it is a post there
 // (server/feeds.server.ts). The tag holds the channel's id (`channel: cycling-night`), so the channel
 // moves with its folder. A folder inside a tagged one is part of that channel (its Threads/), never
-// a channel itself: only the outermost tag counts. The daily notes' folder (Daily/) is #daily, tagged or not.
+// a channel itself: only the outermost tag counts. The daily notes' folder (Daily/) is the Journal, tagged or not.
 
 export const CHANNEL_MARK = '.channel'
 const ALWAYS_CHANNELS: Record<string, string> = { [vaultFolders().daily]: 'daily' }

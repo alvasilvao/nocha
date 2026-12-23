@@ -220,7 +220,7 @@ export async function welcomeNeeded() {
   return !fs.existsSync(OPENED()) && !fs.existsSync(WELCOMED()) && (await listJobs()).jobs.length === 0
 }
 
-/** It was: Home goes to #daily from now on. */
+/** It was: Home goes to the Journal from now on. */
 export function markWelcomeOpened() {
   if (fs.existsSync(OPENED())) return
   fs.mkdirSync(path.dirname(OPENED()), { recursive: true })

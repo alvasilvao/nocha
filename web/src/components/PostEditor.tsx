@@ -1,4 +1,4 @@
-// One of my own posts (#daily) in its channel: the post is its note's editor, always, as a note page
+// One of my own posts (the Journal) in its channel: the post is its note's editor, always, as a note page
 // is. It's the note page's editing as it is (components/NoteSession.tsx): the same autosave,
 // draft, conflict box, mic (its Insert goes here; on a phone, the floating mic) and keyboard rule. My edits
 // never make a post unread. (Posts by jobs are read-only in channels.)

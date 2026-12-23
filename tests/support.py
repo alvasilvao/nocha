@@ -26,7 +26,7 @@ NOCHA = HOME / "nocha"
 NOTES = HOME / "vault"  # not ~/notes: the setting in nocha.toml must be what finds it
 for d in (HOME / ".claude", NOCHA / "jobs", NOCHA / "state", NOCHA / "logs", NOTES):
     d.mkdir(parents=True)
-(NOCHA / "nocha.toml").write_text(f'notes = "{NOTES}"\n')
+(NOCHA / "nocha.toml").write_text(f'notes = "{NOTES}"\n[folders]\ndaily = "Daily"\n')
 
 # Scripts run as subprocesses still find packages installed for the user (tomli, on Python 3.10).
 os.environ.setdefault("PYTHONUSERBASE", site.getuserbase())

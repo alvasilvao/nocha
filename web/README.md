@@ -36,20 +36,20 @@ in Nocha sends messages in this format; producing it is the poster's job
 Every folder of the notes vault starts as a plain folder. One shown as a channel is
 tagged: a hidden `.channel` file in it, holding its channel's id (`channel: football-highlights`).
 A tagged folder is a channel, and every note directly in it a post there (`server/feeds.server.ts`).
-`Daily/` is `#daily`, tagged or not. A job's channel gets its folder in `Jobs/`, named after its label
+The daily notes' folder is the Journal (its channel's id is `daily`), tagged or not. A job's channel gets its folder in `Jobs/`, named after its label
 (`Jobs/Football`) and tagged, with its first `note` post. Any other folder can be tagged: when it's
 from its menu ("Show as channel", "Show as folder"). A channel can hold any number of posts a day.
 A folder inside a channel's folder (its `Threads/`) is part of that channel, never a channel itself.
 The files are the truth; their message rows are an index, so unread, threads, Catch up and search
 work as for any message. Plain folders are notes only.
 
-- Posts by jobs are read-only in channels; your own (#daily) are edited in place, as on a note page.
+- Posts by jobs are read-only in channels; your own (the Journal) are edited in place, as on a note page.
 - Edits to a post's note (yours in the channel, or any in Obsidian) change it in place and
   leave it read. A note you add to the folder is a post from you; deleting it takes it out of the
   channel; moving or renaming notes and folders keeps their posts, read state and threads.
 - A folder you tag is a new channel (📁, named after the folder). Moved or renamed, it keeps its
   channel (the tag names it). Untagged, its notes stay and its channel goes; a job's channel and
-  `#daily` can't be untagged.
+  the Journal can't be untagged.
 - A note in a channel's folder not named by a date (`Training plan`, not `2026-12-14`) is a standing
   note: pinned at the top of the channel, out of the timeline.
 - In the notes tree every folder shows; a channel's folder has a `#`, and its notes open as posts in

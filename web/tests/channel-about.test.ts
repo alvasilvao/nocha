@@ -147,7 +147,7 @@ describe('channelAbout', () => {
     expect((await channelAbout('football'))?.jobs.map((j) => j.job)).toEqual(['football'])
   })
 
-  it('#daily: a job that replies under its notes, and what any conversation may do in the notes', async () => {
+  it('the Journal: a job that replies under its notes, and what any conversation may do in the notes', async () => {
     const about = await channelAbout('daily')
     expect(about?.jobs).toMatchObject([{ job: 'daily-review', how: 'thread', under: 'Daily/{date}', runRules: { writes: ['data/'] } }])
     expect(about?.vaultRules).toMatchObject({ web: true, writes: ['your notes'], except: ['Jobs/', 'any .channel'], commands: ['note'] })

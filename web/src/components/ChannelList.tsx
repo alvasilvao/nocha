@@ -207,6 +207,7 @@ export function ChannelList({
     return stars.flatMap((s): Starred[] => {
       const key = starKey(s)
       if (s.kind === 'channel') {
+        if (s.ref === 'daily') return [] // the Journal has its own row on top
         const channel = byId.get(s.ref)
         return channel ? [{ key, kind: 'channel', channel }] : []
       }
@@ -219,7 +220,8 @@ export function ChannelList({
     })
   }, [stars, channels, notesTree.notes, notes.folderNodes])
   // A starred channel is in Starred instead; a DM is under DM agents.
-  const listed = channels.filter((c) => !c.starred && !c.dm)
+  const listed = channels.filter((c) => !c.starred && !c.dm && c.id !== 'daily')
+  const journal = channels.find((c) => c.id === 'daily')
   // The default agent's first (lib/dm.ts), then by name.
   const dms = channels
     .filter((c) => c.dm && !c.starred)
@@ -298,6 +300,11 @@ export function ChannelList({
                   lit={false}
                 />
               )}
+            </div>
+          )}
+          {journal && (
+            <div className="mt-3">
+              <ChannelRow c={journal} holdsNote={journal.name === noteChannel} first />
             </div>
           )}
           {/* Phone: the agents you DM, in a row that slides sideways, so they're on the first screen
@@ -417,7 +424,8 @@ function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; h
   const c = unreadCount === given.unread ? given : { ...given, unread: unreadCount }
   const unread = c.unread > 0
   // How it's named in words: #italian, or for a DM the agent ("Assistant").
-  const named = c.dm ? c.dm.label : `#${c.name}`
+  const journal = c.id === 'daily'
+  const named = c.dm ? c.dm.label : journal ? 'Journal' : `#${c.name}`
   // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
   const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
   const ref = useLongPress<HTMLAnchorElement>((_link, _target, at) => setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet'))
@@ -448,7 +456,7 @@ function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; h
       : hasPosts
         ? [{ label: 'Mark unread', icon: <CircleDot />, onSelect: () => mark(false) }]
         : []),
-    c.starred
+    ...(journal ? [] : [c.starred
       ? {
           label: 'Unstar',
           icon: <StarOff />,
@@ -459,7 +467,7 @@ function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; h
           icon: <Star />,
           hint: 'Shown on top, in Starred',
           onSelect: () => run(() => setStarred({ data: { kind: 'channel', ref: c.id, on: true } })),
-        },
+        }]),
     // In Channels (not Starred, which you drag): straight to the top of the list.
     ...(c.starred || first || tile
       ? []
@@ -482,7 +490,7 @@ function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; h
         ]),
   ]
   const model: MenuModel = {
-    title: c.dm ? `${c.dm.icon} ${c.dm.label}` : `# ${c.name}`,
+    title: c.dm ? `${c.dm.icon} ${c.dm.label}` : journal ? 'Journal' : `# ${c.name}`,
     subtitle: c.lastWhen ? `Last post: ${c.lastWhen}` : undefined,
     actions,
     remind: null,
@@ -549,10 +557,12 @@ function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; h
             <span className={cn(sidebarIcon, 'flex items-center justify-center text-[0.95em] leading-none max-md:text-[20px]')} aria-hidden>
               {c.dm.icon}
             </span>
+          ) : journal ? (
+            <NotebookPen className={cn(sidebarIcon, 'opacity-80')} strokeWidth={2.25} />
           ) : (
             <Hash className={cn(sidebarIcon, 'opacity-80')} strokeWidth={2.25} />
           )}
-          <span className="truncate">{c.dm ? c.dm.label : c.name}</span>
+          <span className="truncate">{c.dm ? c.dm.label : journal ? 'Journal' : c.name}</span>
           {/* Silent: no notifications (turned off, or muted, which is also left out of the counts). */}
           {(c.muted || !c.push) && (
             <BellOff aria-label={c.muted ? 'Muted' : 'No notifications'} className="size-3 shrink-0 opacity-70" />

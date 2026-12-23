@@ -54,7 +54,7 @@ INSTALLED=""
 # In a clone's updater this runs from the image (/app), which has a RELEASE either way: compose.yml says which it is.
 [[ -z "${NOCHA_HOST_INSTALLED+set}" ]] || INSTALLED="$NOCHA_HOST_INSTALLED"
 APP="${NOCHA_APP:-$HOME/.local/share/nocha}"
-PAGES=(/ /c/daily /todo /catch-up /search /agents /later /settings /calendar /help)
+PAGES=(/ /c/journal /todo /catch-up /search /agents /later /settings /calendar /help)
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\033[31mnocha: %s\033[0m\n' "$*" >&2; exit 1; }

@@ -78,8 +78,9 @@ def settings():
         parts = f.split("/") if isinstance(f, str) else []
         if not parts or any(p in ("", ".", "..") or p.startswith(".") for p in parts):
             raise SystemExit(f"{SETTINGS}: folders.{key} is a folder in the vault, e.g. \"{DEFAULT_FOLDERS[key]}\"")
-    # The agents' DM folders can't be in #daily's: a channel's folder doesn't hold another channel's.
-    every = {**DEFAULT_FOLDERS, **folders}
+    # The agents' DM folders can't be in the Journal's: a channel's folder doesn't hold another channel's.
+    vault = pathlib.Path(os.environ.get("NOTES_DIR") or s.get("notes") or "~/notes").expanduser()
+    every = {**DEFAULT_FOLDERS, **folders, "daily": folders.get("daily") or daily_folder(vault)}
     if (every["dms"] + "/").lower().startswith(every["daily"].lower() + "/"):
         raise SystemExit(f"{SETTINGS}: folders.dms can't be in folders.daily ({every['daily']}): that's a channel's folder")
     voice = s.get("voice", {})
@@ -162,7 +163,7 @@ DEFAULT_VOICE = {
 # The vault's folders with a meaning (nocha.toml's [folders]; these are the defaults). Nocha reads
 # them through bin/nocha-config folders. Set one before it holds notes, or move the folder with it.
 DEFAULT_FOLDERS = {
-    "daily": "Daily",                      # a note a day: #daily
+    "daily": "Journal",                    # a note a day: the Journal (or what daily_folder finds)
     "daily_template": "Templates/Daily",   # a new daily note starts from this note, if it's there
     "jobs": "Jobs",                        # a job's channel gets its folder here: Jobs/<label>
     "dms": "DMs",                          # direct messages with my agents, a folder each: DMs/Assistant
@@ -170,9 +171,27 @@ DEFAULT_FOLDERS = {
 }
 
 
+def daily_folder(vault):
+    """The daily notes' folder when nocha.toml doesn't say: the one set in Obsidian's Daily notes
+    plugin, else a Daily/ that already holds daily notes, else Journal/."""
+    try:
+        set_in = json.loads((vault / ".obsidian" / "daily-notes.json").read_text()).get("folder")
+    except (OSError, ValueError, AttributeError):
+        set_in = None
+    if isinstance(set_in, str):
+        set_in = set_in.strip("/")
+        if set_in and not any(p in ("", ".", "..") or p.startswith(".") for p in set_in.split("/")):
+            return set_in
+    if any((vault / "Daily").glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*.md")):
+        return "Daily"
+    return DEFAULT_FOLDERS["daily"]
+
+
 # The notes vault: NOTES_DIR (tests, a trial), else nocha.toml's `notes`, else ~/notes.
 NOTES = pathlib.Path(os.environ.get("NOTES_DIR") or settings().get("notes") or "~/notes").expanduser().resolve()
-FOLDERS = {**DEFAULT_FOLDERS, **settings().get("folders", {})}
+
+
+FOLDERS = {**DEFAULT_FOLDERS, "daily": daily_folder(NOTES), **settings().get("folders", {})}
 VOICE = {**DEFAULT_VOICE, **settings().get("voice", {})}
 # What answers my replies in threads (nocha.toml's `reply`): a command with start/stop/running, as
 # bin/nocha-reply, the default. A relative path is in this repo; "" means none: Nocha is a plain inbox
@@ -299,7 +318,7 @@ def from_manifest(d, text):
         post = {"kind": post}
     elif isinstance(post, dict) and set(post) == {"thread", "under"} and all(isinstance(v, str) and v for v in post.values()):
         # {daily}: the daily notes' folder (FOLDERS), so a template's job.toml works with any vault.
-        post = {"kind": "thread", "channel": post["thread"], "under": post["under"].replace("{daily}", FOLDERS["daily"])}
+        post = {"kind": "thread", "channel": "daily" if post["thread"] == "journal" else post["thread"], "under": post["under"].replace("{daily}", FOLDERS["daily"])}
     else:
         raise JobError(f'{where}: post is "channel", "none" or {{ thread = "<channel>", under = "<note>" }}')
     max_minutes = m.get("max_minutes", MAX_MINUTES)

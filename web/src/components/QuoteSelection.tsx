@@ -6,7 +6,7 @@
 // What's quotable is marked with data-quote (lib/quote.ts quoteAttr): posts, note editors, the quote
 // cards in them. In a note editor the words are taken from the markdown, so links stay links.
 // On a phone a job's post isn't selectable (a long-press opens its menu): its menu's "Select text" is.
-import { useNavigate } from '@tanstack/react-router'
+import { useLoaderData, useNavigate } from '@tanstack/react-router'
 import { CalendarDays, Copy, FileText, Quote, Search } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -92,6 +92,7 @@ export function quotableSelection() {
 /** A quote Nocha took (now, or sent later from this device): where it went, to open. Refused: why. */
 function useQuoteToasts() {
   const navigate = useNavigate()
+  const dailyFolder = useLoaderData({ from: '__root__', select: (d) => d.dailyFolder ?? 'Daily' })
   const onSent = useCallback(
     ({ op, result }: Sent) => {
       if (op.kind !== 'quote') return
@@ -103,14 +104,14 @@ function useQuoteToasts() {
           ? {
               label: 'Open',
               onClick: () =>
-                /^Daily\/[^/]+$/.test(id)
-                  ? navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'daily', thread: undefined } })
+                id.startsWith(`${dailyFolder}/`) && !id.slice(dailyFolder.length + 1).includes('/')
+                  ? navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'journal', thread: undefined } })
                   : navigate({ to: '/notes/$', params: { _splat: noteSlug(id) }, search: {} }),
             }
           : undefined,
       })
     },
-    [navigate],
+    [navigate, dailyFolder],
   )
   const onFailed = useCallback((op: Op, error: string) => {
     if (op.kind === 'quote') toast.error(`Couldn’t save the quote: ${error}`)

@@ -1,6 +1,6 @@
 # Check-in
 
-On a quiet day, one or two questions about it in the evening, under today's post in #daily.
+On a quiet day, one or two questions about it in the evening, under today's post in the Journal.
 
 - `prepare`: decides if today was quiet (today's note and your Nocha messages under 40% of your usual words),
   and gives today's and the last days' notes and due to-dos. Skips active days, runs before 18:00, and

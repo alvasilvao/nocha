@@ -1,6 +1,6 @@
 import { Link, createFileRoute, notFound, redirect, useHydrated, useLoaderData, useLocation, useRouter } from '@tanstack/react-router'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, BellOff, EyeOff, Hash, MailOpen, Pin } from 'lucide-react'
+import { ArrowDown, ArrowUp, BellOff, EyeOff, Hash, MailOpen, NotebookPen, Pin } from 'lucide-react'
 import { toast } from 'sonner'
 import { getChannel, setMessageHidden } from '#/functions/nocha'
 import { openToday } from '#/functions/notes'
@@ -64,7 +64,7 @@ export const Route = createFileRoute('/c/$channel/{-$thread}')({
     return { ...data, thread }
   },
   head: ({ loaderData }) => ({
-    meta: loaderData ? [{ title: `${loaderData.channel.dm?.label ?? `#${loaderData.channel.name}`} · Nocha` }] : [],
+    meta: loaderData ? [{ title: `${loaderData.channel.dm?.label ?? (loaderData.channel.id === 'daily' ? 'Journal' : `#${loaderData.channel.name}`)} · Nocha` }] : [],
   }),
   component: function ChannelRoute() {
     const { thread, ...data } = Route.useLoaderData()
@@ -167,13 +167,13 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
   // The newest by id: in day order (a note made ahead), it needn't be the last shown.
   const lastId = Math.max(0, ...messages.map((m) => m.id), ...pinned.map((m) => m.id))
 
-  // Where the timeline is now: its end, or in #daily the end of today, the days ahead (notes made
+  // Where the timeline is now: its end, or in the Journal the end of today, the days ahead (notes made
   // for a later day, e.g. by a to-do's 📅) below it. Arriving lands here; they're a scroll down.
   const now = useRef<HTMLDivElement>(null)
   const nowAt = useSeen(now)
   const openThread = useOpenThread(channel.name)
 
-  // #daily: my daily notes. Today's is made when I start writing it (the button, or arriving at
+  // the Journal: my daily notes. Today's is made when I start writing it (the button, or arriving at
   // #today from the Notes panel), then opens in its editor here.
   const isDaily = channel.id === 'daily'
   // The DM with the default agent (lib/dm.ts): questions, each answered in its thread (AskBox).
@@ -237,7 +237,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
       unsub()
     })
     // Posts above can grow after this (their editors mount, pictures load) and push the place
-    // landed on down: with nothing below it the page's end hid that, but a message or #daily's
+    // landed on down: with nothing below it the page's end hid that, but a message or the Journal's
     // today has more under it. Stay on it while the page settles, until I scroll myself.
     const list = now.current?.parentElement
     const settle = list ? new ResizeObserver(() => go()) : null
@@ -334,10 +334,12 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
               <span className="shrink-0 text-[1.05rem] leading-none" aria-hidden>
                 {channel.dm.icon}
               </span>
+            ) : isDaily ? (
+              <NotebookPen className="size-[1.1rem] shrink-0" strokeWidth={2.5} />
             ) : (
               <Hash className="size-[1.1rem] shrink-0" strokeWidth={2.5} />
             )}
-            <span className="truncate">{channel.dm?.label ?? channel.name}</span>
+            <span className="truncate">{channel.dm?.label ?? (isDaily ? 'Journal' : channel.name)}</span>
             {channel.silent && (
               <BellOff aria-label="No notifications" className="ml-1 size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.25} />
             )}
@@ -346,7 +348,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
       >
         <ChannelAboutButton
           channelId={channel.id}
-          name={channel.dm?.label ?? `#${channel.name}`}
+          name={channel.dm?.label ?? (isDaily ? 'Journal' : `#${channel.name}`)}
           icon={channel.dm?.icon ?? channel.icon}
         />
       </PaneHeader>

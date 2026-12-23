@@ -46,7 +46,7 @@ export type ChannelJob = {
 }
 
 export type ChannelAbout = {
-  /** jobs: posted by jobs; agent: a DM with an agent (lib/dm.ts); notes: just my notes (a folder I tagged, #daily without jobs…). */
+  /** jobs: posted by jobs; agent: a DM with an agent (lib/dm.ts); notes: just my notes (a folder I tagged, the Journal without jobs…). */
   kind: 'jobs' | 'agent' | 'notes'
   folder: string | null
   jobs: ChannelJob[]

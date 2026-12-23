@@ -48,7 +48,7 @@ AGENTS = {
     "tutor": ("Tutor", "🎓", "Teaches me a little every day",
               "A patient tutor. Small steps, plain words, and a short quiz at the end.",
               'web = true\nread = ["job"]\nwrite = ["job"]\n'),
-    "journal": ("Journal", "📓", "Keeps my notes in order",
+    "journal": ("Keeper", "📓", "Keeps my notes in order",
                 "Calm and brief. Notices what I said I would do, and asks about it once.",
                 'web = false\nread = ["job", "notes:Daily", "notes:Projects"]\nwrite = ["job", "notes:Daily"]\n'),
     "scout": ("Scout", "🔭", "Watches the outside world for me",

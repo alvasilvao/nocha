@@ -52,7 +52,7 @@ export async function runSlash(command: Command, arg: string, ctx: SlashContext)
       case 'note': {
         if (!arg) return need('What to add? /note <text>')
         const r = await addToToday({ data: arg })
-        toastCaptured(r, arg, { icon: '📝', open: () => ctx.go('/c/daily#today'), refresh: ctx.refresh })
+        toastCaptured(r, arg, { icon: '📝', open: () => ctx.go('/c/journal#today'), refresh: ctx.refresh })
         ctx.refresh()
         return true
       }

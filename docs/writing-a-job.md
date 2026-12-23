@@ -61,7 +61,7 @@ schedule = ["07:00"]              # times: "22:00", "Mon,Thu 07:30", "Mon..Fri 0
 post = "channel"                  # its result is a post in its channel
 # post = "none"                   # not posted (it only writes files: notes, data)
 # post = { thread = "daily", under = "{daily}/{date}" }   # its last words go in the thread of that
-                                  # note's post in #daily ({daily} = the daily notes' folder,
+                                  # note's post in the Journal ({daily} = the daily notes' folder,
                                   # nocha.toml's [folders]; {date} = today)
 # max_minutes = 20               # a run is stopped after this long (default 20, at most 55)
 # template = "study"              # use templates/study/'s prompt and scripts (below)

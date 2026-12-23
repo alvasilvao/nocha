@@ -12,6 +12,9 @@ process.env.NOCHA_HOME = path.join(tmp, 'ops')
 // The tailnet name an install adds (nocha.toml's hosts, through docker/start).
 process.env.NOCHA_HOSTS = 'nocha.tailnet-example.ts.net'
 fs.mkdirSync(process.env.NOTES_DIR, { recursive: true })
+// The daily notes in Daily/, as the tests write them (nocha.toml's [folders]; a test may write its own).
+fs.mkdirSync(process.env.NOCHA_HOME, { recursive: true })
+fs.writeFileSync(path.join(process.env.NOCHA_HOME, 'nocha.toml'), '[folders]\ndaily = "Daily"\n')
 // The job reader (lib/jobs.py, through bin/job-config) of this checkout, on the test's jobs.
 process.env.NOCHA_CODE = path.resolve(import.meta.dirname, '..', '..')
 process.env.JOB_CONFIG = path.join(process.env.NOCHA_CODE, 'bin', 'job-config')

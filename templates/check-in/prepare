@@ -2,7 +2,7 @@
 """Context for the evening check-in (bin/claude-job puts this in place of {{CONTEXT}}).
 
 On a quiet day (little written in today's daily note and in Nocha) Claude asks me one or two
-questions about it, posted under today's note in #daily (reply-under); my answers go into the note.
+questions about it, posted under today's note in the Journal (reply-under); my answers go into the note.
 
 Exits 10 (bin/claude-job: skip the run) when:
 - it's before EARLIEST (the timer is Persistent: a run missed at 21:00 catches up when the machine
@@ -12,7 +12,7 @@ Exits 10 (bin/claude-job: skip the run) when:
   counting today's note (my own lines: not quotes, not headings) and my messages in Nocha;
 - the last BACK_OFF check-ins went unanswered and the newest is less than PAUSE_DAYS old.
 Otherwise it makes sure today's note exists (with `## Log`, which daily-review reads as nothing
-written) and waits for its post in #daily, so the question has a thread to go in.
+written) and waits for its post in the Journal, so the question has a thread to go in.
 
     prepare               as the job runs it
     prepare --force       ignore the time, the activity and the back-off (to try it); still once a day
@@ -150,7 +150,7 @@ def todos(today):
 
 
 def ensure_note(today, dry):
-    """Today's note, made if missing, and its post in #daily (the question's thread)."""
+    """Today's note, made if missing, and its post in the Journal (the question's thread)."""
     f = note_path(today)
     if not f.exists() and not dry:
         f.parent.mkdir(parents=True, exist_ok=True)

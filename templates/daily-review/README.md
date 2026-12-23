@@ -8,6 +8,6 @@ Organizes yesterday's daily note at night: a short summary, Log, To do, Ideas, D
 - `after`: checks the new version (nothing lost: links, tags, done items; the note unchanged meanwhile),
   archives the original in `Archive/Daily/<date> (original).md` (`Archive/<daily folder>/`), writes the note, and adds the day's
   mention to each page (`pages.py`). Runs outside the run's confinement: it's the job's own code.
-- Posts no result of its own: its last words go in the thread under that day's post in #daily
+- Posts no result of its own: its last words go in the thread under that day's post in the Journal
   (`post = { thread = "daily", under = "{daily}/{date}" }`; `{daily}` is the daily notes' folder,
   `Daily` unless `nocha.toml`'s `[folders]` says otherwise).

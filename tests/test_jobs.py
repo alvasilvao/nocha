@@ -179,6 +179,10 @@ commands = ["note", "git log"]
             jobs.FOLDERS.clear()
             jobs.FOLDERS.update(old)
 
+    def test_journal_names_the_daily_channel(self):
+        j = make_job("jour", 'post = { thread = "journal", under = "{daily}/{date}" }\n')
+        self.assertEqual(j.post["channel"], "daily")
+
     def test_a_place_a_link_takes_elsewhere_is_refused(self):
         import shutil
         j = make_job("linked", 'post = "none"\n[rules]\nwrite = ["job:data", "notes:Linked"]\nread = ["notes:Linked"]\n')
@@ -210,12 +214,34 @@ class Folders(unittest.TestCase):
         self.addCleanup(jobs.SETTINGS.write_text, self.before)
 
     def folders(self, toml):
-        jobs.SETTINGS.write_text(self.before + "[folders]\n" + toml)
+        jobs.SETTINGS.write_text(self.before.split("[folders]")[0] + "[folders]\n" + toml)
         return {**jobs.DEFAULT_FOLDERS, **jobs.settings().get("folders", {})}
 
     def test_defaults(self):
         self.assertEqual(jobs.FOLDERS, {"daily": "Daily", "daily_template": "Templates/Daily", "jobs": "Jobs",
                                        "dms": "DMs", "attachments": "Attachments"})
+
+    def test_the_daily_folder_when_the_settings_dont_say(self):
+        with tempfile.TemporaryDirectory() as d:
+            vault = pathlib.Path(d)
+            self.assertEqual(jobs.daily_folder(vault), "Journal")
+            (vault / "Daily").mkdir()
+            self.assertEqual(jobs.daily_folder(vault), "Journal")  # no daily notes in it
+            (vault / "Daily" / "2026-12-23.md").write_text("x")
+            self.assertEqual(jobs.daily_folder(vault), "Daily")
+            obsidian = vault / ".obsidian" / "daily-notes.json"
+            obsidian.parent.mkdir()
+            for text, folder in (('{"folder": "Notes/Days/"}', "Notes/Days"), ('{"folder": ""}', "Daily"),
+                                 ('{"folder": "../out"}', "Daily"), ('[]', "Daily"), ('not json', "Daily")):
+                obsidian.write_text(text)
+                self.assertEqual(jobs.daily_folder(vault), folder, text)
+
+    def test_an_install_that_doesnt_say_where_daily_notes_go(self):
+        with tempfile.TemporaryDirectory() as d:
+            (pathlib.Path(d) / "nocha.toml").write_text(f'notes = "{d}/vault"\n')
+            out = subprocess.run([CODE / "bin" / "nocha-config", "folders"], env={**os.environ, "NOCHA_HOME": d},
+                                 capture_output=True, text=True, check=True).stdout
+            self.assertIn('"daily": "Journal"', out)
 
     def test_some_set(self):
         self.assertEqual(self.folders('daily = "Journal/Days"\n'),
@@ -228,7 +254,7 @@ class Folders(unittest.TestCase):
                 self.folders(toml)
 
     def test_dms_not_in_a_channels_folder(self):
-        for toml in ('dms = "Daily/DMs"\n', 'dms = "daily"\n', 'daily = "Log"\ndms = "Log/DMs"\n'):
+        for toml in ('dms = "Journal/DMs"\n', 'dms = "journal"\n', 'daily = "Log"\ndms = "Log/DMs"\n'):
             with self.subTest(toml=toml), self.assertRaises(SystemExit):
                 self.folders(toml)
         self.assertEqual(self.folders('dms = "Agents/DMs"\n')["dms"], "Agents/DMs")

@@ -20,7 +20,7 @@ type ChannelLike = { id: string; name: string; icon: string; unread: number; mut
 /** Nocha's own places, as the rail and side panel name them. */
 export const PLACES: SwitchItem[] = [
   { key: 'p:/', kind: 'place', label: 'Home', icon: '🏠', href: '/' },
-  { key: 'p:today', kind: 'place', label: 'Today', detail: 'Today’s note in #daily', icon: '📅', href: '/c/daily#today' },
+  { key: 'p:today', kind: 'place', label: 'Today', detail: 'Today’s note in the Journal', icon: '📅', href: '/c/journal#today' },
   { key: 'p:/catch-up', kind: 'place', label: 'Catch up', icon: '⚡', href: '/catch-up' },
   { key: 'p:/notes-news', kind: 'place', label: 'New in notes', icon: '📝', href: '/notes-news' },
   { key: 'p:/threads', kind: 'place', label: 'Threads', icon: '💬', href: '/threads' },

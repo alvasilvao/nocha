@@ -51,7 +51,7 @@ export function trackSpeed(s: Speed, x: number, t: number) {
 /**
  * A text field being typed in, or something under the finger that can still scroll left (with
  * `bothWays`, or right): the drag is its own. A field that isn't focused lets the swipe through: in
- * #daily every post is an editor, so the whole page would refuse it otherwise.
+ * the Journal every post is an editor, so the whole page would refuse it otherwise.
  */
 export function keepsDrag(target: EventTarget | null, bothWays = false) {
   if (!(target instanceof Element)) return false

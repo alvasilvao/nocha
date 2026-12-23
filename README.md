@@ -28,7 +28,7 @@ No jobs run until you add one: each run counts towards your subscription's usage
 |---|---|
 | ![A lesson with a question answered in its thread](docs/images/thread.png) Reply under a post, and the job answers. | ![Catch up, one channel at a time](docs/images/catch-up.png) Catch up on what's new, one channel at a time. |
 | ![The Agents page](docs/images/agents.png) Agents, their jobs, and what each may do. | ![New job: ready ideas and templates](docs/images/new-job.png) Add a ready job, or say what you want. |
-| ![A daily note in #daily](docs/images/daily.png) Your daily note is a channel. | ![The calendar](docs/images/calendar.png) To-dos and runs on a calendar. |
+| ![A daily note in the Journal](docs/images/daily.png) Your daily notes are a journal. | ![The calendar](docs/images/calendar.png) To-dos and runs on a calendar. |
 
 <p>
   <img src="docs/images/phone-home.png" width="24%" alt="Home on a phone">

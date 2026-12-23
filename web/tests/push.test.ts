@@ -55,7 +55,7 @@ describe('which messages notify', () => {
     expect(shouldPush(b)).toBe(false)
   })
 
-  it('#daily starts with 🔔 on', () => {
+  it('the Journal starts with 🔔 on', () => {
     expect(db.prepare("SELECT push FROM channels WHERE id = 'daily'").pluck().get()).toBe(1)
   })
 

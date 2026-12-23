@@ -30,7 +30,7 @@ function Welcome() {
     if (example.pick) keepPick(example.pick)
     if (first) void navigate({ to: '/settings/{-$section}', params: { section: first } })
     else if (example.pick) void navigate({ to: '/new-job', search: pickSearch(example.pick) })
-    else void navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'daily', thread: undefined } })
+    else void navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'journal', thread: undefined } })
   }
 
   return (
@@ -44,7 +44,7 @@ function Welcome() {
             tidy them, ask about your day, and follow up on your ideas. The notes stay plain files in a folder of yours.
           </p>
           <p className="text-muted-foreground">
-            <b className="font-medium text-foreground">#daily is the place to start:</b> one note for each day, for whatever
+            <b className="font-medium text-foreground">The Journal is the place to start:</b> one note for each day, for whatever
             comes up. The more you put there, the more there is to ask about and build on.
           </p>
           <p className="text-muted-foreground">

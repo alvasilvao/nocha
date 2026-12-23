@@ -24,7 +24,7 @@ describe('folders from nocha.toml', () => {
     expect(folders()).toEqual({ daily: 'Journal/Days', dailyTemplate: 'Meta/Day', jobs: 'Bots', dms: 'Talk', attachments: 'Attachments' })
   })
 
-  it('makes daily notes in the daily folder, from its template, and #daily is that folder', () => {
+  it('makes daily notes in the daily folder, from its template, and the Journal is that folder', () => {
     vault({ 'Meta/Day': '## Log\n' })
     ensureDaily(new Date())
     refresh({ force: true })

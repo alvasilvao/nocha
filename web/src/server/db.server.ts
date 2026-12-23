@@ -382,6 +382,9 @@ const MIGRATIONS: string[] = [
      posts      TEXT NOT NULL,
      stars      TEXT NOT NULL
    );`,
+  // Next: #daily is the Journal. Its id stays (jobs post to it); a channel that had the name moves over.
+  `UPDATE channels SET name = 'journal-' || abs(random() % 100000) WHERE name = 'journal' AND id != 'daily';
+   UPDATE channels SET name = 'journal', label = 'Journal' WHERE id = 'daily';`,
 ]
 
 function open() {
@@ -396,7 +399,7 @@ function open() {
       db.pragma(`user_version = ${v + 1}`)
     })()
   }
-  // #daily's folder is the daily notes' (nocha.toml's [folders]; migration 13 wrote the default, Daily).
+  // The Journal's folder is the daily notes' (nocha.toml's [folders]; migration 13 wrote the default, Daily).
   db.prepare("UPDATE channels SET folder = ? WHERE id = 'daily'").run(folders().daily)
   return db
 }
