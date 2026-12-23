@@ -28,5 +28,5 @@ it('finds a tool by its name in bin/', async () => {
 })
 
 it('an agent’s draft needs words', async () => {
-  await expect(draftAgent('  ')).rejects.toThrow(/Say who/)
+  await expect(draftAgent({ messages: [{ role: 'user', text: '  ' }], draft: null })).rejects.toThrow(/Say who/)
 })

@@ -362,7 +362,8 @@ const SECTIONS: Section[] = [
         <li>
           <Link to="/agents">Agents</Link> lists your agents, each with <b>DM</b> and <b>New job</b>. Open one (or{' '}
           <b>Show all jobs</b>) for its jobs: when each runs next, how the last run went, its log and prompt. Pause a job, change its times, move it to another agent, or <b>Run now</b> (or type{' '}
-          <C>/run &lt;job&gt;</C>{' '}in any box). <b>New agent</b>, under the list, makes one.
+          <C>/run &lt;job&gt;</C>{' '}in any box). <b>New agent</b>, under the list, makes one: say what you want it to help with, change the draft by replying,
+          then <b>Make it</b>.
           What Nocha runs on its own (posting results, committing notes, the backup) is in Settings → Housekeeping.
         </li>
         <li>

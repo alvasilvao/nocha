@@ -2,9 +2,9 @@
 import { MAX_TIMES } from '#/lib/schedule-words'
 import { createServerFn } from '@tanstack/react-start'
 import { agentsPage, deleteAgent, deleteJob, draftAgent, editAgent, editJob, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, scheduleJob } from '#/server/agents.server'
-import type { AgentFields, JobFields, Limits } from '#/server/agents.server'
+import type { AgentFields, DraftChat, JobFields, Limits } from '#/server/agents.server'
 
-export type { AgentCard, AgentDraft, AgentJob, Housekeeping, Limits } from '#/server/agents.server'
+export type { AgentCard, AgentDraft, AgentJob, DraftMessage, Housekeeping, Limits } from '#/server/agents.server'
 
 export const getAgents = createServerFn({ method: 'GET' }).handler(async () => {
   const page = await agentsPage().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }))
@@ -84,7 +84,14 @@ export const removeJob = createServerFn({ method: 'POST' })
   .validator((x: string) => id(x, 'a job'))
   .handler(({ data }) => deleteJob(data))
 
-/** New agent from a sentence: a draft for the form, nothing made. */
+/** New agent by conversation: the next draft and reply, nothing made. */
 export const draftNewAgent = createServerFn({ method: 'POST' })
-  .validator((text: string) => String(text ?? '').slice(0, 2000))
+  .validator((c: DraftChat): DraftChat => ({
+    messages: (Array.isArray(c?.messages) ? c.messages : []).slice(-20).map((m) => ({
+      role: m?.role === 'assistant' ? 'assistant' : 'user',
+      text: String(m?.text ?? '').slice(0, 2000),
+    })),
+    // Only shown back to the draft, which checks its own answer again; cut if it's absurdly long.
+    draft: c?.draft && JSON.stringify(c.draft).length < 20_000 ? c.draft : null,
+  }))
   .handler(({ data }) => draftAgent(data))

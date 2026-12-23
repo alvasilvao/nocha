@@ -167,13 +167,24 @@ export async function limitsNeeded(agent: string | null, rules: Limits): Promise
   return JSON.parse(await agentTool(['needs', agent ?? '-', '--rules', JSON.stringify(rules)])) as { beyond: string[]; agent: string }
 }
 
-export type AgentDraft = { label: string; icon: string; about: string; soul: string; limits: Limits }
+export type AgentDraft = {
+  /** What to say back: what was drafted or changed, and maybe a question. */
+  reply: string
+  label: string
+  icon: string
+  about: string
+  soul: string
+  limits: Limits
+  /** Its limits in plain words, as an agent's card shows them. */
+  access: AgentInfo['limitsAccess']
+}
+export type DraftMessage = { role: 'user' | 'assistant'; text: string }
+export type DraftChat = { messages: DraftMessage[]; draft: AgentDraft | null }
 
-/** A new agent drafted from a sentence (bin/agent-draft: Claude with no tools): nothing is made. */
-export async function draftAgent(text: string): Promise<AgentDraft> {
-  const t = text.trim()
-  if (!t) throw new Error('Say who it should be')
-  return JSON.parse(await runBin('agent-draft', [t.slice(0, 2000)], 200_000)) as AgentDraft
+/** A new agent drafted from what was said so far (bin/agent-draft: Claude with no tools): nothing is made. */
+export async function draftAgent(chat: DraftChat): Promise<AgentDraft> {
+  if (!chat.messages.at(-1)?.text.trim()) throw new Error('Say who it should be')
+  return JSON.parse(await runBin('agent-draft', ['--chat', JSON.stringify(chat)], 200_000)) as AgentDraft
 }
 
 /** Adds to an agent's limits what `rules` need (after I confirmed it in plain words). */

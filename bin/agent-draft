@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""An agent drafted from a sentence, for the Agents page's New agent: its name, icon, what it's for,
-its soul and the limits its jobs would need, as JSON. Nothing is made: the form shows the draft, and
-saving it says in plain words what its limits allow past a new agent's and asks first (bin/agent).
+"""An agent drafted from a conversation, for the Agents page's New agent: its name, icon, what it's
+for, its soul and the limits its jobs would need, with a short reply to say back, as JSON. Nothing is
+made: the page shows the draft with what it may do in plain words, and I make it or say what to change.
     agent-draft "a running coach who plans my week and keeps me honest"
+    agent-draft --chat '{"messages": [{"role": "user", "text": "..."}], "draft": <the last draft>}'
 Claude drafts it with no tools at all (--tools ""): it can't read, write, run or fetch anything. Its
 limits name notes folders only from the vault's top folders, and no commands (I add those myself)."""
 import json
@@ -16,9 +17,11 @@ import ask  # noqa: E402
 import jobs  # noqa: E402
 
 MAX_LEN = 2000
+MAX_TURNS = 20
 SCHEMA = {
     "type": "object",
     "properties": {
+        "reply": {"type": "string", "description": "one or two short sentences to them, in their language: what you drafted or changed, and at most one question if the answer would change it"},
         "label": {"type": "string", "description": "its name, one or two words, in the request's language"},
         "icon": {"type": "string", "description": "one emoji"},
         "about": {"type": "string", "description": "what it's for, one short line"},
@@ -27,7 +30,7 @@ SCHEMA = {
         "notes_read": {"type": "array", "items": {"type": "string"}, "description": "notes folders its jobs will read, by name; [] if none"},
         "notes_write": {"type": "array", "items": {"type": "string"}, "description": "notes folders its jobs will write, by name; [] if none"},
     },
-    "required": ["label", "icon", "about", "soul", "web", "notes_read", "notes_write"],
+    "required": ["reply", "label", "icon", "about", "soul", "web", "notes_read", "notes_write"],
 }
 
 
@@ -38,32 +41,58 @@ def vault_folders():
         return []
 
 
-def prompt(request, folders):
-    return ("Someone wants a new agent in their Nocha: a coworker with a name and a personality whose "
-            "scheduled jobs (Claude runs) post to channels. Draft it from their request. `soul` is who it is, "
+def prompt(messages, draft, folders):
+    said = "\n".join(f"{'Them' if m['role'] == 'user' else 'You'}: {m['text']}" for m in messages)
+    before = ""
+    if draft:
+        before = ("\n\n# Your draft so far\n\nKeep what they didn't ask to change.\n\n"
+                  + json.dumps(draft, ensure_ascii=False))
+    return ("Someone is making a new agent in their Nocha by talking with you: a coworker with a name and a "
+            "personality whose scheduled jobs (Claude runs) post to channels. Always draft the whole agent from "
+            "what they've said so far, filling what they didn't say with a sensible choice; never only ask. "
+            "`soul` is who it is, "
             "read first in every run of its jobs: four short lines, each starting with its heading (Who I am:, "
             "How I talk:, What I care about:, Who you are, to me:), in their words "
             "where they gave them. It gives no permissions. Its limits are the most its jobs may do: give only "
             "what such jobs need. `web`: true only if its jobs must look things up. Notes folders by name, "
-            f"only from: {', '.join(folders) or 'none'}; [] if its jobs work without their notes.\n\n"
-            f"# Their request\n\n{request}")
+            f"only from: {', '.join(folders) or 'none'}; [] if its jobs work without their notes. It can't be "
+            "given commands here: if it needs one, say they can add it with Edit once it's made. Its jobs and "
+            "their times are added after it's made, not here."
+            f"{before}\n\n# The conversation\n\n{said}")
+
+
+def conversation(argv):
+    """The messages and the last draft, from the arguments; None when they don't say anything."""
+    if len(argv) == 2 and argv[0] == "--chat":
+        d = json.loads(argv[1])
+        messages, draft = d.get("messages") or [], d.get("draft")
+    elif len(argv) == 1:
+        messages, draft = [{"role": "user", "text": argv[0]}], None
+    else:
+        return None
+    messages = [{"role": m["role"], "text": str(m["text"]).strip()[:MAX_LEN]} for m in messages][-MAX_TURNS:]
+    if not messages or messages[-1]["role"] != "user" or not messages[-1]["text"]:
+        return None
+    return messages, draft
 
 
 def main(argv):
-    if len(argv) != 1 or not argv[0].strip():
+    asked = conversation(argv)
+    if not asked:
         print(__doc__, file=sys.stderr)
         return 2
     folders = vault_folders()
     try:
-        d = ask.draft(prompt(argv[0].strip()[:MAX_LEN], folders), SCHEMA)
+        d = ask.draft(prompt(*asked, folders), SCHEMA)
     except ask.Failed as e:
         sys.exit(f"✗ {e}")
     named = lambda xs: [f"notes:{n}" for n in dict.fromkeys(str(x).strip().strip("/") for x in xs or []) if n in folders][:10]  # noqa: E731
     limits = {"web": d.get("web") is True, "agents": False, "shell": False,
               "read": ["job", *named(d.get("notes_read"))], "write": ["job", *named(d.get("notes_write"))], "commands": []}
-    print(json.dumps({"label": str(d.get("label", ""))[:40], "icon": str(d.get("icon", ""))[:8],
-                      "about": " ".join(str(d.get("about", "")).split())[:200], "soul": str(d.get("soul", "")).strip()[:6000],
-                      "limits": limits}, ensure_ascii=False))
+    print(json.dumps({"reply": str(d.get("reply", "")).strip()[:600], "label": str(d.get("label", ""))[:40],
+                      "icon": str(d.get("icon", ""))[:8], "about": " ".join(str(d.get("about", "")).split())[:200],
+                      "soul": str(d.get("soul", "")).strip()[:6000], "limits": limits,
+                      "access": jobs.access_of(jobs.Rules(**limits))}, ensure_ascii=False))
     return 0
 
 

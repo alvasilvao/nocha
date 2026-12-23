@@ -1,16 +1,17 @@
 import { ModelSelect } from '#/components/ModelSelect'
 import { askConfirm } from '#/components/Ask'
 import { Link, createFileRoute, useRouter, useRouterState } from '@tanstack/react-router'
-import { ChevronRight, Loader2, MessageCircle, MoreHorizontal, Pencil, Plus, RotateCw, Sparkles, Trash2, X } from 'lucide-react'
+import { ChevronRight, MessageCircle, MoreHorizontal, Pencil, Plus, RotateCw, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { AgentsGuide } from '#/components/AgentsGuide'
+import { NewAgentDialog } from '#/components/NewAgentDialog'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import { Select } from '#/components/ui/select'
-import { changeAgent, changeJob, createAgent, draftNewAgent, getAgents, limitsAdded, moveJobTo, removeAgent, removeJob, setJobPaused, setJobSchedule } from '#/functions/agents'
+import { changeAgent, changeJob, createAgent, getAgents, limitsAdded, moveJobTo, removeAgent, removeJob, setJobPaused, setJobSchedule } from '#/functions/agents'
 import type { AgentCard, AgentJob, Limits } from '#/functions/agents'
 import { runJobNow } from '#/functions/commands'
 import { getTimerDetail } from '#/functions/schedule'
@@ -57,7 +58,8 @@ function AgentsPage() {
   const { page, now: loadedAt } = Route.useLoaderData()
   const router = useRouter()
   const [now, setNow] = useState(loadedAt)
-  const [adding, setAdding] = useState(false)
+  // New agent: a conversation in a dialog; 'form' is the same fields, filled in by hand.
+  const [adding, setAdding] = useState<'chat' | 'form' | null>(null)
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const agents = 'error' in page ? [] : page.agents
   const allOpen = agents.length > 0 && agents.every((a) => opened.has(a.id))
@@ -108,13 +110,14 @@ function AgentsPage() {
             {page.agents.map((a) => (
               <AgentSection key={a.id} a={a} agents={page.agents} now={now} open={opened.has(a.id)} onToggle={() => toggle(a.id)} />
             ))}
-            {adding ? (
-              <AgentForm onDone={() => setAdding(false)} />
+            {adding === 'form' ? (
+              <AgentForm onDone={() => setAdding(null)} />
             ) : (
-              <Button variant="outline" className="w-full border-dashed text-muted-foreground" onClick={() => setAdding(true)}>
+              <Button variant="outline" className="w-full border-dashed text-muted-foreground" onClick={() => setAdding('chat')}>
                 <Plus /> New agent
               </Button>
             )}
+            <NewAgentDialog open={adding === 'chat'} onClose={() => setAdding(null)} onByHand={() => setAdding('form')} />
             {Object.keys(page.errors).length > 0 && (
               <section className="rounded-xl border border-red-300 bg-card p-3 text-xs dark:border-red-900">
                 <h2 className="pb-1 font-medium text-red-700 dark:text-red-400">These don't read</h2>
@@ -193,25 +196,23 @@ function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard; agents
               </h2>
               {a.about && <p className="text-sm text-muted-foreground">{a.about}</p>}
             </div>
-            {open && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" aria-label={`${a.label}: more`} disabled={busy}>
-                    <MoreHorizontal />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => setEditing(true)}>
-                    <Pencil /> Edit
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label={`${a.label}: more`} disabled={busy}>
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setEditing(true)}>
+                  <Pencil /> Edit
+                </DropdownMenuItem>
+                {!a.default && (
+                  <DropdownMenuItem onSelect={remove} className="text-red-600 dark:text-red-400">
+                    <Trash2 /> Delete
                   </DropdownMenuItem>
-                  {!a.default && (
-                    <DropdownMenuItem onSelect={remove} className="text-red-600 dark:text-red-400">
-                      <Trash2 /> Delete
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild size="sm" variant="outline" className="h-7">
@@ -324,27 +325,6 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
   const [write, setWrite] = useState(notesOf(base.write))
   const [commands, setCommands] = useState(base.commands.join(', '))
   const { busy, change } = useChange()
-  // New agent: say who it should be, and Claude (with no tools) drafts it all here, limits included.
-  const [describe, setDescribe] = useState('')
-  const [drafting, setDrafting] = useState(false)
-  const draft = async () => {
-    setDrafting(true)
-    try {
-      const d = await draftNewAgent({ data: describe })
-      setLabel(d.label)
-      setIcon(d.icon || '🤖')
-      setAbout(d.about)
-      setSoul(d.soul)
-      setLim(d.limits)
-      setRead(notesOf(d.limits.read))
-      setWrite(notesOf(d.limits.write))
-      setCommands(d.limits.commands.join(', '))
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e))
-    } finally {
-      setDrafting(false)
-    }
-  }
   const limits = (): Limits => ({
     ...lim,
     read: placesOf(lim.read.length ? lim.read : JOB_ONLY, read),
@@ -397,22 +377,6 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
   return (
     <div className={cn('space-y-3 p-3 text-sm', !agent && 'rounded-xl border bg-card')}>
       <h2 className="font-medium">{agent ? `Edit ${agent.label}` : 'New agent'}</h2>
-      {!agent && (
-        <div className="space-y-2 rounded-lg border border-dashed p-3">
-          <span className="text-xs text-muted-foreground">Describe it to have the rest below drafted for you to check. Or fill it in yourself.</span>
-          <textarea
-            value={describe}
-            onChange={(e) => setDescribe(e.target.value)}
-            rows={2}
-            maxLength={2000}
-            placeholder="A running coach who plans my week from my training notes and keeps me honest."
-            className={cn(input, 'py-2')}
-          />
-          <Button size="sm" variant="outline" onClick={draft} disabled={drafting || busy || !describe.trim()}>
-            {drafting ? <Loader2 className="animate-spin" /> : <Sparkles />} {drafting ? 'Drafting…' : 'Draft it'}
-          </Button>
-        </div>
-      )}
       <div className="flex gap-2">
         <label className="w-16">
           <span className="text-xs text-muted-foreground">Icon</span>
