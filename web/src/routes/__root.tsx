@@ -6,6 +6,8 @@ import { HuesContext } from '#/components/IconTile'
 import { Toaster } from '#/components/ui/sonner'
 import { QuoteSelection } from '#/components/QuoteSelection'
 import { QuickSwitcher } from '#/components/QuickSwitcher'
+import { AskHost } from '#/components/Ask'
+import { FolderPickerHost } from '#/components/FolderPicker'
 import { getSettings, getSidebar } from '#/functions/nocha'
 import { getNote, getNotesTree, makeToday } from '#/functions/notes'
 import type { TreeAnswer } from '#/functions/notes'
@@ -366,6 +368,8 @@ function Layout() {
         <QuoteSelection />
         {/* ⌘/Ctrl+K and the other keys (components/QuickSwitcher.tsx). */}
         <QuickSwitcher channels={channels} stars={stars} notes={notesTree.notes} runner={runner} />
+        <FolderPickerHost />
+        <AskHost />
         <Toaster
           theme={settings.mode}
           // Top-right, clear of the composers and bars at the bottom; full width at the top on a phone.

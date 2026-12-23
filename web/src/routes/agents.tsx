@@ -1,4 +1,5 @@
 import { ModelSelect } from '#/components/ModelSelect'
+import { askConfirm } from '#/components/Ask'
 import { Link, createFileRoute, useRouter, useRouterState } from '@tanstack/react-router'
 import { ChevronRight, Loader2, MessageCircle, MoreHorizontal, Pencil, Plus, RotateCw, Sparkles, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -171,9 +172,9 @@ function NextRuns({ agents, now }: { agents: AgentCard[]; now: number }) {
 function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard; agents: AgentCard[]; now: number; open: boolean; onToggle: () => void }) {
   const [editing, setEditing] = useState(false)
   const { busy, change } = useChange()
-  const remove = () => {
-    const what = a.jobs.length ? ` Its ${a.jobs.length === 1 ? 'job goes' : `${a.jobs.length} jobs go`} to ${agents.find((x) => x.default)?.label ?? 'the default agent'}.` : ''
-    if (!confirm(`Delete ${a.label}?${what}`)) return
+  const remove = async () => {
+    const what = a.jobs.length ? `Its ${a.jobs.length === 1 ? 'job goes' : `${a.jobs.length} jobs go`} to ${agents.find((x) => x.default)?.label ?? 'the default agent'}.` : undefined
+    if (!(await askConfirm({ title: `Delete ${a.label}?`, body: what, action: 'Delete', destructive: true }))) return
     void change(() => removeAgent({ data: a.id }), `Deleted ${a.label}`)
   }
   const failed = a.jobs.filter((j) => j.result === 'failed').length
@@ -358,7 +359,11 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
     const added = await limitsAdded({ data: { id: agent?.id ?? null, limits: l } }).catch(() => null)
     if (added?.beyond.length) {
       const who = label.trim() || 'this agent'
-      const ok = confirm(`Widen ${who}'s limits? Every job of ${who} could then use:\n\n• ${added.beyond.join('\n• ')}`)
+      const ok = await askConfirm({
+        title: `Widen ${who}’s limits?`,
+        body: `Every job of ${who} could then use:\n\n• ${added.beyond.join('\n• ')}`,
+        action: 'Widen',
+      })
       if (!ok) return
     }
     const fields = { label, icon, about, soul, model, limits: l }
@@ -523,8 +528,9 @@ function JobDetail({ j, agent, agents }: { j: AgentJob; agent: AgentCard; agents
   const { busy, change } = useChange()
   const [editTimes, setEditTimes] = useState(false)
   const [editing, setEditing] = useState(false)
-  const remove = () => {
-    if (!confirm(`Delete ${j.label}? It stops running. Its channel and posts stay, and its files are kept in the data folder (state/deleted-jobs).`)) return
+  const remove = async () => {
+    const body = 'It stops running. Its channel and posts stay, and its files are kept in the data folder (state/deleted-jobs).'
+    if (!(await askConfirm({ title: `Delete ${j.label}?`, body, action: 'Delete', destructive: true }))) return
     void change(() => removeJob({ data: j.name }), `Deleted ${j.label}`)
   }
   return (

@@ -1,6 +1,7 @@
 // Phone & devices, in Settings (server/access.server.ts): Nocha's address (its own Tailscale,
 // signed in once), then one way in for every device: a one-time link, a passkey (made there, or synced from another), a row in the list. The
 // address is on the internet (Funnel) or, by choice, on the Tailscale network only; adding is the same.
+import { askConfirm } from '#/components/Ask'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { encode } from 'uqr'
@@ -156,7 +157,11 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
               disabled={busy}
               aria-label={`Remove the passkey from ${p.name}`}
               onClick={() => {
-                if (confirm(`Remove the passkey from ${p.name}? It can’t sign in any more.`)) void act(() => removePasskeyOf({ data: p.id }), 'Removed')
+                void askConfirm({ title: `Remove the passkey from ${p.name}?`, body: 'It can’t sign in any more.', action: 'Remove', destructive: true }).then(
+                  async (ok) => {
+                    if (ok) await act(() => removePasskeyOf({ data: p.id }), 'Removed')
+                  },
+                )
               }}
             >
               Remove

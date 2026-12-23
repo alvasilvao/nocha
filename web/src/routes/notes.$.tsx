@@ -2,6 +2,8 @@ import { Link, createFileRoute, useLocation, useNavigate, useRouter } from '@tan
 import { MoreHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { toastDeleted } from '#/components/delete-toast'
+import { pickFolder } from '#/components/FolderPicker'
 import { FloatingMic } from '#/components/FloatingMic'
 import { AttachButton } from '#/components/AttachButton'
 import { NoteBody, STATUS_TEXT, canAutoFocus, draftKey, useNoteSession } from '#/components/NoteSession'
@@ -155,10 +157,9 @@ function NoteHeader({
     if (t !== note.title) move(note.folder, t)
   }
 
-  const moveToFolder = () => {
-    const folder = prompt('Move to folder (empty for the top level; a new name makes the folder):', note.folder)
-    if (folder === null || folder.trim() === note.folder) return
-    move(folder.trim(), note.title)
+  const moveToFolder = async () => {
+    const folder = await pickFolder(note.title, note.folder)
+    if (folder !== null) await move(folder, note.title)
   }
 
   // A quote (![[…]]) or link to the line the cursor is on: its block id is written into it if it has
@@ -173,11 +174,15 @@ function NoteHeader({
   }
 
   const remove = async () => {
-    if (!confirm(`Delete “${note.title}”? It goes to .trash in the notes folder.`)) return
+    // Saved first, so Undo brings back what's on screen.
+    await flush()
     const r = await deleteNote({ data: note.id })
     if (!r.ok) return toast.error(r.error)
     localStorage.removeItem(draftKey(note.id))
-    toast('Note moved to .trash', { icon: '🗑️' })
+    toastDeleted(`Deleted “${note.title}”`, r.undo, async () => {
+      await router.invalidate()
+      await navigate({ to: '/notes/$', params: { _splat: noteSlug(note.id) }, search: {} })
+    })
     // Back where it was opened from (lib/page-transition.ts), as the ‹ arrow would.
     goBack(router, 'arrow')
   }

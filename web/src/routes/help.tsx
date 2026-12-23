@@ -202,6 +202,10 @@ const SECTIONS: Section[] = [
           The notes tree: long-press or right-click a note or folder to rename, move, star, delete, or make a new note or
           folder in it. On a computer, the arrow keys move through it.
         </li>
+        <li>
+          Deleting is at once, with Undo. Later, <b>Trash</b>, under the tree, restores a note or folder; nothing leaves it
+          until you empty it.
+        </li>
       </ul>
     ),
   },

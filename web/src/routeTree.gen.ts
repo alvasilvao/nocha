@@ -28,6 +28,7 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ThreadsRouteImport } from './routes/threads'
 import { Route as TodoRouteImport } from './routes/todo'
+import { Route as TrashRouteImport } from './routes/trash'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ApiEventsRouteImport } from './routes/api/events'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
@@ -145,6 +146,11 @@ const ThreadsRoute = ThreadsRouteImport.update({
 const TodoRoute = TodoRouteImport.update({
   id: '/todo',
   path: '/todo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TrashRoute = TrashRouteImport.update({
+  id: '/trash',
+  path: '/trash',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WelcomeRoute = WelcomeRouteImport.update({
@@ -283,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
+  '/trash': typeof TrashRoute
   '/welcome': typeof WelcomeRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
@@ -326,6 +333,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
+  '/trash': typeof TrashRoute
   '/welcome': typeof WelcomeRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
@@ -371,6 +379,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
+  '/trash': typeof TrashRoute
   '/welcome': typeof WelcomeRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
@@ -417,6 +426,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/threads'
     | '/todo'
+    | '/trash'
     | '/welcome'
     | '/api/events'
     | '/api/health'
@@ -460,6 +470,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/threads'
     | '/todo'
+    | '/trash'
     | '/welcome'
     | '/api/events'
     | '/api/health'
@@ -504,6 +515,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/threads'
     | '/todo'
+    | '/trash'
     | '/welcome'
     | '/api/events'
     | '/api/health'
@@ -549,6 +561,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   ThreadsRoute: typeof ThreadsRoute
   TodoRoute: typeof TodoRoute
+  TrashRoute: typeof TrashRoute
   WelcomeRoute: typeof WelcomeRoute
   ApiEventsRoute: typeof ApiEventsRoute
   ApiHealthRoute: typeof ApiHealthRoute
@@ -704,6 +717,13 @@ declare module '@tanstack/react-router' {
       path: '/todo'
       fullPath: '/todo'
       preLoaderRoute: typeof TodoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/trash': {
+      id: '/trash'
+      path: '/trash'
+      fullPath: '/trash'
+      preLoaderRoute: typeof TrashRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/welcome': {
@@ -904,6 +924,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   ThreadsRoute: ThreadsRoute,
   TodoRoute: TodoRoute,
+  TrashRoute: TrashRoute,
   WelcomeRoute: WelcomeRoute,
   ApiEventsRoute: ApiEventsRoute,
   ApiHealthRoute: ApiHealthRoute,

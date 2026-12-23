@@ -28,6 +28,7 @@ import {
   trashFolder,
   trashNote,
 } from '#/server/notes.server'
+import { emptyTrash, listTrash, restoreTrashed } from '#/server/trash.server'
 import type { NoteEntry, NoteHit } from '#/server/notes.server'
 import { keepOldNameAsAlias } from '#/server/page-aliases.server'
 import { ensureDaily, fillTemplate, parseDaily, readTemplate, startToday } from '#/server/periodic.server'
@@ -257,6 +258,12 @@ export const newNote = createServerFn({ method: 'POST' })
   )
 
 /** A new empty note called "Untitled" (or "Untitled 2", ...) in a folder, to be named in place. */
+/** Every notes folder, for "Move to folder" (components/FolderPicker.tsx). */
+export const getFolders = createServerFn({ method: 'GET' }).handler(async () => {
+  refresh()
+  return cachedTree().tree.folders
+})
+
 export const newUntitled = createServerFn({ method: 'POST' })
   .validator((folder: string) => String(folder ?? ''))
   .handler(async ({ data }) => attempt(() => ({ id: createNote(freeName(checkFolder(data)), '') })))
@@ -371,7 +378,7 @@ export const moveNote = createServerFn({ method: 'POST' })
 
 export const deleteNote = createServerFn({ method: 'POST' })
   .validator((id: string) => String(id))
-  .handler(async ({ data: id }) => attempt(() => (trashNote(id), {})))
+  .handler(async ({ data: id }) => attempt(() => ({ undo: trashNote(id) })))
 
 /** Renames or moves a folder (and everything in it). */
 export const moveFolder = createServerFn({ method: 'POST' })
@@ -392,7 +399,20 @@ export const moveFolder = createServerFn({ method: 'POST' })
 
 export const deleteFolder = createServerFn({ method: 'POST' })
   .validator((folder: string) => String(folder ?? ''))
-  .handler(async ({ data }) => attempt(() => (trashFolder(data), {})))
+  .handler(async ({ data }) => attempt(() => ({ undo: trashFolder(data) })))
+
+/** What's in the trash, newest first (the Trash page). */
+export const getTrash = createServerFn({ method: 'GET' }).handler(async () => listTrash())
+
+/** Back from the trash (the Trash page, and the "Deleted" toast's Undo). */
+export const restoreFromTrash = createServerFn({ method: 'POST' })
+  .validator((name: string) => String(name ?? ''))
+  .handler(async ({ data }) => attempt(() => restoreTrashed(data)))
+
+/** Deletes these for good. */
+export const emptyNotesTrash = createServerFn({ method: 'POST' })
+  .validator((names: string[]) => (Array.isArray(names) ? names.map(String) : []))
+  .handler(async ({ data }) => attempt(() => ({ gone: emptyTrash(data) })))
 
 const seenNote = (n: unknown): SeenNote =>
   typeof n === 'object' && n !== null

@@ -31,6 +31,9 @@ import { toast } from 'sonner'
 import { Button } from '#/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
 import { sectionArrow, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
+import { pickFolder } from '#/components/FolderPicker'
+import { askConfirm, askText } from '#/components/Ask'
+import { toastDeleted } from '#/components/delete-toast'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { useLongPress } from '#/hooks/use-long-press'
@@ -145,7 +148,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
   }
 
   const createFolder = async (inside: string) => {
-    const name = prompt(inside ? `New folder in ${inside}:` : 'New folder:')?.trim()
+    const name = await askText({ title: inside ? `New folder in ${inside}` : 'New folder', action: 'Create' })
     if (!name) return
     // A new folder is a plain folder; its menu shows it as a channel.
     const r = await newFolder({ data: inside ? `${inside}/${name}` : name })
@@ -194,7 +197,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     openChannel,
     openAsNote: (n) => go(n.id),
     async renameNote(n) {
-      const title = prompt('Rename note:', n.title)?.trim()
+      const title = await askText({ title: 'Rename note', value: n.title, action: 'Rename' })
       if (!title || title === n.title) return
       const r = await moveNote({ data: { id: n.id, folder: n.folder, title } })
       if (!(await done(r)) || !r.ok) return
@@ -202,11 +205,11 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
       if (n.id === active?.id) go(r.id)
     },
     async moveNote(n) {
-      const folder = prompt('Move to folder (empty for the top level; a new name makes the folder):', n.folder)
-      if (folder === null || folder.trim() === n.folder) return
-      const r = await moveNote({ data: { id: n.id, folder: folder.trim(), title: n.title } })
+      const folder = await pickFolder(n.title, n.folder)
+      if (folder === null) return
+      const r = await moveNote({ data: { id: n.id, folder, title: n.title } })
       if (!(await done(r)) || !r.ok) return
-      for (const a of folder.trim() ? ancestors(folder.trim()) : []) setFolder(a, true)
+      for (const a of folder ? ancestors(folder) : []) setFolder(a, true)
       linksToast(r.linksUpdated)
       if (n.id === active?.id) go(r.id)
     },
@@ -215,13 +218,17 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
       toast('Link copied')
     },
     async deleteNote(n) {
-      if (!confirm(`Delete “${n.title}”? It goes to .trash in the notes folder.`)) return
-      if (!(await done(await deleteNote({ data: n.id })))) return
-      toast('Note moved to .trash', { icon: '🗑️' })
-      if (n.id === active?.id) navigate({ to: '/', replace: true })
+      const r = await deleteNote({ data: n.id })
+      if (!(await done(r)) || !r.ok) return
+      const wasOpen = n.id === active?.id
+      toastDeleted(`Deleted “${n.title}”`, r.undo, async () => {
+        await router.invalidate()
+        if (wasOpen) await go(n.id)
+      })
+      if (wasOpen) navigate({ to: '/', replace: true })
     },
     async renameFolder(f) {
-      const to = prompt('Rename or move folder (use / for subfolders):', f.path)?.trim().replace(/^\/+|\/+$/g, '')
+      const to = (await askText({ title: 'Rename or move folder', body: 'Use / for subfolders.', value: f.path, action: 'Save' }))?.replace(/^\/+|\/+$/g, '')
       if (!to || to === f.path) return
       const r = await moveFolder({ data: { from: f.path, to } })
       if (!(await done(r)) || !r.ok) return
@@ -234,10 +241,27 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     },
     async deleteFolder(f) {
       const n = countNotes(f)
-      if (!confirm(`Delete the folder “${f.path}”${n ? ` and the ${n} ${n === 1 ? 'note' : 'notes'} in it` : ''}? It goes to .trash in the notes folder.`)) return
-      if (!(await done(await deleteFolder({ data: f.path })))) return
-      toast('Folder moved to .trash', { icon: '🗑️' })
-      if (active && (active.folder === f.path || active.folder.startsWith(f.path + '/'))) navigate({ to: '/', replace: true })
+      const inside = (path: string) => path === f.path || path.startsWith(f.path + '/')
+      const holds = n ? ` and the ${n} ${n === 1 ? 'note' : 'notes'} in it` : ''
+      // A channel's posts can't all come back (replies, reactions), so that one is asked first.
+      if (
+        tree.channels.some((c) => inside(c.folder)) &&
+        !(await askConfirm({
+          title: `Delete “${f.path}”${holds}?`,
+          body: 'It has a channel. Undo brings back the notes, but replies and reactions on its posts may be lost.',
+          action: 'Delete',
+          destructive: true,
+        }))
+      )
+        return
+      const r = await deleteFolder({ data: f.path })
+      if (!(await done(r)) || !r.ok) return
+      const open = active && inside(active.folder) ? active.id : null
+      toastDeleted(`Deleted “${f.name}”${holds}`, r.undo, async () => {
+        await router.invalidate()
+        if (open) await go(open)
+      })
+      if (open) navigate({ to: '/', replace: true })
     },
   }
 
@@ -334,6 +358,10 @@ export function NotesSection({ notes }: { notes: Notes }) {
           </p>
         )}
       </div>
+      <Link to="/trash" className={cn(rowBase, '-mt-3 mb-4 pl-3')} activeProps={{ 'data-current': true } as object}>
+        <Trash2 className={sidebarIcon} />
+        <span className="truncate">Trash</span>
+      </Link>
       </CollapsibleContent>
       </section>
     </Collapsible>

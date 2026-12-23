@@ -11,11 +11,14 @@ import { mergeOrClash } from '#/lib/merge3'
 import type { Clash } from '#/lib/merge3'
 import { notify } from '#/server/bus.server'
 import { hashOf } from '#/server/hash.server'
+import { stmt } from '#/server/db.server'
 import { claimMove, claimWrite } from '#/server/note-changes.server'
 import { bodyOf, CHANNEL_MARK, checkFolder, fileOf, folderPath, index, markChanged, noteChanged, NOTES_DIR, refresh, resolve } from '#/server/notes-index.server'
 import type { Entry } from '#/server/notes-index.server'
 import { retargetLinks } from '#/server/notes-text.server'
 import { dropFolderStars, dropNoteStar, renameFolderStars, renameNoteStar } from '#/server/stars.server'
+import { noteTrashed, trashName } from '#/server/trash.server'
+import type { TrashedPost } from '#/server/trash.server'
 
 export { CHANNEL_MARK, NOTES_DIR, bodyOf, bySlug, channelAround, channelMarks, checkFolder, checkTitle, fileOf, folders, isChannelFolder, markChanged, notesVersion, refresh, resolve, treeVersion } from '#/server/notes-index.server'
 export { allTags, backlinksOf, embedSource, linkLines, notesTagged, searchNotes } from '#/server/notes-find.server'
@@ -182,20 +185,20 @@ export function renameNote(id: string, newId: string) {
 }
 
 /** Deletes a note by moving it to .trash/ in the folder, which Obsidian also uses. */
+/** Into .trash. Returns its name there, to restore it by (nothing, if there was no such note). */
 export function trashNote(id: string) {
   const file = fileOf(id)
   if (!fs.existsSync(file)) return
-  const trash = path.join(NOTES_DIR, '.trash')
-  fs.mkdirSync(trash, { recursive: true })
-  const base = id.replace(/\//g, ' ∕ ')
-  let dest = path.join(trash, base + '.md')
-  for (let n = 2; fs.existsSync(dest); n++) dest = path.join(trash, `${base} ${n}.md`)
+  const { name, file: dest } = trashName(id, '.md')
+  const posts = stmt('SELECT id, note_id, hidden_at FROM messages WHERE note_id = ?').all(id) as TrashedPost[]
   claimMove(file)
   fs.renameSync(file, dest)
-  dropNoteStar(id)
+  const stars = dropNoteStar(id)
   markChanged()
   refresh()
   notify('notes')
+  noteTrashed(name, id, posts, stars)
+  return name
 }
 
 /**
@@ -266,18 +269,19 @@ export function trashFolder(folder: string) {
   if (!f) throw new Error('Not a folder')
   const src = folderPath(f)
   if (!fs.existsSync(src)) return
-  const trash = path.join(NOTES_DIR, '.trash')
-  fs.mkdirSync(trash, { recursive: true })
-  const base = f.replace(/\//g, ' ∕ ')
-  let dest = path.join(trash, base)
-  for (let n = 2; fs.existsSync(dest); n++) dest = path.join(trash, `${base} ${n}`)
+  const { name, file: dest } = trashName(f, '')
+  const files: string[] = []
   for (const e of refresh().values())
-    if (e.folder.toLowerCase() === f.toLowerCase() || e.folder.toLowerCase().startsWith(f.toLowerCase() + '/')) claimMove(fileOf(e.id))
+    if (e.folder.toLowerCase() === f.toLowerCase() || e.folder.toLowerCase().startsWith(f.toLowerCase() + '/')) files.push(fileOf(e.id))
+  const posts = stmt('SELECT id, note_id, hidden_at FROM messages WHERE substr(note_id, 1, ?) = ?').all(f.length + 1, f + '/') as TrashedPost[]
+  files.forEach(claimMove)
   fs.renameSync(src, dest)
-  dropFolderStars(f)
+  const stars = dropFolderStars(f)
   markChanged()
   refresh()
   notify('notes')
+  noteTrashed(name, f, posts, stars)
+  return name
 }
 
 /** A note's text straight from its file, or null if it isn't there. */

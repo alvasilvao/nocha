@@ -56,13 +56,22 @@ export const renameFolderStars = db.transaction((from: string, to: string) => {
   }
 })
 
-/** A note deleted: unstarred. */
-export const dropNoteStar = (id: string) => stmt("DELETE FROM stars WHERE kind = 'note' AND ref = ?").run(id)
+/** A star as it was, to put back when a delete is undone. */
+export type DroppedStar = Star & { position: number }
 
-/** A folder deleted: it and everything inside unstarred. */
+/** A note deleted: unstarred. Returns what was dropped. */
+export const dropNoteStar = (id: string) =>
+  stmt("DELETE FROM stars WHERE kind = 'note' AND ref = ? RETURNING kind, ref, position").all(id) as DroppedStar[]
+
+/** A folder deleted: it and everything inside unstarred. Returns what was dropped. */
 export const dropFolderStars = (folder: string) =>
-  stmt("DELETE FROM stars WHERE kind IN ('folder', 'note') AND (ref = ? OR substr(ref, 1, ?) = ?)").run(
+  stmt("DELETE FROM stars WHERE kind IN ('folder', 'note') AND (ref = ? OR substr(ref, 1, ?) = ?) RETURNING kind, ref, position").all(
     folder,
     folder.length + 1,
     folder + '/',
-  )
+  ) as DroppedStar[]
+
+export function restoreStars(dropped: DroppedStar[]) {
+  for (const s of dropped)
+    stmt('INSERT INTO stars (kind, ref, position) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').run(s.kind, s.ref, s.position)
+}

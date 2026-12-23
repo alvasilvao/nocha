@@ -373,6 +373,15 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE notifications ADD COLUMN kept_unread INTEGER NOT NULL DEFAULT 0;`,
   // 31: what an hour cost with the provider that wrote it out (USD), now that there's a choice.
   `ALTER TABLE transcriptions ADD COLUMN price REAL;`,
+  // What Nocha moved to the notes' .trash/ (server/trash.server.ts): where it was, and its posts and
+  // stars (JSON), to restore it as it was.
+  `CREATE TABLE trash (
+     name       TEXT PRIMARY KEY,
+     from_path  TEXT NOT NULL,
+     deleted_at INTEGER NOT NULL,
+     posts      TEXT NOT NULL,
+     stars      TEXT NOT NULL
+   );`,
 ]
 
 function open() {
