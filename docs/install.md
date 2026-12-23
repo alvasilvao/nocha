@@ -13,7 +13,7 @@ You need git, about 3 GB free, and a Claude subscription or
    cd ~/code/nocha
    bin/nocha setup
    ```
-   It says what's missing, if anything is, and on Linux offers to install Docker. It asks which notes to use, then
+   It says what's missing, if anything is, and offers to install or start Docker (on a Mac: opens its download page, or Docker Desktop). It asks which notes to use, then
    downloads Nocha, which takes a few minutes, and ends with **Nocha is running**, its address and what's next.
 2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
    from yours first.) **Finish setting up** is on the left, with the next three steps under **To get started**.
@@ -79,10 +79,11 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
 `bin/nocha setup` is the whole install:
 1. **It checks this computer** and lists everything that's missing at once: Docker and Compose, that you
    can use Docker without sudo, Landlock in the kernel, the ports (8787, and 8788 for trying updates),
-   and 3 GB free for the image. If only Docker is in the way (on Linux), it offers to fix it, asking
+   and 3 GB free for the image. If only Docker is in the way, on Linux it offers to fix it, asking
    each time: install it with Docker's own script (get.docker.com), start it, or add you to the `docker`
    group (as good as root on this computer). It carries on without logging out and in; plain `docker`
-   commands of yours need that once.
+   commands of yours need that once. On a Mac it offers to open Docker Desktop and waits for it, or opens its
+   download page.
 2. **It asks which notes to use**, the first time: a new folder, `~/nocha-notes`, or one you have (an
    Obsidian vault, say), chosen in a window, or typed where there's no window (over SSH, say). `--notes DIR`
    answers it beforehand, and with no terminal it takes the new folder. Change it later with

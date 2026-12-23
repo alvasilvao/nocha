@@ -128,8 +128,16 @@ free_port() { ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 PROBLEMS=() DOCKER_NEEDS=""
 problem() { PROBLEMS+=("$1"); }
 
+DOCKER_APP="${NOCHA_DOCKER_APP:-/Applications/Docker.app}"
+
 check_docker() {
   local err engine
+  # On a Mac, Docker Desktop brings the docker command the first time it's opened.
+  if ! command -v docker >/dev/null && [[ "$(uname -s)" == Darwin && -d "$DOCKER_APP" ]]; then
+    DOCKER_NEEDS=start
+    problem "Docker isn't running: open Docker Desktop (open -a Docker) and wait until it says it's running"
+    return
+  fi
   if ! command -v docker >/dev/null; then
     DOCKER_NEEDS=install
     problem "Docker isn't installed: https://docs.docker.com/engine/install/ (docs/install.md)"
@@ -210,7 +218,12 @@ yes() { # question: yes, unless answered n
 # nothing else is wrong, on Linux, at a terminal: else what checks said stands.
 fix_docker() { # setup's arguments
   local script
-  [[ -n $DOCKER_NEEDS && ${#PROBLEMS[@]} == 1 && -t 0 && "$(uname -s)" == Linux ]] || return 1
+  [[ -n $DOCKER_NEEDS && ${#PROBLEMS[@]} == 1 && -t 0 ]] || return 1
+  if [[ "$(uname -s)" == Darwin ]]; then
+    fix_docker_mac || return 1
+    exec "$SRC/bin/nocha" setup "$@"
+  fi
+  [[ "$(uname -s)" == Linux ]] || return 1
   command -v sudo >/dev/null || return 1
   # Already done once, and it's still so: no going round again.
   [[ "${NOCHA_FIXED:-}" != *"$DOCKER_NEEDS"* ]] || return 1
@@ -239,6 +252,38 @@ fix_docker() { # setup's arguments
   esac
   export NOCHA_FIXED="${NOCHA_FIXED:-} $DOCKER_NEEDS"
   exec "$SRC/bin/nocha" setup "$@"
+}
+
+# On a Mac it's Docker Desktop: opened and waited for, or its download page (you install it: it has terms to
+# accept). False when there's nothing more to do from here.
+fix_docker_mac() {
+  local page=https://docs.docker.com/desktop/setup/install/mac-install/
+  [[ -z "${NOCHA_FIXED:-}" ]] || return 1
+  case "$DOCKER_NEEDS" in
+  install)
+    yes "Open Docker Desktop's download page?" || return 1
+    open "$page" || true
+    fail "install Docker Desktop and open it once. When it says it's running: bin/nocha setup"
+    ;;
+  start)
+    [[ -d "$DOCKER_APP" ]] || return 1  # another Docker (OrbStack, Colima): its own way to start
+    yes "Open Docker Desktop now?" || return 1
+    open -a "$DOCKER_APP" || return 1
+    echo "  If Docker asks you something in its window (its terms, your password), answer it there." >&2
+    doing "Waiting for Docker to start" /dev/null docker_up ||
+      fail "Docker isn't running yet. When Docker Desktop says it is: bin/nocha setup"
+    ;;
+  *) return 1 ;;
+  esac
+  export NOCHA_FIXED=" $DOCKER_NEEDS"
+}
+docker_up() { # up to 5 minutes: its first start is slow, and may ask for things
+  local i
+  for ((i = 0; i < ${NOCHA_DOCKER_WAIT:-300}; i++)); do
+    docker info >/dev/null 2>&1 && return 0
+    sleep 1
+  done
+  return 1
 }
 
 # One update at a time, per Nocha: a lock folder holding its pid (flock isn't on a Mac). One left by a
@@ -562,7 +607,6 @@ start_it() {
   if running; then wait_runs; fi
   up "$image" || fail "it doesn't answer on :$PORT (bin/nocha logs)"
   say "Up: http://127.0.0.1:$PORT"
-  no_helper
 }
 
 # The data folder made for another layout (its notes at a path on this computer, not /notes): moved
@@ -794,29 +838,6 @@ pair() {
   return 0
 }
 
-# Until 2026-12-22 a helper ran on this computer (launchd, or your systemd) to update from the page: gone,
-# with what it left. Last in an update, because the helper may be what runs this, and stops with it.
-no_helper() {
-  local file
-  if [[ "$(uname -s)" == Darwin ]]; then
-    file="$HOME/Library/LaunchAgents/sh.nocha.$NAME.helper.plist"
-  else
-    file="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$NAME-helper.service"
-  fi
-  [[ -f "$file" ]] || return 0
-  say "Removing the helper that updated Nocha from its page: Settings → Updates has the command now"
-  rm -rf "$DATA/state/update"
-  if [[ "$(uname -s)" == Darwin ]]; then
-    rm -f "$file"
-    launchctl bootout "gui/$(id -u)/sh.nocha.$NAME.helper" >/dev/null 2>&1 || true
-  else
-    systemctl --user disable "$NAME-helper.service" >/dev/null 2>&1 || true
-    rm -f "$file"
-    systemctl --user stop --no-block "$NAME-helper.service" >/dev/null 2>&1 || true
-    systemctl --user daemon-reload >/dev/null 2>&1 || true
-  fi
-}
-
 # The data folder's jobs/ is yours: made here if it isn't there (else the trial's mount of it would
 # make it, root's, and no job could be made). One Docker made before (installs before 2026-12-20).
 own_jobs() {
@@ -857,7 +878,6 @@ update() { # [image]
     prune
     # The first setup ends with more (outro).
     if [[ -n $FIRST ]]; then ok "Started"; else say "Live: $image on http://127.0.0.1:$PORT"; fi
-    no_helper
     return 0
   fi
   compose logs --tail 30 >&2 || true
