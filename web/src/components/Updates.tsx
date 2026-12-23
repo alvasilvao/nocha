@@ -1,5 +1,5 @@
 // Settings → Updates: whether there's a new version of Nocha, and putting it in: a button where the updater
-// runs (bin/nocha-updater), else the command (server/update.server.ts).
+// runs (bin/nocha-updater), else, for a new version, the command (server/update.server.ts).
 import { useRouter } from '@tanstack/react-router'
 import { LoaderCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -127,8 +127,8 @@ export function Updates() {
           </Button>
         </div>
       )}
-      {(!s.updater || (s.run?.state === 'failed' && a)) && <div className="space-y-2">
-        <p className={a ? undefined : 'text-muted-foreground'}>{s.updater ? 'Or run this where Nocha is:' : 'To update, run this where Nocha is:'}</p>
+      {a && (!s.updater || s.run?.state === 'failed') && <div className="space-y-2">
+        <p>{s.updater ? 'Or run this where Nocha is:' : 'To update, run this where Nocha is:'}</p>
         <div className="flex flex-wrap items-center gap-2">
           <code className="min-w-0 rounded bg-muted px-2 py-1 text-xs break-all">{command}</code>
           <CopyButton text={command} label="Copy command" />

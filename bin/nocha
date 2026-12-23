@@ -1243,7 +1243,8 @@ deploy() {
   trap "rm -rf '$tmp'" EXIT
   git clone -q --local --no-checkout "$SRC" "$tmp/src" && git -C "$tmp/src" checkout -q --detach "$sha"
   "$tmp/src/bin/nocha" check || fail "not deployed: the checks didn't pass"
-  NOCHA_ENV_FILE="$ENV_FILE" "$tmp/src/bin/nocha" update
+  # The code is here, not in the copy, which goes: the page's commands name this folder.
+  NOCHA_HOST_SRC="$SRC" NOCHA_ENV_FILE="$ENV_FILE" "$tmp/src/bin/nocha" update
 }
 
 cmd="${1:-}"
