@@ -14,6 +14,7 @@ import { StateField } from '@codemirror/state'
 import type { EditorState, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
+import { frontmatterEnd } from '#/components/frontmatter'
 import { parseLink, resolveNote } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { INLINE_TAG, cleanTag } from '#/lib/tags'
@@ -183,11 +184,16 @@ function build(view: EditorView, notes: NoteRef[]) {
     }
   }
 
-  for (const { from, to } of view.visibleRanges) {
+  // The frontmatter isn't markdown: frontmatter.ts draws it.
+  const body = frontmatterEnd(state.doc)
+  for (const { from: visibleFrom, to } of view.visibleRanges) {
+    const from = Math.max(visibleFrom, body)
+    if (from > to) continue
     syntaxTree(state).iterate({
       from,
       to,
       enter: (n) => {
+        if (body && n.to <= body) return false
         switch (n.name) {
           case 'ListMark': {
             const task = n.node.nextSibling

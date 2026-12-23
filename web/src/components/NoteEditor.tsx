@@ -13,6 +13,7 @@ import { tags as t } from '@lezer/highlight'
 import { useRouter } from '@tanstack/react-router'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { frontmatter, frontmatterEnd } from '#/components/frontmatter'
 import { livePreview, toggleTask } from '#/components/live-preview'
 import { TodoSheet } from '#/components/TodoEditor'
 import { formatTodo, parseTodo } from '#/lib/todo-fields'
@@ -169,6 +170,21 @@ const theme = EditorView.theme({
     fontSize: '0.9em',
     cursor: 'pointer',
   },
+  // The frontmatter (frontmatter.ts): quiet properties, or its own lines while the cursor is in it.
+  '.cm-properties': {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '4px',
+    padding: '0 0 0.75rem',
+    fontSize: '0.85em',
+    whiteSpace: 'normal',
+    cursor: 'text',
+  },
+  '.cm-property': { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 6px' },
+  '.cm-property-key': { color: 'var(--muted-foreground)', minWidth: '6em' },
+  '.cm-line.cm-frontmatter': { fontFamily: 'ui-monospace, monospace', fontSize: '0.85em', color: 'var(--muted-foreground)' },
+  // Whatever markdown makes of those lines (a heading, a rule) is undone.
+  '.cm-line.cm-frontmatter span': { font: 'inherit !important', color: 'inherit !important', textDecoration: 'none !important' },
   // Live preview (live-preview.ts): checkboxes as on the To-do page, bullets as dots.
   '.cm-task': {
     display: 'inline-grid',
@@ -400,6 +416,7 @@ export const NoteEditor = forwardRef<
       state: EditorState.create({
         doc: initial(),
         extensions: [
+          frontmatter,
           history(),
           keymap.of([
             ...defaultKeymap,
@@ -475,6 +492,9 @@ export const NoteEditor = forwardRef<
       }),
     })
     view.current = v
+    // The cursor starts under the frontmatter, not in it (which would show its lines).
+    const fm = frontmatterEnd(v.state.doc)
+    if (fm) v.dispatch({ selection: { anchor: Math.min(fm + 1, v.state.doc.length) } })
     editorViews.set(v.dom, v)
     // Not if you're writing somewhere else by now (the title, a search): the editor may come a moment later.
     if (autoFocus && !document.activeElement?.closest('input, textarea, [contenteditable="true"]')) {
