@@ -421,8 +421,8 @@ const SECTIONS: Section[] = [
           signing in from the page (a link to open, then a code or key).
         </li>
         <li>
-          <b>Finish setting up</b>, on top of the home list, has what a new install still needs: whether to keep a history of your notes, your name, the AI’s sign-in, a DM, a
-          first job, your phone, dictation. It goes away once everything is done; until then, a tap on its heading folds it or opens it, on this device.
+          <b>Finish setting up</b>, on top of the home list, has what Nocha needs to be of use: your notes folder, a history of them, the AI’s sign-in and a first job. It goes
+          away once those are done (your name, a DM, your phone and dictation can come any time, from here); until then, a tap on its heading folds it or opens it, on this device.
         </li>
         <li>
           <b>Updates</b> says whether there’s a new version of Nocha, and the command that installs it. When there is one, the

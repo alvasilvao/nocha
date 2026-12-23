@@ -241,9 +241,9 @@ any of them. In **Settings → Phone & devices**:
 2. **Add a device**: a QR code with a link that works once, for 10 minutes. The device makes a passkey
    (Face ID, a fingerprint or its code), and is in the list from then on. Remove it there, and it's signed
    out at once.
-3. **On the device**, **Finish setting up** on Nocha's home page has the rest, a tap each: on a phone the home screen (it
-   installs as an app), then notifications. On an iPhone those need the app, which keeps its own sign-in, apart
-   from Safari's: sign in there once with the same passkey.
+3. **On the device**, turn on notifications in **Settings → Notifications**, so a check-in reaches you. On a phone, add
+   Nocha to the home screen (it installs as an app). On an iPhone notifications need that app, which keeps its own
+   sign-in, apart from Safari's: sign in there once with the same passkey.
 
 Apple and Google share passkeys between your devices. One that already has yours isn't given another: the
 same link signs it in with the one it has.

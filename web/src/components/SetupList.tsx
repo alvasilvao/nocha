@@ -30,7 +30,8 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
   // Never lit as the open page: these are things to do.
   const row = cn(sidebarRow, ui.panelLink, 'mx-1.5 px-2 data-[status=active]:bg-transparent data-[status=active]:text-muted-foreground')
   const deviceRow = cn(row, 'w-[calc(100%-0.75rem)] text-left')
-  const count = left.length + device.steps.length
+  // Only what Nocha needs to be of use holds the list: the rest is offered beside it, and is in Settings after.
+  const count = FIRST.filter((s) => left.includes(s)).length
   if (count === 0) return null
 
   const steps: Record<SetupStep, { name: string; icon: LucideIcon; link: LinkProps }> = {
@@ -59,7 +60,6 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
           </Link>
         )
       })
-  const starting = FIRST.some((s) => left.includes(s))
   const label = 'px-3.5 pt-1.5 pb-0.5 text-xs font-medium text-muted-foreground max-md:text-sm'
 
   return (
@@ -77,16 +77,11 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
       </h2>
       {!device.folded && (
         <>
-          {/* What Nocha needs to be of use, until it has it; then only the rest, which can wait. */}
-          {starting && (
-            <>
-              <h3 className={label}>To get started</h3>
-              {show(FIRST)}
-            </>
-          )}
+          <h3 className={label}>To get started</h3>
+          {show(FIRST)}
           {(left.some((s) => LATER.includes(s)) || device.steps.length > 0) && (
             <>
-              <h3 className={label}>When you want</h3>
+              <h3 className={label}>Optional, any time</h3>
               {show(LATER)}
             </>
           )}
