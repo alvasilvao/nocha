@@ -7,6 +7,7 @@ import { DM_PREFIX } from '#/lib/dm'
 import { address } from './access.server'
 import { notify } from './bus.server'
 import { aiStatus } from './claude-login.server'
+import { startQueued } from './first-runs.server'
 import { stmt } from './db.server'
 import { ROOT, replyCommand } from './paths.server'
 import { voiceProvider } from '#/server/voice-providers.server'
@@ -49,13 +50,16 @@ function claudeSignedIn() {
     look.at = Date.now()
     void aiStatus().then((s) => {
       look.signedIn = s.loggedIn
-      if (s.loggedIn) mark('setup_claude')
+      if (s.loggedIn) claudeIsIn()
     })
   }
   return look.signedIn
 }
-/** Just signed in from the page: no waiting for the next look. */
-export const claudeIsIn = () => mark('setup_claude')
+/** Just signed in from the page: no waiting for the next look. What waited for a sign-in starts. */
+export const claudeIsIn = () => {
+  mark('setup_claude')
+  void startQueued()
+}
 
 /** I've written to an agent (lib/dm.ts: dm-<agent>). */
 export const messagedAgent = () =>

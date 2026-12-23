@@ -9,7 +9,7 @@ import { makeFromIdea } from '#/server/new-job.server'
 import { NOTES_DIR, createNote, fileOf } from '#/server/notes.server'
 import START_HERE from '#/server/start-here.md?raw'
 import { CODE, ROOT } from '#/server/paths.server'
-import { startJob } from '#/server/runs.server'
+import { startNow } from '#/server/first-runs.server'
 
 const run = promisify(execFile)
 // Dismissed, back when it was a page (Welcome).
@@ -237,5 +237,5 @@ export async function addIdea(id: string, answer: string, agent?: string): Promi
 export async function runFirst(name: string) {
   const { jobs } = await listJobs()
   if (!jobs.some((j) => j.name === name)) throw new Error(`No job called ${name}`)
-  await startJob(name)
+  await startNow(name)
 }

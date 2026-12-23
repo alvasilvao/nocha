@@ -3,6 +3,8 @@
 // overnight, picks from what you wrote, a morning brief and a tutor. Server only.
 import { listJobs, clearJobsCache } from '#/server/jobs.server'
 import { runBin } from '#/server/bin.server'
+import { aiStatus } from '#/server/claude-login.server'
+import { queueFirstRuns } from '#/server/first-runs.server'
 import { jobTemplates, makeFromIdea, makeJob } from '#/server/new-job.server'
 import { chooseNotesHistory, notesHistory } from '#/server/welcome.server'
 import type { Access } from '#/server/new-job.server'
@@ -72,5 +74,7 @@ export async function startDay(s: StartSpec): Promise<Started[]> {
     const { name } = await makeJob({ template: 'picks', label: 'Picks', icon: '📚', schedule: ['06:00'], instructions: '' })
     made.push({ name, label: '📚 Picks', now: false })
   }
+  // Not signed in yet: they start when it is (the page starts them itself otherwise).
+  if (!(await aiStatus()).loggedIn) queueFirstRuns(made.filter((m) => m.now).map((m) => m.name))
   return made
 }

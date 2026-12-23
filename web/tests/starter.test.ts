@@ -1,13 +1,25 @@
 // Superpower your notes (server/starter.server.ts): its four jobs, made for real on the test's data folder.
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NOTES_DIR } from '#/server/notes.server'
+import { startQueued } from '#/server/first-runs.server'
 import { ROOT } from '#/server/paths.server'
 import { startDay, starter } from '#/server/starter.server'
 
 // bin/study-add opens Nocha's home page: never the one running on this computer.
 process.env.NOCHA_URL = 'http://127.0.0.1:9/'
+// Not signed in, and a runner that only notes what it was asked to start: never a real run.
+const tools = fs.mkdtempSync(path.join(os.tmpdir(), 'nocha-starter-'))
+const started = path.join(tools, 'started')
+const script = (name: string, body: string) => {
+  const file = path.join(tools, name)
+  fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+  return file
+}
+process.env.CLAUDE_LOGIN = script('claude-login', `echo '{"loggedIn": false}'`)
+process.env.NOCHA_RUNS = script('nocha-runs', `echo "$2" >> ${started}`)
 
 const job = (name: string, file = 'job.toml') => fs.readFileSync(path.join(ROOT, 'jobs', name, file), 'utf8')
 
@@ -39,5 +51,11 @@ describe('superpower your notes', () => {
     expect((await starter()).missing).toEqual([])
     expect((await starter()).historyChosen).toBe(true)
     expect(await startDay({ ...all, parts: [...all.parts] })).toEqual([])
+
+    // The two that run at once wait for the sign-in, then start once.
+    expect(fs.existsSync(started)).toBe(false)
+    await startQueued()
+    await startQueued()
+    expect(fs.readFileSync(started, 'utf8')).toBe('study-italian\nbrief-berlin\n')
   })
 })

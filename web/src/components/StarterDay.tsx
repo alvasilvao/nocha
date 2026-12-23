@@ -3,6 +3,7 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { Check, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { ClaudeSignIn } from '#/components/ClaudeSignIn'
 import { RunWatch } from '#/components/RunWatch'
 import { Button } from '#/components/ui/button'
 import { getAiStatus } from '#/functions/claude-login'
@@ -117,7 +118,7 @@ export function StarterDay({ starter }: { starter: Starter }) {
   )
 }
 
-/** Made: the first posts run now; the rest wait for something of yours to work on. */
+/** Made: the first posts run now, or once signed in; the rest wait for something of yours to work on. */
 function Made({ made }: { made: Started[] }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
   useEffect(() => {
@@ -139,6 +140,19 @@ function Made({ made }: { made: Started[] }) {
         : an idea, a plan, a few lines on your day, however rough. The
         review, picks and check-in work from it.
       </p>
+      {signedIn === false && (
+        <div className="space-y-2 rounded-lg border p-3">
+          <p>
+            <b className="font-medium">Sign in to your AI</b> and the first posts start. You can also do it later, or use
+            another AI, in{' '}
+            <Link to="/settings" search={{ section: 'claude' }} className="text-primary underline">
+              Settings → AI
+            </Link>
+            .
+          </p>
+          <ClaudeSignIn onSignedIn={() => setSignedIn(true)} />
+        </div>
+      )}
       {signedIn !== null &&
         made
           .filter((m) => m.now)
@@ -147,7 +161,7 @@ function Made({ made }: { made: Started[] }) {
               <Link to="/c/$channel" params={{ channel: m.name }} className="font-medium text-primary underline">
                 {m.label}
               </Link>
-              <RunWatch job={m.name} canRun={signedIn} autoStart notReady="Not signed in: Settings → AI, then run it from its channel with /run." />
+              <RunWatch job={m.name} canRun={signedIn} autoStart notReady="Starts once you’re signed in." />
             </div>
           ))}
     </section>
