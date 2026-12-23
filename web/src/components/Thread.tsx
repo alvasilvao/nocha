@@ -1,14 +1,16 @@
 // Threads: the footer on a post in its channel (💬 Reply · replies · answering), the 💬 on each
-// `### item`, and the thread itself (folded post on top, replies, the reply box with 🎤).
+// `### item`, and the thread itself (the post and its replies as one line of messages, the reply box
+// with 🎤).
 // Phone: the thread is the whole screen; wide: a pane right of the channel (c.$channel.tsx) or of the
 // Threads page (threads.tsx).
 // Data: functions/threads.ts.
 import { useRouter } from '@tanstack/react-router'
 import { openThread } from '#/lib/overlay'
 import { ChevronLeft, Loader2, MailOpen, MessageSquare, Square, X } from 'lucide-react'
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { MessageItem } from '#/components/MessageItem'
+import { MessageItem, byDay, continues } from '#/components/MessageItem'
+import { DayDivider } from '#/components/PaneHeader'
 import { Composer } from '#/components/Composer'
 import { Button } from '#/components/ui/button'
 import type { Message } from '#/functions/nocha'
@@ -156,39 +158,6 @@ export function useItemReplyButtons(root: React.RefObject<HTMLElement | null>, h
 }
 
 // ── The thread ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * The post on top of its thread, folded: its title and one line per item, "Show post" for the rest.
- * Opened from an item's 💬, that item shows in full.
- */
-function FoldedPost({ m, openItem }: { m: Message; openItem: string | null }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const md = ref.current
-    if (!md) return
-    let inOpenItem = false
-    for (const el of Array.from(md.children) as HTMLElement[]) {
-      const heading = /^H[1-3]$/.test(el.tagName)
-      if (heading) inOpenItem = !!openItem && el.tagName === 'H3' && el.textContent?.trim() === openItem
-      el.hidden = !open && !heading && !inOpenItem
-    }
-  }, [open, openItem, m.html])
-  return (
-    <div className="border-b px-4 pt-3 pb-2 md:px-5">
-      <div className="mb-1 flex items-baseline gap-2 text-sm">
-        <span className="font-title">{m.authorName}</span>
-        <span className="text-xs text-muted-foreground">
-          {m.day} · {m.time}
-        </span>
-      </div>
-      <div ref={ref} className={cn('md', !open && 'md-folded')} dangerouslySetInnerHTML={{ __html: m.html }} />
-      <button type="button" onClick={() => setOpen((o) => !o)} className="mt-1 text-[13px] font-medium text-primary">
-        {open ? 'Fold post' : 'Show post'}
-      </button>
-    </div>
-  )
-}
 
 /** How long after the last keystroke the draft is saved in Nocha. */
 const DRAFT_SAVE_MS = 800
@@ -350,6 +319,7 @@ export function ThreadView({
   const assistant = (dm ?? fallback).label
   const [newAfter] = useState(data.lastReadId)
   const end = useRef<HTMLDivElement>(null)
+  const top = useRef<HTMLDivElement>(null)
   const lastId = replies.at(-1)?.id ?? 0
   const [openItem] = useState(() => {
     if (typeof window === 'undefined') return null
@@ -384,12 +354,17 @@ export function ThreadView({
   const lastAnswer = Math.max(0, ...replies.filter((r) => r.author !== 'me').map((r) => r.id))
 
   // Arrive at the start of a linked reply (#m<id>), else of the first new one, else of the last
-  // one (answers are often longer than the screen: their start, not their end); no replies, the end.
+  // one (answers are often longer than the screen: their start, not their end); no replies, the post
+  // (the item asked about, when opened from its 💬).
   useEffect(() => {
     const target = /^#m\d+$/.test(window.location.hash) ? document.getElementById(window.location.hash.slice(1)) : null
     const at = replies.find((r) => r.id > newAfter && r.author !== 'me') ?? replies.at(-1)
-    const start = target ?? (at ? document.getElementById(`m${at.id}`) : null)
-    const go = () => (start ? start.scrollIntoView({ block: 'start' }) : end.current?.scrollIntoView({ block: 'end' }))
+    const item = openItem
+      ? Array.from(top.current?.querySelectorAll<HTMLElement>('.md > h3') ?? []).find((h) => h.textContent?.trim() === openItem)
+      : undefined
+    if (item) item.style.scrollMarginTop = 'calc(var(--pane-header) + 2.5rem)'
+    const start = target ?? (at ? document.getElementById(`m${at.id}`) : (item ?? top.current))
+    const go = () => start?.scrollIntoView({ block: 'start' })
     go()
     // Stay there while the page settles (the router's scroll reset comes after this effect, more
     // than once on a phone, and pictures load), until I scroll myself (as in c.$channel.tsx).
@@ -435,6 +410,9 @@ export function ThreadView({
   const updatedBefore = replies.findIndex((r) => r.createdAt > post.createdAt)
   const showUpdated = replies.length > 0 && updatedBefore > 0
   const threadNote = post.noteId ? post.noteId.replace(/\/([^/]+)$/, '/Threads/$1') : `Inbox/Thread ${post.id}`
+
+  // The post, then its replies, as in a channel: days, and one byline for posts close together.
+  const days = byDay([post, ...replies])
 
   return (
     <div className="flex min-h-dvh flex-col lg:min-h-full">
@@ -484,9 +462,43 @@ export function ThreadView({
         </button>
       </header>
 
-      <FoldedPost m={post} openItem={openItem} />
-
       <div className="flex-1 py-2">
+        {days.map(({ day, messages: ms }) => (
+          <section key={day + ms[0].id} className="relative">
+            <DayDivider day={day} />
+            {ms.map((m, i) => {
+              if (m.id === post.id)
+                return (
+                  <div key={m.id} ref={top} className="scroll-mt-[calc(var(--pane-header)+3rem)]">
+                    <MessageItem m={post} inThread />
+                  </div>
+                )
+              const r = m as ThreadPage['replies'][number]
+              const updated = showUpdated && r.id === replies[updatedBefore].id
+              return (
+                <Fragment key={r.id}>
+                  {updated && <PostUpdated at={post.createdAt} />}
+                  <MessageItem
+                    m={r}
+                    compact={!updated && continues(ms[i - 1], r)}
+                    actions={
+                      r.id <= lastAnswer
+                        ? [{ label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => void markUnreadFrom(r.id) }]
+                        : undefined
+                    }
+                  />
+                  {r.failedReply !== null && !data.answering && (
+                    <div className="px-4 pb-1 pl-[3.75rem] md:px-5 md:pl-[4rem]">
+                      <Button size="sm" variant="outline" onClick={() => retry(r.failedReply!)}>
+                        Try again
+                      </Button>
+                    </div>
+                  )}
+                </Fragment>
+              )
+            })}
+          </section>
+        ))}
         {replies.length === 0 && !data.answering && (
           <p className="px-4 py-6 text-center text-sm text-muted-foreground md:px-5">
             {data.botAnswers
@@ -496,26 +508,6 @@ export function ThreadView({
               : 'Your notes on this post: nobody answers here.'}
           </p>
         )}
-        {replies.map((r, i) => (
-          <Fragment key={r.id}>
-            {showUpdated && i === updatedBefore && <PostUpdated at={post.createdAt} />}
-            <MessageItem
-              m={r}
-              actions={
-                r.id <= lastAnswer
-                  ? [{ label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => void markUnreadFrom(r.id) }]
-                  : undefined
-              }
-            />
-            {r.failedReply !== null && !data.answering && (
-              <div className="px-4 pb-1 pl-[3.75rem] md:px-5 md:pl-[4rem]">
-                <Button size="sm" variant="outline" onClick={() => retry(r.failedReply!)}>
-                  Try again
-                </Button>
-              </div>
-            )}
-          </Fragment>
-        ))}
         {data.unanswered !== null && (
           <div className="flex items-center gap-2 px-4 py-2 pl-[3.75rem] text-sm text-muted-foreground md:px-5 md:pl-[4rem]">
             Not answered.

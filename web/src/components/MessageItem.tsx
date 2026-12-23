@@ -74,6 +74,7 @@ export function MessageItem({
   compact: continued = false,
   startEditing = false,
   primary = false,
+  inThread = false,
   onOpenThread,
 }: {
   m: Message
@@ -83,6 +84,9 @@ export function MessageItem({
   compact?: boolean
   startEditing?: boolean // a post that's a note opens in its editor, focused (e.g. today's note in #daily)
   primary?: boolean // the channel's active post to start with (the latest of mine): it has the mic
+  // The post at the head of its own thread: read there (edited in its channel), and without the
+  // #m<id> anchor, which is the channel's (beside it on a wide screen).
+  inThread?: boolean
 }) {
   const router = useRouter()
   const ui = useParts()
@@ -90,7 +94,7 @@ export function MessageItem({
   // My own posts that are notes (#daily) are edited where they are, always: the editor is the post,
   // as on a note page (PostEditor). Posts by jobs are read-only in channels.
   // Not a question to an agent (in its DM): it's answered as asked, so it reads as a message.
-  const editable = !!(m.noteId && m.noteBody !== null && m.noteHash && m.author === 'me' && !m.thread?.botAnswers)
+  const editable = !inThread && !!(m.noteId && m.noteBody !== null && m.noteHash && m.author === 'me' && !m.thread?.botAnswers)
   const [active, setActive] = useState(primary || startEditing)
   useEffect(() => {
     if (startEditing) setActive(true)
@@ -379,7 +383,7 @@ export function MessageItem({
   return (
     <article
       ref={ref}
-      id={`m${m.id}`}
+      id={inThread ? undefined : `m${m.id}`}
       onPointerDown={() => (hadSelection.current = document.getSelection()?.isCollapsed === false)}
       onClick={openOnClick}
       className={cn(
