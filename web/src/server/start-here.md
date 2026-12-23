@@ -86,9 +86,9 @@ it does reaches your other files' settings. [Help](/help#jobs) has the details.
 
 ## Your first week
 
-1. Make a job you'd actually read tomorrow morning, and **Run now** to see it today.
-2. Answer it in its thread until it's how you want it: the instructions stay.
-3. Add a second one for something you're learning or following.
+1. **Start your day** (in [New job](/new-job)): the check-in, the daily review, a morning brief and a tutor.
+2. Write in today's note as things happen. Rough is fine: the review tidies it overnight.
+3. Answer each job in its thread until it's how you want it: the instructions stay.
 4. Put Nocha on your phone's home screen (Settings → Notifications for the alerts).
 
 ## Where things are

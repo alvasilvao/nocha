@@ -4,18 +4,22 @@ import { createFileRoute, useLoaderData, useNavigate } from '@tanstack/react-rou
 import { useState } from 'react'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
+import { StarterDay } from '#/components/StarterDay'
 import { Button } from '#/components/ui/button'
+import { getStarter } from '#/functions/starter'
 import { keepPick, pickSearch } from '#/lib/first-job'
 import { cn } from '#/lib/utils'
 import { EXAMPLES } from '#/lib/welcome-examples'
 
 export const Route = createFileRoute('/welcome')({
   head: () => ({ meta: [{ title: 'Welcome · Nocha' }] }),
+  loader: () => getStarter(),
   component: Welcome,
 })
 
 function Welcome() {
   const left = useLoaderData({ from: '__root__', select: (d) => d.setup.left })
+  const starter = Route.useLoaderData()
   const navigate = useNavigate()
   const [id, setId] = useState(EXAMPLES[0].id)
   const example = EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0]
@@ -44,6 +48,8 @@ function Welcome() {
             comes up. The more you put there, the more there is to ask about and build on.
           </p>
         </div>
+
+        <StarterDay starter={starter} />
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Examples">
           {EXAMPLES.map((e) => (
@@ -79,7 +85,7 @@ function Welcome() {
             ))}
           </div>
           <Button onClick={go}>{example.pick ? 'Get this one' : first ? 'Set it up' : 'Start writing'}</Button>
-          {example.pick && first && <p className="text-xs text-muted-foreground">A couple of setup steps first; your choice waits for you at “Add a first job”.</p>}
+          {example.pick && first && <p className="text-xs text-muted-foreground">A couple of setup steps first; your choice waits for you at “Start your day”.</p>}
         </section>
       </div>
     </div>

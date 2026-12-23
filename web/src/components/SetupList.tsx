@@ -44,7 +44,7 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
     notes: { name: 'Choose your notes folder', icon: NotebookText, link: { to: '/settings', search: { section: 'notes' } } },
     history: { name: 'Keep a notes history', icon: History, link: { to: '/settings', search: { section: 'notes' } } },
     claude: { name: 'Sign in to your AI', icon: Sparkles, link: { to: '/settings', search: { section: 'claude' } } },
-    job: { name: 'Add a first job', icon: BriefcaseBusiness, link: { to: '/new-job', search: pickSearch(picked) } },
+    job: { name: 'Start your day', icon: BriefcaseBusiness, link: { to: '/new-job', search: pickSearch(picked) } },
     profile: { name: 'Choose your name and emoji', icon: UserRound, link: { to: '/settings', search: { section: 'profile' } } },
     dm: { name: 'DM an agent', icon: MessageCircle, link: { to: '/c/$channel', params: { channel: DM_CHANNEL } } },
     phone: { name: 'Add a phone or laptop', icon: Smartphone, link: { to: '/settings', search: { section: 'phone' } } },

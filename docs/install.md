@@ -18,7 +18,8 @@ You need curl, about 3 GB free, and a Claude subscription or
 3. **Choose whether to keep a history** of your notes, so changes can be undone, and **Save**. Their folder is ticked
    already, as the install asked; if you took the new one and have notes after all, **I already have notes** says how to use them.
 4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code or a key to paste. On pi, pick a model too.
-5. **Add a first job.** Pick a ready one, or say what you want. Its channel appears on the left with its first post;
+5. **Start your day.** An evening check-in, a review of each day's note, a morning brief and a tutor, made
+   with one button; untick what you don't want. Or add one job: a ready one, or say what you want. Its channel appears on the left with its first post;
    write under the post, and the job answers.
 
 That's all Nocha needs. **When you want**, below those three, has the rest: your name, a DM to an agent,

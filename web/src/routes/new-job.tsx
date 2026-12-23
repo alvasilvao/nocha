@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { RunWatch } from '#/components/RunWatch'
+import { StarterDay } from '#/components/StarterDay'
 import { Button } from '#/components/ui/button'
 import { getAiStatus } from '#/functions/claude-login'
 import { Gallery } from '#/components/Gallery'
+import { getStarter } from '#/functions/starter'
 import { createCustomJob, createNewJob, customJobNeeds, draftNewJob, getNewJobPage, newJobNeeds } from '#/functions/new-job'
 import type { Draft, JobTemplate } from '#/functions/new-job'
 import type { Limits } from '#/functions/agents'
@@ -27,7 +29,10 @@ export const Route = createFileRoute('/new-job')({
     // New job for an agent (the Agents page); none: the default agent.
     agent: typeof s.agent === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(s.agent) ? s.agent : undefined,
   }),
-  loader: () => getNewJobPage(),
+  loader: async () => {
+    const [page, starter] = await Promise.all([getNewJobPage(), getStarter()])
+    return { ...page, starter }
+  },
   head: () => ({ meta: [{ title: 'New job · Nocha' }] }),
   component: NewJob,
 })
@@ -43,7 +48,7 @@ const slotsOf = (schedule: string[]) => {
 }
 
 function NewJob() {
-  const { templates, ideas } = Route.useLoaderData()
+  const { templates, ideas, starter } = Route.useLoaderData()
   const { what, agent, idea, template } = Route.useSearch()
   const [text, setText] = useState(what ?? '')
   const [drafting, setDrafting] = useState(false)
@@ -112,6 +117,9 @@ function NewJob() {
           <Made name={made.name} label={made.label} autoStart={made.fromIdea} />
         ) : (
           <>
+            {/* New job for an agent is that agent's one job, not your day. */}
+            {!agent && <StarterDay starter={starter} />}
+
             {ideas.length > 0 && (
               <section className="space-y-2">
                 <h2 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Ready to add</h2>

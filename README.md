@@ -63,7 +63,7 @@ Then open http://127.0.0.1:8787.
 ![A new install: what's left to set up on the left, the first step open](docs/images/setup.png)
 
 **Finish setting up**, on the left, has the rest, a click each. Three get you started: your notes, signing
-in to your AI and a first job. Your name, a DM to an agent, your phone and dictation can wait.
+in to your AI and **Start your day**: a check-in, a daily review, a morning brief and a tutor, built on your notes. Your name, a DM to an agent, your phone and dictation can wait.
 
 Step by step, with what you should see: [From zero to your first job](docs/install.md#from-zero-to-your-first-job).
 

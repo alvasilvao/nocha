@@ -25,8 +25,11 @@ schedule = ["07:00"]
 ask = "Your city"
 example = "Berlin"
 instructions = """
-- {answer}: the local news that matters, the weather today, and anything on this week worth knowing.
-- Short: a line or two per item, with its link.
+- {answer}: the weather today and a line on the rest of the week, the 3 to 5 local headlines that
+  matter, and what's on from today to Sunday, in that order, each under its own `##` heading.
+- One line per item, with its link. Only links you opened, to the item itself rather than a homepage.
+- Don't bring back an event an earlier brief this week had, except from Friday, under "This weekend".
+- This replaces the brief's usual number of items: keep it to a two-minute read.
 """
 
 [[idea]]

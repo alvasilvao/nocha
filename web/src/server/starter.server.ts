@@ -1,0 +1,72 @@
+// Start your day (components/StarterDay.tsx): the jobs a new Nocha is built around, made in one go. They
+// work on your notes: an evening check-in that asks when you've written little, a review of each day's note
+// overnight, a morning brief and a tutor. Server only.
+import { listJobs, clearJobsCache } from '#/server/jobs.server'
+import { runBin } from '#/server/bin.server'
+import { jobTemplates, makeFromIdea, makeJob } from '#/server/new-job.server'
+import { chooseNotesHistory, notesHistory } from '#/server/welcome.server'
+import type { Access } from '#/server/new-job.server'
+
+export type StarterPart = 'checkin' | 'review' | 'brief' | 'tutor'
+const TEMPLATE: Record<StarterPart, string> = { checkin: 'check-in', review: 'daily-review', brief: 'brief', tutor: 'study' }
+/** The order they're shown and made in. */
+const PARTS: StarterPart[] = ['checkin', 'review', 'brief', 'tutor']
+
+export type Starter = {
+  /** The parts there's no job for yet. */
+  missing: StarterPart[]
+  /** Whether the notes' history was chosen: the check-in and the review change notes. */
+  historyChosen: boolean
+  access: Record<StarterPart, Access[]>
+}
+export type StartSpec = { parts: StarterPart[]; city: string; topic: string; history: boolean }
+/** now: run it at once, so there's something to read. The others wait for their time: they have nothing
+ *  to work on until you've written. */
+export type Started = { name: string; label: string; now: boolean }
+
+async function missingParts() {
+  clearJobsCache()
+  const have = new Set((await listJobs()).jobs.map((j) => j.template))
+  return PARTS.filter((p) => !have.has(TEMPLATE[p]))
+}
+
+export async function starter(): Promise<Starter> {
+  const [missing, templates, history] = await Promise.all([missingParts(), jobTemplates(), notesHistory()])
+  const access = Object.fromEntries(PARTS.map((p) => [p, templates.find((t) => t.name === TEMPLATE[p])?.access ?? []]))
+  return { missing, historyChosen: history.choice !== null, access: access as Starter['access'] }
+}
+
+/** Makes the chosen parts that aren't there yet, so trying again after a failure makes no second copy. */
+export async function startDay(s: StartSpec): Promise<Started[]> {
+  const missing = await missingParts()
+  const parts = PARTS.filter((p) => s.parts.includes(p) && missing.includes(p))
+  const city = s.city.trim()
+  const topic = s.topic.trim().replace(/\s+/g, ' ').slice(0, 60)
+  if (parts.includes('brief') && !city) throw new Error('Your city?')
+  if (parts.includes('tutor') && !topic) throw new Error('What are you learning?')
+  if ((await notesHistory()).choice === null) await chooseNotesHistory(s.history)
+
+  const made: Started[] = []
+  // The tutor first: its topic is the one thing that can be refused (bin/study-add).
+  if (parts.includes('tutor')) {
+    const out = await runBin('study-add', [`🎓 ${topic}`, `Learn ${topic}. About 5 minutes a day.`], 60_000)
+    const name = /^added (study-[a-z0-9-]+):/m.exec(out)?.[1]
+    if (!name) throw new Error('The tutor wasn’t made')
+    clearJobsCache()
+    void import('#/server/agents.server').then((m) => m.syncAgentAuthors()).catch(() => {})
+    made.push({ name, label: `🎓 ${topic}`, now: true })
+  }
+  if (parts.includes('brief')) {
+    const { name } = await makeFromIdea('morning-brief', city)
+    made.push({ name, label: `📰 ${city}`, now: true })
+  }
+  if (parts.includes('checkin')) {
+    const { name } = await makeJob({ template: 'check-in', label: 'Check-in', icon: '🌙', schedule: ['21:00'], instructions: '' })
+    made.push({ name, label: '🌙 Check-in', now: false })
+  }
+  if (parts.includes('review')) {
+    const { name } = await makeJob({ template: 'daily-review', label: 'Daily review', icon: '🗒', schedule: ['02:00'], instructions: '' })
+    made.push({ name, label: '🗒 Daily review', now: false })
+  }
+  return made
+}
