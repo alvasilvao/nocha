@@ -45,6 +45,10 @@ COPY bin/ bin/
 COPY lib/ lib/
 COPY templates/ templates/
 COPY docker/ docker/
+# What an installed Nocha keeps on its computer is taken from here (bin/nocha, fetch): these and bin/.
+COPY compose.yml ./
+ARG NOCHA_RELEASE=""
+RUN printf '%s\n' "$NOCHA_RELEASE" > RELEASE
 COPY --from=build /app/web/.output web/.output
 COPY --from=build /app/web/node_modules web/node_modules
 COPY --from=build /app/web/package.json web/package.json
@@ -87,6 +91,13 @@ USER node
 VOLUME ["/data", "/notes", "/home/node/.claude", "/home/node/.pi/agent"]
 EXPOSE 8787
 ENTRYPOINT ["/usr/bin/tini", "--", "/app/docker/start"]
+
+# The updater (compose.yml, bin/nocha-updater): Nocha's image and Docker's own commands, to run bin/nocha update
+# when Settings → Updates asks. Published as <version>-updater. Nocha itself never has these, nor Docker's socket.
+FROM docker:29.10.2-cli AS docker-cli
+FROM app AS updater
+COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/ /usr/local/libexec/docker/cli-plugins/
 
 # Claude Code, pinned so two builds are the same image; a new one: --build-arg CLAUDE_CODE_VERSION=x.y.z.
 FROM ${NOCHA_BASE}

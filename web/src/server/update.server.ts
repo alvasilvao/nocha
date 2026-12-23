@@ -1,13 +1,18 @@
 // New versions of Nocha: asks GitHub for the newest release a few times a day (Settings → Updates turns that
 // off) and says so when it's newer than the live one. Server only.
 //
-// It only says so: Nocha's container reaches neither Docker nor the code folder, on purpose, so the update
-// itself is `git pull && bin/nocha update` on its computer. GitHub learns this computer's address, as with
+// Nocha's container reaches neither Docker nor its folder on the computer, on purpose, so it can't update itself. The
+// updater can, a container next to it (bin/nocha-updater says how they talk): Nocha asks, with a file that holds
+// only the time, never what to install. Without one, it's a
+// command on its computer: `bin/nocha update`, after `git pull` in a clone someone works in. GitHub learns this computer's address, as with
 // any web page, and nothing about the notes or this Nocha.
+import fs from 'node:fs'
+import path from 'node:path'
 import { hm, ymd } from '#/lib/dates'
 import { notify } from './bus.server'
 import { stmt } from './db.server'
 import { postMessage } from './messages.server'
+import { ROOT } from './paths.server'
 import { liveVersion } from './version.server'
 
 const REPO = 'alvasilvao/nocha'
@@ -16,6 +21,14 @@ const EVERY_MS = 6 * 3_600_000
 const RETRY_MS = 3_600_000
 const TIMEOUT_MS = 10_000
 const MAX_NOTES = 3000
+/** The page looks again when it's opened and the last look is older than this. */
+const FRESH_MS = 5 * 60_000
+
+export const UPDATE_DIR = path.join(ROOT, 'state', 'update')
+/** `alive` is written every 20 s: older than this, the updater isn't there. */
+const STALE_S = 90
+/** A request the updater hasn't taken yet counts as going for this long. */
+const ASKED_S = 60
 
 export type UpdateState = {
   /** Looks by itself. */
@@ -28,8 +41,16 @@ export type UpdateState = {
   released: boolean
   /** The newer release, if there is one, and its page on GitHub. */
   available: { release: string; url: string } | null
+  /** The last look was just now; if not, opening the page looks again. */
+  fresh: boolean
+  /** The updater is there: Update is a button. */
+  updater: boolean
+  /** The last update asked for from here. */
+  run: { state: 'updating' | 'done' | 'failed'; at: string | null; step: string | null; problem: string | null } | null
   /** Nocha's folder on its computer, for the command. */
   code: string | null
+  /** Installed, not run from a clone of the code: the command differs. */
+  installed: boolean
 }
 
 /** What the last look found. */
@@ -66,7 +87,52 @@ export function setChecksItself(on: boolean) {
   notify('update')
 }
 
-export function updateState(live: Live = liveVersion()): UpdateState {
+const text = (file: string) => {
+  try {
+    return fs.readFileSync(path.join(UPDATE_DIR, file), 'utf8')
+  } catch {
+    return ''
+  }
+}
+const within = (s: string, seconds: number, now: number) => Number(s) > 0 && now / 1000 - Number(s) < seconds
+const at = (s: string | undefined) => {
+  const d = new Date(Number(s) * 1000)
+  return Number(s) > 0 && !isNaN(+d) ? `${ymd(d)} ${hm(d)}` : null
+}
+
+/** What bin/nocha update is doing, from what it said last. */
+export function stepOf(log: string) {
+  // eslint-disable-next-line no-control-regex
+  const said = log.replace(/\x1b\[[0-9;]*m/g, '').split('\n')
+  const last = said.filter((l) => /^(Trying|A run is going|Still going|Switching|Moving|Replacing|Live)|(Downloading|Adding|Building) /.test(l)).at(-1) ?? ''
+  if (last.startsWith('Trying')) return 'Trying it on a copy of your data'
+  if (last.startsWith('A run is going')) return 'Waiting for a job to finish'
+  if (/^(Still going|Switching|Moving|Replacing|Live)/.test(last)) return 'Switching: Nocha is away for a moment'
+  if (last.includes('Building')) return 'Building the new version (a few minutes)'
+  return 'Downloading the new version'
+}
+
+function lastRun(updater: boolean, now: number): UpdateState['run'] {
+  if (updater && within(text('update'), ASKED_S, now)) return { state: 'updating', at: null, step: 'Starting', problem: null }
+  const r = Object.fromEntries(text('run').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])) as Record<string, string | undefined>
+  if (r.state === 'updating') return { state: 'updating', at: at(r.started), step: stepOf(text('update.log')), problem: null }
+  if (r.state === 'done' || r.state === 'failed') return { state: r.state, at: at(r.ended), step: null, problem: r.problem || null }
+  return null
+}
+
+/** Asks the updater for the newest release. */
+export function requestUpdate(live: Live = liveVersion(), now = Date.now()) {
+  const s = updateState(live, now)
+  if (!s.updater) throw new Error('Nocha’s updater isn’t running: update with the command')
+  if (s.run?.state === 'updating') return
+  if (!s.available) throw new Error('There’s nothing new to update to')
+  const p = path.join(UPDATE_DIR, 'update')
+  fs.writeFileSync(p + '.new', String(Math.floor(now / 1000)), { mode: 0o600 })
+  fs.renameSync(p + '.new', p)
+}
+
+export function updateState(live: Live = liveVersion(), now = Date.now()): UpdateState {
+  const updater = within(text('alive'), STALE_S, now)
   const f = found()
   const release = isNew(f, live)
   const d = f ? new Date(f.at) : null
@@ -75,8 +141,12 @@ export function updateState(live: Live = liveVersion()): UpdateState {
     checkedAt: d ? `${ymd(d)} ${hm(d)}` : null,
     problem: f?.problem ?? null,
     released: !!f?.release,
+    fresh: !!f && now - f.at < FRESH_MS,
+    updater,
+    run: lastRun(updater, now),
     available: release ? { release, url: releasePage(release) } : null,
     code: process.env.NOCHA_CODE_ON_HOST || null,
+    installed: !!process.env.NOCHA_INSTALLED,
   }
 }
 const releasePage = (release: string) => `https://github.com/${REPO}/releases/tag/${release}`
@@ -126,7 +196,7 @@ function tell(f: Found, live: Live) {
     channelInfo: { name: 'nocha-updates', icon: '⬆️', label: 'Nocha updates' },
     source: 'nocha-update',
     version: release,
-    body: [`# Nocha ${release} is out`, f.notes, `[On GitHub](${releasePage(release)}). [How to update](/settings?section=updates).`].filter(Boolean).join('\n\n'),
+    body: [`# Nocha ${release} is out`, f.notes, `[On GitHub](${releasePage(release)}). [Update](/settings?section=updates).`].filter(Boolean).join('\n\n'),
   })
   write('update_told', release)
 }

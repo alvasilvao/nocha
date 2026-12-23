@@ -1,7 +1,9 @@
 // New versions of Nocha, as GitHub's answers say (server/update.server.ts). Never asks the real GitHub.
+import fs from 'node:fs'
+import path from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '#/server/db.server'
-import { checkNow, newer, setChecksItself, updateRow, updateState, watchUpdates } from '#/server/update.server'
+import { UPDATE_DIR, checkNow, newer, requestUpdate, setChecksItself, stepOf, updateRow, updateState, watchUpdates } from '#/server/update.server'
 
 const live = { release: 'v0.1.0', commit: 'aaa', deployed: true }
 const HOUR = 3_600_000
@@ -35,7 +37,7 @@ describe('updates', () => {
     expect(updateRow(live)).toBe(true)
     expect(posts()).toHaveLength(1)
     expect(posts()[0]).toContain('- Faster')
-    expect(posts()[0]).toContain('[How to update](/settings?section=updates)')
+    expect(posts()[0]).toContain('[Update](/settings?section=updates)')
     expect(updateRow({ release: 'v0.2.0', commit: 'bbb' })).toBe(false) // once it's live
     await checkNow(live, github('v0.3.0'))
     expect(posts()).toHaveLength(1)
@@ -84,5 +86,46 @@ describe('updates', () => {
     await watchUpdates(live, get, t + 48 * HOUR)
     vi.unstubAllEnvs()
     expect(get).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('the updater', () => {
+  const now = Date.now()
+  const s = (t = now) => String(Math.floor(t / 1000))
+  const put = (file: string, body: string) => {
+    fs.mkdirSync(UPDATE_DIR, { recursive: true })
+    fs.writeFileSync(path.join(UPDATE_DIR, file), body)
+  }
+  beforeEach(() => fs.rmSync(UPDATE_DIR, { recursive: true, force: true }))
+
+  it('is a button only while it runs, and asks with nothing but the time', async () => {
+    await checkNow(live, github('v0.2.0'), now)
+    expect(updateState(live, now)).toMatchObject({ updater: false, run: null, fresh: true })
+    expect(updateState(live, now + HOUR).fresh).toBe(false)
+    expect(() => requestUpdate(live, now)).toThrow('isn’t running')
+    put('alive', s(now - 200_000))
+    expect(updateState(live, now).updater).toBe(false)
+    put('alive', s())
+    requestUpdate(live, now)
+    expect(fs.readFileSync(path.join(UPDATE_DIR, 'update'), 'utf8')).toMatch(/^\d+$/)
+    expect(updateState(live, now).run).toMatchObject({ state: 'updating', step: 'Starting' })
+  })
+
+  it('has nothing to ask for without a newer release', async () => {
+    put('alive', s())
+    await checkNow(live, github('v0.1.0'), now)
+    expect(() => requestUpdate(live, now)).toThrow('nothing new')
+  })
+
+  it('says how it’s going and how it went', () => {
+    put('alive', s())
+    put('run', `state=updating\nstarted=${s()}\nended=\nproblem=\n`)
+    put('update.log', '  … Downloading Nocha v0.2.0\n  \x1b[32m✓\x1b[0m Downloading Nocha v0.2.0\n')
+    expect(updateState(live, now).run?.step).toBe('Downloading the new version')
+    expect(stepOf('  … Adding Claude Code\n\x1b[1mTrying nocha:1\x1b[0m\n')).toBe('Trying it on a copy of your data')
+    expect(stepOf('Trying nocha:1\nA run is going: waiting\n')).toBe('Waiting for a job to finish')
+    expect(stepOf('Trying nocha:1\nSwitching: a → b\n')).toContain('Switching')
+    put('run', `state=failed\nstarted=1\nended=${s()}\nproblem=no room = none\n`)
+    expect(updateState(live, now).run).toMatchObject({ state: 'failed', problem: 'no room = none' })
   })
 })

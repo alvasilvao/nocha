@@ -3,17 +3,14 @@
 ## From zero to your first job
 
 On the computer Nocha will run on: Linux on amd64, or a Mac with Docker Desktop (jobs aren't tested there yet).
-You need git, about 3 GB free, and a Claude subscription or
+You need curl, about 3 GB free, and a Claude subscription or
 [another AI Nocha can use](writing-a-job.md#running-a-job-on-pi).
 
 1. **Get it and set it up**, in a terminal:
    ```sh
-   cd ~
-   git clone -b release https://github.com/alvasilvao/nocha.git ~/code/nocha
-   cd ~/code/nocha
-   bin/nocha setup
+   curl -fsSL https://raw.githubusercontent.com/alvasilvao/nocha/release/install.sh | bash
    ```
-   It says what's missing, if anything is, and offers to install or start Docker (on a Mac: opens its download page, or Docker Desktop). It asks which notes to use, then
+   To read the script first, open that address in a browser. It says what's missing, if anything is, and offers to install or start Docker (on a Mac: opens its download page, or Docker Desktop). It asks which notes to use, then
    downloads Nocha, which takes a few minutes, and ends with **Nocha is running**, its address and what's next.
 2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
    from yours first.) **Finish setting up** is on the left, with the next three steps under **To get started**.
@@ -40,9 +37,12 @@ Three folders, kept apart:
 
 | | What | Where | Git |
 |---|---|---|---|
-| **The code** | this repo: Nocha (`web/`), the scripts (`bin/`, `lib/`), the job templates (`templates/`), the image (`docker/`) | wherever you clone it | this repo; `bin/nocha update` puts a new version live |
+| **Nocha's install** | the launcher (`bin/nocha`), `compose.yml`, the Dockerfile that adds Claude Code, your settings (`.env`). No code: that's in the image | `~/.local/share/nocha` (`NOCHA_APP`) | none; `nocha update` replaces its files |
 | **Your notes** | a folder of markdown notes in Obsidian's format: an existing vault, or a new empty folder | anywhere (`NOCHA_NOTES`) | yours; Nocha keeps a history in it only if you choose so (Settings → Notes) |
 | **Nocha's data** | your jobs (`jobs/`), Nocha's database and outbox (`state/`), transcripts (`logs/`), settings (`nocha.toml`), secrets (`.env`) | `~/nocha` by default (`NOCHA_DATA`) | its own repo, private: never push it anywhere public |
+
+Commands below are written `bin/nocha …`, run from the install folder; `nocha …` is the same from anywhere,
+when `~/.local/bin` is on your PATH. (To work on Nocha's code, clone the repo instead: [Contributing](../CONTRIBUTING.md).)
 
 Your notes and the data folder are **mounted, never copied**: Nocha works on them where they are, so
 Obsidian, sync and backups go on as before. Inside the container they're `/notes` and `/data`.
@@ -60,7 +60,7 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
   network: it connects only to its own proxy, which lets it reach public addresses on ports 80 and 443
   (`NOCHA_RUN_PORTS`), never this computer, the local network or the tailnet, so never Nocha; with
   `web = false`, only Claude's own service ([what a job can do](what-a-job-can-do.md)).
-- **git**, to get the code and update it. An amd64 computer with Linux, or a Mac (it installs and
+- **curl**, to install it, and **git** if you want the name on Nocha's commits taken from your git config. An amd64 computer with Linux, or a Mac (it installs and
   starts there; jobs aren't tested yet). On Linux on arm64, such as a Raspberry Pi, it's
   the same: it installs and starts, and jobs aren't tested yet.
 - An **AI of your own to sign in to**: a Claude Pro, Max or Ultra subscription, or another one through pi
@@ -78,7 +78,7 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
 
 `bin/nocha setup` is the whole install:
 1. **It checks this computer** and lists everything that's missing at once: Docker and Compose, that you
-   can use Docker without sudo, Landlock in the kernel, the ports (8787, and 8788 for trying updates),
+   can use Docker without sudo, Landlock in the kernel, the port (8787),
    and 3 GB free for the image. If only Docker is in the way, on Linux it offers to fix it, asking
    each time: install it with Docker's own script (get.docker.com), start it, or add you to the `docker`
    group (as good as root on this computer). It carries on without logging out and in; plain `docker`
@@ -88,7 +88,7 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
    Obsidian vault, say), chosen in a window, or typed where there's no window (over SSH, say). `--notes DIR`
    answers it beforehand, and with no terminal it takes the new folder. Change it later with
    `bin/nocha notes`. `--data DIR` puts Nocha's data somewhere other than `~/nocha`. Both stay outside
-   the code folder.
+   the install folder.
 3. **It downloads Nocha and starts it** (`bin/nocha update`; a few minutes). With `--no-start` it stops
    before this.
 
@@ -136,25 +136,26 @@ looks every minute); `docker ps` shows it as healthy or unhealthy.
 
 ## Update
 
-On the computer Nocha runs on, in the code folder:
+**Settings → Updates** says when there's a new version: press **Update**. When there's one, the home list has
+**Update available** on top and `#nocha-updates` a post, which reaches your phone like any other. Nocha asks GitHub
+for the newest release every 6 hours (untick **Look for new versions** to stop that).
+
+Or on the computer Nocha runs on:
 
 ```sh
-git pull
-bin/nocha update
+nocha update
 ```
 
-**Settings → Updates** says when there's a new version and has that command to copy. When there's one, the home
-list has **Update available** on top and `#nocha-updates` a post, which reaches your phone like any other. Nocha
-asks GitHub for the newest release every 6 hours (untick **Look for new versions** to stop that). It can't update
-itself: its container can reach neither Docker nor the code folder.
+The button is the work of **the updater**, a small container next to Nocha's, which runs that same command. It has
+Docker's socket, which is as good as root on this computer, so only it has that, never Nocha: all Nocha can do is
+ask for an update, and the updater then installs the newest release, nothing else.
 
 `update` puts a new version live only once it has shown it works, so a failed update leaves Nocha
 as it was:
-1. It gets the release's image (`ghcr.io/alvasilvao/nocha`) and adds Claude Code to it, from npm. In a checkout
-   that isn't exactly a release (the `main` branch, or files you changed), or when the image can't be had, it
-   builds one from the code instead. `NOCHA_PUBLISHED= bin/nocha update` always builds.
+1. It downloads the newest release's image (`ghcr.io/alvasilvao/nocha`), takes the install folder's files from it,
+   and adds Claude Code to it, from npm. If the download fails, it stops there: it never builds from code.
 2. It tries it on a copy of your data (the database, the notes without their history, the jobs
-   read-only) on port 8788 (`NOCHA_SMOKE_PORT`), without the scheduler: every page, live updates, the
+   read-only), without the scheduler: every page, live updates, the
    request checks, Landlock, a clean stop. The copy is thrown away after.
 3. It waits for a run that's going (up to 25 minutes), and backs up the database
    (`state/nocha.db.before-update`).
@@ -167,10 +168,13 @@ one and the one before.
 If `update` is stopped while it switches (Ctrl-C), it starts the version before again rather than
 leave none running.
 
-The install command clones the `release` branch, which only ever moves to the newest release, so `git pull` gets
-that. Claude Code isn't in the published image: it's Anthropic's, so your computer gets it from npm. Its
-version is pinned (`CLAUDE_CODE_VERSION` in `docker/Dockerfile`): a new one comes with an update of Nocha,
-and never by itself.
+Claude Code isn't in the published image: it's Anthropic's, so your computer gets it from npm. Its version is
+pinned (`CLAUDE_CODE_VERSION` in `docker/Dockerfile`): a new one comes with an update of Nocha, and never by
+itself.
+
+**Installed with `git clone -b release`** (how it was done before)? `git pull && bin/nocha update` there, once:
+it moves Nocha to `~/.local/share/nocha` with its settings; notes, data and sign-ins stay where they are. The
+clone can be deleted afterwards.
 
 ## How the folders connect
 
@@ -191,7 +195,7 @@ and never by itself.
   `reply` is a command with three subcommands: `start <unit> <max-seconds> <spec-file>`, `stop <unit>`
   and `running <unit>` (prints its state, exits 0 while it runs). The default, `bin/nocha-reply`, runs
   Claude on the reply (`bin/bot-reply`) as a process of its own, confined, with memory and time limits.
-  A path that isn't absolute is in the code folder. `reply = ""` makes Nocha a plain inbox: posts
+  A path that isn't absolute is in Nocha's code, in the image. `reply = ""` makes Nocha a plain inbox: posts
   still take your own replies, but nothing answers them, and DM agents and Agents aren't there.
 
   Set `[folders]` before those folders hold notes (or move a folder when you change its name), and
@@ -273,7 +277,7 @@ everyone look like this computer, so they'd all get in.
 ## Settings and secrets
 
 There are two `.env` files:
-- **Next to `compose.yml`**, in the code folder: where things are and who Nocha runs as
+- **Next to `compose.yml`**, in the install folder: where things are and who Nocha runs as
   (`NOCHA_NOTES`, `NOCHA_DATA`, `NOCHA_UID`, `TZ`, `NOCHA_PORT`, …). `bin/nocha setup` writes it; `bin/nocha update`
   adds the versions (`NOCHA_IMAGE`, `NOCHA_PREVIOUS`).
 - **In the data folder**: secrets and limits, read when the container starts (mode 600, never
@@ -331,7 +335,7 @@ folders when you back up to a disk.
 
 To move the data folder or the notes: `bin/nocha stop`, move the folder, `bin/nocha setup --data DIR`
 (or `--notes DIR`), which starts it again. Inside the container the paths don't change, so jobs, Claude's
-sessions and threads go on. To move the code: move the folder, then `bin/nocha start` from the new place
+sessions and threads go on. To move the install folder: move it, then `bin/nocha start` from the new place
 (`.env` moves with it).
 
 ## Move to a new computer
@@ -347,12 +351,9 @@ there. Never run both: each would run every job.
    ```
 2. **On the new one**, install as above, with those folders:
    ```sh
-   cd ~
-   git clone -b release https://github.com/alvasilvao/nocha.git ~/code/nocha
-   cd ~/code/nocha
-   bin/nocha setup --notes ~/notes --data ~/nocha
+   curl -fsSL https://raw.githubusercontent.com/alvasilvao/nocha/release/install.sh | bash -s -- --notes ~/notes --data ~/nocha
    ```
-   Use the same version or a newer one than the old computer ran (`git log -1`): an older one doesn't
+   Use the same version or a newer one than the old computer ran (Settings → About): an older one doesn't
    know a newer database.
 3. **Sign Claude in** (Settings → AI): its sign-in is in a Docker volume, not in the folders. Jobs due
    before that wait for it.
@@ -370,6 +371,7 @@ docker compose -p nocha down                  # the container and its network
 docker volume rm nocha-claude                 # Claude's sign-in, if you want it gone too
 docker volume rm nocha-pi                     # pi's, if you signed it in
 docker rmi $(docker images -q nocha)          # Nocha's images (about 1 GB each)
+rm -rf ~/.local/share/nocha ~/.local/bin/nocha  # its install folder
 tailscale serve --https=443 off             # if this computer's own Tailscale served it
 ```
 
@@ -404,8 +406,10 @@ Nothing else: no analytics, no accounts, no hosted service.
   System Settings › Privacy & Security › Files and Folders.
 - **"there's a Nocha on this computer already"**: it was set up from another copy of the code. Run `bin/nocha` in
   that folder, or do what the message says to replace it or have a second one.
-- **"port 8787 is taken"** (or 8788, for trying updates): another program uses it; `NOCHA_PORT=…` in the code folder's
-  `.env` (for 8788: `NOCHA_SMOKE_PORT=8798 bin/nocha update`).
+- **"port 8787 is taken"**: another program uses it; `NOCHA_PORT=…` in the install folder's
+  `.env`.
+- **An update from the page didn't go in**: Settings → Updates says why, and `state/update/update.log` in the data folder
+  has all of it. `nocha update` does the same from a terminal.
 - **"Landlock off" / "older than 5.13"**: runs can't be confined, so they don't run. A newer kernel,
   or Landlock turned on (`lsm=landlock,…` on the kernel command line). **"no Landlock in the container"** on a
   Mac: update Docker Desktop.

@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Installing and updating, end to end: made-up releases from this checkout's last commit, in a registry on this
+# computer. install.sh installs the first, the updater (the page's Update button) puts in the second, a broken one
+# must leave Nocha as it was, and an install from a clone (how it was done before) moves to the installed layout.
+# Needs Docker. GitHub runs it on every push (.github/workflows/check.yml); it isn't part of bin/nocha check.
+# Everything it makes is named nocha-rehearsal, and goes at the end.
+set -euo pipefail
+SRC="$(cd "$(dirname "$0")/.." && pwd)"
+N=nocha-rehearsal PORT=8806
+T="$(mktemp -d "${TMPDIR:-/tmp}/$N.XXXXXX")"
+export NOCHA_PUBLISHED=localhost:5056/nocha
+unset NOCHA_ENV_FILE
+D="$T/data/state/update" O="$T/data/origin.git" # in the data folder, where the updater can reach it
+clean() {
+  local code=$?
+  if ((code)); then cat "$T/setup.log" "$D/run" "$D/update.log" 2>/dev/null || true; docker logs "$N-updater" 2>&1 | tail -20 || true; fi
+  docker rm -f -v "$N" "$N-updater" "$N-updating" "$N-tailscale" "$N-trial" "$N-registry" >/dev/null 2>&1 || true
+  docker volume rm "$N-claude" "$N-pi" >/dev/null 2>&1 || true
+  docker network rm "${N}_default" >/dev/null 2>&1 || true
+  { docker images -q "$N"; docker images -q "$NOCHA_PUBLISHED"; } | sort -u | xargs -r docker rmi -f >/dev/null 2>&1 || true
+  rm -rf "$T"
+}
+trap clean EXIT
+say() { printf '== %s\n' "$*"; }
+publish() { # tag: the work folder's commit, as a release
+  local t
+  git -C "$T/work" tag "$1"
+  "$T/work/bin/nocha" image "$NOCHA_PUBLISHED:$1" >"$T/setup.log" 2>&1
+  "$T/work/bin/nocha" image "$NOCHA_PUBLISHED:$1-updater" updater >"$T/setup.log" 2>&1
+  for t in "$1" "$1-updater"; do
+    docker push -q "$NOCHA_PUBLISHED:$t" >/dev/null
+    docker rmi "$NOCHA_PUBLISHED:$t" >/dev/null
+  done
+  docker pull -q "$NOCHA_PUBLISHED:$1" >/dev/null
+  docker tag "$NOCHA_PUBLISHED:$1" "$NOCHA_PUBLISHED:latest"
+  docker push -q "$NOCHA_PUBLISHED:latest" >/dev/null
+  docker rmi "$NOCHA_PUBLISHED:$1" "$NOCHA_PUBLISHED:latest" >/dev/null
+  git -C "$T/work" push -q origin "$1" "$1^{commit}:refs/heads/release"
+}
+commit() { git -C "$T/work" -c user.name=rehearsal -c user.email=rehearsal@example.com commit -q --allow-empty -am "$1"; }
+version() { docker exec "$N" cat /app/web/.output/version.json | sed 's/.*"version":"\([^"]*\)".*/\1/'; }
+update() { # the state it must end in
+  local s=""
+  rm -f "$D/run"
+  date +%s >"$D/update"
+  for _ in $(seq 240); do
+    s="$(sed -n 's/^state=//p' "$D/run" 2>/dev/null || true)"
+    [[ "$s" == done || "$s" == failed ]] && break
+    sleep 1
+  done
+  [[ "$s" == "$1" ]] || { echo "the update ended as '$s', not $1"; exit 1; }
+}
+is() { [[ "$(version)" == "$1" ]] || { echo "Nocha is $(version), not $1"; exit 1; }; }
+
+docker run -d --name "$N-registry" -p 127.0.0.1:5056:5000 registry:2 >/dev/null
+settings() { # folder: this rehearsal's own names, never the real Nocha's
+  printf 'NOCHA_CONTAINER=%s\nNOCHA_PORT=%s\nNOCHA_CLAUDE_VOLUME=%s-claude\n' "$N" "$PORT" "$N" >"$1/.env"
+}
+mkdir -p "$T/data" "$T/notes" "$T/home" "$T/app"
+git clone -q --bare "$SRC" "$O"
+git -C "$O" tag | xargs -r git -C "$O" tag -d >/dev/null
+git clone -q "$O" "$T/work"
+git -C "$T/work" checkout -q --detach "$(git -C "$SRC" rev-parse HEAD)"
+say "v0.0.1, installed by install.sh"
+publish v0.0.1
+settings "$T/app"
+HOME="$T/home" NOCHA_APP="$T/app" NOCHA_LAUNCHER_URL="file://$SRC/bin/nocha" \
+  bash -s -- --notes "$T/notes" --data "$T/data" <"$SRC/install.sh" >"$T/setup.log" 2>&1
+is v0.0.1
+[[ ! -e "$T/app/.git" && ! -e "$T/app/web" && ! -e "$T/app/lib" ]] || { echo "the install has code in it"; exit 1; }
+[[ "$T/home/.local/bin/nocha" -ef "$T/app/bin/nocha" ]] || { echo "there's no nocha command"; exit 1; }
+for _ in $(seq 20); do [[ -f "$D/alive" ]] && break; sleep 1; done
+[[ -f "$D/alive" ]] || { echo "the updater isn't there"; exit 1; }
+if docker exec "$N" sh -c 'command -v docker || test -e /var/run/docker.sock'; then echo "Nocha can reach Docker"; exit 1; fi
+say "v0.0.2, from the updater"
+commit "Second release"
+publish v0.0.2
+update done
+is v0.0.2
+[[ "$(cat "$T/app/RELEASE")" == v0.0.2 ]] || { echo "the launcher didn't move on"; exit 1; }
+say "v0.0.3 is broken: Nocha stays as it was"
+sed -i '2i exit 1' "$T/work/docker/start"
+commit "Broken release"
+publish v0.0.3
+update failed
+is v0.0.2
+curl -fsS -m 10 "http://127.0.0.1:$PORT/api/health" >/dev/null
+say "v0.0.4: an install from a clone moves over"
+sed -i '2{/^exit 1$/d}' "$T/work/docker/start"
+commit "Fixed release"
+publish v0.0.4
+docker rm -f -v "$N" "$N-updater" "$N-tailscale" >/dev/null
+git -C "$T/work" push -qf origin "v0.0.2^{commit}:refs/heads/release"
+git clone -q -b release "$O" "$T/code"
+settings "$T/code"
+# As it was then: built by the clone's own setup, with the clone's settings.
+HOME="$T/home" "$T/code/bin/nocha" setup --notes "$T/notes" --data "$T/data" </dev/null >"$T/setup.log" 2>&1
+is v0.0.2
+HOME="$T/home" NOCHA_APP="$T/moved" "$T/code/bin/nocha" update </dev/null >"$T/setup.log" 2>&1
+is v0.0.4
+[[ -f "$T/moved/.env" && ! -e "$T/code/.env" && ! -e "$T/moved/.git" ]] || { echo "it didn't move"; exit 1; }
+say "All good"
