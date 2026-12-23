@@ -178,6 +178,8 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
   const isDaily = channel.id === 'daily'
   // The DM with the default agent (lib/dm.ts): questions, each answered in its thread (AskBox).
   const isAgent = channel.dm !== null
+  // A channel reads as a feed; a DM is a chat, and the Journal is mine to write.
+  const isFeed = !isAgent && !isDaily
   const [editId, setEditId] = useState<string | null>(null)
   const dailyFolder = useLoaderData({ from: '__root__', select: (d) => d.dailyFolder ?? 'Daily' }) // ?? an offline copy from before [folders]
   const todayId = dailyNoteId(dailyFolder)
@@ -197,6 +199,32 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
       failed(e, "Couldn't open today's note")
     }
   }
+  // Arriving with something new: space under it, so it starts at the top of the screen even when
+  // it's short. Only for what was new on arrival (a post coming in later moves nothing), and before
+  // the effect below lands there.
+  const space = useRef<HTMLDivElement>(null)
+  const [arrivedNew] = useState(() => (isFeed ? firstNew?.id : undefined))
+  useLayoutEffect(() => {
+    const el = space.current
+    const top = anchor.current
+    const list = el?.parentElement
+    if (!arrivedNew || !el || !top || !list) return
+    const fill = () => {
+      let box: HTMLElement | null = list
+      while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+      const screen = box ? box.clientHeight : window.innerHeight
+      const under = el.getBoundingClientRect().top - top.getBoundingClientRect().top
+      el.style.height = `${Math.max(0, screen - parseFloat(getComputedStyle(top).scrollMarginTop) - under)}px`
+    }
+    fill()
+    const watch = new ResizeObserver(fill)
+    watch.observe(list)
+    window.addEventListener('resize', fill)
+    return () => {
+      watch.disconnect()
+      window.removeEventListener('resize', fill)
+    }
+  }, [arrivedNew])
   // Seen here: this channel's notifications go from this device (their tag is the channel).
   useEffect(() => void clearNotifications(channel.id), [channel.id, lastId])
   useEffect(() => {
@@ -312,6 +340,8 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
               compact={m.id !== firstNew?.id && continues(ms[i - 1], m)}
               startEditing={!!editId && m.noteId === editId}
               primary={m.id === latestMine}
+              // Read ones fold, but not the latest: it's what the channel was opened for.
+              feed={isFeed ? { fold: m.id <= newAfter && m.id !== lastId, rule: i > 0 && m.id !== firstNew?.id } : undefined}
               onOpenThread={(item) => openThread(m.id, item)}
               actions={[
                 { label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => markUnreadFrom(m) },
@@ -387,6 +417,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
         {/* In a DM, landing here stops above the ask box, not behind it. */}
         <div ref={now} className={cn(isAgent && 'scroll-mb-[calc(env(safe-area-inset-bottom)+4.75rem)]')} />
         {days(ahead)}
+        {arrivedNew && <div ref={space} aria-hidden />}
         {/* Scrolled away: an arrow to the latest message (#daily: to today, up from the days ahead).
             Centred, clear of the phone's floating mic (bottom right); in a DM, above the ask box. */}
         {nowAt !== 'here' && messages.length > 0 && (

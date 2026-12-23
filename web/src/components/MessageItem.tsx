@@ -14,7 +14,7 @@ import {
   SmilePlus,
   TextSelect,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useLayoutEffect } from 'react'
 import { toast } from 'sonner'
 import { AgentMark } from '#/components/AgentMark'
 import { IconTile } from '#/components/IconTile'
@@ -40,6 +40,9 @@ type MessageAction = { label: string; onSelect: () => void; destructive?: boolea
 
 /** What keeps its own click inside a post: links, controls, the post's editor, media. */
 const OWN_CLICK = 'a, button, input, textarea, select, label, summary, img, audio, video, [contenteditable="true"], .cm-editor, [data-selecting]'
+
+/** In a feed, a read post taller than this folds (to max-h-48: not for just a few lines more). */
+const LONG_PX = 320
 
 /** Posts by the same author this close together read as one: no second avatar or name. */
 const GROUP_MS = 5 * 60_000
@@ -76,6 +79,7 @@ export function MessageItem({
   primary = false,
   inThread = false,
   onOpenThread,
+  feed,
 }: {
   m: Message
   actions?: MessageAction[]
@@ -87,15 +91,28 @@ export function MessageItem({
   // The post at the head of its own thread: read there (edited in its channel), and without the
   // #m<id> anchor, which is the channel's (beside it on a wide screen).
   inThread?: boolean
+  // In a channel's feed: an entry led by its heading, with who and when under it, the full width.
+  // `fold`: it's been read, so a long one shows its start, with Read more. `rule`: a line above it.
+  feed?: { fold: boolean; rule: boolean }
 }) {
   const router = useRouter()
   const ui = useParts()
-  const compact = continued && ui.groupPosts
+  const compact = !feed && continued && ui.groupPosts
   // My own posts that are notes (the Journal) are edited where they are, always: the editor is the post,
   // as on a note page (PostEditor). Posts by jobs are read-only in channels.
   // Not a question to an agent (in its DM): it's answered as asked, so it reads as a message.
   const editable = !inThread && !!(m.noteId && m.noteBody !== null && m.noteHash && m.author === 'me' && !m.thread?.botAnswers)
   const [active, setActive] = useState(primary || startEditing)
+  const body = useRef<HTMLDivElement>(null)
+  const [long, setLong] = useState(false)
+  const [readMore, setReadMore] = useState(false)
+  // Before the page lands on a post (the channel's effect), so it lands among folded ones.
+  useLayoutEffect(() => {
+    setLong(!!body.current && body.current.scrollHeight > LONG_PX)
+    // Opened at this post (from search, a quote's link): all of it.
+    if (new RegExp(`^#m${m.id}(/|$)`).test(window.location.hash)) setReadMore(true)
+  }, [m.id, m.html])
+  const folded = !!feed?.fold && !editable && long && !readMore
   useEffect(() => {
     if (startEditing) setActive(true)
   }, [startEditing])
@@ -180,7 +197,7 @@ export function MessageItem({
   useEffect(() => {
     if (!selecting) return
     const off = (e: PointerEvent) => {
-      if (!ref.current?.querySelector('.md')?.contains(e.target as Node)) setSelecting(false)
+      if (![...(ref.current?.querySelectorAll('.md') ?? [])].some((el) => el.contains(e.target as Node))) setSelecting(false)
     }
     document.addEventListener('pointerdown', off)
     return () => document.removeEventListener('pointerdown', off)
@@ -216,7 +233,8 @@ export function MessageItem({
     }
     toast(`${what} copied`, { icon: '📋' })
   }
-  const copyText = () => copy(ref.current?.querySelector<HTMLElement>('.md')?.innerText.trim() ?? '', 'Text')
+  const allText = () => [...(ref.current?.querySelectorAll<HTMLElement>('.md') ?? [])].map((el) => el.innerText.trim()).join('\n\n')
+  const copyText = () => copy(allText(), 'Text')
 
   // Reactions and the reminder show at once; the server's answer (and the refresh) catches up.
   const [reactions, setReactions] = useState(m.reactions)
@@ -353,7 +371,7 @@ export function MessageItem({
   const byline = `${m.authorName} · ${m.time}`
   const model: MenuModel = {
     title: pressedName ?? byline,
-    subtitle: pressedName ? byline : (ref.current?.querySelector<HTMLElement>('.md')?.innerText ?? '').trim().split('\n')[0]?.slice(0, 120),
+    subtitle: pressedName ? byline : allText().split('\n')[0]?.slice(0, 120),
     reactions,
     onReact: react,
     actions: menuActions,
@@ -380,6 +398,22 @@ export function MessageItem({
     onOpenThread()
   }
 
+  // A post that starts with a heading is led by it, above the byline.
+  const heading = feed && !editable ? /^\s*<h([1-4])\b[^>]*>[\s\S]*?<\/h\1>/.exec(m.html)?.[0] : undefined
+  const text = (html: string) => (
+    <div className="md" data-selecting={selecting ? '' : undefined} {...quoteAttr(quoteFrom)} dangerouslySetInnerHTML={{ __html: html }} />
+  )
+  const marks = (
+    <>
+      {reminder && <ReminderBadge reminder={reminder} onOpen={() => openMenuAt('remind')} />}
+      {todo && (
+        <span className="text-xs" title="On your To-do list" aria-label="On your To-do list">
+          ✅
+        </span>
+      )}
+    </>
+  )
+
   return (
     <article
       ref={ref}
@@ -390,42 +424,62 @@ export function MessageItem({
         'message group relative flex scroll-mt-[calc(var(--pane-header)+0.5rem)]',
         ui.message,
         compact ? ui.messageCompact : ui.messageFull,
+        feed && 'flex-col py-3',
+        feed?.rule && 'border-t',
         'data-[pressed]:bg-muted/80 has-[[data-state=open]]:bg-muted/50',
         todo && 'bg-success/5 hover:bg-success/10',
         reminder?.due && 'bg-primary/5 hover:bg-primary/10',
         menu && 'bg-muted/60',
       )}
     >
-      <div className={ui.messageGutter}>
-        {compact ? (
-          <time className={ui.messageHoverTime}>
-            {m.time}
-          </time>
-        ) : (
-          <div className={ui.messageAvatar}>
-            <IconTile icon={m.authorIcon ?? '🙂'} seed={m.author === 'me' ? undefined : m.author} />
+      {!feed && (
+        <div className={ui.messageGutter}>
+          {compact ? (
+            <time className={ui.messageHoverTime}>
+              {m.time}
+            </time>
+          ) : (
+            <div className={ui.messageAvatar}>
+              <IconTile icon={m.authorIcon ?? '🙂'} seed={m.author === 'me' ? undefined : m.author} />
+            </div>
+          )}
+        </div>
+      )}
+      <div className={cn('min-w-0 flex-1', editable && 'max-md:pr-6')}>
+        {/* As the entry's title, not the section label a heading is inside a post. */}
+        {heading && (
+          <div className="mb-0.5 [&_.md>*]:!m-0 [&_.md>*]:!text-lg [&_.md>*]:!leading-snug [&_.md>*]:!font-bold [&_.md>*]:!tracking-normal [&_.md>*]:!text-foreground [&_.md>*]:!normal-case">
+            {text(heading)}
           </div>
         )}
-      </div>
-      <div className={cn('min-w-0 flex-1', editable && 'max-md:pr-6')}>
-        {!compact && (
-          <div className={ui.messageByline}>
-            <span className={ui.messageAuthor}>{m.authorName}</span>
-            <span className={ui.messageTime}>{m.time}</span>
-            {reminder && <ReminderBadge reminder={reminder} onOpen={() => openMenuAt('remind')} />}
-            {todo && (
-              <span className="text-xs" title="On your To-do list" aria-label="On your To-do list">
-                ✅
-              </span>
-            )}
+        {feed ? (
+          <div className="mb-1 flex items-center gap-1.5">
+            <span aria-hidden className="text-sm leading-none">{m.authorIcon ?? '🙂'}</span>
+            <span className={ui.messageTime}>{m.authorName} · {m.time}</span>
+            {marks}
           </div>
+        ) : (
+          !compact && (
+            <div className={ui.messageByline}>
+              <span className={ui.messageAuthor}>{m.authorName}</span>
+              <span className={ui.messageTime}>{m.time}</span>
+              {marks}
+            </div>
+          )
         )}
         {/* A post that follows another of the same author has no header line: the badge goes on top. */}
         {compact && reminder && <ReminderBadge reminder={reminder} onOpen={() => openMenuAt('remind')} />}
         {editable && m.noteId && m.noteBody !== null && m.noteHash ? (
           <PostEditor noteId={m.noteId} body={m.noteBody} hash={m.noteHash} active={active} autoFocus={startEditing} />
         ) : (
-          <div className="md" data-selecting={selecting ? '' : undefined} {...quoteAttr(quoteFrom)} dangerouslySetInnerHTML={{ __html: m.html }} />
+          <div ref={body} className={cn(folded && 'max-h-48 overflow-hidden [mask-image:linear-gradient(black_60%,transparent)]')}>
+            {text(heading ? m.html.slice(heading.length) : m.html)}
+          </div>
+        )}
+        {folded && (
+          <button type="button" onClick={() => setReadMore(true)} className="mt-1 text-sm font-semibold text-primary hover:underline">
+            Read more
+          </button>
         )}
         {m.previews.length > 0 && (
           <div className="mt-1.5 flex flex-col gap-1.5">
