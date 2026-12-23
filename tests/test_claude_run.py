@@ -175,6 +175,15 @@ printf '{{"type":"result","subtype":"success","result":"%s"}}\\n' "$r"
         finally:
             claude_run.user_runtime = old
 
+    def test_no_run_where_landlock_refuses_nochas_folders(self):
+        old = landlock.holds
+        try:
+            landlock.holds = lambda folder: False  # Docker Desktop with VirtioFS
+            with self.assertRaisesRegex(claude_run.ConfineError, "gRPC FUSE"):
+                claude_run.run(["-p", "hi"], self.d / "job", self.d / "t.jsonl", confine=[])
+        finally:
+            landlock.holds = old
+
     def test_no_commands_where_the_network_isnt_held(self):
         (self.d / "bin").mkdir(exist_ok=True)
         claude_run.CLAUDE = fake_claude(self.d / "bin", 'printf \'{"type":"result","subtype":"success","result":"ran"}\\n\'\n')

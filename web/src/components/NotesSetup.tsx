@@ -43,12 +43,14 @@ export function NotesSetup() {
 
 /** Whether jobs can run here at all: said over Claude's sign-in, only when they can't. */
 export function Confinement() {
-  const [ok, setOk] = useState(true)
-  useEffect(() => void getSetupState().then((s) => setOk(s.confinement), () => {}), [])
-  if (ok) return null
+  const [state, setState] = useState<SetupState['confinement']>('works')
+  useEffect(() => void getSetupState().then((s) => setState(s.confinement), () => {}), [])
+  if (state === 'works') return null
   return (
     <p className="rounded-md border border-red-300 bg-red-50 p-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-      Jobs can’t run here: this computer’s Linux has no Landlock, which keeps them to their own folders. On a Mac, update Docker Desktop.
+      {state === 'missing'
+        ? 'Jobs can’t run here: this computer’s Linux has no Landlock, which keeps them to their own folders. On a Mac, update Docker Desktop.'
+        : 'Jobs can’t run here: the lock that keeps them to their own folders refuses Nocha’s files. On a Mac, open Docker Desktop › Settings › General, change the file sharing implementation from VirtioFS to gRPC FUSE, then Apply & restart.'}
     </p>
   )
 }

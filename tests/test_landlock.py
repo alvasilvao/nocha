@@ -2,6 +2,7 @@
 default container to check it there too:
     docker run --rm --user 1000 -v "$PWD":/code:ro -w /code/tests python:3.12-slim python3 -m unittest test_landlock
 """
+import os
 import pathlib
 import subprocess
 import sys
@@ -97,6 +98,20 @@ class Confined(unittest.TestCase):
         r = self.sh(f"echo x > {h}/notes/Daily/f.md")
         self.assertNotEqual(r.returncode, 0)
 
+
+
+@unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
+class Check(unittest.TestCase):
+    """--check: whether a confined run can use a folder's files at all."""
+
+    def test_a_folder_that_works(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertTrue(landlock.check(d))
+            self.assertTrue(landlock.holds(d))
+            self.assertEqual(os.listdir(d), [])  # nothing left behind
+
+    def test_a_folder_that_cant_be_tried(self):
+        self.assertTrue(landlock.holds("/nowhere"))
 
 
 @unittest.skipUnless(landlock.abi() >= 4, "no Landlock network rules here (Linux 6.7 or later)")

@@ -22,13 +22,23 @@ Signals (Linux 6.12 or later, ABI 6): a run can't signal processes outside its c
 the scheduler, other runs).
 
     lib/landlock.py --write PLACE... [--keep FOLDER...] [--read PLACE...] [--connect PORT...] -- command args...
+    lib/landlock.py --check FOLDER     exit 3 and why, when a run confined to it couldn't use its files
 """
 import ctypes
 import os
+import subprocess
 import sys
+import tempfile
 
 _CREATE, _ADD, _RESTRICT = 444, 445, 446  # the same on x86_64 and aarch64
 _PATH_BENEATH, _VERSION, _NO_NEW_PRIVS = 1, 1, 38
+
+# A kernel can have Landlock and still refuse everything in a folder its rules grant: Docker Desktop
+# on a Mac does, for folders of the Mac's shared by VirtioFS.
+REFUSED_EXIT = 3
+REFUSED = ("Jobs can't run: a confined run can't open files in Nocha's folders, though they're allowed. "
+           "On a Mac, open Docker Desktop › Settings › General, change the file sharing implementation "
+           "from VirtioFS to gRPC FUSE, then Apply & restart.")
 
 EXECUTE, WRITE_FILE, READ_FILE, READ_DIR = 1 << 0, 1 << 1, 1 << 2, 1 << 3
 READ = EXECUTE | READ_FILE | READ_DIR
@@ -146,7 +156,49 @@ def restrict(write, keep=(), connect=None, read=None):
     return v
 
 
+def check(folder):
+    """Tries, in a child confined to a new folder inside `folder`, to read a file there, write it and
+    make another. False when that's refused; True when it works, or when it can't be tried (no
+    Landlock, or `folder` isn't writable at all: both are said elsewhere)."""
+    if abi() < 1:
+        return True
+    try:
+        tmp = tempfile.TemporaryDirectory(prefix=".landlock-check-", dir=folder)
+    except OSError:
+        return True
+    with tmp as d:
+        old = os.path.join(d, "old")
+        with open(old, "w") as f:
+            f.write("x")
+        pid = os.fork()
+        if pid == 0:
+            code = 0
+            try:
+                restrict([d], read=[])
+                with open(old) as f:
+                    f.read()
+                for path in (old, os.path.join(d, "new")):
+                    with open(path, "w") as f:
+                        f.write("x")
+            except PermissionError:
+                code = REFUSED_EXIT
+            finally:
+                os._exit(code)
+        return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) != REFUSED_EXIT
+
+
+def holds(folder):
+    """check(), from a process with threads of its own (which mustn't fork): in a new Python."""
+    return subprocess.run([sys.executable, os.path.abspath(__file__), "--check", str(folder)],
+                          capture_output=True).returncode != REFUSED_EXIT
+
+
 def main(argv):
+    if len(argv) == 2 and argv[0] == "--check":
+        if not check(argv[1]):
+            print(REFUSED, file=sys.stderr)
+            sys.exit(REFUSED_EXIT)
+        return
     write, keep, connect, read, cur = [], [], None, None, None
     while argv and argv[0] != "--":
         a = argv.pop(0)

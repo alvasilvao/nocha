@@ -2,7 +2,8 @@
 
 ## From zero to your first job
 
-On the computer Nocha will run on: Linux on amd64, or a Mac with Docker Desktop (jobs aren't tested there yet).
+On the computer Nocha will run on: Linux on amd64, or a Mac with Docker Desktop (jobs aren't tested there yet; set its file sharing to gRPC FUSE:
+[troubleshooting](#troubleshooting)).
 You need curl, about 3 GB free, and a Claude subscription or
 [another AI Nocha can use](writing-a-job.md#running-a-job-on-pi).
 
@@ -413,6 +414,9 @@ Nothing else: no analytics, no accounts, no hosted service.
 - **"Landlock off" / "older than 5.13"**: runs can't be confined, so they don't run. A newer kernel,
   or Landlock turned on (`lsm=landlock,…` on the kernel command line). **"no Landlock in the container"** on a
   Mac: update Docker Desktop.
+- **"a confined run can't open files in Nocha's folders"**, or runs that fail with `EACCES` on their own job's
+  files (a Mac): Docker Desktop shares your folders by VirtioFS, which Landlock refuses. In Docker Desktop ›
+  Settings › General, change the file sharing implementation to **gRPC FUSE**, then Apply & restart.
 - **"belongs to uid …, and Nocha runs as uid …"**: a folder Docker made itself (the path in `.env`
   didn't exist). `sudo chown -R $(id -u) <the folder>`, or `bin/nocha setup` with the right one.
 - **"Claude's folder isn't as the image made it"**: the `nocha-claude` volume is from an older image

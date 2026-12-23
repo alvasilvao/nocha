@@ -29,8 +29,9 @@ export type SetupState = {
    *  compose.yml passes it), for the page. `mounted`: they're a folder Docker mounts (bin/nocha setup
    *  --notes chooses it), so the page can only pick a folder inside it. */
   notes: { path: string; shown: string; mounted: boolean; count: number; code: string | null }
-  /** Runs are confined with Landlock: false when this kernel hasn't it (runs refuse to start). */
-  confinement: boolean
+  /** Runs are confined with Landlock. 'missing': this kernel hasn't it; 'refused': it refuses Nocha's own folders
+   *  (Docker Desktop with VirtioFS). Either way runs don't start. */
+  confinement: 'works' | 'missing' | 'refused'
   /** The Start here note's id, while it's in the vault. */
   startHere: string | null
   history: NotesHistory
@@ -160,16 +161,22 @@ export function onHost(p: string) {
   return p.startsWith(root + '/') ? host + p.slice(root.length) : p
 }
 
-/** Whether Landlock works here (lib/landlock.py's ABI): runs need it. */
-async function landlockWorks() {
+/** Whether Landlock works here, on Nocha's folders too (lib/landlock.py): runs need it. */
+async function confinement(): Promise<SetupState['confinement']> {
   try {
     const { stdout } = await run('python3', ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import landlock; print(landlock.abi())', path.join(CODE, 'lib')], {
       timeout: 10_000,
     })
-    return Number(stdout.trim()) >= 1
+    if (!(Number(stdout.trim()) >= 1)) return 'missing'
   } catch {
-    return false
+    return 'missing'
   }
+  try {
+    await run('python3', [path.join(CODE, 'lib', 'landlock.py'), '--check', ROOT], { timeout: 10_000 })
+  } catch (e) {
+    if ((e as { code?: unknown }).code === 3) return 'refused'
+  }
+  return 'works'
 }
 
 /** The templates (templates/<name>/: README's first line, job.toml's label, icon and first time). */
@@ -201,7 +208,7 @@ export async function setupState(): Promise<SetupState> {
   return {
     // Start here is Nocha's, not one of yours.
     notes: { path: NOTES_DIR, shown: onHost(NOTES_DIR), mounted: !!process.env.NOCHA_BROWSE_ROOTS, count: countNotes(NOTES_DIR) - (startHere ? 1 : 0), code: process.env.NOCHA_CODE_ON_HOST || null },
-    confinement: await landlockWorks(),
+    confinement: await confinement(),
     startHere,
     history,
   }

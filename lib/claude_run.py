@@ -555,6 +555,8 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
         if landlock.abi() < 1:
             raise ConfineError("this run must be confined (it writes only where its rules say), and that needs "
                                "Landlock (Linux 5.13 or later)")
+        if not landlock.holds(jobs.ROOT):
+            raise ConfineError(landlock.REFUSED)
         if allows_shell(args) and user_runtime() and os.environ.get("NOCHA_NATIVE_SHELL") != "1":
             raise ConfineError(f"this job may run any command (shell = true), and on this machine a command could get "
                                f"out of its confinement through {user_runtime()} (your user's systemd and agents). "
