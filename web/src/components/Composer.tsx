@@ -198,7 +198,7 @@ export function Composer({
                 void submit()
               }
             }}
-            className="max-h-[33vh] min-h-10 flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-(length:--body-size) leading-snug outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="max-h-[33vh] min-h-10 flex-1 resize-none field rounded-lg px-3 py-2 text-(length:--body-size) leading-snug"
           />
           <AttachButton size="icon" onFiles={(f) => void addFiles(f)} />
           <CaptureButton target={target} />
