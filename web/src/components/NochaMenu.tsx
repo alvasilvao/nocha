@@ -1,7 +1,6 @@
-// Nocha's logo and name, at the top of the side panel: a tap opens this Nocha's menu (what's left to set
-// up, its devices, Claude, voice, housekeeping; Help, About). What's yours is in your emoji's (ProfileMenu).
+// Nocha's logo and name, at the top of the side panel: a tap opens this Nocha's menu (its devices, Claude, voice, housekeeping; Help, About). What's yours is in your emoji's (ProfileMenu).
 import { Link, useLoaderData } from '@tanstack/react-router'
-import { Bell, ChevronDown, Lightbulb, CircleArrowUp, CircleHelp, Info, ListChecks, Mic, NotebookText, Palette, Smartphone, Sparkles, UserRound, Wrench } from 'lucide-react'
+import { Bell, ChevronDown, Lightbulb, CircleArrowUp, CircleHelp, Info, Mic, NotebookText, Palette, Smartphone, Sparkles, UserRound, Wrench } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,7 +9,6 @@ import {
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
 import { iconUrl } from '#/lib/icon-version'
-import { showSetup } from '#/hooks/use-device-steps'
 import { SETTINGS_SECTIONS } from '#/lib/settings'
 import type { SettingsSection } from '#/lib/settings'
 
@@ -36,7 +34,6 @@ export function SectionItem({ id, name }: { id: SettingsSection; name: string })
 const RUNS = SETTINGS_SECTIONS.filter((x) => x.group === 'nocha' && x.id !== 'about')
 
 export function NochaMenu() {
-  const left = useLoaderData({ from: '__root__', select: (d) => d.setup.left.length })
   const palette = useLoaderData({ from: '__root__', select: (d) => d.settings.palette })
   return (
     <DropdownMenu>
@@ -47,17 +44,6 @@ export function NochaMenu() {
         <ChevronDown className="size-4 opacity-60" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
-        {left > 0 && (
-          <>
-            <DropdownMenuItem asChild className={item}>
-              <Link to="/" onClick={showSetup}>
-                <ListChecks />
-                Finish setting up
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
-        )}
         {RUNS.map((x) => (
           <SectionItem key={x.id} id={x.id} name={x.name} />
         ))}

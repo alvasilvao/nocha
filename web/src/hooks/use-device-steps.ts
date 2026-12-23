@@ -8,27 +8,27 @@ import { pushState, turnOn } from '#/lib/push'
 import type { PushState } from '#/lib/push'
 import { isCoarsePointer, isStandalone } from '#/lib/viewport'
 
-// Finish setting up put away with its ✕: on this device only.
+// Finish setting up folded to its heading: on this device only. ('hidden' is what its ✕ kept, when it had
+// one: a list put away then is back, folded.)
 const KEY = 'nocha-device-setup'
 const listeners = new Set<() => void>()
-const onHidden = (f: () => void) => {
+const onFolded = (f: () => void) => {
   listeners.add(f)
   return () => void listeners.delete(f)
 }
-let hiddenNow = false // where nothing can be kept (storage blocked): until the page is loaded again
-const isHidden = () => {
+let foldedNow: boolean | null = null // where nothing can be kept (storage blocked): until the page is loaded again
+const isFolded = () => {
   try {
-    return hiddenNow || localStorage.getItem(KEY) === 'hidden'
+    return foldedNow ?? localStorage.getItem(KEY) === 'hidden'
   } catch {
-    return hiddenNow
+    return foldedNow ?? false
   }
 }
-
-/** Back on this device, from Nocha's menu, after its ✕. */
-export function showSetup() {
-  hiddenNow = false
+const fold = (folded: boolean) => {
+  foldedNow = folded
   try {
-    localStorage.removeItem(KEY)
+    if (folded) localStorage.setItem(KEY, 'hidden')
+    else localStorage.removeItem(KEY)
   } catch {}
   for (const f of listeners) f()
 }
@@ -37,13 +37,13 @@ export function showSetup() {
  * What this device still needs, for Finish setting up (components/SetupList.tsx): the home screen (a phone
  * that was added, in its browser) and notifications, which a browser gives only from a tap. An iPhone gives
  * them only in the home screen app, so there they come after it. Not where they're blocked or can't be.
- * None on the server. `hidden`: the whole list was put away on this device.
+ * None on the server. `folded`: only the list's heading shows on this device.
  */
 export function useDeviceSteps() {
   const signedIn = useLoaderData({ from: '__root__', select: (d) => d.signedIn })
   const installable = useSyncExternalStore(onInstallable, canInstall, () => false)
   const [state, setState] = useState<PushState | null>(null)
-  const hidden = useSyncExternalStore(onHidden, isHidden, () => false)
+  const folded = useSyncExternalStore(onFolded, isFolded, () => false)
   const [busy, setBusy] = useState(false)
   const [showing, setShowing] = useState(false)
 
@@ -80,7 +80,7 @@ export function useDeviceSteps() {
 
   return {
     steps,
-    hidden,
+    folded,
     busy,
     showing,
     setShowing,
@@ -92,12 +92,6 @@ export function useDeviceSteps() {
         await turnOn(publicKey)
         toast('Notifications on')
       }),
-    hide: () => {
-      hiddenNow = true
-      try {
-        localStorage.setItem(KEY, 'hidden')
-      } catch {}
-      for (const f of listeners) f()
-    },
+    toggle: () => fold(!folded),
   }
 }
