@@ -9,7 +9,7 @@ import { useEffect, useRef } from 'react'
 import { Bell, BookOpen, Bot, CalendarDays, House, ListTodo, Search } from 'lucide-react'
 import { CaptureButton } from '#/components/CaptureButton'
 import { ProfileMenu } from '#/components/ProfileMenu'
-import { isTabPage } from '#/lib/page-transition'
+import { isTabPage, useShownPathname } from '#/lib/page-transition'
 import { PHONE_TABS } from '#/lib/settings'
 import type { TabPath } from '#/lib/settings'
 import { TAB_AGAIN } from '#/lib/tab-again'
@@ -156,9 +156,16 @@ export function Rail({ pathname, counts, order }: { pathname: string; counts: Co
 
 function RailIcon({ to, name, icon, dot = false }: { to: '/notifications'; name: string; icon: React.ReactNode; dot?: boolean }) {
   const ui = useParts()
+  const pathname = useShownPathname()
   return (
     <Link
       to={to}
+      // Already there: back to the top, as a place tapped again.
+      onClick={(e) => {
+        if (pathname !== to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+        e.preventDefault()
+        document.getElementById('pane')?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+      }}
       title={name}
       aria-label={name}
       className={cn(ui.railIcon, 'relative')}

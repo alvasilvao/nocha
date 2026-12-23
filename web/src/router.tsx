@@ -10,9 +10,11 @@ export function getRouter() {
     routeTree,
     scrollRestoration: true,
     // Phone: a page opens at its top. Its panes scroll, not the window, which is all the router resets.
-    scrollToTopSelectors: ['pane', 'home'].map(
-      (id) => () => (isNarrow() ? document.querySelector(`[data-scroll-restoration-id="${id}"]`) : null),
-    ),
+    scrollToTopSelectors: [
+      ...['pane', 'home'].map((id) => () => (isNarrow() ? scroller(id) : null)),
+      // Notifications opens at its top on a computer too: the newest are there. Back to it keeps the place.
+      (): Element | null => (window.location.pathname === '/notifications' ? scroller('pane') : null),
+    ],
     defaultPreload: 'intent',
     // What a touch (or an unread channel in view) preloaded is used for 30 s. Live updates
     // (__root.tsx) invalidate preloads too, so it's never older than the last change.
@@ -27,6 +29,8 @@ export function getRouter() {
 
   return router
 }
+
+const scroller = (id: string) => document.querySelector(`[data-scroll-restoration-id="${id}"]`)
 
 function serverNonce(): string | undefined {
   if (typeof window !== 'undefined') return undefined
