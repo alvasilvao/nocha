@@ -47,6 +47,11 @@ function Welcome() {
             <b className="font-medium text-foreground">#daily is the place to start:</b> one note for each day, for whatever
             comes up. The more you put there, the more there is to ask about and build on.
           </p>
+          <p className="text-muted-foreground">
+            <b className="font-medium text-foreground">A channel is a folder of notes,</b> each note a post. It suits things
+            that arrive over time, like a job’s results or meeting notes. What you keep and rewrite, like a plan or a person,
+            is better as a plain note.
+          </p>
         </div>
 
         <StarterDay starter={starter} />

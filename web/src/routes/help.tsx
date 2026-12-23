@@ -67,6 +67,12 @@ const SECTIONS: Section[] = [
           notes and each post is a note in it. Any folder can become a channel from its menu (“Show as channel”).
         </li>
         <li>
+          Make a channel for things that <b>arrive over time</b> and that you want to catch up on or answer: a job’s
+          results, meeting notes, a journal, clippings. What you keep coming back to and rewriting (a person, a project
+          plan, a list) works better as a plain note, linked with <C>[[…]]</C>. A job keeps its own such notes in
+          <C>Notes/</C> inside its channel’s folder.
+        </li>
+        <li>
           Unread channels are bold, with a count when there's more than one new post. A line marks where the new posts start. Opening a channel marks it
           read. Long-press a channel (right-click on a computer) for <b>Mark read / Mark unread</b>, <b>Star</b>,
           <b> Move to top</b>, mute 🔕 (counted apart, left out of Catch up and the app badge) and its 🔔 push notifications.

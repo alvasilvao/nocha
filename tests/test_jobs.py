@@ -28,7 +28,8 @@ commands = ["video-search"]
     def test_defaults(self):
         j = make_job("plain", "")
         self.assertEqual((j.label, j.icon, j.schedule, j.post), ("plain", "🤖", [], {"kind": "channel"}))
-        self.assertEqual(jobs.permissions(j), ([], []))  # no rules: it may do nothing
+        # No rules: nothing but the notes folder every job with a channel has (test_home_notes).
+        self.assertEqual(jobs.permissions(make_job("quiet", 'post = "none"\n')), ([], []))
 
     def test_a_reply_under_a_note(self):
         j = make_job("review", 'label = "Daily review"\npost = { thread = "daily", under = "Daily/{date}" }\n')
@@ -156,7 +157,7 @@ commands = ["note", "git log"]
         self.assertFalse(any(r.startswith("Bash(") for r in allow))
 
     def test_write_places(self):
-        j = make_job("w", '[rules]\nwrite = ["job:data", "job:scratch", "notes:Study", "job"]\n')
+        j = make_job("w", 'post = "none"\n[rules]\nwrite = ["job:data", "job:scratch", "notes:Study", "job"]\n')
         self.assertEqual(jobs.writable(j), [j.dir / "data", j.dir / "scratch", NOTES / "Study", j.dir])
         self.assertEqual(jobs.notes_places(j), [NOTES / "Study"])  # where its changes are its own (Nocha's note Changes)
         self.assertEqual(jobs.work_places(j), [j.dir / "scratch"])  # a reply may use these; not data/, not the folder
@@ -171,7 +172,7 @@ commands = ["note", "git log"]
         old = dict(jobs.FOLDERS)
         try:
             jobs.FOLDERS["daily"] = "Journal/Days"
-            j = make_job("days", '[rules]\nwrite = ["notes:{daily}"]\n')
+            j = make_job("days", 'post = "none"\n[rules]\nwrite = ["notes:{daily}"]\n')
             self.assertEqual(jobs.writable(j), [NOTES / "Journal" / "Days"])
             self.assertEqual(jobs.place_words("notes:{daily}"), "your notes in Journal/Days/")
         finally:
@@ -180,7 +181,7 @@ commands = ["note", "git log"]
 
     def test_a_place_a_link_takes_elsewhere_is_refused(self):
         import shutil
-        j = make_job("linked", '[rules]\nwrite = ["job:data", "notes:Linked"]\nread = ["notes:Linked"]\n')
+        j = make_job("linked", 'post = "none"\n[rules]\nwrite = ["job:data", "notes:Linked"]\nread = ["notes:Linked"]\n')
         (j.dir / "data").mkdir(exist_ok=True)
         (NOTES / "Linked").symlink_to(j.dir.parent)
         try:

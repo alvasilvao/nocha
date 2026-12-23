@@ -58,7 +58,7 @@ class Note(unittest.TestCase):
             with self.subTest(target=target):
                 r = note(target, "hi")
                 self.assertNotEqual(r.returncode, 0)
-        self.assertFalse((NOTES / "Jobs").exists())
+        self.assertFalse((NOTES / "Jobs" / "Football" / "x.md").exists())
         self.assertIn("off limits", note("Jobs/x", "hi").stderr)
 
 

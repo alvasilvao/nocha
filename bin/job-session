@@ -153,6 +153,10 @@ def main():
     started = time.time()
     # The notes it changes are put down to it (Nocha's note Changes): its run where its rules let it
     # write, its `after` anywhere in the vault (it's the job's own code, not confined).
+    jobs.make_home_notes(spec)
+    home = jobs.home_notes(spec)
+    if home:
+        prompt += (ROOT / "lib" / "keep-notes.md").read_text().replace("{{NOTES_FOLDER}}", f"{home}/")
     with nocha_client.writer_session(job, "run", jobs.notes_places(spec)):
         claude_sid, ok, answer = run_claude(spec, prompt)
     no_post = spec.post["kind"] != "channel"

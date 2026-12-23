@@ -689,6 +689,9 @@ def permissions(job):
     allow += [f"Read(/{place_path(job.dir, p)}/**)" for p in r.read]
     # Edit rules cover every tool that writes files.
     allow += [f"Edit(/{place_path(job.dir, p)}/**)" for p in r.write]
+    home = home_notes(job)
+    if home:
+        allow += [r for r in ("Glob", "Grep") if r not in allow] + [f"Read(/{home}/**)", f"Edit(/{home}/**)"]
     allow += ["Bash"] if r.shell else [command_rule(c) for c in r.commands]
     return allow, []
 
@@ -705,7 +708,8 @@ def place_words(place):
 def access(job):
     """What a job may do, in plain words, for the screen that shows it before it's saved (New job):
     [{"text", "wide"}]; wide is access that reaches past the job (docs/what-a-job-can-do.md)."""
-    return access_of(job.rules) + [{"text": t, "wide": True} for t in script_access(job)]
+    own = [{"text": "Can keep notes of its own, in its channel’s folder", "wide": False}] if job.post["kind"] == "channel" else []
+    return access_of(job.rules) + own + [{"text": t, "wide": True} for t in script_access(job)]
 
 
 def script_access(job):
@@ -753,9 +757,61 @@ def real_place(d, place):
     return path
 
 
+# Every job that posts to a channel keeps notes of its own, in Notes/ inside that channel's folder: its to
+# read and write whatever its rules say, so making a job always gives it somewhere to write. A subfolder,
+# because a note directly in a channel's folder is a post there.
+HOME_NOTES = "Notes"
+
+
+def _channel_of(folder):
+    """The channel a folder is tagged as (its .channel file), or ''."""
+    try:
+        m = re.search(r"(?m)^\s*channel\s*:\s*(\S+)\s*$", (folder / ".channel").read_text())
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return m.group(1) if m else ""
+
+
+def channel_folder(job):
+    """The job's channel folder: the one tagged with it, wherever it was moved to; before its first post,
+    the one Nocha would give it (Jobs/<label>, numbered if another has the name)."""
+    for here, dirs, files in os.walk(NOTES):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        if ".channel" in files and _channel_of(pathlib.Path(here)) == job.name:
+            return pathlib.Path(here)
+    # As Nocha's safeName (web/src/server/feeds.server.ts).
+    label = " ".join(re.sub(r'[\\/:*?"<>|#^\[\]]', " ", job.label).split()).lstrip(".") or job.name
+    base = NOTES / FOLDERS["jobs"] / label
+    folder, n = base, 2
+    while folder.exists():
+        folder, n = base.with_name(f"{label} {n}"), n + 1
+    return folder
+
+
+def home_notes(job):
+    """The job's own notes folder, or None (it posts to no channel of its own)."""
+    return channel_folder(job) / HOME_NOTES if job.post["kind"] == "channel" else None
+
+
+def make_home_notes(job):
+    """Makes it before a run (Landlock only grants what exists), tagging the channel's folder if Nocha
+    hasn't yet. Refuses one a link takes elsewhere: the run would be granted wherever that goes."""
+    home = home_notes(job)
+    if home is None:
+        return
+    folder = home.parent
+    if home.resolve() != NOTES.resolve() / home.relative_to(NOTES):
+        raise JobError(f"jobs/{job.name}: its notes folder ({home}) is a link: it must be a folder of its own")
+    home.mkdir(parents=True, exist_ok=True)
+    if not _channel_of(folder):
+        (folder / ".channel").write_text("# This folder is a channel: Nocha shows its notes as posts in a channel.\n"
+                                         f"channel: {job.name}\n")
+
+
 def writable(job):
     """The folders a run may write to (the OS enforces it: claude_run.run, confine)."""
-    return [real_place(job.dir, p) for p in job.rules.write]
+    home = home_notes(job)
+    return [real_place(job.dir, p) for p in job.rules.write] + ([home] if home else [])
 
 
 def readable(job):

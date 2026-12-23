@@ -91,7 +91,7 @@ class NewJob(unittest.TestCase):
     def test_access_in_plain_words(self):
         out = {t["name"]: t for t in json.loads(sh(CODE / "bin/job-info", "--templates").stdout)}
         self.assertEqual([a["text"] for a in out["brief"]["access"]],
-                         ["Can read: its own folder", "Can write: its results", "Can search and read the web", "Runs no commands"])
+                         ["Can read: its own folder", "Can write: its results", "Can search and read the web", "Runs no commands", "Can keep notes of its own, in its channel’s folder"])
         self.assertFalse(out["brief"]["wide"])
         self.assertFalse(out["study"]["wide"])  # only Study/
         self.assertTrue(out["check-in"]["wide"])  # reads all your notes

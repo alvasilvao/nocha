@@ -36,7 +36,7 @@ describe('New job', () => {
     expect(brief.wide).toBe(false)
     expect(t.find((x) => x.name === 'check-in')?.access.some((a) => a.wide)).toBe(true)
     expect(brief.web).toBe(true)
-    expect(brief.accessNoWeb.map((a) => a.text)).toEqual(['Can read: its own folder', 'Can write: its results', 'No web', 'Runs no commands'])
+    expect(brief.accessNoWeb.map((a) => a.text)).toEqual(['Can read: its own folder', 'Can write: its results', 'No web', 'Runs no commands', 'Can keep notes of its own, in its channel’s folder'])
   })
 
   it('makes a job without the web when it needs none, never with it when its template has none', async () => {

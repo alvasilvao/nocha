@@ -419,7 +419,8 @@ function OwnRules({ rules, onChange }: { rules: Limits; onChange: (r: Limits) =>
   const field = 'mt-1 w-full rounded-md border bg-background px-2 py-1'
   return (
     <div className="space-y-2 pt-1">
-      <p className="text-xs text-muted-foreground">It always reads its own folder and keeps its results there; its result is posted in its channel.</p>
+      <p className="text-xs text-muted-foreground">It always reads its own folder and keeps its results there; its result is posted in its channel, and it can keep notes in
+        that channel’s folder.</p>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={rules.web} onChange={(e) => update({ web: e.target.checked })} />
         Search and read the web

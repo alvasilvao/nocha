@@ -64,6 +64,15 @@ function feedFolderOf(noteId: string) {
 
 // ── Folders ↔ channels ───────────────────────────────────────────────────────────────────
 
+/** The channel a folder's tag names, or ''. */
+function markOf(folder: string) {
+  try {
+    return /^\s*channel\s*:\s*(\S+)\s*$/m.exec(fs.readFileSync(path.join(NOTES_DIR, ...folder.split('/'), '.channel'), 'utf8'))?.[1] ?? ''
+  } catch {
+    return ''
+  }
+}
+
 /**
  * The channel's folder, given to it on its first note: Jobs/ and its label ('Jobs/Football'), or
  * the label with a number if another channel has that folder. The folder is tagged with the channel.
@@ -77,7 +86,9 @@ export function channelFolder(channelId: string) {
   const base = `${JOBS}/${safeName(ch.label) || safeName(channelId) || 'Channel'}`
   const taken = stmt('SELECT 1 FROM channels WHERE folder = ? COLLATE NOCASE')
   let folder = base
-  for (let n = 2; taken.get(folder) || fs.existsSync(path.join(NOTES_DIR, ...folder.split('/'))); n++) folder = `${base} ${n}`
+  // A folder a run already tagged as this channel, for its notes (lib/jobs.py), is this channel's.
+  const others = (f: string) => fs.existsSync(path.join(NOTES_DIR, ...f.split('/'))) && markOf(f) !== channelId
+  for (let n = 2; taken.get(folder) || others(folder); n++) folder = `${base} ${n}`
   stmt('UPDATE channels SET folder = ? WHERE id = ?').run(folder, channelId)
   fs.mkdirSync(path.join(NOTES_DIR, ...folder.split('/')), { recursive: true })
   writeChannelMark(folder, channelId)

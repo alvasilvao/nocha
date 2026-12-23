@@ -137,6 +137,13 @@ a run sees only those of its own folder.
   with a line in its answer, and `bin/bot-reply` carries it out. It reads the web, so a page could
   try to talk it into this; the times are all it could change.
 
+## A job's own notes
+
+Every job that posts to a channel can also read and write `Notes/` inside that channel's folder
+(`Jobs/<label>/Notes/`), whatever its rules and its agent's limits say, and is told to keep there what's worth
+keeping (`lib/keep-notes.md`). A note there isn't a post. A job that reads the web can put what a page said into
+those notes, which you, and agents that read all your notes, will see later.
+
 ## Code that isn't confined
 
 These run as the user, without confinement, so they have to be code you trust:

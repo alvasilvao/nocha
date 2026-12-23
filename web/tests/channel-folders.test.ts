@@ -20,6 +20,18 @@ const postsIn = (channelId: string) =>
 const tag = (folder: string) => fs.readFileSync(path.join(NOTES_DIR, ...folder.split('/'), CHANNEL_MARK), 'utf8')
 
 describe('a folder shown as a channel', () => {
+  // lib/jobs.py makes it before a job's first run, for the notes the job keeps in Notes/.
+  it('takes a job’s first post into the folder its run already tagged, synced or not', () => {
+    for (const [id, label, synced] of [['early-a', 'Early A', false], ['early-b', 'Early B', true]] as const) {
+      vault({ [`Jobs/${label}/Notes/Idea`]: 'Kept' })
+      fs.writeFileSync(path.join(NOTES_DIR, 'Jobs', label, CHANNEL_MARK), `channel: ${id}\n`)
+      if (synced) syncFeeds()
+      postMessage({ channel: id, channelInfo: { name: id, icon: '📰', label }, author: id, body: 'First', note: '2026-01-01' })
+      expect(channelOfFolder(`Jobs/${label}`)?.id).toBe(id)
+      expect(postsIn(id)).toEqual([`Jobs/${label}/2026-01-01`])
+    }
+  })
+
   it('is a plain folder until tagged, then a channel with its notes as posts', () => {
     vault({ 'Rides/2026-12-12': 'Ride one', 'Rides/2026-12-13': 'Ride two' })
     syncFeeds()
