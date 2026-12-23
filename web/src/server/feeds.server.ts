@@ -113,11 +113,22 @@ export function renameJobFolder(channelId: string, label: string) {
   if (!name || name === safeName(ch.label)) return
   const base = `${JOBS}/${name}`
   const taken = stmt('SELECT 1 FROM channels WHERE folder = ? COLLATE NOCASE AND id != ?')
-  const others = (f: string) =>
-    f.toLowerCase() !== ch.folder!.toLowerCase() && fs.existsSync(path.join(NOTES_DIR, ...f.split('/')))
+  // Whatever the case: `lower` and `Lower` are one folder on a Mac, where these notes may be synced.
+  const beside = path.join(NOTES_DIR, ...JOBS.split('/'))
+  const names = new Set(
+    (fs.existsSync(beside) ? fs.readdirSync(beside) : []).filter((n) => `${JOBS}/${n}` !== ch.folder).map((n) => n.toLowerCase()),
+  )
+  const others = (f: string) => names.has(f.slice(JOBS.length + 1).toLowerCase())
   let folder = base
   for (let n = 2; taken.get(folder, channelId) || others(folder); n++) folder = `${base} ${n}`
-  renameFolder(ch.folder, folder)
+  let from = ch.folder
+  // Only the case changes: syncFeeds takes the two for one folder, so it goes by way of another name.
+  if (from.toLowerCase() === folder.toLowerCase()) {
+    from = `${folder} (renaming)`
+    renameFolder(ch.folder, from)
+    syncFeeds()
+  }
+  renameFolder(from, folder)
   syncFeeds()
 }
 

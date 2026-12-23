@@ -5,7 +5,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
 import { renameJobFolder, setChannel, syncFeeds } from '#/server/feeds.server'
-import { postMessage } from '#/server/messages.server'
+import { postMessage, showChannelAs } from '#/server/messages.server'
 import { CHANNEL_MARK, NOTES_DIR, channelMarks, refresh, renameFolder } from '#/server/notes.server'
 import { postNoteOfThreadNote } from '#/server/threads.server'
 import { read, vault } from './helpers'
@@ -20,6 +20,44 @@ const postsIn = (channelId: string) =>
 const tag = (folder: string) => fs.readFileSync(path.join(NOTES_DIR, ...folder.split('/'), CHANNEL_MARK), 'utf8')
 
 describe('a folder shown as a channel', () => {
+  it('renames a job’s folder safely when the name is taken, odd or only changes case', () => {
+    const job = (id: string, label: string) =>
+      postMessage({ channel: id, channelInfo: { name: id, icon: '📰', label }, author: id, body: 'Hi', note: '2026-01-01' })
+    const folderOf = (id: string) => db.prepare('SELECT folder FROM channels WHERE id = ?').pluck().get(id) as string
+    const rename = (id: string, label: string) => {
+      renameJobFolder(id, label)
+      showChannelAs(id, { label })
+    }
+    vault({ 'Jobs/Mine/Plan': 'My own notes', 'Jobs/lower/Plan': 'Also mine' })
+    job('r-one', 'One')
+    job('r-two', 'Two')
+
+    rename('r-one', 'Mine') // a folder of my own: untouched
+    expect(folderOf('r-one')).toBe('Jobs/Mine 2')
+    expect(read('Jobs/Mine/Plan')).toBe('My own notes')
+
+    rename('r-two', 'Mine') // and another job's
+    expect(folderOf('r-two')).toBe('Jobs/Mine 3')
+
+    rename('r-two', 'Lower') // differs from a folder of mine only in case: one folder on a Mac
+    expect(folderOf('r-two')).toBe('Jobs/Lower 2')
+
+    rename('r-two', 'LOWER') // its own, only the case
+    expect(folderOf('r-two')).toBe('Jobs/LOWER 2')
+
+    rename('r-two', '../a/b') // never outside Jobs/
+    expect(folderOf('r-two')).toMatch(/^Jobs\/[^/]+$/)
+    expect(postsIn('r-two')).toHaveLength(1)
+
+    // And it keeps posting into the one folder.
+    rename('r-one', 'Solo')
+    rename('r-one', 'SOLO')
+    postMessage({ channel: 'r-one', author: 'r-one', body: 'Again', note: '2026-01-02' })
+    expect(folderOf('r-one')).toBe('Jobs/SOLO')
+    expect(postsIn('r-one')).toEqual(['Jobs/SOLO/2026-01-01', 'Jobs/SOLO/2026-01-02'])
+    expect(fs.readdirSync(path.join(NOTES_DIR, 'Jobs')).filter((n) => n.toLowerCase() === 'solo')).toEqual(['SOLO'])
+  })
+
   it('moves a renamed job’s folder, its posts, notes and links with it, unless I named the folder', () => {
     vault({ 'Jobs/Berlin/Notes/Trams': 'Kept', Elsewhere: 'See [[Jobs/Berlin/Notes/Trams]]' })
     const post = (label: string, note: string) =>
