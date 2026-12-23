@@ -192,7 +192,7 @@ export function BandIcons() {
   )
 }
 
-/** Phone: the tab bar along the bottom of the tab pages, and the + (voice or text to today) floating above it. */
+/** Phone: the tab bar along the bottom of the tab pages, and the + (a note, spoken or typed) floating above it. */
 export function TabBar({ pathname, counts, order }: { pathname: string; counts: Counts; order: readonly TabPath[] }) {
   const ui = useParts()
   const bar = useRef<HTMLElement>(null)

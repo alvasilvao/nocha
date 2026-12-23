@@ -25,7 +25,9 @@ function useTextareaHandle(ta: React.RefObject<HTMLTextAreaElement | null>, setT
     setText: (text) => setText(() => text),
     focus: () => ta.current?.focus(),
     markInsert: () => {
-      mark.current = ta.current ? ta.current.selectionEnd : null
+      // At the end stays unmarked: the words then follow whatever is typed while they're written out.
+      const el = ta.current
+      mark.current = el && el.selectionEnd < el.value.length ? el.selectionEnd : null
     },
     insertAtMark: (text) => {
       setText((t) => {

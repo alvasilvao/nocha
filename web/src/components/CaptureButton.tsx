@@ -6,10 +6,11 @@
 // answers, nocha.toml's reply). With an editor on screen, Insert is the big button; without one, Add to today.
 //
 // Two ways in: the mic (starts recording at once) and the + (`compose`: opens the box to type; on
-// the phone, floating, it offers Voice or Text first: AddMenu). The + key, outside a text box, is the
+// the phone, floating, a tap on it records and a slide left types: AddMenu). The + key, outside a text box, is the
 // side panel's + (components/QuickSwitcher.tsx lists it).
-// While recording, a place's button stops and saves in one tap; Stop instead puts the words in the
-// box, to fix before saving. Once saved the sheet closes and a toast says where they went (Open, Undo).
+// While recording, a place's button stops and saves in one tap; "Type instead" puts the words
+// in the box, to fix before saving or go on typing. A place's button closes the sheet at once: the words are written out and
+// saved behind it, and a toast says where they went (Open, Undo), or why they didn't.
 //
 // The live text is saved as it is when you stop. If the live stream fails (or saving it does), the
 // recording goes the safe way instead, as a file. Recordings and typed words wait in the browser
@@ -80,6 +81,8 @@ const askNow = async (text: string): Promise<Saved> => {
   return { id: DM_CHANNEL, postId: r.id, error: r.error, text, asked: true }
 }
 
+const nothingHeard = () => toast('Didn’t catch anything', { icon: '🎤' })
+
 const captureUrl = (p: Pending) =>
   `/api/voice/capture?to=${p.to}&at=${p.at}${p.noteId ? `&id=${encodeURIComponent(p.noteId)}` : ''}`
 
@@ -148,10 +151,8 @@ export function CaptureButton({
   const router = useRouter()
   const [pending, setPending] = useState(0)
   const [sending, setSending] = useState(false)
-  // The sheet when not recording (while recording it follows the recorder). `watch` is the queued
-  // capture it's waiting for; closed, results go back to toasts, as for captures sent late.
+  // The sheet when not recording (while recording it follows the recorder).
   const [sheet, setSheet] = useState<SheetState | null>(null)
-  const watch = useRef<number | 'direct' | 'live' | null>(null)
   // The words in the box (typed, or spoken and stopped). Closed without saving, they stay for next time.
   const [text, setText] = useState('')
   // The live stream while recording, and its text so far.
@@ -169,8 +170,6 @@ export function CaptureButton({
     [navigate],
   )
 
-  const watching = (p: Pending | 'direct' | 'live') => watch.current !== null && watch.current === (typeof p === 'string' ? p : p.id)
-
   /** The editor's mark goes (the words went elsewhere, or nowhere). */
   const unmark = () => {
     into.current?.editor.current?.clearMark()
@@ -184,19 +183,16 @@ export function CaptureButton({
   }, [])
 
   const saved = useCallback(
-    (p: Pending, r: Saved, how?: 'direct' | 'live') => {
+    (p: Pending, r: Saved) => {
       router.invalidate()
       const icon = p.wav ? '🎤' : '✏️'
-      const inSheet = watching(how ?? p)
-      if (inSheet) watch.current = null
-      if (r.empty) return inSheet ? setSheet({ stage: 'empty' }) : toast('Didn’t catch anything', { icon: '🎤' })
-      if (inSheet) setSheet(null)
+      if (r.empty) return void nothingHeard()
       if (r.asked && r.postId) {
         const thread = r.postId
         const openThread = () => openThreadOver(router, DM_CHANNEL, thread)
         if (r.error) toast.error(`Asked, but ${assistant} couldn’t start: ${r.error}`)
         // Asked just now: its thread opens. Sent late (it waited offline): a toast to open it.
-        if (inSheet || Date.now() - p.at < 15_000) return void openThread()
+        if (Date.now() - p.at < 15_000) return void openThread()
         return toast(`Asked ${assistant}`, { icon: '✨', description: preview(r.text), action: { label: 'Open', onClick: openThread } })
       }
       if (r.notAsked) toast('Nothing answers questions here, so it went in today', { icon: '✨' })
@@ -244,16 +240,10 @@ export function CaptureButton({
           if (refused(p, e)) {
             await removePending(p.id!)
             if (p.text !== undefined) putBack(p.text, e)
-            else if (watching(p)) {
-              watch.current = null
-              setSheet({ stage: 'error', message: `The recording couldn’t be used: ${errorText(e)}` })
-            } else toast.error(`A recording couldn’t be used: ${errorText(e)}`)
+            else toast.error(`A recording couldn’t be used: ${errorText(e)}`)
             continue
           }
-          if (watching(p)) {
-            watch.current = null
-            setSheet({ stage: 'offline' })
-          } else if (isUnavailable(e)) savedOffline(p.wav ? 'The recording is kept' : 'Your note is kept')
+          if (isUnavailable(e)) savedOffline(p.wav ? 'The recording is kept' : 'Your note is kept')
           else toast.error(`${errorText(e)}. It’s kept here and sent later.`, { icon: p.wav ? '🎤' : '✏️' })
           break
         }
@@ -265,26 +255,19 @@ export function CaptureButton({
   }), [saved, putBack])
 
   const keep = useCallback(
-    // show: the sheet is following this one (false: it was closed meanwhile, results come as toasts).
     // t: for append, the note it's added to.
-    async (wav: Blob, to: Exclude<Pending['to'], 'note'>, show = true, t?: VoiceTarget | null) => {
-      if (wav.size < MIN_BYTES) return show && setSheet({ stage: 'empty' })
-      if (show) setSheet({ stage: 'sending', to: to === 'append' ? 'here' : to })
+    async (wav: Blob, to: Exclude<Pending['to'], 'note'>, t?: VoiceTarget | null) => {
+      if (wav.size < MIN_BYTES) return void nothingHeard()
       const p: Pending = { wav, to, at: Date.now(), ...(to === 'append' && t ? { noteId: t.id, title: t.title } : {}) }
       try {
-        const id = await addPending(p)
-        if (show) watch.current = id
+        await addPending(p)
       } catch {
         // No IndexedDB (private mode): send it directly, without the safety net.
-        if (show) watch.current = 'direct'
         setSending(true)
         try {
-          saved(p, await send(p), 'direct')
+          saved(p, await send(p))
         } catch (e) {
-          if (watch.current === 'direct') {
-            watch.current = null
-            setSheet({ stage: 'error', message: errorText(e) })
-          } else toast.error(errorText(e))
+          toast.error(errorText(e))
         } finally {
           setSending(false)
         }
@@ -347,10 +330,8 @@ export function CaptureButton({
       stream?.cancel()
       if (typed) return void (await place(t, typed))
       t.editor.current?.clearMark()
-      return setSheet({ stage: 'empty' })
+      return void nothingHeard()
     }
-    watch.current = 'live'
-    setSheet({ stage: 'sending', to: 'here' })
     let words: string | null = null
     if (stream && !stream.failed) {
       try {
@@ -367,19 +348,16 @@ export function CaptureButton({
         console.warn('transcribing failed, keeping the recording:', errorText(e))
         if (typed) await place(t, typed)
         else t.editor.current?.clearMark()
-        return keep(wav, 'append', watching('live'), t)
+        return keep(wav, 'append', t)
       } finally {
         setSending(false)
       }
     }
-    const inSheet = watching('live')
-    if (inSheet) watch.current = null
     const all = joinWords(typed, words)
     if (!all) {
       t.editor.current?.clearMark()
-      return inSheet ? setSheet({ stage: 'empty' }) : toast('Didn’t catch anything', { icon: '🎤' })
+      return void nothingHeard()
     }
-    if (inSheet) setSheet(null)
     await place(t, all)
   }
 
@@ -391,8 +369,7 @@ export function CaptureButton({
     const alone = () => typed && void saveText(typed, to, null)
     if (wav.size < MIN_BYTES && typed) {
       stream?.cancel()
-      alone()
-      return setSheet(null)
+      return void alone()
     }
     if (wav.size < MIN_BYTES || !stream || stream.failed) {
       stream?.cancel()
@@ -400,31 +377,23 @@ export function CaptureButton({
       return void (await keep(wav, to))
     }
     const at = Date.now()
-    watch.current = 'live'
-    setSheet({ stage: 'sending', to })
     let words: string
     try {
       words = (await stream.end()).trim()
     } catch (e) {
       console.warn('live capture failed, sending the recording instead:', errorText(e))
       alone()
-      return void (await keep(wav, to, watching('live')))
+      return void (await keep(wav, to))
     }
     const all = joinWords(typed, words)
-    if (!all) {
-      if (watching('live')) {
-        watch.current = null
-        setSheet({ stage: 'empty' })
-      }
-      return
-    }
+    if (!all) return void nothingHeard()
     try {
       const r = to === 'claude' ? await askNow(all) : { ...(await saveCapture({ data: { to, text: all, at } })), text: all }
-      saved({ wav, to, at }, r, 'live')
+      saved({ wav, to, at }, r)
     } catch (e) {
       console.warn('saving the live capture failed, sending the recording instead:', errorText(e))
       alone()
-      keep(wav, to, watching('live'))
+      keep(wav, to)
     }
   }
 
@@ -441,7 +410,7 @@ export function CaptureButton({
     endLive()?.cancel()
     const t = into.current
     unmark()
-    if (primaryRef.current === 'here' && t) keep(wav, 'append', true, t)
+    if (primaryRef.current === 'here' && t) keep(wav, 'append', t)
     else keep(wav, primaryRef.current === 'here' ? 'today' : primaryRef.current)
   }
   const rec = useRecorder({ onStop: stoppedAlone, onUnmount: stoppedAlone })
@@ -459,8 +428,6 @@ export function CaptureButton({
 
   /** The sheet opens for a new capture: the editor on screen (if any) is marked, for Insert. */
   const begin = () => {
-    // One still being sent reports back with a toast; the sheet is this one's now.
-    watch.current = null
     into.current = here
     setIntoTitle(here?.title ?? '')
     setIntoToday(here?.id === dailyNoteId(dailyFolder))
@@ -515,6 +482,11 @@ export function CaptureButton({
       endLive()?.cancel()
       // From the box: it stays open, to type instead.
       if (fromBox) return void toast.error(errorText(e), { icon: '🎤' })
+      // No microphone (blocked, or none): the + still takes it typed.
+      if (compose) {
+        toast.error(errorText(e), { icon: '🎤' })
+        return setSheet({ stage: 'compose' })
+      }
       unmark()
       setSheet({ stage: 'error', message: errorText(e) })
     }
@@ -526,6 +498,7 @@ export function CaptureButton({
     setText('')
     const wav = rec.stop()
     const stream = endLive()
+    setSheet(null)
     if (wav) return void finish(wav, to, stream, typed)
     stream?.cancel()
     const t = into.current
@@ -534,10 +507,9 @@ export function CaptureButton({
       if (to !== 'here') t?.editor.current?.clearMark()
       saveText(typed, to, t)
     } else t?.editor.current?.clearMark()
-    setSheet(null)
   }
 
-  /** Stop: the words go in the box, to fix before saving. */
+  /** "Type instead": recording stops and the words go in the box, to fix or go on typing. */
   const stopToBox = async () => {
     const wav = rec.stop()
     const stream = endLive()
@@ -562,8 +534,8 @@ export function CaptureButton({
       } catch (e) {
         // Not lost: the recording waits here and goes where the big button says once sent.
         const t = into.current
-        if (primaryRef.current === 'here' && t) keep(wav, 'append', false, t)
-        else keep(wav, 'today', false)
+        if (primaryRef.current === 'here' && t) keep(wav, 'append', t)
+        else keep(wav, 'today')
         const goes = t && primaryRef.current === 'here' ? `at the end of “${t.title}”` : 'to today'
         if (isUnavailable(e)) savedOffline(`The recording is kept and goes ${goes}`)
         else toast.error(`Couldn’t write it out: ${errorText(e)}. The recording is kept and goes ${goes} once sent.`)
@@ -589,7 +561,6 @@ export function CaptureButton({
   }
 
   const close = () => {
-    watch.current = null // a result still on its way comes as a toast
     unmark()
     setSheet(null)
   }
@@ -656,7 +627,6 @@ export function CaptureButton({
           if (text.trim()) setSheet({ stage: 'compose' })
           else close()
         }}
-        onRetry={() => void record()}
         primary={primary}
         intoTitle={intoTitle}
         intoToday={intoToday}

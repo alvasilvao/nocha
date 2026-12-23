@@ -1,9 +1,9 @@
 // The capture sheet (CaptureButton): a box for the words, typed or spoken, and where they go. The mic
-// streams what you say into the box; Stop leaves it there to fix, a place's button saves it there at
-// once (Ask: a question for the default agent, in its DM, whose thread then opens). Then what it's doing until the words are in (or why not). Once saved it closes and a toast
-// says where. Centred on every screen. Rendered in a portal, so it takes the page's colours, not the
+// streams what you say into the box; "Type instead" leaves it there to fix, a place's button saves it there at
+// once (Ask: a question for the default agent, in its DM, whose thread then opens). It closes then, and
+// a toast says where they went. Centred on every screen. Rendered in a portal, so it takes the page's colours, not the
 // dark side panel's.
-import { CalendarPlus, CircleAlert, CloudOff, ListTodo, Loader2, Mic, MicOff, Sparkles, Square, TextCursorInput, X } from 'lucide-react'
+import { CalendarPlus, CircleAlert, Keyboard, ListTodo, Loader2, Mic, Sparkles, TextCursorInput, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { RecordingMeter } from '#/components/Voice'
 import { Button } from '#/components/ui/button'
@@ -22,9 +22,6 @@ export type SheetState =
   | { stage: 'recording' }
   /** Stopped: the words are being written out, into the box. */
   | { stage: 'writing' }
-  | { stage: 'sending'; to: SaveTo }
-  | { stage: 'empty' }
-  | { stage: 'offline' }
   | { stage: 'error'; message: string }
 
 /** b after a, a space between (unless a ends in one). */
@@ -44,7 +41,6 @@ export function CaptureSheet({
   onRecord,
   onStop,
   onCancel,
-  onRetry,
   primary = 'today',
   intoTitle = '',
   intoToday = false,
@@ -76,7 +72,6 @@ export function CaptureSheet({
   /** Something answers questions (nocha.toml's reply): the Ask button shows. */
   canAsk?: boolean
   onCancel: () => void
-  onRetry: () => void
 }) {
   const assistant = useAssistant().label
   const stage = state?.stage
@@ -188,13 +183,14 @@ export function CaptureSheet({
             <div className={cn('mt-1 flex gap-1.5', primary === 'here' && 'flex-wrap [&>[data-small]]:grow')}>
               {live || stage === 'writing' ? (
                 <Small
-                  icon={stage === 'writing' ? <Loader2 className="animate-spin" /> : <Square className="size-3.5 fill-current" />}
-                  name="Stop"
-                  className="text-destructive"
+                  icon={stage === 'writing' ? <Loader2 className="animate-spin" /> : <Keyboard />}
+                  name="Type instead"
+                  // Wide enough for its two words.
+                  className="w-19"
                   onClick={onStop}
                   disabled={!recording}
-                  label="Stop, to fix the words before saving"
-                  title="Stop: the words stay in the box"
+                  label="Type instead"
+                  title="Stop recording: what you said is in the box, to fix or go on typing"
                 />
               ) : (
                 onRecord && <Small icon={<Mic />} name="Speak" onClick={onRecord} label="Speak" title="Speak: the words come into the box" />
@@ -236,50 +232,6 @@ export function CaptureSheet({
           </>
         )}
 
-        {state?.stage === 'sending' && (
-          <Body icon={<Loader2 className="size-7 animate-spin text-primary" />}>
-            <p className="text-sm text-muted-foreground">
-              {state.to === 'here'
-                  ? 'It goes in at the cursor when it’s ready.'
-                  : state.to === 'claude'
-                    ? 'Its thread opens when it’s asked.'
-                    : 'You can close this: it keeps going and tells you when it’s in.'}
-            </p>
-            <Footer>
-              <Button variant="outline" size="lg" className="h-12 flex-1" data-primary onClick={onClose}>
-                Close
-              </Button>
-            </Footer>
-          </Body>
-        )}
-
-        {state?.stage === 'empty' && (
-          <Body icon={<MicOff className="size-7 text-muted-foreground" />}>
-            <p className="text-sm text-muted-foreground">Nothing was saved.</p>
-            <Footer>
-              <Button variant="outline" size="lg" className="h-12 flex-1" onClick={onClose}>
-                Close
-              </Button>
-              <Button size="lg" className="h-12 flex-1" data-primary onClick={onRetry}>
-                Try again
-              </Button>
-            </Footer>
-          </Body>
-        )}
-
-        {state?.stage === 'offline' && (
-          <Body icon={<CloudOff className="size-7 text-warning" />}>
-            <p className="text-sm text-muted-foreground">
-              Nocha can’t be reached. The recording is kept on this device and sent the next time Nocha is open.
-            </p>
-            <Footer>
-              <Button size="lg" className="h-12 flex-1" data-primary onClick={onClose}>
-                OK
-              </Button>
-            </Footer>
-          </Body>
-        )}
-
         {state?.stage === 'error' && (
           <Body icon={<CircleAlert className="size-7 text-destructive" />}>
             <p className="text-sm text-muted-foreground">{state.message}</p>
@@ -303,12 +255,7 @@ function title(state: SheetState | null) {
     case 'recording':
       return 'Voice note'
     case 'writing':
-    case 'sending':
       return 'Transcribing…'
-    case 'empty':
-      return 'Didn’t catch anything'
-    case 'offline':
-      return 'Saved on this device'
     case 'error':
       return 'Couldn’t save it'
     default:
