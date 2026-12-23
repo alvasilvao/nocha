@@ -428,7 +428,7 @@ export const NoteEditor = forwardRef<
           syntaxHighlighting(highlight),
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences', writingsuggestions: 'true', 'aria-label': 'Note text' }),
-          placeholder('Start writing…  [[ links to another note'),
+          placeholder('Start writing…'),
           theme,
           links.current.of(livePreview(latest.current.notes, (v, pos) => latest.current.editTodo(v, pos))),
           autocompletion({ override: [linkCompletion(() => latest.current.notes), tagCompletion(() => latest.current.tags)], icons: false }),
