@@ -31,6 +31,7 @@ import {
   readNoteFile,
   refresh,
   removeChannelMark,
+  renameFolder,
   writeAtomic,
   writeChannelMark,
 } from './notes.server'
@@ -93,6 +94,31 @@ export function channelFolder(channelId: string) {
   fs.mkdirSync(path.join(NOTES_DIR, ...folder.split('/')), { recursive: true })
   writeChannelMark(folder, channelId)
   return folder
+}
+
+/**
+ * A renamed job's folder follows its name (Jobs/Berlin → Jobs/Munich), with links written with its path. Only
+ * while it has the name Nocha gave it: one I renamed or moved stays. Call before the channel shows the new label.
+ */
+export function renameJobFolder(channelId: string, label: string) {
+  // A folder a run has just tagged may not have its channel yet.
+  syncFeeds()
+  const ch = stmt('SELECT folder, label FROM channels WHERE id = ?').get(channelId) as
+    | { folder: string | null; label: string }
+    | undefined
+  if (!ch?.folder) return
+  const given = `${JOBS}/${safeName(ch.label)}`
+  if (ch.folder !== given && !(ch.folder.startsWith(given + ' ') && /^\d+$/.test(ch.folder.slice(given.length + 1)))) return
+  const name = safeName(label)
+  if (!name || name === safeName(ch.label)) return
+  const base = `${JOBS}/${name}`
+  const taken = stmt('SELECT 1 FROM channels WHERE folder = ? COLLATE NOCASE AND id != ?')
+  const others = (f: string) =>
+    f.toLowerCase() !== ch.folder!.toLowerCase() && fs.existsSync(path.join(NOTES_DIR, ...f.split('/')))
+  let folder = base
+  for (let n = 2; taken.get(folder, channelId) || others(folder); n++) folder = `${base} ${n}`
+  renameFolder(ch.folder, folder)
+  syncFeeds()
 }
 
 /** A channel id no channel has yet: folder:<name>, with a number if needed. */

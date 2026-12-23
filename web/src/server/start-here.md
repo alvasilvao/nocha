@@ -47,6 +47,7 @@ delete. Nocha is a way of reading and answering them; close it and the notes are
   a job's results, meeting notes, a journal, clippings. For something you keep coming back to and rewriting (a
   person, a project plan, a list), a plain note is better: link it from your daily note with `[[…]]`. A note in
   a channel that isn't named by a date stays pinned at its top, good for what the whole channel is about.
+- **Renaming a job** (on [Agents](/agents)) renames its folder too, unless you've named the folder yourself.
 - **Where jobs keep notes:** each job can write in `Notes/` inside its channel's folder, for what's worth
   keeping. Those aren't posts.
 - Why folders: so nothing is locked in Nocha. A channel in Nocha is a folder in Obsidian, and the

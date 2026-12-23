@@ -4,11 +4,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
-import { setChannel, syncFeeds } from '#/server/feeds.server'
+import { renameJobFolder, setChannel, syncFeeds } from '#/server/feeds.server'
 import { postMessage } from '#/server/messages.server'
 import { CHANNEL_MARK, NOTES_DIR, channelMarks, refresh, renameFolder } from '#/server/notes.server'
 import { postNoteOfThreadNote } from '#/server/threads.server'
-import { vault } from './helpers'
+import { read, vault } from './helpers'
 
 const channelOfFolder = (folder: string) =>
   db.prepare('SELECT id, name FROM channels WHERE folder = ?').get(folder) as { id: string; name: string } | undefined
@@ -20,6 +20,26 @@ const postsIn = (channelId: string) =>
 const tag = (folder: string) => fs.readFileSync(path.join(NOTES_DIR, ...folder.split('/'), CHANNEL_MARK), 'utf8')
 
 describe('a folder shown as a channel', () => {
+  it('moves a renamed job’s folder, its posts, notes and links with it, unless I named the folder', () => {
+    vault({ 'Jobs/Berlin/Notes/Trams': 'Kept', Elsewhere: 'See [[Jobs/Berlin/Notes/Trams]]' })
+    const post = (label: string, note: string) =>
+      postMessage({ channel: 'mover', channelInfo: { name: 'mover', icon: '📰', label }, author: 'mover', body: note, note })
+    fs.writeFileSync(path.join(NOTES_DIR, 'Jobs', 'Berlin', CHANNEL_MARK), 'channel: mover\n')
+    post('Berlin', '2026-01-01')
+
+    renameJobFolder('mover', 'Munich')
+    expect(channelOfFolder('Jobs/Munich')?.id).toBe('mover')
+    expect(postsIn('mover')).toEqual(['Jobs/Munich/2026-01-01'])
+    expect(read('Jobs/Munich/Notes/Trams')).toBe('Kept')
+    expect(read('Elsewhere')).toContain('[[Jobs/Munich/Notes/Trams]]')
+
+    renameFolder('Jobs/Munich', 'Jobs/Mine')
+    syncFeeds()
+    post('Munich', '2026-01-02')
+    renameJobFolder('mover', 'Hamburg')
+    expect(channelOfFolder('Jobs/Mine')?.id).toBe('mover')
+  })
+
   // lib/jobs.py makes it before a job's first run, for the notes the job keeps in Notes/.
   it('takes a job’s first post into the folder its run already tagged, synced or not', () => {
     for (const [id, label, synced] of [['early-a', 'Early A', false], ['early-b', 'Early B', true]] as const) {

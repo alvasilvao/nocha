@@ -6,6 +6,7 @@ import { binPath, runBin } from '#/server/bin.server'
 import { db } from '#/server/db.server'
 import { clearJobsCache, listJobs } from '#/server/jobs.server'
 import type { JobInfo } from '#/server/jobs.server'
+import { renameJobFolder } from '#/server/feeds.server'
 import { showBotAs, showChannelAs } from '#/server/messages.server'
 import { DM_PREFIX, dmChannelOf } from '#/lib/dm'
 import { listRuns } from '#/server/runs.server'
@@ -198,6 +199,12 @@ export const editJob = (job: string, f: JobFields) =>
     agentTool(['job-edit', job, ...(['label', 'icon', 'instructions', 'prompt'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]]))]).then(
       (o) => {
         const out = JSON.parse(o) as { name: string; label: string; icon: string; channelName: string }
+        // The job is renamed either way: a folder that can't move keeps its name.
+        try {
+          renameJobFolder(job, out.label)
+        } catch (e) {
+          console.error(`rename ${job}'s folder:`, e)
+        }
         showChannelAs(job, { name: out.channelName, label: out.label, icon: out.icon })
         return out
       },
