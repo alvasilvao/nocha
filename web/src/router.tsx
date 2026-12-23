@@ -27,6 +27,13 @@ export function getRouter() {
     ssr: { nonce: serverNonce() },
   })
 
+  // The router goes to the address's #anchor each time it renders, a reload of the same page
+  // (router.invalidate: live updates, a button's change) included: the page would jump back to it.
+  router.subscribe('onBeforeLoad', ({ fromLocation, toLocation }) => {
+    const reload = fromLocation?.href === toLocation.href && fromLocation.state.__TSR_key === toLocation.state.__TSR_key
+    if (reload) toLocation.state.__hashScrollIntoViewOptions = false
+  })
+
   return router
 }
 
