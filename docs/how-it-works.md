@@ -6,7 +6,7 @@ the code behind each. To install it: [Install](install.md). To write a job: [Wri
 Conventions:
 - Secrets go in the data folder's `.env` (mode 600, never committed), never in this repo.
 - **Code here, data apart.** This repo is the code: `bin/`, `lib/`, `templates/`, Nocha (`web/`),
-  the image (`docker/`). One person's data is in a **data folder** (default `~/nocha`: `NOCHA_DATA` in the code folder's
+  the image (`docker/`). One person's data is in a **data folder** (default `~/nocha`: `NOCHA_DATA` in the install folder's
   `.env` says where it is on this computer; inside the container it's `/data`, which the scripts know
   as `NOCHA_HOME`; `bin/nocha-init`
   makes one, `bin/nocha-config` says where things are), its own git repo, never published:
@@ -113,7 +113,9 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
   `bin/nocha` stamps in the image. Nothing in the container can update it: the Update button
   leaves a file in `state/update/`, and the updater, a container of its own with Docker's socket, does it
   (`bin/nocha-updater`; `tests/rehearse_update.sh` tries it end to end).
-- Updating: `git pull`, then `bin/nocha update` (builds an image, tries it on a copy of the data,
+- Installed (`install.sh`), a computer has no code: `bin/nocha` takes itself, `compose.yml` and the Dockerfile
+  from the release's image (`ghcr.io/…:latest`), which says its release in `/app/RELEASE`.
+- Updating: `bin/nocha update` (the release's image, or in a clone one built from it; tries it on a copy of the data,
   waits for a run that's going, switches); Settings → About says which version is live.
   `bin/nocha rollback` goes back one version.
 - Agents (🤖 in the rail and the tab bar, `/agents`): the agents, each with DM and New job, and New

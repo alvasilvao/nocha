@@ -15,8 +15,10 @@ cd web && npm ci && npm run dev
 Then open http://localhost:3000. The first line gives it an empty data folder and empty notes. **Don't skip
 it if you use Nocha on this computer**: without it, the dev server opens your real `~/nocha` and notes.
 
-This runs the pages, not the scheduled jobs. To try the whole thing in Docker, see
-[Install](docs/install.md).
+This runs the pages, not the scheduled jobs. To try the whole thing in Docker, `bin/nocha setup` in your clone
+builds it from your code ([Install](docs/install.md) has the rest); `bin/nocha update` then puts your changes
+live, and `bin/nocha deploy` only what's committed and passes the checks. `install.sh` is for using Nocha, not
+for working on it: it never builds.
 
 ## Where things are
 
@@ -65,7 +67,8 @@ git tag v1.2.3 && git push origin v1.2.3
 ```
 
 `.github/workflows/release.yml` does the rest: checks, an image for amd64 and arm64, each installed once from
-nothing, then the `release` branch and GitHub's release, which tells every Nocha there's a new version.
+nothing, then the `release` branch, the image's `latest` (what installs and updates download) and GitHub's release,
+which tells every Nocha there's a new version.
 
 ## License
 

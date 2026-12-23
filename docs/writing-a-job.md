@@ -9,7 +9,7 @@ lesson or a review of yesterday's note. Each job is a folder in your data folder
 
 In Nocha: **New job** (on Agents, or `/new <what it should do>` in any box). Say what you want and
 when; Claude drafts it from a template, you check its days, times, instructions and access, then
-Create. From the terminal, in the code folder (the tools run inside Nocha's container, through
+Create. From the terminal, in the install folder (the tools run inside Nocha's container, through
 `bin/nocha exec`: there the paths in `nocha.toml` are right):
 
 ```sh
