@@ -1,4 +1,4 @@
-import { Link, createFileRoute, getRouteApi, redirect, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, getRouteApi, notFound, useRouter } from '@tanstack/react-router'
 import { BellOff, BookOpen, Bot, CalendarDays, Check, ChevronRight, House, ListTodo, Monitor, Moon, Search, Sun, VolumeX } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SECTION_ICONS } from '#/components/NochaMenu'
@@ -30,14 +30,8 @@ import { failed } from '#/lib/notice'
 // One section at a time (/settings/voice). None named: on a phone the list of sections, on a
 // computer Profile (the side panel lists them there).
 export const Route = createFileRoute('/settings/{-$section}')({
-  // Kept only to send old links (?section=voice, in posts and notifications already out) to their page.
-  validateSearch: (s: Record<string, unknown>): { section?: string } => (typeof s.section === 'string' ? { section: s.section } : {}),
-  beforeLoad: ({ params, search }) => {
-    const named = params.section ?? search.section
-    // The tab bar's order was a section of its own: old links go to Appearance.
-    const section = named === 'tabs' ? 'appearance' : named === 'claude' ? 'ai' : isSettingsSection(named) ? named : undefined
-    if (section !== params.section || search.section !== undefined)
-      throw redirect({ to: '/settings/{-$section}', params: { section }, search: (s) => ({ ...s, section: undefined }), replace: true })
+  beforeLoad: ({ params }) => {
+    if (params.section !== undefined && !isSettingsSection(params.section)) throw notFound()
   },
   loader: async () => {
     const [settings, voice, push, version] = await Promise.all([getSettings(), getVoiceUsage(), getPushConfig(), getNochaVersion()])
@@ -56,13 +50,6 @@ function SettingsPage() {
   const section = Route.useParams().section as SettingsSection | undefined
   const [settings, setSettings] = useState<Settings>(initial)
   const stripRef = useRef<HTMLDivElement>(null)
-  const navigate = useNavigate()
-  const hash = useLocation({ select: (l) => l.hash })
-
-  // The old links (/settings#voice, from before sections had pages of their own): that section's page.
-  useEffect(() => {
-    if (!section && isSettingsSection(hash)) void navigate({ to: '/settings/{-$section}', params: { section: hash }, hash: '', replace: true })
-  }, [section, hash, navigate])
 
   // Each section starts at its top: on a computer the router doesn't reset the pane.
   useEffect(() => {

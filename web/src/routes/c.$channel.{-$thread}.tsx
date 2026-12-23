@@ -33,25 +33,9 @@ const postId = (v: unknown) => {
 export const Route = createFileRoute('/c/$channel/{-$thread}')({
   // /c/<name>/<post id>: that post's thread is open (phone: the whole screen; wide: a pane on the right).
   // ?at=<post id>: opened at that post (with #m<id>, which scrolls to it). See the loader.
-  // ?thread= is only there to send old links to the thread's path.
-  validateSearch: (s: Record<string, unknown>): { at?: number; thread?: number } => {
-    const thread = postId(s.thread)
-    if (thread) return { thread }
+  validateSearch: (s: Record<string, unknown>): { at?: number } => {
     const at = postId(s.at)
     return at ? { at } : {}
-  },
-  beforeLoad: ({ params, search, location }) => {
-    const thread = postId(params.thread) ?? search.thread
-    // Anything after the channel that isn't a post's id: the channel alone.
-    if (search.thread === undefined && (params.thread === undefined || String(thread) === params.thread)) return
-    throw redirect({
-      to: '/c/$channel/{-$thread}',
-      params: { channel: params.channel, thread: thread ? String(thread) : undefined },
-      // (?from= is what old links carried; dropped with ?thread.)
-      search: (s) => ({ ...s, thread: undefined, from: undefined, at: thread ? undefined : search.at }),
-      hash: location.hash,
-      replace: true,
-    })
   },
   loaderDeps: ({ search }) => ({ at: search.at }),
   loader: async ({ params, location, deps }) => {
