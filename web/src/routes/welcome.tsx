@@ -38,10 +38,10 @@ function Welcome() {
       <PaneHeader title="Welcome" icon={<IconTile icon="👋" size="sm" />} />
       <div className="mx-auto max-w-2xl space-y-5 px-4 py-6 pb-[20vh] text-sm">
         <div className="space-y-2">
-          <h2 className="text-xl font-semibold">Write it down once, and put it to work</h2>
+          <h2 className="text-xl font-semibold">Your notes and ideas, with AI behind them</h2>
           <p className="text-muted-foreground">
-            Your notes are plain files in a folder of yours, and your agents can work from them. They run on your computer,
-            on a schedule or when you ask, and post what they did where you’ll read it.
+            Nocha is for getting more out of what you already think and write. Your notes are what matters: agents tidy
+            them, ask about your day, and follow up on your ideas. The notes stay plain files in a folder of yours.
           </p>
           <p className="text-muted-foreground">
             <b className="font-medium text-foreground">#daily is the place to start:</b> one note for each day, for whatever

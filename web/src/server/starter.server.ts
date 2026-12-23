@@ -1,16 +1,16 @@
 // Start your day (components/StarterDay.tsx): the jobs a new Nocha is built around, made in one go. They
 // work on your notes: an evening check-in that asks when you've written little, a review of each day's note
-// overnight, a morning brief and a tutor. Server only.
+// overnight, picks from what you wrote, a morning brief and a tutor. Server only.
 import { listJobs, clearJobsCache } from '#/server/jobs.server'
 import { runBin } from '#/server/bin.server'
 import { jobTemplates, makeFromIdea, makeJob } from '#/server/new-job.server'
 import { chooseNotesHistory, notesHistory } from '#/server/welcome.server'
 import type { Access } from '#/server/new-job.server'
 
-export type StarterPart = 'checkin' | 'review' | 'brief' | 'tutor'
-const TEMPLATE: Record<StarterPart, string> = { checkin: 'check-in', review: 'daily-review', brief: 'brief', tutor: 'study' }
+export type StarterPart = 'checkin' | 'review' | 'picks' | 'brief' | 'tutor'
+const TEMPLATE: Record<StarterPart, string> = { checkin: 'check-in', review: 'daily-review', picks: 'picks', brief: 'brief', tutor: 'study' }
 /** The order they're shown and made in. */
-const PARTS: StarterPart[] = ['checkin', 'review', 'brief', 'tutor']
+const PARTS: StarterPart[] = ['checkin', 'review', 'picks', 'brief', 'tutor']
 
 export type Starter = {
   /** The parts there's no job for yet. */
@@ -67,6 +67,10 @@ export async function startDay(s: StartSpec): Promise<Started[]> {
   if (parts.includes('review')) {
     const { name } = await makeJob({ template: 'daily-review', label: 'Daily review', icon: '🗒', schedule: ['02:00'], instructions: '' })
     made.push({ name, label: '🗒 Daily review', now: false })
+  }
+  if (parts.includes('picks')) {
+    const { name } = await makeJob({ template: 'picks', label: 'Picks', icon: '📚', schedule: ['06:00'], instructions: '' })
+    made.push({ name, label: '📚 Picks', now: false })
   }
   return made
 }

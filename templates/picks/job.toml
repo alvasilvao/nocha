@@ -1,0 +1,18 @@
+# A job made from the picks template: what it is, when it runs and what it may do (lib/jobs.py reads it).
+label = "Picks"
+icon = "📚"
+# When it runs: "22:00", "Mon,Thu 07:30", "Mon..Fri 06:00". [] = off. At most 24 a day,
+# an hour apart. After the daily review, so it reads the organized note.
+schedule = ["06:00"]
+post = "channel"
+# Its prompt and script: templates/picks/ (shared; my additions in instructions.md).
+template = "picks"
+
+# What a run may do. It doesn't read the notes itself: `prepare` hands it the recent daily notes.
+[rules]
+web = true
+agents = false
+shell = false
+read = ["job"]
+write = ["job:data"]
+commands = []

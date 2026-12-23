@@ -18,7 +18,7 @@ You need curl, about 3 GB free, and a Claude subscription or
 3. **Choose whether to keep a history** of your notes, so changes can be undone, and **Save**. Their folder is ticked
    already, as the install asked; if you took the new one and have notes after all, **I already have notes** says how to use them.
 4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code or a key to paste. On pi, pick a model too.
-5. **Start your day.** An evening check-in, a review of each day's note, a morning brief and a tutor, made
+5. **Start your day.** An evening check-in, a review of each day's note, picks from what you write, a morning brief and a tutor, made
    with one button; untick what you don't want. Or add one job: a ready one, or say what you want. Its channel appears on the left with its first post;
    write under the post, and the job answers.
 
@@ -216,7 +216,7 @@ clone can be deleted afterwards.
 **New job** in Nocha makes one, from a ready idea, a template or your own words. From the terminal:
 
 ```sh
-bin/nocha exec bin/job-new --list                       # the templates: brief, check-in, daily-review, lesson, study, watch
+bin/nocha exec bin/job-new --list                       # the templates: brief, check-in, daily-review, lesson, picks, study, watch
 bin/nocha exec bin/job-new daily-review daily-review    # a job from a template (it runs at its job.toml's times)
 bin/nocha exec bin/job-new --blank football --label Football --icon ⚽ --at 07:30   # your own
 ```

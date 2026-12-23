@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Context for the picks job (bin/claude-job puts this in place of {{CONTEXT}}).
+
+What I've been into lately comes only from my daily notes: those changed since the last run. Plus what
+was already picked (data/given.jsonl) and how I reacted to past picks (my replies and reactions), so it
+never repeats itself and learns what I like.
+
+Exits 10 (bin/claude-job: skip the run) if no daily note with something in it changed since the last
+run. The last run is the newest of data/<date>.md and data/skipped.txt; before any, the last 2 days.
+"""
+import datetime as dt
+import json
+import os
+import pathlib
+import re
+import sqlite3
+import sys
+
+# The job this runs for: JOB_DIR (bin/claude-job sets it: this script is a template's), else the folder
+# it's run from (bin/job-prepare <job>).
+JOB_DIR = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve()
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "lib"))
+import jobs  # noqa: E402
+
+DB = pathlib.Path(os.environ.get("NOCHA_DB", jobs.ROOT / "state" / "nocha.db"))
+DAILY = jobs.FOLDERS["daily"]
+GIVEN_SHOWN = 80  # past picks listed, newest first
+NOTE_CHARS = 6000  # per note
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def last_run():
+    data = JOB_DIR / "data"
+    marks = [p for p in data.glob("*.md") if DAY.match(p.stem)] + [data / "skipped.txt"]
+    times = [p.stat().st_mtime for p in marks if p.exists()]
+    return dt.datetime.fromtimestamp(max(times)) if times else dt.datetime.now() - dt.timedelta(days=2)
+
+
+def daily_notes(since):
+    out = []
+    for p in sorted((jobs.NOTES / DAILY).glob("*.md")):
+        if p.is_symlink() or not DAY.match(p.stem) or dt.datetime.fromtimestamp(p.stat().st_mtime) < since:
+            continue
+        text = re.sub(r"(?s)\A---\n.*?\n---\n", "", p.read_text(errors="replace")).strip()
+        if re.search(r"\w", re.sub(r"(?m)^#.*$", "", text)):
+            out.append((p.stem, text[:NOTE_CHARS]))
+    return out
+
+
+def db_rows(sql, args):
+    if not DB.exists():
+        return []
+    db = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=10)
+    try:
+        return db.execute(sql, args).fetchall()
+    finally:
+        db.close()
+
+
+def reactions():
+    """My replies under past picks and my reactions to them, newest first."""
+    replies = db_rows(
+        """SELECT date(created_at / 1000, 'unixepoch', 'localtime'), body FROM messages
+           WHERE channel_id = ? AND author = 'me' AND thread_id IS NOT NULL ORDER BY id DESC LIMIT 30""",
+        (JOB_DIR.name,))
+    emoji = db_rows(
+        """SELECT date(m.created_at / 1000, 'unixepoch', 'localtime'), x.emoji, substr(m.body, 1, 80)
+           FROM reactions x JOIN messages m ON m.id = x.message_id
+           WHERE m.channel_id = ? ORDER BY x.created_at DESC LIMIT 30""", (JOB_DIR.name,))
+    return ([f"- {d} I replied: {t}" for d, t in replies]
+            + [f"- {d} {e} on “{(b.splitlines() or [''])[0]}”" for d, e, b in emoji])
+
+
+def given():
+    f = JOB_DIR / "data" / "given.jsonl"
+    out = []
+    for line in f.read_text().splitlines() if f.exists() else []:
+        try:
+            r = json.loads(line)
+            out.append(f"- {r.get('date', '')} {r.get('kind', '')}: {r.get('title', '')} — {r.get('url', '')}")
+        except (json.JSONDecodeError, AttributeError):
+            pass
+    return out[::-1][:GIVEN_SHOWN]
+
+
+def section(title, items):
+    print(f"\n### {title}\n")
+    print("\n".join(items))
+
+
+def main():
+    since = last_run()
+    notes = daily_notes(since)
+    if not notes:
+        print(f"no daily note changed since {since:%Y-%m-%d %H:%M}", file=sys.stderr)
+        sys.exit(10)
+    section(f"My daily notes changed since {since:%Y-%m-%d %H:%M}",
+            [f"#### {day}\n````markdown\n{text}\n````\n" for day, text in notes])
+    past = reactions()
+    if past:
+        section("How I reacted to past picks", past)
+    section("Already picked (never repeat these)", given() or ["- nothing yet"])
+
+
+if __name__ == "__main__":
+    main()

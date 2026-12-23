@@ -67,7 +67,7 @@ shows it):
   `template = "<name>"` uses the template's `prompt.md`, `prepare` and `after` (unless it has its own),
   so a fix reaches every job made from it; its own part is `job.toml`, `instructions.md` and `data/`.
   `bin/job-new --list` shows them; `bin/job-new <template> <job>` makes one (`--blank` for an empty job).
-  The templates: brief, check-in, daily-review, lesson, study and watch.
+  The templates: brief, check-in, daily-review, lesson, picks, study and watch.
 
 A folder in `jobs/` without a `job.toml` isn't a job. How to write one: [docs/writing-a-job.md](writing-a-job.md).
 

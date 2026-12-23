@@ -14,21 +14,22 @@ const job = (name: string, file = 'job.toml') => fs.readFileSync(path.join(ROOT,
 describe('start your day', () => {
   it('asks for what it needs before making anything', async () => {
     fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
-    expect((await starter()).missing).toEqual(['checkin', 'review', 'brief', 'tutor'])
+    expect((await starter()).missing).toEqual(['checkin', 'review', 'picks', 'brief', 'tutor'])
     await expect(startDay({ parts: ['brief'], city: ' ', topic: '', history: false })).rejects.toThrow('Your city?')
     await expect(startDay({ parts: ['checkin', 'tutor'], city: '', topic: '', history: false })).rejects.toThrow('What are you learning?')
     expect(fs.readdirSync(path.join(ROOT, 'jobs'))).toEqual([])
     expect((await starter()).historyChosen).toBe(false)
   })
 
-  it('makes the four jobs, and none twice', async () => {
-    const all = { parts: ['checkin', 'review', 'brief', 'tutor'] as const, city: 'Berlin', topic: 'Italian', history: false }
+  it('makes its jobs, and none twice', async () => {
+    const all = { parts: ['checkin', 'review', 'picks', 'brief', 'tutor'] as const, city: 'Berlin', topic: 'Italian', history: false }
     const made = await startDay({ ...all, parts: [...all.parts] })
     expect(made.map((m) => [m.name, m.now])).toEqual([
       ['study-italian', true],
       ['brief-berlin', true],
       ['check-in', false],
       ['daily-review', false],
+      ['picks', false],
     ])
     expect(job('study-italian')).toContain('label = "Italian"')
     expect(fs.readFileSync(path.join(NOTES_DIR, 'Study', 'Italian.md'), 'utf8')).toContain('Learn Italian.')

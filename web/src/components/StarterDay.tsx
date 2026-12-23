@@ -1,4 +1,4 @@
-// Start your day (server/starter.server.ts): the four jobs built on your notes, all ticked, made with one
+// Start your day (server/starter.server.ts): the jobs built on your notes, all ticked, made with one
 // button. On Welcome and on New job, until each has a job.
 import { Link, useRouter } from '@tanstack/react-router'
 import { Check, Loader2 } from 'lucide-react'
@@ -12,6 +12,7 @@ import type { Started, Starter, StarterPart } from '#/functions/starter'
 const PARTS: Record<StarterPart, { icon: string; title: string; when: string; line: string }> = {
   checkin: { icon: '🌙', title: 'Evening check-in', when: '21:00', line: 'On a day you’ve written little, a question or two. Your answers go into today’s note.' },
   review: { icon: '🗒', title: 'Daily review', when: '02:00', line: 'Yesterday’s note cleaned up: a summary, to-dos, and pages for the people and topics in it. Your original is kept.' },
+  picks: { icon: '📚', title: 'Picks', when: '06:00', line: 'Something to read, watch or listen to, chosen from the ideas and questions in your notes.' },
   brief: { icon: '📰', title: 'Morning brief', when: '07:00', line: 'Your city’s weather, news and what’s on.' },
   tutor: { icon: '🎓', title: 'Tutor', when: '05:00', line: 'A short lesson on what you’re learning, kept in your notes. The next one comes once you’ve read the last.' },
 }
@@ -62,7 +63,9 @@ export function StarterDay({ starter }: { starter: Starter }) {
       <div>
         <h2 className="font-medium">Start your day</h2>
         <p className="text-muted-foreground">
-          Write in today’s note as things happen. These work from it, and each run counts towards your AI’s usage.
+          <b className="font-medium text-foreground">Your notes are the point.</b> Write ideas, plans and what happens in
+          today’s note, however rough, and these put it to work: the more you write, the better they get. Each run counts
+          towards your AI’s usage.
         </p>
       </div>
       <ul className="space-y-3">
@@ -134,7 +137,8 @@ function Made({ made }: { made: Started[] }) {
         <Link to="/notes/today" className="text-primary underline">
           today’s note
         </Link>
-        : a few lines on your day, however rough. Tonight’s review and check-in work from it.
+        : an idea, a plan, a few lines on your day, however rough. The
+        review, picks and check-in work from it.
       </p>
       {signedIn !== null &&
         made

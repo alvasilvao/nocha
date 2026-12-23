@@ -8,13 +8,16 @@ back).
 
 ## Why
 
+**Your notes and ideas are the point.** Nocha is here to get more out of them with AI. Write things down
+in today's note (**#daily**) as they come, rough is fine: it gets tidied overnight, you're asked about quiet
+days, and what you're curious about comes back with something to read or watch.
+
 Every morning, things you care about are already done: the news for your city, the next lesson of
 what you're learning, the scores, what changed on a page you watch, yesterday's notes tidied up.
 Your AI does them overnight, each on its own schedule, and each posts where you'll read it, like
 messages from a colleague who's always up early.
 
-Your notes are what makes it yours: write things down in today's note (**#daily**) as they come, and
-later you can ask about them, or have a job tidy each day's note overnight.
+The more you write, the more there is to work with, and later you can ask about any of it.
 
 It all happens **on your own machine**, in plain files. Your notes are markdown (the same as
 Obsidian's), the jobs are folders. What goes out: to your AI's provider, what a job works on; the web pages a job
@@ -86,7 +89,7 @@ it does reaches your other files' settings. [Help](/help#jobs) has the details.
 
 ## Your first week
 
-1. **Start your day** (in [New job](/new-job)): the check-in, the daily review, a morning brief and a tutor.
+1. **Start your day** (in [New job](/new-job)): the check-in, the daily review, picks, a morning brief and a tutor.
 2. Write in today's note as things happen. Rough is fine: the review tidies it overnight.
 3. Answer each job in its thread until it's how you want it: the instructions stay.
 4. Put Nocha on your phone's home screen (Settings → Notifications for the alerts).
