@@ -56,6 +56,17 @@ confinement tests need Linux with Landlock.
 
 Never put real notes, tokens or addresses in an issue, a test or a screenshot.
 
+## Releasing
+
+For the maintainer. From a `main` that's pushed and passes its checks:
+
+```sh
+git tag v1.2.3 && git push origin v1.2.3
+```
+
+`.github/workflows/release.yml` does the rest: checks, an image for amd64 and arm64, each installed once from
+nothing, then the `release` branch and GitHub's release, which tells every Nocha there's a new version.
+
 ## License
 
 Nocha is under [Apache-2.0](LICENSE). What you contribute is under it too, and there's no separate agreement

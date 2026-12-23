@@ -1,0 +1,35 @@
+# Every push and pull request: the checks, then an install from empty folders, as a newcomer's.
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: bin/nocha check
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install from nothing
+        run: bin/nocha setup --notes "$RUNNER_TEMP/notes" --data "$RUNNER_TEMP/data"
+      - name: It answers, and is healthy
+        run: |
+          curl -fsS -m 10 http://127.0.0.1:8787/api/health
+          bin/nocha exec claude --version
+          bin/nocha status
+      - if: failure()
+        run: bin/nocha logs || true

@@ -1,0 +1,87 @@
+# A version tag (git push origin v1.2.3) publishes a release: checked, an image built and tried on amd64
+# and arm64, then the image's name, the `release` branch people install from, and GitHub's release, which
+# every Nocha looks for (web/src/server/update.server.ts). So nobody hears of a version before its image is there.
+#
+# The image is Nocha without Claude Code: docker/Dockerfile says why.
+name: Release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: read
+concurrency:
+  group: release
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  TAG: ${{ github.ref_name }}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: The tag is on main
+        run: git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: bin/nocha check
+  image:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    env:
+      ARCH: ${{ matrix.arch }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bin/nocha image "$IMAGE:$TAG-$ARCH"
+      - name: No Claude Code in it
+        run: |
+          docker run --rm --entrypoint sh "$IMAGE:$TAG-$ARCH" -c \
+            '! command -v claude && test ! -e /usr/local/lib/node_modules/@anthropic-ai'
+      - name: Install with it, from nothing
+        run: |
+          docker build -f docker/Dockerfile --build-arg NOCHA_BASE="$IMAGE:$TAG-$ARCH" -t nocha-try .
+          bin/nocha setup --no-start --notes "$RUNNER_TEMP/notes" --data "$RUNNER_TEMP/data"
+          bin/nocha update nocha-try
+          curl -fsS -m 10 http://127.0.0.1:8787/api/health
+      - name: Push it
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$TAG-$ARCH"
+          docker logout ghcr.io
+  publish:
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: One name for both computers
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:$TAG" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"
+          docker logout ghcr.io
+      - name: The release branch, only ever forward
+        run: git push origin "HEAD:refs/heads/release"
+      - run: gh release create "$TAG" --verify-tag --generate-notes

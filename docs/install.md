@@ -8,7 +8,7 @@ You need git, about 3 GB free, and a Claude subscription or
 
 1. **Get it and set it up**, in a terminal:
    ```sh
-   git clone https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
+   git clone -b release https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
    ```
    It says what's missing, if anything is, and on Linux offers to install Docker. Then it builds Nocha, which takes a
    few minutes, and ends with `Live: … on http://127.0.0.1:8787`.
@@ -144,7 +144,9 @@ itself: its container can reach neither Docker nor the code folder.
 
 `update` puts a new version live only once it has shown it works, so a failed update leaves Nocha
 as it was:
-1. It builds an image from this checkout.
+1. It gets the release's image (`ghcr.io/alvasilvao/nocha`) and adds Claude Code to it, from npm. In a checkout
+   that isn't exactly a release (the `main` branch, or files you changed), or when the image can't be had, it
+   builds one from the code instead. `NOCHA_PUBLISHED= bin/nocha update` always builds.
 2. It tries it on a copy of your data (the database, the notes without their history, the jobs
    read-only) on port 8788 (`NOCHA_SMOKE_PORT`), without the scheduler: every page, live updates, the
    request checks, Landlock, a clean stop. The copy is thrown away after.
@@ -159,10 +161,10 @@ one and the one before.
 If `update` is stopped while it switches (Ctrl-C), it starts the version before again rather than
 leave none running.
 
-Later, with releases, `bin/nocha update` will pull a published image instead of building one
-(`bin/nocha update IMAGE` does that already). Claude Code is pinned in the image
-(`CLAUDE_CODE_VERSION` in `docker/Dockerfile`): a new one comes with an update of this repo, and
-never by itself.
+The install command clones the `release` branch, which only ever moves to the newest release, so `git pull` gets
+that. Claude Code isn't in the published image: it's Anthropic's, so your computer gets it from npm. Its
+version is pinned (`CLAUDE_CODE_VERSION` in `docker/Dockerfile`): a new one comes with an update of Nocha,
+and never by itself.
 
 ## How the folders connect
 
@@ -339,7 +341,7 @@ there. Never run both: each would run every job.
    ```
 2. **On the new one**, install as above, with those folders:
    ```sh
-   git clone https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup --notes ~/notes --data ~/nocha
+   git clone -b release https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup --notes ~/notes --data ~/nocha
    ```
    Use the same version or a newer one than the old computer ran (`git log -1`): an older one doesn't
    know a newer database.

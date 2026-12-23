@@ -2,6 +2,12 @@
 # runner (Landlock confines each run: lib/claude_run.py). docker/README.md.
 #
 #   docker build -f docker/Dockerfile -t nocha .
+#
+# Two images: `app` is Nocha without Claude Code, and the last stage adds it. Only `app` is published
+# (.github/workflows/release.yml): Claude Code is Anthropic's, all rights reserved, so each computer gets
+# it from npm itself. bin/nocha update does that, on top of a release's image (NOCHA_BASE) or a build of `app`.
+ARG NOCHA_BASE=app
+
 FROM node:22-bookworm-slim AS build
 WORKDIR /app/web
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
@@ -10,18 +16,17 @@ RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build && npm prune --omit=dev
 
-FROM node:22-bookworm-slim
-LABEL org.opencontainers.image.title=nocha
-# Claude Code, pinned so two builds are the same image; a new one: --build-arg CLAUDE_CODE_VERSION=x.y.z.
-ARG CLAUDE_CODE_VERSION=2.1.353
+FROM node:22-bookworm-slim AS app
+LABEL org.opencontainers.image.title=nocha \
+    org.opencontainers.image.source=https://github.com/alvasilvao/nocha \
+    org.opencontainers.image.licenses=Apache-2.0
 # pi (MIT), the second engine a job can run on (lib/pi_run.py), pinned too.
 ARG PI_VERSION=1.11.0
 # python3 (bin/, lib/: 3.11 has tomllib), git (the data folder and the vault are git repos), curl (jobs
-# use it), tini (reaps the runs it starts), sqlite3 (bin/nocha-backup's nightly dump), the claude CLI.
+# use it), tini (reaps the runs it starts), sqlite3 (bin/nocha-backup's nightly dump).
 # tzdata: jobs run at local times (TZ, e.g. Europe/Stockholm: docker/README.md).
 RUN apt-get update && apt-get install -y --no-install-recommends python3 git curl ca-certificates tini procps tzdata sqlite3 \
     && rm -rf /var/lib/apt/lists/* \
-    && npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" --no-audit --no-fund \
     && npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}" --no-audit --no-fund \
     && npm cache clean --force
 ENV HOME=/home/node \
@@ -82,3 +87,13 @@ USER node
 VOLUME ["/data", "/notes", "/home/node/.claude", "/home/node/.pi/agent"]
 EXPOSE 8787
 ENTRYPOINT ["/usr/bin/tini", "--", "/app/docker/start"]
+
+# Claude Code, pinned so two builds are the same image; a new one: --build-arg CLAUDE_CODE_VERSION=x.y.z.
+FROM ${NOCHA_BASE}
+ARG CLAUDE_CODE_VERSION=2.1.353
+USER root
+# A home of its own for the install: npm and claude leave nothing in Nocha's (whose .claude must stay as it is).
+RUN export HOME=/tmp/install && mkdir "$HOME" \
+    && npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" --no-audit --no-fund \
+    && claude --version && rm -rf "$HOME" && find /usr/local -xdev -type f -perm /6000 -exec chmod a-s {} +
+USER node

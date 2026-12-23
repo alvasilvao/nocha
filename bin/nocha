@@ -7,13 +7,15 @@
 #                                               install Docker), write .env (where your notes and Nocha's
 #                                               data are, your uid, time zone, git name), make the data
 #                                               folder, then build and start Nocha (the first time)
-#   bin/nocha update [IMAGE]                      put a new version live: build one from this checkout (or
-#                                               use IMAGE), back up, try it on a copy of the data, wait for
+#   bin/nocha update [IMAGE]                      put a new version live: get this checkout's release, or
+#                                               build one from it (or use IMAGE), back up, try it on a copy of the data, wait for
 #                                               a run that's going, switch; if it doesn't come up, back
 #   bin/nocha check                               the checks a version passes before it goes live: types,
 #                                               tests and lint of web/ (Node 22 or later), the runner's tests
 #   bin/nocha deploy                              check and update from the last commit only, in a clean copy:
 #                                               uncommitted changes here never go live
+#   bin/nocha image NAME                          build the image a release publishes, without Claude Code
+#                                               (.github/workflows/release.yml)
 #   bin/nocha rollback                            back to the version before the last update
 #   bin/nocha restore [DUMP]                      the database from the nightly dump (backup/nocha.sql), with
 #                                               Nocha stopped; the one it replaces is kept
@@ -36,6 +38,8 @@ SRC="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 ENV_FILE="${NOCHA_ENV_FILE:-$SRC/.env}"
 SMOKE_PORT="${NOCHA_SMOKE_PORT:-8788}"
 WAIT_RUNS="${WAIT_RUNS:-1500}"
+# Where releases' images are (<this>:v1.2.3). NOCHA_PUBLISHED= (empty): always build from the code.
+PUBLISHED="${NOCHA_PUBLISHED-ghcr.io/alvasilvao/nocha}"
 PAGES=(/ /c/daily /todo /catch-up /search /agents /later /settings /calendar /help)
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
@@ -451,15 +455,43 @@ stamp() { # version
     "$(git -C "$SRC" status --porcelain | cut -c4- | esc | sed 's/.*/"&"/' | paste -sd, -)"
 }
 
+# This checkout's release (v1.2.3), when it's exactly that: its commit has the tag, and no file differs.
+exact_release() {
+  [[ -z "$(git -C "$SRC" status --porcelain)" ]] || return 0
+  git -C "$SRC" tag --points-at HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed -n 1p || true
+}
+
+# The image a release publishes: Nocha without Claude Code (docker/Dockerfile says why).
+image() { # name
+  local version
+  [[ -n "${1:-}" ]] || fail "image needs a name: bin/nocha image nocha-app"
+  version="$(exact_release)"
+  version="${version:-$(date +%Y%m%d-%H%M%S)-$(git -C "$SRC" rev-parse --short HEAD)}"
+  docker build --target app -f "$SRC/docker/Dockerfile" -t "$1" --build-arg NOCHA_VERSION_JSON="$(stamp "$version")" "$SRC"
+}
+
+# The image to run: this checkout's release, pulled, or built from the code when it isn't one (or can't be
+# pulled); then Claude Code on top, from npm.
 build() { # → the image's name on stdout
-  local version log
+  local version log rel base=app
   version="$(date +%Y%m%d-%H%M%S)-$(git -C "$SRC" rev-parse --short HEAD)"
   git -C "$SRC" diff --quiet HEAD || version+="-dirty"
-  say "Building $REPO:$version (a few minutes)" >&2
   log="$(mktemp)"
-  docker build -f "$SRC/docker/Dockerfile" -t "$REPO:$version" --build-arg NOCHA_VERSION_JSON="$(stamp "$version")" "$SRC" >"$log" 2>&1 ||
+  rel="$(exact_release)"
+  if [[ -n "$PUBLISHED" && -n "$rel" ]]; then
+    say "Getting Nocha $rel" >&2
+    if docker pull "$PUBLISHED:$rel" >"$log" 2>&1; then
+      base="$PUBLISHED:$rel"
+    else
+      say "Couldn't get it ($(tail -1 "$log")): building it here instead" >&2
+    fi
+  fi
+  if [[ $base == app ]]; then say "Building $REPO:$version (a few minutes)" >&2; else say "Adding Claude Code" >&2; fi
+  docker build -f "$SRC/docker/Dockerfile" -t "$REPO:$version" --build-arg NOCHA_BASE="$base" --build-arg NOCHA_VERSION_JSON="$(stamp "$version")" "$SRC" >"$log" 2>&1 ||
     { tail -40 "$log" >&2; rm -f "$log"; fail "the build failed; Nocha is as it was"; }
   rm -f "$log"
+  # Its layers stay, in the image made from it; the name would keep them after that one is gone.
+  [[ $base == app ]] || docker rmi "$base" >/dev/null 2>&1 || true
   printf '%s' "$REPO:$version"
 }
 
@@ -814,6 +846,7 @@ case "$cmd" in
 setup) setup "$@"; exit 0 ;;
 notes) notes "$@"; exit 0 ;;
 check) check; exit 0 ;;
+image) image "$@"; exit 0 ;;
 deploy) deploy; exit 0 ;;
 update | rollback | restore | phone | pair | start | stop | restart | status | logs | exec) load ;;
 *) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 2 ;;

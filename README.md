@@ -51,7 +51,7 @@ The details, and what to do when a check fails: [Install](docs/install.md#requir
 ## Install
 
 ```sh
-git clone https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
+git clone -b release https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
 ```
 
 `setup` checks this computer, builds Nocha (a few minutes) and starts it, with a new
