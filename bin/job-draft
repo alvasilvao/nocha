@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""A job drafted from a sentence, for Nocha's New job screen, as JSON: a template filled in (its name,
+"""A job drafted from a conversation, for Nocha's New job screen, as JSON: a template filled in (its name,
 icon, when it runs, its standing instructions), or, when none fits, a job of its own (a prompt and the
 rules it needs). Nothing is made: the screen shows the draft, rules in plain words, and only Create
 makes the job (bin/job-new).
     job-draft [--agent ID] "every weekday at 7, a brief on Berlin's news and weather, in English"
+    job-draft [--agent ID] --chat '{"messages": [{"role": "user", "text": "..."}], "draft": <the last draft>}'
 Claude drafts it with no tools at all (--tools ""): it can't read, write, run or fetch anything. From a
 template it may only narrow the rules (`web` false when the job needs no web: bin/job-new --no-web). A
 job of its own gets only what it asks for: the web or not, notes folders by name (never all the notes
@@ -20,8 +21,6 @@ import ask  # noqa: E402
 import jobs  # noqa: E402
 import scheduler  # noqa: E402
 
-MAX_LEN = 2000
-
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -36,7 +35,7 @@ SCHEMA = {
         "notes_read": {"type": "array", "items": {"type": "string"}, "description": "custom: notes folders it must read (by name); else []"},
         "notes_write": {"type": "array", "items": {"type": "string"}, "description": "custom: notes folders it must write (by name); else []"},
         "commands": {"type": "array", "items": {"type": "string"}, "description": "custom: commands from the allowed list; else []"},
-        "why": {"type": "string", "description": "one short sentence: why this template, or why a job of its own"},
+        "why": {"type": "string", "description": "your reply to them, one or two short sentences in their language: what you drafted or changed and why this template or a job of its own, and at most one question if the answer would change it"},
     },
     "required": ["template", "label", "icon", "schedule", "instructions", "web", "prompt", "notes_read", "notes_write", "commands", "why"],
 }
@@ -63,7 +62,7 @@ def vault_folders():
         return []
 
 
-def prompt(request, ts, allowed):
+def prompt(messages, draft, ts, allowed):
     lines = [f"## {t}\n{text}\nDefault time: {', '.join(j.schedule) or 'off'}. "
              f"What it may do: {'; '.join(a['text'] for a in jobs.access(j))}." for t, j, text in ts]
     return ("Someone wants a scheduled job in their Nocha (an inbox where scheduled Claude jobs post to "
@@ -82,7 +81,8 @@ def prompt(request, ts, allowed):
             "can work from the person's notes, its own files and what it already knows (a review of their "
             "day, a check-in, practice from their own notes). It can't add the web to a template that "
             "doesn't have it.\n\n# Templates\n\n" + "\n\n".join(lines)
-            + f"\n\n# Their request\n\n{request}")
+            + " They may answer to change it: always draft the whole job from everything said so far."
+            + f"\n\n{ask.transcript(messages, draft)}")
 
 
 def folder_places(names, folders):
@@ -97,16 +97,16 @@ def folder_places(names, folders):
 
 def main(argv):
     agent = jobs.DEFAULT_AGENT
-    if len(argv) == 3 and argv[0] == "--agent":
+    if len(argv) > 2 and argv[0] == "--agent":
         agent, argv = argv[1], argv[2:]
-    if len(argv) != 1 or not argv[0].strip() or not jobs.agent_exists(agent):
+    asked = ask.conversation(argv)
+    if not asked or not jobs.agent_exists(agent):
         print(__doc__, file=sys.stderr)
         return 2
-    request = argv[0].strip()[:MAX_LEN]
     ts = templates()
     allowed = jobs.limits(jobs.load_agent(agent)).commands
     try:
-        d = ask.draft(prompt(request, ts, allowed), SCHEMA)
+        d = ask.draft(prompt(*asked, ts, allowed), SCHEMA)
     except ask.Failed as e:
         sys.exit(f"✗ {e}")
     names = {t for t, _, _ in ts}
@@ -126,7 +126,8 @@ def main(argv):
                  "read": ["job", *folder_places(d.get("notes_read"), folders)],
                  "write": ["job:data", *folder_places(d.get("notes_write"), folders)],
                  "commands": [c for c in (" ".join(str(x).split()) for x in d.get("commands") or []) if c in allowed][:10]}
-        custom = {"prompt": str(d["prompt"]).strip()[:8000], "rules": rules}
+        custom = {"prompt": str(d["prompt"]).strip()[:8000], "rules": rules,
+                  "access": jobs.access_of(jobs.Rules(**rules))}
         schedule = schedule or ["07:00"]
     # The template's web, or none if the draft says it isn't needed: never more than the template.
     web = custom["rules"]["web"] if custom else (

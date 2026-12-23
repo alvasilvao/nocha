@@ -16,8 +16,6 @@ sys.path.insert(0, str(ROOT / "lib"))
 import ask  # noqa: E402
 import jobs  # noqa: E402
 
-MAX_LEN = 2000
-MAX_TURNS = 20
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -42,11 +40,6 @@ def vault_folders():
 
 
 def prompt(messages, draft, folders):
-    said = "\n".join(f"{'Them' if m['role'] == 'user' else 'You'}: {m['text']}" for m in messages)
-    before = ""
-    if draft:
-        before = ("\n\n# Your draft so far\n\nKeep what they didn't ask to change.\n\n"
-                  + json.dumps(draft, ensure_ascii=False))
     return ("Someone is making a new agent in their Nocha by talking with you: a coworker with a name and a "
             "personality whose scheduled jobs (Claude runs) post to channels. Always draft the whole agent from "
             "what they've said so far, filling what they didn't say with a sensible choice; never only ask. "
@@ -58,26 +51,11 @@ def prompt(messages, draft, folders):
             f"only from: {', '.join(folders) or 'none'}; [] if its jobs work without their notes. It can't be "
             "given commands here: if it needs one, say they can add it with Edit once it's made. Its jobs and "
             "their times are added after it's made, not here."
-            f"{before}\n\n# The conversation\n\n{said}")
-
-
-def conversation(argv):
-    """The messages and the last draft, from the arguments; None when they don't say anything."""
-    if len(argv) == 2 and argv[0] == "--chat":
-        d = json.loads(argv[1])
-        messages, draft = d.get("messages") or [], d.get("draft")
-    elif len(argv) == 1:
-        messages, draft = [{"role": "user", "text": argv[0]}], None
-    else:
-        return None
-    messages = [{"role": m["role"], "text": str(m["text"]).strip()[:MAX_LEN]} for m in messages][-MAX_TURNS:]
-    if not messages or messages[-1]["role"] != "user" or not messages[-1]["text"]:
-        return None
-    return messages, draft
+            f"\n\n{ask.transcript(messages, draft)}")
 
 
 def main(argv):
-    asked = conversation(argv)
+    asked = ask.conversation(argv)
     if not asked:
         print(__doc__, file=sys.stderr)
         return 2

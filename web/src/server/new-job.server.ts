@@ -54,9 +54,12 @@ export type Draft = {
   instructions: string
   web: boolean
   /** When no template fits: a job of its own, its prompt and the rules it asks for (bin/job-draft). */
-  custom: { prompt: string; rules: Limits } | null
+  custom: { prompt: string; rules: Limits; access: Access[] } | null
+  /** What to say back: what was drafted or changed, and maybe a question. */
   why: string
 }
+/** What was said so far, and the job as it stands on the page (with what I changed by hand). */
+export type DraftChat = { messages: { role: 'user' | 'assistant'; text: string }[]; draft: object | null }
 /** A job of my own (New job's "write it", or a custom draft): its prompt and rules; no prepare or after. */
 export type CustomSpec = { label: string; icon: string; schedule: string[]; prompt: string; instructions: string; rules: Limits; agent?: string; widen?: boolean }
 /** web: false makes it without the web, even if its template has it (bin/job-new --no-web); there's no
@@ -87,10 +90,9 @@ export async function makeFromIdea(id: string, answer: string, agent?: string): 
   return makeJob({ ...made, agent })
 }
 
-export async function draftJob(text: string, agent?: string): Promise<Draft> {
-  const t = text.trim()
-  if (!t) throw new Error('Say what it should do')
-  return JSON.parse(await runBin('job-draft', ['--agent', agentOf(agent), t.slice(0, 2000)], 200_000)) as Draft
+export async function draftJob(chat: DraftChat, agent?: string): Promise<Draft> {
+  if (!chat.messages.at(-1)?.text.trim()) throw new Error('Say what it should do')
+  return JSON.parse(await runBin('job-draft', ['--agent', agentOf(agent), '--chat', JSON.stringify(chat)], 200_000)) as Draft
 }
 
 const slug = (s: string) =>

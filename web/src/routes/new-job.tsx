@@ -1,6 +1,9 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { Check, Loader2, Plus, Sparkles, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Check, ChevronRight, Loader2, Pencil, Plus, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { Bubbles, Drafting, MessageBox } from '#/components/DraftChat'
+import type { Said } from '#/components/DraftChat'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { RunWatch } from '#/components/RunWatch'
@@ -17,10 +20,10 @@ import { DAYS, MAX_TIMES, entryWords, formatEntry, parseEntry } from '#/lib/sche
 import type { Day, Slot } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
 
-// New job: say what it should do (Claude drafts it, with no tools: it picks a template and fills it in)
-// or add an idea from the gallery with one answer (its first run starts at once), or start from a
-// template; check everything on one screen, its access in plain words, wider access in
-// red; nothing is made until Create; then run it now and watch it (server/new-job.server.ts).
+// New job: a message first. Claude (with no tools) drafts the job from the conversation: a template
+// filled in, or one of its own; its card says when it runs and what it may do, and every field opens
+// with Edit details. Below, ideas from the gallery (one answer, and its first run starts at once) and
+// the templates. Nothing is made until Create; then run it now and watch it (server/new-job.server.ts).
 export const Route = createFileRoute('/new-job')({
   validateSearch: (s: Record<string, unknown>): { what?: string; agent?: string; idea?: string; template?: string } => ({
     what: typeof s.what === 'string' ? s.what : undefined,
@@ -41,6 +44,8 @@ export const Route = createFileRoute('/new-job')({
 /** A job from a template, or (custom) one of my own: its prompt and rules, no template. */
 type Custom = { prompt: string; rules: Limits }
 type Form = { template: JobTemplate | null; custom: Custom | null; label: string; icon: string; slots: Slot[]; instructions: string; web: boolean }
+/** The card under the conversation; its number changes with every new one, so it starts afresh. */
+type Card = { form: Form; n: number; open: boolean; access: JobTemplate['access'] }
 const OWN_RULES: Limits = { web: false, agents: false, shell: false, read: ['job'], write: ['job:data'], commands: [] }
 
 const slotsOf = (schedule: string[]) => {
@@ -52,127 +57,156 @@ function NewJob() {
   const { templates, ideas, starter } = Route.useLoaderData()
   const { what, agent, idea, template } = Route.useSearch()
   const [text, setText] = useState(what ?? '')
+  const [messages, setMessages] = useState<Said[]>([])
   const [drafting, setDrafting] = useState(false)
-  const [why, setWhy] = useState<{ text: string; fits: boolean } | null>(null)
-  const [form, setForm] = useState<Form | null>(null)
+  const [card, setCard] = useState<Card | null>(null)
   const [made, setMade] = useState<{ name: string; label: string; fromIdea: boolean } | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const top = useRef<HTMLDivElement>(null)
+  const count = useRef(0)
+  // Another card since a draft was asked for (a template picked meanwhile): the late answer is dropped.
+  const asked = useRef(0)
+
+  const show = (form: Form, open: boolean, access: JobTemplate['access'] = []) => setCard({ form, open, access, n: ++count.current })
 
   const fromTemplate = (t: JobTemplate, d?: Draft) =>
-    setForm({
-      template: t,
-      custom: null,
-      label: d?.label || t.label,
-      icon: d?.icon || t.icon,
-      slots: slotsOf(d?.schedule.length ? d.schedule : t.schedule),
-      instructions: d?.instructions ?? '',
-      // The draft may narrow it (no web when it needs none), never widen it.
-      web: t.web && d?.web !== false,
-    })
+    show(
+      {
+        template: t,
+        custom: null,
+        label: d?.label || t.label,
+        icon: d?.icon || t.icon,
+        slots: slotsOf(d?.schedule.length ? d.schedule : t.schedule),
+        instructions: d?.instructions ?? '',
+        // The draft may narrow it (no web when it needs none), never widen it.
+        web: t.web && d?.web !== false,
+      },
+      // Picked by hand: its fields are what there is to do.
+      !d,
+    )
 
   // A job of my own: from a draft, or empty to write (no template: its prompt and rules are mine).
   const ownJob = (d?: Draft) =>
-    setForm({
-      template: null,
-      custom: d?.custom ?? { prompt: '', rules: OWN_RULES },
-      label: d?.label ?? '',
-      icon: d?.icon || '🤖',
-      slots: slotsOf(d?.schedule ?? []),
-      instructions: d?.instructions ?? '',
-      web: d?.custom?.rules.web ?? false,
-    })
+    show(
+      {
+        template: null,
+        custom: d?.custom ? { prompt: d.custom.prompt, rules: d.custom.rules } : { prompt: '', rules: OWN_RULES },
+        label: d?.label ?? '',
+        icon: d?.icon || '🤖',
+        slots: slotsOf(d?.schedule ?? []),
+        instructions: d?.instructions ?? '',
+        web: d?.custom?.rules.web ?? false,
+      },
+      !d,
+      d?.custom?.access,
+    )
+
+  /** Chosen below: a conversation about something else is over, and its card is up top. */
+  const choose = (pick: () => void) => {
+    asked.current++
+    setDrafting(false)
+    setMessages([])
+    pick()
+    requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
 
   useEffect(() => {
     const t = templates.find((x) => x.name === template)
-    if (!t) return
-    fromTemplate(t)
-    // Its form is below the fold: to it, once it's drawn.
-    requestAnimationFrame(() => document.getElementById('new-job-review')?.scrollIntoView({ block: 'start' }))
+    if (t) choose(() => fromTemplate(t))
     // Only when the page is asked for another one: choosing and editing here are mine.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [template])
 
-  const draft = async () => {
+  const send = async () => {
+    const said = text.trim()
+    if (!said || drafting) return
+    const next: Said[] = [...messages, { role: 'user', text: said }]
+    setMessages(next)
+    setText('')
     setDrafting(true)
-    setError(null)
-    setWhy(null)
+    const mine = ++asked.current
+    // The job as it stands, with what was changed by hand.
+    const form = card?.form
+    const current = form && {
+      template: form.template?.name ?? 'custom',
+      label: form.label,
+      icon: form.icon,
+      schedule: form.slots.filter((s) => s.days.length).map(formatEntry),
+      instructions: form.instructions,
+      web: form.web,
+      prompt: form.custom?.prompt,
+      rules: form.custom?.rules,
+    }
     try {
-      const d = await draftNewJob({ data: { text, agent } })
+      const d = await draftNewJob({ data: { messages: next, draft: current ?? null, agent } })
+      if (mine !== asked.current) return
       const t = templates.find((x) => x.name === d.template)
-      setWhy({ text: d.why, fits: !!t || !!d.custom })
+      setMessages([...next, { role: 'assistant', text: t || d.custom ? d.why : `Nocha can’t do that yet. ${d.why}` }])
       if (t) fromTemplate(t, d)
       else if (d.custom) ownJob(d)
-      else setForm(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (mine !== asked.current) return
+      // Back in the box, to send again.
+      setMessages(messages)
+      setText(said)
+      toast.error(e instanceof Error ? e.message : String(e))
     } finally {
-      setDrafting(false)
+      if (mine === asked.current) setDrafting(false)
     }
   }
 
   return (
     <div>
       <PaneHeader title="New job" icon={<IconTile icon="✨" size="sm" />} />
-      <div className="mx-auto max-w-2xl space-y-4 px-4 py-6 pb-[30vh] text-sm">
+      <div className="mx-auto max-w-2xl space-y-8 px-4 py-6 pb-[30vh] text-sm">
         {made ? (
           <Made name={made.name} label={made.label} autoStart={made.fromIdea} />
         ) : (
           <>
-            {/* New job for an agent is that agent's one job, not your day. */}
-            {!agent && <StarterDay starter={starter} />}
+            <div ref={top} className="scroll-mt-16 space-y-3">
+              {messages.length === 0 && !card && (
+                <div>
+                  <h2 className="text-base font-semibold">What should it do, and when?</h2>
+                  <p className="text-muted-foreground">You’ll see it, and what it may do, before it’s made.</p>
+                </div>
+              )}
+              <Bubbles messages={messages} />
+              {card && (
+                <Review
+                  key={card.n}
+                  form={card.form}
+                  setForm={(form) => setCard({ ...card, form })}
+                  open={card.open}
+                  onOpen={() => setCard({ ...card, open: true })}
+                  access={card.access}
+                  agent={agent}
+                  onMade={(name) => setMade({ name, label: `${card.form.icon} ${card.form.label}`, fromIdea: false })}
+                />
+              )}
+              {drafting && <Drafting />}
+              <MessageBox
+                value={text}
+                onChange={setText}
+                onSend={() => void send()}
+                busy={drafting}
+                rows={messages.length || card ? 2 : 3}
+                placeholder={card ? 'Anything to change?' : 'Every weekday at 7, a short brief on Berlin’s news and weather.'}
+              />
+            </div>
 
             {ideas.length > 0 && (
               <section className="space-y-2">
-                <h2 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Ready to add</h2>
+                <h2 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Ideas</h2>
                 <Gallery ideas={ideas} initial={idea} agent={agent} onMade={(name, label) => setMade({ name, label, fromIdea: true })} />
               </section>
             )}
 
-            <section className="space-y-2 rounded-xl border bg-card p-4">
-              <h2 className="font-medium">{ideas.length > 0 ? 'Or say what it should do' : 'What should it do?'}</h2>
-              <p className="text-muted-foreground">
-                A job is your AI doing one thing on a schedule and posting it in its own channel. Say what you want, and
-                when: it’s drafted for you, from one of the templates below or as a job of its own, and you check it, what it
-                may do included, before anything is made.
-              </p>
-              <textarea
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                rows={3}
-                placeholder="Every weekday at 7, a short brief on Berlin’s news and weather, in English."
-                className="field w-full px-3 py-2"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) void draft()
-                }}
-              />
-              <Button size="sm" onClick={draft} disabled={drafting || !text.trim()}>
-                {drafting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-                {drafting ? 'Drafting…' : 'Draft it'}
-              </Button>
-              {why && (
-                <p className={cn('rounded-md p-2', why.fits ? 'bg-muted text-muted-foreground' : 'bg-warning/10')}>
-                  {why.fits ? why.text : `Nocha can’t do that yet. ${why.text}`}
-                </p>
-              )}
-              {error && <p className="text-destructive">{error}</p>}
-            </section>
-
-            <section className="space-y-2">
-              <h2 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Or start from a template</h2>
-              <div className="grid gap-2 sm:grid-cols-2">
+            <details className="group" open={ideas.length === 0 || undefined}>
+              <summary className="flex cursor-pointer list-none items-center gap-1 px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" /> Templates, or write it yourself
+              </summary>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {templates.map((t) => (
-                  <button
-                    key={t.name}
-                    type="button"
-                    onClick={() => {
-                      setWhy(null)
-                      fromTemplate(t)
-                    }}
-                    className={cn(
-                      'rounded-lg border bg-card p-2 text-left hover:bg-accent',
-                      form?.template?.name === t.name && 'border-primary ring-1 ring-primary',
-                    )}
-                  >
+                  <button key={t.name} type="button" onClick={() => choose(() => fromTemplate(t))} className="rounded-lg border bg-card p-2 text-left hover:bg-accent">
                     <div className="font-medium">
                       {t.icon} {t.name}
                       {t.needsNotes && <span className="ml-1 text-xs font-normal text-muted-foreground">· uses your notes</span>}
@@ -180,25 +214,15 @@ function NewJob() {
                     <div className="text-xs text-muted-foreground">{t.summary}</div>
                   </button>
                 ))}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWhy(null)
-                    ownJob()
-                  }}
-                  className={cn('rounded-lg border border-dashed bg-card p-2 text-left hover:bg-accent', form && !form.template && 'border-primary ring-1 ring-primary')}
-                >
+                <button type="button" onClick={() => choose(() => ownJob())} className="rounded-lg border border-dashed bg-card p-2 text-left hover:bg-accent">
                   <div className="font-medium">✍️ Write it yourself</div>
                   <div className="text-xs text-muted-foreground">What it does every run, and exactly what it may do.</div>
                 </button>
               </div>
-            </section>
+            </details>
 
-            {form && (
-              <div id="new-job-review" className="scroll-mt-16">
-                <Review form={form} setForm={setForm} agent={agent} onMade={(name) => setMade({ name, label: `${form.icon} ${form.label}`, fromIdea: false })} />
-              </div>
-            )}
+            {/* New job for an agent is that agent's one job, not your day. */}
+            {!agent && <StarterDay starter={starter} />}
           </>
         )}
       </div>
@@ -213,7 +237,25 @@ function postWords(post: JobTemplate['post'] | undefined) {
   return 'It posts its result in its own channel.'
 }
 
-function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: Form) => void; onMade: (name: string) => void; agent?: string }) {
+/** The job before it's made. Closed: its name, when it runs, what it does and may do. Open: every field. */
+function Review({
+  form,
+  setForm,
+  open,
+  onOpen,
+  access,
+  onMade,
+  agent,
+}: {
+  form: Form
+  setForm: (f: Form) => void
+  open: boolean
+  onOpen: () => void
+  /** A drafted job of its own: its rules in plain words. */
+  access: JobTemplate['access']
+  onMade: (name: string) => void
+  agent?: string
+}) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
@@ -254,88 +296,112 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
     }
   }
 
+  const words = entries.length ? entries.map(entryWords).join(' · ') : 'Pick at least one day.'
+  const plain = form.template ? (form.web ? form.template.access : form.template.accessNoWeb) : access
+
   return (
     <section className="space-y-4 rounded-xl border bg-card p-4">
-      <h2 className="font-medium">
-        Check it{' '}
-        <span className="font-normal text-muted-foreground">· {form.template ? `from the ${form.template.name} template` : 'a job of your own'}</span>
-      </h2>
-
-      <div className="flex gap-2">
-        <label className="w-16">
-          <span className="text-xs text-muted-foreground">Icon</span>
-          <input value={form.icon} onChange={(e) => set({ icon: e.target.value })} className="field mt-1 w-full px-2 py-1.5 text-center" />
-        </label>
-        <label className="flex-1">
-          <span className="text-xs text-muted-foreground">Its name in the channel list</span>
-          <input value={form.label} onChange={(e) => set({ label: e.target.value })} className="field mt-1 w-full px-3 py-1.5" />
-        </label>
-      </div>
-
-      <div className="space-y-2">
-        <span className="text-xs text-muted-foreground">When it runs (at most {MAX_TIMES} times a day, an hour apart)</span>
-        {form.slots.map((s, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-1.5">
-            {DAYS.map((d: Day) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setSlot(i, { days: s.days.includes(d) ? s.days.filter((x) => x !== d) : [...s.days, d] })}
-                className={cn('h-7 w-10 rounded-md border text-xs', s.days.includes(d) ? 'border-primary bg-primary text-primary-foreground' : 'text-muted-foreground')}
-              >
-                {d}
-              </button>
-            ))}
-            <TimeField value={s.time} onChange={(time) => setSlot(i, { time })} label="Time" className="h-7 w-24" />
-            {form.slots.length > 1 && (
-              <Button size="icon" variant="ghost" className="size-7" aria-label="Remove this time" onClick={() => set({ slots: form.slots.filter((_, j) => j !== i) })}>
-                <X className="size-4" />
-              </Button>
-            )}
-          </div>
-        ))}
-        {form.slots.length < MAX_TIMES && (
-          <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => set({ slots: [...form.slots, { days: [...DAYS], time: '18:00' }] })}>
-            <Plus className="size-4" /> Another time
+      <div className="flex items-start gap-3">
+        <IconTile icon={form.icon || '🤖'} seed={form.label} />
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold [overflow-wrap:anywhere]">{form.label || 'A job of your own'}</h3>
+          <p className="text-muted-foreground">{words}</p>
+          <p className="text-xs text-muted-foreground">{form.template ? `From the ${form.template.name} template` : 'A job of its own'}</p>
+        </div>
+        {!open && (
+          <Button size="sm" variant="ghost" className="h-7" onClick={onOpen}>
+            <Pencil className="size-3.5" /> Edit details
           </Button>
         )}
-        <p className="text-xs text-muted-foreground">{entries.length ? entries.map(entryWords).join(' · ') : 'Pick at least one day.'}</p>
       </div>
 
-      {form.custom && (
-        <label className="block">
-          <span className="text-xs text-muted-foreground">What it does every run (its prompt): what to look at, what to write, how long</span>
-          <textarea
-            value={form.custom.prompt}
-            onChange={(e) => set({ custom: { ...form.custom!, prompt: e.target.value } })}
-            rows={6}
-            maxLength={8000}
-            placeholder="Read my notes in Projects. Pick one project that looks stalled and suggest one concrete next step, in under 100 words."
-            className="field mt-1 w-full px-3 py-2"
-          />
-        </label>
+      {!open && form.custom && (
+        <details className="text-xs">
+          <summary className="cursor-pointer text-muted-foreground">What it does every run</summary>
+          <p className="mt-1 whitespace-pre-line">{form.custom.prompt}</p>
+        </details>
       )}
+      {!open && form.instructions && <p className="text-xs whitespace-pre-line">{form.instructions}</p>}
 
-      <label className="block">
-        <span className="text-xs text-muted-foreground">
-          Its standing instructions: what it’s about and how you want it. Change them later by answering in one of its threads.
-        </span>
-        <textarea
-          value={form.instructions}
-          onChange={(e) => set({ instructions: e.target.value })}
-          rows={4}
-          placeholder="Topic, place, language, length, what to stress or skip."
-          className="field mt-1 w-full px-3 py-2"
-        />
-      </label>
+      {open && (
+        <>
+          <div className="flex gap-2">
+            <label className="w-16">
+              <span className="text-xs text-muted-foreground">Icon</span>
+              <input value={form.icon} onChange={(e) => set({ icon: e.target.value })} className="field mt-1 w-full px-2 py-1.5 text-center" />
+            </label>
+            <label className="flex-1">
+              <span className="text-xs text-muted-foreground">Its name in the channel list</span>
+              <input value={form.label} onChange={(e) => set({ label: e.target.value })} className="field mt-1 w-full px-3 py-1.5" />
+            </label>
+          </div>
+
+          <div className="space-y-2">
+            <span className="text-xs text-muted-foreground">When it runs (at most {MAX_TIMES} times a day, an hour apart)</span>
+            {form.slots.map((s, i) => (
+              <div key={i} className="flex flex-wrap items-center gap-1.5">
+                {DAYS.map((d: Day) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setSlot(i, { days: s.days.includes(d) ? s.days.filter((x) => x !== d) : [...s.days, d] })}
+                    className={cn('h-7 w-10 rounded-md border text-xs', s.days.includes(d) ? 'border-primary bg-primary text-primary-foreground' : 'text-muted-foreground')}
+                  >
+                    {d}
+                  </button>
+                ))}
+                <TimeField value={s.time} onChange={(time) => setSlot(i, { time })} label="Time" className="h-7 w-24" />
+                {form.slots.length > 1 && (
+                  <Button size="icon" variant="ghost" className="size-7" aria-label="Remove this time" onClick={() => set({ slots: form.slots.filter((_, j) => j !== i) })}>
+                    <X className="size-4" />
+                  </Button>
+                )}
+              </div>
+            ))}
+            {form.slots.length < MAX_TIMES && (
+              <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => set({ slots: [...form.slots, { days: [...DAYS], time: '18:00' }] })}>
+                <Plus className="size-4" /> Another time
+              </Button>
+            )}
+            <p className="text-xs text-muted-foreground">{words}</p>
+          </div>
+
+          {form.custom && (
+            <label className="block">
+              <span className="text-xs text-muted-foreground">What it does every run (its prompt): what to look at, what to write, how long</span>
+              <textarea
+                value={form.custom.prompt}
+                onChange={(e) => set({ custom: { ...form.custom!, prompt: e.target.value } })}
+                rows={6}
+                maxLength={8000}
+                placeholder="Read my notes in Projects. Pick one project that looks stalled and suggest one concrete next step, in under 100 words."
+                className="field mt-1 w-full px-3 py-2"
+              />
+            </label>
+          )}
+
+          <label className="block">
+            <span className="text-xs text-muted-foreground">
+              Its standing instructions: what it’s about and how you want it. Change them later by answering in one of its threads.
+            </span>
+            <textarea
+              value={form.instructions}
+              onChange={(e) => set({ instructions: e.target.value })}
+              rows={4}
+              placeholder="Topic, place, language, length, what to stress or skip."
+              className="field mt-1 w-full px-3 py-2"
+            />
+          </label>
+        </>
+      )}
 
       <div className="space-y-1 rounded-lg border p-3">
         <div className="text-xs font-medium text-muted-foreground">What it may do (its rules; it can’t change them)</div>
-        {form.custom ? (
+        {form.custom && open ? (
           <OwnRules rules={{ ...form.custom.rules, web: form.web }} onChange={(r) => setForm({ ...form, web: r.web, custom: { ...form.custom!, rules: r } })} />
         ) : (
           <ul className="space-y-0.5">
-            {(form.web ? form.template!.access : form.template!.accessNoWeb).map((a) => (
+            {plain.map((a) => (
               <li key={a.text} className={cn(a.wide && 'text-destructive')}>
                 {a.wide ? '⚠️ ' : '· '}
                 {a.text}
@@ -343,7 +409,7 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
             ))}
           </ul>
         )}
-        {form.template?.web && (
+        {open && form.template?.web && (
           <label className="flex items-center gap-2 pt-1 text-xs">
             <input type="checkbox" checked={form.web} onChange={(e) => set({ web: e.target.checked })} />
             May use the web (off: it works from what it has, and a page can’t steer it)

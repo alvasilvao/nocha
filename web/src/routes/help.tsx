@@ -368,8 +368,8 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <Link to="/new-job" search={{ what: undefined }}>New job</Link> (on Agents, or <C>/new &lt;what it should do&gt;</C>):
-          say what you want and when, and it’s drafted from a template, with no tools of its own. You check its
-          name, days and times, instructions and what it may do (wider access in red) before Create, then run it now.
+          say what you want and when, and it’s drafted for you, with no tools of its own. You see when it runs and
+          what it may do before <b>Create</b>; reply to change it, or open <b>Edit details</b>. Ideas and templates are below.
         </li>
       </ul>
     ),

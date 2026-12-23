@@ -1,13 +1,13 @@
 import { useRouter } from '@tanstack/react-router'
-import { ArrowUp, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { Bubbles, Drafting, MessageBox } from '#/components/DraftChat'
 import { IconTile } from '#/components/IconTile'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { createAgent, draftNewAgent } from '#/functions/agents'
 import type { AgentDraft, DraftMessage } from '#/functions/agents'
-import { useTouch } from '#/hooks/use-touch'
 import { cn } from '#/lib/utils'
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -26,7 +26,6 @@ export function NewAgentDialog({ open, onClose, onByHand }: { open: boolean; onC
 
 function Chat({ onClose, onByHand }: { onClose: () => void; onByHand: () => void }) {
   const router = useRouter()
-  const touch = useTouch()
   const [messages, setMessages] = useState<DraftMessage[]>([])
   const [draft, setDraft] = useState<AgentDraft | null>(null)
   const [text, setText] = useState('')
@@ -88,14 +87,7 @@ function Chat({ onClose, onByHand }: { onClose: () => void; onByHand: () => void
       </DialogDescription>
       {messages.length > 0 && (
         <div className="min-h-0 space-y-2 overflow-y-auto overscroll-contain text-sm" aria-live="polite">
-          {messages.map((m, i) => (
-            <p
-              key={i}
-              className={cn('w-fit max-w-[85%] rounded-lg px-3 py-1.5 whitespace-pre-line [overflow-wrap:anywhere]', m.role === 'user' ? 'ml-auto bg-muted' : 'border bg-card')}
-            >
-              {m.text}
-            </p>
-          ))}
+          <Bubbles messages={messages} />
           {draft && (
             <div className="space-y-2 rounded-xl border bg-card p-3">
               <div className="flex items-start gap-3">
@@ -122,42 +114,19 @@ function Chat({ onClose, onByHand }: { onClose: () => void; onByHand: () => void
               </Button>
             </div>
           )}
-          {busy === 'drafting' && (
-            <p className="flex items-center gap-2 text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> Drafting…
-            </p>
-          )}
+          {busy === 'drafting' && <Drafting />}
           <div ref={end} />
         </div>
       )}
-      <form
-        className="flex items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void send()
-        }}
-      >
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            // Enter sends with a keyboard; on a phone it's a new line.
-            if (e.key === 'Enter' && !e.shiftKey && !touch && !e.nativeEvent.isComposing) {
-              e.preventDefault()
-              void send()
-            }
-          }}
-          rows={messages.length ? 2 : 3}
-          maxLength={2000}
-          autoFocus
-          aria-label="Message"
-          placeholder={draft ? 'Anything to change?' : 'A running coach who plans my week from my training notes and keeps me honest.'}
-          className="field min-w-0 flex-1 px-3 py-2 text-base md:text-sm"
-        />
-        <Button type="submit" size="icon" aria-label="Send" disabled={!!busy || !text.trim()}>
-          <ArrowUp />
-        </Button>
-      </form>
+      <MessageBox
+        value={text}
+        onChange={setText}
+        onSend={() => void send()}
+        busy={!!busy}
+        rows={messages.length ? 2 : 3}
+        autoFocus
+        placeholder={draft ? 'Anything to change?' : 'A running coach who plans my week from my training notes and keeps me honest.'}
+      />
       {messages.length === 0 && (
         <button type="button" onClick={onByHand} className="w-fit text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">
           Fill in the fields myself
