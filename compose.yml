@@ -147,7 +147,8 @@ services:
   # Updates Nocha when its page asks (Settings → Updates): bin/nocha-updater, which runs `bin/nocha update` in a
   # container of its own next to this one. It has Docker's socket, which is as good as root on this computer, so:
   #   - only it has that, never Nocha, whose jobs read the web;
-  #   - Nocha asks through a file in the data folder's state/update/ that says only "now", never what to install;
+  #   - Nocha asks through a file in the data folder's state/update/ that says only "now", never what to install (or, the same way, to start
+  #     Tailscale again);
   #   - what it installs is the newest published release (NOCHA_PUBLISHED), nothing else;
   #   - it listens on no port, and isn't on Nocha's network.
   # The folders are at the same paths as on the computer, since bin/nocha hands them to Docker. bin/nocha starts

@@ -6,7 +6,7 @@ import { ClaudeSignIn } from '#/components/ClaudeSignIn'
 import { ModelSelect } from '#/components/ModelSelect'
 import { Button } from '#/components/ui/button'
 import { getAi, setAi } from '#/functions/claude-login'
-import type { Engine, PiStatus } from '#/functions/claude-login'
+import type { Ai, Engine } from '#/functions/claude-login'
 
 // 'claude' is Claude's own sign-in; the others are pi's provider ids. Name, then what it takes.
 type Names = Record<string, [string, string]>
@@ -23,77 +23,76 @@ const API_KEYS: Names = {
   openai: ['OpenAI API', 'An OpenAI key'],
   openrouter: ['OpenRouter', 'Many models on one key'],
 }
-const NAMES = { ...SUBSCRIPTIONS, ...API_KEYS }
 const field = 'w-full rounded-md border bg-background px-3 py-1.5 text-sm'
-const providerOf = (c: Engine) => (c.engine === 'pi' ? c.model.split('/')[0]! : 'claude')
+/** The one in use, or null while none is chosen. */
+const providerOf = (c: Engine | null) => (!c ? null : c.engine === 'pi' ? c.model.split('/')[0]! : 'claude')
 
 export function AiSettings({ onChanged }: { onChanged: () => void }) {
-  const [saved, setSaved] = useState<Engine | null>(null)
-  const [pi, setPi] = useState<PiStatus>({ loggedIn: [], models: {} })
-  const [provider, setProvider] = useState('claude')
-  const [open, setOpen] = useState(true)
+  const [ai, setAiState] = useState<Ai | null>(null)
+  // The row open: the AI in use at first, none on a new install.
+  const [provider, setProvider] = useState<string | null>(null)
   const [error, setError] = useState('')
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e))
   useEffect(() => {
-    getAi().then(({ choice, pi }) => {
-      setSaved(choice)
-      setPi(pi)
-      setProvider(providerOf(choice))
+    getAi().then((now) => {
+      setAiState(now)
+      setProvider(providerOf(now.choice))
     }, fail)
   }, [])
 
   const save = async (c: Engine) => {
     setError('')
     try {
-      setSaved(await setAi({ data: c }))
+      const choice = await setAi({ data: c })
+      setAiState((now) => now && { ...now, choice })
       onChanged()
     } catch (e) {
       fail(e)
     }
   }
 
-  if (!saved) return <p className="text-sm text-muted-foreground">{error || 'Loading…'}</p>
+  if (!ai) return <p className="text-sm text-muted-foreground">{error || 'Loading…'}</p>
+  const { choice: saved, pi } = ai
   const inUse = providerOf(saved)
-  const models = (pi.models[provider] ?? []).map((m) => `${provider}/${m}`)
+  const models = provider ? (pi.models[provider] ?? []).map((m) => `${provider}/${m}`) : []
   const choose = (list = models) => save(provider === 'claude' ? { engine: 'claude', model: '' } : { engine: 'pi', model: list[0]! })
-  const signedIn = pi.loggedIn.includes(provider)
+  const isSignedIn = (id: string) => (id === 'claude' ? ai.claude : pi.loggedIn.includes(id))
 
   // A sign-in just done puts that AI to use; one found already there waits for the button.
-  const onSignedIn = async (fresh: boolean) => {
+  const onSignedIn = async (provider: string, fresh: boolean) => {
     if (provider === 'claude') {
+      setAiState((now) => now && { ...now, claude: true })
       if (fresh && inUse !== 'claude') await choose()
       else onChanged()
       return
     }
     try {
-      const now = (await getAi()).pi
-      setPi(now)
-      const list = (now.models[provider] ?? []).map((m) => `${provider}/${m}`)
+      const now = await getAi()
+      setAiState(now)
+      const list = (now.pi.models[provider] ?? []).map((m) => `${provider}/${m}`)
       if (fresh && inUse !== provider && list.length) await choose(list)
     } catch (e) {
       fail(e)
     }
   }
 
-  const name = NAMES[provider]?.[0] ?? provider
   const pick = (id: string) => {
     setError('')
-    setOpen(id !== provider || !open)
-    setProvider(id)
+    setProvider(id === provider ? null : id)
   }
-  const panel = (
+  const panel = (provider: string, name: string) => (
     <>
       <ClaudeSignIn
-        key={`${provider}-${signedIn}`}
+        key={`${provider}-${pi.loggedIn.includes(provider)}`}
         provider={provider === 'claude' ? null : provider}
         name={name}
         apiKey={provider in API_KEYS}
-        signedIn={signedIn}
-        onSignedIn={(_, fresh) => void onSignedIn(fresh)}
+        signedIn={isSignedIn(provider)}
+        onSignedIn={(_, fresh) => void onSignedIn(provider, fresh)}
       />
-      {inUse !== provider ? (
-        (provider === 'claude' || signedIn) && (
+      {!saved || inUse !== provider ? (
+        isSignedIn(provider) && (
           <Button size="sm" variant="outline" disabled={provider !== 'claude' && !models.length} onClick={() => void choose()}>
             Use {name}
           </Button>
@@ -117,11 +116,11 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
           name={label}
           hint={hint}
           inUse={inUse === id}
-          status={pi.loggedIn.includes(id) ? 'Signed in' : undefined}
-          open={open && provider === id}
+          status={isSignedIn(id) ? 'Signed in' : undefined}
+          open={provider === id}
           onToggle={() => pick(id)}
         >
-          {panel}
+          {panel(id, label)}
         </Choice>
       ))}
     </ChoiceList>

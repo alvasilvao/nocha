@@ -15,8 +15,8 @@ You need curl, about 3 GB free, and a Claude subscription or
    downloads Nocha, which takes a few minutes, and ends with **Nocha is running**, its address and what's next.
 2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
    from yours first.) **Finish setting up** is on the left, with the next three steps under **To get started**.
-3. **Set up your notes.** If you took the new folder and have notes after all, **I already have notes** says how
-   to use them. Choose whether to keep a history, so changes can be undone, and **Save**.
+3. **Choose whether to keep a history** of your notes, so changes can be undone, and **Save**. Their folder is ticked
+   already, as the install asked; if you took the new one and have notes after all, **I already have notes** says how to use them.
 4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code or a key to paste. On pi, pick a model too.
 5. **Add a first job.** Pick a ready one, or say what you want. Its channel appears on the left with its first post;
    write under the post, and the job answers.
@@ -149,7 +149,8 @@ nocha update
 
 The button is the work of **the updater**, a small container next to Nocha's, which runs that same command. It has
 Docker's socket, which is as good as root on this computer, so only it has that, never Nocha: all Nocha can do is
-ask for an update, and the updater then installs the newest release, nothing else.
+ask for an update, and the updater then installs the newest release, nothing else; or for its Tailscale to be started
+again (Settings → Phone & devices, when it isn't running).
 
 `update` puts a new version live only once it has shown it works, so a failed update leaves Nocha
 as it was:
@@ -233,7 +234,8 @@ any of them. In **Settings → Phone & devices**:
 
 1. **Give Nocha an address**, once: sign in to [Tailscale](https://tailscale.com) (or make a free account)
    from the link there. Nocha comes with its own Tailscale, a second container next to it
-   (`compose.yml`), which does nothing until then. The address is `https://nocha.<tailnet>.ts.net`.
+   (`compose.yml`), which starts with it and does nothing until then. If it isn't running, the page has a button
+   that starts it (in a clone, the command: `bin/nocha tailscale`), and says why when it can't. The address is `https://nocha.<tailnet>.ts.net`.
    Tailscale may ask you to allow HTTPS and Funnel for your network, once each: the page has the link.
 2. **Add a device**: a QR code with a link that works once, for 10 minutes. The device makes a passkey
    (Face ID, a fingerprint or its code), and is in the list from then on. Remove it there, and it's signed

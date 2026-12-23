@@ -98,15 +98,15 @@ class Builtin(unittest.TestCase):
         posts = lambda: [json.loads(p.read_text()) for p in out.glob("*.json")] if out.is_dir() else []  # noqa: E731
         off = {**ENV, "NOCHA_SIGNED_IN": "0"}
         r = subprocess.run([str(tool), "--run", "--once", "2026-12-20T07:00:01"], capture_output=True, text=True, env=off)
-        self.assertEqual(r.stdout, "holding weather (due): Claude isn't signed in\n", r.stderr)
+        self.assertEqual(r.stdout, "holding weather (due): Your AI isn't signed in\n", r.stderr)
         self.assertIsNone(runlog.state("weather"))  # not run
-        self.assertEqual([p["body"].splitlines()[0] for p in posts()], ["# 🔑 Claude isn't signed in"])
+        self.assertEqual([p["body"].splitlines()[0] for p in posts()], ["# 🔑 Your AI isn't signed in"])
         r = subprocess.run([str(tool), "--run", "--once", "2026-12-20T07:01:01"], capture_output=True, text=True, env=off)
         self.assertEqual((r.stdout, len(posts())), ("", 1))  # still held, said once
         r = sh(tool, "--run", "--once", "2026-12-20T07:30:01")
-        self.assertEqual(r.stdout, "started weather (held since 07:00: Claude is signed in again)\n", r.stderr)
+        self.assertEqual(r.stdout, "started weather (held since 07:00: Your AI is signed in again)\n", r.stderr)
         self.assertEqual(wait_done("weather")["result"], "success")
-        self.assertIn("# ✅ Claude is signed in again", [p["body"].splitlines()[0] for p in posts()])
+        self.assertIn("# ✅ Your AI is signed in again", [p["body"].splitlines()[0] for p in posts()])
         self.assertEqual(sh(tool, "--run", "--once", "2026-12-20T07:31:01").stdout, "")  # once
 
     def test_a_held_run_and_its_next_time_run_once(self):

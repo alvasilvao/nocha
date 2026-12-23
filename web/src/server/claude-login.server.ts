@@ -17,13 +17,27 @@ export type Engine = { engine: 'claude' | 'pi'; model: string }
 export type PiStatus = { loggedIn: string[]; models: Record<string, string[]> }
 export type Link = { url: string; say?: string; code?: boolean }
 
-/** Which AI runs what doesn't say otherwise (nocha.toml). */
-export async function engineChoice(): Promise<Engine> {
+/** Which AI runs what doesn't say otherwise (nocha.toml); `chosen`: false while that's only the default. */
+export async function engineChoice(): Promise<Engine & { chosen: boolean }> {
   try {
-    return JSON.parse((await run(aiConfig(), [], { timeout: 30_000 })).stdout) as Engine
+    return JSON.parse((await run(aiConfig(), [], { timeout: 30_000 })).stdout) as Engine & { chosen: boolean }
   } catch {
-    return { engine: 'claude', model: '' }
+    return { engine: 'claude', model: '', chosen: false }
   }
+}
+
+export type Ai = {
+  /** The AI in use: chosen in Settings → AI, or Claude signed in with nothing chosen (from before there was a
+   *  choice, or in a terminal). null on a new install: nobody has picked one. */
+  choice: Engine | null
+  /** Claude Code is signed in. */
+  claude: boolean
+  pi: PiStatus
+}
+
+export async function aiState(): Promise<Ai> {
+  const [{ chosen, ...c }, claude, pi] = await Promise.all([engineChoice(), claudeStatus(), piStatus()])
+  return { choice: chosen || claude.loggedIn ? c : null, claude: claude.loggedIn, pi }
 }
 
 export async function chooseEngine(c: Engine) {

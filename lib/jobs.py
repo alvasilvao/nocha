@@ -116,6 +116,11 @@ def default_engine():
     return s.get("engine", "claude"), s.get("model", "")
 
 
+def engine_chosen():
+    """Whether someone chose what runs it all (Settings → AI): without that, Claude Code is only the default."""
+    return "engine" in settings()
+
+
 def instructions_files(folder):
     """A folder's instructions for both engines: AGENTS.md and .claude/AGENTS.md, those that are there.
     Claude Code reads them itself where the folder has no CLAUDE.md, which would win over them."""

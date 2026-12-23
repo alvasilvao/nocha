@@ -3,7 +3,7 @@
 // does it, or does it. What's done stays, ticked, until its part of the list is.
 import { Link, useLocation } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
-import { Bell, BriefcaseBusiness, Check, MessageCircle, Mic, NotebookText, Smartphone, Sparkles, SquarePlus, UserRound, X } from 'lucide-react'
+import { Bell, BriefcaseBusiness, Check, History, MessageCircle, Mic, NotebookText, Smartphone, Sparkles, SquarePlus, UserRound, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -19,7 +19,7 @@ import type { Pick } from '#/lib/welcome-examples'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 
-const FIRST: SetupStep[] = ['notes', 'claude', 'job']
+const FIRST: SetupStep[] = ['notes', 'history', 'claude', 'job']
 const LATER: SetupStep[] = ['profile', 'dm', 'phone', 'voice']
 
 export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[] }) {
@@ -41,7 +41,8 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
   }
 
   const steps: Record<SetupStep, { name: string; icon: LucideIcon; link: LinkProps }> = {
-    notes: { name: 'Set up your notes', icon: NotebookText, link: { to: '/settings', search: { section: 'notes' } } },
+    notes: { name: 'Choose your notes folder', icon: NotebookText, link: { to: '/settings', search: { section: 'notes' } } },
+    history: { name: 'Keep a notes history', icon: History, link: { to: '/settings', search: { section: 'notes' } } },
     claude: { name: 'Sign in to your AI', icon: Sparkles, link: { to: '/settings', search: { section: 'claude' } } },
     job: { name: 'Add a first job', icon: BriefcaseBusiness, link: { to: '/new-job', search: pickSearch(picked) } },
     profile: { name: 'Choose your name and emoji', icon: UserRound, link: { to: '/settings', search: { section: 'profile' } } },

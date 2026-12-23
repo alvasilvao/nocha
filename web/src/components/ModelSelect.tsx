@@ -9,6 +9,7 @@ export function ModelSelect({ value, onChange, className, none = 'The default' }
   const [ai, setAi] = useState<string[] | null>(null)
   useEffect(() => {
     void getAi().then(({ choice, pi }) => {
+      if (!choice) return // none chosen yet: only the default to offer
       if (choice.engine !== 'pi') return setAi(CLAUDE_MODELS)
       const provider = choice.model.split('/')[0]!
       setAi((pi.models[provider] ?? []).map((m) => `${provider}/${m}`))

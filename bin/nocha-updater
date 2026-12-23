@@ -6,13 +6,17 @@
 #            remakes the containers, this one too, so it can't run in one of them
 #   once     runs bin/nocha update, which downloads the newest release and puts it in
 #
+# It also starts Nocha's Tailscale again when Settings → Phone & devices asks (bin/nocha tailscale).
+#
 # They talk through files in the data folder's state/update/, which confined runs can neither read nor write.
 # Nocha writes one, and all it says is when:
 #   update     update to the newest release now. Never what or how: no version, no command
+#   tailscale  start Tailscale now: again, only when
 # and reads these (web/src/server/update.server.ts):
 #   alive      a time, every 20 s: the updater is there
 #   run        the last update, one name=value a line: state (updating, done, failed), started, ended, problem
 #   update.log what bin/nocha update said
+#   tailscale.run, tailscale.log   the same two for Tailscale (state: starting, done, failed)
 set -uo pipefail
 
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
@@ -73,11 +77,11 @@ once() {
 # ---- listen --------------------------------------------------------------------------------------
 updating() { [[ "$(docker inspect -f '{{.State.Running}}' "$NAME-updating" 2>/dev/null)" == true ]]; }
 
-asked() { # just now? The request is taken away.
+asked() { # update or tailscale: just now? The request is taken away.
   local at
-  [[ -f "$DIR/update" && ! -L "$DIR/update" ]] || return 1
-  at="$(head -c 20 "$DIR/update" 2>/dev/null | tr -cd 0-9)"
-  rm -f "$DIR/update"
+  [[ -f "$DIR/$1" && ! -L "$DIR/$1" ]] || return 1
+  at="$(head -c 20 "$DIR/$1" 2>/dev/null | tr -cd 0-9)"
+  rm -f "$DIR/$1"
   [[ -n "$at" ]] && ((10#$at > $(now) - FRESH))
 }
 
@@ -88,8 +92,18 @@ interrupted() {
   ran failed "The update was interrupted"
 }
 
+tailscale() { # beside the loop, as its image may take a while to download
+  local log why state="done"
+  log="$(mktemp "$DIR/.log.XXXXXX")" && mv -fT "$log" "$DIR/tailscale.log"
+  "$SRC/bin/nocha" tailscale >"$DIR/tailscale.log" 2>&1 </dev/null || state=failed
+  # The last line is what Docker said.
+  why="$(LC_ALL=C sed $'s/\033\\[[0-9;]*m//g' "$DIR/tailscale.log" | sed 's/^ *//' | grep . | tail -1 | cut -c1-400)"
+  [[ $state == failed ]] || why=""
+  printf 'state=%s\nat=%s\nproblem=%s\n' "$state" "$(now)" "$why" | write tailscale.run
+}
+
 listen() {
-  local beat=0 out
+  local beat=0 out ts=""
   trap 'rm -f "$DIR/alive"; exit 0' TERM INT
   while :; do
     if (($(now) - beat >= 20)); then
@@ -102,7 +116,14 @@ listen() {
         ((beat - ${STARTED:-0} < 30)) || [[ "$(field state)" != updating ]] || interrupted
       fi
     fi
-    if asked && ! updating; then
+    if [[ -n "$ts" ]] && ! kill -0 "$ts" 2>/dev/null; then ts=""; fi
+    if [[ -z "$ts" ]] && ! updating && asked tailscale; then
+      printf 'state=starting\nat=%s\nproblem=\n' "$(now)" | write tailscale.run
+      tailscale &
+      ts=$!
+    fi
+    # One at a time: an update remakes Tailscale's container too.
+    if [[ -z "$ts" ]] && asked update && ! updating; then
       STARTED="$(now)"
       ran updating
       docker rm -f "$NAME-updating" >/dev/null 2>&1

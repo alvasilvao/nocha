@@ -7,6 +7,8 @@ import { postMessage } from './messages.server'
 import { isThisComputer } from './request-checks.server'
 import { bundled, requestLogin, requestServing } from './tailscale.server'
 import type { Bundled } from './tailscale.server'
+import { tailscaleStart } from './update.server'
+import type { TailscaleStart } from './update.server'
 
 /** nocha.toml's hosts: names of your own for Nocha (the computer's own Tailscale serving it, say). */
 const HOSTS = (process.env.NOCHA_HOSTS ?? '')
@@ -22,6 +24,10 @@ export type Access = {
   devices: (SignedIn & { here: boolean })[]
   /** The passkeys that can sign in; synced ones, on several devices. */
   passkeys: Passkey[]
+  /** Nocha's folder on its computer, where bin/nocha runs. */
+  code: string | null
+  /** Starting its Tailscale from the page, when it isn't running. */
+  start: TailscaleStart
 }
 
 /** The address devices use: the shipped Tailscale's name, else one of your own (nocha.toml's hosts). */
@@ -67,7 +73,7 @@ export function accessState(request?: Request): Access {
   // Read after: just signed in, settle has asked for Funnel, and the page waits for it.
   const b = bundled()
   const me = request && !isThisComputer(request) ? sessionHash(request.headers.get('cookie')) : null
-  return { bundled: b, address: address(b), devices: listSessions().map((d) => ({ ...d, here: d.id === me })), passkeys: listPasskeys() }
+  return { bundled: b, address: address(b), devices: listSessions().map((d) => ({ ...d, here: d.id === me })), passkeys: listPasskeys(), code: process.env.NOCHA_CODE_ON_HOST || null, start: tailscaleStart() }
 }
 
 /** Sign the shipped Tailscale in: a link to open shows up in bundled().authUrl. */

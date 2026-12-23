@@ -43,7 +43,9 @@ def engine_of(name):
 
 
 def called(engine):
-    return "Claude" if engine == "claude" else "pi"
+    if engine != "claude":
+        return "pi"
+    return "Claude" if jobs.engine_chosen() else "Your AI"  # nobody chose Claude: it's only the default
 
 
 def signed_in(engine="claude", model=""):

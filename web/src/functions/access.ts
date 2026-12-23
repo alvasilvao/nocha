@@ -3,6 +3,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { accessState, connect, forgetDevice, forgetPasskey, pairLink, retryServing, setFunnel } from '#/server/access.server'
+import { requestTailscale } from '#/server/update.server'
 
 export type { Access } from '#/server/access.server'
 
@@ -10,6 +11,11 @@ export const getAccess = createServerFn({ method: 'GET' }).handler(() => accessS
 
 export const connectTailscale = createServerFn({ method: 'POST' }).handler(() => {
   connect()
+  return { ok: true }
+})
+
+export const startTailscale = createServerFn({ method: 'POST' }).handler(() => {
+  requestTailscale()
   return { ok: true }
 })
 

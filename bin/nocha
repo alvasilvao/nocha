@@ -30,6 +30,7 @@
 #   bin/nocha notes [DIR]                         use the notes you have: choose their folder, and Nocha
 #                                               starts again with it
 #   bin/nocha start | stop | restart | status | logs
+#   bin/nocha tailscale                         start only its Tailscale (again); says why when it can't
 #   bin/nocha exec CMD...                         a command in Nocha (e.g. bin/nocha-runs start <job>)
 #
 # Your notes and the data folder are mounted, never copied: /notes and /data in the container. A data
@@ -525,19 +526,20 @@ outro() { # before (set: the data folder had a Nocha's data in it already)
     cat <<'END'
 
 Next, in the browser, "Finish setting up" has the rest, a click each:
-  1. Your notes    keep a history of them, so changes can be undone
+  1. A history     of your notes, so changes can be undone (or not)
   2. Your AI       sign in with a subscription or an API key
   3. A first job   pick a ready one, or say what you want
 Nothing runs until you add a job. After that, when you like: your phone, your name, dictation.
 END
   fi
-  local n="bin/nocha" get="git pull && bin/nocha update"
+  # In full, to work from any folder.
+  local n get
+  n="$(short "$SRC")/bin/nocha"
+  get="cd $(short "$SRC") && git pull && bin/nocha update"
   printf '\nGood to know:\n'
-  [[ -z $INSTALLED ]] || get="bin/nocha update"
+  [[ -z $INSTALLED ]] || get="$n update"
   if [[ -n $INSTALLED && "$(command -v nocha || true)" -ef "$SRC/bin/nocha" ]]; then
     n=nocha get="nocha update"
-  else
-    printf '  %-34s %s\n' "cd $(short "$SRC")" "Nocha's commands run from here"
   fi
   printf '  %-34s %s\n' "$n status" "is it running?" "$n stop, $n start" "turn it off and on" \
     "$get" "get a new version (Nocha says when there is one)"
@@ -682,12 +684,59 @@ claude_folder() { # image
 up() { # image
   # Its folder in the data folder, made by you (a folder Docker makes for a mount is root's).
   mkdir -p "$DATA/state/tailscale"
-  NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --remove-orphans tailscale >/dev/null 2>&1 ||
-    say "The Tailscale that comes with Nocha didn't start (bin/nocha logs tailscale): Nocha runs without it" >&2
+  local ts=1
+  tailscale_up "$1" || ts=""
   claude_folder "$1" || say "Claude's folder couldn't be brought up to date (docs/install.md, troubleshooting)" >&2
   NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --force-recreate nocha >/dev/null || return 1
   # It's this one that must answer, not something else on the port.
-  running && answers_inside "$NAME" 90 && { [[ -n $INSIDE ]] || answers "http://127.0.0.1:$PORT/" 10; }
+  running && answers_inside "$NAME" 90 && { [[ -n $INSIDE ]] || answers "http://127.0.0.1:$PORT/" 10; } || return 1
+  [[ -z $ts ]] || tailscale_stays "$1" || true
+}
+
+# Twice, as its first start downloads its image; what Docker said is shown when it can't.
+tailscale_up() { # image
+  local try said=""
+  for try in 1 2; do
+    said="$(NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --remove-orphans tailscale 2>&1 >/dev/null)" && return 0
+    [[ $try == 2 ]] || sleep 2
+  done
+  tailscale_off "$said"
+  return 1
+}
+# Started, but does Nocha hear from it? It writes its status every 2 s. One left from before the data folder was
+# deleted and made again runs on, writing to the folder that's gone: compose sees nothing to change, so it's remade here.
+tailscale_stays() { # image
+  tailscale_heard && return 0
+  docker rm -f "$NAME-tailscale" >/dev/null 2>&1 || true
+  tailscale_up "$1" || return 1
+  tailscale_heard && return 0
+  tailscale_off "$(docker logs --tail 3 "$NAME-tailscale" 2>&1 || true)"
+  return 1
+}
+tailscale_heard() { # a status written from now on, within 15 s
+  local dir="$DATA/state/tailscale" since
+  since="$(mktemp "$dir/.since.XXXXXX")" || return 1
+  for _ in $(seq 30); do
+    sleep 0.5
+    if [[ -n "$(find "$dir/status.json" -newer "$since" 2>/dev/null)" ]]; then rm -f "$since"; return 0; fi
+  done
+  rm -f "$since"
+  return 1
+}
+# On its own, Nocha left as it is (the page's Start Tailscale button, through the updater).
+tailscale_again() {
+  local image
+  image="$(get NOCHA_IMAGE)"
+  [[ -n "$image" ]] || fail "no version yet: bin/nocha update"
+  # Running, yet Nocha hears nothing from it: from the start.
+  docker rm -f "$NAME-tailscale" >/dev/null 2>&1 || true
+  tailscale_up "$image" || exit 1
+  tailscale_stays "$image" || exit 1
+  say "Tailscale is running"
+}
+tailscale_off() { # what was said
+  say "The Tailscale that comes with Nocha didn't start: Nocha runs, but no other device can reach it. To try again: $(short "$SRC")/bin/nocha tailscale. What Docker said:" >&2
+  printf '%s\n' "${1:-nothing (bin/nocha logs tailscale)}" | tail -5 | sed 's/^/  /' >&2
 }
 
 # The updater (compose.yml): Settings → Updates' button. Only for an installed Nocha: a clone you work in is
@@ -1006,7 +1055,10 @@ update() { # [image]
   # stopped, even after a reboot).
   # shellcheck disable=SC2064
   trap "back_on '$prev'" INT TERM HUP
-  compose stop nocha tailscale >/dev/null 2>&1 || true
+  # compose.yml needs an image named, and a first install has none in .env yet.
+  NOCHA_IMAGE="$image" compose stop nocha tailscale >/dev/null 2>&1 || true
+  # A first install: what's left of one before it is attached to that one's folders.
+  [[ -n "$prev" ]] || docker rm -f "$NAME-tailscale" "$NAME-updater" >/dev/null 2>&1 || true
   remove_old
   stop_native
   move_in "$image"
@@ -1155,7 +1207,7 @@ case "$cmd" in
 check) check; exit 0 ;;
 image) image "$@"; exit 0 ;;
 deploy) deploy; exit 0 ;;
-update | rollback | restore | phone | pair | start | stop | restart | status | logs | exec) load ;;
+update | rollback | restore | phone | pair | start | stop | restart | tailscale | status | logs | exec) load ;;
 *) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 
@@ -1179,6 +1231,7 @@ restore) lock; restore "$@" ;;
 phone) lock; phone "$@" ;;
 pair) pair ;;
 start) start_it ;;
+tailscale) tailscale_again ;;
 stop) wait_runs; compose stop ;;
 restart) wait_runs; compose restart; answers "http://127.0.0.1:$PORT/" 90 && say "Up: http://127.0.0.1:$PORT" ;;
 status)

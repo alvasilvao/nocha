@@ -29,7 +29,7 @@ beforeEach(() => {
 
 describe('what’s left to set up', () => {
   it('drops each step once it’s done, and nothing is left at the end', () => {
-    expect(setupLeft(here)).toEqual(['notes', 'job', 'profile', 'dm', 'phone', 'voice'])
+    expect(setupLeft(here)).toEqual(['notes', 'history', 'job', 'profile', 'dm', 'phone', 'voice'])
     postMessage({ channel: 'dm-assistant', body: 'From the agent', author: 'dm-assistant' })
     expect(setupLeft(here)).toContain('dm') // the agent's own post isn't mine
     postMessage({ channel: 'dm-assistant', body: 'Hi', author: 'me' })
@@ -38,7 +38,7 @@ describe('what’s left to set up', () => {
     fs.mkdirSync(job, { recursive: true })
     fs.writeFileSync(path.join(job, 'job.toml'), '')
     expect(setupLeft(here)).toEqual(['phone', 'voice'])
-    expect(setupSteps(here).done).toEqual(['notes', 'claude', 'job', 'profile', 'dm'])
+    expect(setupSteps(here).done).toEqual(['notes', 'history', 'claude', 'job', 'profile', 'dm'])
     ownDictation()
     expect(setupLeft(here)).toEqual(['phone'])
     at('nocha.tail1234.ts.net')
@@ -49,7 +49,17 @@ describe('what’s left to set up', () => {
 
   it('asks for the AI’s sign-in from the first page, before it has been looked at', () => {
     db.exec("DELETE FROM settings WHERE key = 'setup_claude'")
-    expect(setupLeft(here).slice(0, 3)).toEqual(['notes', 'claude', 'job'])
+    expect(setupLeft(here).slice(0, 4)).toEqual(['notes', 'history', 'claude', 'job'])
+  })
+
+  it('has the notes folder done when the install chose it, their history still to choose', () => {
+    process.env.NOCHA_NOTES_ON_HOST = '/home/ana/notes'
+    try {
+      expect(setupSteps(here).done).toContain('notes')
+      expect(setupLeft(here)[0]).toBe('history')
+    } finally {
+      delete process.env.NOCHA_NOTES_ON_HOST
+    }
   })
 
   it('asks for the phone again at a new address', () => {

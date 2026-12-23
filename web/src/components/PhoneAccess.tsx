@@ -7,7 +7,7 @@ import { encode } from 'uqr'
 import { CopyButton } from '#/components/CopyButton'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
-import { changeFunnel, connectTailscale, getAccess, newPairLink, removeDevice, removePasskeyOf, retryTailscale } from '#/functions/access'
+import { changeFunnel, connectTailscale, getAccess, newPairLink, removeDevice, removePasskeyOf, retryTailscale, startTailscale } from '#/functions/access'
 import type { Access } from '#/functions/access'
 import { failed } from '#/lib/notice'
 
@@ -32,6 +32,9 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
   </a>
 )
 
+/** For a shell: in single quotes, whatever is in it. */
+const quoted = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
+
 /** How long the link shown still works. */
 function TimeLeft({ until }: { until: number }) {
   const [now, setNow] = useState(() => Date.now())
@@ -47,6 +50,8 @@ function TimeLeft({ until }: { until: number }) {
 const waiting = (a: Access | null, pairing: boolean) =>
   !!a &&
   (pairing ||
+    // Not up (yet): it may be starting, or started in a terminal now.
+    (a.bundled.state === 'off' && !a.address) ||
     a.bundled.state === 'starting' ||
     (a.bundled.state === 'needs-login' && !!a.bundled.authUrl) ||
     (a.bundled.state === 'running' && a.bundled.wanted !== a.bundled.serving && !a.bundled.error))
@@ -221,12 +226,28 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
       </div>
     )
 
-  if (!a.address)
+  if (!a.address) {
+    const command = `${a.code ? `cd ${quoted(a.code)} && ` : ''}bin/nocha tailscale`
     return (
-      <p className="text-sm">
-        Nocha’s Tailscale isn’t running. In Nocha’s folder on its computer, <code className="rounded bg-muted px-1">bin/nocha start</code> starts it.
-      </p>
+      <div className="space-y-2 text-sm">
+        <p>Nocha’s Tailscale isn’t running. It’s what lets your other devices open Nocha.</p>
+        {a.start.state === 'failed' && <p className="break-words text-destructive">It couldn’t start{a.start.problem ? `: ${a.start.problem}` : ''}</p>}
+        {a.start.button ? (
+          <Button disabled={busy || a.start.state === 'starting'} onClick={() => act(() => startTailscale())}>
+            {a.start.state === 'starting' ? 'Starting Tailscale…' : a.start.state === 'failed' ? 'Try again' : 'Start Tailscale'}
+          </Button>
+        ) : (
+          <>
+            <p>Start it in a terminal on Nocha’s computer. This page follows.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="min-w-0 rounded bg-muted px-2 py-1 text-xs break-all">{command}</code>
+              <CopyButton text={command} label="Copy command" />
+            </div>
+          </>
+        )}
+      </div>
     )
+  }
 
   return (
     <div className="space-y-4 text-sm">

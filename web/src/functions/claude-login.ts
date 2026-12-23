@@ -2,18 +2,17 @@
 import { createServerFn } from '@tanstack/react-start'
 import { claudeIsIn } from '#/server/setup.server'
 import {
+  aiState,
   aiStatus,
   cancelClaudeLogin,
   chooseEngine,
   claudeStatus,
-  engineChoice,
-  piStatus,
   sendClaudeCode,
   startClaudeLogin,
 } from '#/server/claude-login.server'
 import type { Engine } from '#/server/claude-login.server'
 
-export type { ClaudeStatus, Engine, Link, PiStatus } from '#/server/claude-login.server'
+export type { Ai, ClaudeStatus, Engine, Link, PiStatus } from '#/server/claude-login.server'
 
 /** Whether the chosen AI is signed in (setup, New job). */
 export const getAiStatus = createServerFn({ method: 'GET' }).handler(async () => {
@@ -22,7 +21,7 @@ export const getAiStatus = createServerFn({ method: 'GET' }).handler(async () =>
   return s
 })
 
-export const getAi = createServerFn({ method: 'GET' }).handler(async () => ({ choice: await engineChoice(), pi: await piStatus() }))
+export const getAi = createServerFn({ method: 'GET' }).handler(() => aiState())
 
 export const setAi = createServerFn({ method: 'POST' })
   .validator((c: Engine): Engine => ({ engine: c.engine === 'pi' ? 'pi' : 'claude', model: String(c.model).slice(0, 200) }))

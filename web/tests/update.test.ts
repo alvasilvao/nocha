@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '#/server/db.server'
-import { UPDATE_DIR, checkNow, newer, requestUpdate, setChecksItself, stepOf, updateRow, updateState, watchUpdates } from '#/server/update.server'
+import { UPDATE_DIR, checkNow, newer, requestUpdate, setChecksItself, stepOf, updateRow, updateState, watchUpdates, requestTailscale, tailscaleStart } from '#/server/update.server'
 
 const live = { release: 'v0.1.0', commit: 'aaa', deployed: true }
 const HOUR = 3_600_000
@@ -115,6 +115,23 @@ describe('the updater', () => {
     put('alive', s())
     await checkNow(live, github('v0.1.0'), now)
     expect(() => requestUpdate(live, now)).toThrow('nothing new')
+  })
+
+  it('starts Tailscale when asked, and says how that went', () => {
+    expect(tailscaleStart(now)).toEqual({ button: false, state: null, problem: null })
+    expect(() => requestTailscale(now)).toThrow('isn’t running')
+    put('alive', s())
+    requestTailscale(now)
+    expect(fs.readFileSync(path.join(UPDATE_DIR, 'tailscale'), 'utf8')).toMatch(/^\d+$/)
+    expect(tailscaleStart(now).state).toBe('starting')
+    fs.rmSync(path.join(UPDATE_DIR, 'tailscale'))
+    put('tailscale.run', `state=starting\nat=${s()}\nproblem=\n`)
+    expect(tailscaleStart(now).state).toBe('starting')
+    put('tailscale.run', `state=failed\nat=${s()}\nproblem=no such image\n`)
+    expect(tailscaleStart(now)).toEqual({ button: true, state: 'failed', problem: 'no such image' })
+    // Started, but Nocha still hears nothing: the button again.
+    put('tailscale.run', `state=done\nat=${s(now - 60_000)}\nproblem=\n`)
+    expect(tailscaleStart(now).state).toBeNull()
   })
 
   it('says how it’s going and how it went', () => {

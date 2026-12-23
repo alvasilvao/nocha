@@ -11,7 +11,7 @@ import { stmt } from './db.server'
 import { ROOT, replyCommand } from './paths.server'
 import { voiceProvider } from '#/server/voice-providers.server'
 
-export type SetupStep = 'notes' | 'profile' | 'claude' | 'dm' | 'job' | 'phone' | 'voice'
+export type SetupStep = 'notes' | 'history' | 'profile' | 'claude' | 'dm' | 'job' | 'phone' | 'voice'
 
 const has = (key: string) => !!stmt('SELECT 1 FROM settings WHERE key = ?').get(key)
 /** Remembered; open pages are told, so the list there follows. */
@@ -79,7 +79,10 @@ export function setupSteps(request: Request): { left: SetupStep[]; done: SetupSt
   const left: SetupStep[] = []
   const done: SetupStep[] = []
   const step = (name: SetupStep, isDone: boolean) => void (isDone ? done : left).push(name)
-  step('notes', fs.existsSync(path.join(ROOT, 'state', 'notes-history')))
+  const history = fs.existsSync(path.join(ROOT, 'state', 'notes-history'))
+  // The install asked which folder (bin/nocha setup, mounted by compose.yml): only their history is left to choose.
+  step('notes', !!process.env.NOCHA_NOTES_ON_HOST || history)
+  step('history', history)
   // A plain inbox (nocha.toml's reply = "") runs no jobs.
   const runs = replyCommand() !== null
   if (runs) {

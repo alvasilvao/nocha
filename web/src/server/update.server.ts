@@ -112,9 +112,44 @@ export function stepOf(log: string) {
   return 'Downloading the new version'
 }
 
+const fields = (file: string) =>
+  Object.fromEntries(text(file).split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])) as Record<string, string | undefined>
+/** Asks the updater for something: a file that says only when. */
+function askUpdater(file: string, now: number) {
+  const p = path.join(UPDATE_DIR, file)
+  fs.writeFileSync(p + '.new', String(Math.floor(now / 1000)), { mode: 0o600 })
+  fs.renameSync(p + '.new', p)
+}
+
+/** Longest a start of Tailscale counts as going (its image downloads), and how long Nocha takes to hear from one that did. */
+const STARTING_S = 600
+const HEARD_S = 20
+
+export type TailscaleStart = {
+  /** The updater is there: starting it is a button. */
+  button: boolean
+  state: 'starting' | 'failed' | null
+  problem: string | null
+}
+export function tailscaleStart(now = Date.now()): TailscaleStart {
+  const button = within(text('alive'), STALE_S, now)
+  const r = fields('tailscale.run')
+  const going =
+    within(text('tailscale'), ASKED_S, now) ||
+    (r.state === 'starting' && within(r.at ?? '', STARTING_S, now)) ||
+    (r.state === 'done' && within(r.at ?? '', HEARD_S, now))
+  if (button && going) return { button, state: 'starting', problem: null }
+  return { button, state: r.state === 'failed' ? 'failed' : null, problem: r.state === 'failed' ? r.problem || null : null }
+}
+export function requestTailscale(now = Date.now()) {
+  const s = tailscaleStart(now)
+  if (!s.button) throw new Error('Nocha’s updater isn’t running: start Tailscale with the command')
+  if (s.state !== 'starting') askUpdater('tailscale', now)
+}
+
 function lastRun(updater: boolean, now: number): UpdateState['run'] {
   if (updater && within(text('update'), ASKED_S, now)) return { state: 'updating', at: null, step: 'Starting', problem: null }
-  const r = Object.fromEntries(text('run').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])) as Record<string, string | undefined>
+  const r = fields('run')
   if (r.state === 'updating') return { state: 'updating', at: at(r.started), step: stepOf(text('update.log')), problem: null }
   if (r.state === 'done' || r.state === 'failed') return { state: r.state, at: at(r.ended), step: null, problem: r.problem || null }
   return null
@@ -126,9 +161,7 @@ export function requestUpdate(live: Live = liveVersion(), now = Date.now()) {
   if (!s.updater) throw new Error('Nocha’s updater isn’t running: update with the command')
   if (s.run?.state === 'updating') return
   if (!s.available) throw new Error('There’s nothing new to update to')
-  const p = path.join(UPDATE_DIR, 'update')
-  fs.writeFileSync(p + '.new', String(Math.floor(now / 1000)), { mode: 0o600 })
-  fs.renameSync(p + '.new', p)
+  askUpdater('update', now)
 }
 
 export function updateState(live: Live = liveVersion(), now = Date.now()): UpdateState {
