@@ -145,7 +145,7 @@ function Made({ made }: { made: Started[] }) {
           <p>
             <b className="font-medium">Sign in to your AI</b> and the first posts start. You can also do it later, or use
             another AI, in{' '}
-            <Link to="/settings/{-$section}" params={{ section: 'claude' }} className="text-primary underline">
+            <Link to="/settings/{-$section}" params={{ section: 'ai' }} className="text-primary underline">
               Settings → AI
             </Link>
             .
@@ -158,7 +158,7 @@ function Made({ made }: { made: Started[] }) {
           .filter((m) => m.now)
           .map((m) => (
             <div key={m.name} className="space-y-1">
-              <Link to="/c/$channel" params={{ channel: m.name }} className="font-medium text-primary underline">
+              <Link to="/c/$channel/{-$thread}" params={{ channel: m.name, thread: undefined }} className="font-medium text-primary underline">
                 {m.label}
               </Link>
               <RunWatch job={m.name} canRun={signedIn} autoStart notReady="Starts once you’re signed in." />

@@ -468,7 +468,7 @@ function Made({ name, label, autoStart = false }: { name: string; label: string;
         />
       )}
       <div className="flex gap-3">
-        <Link to="/c/$channel" params={{ channel: name }} className="text-primary underline">
+        <Link to="/c/$channel/{-$thread}" params={{ channel: name, thread: undefined }} className="text-primary underline">
           Open its channel
         </Link>
         <Link to="/new-job" search={{ what: undefined }} reloadDocument className="text-primary underline">

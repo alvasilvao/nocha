@@ -7,9 +7,9 @@ export function NoteWhere({ note }: { note: NoteView }) {
   if (p)
     return (
       <Link
-        to="/c/$channel"
-        params={{ channel: p.channel }}
-        search={p.thread ? { thread: p.id } : { at: p.id }}
+        to="/c/$channel/{-$thread}"
+        params={{ channel: p.channel, thread: p.thread ? String(p.id) : undefined }}
+        search={p.thread ? {} : { at: p.id }}
         hash={`m${p.id}`}
         className="block truncate text-xs text-muted-foreground hover:text-foreground hover:underline"
       >

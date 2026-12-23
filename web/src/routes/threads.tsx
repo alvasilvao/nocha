@@ -105,8 +105,8 @@ function ThreadsPage() {
               onClose={() => close()}
               onChannel={() =>
                 void router.navigate({
-                  to: '/c/$channel',
-                  params: { channel: thread.channel.name },
+                  to: '/c/$channel/{-$thread}',
+                  params: { channel: thread.channel.name, thread: undefined },
                   search: { at: thread.post.id },
                   hash: `m${thread.post.id}`,
                 })

@@ -133,8 +133,8 @@ function ChannelCard({ card, onLeave }: { card: CatchUpChannel; onLeave: () => v
             <IconTile icon={card.channel.icon} seed={card.channel.id} />
             <div>
               <Link
-                to="/c/$channel"
-                params={{ channel: card.channel.name }}
+                to="/c/$channel/{-$thread}"
+                params={{ channel: card.channel.name, thread: undefined }}
                 className="text-lg font-title hover:underline underline-offset-4"
               >
                 # {card.channel.name}

@@ -24,13 +24,13 @@ function Welcome() {
   const [id, setId] = useState(EXAMPLES[0].id)
   const example = EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0]
   // What a job needs before it can be made and run: those come first.
-  const first = left.includes('notes') ? 'notes' : left.includes('claude') ? 'claude' : null
+  const first = left.includes('notes') ? 'notes' : left.includes('claude') ? 'ai' : null
 
   const go = () => {
     if (example.pick) keepPick(example.pick)
     if (first) void navigate({ to: '/settings/{-$section}', params: { section: first } })
     else if (example.pick) void navigate({ to: '/new-job', search: pickSearch(example.pick) })
-    else void navigate({ to: '/c/$channel', params: { channel: 'daily' } })
+    else void navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'daily', thread: undefined } })
   }
 
   return (

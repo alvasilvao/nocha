@@ -71,7 +71,7 @@ export function RunWatch({
       {state === 'success' && (
         <p className="flex items-center gap-2">
           <Check className="size-4 text-emerald-600" /> Done.{' '}
-          <Link to="/c/$channel" params={{ channel: job }} className="text-primary underline">
+          <Link to="/c/$channel/{-$thread}" params={{ channel: job, thread: undefined }} className="text-primary underline">
             Open its channel
           </Link>
         </p>

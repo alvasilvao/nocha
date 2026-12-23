@@ -1,4 +1,4 @@
-import { Link, createFileRoute, notFound, redirect, useLoaderData, useLocation, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, notFound, redirect, useHydrated, useLoaderData, useLocation, useRouter } from '@tanstack/react-router'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, BellOff, EyeOff, Hash, MailOpen, Pin } from 'lucide-react'
 import { toast } from 'sonner'
@@ -25,41 +25,54 @@ import { headingSlug } from '#/lib/blocks'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 
-export const Route = createFileRoute('/c/$channel')({
-  // ?thread=<post id>: that post's thread is open (phone: the whole screen; wide: a pane on the right).
-  // &from=drafts (or catch-up): opened from that page, which its ‹ names (Back, lib/page-transition.ts).
+const postId = (v: unknown) => {
+  const n = Number(v)
+  return Number.isSafeInteger(n) && n > 0 ? n : undefined
+}
+
+export const Route = createFileRoute('/c/$channel/{-$thread}')({
+  // /c/<name>/<post id>: that post's thread is open (phone: the whole screen; wide: a pane on the right).
   // ?at=<post id>: opened at that post (with #m<id>, which scrolls to it). See the loader.
-  validateSearch: (s: Record<string, unknown>): { thread?: number; from?: 'drafts' | 'catch-up'; at?: number } => {
-    const id = (v: unknown) => {
-      const n = Number(v)
-      return Number.isSafeInteger(n) && n > 0 ? n : undefined
-    }
-    const thread = id(s.thread)
-    if (!thread) {
-      const at = id(s.at)
-      return at ? { at } : {}
-    }
-    return s.from === 'drafts' || s.from === 'catch-up' ? { thread, from: s.from } : { thread }
+  // ?thread= is only there to send old links to the thread's path.
+  validateSearch: (s: Record<string, unknown>): { at?: number; thread?: number } => {
+    const thread = postId(s.thread)
+    if (thread) return { thread }
+    const at = postId(s.at)
+    return at ? { at } : {}
   },
-  loaderDeps: ({ search }) => ({ thread: search.thread, at: search.at }),
+  beforeLoad: ({ params, search, location }) => {
+    const thread = postId(params.thread) ?? search.thread
+    // Anything after the channel that isn't a post's id: the channel alone.
+    if (search.thread === undefined && (params.thread === undefined || String(thread) === params.thread)) return
+    throw redirect({
+      to: '/c/$channel/{-$thread}',
+      params: { channel: params.channel, thread: thread ? String(thread) : undefined },
+      // (?from= is what old links carried; dropped with ?thread.)
+      search: (s) => ({ ...s, thread: undefined, from: undefined, at: thread ? undefined : search.at }),
+      hash: location.hash,
+      replace: true,
+    })
+  },
+  loaderDeps: ({ search }) => ({ at: search.at }),
   loader: async ({ params, location, deps }) => {
+    const threadId = postId(params.thread)
     // Opened at a message (from search, To-do, a notification): load back to it, even if it's old.
     // ?at=<id> says which: the server never sees #m<id> (browsers keep the hash to themselves), so
     // on a fresh load (reload, pasted link, the app opening from a notification) only ?at works.
     // #m<id> alone still counts when Nocha is already open. (In a thread, #m<id> is a reply: the
     // channel loads as usual.)
-    const from = deps.thread ? undefined : (deps.at ?? Number(/^m(\d+)$/.exec(location.hash)?.[1] ?? 0)) || undefined
+    const from = threadId ? undefined : (deps.at ?? Number(/^m(\d+)$/.exec(location.hash)?.[1] ?? 0)) || undefined
     const [data, thread] = await Promise.all([
       getChannel({ data: { name: params.channel, from } }),
-      deps.thread ? getThread({ data: deps.thread }) : Promise.resolve(null),
+      threadId ? getThread({ data: threadId }) : Promise.resolve(null),
     ])
     if (!data) throw notFound()
     // An old URL (the channel's id, e.g. /c/football-highlights): go to its name instead.
     if ('redirectTo' in data) {
       throw redirect({
-        to: '/c/$channel',
-        params: { channel: data.redirectTo },
-        search: deps.thread ? { thread: deps.thread } : deps.at ? { at: deps.at } : {},
+        to: '/c/$channel/{-$thread}',
+        params: { channel: data.redirectTo, thread: params.thread },
+        search: deps.at ? { at: deps.at } : {},
         hash: location.hash,
         replace: true,
       })
@@ -71,13 +84,18 @@ export const Route = createFileRoute('/c/$channel')({
   }),
   component: function ChannelRoute() {
     const { thread, ...data } = Route.useLoaderData()
-    const search = Route.useSearch()
+    const threadId = Route.useParams().thread
+    // The page the thread was opened from (history state, not the address: a copied link has none).
+    // Not until hydrated: the server never has it, and a reload keeps it.
+    const hydrated = useHydrated()
+    const opener = useLocation({ select: (l) => l.state.from })
+    const from = hydrated ? opener : undefined
     const hash = useLocation({ select: (l) => l.hash })
     const router = useRouter()
     const back =
-      search.from === 'drafts'
+      from === 'drafts'
           ? { label: 'Drafts', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
-          : search.from === 'catch-up'
+          : from === 'catch-up'
             ? { label: 'Catch up', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
             : undefined
     // Closing the thread (lib/overlay.ts): back to the channel as it was, or else the channel at its post.
@@ -87,14 +105,14 @@ export const Route = createFileRoute('/c/$channel')({
       closeOverlay(
         router,
         router.buildLocation({
-          to: '/c/$channel',
-          params: { channel: data.channel.name },
+          to: '/c/$channel/{-$thread}',
+          params: { channel: data.channel.name, thread: undefined },
           search: thread ? { at: thread.post.id } : {},
           hash: thread ? `m${thread.post.id}` : undefined,
         }).href,
       )
     }
-    const open = !!search.thread
+    const open = !!threadId
     // Phone: a swipe right closes the thread, the channel showing under it, at the post (or back
     // to the page it was opened from).
     const threadBox = useRef<HTMLDivElement>(null)

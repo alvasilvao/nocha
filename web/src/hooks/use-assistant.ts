@@ -20,7 +20,7 @@ export function useDmWith(channelId: string | undefined): Who | null {
 
 /** Who the channel page open now is a DM with (a post's footer there), or the default agent. */
 export function useOpenDm(): Who {
-  const open = useMatch({ from: '/c/$channel', shouldThrow: false, select: (m) => m.loaderData?.channel.dm ?? null })
+  const open = useMatch({ from: '/c/$channel/{-$thread}', shouldThrow: false, select: (m) => m.loaderData?.channel.dm ?? null })
   const assistant = useAssistant()
   return open ?? assistant
 }

@@ -215,7 +215,7 @@ function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard; agents
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild size="sm" variant="outline" className="h-7">
-              <Link to="/c/$channel" params={{ channel: dmChannelOf(a.id) }} aria-label={`DM ${a.label}`}>
+              <Link to="/c/$channel/{-$thread}" params={{ channel: dmChannelOf(a.id), thread: undefined }} aria-label={`DM ${a.label}`}>
                 <MessageCircle /> DM
               </Link>
             </Button>
@@ -574,7 +574,7 @@ function JobDetail({ j, agent, agents }: { j: AgentJob; agent: AgentCard; agents
           </span>
         )}
         {j.post.kind === 'channel' && (
-          <Link to="/c/$channel" params={{ channel: j.name }} className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
+          <Link to="/c/$channel/{-$thread}" params={{ channel: j.name, thread: undefined }} className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
             Open its channel
           </Link>
         )}

@@ -11,10 +11,10 @@ export const Route = createFileRoute('/m/$id')({
     const hit = /^\d+$/.test(params.id) ? await findMessage({ data: Number(params.id) }) : null
     if (!hit) throw notFound()
     throw redirect({
-      to: '/c/$channel',
-      params: { channel: hit.channel },
+      to: '/c/$channel/{-$thread}',
+      params: { channel: hit.channel, thread: hit.thread ? String(hit.thread) : undefined },
       // A reply opens its thread, at it; a post, the channel at it (?at loads back to it, #m scrolls).
-      search: hit.thread ? { thread: hit.thread } : { at: hit.id },
+      search: hit.thread ? {} : { at: hit.id },
       hash: `m${hit.id}${search.b ? '/' + encodeURIComponent(search.b) : ''}`,
       replace: true,
     })

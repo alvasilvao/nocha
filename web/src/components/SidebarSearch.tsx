@@ -66,7 +66,7 @@ export function SearchResults({ query }: { query: string }) {
               key={n.id}
               // A thread's note: open the thread.
               {...(n.thread
-                ? { to: '/c/$channel', params: { channel: n.thread.channel }, search: { thread: n.thread.postId } }
+                ? { to: '/c/$channel/{-$thread}', params: { channel: n.thread.channel, thread: String(n.thread.postId) } }
                 : { to: '/notes/$', params: { _splat: noteSlug(n.id) }, search: {} })}
               className="mx-2 flex flex-col gap-0.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent"
             >
@@ -95,8 +95,8 @@ export function SearchResults({ query }: { query: string }) {
           {messages.map((h) => (
             <Link
               key={h.id}
-              to="/c/$channel"
-              params={{ channel: h.channel.name }}
+              to="/c/$channel/{-$thread}"
+              params={{ channel: h.channel.name, thread: undefined }}
               search={{ at: h.id }}
               hash={`m${h.id}`}
               className="mx-2 flex gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-accent"

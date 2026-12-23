@@ -35,7 +35,7 @@ export const Route = createFileRoute('/settings/{-$section}')({
   beforeLoad: ({ params, search }) => {
     const named = params.section ?? search.section
     // The tab bar's order was a section of its own: old links go to Appearance.
-    const section = named === 'tabs' ? 'appearance' : isSettingsSection(named) ? named : undefined
+    const section = named === 'tabs' ? 'appearance' : named === 'claude' ? 'ai' : isSettingsSection(named) ? named : undefined
     if (section !== params.section || search.section !== undefined)
       throw redirect({ to: '/settings/{-$section}', params: { section }, search: (s) => ({ ...s, section: undefined }), replace: true })
   },
@@ -206,12 +206,12 @@ function SettingsPage() {
           <SilencedChannels />
         </section>
 
-        <section id="claude" className={cn('space-y-2', shows('claude'))}>
+        <section id="ai" className={cn('space-y-2', shows('ai'))}>
           <div>
             <h3 className="text-base font-semibold">AI</h3>
             <p className="text-sm text-muted-foreground">What runs the jobs and answers in threads. Bring your own subscription or API key.</p>
           </div>
-          {section === 'claude' && (
+          {section === 'ai' && (
             <>
               <Confinement />
               <AiSettings onChanged={() => void router.invalidate()} />

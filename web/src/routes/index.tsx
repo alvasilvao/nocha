@@ -20,7 +20,7 @@ function Home() {
         if (welcome) {
           void openedWelcome().catch(() => {})
           void navigate({ to: '/welcome', replace: true })
-        } else void navigate({ to: '/c/$channel', params: { channel: 'daily' }, replace: true })
+        } else void navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'daily', thread: undefined }, replace: true })
       })
     return () => {
       gone = true

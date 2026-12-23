@@ -104,7 +104,7 @@ function useQuoteToasts() {
               label: 'Open',
               onClick: () =>
                 /^Daily\/[^/]+$/.test(id)
-                  ? navigate({ to: '/c/$channel', params: { channel: 'daily' } })
+                  ? navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'daily', thread: undefined } })
                   : navigate({ to: '/notes/$', params: { _splat: noteSlug(id) }, search: {} }),
             }
           : undefined,

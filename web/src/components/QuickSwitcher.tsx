@@ -108,7 +108,7 @@ export function QuickSwitcher({
         if (inRichEditor(e.target)) return
         const next = stepChannel(latest.current.order, currentChannel(), e.key === 'ArrowDown' ? 1 : -1, e.shiftKey)
         e.preventDefault()
-        if (next) void router.navigate({ to: '/c/$channel', params: { channel: next.name } })
+        if (next) void router.navigate({ to: '/c/$channel/{-$thread}', params: { channel: next.name, thread: undefined } })
         else if (e.shiftKey) toast('No unread channels', { icon: '✓' })
         return
       }

@@ -40,10 +40,10 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
   const steps: Record<SetupStep, { name: string; icon: LucideIcon; link: LinkProps }> = {
     notes: { name: 'Choose your notes folder', icon: NotebookText, link: { to: '/settings/{-$section}', params: { section: 'notes' } } },
     history: { name: 'Keep a notes history', icon: History, link: { to: '/settings/{-$section}', params: { section: 'notes' } } },
-    claude: { name: 'Sign in to your AI', icon: Sparkles, link: { to: '/settings/{-$section}', params: { section: 'claude' } } },
+    claude: { name: 'Sign in to your AI', icon: Sparkles, link: { to: '/settings/{-$section}', params: { section: 'ai' } } },
     job: { name: 'Superpower your notes', icon: BriefcaseBusiness, link: { to: '/new-job', search: pickSearch(picked) } },
     profile: { name: 'Choose your name and emoji', icon: UserRound, link: { to: '/settings/{-$section}', params: { section: 'profile' } } },
-    dm: { name: 'DM an agent', icon: MessageCircle, link: { to: '/c/$channel', params: { channel: DM_CHANNEL } } },
+    dm: { name: 'DM an agent', icon: MessageCircle, link: { to: '/c/$channel/{-$thread}', params: { channel: DM_CHANNEL, thread: undefined } } },
     phone: { name: 'Add a phone or laptop', icon: Smartphone, link: { to: '/settings/{-$section}', params: { section: 'phone' } } },
     voice: { name: 'Choose how to dictate', icon: Mic, link: { to: '/settings/{-$section}', params: { section: 'voice' } } },
   }

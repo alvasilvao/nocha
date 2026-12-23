@@ -1,6 +1,6 @@
 // On a phone, every move to another page slides, as in an iOS navigation stack: the new page comes
 // in from the right, and going back slides it away again. A thread and a Settings section are pages
-// too, though they're only in the address's search. Between two tabs, the slide follows the tab
+// too. Between two tabs, the slide follows the tab
 // bar's order. The router runs each navigation in a view transition with a type; styles.css
 // animates those types. Wide screens, live refreshes (router.invalidate) and addresses rewritten in
 // place (a redirect, a renamed note) don't animate.
@@ -39,10 +39,9 @@ export const leavingBy = (by: 'arrow' | 'swipe') => {
   next = by
 }
 
-/** What of the search makes it another page: a channel's thread, a Settings section. */
+/** What of the search makes it another page: the thread on Threads. */
 const inSearch = (location: { search: unknown }) => {
-  const { thread, section } = location.search as { thread?: number; section?: string }
-  return String(thread ?? section ?? '')
+  return String((location.search as { thread?: number }).thread ?? '')
 }
 
 export const pageTransition: ViewTransitionOptions = {
@@ -63,7 +62,7 @@ export const pageTransition: ViewTransitionOptions = {
     const fromTab = tabIndex(fromLocation.pathname)
     const toTab = tabIndex(toLocation.pathname)
     if (fromTab >= 0 && toTab >= 0) return [toTab > fromTab ? 'tab-next' : 'tab-prev']
-    // Back: the ‹ arrow or an earlier entry, a tab from a page over one, a thread or section closed.
+    // Back: the ‹ arrow or an earlier entry, a tab from a page over one, a thread closed.
     const closed = !pathChanged && !inSearch(toLocation)
     return [by === 'arrow' || moved < 0 || toTab >= 0 || closed ? 'back' : 'forward']
   },

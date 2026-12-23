@@ -12,7 +12,7 @@ import { iconUrl } from '#/lib/icon-version'
 import { SETTINGS_SECTIONS } from '#/lib/settings'
 import type { SettingsSection } from '#/lib/settings'
 
-export const SECTION_ICONS = { profile: UserRound, appearance: Palette, notifications: Bell, notes: NotebookText, phone: Smartphone, voice: Mic, claude: Sparkles, housekeeping: Wrench, updates: CircleArrowUp, about: Info }
+export const SECTION_ICONS = { profile: UserRound, appearance: Palette, notifications: Bell, notes: NotebookText, phone: Smartphone, voice: Mic, ai: Sparkles, housekeeping: Wrench, updates: CircleArrowUp, about: Info }
 
 // Roomier rows on a phone, for a finger.
 const item = 'py-2.5 md:py-1.5'

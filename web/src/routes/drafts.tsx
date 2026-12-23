@@ -88,7 +88,7 @@ function DraftRow({ d, onDelete }: { d: DraftSummary; onDelete: () => void }) {
     setSheet(null)
   }
 
-  const open = () => navigate({ to: '/c/$channel', params: { channel: d.channel.name }, search: { thread: d.postId, from: 'drafts' } })
+  const open = () => navigate({ to: '/c/$channel/{-$thread}', params: { channel: d.channel.name, thread: String(d.postId) }, state: { from: 'drafts' } })
   const send = async () => {
     try {
       const r = await sendDraft({ data: d.postId })
@@ -115,9 +115,9 @@ function DraftRow({ d, onDelete }: { d: DraftSummary; onDelete: () => void }) {
     <div className="group relative has-[[data-state=open]]:bg-muted/50">
       <Link
         ref={ref}
-        to="/c/$channel"
-        params={{ channel: d.channel.name }}
-        search={{ thread: d.postId, from: 'drafts' }}
+        to="/c/$channel/{-$thread}"
+        params={{ channel: d.channel.name, thread: String(d.postId) }}
+        state={{ from: 'drafts' }}
         className="flex items-start gap-3 py-3 pr-12 pl-4 transition-colors hover:bg-muted/50 data-[pressed]:bg-muted/80 md:pl-5"
       >
         <IconTile icon={d.channel.icon} size="sm" seed={d.channel.id} />

@@ -500,8 +500,8 @@ function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; h
       <div className="w-20 shrink-0 snap-start">
         <Link
           ref={ref}
-          to="/c/$channel"
-          params={{ channel: c.name }}
+          to="/c/$channel/{-$thread}"
+          params={{ channel: c.name, thread: undefined }}
           preload={unread && !c.muted ? 'viewport' : undefined}
           data-menu={menu ? '' : undefined}
           className="group/tile flex touch-manipulation flex-col items-center gap-1.5 py-1 select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent]"
@@ -525,8 +525,8 @@ function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; h
     <div className="relative mx-2 overflow-hidden rounded-md">
       <Link
         ref={ref}
-        to="/c/$channel"
-        params={{ channel: c.name }}
+        to="/c/$channel/{-$thread}"
+        params={{ channel: c.name, thread: undefined }}
         // Unread: likely the next tap, so its messages load while the list is on screen.
         preload={unread && !c.muted ? 'viewport' : undefined}
         data-status={holdsNote ? 'active' : undefined}

@@ -87,7 +87,7 @@ export async function runSlash(command: Command, arg: string, ctx: SlashContext)
         if (!arg) return need('What to ask? /ask <question>')
         const r = await ask({ data: arg })
         if (r.error) toast.error(r.error)
-        ctx.go(`/c/${DM_CHANNEL}?thread=${r.id}#m${r.id}`)
+        ctx.go(`/c/${DM_CHANNEL}/${r.id}#m${r.id}`)
         return true
       }
     }

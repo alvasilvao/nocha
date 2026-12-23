@@ -164,10 +164,10 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     if (on && r.channel) toast(`${folder} is #${r.channel} now`, { action: { label: 'Open', onClick: () => openChannel(r.channel!) } })
     else if (!on) toast(`${folder} is a plain folder again`)
   }
-  const openChannel = (name: string) => navigate({ to: '/c/$channel', params: { channel: name } })
+  const openChannel = (name: string) => navigate({ to: '/c/$channel/{-$thread}', params: { channel: name, thread: undefined } })
 
   // Today's note is a post in #daily, opened there to write in.
-  const today = () => navigate({ to: '/c/$channel', params: { channel: 'daily' }, hash: 'today' })
+  const today = () => navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'daily', thread: undefined }, hash: 'today' })
 
   // ── Long-press (right-click with a mouse) menus ──
   const done = async (r: { ok: true } | { ok: false; error: string }) => {
@@ -597,9 +597,9 @@ export function FolderContents({
           {/* A post opens in its channel, at it (a thread's note, in its thread). */}
           {post ? (
             <Link
-              to="/c/$channel"
-              params={{ channel: post.channel }}
-              search={post.thread ? { thread: post.id } : { at: post.id }}
+              to="/c/$channel/{-$thread}"
+              params={{ channel: post.channel, thread: post.thread ? String(post.id) : undefined }}
+              search={post.thread ? {} : { at: post.id }}
               hash={`m${post.id}`}
               {...rowProps}
               ref={ref}

@@ -39,7 +39,6 @@ import { Route as ApiPostRouteImport } from './routes/api/post'
 import { Route as ApiThreadStatusRouteImport } from './routes/api/thread-status'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as ApiWritersRouteImport } from './routes/api/writers'
-import { Route as CChannelRouteImport } from './routes/c.$channel'
 import { Route as MIdRouteImport } from './routes/m.$id'
 import { Route as NotesIndexRouteImport } from './routes/notes.index'
 import { Route as NotesSplatRouteImport } from './routes/notes.$'
@@ -52,6 +51,7 @@ import { Route as ApiFileSplatRouteImport } from './routes/api/file.$'
 import { Route as ApiVoiceCaptureRouteImport } from './routes/api/voice/capture'
 import { Route as ApiVoiceLiveRouteImport } from './routes/api/voice/live'
 import { Route as ApiVoiceTranscribeRouteImport } from './routes/api/voice/transcribe'
+import { Route as CChannelChar123ThreadChar125RouteImport } from './routes/c.$channel.{-$thread}'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -203,11 +203,6 @@ const ApiWritersRoute = ApiWritersRouteImport.update({
   path: '/api/writers',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CChannelRoute = CChannelRouteImport.update({
-  id: '/c/$channel',
-  path: '/c/$channel',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const MIdRoute = MIdRouteImport.update({
   id: '/m/$id',
   path: '/m/$id',
@@ -269,6 +264,12 @@ const ApiVoiceTranscribeRoute = ApiVoiceTranscribeRouteImport.update({
   path: '/api/voice/transcribe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CChannelChar123ThreadChar125Route =
+  CChannelChar123ThreadChar125RouteImport.update({
+    id: '/c/$channel/{-$thread}',
+    path: '/c/$channel/{-$thread}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -301,7 +302,6 @@ export interface FileRoutesByFullPath {
   '/api/thread-status': typeof ApiThreadStatusRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
-  '/c/$channel': typeof CChannelRoute
   '/m/$id': typeof MIdRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
@@ -314,6 +314,7 @@ export interface FileRoutesByFullPath {
   '/api/voice/capture': typeof ApiVoiceCaptureRoute
   '/api/voice/live': typeof ApiVoiceLiveRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
+  '/c/$channel/{-$thread}': typeof CChannelChar123ThreadChar125Route
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -345,7 +346,6 @@ export interface FileRoutesByTo {
   '/api/thread-status': typeof ApiThreadStatusRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
-  '/c/$channel': typeof CChannelRoute
   '/m/$id': typeof MIdRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
@@ -358,6 +358,7 @@ export interface FileRoutesByTo {
   '/api/voice/capture': typeof ApiVoiceCaptureRoute
   '/api/voice/live': typeof ApiVoiceLiveRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
+  '/c/$channel/{-$thread}': typeof CChannelChar123ThreadChar125Route
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -391,7 +392,6 @@ export interface FileRoutesById {
   '/api/thread-status': typeof ApiThreadStatusRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
-  '/c/$channel': typeof CChannelRoute
   '/m/$id': typeof MIdRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
@@ -404,6 +404,7 @@ export interface FileRoutesById {
   '/api/voice/capture': typeof ApiVoiceCaptureRoute
   '/api/voice/live': typeof ApiVoiceLiveRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
+  '/c/$channel/{-$thread}': typeof CChannelChar123ThreadChar125Route
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -438,7 +439,6 @@ export interface FileRouteTypes {
     | '/api/thread-status'
     | '/api/upload'
     | '/api/writers'
-    | '/c/$channel'
     | '/m/$id'
     | '/notes/$'
     | '/notes/today'
@@ -451,6 +451,7 @@ export interface FileRouteTypes {
     | '/api/voice/capture'
     | '/api/voice/live'
     | '/api/voice/transcribe'
+    | '/c/$channel/{-$thread}'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -482,7 +483,6 @@ export interface FileRouteTypes {
     | '/api/thread-status'
     | '/api/upload'
     | '/api/writers'
-    | '/c/$channel'
     | '/m/$id'
     | '/notes/$'
     | '/notes/today'
@@ -495,6 +495,7 @@ export interface FileRouteTypes {
     | '/api/voice/capture'
     | '/api/voice/live'
     | '/api/voice/transcribe'
+    | '/c/$channel/{-$thread}'
   id:
     | '__root__'
     | '/'
@@ -527,7 +528,6 @@ export interface FileRouteTypes {
     | '/api/thread-status'
     | '/api/upload'
     | '/api/writers'
-    | '/c/$channel'
     | '/m/$id'
     | '/notes/$'
     | '/notes/today'
@@ -540,6 +540,7 @@ export interface FileRouteTypes {
     | '/api/voice/capture'
     | '/api/voice/live'
     | '/api/voice/transcribe'
+    | '/c/$channel/{-$thread}'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -573,7 +574,6 @@ export interface RootRouteChildren {
   ApiThreadStatusRoute: typeof ApiThreadStatusRoute
   ApiUploadRoute: typeof ApiUploadRoute
   ApiWritersRoute: typeof ApiWritersRoute
-  CChannelRoute: typeof CChannelRoute
   MIdRoute: typeof MIdRoute
   SettingsChar123SectionChar125Route: typeof SettingsChar123SectionChar125Route
   TagsSplatRoute: typeof TagsSplatRoute
@@ -583,6 +583,7 @@ export interface RootRouteChildren {
   ApiVoiceCaptureRoute: typeof ApiVoiceCaptureRoute
   ApiVoiceLiveRoute: typeof ApiVoiceLiveRoute
   ApiVoiceTranscribeRoute: typeof ApiVoiceTranscribeRoute
+  CChannelChar123ThreadChar125Route: typeof CChannelChar123ThreadChar125Route
 }
 
 declare module '@tanstack/react-router' {
@@ -797,13 +798,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWritersRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/c/$channel': {
-      id: '/c/$channel'
-      path: '/c/$channel'
-      fullPath: '/c/$channel'
-      preLoaderRoute: typeof CChannelRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/m/$id': {
       id: '/m/$id'
       path: '/m/$id'
@@ -888,6 +882,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVoiceTranscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/c/$channel/{-$thread}': {
+      id: '/c/$channel/{-$thread}'
+      path: '/c/$channel/{-$thread}'
+      fullPath: '/c/$channel/{-$thread}'
+      preLoaderRoute: typeof CChannelChar123ThreadChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -936,7 +937,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiThreadStatusRoute: ApiThreadStatusRoute,
   ApiUploadRoute: ApiUploadRoute,
   ApiWritersRoute: ApiWritersRoute,
-  CChannelRoute: CChannelRoute,
   MIdRoute: MIdRoute,
   SettingsChar123SectionChar125Route: SettingsChar123SectionChar125Route,
   TagsSplatRoute: TagsSplatRoute,
@@ -946,6 +946,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiVoiceCaptureRoute: ApiVoiceCaptureRoute,
   ApiVoiceLiveRoute: ApiVoiceLiveRoute,
   ApiVoiceTranscribeRoute: ApiVoiceTranscribeRoute,
+  CChannelChar123ThreadChar125Route: CChannelChar123ThreadChar125Route,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
