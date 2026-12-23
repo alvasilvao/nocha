@@ -43,7 +43,7 @@ export function ProfileMenu({ rail = false, className }: { rail?: boolean; class
       </DropdownMenuTrigger>
       <DropdownMenuContent align={rail ? 'start' : 'end'} side={rail ? 'right' : 'bottom'} className="w-56">
         <DropdownMenuItem asChild className="py-2">
-          <Link to="/settings" search={{ section: 'profile' }}>
+          <Link to="/settings/{-$section}" params={{ section: 'profile' }}>
             <IconTile icon={me.emoji} />
             <div className="min-w-0">
               <div className="truncate font-semibold">{me.name}</div>

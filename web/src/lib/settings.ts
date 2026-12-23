@@ -119,7 +119,7 @@ const isTodoRemind = (v: unknown): v is string => (TODO_REMIND_CHOICES as readon
 /** The stored todoRemind as minutes, or 'off'. */
 export const todoRemindOf = (s: Pick<Settings, 'todoRemind'>): number | 'off' => (s.todoRemind === 'off' ? 'off' : Number(s.todoRemind))
 
-/** The Settings page's sections, in order: the side panel lists them, each shown on its own (?section=).
+/** The Settings page's sections, in order: the side panel lists them, each shown on its own (/settings/<id>).
  * In two groups, each with its menu: You (your emoji's) and Nocha, this install (the logo's). */
 export const SETTINGS_SECTIONS = [
   { id: 'profile', name: 'Profile', group: 'you' },

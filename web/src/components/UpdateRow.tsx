@@ -29,7 +29,7 @@ export function UpdateRow({ update, className }: { update: 'available' | 'updati
   if (updating && over) return null
   const Icon = updating ? LoaderCircle : CircleArrowUp
   return (
-    <Link to="/settings" search={{ section: 'updates' }} activeProps={{ 'data-status': undefined }} className={className}>
+    <Link to="/settings/{-$section}" params={{ section: 'updates' }} activeProps={{ 'data-status': undefined }} className={className}>
       <Icon className={cn(sidebarIcon, updating && 'animate-spin')} />
       <span className="flex-1 truncate">{updating ? 'Updating Nocha…' : 'Update available'}</span>
     </Link>

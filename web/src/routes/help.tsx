@@ -38,7 +38,7 @@ const SECTIONS: Section[] = [
           <b>Channels</b> and the <b>Notes</b> tree. On a phone it's the first tab; on a computer it's always on the left.
         </li>
         <li>
-          The tabs (Home, Calendar, To-do, Read later, Search) can be put in any order in <Link to="/settings" search={{ section: 'appearance' }}>Settings → Appearance</Link>.
+          The tabs (Home, Calendar, To-do, Read later, Search) can be put in any order in <Link to="/settings/{-$section}" params={{ section: 'appearance' }}>Settings → Appearance</Link>.
           On a phone, swipe sideways to go to the tab beside this one, and swipe in from the left edge to go back.
           Tapping the tab you're already on scrolls back to the top.
         </li>
@@ -313,7 +313,7 @@ const SECTIONS: Section[] = [
         <li>
           A recording made offline waits and is sent later. Voice needs a speech-to-text provider (Meta, OpenAI,
           Groq, ElevenLabs, Mistral, Deepgram or your own server; your recordings go there to be written out): add its key in{' '}
-          <Link to="/settings" search={{ section: 'voice' }}>Settings → Voice</Link>, which also shows what it cost this month.
+          <Link to="/settings/{-$section}" params={{ section: 'voice' }}>Settings → Voice</Link>, which also shows what it cost this month.
         </li>
       </ul>
     ),
@@ -326,7 +326,7 @@ const SECTIONS: Section[] = [
       <ul>
         <li>
           On an iPhone, add Nocha to the Home Screen first, then turn on notifications in{' '}
-          <Link to="/settings" search={{ section: 'notifications' }}>Settings → Notifications</Link>. Each channel's 🔔 decides whether its
+          <Link to="/settings/{-$section}" params={{ section: 'notifications' }}>Settings → Notifications</Link>. Each channel's 🔔 decides whether its
           posts notify you.
         </li>
         <li>
@@ -420,7 +420,7 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
-          <Link to="/settings">Settings</Link> holds your name and avatar, the look (style, palette, light or dark), the
+          <Link to="/settings/{-$section}">Settings</Link> holds your name and avatar, the look (style, palette, light or dark), the
           tab bar's order, notifications and quiet hours, voice, and <b>AI</b>: whose subscription or API key Nocha uses, and
           signing in from the page (a link to open, then a code or key).
         </li>

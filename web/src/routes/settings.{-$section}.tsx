@@ -1,4 +1,4 @@
-import { Link, createFileRoute, getRouteApi, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, getRouteApi, redirect, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
 import { BellOff, BookOpen, Bot, CalendarDays, Check, ChevronRight, House, ListTodo, Monitor, Moon, Search, Sun, VolumeX } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SECTION_ICONS } from '#/components/NochaMenu'
@@ -27,12 +27,18 @@ import type { Mode, Settings, SettingsSection, Style, TabId } from '#/lib/settin
 import { cn } from '#/lib/utils'
 import { failed } from '#/lib/notice'
 
-// One section at a time (?section=voice). None named: on a phone the list of sections, on a
+// One section at a time (/settings/voice). None named: on a phone the list of sections, on a
 // computer Profile (the side panel lists them there).
-export const Route = createFileRoute('/settings')({
-  validateSearch: (s: Record<string, unknown>): { section?: SettingsSection } =>
+export const Route = createFileRoute('/settings/{-$section}')({
+  // Kept only to send old links (?section=voice, in posts and notifications already out) to their page.
+  validateSearch: (s: Record<string, unknown>): { section?: string } => (typeof s.section === 'string' ? { section: s.section } : {}),
+  beforeLoad: ({ params, search }) => {
+    const named = params.section ?? search.section
     // The tab bar's order was a section of its own: old links go to Appearance.
-    s.section === 'tabs' ? { section: 'appearance' } : isSettingsSection(s.section) ? { section: s.section } : {},
+    const section = named === 'tabs' ? 'appearance' : isSettingsSection(named) ? named : undefined
+    if (section !== params.section || search.section !== undefined)
+      throw redirect({ to: '/settings/{-$section}', params: { section }, search: (s) => ({ ...s, section: undefined }), replace: true })
+  },
   loader: async () => {
     const [settings, voice, push, version] = await Promise.all([getSettings(), getVoiceUsage(), getPushConfig(), getNochaVersion()])
     return { settings, voice, push, version }
@@ -46,7 +52,8 @@ const MODE_ICONS: Record<Mode, React.ComponentType<{ className?: string }>> = { 
 function SettingsPage() {
   const router = useRouter()
   const { settings: initial, voice, push, version } = Route.useLoaderData()
-  const { section } = Route.useSearch()
+  // beforeLoad has let only a section's name through.
+  const section = Route.useParams().section as SettingsSection | undefined
   const [settings, setSettings] = useState<Settings>(initial)
   const stripRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
@@ -54,7 +61,7 @@ function SettingsPage() {
 
   // The old links (/settings#voice, from before sections had pages of their own): that section's page.
   useEffect(() => {
-    if (!section && isSettingsSection(hash)) void navigate({ to: '/settings', search: { section: hash }, hash: '', replace: true })
+    if (!section && isSettingsSection(hash)) void navigate({ to: '/settings/{-$section}', params: { section: hash }, hash: '', replace: true })
   }, [section, hash, navigate])
 
   // Each section starts at its top: on a computer the router doesn't reset the pane.
@@ -261,6 +268,8 @@ function SettingsPage() {
 
 /** Which Nocha is running: the version bin/nocha update built (server/version.server.ts), not the git checkout. */
 function About({ version: v, className }: { version: NochaVersion | null; className?: string }) {
+  // Exactly a release (bin/nocha's exact_release): its number says which commit it is.
+  const isRelease = !!v?.fromRelease && /^v\d+\.\d+\.\d+$/.test(v.version)
   return (
     <section id="about" className={cn('space-y-2', className)}>
       <h3 className="text-base font-semibold">About</h3>
@@ -277,16 +286,20 @@ function About({ version: v, className }: { version: NochaVersion | null; classN
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             <dt className="text-muted-foreground">Version</dt>
             <dd className="font-mono text-xs leading-5 break-all">
-              {v.fromRelease ? v.version : 'dev (not a deployed release)'}{' '}
-              <Link to="/settings" search={{ section: 'updates' }} className="font-sans text-primary underline">
+              {isRelease ? v.version : !v.fromRelease ? 'dev (not deployed)' : v.release ? `${v.release} + unreleased changes` : 'unreleased'}{' '}
+              <Link to="/settings/{-$section}" params={{ section: 'updates' }} className="font-sans text-primary underline">
                 Check for updates
               </Link>
             </dd>
-            <dt className="text-muted-foreground">Commit</dt>
-            <dd className="min-w-0">
-              <span className="font-mono text-xs">{v.commit.slice(0, 7)}</span> {v.subject}
-              <div className="text-xs text-muted-foreground">{v.committedAt}</div>
-            </dd>
+            {!isRelease && (
+              <>
+                <dt className="text-muted-foreground">Commit</dt>
+                <dd className="min-w-0">
+                  <span className="font-mono text-xs">{v.commit.slice(0, 7)}</span> {v.subject}
+                  <div className="text-xs text-muted-foreground">{v.committedAt}</div>
+                </dd>
+              </>
+            )}
             {v.fromRelease && (
               <>
                 <dt className="text-muted-foreground">Deployed</dt>
@@ -457,7 +470,7 @@ function SectionList() {
             {SETTINGS_SECTIONS.filter((x) => x.group === g.id).map((x) => {
               const Icon = SECTION_ICONS[x.id]
               return (
-                <Link key={x.id} to="/settings" search={{ section: x.id }} className="flex items-center gap-3 px-4 py-3 active:bg-accent">
+                <Link key={x.id} to="/settings/{-$section}" params={{ section: x.id }} className="flex items-center gap-3 px-4 py-3 active:bg-accent">
                   <Icon className="size-5 text-muted-foreground" />
                   <span className="flex-1">{x.name}</span>
                   <ChevronRight className="size-4 text-muted-foreground" />

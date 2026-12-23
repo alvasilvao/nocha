@@ -145,7 +145,7 @@ function Made({ made }: { made: Started[] }) {
           <p>
             <b className="font-medium">Sign in to your AI</b> and the first posts start. You can also do it later, or use
             another AI, in{' '}
-            <Link to="/settings" search={{ section: 'claude' }} className="text-primary underline">
+            <Link to="/settings/{-$section}" params={{ section: 'claude' }} className="text-primary underline">
               Settings → AI
             </Link>
             .

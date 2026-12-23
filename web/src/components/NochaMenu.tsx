@@ -22,7 +22,7 @@ export function SectionItem({ id, name }: { id: SettingsSection; name: string })
   const Icon = SECTION_ICONS[id]
   return (
     <DropdownMenuItem asChild className={item}>
-      <Link to="/settings" search={{ section: id }}>
+      <Link to="/settings/{-$section}" params={{ section: id }}>
         <Icon />
         {name}
       </Link>

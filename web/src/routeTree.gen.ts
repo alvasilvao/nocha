@@ -25,7 +25,6 @@ import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PairRouteImport } from './routes/pair'
 import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as SearchRouteImport } from './routes/search'
-import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ThreadsRouteImport } from './routes/threads'
 import { Route as TodoRouteImport } from './routes/todo'
 import { Route as TrashRouteImport } from './routes/trash'
@@ -45,6 +44,7 @@ import { Route as MIdRouteImport } from './routes/m.$id'
 import { Route as NotesIndexRouteImport } from './routes/notes.index'
 import { Route as NotesSplatRouteImport } from './routes/notes.$'
 import { Route as NotesTodayRouteImport } from './routes/notes.today'
+import { Route as SettingsChar123SectionChar125RouteImport } from './routes/settings.{-$section}'
 import { Route as TagsIndexRouteImport } from './routes/tags.index'
 import { Route as TagsSplatRouteImport } from './routes/tags.$'
 import { Route as ApiAuthActionRouteImport } from './routes/api/auth/$action'
@@ -131,11 +131,6 @@ const ScheduleRoute = ScheduleRouteImport.update({
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ThreadsRoute = ThreadsRouteImport.update({
@@ -233,6 +228,12 @@ const NotesTodayRoute = NotesTodayRouteImport.update({
   path: '/today',
   getParentRoute: () => NotesRoute,
 } as any)
+const SettingsChar123SectionChar125Route =
+  SettingsChar123SectionChar125RouteImport.update({
+    id: '/settings/{-$section}',
+    path: '/settings/{-$section}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const TagsIndexRoute = TagsIndexRouteImport.update({
   id: '/tags/',
   path: '/tags/',
@@ -286,7 +287,6 @@ export interface FileRoutesByFullPath {
   '/pair': typeof PairRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
-  '/settings': typeof SettingsRoute
   '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
@@ -305,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/m/$id': typeof MIdRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
+  '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
   '/tags/$': typeof TagsSplatRoute
   '/notes/': typeof NotesIndexRoute
   '/tags/': typeof TagsIndexRoute
@@ -330,7 +331,6 @@ export interface FileRoutesByTo {
   '/pair': typeof PairRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
-  '/settings': typeof SettingsRoute
   '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
@@ -349,6 +349,7 @@ export interface FileRoutesByTo {
   '/m/$id': typeof MIdRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
+  '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
   '/tags/$': typeof TagsSplatRoute
   '/notes': typeof NotesIndexRoute
   '/tags': typeof TagsIndexRoute
@@ -376,7 +377,6 @@ export interface FileRoutesById {
   '/pair': typeof PairRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
-  '/settings': typeof SettingsRoute
   '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
@@ -395,6 +395,7 @@ export interface FileRoutesById {
   '/m/$id': typeof MIdRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
+  '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
   '/tags/$': typeof TagsSplatRoute
   '/notes/': typeof NotesIndexRoute
   '/tags/': typeof TagsIndexRoute
@@ -423,7 +424,6 @@ export interface FileRouteTypes {
     | '/pair'
     | '/schedule'
     | '/search'
-    | '/settings'
     | '/threads'
     | '/todo'
     | '/trash'
@@ -442,6 +442,7 @@ export interface FileRouteTypes {
     | '/m/$id'
     | '/notes/$'
     | '/notes/today'
+    | '/settings/{-$section}'
     | '/tags/$'
     | '/notes/'
     | '/tags/'
@@ -467,7 +468,6 @@ export interface FileRouteTypes {
     | '/pair'
     | '/schedule'
     | '/search'
-    | '/settings'
     | '/threads'
     | '/todo'
     | '/trash'
@@ -486,6 +486,7 @@ export interface FileRouteTypes {
     | '/m/$id'
     | '/notes/$'
     | '/notes/today'
+    | '/settings/{-$section}'
     | '/tags/$'
     | '/notes'
     | '/tags'
@@ -512,7 +513,6 @@ export interface FileRouteTypes {
     | '/pair'
     | '/schedule'
     | '/search'
-    | '/settings'
     | '/threads'
     | '/todo'
     | '/trash'
@@ -531,6 +531,7 @@ export interface FileRouteTypes {
     | '/m/$id'
     | '/notes/$'
     | '/notes/today'
+    | '/settings/{-$section}'
     | '/tags/$'
     | '/notes/'
     | '/tags/'
@@ -558,7 +559,6 @@ export interface RootRouteChildren {
   PairRoute: typeof PairRoute
   ScheduleRoute: typeof ScheduleRoute
   SearchRoute: typeof SearchRoute
-  SettingsRoute: typeof SettingsRoute
   ThreadsRoute: typeof ThreadsRoute
   TodoRoute: typeof TodoRoute
   TrashRoute: typeof TrashRoute
@@ -575,6 +575,7 @@ export interface RootRouteChildren {
   ApiWritersRoute: typeof ApiWritersRoute
   CChannelRoute: typeof CChannelRoute
   MIdRoute: typeof MIdRoute
+  SettingsChar123SectionChar125Route: typeof SettingsChar123SectionChar125Route
   TagsSplatRoute: typeof TagsSplatRoute
   TagsIndexRoute: typeof TagsIndexRoute
   ApiAuthActionRoute: typeof ApiAuthActionRoute
@@ -696,13 +697,6 @@ declare module '@tanstack/react-router' {
       path: '/search'
       fullPath: '/search'
       preLoaderRoute: typeof SearchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/threads': {
@@ -838,6 +832,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotesTodayRouteImport
       parentRoute: typeof NotesRoute
     }
+    '/settings/{-$section}': {
+      id: '/settings/{-$section}'
+      path: '/settings/{-$section}'
+      fullPath: '/settings/{-$section}'
+      preLoaderRoute: typeof SettingsChar123SectionChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tags/': {
       id: '/tags/'
       path: '/tags'
@@ -921,7 +922,6 @@ const rootRouteChildren: RootRouteChildren = {
   PairRoute: PairRoute,
   ScheduleRoute: ScheduleRoute,
   SearchRoute: SearchRoute,
-  SettingsRoute: SettingsRoute,
   ThreadsRoute: ThreadsRoute,
   TodoRoute: TodoRoute,
   TrashRoute: TrashRoute,
@@ -938,6 +938,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWritersRoute: ApiWritersRoute,
   CChannelRoute: CChannelRoute,
   MIdRoute: MIdRoute,
+  SettingsChar123SectionChar125Route: SettingsChar123SectionChar125Route,
   TagsSplatRoute: TagsSplatRoute,
   TagsIndexRoute: TagsIndexRoute,
   ApiAuthActionRoute: ApiAuthActionRoute,

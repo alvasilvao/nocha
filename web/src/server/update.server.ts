@@ -233,7 +233,7 @@ function tell(f: Found, live: Live) {
     channelInfo: { name: 'nocha-updates', icon: '⬆️', label: 'Nocha updates' },
     source: 'nocha-update',
     version: release,
-    body: [`# Nocha ${release} is out`, f.notes, `[On GitHub](${releasePage(release)}). [Update](/settings?section=updates).`].filter(Boolean).join('\n\n'),
+    body: [`# Nocha ${release} is out`, f.notes, `[On GitHub](${releasePage(release)}). [Update](/settings/updates).`].filter(Boolean).join('\n\n'),
   })
   write('update_told', release)
 }

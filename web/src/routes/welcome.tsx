@@ -28,7 +28,7 @@ function Welcome() {
 
   const go = () => {
     if (example.pick) keepPick(example.pick)
-    if (first) void navigate({ to: '/settings', search: { section: first } })
+    if (first) void navigate({ to: '/settings/{-$section}', params: { section: first } })
     else if (example.pick) void navigate({ to: '/new-job', search: pickSearch(example.pick) })
     else void navigate({ to: '/c/$channel', params: { channel: 'daily' } })
   }

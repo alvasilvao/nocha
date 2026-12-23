@@ -20,7 +20,7 @@ import { useParts } from '#/styles'
 export type Section = 'home' | 'settings'
 
 /** What the side panel shows: Settings' sections on /settings, the channels and notes everywhere else. */
-export const sectionOf = (pathname: string): Section => (pathname === '/settings' ? 'settings' : 'home')
+export const sectionOf = (pathname: string): Section => (pathname === '/settings' || pathname.startsWith('/settings/') ? 'settings' : 'home')
 
 /** The phone's tab pages: the bar shows on these, and moving between them doesn't slide. */
 export { isTabPage }

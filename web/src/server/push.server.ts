@@ -426,9 +426,9 @@ export async function pushTodo(p: { title: string; body: string; tag: string; ur
 /** The "Send test" button: to one device, or all. */
 export async function sendTest(endpoint?: string) {
   if (!pushConfigured()) throw new Error('Notifications aren’t set up on Nocha (VAPID keys in the data folder’s .env)')
-  const nid = recordNotification({ kind: 'test', title: 'Nocha', body: 'Test notification ✓', url: '/settings?section=notifications' })
+  const nid = recordNotification({ kind: 'test', title: 'Nocha', body: 'Test notification ✓', url: '/settings/notifications' })
   return sendToAll(
-    { title: 'Nocha', body: 'Test notification ✓', tag: 'test', url: '/settings?section=notifications', unread: unreadTotal(), icon: iconUrl(), nid },
+    { title: 'Nocha', body: 'Test notification ✓', tag: 'test', url: '/settings/notifications', unread: unreadTotal(), icon: iconUrl(), nid },
     'normal',
     endpoint,
   )

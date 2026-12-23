@@ -44,7 +44,7 @@ import { orderChannels, orderStars, setChannelFlag, setStarred } from '#/functio
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, unreadNow, useOutbox } from '#/lib/outbox'
 import type { NoteRef } from '#/lib/note-links'
-import { SETTINGS_GROUPS, SETTINGS_SECTIONS, isSettingsSection } from '#/lib/settings'
+import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '#/lib/settings'
 import { cn } from '#/lib/utils'
 import { DM_CHANNEL } from '#/lib/dm'
 import { useParts } from '#/styles'
@@ -57,7 +57,7 @@ const useRow = () => cn(sidebarRow, useParts().panelLink)
 
 /** The Settings page's sections; each opens on its own. Lit: the one shown (Profile when none is named). */
 function SettingsNav() {
-  const current = useLocation({ select: (l) => (isSettingsSection(l.search.section) ? l.search.section : SETTINGS_SECTIONS[0].id) })
+  const current = useLocation({ select: (l) => SETTINGS_SECTIONS.find((x) => l.pathname === `/settings/${x.id}`)?.id ?? SETTINGS_SECTIONS[0].id })
   const ui = useParts()
   const row = useRow()
   return (
@@ -70,8 +70,8 @@ function SettingsNav() {
             return (
               <Link
                 key={x.id}
-                to="/settings"
-                search={{ section: x.id }}
+                to="/settings/{-$section}"
+                params={{ section: x.id }}
                 // Lit by hand (TanStack's own mark would miss Profile when none is named).
                 activeProps={{ 'data-status': undefined }}
                 className={cn(row, x.id === current && ui.panelLinkOn)}

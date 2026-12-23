@@ -96,7 +96,7 @@ export function Gallery({
             Runs {when(pick.schedule)}. {pick.access.map((a) => a.text).join(' · ')}.
           </p>
           {pick.needsNotes && !historyChosen && (
-            <p className="text-muted-foreground">This one changes your notes: first choose whether to keep a history of them, in <Link to="/settings" search={{ section: 'notes' }} className="text-primary underline">Settings → Notes</Link>.</p>
+            <p className="text-muted-foreground">This one changes your notes: first choose whether to keep a history of them, in <Link to="/settings/{-$section}" params={{ section: 'notes' }} className="text-primary underline">Settings → Notes</Link>.</p>
           )}
           <Button size="sm" type="submit" disabled={busy || (!!pick.ask && !answer.trim()) || (pick.needsNotes && !historyChosen)}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : 'Add it'}
