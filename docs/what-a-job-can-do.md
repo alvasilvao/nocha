@@ -145,6 +145,8 @@ These run as the user, without confinement, so they have to be code you trust:
 - Nocha itself, the scheduler and the housekeeping (`nocha-sync`, `notes-commit`, `nocha-backup`).
 
 Only Claude runs are confined: what the model decides is what needs holding.
+What a template's scripts read or change beyond its rules is said in its `scripts.txt`, which New job and
+Agents show with the rules.
 
 ## Not covered yet
 

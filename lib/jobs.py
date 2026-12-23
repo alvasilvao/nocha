@@ -700,7 +700,19 @@ def place_words(place):
 def access(job):
     """What a job may do, in plain words, for the screen that shows it before it's saved (New job):
     [{"text", "wide"}]; wide is access that reaches past the job (docs/what-a-job-can-do.md)."""
-    return access_of(job.rules)
+    return access_of(job.rules) + [{"text": t, "wide": True} for t in script_access(job)]
+
+
+def script_access(job):
+    """What a template's own prepare and after do beyond its [rules] (they run unconfined), one line
+    each in templates/<name>/scripts.txt. Not for a job with scripts of its own in their place."""
+    if not job.template:
+        return []
+    shared = TEMPLATES / job.template
+    theirs = any(job.file(n) and job.file(n).resolve().parent == shared.resolve() for n in ("prepare", "after"))
+    if not theirs or not (shared / "scripts.txt").is_file():
+        return []
+    return [l.strip() for l in (shared / "scripts.txt").read_text().splitlines() if l.strip()]
 
 
 def access_of(r):

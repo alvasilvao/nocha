@@ -9,6 +9,8 @@ shares, so a fix here reaches all of them. A job uses one with `template = "<nam
 - `prepare`, `after` (optional, executable): run in the job's folder with `JOB_DIR`, `JOB_NAME`,
   `NOCHA_HOME` (the data folder) and `NOTES_DIR` set. Use those, never the script's own location: it's shared. Try one with
   `bin/job-prepare <job>`.
+- `scripts.txt` (optional): what `prepare` and `after` read or change beyond the job's rules, since they
+  run unconfined. One plain sentence a line; New job and Agents show them with the rules. Keep it true.
 - `job.toml`: a starting point for a new job (`bin/job-new <template> <job>` copies it): its rules,
   how it posts, a default time.
 - `README.md`: what it does; its first line is shown by `bin/job-new --list`.

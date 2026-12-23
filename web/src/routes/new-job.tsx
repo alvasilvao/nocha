@@ -19,8 +19,11 @@ import { cn } from '#/lib/utils'
 // template; check everything on one screen, its access in plain words, wider access in
 // red; nothing is made until Create; then run it now and watch it (server/new-job.server.ts).
 export const Route = createFileRoute('/new-job')({
-  validateSearch: (s: Record<string, unknown>): { what?: string; agent?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { what?: string; agent?: string; idea?: string; template?: string } => ({
     what: typeof s.what === 'string' ? s.what : undefined,
+    // Chosen already (the Welcome page): a gallery idea, or a template.
+    idea: typeof s.idea === 'string' ? s.idea : undefined,
+    template: typeof s.template === 'string' ? s.template : undefined,
     // New job for an agent (the Agents page); none: the default agent.
     agent: typeof s.agent === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(s.agent) ? s.agent : undefined,
   }),
@@ -41,7 +44,7 @@ const slotsOf = (schedule: string[]) => {
 
 function NewJob() {
   const { templates, ideas } = Route.useLoaderData()
-  const { what, agent } = Route.useSearch()
+  const { what, agent, idea, template } = Route.useSearch()
   const [text, setText] = useState(what ?? '')
   const [drafting, setDrafting] = useState(false)
   const [why, setWhy] = useState<{ text: string; fits: boolean } | null>(null)
@@ -73,6 +76,16 @@ function NewJob() {
       web: d?.custom?.rules.web ?? false,
     })
 
+  useEffect(() => {
+    const t = templates.find((x) => x.name === template)
+    if (!t) return
+    fromTemplate(t)
+    // Its form is below the fold: to it, once it's drawn.
+    requestAnimationFrame(() => document.getElementById('new-job-review')?.scrollIntoView({ block: 'start' }))
+    // Only when the page is asked for another one: choosing and editing here are mine.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [template])
+
   const draft = async () => {
     setDrafting(true)
     setError(null)
@@ -102,7 +115,7 @@ function NewJob() {
             {ideas.length > 0 && (
               <section className="space-y-2">
                 <h2 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Ready to add</h2>
-                <Gallery ideas={ideas} agent={agent} onMade={(name, label) => setMade({ name, label, fromIdea: true })} />
+                <Gallery ideas={ideas} initial={idea} agent={agent} onMade={(name, label) => setMade({ name, label, fromIdea: true })} />
               </section>
             )}
 
@@ -172,12 +185,23 @@ function NewJob() {
               </div>
             </section>
 
-            {form && <Review form={form} setForm={setForm} agent={agent} onMade={(name) => setMade({ name, label: `${form.icon} ${form.label}`, fromIdea: false })} />}
+            {form && (
+              <div id="new-job-review" className="scroll-mt-16">
+                <Review form={form} setForm={setForm} agent={agent} onMade={(name) => setMade({ name, label: `${form.icon} ${form.label}`, fromIdea: false })} />
+              </div>
+            )}
           </>
         )}
       </div>
     </div>
   )
+}
+
+/** Where a job's results go; a job of your own posts in its channel. */
+function postWords(post: JobTemplate['post'] | undefined) {
+  if (post?.kind === 'thread') return `It posts as a reply in #${post.channel}, under the day’s note.`
+  if (post?.kind === 'none') return 'It posts nothing.'
+  return 'It posts its result in its own channel.'
 }
 
 function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: Form) => void; onMade: (name: string) => void; agent?: string }) {
@@ -317,7 +341,7 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
           </label>
         )}
         <p className="text-xs text-muted-foreground">
-          It posts its result in its own channel. Anything else is refused.{' '}
+          {postWords(form.template?.post)} Anything else is refused.{' '}
           <Link to="/help" hash="jobs" className="underline">
             How jobs are kept to their rules
           </Link>

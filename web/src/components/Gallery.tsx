@@ -20,14 +20,17 @@ export function Gallery({
   ideas,
   onMade,
   agent,
+  initial,
 }: {
   ideas: Idea[]
+  /** The idea chosen to start with (its id). */
+  initial?: string
   /** The agent the job goes to (New job for an agent); left out: the default agent. */
   agent?: string
   onMade: (name: string, label: string) => void
 }) {
   const historyChosen = useLoaderData({ from: '__root__', select: (d) => !d.setup.left.includes('notes') })
-  const [pick, setPick] = useState<Idea | null>(null)
+  const [pick, setPick] = useState<Idea | null>(() => ideas.find((i) => i.id === initial) ?? null)
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

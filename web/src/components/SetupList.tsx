@@ -1,10 +1,11 @@
 // Finish setting up: what a new install still needs, on top of the home list until it's done, or put away on
 // this device (server/setup.server.ts), then what this device needs (hooks/use-device-steps.ts). Each row opens the place that
 // does it, or does it. What's done stays, ticked, until its part of the list is.
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
 import { Bell, BriefcaseBusiness, Check, MessageCircle, Mic, NotebookText, Smartphone, Sparkles, SquarePlus, UserRound, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Badge } from '#/components/ui/badge'
@@ -13,6 +14,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import type { SetupStep } from '#/functions/welcome'
 import { useDeviceSteps } from '#/hooks/use-device-steps'
 import { DM_CHANNEL } from '#/lib/dm'
+import { keptPick, pickSearch } from '#/lib/first-job'
+import type { Pick } from '#/lib/welcome-examples'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 
@@ -22,6 +25,10 @@ const LATER: SetupStep[] = ['profile', 'dm', 'phone', 'voice']
 export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[] }) {
   const device = useDeviceSteps()
   const ui = useParts()
+  // The example chosen on Welcome; read after the page shows, as the server can't know it.
+  const [picked, setPicked] = useState<Pick | null>(null)
+  const path = useLocation({ select: (l) => l.pathname })
+  useEffect(() => setPicked(keptPick()), [path])
   // Never lit as the open page: these are things to do.
   const row = cn(sidebarRow, ui.panelLink, 'mx-1.5 px-2 data-[status=active]:bg-transparent data-[status=active]:text-muted-foreground')
   const deviceRow = cn(row, 'w-[calc(100%-0.75rem)] text-left')
@@ -36,7 +43,7 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
   const steps: Record<SetupStep, { name: string; icon: LucideIcon; link: LinkProps }> = {
     notes: { name: 'Set up your notes', icon: NotebookText, link: { to: '/settings', search: { section: 'notes' } } },
     claude: { name: 'Sign in to your AI', icon: Sparkles, link: { to: '/settings', search: { section: 'claude' } } },
-    job: { name: 'Add a first job', icon: BriefcaseBusiness, link: { to: '/new-job', search: { what: undefined } } },
+    job: { name: 'Add a first job', icon: BriefcaseBusiness, link: { to: '/new-job', search: pickSearch(picked) } },
     profile: { name: 'Choose your name and emoji', icon: UserRound, link: { to: '/settings', search: { section: 'profile' } } },
     dm: { name: 'DM an agent', icon: MessageCircle, link: { to: '/c/$channel', params: { channel: DM_CHANNEL } } },
     phone: { name: 'Add a phone or laptop', icon: Smartphone, link: { to: '/settings', search: { section: 'phone' } } },

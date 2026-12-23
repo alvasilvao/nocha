@@ -31,6 +31,9 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
+          New here? <Link to="/welcome">What you can do with Nocha</Link>, with examples (also in the logo's menu).
+        </li>
+        <li>
           <b>Home</b> is the side panel: Catch up, Threads, Drafts, your <b>Starred</b> channels, notes and folders, then{' '}
           <b>Channels</b> and the <b>Notes</b> tree. On a phone it's the first tab; on a computer it's always on the left.
         </li>

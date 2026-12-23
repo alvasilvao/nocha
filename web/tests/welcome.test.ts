@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { EXAMPLES } from '#/lib/welcome-examples'
 import { clearJobsCache } from '#/server/jobs.server'
 import { galleryIdeas, makeJob } from '#/server/new-job.server'
 import { NOTES_DIR } from '#/server/notes.server'
@@ -39,6 +40,16 @@ describe('a new install', () => {
     await expect(addIdea('nope', 'x')).rejects.toThrow(/no idea `nope`/)
     fs.rmSync(dir, { recursive: true, force: true })
     clearJobsCache()
+  })
+
+  it('shows examples that lead to something New job has', async () => {
+    fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
+    const ideas = (await galleryIdeas()).map((i) => i.id)
+    const names = templates().map((t) => t.name)
+    for (const { pick } of EXAMPLES) {
+      if (pick && 'idea' in pick) expect(ideas).toContain(pick.idea)
+      else if (pick) expect(names).toContain(pick.template)
+    }
   })
 
   it('opens on a new install, and not once there’s a job', async () => {
