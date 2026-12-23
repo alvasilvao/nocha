@@ -598,10 +598,8 @@ function JobForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
           <input value={icon} onChange={(e) => setIcon(e.target.value)} className={cn(input, 'px-2 text-center')} />
         </label>
         <label className="flex-1">
-          <span className="text-xs text-muted-foreground">
-            Name{j.template === 'study' && ' (a study topic keeps its name: its notes go by it)'}
-          </span>
-          <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} disabled={j.template === 'study'} className={input} />
+          <span className="text-xs text-muted-foreground">Name{j.template === 'study' && ' (its topic note and lessons are renamed with it)'}</span>
+          <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} className={input} />
         </label>
       </div>
       <label className="block">

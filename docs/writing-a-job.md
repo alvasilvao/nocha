@@ -140,7 +140,8 @@ scheduler reads it again within a minute. Other changes need nothing: each run r
 ## Changing and deleting a job
 
 On **Agents**, open the job: **Edit** changes its name, icon, instructions and its own prompt (a template's
-prompt is shared, so change what it does in the instructions). A study topic keeps its name. **Delete**
+prompt is shared, so change what it does in the instructions). Renaming a study topic also renames its topic note and lessons (`Study/`), with the
+links to them. **Delete**
 stops it: its channel and posts stay, and its folder moves to `state/deleted-jobs/` in the data folder.
 From the terminal: `bin/nocha exec bin/agent job-edit <job> …` and `job-delete <job>`.
 

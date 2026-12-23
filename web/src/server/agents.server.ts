@@ -6,7 +6,7 @@ import { binPath, runBin } from '#/server/bin.server'
 import { db } from '#/server/db.server'
 import { clearJobsCache, listJobs } from '#/server/jobs.server'
 import type { JobInfo } from '#/server/jobs.server'
-import { renameJobFolder } from '#/server/feeds.server'
+import { renameJobFolder, renameTopicNotes } from '#/server/feeds.server'
 import { showBotAs, showChannelAs } from '#/server/messages.server'
 import { DM_PREFIX, dmChannelOf } from '#/lib/dm'
 import { listRuns } from '#/server/runs.server'
@@ -205,21 +205,48 @@ export const pauseJob = (job: string, paused: boolean) =>
   changed(agentTool([paused ? 'pause' : 'resume', job]).then(() => ({ job, paused })))
 export type JobFields = { label?: string; icon?: string; instructions?: string; prompt?: string }
 
+type Edited = { name: string; label: string; icon: string; channelName: string }
+const jobEdit = async (job: string, f: JobFields, ...flags: string[]) => {
+  const fields = (['label', 'icon', 'instructions', 'prompt'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]]))
+  return JSON.parse(await agentTool(['job-edit', job, ...fields, ...flags])) as Edited
+}
+
+/** A study topic's notes go by its name: renamed with it, or neither is. */
+async function editTopic(job: string, from: string, f: JobFields) {
+  // Everything checked before a note moves.
+  await jobEdit(job, f, '--check')
+  const to = f.label!.trim().replace(/\s+/g, ' ')
+  renameTopicNotes(job, from, to)
+  try {
+    return await jobEdit(job, f, '--moves-notes')
+  } catch (e) {
+    renameTopicNotes(job, to, from)
+    throw e
+  }
+}
+
+async function edit(job: string, f: JobFields) {
+  clearJobsCache()
+  const now = (await listJobs()).jobs.find((j) => j.name === job)
+  const label = f.label?.trim().replace(/\s+/g, ' ')
+  if (now?.template === 'study' && label && label !== now.label) return editTopic(job, now.label, f)
+  const out = await jobEdit(job, f)
+  // The job is renamed either way: a folder that can't move keeps its name. (A study topic's is Study/'s.)
+  if (now?.template !== 'study')
+    try {
+      renameJobFolder(job, out.label)
+    } catch (e) {
+      console.error(`rename ${job}'s folder:`, e)
+    }
+  return out
+}
+
 export const editJob = (job: string, f: JobFields) =>
   changed(
-    agentTool(['job-edit', job, ...(['label', 'icon', 'instructions', 'prompt'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]]))]).then(
-      (o) => {
-        const out = JSON.parse(o) as { name: string; label: string; icon: string; channelName: string }
-        // The job is renamed either way: a folder that can't move keeps its name.
-        try {
-          renameJobFolder(job, out.label)
-        } catch (e) {
-          console.error(`rename ${job}'s folder:`, e)
-        }
-        showChannelAs(job, { name: out.channelName, label: out.label, icon: out.icon })
-        return out
-      },
-    ),
+    edit(job, f).then((out) => {
+      showChannelAs(job, { name: out.channelName, label: out.label, icon: out.icon })
+      return out
+    }),
   )
 export const deleteJob = (job: string) => changed(agentTool(['job-delete', job]).then((o) => JSON.parse(o) as { kept: string }))
 export const scheduleJob = (job: string, times: string[]) =>

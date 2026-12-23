@@ -59,6 +59,25 @@ class EditAndDelete(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertEqual(jobs.load("weather").label, "Weather")
 
+    def test_a_study_topic_is_renamed_only_with_its_notes(self):
+        make_job("study-rust", 'label = "Rust"\ntemplate = "study"\n')
+        r = agent("job-edit", "study-rust", "--label", "Ferris")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Agents page", r.stderr)
+        r = agent("job-edit", "study-rust", "--label", "Ferris", "--check")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(jobs.load("study-rust").label, "Rust")
+        self.assertEqual(agent("job-edit", "study-rust", "--label", "a/b", "--check").returncode, 1)
+        note = jobs.NOTES / "Study" / "Go.md"
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text("Mine.\n")
+        self.addCleanup(note.unlink)
+        r = agent("job-edit", "study-rust", "--label", "go", "--check")
+        self.assertIn("already has notes", r.stderr)
+        r = agent("job-edit", "study-rust", "--label", "Ferris", "--moves-notes")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(jobs.load("study-rust").label, "Ferris")
+
     def test_a_deleted_job_is_gone_but_kept(self):
         make_job("weather", 'label = "Weather"\n', {"prompt.md": "Do.\n"})
         r = agent("job-delete", "weather")

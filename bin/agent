@@ -257,7 +257,28 @@ def with_comment(path, text):
     return (head.group(0).strip() + "\n" if head else "") + (f"\n{text}\n" if text else "")
 
 
-def edit_job(name, label=None, icon=None, instructions=None, prompt=None):
+def check_topic_name(job, label):
+    """A study topic's notes are Study/<label>.md and Study/<label>/: a name those can have, and not taken."""
+    if re.search(r'[\[\]\\/:*?"<>|#^]', label) or label.startswith("."):
+        raise Refused('A topic\'s name is its note\'s: it can\'t hold \\ / : * ? " < > | # ^ [ ] or start with a dot')
+    if runlog.current(job.name):
+        raise Refused("It's running: wait for it to finish, then rename it")
+    for d in jobs.JOBS.iterdir():
+        if d.name != job.name and jobs.is_job(d):
+            try:
+                taken = jobs.load(d).label.lower() == label.lower()
+            except jobs.JobError:
+                continue
+            if taken:
+                raise Refused(f"Another job is already called {label}")
+    study = jobs.NOTES / "Study"
+    for p in study.iterdir() if study.is_dir() else []:
+        name = p.name if p.is_dir() else p.name.removesuffix(".md")
+        if name.lower() == label.lower() and name.lower() != job.label.lower():
+            raise Refused(f"Study/ already has notes called {name}")
+
+
+def edit_job(name, label=None, icon=None, instructions=None, prompt=None, check=False, moves_notes=False):
     """The job's name, icon, instructions and own prompt: all checked first, then written and committed.
     None of them changes what it may do (its rules are job.toml's [rules], which this leaves alone)."""
     d = jobs.job_dir(name)
@@ -270,8 +291,12 @@ def edit_job(name, label=None, icon=None, instructions=None, prompt=None):
             if not label:
                 raise Refused("A job needs a name")
             if label != job.label:
-                if job.template == "study":
-                    raise Refused("A study topic keeps its name: its topic note and lessons go by it")
+                # The Agents page moves the topic's notes and their links: it asks first (--check, before
+                # it moves them), then says it did (--moves-notes). From here alone they'd be left behind.
+                if job.template == "study" and not moves_notes:
+                    if not check:
+                        raise Refused("Rename a study topic on the Agents page: its notes are renamed with it")
+                    check_topic_name(job, label)
                 after = jobs.with_key(after, "label", toml_str(label))
         if icon is not None:
             icon = "".join(list(icon.strip())[:4])
@@ -299,6 +324,8 @@ def edit_job(name, label=None, icon=None, instructions=None, prompt=None):
             jobs.from_manifest(d, after)  # reads, or nothing is written
             writes[d / jobs.MANIFEST] = after
         writes = {f: t for f, t in writes.items() if not f.is_file() or f.read_text() != t}
+        if check:
+            return job
         for f, text in writes.items():
             f.write_text(text)
         if writes:
@@ -419,10 +446,11 @@ def main(argv):
         change_job(name, "agent", value, lambda x: x.agent == agent_id, f"moved to agent {agent_id}")
         return 0
     if cmd == "job-edit":
-        opts, rest = options(args, ("--label", "--icon", "--instructions", "--prompt"))
+        flags = {a for a in args if a in ("--check", "--moves-notes")}
+        opts, rest = options([a for a in args if a not in flags], ("--label", "--icon", "--instructions", "--prompt"))
         if len(rest) != 1:
             raise Refused("agent job-edit <job> [--label TEXT] [--icon EMOJI] [--instructions TEXT] [--prompt TEXT]")
-        job = edit_job(rest[0], **opts)
+        job = edit_job(rest[0], **opts, check="--check" in flags, moves_notes="--moves-notes" in flags)
         print(json.dumps({"name": job.name, "label": job.label, "icon": job.icon, "channelName": job.channel_name},
                          ensure_ascii=False))
         return 0

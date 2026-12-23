@@ -5,7 +5,10 @@ import path from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { agentsPage, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, scheduleJob, editAgent, deleteAgent, editJob, deleteJob } from '#/server/agents.server'
 import { ROOT, db } from '#/server/db.server'
+import { syncFeeds } from '#/server/feeds.server'
 import { postMessage } from '#/server/messages.server'
+import { NOTES_DIR } from '#/server/notes.server'
+import { read, vault } from './helpers'
 
 function job(name: string, toml: string) {
   const dir = path.join(ROOT, 'jobs', name)
@@ -101,5 +104,33 @@ describe('a job, edited and deleted', () => {
     await deleteJob('news')
     expect((await agentsPage()).agents[0].jobs.map((j) => j.name)).not.toContain('news')
     expect(db.prepare('SELECT body FROM messages WHERE id = ?').get(post)).toBeTruthy()
+  })
+})
+
+describe('renaming a study topic', () => {
+  it('renames its note and lessons with it, with the links, and refuses a taken name', async () => {
+    job('study-go', 'label = "Go"\nicon = "🐹"\ntemplate = "study"\n')
+    vault({
+      'Study/Go': '## Covered\n- [[Study/Go/2026-01-01|One]]\n',
+      'Study/Go/2026-01-01': 'Lesson',
+      'Study/Taken': 'Mine',
+      Elsewhere: 'See [[Go]] and [[Study/Go/2026-01-01]]',
+    })
+    fs.writeFileSync(path.join(NOTES_DIR, 'Study', 'Go', '.channel'), 'channel: study-go\n')
+    syncFeeds()
+
+    await expect(editJob('study-go', { label: 'Taken' })).rejects.toThrow('already has notes')
+    expect(read('Study/Go/2026-01-01')).toBe('Lesson')
+
+    await editJob('study-go', { label: 'Golang' })
+    expect(read('Study/Golang')).toContain('[[Study/Golang/2026-01-01|One]]')
+    expect(read('Elsewhere')).toBe('See [[Golang]] and [[Study/Golang/2026-01-01]]')
+    expect(fs.existsSync(path.join(NOTES_DIR, 'Study', 'Go'))).toBe(false)
+    expect(db.prepare('SELECT folder, label FROM channels WHERE id = ?').get('study-go')).toEqual({ folder: 'Study/Golang', label: 'Golang' })
+    expect(db.prepare('SELECT note_id FROM messages WHERE channel_id = ? AND hidden_at IS NULL').pluck().all('study-go')).toEqual(['Study/Golang/2026-01-01'])
+
+    // Only the case.
+    await editJob('study-go', { label: 'GoLang' })
+    expect(fs.readdirSync(path.join(NOTES_DIR, 'Study')).filter((n) => n.toLowerCase().startsWith('golang')).sort()).toEqual(['GoLang', 'GoLang.md'])
   })
 })

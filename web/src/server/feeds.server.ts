@@ -32,6 +32,7 @@ import {
   refresh,
   removeChannelMark,
   renameFolder,
+  renameNote,
   writeAtomic,
   writeChannelMark,
 } from './notes.server'
@@ -99,26 +100,27 @@ export function channelFolder(channelId: string) {
 /**
  * A renamed job's folder follows its name (Jobs/Berlin → Jobs/Munich), with links written with its path. Only
  * while it has the name Nocha gave it: one I renamed or moved stays. Call before the channel shows the new label.
+ * `root`: the folder it was given its own in (a study topic's is Study/).
  */
-export function renameJobFolder(channelId: string, label: string) {
+export function renameJobFolder(channelId: string, label: string, root = JOBS) {
   // A folder a run has just tagged may not have its channel yet.
   syncFeeds()
   const ch = stmt('SELECT folder, label FROM channels WHERE id = ?').get(channelId) as
     | { folder: string | null; label: string }
     | undefined
   if (!ch?.folder) return
-  const given = `${JOBS}/${safeName(ch.label)}`
+  const given = `${root}/${safeName(ch.label)}`
   if (ch.folder !== given && !(ch.folder.startsWith(given + ' ') && /^\d+$/.test(ch.folder.slice(given.length + 1)))) return
   const name = safeName(label)
   if (!name || name === safeName(ch.label)) return
-  const base = `${JOBS}/${name}`
+  const base = `${root}/${name}`
   const taken = stmt('SELECT 1 FROM channels WHERE folder = ? COLLATE NOCASE AND id != ?')
   // Whatever the case: `lower` and `Lower` are one folder on a Mac, where these notes may be synced.
-  const beside = path.join(NOTES_DIR, ...JOBS.split('/'))
+  const beside = path.join(NOTES_DIR, ...root.split('/'))
   const names = new Set(
-    (fs.existsSync(beside) ? fs.readdirSync(beside) : []).filter((n) => `${JOBS}/${n}` !== ch.folder).map((n) => n.toLowerCase()),
+    (fs.existsSync(beside) ? fs.readdirSync(beside) : []).filter((n) => `${root}/${n}` !== ch.folder).map((n) => n.toLowerCase()),
   )
-  const others = (f: string) => names.has(f.slice(JOBS.length + 1).toLowerCase())
+  const others = (f: string) => names.has(f.slice(root.length + 1).toLowerCase())
   let folder = base
   for (let n = 2; taken.get(folder, channelId) || others(folder); n++) folder = `${base} ${n}`
   let from = ch.folder
@@ -130,6 +132,22 @@ export function renameJobFolder(channelId: string, label: string) {
   }
   renameFolder(from, folder)
   syncFeeds()
+}
+
+/**
+ * A renamed study topic's notes follow its name: the topic note (Study/Rust.md) and the lessons folder
+ * (Study/Rust/), with links to them. A lessons folder I renamed or moved stays. All or nothing.
+ */
+export function renameTopicNotes(channelId: string, from: string, to: string) {
+  const note = (name: string) => `Study/${name}`
+  const hasNote = fs.existsSync(path.join(NOTES_DIR, 'Study', `${from}.md`))
+  if (hasNote) renameNote(note(from), note(to))
+  try {
+    renameJobFolder(channelId, to, 'Study')
+  } catch (e) {
+    if (hasNote) renameNote(note(to), note(from))
+    throw e
+  }
 }
 
 /** A channel id no channel has yet: folder:<name>, with a number if needed. */
