@@ -19,7 +19,7 @@ const WELCOMED = () => path.join(ROOT, 'state', 'welcomed')
 // vault until they've said what Nocha may do there. Deleted, it stays deleted (state/start-here).
 export const START_HERE_ID = 'Start here'
 const START_WRITTEN = () => path.join(ROOT, 'state', 'start-here')
-// Home opens the first step (Settings → Notes) by itself, once.
+// Home opens Welcome by itself, once.
 const OPENED = () => path.join(ROOT, 'state', 'welcome-opened')
 
 export type Template = { name: string; summary: string; label: string; icon: string; at: string; needsNotes: boolean }
@@ -207,7 +207,7 @@ export async function setupState(): Promise<SetupState> {
   }
 }
 
-/** Whether Home should open the first step of the setup: no job yet, and not opened before (cheap). */
+/** Whether Home should open Welcome: no job yet, and not opened before (cheap). */
 export async function welcomeNeeded() {
   return !fs.existsSync(OPENED()) && !fs.existsSync(WELCOMED()) && (await listJobs()).jobs.length === 0
 }

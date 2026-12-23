@@ -1,7 +1,7 @@
 // Nocha's logo and name, at the top of the side panel: a tap opens this Nocha's menu (what's left to set
 // up, its devices, Claude, voice, housekeeping; Help, About). What's yours is in your emoji's (ProfileMenu).
 import { Link, useLoaderData } from '@tanstack/react-router'
-import { Bell, ChevronDown, CircleArrowUp, CircleHelp, Info, ListChecks, Mic, NotebookText, Palette, Smartphone, Sparkles, UserRound, Wrench } from 'lucide-react'
+import { Bell, ChevronDown, Lightbulb, CircleArrowUp, CircleHelp, Info, ListChecks, Mic, NotebookText, Palette, Smartphone, Sparkles, UserRound, Wrench } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,6 +62,12 @@ export function NochaMenu() {
           <SectionItem key={x.id} id={x.id} name={x.name} />
         ))}
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild className={item}>
+          <Link to="/welcome">
+            <Lightbulb />
+            What you can do
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild className={item}>
           <Link to="/help">
             <CircleHelp />

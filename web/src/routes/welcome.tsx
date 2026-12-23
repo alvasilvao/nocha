@@ -1,9 +1,87 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+// What you can do with Nocha, and why: a new install opens here once (routes/index.tsx), and it stays in
+// Nocha's menu. Pick an example to see what it leaves you; "Get this one" carries it to your first job.
+import { createFileRoute, useLoaderData, useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
+import { IconTile } from '#/components/IconTile'
+import { PaneHeader } from '#/components/PaneHeader'
+import { Button } from '#/components/ui/button'
+import { keepPick, pickSearch } from '#/lib/first-job'
+import { cn } from '#/lib/utils'
+import { EXAMPLES } from '#/lib/welcome-examples'
 
-// Welcome was a page; now it's Finish setting up, on top of the home list (components/SetupList.tsx).
-// Old links (the Start here note's) go to its first step.
 export const Route = createFileRoute('/welcome')({
-  beforeLoad: () => {
-    throw redirect({ to: '/settings', search: { section: 'notes' }, replace: true })
-  },
+  head: () => ({ meta: [{ title: 'Welcome · Nocha' }] }),
+  component: Welcome,
 })
+
+function Welcome() {
+  const left = useLoaderData({ from: '__root__', select: (d) => d.setup.left })
+  const navigate = useNavigate()
+  const [id, setId] = useState(EXAMPLES[0].id)
+  const example = EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0]
+  // What a job needs before it can be made and run: those come first.
+  const first = left.includes('notes') ? 'notes' : left.includes('claude') ? 'claude' : null
+
+  const go = () => {
+    if (example.pick) keepPick(example.pick)
+    if (first) void navigate({ to: '/settings', search: { section: first } })
+    else if (example.pick) void navigate({ to: '/new-job', search: pickSearch(example.pick) })
+    else void navigate({ to: '/c/$channel', params: { channel: 'daily' } })
+  }
+
+  return (
+    <div>
+      <PaneHeader title="Welcome" icon={<IconTile icon="👋" size="sm" />} />
+      <div className="mx-auto max-w-2xl space-y-5 px-4 py-6 pb-[20vh] text-sm">
+        <div className="space-y-2">
+          <h2 className="text-xl font-semibold">Write it down once, and put it to work</h2>
+          <p className="text-muted-foreground">
+            Your notes are plain files in a folder of yours, and your agents can work from them. They run on your computer,
+            on a schedule or when you ask, and post what they did where you’ll read it.
+          </p>
+          <p className="text-muted-foreground">
+            <b className="font-medium text-foreground">#daily is the place to start:</b> one note for each day, for whatever
+            comes up. The more you put there, the more there is to ask about and build on.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Examples">
+          {EXAMPLES.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              aria-pressed={e.id === example.id}
+              onClick={() => setId(e.id)}
+              className={cn('rounded-lg border bg-card p-2 text-left font-medium hover:bg-accent', e.id === example.id && 'border-primary ring-1 ring-primary')}
+            >
+              <span aria-hidden>{e.icon}</span> {e.tab}
+            </button>
+          ))}
+        </div>
+
+        <section className="space-y-3" aria-live="polite">
+          <p>{example.why}</p>
+          <div className="space-y-3 rounded-xl border bg-card p-3">
+            <p className="flex justify-between text-xs text-muted-foreground">
+              <span>{example.where}</span>
+              <span>Example</span>
+            </p>
+            {example.entries.map((m, i) => (
+              <div key={`${example.id}-${i}`} className={cn('flex gap-2', m.reply && 'ml-6')}>
+                <IconTile icon={m.icon} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p>
+                    <span className="font-semibold">{m.who}</span> <span className="text-xs text-muted-foreground">{m.when}</span>
+                  </p>
+                  <div className="md" dangerouslySetInnerHTML={{ __html: m.html }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          <Button onClick={go}>{example.pick ? 'Get this one' : first ? 'Set it up' : 'Start writing'}</Button>
+          {example.pick && first && <p className="text-xs text-muted-foreground">A couple of setup steps first; your choice waits for you at “Add a first job”.</p>}
+        </section>
+      </div>
+    </div>
+  )
+}

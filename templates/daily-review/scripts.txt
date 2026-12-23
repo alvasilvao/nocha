@@ -1,0 +1,2 @@
+Its own script sends your AI yesterday’s daily note, the names and descriptions of your People, Places and Topics pages, and your tags
+Its own script rewrites that daily note (your original is kept in Archive/), and adds to People, Places and Topics pages

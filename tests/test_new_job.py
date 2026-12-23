@@ -84,6 +84,10 @@ class NewJob(unittest.TestCase):
             self.assertIn("--when", r.stderr)
             self.assertFalse((NOCHA / "jobs" / "brief-b").exists())
 
+    def test_access_says_what_the_templates_scripts_do(self):
+        j = jobs.load(jobs.TEMPLATES / "daily-review")
+        self.assertIn("rewrites that daily note", " ".join(a["text"] for a in jobs.access(j) if a["wide"]))
+
     def test_access_in_plain_words(self):
         out = {t["name"]: t for t in json.loads(sh(CODE / "bin/job-info", "--templates").stdout)}
         self.assertEqual([a["text"] for a in out["brief"]["access"]],

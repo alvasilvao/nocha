@@ -10,13 +10,16 @@ back).
 
 Every morning, things you care about are already done: the news for your city, the next lesson of
 what you're learning, the scores, what changed on a page you watch, yesterday's notes tidied up.
-Claude does them overnight, each on its own schedule, and each posts where you'll read it, like
+Your AI does them overnight, each on its own schedule, and each posts where you'll read it, like
 messages from a colleague who's always up early.
 
+Your notes are what makes it yours: write things down in today's note (**#daily**) as they come, and
+later you can ask about them, or have a job tidy each day's note overnight.
+
 It all happens **on your own machine**, in plain files. Your notes are markdown (the same as
-Obsidian's), the jobs are folders. What goes out: to Claude, what a job works on; the web pages a job
-reads, or that you link (for their previews); with voice on, your recordings, to Meta to be written
-out. Nothing else.
+Obsidian's), the jobs are folders. What goes out: to your AI's provider, what a job works on; the web pages a job
+reads, or that you link (for their previews); with voice on, your recordings, to the voice provider
+you chose. Nothing else.
 
 ## How it fits together
 
