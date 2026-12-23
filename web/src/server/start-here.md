@@ -8,7 +8,8 @@ back).
 
 ## Why
 
-**Your notes and ideas are the point.** Nocha is here to get more out of them with AI. Write things down
+**Superpower your notes.** Writing notes and keeping track of your ideas is a good habit, and AI can help
+you get more out of it. Write things down
 in today's note (**#daily**) as they come, rough is fine: it gets tidied overnight, you're asked about quiet
 days, and what you're curious about comes back with something to read or watch.
 
@@ -89,7 +90,7 @@ it does reaches your other files' settings. [Help](/help#jobs) has the details.
 
 ## Your first week
 
-1. **Start your day** (in [New job](/new-job)): the check-in, the daily review, picks, a morning brief and a tutor.
+1. **Superpower your notes** (in [New job](/new-job)): the check-in, the daily review, picks, a morning brief and a tutor.
 2. Write in today's note as things happen. Rough is fine: the review tidies it overnight.
 3. Answer each job in its thread until it's how you want it: the instructions stay.
 4. Put Nocha on your phone's home screen (Settings → Notifications for the alerts).

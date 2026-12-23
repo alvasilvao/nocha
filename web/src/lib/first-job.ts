@@ -1,4 +1,4 @@
-// The example chosen on the Welcome page, kept on this device until there's a job: "Start your day"
+// The example chosen on the Welcome page, kept on this device until there's a job: "Superpower your notes"
 // (components/SetupList.tsx) then opens New job with it chosen.
 import type { Pick } from '#/lib/welcome-examples'
 

@@ -1,4 +1,4 @@
-// Start your day (server/starter.server.ts): its four jobs, made for real on the test's data folder.
+// Superpower your notes (server/starter.server.ts): its four jobs, made for real on the test's data folder.
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -11,7 +11,7 @@ process.env.NOCHA_URL = 'http://127.0.0.1:9/'
 
 const job = (name: string, file = 'job.toml') => fs.readFileSync(path.join(ROOT, 'jobs', name, file), 'utf8')
 
-describe('start your day', () => {
+describe('superpower your notes', () => {
   it('asks for what it needs before making anything', async () => {
     fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
     expect((await starter()).missing).toEqual(['checkin', 'review', 'picks', 'brief', 'tutor'])

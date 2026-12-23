@@ -1,4 +1,4 @@
-// Start your day (server/starter.server.ts). Bodies run on the server only.
+// Superpower your notes (server/starter.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
 import { startDay, starter } from '#/server/starter.server'
 import type { StartSpec } from '#/server/starter.server'

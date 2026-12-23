@@ -1,4 +1,4 @@
-// Start your day (components/StarterDay.tsx): the jobs a new Nocha is built around, made in one go. They
+// Superpower your notes (components/StarterDay.tsx): the jobs a new Nocha is built around, made in one go. They
 // work on your notes: an evening check-in that asks when you've written little, a review of each day's note
 // overnight, picks from what you wrote, a morning brief and a tutor. Server only.
 import { listJobs, clearJobsCache } from '#/server/jobs.server'

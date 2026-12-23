@@ -1,4 +1,4 @@
-// Start your day (server/starter.server.ts): the jobs built on your notes, all ticked, made with one
+// Superpower your notes (server/starter.server.ts): the jobs built on your notes, all ticked, made with one
 // button. On Welcome and on New job, until each has a job.
 import { Link, useRouter } from '@tanstack/react-router'
 import { Check, Loader2 } from 'lucide-react'
@@ -61,11 +61,10 @@ export function StarterDay({ starter }: { starter: Starter }) {
       }}
     >
       <div>
-        <h2 className="font-medium">Start your day</h2>
+        <h2 className="font-medium">Superpower your notes</h2>
         <p className="text-muted-foreground">
-          <b className="font-medium text-foreground">Your notes are the point.</b> Write ideas, plans and what happens in
-          today’s note, however rough, and these put it to work: the more you write, the better they get. Each run counts
-          towards your AI’s usage.
+          Writing notes and keeping track of your ideas is a good habit, and AI can help you get more out of it. Write in
+          today’s note, however rough, and these work from it. Each run counts towards your AI’s usage.
         </p>
       </div>
       <ul className="space-y-3">
@@ -111,7 +110,7 @@ export function StarterDay({ starter }: { starter: Starter }) {
         </ul>
       </details>
       <Button type="submit" disabled={busy || !ready}>
-        {busy ? <Loader2 className="size-4 animate-spin" /> : 'Start my day'}
+        {busy ? <Loader2 className="size-4 animate-spin" /> : 'Set it up'}
       </Button>
       {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
     </form>
@@ -130,7 +129,7 @@ function Made({ made }: { made: Started[] }) {
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <h2 className="flex items-center gap-2 font-medium">
-        <Check className="size-4 text-emerald-600" /> Your day is set
+        <Check className="size-4 text-emerald-600" /> Your notes are superpowered
       </h2>
       <p className="text-muted-foreground">
         Now write something in{' '}

@@ -40,8 +40,8 @@ function Welcome() {
         <div className="space-y-2">
           <h2 className="text-xl font-semibold">Your notes and ideas, with AI behind them</h2>
           <p className="text-muted-foreground">
-            Nocha is for getting more out of what you already think and write. Your notes are what matters: agents tidy
-            them, ask about your day, and follow up on your ideas. The notes stay plain files in a folder of yours.
+            Writing notes and keeping track of your ideas is a good habit, and AI can help you get more out of it: agents
+            tidy them, ask about your day, and follow up on your ideas. The notes stay plain files in a folder of yours.
           </p>
           <p className="text-muted-foreground">
             <b className="font-medium text-foreground">#daily is the place to start:</b> one note for each day, for whatever
@@ -85,7 +85,7 @@ function Welcome() {
             ))}
           </div>
           <Button onClick={go}>{example.pick ? 'Get this one' : first ? 'Set it up' : 'Start writing'}</Button>
-          {example.pick && first && <p className="text-xs text-muted-foreground">A couple of setup steps first; your choice waits for you at “Start your day”.</p>}
+          {example.pick && first && <p className="text-xs text-muted-foreground">A couple of setup steps first; your choice waits for you at “Superpower your notes”.</p>}
         </section>
       </div>
     </div>
