@@ -33,3 +33,12 @@ jobs:
           bin/nocha status
       - if: failure()
         run: bin/nocha logs || true
+  # The page's Update button: a made-up release put in by the updater, and a broken one that isn't.
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: tests/rehearse_update.sh

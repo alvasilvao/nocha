@@ -49,6 +49,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: bin/nocha image "$IMAGE:$TAG-$ARCH"
+      - run: bin/nocha image "$IMAGE:$TAG-updater-$ARCH" updater
+      - name: The updater has what it needs
+        run: docker run --rm --entrypoint sh "$IMAGE:$TAG-updater-$ARCH" -c 'docker --version && docker compose version && docker buildx version && git --version'
       - name: No Claude Code in it
         run: |
           docker run --rm --entrypoint sh "$IMAGE:$TAG-$ARCH" -c \
@@ -63,6 +66,7 @@ jobs:
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE:$TAG-$ARCH"
+          docker push "$IMAGE:$TAG-updater-$ARCH"
           docker logout ghcr.io
   publish:
     needs: image
@@ -80,6 +84,7 @@ jobs:
       - name: One name for both computers
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:$TAG-updater" "$IMAGE:$TAG-updater-amd64" "$IMAGE:$TAG-updater-arm64"
           docker buildx imagetools create -t "$IMAGE:$TAG" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"
           docker logout ghcr.io
       - name: The release branch, only ever forward

@@ -110,9 +110,11 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
   saw them, with the lines they added. A note’s page shows the same at the top, and its Changes at the end.
 - New versions (Settings → Updates): Nocha asks GitHub for the newest release every 6 hours
   (`web/src/server/update.server.ts`) and compares it with the newest `v1.2.3` tag in the live version, which
-  `bin/nocha` stamps in the image. It only says so: nothing in the container can update it.
-- Updating: `git pull`, then `bin/nocha update` (builds an image, tries it on a copy of the data on port
-  8788, waits for a run that's going, switches); Settings → About says which version is live.
+  `bin/nocha` stamps in the image. Nothing in the container can update it: the Update button
+  leaves a file in `state/update/`, and the updater, a container of its own with Docker's socket, does it
+  (`bin/nocha-updater`; `tests/rehearse_update.sh` tries it end to end).
+- Updating: `git pull`, then `bin/nocha update` (builds an image, tries it on a copy of the data,
+  waits for a run that's going, switches); Settings → About says which version is live.
   `bin/nocha rollback` goes back one version.
 - Agents (🤖 in the rail and the tab bar, `/agents`): the agents, each with DM and New job, and New
   agent; opened (or Show all jobs), its jobs, each with its next and last run, its last result, log and

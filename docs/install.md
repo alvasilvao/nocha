@@ -78,7 +78,7 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
 
 `bin/nocha setup` is the whole install:
 1. **It checks this computer** and lists everything that's missing at once: Docker and Compose, that you
-   can use Docker without sudo, Landlock in the kernel, the ports (8787, and 8788 for trying updates),
+   can use Docker without sudo, Landlock in the kernel, the port (8787),
    and 3 GB free for the image. If only Docker is in the way, on Linux it offers to fix it, asking
    each time: install it with Docker's own script (get.docker.com), start it, or add you to the `docker`
    group (as good as root on this computer). It carries on without logging out and in; plain `docker`
@@ -136,17 +136,21 @@ looks every minute); `docker ps` shows it as healthy or unhealthy.
 
 ## Update
 
-On the computer Nocha runs on, in the code folder:
+**Settings → Updates** says when there's a new version: press **Update**. When there's one, the home list has
+**Update available** on top and `#nocha-updates` a post, which reaches your phone like any other. Nocha asks GitHub
+for the newest release every 6 hours (untick **Look for new versions** to stop that).
+
+Or on the computer Nocha runs on, in the code folder:
 
 ```sh
 git pull
 bin/nocha update
 ```
 
-**Settings → Updates** says when there's a new version and has that command to copy. When there's one, the home
-list has **Update available** on top and `#nocha-updates` a post, which reaches your phone like any other. Nocha
-asks GitHub for the newest release every 6 hours (untick **Look for new versions** to stop that). It can't update
-itself: its container can reach neither Docker nor the code folder.
+The button is the work of **the updater**, a small container next to Nocha's, which runs those same two commands. It has
+Docker's socket, which is as good as root on this computer. Nocha never has it, nor do its jobs: all Nocha can do is
+ask for an update, and the updater then installs the newest release, nothing else. A code folder that isn't on the
+`release` branch, or that you changed, has no updater, and the page shows the commands.
 
 `update` puts a new version live only once it has shown it works, so a failed update leaves Nocha
 as it was:
@@ -154,7 +158,7 @@ as it was:
    that isn't exactly a release (the `main` branch, or files you changed), or when the image can't be had, it
    builds one from the code instead. `NOCHA_PUBLISHED= bin/nocha update` always builds.
 2. It tries it on a copy of your data (the database, the notes without their history, the jobs
-   read-only) on port 8788 (`NOCHA_SMOKE_PORT`), without the scheduler: every page, live updates, the
+   read-only), without the scheduler: every page, live updates, the
    request checks, Landlock, a clean stop. The copy is thrown away after.
 3. It waits for a run that's going (up to 25 minutes), and backs up the database
    (`state/nocha.db.before-update`).
@@ -404,8 +408,10 @@ Nothing else: no analytics, no accounts, no hosted service.
   System Settings › Privacy & Security › Files and Folders.
 - **"there's a Nocha on this computer already"**: it was set up from another copy of the code. Run `bin/nocha` in
   that folder, or do what the message says to replace it or have a second one.
-- **"port 8787 is taken"** (or 8788, for trying updates): another program uses it; `NOCHA_PORT=…` in the code folder's
-  `.env` (for 8788: `NOCHA_SMOKE_PORT=8798 bin/nocha update`).
+- **"port 8787 is taken"**: another program uses it; `NOCHA_PORT=…` in the code folder's
+  `.env`.
+- **An update from the page didn't go in**: Settings → Updates says why, and `state/update/update.log` in the data folder
+  has all of it. `git pull && bin/nocha update` in the code folder does the same from a terminal.
 - **"Landlock off" / "older than 5.13"**: runs can't be confined, so they don't run. A newer kernel,
   or Landlock turned on (`lsm=landlock,…` on the kernel command line). **"no Landlock in the container"** on a
   Mac: update Docker Desktop.

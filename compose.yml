@@ -142,6 +142,49 @@ services:
       options:
         max-size: 5m
         max-file: "2"
+  # Updates Nocha when its page asks (Settings → Updates): bin/nocha-updater, which runs `bin/nocha update` in a
+  # container of its own next to this one. It has Docker's socket, which is as good as root on this computer, so:
+  #   - only it has that, never Nocha, whose jobs read the web;
+  #   - Nocha asks through a file in the data folder's state/update/ that says only "now", never what to install;
+  #   - what it installs is the newest release of the repo this code folder was cloned from, nothing else;
+  #   - it listens on no port, and isn't on Nocha's network.
+  # The folders are at the same paths as on the computer, since bin/nocha hands them to Docker. bin/nocha starts
+  # it, only for a code folder on the release branch.
+  updater:
+    image: ${NOCHA_UPDATER_IMAGE:-nocha-updater}
+    container_name: ${NOCHA_CONTAINER:-nocha}-updater
+    user: "${NOCHA_UID:-1000}:${NOCHA_GID:-1000}"
+    group_add:
+      - "${NOCHA_DOCKER_GID:-0}"
+    restart: unless-stopped
+    network_mode: bridge
+    environment:
+      NOCHA_INSIDE: "1"
+      TZ: ${TZ:-UTC}
+      NOCHA_UPDATER_IMAGE: ${NOCHA_UPDATER_IMAGE:-nocha-updater}
+      NOCHA_DOCKER_GID: ${NOCHA_DOCKER_GID:-0}
+      NOCHA_PUBLISHED: ${NOCHA_PUBLISHED:-ghcr.io/alvasilvao/nocha}
+      TMPDIR: ${NOCHA_DATA:?run bin/nocha setup}/state/update/tmp
+      HOME: /tmp
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${NOCHA_SRC:-.}:${NOCHA_SRC:-/code}
+      - ${NOCHA_DATA:?run bin/nocha setup}:${NOCHA_DATA:?run bin/nocha setup}
+      - ${NOCHA_NOTES:?run bin/nocha setup}:${NOCHA_NOTES:?run bin/nocha setup}:ro
+    entrypoint: ["/usr/bin/tini", "--", "/bin/bash", "${NOCHA_SRC:-/code}/bin/nocha-updater"]
+    command: ["listen"]
+    healthcheck:
+      disable: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    stop_grace_period: 5s
+    logging:
+      options:
+        max-size: 5m
+        max-file: "2"
 volumes:
   claude:
     name: ${NOCHA_CLAUDE_VOLUME:-nocha-claude}

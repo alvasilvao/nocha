@@ -26,4 +26,6 @@ The main ones. [What a job can do](docs/what-a-job-can-do.md#not-covered-yet) ha
 - **Every job can read Nocha's Claude sign-in.** A job with web access that a malicious page tricks could send
   it out. Give the web only to jobs that need it.
 - **A job with a shell can send data out over UDP**, which isn't blocked.
+- **The updater can do anything on your computer**, since it has Docker's socket. It installs only the newest release of
+  this repo, listens on no port, and Nocha can only ask it to update.
 - **A job's `prepare` and `after` scripts aren't confined.** They run as you: use only ones you trust.
