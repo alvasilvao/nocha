@@ -184,8 +184,11 @@ export function updateState(live: Live = liveVersion(), now = Date.now()): Updat
 }
 const releasePage = (release: string) => `https://github.com/${REPO}/releases/tag/${release}`
 
-/** The home list's row: there's a new version. */
-export const updateRow = (live: Live = liveVersion()) => !!isNew(found(), live)
+/** The home list's row: there's a new version, or it's going in. */
+export function updateRow(live: Live = liveVersion(), now = Date.now()): 'available' | 'updating' | null {
+  if (lastRun(within(text('alive'), STALE_S, now), now)?.state === 'updating') return 'updating'
+  return isNew(found(), live) ? 'available' : null
+}
 
 async function ask(get: Get, path: string, accept: string) {
   const res = await get(`https://api.github.com/repos/${REPO}/${path}`, {

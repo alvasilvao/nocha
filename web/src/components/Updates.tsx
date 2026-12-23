@@ -56,6 +56,8 @@ export function Updates() {
   const update = async () => {
     try {
       take(await startUpdate())
+      // The left panel's row says it's updating.
+      void router.invalidate()
     } catch (e) {
       failed(e)
     }
@@ -86,7 +88,8 @@ export function Updates() {
           <LoaderCircle className="size-4 animate-spin" />
           {away ? 'Switching: Nocha is away for a moment' : s.run?.step}
         </p>
-        <p className="text-muted-foreground">You can keep using Nocha. If the new version doesn’t work, it goes back to this one.</p>
+        {/* Not while it switches: it can't be used for that moment. */}
+        {!away && !s.run?.step?.startsWith('Switching') && <p className="text-muted-foreground">You can keep using Nocha while it updates.</p>}
       </div>
     )
   const command = `${s.code ? `cd ${quoted(s.code)} && ` : ''}${s.installed ? '' : 'git pull && '}bin/nocha update`

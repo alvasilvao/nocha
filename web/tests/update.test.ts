@@ -34,11 +34,11 @@ describe('updates', () => {
     await checkNow(live, get)
     await checkNow(live, get)
     expect(updateState(live)).toMatchObject({ problem: null, released: true, available: { release: 'v0.2.0', url: 'https://github.com/alvasilvao/nocha/releases/tag/v0.2.0' } })
-    expect(updateRow(live)).toBe(true)
+    expect(updateRow(live)).toBe('available')
     expect(posts()).toHaveLength(1)
     expect(posts()[0]).toContain('- Faster')
     expect(posts()[0]).toContain('[Update](/settings?section=updates)')
-    expect(updateRow({ release: 'v0.2.0', commit: 'bbb' })).toBe(false) // once it's live
+    expect(updateRow({ release: 'v0.2.0', commit: 'bbb' })).toBe(null) // once it's live
     await checkNow(live, github('v0.3.0'))
     expect(posts()).toHaveLength(1)
     expect(posts()[0]).toContain('Nocha v0.3.0 is out')
@@ -109,6 +109,7 @@ describe('the updater', () => {
     requestUpdate(live, now)
     expect(fs.readFileSync(path.join(UPDATE_DIR, 'update'), 'utf8')).toMatch(/^\d+$/)
     expect(updateState(live, now).run).toMatchObject({ state: 'updating', step: 'Starting' })
+    expect(updateRow(live, now)).toBe('updating')
   })
 
   it('has nothing to ask for without a newer release', async () => {

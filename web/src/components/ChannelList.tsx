@@ -18,7 +18,6 @@ import {
   Volume2,
   VolumeX,
   Zap,
-  CircleArrowUp,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -30,6 +29,7 @@ import { FolderContents, NotesSection, useNotes } from '#/components/NotesSectio
 import { TagsSection } from '#/components/TagsSection'
 import type { Node, Notes, Tree } from '#/components/NotesSection'
 import { SetupList } from '#/components/SetupList'
+import { UpdateRow } from '#/components/UpdateRow'
 import { ReorderList } from '#/components/ReorderList'
 import type { ReorderItem } from '#/components/ReorderList'
 import { Button } from '#/components/ui/button'
@@ -179,7 +179,7 @@ export function ChannelList({
   notesTree,
   newNotes = 0,
   setup = { left: [], done: [] },
-  update = false,
+  update = null,
 }: {
   /** What the panel shows: Home (Starred, channels, then notes), or Settings' sections on a computer. */
   section: Section
@@ -192,8 +192,8 @@ export function ChannelList({
   newNotes?: number
   /** What's left to set up, and what's done: Finish setting up shows it, first. */
   setup?: { left: SetupStep[]; done: SetupStep[] }
-  /** A new version of Nocha (Settings → Updates). */
-  update?: boolean
+  /** A new version of Nocha, out or going in (Settings → Updates). */
+  update?: 'available' | 'updating' | null
 }) {
   const router = useRouter()
   const ui = useParts()
@@ -245,12 +245,7 @@ export function ChannelList({
           {/* Settings: its sections, on a computer. A phone shows this panel only at Home (and under a
               swipe back from Settings, which lands there), so it keeps the channels. */}
           <SetupList left={setup.left} done={setup.done} />
-          {update && (
-            <Link to="/settings" search={{ section: 'updates' }} activeProps={{ 'data-status': undefined }} className={cn(row, 'mt-1 font-bold text-foreground')}>
-              <CircleArrowUp className={sidebarIcon} />
-              <span className="flex-1 truncate">Update available</span>
-            </Link>
-          )}
+          {update && <UpdateRow update={update} className={cn(row, 'mt-1 font-bold text-foreground')} />}
           {section === 'settings' && <SettingsNav />}
           <div className={cn('contents', section === 'settings' && 'md:hidden')}>
           {(withUpdates > 0 || newNotes > 0 || threads.any || drafts > 0) && (
