@@ -8,6 +8,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Badge } from '#/components/ui/badge'
+import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import type { SetupStep } from '#/functions/welcome'
 import { useDeviceSteps } from '#/hooks/use-device-steps'
@@ -30,8 +31,10 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
   // Never lit as the open page: these are things to do.
   const row = cn(sidebarRow, ui.panelLink, 'mx-1.5 px-2 data-[status=active]:bg-transparent data-[status=active]:text-muted-foreground')
   const deviceRow = cn(row, 'w-[calc(100%-0.75rem)] text-left')
-  // Only what Nocha needs to be of use holds the list: the rest is offered beside it, and is in Settings after.
-  const count = FIRST.filter((s) => left.includes(s)).length
+  // The optional steps hold the list too, until they're done or I say they'll wait.
+  const musts = FIRST.filter((s) => left.includes(s)).length
+  const optional = device.later ? 0 : LATER.filter((s) => left.includes(s)).length + device.steps.length
+  const count = musts + optional
   if (count === 0) return null
 
   const steps: Record<SetupStep, { name: string; icon: LucideIcon; link: LinkProps }> = {
@@ -77,26 +80,37 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
       </h2>
       {!device.folded && (
         <>
-          <h3 className={label}>To get started</h3>
-          {show(FIRST)}
-          {(left.some((s) => LATER.includes(s)) || device.steps.length > 0) && (
+          {musts > 0 && (
             <>
-              <h3 className={label}>Optional, any time</h3>
+              <h3 className={label}>To get started</h3>
+              {show(FIRST)}
+            </>
+          )}
+          {optional > 0 && (
+            <>
+              <h3 className={label}>Optional</h3>
               {show(LATER)}
             </>
           )}
           {/* What this device still needs: a tap does it, or says how. */}
-          {device.steps.includes('home') && (
+          {!device.later && device.steps.includes('home') && (
             <button type="button" className={deviceRow} disabled={device.busy} onClick={device.home}>
               <SquarePlus className={sidebarIcon} />
               <span className="flex-1 truncate">Add to your home screen</span>
             </button>
           )}
-          {device.steps.includes('push') && (
+          {!device.later && device.steps.includes('push') && (
             <button type="button" className={deviceRow} disabled={device.busy} onClick={device.push}>
               <Bell className={sidebarIcon} />
               <span className="flex-1 truncate">Turn on notifications</span>
             </button>
+          )}
+          {optional > 0 && (
+            <div className="px-3.5 pt-1">
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" onClick={device.putOff}>
+                I’ll do these later
+              </Button>
+            </div>
           )}
           <div className="h-1.5" />
         </>

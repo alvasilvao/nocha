@@ -33,6 +33,25 @@ const fold = (folded: boolean) => {
   for (const f of listeners) f()
 }
 
+// The optional steps put off ("I'll do these later"): on this device only, so a phone added afterwards is still
+// asked for its own (notifications, say).
+const LATER_KEY = 'nocha-setup-later'
+let laterNow: boolean | null = null
+const isLater = () => {
+  try {
+    return laterNow ?? localStorage.getItem(LATER_KEY) === '1'
+  } catch {
+    return laterNow ?? false
+  }
+}
+const putOff = () => {
+  laterNow = true
+  try {
+    localStorage.setItem(LATER_KEY, '1')
+  } catch {}
+  for (const f of listeners) f()
+}
+
 /**
  * What this device still needs, for Finish setting up (components/SetupList.tsx): the home screen (a phone
  * that was added, in its browser) and notifications, which a browser gives only from a tap. An iPhone gives
@@ -44,6 +63,8 @@ export function useDeviceSteps() {
   const installable = useSyncExternalStore(onInstallable, canInstall, () => false)
   const [state, setState] = useState<PushState | null>(null)
   const folded = useSyncExternalStore(onFolded, isFolded, () => false)
+  // On the server, as if put off: the optional rows then appear once the device says, rather than vanish.
+  const later = useSyncExternalStore(onFolded, isLater, () => true)
   const [busy, setBusy] = useState(false)
   const [showing, setShowing] = useState(false)
 
@@ -81,6 +102,8 @@ export function useDeviceSteps() {
   return {
     steps,
     folded,
+    later,
+    putOff,
     busy,
     showing,
     setShowing,

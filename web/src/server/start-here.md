@@ -104,6 +104,6 @@ it does reaches your other files' settings. [Help](/help#jobs) has the details.
 
 ## Where things are
 
-- **Finish setting up**, on top of the list on the left, until Nocha has what it needs.
+- **Finish setting up**, on top of the list on the left, until it's done, or you say the optional steps can wait.
 - [Settings](/settings): look, notifications, notes, phone, Claude, voice.
 - [Help](/help): everything Nocha does, part by part.
