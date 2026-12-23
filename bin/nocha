@@ -45,6 +45,40 @@ PAGES=(/ /c/daily /todo /catch-up /search /agents /later /settings /calendar /he
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\033[31mnocha: %s\033[0m\n' "$*" >&2; exit 1; }
 
+# The first setup talks you through it (setup sets FIRST); an update of a Nocha that's here says less.
+FIRST=""
+step() { printf '\n\033[1m%s\033[0m\n' "$*" >&2; }
+ok() { printf '  \033[32m✓\033[0m %s\n' "$*" >&2; }
+# ~ for your home folder, to show a path.
+short() { if [[ "$1" == "$HOME"/* ]]; then printf '~%s' "${1#"$HOME"}"; else printf '%s' "$1"; fi; }
+# Something slow, its output in a log: what it is and for how long so far, then a tick. The command is the one
+# in front, so Ctrl-C stops it; the counter ends by itself when this script does.
+doing() { # what log command...
+  local what="$1" log="$2" pid="" code=0
+  shift 2
+  if [[ -t 2 ]]; then
+    (
+      s=0
+      while kill -0 $$ 2>/dev/null; do
+        printf '\r  … %s (%d:%02d)' "$what" $((s / 60)) $((s % 60)) >&2
+        sleep 1
+        s=$((s + 1))
+      done
+    ) >/dev/null &
+    pid=$!
+  else
+    printf '  … %s\n' "$what" >&2
+  fi
+  "$@" >"$log" 2>&1 || code=$?
+  if [[ -n "$pid" ]]; then
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    printf '\r\033[K' >&2
+  fi
+  [[ $code != 0 ]] || ok "$what"
+  return "$code"
+}
+
 # One value of .env (empty if it isn't there).
 get() { [[ -f "$ENV_FILE" ]] && sed -n "s/^$1=//p" "$ENV_FILE" | tail -1 | sed 's/^"\(.*\)"$/\1/' || true; }
 # Set one value in .env, keeping the rest.
@@ -94,8 +128,16 @@ free_port() { ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 PROBLEMS=() DOCKER_NEEDS=""
 problem() { PROBLEMS+=("$1"); }
 
+DOCKER_APP="${NOCHA_DOCKER_APP:-/Applications/Docker.app}"
+
 check_docker() {
   local err engine
+  # On a Mac, Docker Desktop brings the docker command the first time it's opened.
+  if ! command -v docker >/dev/null && [[ "$(uname -s)" == Darwin && -d "$DOCKER_APP" ]]; then
+    DOCKER_NEEDS=start
+    problem "Docker isn't running: open Docker Desktop (open -a Docker) and wait until it says it's running"
+    return
+  fi
   if ! command -v docker >/dev/null; then
     DOCKER_NEEDS=install
     problem "Docker isn't installed: https://docs.docker.com/engine/install/ (docs/install.md)"
@@ -176,7 +218,12 @@ yes() { # question: yes, unless answered n
 # nothing else is wrong, on Linux, at a terminal: else what checks said stands.
 fix_docker() { # setup's arguments
   local script
-  [[ -n $DOCKER_NEEDS && ${#PROBLEMS[@]} == 1 && -t 0 && "$(uname -s)" == Linux ]] || return 1
+  [[ -n $DOCKER_NEEDS && ${#PROBLEMS[@]} == 1 && -t 0 ]] || return 1
+  if [[ "$(uname -s)" == Darwin ]]; then
+    fix_docker_mac || return 1
+    exec "$SRC/bin/nocha" setup "$@"
+  fi
+  [[ "$(uname -s)" == Linux ]] || return 1
   command -v sudo >/dev/null || return 1
   # Already done once, and it's still so: no going round again.
   [[ "${NOCHA_FIXED:-}" != *"$DOCKER_NEEDS"* ]] || return 1
@@ -205,6 +252,38 @@ fix_docker() { # setup's arguments
   esac
   export NOCHA_FIXED="${NOCHA_FIXED:-} $DOCKER_NEEDS"
   exec "$SRC/bin/nocha" setup "$@"
+}
+
+# On a Mac it's Docker Desktop: opened and waited for, or its download page (you install it: it has terms to
+# accept). False when there's nothing more to do from here.
+fix_docker_mac() {
+  local page=https://docs.docker.com/desktop/setup/install/mac-install/
+  [[ -z "${NOCHA_FIXED:-}" ]] || return 1
+  case "$DOCKER_NEEDS" in
+  install)
+    yes "Open Docker Desktop's download page?" || return 1
+    open "$page" || true
+    fail "install Docker Desktop and open it once. When it says it's running: bin/nocha setup"
+    ;;
+  start)
+    [[ -d "$DOCKER_APP" ]] || return 1  # another Docker (OrbStack, Colima): its own way to start
+    yes "Open Docker Desktop now?" || return 1
+    open -a "$DOCKER_APP" || return 1
+    echo "  If Docker asks you something in its window (its terms, your password), answer it there." >&2
+    doing "Waiting for Docker to start" /dev/null docker_up ||
+      fail "Docker isn't running yet. When Docker Desktop says it is: bin/nocha setup"
+    ;;
+  *) return 1 ;;
+  esac
+  export NOCHA_FIXED=" $DOCKER_NEEDS"
+}
+docker_up() { # up to 5 minutes: its first start is slow, and may ask for things
+  local i
+  for ((i = 0; i < ${NOCHA_DOCKER_WAIT:-300}; i++)); do
+    docker info >/dev/null 2>&1 && return 0
+    sleep 1
+  done
+  return 1
 }
 
 # One update at a time, per Nocha: a lock folder holding its pid (flock isn't on a Mac). One left by a
@@ -243,9 +322,16 @@ setup() {
     *) fail "setup: unknown $1 (bin/nocha setup [--notes DIR] [--data DIR] [--no-start])" ;;
     esac
   done
+  if [[ -z "$(get NOCHA_IMAGE)" && -n $start ]]; then
+    FIRST=1
+    not_another
+    intro
+    step "1 of 4  Checking this computer"
+  fi
   if ! checks; then
     fix_docker ${args[@]+"${args[@]}"} || fail "fix that, then bin/nocha setup again"
   fi
+  [[ -z $FIRST ]] || { ok "Docker is ready, and there's room"; step "2 of 4  Your notes"; }
   asked="$notes"
   # The first setup at a terminal asks which notes; one with no terminal gets a folder of its own.
   if [[ -z "$notes" && -z "$(get NOCHA_NOTES)" && -t 0 ]]; then
@@ -268,7 +354,17 @@ setup() {
   [[ -z "$asked" || -z "$(get NOCHA_IMAGE)" || -d "$notes" ]] || fail "there's no folder $notes: check the path"
   # Made by you, so they're yours (a folder Docker makes for a mount is root's): jobs/ too, which
   # update's trial mounts on its own before Nocha's first start would make it.
+  local before=""
+  [[ ! -f "$data/nocha.toml" ]] || before=1
   mkdir -p "$notes" "$data/jobs"
+  if [[ -n $FIRST ]]; then
+    ok "Your notes: $(short "$notes")"
+    if [[ -n $before ]]; then
+      ok "Found an earlier Nocha's data in $(short "$data"): its jobs, posts and settings carry on"
+    else
+      ok "Nocha's own data (jobs, posts, settings): $(short "$data")"
+    fi
+  fi
   case "$notes" in
   *"/Library/Mobile Documents/"* | *iCloud* | *Dropbox* | *OneDrive* | *"Google Drive"* | *GoogleDrive* | *Sync*)
     say "Note: your notes are in a synced folder ($notes)."
@@ -285,8 +381,10 @@ setup() {
   put TZ "${tz:-UTC}"
   [[ -n "$name" ]] && put NOCHA_GIT_NAME "$name"
   [[ -n "$email" ]] && put NOCHA_GIT_EMAIL "$email"
-  say "Settings in $ENV_FILE:"
-  sed 's/^/  /' "$ENV_FILE"
+  if [[ -z $FIRST ]]; then
+    say "Settings in $ENV_FILE:"
+    sed 's/^/  /' "$ENV_FILE"
+  fi
   # Set up before: only the settings change, and Nocha starts again with them.
   if [[ -n "$(get NOCHA_IMAGE)" ]]; then
     if [[ -z $start ]]; then
@@ -300,8 +398,76 @@ setup() {
   else
     load
     lock
+    step "3 of 4  Getting Nocha (a few minutes, mostly downloading)"
     update
+    outro "$before"
   fi
+}
+
+# A Nocha set up from another copy of the code has this name already: setting up here would put this one in
+# its place, with other notes and data. (One made from this folder, whose settings are gone, is this one.)
+not_another() {
+  local name from
+  name="$(get NOCHA_CONTAINER)"; name="${name:-nocha}"
+  from="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$name" 2>/dev/null || true)"
+  [[ -n "$from" && ! "$from" -ef "$SRC/compose.yml" ]] || return 0
+  fail "there's a Nocha on this computer already, set up from $(short "$(dirname "$from")"). Nothing changed.
+  To use or update that one, run bin/nocha there. To replace it from here: docker rm -f $name, then setup again (its notes and data stay).
+  For a second one beside it: NOCHA_CONTAINER=nocha2 and NOCHA_PORT=8797 in $ENV_FILE, then bin/nocha setup --data ~/nocha2"
+}
+
+# What Nocha is and what's about to happen. Once: setup starts over after it has installed Docker.
+intro() {
+  [[ -z "${NOCHA_INTRO:-}" ]] || return 0
+  export NOCHA_INTRO=1
+  say "Welcome to Nocha: your notes, your channels, your agents, on your own computer."
+  cat <<'END'
+
+With it you can:
+  • keep notes and to-dos in plain files that stay yours (an Obsidian vault works too)
+  • have agents do jobs on a schedule, like a morning brief or tidying today's note,
+    each posting to a channel of its own
+  • reply under a post, or ask about your notes, and get an answer
+  • read and answer from your phone
+
+This sets it up in 4 steps. You sign in to your AI afterwards, in the browser.
+END
+}
+
+# Nocha runs: where it is, and what's next there.
+outro() { # before (set: the data folder had a Nocha's data in it already)
+  local url="http://127.0.0.1:$PORT" opener=""
+  printf '\n'
+  say "Nocha is running: $url"
+  if [[ -n "${SSH_CONNECTION:-}" ]]; then
+    printf '\nYou are here over SSH. On your own computer, run this, then open that address there:\n  ssh -L %s:127.0.0.1:%s %s@%s\n' \
+      "$PORT" "$PORT" "$(id -un)" "$(hostname)"
+  fi
+  if [[ -n "$1" ]]; then
+    printf '\nYour jobs, posts and settings from before are there. Anything still to do is under "Finish setting up".\n'
+  else
+    cat <<'END'
+
+Next, in the browser, "Finish setting up" has the rest, a click each:
+  1. Your notes    keep a history of them, so changes can be undone
+  2. Your AI       sign in with a subscription or an API key
+  3. A first job   pick a ready one, or say what you want
+Nothing runs until you add a job. After that, when you like: your phone, your name, dictation.
+END
+  fi
+  printf '\nGood to know:\n'
+  printf '  %-34s %s\n' "cd $(short "$SRC")" "Nocha's commands run from here"
+  printf '  %-34s %s\n' "bin/nocha status" "is it running?" "bin/nocha stop, bin/nocha start" "turn it off and on" \
+    "git pull && bin/nocha update" "get a new version (Nocha says when there is one)"
+  [[ -t 0 && -t 1 && -z "${SSH_CONNECTION:-}" ]] || return 0
+  if [[ "$(uname -s)" == Darwin ]]; then
+    opener=open
+  elif [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v xdg-open >/dev/null; then
+    opener=xdg-open
+  fi
+  [[ -n "$opener" ]] || return 0
+  printf '\n'
+  if yes "Open Nocha in your browser now?"; then "$opener" "$url" >/dev/null 2>&1 || true; fi
 }
 
 # A folder chosen in this computer's own window for it (Finder's; zenity or kdialog on Linux), else typed
@@ -326,9 +492,9 @@ pick_folder() {
 # A new folder for the notes, or the one you choose. It must be there: a mistyped path isn't a new one.
 ask_notes() {
   local a dir
-  printf '\nYour notes:\n  1) a new folder, ~/nocha-notes\n  2) notes I already have (choose the folder)\nYou can change this later with: bin/nocha notes\n' >&2
+  printf '  Nocha works on a folder of notes, right where it is. Which one?\n    1) a new folder, ~/nocha-notes\n    2) notes I already have, an Obsidian vault say (choose the folder)\n  You can change this later with: bin/nocha notes\n' >&2
   while true; do
-    read -r -p "1 or 2 [1]: " a || return 1
+    read -r -p "  1 or 2 [1]: " a || return 1
     case "$a" in
     "" | 1) printf '%s' "$HOME/nocha-notes"; return ;;
     2) break ;;
@@ -441,7 +607,6 @@ start_it() {
   if running; then wait_runs; fi
   up "$image" || fail "it doesn't answer on :$PORT (bin/nocha logs)"
   say "Up: http://127.0.0.1:$PORT"
-  no_helper
 }
 
 # The data folder made for another layout (its notes at a path on this computer, not /notes): moved
@@ -496,20 +661,23 @@ image() { # name
 # pulled); then Claude Code on top, from npm.
 build() { # → the image's name on stdout
   local version log rel base=app
+  # Ctrl-C ends it all: docker stops on it as if it had only failed, and what follows a failed download is a
+  # build. (This runs in a subshell, so the trap ends with it.)
+  trap 'printf "\r\033[K%s\n" "Stopped: bin/nocha ${cmd:-update} to try again" >&2; exit 130' INT
   version="$(date +%Y%m%d-%H%M%S)-$(git -C "$SRC" rev-parse --short HEAD)"
   git -C "$SRC" diff --quiet HEAD || version+="-dirty"
   log="$(mktemp)"
   rel="$(exact_release)"
   if [[ -n "$PUBLISHED" && -n "$rel" ]]; then
-    say "Getting Nocha $rel" >&2
-    if docker pull "$PUBLISHED:$rel" >"$log" 2>&1; then
+    if doing "Downloading Nocha $rel" "$log" docker pull "$PUBLISHED:$rel"; then
       base="$PUBLISHED:$rel"
     else
-      say "Couldn't get it ($(tail -1 "$log")): building it here instead" >&2
+      echo "  Couldn't download it ($(tail -1 "$log")), so it's built here instead" >&2
     fi
   fi
-  if [[ $base == app ]]; then say "Building $REPO:$version (a few minutes)" >&2; else say "Adding Claude Code" >&2; fi
-  docker build -f "$SRC/docker/Dockerfile" -t "$REPO:$version" --build-arg NOCHA_BASE="$base" --build-arg NOCHA_VERSION_JSON="$(stamp "$version")" "$SRC" >"$log" 2>&1 ||
+  local what="Adding Claude Code, which runs your jobs"
+  [[ $base != app ]] || what="Building Nocha from the code (a few minutes)"
+  doing "$what" "$log" docker build -f "$SRC/docker/Dockerfile" -t "$REPO:$version" --build-arg NOCHA_BASE="$base" --build-arg NOCHA_VERSION_JSON="$(stamp "$version")" "$SRC" ||
     { tail -40 "$log" >&2; rm -f "$log"; fail "the build failed; Nocha is as it was"; }
   rm -f "$log"
   # Its layers stay, in the image made from it; the name would keep them after that one is gone.
@@ -670,29 +838,6 @@ pair() {
   return 0
 }
 
-# Until 2026-12-22 a helper ran on this computer (launchd, or your systemd) to update from the page: gone,
-# with what it left. Last in an update, because the helper may be what runs this, and stops with it.
-no_helper() {
-  local file
-  if [[ "$(uname -s)" == Darwin ]]; then
-    file="$HOME/Library/LaunchAgents/sh.nocha.$NAME.helper.plist"
-  else
-    file="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$NAME-helper.service"
-  fi
-  [[ -f "$file" ]] || return 0
-  say "Removing the helper that updated Nocha from its page: Settings → Updates has the command now"
-  rm -rf "$DATA/state/update"
-  if [[ "$(uname -s)" == Darwin ]]; then
-    rm -f "$file"
-    launchctl bootout "gui/$(id -u)/sh.nocha.$NAME.helper" >/dev/null 2>&1 || true
-  else
-    systemctl --user disable "$NAME-helper.service" >/dev/null 2>&1 || true
-    rm -f "$file"
-    systemctl --user stop --no-block "$NAME-helper.service" >/dev/null 2>&1 || true
-    systemctl --user daemon-reload >/dev/null 2>&1 || true
-  fi
-}
-
 # The data folder's jobs/ is yours: made here if it isn't there (else the trial's mount of it would
 # make it, root's, and no job could be made). One Docker made before (installs before 2026-12-20).
 own_jobs() {
@@ -709,12 +854,13 @@ update() { # [image]
   else
     image="$(build)"
   fi
-  say "Trying $image on port $SMOKE_PORT"
+  if [[ -n $FIRST ]]; then step "4 of 4  Starting it"; else say "Trying $image on port $SMOKE_PORT"; fi
   trial "$image"
+  [[ -z $FIRST ]] || ok "Checked that it works on this computer"
   wait_runs
   prev="$(get NOCHA_IMAGE)"
   [[ -z "$prev" ]] && running && prev="$(docker inspect -f '{{.Config.Image}}' "$NAME")"
-  say "Switching: ${prev:-nothing} → $image"
+  [[ -n $FIRST ]] || say "Switching: ${prev:-nothing} → $image"
   backup_db "$image"
   # From here Nocha is stopped: stopped here (Ctrl-C, a cancelled deploy, a time limit), the update
   # starts the version before again rather than leave none running (one stopped on purpose stays
@@ -730,14 +876,8 @@ update() { # [image]
     [[ -n "$prev" && "$prev" != "$image" ]] && put NOCHA_PREVIOUS "$prev"
     put NOCHA_IMAGE "$image"
     prune
-    say "Live: $image on http://127.0.0.1:$PORT"
-    if [[ -z "$prev" ]]; then
-      # Nothing more to ask here: the page has the rest.
-      echo "  Open that in a browser on this computer: the list on the left has the rest (your notes, Claude, a first job)."
-      [[ -z "${SSH_CONNECTION:-}" ]] ||
-        echo "  You're here over SSH: on your own computer, ssh -L $PORT:127.0.0.1:$PORT $(id -un)@$(hostname), then open it there."
-    fi
-    no_helper
+    # The first setup ends with more (outro).
+    if [[ -n $FIRST ]]; then ok "Started"; else say "Live: $image on http://127.0.0.1:$PORT"; fi
     return 0
   fi
   compose logs --tail 30 >&2 || true

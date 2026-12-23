@@ -8,10 +8,13 @@ You need git, about 3 GB free, and a Claude subscription or
 
 1. **Get it and set it up**, in a terminal:
    ```sh
-   git clone -b release https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
+   cd ~
+   git clone -b release https://github.com/alvasilvao/nocha.git ~/code/nocha
+   cd ~/code/nocha
+   bin/nocha setup
    ```
-   It says what's missing, if anything is, and on Linux offers to install Docker. Then it builds Nocha, which takes a
-   few minutes, and ends with `Live: … on http://127.0.0.1:8787`.
+   It says what's missing, if anything is, and offers to install or start Docker (on a Mac: opens its download page, or Docker Desktop). It asks which notes to use, then
+   downloads Nocha, which takes a few minutes, and ends with **Nocha is running**, its address and what's next.
 2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
    from yours first.) **Finish setting up** is on the left, with the next three steps under **To get started**.
 3. **Set up your notes.** If you took the new folder and have notes after all, **I already have notes** says how
@@ -58,7 +61,8 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
   (`NOCHA_RUN_PORTS`), never this computer, the local network or the tailnet, so never Nocha; with
   `web = false`, only Claude's own service ([what a job can do](what-a-job-can-do.md)).
 - **git**, to get the code and update it. An amd64 computer with Linux, or a Mac (it installs and
-  starts there; jobs aren't tested yet). Linux on arm64, such as a Raspberry Pi, isn't tried yet.
+  starts there; jobs aren't tested yet). On Linux on arm64, such as a Raspberry Pi, it's
+  the same: it installs and starts, and jobs aren't tested yet.
 - An **AI of your own to sign in to**: a Claude Pro, Max or Ultra subscription, or another one through pi
   ([which ones](writing-a-job.md#running-a-job-on-pi)). With Claude, jobs and replies run the official Claude Code,
   unchanged, on it, so they count towards its usage like your own sessions do (an API key isn't used:
@@ -75,16 +79,17 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
 `bin/nocha setup` is the whole install:
 1. **It checks this computer** and lists everything that's missing at once: Docker and Compose, that you
    can use Docker without sudo, Landlock in the kernel, the ports (8787, and 8788 for trying updates),
-   and 3 GB free for the image. If only Docker is in the way (on Linux), it offers to fix it, asking
+   and 3 GB free for the image. If only Docker is in the way, on Linux it offers to fix it, asking
    each time: install it with Docker's own script (get.docker.com), start it, or add you to the `docker`
    group (as good as root on this computer). It carries on without logging out and in; plain `docker`
-   commands of yours need that once.
+   commands of yours need that once. On a Mac it offers to open Docker Desktop and waits for it, or opens its
+   download page.
 2. **It asks which notes to use**, the first time: a new folder, `~/nocha-notes`, or one you have (an
    Obsidian vault, say), chosen in a window, or typed where there's no window (over SSH, say). `--notes DIR`
    answers it beforehand, and with no terminal it takes the new folder. Change it later with
    `bin/nocha notes`. `--data DIR` puts Nocha's data somewhere other than `~/nocha`. Both stay outside
    the code folder.
-3. **It builds Nocha and starts it** (`bin/nocha update`; a few minutes). With `--no-start` it stops
+3. **It downloads Nocha and starts it** (`bin/nocha update`; a few minutes). With `--no-start` it stops
    before this.
 
 The settings are in `.env` next to `compose.yml` (git-ignored). To change something, run `setup` again,
@@ -342,7 +347,10 @@ there. Never run both: each would run every job.
    ```
 2. **On the new one**, install as above, with those folders:
    ```sh
-   git clone -b release https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup --notes ~/notes --data ~/nocha
+   cd ~
+   git clone -b release https://github.com/alvasilvao/nocha.git ~/code/nocha
+   cd ~/code/nocha
+   bin/nocha setup --notes ~/notes --data ~/nocha
    ```
    Use the same version or a newer one than the old computer ran (`git log -1`): an older one doesn't
    know a newer database.
@@ -391,6 +399,11 @@ Nothing else: no analytics, no accounts, no hosted service.
 `bin/nocha status` and `bin/nocha logs` first. What Nocha says, and what to do:
 - **"you can't use Docker without sudo"**: `bin/nocha setup` offers to fix it. By hand: add yourself to the `docker` group (`sudo usermod -aG docker
   $USER`, then log out and in). Being in that group is as good as root on this computer.
+- **"Unable to read current working directory: Operation not permitted"** (a Mac): the terminal may not read the
+  folder it's in, one in Documents, Desktop, Downloads or iCloud. Start from your home folder (`cd ~`), or allow it in
+  System Settings › Privacy & Security › Files and Folders.
+- **"there's a Nocha on this computer already"**: it was set up from another copy of the code. Run `bin/nocha` in
+  that folder, or do what the message says to replace it or have a second one.
 - **"port 8787 is taken"** (or 8788, for trying updates): another program uses it; `NOCHA_PORT=…` in the code folder's
   `.env` (for 8788: `NOCHA_SMOKE_PORT=8798 bin/nocha update`).
 - **"Landlock off" / "older than 5.13"**: runs can't be confined, so they don't run. A newer kernel,

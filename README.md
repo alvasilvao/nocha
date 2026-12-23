@@ -39,10 +39,10 @@ The person and everything they read here are made up (`demo/demo.py`).
 ## What you need
 
 - **Linux on amd64** (Ubuntu, Debian, Fedora: 5.13 or later, with Landlock). On a **Mac**, with an up-to-date
-  Docker Desktop, it installs and starts, but jobs aren't tested there yet. Linux on arm64 isn't tried yet.
+  Docker Desktop, it installs and starts, but jobs aren't tested there yet. Linux on arm64: the same.
 - **Docker** with Compose, Docker Engine 28 or later, usable without sudo. Not there yet? `setup`
   offers to install it.
-- **git**, and about 3 GB free for the first build (the finished image is under 1 GB).
+- **git**, and about 3 GB free (Nocha takes under 1 GB of it).
 - An **AI to sign in to**: a Claude Pro, Max or Ultra subscription, or one of the
   [others Nocha can use](docs/writing-a-job.md#running-a-job-on-pi) (ChatGPT, GitHub Copilot, an API key…).
 
@@ -51,11 +51,14 @@ The details, and what to do when a check fails: [Install](docs/install.md#requir
 ## Install
 
 ```sh
-git clone -b release https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
+cd ~
+git clone -b release https://github.com/alvasilvao/nocha.git ~/code/nocha
+cd ~/code/nocha
+bin/nocha setup
 ```
 
 `setup` checks this computer, asks which notes to use (a new folder, `~/nocha-notes`, or one you
-have, an Obsidian vault say), then builds Nocha (a few minutes) and starts it. To choose another
+have, an Obsidian vault say), then downloads Nocha (a few minutes), starts it and says what's next. To choose another
 folder later: `bin/nocha notes`.
 
 Then open http://127.0.0.1:8787.

@@ -24,5 +24,5 @@ then Nocha and the scheduler; if either ends, the container ends and Docker star
 Releases publish it for amd64 and arm64 without Claude Code (the Dockerfile's `app` stage;
 `.github/workflows/release.yml`); `bin/nocha update` adds that on your computer.
 
-Build one by hand, to look inside: `docker build -f docker/Dockerfile -t nocha-test .` (amd64; arm64 isn't tried yet).
+Build one by hand, to look inside: `docker build -f docker/Dockerfile -t nocha-test .` (amd64 or arm64).
 A container of it isn't Nocha until `bin/nocha update` starts it.
