@@ -33,7 +33,7 @@ export function Choice({
   return (
     <li>
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-3 px-3 py-2.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <span className={cn('size-2.5 shrink-0 rounded-full', inUse ? 'bg-emerald-500' : 'bg-muted-foreground/25')} />
+        <span className={cn('size-2.5 shrink-0 rounded-full', inUse ? 'bg-success' : 'bg-muted-foreground/25')} />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{name}</span>
           <span className="block text-xs text-muted-foreground">{hint}</span>

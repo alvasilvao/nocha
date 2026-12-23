@@ -366,7 +366,7 @@ function Profile({ settings, change, className }: { settings: Settings; change: 
         <label className="space-y-1.5">
           <div className="text-sm font-medium">Name</div>
           <input
-            className="h-9 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="field h-9 w-full px-3 text-sm"
             value={name}
             maxLength={MAX_NAME}
             autoComplete="name"
@@ -378,7 +378,7 @@ function Profile({ settings, change, className }: { settings: Settings; change: 
         <label className="space-y-1.5">
           <div className="text-sm font-medium">Emoji</div>
           <input
-            className="h-9 w-20 rounded-md border bg-background px-3 text-center text-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="field h-9 w-20 px-3 text-center text-lg"
             value={emoji}
             aria-label="Emoji"
             onChange={(e) => pickEmoji(e.target.value)}

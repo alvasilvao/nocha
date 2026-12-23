@@ -272,8 +272,49 @@
   }
 }
 
-/* Checkboxes tick in the palette's colour. */
+/* A text field: every input, textarea and box like one. Its size and padding are set where it is. */
+@layer components {
+  .field {
+    @apply rounded-md border bg-background outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50;
+  }
+}
+
+/* A warning's words: the warning colour, darkened or lightened enough to read. */
+@utility text-warning-text {
+  color: color-mix(in oklch, var(--warning), var(--foreground) 35%);
+}
+
+/* Checkboxes: a rounded square, filled and ticked in the palette's colour. Firefox can't draw on
+   one, so it keeps its own in that colour. A switch is the phone's (lib/haptics.ts). */
 input[type='checkbox'] { accent-color: var(--primary); }
+@supports not (-moz-appearance: none) {
+  @layer components {
+    input[type='checkbox']:not([switch]) {
+      appearance: none;
+      display: inline-grid;
+      place-content: center;
+      flex-shrink: 0;
+      width: 1rem;
+      height: 1rem;
+      border: 1.5px solid color-mix(in oklch, var(--muted-foreground) 60%, transparent);
+      border-radius: 0.3rem;
+      background: var(--background);
+      cursor: pointer;
+    }
+    input[type='checkbox']:not([switch]):checked { border-color: var(--primary); background: var(--primary); }
+    input[type='checkbox']:not([switch]):checked::after {
+      content: '';
+      width: 0.3rem;
+      height: 0.55rem;
+      margin-top: -0.1rem;
+      border: solid var(--primary-foreground);
+      border-width: 0 2px 2px 0;
+      rotate: 45deg;
+    }
+    input[type='checkbox']:not([switch]):focus-visible { outline: 3px solid color-mix(in oklch, var(--ring) 50%, transparent); }
+    input[type='checkbox']:not([switch]):disabled { cursor: default; opacity: 0.5; }
+  }
+}
 
 /* An expander's mark: a chevron that turns, in place of the browser's triangle. One that draws its
    own says so with list-none. */
@@ -389,17 +430,22 @@ input[type='checkbox'] { accent-color: var(--primary); }
   }
 }
 
-/* The floating pane's scrollbar: slim and rounded, no arrow buttons, so the pane's corners stay round. */
-.pane-scroll::-webkit-scrollbar { width: 10px; }
-.pane-scroll::-webkit-scrollbar-button { display: none; }
-.pane-scroll::-webkit-scrollbar-track { background: transparent; }
-.pane-scroll::-webkit-scrollbar-thumb {
+/* Scrollbars: slim and rounded, no arrow buttons, everywhere (the floating pane's corners stay
+   round). The side panel's is lighter (its style's file). Firefox has its own two properties;
+   setting them elsewhere would turn these rules off. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
   background: color-mix(in oklch, var(--foreground) 18%, transparent);
   border: 3px solid transparent;
   background-clip: padding-box;
   border-radius: 9999px;
 }
-.pane-scroll::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklch, var(--foreground) 32%, transparent); }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklch, var(--foreground) 32%, transparent); }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in oklch, var(--foreground) 24%, transparent) transparent; }
+}
 
 /*
  * Phone page transitions (lib/page-transition.ts), as an iOS navigation stack. Forward: the new page

@@ -47,7 +47,7 @@ export function Confinement() {
   useEffect(() => void getSetupState().then((s) => setState(s.confinement), () => {}), [])
   if (state === 'works') return null
   return (
-    <p className="rounded-md border border-red-300 bg-red-50 p-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+    <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive">
       {state === 'missing'
         ? 'Jobs can’t run here: this computer’s Linux has no Landlock, which keeps them to their own folders. On a Mac, update Docker Desktop.'
         : 'Jobs can’t run here: the lock that keeps them to their own folders refuses Nocha’s files. On a Mac, open Docker Desktop › Settings › General, change the file sharing implementation from VirtioFS to gRPC FUSE, then Apply & restart.'}
@@ -78,7 +78,7 @@ function Folder({ s, onDone }: { s: SetupState; onDone: () => Promise<void> }) {
     <>
       <NotesPicker path={s.notes.path} shown={s.notes.shown} mounted={s.notes.mounted} count={s.notes.count} code={s.notes.code} host={s.notes.host} />
       <label className="flex items-start gap-2">
-        <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="mt-0.5 size-4 accent-primary" />
+        <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="mt-0.5 size-4" />
         <span>
           Keep a history, so changes can be undone
           <span className="block text-xs text-muted-foreground">
@@ -87,7 +87,7 @@ function Folder({ s, onDone }: { s: SetupState; onDone: () => Promise<void> }) {
         </span>
       </label>
       {h.remotes.length > 0 && keep && (
-        <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <p className="rounded-md border border-warning/40 bg-warning/10 p-2">
           What you push to <code>{h.remotes.join(', ')}</code> would include those commits.
         </p>
       )}
@@ -100,7 +100,7 @@ function Folder({ s, onDone }: { s: SetupState; onDone: () => Promise<void> }) {
       <Button size="sm" onClick={() => void go()} disabled={busy}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : 'Save'}
       </Button>
-      {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-destructive">{error}</p>}
     </>
   )
 }

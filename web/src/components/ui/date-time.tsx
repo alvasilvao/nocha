@@ -161,7 +161,7 @@ export function TimeField({
   const [open, setOpen] = useState(false)
   /** What's being typed, until it is a time. */
   const [typed, setTyped] = useState<string | null>(null)
-  if (touch) return <input type="time" step={step} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} className={cn('rounded-md border bg-background px-2 text-[16px] tabular-nums', className)} />
+  if (touch) return <input type="time" step={step} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} className={cn('field px-2 text-[16px] tabular-nums', className)} />
 
   const commit = () => {
     const time = typed === null ? null : parseTime(typed)

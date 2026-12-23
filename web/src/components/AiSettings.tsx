@@ -102,7 +102,7 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
           <ModelSelect value={saved.model} none={provider === 'claude' ? 'Claude’s own' : null} className="px-3" onChange={(model) => void save({ engine: saved.engine, model })} />
         </label>
       )}
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
       <p className="text-xs text-muted-foreground">Nocha runs {name} with {provider === 'claude' ? 'Claude Code' : 'pi'}.</p>
     </>
   )

@@ -36,7 +36,7 @@ export function StarterDay({ starter }: { starter: Starter }) {
   const field = (value: string, set: (v: string) => void, label: string, placeholder: string) => (
     <label className="mt-1 block">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <input value={value} onChange={(e) => set(e.target.value)} placeholder={placeholder} className="mt-0.5 w-full rounded-md border bg-background px-3 py-1.5" />
+      <input value={value} onChange={(e) => set(e.target.value)} placeholder={placeholder} className="field mt-0.5 w-full px-3 py-1.5" />
     </label>
   )
 
@@ -113,7 +113,7 @@ export function StarterDay({ starter }: { starter: Starter }) {
       <Button type="submit" disabled={busy || !ready}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : 'Set it up'}
       </Button>
-      {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-destructive">{error}</p>}
     </form>
   )
 }
@@ -130,7 +130,7 @@ function Made({ made }: { made: Started[] }) {
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <h2 className="flex items-center gap-2 font-medium">
-        <Check className="size-4 text-emerald-600" /> Your notes are superpowered
+        <Check className="size-4 text-success" /> Your notes are superpowered
       </h2>
       <p className="text-muted-foreground">
         Now write something in{' '}

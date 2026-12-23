@@ -16,10 +16,10 @@ import { useAssistant } from '#/hooks/use-assistant'
 type Loaded = { about: About | null; now: number }
 
 const RESULT: Record<NonNullable<ChannelJob['timer']>['result'], { dot: string; text: string }> = {
-  success: { dot: 'bg-emerald-500', text: 'OK' },
-  failed: { dot: 'bg-red-500', text: 'Failed' },
-  running: { dot: 'bg-amber-500 animate-pulse', text: 'Running' },
-  limit: { dot: 'bg-amber-500', text: 'Waiting for usage limit' },
+  success: { dot: 'bg-success', text: 'OK' },
+  failed: { dot: 'bg-destructive', text: 'Failed' },
+  running: { dot: 'bg-warning animate-pulse', text: 'Running' },
+  limit: { dot: 'bg-warning', text: 'Waiting for usage limit' },
   never: { dot: 'bg-muted-foreground/40', text: 'Not run yet' },
 }
 
@@ -147,7 +147,7 @@ function JobCard({ j, now }: { j: ChannelJob; now: number }) {
               <span className="inline-flex items-center gap-1.5 tabular-nums">
                 <span className={cn('size-2 rounded-full', r.dot)} />
                 {t.last ? `${whenAt(t.last, now)} ·` : ''}
-                <span className={cn(t.result === 'failed' && 'font-medium text-red-600 dark:text-red-400')}>{r.text}</span>
+                <span className={cn(t.result === 'failed' && 'font-medium text-destructive')}>{r.text}</span>
               </span>
             </Row>
           )}
@@ -229,7 +229,7 @@ function Instructions({ job }: { job: string }) {
         (!detail ? (
           <p className="pt-1 text-muted-foreground">Loading…</p>
         ) : 'error' in detail ? (
-          <p className="pt-1 text-red-600 dark:text-red-400">Couldn't load it: {detail.error}</p>
+          <p className="pt-1 text-destructive">Couldn't load it: {detail.error}</p>
         ) : (
           detail.prompt.map((f) => (
             <div key={f.file} className="pt-2">

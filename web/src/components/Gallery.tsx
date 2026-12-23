@@ -88,7 +88,7 @@ export function Gallery({
                 value={answer}
                 onChange={(e) => setAnswer(e.target.value)}
                 placeholder={pick.example}
-                className="mt-1 w-full rounded-md border bg-background px-3 py-1.5"
+                className="field mt-1 w-full px-3 py-1.5"
               />
             </label>
           )}
@@ -101,7 +101,7 @@ export function Gallery({
           <Button size="sm" type="submit" disabled={busy || (!!pick.ask && !answer.trim()) || (pick.needsNotes && !historyChosen)}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : 'Add it'}
           </Button>
-          {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+          {error && <p className="text-destructive">{error}</p>}
         </form>
       )}
     </div>

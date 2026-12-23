@@ -70,21 +70,21 @@ export function RunWatch({
       )}
       {state === 'success' && (
         <p className="flex items-center gap-2">
-          <Check className="size-4 text-emerald-600" /> Done.{' '}
+          <Check className="size-4 text-success" /> Done.{' '}
           <Link to="/c/$channel/{-$thread}" params={{ channel: job, thread: undefined }} className="text-primary underline">
             Open its channel
           </Link>
         </p>
       )}
       {state === 'limit' && (
-        <p className="text-amber-700 dark:text-amber-400">The usage limit is reached. Nothing is wrong: it runs by itself when the limit resets.</p>
+        <p className="text-warning-text">The usage limit is reached. Nothing is wrong: it runs by itself when the limit resets.</p>
       )}
       {state === 'failed' && (
-        <p className="text-red-600 dark:text-red-400">
+        <p className="text-destructive">
           It failed: the log below says why (also in #alerts). Fix it, then run it again from its channel with /run {job}.
         </p>
       )}
-      {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-destructive">{error}</p>}
       {log.length > 0 && (
         <pre className="max-h-56 overflow-auto rounded-lg bg-muted p-2 text-[11px] leading-snug whitespace-pre-wrap break-words">
           {log.map((l) => l.replace(/^\S+ /, '')).join('\n')}

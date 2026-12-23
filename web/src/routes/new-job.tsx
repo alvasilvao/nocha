@@ -140,7 +140,7 @@ function NewJob() {
                 onChange={(e) => setText(e.target.value)}
                 rows={3}
                 placeholder="Every weekday at 7, a short brief on Berlin’s news and weather, in English."
-                className="w-full rounded-md border bg-background px-3 py-2"
+                className="field w-full px-3 py-2"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) void draft()
                 }}
@@ -150,11 +150,11 @@ function NewJob() {
                 {drafting ? 'Drafting…' : 'Draft it'}
               </Button>
               {why && (
-                <p className={cn('rounded-md p-2', why.fits ? 'bg-muted text-muted-foreground' : 'bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200')}>
+                <p className={cn('rounded-md p-2', why.fits ? 'bg-muted text-muted-foreground' : 'bg-warning/10')}>
                   {why.fits ? why.text : `Nocha can’t do that yet. ${why.text}`}
                 </p>
               )}
-              {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+              {error && <p className="text-destructive">{error}</p>}
             </section>
 
             <section className="space-y-2">
@@ -264,11 +264,11 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
       <div className="flex gap-2">
         <label className="w-16">
           <span className="text-xs text-muted-foreground">Icon</span>
-          <input value={form.icon} onChange={(e) => set({ icon: e.target.value })} className="mt-1 w-full rounded-md border bg-background px-2 py-1.5 text-center" />
+          <input value={form.icon} onChange={(e) => set({ icon: e.target.value })} className="field mt-1 w-full px-2 py-1.5 text-center" />
         </label>
         <label className="flex-1">
           <span className="text-xs text-muted-foreground">Its name in the channel list</span>
-          <input value={form.label} onChange={(e) => set({ label: e.target.value })} className="mt-1 w-full rounded-md border bg-background px-3 py-1.5" />
+          <input value={form.label} onChange={(e) => set({ label: e.target.value })} className="field mt-1 w-full px-3 py-1.5" />
         </label>
       </div>
 
@@ -311,7 +311,7 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
             rows={6}
             maxLength={8000}
             placeholder="Read my notes in Projects. Pick one project that looks stalled and suggest one concrete next step, in under 100 words."
-            className="mt-1 w-full rounded-md border bg-background px-3 py-2"
+            className="field mt-1 w-full px-3 py-2"
           />
         </label>
       )}
@@ -325,7 +325,7 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
           onChange={(e) => set({ instructions: e.target.value })}
           rows={4}
           placeholder="Topic, place, language, length, what to stress or skip."
-          className="mt-1 w-full rounded-md border bg-background px-3 py-2"
+          className="field mt-1 w-full px-3 py-2"
         />
       </label>
 
@@ -336,7 +336,7 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
         ) : (
           <ul className="space-y-0.5">
             {(form.web ? form.template!.access : form.template!.accessNoWeb).map((a) => (
-              <li key={a.text} className={cn(a.wide && 'text-red-600 dark:text-red-400')}>
+              <li key={a.text} className={cn(a.wide && 'text-destructive')}>
                 {a.wide ? '⚠️ ' : '· '}
                 {a.text}
               </li>
@@ -358,7 +358,7 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
       </div>
 
       {needs ? (
-        <div className="space-y-2 rounded-lg border border-amber-500/60 bg-amber-500/5 p-3">
+        <div className="space-y-2 rounded-lg border border-warning/60 bg-warning/5 p-3">
           <p className="font-medium">This job needs more than {needs.agent} allows</p>
           <ul className="space-y-0.5">
             {needs.beyond.map((b) => (
@@ -382,7 +382,7 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Create
         </Button>
       )}
-      {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-destructive">{error}</p>}
     </section>
   )
 }
@@ -417,7 +417,7 @@ function OwnRules({ rules, onChange }: { rules: Limits; onChange: (r: Limits) =>
         .map((x) => x.trim().replace(/\s+/g, ' '))
         .filter(Boolean),
     })
-  const field = 'mt-1 w-full rounded-md border bg-background px-2 py-1'
+  const field = 'field mt-1 w-full px-2 py-1'
   return (
     <div className="space-y-2 pt-1">
       <p className="text-xs text-muted-foreground">It always reads its own folder and keeps its results there; its result is posted in its channel, and it can keep notes in
@@ -454,7 +454,7 @@ function Made({ name, label, autoStart = false }: { name: string; label: string;
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <h2 className="flex items-center gap-2 font-medium">
-        <Check className="size-4 text-emerald-600" /> Made {label}
+        <Check className="size-4 text-success" /> Made {label}
       </h2>
       <p className="text-muted-foreground">
         It runs at its times and posts in its channel.{' '}

@@ -67,7 +67,7 @@ export function ClaudeSignIn({
     if (s.loggedIn)
       return (
         <p className="flex items-center gap-2 text-sm">
-          <Check className="size-4 text-emerald-600" /> Signed in{s.email ? ` as ${s.email}` : ''}
+          <Check className="size-4 text-success" /> Signed in{s.email ? ` as ${s.email}` : ''}
           {s.subscription ? ` (${s.subscription})` : ''}.
         </p>
       )
@@ -113,14 +113,14 @@ export function ClaudeSignIn({
             placeholder="Paste it here"
             autoComplete="off"
             spellCheck={false}
-            className="min-w-0 flex-1 rounded-md border bg-background px-3 py-1.5 font-mono text-sm"
+            className="field min-w-0 flex-1 px-3 py-1.5 font-mono text-sm"
           />
         )}
         <Button size="sm" type="submit" disabled={(paste && !code.trim()) || step.at === 'sending'}>
           {step.at === 'sending' ? <Loader2 className="size-4 animate-spin" /> : paste ? 'Sign in' : 'I’ve signed in'}
         </Button>
       </form>
-      {step.at === 'code' && step.error && <p className="text-sm text-red-600 dark:text-red-400">{step.error}</p>}
+      {step.at === 'code' && step.error && <p className="text-sm text-destructive">{step.error}</p>}
       <button
         type="button"
         className="text-xs text-muted-foreground underline"

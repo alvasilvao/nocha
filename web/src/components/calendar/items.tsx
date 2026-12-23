@@ -183,8 +183,8 @@ export function DayList({ items, isToday, compactRuns = false }: { items: CalIte
 function NowLine() {
   return (
     <div className="pointer-events-none flex items-center py-0.5" aria-label="Now">
-      <span className="size-2.5 rounded-full bg-red-500" />
-      <span className="h-0.5 flex-1 bg-red-500" />
+      <span className="size-2.5 rounded-full bg-destructive" />
+      <span className="h-0.5 flex-1 bg-destructive" />
     </div>
   )
 }

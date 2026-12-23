@@ -217,8 +217,8 @@ export function TimeGrid({
                   )}
                   {day === today && (
                     <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: nowTop }}>
-                      <span className="-ml-1 size-2.5 rounded-full bg-red-500" />
-                      <span className="h-0.5 flex-1 bg-red-500" />
+                      <span className="-ml-1 size-2.5 rounded-full bg-destructive" />
+                      <span className="h-0.5 flex-1 bg-destructive" />
                     </div>
                   )}
                 </div>

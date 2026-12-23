@@ -111,12 +111,12 @@ export function AddTodoDialog({ draft, today, length, onClose }: { draft: Draft 
             placeholder="What needs doing?"
             aria-label="To-do"
             enterKeyHint="done"
-            className="w-full rounded-lg border bg-card px-3 py-2 text-[16px] outline-none focus:ring-2 focus:ring-ring/40"
+            className="field w-full px-3 py-2 text-[16px]"
           />
           <div className="flex items-center gap-2 text-sm">
             <span className="font-medium">{when}</span>
             <label className="ml-auto flex items-center gap-1.5 text-muted-foreground">
-              <input type="checkbox" checked={allDay} onChange={(e) => untick(e.target.checked)} className="size-4 accent-primary" />
+              <input type="checkbox" checked={allDay} onChange={(e) => untick(e.target.checked)} className="size-4" />
               All day
             </label>
           </div>

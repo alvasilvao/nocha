@@ -107,7 +107,7 @@ function Chat({ onClose, onByHand }: { onClose: () => void; onByHand: () => void
               </div>
               <ul className="space-y-0.5 text-xs">
                 {draft.access.map((x) => (
-                  <li key={x.text} className={cn(x.wide && 'text-amber-700 dark:text-amber-400')}>
+                  <li key={x.text} className={cn(x.wide && 'text-warning-text')}>
                     {x.wide ? '⚠️ ' : '· '}
                     {x.text}
                   </li>
@@ -152,7 +152,7 @@ function Chat({ onClose, onByHand }: { onClose: () => void; onByHand: () => void
           autoFocus
           aria-label="Message"
           placeholder={draft ? 'Anything to change?' : 'A running coach who plans my week from my training notes and keeps me honest.'}
-          className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring/50 md:text-sm"
+          className="field min-w-0 flex-1 px-3 py-2 text-base md:text-sm"
         />
         <Button type="submit" size="icon" aria-label="Send" disabled={!!busy || !text.trim()}>
           <ArrowUp />

@@ -92,7 +92,7 @@ function Folders({ title, current, onPick }: { title: string; current: string; o
           onChange={(e) => setName(e.target.value)}
           placeholder="New folder…"
           aria-label="New folder"
-          className="h-10 min-w-0 flex-1 rounded-md border bg-transparent px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="field h-10 min-w-0 flex-1 px-3 text-base"
         />
         {added && (
           <Button type="submit" className="h-10">

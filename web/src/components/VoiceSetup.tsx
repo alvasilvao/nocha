@@ -12,7 +12,7 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
     {children}
   </a>
 )
-const field = 'w-full min-w-0 rounded-md border bg-background px-3 py-1.5 text-sm'
+const field = 'field w-full min-w-0 px-3 py-1.5 text-sm'
 
 type Info = { id: ProviderId; name: string; hint: (musePrice: number) => string; goes: string; keys?: string }
 const PROVIDERS: Info[] = [
@@ -53,7 +53,7 @@ export function VoiceSetup({ chosen, setUp, custom, musePrice, onSaved }: Props)
       setBusy(false)
     }
   }
-  const failed = error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+  const failed = error && <p className="text-sm text-destructive">{error}</p>
   const chooser = (id: Voice) => (
     <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(() => chooseVoice({ data: id }))}>
       Use this

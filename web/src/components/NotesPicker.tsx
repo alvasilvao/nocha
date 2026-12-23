@@ -187,7 +187,7 @@ function HostPicker({ shown, current, count }: { shown: string; current: string;
           <p className="text-xs text-muted-foreground">Open a folder to look inside; “Use” takes the one you’re in. Hidden folders aren’t listed.</p>
         </>
       )}
-      {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-destructive">{error}</p>}
     </div>
   )
 }
@@ -263,7 +263,7 @@ function LocalPicker({ path, shown = path, mounted = false, count, code = null }
             {mounted ? 'Use a folder inside it' : count > 0 ? 'Use another folder' : 'Use my Obsidian vault, or another folder'}
           </Button>
         )}
-        {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p className="text-destructive">{error}</p>}
       </div>
     )
 
@@ -291,7 +291,7 @@ function LocalPicker({ path, shown = path, mounted = false, count, code = null }
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           placeholder="New folder"
-          className="w-32 rounded-md border bg-background px-2 py-1"
+          className="field w-32 px-2 py-1"
         />
         <Button size="sm" variant="outline" onClick={make} disabled={!!busy || !newName.trim()}>
           <FolderPlus className="size-4" /> Make
@@ -300,7 +300,7 @@ function LocalPicker({ path, shown = path, mounted = false, count, code = null }
       <p className="text-xs text-muted-foreground">
         Open a folder to look inside; “Use” takes the one you’re in. Your notes stay where they are: Nocha reads and writes them in place.
       </p>
-      {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-destructive">{error}</p>}
     </div>
   )
 }

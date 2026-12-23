@@ -86,7 +86,7 @@ function Box({ ask: a, onClose }: { ask: Ask; onClose: (answer: string | null) =
           value={value}
           onChange={(e) => setValue(e.target.value)}
           aria-label={a.title}
-          className="h-11 w-full rounded-md border bg-transparent px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="field h-11 w-full px-3 text-base"
         />
       )}
       <div className="mt-1 flex justify-end gap-2">

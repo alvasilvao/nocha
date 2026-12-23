@@ -278,7 +278,7 @@ function RemindView({
             min={localInput(new Date())}
             onChange={(e) => setCustom(e.target.value)}
             aria-label="Pick a time"
-            className="h-10 min-w-0 flex-1 rounded-md border bg-background px-2 text-[16px]"
+            className="field h-10 min-w-0 flex-1 px-2 text-[16px]"
           />
         ) : (
           <>

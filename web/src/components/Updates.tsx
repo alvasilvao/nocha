@@ -142,7 +142,7 @@ export function Updates() {
           type="checkbox"
           checked={s.auto}
           onChange={(e) => void setUpdateCheck({ data: e.target.checked }).then(setS, failed)}
-          className="size-4 accent-primary"
+          className="size-4"
         />
         Check automatically
       </label>

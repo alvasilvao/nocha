@@ -119,8 +119,8 @@ function AgentsPage() {
             )}
             <NewAgentDialog open={adding === 'chat'} onClose={() => setAdding(null)} onByHand={() => setAdding('form')} />
             {Object.keys(page.errors).length > 0 && (
-              <section className="rounded-xl border border-red-300 bg-card p-3 text-xs dark:border-red-900">
-                <h2 className="pb-1 font-medium text-red-700 dark:text-red-400">These don't read</h2>
+              <section className="rounded-xl border border-destructive/40 bg-card p-3 text-xs">
+                <h2 className="pb-1 font-medium text-destructive">These don't read</h2>
                 <ul className="space-y-1">
                   {Object.entries(page.errors).map(([k, why]) => (
                     <li key={k}>
@@ -207,7 +207,7 @@ function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard; agents
                   <Pencil /> Edit
                 </DropdownMenuItem>
                 {!a.default && (
-                  <DropdownMenuItem onSelect={remove} className="text-red-600 dark:text-red-400">
+                  <DropdownMenuItem onSelect={remove} className="text-destructive">
                     <Trash2 /> Delete
                   </DropdownMenuItem>
                 )}
@@ -227,7 +227,7 @@ function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard; agents
             </Button>
             <Button variant="ghost" size="sm" className="ml-auto h-7 text-muted-foreground" aria-expanded={open} onClick={onToggle}>
               {a.jobs.length === 0 ? 'No jobs' : a.jobs.length === 1 ? '1 job' : `${a.jobs.length} jobs`}
-              {failed > 0 && <span className="text-red-600 dark:text-red-400">· {failed} failed</span>}
+              {failed > 0 && <span className="text-destructive">· {failed} failed</span>}
               <ChevronRight className={cn('transition-transform', open && 'rotate-90')} />
             </Button>
           </div>
@@ -270,14 +270,14 @@ function AgentFacts({ a }: { a: AgentCard }) {
         {a.limits ? (
           <ul className="mt-0.5 space-y-0.5">
             {a.limitsAccess.map((x) => (
-              <li key={x.text} className={cn(x.wide && 'text-amber-700 dark:text-amber-400')}>
+              <li key={x.text} className={cn(x.wide && 'text-warning-text')}>
                 {x.wide ? '⚠️ ' : '· '}
                 {x.text}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-0.5 text-red-600 dark:text-red-400">{a.limitsError}</p>
+          <p className="mt-0.5 text-destructive">{a.limitsError}</p>
         )}
       </div>
     </div>
@@ -353,7 +353,7 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
     )
     if (done) onDone()
   }
-  const input = 'mt-1 w-full rounded-md border bg-background px-3 py-1.5'
+  const input = 'field mt-1 w-full px-3 py-1.5'
   const check = 'flex items-start gap-2'
   const notesField = (what: string, n: NotesAccess, set: (n: NotesAccess) => void) => (
     <div>
@@ -361,14 +361,14 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
         <label className={check}>
           <input type="checkbox" checked={n.all} onChange={(e) => set({ ...n, all: e.target.checked })} className="mt-1" />
-          <span>All my notes {n.all && <span className="text-amber-700 dark:text-amber-400">⚠️ (a job with the web still can’t)</span>}</span>
+          <span>All my notes {n.all && <span className="text-warning-text">⚠️ (a job with the web still can’t)</span>}</span>
         </label>
         {!n.all && (
           <input
             value={n.folders}
             onChange={(e) => set({ ...n, folders: e.target.value })}
             placeholder="Folders, e.g. Study, Topics (none: no notes)"
-            className="min-w-48 flex-1 rounded-md border bg-background px-2 py-1"
+            className="field min-w-48 flex-1 px-2 py-1"
           />
         )}
       </div>
@@ -418,7 +418,7 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
           <input type="checkbox" checked={lim.shell} onChange={(e) => setLim({ ...lim, shell: e.target.checked })} className="mt-1" />
           <span>
             Any command{' '}
-            {lim.shell && <span className="text-amber-700 dark:text-amber-400">⚠️ a command can read any file this account can, and reach the network</span>}
+            {lim.shell && <span className="text-warning-text">⚠️ a command can read any file this account can, and reach the network</span>}
           </span>
         </label>
         <label className={check}>
@@ -439,10 +439,10 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
 }
 
 const RESULT: Record<AgentJob['result'], { dot: string; text: string }> = {
-  success: { dot: 'bg-emerald-500', text: 'OK' },
-  failed: { dot: 'bg-red-500', text: 'Failed' },
-  running: { dot: 'bg-amber-500 animate-pulse', text: 'Running' },
-  limit: { dot: 'bg-amber-500', text: 'Waiting for usage limit' },
+  success: { dot: 'bg-success', text: 'OK' },
+  failed: { dot: 'bg-destructive', text: 'Failed' },
+  running: { dot: 'bg-warning animate-pulse', text: 'Running' },
+  limit: { dot: 'bg-warning', text: 'Waiting for usage limit' },
   never: { dot: 'bg-muted-foreground/40', text: 'Not run yet' },
 }
 
@@ -476,7 +476,7 @@ function JobRow({ j, agent, agents, now }: { j: AgentJob; agent: AgentCard; agen
             </span>
             <span>
               Last: {j.last ? `${whenAt(j.last, now)} · ` : ''}
-              <span className={cn(j.result === 'failed' && 'font-medium text-red-600 dark:text-red-400')}>{r.text}</span>
+              <span className={cn(j.result === 'failed' && 'font-medium text-destructive')}>{r.text}</span>
             </span>
             {postsTo(j) && <span>{postsTo(j)}</span>}
           </span>
@@ -517,7 +517,7 @@ function JobDetail({ j, agent, agents }: { j: AgentJob; agent: AgentCard; agents
           <Pencil /> Edit
         </Button>
         {j.result !== 'running' && (
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-red-600 dark:text-red-400" disabled={busy} onClick={remove}>
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-destructive" disabled={busy} onClick={remove}>
             <Trash2 /> Delete
           </Button>
         )}
@@ -559,7 +559,7 @@ function Access({ j }: { j: AgentJob }) {
       <h3 className="pb-1 font-medium">What it may do</h3>
       <ul className="space-y-0.5 text-muted-foreground">
         {j.access.map((a) => (
-          <li key={a.text} className={cn(a.wide && 'text-amber-700 dark:text-amber-400')}>
+          <li key={a.text} className={cn(a.wide && 'text-warning-text')}>
             {a.wide ? '⚠ ' : '· '}
             {a.text}
           </li>
@@ -589,7 +589,7 @@ function JobForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
     const fields = { label, icon, instructions, ...(prompt === null ? {} : { prompt }) }
     if (await change(() => changeJob({ data: { job: j.name, fields } }), `Saved ${label.trim()}`)) onDone()
   }
-  const input = 'mt-1 w-full rounded-md border bg-background px-3 py-1.5'
+  const input = 'field mt-1 w-full px-3 py-1.5'
   return (
     <div className="space-y-3 rounded-lg border p-3 text-sm">
       <div className="flex gap-2">
@@ -650,7 +650,7 @@ function TimesForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
           <input
             value={t}
             onChange={(e) => setTimes(times.map((x, k) => (k === i ? e.target.value : x)))}
-            className="w-44 rounded-md border bg-background px-2 py-1 font-mono"
+            className="field w-44 px-2 py-1 font-mono"
             aria-label={`Time ${i + 1}`}
           />
           <Button variant="ghost" size="icon-sm" aria-label="Remove this time" onClick={() => setTimes(times.filter((_, k) => k !== i))}>
@@ -740,7 +740,7 @@ function JobTabs({ j }: { j: AgentJob }) {
       ) : !detail ? (
         <p className="px-1 text-xs text-muted-foreground">Loading…</p>
       ) : 'error' in detail ? (
-        <p className="px-1 text-xs text-red-600 dark:text-red-400">Couldn't load it: {detail.error}</p>
+        <p className="px-1 text-xs text-destructive">Couldn't load it: {detail.error}</p>
       ) : detail.prompt.length === 0 ? (
         <p className="px-1 text-xs text-muted-foreground">No prompt.md.</p>
       ) : (
