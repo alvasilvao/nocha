@@ -477,7 +477,7 @@ export function MessageItem({
           </div>
         )}
         {folded && (
-          <button type="button" onClick={() => setReadMore(true)} className="mt-1 text-sm font-semibold text-primary hover:underline">
+          <button type="button" onClick={() => setReadMore(true)} className="mt-1 block text-sm font-semibold text-primary hover:underline">
             Read more
           </button>
         )}

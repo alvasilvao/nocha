@@ -199,16 +199,16 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
       failed(e, "Couldn't open today's note")
     }
   }
-  // Arriving with something new: space under it, so it starts at the top of the screen even when
-  // it's short. Only for what was new on arrival (a post coming in later moves nothing), and before
-  // the effect below lands there.
+  // A feed opens with a post at the top of the screen: the first new one, else the latest, with
+  // space under it when it's short. Picked on arrival (a post coming in later moves nothing), and
+  // spaced before the effect below lands there.
   const space = useRef<HTMLDivElement>(null)
-  const [arrivedNew] = useState(() => (isFeed ? firstNew?.id : undefined))
+  const [topId] = useState(() => (isFeed ? (firstNew ?? messages.at(-1))?.id : undefined))
   useLayoutEffect(() => {
     const el = space.current
     const top = anchor.current
     const list = el?.parentElement
-    if (!arrivedNew || !el || !top || !list) return
+    if (!topId || !el || !top || !list) return
     const fill = () => {
       let box: HTMLElement | null = list
       while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
@@ -224,7 +224,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
       watch.disconnect()
       window.removeEventListener('resize', fill)
     }
-  }, [arrivedNew])
+  }, [topId])
   // Seen here: this channel's notifications go from this device (their tag is the channel).
   useEffect(() => void clearNotifications(channel.id), [channel.id, lastId])
   useEffect(() => {
@@ -256,7 +256,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
         ? line.scrollIntoView({ block: 'center' })
         : target
         ? target.scrollIntoView({ block: 'start' })
-        : firstNew && !ahead.includes(firstNew)
+        : topId || (firstNew && !ahead.includes(firstNew))
           ? anchor.current?.scrollIntoView({ block: 'start' })
           : now.current?.scrollIntoView({ block: 'end' })
     go()
@@ -333,7 +333,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
         <DayDivider day={day} />
         {ms.map((m, i) => (
           <Fragment key={m.id}>
-            <div ref={m.id === firstNew?.id ? anchor : undefined} className="scroll-mt-[calc(var(--pane-header)+3rem)]" />
+            <div ref={m.id === (topId ?? firstNew?.id) ? anchor : undefined} className="scroll-mt-[calc(var(--pane-header)+3rem)]" />
             {m.id === firstNew?.id && <NewDivider />}
             <MessageItem
               m={m}
@@ -417,7 +417,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
         {/* In a DM, landing here stops above the ask box, not behind it. */}
         <div ref={now} className={cn(isAgent && 'scroll-mb-[calc(env(safe-area-inset-bottom)+4.75rem)]')} />
         {days(ahead)}
-        {arrivedNew && <div ref={space} aria-hidden />}
+        {topId && <div ref={space} aria-hidden />}
         {/* Scrolled away: an arrow to the latest message (#daily: to today, up from the days ahead).
             Centred, clear of the phone's floating mic (bottom right); in a DM, above the ask box. */}
         {nowAt !== 'here' && messages.length > 0 && (
