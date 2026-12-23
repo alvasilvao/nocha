@@ -302,12 +302,21 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { title: 'Nocha', body: event.data ? event.data.text() : '' }
   }
-  const shown = self.registration.showNotification(data.title || 'Nocha', {
-    body: data.body || '',
-    tag: data.tag || undefined,
-    icon: data.icon || undefined,
-    data: { url: data.url || '/', nid: typeof data.nid === 'number' ? data.nid : null },
-  })
+  // The earlier one with this tag is closed first: not every system replaces it by itself.
+  const earlier = data.tag
+    ? self.registration
+        .getNotifications({ tag: data.tag })
+        .then((all) => all.forEach((n) => n.close()))
+        .catch(() => {})
+    : Promise.resolve()
+  const shown = earlier.then(() =>
+    self.registration.showNotification(data.title || 'Nocha', {
+      body: data.body || '',
+      tag: data.tag || undefined,
+      icon: data.icon || undefined,
+      data: { url: data.url || '/', nid: typeof data.nid === 'number' ? data.nid : null },
+    }),
+  )
   // The unread count on the app icon (iOS 16.4+, Chrome on desktop).
   const badge =
     typeof data.unread === 'number' && 'setAppBadge' in self.navigator

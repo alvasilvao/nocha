@@ -42,7 +42,8 @@ export const noteTarget = (id: string) => `note:${id}`
 
 /**
  * Keeps a notification just sent (or that would have been: with no devices it's still kept), and
- * returns its id (for the push: a tap marks it read), or null if it couldn't. Never throws.
+ * returns its id (for the push: a tap marks it read), or null if it couldn't. A thread has one for
+ * its replies: a newer one takes its place, unread and on top again. Never throws.
  */
 export function recordNotification(
   n: { kind: NotificationKind; title: string; body: string; url: string; ref?: TodoRef; target?: string },
@@ -50,6 +51,20 @@ export function recordNotification(
 ): number | null {
   try {
     stmt('DELETE FROM notifications WHERE sent_at < ?').run(now - KEEP_MS)
+    if (n.kind === 'reply' && n.target) {
+      const kept = stmt(`SELECT id FROM notifications WHERE kind = 'reply' AND target = ?`).get(n.target) as { id: number } | undefined
+      if (kept) {
+        stmt('UPDATE notifications SET title = ?, body = ?, url = ?, sent_at = ?, read_at = NULL, kept_unread = 0 WHERE id = ?').run(
+          n.title,
+          n.body,
+          n.url,
+          now,
+          kept.id,
+        )
+        notify(NOTIFICATIONS)
+        return kept.id
+      }
+    }
     const id = stmt('INSERT INTO notifications (kind, title, body, url, ref, target, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
       n.kind,
       n.title,

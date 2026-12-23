@@ -385,6 +385,9 @@ const MIGRATIONS: string[] = [
   // Next: #daily is the Journal. Its id stays (jobs post to it); a channel that had the name moves over.
   `UPDATE channels SET name = 'journal-' || abs(random() % 100000) WHERE name = 'journal' AND id != 'daily';
    UPDATE channels SET name = 'journal', label = 'Journal' WHERE id = 'daily';`,
+  // One notification per thread for its replies (server/notifications.server.ts): the older rows go.
+  `DELETE FROM notifications WHERE kind = 'reply' AND id NOT IN
+     (SELECT MAX(id) FROM notifications WHERE kind = 'reply' GROUP BY target);`,
 ]
 
 function open() {

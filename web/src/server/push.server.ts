@@ -220,48 +220,51 @@ function burstRows(ids: number[]) {
 const labelOf = (m: Row) => `${m.icon} ${m.label}`.slice(0, 80)
 const textOf = (m: Row) => notificationText(m.body, m.icon, m.label) || 'New message'
 
-/** The notification for the newest of `rows` (one channel), or null if there are none. */
-function payloadFor(rows: Row[], nid?: number | null): Payload | null {
+/** The notification for the newest of `rows` (one channel's new posts), or null if there are none. */
+function payloadFor(rows: Row[]): Payload | null {
   const m = rows.at(-1)
   if (!m) return null
   const text = textOf(m)
   return {
-    title: m.thread_id ? `${labelOf(m)} replied` : labelOf(m),
+    title: labelOf(m),
     body: rows.length > 1 ? `${rows.length} new · ${text}` : text,
-    // Replies have a tag of their own: a channel's new post and an answer in it don't replace each other.
-    tag: m.thread_id ? `${m.channel_id}:replies` : m.channel_id,
+    tag: m.channel_id,
     url: `/m/${m.id}`,
     unread: unreadTotal(),
     icon: iconUrl(),
-    nid,
   }
 }
 
 /**
- * The burst's thread replies kept for /notifications, one per thread (its newest reply, "2 new · …"
- * for more), read once the thread is: a swiped-away reply can still be found. New posts aren't
- * kept: they stay unread in their channel. Returns the kept ids by thread.
+ * The burst's thread replies, one notification per thread (its newest reply, "3 new · …" counting
+ * all that's unread in it), kept for /notifications and read once the thread is: a swiped-away reply
+ * can still be found. New posts aren't kept: they stay unread in their channel. Returns what to
+ * push for each thread; a later one replaces the earlier (same tag, same kept row).
  */
 function recordReplies(rows: Row[]) {
   const byThread = new Map<number, Row[]>()
   for (const r of rows) if (r.thread_id) byThread.set(r.thread_id, [...(byThread.get(r.thread_id) ?? []), r])
-  const nids = new Map<number, number | null>()
+  const payloads: Payload[] = []
   const unread = stmt(`SELECT COUNT(*) FROM messages t WHERE t.thread_id = ? AND ${UNREAD_REPLY}`, true)
   for (const [thread, replies] of byThread) {
     const m = replies.at(-1)!
     const text = textOf(m)
+    const waiting = unread.get(thread) as number
+    const count = Math.max(waiting, replies.length)
+    const title = `${labelOf(m)} replied`
+    const body = count > 1 ? `${count} new · ${text}` : text
     const nid = recordNotification({
       kind: 'reply',
-      title: `${labelOf(m)} replied`,
-      body: replies.length > 1 ? `${replies.length} new · ${text}` : text,
+      title,
+      body,
       url: `/m/${m.id}`,
       target: threadTarget(thread),
     })
     // The thread was read while the burst waited (open on screen as the answer came): kept, but read.
-    if (nid !== null && (unread.get(thread) as number) === 0) setNotificationsRead([nid])
-    nids.set(thread, nid)
+    if (nid !== null && waiting === 0) setNotificationsRead([nid])
+    payloads.push({ title, body, tag: `${m.channel_id}:thread:${thread}`, url: `/m/${m.id}`, unread: unreadTotal(), icon: iconUrl(), nid })
   }
-  return nids
+  return payloads
 }
 
 // ── Sending ───────────────────────────────────────────────────────────────────────────────────
@@ -327,20 +330,12 @@ async function flush(ids: number[], channel: string) {
   try {
     const rows = burstRows(ids)
     // Kept in quiet hours too: silent, but still there to find in the morning.
-    const nids = recordReplies(rows)
+    const replies = recordReplies(rows)
     if (!pushConfigured() || quietNow(channel)) return
     const urgency = channel === 'alerts' ? 'high' : 'normal'
-    // New posts and thread answers are told apart: one notification for each (a tap goes to the right one).
-    const posts = rows.filter((r) => !r.thread_id)
-    const replies = rows.filter((r) => r.thread_id)
-    const newestReply = replies.at(-1)
-    const threads = new Set(replies.map((r) => r.thread_id))
-    for (const payload of [
-      payloadFor(posts),
-      // One thread: a tap marks its kept notification read. Several: they're read as their threads are.
-      payloadFor(replies, newestReply && threads.size === 1 ? nids.get(newestReply.thread_id!) : undefined),
-    ])
-      if (payload) await sendToAll(payload, urgency)
+    // New posts and thread answers are told apart: one for the channel's posts, one for each thread.
+    const posts = payloadFor(rows.filter((r) => !r.thread_id))
+    for (const payload of [posts, ...replies]) if (payload) await sendToAll(payload, urgency)
   } catch (e) {
     console.error('push:', e)
   }

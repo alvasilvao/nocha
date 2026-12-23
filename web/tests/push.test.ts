@@ -267,6 +267,21 @@ describe('thread replies on /notifications', () => {
     expect(replies().map((n) => n.body).sort()).toEqual(['2 new · two', 'other'])
   })
 
+  it('one per thread over later bursts: the newest, counting the unread, unread and on top again', async () => {
+    const top = postMessage({ channel: 'p-again', body: '# Post' })
+    await flushAll()
+    postMessage({ channel: 'p-again', body: 'first', threadId: top })
+    await flushAll()
+    const [before] = replies().filter((n) => n.url.startsWith('/m/') && n.body === 'first')
+    setNotificationsRead([before.id])
+    sent.length = 0
+    const r = postMessage({ channel: 'p-again', body: 'second', threadId: top })
+    await flushAll()
+    const after = replies().filter((n) => n.id === before.id || n.body.endsWith('first'))
+    expect(after).toEqual([expect.objectContaining({ id: before.id, body: '2 new · second', url: `/m/${r}`, read: false })])
+    expect(sent.map((s) => [s.payload.tag, s.payload.body, s.payload.nid])).toEqual([[`p-again:thread:${top}`, '2 new · second', before.id]])
+  })
+
   it('is read once the thread is read to its end, or its channel marked read', async () => {
     const top = postMessage({ channel: 'p-read', body: '# Post' })
     const first = postMessage({ channel: 'p-read', body: 'first', threadId: top })
@@ -345,7 +360,7 @@ describe('thread replies on /notifications', () => {
     await flushAll()
     expect(sent.map((s) => [s.payload.tag, s.payload.body])).toEqual([
       ['p-mix', 'New post'],
-      ['p-mix:replies', 'an answer'],
+      [expect.stringMatching(/^p-mix:thread:\d+$/), 'an answer'],
     ])
     expect(sent[0].payload.nid).toBeUndefined()
     expect(sent[1].payload.nid).toBe(replies().find((n) => n.body === 'an answer')!.id)
