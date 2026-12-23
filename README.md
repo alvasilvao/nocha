@@ -54,9 +54,9 @@ The details, and what to do when a check fails: [Install](docs/install.md#requir
 git clone -b release https://github.com/alvasilvao/nocha.git ~/code/nocha && cd ~/code/nocha && bin/nocha setup
 ```
 
-`setup` checks this computer, builds Nocha (a few minutes) and starts it, with a new
-folder for your notes, `~/nocha-notes`. Have notes already, an Obsidian vault say? `bin/nocha notes` lets
-you choose their folder.
+`setup` checks this computer, asks which notes to use (a new folder, `~/nocha-notes`, or one you
+have, an Obsidian vault say), then builds Nocha (a few minutes) and starts it. To choose another
+folder later: `bin/nocha notes`.
 
 Then open http://127.0.0.1:8787.
 

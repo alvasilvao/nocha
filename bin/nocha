@@ -4,7 +4,7 @@
 #
 #   bin/nocha setup [--notes DIR] [--data DIR] [--no-start]
 #                                               the whole install: check this computer (and offer to
-#                                               install Docker), write .env (where your notes and Nocha's
+#                                               install Docker), ask which notes, write .env (where your notes and Nocha's
 #                                               data are, your uid, time zone, git name), make the data
 #                                               folder, then build and start Nocha (the first time)
 #   bin/nocha update [IMAGE]                      put a new version live: get this checkout's release, or
@@ -247,7 +247,10 @@ setup() {
     fix_docker ${args[@]+"${args[@]}"} || fail "fix that, then bin/nocha setup again"
   fi
   asked="$notes"
-  # Nothing to answer: a folder of its own, and Settings → Notes says how to use the ones you have.
+  # The first setup at a terminal asks which notes; one with no terminal gets a folder of its own.
+  if [[ -z "$notes" && -z "$(get NOCHA_NOTES)" && -t 0 ]]; then
+    notes="$(ask_notes)" || fail "no folder chosen: nothing changed (bin/nocha setup to try again)"
+  fi
   notes="${notes:-$(get NOCHA_NOTES)}"
   notes="${notes:-$HOME/nocha-notes}"
   notes="$(full "$notes")"
@@ -318,6 +321,23 @@ pick_folder() {
     p="${p%"${p##*[![:space:]]}"}"
   fi
   [[ -n "$p" ]] && printf '%s' "$p"
+}
+
+# A new folder for the notes, or the one you choose. It must be there: a mistyped path isn't a new one.
+ask_notes() {
+  local a dir
+  printf '\nYour notes:\n  1) a new folder, ~/nocha-notes\n  2) notes I already have (choose the folder)\nYou can change this later with: bin/nocha notes\n' >&2
+  while true; do
+    read -r -p "1 or 2 [1]: " a || return 1
+    case "$a" in
+    "" | 1) printf '%s' "$HOME/nocha-notes"; return ;;
+    2) break ;;
+    esac
+  done
+  dir="$(pick_folder)" || return 1
+  dir="$(full "$dir")"
+  [[ -d "$dir" ]] || { echo "there's no folder $dir: check the path" >&2; return 1; }
+  printf '%s' "$dir"
 }
 
 # Other notes for this Nocha: the folder given, or chosen.

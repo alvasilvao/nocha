@@ -14,8 +14,8 @@ You need git, about 3 GB free, and a Claude subscription or
    few minutes, and ends with `Live: … on http://127.0.0.1:8787`.
 2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
    from yours first.) **Finish setting up** is on the left, with the next three steps under **To get started**.
-3. **Set up your notes.** Nocha made an empty folder, `~/nocha-notes`; **I already have notes** says how to use
-   yours, an Obsidian vault say. Choose whether to keep a history, so changes can be undone, and **Save**.
+3. **Set up your notes.** If you took the new folder and have notes after all, **I already have notes** says how
+   to use them. Choose whether to keep a history, so changes can be undone, and **Save**.
 4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code or a key to paste. On pi, pick a model too.
 5. **Add a first job.** Pick a ready one, or say what you want. Its channel appears on the left with its first post;
    write under the post, and the job answers.
@@ -79,10 +79,11 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
    each time: install it with Docker's own script (get.docker.com), start it, or add you to the `docker`
    group (as good as root on this computer). It carries on without logging out and in; plain `docker`
    commands of yours need that once.
-2. **It makes a folder for your notes**, `~/nocha-notes`. Have notes already? `--notes DIR` uses that folder (an
-   Obsidian vault, say); or change it later with `bin/nocha notes`, which opens a
-   window to choose it. `--data DIR` puts Nocha's data
-   somewhere other than `~/nocha`. Both stay outside the code folder.
+2. **It asks which notes to use**, the first time: a new folder, `~/nocha-notes`, or one you have (an
+   Obsidian vault, say), chosen in a window, or typed where there's no window (over SSH, say). `--notes DIR`
+   answers it beforehand, and with no terminal it takes the new folder. Change it later with
+   `bin/nocha notes`. `--data DIR` puts Nocha's data somewhere other than `~/nocha`. Both stay outside
+   the code folder.
 3. **It builds Nocha and starts it** (`bin/nocha update`; a few minutes). With `--no-start` it stops
    before this.
 
