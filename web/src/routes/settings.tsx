@@ -249,10 +249,7 @@ function SettingsPage() {
         </section>
 
         <section id="updates" className={cn('space-y-3', shows('updates'))}>
-          <div>
-            <h3 className="text-base font-semibold">Updates</h3>
-            <p className="text-sm text-muted-foreground">New versions of Nocha.</p>
-          </div>
+          <h3 className="text-base font-semibold">Updates</h3>
           {section === 'updates' && <Updates />}
         </section>
 

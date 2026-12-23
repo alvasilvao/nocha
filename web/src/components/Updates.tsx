@@ -106,7 +106,7 @@ export function Updates() {
         s.checkedAt &&
         !s.problem && (
           <p className="font-medium">
-            {!s.released ? 'There’s no release of Nocha yet' : checking ? 'Looking for a new version…' : s.fresh ? 'Nocha is up to date' : 'Nocha was up to date when it last looked'}
+            {!s.released ? 'There’s no release yet' : s.fresh ? 'Nocha is up to date' : 'No new version at the last check'}
           </p>
         )
       )}
@@ -125,36 +125,26 @@ export function Updates() {
           <Button size="sm" onClick={() => void update()}>
             {s.run?.state === 'failed' ? 'Try again' : 'Update'}
           </Button>
-          <p className="text-muted-foreground">
-            It tries the new version on a copy of your data first, and waits for a job that’s going. Then Nocha is away for a few seconds.
-          </p>
         </div>
       )}
       {(!s.updater || (s.run?.state === 'failed' && a)) && <div className="space-y-2">
-        <p className={a ? undefined : 'text-muted-foreground'}>{s.updater ? 'Or, on the computer Nocha runs on:' : 'To update, on the computer Nocha runs on:'}</p>
+        <p className={a ? undefined : 'text-muted-foreground'}>{s.updater ? 'Or run this where Nocha is:' : 'To update, run this where Nocha is:'}</p>
         <div className="flex flex-wrap items-center gap-2">
           <code className="min-w-0 rounded bg-muted px-2 py-1 text-xs break-all">{command}</code>
           <CopyButton text={command} label="Copy command" />
         </div>
-        <p className="text-muted-foreground">It tries the new version on a copy of your data first. If that doesn’t work, this one stays.</p>
       </div>}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" variant="outline" disabled={checking} onClick={() => void check()}>
-          {checking ? 'Checking…' : 'Check now'}
-        </Button>
-        {s.checkedAt && <span className="text-muted-foreground">Last checked {s.checkedAt}</span>}
-      </div>
-      <label className="flex items-start gap-2">
+      <Button size="sm" variant="outline" disabled={checking} onClick={() => void check()}>
+        {checking ? 'Checking…' : 'Check now'}
+      </Button>
+      <label className="flex items-center gap-2">
         <input
           type="checkbox"
           checked={s.auto}
           onChange={(e) => void setUpdateCheck({ data: e.target.checked }).then(setS, failed)}
-          className="mt-0.5 size-4 accent-primary"
+          className="size-4 accent-primary"
         />
-        <span>
-          Look for new versions
-          <span className="block text-xs text-muted-foreground">Asks GitHub a few times a day. Nothing about your notes is sent.</span>
-        </span>
+        Check automatically
       </label>
     </div>
   )
