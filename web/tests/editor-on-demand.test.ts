@@ -5,13 +5,13 @@ import path from 'node:path'
 import { expect, it } from 'vitest'
 
 const SRC = path.join(import.meta.dirname, '../src')
-const EDITOR = ['components/NoteEditor.tsx', 'components/embeds.ts', 'components/live-preview.ts']
+const EDITOR = ['components/NoteEditor.tsx', 'components/embeds.ts', 'components/live-preview.ts', 'components/frontmatter.ts']
 
 it('only the editor’s own files import it, or CodeMirror (types aside)', () => {
   const found = (fs.readdirSync(SRC, { recursive: true }) as string[])
     .filter((f) => /\.tsx?$/.test(f) && !EDITOR.includes(f))
     .filter((f) =>
-      /^import (?!type\b)[^;]*?from ['"](@codemirror\/|@lezer\/|#\/components\/(NoteEditor|embeds|live-preview)['"])/m.test(
+      /^import (?!type\b)[^;]*?from ['"](@codemirror\/|@lezer\/|#\/components\/(NoteEditor|embeds|live-preview|frontmatter)['"])/m.test(
         fs.readFileSync(path.join(SRC, f), 'utf8').replace(/^import type .*$/gm, ''),
       ),
     )
