@@ -435,7 +435,7 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
       </label>
       <label className="block">
         <span className="text-xs text-muted-foreground">Model, for its jobs and your messages with it</span>
-        <ModelSelect value={model} onChange={setModel} className={input} />
+        <ModelSelect value={model} onChange={setModel} className="mt-1 px-3" />
       </label>
       <fieldset className="space-y-2 rounded-lg border p-3">
         <legend className="px-1 text-xs font-medium text-muted-foreground">What its jobs may do, at most (each job’s own rules must fit inside)</legend>

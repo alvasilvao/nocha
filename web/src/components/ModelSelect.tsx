@@ -1,7 +1,9 @@
 // A model to run on: the ones of the AI in use (Settings → AI), or the default (none: null). A choice made
 // for another AI is kept and shown as not used.
 import { useEffect, useState } from 'react'
+import { Select } from '#/components/ui/select'
 import { getAi } from '#/functions/claude-login'
+import { cn } from '#/lib/utils'
 
 const CLAUDE_MODELS = ['fable', 'opus', 'sonnet', 'haiku']
 
@@ -16,15 +18,10 @@ export function ModelSelect({ value, onChange, className, none = 'The default' }
     })
   }, [])
   const unused = value && ai && !ai.includes(value)
-  return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={className}>
-      {none !== null && <option value="">{none}</option>}
-      {ai?.map((m) => (
-        <option key={m} value={m}>
-          {m.split('/').pop()}
-        </option>
-      ))}
-      {value && (!ai || unused) && <option value={value}>{ai ? `${value} (not offered by the AI in use)` : value}</option>}
-    </select>
-  )
+  const options = [
+    ...(none !== null ? [{ value: '', label: none }] : []),
+    ...(ai ?? []).map((m) => ({ value: m, label: m.split('/').pop() })),
+    ...(value && (!ai || unused) ? [{ value, label: ai ? `${value} (not offered by the AI in use)` : value }] : []),
+  ]
+  return <Select label="Model" value={value} onChange={onChange} options={options} className={cn('h-auto w-full justify-between border bg-background py-1.5 font-normal', className)} />
 }

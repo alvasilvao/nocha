@@ -23,7 +23,6 @@ const API_KEYS: Names = {
   openai: ['OpenAI API', 'An OpenAI key'],
   openrouter: ['OpenRouter', 'Many models on one key'],
 }
-const field = 'w-full rounded-md border bg-background px-3 py-1.5 text-sm'
 /** The one in use, or null while none is chosen. */
 const providerOf = (c: Engine | null) => (!c ? null : c.engine === 'pi' ? c.model.split('/')[0]! : 'claude')
 
@@ -100,7 +99,7 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
       ) : (
         <label className="block space-y-1 text-sm">
           <span>Default model</span>
-          <ModelSelect value={saved.model} none={provider === 'claude' ? 'Claude’s own' : null} className={field} onChange={(model) => void save({ engine: saved.engine, model })} />
+          <ModelSelect value={saved.model} none={provider === 'claude' ? 'Claude’s own' : null} className="px-3" onChange={(model) => void save({ engine: saved.engine, model })} />
         </label>
       )}
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}

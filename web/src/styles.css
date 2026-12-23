@@ -272,6 +272,28 @@
   }
 }
 
+/* Checkboxes tick in the palette's colour. */
+input[type='checkbox'] { accent-color: var(--primary); }
+
+/* An expander's mark: a chevron that turns, in place of the browser's triangle. One that draws its
+   own says so with list-none. */
+@layer components {
+  summary:not(.list-none) { @apply list-none; }
+  summary:not(.list-none)::-webkit-details-marker { display: none; }
+  summary:not(.list-none)::before {
+    content: '';
+    display: inline-block;
+    width: 0.4em;
+    height: 0.4em;
+    margin: 0 0.55em 0.1em 0.15em;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    rotate: -45deg;
+    transition: rotate 150ms;
+  }
+  details[open] > summary:not(.list-none)::before { rotate: 45deg; }
+}
+
 /* Markdown inside a message (rendered by marked on the server). */
 @layer components {
   .md {

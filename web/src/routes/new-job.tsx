@@ -6,6 +6,7 @@ import { PaneHeader } from '#/components/PaneHeader'
 import { RunWatch } from '#/components/RunWatch'
 import { StarterDay } from '#/components/StarterDay'
 import { Button } from '#/components/ui/button'
+import { TimeField } from '#/components/ui/date-time'
 import { getAiStatus } from '#/functions/claude-login'
 import { Gallery } from '#/components/Gallery'
 import { getStarter } from '#/functions/starter'
@@ -285,7 +286,7 @@ function Review({ form, setForm, onMade, agent }: { form: Form; setForm: (f: For
                 {d}
               </button>
             ))}
-            <input type="time" value={s.time} onChange={(e) => setSlot(i, { time: e.target.value })} className="h-7 rounded-md border bg-background px-2" />
+            <TimeField value={s.time} onChange={(time) => setSlot(i, { time })} label="Time" className="h-7 w-24" />
             {form.slots.length > 1 && (
               <Button size="icon" variant="ghost" className="size-7" aria-label="Remove this time" onClick={() => set({ slots: form.slots.filter((_, j) => j !== i) })}>
                 <X className="size-4" />

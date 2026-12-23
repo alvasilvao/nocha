@@ -7,6 +7,7 @@ import { Toaster } from '#/components/ui/sonner'
 import { QuoteSelection } from '#/components/QuoteSelection'
 import { QuickSwitcher } from '#/components/QuickSwitcher'
 import { AskHost } from '#/components/Ask'
+import { Tooltips } from '#/components/Tooltips'
 import { FolderPickerHost } from '#/components/FolderPicker'
 import { getSettings, getSidebar } from '#/functions/nocha'
 import { getNote, getNotesTree, makeToday } from '#/functions/notes'
@@ -370,6 +371,7 @@ function Layout() {
         <QuickSwitcher channels={channels} stars={stars} notes={notesTree.notes} runner={runner} />
         <FolderPickerHost />
         <AskHost />
+        <Tooltips />
         <Toaster
           theme={settings.mode}
           // Top-right, clear of the composers and bars at the bottom; full width at the top on a phone.

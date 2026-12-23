@@ -6,6 +6,8 @@
 import { Check, ChevronLeft, ChevronRight, SmilePlus } from 'lucide-react'
 import { Fragment, useEffect, useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
+import { DateField, TimeField } from '#/components/ui/date-time'
+import { useTouch } from '#/hooks/use-touch'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import { cn } from '#/lib/utils'
 import { hm, ymd } from '#/lib/dates'
@@ -249,6 +251,8 @@ function RemindView({
   run: (f: () => void) => void
 }) {
   const [custom, setCustom] = useState(() => localInput(atTime(addDays(new Date(), 1), 8)))
+  const touch = useTouch()
+  const [day = '', time = ''] = custom.split('T')
   const row = 'flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-[16px] hover:bg-accent active:bg-accent md:min-h-10 md:text-sm'
   return (
     <div className="border-t pb-2">
@@ -267,14 +271,21 @@ function RemindView({
           if (Number.isFinite(t)) run(() => remind.set(t))
         }}
       >
-        <input
-          type="datetime-local"
-          value={custom}
-          min={localInput(new Date())}
-          onChange={(e) => setCustom(e.target.value)}
-          aria-label="Pick a time"
-          className="h-10 min-w-0 flex-1 rounded-md border bg-background px-2 text-[16px] md:text-sm"
-        />
+        {touch ? (
+          <input
+            type="datetime-local"
+            value={custom}
+            min={localInput(new Date())}
+            onChange={(e) => setCustom(e.target.value)}
+            aria-label="Pick a time"
+            className="h-10 min-w-0 flex-1 rounded-md border bg-background px-2 text-[16px]"
+          />
+        ) : (
+          <>
+            <DateField value={day} min={ymd(new Date())} onChange={(d) => setCustom(`${d}T${time}`)} label="Day" className="h-10 min-w-0 flex-1" />
+            <TimeField value={time} onChange={(t) => setCustom(`${day}T${t}`)} label="Time" className="h-10 w-24" />
+          </>
+        )}
         <button type="submit" className="flex h-10 items-center gap-1 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">
           <Check className="size-4" /> Set
         </button>

@@ -6,6 +6,7 @@ import { SNAP } from '#/components/calendar/gestures'
 import type { Draft } from '#/components/calendar/gestures'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
+import { TimeField } from '#/components/ui/date-time'
 import { addTodoOn } from '#/functions/calendar'
 import { undoCapture } from '#/functions/voice'
 import { DAY_SHORT, dayLabel, hhmm, MON, parseDay, toMin } from '#/lib/calendar'
@@ -121,23 +122,9 @@ export function AddTodoDialog({ draft, today, length, onClose }: { draft: Draft 
           </div>
           {!allDay && (
             <div className="flex items-center gap-2 text-sm">
-              <input
-                type="time"
-                step={SNAP * 60}
-                value={from}
-                onChange={(e) => pickFrom(e.target.value)}
-                aria-label="From"
-                className="min-w-0 flex-1 rounded-md border bg-card px-2 py-1 text-[16px] tabular-nums"
-              />
+              <TimeField step={SNAP * 60} value={from} onChange={pickFrom} label="From" className="h-8 min-w-0 flex-1" />
               <span className="text-muted-foreground">–</span>
-              <input
-                type="time"
-                step={SNAP * 60}
-                value={to}
-                onChange={(e) => pickTo(e.target.value)}
-                aria-label="Until"
-                className="min-w-0 flex-1 rounded-md border bg-card px-2 py-1 text-[16px] tabular-nums"
-                />
+              <TimeField step={SNAP * 60} value={to} onChange={pickTo} label="Until" className="h-8 min-w-0 flex-1" />
             </div>
           )}
           {badTimes && <p className="text-xs text-destructive">It has to end after it starts.</p>}

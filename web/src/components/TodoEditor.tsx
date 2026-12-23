@@ -8,7 +8,9 @@ import { Bell, CalendarDays, CalendarSearch, Clock, Loader2, Trash2 } from 'luci
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useInstantDone } from '#/hooks/use-instant-done'
+import { useTouch } from '#/hooks/use-touch'
 import { Button } from '#/components/ui/button'
+import { DatePopover } from '#/components/ui/date-time'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { Select } from '#/components/ui/select'
 import { deleteTodo } from '#/functions/calendar'
@@ -70,6 +72,28 @@ function Row({ icon, title, note, children }: { icon: React.ReactNode; title: st
       </span>
       <div className="-mr-1.5 ml-auto flex min-w-0 items-center gap-0.5">{children}</div>
     </div>
+  )
+}
+
+/** The calendar button by "Day": the phone's own calendar, or Nocha's with a mouse. */
+function AnotherDay({ value, onChange }: { value: string; onChange: (day: string) => void }) {
+  const touch = useTouch()
+  const look = 'relative grid size-8 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-md transition-colors hover:bg-accent'
+  const sign = <CalendarSearch className="size-4 text-muted-foreground" />
+  if (!touch)
+    return (
+      <DatePopover value={value} onChange={onChange}>
+        <button type="button" aria-label="Another day" title="Another day" className={look}>
+          {sign}
+        </button>
+      </DatePopover>
+    )
+  // A real date field over the button: tapping it opens the phone's calendar.
+  return (
+    <span className={look}>
+      {sign}
+      <input type="date" aria-label="Another day" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} className="absolute inset-0 opacity-0" />
+    </span>
   )
 }
 
@@ -201,17 +225,7 @@ export function TodoEditor({ fields, done: saved, source, onSave, onToggleDone, 
               ...days.map((d) => ({ value: d, label: dayLabel(d, today) })),
             ]}
           />
-          {/* A real date field over the button: tapping it opens the phone's own calendar. */}
-          <span className="relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-md transition-colors hover:bg-accent" title="Another day">
-            <CalendarSearch className="size-4 text-muted-foreground" />
-            <input
-              type="date"
-              aria-label="Another day"
-              value={day ?? ''}
-              onChange={(e) => e.target.value && setDay(e.target.value)}
-              className="absolute inset-0 cursor-pointer opacity-0"
-            />
-          </span>
+          <AnotherDay value={day ?? ''} onChange={setDay} />
         </Row>
 
         {day && (
