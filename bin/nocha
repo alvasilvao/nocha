@@ -127,7 +127,7 @@ check_docker() {
 }
 
 checks() { # false, with everything that's wrong said, when something is
-  local lsm kernel root avail port
+  local lsm kernel root avail port name
   PROBLEMS=() DOCKER_NEEDS=""
   check_docker
   # Docker's installer brings curl where it's missing.
@@ -147,7 +147,8 @@ checks() { # false, with everything that's wrong said, when something is
   # A port in use by this Nocha itself is fine (not known while Docker can't be asked).
   if [[ $DOCKER_NEEDS != group ]]; then
     port="$(get NOCHA_PORT)"; port="${port:-8787}"
-    if ! free_port "$port" && ! docker ps --format '{{.Ports}}' 2>/dev/null | grep -q "127.0.0.1:$port->"; then
+    name="$(get NOCHA_CONTAINER)"; name="${name:-nocha}"
+    if ! free_port "$port" && ! docker ps --filter "name=^$name$" --format '{{.Ports}}' 2>/dev/null | grep -q "127.0.0.1:$port->"; then
       problem "port $port is taken on this computer: set NOCHA_PORT=… in $ENV_FILE"
     fi
     free_port "$SMOKE_PORT" ||
@@ -407,8 +408,9 @@ up() { # image
   NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --remove-orphans tailscale >/dev/null 2>&1 ||
     say "The Tailscale that comes with Nocha didn't start (bin/nocha logs tailscale): Nocha runs without it" >&2
   claude_folder "$1" || say "Claude's folder couldn't be brought up to date (docs/install.md, troubleshooting)" >&2
-  NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --force-recreate nocha >/dev/null
-  answers "http://127.0.0.1:$PORT/" 90
+  NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --force-recreate nocha >/dev/null || return 1
+  # It's this one that must answer, not something else on the port.
+  running && answers "http://127.0.0.1:$PORT/" 90
 }
 
 start_it() {
