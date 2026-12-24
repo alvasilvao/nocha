@@ -23,14 +23,22 @@ const BAD_NAME = /[\\/:*?"<>|#^[\]]/
 
 const isHidden = (seg: string) => seg.startsWith('.')
 
-/** Checks a note id from a request and returns its file path. Throws if it could leave the folder. */
+/**
+ * Checks a note id from a request and returns its file path. Throws if it could leave the folder. A name
+ * Obsidian doesn't allow is let through: a note made outside Nocha can have one (checkNew: Nocha makes none).
+ */
 export function fileOf(id: string) {
   const segs = id.split('/')
-  if (!id || segs.some((s) => !s || s === '.' || s === '..' || isHidden(s) || BAD_NAME.test(s)))
+  if (!id || segs.some((s) => !s || s === '.' || s === '..' || isHidden(s) || /[\\\0]/.test(s)))
     throw new Error(`Not a valid note name: ${id}`)
   const file = path.resolve(NOTES_DIR, ...segs) + '.md'
   if (!file.startsWith(NOTES_DIR + path.sep)) throw new Error('Outside the notes folder')
   return file
+}
+
+/** Throws if a note that isn't there yet would get a name Obsidian doesn't allow. */
+export function checkNew(id: string) {
+  if (id.split('/').some((s) => BAD_NAME.test(s)) && !fs.existsSync(fileOf(id))) throw new Error(`Not a valid note name: ${id}`)
 }
 
 export function checkTitle(title: string) {
@@ -540,9 +548,14 @@ function readChannelMarks(marked: string[], dirs: string[]) {
   const out = new Map<string, string>()
   const all = [...marked.filter(Boolean)]
   for (const f of Object.keys(ALWAYS_CHANNELS)) if (dirs.includes(f) && !all.includes(f)) all.push(f)
+  // The daily notes' folder is the Journal, whatever a tag in it says.
   for (const folder of all.sort((a, b) => a.length - b.length)) {
     if ([...out.keys()].some((o) => folder.startsWith(o + '/'))) continue
-    let id = ALWAYS_CHANNELS[folder] ?? ''
+    if (ALWAYS_CHANNELS[folder]) {
+      out.set(folder, ALWAYS_CHANNELS[folder])
+      continue
+    }
+    let id = ''
     try {
       const m = /^\s*channel\s*:\s*(\S+)\s*$/m.exec(fs.readFileSync(path.join(folderPath(folder), CHANNEL_MARK), 'utf8'))
       // The default agent's DM, by the name it had (a folder not moved yet, or back from a backup).

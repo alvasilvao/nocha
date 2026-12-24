@@ -11,7 +11,7 @@ import { Conflict, bodyOf, hashOf, notesVersion, readNoteFile, refresh, resolve,
 import { ensureDaily, parseDaily } from '#/server/periodic.server'
 import { linkLabel, noteSlug } from '#/lib/note-links'
 import { escapeHtml } from '#/lib/html'
-import { stripBlockId } from '#/lib/blocks'
+import { blockIdOf, stripBlockId } from '#/lib/blocks'
 import { ymd } from '#/lib/dates'
 import { markDoneOn, nextTodo, parseTodo, type TodoFields } from '#/lib/todo-fields'
 
@@ -177,7 +177,12 @@ export function setTodoDone(noteId: string, line: number, raw: string, done: boo
 
 /** Changes a to-do's text (after its checkbox) in its note, as `change` makes it. Returns the line as written. */
 export function rewriteTodo(noteId: string, line: number, raw: string, change: (text: string) => string) {
-  return editTodo(noteId, line, raw, (m) => `${m[1]}${m[2]}${m[3]}${change(m[4])}`)
+  return editTodo(noteId, line, raw, (m) => {
+    const next = change(m[4])
+    // Its block id stays: quotes and links find the line by it (the editor doesn't show it).
+    const block = blockIdOf(m[4])
+    return `${m[1]}${m[2]}${m[3]}${next}${block && !blockIdOf(next) ? ` ^${block}` : ''}`
+  })
 }
 
 /**

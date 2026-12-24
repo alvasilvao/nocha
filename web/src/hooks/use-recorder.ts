@@ -90,6 +90,7 @@ export function useRecorder({
   // Never leave the mic open.
   useEffect(
     () => () => {
+      gen.current++ // one still opening closes itself
       const r = rec.current
       rec.current = null
       if (!r) return

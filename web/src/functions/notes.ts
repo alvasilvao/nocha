@@ -392,7 +392,7 @@ export const moveNote = createServerFn({ method: 'POST' })
   }))
   .handler(async ({ data }) =>
     attempt(() => {
-      const newId = joinId(checkFolder(data.folder), checkTitle(data.title))
+      const newId = joinId(checkFolder(data.folder), data.title === data.id.slice(data.id.lastIndexOf('/') + 1) ? data.title : checkTitle(data.title))
       const linksUpdated = renameNote(data.id, newId)
       keepOldNameAsAlias(data.id, newId)
       return { id: newId, linksUpdated }

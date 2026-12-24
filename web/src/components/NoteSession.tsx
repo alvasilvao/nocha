@@ -23,6 +23,7 @@ import { onReachable } from '#/lib/offline'
 import { merge3, mergeOrClash, type Clash } from '#/lib/merge3'
 import { BUILD } from '#/lib/build'
 import { trackVersion } from '#/lib/note-version'
+import { keepLocal } from '#/lib/keep-local'
 import { retryWhileOffline } from '#/lib/save-retry'
 import { draftKey, maySave, moveDraft, openSession } from '#/lib/note-sessions'
 import type { Session } from '#/lib/note-sessions'
@@ -100,7 +101,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const blocked = useRef(!!restored?.stale) // while a conflict is open, nothing saves
 
   const writeDraft = useCallback(
-    () => localStorage.setItem(draftKey(me.id), JSON.stringify({ base: base.hash, body: text.current, baseBody: saved.current } satisfies Draft)),
+    () => keepLocal(draftKey(me.id), JSON.stringify({ base: base.hash, body: text.current, baseBody: saved.current } satisfies Draft)),
     [base, me],
   )
 
@@ -274,7 +275,8 @@ export const canAutoFocus = () => typeof matchMedia !== 'undefined' && !isCoarse
 
 /** The note's text in its editor, with the two versions to choose from after a conflict. */
 /** `reveal`: a line to show, briefly highlighted (what follows `#` in a link to it: a heading, or ^ and a block id). */
-export function NoteBody({ s, autoFocus, onEscape, reveal }: { s: NoteSession; autoFocus: boolean; onEscape?: () => void; reveal?: string }) {
+/** `plain`: only its text for now, laid out the same (PostEditor.tsx: a post far from the screen). */
+export function NoteBody({ s, autoFocus, onEscape, reveal, plain }: { s: NoteSession; autoFocus: boolean; onEscape?: () => void; reveal?: string; plain?: boolean }) {
   const NoteEditor = useNoteEditor()
   return (
     <>
@@ -295,7 +297,7 @@ export function NoteBody({ s, autoFocus, onEscape, reveal }: { s: NoteSession; a
       )}
       {/* Written in, it's where the mic's Insert goes. Its text can be quoted elsewhere (QuoteSelection). */}
       <div onFocusCapture={s.claimVoice} {...quoteAttr({ note: s.note.id, label: s.note.title })}>
-      {NoteEditor && NoteEditor !== 'failed' ? (
+      {NoteEditor && NoteEditor !== 'failed' && !plain ? (
         <NoteEditor
           ref={s.editor}
           initial={s.current}

@@ -28,10 +28,12 @@ describe('paths', () => {
     expect(fileOf('Daily/2026-12-13')).toBe(path.join(NOTES_DIR, 'Daily', '2026-12-13.md'))
   })
 
-  it.each(['', '../x', 'a/../../x', 'a//b', '.trash/x', 'Inbox/.hidden', 'a:b', 'a#b', 'a|b', 'x[1]'])(
+  it.each(['', '../x', 'a/../../x', 'a//b', '.trash/x', 'Inbox/.hidden', 'a\\b'])(
     'refuses %j',
     (id) => expect(() => fileOf(id)).toThrow(),
   )
+
+  it.each(['a:b', 'a#b', 'a|b', 'x[1]'])('makes no note named %j', (id) => expect(() => createNote(id, '')).toThrow())
 
   it('checks titles and folders', () => {
     expect(checkTitle('  Tour de France 2027 ')).toBe('Tour de France 2027')

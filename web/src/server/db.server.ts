@@ -478,7 +478,11 @@ function open() {
   db.pragma('foreign_keys = ON')
   migrate(db)
   // The Journal's folder is the daily notes' (nocha.toml's [folders]; migration 13 wrote the default, Daily).
-  db.prepare("UPDATE channels SET folder = ? WHERE id = 'daily'").run(folders().daily)
+  // A channel that folder had already leaves it, and its posts go to the Journal (feeds.server.ts syncFeeds).
+  db.transaction(() => {
+    db.prepare("UPDATE channels SET folder = NULL WHERE folder = ? COLLATE NOCASE AND id != 'daily'").run(folders().daily)
+    db.prepare("UPDATE channels SET folder = ? WHERE id = 'daily'").run(folders().daily)
+  })()
   return db
 }
 

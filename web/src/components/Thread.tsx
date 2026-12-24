@@ -6,6 +6,7 @@
 // Data: functions/threads.ts.
 import { useRouter } from '@tanstack/react-router'
 import { afterSend } from '#/lib/after-send'
+import { keepLocal } from '#/lib/keep-local'
 import { openThread } from '#/lib/overlay'
 import { ChevronLeft, Loader2, MailOpen, MessageSquare, Square, X } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
@@ -212,7 +213,7 @@ function ReplyBox({
   useEffect(() => {
     if (text === saved.current) localStorage.removeItem(draftKey(postId))
     else {
-      localStorage.setItem(draftKey(postId), text)
+      keepLocal(draftKey(postId), text)
       clearTimeout(timer.current)
       timer.current = setTimeout(flush, DRAFT_SAVE_MS)
     }
@@ -270,7 +271,7 @@ function ReplyBox({
       setTextState((t) => afterSend(t, body))
       // Here too, for the draft: the thread may be closed by now.
       textRef.current = afterSend(textRef.current, body)
-      if (textRef.current) localStorage.setItem(draftKey(postId), textRef.current)
+      if (textRef.current) keepLocal(draftKey(postId), textRef.current)
       else localStorage.removeItem(draftKey(postId))
       if (r.error) toast.error(r.error)
       onSent()

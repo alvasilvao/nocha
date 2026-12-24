@@ -5,6 +5,8 @@
 //
 // One post is active at a time, the one last written in (my latest to start with): only it takes the mic's Insert.
 import { NoteBody, STATUS_TEXT, canAutoFocus, useNoteSession } from '#/components/NoteSession'
+import { useRef, useState } from 'react'
+import { useNear } from '#/hooks/use-near'
 import { cn } from '#/lib/utils'
 import { AttachButton } from '#/components/AttachButton'
 import { FloatingMic } from '#/components/FloatingMic'
@@ -29,10 +31,17 @@ export function PostEditor({
   autoFocus: boolean // today's note, opened to write in (not on a phone: tap the text, as on a note)
 }) {
   const s = useNoteSession({ id: noteId, title: noteId.slice(noteId.lastIndexOf('/') + 1), body, hash, at }, { voice: active })
+  // A channel holds up to 100 posts, and an editor each stops the page for seconds: one gets its editor when it
+  // comes near the screen, or needs it (it's the active one, or has text to save or choose).
+  const box = useRef<HTMLDivElement>(null)
+  const near = useNear(box)
+  const [shown, setShown] = useState(false)
+  const wanted = near || active || autoFocus || s.status !== 'saved' || !!s.conflict
+  if (wanted && !shown) setShown(true)
   return (
-    <div className="mt-1" onFocusCapture={() => !active && activatePost(noteId)}>
+    <div ref={box} className="mt-1" onFocusCapture={() => !active && activatePost(noteId)}>
       {active && <FloatingMic />}
-      <NoteBody s={s} onEscape={() => (document.activeElement as HTMLElement | null)?.blur()} autoFocus={autoFocus && canAutoFocus()} />
+      <NoteBody s={s} onEscape={() => (document.activeElement as HTMLElement | null)?.blur()} autoFocus={autoFocus && canAutoFocus()} plain={!shown && !wanted} />
       {active && (
         <div className="mt-1.5 flex items-center justify-end gap-2">
           <AttachButton onFiles={(files) => s.editor.current?.addFiles?.(files)} />

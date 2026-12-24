@@ -1,6 +1,8 @@
 // The notes being edited on this page (components/NoteSession.tsx), and renaming them while they are: what's
 // typed meanwhile goes to the note under its new name. Browser only.
 
+import { keepLocal } from '#/lib/keep-local'
+
 export const DRAFT = 'note-draft:'
 export const draftKey = (id: string) => DRAFT + id
 
@@ -39,8 +41,7 @@ export const maySave = (s: Session) => !s.held && (s.live || !s.renamed || ![...
 export function moveDraft(from: string, to: string) {
   const text = localStorage.getItem(draftKey(from))
   if (from === to || text === null || localStorage.getItem(draftKey(to)) !== null) return
-  localStorage.setItem(draftKey(to), text)
-  localStorage.removeItem(draftKey(from))
+  if (keepLocal(draftKey(to), text)) localStorage.removeItem(draftKey(from))
 }
 
 /** How long the page has to open the note under its new name, before the editor of the old one saves by itself. */

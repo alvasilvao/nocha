@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { Composer } from '#/components/Composer'
 import { ask } from '#/functions/agent'
 import { afterSend } from '#/lib/after-send'
+import { keepLocal } from '#/lib/keep-local'
 import { failed } from '#/lib/notice'
 import { DM_CHANNEL } from '#/lib/dm'
 
@@ -22,7 +23,7 @@ export function AskBox({ channel, who, onAsked }: { channel: string; who: string
   const [sending, setSending] = useState(false)
 
   useEffect(() => {
-    if (text) localStorage.setItem(DRAFT_KEY, text)
+    if (text) keepLocal(DRAFT_KEY, text)
     else localStorage.removeItem(DRAFT_KEY)
   }, [text, DRAFT_KEY])
 
@@ -35,7 +36,7 @@ export function AskBox({ channel, who, onAsked }: { channel: string; who: string
       setTextState((t) => afterSend(t, body))
       // The kept copy too: this box may be gone by now.
       const rest = afterSend(localStorage.getItem(DRAFT_KEY) ?? '', body)
-      if (rest) localStorage.setItem(DRAFT_KEY, rest)
+      if (rest) keepLocal(DRAFT_KEY, rest)
       else localStorage.removeItem(DRAFT_KEY)
       if (r.error) toast.error(r.error)
       await router.invalidate()

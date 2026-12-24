@@ -122,23 +122,25 @@ export function markDoneOn(text: string, day: string | null) {
 }
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
-const RULE = new RegExp(String.raw`^every (?:(?:([1-9]\d{0,2}) )?(day|week|month|year)s?|(weekday)|(${WEEKDAYS.join('|')}))( when done)?$`, 'i')
+const RULE = new RegExp(String.raw`^every (?:(?:([1-9]\d{0,2}) )?(?:(day|week)s?|(month|year)s?(?: on the ([1-9]|[12]\d|3[01])(?:st|nd|rd|th))?)|(weekday)|(${WEEKDAYS.join('|')}))( when done)?$`, 'i')
 
-/** The day after `from` a rule comes round, or null for a rule Nocha doesn't know. A month's 31st is its last day in a shorter one. */
+const ordinal = (d: number) => `${d}${d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th'}`
+
+/** The day after `from` a rule comes round. A month's 31st is its last day in a shorter one. */
 function after(m: RegExpExecArray, from: string) {
   const [y, mo, d] = from.split('-').map(Number)
   const date = new Date(y, mo - 1, d)
-  const [, count, unit, weekday, named] = m
+  const [, count, short, long, on, weekday, named] = m
   const n = Number(count ?? 1)
   if (weekday) do date.setDate(date.getDate() + 1)
   while (date.getDay() === 0 || date.getDay() === 6)
   else if (named) do date.setDate(date.getDate() + 1)
   while (date.getDay() !== WEEKDAYS.indexOf(named.toLowerCase()))
-  else if (/day|week/i.test(unit)) date.setDate(date.getDate() + n * (unit.toLowerCase() === 'week' ? 7 : 1))
+  else if (short) date.setDate(date.getDate() + n * (short.toLowerCase() === 'week' ? 7 : 1))
   else {
-    const months = n * (unit.toLowerCase() === 'year' ? 12 : 1)
+    const months = n * (long.toLowerCase() === 'year' ? 12 : 1)
     const last = new Date(y, mo - 1 + months + 1, 0).getDate()
-    date.setFullYear(y, mo - 1 + months, Math.min(d, last))
+    date.setFullYear(y, mo - 1 + months, Math.min(Number(on ?? d), last))
   }
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
@@ -151,7 +153,13 @@ export function nextTodo(text: string, doneDay: string): string | null {
   const f = parseTodo(text)
   const m = f.repeat ? RULE.exec(f.repeat) : null
   if (!m) return null
-  return formatTodo({ ...f, day: after(m, m[5] || !f.day ? doneDay : f.day), doneOn: null, block: null })
+  const whenDone = m[7]
+  const from = whenDone || !f.day ? doneDay : f.day
+  const day = after(m, from)
+  // The 31st came out as the 28th: the rule keeps the day it's for, or it would stay the 28th from then on.
+  const was = Number(from.slice(8))
+  const repeat = m[3] && !m[4] && !whenDone && Number(day.slice(8)) < was ? `${f.repeat} on the ${ordinal(was)}` : f.repeat
+  return formatTodo({ ...f, repeat, day, doneOn: null, block: null })
 }
 
 /** The rules the editor offers. */

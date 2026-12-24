@@ -296,7 +296,15 @@ function Layout() {
       },
       back: live.changed,
     })
-    const offReachable = onReachable(events.retry)
+    // Nocha answers again, after pages were given kept copies (public/sw.js): what's on screen may be one. Not
+    // over and over on a connection where every answer is late.
+    let caughtUp = 0
+    const offReachable = onReachable(() => {
+      events.retry()
+      if (Date.now() - caughtUp < 60_000) return
+      caughtUp = Date.now()
+      live.changed()
+    })
     const offNav = router.subscribe('onBeforeNavigate', (e) => {
       if (stale && e.pathChanged && !hasUnsavedDraft()) location.assign(e.toLocation.href)
     })

@@ -10,11 +10,25 @@ describe('nextTodo', () => {
   it('counts from the 📅 day, keeping the time and notification', () => {
     expect(next('water 🔁 every week 📅 2026-12-21 09:00 🔔 30m ^ab1')).toBe('water 🔁 every week 📅 2026-12-28 09:00 🔔 30m')
     expect(next('a 🔁 every 2 days 📅 2026-12-31')).toBe('a 🔁 every 2 days 📅 2027-01-02')
-    expect(next('a 🔁 every month 📅 2027-01-31')).toBe('a 🔁 every month 📅 2027-02-28')
-    expect(next('a 🔁 every year 📅 2028-02-29')).toBe('a 🔁 every year 📅 2029-02-28')
     // 2026-12-25 is a Friday.
     expect(next('a 🔁 every weekday 📅 2026-12-25')).toBe('a 🔁 every weekday 📅 2026-12-28')
     expect(next('a 🔁 every Monday 📅 2026-12-28')).toBe('a 🔁 every Monday 📅 2027-01-04')
+  })
+
+  it('keeps to its day of the month after a shorter one', () => {
+    const days = (text: string, n: number) => {
+      const out: string[] = []
+      for (let i = 0; i < n; i++) out.push(parseTodo((text = next(text)!)).day!)
+      return out
+    }
+    expect(days('rent 🔁 every month 📅 2026-12-31', 5)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30', '2027-05-31'])
+    expect(days('a 🔁 every year 📅 2028-02-29', 4)).toEqual(['2029-02-28', '2030-02-28', '2031-02-28', '2032-02-29'])
+    // Said in the rule, as Obsidian Tasks writes it, only once it's needed.
+    expect(next('a 🔁 every month 📅 2026-12-31')).toBe('a 🔁 every month 📅 2027-01-31')
+    expect(next('a 🔁 every month 📅 2027-01-31')).toBe('a 🔁 every month on the 31st 📅 2027-02-28')
+    expect(next('a 🔁 every 2 months on the 30th 📅 2026-12-30')).toBe('a 🔁 every 2 months on the 30th 📅 2027-02-28')
+    expect(next('a 🔁 every month when done 📅 2026-12-01', '2027-01-31')).toBe('a 🔁 every month when done 📅 2027-02-28')
+    expect(next('a 🔁 every week on the 3rd 📅 2026-12-20')).toBeNull()
   })
 
   it('counts from the day it was done, with "when done" or no day', () => {

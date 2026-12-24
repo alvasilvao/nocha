@@ -23,6 +23,7 @@ import {
   NOTES_DIR,
   channelAround,
   channelMarks,
+  checkNew,
   fileOf,
   hashOf,
   isChannelFolder,
@@ -306,6 +307,7 @@ function composeRewrite(current: string | null, next: string, lastJobHash: strin
  * the hash to keep as job_hash (of the job's own text, not of what was kept around it).
  */
 export function writeJobNote(noteId: string, next: string, lastJobHash: string | null, by: string) {
+  checkNew(noteId)
   const current = readNoteFile(noteId)
   const content = composeRewrite(current, next, lastJobHash, by)
   if (content !== current) writeAtomic(fileOf(noteId), content)
@@ -533,10 +535,10 @@ export function syncFeeds({ force = false, untagged }: { force?: boolean; untagg
 
     // A tagged folder that's gone (or untagged) takes its channel with it, once nothing in it is left to show: not
     // listed from then on, and deleted if it's not back in GONE_DAYS (setChannel doesn't wait). One with replies is kept.
-    const gone = (stmt(`SELECT id, folder FROM channels WHERE id LIKE 'folder:%'`).all() as { id: string; folder: string }[]).filter(
+    const gone = (stmt(`SELECT id, folder FROM channels WHERE id LIKE 'folder:%'`).all() as { id: string; folder: string | null }[]).filter(
       (c) =>
-        !feedFolders.some((f) => f.toLowerCase() === c.folder.toLowerCase()) &&
-        !isUnread(c.folder) &&
+        !(c.folder && feedFolders.some((f) => f.toLowerCase() === c.folder!.toLowerCase())) &&
+        !(c.folder && isUnread(c.folder)) &&
         !stmt('SELECT 1 FROM messages WHERE channel_id = ? AND thread_id IS NULL AND hidden_at IS NULL').get(c.id),
     )
     const since = new Map((stmt('SELECT channel_id, gone_at FROM gone_channels').all() as { channel_id: string; gone_at: number }[]).map((r) => [r.channel_id, r.gone_at]))

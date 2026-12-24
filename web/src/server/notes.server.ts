@@ -13,7 +13,7 @@ import { notify } from '#/server/bus.server'
 import { hashOf } from '#/server/hash.server'
 import { db, stmt } from '#/server/db.server'
 import { claimMove, claimWrite } from '#/server/note-changes.server'
-import { bodyOf, CHANNEL_MARK, checkFolder, fileOf, folderPath, index, markChanged, noteChanged, NOTES_DIR, refresh, resolve } from '#/server/notes-index.server'
+import { bodyOf, CHANNEL_MARK, checkFolder, checkNew, fileOf, folderPath, index, markChanged, noteChanged, NOTES_DIR, refresh, resolve } from '#/server/notes-index.server'
 import type { Entry } from '#/server/notes-index.server'
 import { retargetLinks } from '#/server/notes-text.server'
 import { forgetMove, recordMoves } from '#/server/note-moves.server'
@@ -22,7 +22,7 @@ import { dropFolderStars, dropNoteStar, renameFolderStars, renameNoteStar } from
 import { noteTrashed, trashName } from '#/server/trash.server'
 import type { TrashedPost } from '#/server/trash.server'
 
-export { CHANNEL_MARK, NOTES_DIR, bodyOf, bySlug, channelAround, channelMarks, checkFolder, checkTitle, fileOf, folders, isChannelFolder, isUnread, markChanged, notesVersion, refresh, resolve, treeVersion } from '#/server/notes-index.server'
+export { CHANNEL_MARK, NOTES_DIR, bodyOf, bySlug, channelAround, channelMarks, checkFolder, checkNew, checkTitle, fileOf, folders, isChannelFolder, isUnread, markChanged, notesVersion, refresh, resolve, treeVersion } from '#/server/notes-index.server'
 export { allTags, backlinksOf, embedSource, linkLines, notesTagged, searchNotes } from '#/server/notes-find.server'
 export type { EmbedSource, NoteFilter, NoteHit, TagCount } from '#/server/notes-find.server'
 export { excerpt, insertUnderHeading, splitFrontmatter, tagLines } from '#/server/notes-text.server'
@@ -90,6 +90,7 @@ const conflict = (message: string, why: Conflict['why'], clash?: Clash) => Objec
 
 /** Creates a note. Fails if one with that name is already in the folder. */
 export function createNote(id: string, body: string) {
+  checkNew(id)
   const file = fileOf(id)
   refresh()
   if (fs.existsSync(file) || resolve(id)?.id.toLowerCase() === id.toLowerCase())
@@ -131,6 +132,7 @@ export function saveNote(id: string, body: string, baseHash: string, baseBody?: 
 
 /** Appends to a note (a blank line between), creating it if needed. */
 export function appendNote(id: string, text: string, ifNew: () => string = () => '') {
+  checkNew(id)
   const file = fileOf(id)
   const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ifNew()
   const sep = !current ? '' : current.endsWith('\n') ? '' : '\n'
@@ -163,6 +165,9 @@ const movePost = db.transaction((from: string, to: string) => {
 export function renameNote(id: string, newId: string) {
   const from = fileOf(id)
   const to = fileOf(newId)
+  // Moved with the name it has, whatever that is; a new name is one Obsidian allows.
+  const nameOf = (x: string) => x.slice(x.lastIndexOf('/') + 1)
+  if (nameOf(id) !== nameOf(newId)) checkNew(newId)
   refresh()
   const self = index.get(id)
   if (!self) throw new Conflict('This note was deleted or renamed elsewhere')
