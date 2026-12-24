@@ -35,7 +35,9 @@ export const isThisComputer = (request: Request) => !FORWARDED.some((h) => reque
 
 /** What someone not signed in may load (src/start.ts): the sign-in pages, their script, and the app's
  * static files (the code, icons: nothing of yours). */
-const OPEN = new Set(['/login', '/pair', '/manifest.webmanifest', '/sw.js', '/offline-assets.json', '/favicon.ico'])
+const OPEN = new Set(['/login', '/pair', '/manifest.webmanifest', '/sw.js', '/offline-assets.json', '/favicon.ico',
+  // Checks its own capture key (routes/api/capture.ts).
+  '/api/capture'])
 const OPEN_UNDER = ['/api/auth/', '/assets/', '/icons/', '/brand/']
 export const isOpen = (pathname: string) => OPEN.has(pathname) || OPEN_UNDER.some((p) => pathname.startsWith(p))
 

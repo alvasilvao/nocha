@@ -31,6 +31,7 @@ import { Route as TodoRouteImport } from './routes/todo'
 import { Route as TrashRouteImport } from './routes/trash'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ApiCalendarTodayRouteImport } from './routes/api/calendar-today'
+import { Route as ApiCaptureRouteImport } from './routes/api/capture'
 import { Route as ApiEventsRouteImport } from './routes/api/events'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiImgRouteImport } from './routes/api/img'
@@ -163,6 +164,11 @@ const WelcomeRoute = WelcomeRouteImport.update({
 const ApiCalendarTodayRoute = ApiCalendarTodayRouteImport.update({
   id: '/api/calendar-today',
   path: '/api/calendar-today',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCaptureRoute = ApiCaptureRouteImport.update({
+  id: '/api/capture',
+  path: '/api/capture',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiEventsRoute = ApiEventsRouteImport.update({
@@ -306,6 +312,7 @@ export interface FileRoutesByFullPath {
   '/trash': typeof TrashRoute
   '/welcome': typeof WelcomeRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
+  '/api/capture': typeof ApiCaptureRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/img': typeof ApiImgRoute
@@ -352,6 +359,7 @@ export interface FileRoutesByTo {
   '/trash': typeof TrashRoute
   '/welcome': typeof WelcomeRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
+  '/api/capture': typeof ApiCaptureRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/img': typeof ApiImgRoute
@@ -400,6 +408,7 @@ export interface FileRoutesById {
   '/trash': typeof TrashRoute
   '/welcome': typeof WelcomeRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
+  '/api/capture': typeof ApiCaptureRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/img': typeof ApiImgRoute
@@ -449,6 +458,7 @@ export interface FileRouteTypes {
     | '/trash'
     | '/welcome'
     | '/api/calendar-today'
+    | '/api/capture'
     | '/api/events'
     | '/api/health'
     | '/api/img'
@@ -495,6 +505,7 @@ export interface FileRouteTypes {
     | '/trash'
     | '/welcome'
     | '/api/calendar-today'
+    | '/api/capture'
     | '/api/events'
     | '/api/health'
     | '/api/img'
@@ -542,6 +553,7 @@ export interface FileRouteTypes {
     | '/trash'
     | '/welcome'
     | '/api/calendar-today'
+    | '/api/capture'
     | '/api/events'
     | '/api/health'
     | '/api/img'
@@ -590,6 +602,7 @@ export interface RootRouteChildren {
   TrashRoute: typeof TrashRoute
   WelcomeRoute: typeof WelcomeRoute
   ApiCalendarTodayRoute: typeof ApiCalendarTodayRoute
+  ApiCaptureRoute: typeof ApiCaptureRoute
   ApiEventsRoute: typeof ApiEventsRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiImgRoute: typeof ApiImgRoute
@@ -766,6 +779,13 @@ declare module '@tanstack/react-router' {
       path: '/api/calendar-today'
       fullPath: '/api/calendar-today'
       preLoaderRoute: typeof ApiCalendarTodayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/capture': {
+      id: '/api/capture'
+      path: '/api/capture'
+      fullPath: '/api/capture'
+      preLoaderRoute: typeof ApiCaptureRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/events': {
@@ -969,6 +989,7 @@ const rootRouteChildren: RootRouteChildren = {
   TrashRoute: TrashRoute,
   WelcomeRoute: WelcomeRoute,
   ApiCalendarTodayRoute: ApiCalendarTodayRoute,
+  ApiCaptureRoute: ApiCaptureRoute,
   ApiEventsRoute: ApiEventsRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiImgRoute: ApiImgRoute,

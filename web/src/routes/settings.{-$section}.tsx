@@ -3,6 +3,7 @@ import { BellOff, BookOpen, Bot, CalendarDays, Check, ChevronRight, House, ListT
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SECTION_ICONS } from '#/components/NochaMenu'
 import { IconTile } from '#/components/IconTile'
+import { CaptureKey } from '#/components/CaptureKey'
 import { PaneHeader } from '#/components/PaneHeader'
 import { AiSettings } from '#/components/AiSettings'
 import { CalendarSettings } from '#/components/CalendarSettings'
@@ -197,9 +198,9 @@ function SettingsPage() {
           <PhoneAccess />
           <div className="space-y-3 pt-3">
             <div>
-              <div className="text-sm font-medium">Sharing from Android</div>
+              <div className="text-sm font-medium">Sharing to Nocha</div>
               <p className="text-sm text-muted-foreground">
-                With Nocha installed from Chrome, it’s in Android’s share sheet. This is what’s picked for you there.
+                From another app’s share sheet. On Android, install Nocha from Chrome; on an iPhone, use the Shortcut below.
               </p>
             </div>
             {(
@@ -220,6 +221,7 @@ function SettingsPage() {
               </div>
             ))}
           </div>
+          {section === 'phone' && <CaptureKey />}
         </section>
 
         <section id="notifications" className={cn('space-y-6', shows('notifications'))}>
