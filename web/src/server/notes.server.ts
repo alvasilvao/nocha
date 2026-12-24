@@ -11,7 +11,7 @@ import { mergeOrClash } from '#/lib/merge3'
 import type { Clash } from '#/lib/merge3'
 import { notify } from '#/server/bus.server'
 import { hashOf } from '#/server/hash.server'
-import { stmt } from '#/server/db.server'
+import { db, stmt } from '#/server/db.server'
 import { claimMove, claimWrite } from '#/server/note-changes.server'
 import { bodyOf, CHANNEL_MARK, checkFolder, fileOf, folderPath, index, markChanged, noteChanged, NOTES_DIR, refresh, resolve } from '#/server/notes-index.server'
 import type { Entry } from '#/server/notes-index.server'
@@ -146,6 +146,17 @@ function sameFile(a: string, b: string) {
 }
 
 /**
+ * The post a note is goes with it, by its id: found by its text, as after a move outside Nocha (syncFeeds), it'd be
+ * lost when the rename changes the text (a link to itself). So does one waiting for its note to come back.
+ */
+const movePost = db.transaction((from: string, to: string) => {
+  // Left by a note that was there, and is gone.
+  stmt('UPDATE messages SET note_id = NULL, hidden_at = COALESCE(hidden_at, ?) WHERE note_id = ?').run(Date.now(), to)
+  stmt('UPDATE messages SET note_id = ? WHERE note_id = ?').run(to, from)
+  stmt('UPDATE OR REPLACE gone_posts SET note_id = ? WHERE note_id = ?').run(to, from)
+})
+
+/**
  * Renames or moves a note, and updates [[links]] to it in other notes so they keep working
  * (as Obsidian does). Returns how many notes had links updated.
  */
@@ -173,6 +184,7 @@ export function renameNote(id: string, newId: string) {
   renameNoteStar(id, newId)
   renameNoteReminder(id, newId)
   recordMoves([{ from: id, to: newId }])
+  movePost(id, newId)
   markChanged()
   refresh()
 

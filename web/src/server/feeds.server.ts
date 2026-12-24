@@ -461,6 +461,12 @@ export function syncFeeds({ force = false, untagged }: { force?: boolean; untagg
       const channel = channelOf.get(feedFolderOf(e.id)!.toLowerCase())!
       const row = byNote.get(e.id)
       if (row) {
+        // Moved in Nocha to another channel's folder: the post and its thread go there.
+        if (row.channel_id !== channel) {
+          stmt('UPDATE messages SET channel_id = ? WHERE id = ? OR thread_id = ?').run(channel, row.id, row.id)
+          changed.add(row.channel_id).add(channel)
+          row.channel_id = channel
+        }
         // Edited (by me, Obsidian, sync): the post changes in place and stays read.
         // Only a note whose hash moved since the last sync is read and compared.
         if (postHash.get(row.id) !== e.hash) {
