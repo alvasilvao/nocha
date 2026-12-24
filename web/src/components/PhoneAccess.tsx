@@ -301,43 +301,40 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
           </div>
         ) : (
           <>
-            <p className="text-muted-foreground">A phone or another computer, with a one-time link. This computer always gets in; any other device is added once.</p>
+            <p className="text-muted-foreground">A phone or another computer, with a one-time link.</p>
             <Button disabled={busy} onClick={() => act(async () => setPair({ ...(await newPairLink()), asked: Math.max(0, ...a.devices.map((d) => d.createdAt)) }))}>
               Add a device
             </Button>
           </>
         )}
-        {ready && (
-          <p className="text-xs text-muted-foreground">
-            On the device, turn on notifications in Settings → Notifications (on an iPhone, add it to the home screen first).
-          </p>
-        )}
+        {ready && <p className="text-xs text-muted-foreground">Then turn on Settings → Notifications there (on an iPhone, add Nocha to the home screen first).</p>}
       </div>
 
       {devices}
 
       {!compact && (
-        <div className="space-y-1">
-          <div className="font-medium">Nocha’s address</div>
-          <p>
-            <Ext href={a.address}>{a.address}</Ext>
-          </p>
-        </div>
-      )}
-
-      {!compact && b.dnsName && (
-        <div className="flex items-start gap-3 rounded-lg border p-3">
-          <div className="min-w-0 flex-1">
-            <div className="font-medium">Only on my Tailscale network</div>
-            <p className="text-muted-foreground">
-              {b.wanted === 'tailnet'
-                ? 'On: a device also needs the Tailscale app, signed in to your network.'
-                : 'Off: your devices open Nocha from anywhere. The address is on the internet, and shows only a sign-in page to anyone else.'}
+        <div className="space-y-3 rounded-lg border p-3">
+          <div>
+            <div className="font-medium">Nocha’s address</div>
+            <p className="break-all">
+              <Ext href={a.address}>{a.address}</Ext>
             </p>
           </div>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => changeFunnel({ data: b.wanted === 'tailnet' }))}>
-            {b.wanted === 'tailnet' ? 'Turn off' : 'Turn on'}
-          </Button>
+          {b.dnsName && (
+            <div className="flex items-start gap-3 border-t pt-3">
+              <div className="min-w-0 flex-1">
+                <div className="font-medium">Only on my Tailscale network</div>
+                <p className="text-muted-foreground">
+                  {b.wanted === 'tailnet'
+                    ? 'On: a device also needs the Tailscale app, signed in to your network.'
+                    : 'Off: the address is on the internet. Anyone else sees only a sign-in page.'}
+                </p>
+              </div>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => changeFunnel({ data: b.wanted === 'tailnet' }))}>
+                {b.wanted === 'tailnet' ? 'Turn off' : 'Turn on'}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>

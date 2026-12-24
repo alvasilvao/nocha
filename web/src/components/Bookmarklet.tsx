@@ -11,34 +11,25 @@ export function Bookmarklet() {
   const code = `javascript:location.href='${origin}/share?title='+encodeURIComponent(document.title)+'&url='+encodeURIComponent(location.href)`
 
   return (
-    <div className="space-y-3 pt-3">
-      <div>
-        <div className="text-sm font-medium">Saving from a computer</div>
-        <p className="text-sm text-muted-foreground">
-          A bookmark that opens the page you’re reading in Nocha, where a click saves it. Set it up in the browser you’ll use it in.
-        </p>
-      </div>
-      <div className="max-w-lg space-y-2 rounded-lg border p-3 text-sm">
-        <ol className="list-decimal space-y-2 pl-5">
-          <li>
-            Show the bookmarks bar: <b>Ctrl+Shift+B</b>, or <b>⌘⇧B</b> on a Mac.
-          </li>
-          <li>
-            Copy this:
-            <div className="mt-1 space-y-1">
-              <code className="block rounded bg-muted px-2 py-1 text-xs [overflow-wrap:anywhere]">{code}</code>
-              <CopyButton text={code} label="Copy bookmark" />
-            </div>
-          </li>
-          <li>
-            Right-click the bookmarks bar and choose <b>Add page</b> (in Firefox, <b>Add Bookmark</b>).
-          </li>
-          <li>
-            Name it <b>Save to Nocha</b>, paste into <b>URL</b> in place of what’s there, and save.
-          </li>
-          <li>On any page, click the bookmark, then choose where to save it.</li>
-        </ol>
-      </div>
-    </div>
+    <>
+      <p className="text-muted-foreground">A bookmark that opens the page you’re reading in Nocha. Set it up in the browser you’ll use it in.</p>
+      <ol className="list-decimal space-y-2 pl-5">
+        <li>
+          Show the bookmarks bar: <b>Ctrl+Shift+B</b>, or <b>⌘⇧B</b> on a Mac.
+        </li>
+        <li>
+          Right-click the bar and choose <b>Add page</b> (in Firefox, <b>Add Bookmark</b>).
+        </li>
+        <li>
+          Name it <b>Save to Nocha</b>.
+        </li>
+        <li>
+          Copy this, paste it as the <b>URL</b> and save.
+          <div className="mt-1">
+            <CopyButton text={code} label="Copy bookmark" />
+          </div>
+        </li>
+      </ol>
+    </>
   )
 }

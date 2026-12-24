@@ -258,7 +258,7 @@ any of them. In **Settings → Phone & devices**:
    Nocha to the home screen (it installs as an app). On an iPhone notifications need that app, which keeps its own
    sign-in, apart from Safari's: sign in there once with the same passkey.
 
-**Share to Nocha (iPhone).** **Settings → Phone & devices → Sharing from iPhone** has the steps for a
+**Share to Nocha (iPhone).** **Settings → Phone & devices → From an iPhone** has the steps for a
 Shortcut that's in the share sheet. It opens what you share in Safari, where a tap saves it to Read later,
 today's note or To-do. Safari signs in with your passkey, apart from the home screen app.
 

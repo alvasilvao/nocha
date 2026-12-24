@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SECTION_ICONS } from '#/components/NochaMenu'
 import { IconTile } from '#/components/IconTile'
 import { Bookmarklet } from '#/components/Bookmarklet'
+import { HowTo } from '#/components/HowTo'
 import { ShareShortcut } from '#/components/ShareShortcut'
 import { PaneHeader } from '#/components/PaneHeader'
 import { AiSettings } from '#/components/AiSettings'
@@ -193,16 +194,14 @@ function SettingsPage() {
           <div>
             <h3 className="text-base font-semibold">Phone & devices</h3>
             <p className="text-sm text-muted-foreground">
-              Use Nocha on your phone and other devices.
+              Open Nocha on your other devices, and send things to it.
             </p>
           </div>
           <PhoneAccess />
           <div className="space-y-3 pt-3">
             <div>
               <div className="text-sm font-medium">Sharing to Nocha</div>
-              <p className="text-sm text-muted-foreground">
-                From another app’s share sheet. On Android, install Nocha from Chrome; on an iPhone, use the Shortcut below.
-              </p>
+              <p className="text-sm text-muted-foreground">What you share opens in Nocha with this picked. A tap saves it.</p>
             </div>
             {(
               [
@@ -222,8 +221,19 @@ function SettingsPage() {
               </div>
             ))}
           </div>
-          {section === 'phone' && <ShareShortcut />}
-          {section === 'phone' && <Bookmarklet />}
+          {section === 'phone' && (
+            <div className="max-w-lg divide-y rounded-lg border text-sm">
+              <HowTo title="From an iPhone">
+                <ShareShortcut />
+              </HowTo>
+              <HowTo title="From Android">
+                <p>Install Nocha from Chrome. It’s then in the share sheet.</p>
+              </HowTo>
+              <HowTo title="From a computer">
+                <Bookmarklet />
+              </HowTo>
+            </div>
+          )}
         </section>
 
         <section id="notifications" className={cn('space-y-6', shows('notifications'))}>
