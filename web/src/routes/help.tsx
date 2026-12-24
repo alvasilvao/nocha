@@ -269,7 +269,7 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
-          Long-press a link in a post and pick <b>Save to Read later</b>. The list shows the page's own title and
+          Long-press a link in a post and pick <b>Save to Read later</b>, or paste any link in <b>Add a link</b> at the top of the list. The list shows the page's own title and
           picture.
         </li>
         <li>

@@ -94,7 +94,7 @@ export function saveMessageLink(messageId: number, url: string, on: boolean) {
   notify(m.channel_id)
 }
 
-/** A link from outside Nocha (shared from another app) on Read later; one already there comes back to read. Its id. */
+/** A link from outside Nocha (shared from another app, or typed on the page) on Read later; one already there comes back to read. Its id. */
 export function saveLink(
   url: string,
   title: string,
@@ -183,7 +183,7 @@ export type SavedItem = {
   id: number
   kind: SavedKind
   messageId: number | null // null once the message is gone; the to-do keeps its copy
-  channel: { id: string; name: string; icon: string } | null // null: shared from another app
+  channel: { id: string; name: string; icon: string } | null // null: shared from another app, or typed on the page
   html: string // todo: the saved message
   preview: string // todo: one line of it; read: the page's title, else the link's
   url: string | null // read

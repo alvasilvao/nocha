@@ -10,6 +10,22 @@ export type Shared = {
 
 const URL_RE = /https?:\/\/[^\s<>"]+/g
 
+/** The address in what was typed or pasted on Read later: with or without https://, words around it dropped. Null: none, or more than one. */
+export function readTyped(text: string): string | null {
+  const t = text.trim().replace(/https?:\/\//gi, (s) => s.toLowerCase())
+  const urls = new Set(t.match(URL_RE) ?? [])
+  if (urls.size > 1) return null
+  const [url = /\s/.test(t) ? '' : `https://${t}`] = urls
+  try {
+    const u = new URL(url)
+    // Without https:// it has to look like a site: name.tld, and no a@b.com.
+    if (urls.size === 0 && (u.username || !/\.[^.\d][^.]+$/.test(u.hostname))) return null
+    return url
+  } catch {
+    return null
+  }
+}
+
 export function readShared(p: { title?: string | null; text?: string | null; url?: string | null }): Shared {
   const title = (p.title ?? '').trim()
   const body = (p.text ?? '').trim()

@@ -1,6 +1,6 @@
 // What Android shares to Nocha (lib/share.ts), and a shared link on Read later (server/later.server.ts).
 import { describe, expect, it } from 'vitest'
-import { readShared } from '#/lib/share'
+import { readShared, readTyped } from '#/lib/share'
 import { db } from '#/server/db.server'
 import { saveLink, setArchived } from '#/server/later.server'
 
@@ -19,6 +19,21 @@ describe('readShared', () => {
     expect(readShared({ text: `read this ${url}` })).toEqual({ text: `read this ${url}`, link: null })
     expect(readShared({ text: `${url} https://example.org` }).link).toBeNull()
     expect(readShared({ text: 'javascript:alert(1)' }).link).toBeNull()
+  })
+})
+
+describe('readTyped', () => {
+  it('finds the address, with or without https://', () => {
+    expect(readTyped(` ${url} `)).toBe(url)
+    expect(readTyped(`A page ${url}`)).toBe(url)
+    expect(readTyped('Https://example.com/A')).toBe('https://example.com/A')
+    expect(readTyped('example.com/a?b=1')).toBe('https://example.com/a?b=1')
+    expect(readTyped('http://localhost:3000/a')).toBe('http://localhost:3000/a')
+  })
+
+  it('refuses what isn’t one address', () => {
+    for (const t of ['', 'milk', 'buy milk', '3.14', 'me@example.com', 'mailto:me@example.com', 'javascript:alert(1)', `${url} https://example.org`])
+      expect(readTyped(t)).toBeNull()
   })
 })
 

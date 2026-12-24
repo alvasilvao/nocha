@@ -17,7 +17,7 @@ export const setReadLater = createServerFn({ method: 'POST' })
     return { ok: true }
   })
 
-/** A link shared from another app (routes/share.tsx) on Read later. */
+/** A link shared from another app (routes/share.tsx), or typed on the page (routes/later.tsx), on Read later. */
 export const saveSharedLink = createServerFn({ method: 'POST' })
   .validator((d: { url: string; title: string }) => ({ url: String(d.url), title: String(d.title).trim() }))
   .handler(async ({ data }) => ({ id: saveLink(data.url, data.title) }))

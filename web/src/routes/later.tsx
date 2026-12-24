@@ -1,6 +1,6 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { AlarmClock, Archive, ArchiveRestore, Check, ExternalLink, FileText, MoreHorizontal, RotateCcw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { AlarmClock, Archive, ArchiveRestore, Check, ExternalLink, FileText, MoreHorizontal, Plus, RotateCcw, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
 import { remindChoices, whenLabel } from '#/components/MessageMenu'
@@ -18,10 +18,14 @@ import {
 import { getSaved, keepSavedText, readLaterSeen, setSavedArchived, setSavedReminder } from '#/functions/saved'
 import type { SavedItem } from '#/functions/saved'
 import { cn } from '#/lib/utils'
-import { failed } from '#/lib/notice'
+import { failed, savedOffline } from '#/lib/notice'
 import { noteSlug } from '#/lib/note-links'
+import { useOffline } from '#/lib/offline'
+import { discard, enqueue, useOutbox, useOutboxEvents } from '#/lib/outbox'
+import type { Op } from '#/lib/outbox'
+import { readTyped } from '#/lib/share'
 
-// Links you long-pressed in a channel: to read, archived (put away without reading)
+// Links you long-pressed in a channel, shared from another app or added here: to read, archived (put away without reading)
 // and read. Only the ✓ marks one read (and ↺ puts it back); opening a link doesn't change it. ⋯: a
 // reminder (it comes back on top with a push, server/later.server.ts) or the archive.
 export const Route = createFileRoute('/later')({
@@ -50,8 +54,9 @@ function LaterPage() {
         {open.length > 0 && <span className="text-sm text-muted-foreground tabular-nums">{open.length} to read</span>}
       </PaneHeader>
       <div className="pb-[30vh]">
-        {open.length === 0 && <Empty>Nothing saved. Long-press a link in a message to save it here.</Empty>}
-        <div className="divide-y">
+        <AddBox />
+        {open.length === 0 && <Empty>Nothing saved. Add a link above, or long-press one in a message.</Empty>}
+        <div className="mt-2 divide-y">
           {open.map((item) => (
             <LinkRow key={item.id} item={item} onDone={() => setDone(item, true)} />
           ))}
@@ -70,6 +75,101 @@ function LaterPage() {
         </DoneSection>
       </div>
     </div>
+  )
+}
+
+/**
+ * Paste a link and press Enter (or +): it goes on the list, its title and text following once the
+ * page is fetched. Through the outbox, as on To-do: offline, it waits under the box until it's sent.
+ */
+function AddBox() {
+  const [text, setText] = useState('')
+  const [error, setError] = useState('')
+  const pending = useOutbox().filter((o) => o.kind === 'later-add')
+  const offline = useOffline()
+  const input = useRef<HTMLInputElement>(null)
+  useOutboxEvents(
+    undefined,
+    useCallback((op: Op, why: string) => {
+      if (op.kind === 'later-add') toast.error(`Couldn’t add ${op.url}: ${why}`)
+    }, []),
+  )
+
+  const add = async () => {
+    const typed = text.trim()
+    if (!typed) return
+    const url = readTyped(typed)
+    if (!url) return setError('That isn’t a web address. Paste one link at a time.')
+    setText('')
+    input.current?.focus()
+    try {
+      if ((await enqueue({ kind: 'later-add', url })) === 'queued') savedOffline('Link kept on this device')
+    } catch (e) {
+      setText((cur) => (cur.trim() ? cur : typed))
+      failed(e, 'Couldn’t add the link')
+    }
+  }
+
+  return (
+    <>
+      <form
+        className="mx-3 mt-3 flex items-center gap-1 rounded-xl border bg-card py-1 pr-1 pl-3 focus-within:ring-2 focus-within:ring-ring/40"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void add()
+        }}
+      >
+        {/* Not type="url": the browser would refuse an address without https:// with its own box. */}
+        <input
+          ref={input}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value)
+            setError('')
+          }}
+          placeholder="Add a link…"
+          aria-label="New link"
+          aria-invalid={Boolean(error)}
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="done"
+          className="min-w-0 flex-1 bg-transparent py-1.5 text-[16px] outline-none placeholder:text-muted-foreground"
+        />
+        {text.trim() && (
+          <Button type="submit" size="icon-sm" aria-label="Add">
+            <Plus />
+          </Button>
+        )}
+      </form>
+      {error && (
+        <p role="alert" className="mx-4 mt-1.5 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {pending.length > 0 && (
+        <ul className="mx-3 mt-2 divide-y rounded-xl border border-dashed bg-card">
+          {pending.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 px-3 py-2.5 text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate">{p.url}</span>
+              {offline && (
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  className="-my-1"
+                  aria-label="Don't add it"
+                  onClick={() => p.id !== undefined && void discard(p.id)}
+                >
+                  <X />
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }
 

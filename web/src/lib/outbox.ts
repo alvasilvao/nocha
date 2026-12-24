@@ -1,6 +1,6 @@
 // Changes made while Nocha can't be reached, kept in the browser (IndexedDB) and sent, oldest
 // first, once it can: to-dos added and ticked on /todo, quotes, marking things read (channels, Catch
-// up, Read later, notifications, threads) and saving links to Read later. Voice captures and typed
+// up, Read later, notifications, threads) and saving links to Read later (from a post, or typed there). Voice captures and typed
 // captures have their own queue (lib/voice-queue.ts); a note being edited keeps its draft
 // (components/NoteSession.tsx). Browser only.
 //
@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import { markAllRead, markChannel, setReadCursor } from '#/functions/channels'
 import { clearReminders } from '#/functions/messages'
-import { setReadLater, setSavedDone } from '#/functions/saved'
+import { saveSharedLink, setReadLater, setSavedDone } from '#/functions/saved'
 import { markNotesSeen, markQuoted, saveQuote } from '#/functions/notes'
 import { markNotificationsRead } from '#/functions/push'
 import { markAllThreadsRead, markThread } from '#/functions/threads'
@@ -47,6 +47,8 @@ export type Op = { id?: number; at: number; key?: string; failed?: string } & (
   // Read later: a link read (done) or back; a link from a message saved (on) or taken off.
   | { kind: 'later-done'; savedId: number; done: boolean }
   | { kind: 'later-save'; messageId: number; url: string; on: boolean }
+  // A link typed on the Read later page.
+  | { kind: 'later-add'; url: string }
 )
 type OpInput = Op extends infer T ? (T extends Op ? Omit<T, 'id' | 'at' | 'key' | 'failed'> : never) : never
 
@@ -200,6 +202,9 @@ async function send(op: Op): Promise<Result> {
       return done
     case 'later-save':
       await setReadLater({ data: { messageId: op.messageId, url: op.url, on: op.on } })
+      return done
+    case 'later-add':
+      await saveSharedLink({ data: { url: op.url, title: '' } })
       return done
   }
 }
