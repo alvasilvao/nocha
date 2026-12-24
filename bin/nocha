@@ -832,12 +832,58 @@ use_notes() { # folder
   rm -f "$toml.before" "$history.before"
 }
 
-# Landlock can be there and still refuse Nocha's own folders (lib/landlock.py, --check: exit 3), so every run
-# would fail: said wherever Nocha has just started. An older image has no --check, which says nothing here.
+# Landlock can be there and still refuse Nocha's own folders or your notes (lib/landlock.py, --check: exit 3), so
+# every run would fail. 0: a confined run can use both; 3: refused; anything else: it couldn't be asked.
+confine_state() {
+  local folder code
+  for folder in /data /notes; do
+    code=0
+    docker exec "$NAME" python3 /app/lib/landlock.py --check "$folder" >/dev/null 2>&1 || code=$?
+    [[ $code == 0 ]] || return "$code"
+  done
+}
+confine_wait() { # up to 10 minutes: you change the setting, Docker restarts, and Nocha with it
+  local until=$((SECONDS + ${NOCHA_CONFINE_WAIT:-600}))
+  while ((SECONDS < until)); do
+    confine_state && return 0
+    sleep 2
+  done
+  return 1
+}
+
+# Said wherever Nocha has just started, with what to do on this computer. On a Mac, at a terminal, it goes
+# through it with you.
 confine_check() {
-  local said code=0
-  said="$(docker exec "$NAME" python3 /app/lib/landlock.py --check /data 2>&1)" || code=$?
-  [[ $code != 3 ]] || printf '\n!! %s\n\n' "$said" >&2
+  local code=0 docker_is system
+  confine_state || code=$?
+  [[ $code == 3 ]] || return 0
+  docker_is="$(docker info -f '{{.OperatingSystem}}' 2>/dev/null || true)"
+  system="$(uname -s)"
+  # The updater is a container: its system isn't the computer's.
+  [[ -z $INSIDE ]] || system=""
+  printf "\n!! Jobs can't run yet: the lock that keeps each job to its own folders doesn't work on yours.\n" >&2
+  if [[ "$docker_is" == "Docker Desktop" && "$system" != Linux ]]; then
+    cat >&2 <<'END'
+   It's how Docker Desktop shares them (VirtioFS). On a Mac, in Docker Desktop:
+     1. Settings (the gear) > General
+     2. Virtual Machine Manager: Apple Virtualization framework
+     3. File sharing implementation: gRPC FUSE
+     4. Apply & restart (everything you run in Docker restarts)
+END
+    if [[ "$system" == Darwin && -t 0 && -z "${SSH_CONNECTION:-}" && -d "$DOCKER_APP" ]] && yes "   Open Docker Desktop now, and wait here until it's changed?"; then
+      open -a "$DOCKER_APP" || true
+      if doing "Waiting for the change (Ctrl-C to do it later)" /dev/null confine_wait; then
+        ok "Jobs can run"
+        return 0
+      fi
+      echo "   Not changed yet." >&2
+    fi
+    printf '   Once changed, this checks it again: %s/bin/nocha start\n\n' "$(short "$SRC")" >&2
+  elif [[ "$docker_is" == "Docker Desktop" ]]; then
+    printf "   It's how Docker Desktop shares them. On Linux, use Docker Engine instead:\n   https://docs.docker.com/engine/install/\n\n" >&2
+  else
+    printf "   Keep your notes and Nocha's data on this computer's own disk, not a network or Windows one\n   (docs/install.md, When something's wrong).\n\n" >&2
+  fi
 }
 
 start_it() {

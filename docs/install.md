@@ -2,8 +2,8 @@
 
 ## From zero to your first job
 
-On the computer Nocha will run on: Linux on amd64, or a Mac with Docker Desktop (jobs aren't tested there yet; set its file sharing to gRPC FUSE:
-[troubleshooting](#troubleshooting)).
+On the computer Nocha will run on: Linux on amd64, or a Mac with Docker Desktop (with its file sharing set to gRPC FUSE:
+[Docker Desktop on a Mac](#docker-desktop-on-a-mac)).
 You need curl, about 3 GB free, and a Claude subscription or
 [another AI Nocha can use](writing-a-job.md#running-a-job-on-pi).
 
@@ -55,15 +55,16 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
   other computers on your network could reach a port published on 127.0.0.1, and Nocha has no
   login (`bin/nocha setup` warns). Rootful Docker only: rootless Docker and Podman map users
   differently, and Nocha's files in your folders wouldn't be yours. Docker Desktop on a
-  Mac: an up-to-date one (an older one has no Landlock, below; the install says so). On Windows it isn't
-  tried yet.
+  Mac: an up-to-date one (an older one has no Landlock, below; the install says so), with
+  [gRPC FUSE](#docker-desktop-on-a-mac). On Linux, Docker Engine rather than Docker Desktop, whose file sharing
+  is likely to stop jobs as it does on a Mac. On Windows it isn't tried yet.
 - **Linux 5.13 or later with Landlock** (current Ubuntu, Debian, Fedora) where the container runs:
   every run is confined with it and refuses to start without it. Linux 6.7 or later also holds a run's
   network: it connects only to its own proxy, which lets it reach public addresses on ports 80 and 443
   (`NOCHA_RUN_PORTS`), never this computer, the local network or the tailnet, so never Nocha; with
   `web = false`, only Claude's own service ([what a job can do](what-a-job-can-do.md)).
-- **curl**, to install it, and **git** if you want the name on Nocha's commits taken from your git config. An amd64 computer with Linux, or a Mac (it installs and
-  starts there; jobs aren't tested yet). On Linux on arm64, such as a Raspberry Pi, it's
+- **curl**, to install it, and **git** if you want the name on Nocha's commits taken from your git config. An amd64 computer with Linux, or a Mac (jobs run
+  there, though it's less tried). On Linux on arm64, such as a Raspberry Pi, it's
   the same: it installs and starts, and jobs aren't tested yet.
 - An **AI of your own to sign in to**: a Claude Pro, Max or Ultra subscription, or another one through pi
   ([which ones](writing-a-job.md#running-a-job-on-pi)). With Claude, jobs and replies run the official Claude Code,
@@ -433,6 +434,20 @@ tailscale serve --https=443 off             # if this computer's own Tailscale s
 
 Your data folder and your notes stay where they are.
 
+## Docker Desktop on a Mac
+
+Every job runs behind a lock (Landlock) that opens only the folders it was given. Docker Desktop's usual way of
+sharing your Mac's folders, VirtioFS, breaks that lock
+([a bug of Docker's](https://github.com/docker/desktop-feedback/issues/784)), so jobs don't start. In Docker Desktop ›
+Settings › General:
+1. **Virtual Machine Manager**: Apple Virtualization framework (Docker VMM has only VirtioFS).
+2. **File sharing implementation**: gRPC FUSE.
+3. **Apply & restart**.
+
+It's for everything you run in Docker, which restarts, and it can be slower with many files. The install checks
+the lock on your notes and on Nocha's data; when it doesn't work, it offers to open Docker Desktop, waits for the change and
+checks again. Changed later, `bin/nocha start` checks it.
+
 ## What leaves this computer
 
 Nocha keeps your notes, posts and conversations here, and its backups too. What goes out:
@@ -471,8 +486,9 @@ Nothing else: no analytics, no accounts, no hosted service.
   or Landlock turned on (`lsm=landlock,…` on the kernel command line). **"no Landlock in the container"** on a
   Mac: update Docker Desktop.
 - **"a confined run can't open files in Nocha's folders"**, or runs that fail with `EACCES` on their own job's
-  files (a Mac): Docker Desktop shares your folders by VirtioFS, which Landlock refuses. In Docker Desktop ›
-  Settings › General, change the file sharing implementation to **gRPC FUSE**, then Apply & restart.
+  files: the lock on each job doesn't work on your notes or Nocha's data. On a Mac, change
+  [Docker Desktop's file sharing](#docker-desktop-on-a-mac). On Linux, use Docker Engine instead of Docker Desktop, and
+  keep both folders on this computer's own disk.
 - **"belongs to uid …, and Nocha runs as uid …"**: a folder Docker made itself (the path in `.env`
   didn't exist). `sudo chown -R $(id -u) <the folder>`, or `bin/nocha setup` with the right one.
 - **"Claude's folder isn't as the image made it"**: the `nocha-claude` volume is from an older image

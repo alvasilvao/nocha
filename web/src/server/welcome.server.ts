@@ -30,7 +30,7 @@ export type SetupState = {
    *  compose.yml passes it), for the page. `mounted`: they're a folder Docker mounts (bin/nocha setup
    *  --notes chooses it), so the page can only pick a folder inside it. */
   notes: { path: string; shown: string; mounted: boolean; count: number; code: string | null; host: string | null }
-  /** Runs are confined with Landlock. 'missing': this kernel hasn't it; 'refused': it refuses Nocha's own folders
+  /** Runs are confined with Landlock. 'missing': this kernel hasn't it; 'refused': it refuses Nocha's folders or your notes
    *  (Docker Desktop with VirtioFS). Either way runs don't start. */
   confinement: 'works' | 'missing' | 'refused'
   /** The Start here note's id, while it's in the vault. */
@@ -171,7 +171,7 @@ export function onHost(p: string) {
   return p.startsWith(root + '/') ? host + p.slice(root.length) : p
 }
 
-/** Whether Landlock works here, on Nocha's folders too (lib/landlock.py): runs need it. */
+/** Whether Landlock works here, on Nocha's folders and your notes too (lib/landlock.py): runs need it. */
 async function confinement(): Promise<SetupState['confinement']> {
   try {
     const { stdout } = await run('python3', ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import landlock; print(landlock.abi())', path.join(CODE, 'lib')], {
@@ -181,12 +181,12 @@ async function confinement(): Promise<SetupState['confinement']> {
   } catch {
     return 'missing'
   }
-  try {
-    await run('python3', [path.join(CODE, 'lib', 'landlock.py'), '--check', ROOT], { timeout: 10_000 })
-  } catch (e) {
-    if ((e as { code?: unknown }).code === 3) return 'refused'
-  }
-  return 'works'
+  const refused = (folder: string) =>
+    run('python3', [path.join(CODE, 'lib', 'landlock.py'), '--check', folder], { timeout: 10_000 }).then(
+      () => false,
+      (e: { code?: unknown }) => e.code === 3,
+    )
+  return (await Promise.all([ROOT, NOTES_DIR].map(refused))).includes(true) ? 'refused' : 'works'
 }
 
 /** The templates (templates/<name>/: README's first line, job.toml's label, icon and first time). */

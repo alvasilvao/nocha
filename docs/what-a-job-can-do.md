@@ -222,8 +222,8 @@ Agents show with the rules.
    (`projects/`, each run only its own). One folder per job would close the rest; Nocha keeps one.
 4. **Docker Desktop is barely tested.** On a Mac, an up-to-date one has Landlock and an older one didn't.
    With its VirtioFS file sharing, Landlock refuses the Mac's folders, so runs don't start: use gRPC FUSE
-   (`lib/landlock.py --check`);
-   a job's run isn't tested there yet, and Windows isn't tried. Without Landlock runs refuse to
+   (`lib/landlock.py --check`, tried on Nocha's data and your notes at each start). Jobs have run there with it, on one
+   Mac so far; Docker Desktop on Linux and Windows aren't tried. Without Landlock runs refuse to
    start; Settings → AI says so.
 
 ## An agent's limits

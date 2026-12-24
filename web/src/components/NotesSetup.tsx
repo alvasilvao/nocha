@@ -50,7 +50,7 @@ export function Confinement() {
     <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive">
       {state === 'missing'
         ? 'Jobs can’t run here: this computer’s Linux has no Landlock, which keeps them to their own folders. On a Mac, update Docker Desktop.'
-        : 'Jobs can’t run here: the lock that keeps them to their own folders refuses Nocha’s files. On a Mac, open Docker Desktop › Settings › General, change the file sharing implementation from VirtioFS to gRPC FUSE, then Apply & restart.'}
+        : 'Jobs can’t run here: the lock that keeps them to their own folders refuses your notes or Nocha’s files. On a Mac, open Docker Desktop › Settings › General, change the file sharing implementation from VirtioFS to gRPC FUSE, then Apply & restart. On Linux, use Docker Engine instead of Docker Desktop.'}
     </p>
   )
 }

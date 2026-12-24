@@ -41,8 +41,9 @@ The person and everything they read here are made up (`demo/demo.py`).
 
 ## What you need
 
-- **Linux on amd64** (Ubuntu, Debian, Fedora: 5.13 or later, with Landlock). On a **Mac**, with an up-to-date
-  Docker Desktop, it installs and starts, but jobs aren't tested there yet. Linux on arm64: the same.
+- **Linux on amd64** (Ubuntu, Debian, Fedora: 5.13 or later, with Landlock). Or a **Mac**, with an up-to-date
+  Docker Desktop set to [gRPC FUSE](docs/install.md#docker-desktop-on-a-mac): jobs run there, though it's less tried.
+  Linux on arm64 installs and starts, but jobs aren't tested there yet; Windows isn't tried.
 - **Docker** with Compose, Docker Engine 28 or later, usable without sudo. Not there yet? `setup`
   offers to install it.
 - **curl**, and about 3 GB free (Nocha takes under 1 GB of it).

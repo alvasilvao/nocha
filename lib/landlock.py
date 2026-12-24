@@ -37,11 +37,12 @@ _CREATE, _ADD, _RESTRICT = 444, 445, 446  # the same on x86_64 and aarch64
 _PATH_BENEATH, _VERSION, _NO_NEW_PRIVS = 1, 1, 38
 
 # A kernel can have Landlock and still refuse everything in a folder its rules grant: Docker Desktop
-# on a Mac does, for folders of the Mac's shared by VirtioFS.
+# on a Mac does, for folders of the Mac's shared by VirtioFS (docker/desktop-feedback#784); with gRPC FUSE
+# it works. bin/nocha (confine_check) says what to do on each system.
 REFUSED_EXIT = 3
 REFUSED = ("Jobs can't run: a confined run can't open files in Nocha's folders, though they're allowed. "
            "On a Mac, open Docker Desktop › Settings › General, change the file sharing implementation "
-           "from VirtioFS to gRPC FUSE, then Apply & restart.")
+           "from VirtioFS to gRPC FUSE, then Apply & restart. On Linux, use Docker Engine, not Docker Desktop.")
 
 EXECUTE, WRITE_FILE, READ_FILE, READ_DIR = 1 << 0, 1 << 1, 1 << 2, 1 << 3
 READ = EXECUTE | READ_FILE | READ_DIR
