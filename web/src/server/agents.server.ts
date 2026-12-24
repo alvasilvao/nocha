@@ -244,7 +244,9 @@ async function edit(job: string, f: JobFields) {
 export const editJob = (job: string, f: JobFields) =>
   changed(
     edit(job, f).then((out) => {
-      showChannelAs(job, { name: out.channelName, label: out.label, icon: out.icon })
+      // In General the channel isn't the job's: only who its posts are from changes.
+      if (out.channelName === 'general') showBotAs(job, out.label, out.icon)
+      else showChannelAs(job, { name: out.channelName, label: out.label, icon: out.icon })
       return out
     }),
   )

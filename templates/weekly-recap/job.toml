@@ -4,8 +4,8 @@ icon = "🗓"
 # When it runs: "22:00", "Sun 22:00", "1st 08:00" (monthly). [] = off. At most 24 a day, an hour apart
 # (bin/job-schedule applies it; a reply in its thread may change this line).
 schedule = ["Sun 22:00"]
-# Its last words go in the thread under that day's note.
-post = { thread = "daily", under = "{daily}/{date}" }
+# Posted in the General channel ("channel": one of its own).
+post = "general"
 # Its prompt and scripts: templates/weekly-recap/ (shared; my additions in instructions.md).
 template = "weekly-recap"
 

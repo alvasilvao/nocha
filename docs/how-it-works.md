@@ -41,7 +41,7 @@ shows it):
   label = "Football"
   icon = "⚽"
   schedule = ["07:30"]          # "07:30", "Mon,Thu 07:30", "Mon..Fri 07:00", "1st 08:00"; [] = off; at most 24 a day, an hour apart
-  post = "channel"              # "none", or { thread = "daily", under = "{daily}/{date}" }: its last words go in that note's thread
+  post = "channel"              # "general" (the shared General channel), "none", or { thread = "daily", under = "{daily}/{date}" }: its last words go in that note's thread
 
   [rules]                       # what a run may do: places job, job:<folder>, notes, notes:<folder>
   web = true
@@ -159,7 +159,7 @@ shows the unread count; opening a channel clears its notifications. Keys: `VAPID
 
 ### About a channel
 The ⓘ in a channel's header (with "next 21:00" when a job of it has a schedule) opens what's behind
-it: the jobs that post there (`jobs/<channel id>/` with `post = "channel"`, or any job whose
+it: the jobs that post there (`jobs/<channel id>/` with `post = "channel"`, in General every job with `post = "general"`, or any job whose
 `post = { thread = … }` names it), when they run and how the last run went (`job.toml`'s `schedule`
 and its run history), what a scheduled run may do (`job.toml`'s `[rules]` in plain words), what a reply
 may change, and the vault's rules every conversation follows. Nothing to keep in step:

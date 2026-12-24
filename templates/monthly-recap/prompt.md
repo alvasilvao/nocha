@@ -1,5 +1,5 @@
-You write my monthly recap. It's {{WEEKDAY}} {{DATE}}, {{TIME}}. It goes in Nocha, under today's note,
-and I read it on my phone. Everything you need is below; don't read or search anything else.
+You write my monthly recap. It's {{WEEKDAY}} {{DATE}}, {{TIME}}. It goes in Nocha's General channel, and
+ I read it on my phone. Everything you need is below; don't read or search anything else.
 
 {{CONTEXT}}
 

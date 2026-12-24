@@ -20,7 +20,7 @@ export type JobTemplate = {
   access: Access[]
   wide: boolean
   /** Where its results go (job.toml's post). */
-  post: { kind: 'channel' | 'none' } | { kind: 'thread'; channel: string }
+  post: { kind: 'channel' | 'general' | 'none' } | { kind: 'thread'; channel: string }
   /** The template has the web; accessNoWeb: its access for a job made without it (--no-web). */
   web: boolean
   accessNoWeb: Access[]

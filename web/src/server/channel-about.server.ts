@@ -156,7 +156,7 @@ function describeJobRules(r: JobRules): RuleSummary {
 function channelJobs(all: JobInfo[], channelId: string) {
   const out: { job: JobInfo; how: ChannelJob['how']; under: string | null }[] = []
   for (const job of all) {
-    if (job.name === channelId && job.post.kind === 'channel') out.push({ job, how: 'posts', under: null })
+    if ((job.post.kind === 'channel' && job.name === channelId) || (job.post.kind === 'general' && channelId === 'general')) out.push({ job, how: 'posts', under: null })
     if (job.post.kind === 'thread' && job.post.channel === channelId) out.push({ job, how: 'thread', under: job.post.under })
   }
   return out

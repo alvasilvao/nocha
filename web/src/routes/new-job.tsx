@@ -60,7 +60,7 @@ function NewJob() {
   const [messages, setMessages] = useState<Said[]>([])
   const [drafting, setDrafting] = useState(false)
   const [card, setCard] = useState<Card | null>(null)
-  const [made, setMade] = useState<{ name: string; label: string; fromIdea: boolean } | null>(null)
+  const [made, setMade] = useState<{ name: string; label: string; fromIdea: boolean; channel?: string } | null>(null)
   const top = useRef<HTMLDivElement>(null)
   const count = useRef(0)
   // Another card since a draft was asked for (a template picked meanwhile): the late answer is dropped.
@@ -159,7 +159,7 @@ function NewJob() {
       <PaneHeader title="New job" icon={<IconTile icon="✨" size="sm" />} />
       <div className="mx-auto max-w-2xl space-y-8 px-4 py-6 pb-[30vh] text-sm">
         {made ? (
-          <Made name={made.name} label={made.label} autoStart={made.fromIdea} />
+          <Made name={made.name} channel={made.channel} label={made.label} autoStart={made.fromIdea} />
         ) : (
           <>
             <div ref={top} className="scroll-mt-16 space-y-3">
@@ -179,7 +179,7 @@ function NewJob() {
                   onOpen={() => setCard({ ...card, open: true })}
                   access={card.access}
                   agent={agent}
-                  onMade={(name) => setMade({ name, label: `${card.form.icon} ${card.form.label}`, fromIdea: false })}
+                  onMade={(name) => setMade({ name, label: `${card.form.icon} ${card.form.label}`, fromIdea: false, channel: card.form.template?.post.kind === 'general' ? 'general' : undefined })}
                 />
               )}
               {drafting && <Drafting />}
@@ -510,7 +510,7 @@ function OwnRules({ rules, onChange }: { rules: Limits; onChange: (r: Limits) =>
 }
 
 /** A job just made: run it now (autoStart: it starts by itself, as an idea from the gallery does). */
-function Made({ name, label, autoStart = false }: { name: string; label: string; autoStart?: boolean }) {
+function Made({ name, channel = name, label, autoStart = false }: { name: string; channel?: string; label: string; autoStart?: boolean }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
   useEffect(() => {
     getAiStatus().then(
@@ -524,19 +524,20 @@ function Made({ name, label, autoStart = false }: { name: string; label: string;
         <Check className="size-4 text-success" /> Made {label}
       </h2>
       <p className="text-muted-foreground">
-        It runs at its times and posts in its channel.{' '}
+        It runs at its times and posts in {channel === 'general' ? 'General' : 'its channel'}.{' '}
         {autoStart ? 'Its first run starts now, so you see a post without waiting.' : 'Run it now to see the first one without waiting.'}
       </p>
       {signedIn !== null && (
         <RunWatch
           job={name}
+          channel={channel}
           canRun={signedIn}
           autoStart={autoStart}
           notReady={<>Not signed in: <Link to="/settings/{-$section}" params={{ section: 'ai' }} className="text-primary underline">Settings → AI</Link>, then run it here or with /run.</>}
         />
       )}
       <div className="flex gap-3">
-        <Link to="/c/$channel/{-$thread}" params={{ channel: name, thread: undefined }} className="text-primary underline">
+        <Link to="/c/$channel/{-$thread}" params={{ channel, thread: undefined }} className="text-primary underline">
           Open its channel
         </Link>
         <Link to="/new-job" search={{ what: undefined }} reloadDocument className="text-primary underline">

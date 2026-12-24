@@ -3,7 +3,8 @@ label = "Morning"
 icon = "☀️"
 # When it runs: "07:00", "Mon..Fri 06:00". [] = off. At most 24 a day, an hour apart.
 schedule = ["07:00"]
-post = "channel"
+# The General channel, shared ("channel": one of its own).
+post = "general"
 template = "morning"
 
 # What a run may do. It writes only to `write` (the OS enforces it). calendar = true: it's given today's

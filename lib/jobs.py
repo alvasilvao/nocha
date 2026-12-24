@@ -3,7 +3,7 @@
     label = "Football"
     icon = "⚽"
     schedule = ["07:30"]                  # [] = off
-    post = "channel"                      # "none", or { thread = "daily", under = "{daily}/{date}" }
+    post = "channel"                      # "general", "none", or { thread = "daily", under = "{daily}/{date}" }
     max_minutes = 20                      # a run is stopped after this long (default 20)
 
     [rules]                               # what a run of it may do
@@ -223,7 +223,9 @@ SCRIPTS = "scripts"
 SETUP = (MANIFEST, *EDITABLE, "prepare", "after", SCRIPTS)
 # The files a template can give a job (the job's own copy wins).
 SHARED = ("prompt.md", "prepare", "after")
-POSTS = ("channel", "none")
+# "channel": a channel of its own; "general": the General channel, shared; "none": not posted.
+POSTS = ("channel", "general", "none")
+GENERAL = "general"  # its channel's id and name
 RULE_KEYS = {"web": bool, "agents": bool, "shell": bool, "read": list, "write": list, "commands": list, "calendar": bool}
 TOP_KEYS = {"label", "icon", "agent", "paused", "schedule", "post", "template", "rules", "max_minutes", "engine", "model"}
 MAX_MINUTES = 20   # a run's default time limit; the unit's TimeoutStartSec=1h is the backstop
@@ -251,7 +253,7 @@ class Job:
     label: str
     icon: str
     schedule: list              # times as lib/scheduler.py reads them; [] = off
-    post: dict                  # {"kind": "channel"|"none"} or {"kind": "thread", "channel": …, "under": …}
+    post: dict                  # {"kind": "channel"|"general"|"none"} or {"kind": "thread", "channel": …, "under": …}
     template: str | None
     rules: Rules
     max_minutes: int = MAX_MINUTES   # a run is stopped after this long
@@ -262,7 +264,10 @@ class Job:
 
     @property
     def channel_name(self):
-        """Nocha channel's name: the label in lower case, dashes for spaces ('football')."""
+        """Nocha channel's name: the label in lower case, dashes for spaces ('football'); 'general' for a
+        job that posts there."""
+        if self.post["kind"] == GENERAL:
+            return GENERAL
         return re.sub(r"[^a-z0-9]+", "-", self.label.lower()).strip("-") or self.name
 
     def file(self, name):
@@ -334,7 +339,7 @@ def from_manifest(d, text):
         # {daily}: the daily notes' folder (FOLDERS), so a template's job.toml works with any vault.
         post = {"kind": "thread", "channel": "daily" if post["thread"] == "journal" else post["thread"], "under": post["under"].replace("{daily}", FOLDERS["daily"])}
     else:
-        raise JobError(f'{where}: post is "channel", "none" or {{ thread = "<channel>", under = "<note>" }}')
+        raise JobError(f'{where}: post is "channel", "general", "none" or {{ thread = "<channel>", under = "<note>" }}')
     max_minutes = m.get("max_minutes", MAX_MINUTES)
     if isinstance(max_minutes, bool) or not isinstance(max_minutes, int) or not 1 <= max_minutes <= 55:
         raise JobError(f"{where}: max_minutes is a whole number of minutes, 1 to 55")
@@ -747,7 +752,7 @@ def place_words(place):
 def access(job):
     """What a job may do, in plain words, for the screen that shows it before it's saved (New job):
     [{"text", "wide"}]; wide is access that reaches past the job (docs/what-a-job-can-do.md)."""
-    own = [{"text": "Can keep notes of its own, in its channel’s folder", "wide": False}] if job.post["kind"] == "channel" else []
+    own = [{"text": "Can keep notes of its own, in its channel’s folder", "wide": False}] if job.post["kind"] in ("channel", GENERAL) else []
     return access_of(job.rules) + own + [{"text": t, "wide": True} for t in script_access(job)]
 
 
@@ -813,15 +818,23 @@ def _channel_of(folder):
     return m.group(1) if m else ""
 
 
-def channel_folder(job):
-    """The job's channel folder: the one tagged with it, wherever it was moved to; before its first post,
-    the one Nocha would give it (Jobs/<label>, numbered if another has the name)."""
+def _tagged(channel):
+    """The folder tagged as this channel, wherever it was moved to; None if there's none."""
     for here, dirs, files in os.walk(NOTES):
         dirs[:] = sorted(d for d in dirs if not d.startswith("."))
-        if ".channel" in files and _channel_of(pathlib.Path(here)) == job.name:
+        if ".channel" in files and _channel_of(pathlib.Path(here)) == channel:
             return pathlib.Path(here)
+    return None
+
+
+def channel_folder(job, channel=None, label=None):
+    """The job's channel folder (or `channel`'s): the one tagged with it; before its first post, the one
+    Nocha would give it (Jobs/<label>, numbered if another has the name)."""
+    channel, label = channel or job.name, label or job.label
+    if found := _tagged(channel):
+        return found
     # As Nocha's safeName (web/src/server/feeds.server.ts).
-    label = " ".join(re.sub(r'[\\/:*?"<>|#^\[\]]', " ", job.label).split()).lstrip(".") or job.name
+    label = " ".join(re.sub(r'[\\/:*?"<>|#^\[\]]', " ", label).split()).lstrip(".") or channel
     base = NOTES / FOLDERS["jobs"] / label
     folder, n = base, 2
     while folder.exists():
@@ -830,8 +843,15 @@ def channel_folder(job):
 
 
 def home_notes(job):
-    """The job's own notes folder, or None (it posts to no channel of its own)."""
-    return channel_folder(job) / HOME_NOTES if job.post["kind"] == "channel" else None
+    """The job's own notes folder, or None (it posts nothing). A job that posts in General has one of
+    its own inside General's folder, unless it had a channel before: then it keeps the one it had."""
+    if job.post["kind"] == "channel":
+        return channel_folder(job) / HOME_NOTES
+    if job.post["kind"] == GENERAL:
+        if own := _tagged(job.name):
+            return own / HOME_NOTES
+        return channel_folder(job, GENERAL, "General") / HOME_NOTES / job.name
+    return None
 
 
 def make_home_notes(job):
@@ -840,13 +860,15 @@ def make_home_notes(job):
     home = home_notes(job)
     if home is None:
         return
-    folder = home.parent
+    # The channel's folder, and which channel it is.
+    shared = home.parent.name == HOME_NOTES
+    folder, channel = (home.parent.parent, GENERAL) if shared else (home.parent, job.name)
     if home.resolve() != NOTES.resolve() / home.relative_to(NOTES):
         raise JobError(f"jobs/{job.name}: its notes folder ({home}) is a link: it must be a folder of its own")
     home.mkdir(parents=True, exist_ok=True)
     if not _channel_of(folder):
         (folder / ".channel").write_text("# This folder is a channel: Nocha shows its notes as posts in a channel.\n"
-                                         f"channel: {job.name}\n")
+                                         f"channel: {channel}\n")
 
 
 def writable(job):

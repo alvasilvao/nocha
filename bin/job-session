@@ -7,7 +7,7 @@ Progress goes to stdout (bin/run-record keeps it in the data folder's state/runs
 
 1. Runs Claude headless with the prompt, showing one line per step.
 2. Once the result is saved in data/, runs the job's `after` script with it if there is one, and posts it to the job's Nocha
-   channel (bin/post-results) when its `post` is "channel" (job.toml; lib/jobs.py). A result is the newest
+   channel (bin/post-results) when its `post` is "channel" or "general" (job.toml; lib/jobs.py). A result is the newest
    markdown file written in data/ during the run; for a job that doesn't post it, a .json file counts too.
    A job whose `post` is { thread = "<channel>", under = "<note>" } (e.g. `daily`, `{daily}/{date}`; {daily} is the
    daily notes' folder, nocha.toml's [folders], and {date} the result's name) posts Claude's last words as a reply under that note's post, with its session:
@@ -159,7 +159,7 @@ def main():
         prompt += (ROOT / "lib" / "keep-notes.md").read_text().replace("{{NOTES_FOLDER}}", f"{home}/")
     with nocha_client.writer_session(job, "run", jobs.notes_places(spec)):
         claude_sid, ok, answer = run_claude(spec, prompt)
-    no_post = spec.post["kind"] != "channel"
+    no_post = spec.post["kind"] not in ("channel", jobs.GENERAL)
     md = newest_result(job_dir, started, ("*.md", "*.json") if no_post else ("*.md",)) if ok else None
     with nocha_client.writer_session(job, "after", [jobs.NOTES] if md and spec.file("after") else []):
         after_ok = run_after(spec, md) if md else False

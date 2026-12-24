@@ -13,7 +13,7 @@ import type { Started, Starter, StarterPart } from '#/functions/starter'
 const PARTS: Record<StarterPart, { icon: string; title: string; when: string; line: string }> = {
   checkin: { icon: '🌙', title: 'Evening check-in', when: '21:00', line: 'On a day you’ve written little, a question or two. Your answers go into today’s note.' },
   review: { icon: '🗒', title: 'Daily review', when: '02:00', line: 'Yesterday’s note cleaned up: a summary, to-dos, and pages for the people and topics in it. Your original is kept.' },
-  recaps: { icon: '🗓', title: 'Weekly and monthly recaps', when: 'Sundays 22:00 and the 1st', line: 'What got done, what’s still open and what you decided, then the bigger picture each month.' },
+  recaps: { icon: '🗓', title: 'Weekly and monthly recaps', when: 'Sundays 22:00 and the 1st', line: 'What got done, what’s still open and what you decided, then the bigger picture each month. In #general.' },
   morning: { icon: '☀️', title: 'Morning', when: '07:00', line: 'Your day: the events on your calendar, what’s due, and what matters from your notes.' },
   picks: { icon: '📚', title: 'Picks', when: '06:00', line: 'Something to read, watch or listen to, chosen from the ideas and questions in your notes.' },
   brief: { icon: '📰', title: 'City brief', when: '07:00', line: 'Your city’s weather, news and what’s on.' },

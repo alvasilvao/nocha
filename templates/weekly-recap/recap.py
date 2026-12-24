@@ -1,5 +1,5 @@
-"""What the weekly and monthly recaps share: which days a period is, what I wrote in them, the to-dos still
-open, and the note the recap is posted under. Their `prepare`s print it for {{CONTEXT}}.
+"""What the weekly and monthly recaps share: which days a period is, what I wrote in them and the to-dos
+still open. Their `prepare`s print it for {{CONTEXT}}.
 
 Exit 10 (bin/claude-job: skip the run) when the period already has its recap, or I wrote on too few of
 its days for one to say anything.
@@ -8,20 +8,16 @@ import datetime as dt
 import os
 import pathlib
 import re
-import sqlite3
 import sys
-import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "lib"))
 import jobs  # noqa: E402
 
 NOTES = jobs.NOTES
 DAILY = jobs.FOLDERS["daily"]  # the daily notes' folder (nocha.toml's [folders])
-DB = pathlib.Path(os.environ.get("NOCHA_DB", jobs.ROOT / "state" / "nocha.db"))
 
 MIN_WORDS = 10   # a day with fewer of my own words isn't a day I wrote
 TODOS = 60       # open to-dos shown, oldest first
-WAIT_POST = 60   # seconds to wait for Nocha to post a new note
 
 WORD = re.compile(r"[^\W\d_]{2,}")
 FRONTMATTER = re.compile(r"(?s)\A---\n.*?\n---[ \t]*(?:\n|\Z)")
@@ -62,29 +58,6 @@ def open_todos(notes, end):
             for line in read(f).splitlines() if OPEN.match(line)]
 
 
-def ensure_note(today):
-    """Today's note, made if missing, and its post in the Journal (the recap's thread)."""
-    f = NOTES / DAILY / f"{today}.md"
-    if not f.exists():
-        f.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            with f.open("x") as out:
-                out.write("## Log\n")
-        except FileExistsError:
-            pass
-    if not DB.exists():
-        return
-    db = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=10)
-    try:
-        for _ in range(WAIT_POST):
-            if db.execute("SELECT 1 FROM messages WHERE note_id = ?", (f"{DAILY}/{today}",)).fetchone():
-                return
-            time.sleep(1)
-    finally:
-        db.close()
-    print(f"no post for {DAILY}/{today} in Nocha yet: the recap may not find its thread", file=sys.stderr)
-
-
 def run(start, end, since, min_days, note_chars):
     """Prints the context of the recap of `start`..`end`. since: a recap saved on or after it is this
     period's (results are named after the day they ran)."""
@@ -96,8 +69,6 @@ def run(start, end, since, min_days, note_chars):
     mine = {day: text for day, f in sorted(notes.items()) if start <= day <= end and words(text := read(f)) >= MIN_WORDS}
     if len(mine) < min_days:
         skip(f"{start} to {end}: written on {len(mine)} day(s), a recap needs {min_days}")
-    ensure_note(dt.date.today())
-
     print(f"### The period: {start:%A %-d %B %Y} to {end:%A %-d %B %Y} (I wrote on {len(mine)} days)")
     for day, text in mine.items():
         cut = "\n(cut here)" if len(text) > note_chars else ""

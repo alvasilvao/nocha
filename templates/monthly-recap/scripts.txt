@@ -1,1 +1,1 @@
-Its own script sends your AI last month’s daily notes and your open to-dos, and makes today’s note if there isn’t one
+Its own script sends your AI last month’s daily notes and your open to-dos

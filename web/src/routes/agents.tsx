@@ -454,7 +454,9 @@ const RESULT: Record<AgentJob['result'], { dot: string; text: string }> = {
 const postsTo = (j: AgentJob) =>
   'under' in j.post
     ? `posts in #${j.post.channel}, under ${j.post.under.includes('{date}') ? 'the day’s note' : j.post.under}`
-    : j.post.kind === 'none'
+    : j.post.kind === 'general'
+      ? 'posts in #general'
+      : j.post.kind === 'none'
       ? 'posts nothing'
       : null
 
@@ -541,8 +543,8 @@ function JobDetail({ j, agent, agents }: { j: AgentJob; agent: AgentCard; agents
             />
           </span>
         )}
-        {j.post.kind === 'channel' && (
-          <Link to="/c/$channel/{-$thread}" params={{ channel: j.name, thread: undefined }} className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
+        {(j.post.kind === 'channel' || j.post.kind === 'general') && (
+          <Link to="/c/$channel/{-$thread}" params={{ channel: j.post.kind === 'general' ? 'general' : j.name, thread: undefined }} className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
             Open its channel
           </Link>
         )}
