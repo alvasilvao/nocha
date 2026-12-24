@@ -403,8 +403,8 @@ export async function refreshTitle(url: string, fetcher = fetchTitle) {
         `UPDATE saved SET page_title = COALESCE(?, page_title), title_checked_at = ?
          WHERE kind = 'read' AND url = ? RETURNING channel_id`,
       )
-      .get(title, Date.now(), url) as { channel_id: string } | undefined
-    if (row && title) notify(row.channel_id)
+      .get(title, Date.now(), url) as { channel_id: string | null } | undefined
+    if (row && title) notify(row.channel_id ?? 'sidebar')
   } finally {
     inFlight.delete(url)
   }

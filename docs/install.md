@@ -256,6 +256,10 @@ any of them. In **Settings → Phone & devices**:
    Nocha to the home screen (it installs as an app). On an iPhone notifications need that app, which keeps its own
    sign-in, apart from Safari's: sign in there once with the same passkey.
 
+**Share to Nocha (Android).** Installed from Chrome, Nocha is in the share sheet: a link or text from any
+app opens in Nocha, where a tap saves it to Read later, today's note or To-do. **Settings → Phone &
+devices** says which is picked for links and for text. It needs Nocha reachable at that moment.
+
 Apple and Google share passkeys between your devices. One that already has yours isn't given another: the
 same link signs it in with the one it has.
 

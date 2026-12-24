@@ -200,15 +200,24 @@ const unavailable = (why) =>
  */
 async function page(event) {
   const url = new URL(event.request.url)
+  // Something shared to Nocha is in the address: no copy kept, and never swapped for another page.
+  if (url.pathname === '/share')
+    return fetch(event.request).then(
+      async (res) => (isDown(res) ? waiting('down') : res),
+      () => waiting('offline'),
+    )
   return networkFirst(event, PAGES, MAX_PAGES, {
     key: url.href,
     fallback: async (why) => {
       if (why === 'offline' && url.pathname !== '/' && (await (await caches.open(PAGES)).match('/')))
         return Response.redirect('/', 302)
-      return new Response(await waitPage(why), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } })
+      return waiting(why)
     },
   })
 }
+
+const waiting = async (why) =>
+  new Response(await waitPage(why), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } })
 
 /**
  * "Nocha is restarting" / "can't be reached": checks every 2 s and loads the page when it answers.

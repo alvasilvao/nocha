@@ -1,0 +1,39 @@
+// What Android shares to Nocha (lib/share.ts), and a shared link on Read later (server/later.server.ts).
+import { describe, expect, it } from 'vitest'
+import { readShared } from '#/lib/share'
+import { db } from '#/server/db.server'
+import { saveLink, setArchived } from '#/server/later.server'
+
+const url = 'https://example.com/a?b=1&c=2'
+
+describe('readShared', () => {
+  it('takes an address, alone or with its title, as a link', () => {
+    expect(readShared({ text: url }).link).toEqual({ url, title: '' })
+    expect(readShared({ url }).link).toEqual({ url, title: '' })
+    expect(readShared({ title: 'A page', text: url })).toEqual({ text: `A page\n${url}`, link: { url, title: 'A page' } })
+    expect(readShared({ title: 'A page', text: `A page ${url}` }).link).toEqual({ url, title: 'A page' })
+  })
+
+  it('takes anything more as text, keeping it all', () => {
+    expect(readShared({ text: 'buy milk' })).toEqual({ text: 'buy milk', link: null })
+    expect(readShared({ text: `read this ${url}` })).toEqual({ text: `read this ${url}`, link: null })
+    expect(readShared({ text: `${url} https://example.org` }).link).toBeNull()
+    expect(readShared({ text: 'javascript:alert(1)' }).link).toBeNull()
+  })
+})
+
+describe('saveLink', () => {
+  const rows = () => db.prepare("SELECT * FROM saved WHERE url = ?").all(url) as { id: number; channel_id: string | null; title: string; archived_at: number | null }[]
+
+  it('puts a link with no message on Read later, once, and brings it back', () => {
+    const id = saveLink(url, 'A page', async () => null)
+    expect(rows()).toMatchObject([{ id, channel_id: null, title: 'A page' }])
+    setArchived(id, true)
+    expect(saveLink(url, '', async () => null)).toBe(id)
+    expect(rows()).toMatchObject([{ id, title: 'A page', archived_at: null }])
+  })
+
+  it('takes only web addresses', () => {
+    expect(() => saveLink('javascript:alert(1)', '')).toThrow(/web address/)
+  })
+})

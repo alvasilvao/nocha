@@ -401,6 +401,30 @@ const MIGRATIONS: string[] = [
      url        TEXT NOT NULL,
      PRIMARY KEY (message_id, url)
    );`,
+  // A link shared from another app (server/later.server.ts saveLink) is on Read later with no channel.
+  `CREATE TABLE saved_new (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     kind        TEXT NOT NULL CHECK (kind IN ('todo', 'read')),
+     message_id  INTEGER REFERENCES messages(id) ON DELETE SET NULL,
+     channel_id  TEXT REFERENCES channels(id),
+     body        TEXT,
+     url         TEXT,
+     title       TEXT,
+     created_at  INTEGER NOT NULL,
+     done_at     INTEGER,
+     page_title  TEXT,
+     title_checked_at INTEGER,
+     archived_at INTEGER,
+     remind_at   INTEGER,
+     reminded_at INTEGER
+   );
+   INSERT INTO saved_new SELECT id, kind, message_id, channel_id, body, url, title, created_at, done_at,
+     page_title, title_checked_at, archived_at, remind_at, reminded_at FROM saved;
+   DROP TABLE saved;
+   ALTER TABLE saved_new RENAME TO saved;
+   CREATE UNIQUE INDEX saved_todo ON saved(message_id) WHERE kind = 'todo';
+   CREATE UNIQUE INDEX saved_read ON saved(url) WHERE kind = 'read';
+   CREATE INDEX saved_kind ON saved(kind, done_at, created_at);`,
 ]
 
 function open() {

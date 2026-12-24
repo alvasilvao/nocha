@@ -25,6 +25,7 @@ import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PairRouteImport } from './routes/pair'
 import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as ShareRouteImport } from './routes/share'
 import { Route as ThreadsRouteImport } from './routes/threads'
 import { Route as TodoRouteImport } from './routes/todo'
 import { Route as TrashRouteImport } from './routes/trash'
@@ -132,6 +133,11 @@ const ScheduleRoute = ScheduleRouteImport.update({
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareRoute = ShareRouteImport.update({
+  id: '/share',
+  path: '/share',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ThreadsRoute = ThreadsRouteImport.update({
@@ -294,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/pair': typeof PairRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
+  '/share': typeof ShareRoute
   '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
@@ -339,6 +346,7 @@ export interface FileRoutesByTo {
   '/pair': typeof PairRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
+  '/share': typeof ShareRoute
   '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
@@ -386,6 +394,7 @@ export interface FileRoutesById {
   '/pair': typeof PairRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
+  '/share': typeof ShareRoute
   '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
@@ -434,6 +443,7 @@ export interface FileRouteTypes {
     | '/pair'
     | '/schedule'
     | '/search'
+    | '/share'
     | '/threads'
     | '/todo'
     | '/trash'
@@ -479,6 +489,7 @@ export interface FileRouteTypes {
     | '/pair'
     | '/schedule'
     | '/search'
+    | '/share'
     | '/threads'
     | '/todo'
     | '/trash'
@@ -525,6 +536,7 @@ export interface FileRouteTypes {
     | '/pair'
     | '/schedule'
     | '/search'
+    | '/share'
     | '/threads'
     | '/todo'
     | '/trash'
@@ -572,6 +584,7 @@ export interface RootRouteChildren {
   PairRoute: typeof PairRoute
   ScheduleRoute: typeof ScheduleRoute
   SearchRoute: typeof SearchRoute
+  ShareRoute: typeof ShareRoute
   ThreadsRoute: typeof ThreadsRoute
   TodoRoute: typeof TodoRoute
   TrashRoute: typeof TrashRoute
@@ -711,6 +724,13 @@ declare module '@tanstack/react-router' {
       path: '/search'
       fullPath: '/search'
       preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share': {
+      id: '/share'
+      path: '/share'
+      fullPath: '/share'
+      preLoaderRoute: typeof ShareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/threads': {
@@ -943,6 +963,7 @@ const rootRouteChildren: RootRouteChildren = {
   PairRoute: PairRoute,
   ScheduleRoute: ScheduleRoute,
   SearchRoute: SearchRoute,
+  ShareRoute: ShareRoute,
   ThreadsRoute: ThreadsRoute,
   TodoRoute: TodoRoute,
   TrashRoute: TrashRoute,

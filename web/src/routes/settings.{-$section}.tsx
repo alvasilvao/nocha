@@ -22,7 +22,7 @@ import { getPushConfig } from '#/functions/push'
 import { getVoiceUsage } from '#/functions/voice'
 import { getNochaVersion } from '#/functions/version'
 import type { NochaVersion } from '#/functions/version'
-import { DEFAULT_SETTINGS, MAX_NAME, MODES, PALETTES, PHONE_TABS, SETTINGS_GROUPS, SETTINGS_SECTIONS, STYLES, TODO_REMIND_CHOICES, firstGrapheme, isSettingsSection, tabsOf } from '#/lib/settings'
+import { DEFAULT_SETTINGS, MAX_NAME, MODES, PALETTES, PHONE_TABS, SETTINGS_GROUPS, SHARE_LINK, SHARE_TEXT, SETTINGS_SECTIONS, STYLES, TODO_REMIND_CHOICES, firstGrapheme, isSettingsSection, tabsOf } from '#/lib/settings'
 import { remindLabel } from '#/lib/todo-fields'
 import type { Mode, Settings, SettingsSection, Style, TabId } from '#/lib/settings'
 import { cn } from '#/lib/utils'
@@ -195,6 +195,31 @@ function SettingsPage() {
             </p>
           </div>
           <PhoneAccess />
+          <div className="space-y-3 pt-3">
+            <div>
+              <div className="text-sm font-medium">Sharing from Android</div>
+              <p className="text-sm text-muted-foreground">
+                With Nocha installed from Chrome, it’s in Android’s share sheet. This is what’s picked for you there.
+              </p>
+            </div>
+            {(
+              [
+                ['shareLink', 'Links go to', SHARE_LINK],
+                ['shareText', 'Text goes to', SHARE_TEXT],
+              ] as const
+            ).map(([key, label, choices]) => (
+              <div key={key} className="flex flex-wrap items-center gap-3">
+                <div className="w-24 text-sm">{label}</div>
+                <ToggleGroup type="single" variant="outline" value={settings[key]} onValueChange={(v) => v && change({ [key]: v })}>
+                  {choices.map((c) => (
+                    <ToggleGroupItem key={c.id} value={c.id} className="px-3">
+                      {c.name}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
+            ))}
+          </div>
         </section>
 
         <section id="notifications" className={cn('space-y-6', shows('notifications'))}>

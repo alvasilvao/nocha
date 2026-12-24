@@ -21,7 +21,7 @@ import type { AgentMark, ThreadInfo } from '#/server/threads.server'
 import { allTodos, currentMessageId, fieldsOf } from '#/server/todos.server'
 import { refreshTitle } from '#/server/link-titles.server'
 import { previewOfUrl, setPreviewHidden } from '#/server/link-previews.server'
-import { setArchived, setSavedReminder as setSavedReminderRow } from '#/server/later.server'
+import { saveLink, setArchived, setSavedReminder as setSavedReminderRow } from '#/server/later.server'
 import { checkUpdate, cleanSettings } from '#/lib/settings'
 import { DEFAULT_AGENT, DM_CHANNEL, OLD_DM_CHANNEL, agentOfDm } from '#/lib/dm'
 import { timelineOrder, ymd } from '#/lib/dates'
@@ -544,7 +544,7 @@ export type SavedItem = {
   id: number
   kind: SavedKind
   messageId: number | null // null once the message is gone; the to-do keeps its copy
-  channel: { id: string; name: string; icon: string }
+  channel: { id: string; name: string; icon: string } | null // null: shared from another app
   html: string // todo: the saved message
   preview: string // todo: one line of it; read: the page's title, else the link's
   url: string | null // read
@@ -562,9 +562,9 @@ type SavedRow = {
   id: number
   kind: SavedKind
   message_id: number | null
-  channel_id: string
-  channel_name: string
-  channel_icon: string
+  channel_id: string | null
+  channel_name: string | null
+  channel_icon: string | null
   body: string | null
   url: string | null
   title: string | null
@@ -610,11 +610,16 @@ export const setReadLater = createServerFn({ method: 'POST' })
     return { ok: true }
   })
 
+/** A link shared from another app (routes/share.tsx) on Read later. */
+export const saveSharedLink = createServerFn({ method: 'POST' })
+  .validator((d: { url: string; title: string }) => ({ url: String(d.url), title: String(d.title).trim() }))
+  .handler(async ({ data }) => ({ id: saveLink(data.url, data.title) }))
+
 /** Ticks a to-do off or marks a link read (done: true), or puts it back (done: false). */
 export const setSavedDone = createServerFn({ method: 'POST' })
   .validator((d: { id: number; done: boolean }) => ({ id: Number(d.id), done: Boolean(d.done) }))
   .handler(async ({ data }) => {
-    const row = stmt('SELECT channel_id FROM saved WHERE id = ?').get(data.id) as { channel_id: string } | undefined
+    const row = stmt('SELECT channel_id FROM saved WHERE id = ?').get(data.id) as { channel_id: string | null } | undefined
     if (!row) throw new Error('No such item')
     // Read: its reminder is done with too (one still coming is dropped); off the archive either way.
     stmt(
@@ -622,7 +627,7 @@ export const setSavedDone = createServerFn({ method: 'POST' })
          remind_at = CASE WHEN ? THEN NULL ELSE remind_at END, reminded_at = CASE WHEN ? THEN NULL ELSE reminded_at END
        WHERE id = ?`,
     ).run(data.done ? Date.now() : null, data.done ? 1 : 0, data.done ? 1 : 0, data.id)
-    notify(row.channel_id)
+    notify(row.channel_id ?? 'sidebar')
     return { ok: true }
   })
 
@@ -641,7 +646,7 @@ export const getSaved = createServerFn({ method: 'GET' })
   .validator((_kind: 'read') => 'read' as const)
   .handler(async ({ data: kind }) => {
     const select = `SELECT s.*, c.name AS channel_name, c.icon AS channel_icon
-                    FROM saved s JOIN channels c ON c.id = s.channel_id WHERE s.kind = ?`
+                    FROM saved s LEFT JOIN channels c ON c.id = s.channel_id WHERE s.kind = ?`
     const open = stmt(
       `${select} AND s.done_at IS NULL AND s.archived_at IS NULL
        ORDER BY COALESCE(s.reminded_at, s.created_at) DESC, s.id DESC`,
@@ -652,7 +657,7 @@ export const getSaved = createServerFn({ method: 'GET' })
       id: r.id,
       kind: r.kind,
       messageId: r.message_id,
-      channel: { id: r.channel_id, name: r.channel_name, icon: r.channel_icon },
+      channel: r.channel_id ? { id: r.channel_id, name: r.channel_name!, icon: r.channel_icon! } : null,
       html: r.body ? renderMarkdown(r.body) : '',
       preview: r.kind === 'todo' ? preview(r.body ?? '') : (r.page_title ?? r.title ?? ''),
       url: r.url,

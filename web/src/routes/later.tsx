@@ -104,7 +104,7 @@ function LinkRow({
             className={cn('size-12 shrink-0 rounded-md border object-cover', read && 'opacity-60')}
           />
         ) : (
-          <IconTile icon={item.channel.icon} size="sm" seed={item.channel.id} />
+          <IconTile icon={item.channel?.icon ?? '🔗'} size="sm" seed={item.channel?.id} />
         )}
         <span className="flex min-w-0 flex-col">
           <span className={cn('line-clamp-2 leading-snug font-medium', read && 'text-muted-foreground')}>{item.preview}</span>
@@ -114,7 +114,7 @@ function LinkRow({
                 ⏰ {remind.fired ? 'Reminded' : whenLabel(remind.at)} ·
               </span>
             )}
-            {item.domain} · #{item.channel.name} · {item.savedWhen}
+            {item.domain} · {item.channel && `#${item.channel.name} · `}{item.savedWhen}
           </span>
         </span>
       </a>

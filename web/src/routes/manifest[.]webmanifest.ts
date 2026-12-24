@@ -20,6 +20,8 @@ export const Route = createFileRoute('/manifest.webmanifest')({
           start_url: '/',
           scope: '/',
           display: 'standalone',
+          // Android: Nocha in the share sheet, once installed (routes/share.tsx). iOS ignores it.
+          share_target: { action: '/share', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
           background_color: colour,
           theme_color: colour,
           icons: [192, 512].map((size) => ({
