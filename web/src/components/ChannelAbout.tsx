@@ -1,15 +1,18 @@
 // A channel's About panel, opened from its header: who posts in it, when they run, and what Claude
 // may do there, on a schedule and in a thread (server/channel-about.server.ts reads it all from the
-// jobs' files and the vault's rules). The header button shows the next run.
+// jobs' files and the vault's rules). The header's name and its ⓘ both open it; the ⓘ shows the next
+// run. In a DM it starts with the agent's card, which scrolls away in the DM itself.
 import { Link } from '@tanstack/react-router'
 import { ChevronRight, Info } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AgentIntro } from '#/components/AgentIntro'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { getChannelAbout } from '#/functions/channel-about'
 import type { ChannelAbout as About, ChannelJob, RuleSummary } from '#/functions/channel-about'
 import { getTimerDetail } from '#/functions/schedule'
 import type { TimerDetail } from '#/functions/schedule'
 import { fromNow, hm, whenAt } from '#/lib/dates'
+import { agentOfDm } from '#/lib/dm'
 import { cn } from '#/lib/utils'
 import { useAssistant } from '#/hooks/use-assistant'
 
@@ -23,17 +26,27 @@ const RESULT: Record<NonNullable<ChannelJob['timer']>['result'], { dot: string; 
   never: { dot: 'bg-muted-foreground/40', text: 'Not run yet' },
 }
 
-/** The header's button: "next 21:00" when a job of the channel has a next run, and the panel. */
-export function ChannelAboutButton({ channelId, name, icon }: { channelId: string; name: string; icon: string }) {
+type ButtonProps = { channelId: string; name: string; icon: string; open: boolean; onOpenChange: (open: boolean) => void }
+
+/**
+ * The header's button: "next 21:00" when a job of the channel has a next run, and the panel.
+ * `open` is the header's, whose name opens the panel too.
+ */
+export function ChannelAboutButton({ channelId, name, icon, open, onOpenChange }: ButtonProps) {
   // name: '#italian', or a DM's agent ('Assistant'), as the header shows it.
+  const agent = agentOfDm(channelId)
   const [data, setData] = useState<Loaded | null>(null)
-  const [open, setOpen] = useState(false)
   const load = () => getChannelAbout({ data: channelId }).then(setData, () => {})
   useEffect(() => {
     setData(null)
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelId])
+  // Asked again each time it opens: a job may have run since.
+  useEffect(() => {
+    if (open) load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
   const next = data?.about ? soonest(data.about) : null
   return (
     <>
@@ -41,10 +54,7 @@ export function ChannelAboutButton({ channelId, name, icon }: { channelId: strin
         type="button"
         aria-label={`About ${name}`}
         title={`About ${name}`}
-        onClick={() => {
-          setOpen(true)
-          load()
-        }}
+        onClick={() => onOpenChange(true)}
         className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
       >
         {next && (
@@ -54,12 +64,17 @@ export function ChannelAboutButton({ channelId, name, icon }: { channelId: strin
         )}
         <Info className="size-4" />
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent variant="sheet" onOpenAutoFocus={(e) => e.preventDefault()} className="gap-0 p-4 md:max-w-lg">
-          <DialogTitle className="pr-10 pb-1">
+          <DialogTitle className={agent === null ? 'pr-10 pb-1' : 'sr-only'}>
             {icon} {name}
           </DialogTitle>
           <DialogDescription className="sr-only">Who posts in this channel, when, and what may be done here.</DialogDescription>
+          {agent !== null && (
+            <div className="[&>section]:px-0">
+              <AgentIntro id={agent} who={{ label: name, icon }} empty={false} />
+            </div>
+          )}
           {!data ? (
             <p className="py-4 text-sm text-muted-foreground">Loading…</p>
           ) : !data.about ? (

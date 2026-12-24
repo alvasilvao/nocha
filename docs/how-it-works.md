@@ -158,8 +158,8 @@ shows the unread count; opening a channel clears its notifications. Keys: `VAPID
 `web/src/components/PushSettings.tsx`.
 
 ### About a channel
-The ⓘ in a channel's header (with "next 21:00" when a job of it has a schedule) opens what's behind
-it: the jobs that post there (`jobs/<channel id>/` with `post = "channel"`, in General every job with `post = "general"`, or any job whose
+The name in a channel's header, or the ⓘ beside it (with "next 21:00" when a job of it has a schedule), opens what's behind
+it (in a DM, first the agent's card, as at the top of the DM): the jobs that post there (`jobs/<channel id>/` with `post = "channel"`, in General every job with `post = "general"`, or any job whose
 `post = { thread = … }` names it), when they run and how the last run went (`job.toml`'s `schedule`
 and its run history), what a scheduled run may do (`job.toml`'s `[rules]` in plain words), what a reply
 may change, and the vault's rules every conversation follows. Nothing to keep in step:

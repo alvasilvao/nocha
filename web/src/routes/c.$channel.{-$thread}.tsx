@@ -182,6 +182,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
   const isAgent = channel.dm !== null
   // A channel reads as a feed; a DM is a chat, and the Journal is mine to write.
   const isFeed = !isAgent && !isDaily
+  const [about, setAbout] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const dailyFolder = useLoaderData({ from: '__root__', select: (d) => d.dailyFolder ?? 'Daily' }) // ?? an offline copy from before [folders]
   const todayId = dailyNoteId(dailyFolder)
@@ -355,13 +356,21 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
       </section>
     ))
 
+  const name = channel.dm?.label ?? (isDaily ? 'Journal' : `#${channel.name}`)
   return (
     // A DM fills the screen (on a computer the pane, the size container in __root.tsx), so its ask
     // box is at the bottom even with little in it.
     <div className={cn(isAgent && 'flex min-h-dvh flex-col md:min-h-[100cqh]')}>
       <PaneHeader
         title={
-          <>
+          // Opens About, as the ⓘ does: a DM's card on top scrolls away, its name never does.
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            title={`About ${name}`}
+            onClick={() => setAbout(true)}
+            className="flex h-11 min-w-0 items-center gap-1 hover:opacity-70 focus-visible:underline"
+          >
             {channel.dm ? (
               <span className="shrink-0 text-[1.05rem] leading-none" aria-hidden>
                 {channel.dm.icon}
@@ -375,13 +384,15 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
             {channel.silent && (
               <BellOff aria-label="No notifications" className="ml-1 size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.25} />
             )}
-          </>
+          </button>
         }
       >
         <ChannelAboutButton
           channelId={channel.id}
-          name={channel.dm?.label ?? (isDaily ? 'Journal' : `#${channel.name}`)}
+          name={name}
           icon={channel.dm?.icon ?? channel.icon}
+          open={about}
+          onOpenChange={setAbout}
         />
       </PaneHeader>
       {/* Standing notes in the channel's folder (not named by a date): on top, out of the timeline. */}
