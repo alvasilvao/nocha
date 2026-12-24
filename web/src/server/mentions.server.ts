@@ -1,6 +1,6 @@
 // @agent in a thread (lib/mentions.ts): any agent can be asked in any thread. It answers that reply
-// only, from a new conversation given the post and the thread so far; it reads my notes and changes
-// nothing, with no web, whatever its limits say (bin/bot-reply, docs/what-a-job-can-do.md). A reply
+// only, from a new conversation given the post and the thread so far; it has its own
+// limits, as in its DM (bin/bot-reply, docs/what-a-job-can-do.md). A reply
 // naming no one goes to who answers there anyway. Which agent is asked is kept in my reply's
 // meta.mention, and its answer has meta.mention too. Server only.
 import { stmt } from './db.server'

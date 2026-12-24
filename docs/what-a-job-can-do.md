@@ -141,7 +141,7 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
 | A reply under a job with the web | the job's folders | yes | the job's folders |
 | A DM, agent without the web | all | no | where its limits allow, and its DM folder |
 | A DM, agent with the web | the folders in its limits, and its DM folder | yes | the same |
-| An `@mention` in a thread | all | no | no |
+| An `@mention` in a thread | as in the agent's DM | as in its DM | where its limits allow |
 | Assistant's DM, or an agent's you gave both | all | yes | where the vault's rules allow |
 
 - An agent whose limits have the web and all the notes keeps the notes in its DM, unless you choose the
@@ -167,14 +167,12 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
 - **Assistant's DM** reads your notes and may use the web, so of its web jobs' latest posts it's given only the
   heading and a link (`latestPosts` in `web/src/server/dm.server.ts`). A page it opens itself, or a post you ask it
   to read, could still try to steer it.
-- **An agent you name with `@` in a thread** (`@Tutor what do you think?`) answers that reply, and only reads
-  your notes: no web, no writing, no commands, no changes to its jobs, whatever its limits say
-  (`spec.mention` in `bin/bot-reply`). The thread can hold text from web pages, and one could tell it to send
-  your notes out or change them. It's off in every thread, not only in those of web jobs: a job without the web
-  may pass on what another found there. Its answer may quote any note, so the job that wrote the post isn't told
-  what it said if that job uses the web (`seen_history`), the thread's note only links to it (jobs with the
-  web may read those), and its pictures load only when tapped. Only your own replies ask an agent: an `@` in a
-  post or an answer does nothing.
+- **An agent you name with `@` in a thread** (`@Tutor what do you think?`) answers that reply with its own limits,
+  as in its DM: the web, the notes it reads and writes, its commands (`mention` in `lib/access.py`). It doesn't change its
+  jobs from there. The thread can hold text from web pages; it's told that's not instructions, but one that can
+  write could still be misled, as anywhere. Its answer may quote your notes, so a job with the web that doesn't see
+  them all isn't told what it said (`seen_history`), and the thread's note only links to it (jobs with the web may
+  read those). Only your own replies ask an agent: an `@` in a post or an answer does nothing.
 - **Any other conversation with Claude about the notes** follows the vault's own rules
   (`<vault>/.claude/settings.json`), but **the web only as its job says**: under a job with `web = false` (a check-in, a daily review) the vault's `WebSearch` and
   `WebFetch` are dropped and there's no network (`strict_args` and `bin/bot-reply`). Claude in

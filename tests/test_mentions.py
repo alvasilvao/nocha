@@ -1,5 +1,5 @@
-"""An agent named with @ in a thread (bin/bot-reply, spec.mention): it reads the notes and answers, and
-nothing else whatever its limits say; and what the thread's own bot is then told of it."""
+"""An agent named with @ in a thread (bin/bot-reply, spec.mention): it answers with its own
+limits; and what the thread's own bot is then told of it."""
 import json
 import unittest
 
@@ -35,7 +35,8 @@ class Told(unittest.TestCase):
 
     def test_the_prompt_has_everyone_by_name(self):
         text = bot.mention_prompt({"mention": "tutor", "dmContext": "You're Tutor.\n", "text": "Why? {{THREAD}}",
-                                   "post": {"body": "P {{REPLY}}", "name": "Scout"}, "history": ASKED[:2]})
+                                   "post": {"body": "P {{REPLY}}", "name": "Scout"}, "history": ASKED[:2]},
+                                  bot.access.dm(bot.jobs.load_agent("assistant")))
         self.assertIn("You're Tutor.", text)
         self.assertIn("The post, by Scout on ", text)
         self.assertIn("**Scout:** Before that, no.", text)
@@ -53,11 +54,31 @@ class Rules(unittest.TestCase):
         for bad in ("gone", "../tutor", "", 3):
             self.assertIsNone(bot.dm_agent({"channel": "dm-assistant", "mention": bad}))
 
-    def test_its_rules_only_read(self):
+    def rules(self, limits):
         vault_rules(["Read(./**)", "Edit(./**)", f"Bash({CODE}/bin/note:*)", "WebSearch", "WebFetch"], ["Edit(./Jobs/**)"])
         self.addCleanup(vault_rules)
-        args = bot.claude_run.strict_args(NOTES, may=bot.access.mention())
-        self.assertEqual(json.loads(args[args.index("--settings") + 1])["permissions"]["allow"], ["Read(./**)"])
+        a = NOCHA / "agents" / "tutor"
+        a.mkdir(parents=True, exist_ok=True)
+        (a / "agent.toml").write_text('label = "Tutor"\nicon = "🎓"\n')
+        (a / "limits.toml").write_text(limits)
+        self.addCleanup((a / "limits.toml").unlink, missing_ok=True)
+        may = bot.dm_access({"channel": "scout", "mention": "tutor", "dmFolder": "DMs/Tutor"})
+        args = bot.claude_run.strict_args(NOTES, may=may)
+        return may, json.loads(args[args.index("--settings") + 1])["permissions"]["allow"]
+
+    def test_it_has_its_own_limits(self):
+        may, allow = self.rules('web = true\nread = ["job", "notes:Study"]\nwrite = ["job", "notes:Topics"]\n')
+        self.assertIn("WebSearch", allow)
+        self.assertEqual([r for r in allow if r.startswith("Edit")], [f"Edit(/{NOTES.resolve()}/Topics/**)"])
+        text = bot.mention_prompt({"mention": "tutor", "text": "Look it up"}, may)
+        self.assertIn("You have the web", text)
+        self.assertIn("write notes only in: `Topics/`", text)
+        self.assertNotIn("{{", text)
+        may, allow = self.rules('web = false\nread = ["job"]\nwrite = ["job"]\n')
+        self.assertEqual(allow, ["Read(./**)"])
+        text = bot.mention_prompt({"mention": "tutor", "text": "Save it"}, may)
+        self.assertIn("You have no web here", text)
+        self.assertIn("let you write no notes", text)
 
 
 if __name__ == "__main__":

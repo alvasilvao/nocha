@@ -11,7 +11,7 @@ haven't chosen never has both. An Access with the web and all my notes can't be 
     run(job)          a job's run: its own rules
     thread(job)       an answer under a job's post
     dm(agent, own)    an answer in an agent's DM
-    mention()         an agent named with @ in a thread
+    mention(agent)    an agent named with @ in a thread: its own limits, as in its DM
 
 SITUATIONS says the same in words, for the page; tests/test_access.py holds both to each other. What isn't
 notes or the web (a job's own files, commands) is as docs/what-a-job-can-do.md says.
@@ -41,7 +41,8 @@ SITUATIONS = [
      "reads": "All of them, or only the folders in its limits if it has the web", "web": "If its limits allow it",
      "writes": "Where its limits allow, and its own DM folder", "jobs": "Its own jobs’, when you ask; Assistant, any job’s times too"},
     {"id": "mention", "title": "An @mention in a thread", "what": "The agent you name answers that one reply.",
-     "reads": "All of them", "web": "Never", "writes": "Nothing", "jobs": "Nothing"},
+     "reads": "The same as in its direct messages", "web": "If its limits allow it",
+     "writes": "Where its limits allow", "jobs": "Nothing"},
 ]
 
 
@@ -155,9 +156,9 @@ def dm(agent, own=()):
     return Access(web, everything, read, write, keep, lim, both)
 
 
-def mention():
-    """An agent named with @ in a thread, whatever its limits: it reads the notes, and answers."""
-    return Access(False, True, [pathlib.Path(jobs.NOTES)], [], [], jobs.Rules())
+def mention(agent):
+    """An agent named with @ in a thread: its own limits, as in its DM (without the DM's folder)."""
+    return dm(agent)
 
 
 def dm_words(agent):

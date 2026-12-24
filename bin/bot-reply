@@ -47,9 +47,9 @@ When I ask, a DM may also change the agent's jobs as a thread under their posts 
 files (not scripts/), and nothing else of theirs; the same check after (settle), job by job.
 
 An agent I name with @ in any thread (spec.mention; spec.agent too): it answers that one reply, as itself,
-from a new conversation given the post and the thread so far (lib/mention-prompt.md). Whatever its limits
-say, it reads my notes and does nothing else: no web, no writing, no commands, no changes to jobs. The
-thread can hold what web pages said, which could tell it to send my notes out or change them. Its answer
+from a new conversation given the post and the thread so far (lib/mention-prompt.md). It has its
+own limits, as in its DM (access.mention): the web, the notes it reads and writes, its commands. It changes
+no jobs there. Its answer
 isn't the thread's conversation (no session kept), and who answers there anyway is told of it on my next
 reply, but not what it said if that one has the web and not all my notes (seen_history).
 
@@ -225,8 +225,9 @@ def seen_history(spec, hides):
             if hides and h.get("mention") and h.get("who") != "me" else h for h in spec.get("history") or []]
 
 
-def mention_prompt(spec):
-    """The prompt of an agent named with @ in a thread (lib/mention-prompt.md)."""
+def mention_prompt(spec, may, commands=""):
+    """The prompt of an agent named with @ in a thread (lib/mention-prompt.md). may: its access, by its
+    own limits; commands: commands_text."""
     post = spec.get("post") or {}
     day = time.strftime("%Y-%m-%d", time.localtime((post.get("createdAt") or 0) / 1000))
     lines = [f"The post, by {post.get('name') or 'me'} on {day}:", "", post.get("body", "").strip(), ""]
@@ -237,7 +238,8 @@ def mention_prompt(spec):
             lines += [said(h, names=True), ""]
     # {{REPLY}} last, and each once: a placeholder in the thread's own text stays text.
     head, _, rest = (ROOT / "lib" / "mention-prompt.md").read_text().partition("{{THREAD}}\n")
-    head = head.replace("{{AGENT}}\n", spec.get("dmContext") or "")
+    head = (head.replace("{{PLACE}}", dm_place_text(may)).replace("{{EDITABLE}}\n", dm_write_text(may.write) + commands)
+            .replace("{{AGENT}}\n", spec.get("dmContext") or ""))  # last: its text stays as it is
     return head + "\n".join(lines) + "\n" + rest.replace("{{REPLY}}", spec["text"].strip())
 
 
@@ -286,11 +288,13 @@ def lock_jobs(agent_id, deadline):
 
 
 def dm_access(spec):
-    """For a DM: what it may reach (access.dm), by its agent's limits (agents/<id>/limits.toml) and with its
+    """For a DM or a mention: what it may reach (access.dm), by its agent's limits (agents/<id>/limits.toml), a DM with its
     own folder in the vault (spec.dmFolder, from Nocha: DMs/Tutor). Raises JobError when they can't be read."""
     agent_id = dm_agent(spec)
     if agent_id is None:
         raise jobs.JobError(f"no agent for the DM `{spec.get('channel')}`")
+    if spec.get("mention") is not None:
+        return access.mention(jobs.load_agent(agent_id))
     folder = spec.get("dmFolder")
     own = []
     if isinstance(folder, str) and folder and not folder.startswith("/") and ".." not in folder.split("/"):
@@ -688,7 +692,7 @@ def main():
     spec = json.loads(spec_file.read_text())
     reply_id, thread_id, job = int(spec["replyId"]), int(spec["threadId"]), str(spec["job"])
     agent = spec.get("agent") == AGENT
-    mention = spec.get("mention") is not None  # named with @ in a thread: reads, and answers
+    mention = spec.get("mention") is not None  # named with @ in a thread: answers that one reply
     jobs.ensure_vault_rules()
     if mention and not (agent and dm_agent(spec)):
         fail(spec, reply_id, "there's no such agent now")
@@ -779,9 +783,9 @@ def main():
         who, model = with_agent, jobs.model_for(engine, with_agent.model, default)
     else:
         model = "" if agent else jobs.load(job_dir).model
-    # What it may reach of my notes, and the web: lib/access.py, for all three.
+    # What it may reach of my notes, and the web: lib/access.py, for all.
     try:
-        may = access.mention() if mention else dm_access(spec) if agent else access.thread(jobs.load(job_dir))
+        may = dm_access(spec) if agent else access.thread(jobs.load(job_dir))
     except (jobs.JobError, OSError, ValueError) as e:
         fail(spec, reply_id, f"its agent's limits can't be read ({e})" if agent else f"its notes folder can't be used ({e})")
         return 1
@@ -792,9 +796,10 @@ def main():
     fresh = not (pi.session_exists(session, job_dir) if pi else claude_run.session_exists(session, job_dir))
     # A DM may change its agent's jobs' editable files, and only those (the OS enforces it: confine
     # below). Their locks are held since before this (lock_jobs).
-    if mention:  # it reads the notes: nothing else, whatever its limits say
+    if mention:  # its own limits, as in its DM; its jobs aren't changed from here
         dm_files = []
-        args = ["-p", mention_prompt(spec), *claude_run.strict_args(job_dir, may=may)]
+        rules = claude_run.strict_args(job_dir, may=may)
+        args = ["-p", mention_prompt(spec, may, commands_text(rules)), *rules]
     elif agent:  # Claude in Nocha writes notes, within the vault's rules
         dm_files = [f for *_, editable, _w in dm_jobs for f in editable]
         rules = claude_run.strict_args(job_dir, also=dm_files, may=may)
@@ -827,7 +832,7 @@ def main():
     confine = may.write + (dm_files if agent else run_state["editable"] + ([run_state["scripts"]] if run_state.get("scripts") else []) + run_state["work"])
     # The notes it changes are put down to it (Nocha's note Changes): the job, or Claude in Nocha.
     # Notes changed in a DM are put down to it (dm-<agent>: New in notes names the agent).
-    dm = str(spec.get("channel") or f"dm-{jobs.DEFAULT_AGENT}")
+    dm = f"dm-{dm_agent(spec)}" if mention else str(spec.get("channel") or f"dm-{jobs.DEFAULT_AGENT}")
     with nocha_client.writer_session(dm if agent else job, "agent" if agent else "reply", may.write):
         # It reads what `may` says of the vault and, in a job's thread, what the job may read. The web as
         # public addresses only (lib/netproxy.py), never Nocha.

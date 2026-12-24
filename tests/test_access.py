@@ -97,16 +97,15 @@ class Rule(Base):
         may = access.dm(agent("tutor", lim(True, ["notes:Study"]), dm="both"))  # its limits don't have them all
         self.assertEqual((may.web, may.all_notes), (True, False))
 
-    def test_a_mention(self):
-        may = access.mention()
-        self.assertEqual((may.web, may.all_notes, may.write, may.hides), (False, True, [], False))
+    def test_a_mention_has_its_agents_own_limits(self):
+        a = agent("tutor", lim(True, ["notes:Study"], ["job", "notes:Study"]))
+        self.assertEqual(access.mention(a), access.dm(a))
 
     def test_the_pages_words_are_what_it_does(self):
         words = {s["id"]: s for s in access.SITUATIONS}
         self.assertEqual(set(words), {"run", "thread", "dm", "mention"})
         for s in words:
             self.assertTrue(callable(getattr(access, s)))
-        self.assertEqual((words["mention"]["web"], words["mention"]["writes"]), ("Never", "Nothing"))
         for s in ("thread", "dm"):  # all, but with the web only folders: test_a_job, test_a_dm
             self.assertIn("if it has the web", words[s]["reads"])
 
@@ -150,7 +149,7 @@ exit 0
 class WholeDm(Base):
     """A DM run whole, with a stand-in for claude: what the OS lets it read."""
 
-    def answer(self, limits):
+    def answer(self, limits, **more):
         agent("tutor", limits)
         (NOTES / "Private" / "n.md").write_text("SECRET\n")
         (NOTES / "Study" / "n.md").write_text("LESSON\n")
@@ -173,7 +172,7 @@ echo '{{"type":"result","subtype":"success","is_error":false,"session_id":"{SID}
                    {"who": "bot", "text": "QUOTED", "name": "Assistant", "mention": "Assistant"}]
         (replies / "8.json").write_text(json.dumps({
             "replyId": 8, "threadId": 6, "channel": "dm-tutor", "job": "claude", "agent": "claude", "text": "hi",
-            "dmFolder": "DMs/Tutor", "dmContext": "You're Tutor.\n", "session": None, "post": {"body": "P"}, "history": history}))
+            "dmFolder": "DMs/Tutor", "dmContext": "You're Tutor.\n", "session": None, "post": {"body": "P"}, "history": history, **more}))
         said = []
         with mock.patch.object(claude_run, "CLAUDE", str(fake)), mock.patch.object(bot, "status", lambda *a, **k: True), \
                 mock.patch.object(bot, "post", lambda s, body, meta: said.append((body, meta))), \
@@ -187,6 +186,17 @@ echo '{{"type":"result","subtype":"success","is_error":false,"session_id":"{SID}
         body, meta = self.answer(lim(True, ["notes:Study"]))
         self.assertEqual(body.split(), ["LESSON", "web"])
         self.assertTrue(meta["web"])
+
+    def test_named_with_at_it_has_the_same(self):
+        named = {"channel": "scout", "mention": "tutor", "dmFolder": None}
+        with mock.patch.object(bot.nocha_client, "writer_session", wraps=bot.nocha_client.writer_session) as writer:
+            body, meta = self.answer(lim(True, ["notes:Study"]), **named)
+        self.assertEqual(body.split(), ["LESSON", "web"])
+        self.assertTrue(meta["web"])
+        self.assertNotIn("claudeSession", meta)
+        self.assertEqual(writer.call_args.args[0], "dm-tutor")  # what it changes is put down to it
+        body, _meta = self.answer(lim(False, []), **named)
+        self.assertEqual(body.split()[:2], ["LESSON", "SECRET"])
 
     def test_without_it_all_the_notes(self):
         body, meta = self.answer(lim(False, []))
