@@ -7,8 +7,8 @@ makes the job (bin/job-new).
     job-draft [--agent ID] --chat '{"messages": [{"role": "user", "text": "..."}], "draft": <the last draft>}'
 Claude drafts it with no tools at all (--tools ""): it can't read, write, run or fetch anything. From a
 template it may only narrow the rules (`web` false when the job needs no web: bin/job-new --no-web). A
-job of its own gets only what it asks for: the web or not, notes folders by name (never all the notes
-with the web), and commands only from the agent's limits (--agent; none: the default agent). Whatever
+job of its own gets only what it asks for: the web or not, notes folders by name or all of them, the
+calendar, and commands only from the agent's limits (--agent; none: the default agent). Whatever
 it asks past the agent's limits, New job says in plain words and asks me first (docs/what-a-job-can-do.md)."""
 import json
 import os
@@ -34,10 +34,11 @@ SCHEMA = {
         "prompt": {"type": "string", "description": "template \"custom\": what the job does every run, as instructions to it; else \"\""},
         "notes_read": {"type": "array", "items": {"type": "string"}, "description": "custom: notes folders it must read (by name); else []"},
         "notes_write": {"type": "array", "items": {"type": "string"}, "description": "custom: notes folders it must write (by name); else []"},
+        "calendar": {"type": "boolean", "description": "custom: whether each run needs today's events from their calendar"},
         "commands": {"type": "array", "items": {"type": "string"}, "description": "custom: commands from the allowed list; else []"},
         "why": {"type": "string", "description": "your reply to them, one or two short sentences in their language: what you drafted or changed and why this template or a job of its own, and at most one question if the answer would change it"},
     },
-    "required": ["template", "label", "icon", "schedule", "instructions", "web", "prompt", "notes_read", "notes_write", "commands", "why"],
+    "required": ["template", "label", "icon", "schedule", "instructions", "web", "prompt", "notes_read", "notes_write", "calendar", "commands", "why"],
 }
 
 
@@ -72,8 +73,8 @@ def prompt(messages, draft, ts, allowed):
             "is posted in its channel) and only the access it needs (every job can already keep notes of its own in its "
             "channel’s folder, and is told to; don’t ask for that): `web`, `notes_read` and `notes_write` "
             f"(folders of their notes, by name, from: {', '.join(vault_folders()) or 'none'}; empty if it "
-            "needs none; never all of them when it has the web, and then never these, which are private: "
-            f"{', '.join(jobs.PRIVATE) or 'none'}), and `commands` (only from: "
+            "needs none; [\"*\"] for all their notes, only if the work ranges over all of them), `calendar` "
+            "(today's events), and `commands` (only from: "
             f"{', '.join(allowed) or 'none'}). Say in `why` why a job of its own, or what it can't do. "
             "The instructions are what they asked for, written as standing instructions to the "
             "job (topic, place, language, length, what to stress), not a schedule. If they gave no time, "
@@ -81,16 +82,18 @@ def prompt(messages, draft, ts, allowed):
             "run has to look something up on the web (news, results, prices, articles, sources); false if it "
             "can work from the person's notes, its own files and what it already knows (a review of their "
             "day, a check-in, practice from their own notes). It can't add the web to a template that "
-            "doesn't have it. Something that needs both the web and private notes can't be one job: use a "
-            "template that already splits it (picks) if it fits; else draft the part that works without the "
-            "web, and say in `why` that a second job with the web would look things up from what it "
-            "writes.\n\n# Templates\n\n" + "\n\n".join(lines)
+            "doesn't have it. Give it all the request needs, "
+            "whatever that is, and nothing it doesn't: the web together with notes is fine when the work needs "
+            "both. Then name the fewest folders that do, and say in `why`, in a few words, that it has both.\n\n# Templates\n\n" + "\n\n".join(lines)
             + " They may answer to change it: always draft the whole job from everything said so far."
             + f"\n\n{ask.transcript(messages, draft)}")
 
 
 def folder_places(names, folders):
-    """Folders the draft named, as notes places: only real top folders of the vault, at most 10."""
+    """Folders the draft named, as notes places: only real top folders of the vault, at most 10; "*" is
+    all the notes."""
+    if "*" in (names or []):
+        return ["notes"]
     out = []
     for n in names or []:
         n = str(n).strip().strip("/")
@@ -129,16 +132,11 @@ def main(argv):
         rules = {"web": web, "agents": False, "shell": False,
                  "read": ["job", *folder_places(d.get("notes_read"), folders)],
                  "write": ["job:data", *folder_places(d.get("notes_write"), folders)],
-                 "commands": [c for c in (" ".join(str(x).split()) for x in d.get("commands") or []) if c in allowed][:10]}
-        # The web and a private folder: refused on Create (lib/jobs.py), so the draft keeps the web and says so.
-        hidden = jobs.private(rules["read"] + rules["write"]) if web else []
-        if hidden:
-            rules["read"] = [p for p in rules["read"] if p not in hidden]
-            rules["write"] = [p for p in rules["write"] if p not in hidden]
-            left = ", ".join(dict.fromkeys(p.partition(":")[2] + "/" for p in hidden))
-            d["why"] = f"It has the web, so it can't see {left} (private). {d.get('why', '')}".strip()
+                 "commands": [c for c in (" ".join(str(x).split()) for x in d.get("commands") or []) if c in allowed][:10],
+                 "calendar": d.get("calendar") is True}
+        warn = jobs.risk(jobs.Rules(**rules))
         custom = {"prompt": str(d["prompt"]).strip()[:8000], "rules": rules,
-                  "access": jobs.access_of(jobs.Rules(**rules))}
+                  "access": jobs.access_of(jobs.Rules(**rules)) + ([{"text": warn, "wide": True}] if warn else [])}
         schedule = schedule or ["07:00"]
     # The template's web, or none if the draft says it isn't needed: never more than the template.
     web = custom["rules"]["web"] if custom else (

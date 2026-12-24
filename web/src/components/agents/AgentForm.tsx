@@ -37,6 +37,14 @@ Who you are, to me: you learn best from examples.`
 
 /** New agent (no `agent`), or an agent's name, icon, what it's for, soul and limits. Widening the
  *  limits is said in plain words and asked first. */
+const DM_KEEPS = ['notes', 'web', 'both'] as const
+type DmKeeps = (typeof DM_KEEPS)[number]
+const DM_WORDS: Record<DmKeeps, string> = {
+  notes: 'All your notes, without the web',
+  web: 'The web, with only the folders named above',
+  both: '⚠️ Both: a web page could trick it into sending your notes out',
+}
+
 export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void }) {
   const [label, setLabel] = useState(agent?.label ?? '')
   const [icon, setIcon] = useState(agent?.icon ?? '🤖')
@@ -45,7 +53,7 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
   const [model, setModel] = useState(agent?.model ?? '')
   const base = agent?.limits ?? NO_LIMITS
   const [lim, setLim] = useState(base)
-  const [dm, setDm] = useState<'notes' | 'web'>(agent?.dm?.choice && agent.dm.web ? 'web' : 'notes')
+  const [dm, setDm] = useState<DmKeeps>(agent?.dm?.choice && agent.dm.web ? (agent.dm.all_notes ? 'both' : 'web') : 'notes')
   const [read, setRead] = useState(notesOf(base.read))
   const [write, setWrite] = useState(notesOf(base.write))
   const [commands, setCommands] = useState(base.commands.join(', '))
@@ -59,7 +67,7 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
       .map((c) => c.trim().replace(/\s+/g, ' '))
       .filter(Boolean),
   })
-  // The web and all the notes: its DM keeps one of them (lib/access.py), but for the default agent's.
+  // The web and all the notes: its DM keeps one of them, or both if I say so (lib/access.py); the default agent's has both.
   const dmChoice = !agent?.default && lim.web && (read.all || write.all)
   const save = async () => {
     const l = limits()
@@ -88,7 +96,7 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
         <label className={check}>
           <input type="checkbox" checked={n.all} onChange={(e) => set({ ...n, all: e.target.checked })} className="mt-1" />
-          <span>All my notes {n.all && <span className="text-warning-text">⚠️ (a job with the web still can’t)</span>}</span>
+          <span>All my notes {n.all && <span className="text-warning-text">⚠️</span>}</span>
         </label>
         {!n.all && (
           <input
@@ -160,11 +168,11 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
       {dmChoice && (
         <fieldset className="space-y-2 rounded-lg border p-3">
           <legend className="px-1 text-xs font-medium text-muted-foreground">In its direct messages</legend>
-          <p className="text-xs text-muted-foreground">Its limits have the web and all your notes. A conversation never gets both: which one does it keep?</p>
-          {(['notes', 'web'] as const).map((k) => (
+          <p className="text-xs text-muted-foreground">Its limits have the web and all your notes. Which does it get when you talk to it?</p>
+          {DM_KEEPS.map((k) => (
             <label key={k} className={check}>
               <input type="radio" name="dm" checked={dm === k} onChange={() => setDm(k)} className="mt-1" />
-              <span>{k === 'notes' ? 'All your notes, without the web' : 'The web, without your notes'}</span>
+              <span className={cn(k === 'both' && 'text-warning-text')}>{DM_WORDS[k]}</span>
             </label>
           ))}
         </fieldset>

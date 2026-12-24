@@ -1,4 +1,4 @@
-"""lib/access.py: nothing gets both the web and all the notes, but the default agent's DM; and the words the
+"""lib/access.py: each gets what I gave it, both the web and all the notes only when I chose that; and the words the
 Permissions page shows are what the code does."""
 import json
 import os
@@ -48,7 +48,7 @@ class Rule(Base):
         for all_notes, read, write in ((True, [], []), (False, [NOTES], []), (False, [], [NOTES])):
             with self.assertRaises(jobs.JobError):
                 access.Access(True, all_notes, read, write, [])
-        access.Access(True, True, [NOTES], [], [], exception=True)
+        access.Access(True, True, [NOTES], [], [], chosen=True)
 
     def test_a_job(self):
         for web in (True, False):
@@ -73,31 +73,29 @@ class Rule(Base):
         self.assertEqual((may.web, may.all_notes, may.read, may.write), (True, False, [NOTES / "Study"], []))
         self.assertTrue(access.dm_words(jobs.load_agent("tutor"))["choice"])
         with self.assertRaises(jobs.JobError):
-            agent("tutor", both, dm="both")
+            agent("tutor", both, dm="all")
 
-    def test_the_default_agent_is_the_only_exception(self):
+    def test_the_default_agent_has_both(self):
         may = access.dm(jobs.load_agent("assistant"))
-        self.assertEqual((may.web, may.all_notes, may.exception), (True, True, True))
-        self.assertFalse(access.dm(agent("tutor", lim(True, ["notes"]))).exception)
+        self.assertEqual((may.web, may.all_notes, may.chosen), (True, True, True))
+        self.assertFalse(access.dm(agent("tutor", lim(True, ["notes"]))).chosen)
 
-    def test_no_job_with_the_web_names_a_private_folder(self):
-        self.assertIn("People", jobs.PRIVATE)
-        for place in ("notes:{daily}", "notes:People", "notes:people/Ann", "notes:Archive", "notes:{jobs}/General", "notes:{dms}"):
-            for read, write in (([place], ["job:data"]), ([], ["job:data", place])):
-                with self.assertRaisesRegex(jobs.JobError, "Use two jobs"):
-                    make_job("j", f"[rules]\n{lim(True, read, write)}")
-                make_job("j", f"[rules]\n{lim(False, read, write)}")
-        make_job("j", f"[rules]\n{lim(True, ['notes:Study', 'notes:Peoples'])}")
-        with mock.patch.object(jobs, "PRIVATE", ["Study/Private"]):
-            for place in ("notes:Study", "notes:Study/Private/x"):  # one that holds it, one inside
-                with self.assertRaises(jobs.JobError):
-                    make_job("j", f"[rules]\n{lim(True, [place])}")
+    def test_a_job_gets_what_its_rules_name_and_the_risk_is_said(self):
+        for place, says in (("notes", "all your notes"), ("notes:{daily}", f"{jobs.FOLDERS['daily']}/"), ("notes:people/Ann", "people/Ann/")):
+            job = make_job("j", f"[rules]\n{lim(True, [place])}")
+            self.assertIn(says, jobs.risk(job.rules))
+            self.assertIn(jobs.risk(job.rules), [a["text"] for a in jobs.access(job) if a["wide"]])
+            self.assertEqual(access.run(job).all_notes, place == "notes")
+            self.assertEqual(access.thread(job).all_notes, place == "notes")
+            self.assertEqual(jobs.risk(make_job("j", f"[rules]\n{lim(False, [place])}").rules), "")
+        self.assertEqual(jobs.risk(make_job("j", f"[rules]\n{lim(True, ['notes:Study'])}").rules), "")
 
-    def test_a_dm_with_the_web_isnt_given_a_private_folder(self):
-        may = access.dm(agent("tutor", lim(True, ["notes:Study", "notes:People"], ["job", "notes:{daily}"])))
-        self.assertEqual((may.read, may.write), ([NOTES / "Study"], []))
-        with self.assertRaises(jobs.JobError):
-            access.Access(True, False, [NOTES / "People" / "x"], [], [])
+    def test_a_dm_has_both_only_when_i_choose_it(self):
+        both = lim(True, ["notes"], ["job", "notes:Study"])
+        may = access.dm(agent("tutor", both, dm="both"))
+        self.assertEqual((may.web, may.all_notes, may.chosen, may.write), (True, True, True, [NOTES / "Study"]))
+        may = access.dm(agent("tutor", lim(True, ["notes:Study"]), dm="both"))  # its limits don't have them all
+        self.assertEqual((may.web, may.all_notes), (True, False))
 
     def test_a_mention(self):
         may = access.mention()

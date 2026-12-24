@@ -118,13 +118,10 @@ class Limits(unittest.TestCase):
             with self.assertRaisesRegex(jobs.JobError, says):
                 jobs.load("x")
 
-    def test_a_job_with_the_web_never_reads_all_the_notes(self):
+    def test_a_job_with_the_web_may_read_all_the_notes_if_its_agent_may(self):
         limits("assistant", 'web = true\nread = ["notes"]\nwrite = ["job", "notes"]\n')
-        for rules in ('read = ["notes"]', 'write = ["notes"]'):
-            make_job("x", f'[rules]\nweb = true\n{rules}\n', load=False, fit=False)
-            with self.assertRaisesRegex(jobs.JobError, "a job with the web can't read all your notes"):
-                jobs.load("x")
-        make_job("y", '[rules]\nweb = false\nread = ["notes"]\n', fit=False)  # without the web it may
+        make_job("x", '[rules]\nweb = true\nread = ["notes"]\n', load=False, fit=False)
+        jobs.load("x")
 
     def test_moving_a_job_to_an_agent_it_doesnt_fit_is_refused(self):
         make_agent("tutor")
@@ -154,7 +151,8 @@ class Limits(unittest.TestCase):
         self.assertEqual((lim.read, lim.commands), (["job", "notes:Study"], ["cargo"]))
         self.assertIn("limits widened", git("log", "-1", "--format=%s"))
         r = agent("widen", "tutor", "--rules", '{"web": true, "read": ["notes"]}')
-        self.assertEqual(r.returncode, 1)  # never the web with all the notes
+        self.assertEqual(r.returncode, 0, r.stderr)  # I said so: the web with all the notes too
+        self.assertIn("notes", jobs.limits(jobs.load_agent("tutor")).read)
 
     def test_assistant_is_capable_from_the_start_but_never_any_command(self):
         (NOCHA / "agents" / "assistant" / "limits.toml").unlink(missing_ok=True)

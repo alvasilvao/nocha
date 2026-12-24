@@ -10,7 +10,7 @@ job reader (lib/jobs.py) and committed in the data folder, as a thread's change 
     agent edit <id> [--label TEXT] [--icon EMOJI] [--about TEXT] [--soul TEXT] [--limits JSON] [--model NAME]
                                         --model "": the default model
                                         --dm: what its DM keeps when its limits have the web and all the
-                                        notes (lib/access.py: never both)
+                                        notes (lib/access.py), or both
                                         the default agent (assistant) too: its agent.toml is made then.
                                         --limits replaces its limits.toml; refused if a job of it wouldn't fit
     agent needs <id> --rules JSON       what those rules ask for past the agent's limits: {"beyond": [words]}
@@ -188,7 +188,7 @@ def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None, dm=No
         raise Refused("That isn't a model's name")
     dm = dm if dm is not None else (cur.dm if cur else "")
     if dm not in jobs.DM_KEEPS:
-        raise Refused("A DM keeps `notes` or `web`")
+        raise Refused("A DM keeps `notes`, `web` or `both`")
     d.mkdir(parents=True, exist_ok=True)
     (d / jobs.AGENT_FILE).write_text(
         f"# The agent {agent_id}: who its jobs post as (lib/jobs.py reads it; bin/agent changes it).\n"
@@ -437,10 +437,6 @@ def main(argv):
         if cmd == "needs":
             print(json.dumps({"beyond": more, "agent": agent.label}, ensure_ascii=False))
             return 0
-        if jobs.web_and_vault(rules):
-            raise Refused("A job with the web can't read all your notes: name the folders it needs")
-        if jobs.web_and_private(rules):
-            raise Refused(jobs.web_and_private(rules))
         if more:
             f = write_limits(agent.id, jobs.widened(lim, rules))
             commit([f], f"agents/{agent.id}: limits widened: {', '.join(more)} (Agents page)")

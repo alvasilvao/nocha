@@ -2,9 +2,11 @@
 runs' flags (claude_run.strict_args), the OS confinement (claude_run.run), bin/bot-reply, bin/job-session
 and the Permissions page follow it.
 
-The rule: nothing gets both the web and all my notes. A web page can hold text that tells an agent what to
-do, and one with both could be told to send my notes out. The one exception is the default agent's
-DM. An Access that breaks the rule can't be made (__post_init__), so nothing can run with one.
+Each gets what I gave it, and nothing more: a job what its rules name, an agent's DM what its limits do. A
+web page can hold text that tells an agent what to do, so the web together with my private notes could send
+them out. That isn't refused, it's mine to choose: I'm told before the job is made (jobs.risk), and what I
+haven't chosen never has both. An Access with the web and all my notes can't be made unless it's `chosen`
+(__post_init__).
 
     run(job)          a job's run: its own rules
     thread(job)       an answer under a job's post
@@ -20,10 +22,11 @@ import re
 
 import jobs
 
-RULE = "Nothing gets both the web and all your notes."
-WHY = ("A web page can hold text that tells an agent what to do. An agent with both could be told to send your "
-       "notes out, so each one gets the web, or all your notes, never both. Your private folders ("
-       + (", ".join(f"{f}/" for f in jobs.PRIVATE) or "none set") + ") are never given to one with the web.")
+RULE = "Each job and agent can do only what you gave it."
+WHY = ("You say what you want, and Nocha gives the job the access that needs. You see it before the job is made, "
+       "and only you can add to it. Take care with one thing: a web page can hold text that tells an agent what to "
+       "do, so one with both the web and private notes could be tricked into sending them out. Nocha warns you "
+       "when a job has both; it doesn't stop you.")
 
 # reads, web, writes, jobs: what the page's table says of each. id: the function here.
 SITUATIONS = [
@@ -45,7 +48,7 @@ SITUATIONS = [
 # What the rule doesn't stop, for the page: said plainly, so it promises no more than it does.
 GAPS = [
     "A job with the web can be given what a job without it wrote: Scout and Picks get their topics that way. "
-    "The first job is told to leave private things out, but that's a request, not a lock.",
+    "The first is told to leave private things out, but that's a request, not a lock.",
     "Notes written by jobs with the web may hold text from a page, and agents that see all your notes read them.",
     "Every run can read the sign-in to your AI, so one with the web could send it out.",
 ]
@@ -59,18 +62,13 @@ class Access:
     write: list                      # places in the vault it may write
     keep: list                       # what stays read-only inside those (the vault's own rules)
     limits: jobs.Rules | None = None  # a DM's or mention's: which of the vault's commands it may run
-    exception: bool = False          # the default agent's DM
+    chosen: bool = False             # I gave it both the web and all the notes
 
     def __post_init__(self):
         vault = jobs.NOTES.resolve()
         whole = self.all_notes or any(pathlib.Path(p).resolve() == vault for p in (*self.read, *self.write))
-        if self.web and whole and not self.exception:
-            raise jobs.JobError("the web and all the notes together: refused (lib/access.py)")
-        # Not the DMs' and jobs' folders: a DM has its own, and a job its notes, inside those.
-        folders = [vault / f for f in jobs.PRIVATE if f not in (jobs.FOLDERS["dms"], jobs.FOLDERS["jobs"])]
-        places = [pathlib.Path(p).resolve() for p in (*self.read, *self.write)]
-        if self.web and not self.exception and any(p.is_relative_to(f) or f.is_relative_to(p) for p in places for f in folders):
-            raise jobs.JobError("the web and a private folder together: refused (lib/access.py)")
+        if self.web and whole and not self.chosen:
+            raise jobs.JobError("the web and all the notes together, which nobody chose (lib/access.py)")
 
     @property
     def hides(self):
@@ -109,10 +107,11 @@ def _named(job):
 
 
 def run(job):
-    """A job's run: what its rules name. One without the web may name all the notes."""
+    """A job's run: what its rules name."""
     write, read = _named(job)
     places = write + read
-    return Access(job.rules.web, any(p.resolve() == jobs.NOTES.resolve() for p in places), places, write, [])
+    whole = any(p.resolve() == jobs.NOTES.resolve() for p in places)
+    return Access(job.rules.web, whole, places, write, [], chosen=whole)
 
 
 def thread(job):
@@ -125,33 +124,35 @@ def thread(job):
     jobs.make_home_notes(job)  # Landlock grants only what exists; refuses one that's a link
     own, read = _named(job)
     write, keep = _within(own)
-    return Access(True, False, own + read, write, keep)
+    whole = any(p.resolve() == jobs.NOTES.resolve() for p in own + read)
+    return Access(True, whole, own + read, write, keep, chosen=whole)
 
 
 def dm_choice(agent, lim):
     """Whether an agent's limits leave a choice in its DM: they have the web and all the notes, and it
-    isn't the default agent. agent.toml's `dm` says which it keeps; the notes when it doesn't."""
+    isn't the default agent. agent.toml's `dm` says which it keeps, or both; the notes when it doesn't."""
     return lim.web and jobs.web_and_vault(lim) and not agent.default
 
 
 def dm(agent, own=()):
     """An answer in an agent's DM. Without the web it reads all the notes; with it, only the folders its
-    limits name (never a private one) and `own`, its DM's folder. The default agent has both. It writes in its limits' notes
+    limits name and `own`, its DM's folder, unless I chose both for it. The default agent has both. It writes in its limits' notes
     places and `own` (`job` places are its jobs' own)."""
     lim = jobs.limits(agent)
-    web = lim.web and not (dm_choice(agent, lim) and agent.dm != "web")
-    everything = not web or agent.default
+    choice = dm_choice(agent, lim)
+    web = lim.web and not (choice and agent.dm not in ("web", "both"))
+    both = web and (agent.default or (choice and agent.dm == "both"))
+    everything = not web or both
 
     def named(places):
-        hidden = [] if everything else jobs.private(places)
-        paths = [jobs.real_place(agent.dir, p) for p in places if p.partition(":")[0] == "notes" and p not in hidden]
+        paths = [jobs.real_place(agent.dir, p) for p in places if p.partition(":")[0] == "notes"]
         return paths if everything else [p for p in paths if p.resolve() != jobs.NOTES.resolve()]
 
     writes = [*named(lim.write), *own]
     write, keep = _within(writes)
     keep = [k for k in keep if not any(k == p.resolve() for p in write)]
     read = [pathlib.Path(jobs.NOTES)] if everything else list(dict.fromkeys(map(pathlib.Path, [*named(lim.read), *writes])))
-    return Access(web, everything, read, write, keep, lim, agent.default)
+    return Access(web, everything, read, write, keep, lim, both)
 
 
 def mention():

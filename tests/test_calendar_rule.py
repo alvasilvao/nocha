@@ -1,4 +1,4 @@
-"""The calendar rule: within an agent's limits, shown with the rest, and never with the web."""
+"""The calendar rule: within an agent's limits, shown with the rest, and a risk said with the web."""
 import pathlib
 import sys
 import unittest
@@ -16,9 +16,9 @@ class CalendarRule(unittest.TestCase):
         self.assertNotIn("calendar", jobs.limits_toml(jobs.Rules()))
         self.assertTrue(any("calendar" in a["text"] for a in jobs.access_of(rules)))
 
-    def test_never_with_the_web(self):
-        with self.assertRaisesRegex(jobs.JobError, "calendar"):
-            jobs.from_manifest(jobs.JOBS / "x", 'label = "X"\nicon = "x"\nschedule = []\n[rules]\nweb = true\ncalendar = true\n')
+    def test_with_the_web_the_risk_is_said(self):
+        job = jobs.from_manifest(jobs.JOBS / "x", 'label = "X"\nicon = "x"\nschedule = []\n[rules]\nweb = true\ncalendar = true\n')
+        self.assertIn("your calendar", jobs.risk(job.rules))
 
 
 if __name__ == "__main__":

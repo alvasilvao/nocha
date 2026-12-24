@@ -403,7 +403,12 @@ function Review({
       <div className="space-y-1 rounded-lg border p-3">
         <div className="text-xs font-medium text-muted-foreground">What it may do (its rules; it can’t change them)</div>
         {form.custom && open ? (
-          <OwnRules rules={{ ...form.custom.rules, web: form.web }} onChange={(r) => setForm({ ...form, web: r.web, custom: { ...form.custom!, rules: r } })} />
+          <>
+            <OwnRules rules={{ ...form.custom.rules, web: form.web }} onChange={(r) => setForm({ ...form, web: r.web, custom: { ...form.custom!, rules: r } })} />
+            {form.web && (form.custom.rules.calendar || [...form.custom.rules.read, ...form.custom.rules.write].some((p) => p.startsWith('notes'))) && (
+              <p className="text-destructive">⚠️ Has the web together with your notes or calendar: a web page could trick it into sending them out</p>
+            )}
+          </>
         ) : (
           <ul className="space-y-0.5">
             {plain.map((a) => (
@@ -459,12 +464,12 @@ function Review({
 }
 
 /** A job of my own's rules: its own folder always; the web, notes folders to read and write (by
- *  name: never all of them with the web), and commands. What its agent doesn't allow is asked at Create. */
+ *  name), and commands. What its agent doesn't allow is asked at Create. */
 function OwnRules({ rules, onChange }: { rules: Limits; onChange: (r: Limits) => void }) {
   const notes = (places: string[]) =>
     places
-      .filter((p) => p.startsWith('notes:'))
-      .map((p) => p.slice(6))
+      .filter((p) => p.startsWith('notes'))
+      .map((p) => (p === 'notes' ? '*' : p.slice(6)))
       .join(', ')
   const [read, setRead] = useState(notes(rules.read))
   const [write, setWrite] = useState(notes(rules.write))
@@ -475,12 +480,13 @@ function OwnRules({ rules, onChange }: { rules: Limits; onChange: (r: Limits) =>
       .split(',')
       .map((f) => f.trim().replace(/^\/+|\/+$/g, ''))
       .filter((f) => f && !f.split('/').some((x) => x === '..' || x === '.'))
-      .map((f) => `notes:${f}`),
+      .map((f) => (f === '*' ? 'notes' : `notes:${f}`)),
   ]
-  const update = (p: { web?: boolean; read?: string; write?: string; commands?: string }) =>
+  const update = (p: { web?: boolean; calendar?: boolean; read?: string; write?: string; commands?: string }) =>
     onChange({
       ...rules,
       web: p.web ?? rules.web,
+      calendar: p.calendar ?? rules.calendar,
       read: places('job', p.read ?? read),
       write: places('job:data', p.write ?? write),
       commands: (p.commands ?? commands)
@@ -497,12 +503,16 @@ function OwnRules({ rules, onChange }: { rules: Limits; onChange: (r: Limits) =>
         <input type="checkbox" checked={rules.web} onChange={(e) => update({ web: e.target.checked })} />
         Search and read the web
       </label>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={rules.calendar === true} onChange={(e) => update({ calendar: e.target.checked })} />
+        See today’s events on your calendar
+      </label>
       <label className="block">
-        <span className="text-xs text-muted-foreground">Notes folders it reads (by name, e.g. Projects, Topics; none: no notes)</span>
+        <span className="text-xs text-muted-foreground">Notes folders it reads (by name, e.g. Projects, Topics; * for all of them; none: no notes)</span>
         <input value={read} onChange={(e) => (setRead(e.target.value), update({ read: e.target.value }))} placeholder="None" className={field} />
       </label>
       <label className="block">
-        <span className="text-xs text-muted-foreground">Notes folders it writes</span>
+        <span className="text-xs text-muted-foreground">Notes folders it writes (* for all)</span>
         <input value={write} onChange={(e) => (setWrite(e.target.value), update({ write: e.target.value }))} placeholder="None" className={field} />
       </label>
       <label className="block">

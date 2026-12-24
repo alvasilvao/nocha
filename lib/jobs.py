@@ -23,7 +23,7 @@ Every job belongs to an agent (`agent = "tutor"`; none: the default agent, Assis
 folder, agents/<id>/ has agent.toml (its name, icon and what it's for), soul.md (who it is: every run
 of its jobs reads it first) and limits.toml (the most its jobs may do, the same keys as [rules]; none:
 ASSISTANT_LIMITS for Assistant, DEFAULT_LIMITS for any other). A job outside its agent's limits
-isn't run (load refuses it), and no job with the web reads all the notes (only folders named). `paused = true` keeps a job's times but doesn't run it.
+isn't run (load refuses it), and what I should think about before giving a job its rules is said (risk), not refused. `paused = true` keeps a job's times but doesn't run it.
 
 Every run of a job with a job.toml follows its rules (claude_run.strict_args) and writes only to its
 `write` places, enforced by the OS too (claude_run.run, confine). Places and command names, never
@@ -56,7 +56,7 @@ TEMPLATES = CODE / "templates"
 def settings():
     """nocha.toml, the data folder's settings ({} if there's none): `notes`, the vault's folder,
     `hosts`, the names Nocha answers to besides this machine (e.g. its tailnet name),
-    `private`, the folders nothing with the web is given (PRIVATE),
+    `private`, the folders to warn about with the web (PRIVATE),
     `reply`, the command that answers replies in threads (REPLY), `[folders]`, the vault's
     folders Nocha and the templates use (FOLDERS), and `[voice]`, Nocha's voice capture (VOICE)."""
     try:
@@ -208,7 +208,7 @@ def article_folders():
 
 FOLDERS = {**DEFAULT_FOLDERS, "daily": daily_folder(NOTES), **settings().get("folders", {})}
 VOICE = {**DEFAULT_VOICE, **settings().get("voice", {})}
-# The vault's folders that nothing with the web may be given (nocha.toml's `private` replaces them): my days,
+# The vault's folders to warn me about when a job with the web gets one (risk; nocha.toml's `private` replaces them): my days,
 # their originals (Archive/), people, my DMs, and what jobs without the web posted, which quotes them.
 DEFAULT_PRIVATE = ["{daily}", "People", "{dms}", "Archive", "{jobs}"]
 
@@ -261,7 +261,7 @@ class Rules:
     read: list = dataclasses.field(default_factory=list)
     write: list = dataclasses.field(default_factory=list)
     commands: list = dataclasses.field(default_factory=list)
-    calendar: bool = False      # today's events, titles and times, handed to the run (never with the web)
+    calendar: bool = False      # today's events, titles and times, handed to the run
 
 
 @dataclasses.dataclass
@@ -380,13 +380,6 @@ def from_manifest(d, text):
         if base == "job" and sub.strip("/").split("/")[0] in SETUP:
             raise JobError(f"{where}: `{p}` is the job's own setup: a run can't write it (a reply in its "
                            "thread changes it, when you ask)")
-    if web_and_vault(rules):
-        raise JobError(f"{where}: a job with the web can't read all your notes: name the folders it needs "
-                       "(notes:<folder>)")
-    if web_and_private(rules):
-        raise JobError(f"{where}: {web_and_private(rules)}")
-    if rules.web and rules.calendar:
-        raise JobError(f"{where}: a job with the web can't see your calendar: a page it reads could send it out")
     default, default_model = default_engine()
     engine, own = m.get("engine", default), m.get("model", "")
     if engine not in ENGINES:
@@ -407,9 +400,9 @@ AGENT_FILE = "agent.toml"
 SOUL_FILE = "soul.md"
 LIMITS_FILE = "limits.toml"
 # dm: what its DM keeps when its limits have both the web and all the notes, "notes" (if not said) or "web"
-# (lib/access.py: never both, but for the default agent).
+# or "both" (lib/access.py; the default agent always has both).
 AGENT_KEYS = {"label": str, "icon": str, "about": str, "model": str, "dm": str}
-DM_KEEPS = ("", "notes", "web")
+DM_KEEPS = ("", "notes", "web", "both")
 # A new agent's limits when it has no limits.toml: the web and the job's own folder; no notes, no
 # commands, no helper agents.
 DEFAULT_LIMITS = {"web": True, "agents": False, "shell": False, "read": ["job"], "write": ["job"], "commands": []}
@@ -589,18 +582,20 @@ def private(places):
     return [p for p in places for base, sub in [_sub(p)] if base == "notes" and sub and any(meets(sub, f) for f in PRIVATE)]
 
 
-def web_and_private(rules):
-    """What a job with the web may not name, in a line ("" when it's fine)."""
-    named = private(rules.read + rules.write) if rules.web else []
+def risk(rules):
+    """What to think about before giving a job these rules, in a line; "" when nothing. Said, not refused:
+    I decide what a job gets, and see this before it's made (access)."""
+    if not rules.web:
+        return ""
+    named = ["all your notes"] if web_and_vault(rules) else list(dict.fromkeys(f"{_sub(p)[1]}/" for p in private(rules.read + rules.write)))
+    named += ["your calendar"] if rules.calendar else []
     if not named:
         return ""
-    folders = ", ".join(dict.fromkeys(f"{_sub(p)[1]}/" for p in named))
-    return (f"a job with the web can't have {folders}: private folders (nocha.toml's `private`). Use two jobs: one "
-            "without the web reads them and writes what to look for, the other looks (docs/writing-a-job.md)")
+    return f"Has the web together with {' and '.join([', '.join(named[:-1])] * (len(named) > 1) + named[-1:])}: a web page could trick it into sending that out"
 
 
 def web_and_vault(rules):
-    """A job with the web that reads or writes all the notes: never (only folders named)."""
+    """Whether it has the web and reads or writes all the notes."""
     return rules.web and any(_sub(p) == ("notes", "") for p in rules.read + rules.write)
 
 
@@ -801,7 +796,8 @@ def access(job):
     """What a job may do, in plain words, for the screen that shows it before it's saved (New job):
     [{"text", "wide"}]; wide is access that reaches past the job (docs/what-a-job-can-do.md)."""
     own = [{"text": "Can keep notes of its own, in its channel’s folder", "wide": False}] if job.post["kind"] in ("channel", GENERAL) else []
-    return access_of(job.rules) + own + [{"text": t, "wide": True} for t in script_access(job)]
+    warn = [{"text": risk(job.rules), "wide": True}] if risk(job.rules) else []
+    return access_of(job.rules) + warn + own + [{"text": t, "wide": True} for t in script_access(job)]
 
 
 def script_access(job):

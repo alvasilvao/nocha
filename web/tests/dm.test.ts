@@ -85,7 +85,7 @@ describe('the top of a DM', () => {
 describe('the Permissions page', () => {
   it('has the rule, each situation and what each agent’s DM gets', async () => {
     const p = await permissions()
-    expect(p.rule).toMatch(/never|Nothing gets both/)
+    expect(p.rule).toContain('only what you gave it')
     expect(p.gaps.length).toBeGreaterThan(0)
     expect(p.situations.map((s) => s.id)).toEqual(['run', 'thread', 'dm', 'mention'])
     expect(p.agents.find((a) => a.id === 'assistant')).toMatchObject({ default: true, dm: { web: true, all_notes: true } })

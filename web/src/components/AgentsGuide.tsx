@@ -68,9 +68,8 @@ export function AgentsGuide() {
             folder, no notes, no commands.
           </p>
           <p>
-            <b>A job with the web never reads all your notes</b>, whatever its agent allows: only folders you name. A page
-            could try to steer it, so it can't reach everything. The same when you reply in its thread, and in an
-            agent's DM. <Link to="/permissions" className="text-primary underline">What agents can reach</Link>
+            <b>A job with both the web and your private notes</b> is marked ⚠: a page could trick it into sending them
+            out. You decide whether it's worth it. <Link to="/permissions" className="text-primary underline">What agents can reach</Link>
           </p>
           <p>
             Only you widen limits: here, in <b>Edit</b>, or when a new job needs more and you allow it. Nocha says in plain
@@ -107,7 +106,7 @@ export function AgentsGuide() {
         <Part title="Talking to an agent">
           <p>
             <b>DM</b> on an agent, or <b>DM agents</b> on Home: each message you send is a post, and the agent answers in its thread. Without the web it reads
-            all your notes; with it, only the folders its limits name (Assistant has both). It writes only where its limits let its jobs write (and in its own
+            all your notes; with it, the folders its limits name, or all of them if you chose both (Assistant has both). It writes only where its limits let its jobs write (and in its own
             DM folder), with the web and commands only as far as its limits go. It knows its jobs and their latest posts, and changes a job's prompt,
             instructions or times when you ask, as a thread under its post would.
           </p>

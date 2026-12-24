@@ -6,7 +6,7 @@ import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { getPermissions } from '#/functions/agents'
 import type { DmAccess, Permissions } from '#/server/agents.server'
 
-// What agents can reach: the one rule, what each kind of run and conversation may do, and what each
+// What agents can reach: the rule, what each kind of run and conversation may do, and what each
 // agent's DM really gets now. All of it comes from lib/access.py (through bin/agent list), which is
 // also what the runs follow: nothing about access is written here. Opened from the Agents page.
 export const Route = createFileRoute('/permissions')({
@@ -43,15 +43,11 @@ function Line({ icon, name, children }: { icon: ReactNode; name: string; childre
 }
 
 function Rules({ page }: { page: Permissions }) {
-  const both = page.agents.find((a) => a.default)?.label ?? 'The default agent'
   return (
     <>
       <section className="rounded-xl border bg-card p-4">
         <h2 className="text-lg font-semibold">{page.rule}</h2>
         <p className="pt-1 text-sm text-muted-foreground">{page.why}</p>
-        <p className="pt-2 text-sm text-muted-foreground">
-          The one exception is your direct messages with {both}, which can have both, so you have one place to ask anything.
-        </p>
       </section>
 
       <section className="space-y-2">
@@ -92,7 +88,7 @@ function Rules({ page }: { page: Permissions }) {
       </section>
 
       <section className="space-y-2">
-        <h2 className="px-1 text-sm font-medium text-muted-foreground">What this doesn't stop</h2>
+        <h2 className="px-1 text-sm font-medium text-muted-foreground">Good to know</h2>
         <ul className="list-disc space-y-1.5 rounded-xl border bg-card p-3 pl-8 text-sm">
           {page.gaps.map((g) => <li key={g}>{g}</li>)}
         </ul>

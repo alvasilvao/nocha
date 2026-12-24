@@ -122,12 +122,17 @@ a Claude run with a shell can read Claude's. With `web = false`, a run reaches o
 addresses (`lib/pi_run.py`). Its conversations are kept in the data folder's `state/pi-sessions/`, and
 a run sees only those of its own folder.
 
-## Notes and the web: never both
+## Notes and the web
 
-**Nothing gets both the web and all your notes.** A web page can hold text that tells an agent what to do,
-and one with both could be told to send your notes out. `lib/access.py` decides what each run and
-conversation reaches of your notes and the web, and refuses to make one with both; the runs' rules, the OS
-confinement and the page in Nocha (**Agents → What agents can reach**) all follow it.
+**Each job and agent can do only what you gave it.** You say what you want; New job drafts the access that needs,
+shows it, and makes the job when you press Create. `lib/access.py` decides what each run and conversation reaches
+from there; the runs' rules, the OS confinement and the page in Nocha (**Agents → What agents can reach**) follow it.
+
+**The web together with private notes is a risk you choose.** A web page can hold text that tells an agent what to
+do, and one with both could be told to send your notes out. It isn't refused. `risk` in `lib/jobs.py` says it in
+red before the job is made and on its row in Agents, when a job with the web gets all your notes, your calendar or a
+private folder: your daily notes, `People/`, `DMs/`, `Archive/`, `Jobs/`, or what `private` in `nocha.toml` lists.
+What you didn't choose never has both. To avoid it, use two jobs ([writing a job](writing-a-job.md)).
 
 | | Reads notes | Web | Writes notes |
 |---|---|---|---|
@@ -135,17 +140,16 @@ confinement and the page in Nocha (**Agents → What agents can reach**) all fol
 | A reply under a job without the web | all | no | where the vault's rules allow |
 | A reply under a job with the web | the job's folders | yes | the job's folders |
 | A DM, agent without the web | all | no | where its limits allow, and its DM folder |
-| A DM, agent with the web | the folders in its limits that aren't private, and its DM folder | yes | the same |
+| A DM, agent with the web | the folders in its limits, and its DM folder | yes | the same |
 | An `@mention` in a thread | all | no | no |
-| **Assistant's DM, the one exception** | all | yes | where the vault's rules allow |
+| Assistant's DM, or an agent's you gave both | all | yes | where the vault's rules allow |
 
-- An agent whose limits have the web and all the notes keeps one of them in its DM: the notes, or the web
-  with `dm = "web"` in its `agent.toml` (Edit on the Agents page).
-- A DM with the web runs in a folder of its own (`state/dm/<agent>/`), not in the vault: the folder a run
+- An agent whose limits have the web and all the notes keeps the notes in its DM, unless you choose the
+  web (`dm = "web"` in its `agent.toml`) or both (`dm = "both"`): Edit on the Agents page.
+- A DM with the web and not all your notes runs in a folder of its own (`state/dm/<agent>/`), not in the vault: the folder a run
   works in is always readable to it.
 - What could quote your other notes is kept from it too: the text of its jobs' posts when the job has no
   web (`dm.server.ts`), and an answer of an agent you mentioned there (`seen_history`).
-- What an answer said before this rule stays in its thread, and in the DM's own folder.
 
 ## Thread replies and conversations
 
@@ -236,13 +240,6 @@ web and the job's own folder, no notes, no commands, no helper agents. `jobs.loa
 agents it doesn't allow), so the scheduler doesn't run it and posts why to #alerts; moving a job to
 an agent it doesn't fit is refused, and so are limits narrower than a job of the agent.
 
-One rule holds whatever the limits: **a job with the web never reads or writes all the notes**
-(`web_and_vault`), only folders named. A page could try to steer it, and then it can't reach everything.
-**Nor can it name a private folder** (`web_and_private`): your daily notes, `People/`, `DMs/`, `Archive/` and
-`Jobs/`, or the ones `private` in `nocha.toml` lists instead. Both are checked every time a job is read, so
-they hold for one drafted in New job, written by hand or edited later: it isn't run, and why is posted to
-#alerts. Something that needs both is two jobs ([writing a job](writing-a-job.md)).
-
 Only I widen limits: on the Agents page (Edit), or when a new job needs more and I allow it. Both say
 in plain words what they'd add and ask first (`bin/agent needs`, then `bin/agent widen` or `edit
 --limits`), and the change is committed in the data folder. A thread, a draft or a run never changes
@@ -257,7 +254,7 @@ Nocha's **New job** (`/new-job`, an agent's New job, `/new`). `bin/job-draft` as
 tools** (`--tools ""`), to pick a template and fill in its name, times and instructions; from a
 template it may only narrow the rules (no web when it needs none: `bin/job-new --no-web`). When no
 template fits, it drafts a job of its own: a prompt and only the access it needs: the web or not,
-notes folders by name (only the vault's real top folders), commands only from its agent's limits.
+notes folders by name (only the vault's real top folders) or all of them, the calendar, commands only from its agent's limits.
 **Write it yourself** starts one empty. A job of its own is `bin/job-new --blank --rules --prompt`: no
 `prepare` or `after` (those run unconfined), and it always reads its own folder and writes its results.
 

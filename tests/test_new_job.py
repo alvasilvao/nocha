@@ -37,8 +37,6 @@ class NewJob(unittest.TestCase):
         self.assertEqual((j.label, j.max_minutes, j.rules.web, j.rules.read, j.rules.write), (label, jobs.MAX_MINUTES, True, ["job"], ["job:data"]))
         self.assertTrue((NOCHA / "jobs" / "brief-a" / "prompt.md").read_text().startswith("Check flat prices."))
         self.assertFalse((NOCHA / "jobs" / "brief-a" / "prepare").exists())
-        r = sh(CODE / "bin/job-new", "--blank", "brief-b", "--no-timer", "--rules", '{"web": true, "read": ["notes"]}')
-        self.assertIn("a job with the web can't read all your notes", r.stderr)
         self.assertNotEqual(sh(CODE / "bin/job-new", "brief", "brief-b", "--no-timer", "--rules", "{}").returncode, 0)  # not for a template
 
     def test_when_sets_the_schedule(self):
@@ -78,20 +76,18 @@ class NewJob(unittest.TestCase):
         self.assertFalse(self.draft("brief", False))
         self.assertFalse(self.draft("check-in", True))  # check-in has no web: a draft can't give it one
 
-    def test_neither_a_draft_nor_one_written_by_hand_gets_the_web_and_private_notes(self):
-        for d in ("People", "Study"):
-            if not (NOTES / d).exists():
-                (NOTES / d).mkdir()
-                self.addCleanup((NOTES / d).rmdir)
-        custom = {"prompt": "p", "notes_read": ["People", "Study"], "notes_write": [], "commands": []}
-        out = self.draft("custom", True, **custom)
-        self.assertEqual(out["custom"]["rules"]["read"], ["job", "notes:Study"])
-        self.assertIn("People/", out["why"])
-        self.assertEqual(self.draft("custom", False, **custom)["custom"]["rules"]["read"], ["job", "notes:People", "notes:Study"])
-        r = sh(CODE / "bin/job-new", "--blank", "mine", "--rules", '{"web": true, "read": ["notes:People"]}', "--no-timer")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("Use two jobs", r.stderr)
-        self.assertFalse((NOCHA / "jobs" / "mine").exists())
+    def test_a_draft_gets_what_the_request_needs_and_says_the_risk(self):
+        if not (NOTES / "People").exists():
+            (NOTES / "People").mkdir()
+            self.addCleanup((NOTES / "People").rmdir)
+        custom = {"prompt": "p", "notes_read": ["People", "Nowhere"], "notes_write": [], "commands": []}
+        out = self.draft("custom", True, **custom)["custom"]
+        self.assertEqual((out["rules"]["web"], out["rules"]["read"]), (True, ["job", "notes:People"]))
+        self.assertIn("People/", " ".join(a["text"] for a in out["access"] if a["wide"]))
+        self.assertFalse([a for a in self.draft("custom", False, **custom)["custom"]["access"] if a["wide"]])
+        out = self.draft("custom", True, **{**custom, "notes_read": ["*"], "calendar": True})["custom"]
+        self.assertEqual((out["rules"]["read"], out["rules"]["calendar"]), (["job", "notes"], True))
+        self.assertIn("all your notes and your calendar", out["access"][-1]["text"])
 
     def test_when_refuses_what_the_scheduler_would(self):
         for when in (["07:00", "07:30"], ["soon"], [*(f"{h}:00" for h in range(24)), "12:00"]):
