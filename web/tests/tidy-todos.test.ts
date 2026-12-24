@@ -100,7 +100,13 @@ describe('once a daily note is left alone', () => {
   }
   afterEach(() => saveSettings({ tidyTodos: 'off' }))
 
-  it('is off unless chosen', () => {
+  // First here: no choice is stored yet.
+  it('is on unless turned off', () => {
+    vault({ [today]: messy })
+    age(today, IDLE_MS + 1000)
+    expect(tidyIdle(now)).toEqual([today])
+    expect(read(today)).toBe(tidyTodos(messy))
+    saveSettings({ tidyTodos: 'off' })
     vault({ [today]: messy })
     age(today, IDLE_MS + 1000)
     expect(tidyIdle(now)).toEqual([])

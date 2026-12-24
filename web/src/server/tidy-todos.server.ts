@@ -1,4 +1,4 @@
-// To-dos at the bottom of daily notes (Settings → Notes, off unless chosen): once a daily note has been
+// To-dos at the bottom of daily notes (Settings → Notes, on unless turned off): once a daily note has been
 // left alone for IDLE_MS, its open to-dos go under `## To do` and the ticked ones under `## Done`, at its
 // end (lib/tidy-todos.ts). Only lines moving, no AI; the nightly review does the rest.
 //

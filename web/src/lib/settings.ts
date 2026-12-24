@@ -101,7 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tabOrder: TABS.map((t) => t.id).join(','),
   shareLink: 'later',
   shareText: 'today',
-  tidyTodos: 'off',
+  tidyTodos: 'on',
 }
 
 export const MAX_NAME = 40

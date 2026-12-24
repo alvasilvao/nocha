@@ -231,7 +231,7 @@ To-dos are checkboxes in the notes: any `- [ ]` line in your notes is an open to
 `/todo` lists the open ones: those with a `📅` day by deadline, Overdue and Today first, then the ones
 without a date by note (daily notes oldest day first), then Tomorrow, This week, Next week, Later; ticking one writes `[x]` into
 the note. The daily-review job gathers yesterday's to-dos, including ones only said in passing, under `## To do` at the note's bottom, over the ticked ones in `## Done`.
-Settings → Notes → **Keep to-dos at the bottom of daily notes** (off by default) does the moving during the day too: 3 minutes
+Settings → Notes → **Keep to-dos at the bottom of daily notes** (on by default) does the moving during the day too: 3 minutes
 after a daily note was last changed, or read in Nocha, its `- [ ]` and `- [x]` lines go to those two sections (open ones with a `📅` first, soonest on top),
 and the rest stays as written (`web/src/server/tidy-todos.server.ts`, `web/src/lib/tidy-todos.ts`). "Add to To-do" in a
 message's menu adds one at the end of today's note, as do the To-do page's box, the calendar and voice (the pressed `### item`, or the whole message; the line links back with `/m/<id>`, which still
