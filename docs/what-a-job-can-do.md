@@ -69,9 +69,10 @@ Each rule is enforced twice where it can be:
    - **Signals** (Linux 6.12 or later): it can't signal processes outside its confinement (Nocha, the
      scheduler, other runs).
    - **Time and memory**: it's stopped, with everything it started, after its time or when all of it
-     together uses more than 3 GB (`NOCHA_RUN_MEMORY`, in MB): everything in its session, so a process
-     that starts a session of its own (`setsid`) escapes both. The container's own limit
-     (`mem_limit` in `compose.yml`, 6 GB) holds that too, and when it's reached the kernel ends a run
+     together uses more than 3 GB (`NOCHA_RUN_MEMORY`, in MB). When it ends, what it left running ends too.
+     Everything is found by who started it, so a session of its own (`setsid`) escapes none of this
+     (`Started` in `lib/claude_run.py`); only if Nocha's own runner is killed outright can something be left.
+     The container's own limit (`mem_limit` in `compose.yml`, 6 GB) holds too, and when it's reached the kernel ends a run
      first, never Nocha (runs have the highest `oom_score_adj`).
 
 | Rule | Claude's permissions | The operating system |

@@ -477,12 +477,21 @@ def landlocked(cmd, cwd, env, writable, keep=(), read=None, port=None, own=None)
     return [*args, "--", *cmd], tmp
 
 
-def session_procs(sid):
-    """[(pid, resident memory in bytes)] of every process in session `sid` (a run: start_new_session).
-    A process in it that moves to a group of its own (setpgid, as shells do for jobs) is still in it;
-    only one that starts a session of its own (setsid) leaves it."""
-    out = []
-    page = os.sysconf("SC_PAGE_SIZE")
+def subreaper(on):
+    """While on, what a run leaves behind (its parent gone) becomes this process's child, not init's: so
+    everything the run started stays below this process, whatever session it moves to (setsid)."""
+    import ctypes
+
+    try:
+        ctypes.CDLL(None).prctl(36, int(on), 0, 0, 0)  # PR_SET_CHILD_SUBREAPER
+    except (OSError, AttributeError):
+        pass
+
+
+def descendants(but=()):
+    """{pid: (parent, state, resident memory in bytes)} of every process below this one, but for the
+    children in `but` (there before the run) and what's below them."""
+    page, below = os.sysconf("SC_PAGE_SIZE"), {}
     for d in os.listdir("/proc"):
         if not d.isdigit():
             continue
@@ -491,24 +500,63 @@ def session_procs(sid):
                 fields = f.read().rsplit(")", 1)[1].split()
         except OSError:
             continue
-        # After the name: state, ppid, pgrp, session, … rss is the 24th field of the whole line (22nd here).
-        if int(fields[3]) == sid:
-            out.append((int(d), int(fields[21]) * page))
+        # After the name: state, ppid, … rss is the 24th field of the whole line (22nd here).
+        below.setdefault(int(fields[1]), []).append((int(d), fields[0], int(fields[21]) * page))
+    out, look = {}, [os.getpid()]
+    while look:
+        parent = look.pop()
+        for pid, state, rss in below.get(parent, ()):
+            if pid not in but and pid not in out:
+                out[pid] = (parent, state, rss)
+                look.append(pid)
     return out
 
 
-def kill_session(sid, sig=9):
-    """Sends sig to every process in session `sid`."""
-    for pid, _ in session_procs(sid):
-        try:
-            os.kill(pid, sig)
-        except (ProcessLookupError, PermissionError):
-            pass
+class Started:
+    """Everything a run starts, found by its parents (subreaper, descendants). Made before the run does."""
+
+    def __init__(self):
+        self.before = set(descendants())
+        self.root = None  # the run's first process: its Popen reaps it
+        subreaper(True)
+
+    def alive(self):
+        return {pid: rss for pid, (_, state, rss) in descendants(self.before).items() if state not in "ZX"}
+
+    def send(self, sig, pids=None):
+        for pid in self.alive() if pids is None else pids:
+            try:
+                os.kill(pid, sig)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+    def kill(self, within=5):
+        """Kills it all: held still first, so none starts another meanwhile."""
+        import signal
+
+        until, held = time.monotonic() + within, set()
+        while (new := set(self.alive()) - held) and time.monotonic() < until:
+            self.send(signal.SIGSTOP, new)
+            held |= new
+        while (left := self.alive()) and time.monotonic() < until:
+            self.send(signal.SIGKILL, left)
+            time.sleep(0.02)
+        me = os.getpid()
+        for pid, (parent, state, _) in descendants(self.before).items():
+            if parent == me and state == "Z" and pid != self.root:
+                try:
+                    os.waitpid(pid, os.WNOHANG)
+                except ChildProcessError:
+                    pass
+
+    def end(self):
+        self.kill()
+        subreaper(False)
 
 
-def forward_signals(sid, last=lambda: None):
-    """From now on SIGTERM and SIGINT go to session `sid` too, then to what handled them before.
-    With nothing to handle them, this process ends there: `last` is called first, once the session is
+def forward_signals(started, last=lambda: None):
+    """From now on SIGTERM and SIGINT go to the run too (Started), then to what handled them before.
+    With nothing to handle them, this process ends there: `last` is called first, once the run is
     gone (2 s, then killed). Returns what puts the old handlers back. Only in the main thread (signals are handled there)."""
     import signal
     import threading as _t
@@ -518,16 +566,15 @@ def forward_signals(sid, last=lambda: None):
     old = {}
 
     def handler(signum, frame):
-        kill_session(sid, signum)
+        started.send(signum)
         prev = old.get(signum)
         if callable(prev):
             prev(signum, frame)
         elif prev != signal.SIG_IGN:
-            # Its zombies (not reaped yet) use no memory.
             until = time.monotonic() + 2
-            while any(rss for _, rss in session_procs(sid)) and time.monotonic() < until:
+            while started.alive() and time.monotonic() < until:
                 time.sleep(0.05)
-            kill_session(sid)
+            started.kill()
             last()
             signal.signal(signum, signal.SIG_DFL)
             os.kill(os.getpid(), signum)
@@ -600,16 +647,19 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
 
     def stop(reason):
         why.append(reason)
-        kill_session(proc.pid)  # its own session (start_new_session): what it started goes too
+        started.kill()  # and what it started
 
     def watch(done):
         while not done.wait(5):
-            if sum(m for _, m in session_procs(proc.pid)) > MEMORY_MAX:
+            if sum(started.alive().values()) > MEMORY_MAX:
                 stop(f"it used more than {MEMORY_MAX // 2**20} MB of memory")
+                return
+            if proc.poll() is not None:  # it ended: what it left running, its output still open, goes too
+                started.kill()
                 return
 
     sid, ok, result = None, False, ""
-    done = threading.Event()
+    done, started = threading.Event(), Started()
     try:
         with open(transcript, "w") as raw, subprocess.Popen(
             cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -618,7 +668,8 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
             # A SIGTERM or SIGINT for whoever runs this (Stop in a thread, a reply's time, docker stop,
             # bin/run-record passing one on) reaches Claude too, in its session of its own; then
             # what was there before runs (bot-reply's on_term, or the default: the end).
-            restore = forward_signals(proc.pid, lambda: set_aside(confine or (), had))
+            started.root = proc.pid
+            restore = forward_signals(started, lambda: set_aside(confine or (), had))
             if prompt is not None:
                 proc.stdin.write(prompt)
                 proc.stdin.close()
@@ -659,6 +710,7 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
                 raw.write(json.dumps({"type": "nocha", "refused": proxy.refused}) + "\n")
     finally:
         done.set()
+        started.end()  # before what it left is looked at (set_aside)
         if proxy:
             proxy.close()
         if "restore" in locals():

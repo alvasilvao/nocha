@@ -385,6 +385,40 @@ claude_run.run(["-p", "hi"], {str(self.d / "job")!r}, {str(self.d / "t.jsonl")!r
         time.sleep(0.2)
         self.assertFalse(pathlib.Path(f"/proc/{pid.read_text().strip()}").exists())  # the child too
 
+    def gone(self, name):
+        return not pathlib.Path(f"/proc/{(self.d / name).read_text().strip()}").exists()
+
+    def test_what_it_leaves_in_a_session_of_its_own_ends_with_it(self):
+        # setsid, its parent gone, its output closed: nothing ties it to the run but who started it.
+        claude_run.CLAUDE = fake_claude(self.d, f"""
+(setsid sh -c 'echo $$ > "{self.d}/a"; (setsid sh -c "echo \\$\\$ > {self.d}/b; exec sleep 60" &) ; exec sleep 60' >/dev/null 2>&1 </dev/null &)
+while [ ! -s "{self.d}/a" ] || [ ! -s "{self.d}/b" ]; do sleep 0.05; done
+echo '{{"type":"result","subtype":"success","is_error":false,"result":"done"}}'""")
+        mine = subprocess.Popen(["sleep", "60"])  # there before: not the run's
+        self.addCleanup(lambda: (mine.kill(), mine.wait()))
+        t = time.time()
+        self.assertEqual(claude_run.run(["-p", "hi"], self.d / "job", self.d / "t.jsonl", confine=[self.d])[1:], (True, "done"))
+        self.assertLess(time.time() - t, 5)
+        self.assertTrue(self.gone("a") and self.gone("b"))
+        self.assertIsNone(mine.poll())
+
+    def test_a_session_of_its_own_counts_for_time_and_memory(self):
+        claude_run.CLAUDE = fake_claude(self.d, f"""setsid sh -c 'echo $$ > "{self.d}/a"; exec sleep 60' &\nsleep 60\n""")
+        self.assertIn("longer than 1 s", claude_run.run(["-p", "hi"], self.d / "job", self.d / "t.jsonl", timeout=1, confine=[self.d])[2])
+        self.assertTrue(self.gone("a"))
+        claude_run.MEMORY_MAX = 50 * 2**20
+        claude_run.CLAUDE = fake_claude(self.d, f"""setsid "{sys.executable}" -c "import time; b = bytearray(200 * 2**20); time.sleep(60)" &\nsleep 60\n""")
+        self.assertIn("50 MB", claude_run.run(["-p", "hi"], self.d / "job", self.d / "t.jsonl", timeout=20, confine=[self.d])[2])
+
+    def test_a_program_that_keeps_its_output_open_doesnt_hold_the_run(self):
+        claude_run.CLAUDE = fake_claude(self.d, f"""setsid sh -c 'echo $$ > "{self.d}/a"; exec sleep 60' &
+while [ ! -s "{self.d}/a" ]; do sleep 0.05; done
+echo '{{"type":"result","subtype":"success","is_error":false,"result":"done"}}'""")
+        t = time.time()
+        self.assertEqual(claude_run.run(["-p", "hi"], self.d / "job", self.d / "t.jsonl", timeout=30, confine=[self.d])[1:], (True, "done"))
+        self.assertLess(time.time() - t, 15)
+        self.assertTrue(self.gone("a"))
+
     def test_stopped_when_it_uses_too_much_memory(self):
         claude_run.MEMORY_MAX = 50 * 2**20
         claude_run.CLAUDE = fake_claude(self.d, f'exec "{sys.executable}" -c "import time; b = bytearray(200 * 2**20); time.sleep(60)"\n')
