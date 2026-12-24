@@ -264,7 +264,7 @@ function title(state: SheetState | null) {
 }
 
 /** A small button beside the big one: its icon, its name under it. */
-function Small({
+export function Small({
   icon,
   name,
   label,
