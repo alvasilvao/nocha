@@ -27,7 +27,7 @@ in Nocha sends messages in this format; producing it is the poster's job
 | `threadNote` | string | Or reply in the thread of the post that is this note (`Daily/2026-12-15`). Must be a post in the same channel, else `400`. Not with `threadId`. |
 | `source` | string | Dedupe key, opaque to Nocha: one message per source. |
 | `version` | string (or number) | Version of `source`. Same source + same version: nothing new (only `meta` is merged). New version: replaces the old message, as unread; its thread moves over. Needs `source`. |
-| `meta` | object | Extra data kept with the message, e.g. `{"claudeSession": "<id>"}`. |
+| `meta` | object | Extra data kept with the message, e.g. `{"claudeSession": "<id>"}`. `{"web": true}`: its pictures from the web and link previews load by themselves; without it a picture waits for a tap and a link has no preview. |
 | `createdAt` | number | Time in ms. Default: now. |
 | `note` | string | Keep the post as a note: `<channel's folder>/<note>.md` in the notes vault (`Jobs/Football/2026-12-14.md`) (see below). A note's name can't hold `\ / : * ? " < > \| # ^ [ ]`. Not in a thread. |
 

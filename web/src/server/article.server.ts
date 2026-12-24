@@ -93,7 +93,7 @@ export function readingView(id: string, body: string) {
   const url = httpUrl(said.replace(/^"|"$/g, ''), 'http://invalid/')
   if (!url) return null
   const text = body.slice(head[0].length).replace(/^\s*\[Original\]\([^)\n]*\)\n/, '')
-  return { url, site: new URL(url).hostname.replace(/^www\./, ''), html: renderMarkdown(text) }
+  return { url, site: new URL(url).hostname.replace(/^www\./, ''), html: renderMarkdown(text, { pictures: true }) }
 }
 
 const g = globalThis as unknown as { __nochaArticles?: Map<string, Promise<string | null>> }

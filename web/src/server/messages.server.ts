@@ -405,6 +405,7 @@ export type MessageRow = {
   body: string
   created_at: number
   note_id: string | null
+  meta?: string | null
   thread_id?: number | null // set on replies (thread pages read it; channel pages only read posts)
 }
 
@@ -426,7 +427,7 @@ export function channelMessages(channelId: string, from?: number, latest = CHANN
       | number
       | null) ?? 0
   return stmt(
-    `SELECT id, author, author_name, author_icon, body, created_at, note_id FROM messages
+    `SELECT id, author, author_name, author_icon, body, created_at, note_id, meta FROM messages
      WHERE ${visible} AND id >= ? ORDER BY id LIMIT ?`,
   ).all(channelId, Math.min(from ?? Infinity, oldestOfLatest), max) as MessageRow[]
 }
@@ -447,7 +448,7 @@ export function unreadByChannel(max = CATCH_UP_MAX) {
     )
     .all() as { id: string; name: string; icon: string; lastReadId: number; maxId: number }[]
   const first = stmt(
-    `SELECT id, author, author_name, author_icon, body, created_at, note_id FROM messages
+    `SELECT id, author, author_name, author_icon, body, created_at, note_id, meta FROM messages
      WHERE channel_id = ? AND ${visible} AND id > ? ORDER BY id LIMIT ?`,
   )
   const count = stmt(`SELECT COUNT(*) FROM messages WHERE channel_id = ? AND ${visible} AND id > ?`, true)

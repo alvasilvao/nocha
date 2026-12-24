@@ -2,6 +2,7 @@
 // what's on To-do and Read later. Server only.
 import { stmt } from './db.server'
 import { links, renderMarkdown } from './markdown.server'
+import { fetchPreview } from './link-titles.server'
 import { previewsOf } from './link-previews.server'
 import type { MessageRow } from './messages.server'
 import { readStamp } from './hash.server'
@@ -40,6 +41,21 @@ export function savedState() {
   return { todo, read, reactions: allReactions(), reminders: allReminders() }
 }
 
+/**
+ * Whether a message's pictures and link previews are fetched without a tap: one whose run had the web (meta.web,
+ * from bin/job-session and bin/bot-reply, never from the run), which could have sent anything out itself, or
+ * one I wrote here. Not a note of mine: jobs without the web write in those too.
+ */
+export function loadsWeb(m: { author: string; note_id?: string | null; meta?: string | null }) {
+  if (m.author === 'me') return !m.note_id
+  try {
+    const web = (JSON.parse(m.meta ?? '{}') as { web?: unknown }).web
+    return web === true || web === 'true'
+  } catch {
+    return false
+  }
+}
+
 export const toMessage =
   (saved: ReturnType<typeof savedState>) =>
   (m: MessageRow): Message => ({
@@ -47,7 +63,7 @@ export const toMessage =
     author: m.author,
     authorName: m.author_name,
     authorIcon: m.author_icon,
-    html: renderMarkdown(m.body),
+    html: renderMarkdown(m.body, { pictures: loadsWeb(m) }),
     createdAt: m.created_at,
     time: hhmm(m.created_at),
     day: dayLabel(m.created_at),
@@ -60,7 +76,7 @@ export const toMessage =
     isReply: !!m.thread_id,
     reactions: saved.reactions.get(m.id) ?? [],
     reminder: reminderOf(saved.reminders.get(m.id)),
-    previews: previewsOf(m.id, m.body),
+    previews: previewsOf(m.id, m.body, fetchPreview, loadsWeb(m)),
   })
 
 const reminderOf = (dueAt: number | undefined) => (dueAt === undefined ? null : { dueAt, due: dueAt <= Date.now() })

@@ -75,6 +75,15 @@ export function useWikilinkClicks() {
     const onClick = (e: MouseEvent) => {
       // Already handled (a long-press menu, a page's own handler), or meant for a new tab.
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      // A picture from the web that waits to be asked for (server/markdown.server.ts webPictures).
+      const picture = (e.target as Element | null)?.closest?.<HTMLElement>('button.web-picture')
+      if (picture) {
+        e.preventDefault()
+        const img = document.createElement('img')
+        img.alt = picture.dataset.alt ?? ''
+        img.src = picture.dataset.src ?? ''
+        return picture.replaceWith(img)
+      }
       // A #tag, or a message (/m/48: a quote's link back): its page, in place.
       const tag = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a.tag, a.nocha-link')
       if (tag) {

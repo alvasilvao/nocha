@@ -87,12 +87,14 @@ def run_after(job, result):
     return r.returncode == 0
 
 
-def post_to_nocha(job, md, claude_sid):
+def post_to_nocha(job, md, claude_sid, web=False):
     """Post the result to the job's Nocha channel (bin/post-results; queued if Nocha is down)."""
     cmd = [str(ROOT / "bin" / "post-results"), job, str(md)]
     if claude_sid:
         # The job too: a reply in the post's Nocha thread resumes this conversation in its folder (bin/bot-reply).
         cmd += ["--meta", f"claudeSession={claude_sid}", "--meta", f"job={job}"]
+    if web:
+        cmd += ["--meta", "web=true"]  # its pictures and links load by themselves (web/src/server/message-view.server.ts)
     r = subprocess.run(cmd, capture_output=True, text=True)
     log(f"nocha {job}: {(r.stdout or r.stderr).strip()}")
 
@@ -107,7 +109,7 @@ def reply_under_note(job, md, claude_sid, answer):
     who = nocha_client.author_of(job)  # its agent
     msg = {"channel": channel, "threadNote": note.replace("{date}", md.stem), "body": answer,
            "author": job_dir.name, "authorName": who["label"], "authorIcon": who["icon"],
-           "meta": {"claudeSession": claude_sid, "job": job_dir.name}}
+           "meta": {"claudeSession": claude_sid, "job": job_dir.name, **({"web": True} if job.rules.web else {})}}
     try:
         msg_id = nocha_client.post(msg)
     except nocha_client.Rejected as e:
@@ -189,7 +191,7 @@ def main():
 
     log(f"{'done' if md else 'FAILED'} {job} result={md} claude_session={claude_sid}")
     if md and not no_post:
-        post_to_nocha(job, md, claude_sid)
+        post_to_nocha(job, md, claude_sid, spec.rules.web)
     if md and after_ok and spec.post["kind"] == "thread":
         reply_under_note(spec, md, claude_sid, answer)
 

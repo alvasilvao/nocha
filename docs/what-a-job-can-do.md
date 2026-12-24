@@ -62,6 +62,8 @@ Each rule is enforced twice where it can be:
      ports 80 and 443 (`NOCHA_RUN_PORTS`); with `web = false` only Claude's own service (anthropic.com,
      claude.ai, claude.com). Never this machine, the local network or the tailnet, so never Nocha,
      whichever address it's reached at. What it refused is in the run's log (`"refused"`).
+     Nor through Nocha: pictures from the web in what a job with `web = false` posts wait for your tap,
+     and its links get no preview (`web/src/server/message-view.server.ts` `loadsWeb`).
    - **Secrets**: a run's environment has none: not the `.env`'s names (push keys, the voice key), nor
      anything named like a key, token or password, nor your ssh or gpg agent or the user bus.
    - **Signals** (Linux 6.12 or later): it can't signal processes outside its confinement (Nocha, the
@@ -94,7 +96,8 @@ write there could escape its confinement through your next session.
 
 Landlock can't make part of a writable folder read-only, so file ownership does it: in
 the image, `~/.claude` is like `/tmp` (anyone adds files, only an entry's owner may change or remove
-it) and the config entries belong to root. A run can add a lock file; it can't change a setting.
+it) and the config entries belong to root (`remote-settings.json` and `.config.json`, which Claude Code also
+obeys when they're there, among them). A run can add a lock file; it can't change a setting.
 Sessions and memory (`projects/`) are a link, root's, to a folder outside `~/.claude` (the data
 folder's `state/claude-projects`), and Landlock goes by where a path really is: a run writes its
 own project folder there and no other job's. `docker/start` refuses to start if any of this isn't

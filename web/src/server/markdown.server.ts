@@ -162,6 +162,14 @@ const blockId: TokenizerAndRendererExtension = {
   renderer: (token) => `<span data-block="${escapeHtml((token as unknown as { id: string }).id)}"></span>`,
 }
 
+/**
+ * Whether pictures from the web load by themselves in what's being rendered. Fetching one tells its site the
+ * address, and the text may be from a job that reads the notes and has no web: it could put notes in an address,
+ * and Nocha would send them out. So only where that's no news (message-view.server.ts loadsWeb); else a button
+ * shows it (hooks/use-open-note.ts). Never in a quoted note, whoever quotes it.
+ */
+let webPictures = false
+
 const marked = new Marked({
   gfm: true,
   extensions: [embed, wikilink, hashtag, blockId],
@@ -209,7 +217,9 @@ const marked = new Marked({
         } catch {}
         return isImageName(target) ? fileHtml(text ? `${target}|${text}` : target, true) : escapeHtml(text)
       }
-      return `<img src="${escapeHtml(viaNocha(href))}" alt="${escapeHtml(text)}" loading="lazy">`
+      if (webPictures && !embedDepth) return `<img src="${escapeHtml(viaNocha(href))}" alt="${escapeHtml(text)}" loading="lazy">`
+      const from = shortUrl(href).split('/')[0]
+      return `<button type="button" class="web-picture" data-src="${escapeHtml(viaNocha(href))}" data-alt="${escapeHtml(text)}" title="${escapeHtml(href)}">Show picture from ${escapeHtml(from)}</button>`
     },
     // Obsidian's callouts: `> [!info] Title` is a box with a title; `> [!quote]- Title` is folded
     // (a <details>), `[!quote]+` the same but open. Any other quote stays a quote.
@@ -240,16 +250,22 @@ const MAX_RENDERED_CHARS = 16_000_000
 /** A message bigger than this isn't kept: rendered each time instead. */
 const MAX_KEPT_CHARS = 1_000_000
 
-export function renderMarkdown(md: string) {
+export function renderMarkdown(md: string, { pictures = false } = {}) {
   const version = notesVersion()
   if (rendered.version !== version) rendered = { version, html: new Map(), bytes: 0 }
-  let html = rendered.html.get(md)
+  const key = (pictures ? '+' : '-') + md
+  let html = rendered.html.get(key)
   if (html === undefined) {
-    html = marked.parse(md, { async: false }) as string
+    webPictures = pictures
+    try {
+      html = marked.parse(md, { async: false }) as string
+    } finally {
+      webPictures = false
+    }
     const size = md.length + html.length
     if (size > MAX_KEPT_CHARS) return html
     if (rendered.html.size >= MAX_RENDERED || rendered.bytes + size > MAX_RENDERED_CHARS) rendered = { version, html: new Map(), bytes: 0 }
-    rendered.html.set(md, html)
+    rendered.html.set(key, html)
     rendered.bytes += size
   }
   return html

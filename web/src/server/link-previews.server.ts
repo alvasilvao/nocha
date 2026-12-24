@@ -29,13 +29,13 @@ export function previewedLinks(md: string) {
 
 /**
  * A message's previews, from what's been fetched. A link not fetched yet (or due a retry) is queued,
- * and its card comes with a later refresh.
+ * and its card comes with a later refresh. `look` false: nothing is fetched (message-view.server.ts loadsWeb).
  */
-export function previewsOf(messageId: number, md: string, fetcher = fetchPreview): LinkPreview[] {
+export function previewsOf(messageId: number, md: string, fetcher = fetchPreview, look = true): LinkPreview[] {
   const urls = previewedLinks(md)
   if (!urls.length) return []
   const hidden = new Set(stmt('SELECT url FROM hidden_previews WHERE message_id = ?', true).all(messageId) as string[])
-  return urls.flatMap((url) => (hidden.has(url) ? [] : (previewOfUrl(url, messageId, fetcher) ?? [])))
+  return urls.flatMap((url) => (hidden.has(url) ? [] : (previewOfUrl(url, messageId, fetcher, look) ?? [])))
 }
 
 /** Takes a link's card off one message (or puts it back). The link stays in its text. */
@@ -48,9 +48,9 @@ export function setPreviewHidden(messageId: number, url: string, hidden: boolean
 }
 
 /** One link's preview, if fetched; queued if not yet (or due a retry). `messageId`: whose channel refreshes. */
-export function previewOfUrl(url: string, messageId: number, fetcher = fetchPreview): LinkPreview | null {
+export function previewOfUrl(url: string, messageId: number, fetcher = fetchPreview, look = true): LinkPreview | null {
   const r = stmt('SELECT * FROM link_previews WHERE url = ?').get(url) as Row | undefined
-  if (!r || (!r.ok && Date.now() - r.fetched_at > RETRY_MS)) enqueue(url, messageId, fetcher)
+  if (look && (!r || (!r.ok && Date.now() - r.fetched_at > RETRY_MS))) enqueue(url, messageId, fetcher)
   // Its picture through Nocha (api/img.ts), as every picture from the web.
   return r?.ok && r.title ? { url, title: r.title, description: r.description, image: r.image ? viaNocha(r.image) : null, site: r.site ?? '' } : null
 }

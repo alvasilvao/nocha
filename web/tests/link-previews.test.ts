@@ -80,3 +80,11 @@ describe('previews of messages', () => {
     expect(asked.sort()).toEqual(['https://bad.example/q', 'https://good.example/p'])
   })
 })
+
+describe('a post from a job without the web', () => {
+  it('has its links fetched by nobody', () => {
+    const before = pendingPreviews()
+    expect(previewsOf(1, 'https://example.com/never-looked-at', async () => null, false)).toEqual([])
+    expect(pendingPreviews()).toEqual(before)
+  })
+})

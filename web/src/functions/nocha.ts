@@ -227,7 +227,7 @@ export const getChannel = createServerFn({ method: 'GET' })
     const messages = all.filter((m) => onTimeline(m.noteId))
     const pinned = (
       stmt(
-          `SELECT id, author, author_name, author_icon, body, created_at, note_id FROM messages
+          `SELECT id, author, author_name, author_icon, body, created_at, note_id, meta FROM messages
            WHERE channel_id = ? AND thread_id IS NULL AND hidden_at IS NULL AND note_id IS NOT NULL ORDER BY note_id`,
         )
         .all(id) as Parameters<ReturnType<typeof toMessage>>[0][]
@@ -446,7 +446,7 @@ export const getCatchUp = createServerFn({ method: 'GET' }).handler(async (): Pr
   const toMsg = toMessage(savedState())
   const cards = unreadByChannel().map((c): CatchUpChannel => ({ kind: 'channel', ...c, messages: c.messages.map(toMsg), reminders: [] }))
   const due = stmt(
-      `SELECT m.id, m.author, m.author_name, m.author_icon, m.body, m.created_at, m.note_id, m.channel_id, c.name, c.icon
+      `SELECT m.id, m.author, m.author_name, m.author_icon, m.body, m.created_at, m.note_id, m.meta, m.channel_id, c.name, c.icon
        FROM reminders rm JOIN messages m ON m.id = rm.message_id JOIN channels c ON c.id = m.channel_id
        WHERE ${DUE_REMINDER} ORDER BY rm.due_at`,
     )

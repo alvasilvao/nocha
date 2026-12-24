@@ -4,14 +4,44 @@ import { describe, expect, it } from 'vitest'
 import { byteRange, cspOf } from '#/routes/api/file.$'
 import { fetchImage, viaNocha } from '#/server/link-titles.server'
 import { renderMarkdown, renderedCache } from '#/server/markdown.server'
+import { loadsWeb, savedState, toMessage } from '#/server/message-view.server'
+import { channelMessages, postMessage } from '#/server/messages.server'
 import { SECURITY_HEADERS } from '#/server/request-checks.server'
 
 describe('pictures from the web', () => {
   it('go through Nocha, and the page loads pictures only from Nocha', () => {
-    const html = renderMarkdown('![goal](https://example.com/goal.jpg?a=1&b=2)')
+    const html = renderMarkdown('![goal](https://example.com/goal.jpg?a=1&b=2)', { pictures: true })
     expect(html).toContain('src="/api/img?u=https%3A%2F%2Fexample.com%2Fgoal.jpg%3Fa%3D1%26b%3D2"')
     expect(SECURITY_HEADERS['content-security-policy']).toContain("img-src 'self' data: blob:")
     expect(viaNocha('/api/file/x.png')).toBe('/api/file/x.png')
+  })
+  it('wait for a tap where the text may be from a job without the web', () => {
+    const md = '![goal](https://example.com/goal.jpg?a=1)'
+    renderMarkdown(md, { pictures: true }) // kept apart in the cache
+    const html = renderMarkdown(md)
+    expect(html).not.toContain('<img')
+    expect(html).toContain('data-src="/api/img?u=https%3A%2F%2Fexample.com%2Fgoal.jpg%3Fa%3D1"')
+    expect(html).toContain('Show picture from example.com')
+    expect(renderMarkdown('![a" onclick="x](https://example.com/a.png)')).not.toContain('" onclick="')
+  })
+  it('load by themselves only in a post from a run with the web, or one I wrote here', () => {
+    const post = (author: string, meta: unknown, note_id: string | null = null) =>
+      loadsWeb({ author, note_id, meta: meta === null ? null : JSON.stringify(meta) })
+    expect(post('scout', { job: 'scout', web: true })).toBe(true)
+    expect(post('scout', { job: 'scout', web: 'true' })).toBe(true) // bin/post's --meta
+    expect(post('check-in', { job: 'check-in' })).toBe(false)
+    expect(post('check-in', { web: 'false' })).toBe(false)
+    expect(post('check-in', null)).toBe(false)
+    expect(post('me', null)).toBe(true)
+    expect(post('me', null, 'Daily/2026-12-24')).toBe(false) // a note jobs write in too
+  })
+  it('are asked for by no page of a post without the web, read back from the database', () => {
+    const md = '![x](https://example.com/x.png)'
+    const quiet = postMessage({ channel: 'quiet', body: md })
+    const web = postMessage({ channel: 'quiet', body: md, meta: { web: true } })
+    const shown = new Map(channelMessages('quiet').map(toMessage(savedState())).map((m) => [m.id, m.html]))
+    expect(shown.get(quiet)).not.toContain('<img')
+    expect(shown.get(web)).toContain('<img')
   })
   it('are never fetched from this machine or the tailnet', async () => {
     for (const u of ['http://127.0.0.1:8787/api/file/x.png', 'http://192.168.1.1/a.png', 'http://100.64.0.1/a.png', 'http://localhost/a.png', 'file:///etc/passwd'])

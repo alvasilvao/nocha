@@ -742,6 +742,8 @@ def main():
                 meta["claudeSession"] = sid
             if sign == "needs-me":
                 meta["needsMe"] = True
+            if web:  # its pictures and links load by themselves
+                meta["web"] = True
             post(spec, with_report(answer, report), meta)
             status(reply_id, "done")
         spec_file.unlink(missing_ok=True)
