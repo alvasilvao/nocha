@@ -97,7 +97,7 @@ def changing(engine="claude"):
             return
         tmp = path(engine).with_suffix(".tmp")
         tmp.write_text(json.dumps(box["limit"]))
-        tmp.replace(path())
+        tmp.replace(path(engine))
 
 
 def hold(until=0, job=None, engine="claude"):

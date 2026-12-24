@@ -45,6 +45,20 @@ class Reached(unittest.TestCase):
         self.assertIsNone(self.reached({"type": "result", "is_error": False, "result": "You've hit your limit"}))
 
 
+class Engines(unittest.TestCase):
+    def test_each_engines_limit_is_its_own(self):
+        for e in ("claude", "pi"):
+            self.addCleanup(limits.path(e).unlink, missing_ok=True)
+        limits.hold(100, "brief")
+        limits.hold(200, "picks", "pi")
+        self.assertEqual(limits.load(), {"until": 100, "jobs": ["brief"], "told": False})
+        self.assertEqual(limits.load("pi"), {"until": 200, "jobs": ["picks"], "told": False})
+        with limits.changing("pi") as box:
+            box["limit"] = None
+        self.assertIsNone(limits.load("pi"))
+        self.assertEqual(limits.load()["jobs"], ["brief"])
+
+
 @unittest.skipUnless(landlock.abi() >= 1, "needs Landlock")
 class Waits(unittest.TestCase):
     def setUp(self):
