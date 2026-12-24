@@ -3,8 +3,8 @@
 How to install and run it: [docs/install.md](../docs/install.md).
 
 - `src/server/*.server.ts`: database, posting + outbox, markdown (server only)
-- `src/functions/*.ts`: server functions the pages call (`nocha.ts`, `notes.ts`, `threads.ts`, ...). `src/lib/`:
-  code that runs in the page or anywhere (no server functions)
+- `src/functions/*.ts`: server functions the pages call, a file per feature (`channels.ts`, `notes.ts`, `threads.ts`, ...). They
+  check what they're given and call `src/server/`, which has the logic and the database. `src/lib/`: code that runs in the page or anywhere (no server functions)
 - `src/routes/`: `__root.tsx` (layout + channel list), `index.tsx`, `c.$channel.tsx`, `notes.$.tsx`, `api/post.ts`, `api/upload.ts` and `api/file.$.ts` (pictures and files in the vault), `help.tsx` (every feature, explained: keep it up to date) (search, SQLite FTS5: `components/SidebarSearch.tsx`, `server/search.server.ts`)
 
 ## Message format (Nocha's only input)

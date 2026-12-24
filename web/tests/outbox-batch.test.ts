@@ -21,7 +21,7 @@ vi.mock('#/functions/todos', () => ({
   },
   setTodoDone: vi.fn(),
 }))
-for (const m of ['nocha', 'notes', 'push', 'threads']) vi.doMock(`#/functions/${m}`, () => new Proxy({}, { get: (_t, k) => (k === 'then' ? undefined : vi.fn()), has: () => true }))
+for (const m of ['channels', 'messages', 'notes', 'push', 'saved', 'threads']) vi.doMock(`#/functions/${m}`, () => new Proxy({}, { get: (_t, k) => (k === 'then' ? undefined : vi.fn()), has: () => true }))
 
 beforeEach(() => {
   vi.stubGlobal('indexedDB', {})

@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
-import type { SavedItem } from '#/functions/nocha'
+import type { SavedItem } from '#/functions/saved'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, useOutbox } from '#/lib/outbox'
 

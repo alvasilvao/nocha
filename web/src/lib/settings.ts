@@ -37,7 +37,7 @@ export type Mode = (typeof MODES)[number]['id']
  */
 /**
  * name/emoji: who I am on my posts (author 'me'): the name and the avatar. Changing them renames
- * my existing posts too (functions/nocha.ts updateSettings).
+ * my existing posts too (functions/settings.ts updateSettings).
  */
 /**
  * tabOrder: the order of the places in the rail and the phone's tab bar, which a sideways swipe

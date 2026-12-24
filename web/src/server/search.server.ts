@@ -1,4 +1,4 @@
-// Search over messages (routes/search.tsx, through functions/nocha.ts searchMessages). Server only.
+// Search over messages (routes/search.tsx, through functions/messages.ts searchMessages). Server only.
 import { stmt } from './db.server'
 import { syncFeeds } from './feeds.server'
 import { shortWhen } from './message-view.server'

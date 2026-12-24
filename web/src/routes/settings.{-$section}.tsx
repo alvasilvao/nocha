@@ -19,8 +19,9 @@ import { ReorderList } from '#/components/ReorderList'
 import { Button } from '#/components/ui/button'
 import { Select } from '#/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
-import { getSettings, setChannelFlag, updateSettings } from '#/functions/nocha'
-import type { ChannelSummary } from '#/functions/nocha'
+import { setChannelFlag } from '#/functions/channels'
+import { getSettings, updateSettings } from '#/functions/settings'
+import type { ChannelSummary } from '#/functions/channels'
 import { getPushConfig } from '#/functions/push'
 import { getVoiceUsage } from '#/functions/voice'
 import { getNochaVersion } from '#/functions/version'
@@ -371,7 +372,7 @@ function About({ version: v, className }: { version: NochaVersion | null; classN
 
 const QUICK_EMOJI = ['🙂', '😎', '🧗', '🦊', '🐻', '🌵', '🔥', '⭐️', '🚀', '🎧']
 
-/** My name and avatar on my posts; saving renames my earlier posts too (functions/nocha.ts updateSettings). */
+/** My name and avatar on my posts; saving renames my earlier posts too (functions/settings.ts updateSettings). */
 function Profile({ settings, change, className }: { settings: Settings; change: (patch: Partial<Settings>) => Promise<void>; className?: string }) {
   const [name, setName] = useState(settings.name)
   const [emoji, setEmoji] = useState(settings.emoji)

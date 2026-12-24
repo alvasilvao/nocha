@@ -1,6 +1,6 @@
 // Search's filters: `in:#football`, `from:me`, `before:2026-12-01`, `after:yesterday`,
 // `on:today`, `has:link` (image, reaction, thread, reminder). The rest of what's typed are the words.
-// Read here so the page and the server agree (functions/nocha.ts searchMessages, functions/notes.ts).
+// Read here so the page and the server agree (functions/messages.ts searchMessages, functions/notes.ts).
 
 export const HAS = ['link', 'image', 'reaction', 'thread', 'reminder'] as const
 export type Has = (typeof HAS)[number]

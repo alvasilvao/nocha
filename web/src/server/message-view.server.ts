@@ -1,5 +1,5 @@
-// Messages as pages show them (functions/nocha.ts, functions/threads.ts): rendered, with their day and time and
-// what's on To-do and Read later. Server only.
+// Messages as pages show them (functions/channels.ts, functions/catch-up.ts, functions/threads.ts): rendered,
+// with their day and time and what's on To-do and Read later. Server only.
 import { stmt } from './db.server'
 import { links, renderMarkdown } from './markdown.server'
 import { fetchPreview } from './link-titles.server'
@@ -10,7 +10,35 @@ import { hashOf } from './notes.server'
 import { allReactions } from './reactions.server'
 import { allReminders } from './reminders.server'
 import { messagesWithOpenTodos } from './todos.server'
-import type { Message } from '#/functions/nocha'
+import type { LinkPreview } from './link-previews.server'
+import type { AgentMark, ThreadInfo } from './threads.server'
+
+export type Message = {
+  id: number
+  author: string
+  authorName: string
+  authorIcon: string | null
+  html: string
+  createdAt: number
+  time: string
+  day: string
+  todo: boolean // an open to-do in the notes links to it
+  savedUrls: string[] // its links that are on the Read later list (open)
+  noteId: string | null // the note it is (a post in a channel's folder), to edit it in place
+  noteBody: string | null // the note's text and its hash (what an edit is saved over)
+  noteHash: string | null
+  /** When noteBody was read, to order versions (lib/note-version.ts). */
+  noteAt: number
+  thread?: ThreadInfo // on a channel page: replies, unread answers, whether it takes replies, answering
+  isReply: boolean // a reply in a thread (no reminders on those)
+  reactions: string[] // my emoji reactions, in the order added
+  /** On a message of mine an agent answers (channel and thread pages): how that's going. */
+  agentMark?: AgentMark
+  /** "Remind me": when it comes back; due: it has (shown as a reminder until I see its channel). */
+  reminder: { dueAt: number; due: boolean } | null
+  /** Cards for its links (one or two of them), once their pages were looked at (server/link-previews.server.ts). */
+  previews: LinkPreview[]
+}
 
 export const DAY_MS = 86_400_000
 const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0)

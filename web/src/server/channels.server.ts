@@ -1,0 +1,159 @@
+// Channels: a channel's page, what's read in it, and its settings (functions/channels.ts). Server only.
+import { notify } from './bus.server'
+import { db, stmt } from './db.server'
+import { syncFeeds } from './feeds.server'
+import { storedAt } from './late.server'
+import { savedState, toMessage } from './message-view.server'
+import type { Message } from './message-view.server'
+import { channelMessages, drainOutbox } from './messages.server'
+import { markSeen, newNotesSeen } from './notes-new.server'
+import { readReplyNotifications, setNotificationsRead } from './notifications.server'
+import { clearDueReminders } from './reminders.server'
+import { agentMarks, markThreadsRead, threadInfo } from './threads.server'
+import { timelineOrder } from '#/lib/dates'
+import { DEFAULT_AGENT, DM_CHANNEL, OLD_DM_CHANNEL, agentOfDm } from '#/lib/dm'
+
+export type ChannelSummary = {
+  id: string
+  name: string
+  icon: string
+  hue: number // avatar tint of the channel and its bot (lib/avatar-hue.ts)
+  unread: number
+  lastAt: number | null
+  lastWhen: string
+  lastPreview: string
+  starred: boolean // in Starred, on top, instead of in Channels
+  muted: boolean // unread still counted per channel, but left out of totals and Catch up
+  push: boolean // 🔔: new messages send a push notification (if not muted)
+  /** A direct message with an agent (under DM agents on Home, not Channels; lib/dm.ts): who it's with. */
+  dm: { label: string; icon: string } | null
+}
+
+/** Who a channel is a DM with (lib/dm.ts), or null for a channel. */
+export const dmOf = (id: string, label: string | null, icon: string | null): ChannelSummary['dm'] =>
+  agentOfDm(id) !== null ? { label: label ?? DEFAULT_AGENT.label, icon: icon ?? DEFAULT_AGENT.icon } : null
+
+export type ChannelPage = {
+  channel: { id: string; name: string; icon: string; silent: boolean; dm: ChannelSummary['dm'] } // silent: no notifications (off, or muted)
+  messages: Message[]
+  /** Notes in the channel's folder that aren't named by a date: standing notes, shown on top, out of the timeline. */
+  pinned: Message[]
+  lastReadId: number
+}
+
+/** A post in the timeline: not a note, or a note named by its date ('2026-12-14', '2026-12-14 Ride'). */
+const onTimeline = (noteId: string | null) => !noteId || /^\d{4}-\d{2}-\d{2}/.test(noteId.slice(noteId.lastIndexOf('/') + 1))
+
+/**
+ * A channel by its name (its URL: /c/football), with its messages (channelMessages: the latest, or
+ * from an older one linked to). Given the channel's id instead (an old URL), it
+ * returns only `redirectTo`, the name to go to.
+ */
+export function channelPage(name: string, from?: number): ChannelPage | { redirectTo: string } | null {
+  drainOutbox()
+  syncFeeds()
+  const row = stmt('SELECT id, name, icon, muted, push, bot_label, bot_icon FROM channels WHERE name = ?').get(name) as
+    | { id: string; name: string; icon: string; muted: number; push: number; bot_label: string | null; bot_icon: string | null }
+    | undefined
+  if (!row) {
+    if (name === OLD_DM_CHANNEL) return { redirectTo: DM_CHANNEL } // an old link
+    const byId = stmt('SELECT name FROM channels WHERE id = ?', true).get(name) as string | undefined
+    return byId ? { redirectTo: byId } : null
+  }
+  const { id, muted, push, bot_label, bot_icon, ...rest } = row
+  const channel = { id, ...rest, silent: muted === 1 || push !== 1, dm: dmOf(id, bot_label, bot_icon) }
+  const lastReadId =
+    (stmt('SELECT last_read_id FROM reads WHERE channel_id = ?', true).get(id) as number | undefined) ?? 0
+  const saved = savedState()
+  const all = timelineOrder(channelMessages(id, from)).map(toMessage(saved))
+  const messages = all.filter((m) => onTimeline(m.noteId))
+  const pinned = (
+    stmt(
+        `SELECT id, author, author_name, author_icon, body, created_at, note_id, meta FROM messages
+         WHERE channel_id = ? AND thread_id IS NULL AND hidden_at IS NULL AND note_id IS NOT NULL ORDER BY note_id`,
+      )
+      .all(id) as Parameters<ReturnType<typeof toMessage>>[0][]
+  )
+    .filter((r) => !onTimeline(r.note_id))
+    .map(toMessage(saved))
+  const threads = threadInfo([...pinned, ...messages].map((m) => m.id))
+  for (const m of [...pinned, ...messages]) m.thread = threads.get(m.id)
+  const marks = agentMarks([...pinned, ...messages].filter((m) => m.author === 'me').map((m) => m.id))
+  for (const m of [...pinned, ...messages]) m.agentMark = marks.get(m.id)
+  // Its due reminders are done once the page shows them (c.$channel.tsx), not here: this also
+  // runs for a preload (an unread channel in view in the sidebar), which isn't seeing them.
+  return { channel, messages, pinned, lastReadId }
+}
+
+// ── What's read ──────────────────────────────────────────────────────────────────────────
+
+/** A channel's newest message (up to `before`, for a change sent late), 0 if none. */
+const latestId = (channelId: string, before?: number) =>
+  ((before === undefined
+    ? stmt('SELECT MAX(id) FROM messages WHERE channel_id = ?', true).get(channelId)
+    : stmt(`SELECT MAX(id) FROM messages m WHERE channel_id = ? AND ${storedAt()} <= ?`, true).get(channelId, before)) as number | null) ?? 0
+
+/** A channel's read cursor set to exactly this (back too: Mark unread). */
+function setCursor(channelId: string, lastReadId: number) {
+  stmt(
+    `INSERT INTO reads (channel_id, last_read_id) VALUES (?, ?)
+     ON CONFLICT(channel_id) DO UPDATE SET last_read_id = excluded.last_read_id`,
+  ).run(channelId, lastReadId)
+}
+
+/** A channel's read cursor moved forward to this, never back. */
+function cursorForward(channelId: string, lastReadId: number) {
+  stmt(
+    `INSERT INTO reads (channel_id, last_read_id) VALUES (?, ?)
+     ON CONFLICT(channel_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)`,
+  ).run(channelId, lastReadId)
+}
+
+/**
+ * Moves a channel's read cursor: everything up to and including lastReadId counts as read. Only
+ * forward, unless back (Mark unread from here).
+ */
+export function moveCursor(channelId: string, lastReadId: number, back: boolean) {
+  if (!stmt('SELECT 1 FROM channels WHERE id = ?').get(channelId)) throw new Error('No such channel')
+  if (back) setCursor(channelId, lastReadId)
+  else cursorForward(channelId, lastReadId)
+}
+
+/**
+ * Everything read: channels, threads, reminders, notifications, and (notes) New in notes. `before`:
+ * only what was there by then (late.server.ts).
+ */
+export function markEverythingRead(notes: boolean, before?: number) {
+  markThreadsRead(undefined, before)
+  clearDueReminders(undefined, before)
+  setNotificationsRead('all', true, Date.now(), before)
+  if (notes) markSeen(newNotesSeen(before))
+  db.transaction(() => {
+    for (const { id } of stmt('SELECT id FROM channels').all() as { id: string }[]) cursorForward(id, latestId(id, before))
+  })()
+}
+
+/** Everything in the channel read (up to `before`: late.server.ts), or its latest message unread again. */
+export function markChannelRead(channelId: string, read: boolean, before?: number) {
+  const latest =
+    (stmt(`SELECT MAX(id) FROM messages WHERE channel_id = ? AND thread_id IS NULL AND hidden_at IS NULL`, true)
+      .get(channelId) as number | null) ?? 0
+  if (!latest) return
+  if (read) {
+    // Posts only: its threads keep their own read state (Threads page).
+    cursorForward(channelId, latestId(channelId, before))
+    clearDueReminders(channelId, before)
+    // But its reply notifications are read: the channel was dealt with (the Threads row still counts them).
+    readReplyNotifications(channelId, Date.now(), before)
+  } else {
+    setCursor(channelId, latest - 1)
+  }
+  notify(channelId)
+}
+
+/** Mutes a channel, or turns its push notifications on or off. */
+export function setFlag(channelId: string, flag: 'muted' | 'push', on: boolean) {
+  // flag is one of two fixed column names (checked in functions/channels.ts), never user text.
+  stmt(`UPDATE channels SET ${flag} = ? WHERE id = ?`).run(on ? 1 : 0, channelId)
+  notify(channelId)
+}

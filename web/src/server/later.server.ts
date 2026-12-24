@@ -1,9 +1,13 @@
-// Read later's states: a saved link is to read,
+// Read later (functions/saved.ts): its list, and its states: a saved link is to read,
 // read (done_at), or archived (archived_at: put away without reading). A reminder (remind_at) brings it
 // back on top of the list with a push, archived or not, once. Server only.
 import { notify } from './bus.server'
 import { articleOf, saveArticle } from './article.server'
 import { stmt } from './db.server'
+import { previewOfUrl } from './link-previews.server'
+import { links, preview, renderMarkdown, shortUrl } from './markdown.server'
+import { messageById } from './message-actions.server'
+import { shortWhen } from './message-view.server'
 import { hashOf, readNoteFile, saveNote } from './notes.server'
 import { captureToToday } from './voice.server'
 import { dailyId } from './periodic.server'
@@ -62,6 +66,34 @@ export function unnoteSaved(url: string, savedAt: number) {
   }
 }
 
+/** Saves a link from a message (on: true) or takes it off. Only links that are in the message. */
+export function saveMessageLink(messageId: number, url: string, on: boolean) {
+  const m = messageById(messageId)
+  if (!m) throw new Error('No such message')
+  const link = links(m.body).find((l) => l.url === url)
+  if (!link) throw new Error('That link is not in the message')
+  if (!on) {
+    const gone = stmt(`DELETE FROM saved WHERE kind = 'read' AND url = ? AND done_at IS NULL RETURNING created_at`).get(link.url) as
+      | { created_at: number }
+      | undefined
+    if (gone) unnoteSaved(link.url, gone.created_at)
+  } else {
+    const waiting = isToRead(link.url)
+    stmt(
+      `INSERT INTO saved (kind, message_id, channel_id, url, title, created_at) VALUES ('read', ?, ?, ?, ?, ?)
+       ON CONFLICT(url) WHERE kind = 'read' DO UPDATE SET
+         message_id = excluded.message_id, channel_id = excluded.channel_id, title = excluded.title,
+         created_at = CASE WHEN done_at IS NULL THEN created_at ELSE excluded.created_at END,
+         done_at = NULL, archived_at = NULL`,
+    ).run(m.id, m.channel_id, link.url, link.title, Date.now())
+    // The page's own title, in the background: the list shows the guess until it comes.
+    const titled = refreshTitle(link.url).catch(() => {})
+    const fetched = titled.then(() => saveArticle(link.url))
+    if (!waiting) void noteSaved(link.url, fetched)
+  }
+  notify(m.channel_id)
+}
+
 /** A link from outside Nocha (shared from another app) on Read later; one already there comes back to read. Its id. */
 export function saveLink(
   url: string,
@@ -85,6 +117,19 @@ export function saveLink(
   const fetched = titled.then(() => saveArticle(url, pages))
   if (!waiting) void noteSaved(url, fetched)
   return id
+}
+
+/** Marks a link read (done: true), or puts it back (done: false). */
+export function setDone(id: number, done: boolean) {
+  const row = stmt('SELECT channel_id FROM saved WHERE id = ?').get(id) as { channel_id: string | null } | undefined
+  if (!row) throw new Error('No such item')
+  // Read: its reminder is done with too (one still coming is dropped); off the archive either way.
+  stmt(
+    `UPDATE saved SET done_at = ?, archived_at = NULL,
+       remind_at = CASE WHEN ? THEN NULL ELSE remind_at END, reminded_at = CASE WHEN ? THEN NULL ELSE reminded_at END
+     WHERE id = ?`,
+  ).run(done ? Date.now() : null, done ? 1 : 0, done ? 1 : 0, id)
+  notify(row.channel_id ?? 'sidebar')
 }
 
 /** Archives a link (on: true) or puts it back on the list. */
@@ -126,4 +171,96 @@ export async function fireSavedReminders(now = Date.now()) {
     console.error('read later reminders:', e)
     return 0
   }
+}
+
+// ── The list ─────────────────────────────────────────────────────────────────────────────
+// (To-do used to live here too, as saved messages; it's checkboxes in the notes now: functions/todos.ts.
+// Old 'todo' rows stay in the table, unused.)
+
+type SavedKind = 'todo' | 'read'
+
+export type SavedItem = {
+  id: number
+  kind: SavedKind
+  messageId: number | null // null once the message is gone; the to-do keeps its copy
+  channel: { id: string; name: string; icon: string } | null // null: shared from another app
+  html: string // todo: the saved message
+  preview: string // todo: one line of it; read: the page's title, else the link's
+  url: string | null // read
+  article: string | null // read: the note holding its text, if there is one
+  domain: string | null // read
+  savedWhen: string
+  done: boolean
+  archived: boolean
+  /** Its reminder: when, and whether it came due (the link came back on top). */
+  remind: { at: number; fired: boolean } | null
+  /** The page's picture, from its preview (server/link-previews.server.ts). */
+  image: string | null
+}
+
+type SavedRow = {
+  id: number
+  kind: SavedKind
+  message_id: number | null
+  channel_id: string | null
+  channel_name: string | null
+  channel_icon: string | null
+  body: string | null
+  url: string | null
+  title: string | null
+  page_title: string | null
+  created_at: number
+  done_at: number | null
+  archived_at: number | null
+  remind_at: number | null
+  reminded_at: number | null
+  article: string | null
+}
+
+/** How many links are to read, and the one on top (the side panel). */
+export function toReadSummary() {
+  return stmt(`SELECT COUNT(*) AS n, (SELECT COALESCE(page_title, title, body) FROM saved WHERE kind = 'read' AND done_at IS NULL
+                  AND archived_at IS NULL ORDER BY COALESCE(reminded_at, created_at) DESC, id DESC LIMIT 1) AS latest
+                FROM saved WHERE kind = 'read' AND done_at IS NULL AND archived_at IS NULL`)
+    .get() as { n: number; latest: string | null }
+}
+
+/**
+ * Read later: everything to read (one whose reminder came due on top, then newest first), the
+ * archived (most recently put away first) and the 50 most recently read.
+ */
+export function savedLists() {
+  const kind: SavedKind = 'read'
+  const select = `SELECT s.*, c.name AS channel_name, c.icon AS channel_icon
+                  FROM saved s LEFT JOIN channels c ON c.id = s.channel_id WHERE s.kind = ?`
+  const open = stmt(
+    `${select} AND s.done_at IS NULL AND s.archived_at IS NULL
+     ORDER BY COALESCE(s.reminded_at, s.created_at) DESC, s.id DESC`,
+  ).all(kind) as SavedRow[]
+  const archived = stmt(`${select} AND s.done_at IS NULL AND s.archived_at IS NOT NULL ORDER BY s.archived_at DESC LIMIT 100`).all(kind) as SavedRow[]
+  const done = stmt(`${select} AND s.done_at IS NOT NULL ORDER BY s.done_at DESC LIMIT 50`).all(kind) as SavedRow[]
+  const toItem = (r: SavedRow): SavedItem => ({
+    id: r.id,
+    kind: r.kind,
+    messageId: r.message_id,
+    channel: r.channel_id ? { id: r.channel_id, name: r.channel_name!, icon: r.channel_icon! } : null,
+    html: r.body ? renderMarkdown(r.body) : '',
+    preview: r.kind === 'todo' ? preview(r.body ?? '') : (r.page_title ?? r.title ?? ''),
+    url: r.url,
+    article: articleOf(r.article),
+    domain: r.url ? shortUrl(r.url).split('/')[0] : null,
+    savedWhen: shortWhen(r.created_at),
+    done: r.done_at !== null,
+    archived: r.archived_at !== null,
+    remind: r.remind_at === null ? null : { at: r.remind_at, fired: r.reminded_at !== null },
+    image: r.url ? (previewOfUrl(r.url, r.message_id ?? 0)?.image ?? null) : null,
+  })
+  return { open: open.map(toItem), archived: archived.map(toItem), done: done.map(toItem) }
+}
+
+/** Fetches a saved link's text into the notes (one saved before that was done, or whose fetch failed). */
+export async function keepText(id: number) {
+  const url = stmt("SELECT url FROM saved WHERE id = ? AND kind = 'read'", true).get(id) as string | undefined
+  if (!url) throw new Error('No such link')
+  return { article: await saveArticle(url) }
 }

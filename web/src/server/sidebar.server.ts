@@ -1,0 +1,122 @@
+// The side panel, with its counts (functions/sidebar.ts). Server only.
+import { signedInHere } from './access.server'
+import { dmOf } from './channels.server'
+import type { ChannelSummary } from './channels.server'
+import { stmt } from './db.server'
+import { draftCount } from './drafts.server'
+import { syncFeeds } from './feeds.server'
+import { fillHues } from './hues.server'
+import { toReadSummary } from './later.server'
+import { preview } from './markdown.server'
+import { shortWhen } from './message-view.server'
+import { drainOutbox } from './messages.server'
+import { newRunCount } from './notes-new.server'
+import { unreadNotifications } from './notifications.server'
+import { folders, replyCommand } from './paths.server'
+import { DUE_REMINDER, noteReminders } from './reminders.server'
+import { setupSteps } from './setup.server'
+import { CHANNEL_ORDER, stars } from './stars.server'
+import { UNREAD_REPLY, unreadThreadCount } from './threads.server'
+import { allTodos, fieldsOf } from './todos.server'
+import { updateRow } from './update.server'
+import { voiceProvider } from './voice-providers.server'
+import { ymd } from '#/lib/dates'
+
+/** New answers in threads over unmuted channels. */
+const unreadAnswers = () =>
+  stmt(`SELECT COUNT(*) FROM messages t JOIN channels c ON c.id = t.channel_id WHERE c.muted = 0 AND ${UNREAD_REPLY}`, true)
+    .get() as number
+
+/** Whether any thread has a reply: the Threads row shows from then on. */
+const anyThread = () =>
+  !!stmt('SELECT 1 FROM messages WHERE thread_id IS NOT NULL AND hidden_at IS NULL LIMIT 1', true).get()
+
+/** `request`: whose device it is (what's left to set up, whether it signed in). */
+export function sidebar(request: Request) {
+  drainOutbox()
+  syncFeeds()
+  fillHues()
+  const rows = stmt(
+      `SELECT c.id, c.name, c.icon, c.hue, c.muted, c.push, c.bot_label, c.bot_icon,
+         (SELECT COUNT(*) FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL AND m.hidden_at IS NULL
+            AND m.id > COALESCE(r.last_read_id, 0))
+         -- and its posts whose reminder came due (reminders.server.ts)
+         + (SELECT COUNT(*) FROM reminders rm JOIN messages rp ON rp.id = rm.message_id
+              WHERE rp.channel_id = c.id AND ${DUE_REMINDER}) AS unread,
+         (SELECT MAX(created_at) FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL
+            AND m.hidden_at IS NULL) AS lastAt,
+         (SELECT body FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL AND m.hidden_at IS NULL
+            ORDER BY id DESC LIMIT 1) AS lastBody
+       FROM channels c LEFT JOIN reads r ON r.channel_id = c.id
+       WHERE c.id NOT IN (SELECT channel_id FROM gone_channels)
+       ORDER BY ${CHANNEL_ORDER}`,
+    )
+    .all() as {
+    id: string
+    name: string
+    icon: string
+    hue: number
+    muted: number
+    push: number
+    bot_label: string | null
+    bot_icon: string | null
+    unread: number
+    lastAt: number | null
+    lastBody: string | null
+  }[]
+
+  // In your order (stars.server.ts): an unread channel stays in its place, marked by its count.
+  const starred = stars()
+  const starredChannels = new Set(starred.filter((s) => s.kind === 'channel').map((s) => s.ref))
+  const channels: ChannelSummary[] = rows.map(({ lastBody, bot_label, bot_icon, ...c }) => ({
+    ...c,
+    dm: dmOf(c.id, bot_label, bot_icon),
+    starred: starredChannels.has(c.id),
+    muted: c.muted === 1,
+    push: c.push === 1,
+    lastWhen: c.lastAt ? shortWhen(c.lastAt) : '',
+    lastPreview: lastBody ? preview(lastBody) : 'No messages yet',
+  }))
+
+  // To-dos are checkboxes in the notes (server/todos.server.ts); the saved table only holds Read later now.
+  // The badge counts what's on your plate now: open ones due today or before, and ones with no 📅 day.
+  const today = ymd(new Date())
+  const openTodos = allTodos().filter((t) => {
+    if (t.done) return false
+    const day = fieldsOf(t).day
+    return day === null || day <= today // 'YYYY-MM-DD' strings sort as days do
+  })
+  const read = toReadSummary()
+
+  return {
+    channels,
+    // The daily notes' folder (nocha.toml's [folders]): the page names today's note with it (lib/dates.ts).
+    dailyFolder: folders().daily,
+    // Whether something answers replies and runs jobs (nocha.toml's `reply`): Schedule shows only then.
+    runner: replyCommand() !== null,
+    // Whether voice works (a provider set up and chosen, Settings → Voice): the mic shows only then.
+    voice: !!voiceProvider(),
+    // Starred, in order: channels by id, folders and notes by path (the panel leaves out any gone since).
+    stars: starred,
+    // Notes' reminders, by note: their menus show the time.
+    noteReminders: noteReminders(),
+    // The app badge: new posts and new thread answers (as push.server's unreadTotal).
+    totalUnread: channels.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0) + unreadAnswers(),
+    // Runs (a job's, Claude's, a stretch outside Nocha) that changed notes I haven't seen: New in notes' count.
+    newNotes: newRunCount(),
+    // Threads with new answers: the Threads row's count (a thread answer isn't channel unread).
+    threads: { unread: unreadThreadCount(), any: anyThread() },
+    // Replies typed and not sent: the Drafts row.
+    drafts: draftCount(),
+    todo: { open: openTodos.length, latest: openTodos.at(-1)?.text ?? null },
+    readLater: { open: read.n, latest: read.latest },
+    // What's left to set up, and what's done: Finish setting up, on top of the list.
+    setup: setupSteps(request),
+    // A new version of Nocha to install, or one going in: a row on top of the list.
+    update: updateRow(),
+    // This device signed in with a passkey: your menu has Sign out.
+    signedIn: signedInHere(request),
+    // Unread notifications: the bell's dot.
+    notifications: unreadNotifications(),
+  }
+}

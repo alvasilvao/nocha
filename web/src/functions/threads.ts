@@ -24,7 +24,7 @@ import {
   threadInfo,
   threadRows,
 } from '#/server/threads.server'
-import type { Message } from '#/functions/nocha'
+import type { Message } from '#/functions/messages'
 import { preview } from '#/server/markdown.server'
 import { savedState, shortWhen, toMessage } from '#/server/message-view.server'
 import { errorText } from '#/lib/errors'

@@ -7,7 +7,9 @@
 // Everything goes through here, online too: queued, then sent at once. A change stays queued only
 // if sending fails; the page shows it from the queue meanwhile (useOutbox), so it never looks lost.
 import { useEffect, useState } from 'react'
-import { clearReminders, markAllRead, markChannel, setReadCursor, setReadLater, setSavedDone } from '#/functions/nocha'
+import { markAllRead, markChannel, setReadCursor } from '#/functions/channels'
+import { clearReminders } from '#/functions/messages'
+import { setReadLater, setSavedDone } from '#/functions/saved'
 import { markNotesSeen, markQuoted, saveQuote } from '#/functions/notes'
 import { markNotificationsRead } from '#/functions/push'
 import { markAllThreadsRead, markThread } from '#/functions/threads'

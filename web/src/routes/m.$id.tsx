@@ -1,6 +1,6 @@
 import { Link, createFileRoute, notFound, redirect } from '@tanstack/react-router'
 import { Empty } from '#/components/PaneHeader'
-import { findMessage } from '#/functions/nocha'
+import { findMessage } from '#/functions/messages'
 
 // /m/<id>: a message wherever it is now (links from to-dos in notes). A message a job replaced
 // with a newer version leads to that version; a reply, to its thread. ?b=<line> (a quote's link back:

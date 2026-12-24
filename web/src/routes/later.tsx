@@ -15,8 +15,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
-import { getSaved, keepSavedText, readLaterSeen, setSavedArchived, setSavedReminder } from '#/functions/nocha'
-import type { SavedItem } from '#/functions/nocha'
+import { getSaved, keepSavedText, readLaterSeen, setSavedArchived, setSavedReminder } from '#/functions/saved'
+import type { SavedItem } from '#/functions/saved'
 import { cn } from '#/lib/utils'
 import { failed } from '#/lib/notice'
 import { noteSlug } from '#/lib/note-links'
