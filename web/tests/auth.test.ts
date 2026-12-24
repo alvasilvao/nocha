@@ -277,7 +277,7 @@ describe('who signs in', () => {
   it('opens only the sign-in pages and static files before signing in', () => {
     for (const p of ['/login', '/pair', '/api/auth/login', '/api/auth/client.js', '/assets/index-abc.js', '/manifest.webmanifest', '/sw.js'])
       expect(isOpen(p), p).toBe(true)
-    for (const p of ['/', '/settings', '/api/pair-code', '/api/post', '/api/file/x', '/api/events', '/_serverFn/abc', '/loginx', '/pair/x', '/api/authx'])
+    for (const p of ['/', '/settings', '/api/pair-code', '/api/post', '/api/file/x', '/api/events', '/_serverFn/abc', '/loginx', '/pair/x', '/api/authx', '/share', '/api/capture'])
       expect(isOpen(p), p).toBe(false)
   })
 

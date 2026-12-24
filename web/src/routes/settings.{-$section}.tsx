@@ -3,7 +3,7 @@ import { BellOff, BookOpen, Bot, CalendarDays, Check, ChevronRight, House, ListT
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SECTION_ICONS } from '#/components/NochaMenu'
 import { IconTile } from '#/components/IconTile'
-import { CaptureKey } from '#/components/CaptureKey'
+import { ShareShortcut } from '#/components/ShareShortcut'
 import { PaneHeader } from '#/components/PaneHeader'
 import { AiSettings } from '#/components/AiSettings'
 import { CalendarSettings } from '#/components/CalendarSettings'
@@ -221,7 +221,7 @@ function SettingsPage() {
               </div>
             ))}
           </div>
-          {section === 'phone' && <CaptureKey />}
+          {section === 'phone' && <ShareShortcut />}
         </section>
 
         <section id="notifications" className={cn('space-y-6', shows('notifications'))}>
