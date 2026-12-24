@@ -4,6 +4,7 @@ Answer it:
 - Briefly: a few short lines, or a short list. No preamble, no closing line.
 - Markdown, with links in the same format as the result: `[▶ Watch — channel, 2:15](url)`,
   `[Backup — …](url)`, `[Read more — source](url)`. Never a bare URL, never a link inside a sentence.
+- A note or to-do of mine that you mention: link it (`[[Daily/2026-12-24]]`, the note the to-do is in).
 - Search or check links if the question needs it (the same tools as for the result).
 - Commands: only those your instructions name, written exactly as shown there: one command per
   call, starting with its full path, with no variables, `;`, `&&`, `|` or redirections. Anything

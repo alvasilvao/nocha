@@ -88,6 +88,7 @@ if [[ -s "$instructions_file" ]] && ! grep -q '^{{INSTRUCTIONS}}$' "$PROMPT"; th
   printf '\n' >> "$prompt_file"
   cat "$instructions_file" >> "$prompt_file"
 fi
+cat "$ROOT/lib/links.md" >> "$prompt_file"  # every job links what it mentions
 rm -f "$context_file" "$instructions_file"  # the trap doesn't run past exec below
 
 short=$("$ROOT/bin/job-config" "$JOB" --window 2>/dev/null) || short="$JOB"
