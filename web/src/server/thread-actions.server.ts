@@ -1,0 +1,50 @@
+// What I do in a thread: reply, ask again, mark it read (functions/threads.ts). Apart from
+// threads.server.ts, which posting a message needs itself. Server only.
+import { notify } from './bus.server'
+import { stmt } from './db.server'
+import { clearDraft } from './drafts.server'
+import { postMessage } from './messages.server'
+import { latestReplyId, markThreadRead, markThreadUnread, replyRunning, startReply, threadRows } from './threads.server'
+import { currentMessageId } from './todos.server'
+import { errorText } from '#/lib/errors'
+
+/** Posts my reply in a post's thread, removes its draft and, on a post from a Claude run, starts the bot's answer. */
+export async function sendReply(postId: number, text: string) {
+  const t = threadRows(postId)
+  if (!t) throw new Error('That post is gone')
+  if (!t.canReply) throw new Error('This post doesn’t take replies')
+  const id = postMessage({ channel: t.post.channel_id, body: text, author: 'me', threadId: t.post.id })
+  clearDraft(t.post.id)
+  markThreadRead(t.post.id, id)
+  if (!t.botAnswers) return { id, error: null as string | null }
+  try {
+    await startReply(id)
+    return { id, error: null as string | null }
+  } catch (e) {
+    return { id, error: errorText(e) }
+  }
+}
+
+/**
+ * One thread read (up to `before`: late.server.ts), or unread again: its latest answer, or everything
+ * from the reply `from` on.
+ */
+export function setThreadState(post: number, read: boolean, from?: number, before?: number) {
+  // Sent late, the post may have a newer version, which has the thread now.
+  const postId = currentMessageId(post)
+  const channelId = stmt('SELECT channel_id FROM messages WHERE id = ? AND thread_id IS NULL', true).get(postId) as string | undefined
+  if (!channelId) throw new Error('That post is gone')
+  if (read) markThreadRead(postId, before === undefined ? undefined : latestReplyId(postId, before))
+  else markThreadUnread(postId, from)
+  notify(channelId)
+}
+
+/** Asks again: my reply gets a new answer. A "✗ Couldn't answer" to it is hidden first. */
+export async function askAgain(replyId: number) {
+  if (replyRunning(replyId)) return
+  stmt(`UPDATE messages SET hidden_at = ? WHERE json_extract(meta, '$.failedReply') = ? AND hidden_at IS NULL`).run(
+    Date.now(),
+    replyId,
+  )
+  await startReply(replyId)
+}

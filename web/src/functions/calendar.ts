@@ -1,10 +1,7 @@
 // Server function for the Calendar page (server/calendar.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
-import { calendarItems, retime } from '#/server/calendar.server'
+import { calendarItems, calendarPost, retime } from '#/server/calendar.server'
 import { listCalendars } from '#/server/outside-calendars.server'
-import { stmt } from '#/server/db.server'
-import { renderMarkdown } from '#/server/markdown.server'
-import { loadsWeb } from '#/server/message-view.server'
 import { addTodo, removeTodo, rewriteTodo } from '#/server/todos.server'
 import { formatTodo, parseTodo } from '#/lib/todo-fields'
 
@@ -82,21 +79,4 @@ export const deleteTodo = createServerFn({ method: 'POST' })
 /** A post (or a reminder's post) for the calendar's detail view. */
 export const getCalendarPost = createServerFn({ method: 'GET' })
   .validator((id: number) => Number(id))
-  .handler(async ({ data }) => {
-    const row = stmt(
-      `SELECT m.id, m.body, m.created_at, m.author, m.note_id, m.meta, c.name, c.icon, rm.due_at FROM messages m
-       JOIN channels c ON c.id = m.channel_id LEFT JOIN reminders rm ON rm.message_id = m.id
-       WHERE m.id = ? AND m.hidden_at IS NULL`,
-    ).get(data) as { id: number; body: string; created_at: number; author: string; note_id: string | null; meta: string | null; name: string; icon: string | null; due_at: number | null } | undefined
-    if (!row) return null
-    const replies = stmt('SELECT COUNT(*) FROM messages WHERE thread_id = ? AND hidden_at IS NULL', true).get(row.id) as number
-    return {
-      id: row.id,
-      html: row.body ? renderMarkdown(row.body, { pictures: loadsWeb(row) }) : '',
-      channel: row.name,
-      icon: row.icon,
-      createdAt: row.created_at,
-      reminderAt: row.due_at,
-      replies,
-    }
-  })
+  .handler(async ({ data }) => calendarPost(data))

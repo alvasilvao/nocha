@@ -4,7 +4,7 @@ import { stmt } from './db.server'
 import { canUntag } from './feeds.server'
 import { NOTES_DIR, allTags, channelAround, channelMarks, folders, hashOf, refresh, treeVersion } from './notes.server'
 import { postNoteOfThreadNote } from './threads.server'
-import type { PostPlace } from '#/functions/notes'
+import type { PostPlace } from './note-view.server'
 
 export type NotesTree = ReturnType<typeof buildTree>
 

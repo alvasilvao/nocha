@@ -14,6 +14,8 @@ import { stmt } from '#/server/db.server'
 import { outsideEvents } from '#/server/outside-calendars.server'
 import { jobsByName } from '#/server/jobs.server'
 import { plannedRuns } from '#/server/runs.server'
+import { renderMarkdown } from '#/server/markdown.server'
+import { loadsWeb } from '#/server/message-view.server'
 import { bodyOf, refresh, splitFrontmatter } from '#/server/notes.server'
 import { parseDaily } from '#/server/periodic.server'
 import { allTodos, fieldsOf, todoHtml, type TodoLine } from '#/server/todos.server'
@@ -271,4 +273,24 @@ export async function calendarItems(from: string, to: string): Promise<CalItem[]
   return items.sort((a, b) =>
     a.day !== b.day ? (a.day < b.day ? -1 : 1) : (a.time ?? -1) - (b.time ?? -1),
   )
+}
+
+/** A post (or a reminder's post) for the detail view, or null if it's gone. */
+export function calendarPost(id: number) {
+  const row = stmt(
+    `SELECT m.id, m.body, m.created_at, m.author, m.note_id, m.meta, c.name, c.icon, rm.due_at FROM messages m
+     JOIN channels c ON c.id = m.channel_id LEFT JOIN reminders rm ON rm.message_id = m.id
+     WHERE m.id = ? AND m.hidden_at IS NULL`,
+  ).get(id) as { id: number; body: string; created_at: number; author: string; note_id: string | null; meta: string | null; name: string; icon: string | null; due_at: number | null } | undefined
+  if (!row) return null
+  const replies = stmt('SELECT COUNT(*) FROM messages WHERE thread_id = ? AND hidden_at IS NULL', true).get(row.id) as number
+  return {
+    id: row.id,
+    html: row.body ? renderMarkdown(row.body, { pictures: loadsWeb(row) }) : '',
+    channel: row.name,
+    icon: row.icon,
+    createdAt: row.created_at,
+    reminderAt: row.due_at,
+    replies,
+  }
 }
