@@ -23,6 +23,7 @@ import { onReachable } from '#/lib/offline'
 import { merge3, mergeOrClash, type Clash } from '#/lib/merge3'
 import { BUILD } from '#/lib/build'
 import { trackVersion } from '#/lib/note-version'
+import { retryWhileOffline } from '#/lib/save-retry'
 import { device } from '#/lib/perf'
 
 const root = getRouteApi('__root__')
@@ -182,6 +183,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
 
   // Kept here while Nocha couldn't be reached: saved as soon as it answers again.
   useEffect(() => onReachable(() => void flush()), [flush])
+  useEffect(() => retryWhileOffline(status, () => void flush()), [status, flush])
 
   // Save when leaving the note or the page going to the background.
   useEffect(() => {
