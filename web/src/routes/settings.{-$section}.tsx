@@ -3,6 +3,7 @@ import { BellOff, BookOpen, Bot, CalendarDays, Check, ChevronRight, House, ListT
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SECTION_ICONS } from '#/components/NochaMenu'
 import { IconTile } from '#/components/IconTile'
+import { Bookmarklet } from '#/components/Bookmarklet'
 import { ShareShortcut } from '#/components/ShareShortcut'
 import { PaneHeader } from '#/components/PaneHeader'
 import { AiSettings } from '#/components/AiSettings'
@@ -222,6 +223,7 @@ function SettingsPage() {
             ))}
           </div>
           {section === 'phone' && <ShareShortcut />}
+          {section === 'phone' && <Bookmarklet />}
         </section>
 
         <section id="notifications" className={cn('space-y-6', shows('notifications'))}>
