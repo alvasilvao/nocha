@@ -226,7 +226,7 @@ function payloadFor(rows: Row[]): Payload | null {
     title: labelOf(m),
     body: rows.length > 1 ? `${rows.length} new · ${text}` : text,
     tag: m.channel_id,
-    url: `/m/${m.id}`,
+    url: `/messages/${m.id}`,
     unread: unreadTotal(),
     icon: iconUrl(),
   }
@@ -254,12 +254,12 @@ function recordReplies(rows: Row[]) {
       kind: 'reply',
       title,
       body,
-      url: `/m/${m.id}`,
+      url: `/messages/${m.id}`,
       target: threadTarget(thread),
     })
     // The thread was read while the burst waited (open on screen as the answer came): kept, but read.
     if (nid !== null && waiting === 0) setNotificationsRead([nid])
-    payloads.push({ title, body, tag: `${m.channel_id}:thread:${thread}`, url: `/m/${m.id}`, unread: unreadTotal(), icon: iconUrl(), nid })
+    payloads.push({ title, body, tag: `${m.channel_id}:thread:${thread}`, url: `/messages/${m.id}`, unread: unreadTotal(), icon: iconUrl(), nid })
   }
   return payloads
 }
@@ -383,7 +383,7 @@ export async function pushReminder(messageId: number) {
     const note = {
       title: `⏰ Reminder · ${m.icon} ${m.label}`.slice(0, 80),
       body: notificationText(m.body, m.icon, m.label) || 'A post you snoozed',
-      url: `/m/${messageId}`,
+      url: `/messages/${messageId}`,
     }
     const nid = recordNotification({ kind: 'reminder', ...note, target: postTarget(messageId) })
     if (!pushConfigured()) return

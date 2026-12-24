@@ -201,7 +201,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
   // scroll restoration resets the window on 'onRendered', which fires after this effect, so
   // scroll again once it has run.
   // Opened at a message (?at=<id>#m<id>: search, To-do, a notification): land on it instead, briefly
-  // highlighted. At a line in it (#m<id>/<line>, a quote's link back: /m/48?b=^k3f9a): on that line,
+  // highlighted. At a line in it (#m<id>/<line>, a quote's link back: /messages/48?b=^k3f9a): on that line,
   // in the middle of the screen, highlighted.
   useEffect(() => {
     // (?at=<id> without the hash, e.g. typed by hand, lands there too.)

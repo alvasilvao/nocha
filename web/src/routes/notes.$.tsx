@@ -1,4 +1,4 @@
-import { Link, createFileRoute, useLoaderData, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, redirect, useLoaderData, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
 import { AlarmClock, MoreHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -42,9 +42,14 @@ export const Route = createFileRoute('/notes/$')({
     new: s.new === true || s.new === 'true' ? true : undefined,
     edit: s.edit === true || s.edit === 'true' ? true : undefined,
   }),
-  loader: ({ params }) => {
+  loader: async ({ params, location }) => {
     loadNoteEditor() // along with the note, already on hover or touch
-    return getNote({ data: params._splat ?? '' })
+    const slug = params._splat ?? ''
+    const note = await getNote({ data: slug })
+    // Renamed since: to its address now, at the same line.
+    if (note && noteSlug(note.id) !== noteSlug(slug))
+      throw redirect({ to: '/notes/$', params: { _splat: noteSlug(note.id) }, search: (s) => s, hash: location.hash, replace: true })
+    return note
   },
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.title ?? 'Note'} · Notes · Nocha` }] }),
   component: NotePage,

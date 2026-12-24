@@ -84,7 +84,7 @@ export function useWikilinkClicks() {
         img.src = picture.dataset.src ?? ''
         return picture.replaceWith(img)
       }
-      // A #tag, or a message (/m/48: a quote's link back): its page, in place.
+      // A #tag, or a message (/messages/48: a quote's link back): its page, in place.
       const tag = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a.tag, a.nocha-link')
       if (tag) {
         e.preventDefault()

@@ -16,7 +16,7 @@ Everything you need is below. Don't read or search anything else.
 - **Drop the noise**: mic tests ("one two three", "uno, dos, tres"), filler, empty bullets.
 - **Keep every substance**: each fact, decision, name, number, plan and feeling worth remembering.
   Never invent anything or add advice of your own.
-- **Links, #tags and URLs** (`[[…]]`, `[text](…)`, including `/m/…` links) must all still be in your
+- **Links, #tags and URLs** (`[[…]]`, `[text](…)`, including `/messages/…` links) must all still be in your
   note, unchanged, next to the thing they belong to.
 
 ## People, places and topics

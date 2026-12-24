@@ -1,30 +1,9 @@
-import { Link, createFileRoute, notFound, redirect } from '@tanstack/react-router'
-import { Empty } from '#/components/PaneHeader'
-import { findMessage } from '#/functions/messages'
-import { channelLink } from '#/lib/channel-link'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-// /m/<id>: a message wherever it is now (links from to-dos in notes). A message a job replaced
-// with a newer version leads to that version; a reply, to its thread. ?b=<line> (a quote's link back:
-// ^ and a block id, or a heading) lands on that line in the post: #m<id>/<line> (components/ChannelRoute.tsx).
+// /m/<id>: how a message's address was written until 2026-12-24. Notes have links like it.
 export const Route = createFileRoute('/m/$id')({
   validateSearch: (s: Record<string, unknown>): { b?: string } => (typeof s.b === 'string' && s.b ? { b: s.b } : {}),
-  beforeLoad: async ({ params, search }) => {
-    const hit = /^\d+$/.test(params.id) ? await findMessage({ data: Number(params.id) }) : null
-    if (!hit) throw notFound()
-    throw redirect({
-      ...channelLink(hit.channel, hit.thread ? hit.thread : undefined),
-      // A reply opens its thread, at it; a post, the channel at it (?at loads back to it, #m scrolls).
-      search: hit.thread ? {} : { at: hit.id },
-      hash: `m${hit.id}${search.b ? '/' + encodeURIComponent(search.b) : ''}`,
-      replace: true,
-    })
+  beforeLoad: ({ params, search }) => {
+    throw redirect({ to: '/messages/$id', params, search, replace: true })
   },
-  notFoundComponent: () => (
-    <Empty>
-      That message is gone.{' '}
-      <Link to="/todo" className="text-primary underline-offset-4 hover:underline">
-        Back to To-do
-      </Link>
-    </Empty>
-  ),
 })

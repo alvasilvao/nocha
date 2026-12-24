@@ -38,7 +38,7 @@ export function appendToThreadNote(messageId: number) {
     const postNote = stmt('SELECT note_id FROM messages WHERE id = ?', true).get(m.thread_id) as string | null | undefined
     if (!postNote) return
     const who = `${m.author_icon ? `${m.author_icon} ` : ''}${m.author_name}`
-    const text = m.author !== 'me' && metaOf(m.meta).mention !== undefined ? `(Asked with @: [the answer](/m/${m.id}) is in Nocha.)` : m.body.trim()
+    const text = m.author !== 'me' && metaOf(m.meta).mention !== undefined ? `(Asked with @: [the answer](/messages/${m.id}) is in Nocha.)` : m.body.trim()
     // The thread's note gets the reply's author (me, or the job answering).
     asAuthor(m.author, m.author === 'me' ? 'nocha' : 'reply', () =>
       appendNote(threadNoteOf(postNote), `\n**${who}** · ${stamp(m.created_at)}\n\n${text}\n`, () => `Thread on [[${postNote}]]\n`),

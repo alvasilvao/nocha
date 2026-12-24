@@ -44,6 +44,7 @@ import { Route as ApiThreadStatusRouteImport } from './routes/api/thread-status'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as ApiWritersRouteImport } from './routes/api/writers'
 import { Route as MIdRouteImport } from './routes/m.$id'
+import { Route as MessagesIdRouteImport } from './routes/messages.$id'
 import { Route as NotesIndexRouteImport } from './routes/notes.index'
 import { Route as NotesSplatRouteImport } from './routes/notes.$'
 import { Route as NotesTodayRouteImport } from './routes/notes.today'
@@ -233,6 +234,11 @@ const MIdRoute = MIdRouteImport.update({
   path: '/m/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MessagesIdRoute = MessagesIdRouteImport.update({
+  id: '/messages/$id',
+  path: '/messages/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NotesIndexRoute = NotesIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -338,6 +344,7 @@ export interface FileRoutesByFullPath {
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
   '/m/$id': typeof MIdRoute
+  '/messages/$id': typeof MessagesIdRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
   '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
@@ -387,6 +394,7 @@ export interface FileRoutesByTo {
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
   '/m/$id': typeof MIdRoute
+  '/messages/$id': typeof MessagesIdRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
   '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
@@ -438,6 +446,7 @@ export interface FileRoutesById {
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
   '/m/$id': typeof MIdRoute
+  '/messages/$id': typeof MessagesIdRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
   '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
@@ -490,6 +499,7 @@ export interface FileRouteTypes {
     | '/api/upload'
     | '/api/writers'
     | '/m/$id'
+    | '/messages/$id'
     | '/notes/$'
     | '/notes/today'
     | '/settings/{-$section}'
@@ -539,6 +549,7 @@ export interface FileRouteTypes {
     | '/api/upload'
     | '/api/writers'
     | '/m/$id'
+    | '/messages/$id'
     | '/notes/$'
     | '/notes/today'
     | '/settings/{-$section}'
@@ -589,6 +600,7 @@ export interface FileRouteTypes {
     | '/api/upload'
     | '/api/writers'
     | '/m/$id'
+    | '/messages/$id'
     | '/notes/$'
     | '/notes/today'
     | '/settings/{-$section}'
@@ -640,6 +652,7 @@ export interface RootRouteChildren {
   ApiUploadRoute: typeof ApiUploadRoute
   ApiWritersRoute: typeof ApiWritersRoute
   MIdRoute: typeof MIdRoute
+  MessagesIdRoute: typeof MessagesIdRoute
   SettingsChar123SectionChar125Route: typeof SettingsChar123SectionChar125Route
   TagsSplatRoute: typeof TagsSplatRoute
   TagsIndexRoute: typeof TagsIndexRoute
@@ -899,6 +912,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/messages/$id': {
+      id: '/messages/$id'
+      path: '/messages/$id'
+      fullPath: '/messages/$id'
+      preLoaderRoute: typeof MessagesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/notes/': {
       id: '/notes/'
       path: '/'
@@ -1043,6 +1063,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiUploadRoute: ApiUploadRoute,
   ApiWritersRoute: ApiWritersRoute,
   MIdRoute: MIdRoute,
+  MessagesIdRoute: MessagesIdRoute,
   SettingsChar123SectionChar125Route: SettingsChar123SectionChar125Route,
   TagsSplatRoute: TagsSplatRoute,
   TagsIndexRoute: TagsIndexRoute,

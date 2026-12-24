@@ -12,7 +12,7 @@ describe('quoting selected text', () => {
   })
 
   it('keeps one blank line between paragraphs, drops block ids, and links a plain message by its address', () => {
-    expect(quoteMarkdown('one ^k3f9a\n\n\n\ntwo\n\n', { msg: 48, label: 'Alerts · 3 Dec' })).toBe('> one\n>\n> two\n> — [Alerts · 3 Dec](/m/48)\n')
+    expect(quoteMarkdown('one ^k3f9a\n\n\n\ntwo\n\n', { msg: 48, label: 'Alerts · 3 Dec' })).toBe('> one\n>\n> two\n> — [Alerts · 3 Dec](/messages/48)\n')
   })
 
   it('keeps the label from breaking the link', () => {
@@ -24,9 +24,9 @@ describe('linking a quote to its line', () => {
   it('links to the line in a note, and to the line in a post by its address', () => {
     expect(quoteMarkdown('x', { note: 'Notes/Ideas', label: 'Ideas', ref: '^k3f9a' })).toBe('> x\n> — [[Notes/Ideas#^k3f9a|Ideas]]\n')
     expect(quoteMarkdown('x', { msg: 48, note: 'Jobs/Football/2026-12-16', label: 'Football', ref: '^k3f9a' })).toBe(
-      '> x\n> — [Football](/m/48?b=%5Ek3f9a)\n',
+      '> x\n> — [Football](/messages/48?b=%5Ek3f9a)\n',
     )
-    expect(quoteMarkdown('x', { msg: 48, label: 'Football', ref: 'Big match' })).toBe('> x\n> — [Football](/m/48?b=Big%20match)\n')
+    expect(quoteMarkdown('x', { msg: 48, label: 'Football', ref: 'Big match' })).toBe('> x\n> — [Football](/messages/48?b=Big%20match)\n')
   })
 
   it('reads a line as it shows on screen', () => {
@@ -58,8 +58,8 @@ describe('linking a quote to its line', () => {
   })
 
   it('renders the links to a line, and marks the lines that can be linked to', () => {
-    const html = renderMarkdown('> x\n> — [Football](/m/48?b=%5Ek3f9a)\n\nline ^k3f9a\n\n[[Missing note#^abc123|there]]')
-    expect(html).toContain('<a href="/m/48?b=%5Ek3f9a" class="nocha-link">Football</a>')
+    const html = renderMarkdown('> x\n> — [Football](/messages/48?b=%5Ek3f9a)\n\nline ^k3f9a\n\n[[Missing note#^abc123|there]]')
+    expect(html).toContain('<a href="/messages/48?b=%5Ek3f9a" class="nocha-link">Football</a>')
     expect(html).toContain('line<span data-block="k3f9a"></span>')
     expect(html).toContain('href="/notes/missing-note#%5Eabc123"')
     expect(renderMarkdown('[x](/settings)')).not.toContain('<a')

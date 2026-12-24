@@ -102,7 +102,7 @@ const MIGRATIONS: string[] = [
    );
    CREATE INDEX transcriptions_time ON transcriptions(created_at);`,
   // 10: a message replaced by a new version (postMessage) leaves its id here, so a link to it
-  // (/m/<id>, e.g. from a to-do in a note) still finds the message it became.
+  // (/messages/<id>, e.g. from a to-do in a note) still finds the message it became.
   `CREATE TABLE message_moves (
      old_id INTEGER PRIMARY KEY,
      new_id INTEGER NOT NULL

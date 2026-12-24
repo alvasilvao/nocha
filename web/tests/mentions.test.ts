@@ -104,7 +104,7 @@ describe('asking an agent in a thread', () => {
     const note = db.prepare('SELECT note_id FROM messages WHERE id = ?').pluck().get(p) as string
     const text = read(threadNoteOf(note))!
     expect(text).toContain('@Tutor?')
-    expect(text).toContain(`/m/${a}`)
+    expect(text).toContain(`/messages/${a}`)
     expect(text).not.toContain('SECRET')
   })
 

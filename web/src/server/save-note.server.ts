@@ -24,6 +24,6 @@ export function saveAsNote(messageId: number) {
     | undefined
   if (!m) throw new Error('No such message')
   // A post that's a note is linked as one, which Obsidian follows too; any other by its address.
-  const source = m.note_id ? `[[${m.note_id}|${linkLabel(m.note_id)}]]` : `/m/${m.id}`
+  const source = m.note_id ? `[[${m.note_id}|${linkLabel(m.note_id)}]]` : `/messages/${m.id}`
   return createNote(freeName(FOLDER, titleOf(m.body)), `---\nsource: ${JSON.stringify(source)}\n---\n\n${m.body.trim()}\n`)
 }

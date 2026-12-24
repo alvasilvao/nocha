@@ -220,9 +220,10 @@ export function removeLines(noteId: string, raws: string[]) {
 // ── To-dos that point at a Nocha message ───────────────────────────────────────────────────
 // A to-do from a message ends in a link to it. A post that's a note (in a channel's folder) gets a
 // [[link]] to the note, which works in Obsidian too: `- [ ] Arsenal 3–2 Chelsea ([[Jobs/Football/2026-12-14|#football]])`;
-// any other message a link to Nocha: `- [ ] Arsenal 3–2 Chelsea ([#football](/m/123))`.
+// any other message a link to Nocha: `- [ ] Arsenal 3–2 Chelsea ([#football](/messages/123))`.
 
-const MESSAGE_LINK = /\]\(\/m\/(\d+)\)/g
+// /m/123 is how it was written before.
+const MESSAGE_LINK = /\]\(\/(?:messages|m)\/(\d+)\)/g
 const NOTE_LINK = /\[\[([^\]|#\n]+\/[^\]|#\n]+)(?:#[^\]|\n]*)?(?:\|[^\]\n]*)?\]\]/g
 
 const messageOfNote = (noteId: string) =>
@@ -254,7 +255,7 @@ export function messagesWithOpenTodos(todos = allTodos()) {
 }
 
 export const messageTodoLine = (text: string, channelName: string, messageId: number, noteId?: string | null) =>
-  `${text.replace(/\s+/g, ' ').trim()} (${noteId ? `[[${noteId}|#${channelName}]]` : `[#${channelName}](/m/${messageId})`})`
+  `${text.replace(/\s+/g, ' ').trim()} (${noteId ? `[[${noteId}|#${channelName}]]` : `[#${channelName}](/messages/${messageId})`})`
 
 /** Open to-dos linking to a message (any version of it). */
 export function openTodosFor(messageId: number, todos = allTodos()) {
@@ -263,7 +264,7 @@ export function openTodosFor(messageId: number, todos = allTodos()) {
 
 // ── Showing a to-do ──────────────────────────────────────────────────────────────────────
 
-// A to-do's text is my own markdown (or a job's from my note): links to Nocha pages (/m/…, /notes/…)
+// A to-do's text is my own markdown (or a job's from my note): links to Nocha pages (/messages/…, /notes/…)
 // open in place, web links in a new tab, raw HTML is shown as text.
 const inline = new Marked({
   gfm: true,

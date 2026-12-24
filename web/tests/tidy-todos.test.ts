@@ -13,8 +13,8 @@ const lines = (...l: string[]) => l.join('\n') + '\n'
 
 describe('to-dos at the bottom of a note', () => {
   it('moves open and done ones under their headings, the text left as it was', () => {
-    const messy = lines('- [x] star notes ✅ 2026-12-24', '', '## To do', '- [ ] decide 📅 2026-12-31', '- [x] share sheet', '- ', '', '> a quote', '> — [Tutor](/m/1)', '- [x] dates', '- 15:30 Christmas', '- [ ] tag an agent')
-    const tidy = lines('> a quote', '> — [Tutor](/m/1)', '- 15:30 Christmas', '', '## To do', '- [ ] decide 📅 2026-12-31', '- [ ] tag an agent', '', '## Done', '- [x] star notes ✅ 2026-12-24', '- [x] share sheet', '- [x] dates')
+    const messy = lines('- [x] star notes ✅ 2026-12-24', '', '## To do', '- [ ] decide 📅 2026-12-31', '- [x] share sheet', '- ', '', '> a quote', '> — [Tutor](/messages/1)', '- [x] dates', '- 15:30 Christmas', '- [ ] tag an agent')
+    const tidy = lines('> a quote', '> — [Tutor](/messages/1)', '- 15:30 Christmas', '', '## To do', '- [ ] decide 📅 2026-12-31', '- [ ] tag an agent', '', '## Done', '- [x] star notes ✅ 2026-12-24', '- [x] share sheet', '- [x] dates')
     expect(tidyTodos(messy)).toBe(tidy)
     expect(tidyTodos(tidyTodos(messy))).toBe(tidyTodos(messy))
     expect(tidyTodos(tidy)).toBe(tidy)

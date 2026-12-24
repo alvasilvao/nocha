@@ -60,10 +60,10 @@ function latestPosts(job: JobInfo, hides: boolean): string[] {
   ).all(job.name, POSTS_PER_JOB) as { id: number; note_id: string | null; body: string; created_at: number; channel: string }[]
   return rows.map((r) => {
     const at = `  - ${ymd(new Date(r.created_at))}, #${r.channel}`
-    if (job.rules.web === false && hides) return `${at}: ${r.note_id ? `[[${r.note_id}]]` : `[post](/m/${r.id})`}`
+    if (job.rules.web === false && hides) return `${at}: ${r.note_id ? `[[${r.note_id}]]` : `[post](/messages/${r.id})`}`
     if (job.rules.web === false) return `${at}: ${cut(r.body, POST_CHARS).replace(/\n+/g, ' ')}`
     const title = /^# (.+)$/m.exec(r.body)?.[1] ?? ''
-    return `${at}: ${title ? `"${cut(title, TITLE_CHARS)}" ` : ''}${r.note_id ? `[[${r.note_id}]]` : `[post](/m/${r.id})`}`
+    return `${at}: ${title ? `"${cut(title, TITLE_CHARS)}" ` : ''}${r.note_id ? `[[${r.note_id}]]` : `[post](/messages/${r.id})`}`
   })
 }
 

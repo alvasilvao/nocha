@@ -235,7 +235,7 @@ describe('copying and keeping', () => {
     fireEvent.click(button('Copy text'))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('Buongiorno'))
     fireEvent.click((await sheet()).getByText('Copy link to message'))
-    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(`${location.origin}/m/7`))
+    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(`${location.origin}/messages/7`))
     expect(toast).toHaveBeenLastCalledWith('Link copied', expect.anything())
   })
 

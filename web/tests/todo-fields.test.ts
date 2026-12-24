@@ -98,7 +98,7 @@ describe('dueAlerts', () => {
   })
 
   it('reads links as their words', () => {
-    expect(plainText('Arsenal **won** ([#football](/m/12)) see [[Jobs/Football/x|#football]]')).toBe('Arsenal won (#football) see #football')
+    expect(plainText('Arsenal **won** ([#football](/messages/12)) see [[Jobs/Football/x|#football]]')).toBe('Arsenal won (#football) see #football')
   })
 })
 

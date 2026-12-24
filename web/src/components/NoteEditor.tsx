@@ -506,7 +506,7 @@ export const NoteEditor = forwardRef<
                 latest.current.router.history.push(tagPath(tag))
                 return true
               }
-              // [name](url): a Nocha page (/m/…) opens in place, another site in a new tab.
+              // [name](url): a Nocha page (/messages/…) opens in place, another site in a new tab.
               const href = (e.target as HTMLElement).closest<HTMLElement>('.cm-mdlink')?.dataset.href
               if (!href) return false
               e.preventDefault()

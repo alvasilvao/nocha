@@ -79,7 +79,7 @@ describe('reminders', () => {
     await fireDue()
     await fireDue()
     expect(sent).toHaveLength(1)
-    expect(sent[0]).toMatchObject({ title: expect.stringContaining('Reminder'), body: 'Read this again', url: `/m/${m}` })
+    expect(sent[0]).toMatchObject({ title: expect.stringContaining('Reminder'), body: 'Read this again', url: `/messages/${m}` })
 
     expect(clearDueReminders('r-due')).toBe(1)
     expect(dueReminders('r-due')).toEqual([])
@@ -94,7 +94,7 @@ describe('reminders', () => {
       db.prepare('UPDATE reminders SET due_at = ? WHERE message_id = ?').run(Date.now() - 1000, m)
     }
     await Promise.all([fireDue(), fireDue()])
-    for (const m of ids) expect(sent.filter((p) => p.url === `/m/${m}`)).toHaveLength(1)
+    for (const m of ids) expect(sent.filter((p) => p.url === `/messages/${m}`)).toHaveLength(1)
   })
 
   it('a new time replaces the old and fires again; clearing a channel leaves pending ones', async () => {

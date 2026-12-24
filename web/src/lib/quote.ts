@@ -6,7 +6,7 @@
 //
 // The link goes to the very line the quote starts on: its block id (` ^k3f9a`, written into it when
 // quoted) or its heading (lib/blocks.ts anchorQuote). A post links to the post in its channel, at that
-// line (/m/48?b=^k3f9a, routes/m.$id.tsx), whether or not it's a note. The live quotes of a whole line
+// line (/messages/48?b=^k3f9a, routes/messages.$id.tsx), whether or not it's a note. The live quotes of a whole line
 // or section are ![[…]] (lib/blocks.ts).
 
 /**
@@ -46,7 +46,7 @@ export function quoteMarkdown(text: string, src: QuoteSource) {
   const label = src.label.replace(/[[\]|]/g, '').trim() || 'source'
   const ref = src.ref?.replace(/[[\]|#\n]/g, '').trim()
   const link = src.msg
-    ? `[${label}](/m/${src.msg}${ref ? `?b=${encodeURIComponent(ref)}` : ''})`
+    ? `[${label}](/messages/${src.msg}${ref ? `?b=${encodeURIComponent(ref)}` : ''})`
     : src.note
       ? `[[${src.note}${ref ? `#${ref}` : ''}|${label}]]`
       : label

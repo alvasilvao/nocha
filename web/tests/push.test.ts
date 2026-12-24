@@ -93,7 +93,7 @@ describe('sending', () => {
     expect(sent).toHaveLength(2)
     const burst = sent.find((s) => s.payload.tag === 'p-burst')!
     expect(burst.payload.body).toBe('3 new · Three')
-    expect(burst.payload.url).toBe(`/m/${last}`)
+    expect(burst.payload.url).toBe(`/messages/${last}`)
   })
 
   it('the payload: icon and label, preview line, plain text; #alerts is urgent', async () => {
@@ -252,7 +252,7 @@ describe('thread replies on /notifications', () => {
     const r = postMessage({ channel: 'p-keep', body: 'An answer', threadId: top })
     await flushAll()
     const [n] = replies()
-    expect(n).toMatchObject({ title: expect.stringMatching(/replied$/), body: 'An answer', url: `/m/${r}`, read: false })
+    expect(n).toMatchObject({ title: expect.stringMatching(/replied$/), body: 'An answer', url: `/messages/${r}`, read: false })
     expect(sent[0].payload.nid).toBe(n.id)
   })
 
@@ -272,13 +272,13 @@ describe('thread replies on /notifications', () => {
     await flushAll()
     postMessage({ channel: 'p-again', body: 'first', threadId: top })
     await flushAll()
-    const [before] = replies().filter((n) => n.url.startsWith('/m/') && n.body === 'first')
+    const [before] = replies().filter((n) => n.url.startsWith('/messages/') && n.body === 'first')
     setNotificationsRead([before.id])
     sent.length = 0
     const r = postMessage({ channel: 'p-again', body: 'second', threadId: top })
     await flushAll()
     const after = replies().filter((n) => n.id === before.id || n.body.endsWith('first'))
-    expect(after).toEqual([expect.objectContaining({ id: before.id, body: '2 new · second', url: `/m/${r}`, read: false })])
+    expect(after).toEqual([expect.objectContaining({ id: before.id, body: '2 new · second', url: `/messages/${r}`, read: false })])
     expect(sent.map((s) => [s.payload.tag, s.payload.body, s.payload.nid])).toEqual([[`p-again:thread:${top}`, '2 new · second', before.id]])
   })
 

@@ -3,6 +3,7 @@ import { readingView } from './article.server'
 import { stmt } from './db.server'
 import { readStamp } from './hash.server'
 import { changesOf } from './note-changes.server'
+import { movedFrom } from './note-moves.server'
 import { allTags, backlinksOf, bodyOf, bySlug, hashOf, linkLines, notesTagged, refresh, searchNotes, tagLines } from './notes.server'
 import type { NoteEntry, NoteHit } from './notes.server'
 import { changeLines, newSince } from './notes-new.server'
@@ -99,11 +100,11 @@ export type NoteView = {
   news: NewNote | null
 }
 
-/** A note by its URL path (`noteSlug`: lower case, dashes for spaces), or null if there's none. */
+/** A note by its URL path (`noteSlug`: lower case, dashes for spaces), or by one it had before Nocha renamed it; null if there's none. */
 export async function noteView(slug: string): Promise<NoteView | null> {
   const notes = refresh()
   // Two notes can share a URL ("To do" and "to-do"); the first by name wins (bySlug).
-  const e = notes.get(slug) ?? bySlug(slug)
+  const e = notes.get(slug) ?? bySlug(slug) ?? notes.get(movedFrom(slug) ?? '')
   if (!e) return null
   // From the file as it is now, with its own hash: the base an edit is saved over.
   const body = bodyOf(e)

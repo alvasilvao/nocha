@@ -341,7 +341,7 @@ export function postMessage(raw: PostInput | unknown, opts: { quiet?: boolean } 
           stmt('UPDATE notifications SET target = ? WHERE target = ?').run(threadTarget(newId), threadTarget(old.id))
           stmt('UPDATE notifications SET target = ? WHERE target = ?').run(postTarget(newId), postTarget(old.id))
           moveRuns(old.id, newId)
-          // Links to the old id (/m/<id>) follow to the new one, also those that pointed further back.
+          // Links to the old id (/messages/<id>) follow to the new one, also those that pointed further back.
           stmt('UPDATE message_moves SET new_id = ? WHERE new_id = ?').run(newId, old.id)
           stmt('INSERT OR REPLACE INTO message_moves (old_id, new_id) VALUES (?, ?)').run(old.id, newId)
           stmt('DELETE FROM messages WHERE id = ?').run(old.id)

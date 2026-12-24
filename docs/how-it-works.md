@@ -203,7 +203,7 @@ shows the notes folder tree in place of the channels (arrow keys move through it
 Today, new note (at the top level; a folder's menu makes one in it) and new folder. A note's menu (on its page, or its row in the tree)
 stars it or sets "Remind me": a push, a notification and a calendar entry, done once the note is opened (a note
 that is a post shares the post's reminder). The side panel's search covers notes too. `/notes/<path>` (lower case, dashes for spaces: `/notes/lists/shopping-list`) is the note itself, always editable (CodeMirror on the markdown) and saved by itself
-a moment after typing stops; the title renames it, and renaming updates `[[links]]` to it.
+a moment after typing stops; the title renames it, and renaming updates `[[links]]` to it (its old address leads to the new one).
 `[[links]]` follow Obsidian's rules and typing `[[` suggests notes. Tags follow Obsidian's too
 (`web/src/lib/tags.ts`): `#idea` or `#sport/cycling` in the text, or `tags:` in the frontmatter; not in
 code or inside links, never all digits, case ignored. They show as pills in notes and posts, and typing `#`
@@ -234,10 +234,10 @@ the note. The daily-review job gathers yesterday's to-dos, including ones only s
 Settings → Notes → **Keep to-dos at the bottom of daily notes** (on by default) does the moving during the day too: 3 minutes
 after a daily note was last changed, or read in Nocha, its `- [ ]` and `- [x]` lines go to those two sections (open ones with a `📅` first, soonest on top),
 and the rest stays as written (`web/src/server/tidy-todos.server.ts`, `web/src/lib/tidy-todos.ts`). "Add to To-do" in a
-message's menu adds one at the end of today's note, as do the To-do page's box, the calendar and voice (the pressed `### item`, or the whole message; the line links back with `/m/<id>`, which still
+message's menu adds one at the end of today's note, as do the To-do page's box, the calendar and voice (the pressed `### item`, or the whole message; the line links back with `/messages/<id>`, which still
 finds the message after a job replaces it with a new version), or typed/dictated anywhere as `- [ ]`.
 From a shell: `bin/note --today --section "To do" "- [ ] call the bank"` (`bin/note -h`).
-Code: `web/src/server/todos.server.ts`, `web/src/functions/todos.ts`, `web/src/routes/todo.tsx`, `m.$id.tsx`.
+Code: `web/src/server/todos.server.ts`, `web/src/functions/todos.ts`, `web/src/routes/todo.tsx`, `messages.$id.tsx`.
 
 ### The message menu, reactions and reminders
 Long-press a message on the phone (right-click with a mouse) for its menu: a row of emoji reactions,

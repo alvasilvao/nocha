@@ -190,7 +190,7 @@ function reminders(fromMs: number, toMs: number, icons: ReturnType<typeof channe
     title: withoutIcon(postTitle(r.body), icons.get(r.channel_id)?.icon),
     sub: `#${icons.get(r.channel_id)?.name ?? r.channel_id}`,
     icon: '⏰',
-    href: `/m/${r.id}`,
+    href: `/messages/${r.id}`,
   })))
 }
 
@@ -210,7 +210,7 @@ function posts(fromMs: number, toMs: number, icons: ReturnType<typeof channelIco
       title: withoutIcon(postTitle(r.body), ch?.icon),
       sub: `#${ch?.name ?? r.channel_id}`,
       icon: ch?.icon ?? undefined,
-      href: `/m/${r.id}`,
+      href: `/messages/${r.id}`,
     }
   })
 }

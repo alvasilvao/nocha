@@ -136,7 +136,7 @@ export function messageMenu({
           },
         ]
       : []),
-    ...(!pressedLink ? [{ label: 'Copy link to message', icon: <Link2 />, onSelect: () => copy(`${location.origin}/m/${m.id}`, 'Link') }] : []),
+    ...(!pressedLink ? [{ label: 'Copy link to message', icon: <Link2 />, onSelect: () => copy(`${location.origin}/messages/${m.id}`, 'Link') }] : []),
     // A post that's a note: also on its own page, in the note editor (with its backlinks). A job's
     // post is read-only here; edited there, a rewrite by the job keeps my version (job-notes.server.ts).
     ...(m.noteId

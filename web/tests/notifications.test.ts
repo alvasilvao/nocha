@@ -75,7 +75,7 @@ describe('notifications page', () => {
   })
 
   it('is read once what it was about is: the post, the note', async () => {
-    recordNotification({ kind: 'reminder', title: '⏰ Reminder', body: 'x', url: '/m/7', target: postTarget(7) }, at(10, 0))
+    recordNotification({ kind: 'reminder', title: '⏰ Reminder', body: 'x', url: '/messages/7', target: postTarget(7) }, at(10, 0))
     await alertDentist()
     expect(unreadNotifications(at(13, 55))).toBe(2)
     readNotificationsAbout([postTarget(8)])

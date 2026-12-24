@@ -9,7 +9,7 @@ export const messageById = (id: number) =>
     | { id: number; channel_id: string; body: string }
     | undefined
 
-/** Where a message is now (/m/<id> links): its channel, and its id after any newer version replaced it. */
+/** Where a message is now (/messages/<id> links): its channel, and its id after any newer version replaced it. */
 export function whereIs(messageId: number) {
   const id = currentMessageId(messageId)
   const row = stmt(

@@ -121,7 +121,7 @@ const PENDING_KEY = '/__pending-open'
 const PENDING_MAX_MS = 2 * 60_000
 
 /**
- * The link of a notification just tapped, if there is one, as a path (/m/21), and clears it. Only
+ * The link of a notification just tapped, if there is one, as a path (/messages/21), and clears it. Only
  * one caller gets it, however many ask at once (start, back into view, the worker's message).
  */
 export async function takePendingOpen(): Promise<string | null> {

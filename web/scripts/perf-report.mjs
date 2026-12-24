@@ -37,8 +37,8 @@ const pct = (xs, p) => {
   const s = [...xs].sort((a, b) => a - b)
   return s.length ? s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))] : 0
 }
-// A page's kind: /channels/daily stays as it is, a note or a message becomes /notes/… or /m/….
-const pageKind = (p) => (p.startsWith('/notes/') ? '/notes/…' : p.startsWith('/m/') ? '/m/…' : p)
+// A page's kind: /channels/daily stays as it is, a note or a message becomes /notes/… or /messages/….
+const pageKind = (p) => (p.startsWith('/notes/') ? '/notes/…' : /^\/(messages|m)\//.test(p) ? '/messages/…' : p)
 const table = (title, groups, cols) => {
   const list = [...groups].sort((a, b) => pct(b[1].map(cols[0][1]), 90) - pct(a[1].map(cols[0][1]), 90))
   if (!list.length) return

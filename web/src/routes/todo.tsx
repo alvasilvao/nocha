@@ -94,7 +94,7 @@ function useTodoToasts() {
   useOutboxEvents(onSent, onFailed)
 }
 
-/** Links in a to-do to Nocha pages (/m/…, /notes/…) open in place, without reloading the app. */
+/** Links in a to-do to Nocha pages (/messages/…, /notes/…) open in place, without reloading the app. */
 function useInternalLinks() {
   const router = useRouter()
   return (e: React.MouseEvent) => {

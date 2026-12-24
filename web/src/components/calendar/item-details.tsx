@@ -36,12 +36,12 @@ export function PostDetail({ item }: { item: CalItem }) {
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <OpenLink href={`/m/${id}`}>
+        <OpenLink href={`/messages/${id}`}>
           <ExternalLink className="size-3.5" />
           Open in {item.sub}
         </OpenLink>
         {post && post.replies > 0 && (
-          <OpenLink href={`/m/${id}`}>
+          <OpenLink href={`/messages/${id}`}>
             <MessageSquare className="size-3.5" />
             {post.replies} {post.replies === 1 ? 'reply' : 'replies'}
           </OpenLink>

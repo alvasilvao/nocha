@@ -119,7 +119,7 @@ describe('to-dos in notes', () => {
 
 describe('a to-do’s links', () => {
   it('opens Nocha paths in place and other sites in a new tab', () => {
-    expect(todoHtml('[it](/m/12)')).toBe('<a href="/m/12" data-internal>it</a>')
+    expect(todoHtml('[it](/messages/12)')).toBe('<a href="/messages/12" data-internal>it</a>')
     // A [[link]] with a folder reads as the note's own name.
     expect(todoHtml('Call [[Person/Ana López]]')).toContain('>Ana López</a>')
     expect(todoHtml('Call [[Person/Ana López|Ana]]')).toContain('>Ana</a>')

@@ -12,7 +12,7 @@ export type { LinkPreview } from '#/server/link-previews.server'
 export type { Message } from '#/server/message-view.server'
 export type { SearchHit } from '#/server/search.server'
 
-/** Where a message is now (/m/<id> links): its channel, and its id after any newer version replaced it. */
+/** Where a message is now (/messages/<id> links): its channel, and its id after any newer version replaced it. */
 export const findMessage = createServerFn({ method: 'GET' })
   .validator((id: number) => Number(id))
   .handler(async ({ data }) => whereIs(data))

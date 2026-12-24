@@ -1,5 +1,5 @@
 // Markdown → HTML for messages. Raw HTML in the markdown is shown as text, and only
-// http(s)/mailto links are kept (and links to a message in Nocha, /m/48), because bots write text
+// http(s)/mailto links are kept (and links to a message in Nocha, /messages/48), because bots write text
 // they found on the web.
 import { Marked } from 'marked'
 import type { Token, TokenizerAndRendererExtension, Tokens } from 'marked'
@@ -146,7 +146,7 @@ const embed: TokenizerAndRendererExtension = {
 
 /**
  * A block id at the end of a line (` ^k3f9a`, lib/blocks.ts): not shown, only marked, so a link to the
- * line (a quote's, /m/48?b=^k3f9a) can find it in the post (components/ChannelRoute.tsx).
+ * line (a quote's, /messages/48?b=^k3f9a) can find it in the post (components/ChannelRoute.tsx).
  */
 const blockId: TokenizerAndRendererExtension = {
   name: 'blockId',
@@ -200,9 +200,9 @@ const marked = new Marked({
       let text = this.parser.parseInline(tokens)
       // A bare URL as link text is shown short: youtube.com/watch
       if (text === escapeHtml(href) || text === href) text = escapeHtml(shortUrl(href))
-      // A message in Nocha (a quote's link back: /m/48, at a line ?b=^k3f9a): in place, not a new tab.
+      // A message in Nocha (a quote's link back: /messages/48, at a line ?b=^k3f9a): in place, not a new tab.
       // So is a calendar event or day: /calendar?date=2026-12-24&open=….
-      if (/^\/m\/\d+(?:\?b=[^\s"'<>#]*)?$/.test(href) || /^\/calendar\?[^\s"'<>#]*$/.test(href)) return `<a href="${escapeHtml(href)}" class="nocha-link">${text}</a>`
+      if (/^\/(?:messages|m)\/\d+(?:\?b=[^\s"'<>#]*)?$/.test(href) || /^\/calendar\?[^\s"'<>#]*$/.test(href)) return `<a href="${escapeHtml(href)}" class="nocha-link">${text}</a>`
       if (!/^(https?:|mailto:)/i.test(href)) return text
       const t = title ? ` title="${escapeHtml(title)}"` : ''
       return `<a href="${escapeHtml(href)}"${t} target="_blank" rel="noopener noreferrer">${text}</a>`
