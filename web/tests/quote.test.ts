@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { quoteMarkdown } from '#/lib/quote'
 import { anchorQuote, findQuotedLine, findRefLine, plainLine } from '#/lib/blocks'
-import { keepBlockIds } from '#/server/feeds.server'
+import { keepBlockIds } from '#/server/job-notes.server'
 import { renderMarkdown } from '#/server/markdown.server'
 
 describe('quoting selected text', () => {

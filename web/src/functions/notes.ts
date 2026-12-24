@@ -1,6 +1,7 @@
 // Server functions for the Notes pages. Logic in server/note-view.server.ts, note-actions.server.ts, notes.server.ts.
 import { createServerFn } from '@tanstack/react-start'
-import { setChannel as setChannelOn, syncFeeds } from '#/server/feeds.server'
+import { setChannel as setChannelOn } from '#/server/channel-folders.server'
+import { syncFeeds } from '#/server/feeds.server'
 import { renderMarkdown } from '#/server/markdown.server'
 import { addQuote, makeNote, markQuote, moveFolderTo, moveNoteTo, saveBody, sawNotes } from '#/server/note-actions.server'
 import { checkClash, recordConflict } from '#/server/note-conflicts.server'

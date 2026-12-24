@@ -1,64 +1,24 @@
-// Channels as folders of notes. Server only.
+// Channels as folders of notes: keeping the posts in step with the files. Server only.
 //
 // A folder of the notes vault tagged as a channel (a `.channel` file in it, notes.server.ts) is a
 // channel; every note directly in it is a post there. Jobs' channels are in Jobs/ (Jobs/Football →
-// #football), the Journal is Daily/, and any other folder can be tagged too (setChannel). The files are
-// the truth: the message rows of those posts are their index (note_id), so unread state, threads,
-// Catch up and search work as for any message. The tag names its channel, so a tagged folder moved
-// or renamed keeps its channel, posts and read state.
+// #football), the Journal is Daily/, and any other folder can be tagged too (setChannel, in
+// channel-folders.server.ts). The files are the truth: the message rows of those posts are their index
+// (note_id), so unread state, threads, Catch up and search work as for any message. The tag names its
+// channel, so a tagged folder moved or renamed keeps its channel, posts and read state.
 //
-// - A job's post that names a `note` is written to its channel's folder (writeJobNote).
+// - A job's post that names a `note` is written to its channel's folder (job-notes.server.ts).
 // - My edits to those notes, in Nocha or elsewhere, update the message in place and never make
 //   it unread. A note I add to the folder becomes a post from me; a note I delete or move away
 //   takes its post out of the channel; a note moved between folders moves channels (syncFeeds).
-// - A job rewriting a note I edited keeps my version, folded at the end, with a line on top
-//   saying it happened (composeRewrite).
-import { blockIdOf, stripBlockId } from '#/lib/blocks'
 import fs from 'node:fs'
 import path from 'node:path'
 import { bus, notify } from './bus.server'
 import { db, stmt } from './db.server'
-import { myIdentity } from './settings.server'
-import {
-  NOTES_DIR,
-  channelAround,
-  channelMarks,
-  checkNew,
-  fileOf,
-  hashOf,
-  isChannelFolder,
-  isUnread,
-  markChanged,
-  notesVersion,
-  readNoteFile,
-  refresh,
-  removeChannelMark,
-  renameFolder,
-  renameNote,
-  writeAtomic,
-  writeChannelMark,
-} from './notes.server'
+import { NOTES_DIR, channelMarks, isChannelFolder, isUnread, markChanged, notesVersion, refresh } from './notes.server'
 import { parseDaily } from './periodic.server'
-import { folders } from './paths.server'
-
-export { isChannelFolder }
-
-/** Where a job's channel gets its folder: Jobs/<its label> (nocha.toml's [folders]). */
-const JOBS = folders().jobs
-
-/** At most this many earlier versions are kept at the end of a note. */
-const MAX_KEPT = 3
-
-/** A name as a channel's: lower case, dashes. */
-export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-
-/** A name a folder or note can have: without the characters links can't hold, nor a dot in front. */
-export const safeName = (s: string) =>
-  s
-    .replace(/[\\/:*?"<>|#^[\]]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^\.+/, '')
+import { myIdentity } from './settings.server'
+import { slug } from '#/lib/names'
 
 /** The channel folder a note is a post in ('Jobs/Football' for 'Jobs/Football/2026-12-14'), or null. */
 function feedFolderOf(noteId: string) {
@@ -67,94 +27,8 @@ function feedFolderOf(noteId: string) {
   return isChannelFolder(folder) ? folder : null
 }
 
-// ── Folders ↔ channels ───────────────────────────────────────────────────────────────────
-
-/** The channel a folder's tag names, or ''. */
-function markOf(folder: string) {
-  try {
-    return /^\s*channel\s*:\s*(\S+)\s*$/m.exec(fs.readFileSync(path.join(NOTES_DIR, ...folder.split('/'), '.channel'), 'utf8'))?.[1] ?? ''
-  } catch {
-    return ''
-  }
-}
-
-/**
- * The channel's folder, given to it on its first note: Jobs/ and its label ('Jobs/Football'), or
- * the label with a number if another channel has that folder. The folder is tagged with the channel.
- */
-export function channelFolder(channelId: string) {
-  const ch = stmt('SELECT folder, label FROM channels WHERE id = ?').get(channelId) as
-    | { folder: string | null; label: string }
-    | undefined
-  if (!ch) throw new Error(`No channel ${channelId}`)
-  if (ch.folder) return ch.folder
-  const base = `${JOBS}/${safeName(ch.label) || safeName(channelId) || 'Channel'}`
-  const taken = stmt('SELECT 1 FROM channels WHERE folder = ? COLLATE NOCASE')
-  let folder = base
-  // A folder a run already tagged as this channel, for its notes (lib/jobs.py), is this channel's.
-  const others = (f: string) => fs.existsSync(path.join(NOTES_DIR, ...f.split('/'))) && markOf(f) !== channelId
-  for (let n = 2; taken.get(folder) || others(folder); n++) folder = `${base} ${n}`
-  stmt('UPDATE channels SET folder = ? WHERE id = ?').run(folder, channelId)
-  fs.mkdirSync(path.join(NOTES_DIR, ...folder.split('/')), { recursive: true })
-  writeChannelMark(folder, channelId)
-  return folder
-}
-
-/**
- * A renamed job's folder follows its name (Jobs/Berlin → Jobs/Munich), with links written with its path. Only
- * while it has the name Nocha gave it: one I renamed or moved stays. Call before the channel shows the new label.
- * `root`: the folder it was given its own in (a study topic's is Study/).
- */
-export function renameJobFolder(channelId: string, label: string, root = JOBS) {
-  // A folder a run has just tagged may not have its channel yet.
-  syncFeeds()
-  const ch = stmt('SELECT folder, label FROM channels WHERE id = ?').get(channelId) as
-    | { folder: string | null; label: string }
-    | undefined
-  if (!ch?.folder) return
-  const given = `${root}/${safeName(ch.label)}`
-  if (ch.folder !== given && !(ch.folder.startsWith(given + ' ') && /^\d+$/.test(ch.folder.slice(given.length + 1)))) return
-  const name = safeName(label)
-  if (!name || name === safeName(ch.label)) return
-  const base = `${root}/${name}`
-  const taken = stmt('SELECT 1 FROM channels WHERE folder = ? COLLATE NOCASE AND id != ?')
-  // Whatever the case: `lower` and `Lower` are one folder on a Mac, where these notes may be synced.
-  const beside = path.join(NOTES_DIR, ...root.split('/'))
-  const names = new Set(
-    (fs.existsSync(beside) ? fs.readdirSync(beside) : []).filter((n) => `${root}/${n}` !== ch.folder).map((n) => n.toLowerCase()),
-  )
-  const others = (f: string) => names.has(f.slice(root.length + 1).toLowerCase())
-  let folder = base
-  for (let n = 2; taken.get(folder, channelId) || others(folder); n++) folder = `${base} ${n}`
-  let from = ch.folder
-  // Only the case changes: syncFeeds takes the two for one folder, so it goes by way of another name.
-  if (from.toLowerCase() === folder.toLowerCase()) {
-    from = `${folder} (renaming)`
-    renameFolder(ch.folder, from)
-    syncFeeds()
-  }
-  renameFolder(from, folder)
-  syncFeeds()
-}
-
-/**
- * A renamed study topic's notes follow its name: the topic note (Study/Rust.md) and the lessons folder
- * (Study/Rust/), with links to them. A lessons folder I renamed or moved stays. All or nothing.
- */
-export function renameTopicNotes(channelId: string, from: string, to: string) {
-  const note = (name: string) => `Study/${name}`
-  const hasNote = fs.existsSync(path.join(NOTES_DIR, 'Study', `${from}.md`))
-  if (hasNote) renameNote(note(from), note(to))
-  try {
-    renameJobFolder(channelId, to, 'Study')
-  } catch (e) {
-    if (hasNote) renameNote(note(to), note(from))
-    throw e
-  }
-}
-
 /** A channel id no channel has yet: folder:<name>, with a number if needed. */
-function freeChannelId(folder: string) {
+export function freeChannelId(folder: string) {
   const base = `folder:${folder.slice(folder.lastIndexOf('/') + 1)}`
   const taken = stmt('SELECT 1 FROM channels WHERE id = ?')
   let id = base
@@ -175,150 +49,6 @@ function channelForNewFolder(folder: string, id = freeChannelId(folder)) {
   ).run(id, name, name0, folder, Date.now())
   return id
 }
-
-/** Whether a channel's folder can stop being one: not a job's (it writes there) nor the Journal. */
-export const canUntag = (channelId: string) => channelId.startsWith('folder:')
-
-/**
- * Tags a folder as a channel (on) or takes the tag away (off), and brings the channels in line.
- * Returns the channel's name (on). Off, the folder's notes stay; its channel goes.
- */
-export function setChannel(folder: string, on: boolean) {
-  refresh({ force: true })
-  if (on) {
-    if (!fs.existsSync(path.join(NOTES_DIR, ...folder.split('/')))) throw new Error('This folder was moved or deleted elsewhere')
-    const around = channelAround(folder)
-    if (around === folder) return channelNameOf(folder)
-    if (around) throw new Error(`It’s inside ${around}, which is a channel already`)
-    const inside = [...channelMarks().keys()].find((f) => f.startsWith(folder + '/'))
-    if (inside) throw new Error(`${inside}, inside it, is a channel: a channel can’t hold another`)
-    writeChannelMark(folder, freeChannelId(folder))
-  } else {
-    if (!isChannelFolder(folder)) return null
-    const id = channelMarks().get(folder) || (stmt('SELECT id FROM channels WHERE folder = ?', true).get(folder) as string | undefined)
-    if (id && !canUntag(id)) throw new Error('This is a job’s channel (or the Journal): it stays one')
-    removeChannelMark(folder)
-    syncFeeds({ force: true, untagged: id })
-    return null
-  }
-  syncFeeds()
-  return on ? channelNameOf(folder) : null
-}
-
-const channelNameOf = (folder: string) =>
-  (stmt('SELECT name FROM channels WHERE folder = ? COLLATE NOCASE', true).get(folder) as string | undefined) ?? null
-
-// ── A job's rewrite of a note I edited ───────────────────────────────────────────────────
-
-const NOTICE = /^> \[!info\] Rewritten by /
-const KEPT = /^> \[!quote\]- Earlier version\b/
-
-/**
- * A note in three parts: the rewrite notice on top (if any), the text, and the earlier versions
- * kept at the end (each a folded `> [!quote]- Earlier version …` callout).
- */
-function splitNote(body: string) {
-  const lines = body.split('\n')
-  let start = 0
-  if (NOTICE.test(lines[0] ?? '')) {
-    start = 1
-    while (start < lines.length && lines[start].startsWith('>')) start++
-  }
-  const keptAt = lines.findIndex((l, i) => i >= start && KEPT.test(l))
-  const end = keptAt < 0 ? lines.length : keptAt
-  const kept: string[] = []
-  if (keptAt >= 0) {
-    let cur: string[] = []
-    for (const l of lines.slice(keptAt)) {
-      if (KEPT.test(l) && cur.length) {
-        kept.push(cur.join('\n').trimEnd())
-        cur = []
-      }
-      if (l.startsWith('>') || KEPT.test(l)) cur.push(l)
-      // A blank line between callouts separates them; anything else after them stays in the last one.
-      else if (l.trim()) cur.push('> ' + l)
-    }
-    if (cur.length) kept.push(cur.join('\n').trimEnd())
-  }
-  return {
-    notice: start ? lines.slice(0, start).join('\n') : null,
-    text: lines.slice(start, end).join('\n').trim(),
-    kept,
-  }
-}
-
-const when = (t: number) =>
-  new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '')
-
-const quote = (text: string) =>
-  text
-    .split('\n')
-    .map((l) => (l ? `> ${l}` : '>'))
-    .join('\n')
-
-const withoutBlockIds = (text: string) => text.split('\n').map((l) => (blockIdOf(l) ? stripBlockId(l) : l)).join('\n')
-
-/** The new text with the block ids of the old one's lines that are in it unchanged (each id once). */
-export function keepBlockIds(old: string, next: string) {
-  const ids = new Map<string, string>()
-  for (const l of old.split('\n')) {
-    const id = blockIdOf(l)
-    if (id && !ids.has(stripBlockId(l))) ids.set(stripBlockId(l), id)
-  }
-  if (!ids.size) return next
-  return next
-    .split('\n')
-    .map((l) => {
-      const id = l.trim() && !blockIdOf(l) ? ids.get(l.trimEnd()) : undefined
-      if (!id) return l
-      ids.delete(l.trimEnd())
-      return `${l.trimEnd()} ^${id}`
-    })
-    .join('\n')
-}
-
-/**
- * What a job writes to a note that may already be there. `lastJobText` is the text the job
- * wrote last time (its hash); if the note's text is still that, or the note is new, the job's
- * new text simply replaces it. If I edited it (or the note was mine), my text is kept, folded,
- * at the end, newest first (at most MAX_KEPT), under a notice saying who rewrote it and when.
- * Versions kept before stay through later rewrites.
- */
-function composeRewrite(current: string | null, next: string, lastJobHash: string | null, by: string, now = Date.now()) {
-  let body = next.trim()
-  if (current === null) return body + '\n'
-  const { notice, text, kept } = splitNote(current)
-  // Block ids written in by quoting a line (lib/blocks.ts) aren't edits; they stay on the lines the
-  // job writes again unchanged, so the quotes' links still find them.
-  const own = withoutBlockIds(text)
-  const edited = !!own && own !== body && hashOf(own) !== lastJobHash
-  body = keepBlockIds(text, body)
-  let keep = kept
-  let top = notice
-  if (edited) {
-    keep = [`> [!quote]- Earlier version (before ${when(now)})\n${quote(text)}`, ...kept]
-    top = `> [!info] Rewritten by ${by} on ${when(now)} · your earlier version is at the end`
-  }
-  keep = keep.slice(0, MAX_KEPT)
-  return [top, body, ...keep].filter(Boolean).join('\n\n') + '\n'
-}
-
-/**
- * Writes a job's post to its note (<channel folder>/<name>, e.g. Jobs/Football/2026-12-14) and returns what's in the note now and
- * the hash to keep as job_hash (of the job's own text, not of what was kept around it).
- */
-export function writeJobNote(noteId: string, next: string, lastJobHash: string | null, by: string) {
-  checkNew(noteId)
-  const current = readNoteFile(noteId)
-  const content = composeRewrite(current, next, lastJobHash, by)
-  if (content !== current) writeAtomic(fileOf(noteId), content)
-  refresh()
-  // Pages are told only when the note changed (a job reposting the same text isn't news).
-  if (content !== current) notify('notes')
-  return { content, jobHash: hashOf(next.trim()) }
-}
-
-// ── Keeping the messages in step with the files ──────────────────────────────────────────
 
 /**
  * When a post was written: the file's time, but for a daily note within its day (a note for a

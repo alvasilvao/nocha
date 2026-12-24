@@ -1,7 +1,7 @@
 // The notes panel's tree (functions/notes.ts getNotesTree), built once and kept until a note, a
 // post or a channel changes: a big vault's is megabytes, and it was rebuilt on every page.
 import { stmt } from './db.server'
-import { canUntag } from './feeds.server'
+import { canUntag } from './channel-folders.server'
 import { NOTES_DIR, allTags, channelAround, channelMarks, folders, hashOf, refresh, treeVersion } from './notes.server'
 import { postNoteOfThreadNote } from './thread-notes.server'
 import type { PostPlace } from './note-view.server'

@@ -9,7 +9,9 @@ import { notify } from './bus.server'
 import { HttpError } from './http.server'
 import { ROOT, db, stmt } from './db.server'
 import { myIdentity } from './settings.server'
-import { channelFolder, slug, writeJobNote } from './feeds.server'
+import { channelFolder } from './channel-folders.server'
+import { writeJobNote } from './job-notes.server'
+import { slug } from '#/lib/names'
 import { CHANNEL_MARK, checkTitle, fileOf, markChanged, readNoteFile, writeAtomic } from './notes.server'
 import { asAuthor, claimWrite } from './note-changes.server'
 import { queuePush } from './push.server'
@@ -228,7 +230,7 @@ export function showBotAs(author: string, name: string, icon: string) {
  *
  * With `note`, the post is a note in the channel's folder (Jobs/<folder>/<note>.md for a job's) and the
  * message is that note's entry: a new version rewrites the note, keeping my edits if I made any
- * (feeds.server.ts). A post already in Nocha as a message becomes a note when it's sent again
+ * (job-notes.server.ts). A post already in Nocha as a message becomes a note when it's sent again
  * with `note`.
  */
 export function postMessage(raw: PostInput | unknown, opts: { quiet?: boolean } = {}): number {

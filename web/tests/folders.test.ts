@@ -12,7 +12,7 @@ fs.writeFileSync(
 
 const { folders } = await import('#/server/paths.server')
 const { ensureDaily } = await import('#/server/periodic.server')
-const { channelFolder } = await import('#/server/feeds.server')
+const { channelFolder } = await import('#/server/channel-folders.server')
 const { ensureAgentChannel } = await import('#/server/agent.server')
 const { isChannelFolder, refresh } = await import('#/server/notes.server')
 const { stmt } = await import('#/server/db.server')

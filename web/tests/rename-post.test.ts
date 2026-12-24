@@ -1,7 +1,8 @@
 // A post whose note is renamed or moved in Nocha stays the same post, with its thread.
 import { beforeEach, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
-import { setChannel, syncFeeds } from '#/server/feeds.server'
+import { setChannel } from '#/server/channel-folders.server'
+import { syncFeeds } from '#/server/feeds.server'
 import { renameNote } from '#/server/notes.server'
 import { read, vault } from './helpers'
 

@@ -852,7 +852,7 @@ def channel_folder(job, channel=None, label=None):
     channel, label = channel or job.name, label or job.label
     if found := _tagged(channel):
         return found
-    # As Nocha's safeName (web/src/server/feeds.server.ts).
+    # As Nocha's safeName (web/src/lib/names.ts).
     label = " ".join(re.sub(r'[\\/:*?"<>|#^\[\]]', " ", label).split()).lstrip(".") or channel
     base = NOTES / FOLDERS["jobs"] / label
     folder, n = base, 2
