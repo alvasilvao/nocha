@@ -16,6 +16,7 @@ import { getStarter } from '#/functions/starter'
 import { createCustomJob, createNewJob, customJobNeeds, draftNewJob, getNewJobPage, newJobNeeds } from '#/functions/new-job'
 import type { Draft, JobTemplate } from '#/functions/new-job'
 import type { Limits } from '#/functions/agents'
+import { unsent } from '#/lib/after-send'
 import { DAYS, MAX_TIMES, entryWords, formatEntry, ordinal, parseEntry } from '#/lib/schedule-words'
 import type { Day, Slot } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
@@ -147,7 +148,7 @@ function NewJob() {
       if (mine !== asked.current) return
       // Back in the box, to send again.
       setMessages(messages)
-      setText(said)
+      setText((t) => unsent(t, said))
       toast.error(e instanceof Error ? e.message : String(e))
     } finally {
       if (mine === asked.current) setDrafting(false)

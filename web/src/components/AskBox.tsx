@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Composer } from '#/components/Composer'
 import { ask } from '#/functions/agent'
+import { afterSend } from '#/lib/after-send'
 import { failed } from '#/lib/notice'
 import { DM_CHANNEL } from '#/lib/dm'
 
@@ -31,7 +32,11 @@ export function AskBox({ channel, who, onAsked }: { channel: string; who: string
     setSending(true)
     try {
       const r = await ask({ data: { text: body, channel } })
-      setTextState('')
+      setTextState((t) => afterSend(t, body))
+      // The kept copy too: this box may be gone by now.
+      const rest = afterSend(localStorage.getItem(DRAFT_KEY) ?? '', body)
+      if (rest) localStorage.setItem(DRAFT_KEY, rest)
+      else localStorage.removeItem(DRAFT_KEY)
       if (r.error) toast.error(r.error)
       await router.invalidate()
       onAsked(r.id)

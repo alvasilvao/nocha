@@ -12,6 +12,7 @@ import { runSlash } from '#/components/slash'
 import { getJobNames } from '#/functions/commands'
 import { parseCommand, suggestions } from '#/lib/commands'
 import type { Command, Where } from '#/lib/commands'
+import { afterSend } from '#/lib/after-send'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 import { AttachButton } from '#/components/AttachButton'
@@ -113,7 +114,7 @@ export function Composer({
         go: (href) => void router.navigate({ href }),
         refresh: () => void router.invalidate(),
       })
-      if (done) setText(() => '')
+      if (done) setText((t) => afterSend(t, text))
     } finally {
       setRunning(false)
     }

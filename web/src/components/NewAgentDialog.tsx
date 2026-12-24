@@ -8,6 +8,7 @@ import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { createAgent, draftNewAgent } from '#/functions/agents'
 import type { AgentDraft, DraftMessage } from '#/functions/agents'
+import { unsent } from '#/lib/after-send'
 import { cn } from '#/lib/utils'
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -57,7 +58,7 @@ function Chat({ onClose, onByHand }: { onClose: () => void; onByHand: () => void
       if (gone.current) return
       // Back in the box, to send again.
       setMessages(messages)
-      setText(said)
+      setText((t) => unsent(t, said))
       toast.error(errorText(e))
     } finally {
       if (!gone.current) setBusy(null)

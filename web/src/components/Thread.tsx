@@ -5,6 +5,7 @@
 // Threads page (threads.tsx).
 // Data: functions/threads.ts.
 import { useRouter } from '@tanstack/react-router'
+import { afterSend } from '#/lib/after-send'
 import { openThread } from '#/lib/overlay'
 import { ChevronLeft, Loader2, MailOpen, MessageSquare, Square, X } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
@@ -188,11 +189,15 @@ function ReplyBox({
   // Saves run one after another, so an older text never lands after a newer one.
   const saving = useRef<Promise<void>>(Promise.resolve())
 
+  // While a reply goes out, what's in the box waits in this browser: a draft saved now would hold the reply too.
+  const sendingRef = useRef(false)
+
   const flush = useCallback(() => {
     clearTimeout(timer.current)
+    if (sendingRef.current) return saving.current
     saving.current = saving.current.then(async () => {
       const body = textRef.current
-      if (body === saved.current) return
+      if (body === saved.current || sendingRef.current) return
       try {
         await saveThreadDraft({ data: { postId, text: body } })
         saved.current = body
@@ -255,13 +260,18 @@ function ReplyBox({
     const body = text.trim()
     if (!body || sending) return
     setSending(true)
+    sendingRef.current = true
     // A draft save still on its way mustn't bring the draft back after the reply (which removes it).
     clearTimeout(timer.current)
     await saving.current
     try {
       const r = await postReply({ data: { postId, text: body } })
       saved.current = ''
-      setTextState('')
+      setTextState((t) => afterSend(t, body))
+      // Here too, for the draft: the thread may be closed by now.
+      textRef.current = afterSend(textRef.current, body)
+      if (textRef.current) localStorage.setItem(draftKey(postId), textRef.current)
+      else localStorage.removeItem(draftKey(postId))
       if (r.error) toast.error(r.error)
       onSent()
       router.invalidate()
@@ -269,6 +279,8 @@ function ReplyBox({
       failed(e)
     } finally {
       setSending(false)
+      sendingRef.current = false
+      void flush()
     }
   }
 
