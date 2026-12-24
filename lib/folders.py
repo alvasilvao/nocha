@@ -44,7 +44,7 @@ def usable(path, home, own):
         return None, "Pick a folder inside your home folder, not all of it"
     if any(inside(o, p) for o in own):
         return None, "That folder holds Nocha itself: pick one inside it, or another"
-    if any(c in str(p) for c in "\n\r$\"'\\"):
+    if any(c in str(p) for c in ("\n", "\r", "$", '"', "'", "\\", " #")):
         return None, "That folder's name has a character Nocha's settings can't hold"
     return p, None
 

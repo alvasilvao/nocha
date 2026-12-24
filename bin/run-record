@@ -48,6 +48,19 @@ def limit(job):
         return HOUSEKEEPING_LIMIT
 
 
+# A little over the longest it waits (bin/job-session, REPLY_WAIT).
+WAIT_MAX = 40 * 60.0
+
+
+def waited(path):
+    """The seconds a run has waited, by the file bin/job-session writes: when it began to, and stopped."""
+    try:
+        start, _, end = path.read_text().partition(" ")
+        return min(WAIT_MAX, max(0.0, (float(end) if end.strip() else time.time()) - float(start)))
+    except (AttributeError, OSError, ValueError):
+        return 0.0
+
+
 def first_to_go():
     try:
         with open("/proc/self/oom_score_adj", "w") as f:
@@ -94,10 +107,20 @@ def main(argv):
         warn(f"not recording ({e})")
         out = None
 
+    env, waited_file = dict(os.environ), None
+    if out is not None:
+        try:
+            waited_file = folder / f"{job}.waited"
+            waited_file.unlink(missing_ok=True)
+            env["RUN_WAITED_FILE"] = str(waited_file)
+        except OSError as e:
+            warn(f"not counting what it waits ({e})")
+            waited_file = None
+
     # Its own process group, so a stop reaches all of it (what it started too). First to go when the
     # container runs out of memory (oom_score_adj, which anyone may raise): a run, never Nocha.
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
-                            preexec_fn=first_to_go)
+                            preexec_fn=first_to_go, env=env)
 
     def forward(sig, _frame):
         try:
@@ -141,7 +164,17 @@ def main(argv):
     reader.start()
     timed_out = threading.Event()
 
+    began = time.time()
+
     def stop_it():
+        nonlocal timer
+        # Waiting for a reply to finish (bin/job-session, load_settled) isn't the job's time.
+        left = began + limit_s + waited(waited_file) - time.time()
+        if left > 0.05:
+            timer = threading.Timer(left, stop_it)
+            timer.daemon = True
+            timer.start()
+            return
         timed_out.set()
         warn(f"stopped after {limit_s // 60} min (its time)")
         forward(signal.SIGTERM, None)
@@ -156,6 +189,11 @@ def main(argv):
     timer.start()
     code = proc.wait()
     timer.cancel()
+    if waited_file:
+        try:
+            waited_file.unlink(missing_ok=True)
+        except OSError:
+            pass
     reader.join(2)
     out = sink["out"]
     sink["out"] = None

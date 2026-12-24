@@ -31,6 +31,24 @@ def is_service(host, service=CLAUDE_HOSTS):
     return any(host == d or host.endswith("." + d) for d in service)
 
 
+NAT64 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
+COMPATIBLE = ipaddress.ip_network("::/96")
+
+
+def is_public(ip):
+    """Whether an address is out on the internet. An IPv6 one that stands for an IPv4 one is as public as that is."""
+    if ip.version == 6:
+        if ip.ipv4_mapped:
+            return ip.ipv4_mapped.is_global
+        if ip.sixtofour:
+            return ip.is_global and ip.sixtofour.is_global
+        if ip in NAT64[1] or ip in COMPATIBLE or ip.teredo:
+            return False
+        if ip in NAT64[0]:
+            return ipaddress.ip_address(int(ip) & 0xFFFFFFFF).is_global
+    return ip.is_global
+
+
 class Refused(Exception):
     pass
 
@@ -60,9 +78,7 @@ class Proxy:
         addrs = [i[4][0] for i in infos]
         for a in addrs:
             ip = ipaddress.ip_address(a.split("%")[0])
-            if ip.version == 6 and ip.ipv4_mapped:
-                ip = ip.ipv4_mapped
-            if not ip.is_global:
+            if not is_public(ip):
                 raise Refused(f"{a} isn't a public address (this machine, the local network or the tailnet)")
         if not addrs:
             raise Refused("no address")

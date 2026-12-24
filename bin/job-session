@@ -122,6 +122,17 @@ def reply_under_note(job, md, claude_sid, answer):
 REPLY_WAIT = 35 * 60
 
 
+def note_wait(start, end=None):
+    """Tells bin/run-record this wait, which isn't the job's time."""
+    where = os.environ.get("RUN_WAITED_FILE")
+    if not where:
+        return
+    try:
+        pathlib.Path(where).write_text(f"{start} {end or ''}")
+    except OSError as e:
+        log(f"run time: couldn't note the wait ({e})")
+
+
 def load_settled(job):
     """The job's settings once no reply in its thread is changing them. A reply may edit job.toml while
     it runs and has a change it may not make undone only at its end (bin/bot-reply, settle): a run that
@@ -131,14 +142,20 @@ def load_settled(job):
     lock.parent.mkdir(parents=True, exist_ok=True)
     with open(lock, "a") as f:
         deadline = time.monotonic() + REPLY_WAIT
+        since = None
         while True:
             try:
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
             except BlockingIOError:
+                if since is None:
+                    since = time.time()
+                    note_wait(since)
                 if time.monotonic() > deadline:
                     sys.exit(f"a reply in {job}'s thread has been changing it for {REPLY_WAIT // 60} min: not run")
                 time.sleep(2)
+        if since is not None:
+            note_wait(since, time.time())
         return jobs.load(job)
 
 

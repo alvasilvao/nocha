@@ -372,6 +372,8 @@ setup() {
     fail "the data folder and the notes must be apart (data $data, notes $notes)"
   local d
   for d in "$notes" "$data"; do
+    # In .env the rest of the line after " #" is a comment: Docker would mount another folder.
+    [[ "$d" != *[[:space:]]"#"* ]] || fail "$d has a space and # in it, which Docker's settings can't hold: rename it, or choose another"
     [[ ! "$d" -ef "$SRC" && "$d/" != "$SRC/"* ]] || fail "$d is in Nocha's code folder ($SRC): choose one outside it"
   done
   # Other notes for a Nocha that's here already: a mistyped path isn't a new, empty folder.

@@ -44,6 +44,18 @@ class Record(unittest.TestCase):
         self.assertEqual(runlog.state("slow")["result"], "failed")
         self.assertIsNone(runlog.current("slow"))
 
+    def test_waiting_for_a_reply_isnt_its_time(self):
+        env = {**os.environ, "RUN_ALERT": "0", "RUN_MAX_SECONDS": "2"}
+        # Waits 3 s (as bin/job-session notes it), then works 1 s: within its 2 s.
+        r = record("waits", 's=$(date +%s.%N); echo "$s " >"$RUN_WAITED_FILE"; sleep 3; echo "$s $(date +%s.%N)" >"$RUN_WAITED_FILE"; sleep 1; echo done', env=env)
+        self.assertEqual((r.returncode, r.stdout), (0, "done\n"))
+        self.assertFalse((RUNS / "waits.waited").exists())
+        # Its own time still counts after the wait.
+        t = time.monotonic()
+        record("waits", 's=$(date +%s); echo "$((s - 1)) $s" >"$RUN_WAITED_FILE"; sleep 60', env=env)
+        self.assertLess(time.monotonic() - t, 20)
+        self.assertEqual(runlog.last("waits")["result"], "timed out")
+
     def test_a_pid_used_again_isnt_a_run(self):
         RUNS.mkdir(parents=True, exist_ok=True)
         # The pid is alive (this process), but it isn't the process that started that run.

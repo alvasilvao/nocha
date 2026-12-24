@@ -54,5 +54,15 @@ class Page(unittest.TestCase):
         self.assertIn("(https://example.org/namur)", out)
         self.assertNotIn("Glasgow", out)
 
+    def test_a_page_that_doesnt_close_its_head(self):
+        global HTML
+        was = HTML
+        self.addCleanup(lambda: globals().__setitem__("HTML", was))
+        for page in (HTML.replace(b"</head>", b""), HTML.replace(b"</head><body>", b""), HTML.replace(b"<head>", b"").replace(b"</head>", b"")):
+            HTML = page
+            out = self.page()
+            self.assertIn("Sun 13 Dec", out)
+            self.assertNotIn("secret", out)
+
     def test_links_alone(self):
         self.assertIn("Namur\thttps://example.org/namur", self.page("--links"))

@@ -42,6 +42,13 @@ class Rules(unittest.TestCase):
         self.no(p, "example.com", 22, why="port 22")
         self.no(p, "nowhere", why="no such name")
 
+    def test_ipv6_forms_of_ipv4_addresses(self):
+        import ipaddress
+        for a, public in (("64:ff9b::7f00:1", False), ("64:ff9b::a00:1", False), ("64:ff9b::808:808", True), ("::ffff:10.0.0.1", False),
+                          ("::ffff:8.8.8.8", True), ("::7f00:1", False), ("2002:7f00:1::", False), ("2002:c0a8:101::1", False),
+                          ("64:ff9b:1::a00:1", False), ("::1", False), ("fd7a:115c:a1e0::1", False), ("2606:4700::1111", True), ("100.100.1.1", False)):
+            self.assertEqual(netproxy.is_public(ipaddress.ip_address(a)), public, a)
+
     def test_without_web_only_claude(self):
         p = netproxy.Proxy(False, NAMES)
         self.ok(p, "api.anthropic.com")

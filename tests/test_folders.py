@@ -35,6 +35,11 @@ class Folders(unittest.TestCase):
             self.assertIsNone(folders.usable(path, self.home, self.own)[0], path)
         self.assertEqual(folders.usable(self.home / "Documents" / "Notes", self.home, self.own)[0], self.home / "Documents" / "Notes")
 
+    def test_a_name_docker_would_cut_short(self):
+        for name, ok in (("Notes #1", False), ("Notes#1", True), ("My notes", True)):
+            (self.home / name).mkdir()
+            self.assertEqual(folders.usable(self.home / name, self.home, self.own)[0] is not None, ok, name)
+
     def test_a_request_is_taken_once_and_never_through_a_link(self):
         f = self.home / "notes"
         f.write_text(json.dumps({"path": "/x"}))

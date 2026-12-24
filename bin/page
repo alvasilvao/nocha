@@ -23,7 +23,8 @@ UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 MAX_BYTES = 5 << 20
 MAX_LINES = 1500
 SHORT = 12  # a line this short joins the one before it (a date in cells)
-SKIP = {"script", "style", "noscript", "template", "svg", "head"}
+SKIP = {"script", "style", "noscript", "template", "svg"}
+HEAD = {"head", "title", "meta", "link", "base"} | SKIP  # what a page's head holds: anything else ends it, </head> or not
 BLOCK = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article", "header",
          "footer", "table", "ul", "ol", "dt", "dd", "pre", "blockquote", "hr", "main", "nav", "aside", "form"}
 
@@ -51,8 +52,10 @@ class Text(html.parser.HTMLParser):
     def __init__(self, base):
         super().__init__(convert_charrefs=True)
         self.base, self.out, self.links, self.skip, self.href, self.anchor = base, [], [], 0, None, []
+        self.head = False
 
     def handle_starttag(self, tag, attrs):
+        self.head = tag in HEAD and (self.head or tag == "head")
         if tag in SKIP:
             self.skip += 1
         elif tag in BLOCK or tag == "td":
@@ -63,6 +66,8 @@ class Text(html.parser.HTMLParser):
                 self.href, self.anchor = urllib.parse.urljoin(self.base, href), []
 
     def handle_endtag(self, tag):
+        if tag == "head":
+            self.head = False
         if tag in SKIP:
             self.skip = max(0, self.skip - 1)
         elif tag in BLOCK:
@@ -74,7 +79,7 @@ class Text(html.parser.HTMLParser):
             self.href = None
 
     def handle_data(self, data):
-        if self.skip:
+        if self.skip or self.head:
             return
         (self.anchor if self.href else self.out).append(data)
 
