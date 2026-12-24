@@ -8,6 +8,7 @@ import unittest
 from support import CODE, NOCHA, NOTES
 
 CHOICE = NOCHA / "state" / "notes-history"
+COPY = NOCHA / "history" / "notes.git"
 # The container's git has a name (docker/start); the tests' fake home doesn't.
 ENV = {**os.environ, **{f"GIT_{w}_{k}": v for w in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "Nocha"), ("EMAIL", "nocha@localhost"))}}
 
@@ -24,6 +25,7 @@ class NotesCommit(unittest.TestCase):
     def setUp(self):
         shutil.rmtree(NOTES / ".git", ignore_errors=True)
         CHOICE.unlink(missing_ok=True)
+        shutil.rmtree(COPY.parent, ignore_errors=True)
         (NOTES / "a.md").write_text("a\n")
 
     def tearDown(self):
@@ -73,6 +75,24 @@ class NotesCommit(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertFalse(lock.exists())
         self.assertRegex(git("log", "-1", "--format=%s").stdout, r"^Notes: ")
+
+    def test_the_copy_outlives_the_notes_history(self):
+        def copied(*args):
+            return subprocess.run(["git", "--git-dir", str(COPY), *args], capture_output=True, text=True).stdout
+
+        CHOICE.write_text("on\n")
+        (NOTES / "kept.md").write_text("kept\n")
+        commit()
+        self.assertEqual(copied("show", "main:kept.md"), "kept\n")
+        shutil.rmtree(NOTES / ".git")
+        (NOTES / "kept.md").unlink()
+        r = commit()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("was replaced", r.stderr)
+        before = copied("branch", "--list", "before-*", "--format=%(refname:short)").strip()
+        self.assertEqual(copied("show", f"{before}:kept.md"), "kept\n")
+        status = subprocess.run(["git", "-C", str(NOCHA), "status", "--porcelain", "-uall"], capture_output=True, text=True)
+        self.assertNotIn("history/", status.stdout)
 
     def test_off(self):
         CHOICE.write_text("off\n")

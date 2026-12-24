@@ -353,6 +353,16 @@ posts, threads and conversations) stay private.
 3. It commits the vault (`bin/notes-commit`, which also runs every 15 minutes), if you chose a history
    of your notes.
 
+Each time it commits the vault, `bin/notes-commit` also copies that history into the data folder's
+`history/notes.git`. If the notes folder or its `.git` is deleted, get the notes back into a new folder:
+
+```sh
+git clone ~/nocha/history/notes.git ~/notes-restored
+```
+
+If the history there was ever replaced (a new `.git` in the notes), the earlier one is a `before-…`
+branch of that clone.
+
 This protects against mistakes, not a dead disk. For that, copy both folders to a disk you own now and
 then (e.g. `rsync -a ~/nocha ~/notes /media/<disk>/backup/`). Don't give either repo a remote on a
 hosting service unless you mean your notes and conversations to live there.

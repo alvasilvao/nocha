@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Commits any change in the notes folder (NOTES_DIR, else nocha.toml's `notes`), for history and undo.
+# Then copies that history into the data folder (history/notes.git), so that whatever deletes the
+# notes folder, its .git with it, doesn't delete the history too.
 # Run every 15 min by the scheduler, and by bin/nocha-backup. Does nothing if nothing changed.
 #
 # Only once you've chosen it (Settings → Notes): the data folder's
@@ -9,7 +11,9 @@
 set -euo pipefail
 BIN="$(dirname "$(readlink -f "$0")")"
 DIR="${NOTES_DIR:-$("$BIN/nocha-config" notes)}"
-CHOICE="$("$BIN/nocha-config" home)/state/notes-history"
+HOME_DIR="$("$BIN/nocha-config" home)"
+CHOICE="$HOME_DIR/state/notes-history"
+COPY="$HOME_DIR/history/notes.git"
 cd "$DIR"
 # No hooks and no fsmonitor, whatever the repo's config says: a vault anyone's tools write to is no
 # place to take programs to run from (runs can't change .git: lib/claude_run.py, PROTECTED).
@@ -26,6 +30,25 @@ fi
 unlock_git .
 grep -qxF '.*.tmp' .gitignore 2>/dev/null || echo '.*.tmp' >> .gitignore
 git add -A
-git diff --cached --quiet && exit 0
-n=$(git diff --cached --name-only | wc -l)
-git -c commit.gpgsign=false commit -qm "Notes: $n file(s) changed, $(date '+%Y-%m-%d %H:%M')"
+if ! git diff --cached --quiet; then
+  n=$(git diff --cached --name-only | wc -l)
+  git -c commit.gpgsign=false commit -qm "Notes: $n file(s) changed, $(date '+%Y-%m-%d %H:%M')"
+fi
+
+# The copy. It only ever gains: a history that doesn't go on from what it holds (the notes' .git was
+# deleted and made anew, or rewritten) keeps the old one under before-<when>.
+git rev-parse -q --verify HEAD >/dev/null || exit 0
+if [[ ! -d "$COPY" ]]; then
+  mkdir -p "$(dirname "$COPY")"
+  echo '*' >"$(dirname "$COPY")/.gitignore" # not part of the data folder's own history
+  git init -q --bare -b main "$COPY"
+fi
+notes="$PWD"
+git --git-dir="$COPY" fetch -q "$notes" HEAD
+old="$(git --git-dir="$COPY" rev-parse -q --verify refs/heads/main || true)"
+if [[ -n "$old" ]] && ! git --git-dir="$COPY" merge-base --is-ancestor "$old" FETCH_HEAD; then
+  kept="before-$(date '+%Y%m%d-%H%M%S')-${old:0:8}"
+  git --git-dir="$COPY" branch -q "$kept" "$old"
+  echo "the notes' history was replaced: the earlier one is kept in $COPY as $kept" >&2
+fi
+git --git-dir="$COPY" update-ref refs/heads/main FETCH_HEAD
