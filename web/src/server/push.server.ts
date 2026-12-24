@@ -12,8 +12,9 @@ import { stmt } from './db.server'
 import { laterTarget, postTarget, recordNotification, setNotificationsRead, threadTarget, noteTarget } from './notifications.server'
 import { preview } from './markdown.server'
 import { DUE_REMINDER } from './reminders.server'
+import { readSettings } from './settings.server'
 import { UNREAD_REPLY } from './threads.server'
-import { DEFAULT_SETTINGS, cleanSettings, inQuietHours } from '#/lib/settings'
+import { inQuietHours } from '#/lib/settings'
 import { errorText } from '#/lib/errors'
 import { iconUrl as versioned } from '#/lib/icon-version'
 
@@ -176,13 +177,8 @@ export function unreadTotal() {
   )
 }
 
-export function settings() {
-  const rows = stmt('SELECT key, value FROM settings').all() as { key: string; value: string }[]
-  return rows.length ? cleanSettings(Object.fromEntries(rows.map((r) => [r.key, r.value]))) : DEFAULT_SETTINGS
-}
-
 function iconUrl() {
-  return versioned(`/icons/icon-${settings().palette}-192.png`)
+  return versioned(`/icons/icon-${readSettings().palette}-192.png`)
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -325,7 +321,7 @@ export async function flushAll() {
  * kept on /notifications too). #alerts still does (something broke), and so do reminders
  * (pushReminder: I asked for them).
  */
-const quietNow = (channel: string) => channel !== 'alerts' && inQuietHours(settings(), new Date())
+const quietNow = (channel: string) => channel !== 'alerts' && inQuietHours(readSettings(), new Date())
 
 async function flush(ids: number[], channel: string) {
   try {

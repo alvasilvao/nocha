@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, checkUpdate, cleanSettings } from '#/lib/settings'
 import { db } from '#/server/db.server'
-import { renameMyPosts } from '#/server/me.server'
+import { renameMyPosts } from '#/server/settings.server'
 import { postMessage } from '#/server/messages.server'
 
 const setSetting = (key: string, value: string) =>

@@ -15,6 +15,7 @@
 // history goes with it.
 import path from 'node:path'
 import { db, stmt } from './db.server'
+import { storeOnce, stored } from './settings.server'
 import { hashOf } from './hash.server'
 import { notesDir } from './paths.server'
 
@@ -117,7 +118,7 @@ export type Seen = { id: string; file: string; body: string | null; hash?: strin
 
 /** Nothing recorded yet: the first walk records every note's hash, as no change. */
 export function seeding() {
-  return !stmt(`SELECT 1 FROM settings WHERE key = 'note_state_seeded'`).get()
+  return stored('note_state_seeded') === undefined
 }
 
 function state() {
@@ -144,8 +145,8 @@ export function knownIds() {
  */
 export function recordChanges(seen: Seen[], gone: { id: string; file: string }[]) {
   const known = state()
-  const first = !stmt(`SELECT 1 FROM settings WHERE key = 'note_state_seeded'`).get()
-  if (first) stmt(`INSERT OR IGNORE INTO settings (key, value) VALUES ('note_state_seeded', ?)`).run(String(Date.now()))
+  const first = seeding()
+  if (first) storeOnce('note_state_seeded', String(Date.now()))
   if (seen.length === 0 && gone.length === 0) return
   const now = Date.now()
   const put = stmt(`INSERT INTO note_state (note_id, hash) VALUES (?, ?) ON CONFLICT (note_id) DO UPDATE SET hash = excluded.hash`)

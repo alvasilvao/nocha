@@ -2,16 +2,15 @@
 // app gets push notifications only if it was added with a manifest saying display: standalone.
 // Served rather than static so the icon and colour follow the palette chosen on /settings.
 import { createFileRoute } from '@tanstack/react-router'
-import { db } from '#/server/db.server'
-import { THEME_COLOR, cleanSettings } from '#/lib/settings'
+import { readSettings } from '#/server/settings.server'
+import { THEME_COLOR } from '#/lib/settings'
 import { iconUrl } from '#/lib/icon-version'
 
 export const Route = createFileRoute('/manifest.webmanifest')({
   server: {
     handlers: {
       GET: () => {
-        const rows = db.prepare('SELECT key, value FROM settings').all() as { key: string; value: string }[]
-        const { palette, mode } = cleanSettings(Object.fromEntries(rows.map((r) => [r.key, r.value])))
+        const { palette, mode } = readSettings()
         const colour = THEME_COLOR[palette][mode === 'dark' ? 'dark' : 'light']
         const manifest = {
           name: 'Nocha',

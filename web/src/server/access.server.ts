@@ -2,9 +2,9 @@
 // devices with a passkey (auth.server.ts), for Settings → Phone & devices. Server only.
 import { listPasskeys, listSessions, newPairCode, removePasskey, removeSession, sessionHash, sessionOf } from './auth.server'
 import type { Passkey, SignedIn } from './auth.server'
-import { stmt } from './db.server'
 import { postMessage } from './messages.server'
 import { isThisComputer } from './request-checks.server'
+import { store, stored } from './settings.server'
 import { bundled, requestLogin, requestServing } from './tailscale.server'
 import type { Bundled } from './tailscale.server'
 import { tailscaleStart } from './update.server'
@@ -42,10 +42,9 @@ export function address(b = bundled()) {
  * machine, so what I choose after stays. However it was signed in: here, or bin/nocha phone. */
 function settle(b = bundled()) {
   if (!b.node) return
-  const known = stmt("SELECT value FROM settings WHERE key = 'tailscale_node'", true).get() as string | undefined
-  if (known === b.node) return
+  if (stored('tailscale_node') === b.node) return
   if (b.wanted === 'off' || b.serving !== b.wanted) requestServing(b.wanted === 'off' ? 'funnel' : b.wanted)
-  stmt("INSERT INTO settings (key, value) VALUES ('tailscale_node', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(b.node)
+  store('tailscale_node', b.node)
 }
 
 /** Looks every 10 s (src/start.ts starts it). */

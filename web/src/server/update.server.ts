@@ -10,9 +10,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { hm, ymd } from '#/lib/dates'
 import { notify } from './bus.server'
-import { stmt } from './db.server'
 import { postMessage } from './messages.server'
 import { ROOT } from './paths.server'
+import { store, stored } from './settings.server'
 import { liveVersion } from './version.server'
 
 const REPO = 'alvasilvao/nocha'
@@ -58,13 +58,9 @@ type Found = { at: number; problem: string | null; release: string | null; commi
 export type Live = { release: string | null; commit: string | null }
 type Get = (url: string, init: RequestInit) => Promise<Response>
 
-const read = (key: string) => stmt('SELECT value FROM settings WHERE key = ?', true).get(key) as string | undefined
-const write = (key: string, value: string) =>
-  stmt('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(key, value)
-
 function found(): Found | null {
   try {
-    return JSON.parse(read('update_found') ?? 'null') as Found | null
+    return JSON.parse(stored('update_found') ?? 'null') as Found | null
   } catch {
     return null
   }
@@ -81,9 +77,9 @@ export function newer(a: string | null, b: string | null) {
 /** The release found, when it's newer than the live version. Its commit counts too: one tagged after it went live. */
 const isNew = (f: Found | null, live: Live) => (f?.release && newer(f.release, live.release) && f.commit !== live.commit ? f.release : null)
 
-export const checksItself = () => read('update_check') !== 'off'
+export const checksItself = () => stored('update_check') !== 'off'
 export function setChecksItself(on: boolean) {
-  write('update_check', on ? 'on' : 'off')
+  store('update_check', on ? 'on' : 'off')
   notify('update')
 }
 
@@ -219,7 +215,7 @@ async function look(live: Live, get: Get, now: number) {
     const why = e instanceof Error && e.name === 'TimeoutError' ? 'GitHub took too long to answer' : e instanceof TypeError ? 'GitHub can’t be reached' : e instanceof SyntaxError ? 'GitHub’s answer made no sense' : String(e instanceof Error ? e.message : e)
     Object.assign(f, was, { at: now, problem: why })
   }
-  write('update_found', JSON.stringify(f))
+  store('update_found', JSON.stringify(f))
   tell(f, live)
   notify('update')
 }
@@ -227,7 +223,7 @@ async function look(live: Live, get: Get, now: number) {
 /** Posts a new release to #nocha-updates (one post, replaced by the next), once each. */
 function tell(f: Found, live: Live) {
   const release = isNew(f, live)
-  if (!release || read('update_told') === release) return
+  if (!release || stored('update_told') === release) return
   postMessage({
     channel: 'nocha-updates',
     channelInfo: { name: 'nocha-updates', icon: '⬆️', label: 'Nocha updates' },
@@ -235,7 +231,7 @@ function tell(f: Found, live: Live) {
     version: release,
     body: [`# Nocha ${release} is out`, f.notes, `[On GitHub](${releasePage(release)}). [Update](/settings/updates).`].filter(Boolean).join('\n\n'),
   })
-  write('update_told', release)
+  store('update_told', release)
 }
 
 let going: Promise<void> | null = null

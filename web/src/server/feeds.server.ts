@@ -18,7 +18,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { bus, notify } from './bus.server'
 import { db, stmt } from './db.server'
-import { myIdentity } from './me.server'
+import { myIdentity } from './settings.server'
 import {
   NOTES_DIR,
   channelAround,

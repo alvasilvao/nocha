@@ -6,7 +6,8 @@
 import { createHash } from 'node:crypto'
 import { stmt } from './db.server'
 import { readSettledTodoAlerts, recordNotification, todoUrl } from './notifications.server'
-import { pushTodo, settings } from './push.server'
+import { pushTodo } from './push.server'
+import { readSettings } from './settings.server'
 import { allTodos, fieldsOf } from './todos.server'
 import { plainLinks } from '#/lib/note-links'
 import { todoRemindOf } from '#/lib/settings'
@@ -30,7 +31,7 @@ export function plainText(md: string) {
 }
 
 /** The open timed to-dos whose notification time has come (and isn't LATE_MS past), at `now`. */
-export function dueAlerts(now: number, todos = allTodos(), fallback = todoRemindOf(settings())): DueAlert[] {
+export function dueAlerts(now: number, todos = allTodos(), fallback = todoRemindOf(readSettings())): DueAlert[] {
   const out: DueAlert[] = []
   for (const t of todos) {
     if (t.done) continue

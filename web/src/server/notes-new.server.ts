@@ -12,6 +12,7 @@
 // - Archive/: copies kept (the daily review's originals), not news.
 // A note left out only for those is marked seen on the way, so it isn't looked at again.
 import { db, stmt } from './db.server'
+import { storeOnce, stored } from './settings.server'
 import { DEFAULT_AGENT, agentOfDm } from '#/lib/dm'
 import { jobsByName } from './jobs.server'
 import { changesOf, ownsNote, type NoteChange } from './note-changes.server'
@@ -41,12 +42,12 @@ type Seen = { hash: string; body: string; seen_at: number }
 
 /** The first time: every note as it is now counts as seen (nothing old shows up as new). */
 function seedOnce() {
-  if (stmt(`SELECT 1 FROM settings WHERE key = 'note_seen_seeded'`).get()) return
+  if (stored('note_seen_seeded') !== undefined) return
   const now = Date.now()
   const put = stmt(`INSERT OR IGNORE INTO note_seen (note_id, hash, body, seen_at) VALUES (?, ?, ?, ?)`)
   db.transaction(() => {
     for (const e of refresh().values()) put.run(e.id, e.hash, bodyOf(e), now)
-    stmt(`INSERT OR IGNORE INTO settings (key, value) VALUES ('note_seen_seeded', ?)`).run(String(now))
+    storeOnce('note_seen_seeded', String(now))
   })()
 }
 

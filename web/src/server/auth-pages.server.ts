@@ -7,9 +7,8 @@
 import appCss from '../styles.css?url'
 import { buttonVariants } from '#/components/ui/button'
 import { iconUrl } from '#/lib/icon-version'
-import { cleanSettings } from '#/lib/settings'
 import { cn } from '#/lib/utils'
-import { db } from './db.server'
+import { readSettings } from './settings.server'
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
@@ -39,8 +38,7 @@ const FINGERPRINT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
   .join('')}</svg>`
 
 function page(title: string, body: string) {
-  const rows = db.prepare('SELECT key, value FROM settings').all() as { key: string; value: string }[]
-  const { style, palette, mode } = cleanSettings(Object.fromEntries(rows.map((r) => [r.key, r.value])))
+  const { style, palette, mode } = readSettings()
   const icon = iconUrl(`/icons/icon-${palette}.svg`)
   return `<!doctype html>
 <html lang="en" data-style="${style}" data-palette="${palette}" data-mode="${mode}">

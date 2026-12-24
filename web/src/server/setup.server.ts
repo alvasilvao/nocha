@@ -10,16 +10,17 @@ import { aiStatus } from './claude-login.server'
 import { startQueued } from './first-runs.server'
 import { stmt } from './db.server'
 import { ROOT, replyCommand } from './paths.server'
+import { storeOnce, stored } from './settings.server'
 import { listCalendars } from '#/server/outside-calendars.server'
 import { voiceProvider } from '#/server/voice-providers.server'
 
 export type SetupStep = 'notes' | 'history' | 'profile' | 'claude' | 'dm' | 'job' | 'phone' | 'voice' | 'calendar'
 
-const has = (key: string) => !!stmt('SELECT 1 FROM settings WHERE key = ?').get(key)
+const has = (key: string) => stored(key) !== undefined
 /** Remembered; open pages are told, so the list there follows. */
 const mark = (key: string) => {
   if (has(key)) return
-  stmt("INSERT OR IGNORE INTO settings (key, value) VALUES (?, '1')").run(key)
+  storeOnce(key, '1')
   notify('setup')
 }
 

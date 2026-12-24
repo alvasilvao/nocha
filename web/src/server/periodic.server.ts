@@ -1,6 +1,6 @@
 // Daily notes: one note per day, laid out like Obsidian's Daily notes plugin (folder + moment-style
 // date format + template), so they line up if the folder is opened in Obsidian. Local time. Server only.
-import { stmt } from '#/server/db.server'
+import { store, stored } from './settings.server'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createNote, fileOf, refresh, resolve } from '#/server/notes.server'
@@ -117,8 +117,8 @@ export function ensureDaily(d = new Date()) {
 export function startToday(d = new Date()) {
   const day = formatDate(d, 'YYYY-MM-DD')
   if (!fs.existsSync(path.join(ROOT, 'state', 'notes-history'))) return null
-  if (stmt("SELECT value FROM settings WHERE key = 'today_made'", true).get() === day) return null
+  if (stored('today_made') === day) return null
   const id = ensureDaily(d)
-  stmt("INSERT INTO settings (key, value) VALUES ('today_made', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(day)
+  store('today_made', day)
   return id
 }
