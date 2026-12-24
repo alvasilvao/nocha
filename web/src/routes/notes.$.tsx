@@ -28,6 +28,7 @@ import { fromNow } from '#/lib/dates'
 import { NoteWhere } from '#/components/NoteWhere'
 import { MessageSheet, whenLabel } from '#/components/MessageMenu'
 import { useRemindNote } from '#/components/note-reminder'
+import { ArticleReader } from '#/components/ArticleReader'
 import { remindAction } from '#/components/NotesSection'
 
 // One note, always editable: /notes/daily/2026-12-13 (the URL is the note's path in lower case,
@@ -35,7 +36,11 @@ import { remindAction } from '#/components/NotesSection'
 // The title renames the note. ?new focuses the title. #<line> (a heading, or ^ and a block id: a
 // [[Note#^k3f9a]] link's) opens it at that line, highlighted for a moment.
 export const Route = createFileRoute('/notes/$')({
-  validateSearch: (s: Record<string, unknown>): { new?: true } => ({ new: s.new === true || s.new === 'true' ? true : undefined }),
+  // ?edit: a saved article in the editor, not the reading view.
+  validateSearch: (s: Record<string, unknown>): { new?: true; edit?: true } => ({
+    new: s.new === true || s.new === 'true' ? true : undefined,
+    edit: s.edit === true || s.edit === 'true' ? true : undefined,
+  }),
   loader: ({ params }) => {
     loadNoteEditor() // along with the note, already on hover or touch
     return getNote({ data: params._splat ?? '' })
@@ -46,8 +51,10 @@ export const Route = createFileRoute('/notes/$')({
 
 function NotePage() {
   const note = Route.useLoaderData()
+  const { edit } = Route.useSearch()
   if (!note) return <Message back>There’s no note at this address.</Message>
   // Keyed by the note, so each note gets a fresh editor and save state.
+  if (note.article && !edit) return <ArticleReader key={note.id} note={note} article={note.article} />
   return <Note key={note.id} note={note} />
 }
 

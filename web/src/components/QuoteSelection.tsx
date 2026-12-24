@@ -218,12 +218,15 @@ function SaveQuote({ quote, onClose }: { quote: Picked | null; onClose: () => vo
   const [hits, setHits] = useState<Hit[]>([])
   const [busy, setBusy] = useState(false)
   const todayRef = useRef<HTMLButtonElement>(null)
+  // Typing: the card moves up, clear of the phone's keyboard.
+  const [typing, setTyping] = useState(false)
 
   useEffect(() => {
     if (!quote) {
       setQuery('')
       setHits([])
       setBusy(false)
+      setTyping(false)
     }
   }, [quote])
 
@@ -269,7 +272,7 @@ function SaveQuote({ quote, onClose }: { quote: Picked | null; onClose: () => vo
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        variant="top"
+        variant={typing ? 'top' : 'center'}
         className="gap-3 p-4"
         onOpenAutoFocus={(e) => {
           // The main choice, not the search box: on a phone that would open the keyboard.
@@ -291,6 +294,8 @@ function SaveQuote({ quote, onClose }: { quote: Picked | null; onClose: () => vo
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              // Once up it stays up: moving back on blur would move a result from under the tap.
+              onFocus={() => setTyping(true)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && hits[0]) save(hits[0].id, hits[0].title)
               }}

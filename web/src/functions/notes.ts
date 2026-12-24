@@ -1,4 +1,5 @@
 // Server functions for the Notes pages. Bodies run on the server only.
+import { readingView } from '#/server/article.server'
 import { saveAsNote } from '#/server/save-note.server'
 import { createServerFn } from '@tanstack/react-start'
 import {
@@ -183,6 +184,8 @@ export const searchNotes = createServerFn({ method: 'GET' })
   )
 
 export type NoteView = {
+  /** A saved article (Read later): how the reading view shows it. */
+  article: { url: string; site: string; html: string } | null
   id: string
   title: string
   folder: string
@@ -232,6 +235,7 @@ export const getNote = createServerFn({ method: 'GET' })
       title: e.title,
       folder: e.folder,
       body,
+      article: readingView(e.id, body),
       hash: hashOf(body),
       at: readStamp(),
       when: when(e.mtime),

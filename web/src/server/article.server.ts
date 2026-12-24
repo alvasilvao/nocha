@@ -11,6 +11,7 @@ import TurndownService from 'turndown'
 import { notify } from './bus.server'
 import { stmt } from './db.server'
 import { fetchPage } from './link-titles.server'
+import { renderMarkdown } from './markdown.server'
 import { createNote, readNoteFile } from './notes.server'
 import { ROOT, folders } from './paths.server'
 
@@ -78,6 +79,21 @@ function noteFolder(folder: string) {
   if (had.includes(folder)) return
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.appendFileSync(file, folder + '\n')
+}
+
+/**
+ * A note in the articles' folder that names its page, as the reading view shows it: the text without
+ * the properties and the link to the original (the view has its own). Null for any other note.
+ */
+export function readingView(id: string, body: string) {
+  if (!id.startsWith(`${folders().reading}/`)) return null
+  const head = /^---\n([\s\S]*?)\n---\n/.exec(body)
+  const said = head && /^url: (.+)$/m.exec(head[1])?.[1]
+  if (!head || !said) return null
+  const url = httpUrl(said.replace(/^"|"$/g, ''), 'http://invalid/')
+  if (!url) return null
+  const text = body.slice(head[0].length).replace(/^\s*\[Original\]\([^)\n]*\)\n/, '')
+  return { url, site: new URL(url).hostname.replace(/^www\./, ''), html: renderMarkdown(text) }
 }
 
 const g = globalThis as unknown as { __nochaArticles?: Map<string, Promise<string | null>> }

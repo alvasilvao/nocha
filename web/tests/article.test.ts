@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { articleMarkdown, saveArticle } from '#/server/article.server'
+import { articleMarkdown, readingView, saveArticle } from '#/server/article.server'
 import { db } from '#/server/db.server'
 import { renderMarkdown } from '#/server/markdown.server'
 import { readNoteFile } from '#/server/notes.server'
@@ -29,6 +29,17 @@ describe('an article as a note', () => {
 
   it('is null without an article', () => {
     expect(articleMarkdown('<html><body><p>Log in</p></body></html>', 'https://example.com')).toBeNull()
+  })
+
+  it('is shown without its properties and link line', () => {
+    const body = '---\nurl: "https://www.example.com/x"\nsaved: 2026-01-01\n---\n[Original](https://www.example.com/x)\n\nThe text.\n\n![](https://example.com/p.jpg)\n'
+    const view = readingView('Reading/X', body)!
+    expect(view.site).toBe('example.com')
+    expect(view.html).toMatch(/^<p>The text\./)
+    expect(view.html).toContain('<img src="/api/img?u=')
+    expect(view.html).not.toMatch(/Original|saved:/)
+    expect(readingView('Notes/X', body)).toBeNull()
+    expect(readingView('Reading/Mine', 'No properties')).toBeNull()
   })
 
   it('is written once to Reading', async () => {
