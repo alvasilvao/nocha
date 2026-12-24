@@ -438,6 +438,8 @@ const MIGRATIONS: string[] = [
      channel_id TEXT PRIMARY KEY REFERENCES channels(id) ON DELETE CASCADE,
      gone_at    INTEGER NOT NULL
    );`,
+  // What Nocha renamed notes to (server/note-moves.server.ts).
+  'CREATE TABLE note_moves (from_id TEXT PRIMARY KEY, to_id TEXT NOT NULL); CREATE INDEX note_moves_to ON note_moves (to_id);',
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */

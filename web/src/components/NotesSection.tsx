@@ -40,6 +40,7 @@ import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { useLongPress } from '#/hooks/use-long-press'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
+import { renaming } from '#/lib/note-sessions'
 import { deleteFolder, deleteNote, moveFolder, moveNote, newFolder, newUntitled, setChannel } from '#/functions/notes'
 import { setStarred } from '#/functions/nocha'
 import { useRemindNote } from '#/components/note-reminder'
@@ -206,7 +207,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     async renameNote(n) {
       const title = await askText({ title: 'Rename note', value: n.title, action: 'Rename' })
       if (!title || title === n.title) return
-      const r = await moveNote({ data: { id: n.id, folder: n.folder, title } })
+      const r = await renaming(n.id, 'note', () => moveNote({ data: { id: n.id, folder: n.folder, title } }), (x) => x.id)
       if (!(await done(r)) || !r.ok) return
       linksToast(r.linksUpdated)
       if (n.id === active?.id) go(r.id)
@@ -214,7 +215,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     async moveNote(n) {
       const folder = await pickFolder(n.title, n.folder)
       if (folder === null) return
-      const r = await moveNote({ data: { id: n.id, folder, title: n.title } })
+      const r = await renaming(n.id, 'note', () => moveNote({ data: { id: n.id, folder, title: n.title } }), (x) => x.id)
       if (!(await done(r)) || !r.ok) return
       for (const a of folder ? ancestors(folder) : []) setFolder(a, true)
       linksToast(r.linksUpdated)
@@ -237,7 +238,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     async renameFolder(f) {
       const to = (await askText({ title: 'Rename or move folder', body: 'Use / for subfolders.', value: f.path, action: 'Save' }))?.replace(/^\/+|\/+$/g, '')
       if (!to || to === f.path) return
-      const r = await moveFolder({ data: { from: f.path, to } })
+      const r = await renaming(f.path, 'folder', () => moveFolder({ data: { from: f.path, to } }), (x) => x.folder)
       if (!(await done(r)) || !r.ok) return
       linksToast(r.linksUpdated)
       setFolder(f.path, false)

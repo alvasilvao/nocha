@@ -6,7 +6,7 @@ import { toastDeleted } from '#/components/delete-toast'
 import { pickFolder } from '#/components/FolderPicker'
 import { FloatingMic } from '#/components/FloatingMic'
 import { AttachButton } from '#/components/AttachButton'
-import { NoteBody, STATUS_TEXT, canAutoFocus, draftKey, useNoteSession } from '#/components/NoteSession'
+import { NoteBody, STATUS_TEXT, canAutoFocus, useNoteSession } from '#/components/NoteSession'
 import { BackLink } from '#/components/PaneHeader'
 import { goBack } from '#/lib/page-transition'
 import type { Status } from '#/components/NoteSession'
@@ -20,6 +20,7 @@ import {
 } from '#/components/ui/dropdown-menu'
 import { loadNoteEditor } from '#/lib/note-editor'
 import { noteSlug } from '#/lib/note-links'
+import { draftKey, renaming } from '#/lib/note-sessions'
 import { deleteNote, getNote, markNotesSeen, moveNote } from '#/functions/notes'
 import type { NoteView } from '#/functions/notes'
 import { setStarred } from '#/functions/nocha'
@@ -164,16 +165,16 @@ function NoteHeader({
   const [reminding, setReminding] = useState(false)
 
   const move = async (folder: string, name: string) => {
-    await flush()
-    const r = await moveNote({ data: { id: note.id, folder, title: name } })
+    const r = await renaming(note.id, 'note', () => moveNote({ data: { id: note.id, folder, title: name } }), (x) => x.id)
     if (!r.ok) {
       toast.error(r.error)
       setTitle(note.title)
       return
     }
     if (r.linksUpdated) toast(`Links updated in ${r.linksUpdated} ${r.linksUpdated === 1 ? 'note' : 'notes'}`)
+    // There first: reloaded where it is, the page finds no note by the old name.
+    await navigate({ to: '/notes/$', params: { _splat: noteSlug(r.id) }, search: {}, replace: true })
     await router.invalidate()
-    navigate({ to: '/notes/$', params: { _splat: noteSlug(r.id) }, search: {}, replace: true })
   }
 
   const rename = () => {

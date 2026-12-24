@@ -16,6 +16,7 @@ import { claimMove, claimWrite } from '#/server/note-changes.server'
 import { bodyOf, CHANNEL_MARK, checkFolder, fileOf, folderPath, index, markChanged, noteChanged, NOTES_DIR, refresh, resolve } from '#/server/notes-index.server'
 import type { Entry } from '#/server/notes-index.server'
 import { retargetLinks } from '#/server/notes-text.server'
+import { forgetMove, recordMoves } from '#/server/note-moves.server'
 import { dropNoteReminder, renameFolderReminders, renameNoteReminder } from '#/server/note-reminders.server'
 import { dropFolderStars, dropNoteStar, renameFolderStars, renameNoteStar } from '#/server/stars.server'
 import { noteTrashed, trashName } from '#/server/trash.server'
@@ -95,6 +96,7 @@ export function createNote(id: string, body: string) {
     throw new Conflict(`There’s already a note called “${id}”`)
   writeAtomic(file, body)
   dropNoteReminder(id)
+  forgetMove(id)
   refresh()
   notify('notes')
   return id
@@ -170,6 +172,7 @@ export function renameNote(id: string, newId: string) {
   fs.renameSync(from, to)
   renameNoteStar(id, newId)
   renameNoteReminder(id, newId)
+  recordMoves([{ from: id, to: newId }])
   markChanged()
   refresh()
 
@@ -205,6 +208,7 @@ export function trashNote(id: string) {
   claimMove(file)
   fs.renameSync(file, dest)
   const stars = dropNoteStar(id)
+  forgetMove(id)
   markChanged()
   refresh()
   notify('notes')
@@ -235,14 +239,17 @@ export function renameFolder(from: string, to: string) {
   checkInVault(dest)
   fs.mkdirSync(path.dirname(dest), { recursive: true })
   // Each note in it, where it was and where it goes: the move is mine.
+  const moves: { from: string; to: string }[] = []
   for (const e of before.values())
     if (e.folder.toLowerCase() === a.toLowerCase() || e.folder.toLowerCase().startsWith(a.toLowerCase() + '/')) {
       claimMove(fileOf(e.id))
       claimMove(fileOf(b + e.id.slice(a.length)))
+      moves.push({ from: e.id, to: b + e.id.slice(a.length) })
     }
   fs.renameSync(src, dest)
   renameFolderStars(a, b)
   renameFolderReminders(a, b)
+  recordMoves(moves)
   markChanged()
   refresh()
   const prefix = a.toLowerCase() + '/'

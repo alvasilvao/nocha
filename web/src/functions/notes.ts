@@ -38,6 +38,7 @@ import { ensureDaily, fillTemplate, parseDaily, readTemplate, startToday } from 
 import { stmt } from '#/server/db.server'
 import { cachedTree } from '#/server/notes-tree.server'
 import type { NotesTree } from '#/server/notes-tree.server'
+import { nameNow } from '#/server/note-moves.server'
 import { changesOf } from '#/server/note-changes.server'
 import { checkClash, recordConflict } from '#/server/note-conflicts.server'
 import { changeLines, markSeen, newSince, type ChangeLine, type NewNote, type SeenNote } from '#/server/notes-new.server'
@@ -348,19 +349,23 @@ export const saveNoteBody = createServerFn({ method: 'POST' })
   }))
   .handler(
     // ok, `body`: what the file holds now; not the text sent when it was merged with a change made elsewhere.
-    async ({ data }): Promise<{ ok: true; hash: string; body: string; at: number } | { ok: false; error: string; current: { body: string; hash: string; at: number } | null }> => {
+    async ({ data }): Promise<
+      { ok: true; id: string; hash: string; body: string; at: number } | { ok: false; id: string; error: string; current: { body: string; hash: string; at: number } | null }
+    > => {
+      // Renamed since, on another device: into the note by its new name (`id`).
+      const id = nameNow(data.id)
       try {
-        return { ok: true, ...saveNote(data.id, data.body, data.baseHash, data.baseBody), at: readStamp() }
+        return { ok: true, id, ...saveNote(id, data.body, data.baseHash, data.baseBody), at: readStamp() }
       } catch (e) {
         if (!(e instanceof Error)) throw e
         // On a conflict, send what's in the file now, so both versions can be shown.
         let current: { body: string; hash: string; at: number } | null = null
         if (e instanceof Conflict) {
-          recordConflict({ at: Date.now(), note: data.id, where: 'save', why: e.why ?? 'clash', dev: data.dev, build: data.build, clash: e.clash })
-          const body = readNoteFile(data.id)
+          recordConflict({ at: Date.now(), note: id, where: 'save', why: e.why ?? 'clash', dev: data.dev, build: data.build, clash: e.clash })
+          const body = readNoteFile(id)
           if (body !== null) current = { body, hash: hashOf(body), at: readStamp() }
         }
-        return { ok: false, error: e.message, current }
+        return { ok: false, id, error: e.message, current }
       }
     },
   )

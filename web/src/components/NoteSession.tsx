@@ -24,6 +24,8 @@ import { merge3, mergeOrClash, type Clash } from '#/lib/merge3'
 import { BUILD } from '#/lib/build'
 import { trackVersion } from '#/lib/note-version'
 import { retryWhileOffline } from '#/lib/save-retry'
+import { draftKey, maySave, moveDraft, openSession } from '#/lib/note-sessions'
+import type { Session } from '#/lib/note-sessions'
 import { device } from '#/lib/perf'
 
 const root = getRouteApi('__root__')
@@ -40,7 +42,6 @@ export const STATUS_TEXT: Record<Status, string> = {
 
 /** baseBody: the text of `base`, to merge with when the note changed meanwhile (older drafts lack it). */
 type Draft = { base: string; body: string; baseBody?: string }
-export const draftKey = (id: string) => `note-draft:${id}`
 const SAVE_AFTER_MS = 700
 
 /** Logs a conflict found here, not by a save (server/note-conflicts.server.ts). Never in the way. */
@@ -53,6 +54,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const tags = root.useLoaderData({ select: (d) => d.notesTree.tags })
   const version = root.useLoaderData({ select: (d) => d.notesTree.version })
   const editor = useRef<NoteEditorHandle>(null)
+  const openNote = useOpenNote()
   const { claim: claimVoice } = useVoiceTarget(note.id, note.title, editor, voice)
 
   // What the file holds (as far as we know) and what's in the editor.
@@ -61,6 +63,8 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const text = useRef(note.body)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const inflight = useRef<Promise<void> | null>(null)
+  // What a rename sees of this editor (lib/note-sessions.ts). `me.id`: the note's name now, which its page learns later.
+  const [me] = useState((): Session => ({ id: note.id, live: false, blocked: () => false, flush: async () => {}, settled: async () => {} }))
   // Text left unsaved last time (tab closed mid-edit, a save that failed) comes back. If the file
   // changed since (daily-review, bin/note, another device), the two are merged; only when both
   // changed the same lines does it come back with both versions to choose from. Never dropped.
@@ -96,8 +100,8 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const blocked = useRef(!!restored?.stale) // while a conflict is open, nothing saves
 
   const writeDraft = useCallback(
-    () => localStorage.setItem(draftKey(note.id), JSON.stringify({ base: base.hash, body: text.current, baseBody: saved.current } satisfies Draft)),
-    [base, note.id],
+    () => localStorage.setItem(draftKey(me.id), JSON.stringify({ base: base.hash, body: text.current, baseBody: saved.current } satisfies Draft)),
+    [base, me],
   )
 
   const flush = useCallback(async (): Promise<void> => {
@@ -106,15 +110,26 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     // (a request hanging on a bad connection, then the timer, coming back online, the page hiding):
     // each looks again once it's done, so none goes out from the version before it.
     while (inflight.current) await inflight.current
-    if (blocked.current || text.current === saved.current) return
+    if (blocked.current || text.current === saved.current || !maySave(me)) return
     const body = text.current
+    const id = me.id
     setStatus('saving')
     const run = (async () => {
       let away = false
-      const r = await saveNoteBody({ data: { id: note.id, body, baseHash: base.hash, baseBody: saved.current, dev: device(), build: BUILD } }).catch((e: unknown) => {
+      const r = await saveNoteBody({ data: { id, body, baseHash: base.hash, baseBody: saved.current, dev: device(), build: BUILD } }).catch((e: unknown) => {
         away = isUnavailable(e)
         return null
       })
+      if (r && r.id !== id) {
+        // Renamed on another device: the text is in that note (or its draft, to choose from there).
+        moveDraft(id, r.id)
+        me.id = r.id
+        if (!me.live)
+          toast(`This note is now “${r.id}”`, {
+            description: r.ok ? 'What you typed is in it.' : 'What you typed is kept: open it to choose a version.',
+            action: { label: 'Open', onClick: () => openNote(noteSlug(r.id)) },
+          })
+      }
       if (r?.ok) {
         base.moveTo(r)
         saved.current = r.body
@@ -132,7 +147,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
           editor.current?.setText(m.text)
         }
         if (text.current === saved.current) {
-          localStorage.removeItem(draftKey(note.id))
+          localStorage.removeItem(draftKey(me.id))
           setStatus('saved')
         } else {
           writeDraft()
@@ -154,7 +169,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     inflight.current = run
     await run
     if (inflight.current === run) inflight.current = null
-  }, [base, note.id, writeDraft])
+  }, [base, me, note.id, openNote, writeDraft])
 
   const onChange = useCallback(
     (t: string) => {
@@ -166,6 +181,17 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     },
     [flush, writeDraft],
   )
+
+  // Before the effects below, which save. Taken off the page, a last save can still be under way.
+  useEffect(() => {
+    me.id = note.id
+    me.blocked = () => blocked.current
+    me.flush = flush
+    me.settled = async () => {
+      while (inflight.current) await inflight.current
+    }
+  }, [me, note.id, flush])
+  useEffect(() => openSession(me), [me])
 
   // A restored draft saves right away.
   useEffect(() => {
@@ -217,7 +243,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     if (keep === 'file') {
       saved.current = text.current = conflict.body
       editor.current?.setText(conflict.body)
-      localStorage.removeItem(draftKey(note.id))
+      localStorage.removeItem(draftKey(me.id))
       setStatus('saved')
     } else {
       saved.current = conflict.body
@@ -229,7 +255,6 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
 
   // A [[link]] opens its note (beside the page on a computer: hooks/use-open-note.ts); a link to a
   // note that doesn't exist yet creates it (as in Obsidian).
-  const openNote = useOpenNote()
   const createAndOpen = useCreateAndOpen()
   const openLink = (target: string, click?: MouseEvent) => {
     const { note: name, heading } = parseLink(target)
