@@ -243,6 +243,11 @@ const SECTIONS: Section[] = [
           the day.
         </li>
         <li>
+          To repeat one, pick <b>Repeat</b> in its editor or write <C>🔁 every week</C> (or <C>every 3 days</C>,{' '}
+          <C>every month</C>, <C>every Monday</C>). Ticking it adds the next one above, counted from its 📅 day; end the
+          rule with <C>when done</C> to count from the day you tick it.
+        </li>
+        <li>
           Type a to-do on To-do, use <C>/todo</C> in a reply, say “task …” to the mic, or long-press a post and pick{' '}
           <b>Add to To-do</b>. Changes made offline go through when Nocha is back.
         </li>

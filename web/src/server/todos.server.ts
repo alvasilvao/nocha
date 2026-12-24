@@ -13,7 +13,7 @@ import { linkLabel, noteSlug } from '#/lib/note-links'
 import { escapeHtml } from '#/lib/html'
 import { stripBlockId } from '#/lib/blocks'
 import { ymd } from '#/lib/dates'
-import { markDoneOn, parseTodo, type TodoFields } from '#/lib/todo-fields'
+import { markDoneOn, nextTodo, parseTodo, type TodoFields } from '#/lib/todo-fields'
 
 /** `- [ ] text` / `* [x] text` / `1. [ ] text`, indented or not. */
 const CHECKBOX = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\]\s+)(.*\S)\s*$/
@@ -149,11 +149,30 @@ function editTodo(noteId: string, line: number, raw: string, make: (m: RegExpExe
   return { raw: written }
 }
 
-/** Ticks a to-do (done: true, with ✅ today's date) or unticks it (the date off), in its note. */
-/** `at`: when it was ticked (a tick sent late from the outbox is done on that day, not today). */
+/**
+ * Ticks a to-do (done: true, with ✅ today's date) or unticks it (the date off), in its note. A
+ * repeating one (🔁) gets its next above it when ticked; unticking takes that back, if untouched.
+ * `at`: when it was ticked (a tick sent late from the outbox is done on that day, not today).
+ */
 export function setTodoDone(noteId: string, line: number, raw: string, done: boolean, at = Date.now()) {
   const on = done ? ymd(new Date(at)) : null
-  return editTodo(noteId, line, raw, (m) => `${m[1]}${done ? 'x' : ' '}${m[3]}${markDoneOn(m[4], on)}`)
+  let written = raw
+  editNote(noteId, (body) => {
+    const lines = body.split('\n')
+    const i = findLine(lines, line, raw)
+    const m = CHECKBOX.exec(lines[i])
+    if (!m) throw new Conflict('That line is no longer a to-do')
+    const was = m[2] !== ' '
+    lines[i] = written = `${m[1]}${done ? 'x' : ' '}${m[3]}${markDoneOn(m[4], on)}`
+    // The day it was ticked: what its next one was counted from.
+    const day = done ? on : parseTodo(m[4]).doneOn
+    const next = day && was !== done ? nextTodo(m[4], day) : null
+    const added = next === null ? null : `${m[1]} ${m[3]}${next}`
+    if (added !== null && done) lines.splice(i, 0, added)
+    else if (added !== null && lines[i - 1] === added) lines.splice(i - 1, 1)
+    return lines.join('\n')
+  })
+  return { raw: written }
 }
 
 /** Changes a to-do's text (after its checkbox) in its note, as `change` makes it. Returns the line as written. */

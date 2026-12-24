@@ -4,7 +4,7 @@
 // words (lib/todo-fields.ts). Where it's saved is up to who opens it: a note's own server function
 // (useServerTodo) or the note open in the editor (NoteEditor). TodoSheet puts it in a sheet.
 import { getRouteApi, useRouter } from '@tanstack/react-router'
-import { Bell, CalendarDays, Clock, Loader2, Trash2, X } from 'lucide-react'
+import { Bell, CalendarDays, Clock, Loader2, Repeat, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useInstantDone } from '#/hooks/use-instant-done'
@@ -15,10 +15,11 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/compone
 import { Select } from '#/components/ui/select'
 import { deleteTodo } from '#/functions/calendar'
 import { editTodo, setTodoDone } from '#/functions/todos'
+import { ymd } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
 import { haptic } from '#/lib/haptics'
 import { DEFAULT_SETTINGS, todoRemindOf } from '#/lib/settings'
-import { REMIND_CHOICES, hhmm, remindLabel } from '#/lib/todo-fields'
+import { REMIND_CHOICES, REPEAT_CHOICES, hhmm, remindLabel } from '#/lib/todo-fields'
 import type { Remind, TodoFields } from '#/lib/todo-fields'
 import { cn } from '#/lib/utils'
 
@@ -104,6 +105,7 @@ export function TodoEditor({ fields, done: saved, source, onSave, onToggleDone, 
   const [start, setStart] = useState(fields.start)
   const [end, setEnd] = useState(fields.end)
   const [remind, setRemind] = useState<Remind>(fields.remind)
+  const [repeat, setRepeat] = useState(fields.repeat ?? null)
   const [busy, setBusy] = useState(false)
   const [sure, setSure] = useState(false)
   const words = useRef<HTMLTextAreaElement>(null)
@@ -126,9 +128,10 @@ export function TodoEditor({ fields, done: saved, source, onSave, onToggleDone, 
     end: day && start !== null ? end : null,
     remind: day && start !== null ? remind : fields.remind,
     doneOn: fields.doneOn,
+    repeat,
   }
   const changed =
-    next.text !== fields.text || next.day !== fields.day || next.start !== fields.start || next.end !== fields.end || next.remind !== fields.remind
+    next.text !== fields.text || next.day !== fields.day || next.start !== fields.start || next.end !== fields.end || next.remind !== fields.remind || repeat !== (fields.repeat ?? null)
   const badTimes = next.start !== null && next.end !== null && next.end <= next.start
 
   const length = start !== null && end !== null ? end - start : null
@@ -271,6 +274,24 @@ export function TodoEditor({ fields, done: saved, source, onSave, onToggleDone, 
             />
           </Row>
         )}
+
+        <Row icon={<Repeat className="size-4" />} title="Repeat">
+          <Select
+            label="Repeat"
+            value={repeat ?? ''}
+            onChange={(v) => {
+              setRepeat(v || null)
+              // It needs a day to come round from: today's, unless it has one.
+              if (v && !day) setDay(ymd(new Date()))
+            }}
+            muted={!repeat}
+            options={[
+              { value: '', label: 'Never' },
+              ...(repeat && !(REPEAT_CHOICES as readonly string[]).includes(repeat) ? [{ value: repeat, label: repeat }] : []),
+              ...REPEAT_CHOICES.map((r) => ({ value: r, label: r[0].toUpperCase() + r.slice(1) })),
+            ]}
+          />
+        </Row>
       </div>
       {badTimes && <p className="text-xs text-destructive">It has to end after it starts.</p>}
       {day && start === null && <p className="text-xs text-muted-foreground">All-day to-dos don’t notify. Give it a time to get one.</p>}
@@ -307,7 +328,7 @@ export function TodoSheet({ open, onClose, ...props }: TodoEditorProps & { open:
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent variant="sheet" showCloseButton={false} onOpenAutoFocus={(e) => e.preventDefault()} className="gap-0 p-4 md:max-w-md">
         <DialogTitle className="sr-only">To-do</DialogTitle>
-        <DialogDescription className="sr-only">Change its words, day, time or notification</DialogDescription>
+        <DialogDescription className="sr-only">Change its words, day, time, notification or repeat</DialogDescription>
         {open && <TodoEditor {...props} onDone={onClose} />}
       </DialogContent>
     </Dialog>
@@ -323,7 +344,7 @@ export function useServerTodo(ref: TodoRef | null, done: boolean, opts?: { onSav
   return {
     onSave: async (f: TodoFields) => {
       if (!ref) return false
-      const r = await editTodo({ data: { ...ref, text: f.text, day: f.day, start: f.start, end: f.end, remind: f.remind } }).catch((e: unknown) => {
+      const r = await editTodo({ data: { ...ref, text: f.text, day: f.day, start: f.start, end: f.end, remind: f.remind, repeat: f.repeat } }).catch((e: unknown) => {
         toast.error(errorText(e))
         return null
       })

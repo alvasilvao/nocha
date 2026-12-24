@@ -330,6 +330,7 @@ function TodoChips({ item }: { item: TodoItem }) {
       >
         📅 {whenLabel(f, today)}
       </span>
+      {f.repeat && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">🔁 {f.repeat}</span>}
       {f.start !== null && f.remind !== null && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{remindChip(f.remind)}</span>}
     </div>
   )

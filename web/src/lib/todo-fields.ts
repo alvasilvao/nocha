@@ -4,6 +4,7 @@
 //   📅 day, optionally with a time or timeframe right after it: when it's on the calendar
 //   🔔 30m / 🔔 1h / 🔔 0m (at its start) / 🔕 (none): its notification; without one, the default in
 //     Settings. Only timed to-dos notify (server/todo-alerts.server.ts).
+//   🔁 every week: ticking it adds the next one above it (nextTodo), as Obsidian Tasks does
 //   ✅ day: when it was ticked (added on ticking, taken off on unticking)
 //   ^k3f9a: a block id (lib/blocks.ts), when the line is quoted somewhere: always kept last
 // The older order, a time before the words (`- [ ] 14:00-15:00 call the dentist 📅 2026-12-20`, as
@@ -20,6 +21,7 @@ export type TodoFields = {
   remind: Remind
   doneOn: string | null // YYYY-MM-DD
   block?: string | null // its block id (lib/blocks.ts), written last
+  repeat?: string | null // its 🔁 rule, as written ('every week')
 }
 
 const TIME = String.raw`(\d{1,2}):(\d{2})(?:\s*[-–]\s*(\d{1,2}):(\d{2}))?`
@@ -27,6 +29,8 @@ const DAY_TIME = new RegExp(String.raw`📅\s*(\d{4}-\d{2}-\d{2})(?:\s+${TIME}(?
 const LEADING_TIME = new RegExp(String.raw`^\s*${TIME}\s+`, 'u')
 const REMIND = /🔔\s*(\d{1,4})\s*(m|min|h)\b|🔕/u
 const DONE_ON = /✅\s*(\d{4}-\d{2}-\d{2})/u
+// The characters Obsidian Tasks has in a rule: it ends at the next detail's emoji.
+const REPEAT = /🔁\s*([A-Za-z0-9,! ]*[A-Za-z0-9!])/u
 
 /** Times as minutes, if they make sense: a start in the day, an end after it (up to 24:00). */
 function times(h1?: string, m1?: string, h2?: string, m2?: string): { start: number; end: number | null } | null {
@@ -52,6 +56,12 @@ export function parseTodo(line: string): TodoFields {
   let at: { start: number; end: number | null } | null = null
   let remind: Remind = null
   let doneOn: string | null = null
+  let repeat: string | null = null
+  const again = REPEAT.exec(text)
+  if (again) {
+    repeat = again[1]
+    text = text.replace(again[0], '')
+  }
 
   const d = DAY_TIME.exec(text)
   if (d) {
@@ -78,7 +88,7 @@ export function parseTodo(line: string): TodoFields {
     doneOn = done[1]
     text = text.replace(done[0], '')
   }
-  return { text: tidy(text), day, start: at?.start ?? null, end: at?.end ?? null, remind, doneOn, ...(b ? { block: b[1] } : {}) }
+  return { text: tidy(text), day, start: at?.start ?? null, end: at?.end ?? null, remind, doneOn, ...(repeat ? { repeat } : {}), ...(b ? { block: b[1] } : {}) }
 }
 
 export const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
@@ -89,6 +99,7 @@ const remindToken = (r: number | 'off') => (r === 'off' ? '🔕' : r >= 60 && r 
 /** The text after a to-do's checkbox: its words, then its details. */
 export function formatTodo(f: TodoFields) {
   const parts = [tidy(f.text)]
+  if (f.repeat) parts.push(`🔁 ${f.repeat}`)
   if (f.day) {
     let when = `📅 ${f.day}`
     if (f.start !== null) when += ` ${hhmm(f.start)}${f.end !== null ? `-${hhmm(f.end)}` : ''}`
@@ -110,6 +121,42 @@ export function markDoneOn(text: string, day: string | null) {
   return DONE_ON.test(words) ? text : `${words.trimEnd()} ✅ ${day}${tail}`
 }
 
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const RULE = new RegExp(String.raw`^every (?:(?:([1-9]\d{0,2}) )?(day|week|month|year)s?|(weekday)|(${WEEKDAYS.join('|')}))( when done)?$`, 'i')
+
+/** The day after `from` a rule comes round, or null for a rule Nocha doesn't know. A month's 31st is its last day in a shorter one. */
+function after(m: RegExpExecArray, from: string) {
+  const [y, mo, d] = from.split('-').map(Number)
+  const date = new Date(y, mo - 1, d)
+  const [, count, unit, weekday, named] = m
+  const n = Number(count ?? 1)
+  if (weekday) do date.setDate(date.getDate() + 1)
+  while (date.getDay() === 0 || date.getDay() === 6)
+  else if (named) do date.setDate(date.getDate() + 1)
+  while (date.getDay() !== WEEKDAYS.indexOf(named.toLowerCase()))
+  else if (/day|week/i.test(unit)) date.setDate(date.getDate() + n * (unit.toLowerCase() === 'week' ? 7 : 1))
+  else {
+    const months = n * (unit.toLowerCase() === 'year' ? 12 : 1)
+    const last = new Date(y, mo - 1 + months + 1, 0).getDate()
+    date.setFullYear(y, mo - 1 + months, Math.min(d, last))
+  }
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * The text of a repeating to-do's next one, when it's ticked on `doneDay`: counted from its 📅 day,
+ * or from that day without one or with "when done". Null when it doesn't repeat.
+ */
+export function nextTodo(text: string, doneDay: string): string | null {
+  const f = parseTodo(text)
+  const m = f.repeat ? RULE.exec(f.repeat) : null
+  if (!m) return null
+  return formatTodo({ ...f, day: after(m, m[5] || !f.day ? doneDay : f.day), doneOn: null, block: null })
+}
+
+/** The rules the editor offers. */
+export const REPEAT_CHOICES = ['every day', 'every weekday', 'every week', 'every 2 weeks', 'every month', 'every year'] as const
+
 /** How a lead time reads: "At start", "10 min", "1 h". */
 export const remindLabel = (r: number | 'off') =>
   r === 'off' ? 'None' : r === 0 ? 'At start' : r >= 60 && r % 60 === 0 ? `${r / 60} h` : `${r} min`
@@ -118,8 +165,10 @@ export const remindLabel = (r: number | 'off') =>
 export const REMIND_CHOICES = [0, 5, 10, 15, 30, 60] as const
 
 /** Where the details are in a to-do's text, for drawing them as chips: [from, to) offsets and what. */
-export function fieldRanges(text: string): { from: number; to: number; kind: 'when' | 'remind' | 'done' | 'time' }[] {
-  const out: { from: number; to: number; kind: 'when' | 'remind' | 'done' | 'time' }[] = []
+export function fieldRanges(text: string): { from: number; to: number; kind: 'when' | 'remind' | 'done' | 'time' | 'repeat' }[] {
+  const out: { from: number; to: number; kind: 'when' | 'remind' | 'done' | 'time' | 'repeat' }[] = []
+  const again = REPEAT.exec(text)
+  if (again) out.push({ from: again.index, to: again.index + again[0].length, kind: 'repeat' })
   const d = DAY_TIME.exec(text)
   if (d) {
     const ok = times(d[2], d[3], d[4], d[5])

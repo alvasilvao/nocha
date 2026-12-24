@@ -167,7 +167,7 @@ const minutes = (v: unknown, max: number) => {
  */
 export const editTodo = createServerFn({ method: 'POST' })
   .validator(
-    (d: { noteId: string; line: number; raw: string; text: string; day: string | null; start: number | null; end: number | null; remind: Remind }) => {
+    (d: { noteId: string; line: number; raw: string; text: string; day: string | null; start: number | null; end: number | null; remind: Remind; repeat?: string | null }) => {
       const text = String(d.text).replace(/\s+/g, ' ').trim().slice(0, 2000)
       if (!text) throw new Error('It needs some words')
       const day = d.day == null ? null : String(d.day)
@@ -179,11 +179,13 @@ export const editTodo = createServerFn({ method: 'POST' })
       if (start !== null && end !== null && end <= start) throw new Error('It ends before it starts')
       const remind: Remind = d.remind === 'off' ? 'off' : d.remind == null ? null : minutes(d.remind, 24 * 60)
       if (d.remind != null && remind === null) throw new Error('A notification is minutes before')
-      return { noteId: String(d.noteId), line: Number(d.line), raw: String(d.raw), text, day, start, end, remind }
+      // Only the characters a rule has, so it can't bring other details or lines with it.
+      const repeat = String(d.repeat ?? '').replace(/[^A-Za-z0-9,! ]/g, '').trim().slice(0, 100) || null
+      return { noteId: String(d.noteId), line: Number(d.line), raw: String(d.raw), text, day, start, end, remind, repeat }
     },
   )
   .handler(async ({ data }) =>
     rewriteTodo(data.noteId, data.line, data.raw, (old) =>
-      formatTodo({ text: data.text, day: data.day, start: data.start, end: data.end, remind: data.remind, doneOn: parseTodo(old).doneOn }),
+      formatTodo({ text: data.text, day: data.day, start: data.start, end: data.end, remind: data.remind, repeat: data.repeat, doneOn: parseTodo(old).doneOn }),
     ),
   )

@@ -21,7 +21,7 @@ import { INLINE_TAG, cleanTag } from '#/lib/tags'
 import { CHECK_ITEM } from '#/lib/editor-blocks'
 import { doneTarget, isEmptyItem } from '#/lib/task-lines'
 import { ymd } from '#/lib/dates'
-import { dayLabel, fieldRanges, markDoneOn, parseTodo, remindChip, whenLabel } from '#/lib/todo-fields'
+import { dayLabel, fieldRanges, markDoneOn, nextTodo, parseTodo, remindChip, whenLabel } from '#/lib/todo-fields'
 
 /** A to-do's detail as a chip ("📅 Today · 14:00", "🔔 30 min"); a tap opens its editor. */
 class FieldChip extends WidgetType {
@@ -181,7 +181,7 @@ function build(view: EditorView, notes: NoteRef[]) {
     for (const r of fieldRanges(text)) {
       if (r.kind === 'time') continue // the old order's time first: a stamp
       const label =
-        r.kind === 'when' ? `📅 ${whenLabel(f, today)}` : r.kind === 'remind' ? remindChip(f.remind ?? 'off') : `✓ ${dayLabel(f.doneOn!, today)}`
+        r.kind === 'repeat' ? `🔁 ${f.repeat}` : r.kind === 'when' ? `📅 ${whenLabel(f, today)}` : r.kind === 'remind' ? remindChip(f.remind ?? 'off') : `✓ ${dayLabel(f.doneOn!, today)}`
       const late = r.kind === 'when' && !checked && !!f.day && f.day < today
       const range = Decoration.replace({ widget: new FieldChip(label, r.kind, late) }).range(from + r.from, from + r.to)
       decos.push(range)
@@ -340,11 +340,21 @@ export function toggleTask(view: EditorView, pos: number) {
     const dated = markDoneOn(words, ticking ? ymd(new Date()) : null)
     if (dated !== words) changes.push({ from: line.to - words.length, to: line.to, insert: dated })
   }
+  // A repeating one: its next goes above it, and unticking takes that back (server/todos.server.ts).
+  const day = ticking ? ymd(new Date()) : parseTodo(words).doneOn
+  const next = !list && day ? nextTodo(words, day) : null
+  if (next !== null) {
+    const added = view.state.sliceDoc(line.from, at - 1) + '[ ]' + view.state.sliceDoc(at + 2, line.to - words.length) + next
+    const above = line.number > 1 ? view.state.doc.line(line.number - 1) : null
+    if (ticking) changes.unshift({ from: line.from, to: line.from, insert: added + '\n' })
+    else if (above?.text === added) changes.unshift({ from: above.from, to: line.from, insert: '' })
+  }
   view.dispatch({ changes, userEvent: 'input.toggle' })
   // A moment to see it ticked, then it joins the done ones at the end of its list.
   if (ticking) {
-    const text = view.state.doc.lineAt(pos).text
-    setTimeout(() => moveDone(view, line.number, text), 600)
+    const number = line.number + (next === null ? 0 : 1)
+    const text = view.state.doc.line(number).text
+    setTimeout(() => moveDone(view, number, text), 600)
   }
 }
 
