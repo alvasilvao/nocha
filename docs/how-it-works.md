@@ -287,4 +287,4 @@ OpenAI-compatible server, called by Nocha's server with that provider's key from
 to-do words (`task_words`, default `["task"]`; add your own language's too), the price (`price_per_hour`) and
 the note whose lines help spell names (`keywords`, default `Voice/Keywords`).
 Code: `web/src/server/voice.server.ts`, `voice-providers.server.ts`, `voice-live.server.ts`, `web/src/routes/api/voice/`, `web/src/lib/recorder.ts`, `live.ts`,
-`web/src/components/NoteDictation.tsx`, `CaptureButton.tsx`.
+`web/src/components/NoteDictation.tsx`, `CaptureButton.tsx`, `capture/`.

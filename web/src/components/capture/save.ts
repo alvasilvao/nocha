@@ -1,0 +1,145 @@
+// Saving a capture where it was sent: typed words, or a recording just stopped. Nothing is let go of
+// before Nocha has it or it waits on this device.
+import { toast } from 'sonner'
+import { joinWords } from '#/components/CaptureSheet'
+import type { SaveTo } from '#/components/CaptureSheet'
+import { MIN_BYTES, askNow, nothingHeard, send, writeOut } from '#/components/capture/send'
+import type { CaptureQueue } from '#/components/capture/use-capture-queue'
+import { appendDictation, saveCapture } from '#/functions/voice'
+import { changeKey } from '#/lib/change-key'
+import { errorText, isUnavailable } from '#/lib/errors'
+import type { LiveStream } from '#/lib/live'
+import { savedOffline } from '#/lib/notice'
+import { addPending, holdRecording } from '#/lib/voice-queue'
+import type { Pending } from '#/lib/voice-queue'
+import type { VoiceTarget } from '#/lib/voice-target'
+
+/** `into`: the editor this capture may go into; `unmark` lets it go. */
+export function captureSaver({
+  queue: { putBack, saved, flush, keep, setSending },
+  into,
+  unmark,
+}: {
+  queue: CaptureQueue
+  into: React.RefObject<VoiceTarget | null>
+  unmark: () => void
+}) {
+  /** The words, into the editor at its mark; its note's end if the editor is gone by now. */
+  const place = async (t: VoiceTarget, words: string, key = changeKey()) => {
+    const editor = t.editor.current
+    if (editor) return editor.insertAtMark(words)
+    try {
+      await appendDictation({ data: { id: t.id, text: words, key } })
+      toast(`Added to the end of “${t.title}”`, { icon: '✏️' })
+    } catch (e) {
+      // Offline: kept here, and sent to the end of the note once Nocha is back.
+      if (isUnavailable(e)) {
+        const kept = await addPending({ text: words, key, to: 'append', noteId: t.id, title: t.title, at: Date.now() }).then(
+          () => true,
+          () => false,
+        )
+        if (kept) return savedOffline(`The words for “${t.title}” are kept`)
+      }
+      navigator.clipboard?.writeText(words).catch(() => {})
+      toast.error(`Couldn’t save the words: ${errorText(e)}. They’re on the clipboard.`)
+    }
+  }
+
+  /** Words (typed, or written out already) to where they go: kept on the device until Nocha has them. */
+  const saveText = async (words: string, to: SaveTo, t: VoiceTarget | null) => {
+    if (to === 'here' && t) return place(t, words)
+    const p: Pending = { text: words, to: to === 'here' ? 'today' : to, at: Date.now(), key: changeKey() }
+    try {
+      await addPending(p)
+    } catch {
+      // No IndexedDB (private mode): straight to Nocha; failing, back in the box.
+      try {
+        saved(p, await send(p))
+      } catch (e) {
+        putBack(words, e)
+      }
+      return
+    }
+    flush()
+  }
+
+  /**
+   * "Insert" while recording: what was typed and the live text if the stream held up, else the
+   * recording transcribed now; if that can't be done (offline), the recording waits here and goes at
+   * the end of the note once sent.
+   */
+  const finishHere = async (wav: Blob, stream: LiveStream | null, typed: string) => {
+    const t = into.current
+    into.current = null
+    if (!t) return finish(wav, 'today', stream, typed)
+    if (wav.size < MIN_BYTES) {
+      stream?.cancel()
+      if (typed) return void (await place(t, typed))
+      t.editor.current?.clearMark()
+      return void nothingHeard()
+    }
+    // Kept before anything else: writing it out can take a while, and the app may be closed meanwhile.
+    const held = holdRecording({ wav, to: 'append', noteId: t.id, title: t.title, at: Date.now(), typed })
+    let words: string
+    try {
+      words = await writeOut(wav, stream, setSending)
+    } catch (e) {
+      console.warn('transcribing failed, keeping the recording:', errorText(e))
+      if (typed) await place(t, typed)
+      else t.editor.current?.clearMark()
+      return keep(wav, 'append', t, held)
+    }
+    const all = joinWords(typed, words)
+    if (!all) {
+      void held.drop()
+      t.editor.current?.clearMark()
+      return void nothingHeard()
+    }
+    await place(t, all, held.key)
+    await held.drop()
+  }
+
+  /** Recording stopped by a place's button: typed words and the live text if the stream held up, else the file. */
+  const finish = async (wav: Blob, to: SaveTo, stream: LiveStream | null, typed: string): Promise<void> => {
+    if (to === 'here') return void (await finishHere(wav, stream, typed))
+    unmark()
+    // The words typed go on their own when the recording can't join them.
+    const alone = () => typed && void saveText(typed, to, null)
+    if (wav.size < MIN_BYTES && typed) {
+      stream?.cancel()
+      return void alone()
+    }
+    if (wav.size < MIN_BYTES || !stream || stream.failed) {
+      stream?.cancel()
+      alone()
+      return void (await keep(wav, to))
+    }
+    const at = Date.now()
+    // Kept before anything else: writing it out can take a while, and the app may be closed meanwhile.
+    const held = holdRecording({ wav, to, at, typed })
+    let words: string
+    try {
+      words = (await stream.end()).trim()
+    } catch (e) {
+      console.warn('live capture failed, sending the recording instead:', errorText(e))
+      alone()
+      return void (await keep(wav, to, null, held))
+    }
+    const all = joinWords(typed, words)
+    if (!all) {
+      void held.drop()
+      return void nothingHeard()
+    }
+    try {
+      const r = to === 'claude' ? await askNow(all, held.key) : { ...(await saveCapture({ data: { to, text: all, at, key: held.key } })), text: all }
+      await held.drop()
+      saved({ wav, to, at }, r)
+    } catch (e) {
+      console.warn('saving the live capture failed, sending the recording instead:', errorText(e))
+      alone()
+      void keep(wav, to, null, held)
+    }
+  }
+
+  return { saveText, finish }
+}
