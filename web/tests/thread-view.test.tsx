@@ -1,0 +1,189 @@
+// @vitest-environment happy-dom
+// A thread (components/Thread.tsx): read as it's seen, the reply box and its draft, and the answer on its way.
+import { enqueue, longPress, message, root, router, server, toast } from './ui'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { ThreadView } from '#/components/Thread'
+import type { ThreadPage } from '#/functions/threads'
+
+type Reply = ThreadPage['replies'][number]
+const reply = (id: number, over: Partial<Reply> = {}): Reply => ({ ...message({ id, isReply: true, html: `<p>Reply ${id}</p>`, createdAt: message().createdAt + id * 60_000 }), failedReply: null, ...over })
+const mine = (id: number, over: Partial<Reply> = {}) => reply(id, { author: 'me', authorName: 'Me', ...over })
+const page = (over: Partial<ThreadPage> = {}): ThreadPage => ({
+  channel: { id: 'italian', name: 'italian', icon: '🇮🇹' },
+  post: message(),
+  replies: [],
+  lastReadId: 0,
+  canReply: true,
+  botAnswers: true,
+  answering: null,
+  unanswered: null,
+  draft: null,
+  ...over,
+})
+const show = (over: Partial<ThreadPage> = {}, onClose = vi.fn()) => ({ onClose, ...render(<ThreadView data={page(over)} onClose={onClose} />) })
+const box = () => screen.getByPlaceholderText<HTMLTextAreaElement>('Reply…')
+const type = (value: string) => fireEvent.change(box(), { target: { value } })
+const send = () => fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+const DRAFT = 'nocha:thread-draft:7'
+
+describe('reading it', () => {
+  it('is read up to its last reply, once', async () => {
+    server.setThreadRead.mockResolvedValue(undefined)
+    const { rerender } = show({ replies: [reply(8), reply(9)] })
+    await waitFor(() => expect(server.setThreadRead).toHaveBeenCalledWith({ data: { postId: 7, lastReadId: 9 } }))
+    expect(server.threadShown).toHaveBeenCalledWith({ data: 7 })
+    rerender(<ThreadView data={page({ replies: [reply(8), reply(9)] })} onClose={vi.fn()} />)
+    expect(server.setThreadRead).toHaveBeenCalledOnce()
+    rerender(<ThreadView data={page({ replies: [reply(8), reply(9), reply(10)] })} onClose={vi.fn()} />)
+    await waitFor(() => expect(server.setThreadRead).toHaveBeenLastCalledWith({ data: { postId: 7, lastReadId: 10 } }))
+  })
+
+  it('nothing new: nothing to mark', () => {
+    show({ replies: [reply(8)], lastReadId: 8 })
+    expect(server.setThreadRead).not.toHaveBeenCalled()
+  })
+
+  it('Mark unread from here, on answers and what’s before them', async () => {
+    show({ replies: [reply(8), mine(9)], lastReadId: 9 })
+    longPress(screen.getByText('Reply 9'))
+    expect(within(await screen.findByRole('dialog')).queryByText('Mark unread from here')).toBeNull()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    longPress(screen.getByText('Reply 8'))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByText('Mark unread from here'))
+    await waitFor(() => expect(enqueue).toHaveBeenCalledWith({ kind: 'thread-read', postId: 7, read: false, from: 8 }))
+    expect(toast).toHaveBeenCalledWith('Thread marked unread')
+  })
+
+  it('closes, and shows its channel', () => {
+    const { onClose } = show()
+    fireEvent.click(screen.getByRole('button', { name: 'Close thread' }))
+    fireEvent.click(screen.getByRole('button', { name: '#italian' }))
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('the reply box', () => {
+  it('sends what’s typed and empties; an error in the answer is said', async () => {
+    server.postReply.mockResolvedValue({ id: 8, error: 'Couldn’t start the answer' })
+    show()
+    type('  Ciao!  ')
+    send()
+    await waitFor(() => expect(box().value).toBe(''))
+    expect(server.postReply).toHaveBeenCalledExactlyOnceWith({ data: { postId: 7, text: 'Ciao!' } })
+    expect(toast.error).toHaveBeenCalledWith('Couldn’t start the answer')
+    expect(router.invalidate).toHaveBeenCalled()
+    expect(localStorage.getItem(DRAFT)).toBeNull()
+  })
+
+  it('keeps what’s typed when it couldn’t be sent', async () => {
+    server.postReply.mockRejectedValue(new Error('no'))
+    show()
+    type('Ciao!')
+    send()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('no'))
+    expect(box().value).toBe('Ciao!')
+    await waitFor(() => expect(server.saveThreadDraft).toHaveBeenCalledWith({ data: { postId: 7, text: 'Ciao!' } }))
+  })
+
+  it('what’s typed while it goes out stays', async () => {
+    let sent = (_: unknown) => {}
+    server.postReply.mockReturnValue(new Promise((r) => (sent = r)))
+    show()
+    type('Ciao!')
+    send()
+    await waitFor(() => expect(server.postReply).toHaveBeenCalled())
+    type('Ciao! And you?')
+    await act(async () => sent({ id: 8, error: null }))
+    await waitFor(() => expect(box().value).toBe('And you?'))
+  })
+
+  it('a draft waits here, then is saved in Nocha', async () => {
+    show()
+    type('Later')
+    expect(localStorage.getItem(DRAFT)).toBe('Later')
+    expect(server.saveThreadDraft).not.toHaveBeenCalled()
+    await waitFor(() => expect(server.saveThreadDraft).toHaveBeenCalledExactlyOnceWith({ data: { postId: 7, text: 'Later' } }), { timeout: 2000 })
+    await waitFor(() => expect(localStorage.getItem(DRAFT)).toBeNull())
+  })
+
+  it('closing saves it at once; not reached, it waits here for next time', async () => {
+    server.saveThreadDraft.mockRejectedValue(new Error('Failed to fetch'))
+    const { unmount } = show()
+    type('Later')
+    unmount()
+    await waitFor(() => expect(server.saveThreadDraft).toHaveBeenCalledOnce())
+    show()
+    expect(box().value).toBe('Later')
+  })
+
+  it('takes a draft typed on another device, unless something’s typed here', () => {
+    const { rerender } = show({ draft: 'one' })
+    expect(box().value).toBe('one')
+    rerender(<ThreadView data={page({ draft: 'two' })} onClose={vi.fn()} />)
+    expect(box().value).toBe('two')
+    type('mine')
+    rerender(<ThreadView data={page({ draft: 'three' })} onClose={vi.fn()} />)
+    expect(box().value).toBe('mine')
+  })
+
+  it('opened from an item, it quotes it, once', () => {
+    sessionStorage.setItem('nocha:thread-quote:7', '1 · Greetings')
+    show()
+    expect(box().value).toBe('> ### 1 · Greetings\n')
+    expect(sessionStorage.length).toBe(0)
+  })
+
+  it('isn’t there where no reply is taken', () => {
+    show({ canReply: false })
+    expect(screen.queryByPlaceholderText('Reply…')).toBeNull()
+  })
+})
+
+describe('the answer', () => {
+  const answering = { replyId: 8, state: 'running' as const, startedAt: Date.now() - 65_000, steps: ['Reading', 'Writing'] }
+
+  it('on its way: who, how long, its steps, and Stop', async () => {
+    show({ replies: [mine(8)], answering })
+    expect(screen.getByText(/Italian is answering…/).textContent).toMatch(/1:0\d/)
+    expect(screen.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Reading', 'Writing'])
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    await waitFor(() => expect(router.invalidate).toHaveBeenCalled())
+    expect(server.stopAnswer).toHaveBeenCalledWith({ data: 8 })
+  })
+
+  it('waiting for a slot', () => {
+    show({ replies: [mine(8)], answering: { ...answering, state: 'queued', steps: [] } })
+    expect(screen.getByText('Waiting for a free slot…')).toBeTruthy()
+  })
+
+  it('that didn’t come or failed can be tried again', async () => {
+    const { rerender } = show({ replies: [mine(8)], unanswered: 8 })
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(server.retryAnswer).toHaveBeenCalledWith({ data: 8 }))
+    server.retryAnswer.mockRejectedValue(new Error('no runner'))
+    rerender(<ThreadView data={page({ replies: [mine(8), reply(9, { failedReply: 8 })] })} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('no runner'))
+  })
+
+  it('no replies yet: who will answer, if anyone', () => {
+    const { rerender } = show()
+    expect(screen.getByText(/^Ask Italian about this post/)).toBeTruthy()
+    rerender(<ThreadView data={page({ botAnswers: false })} onClose={vi.fn()} />)
+    expect(screen.getByText(/nobody answers here/)).toBeTruthy()
+    root.channels = [{ id: 'dm:tutor', dm: { label: 'Tutor', icon: '🎓' } }]
+    rerender(<ThreadView data={page({ channel: { id: 'dm:tutor', name: 'tutor', icon: '🎓' }, post: message({ author: 'me' }) })} onClose={vi.fn()} />)
+    expect(screen.getByText('Tutor will answer here.')).toBeTruthy()
+  })
+
+  it('says where the post was updated among the replies', () => {
+    const post = message({ createdAt: message().createdAt + 9.5 * 60_000 })
+    show({ post, replies: [reply(9), reply(10)] })
+    const text = document.body.textContent!
+    const at = text.indexOf('Post updated')
+    expect(text.indexOf('Reply 9')).toBeLessThan(at)
+    expect(at).toBeLessThan(text.indexOf('Reply 10'))
+  })
+})
