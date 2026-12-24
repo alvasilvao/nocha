@@ -39,15 +39,15 @@ export function useDoneNow() {
   }
 }
 
-/** The finished items, folded away under the open ones. */
-export function DoneSection({ label, count, children }: { label: string; count: number; children: React.ReactNode }) {
-  if (!count) return null
+/** The finished items, folded away under the open ones. With a count, it's shown (none at 0). */
+export function DoneSection({ label, count, children }: { label: string; count?: number; children: React.ReactNode }) {
+  if (count === 0) return null
   return (
     <Collapsible className="mt-6 border-t">
       <CollapsibleTrigger className="group flex w-full items-center gap-1.5 px-4 py-3 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ChevronRight className="size-4 transition-transform group-data-[state=open]:rotate-90" />
         {label}
-        <span className="tabular-nums">({count})</span>
+        {count !== undefined && <span className="tabular-nums">({count})</span>}
       </CollapsibleTrigger>
       <CollapsibleContent>{children}</CollapsibleContent>
     </Collapsible>

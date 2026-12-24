@@ -7,7 +7,7 @@ import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { DoneSection } from '#/components/SavedList'
 import { useKeptText } from '#/lib/kept-text'
 import { Button } from '#/components/ui/button'
-import { TODO_PAGE, getTodos } from '#/functions/todos'
+import { DONE_PAGE, TODO_PAGE, getTodos } from '#/functions/todos'
 import { undoCapture } from '#/functions/voice'
 import type { TodoItem } from '#/functions/todos'
 import { useOffline } from '#/lib/offline'
@@ -25,12 +25,18 @@ import { noteSlug } from '#/lib/note-links'
 // the top here, or a voice capture (the mic's Task button, or start with "task"/"todo").
 export const Route = createFileRoute('/todo')({
   // ?upto=: how many open to-dos to show (TODO_PAGE at first; "Show more" adds a page).
-  validateSearch: (s: Record<string, unknown>): { upto?: number } => {
-    const n = Number(s.upto)
-    return Number.isFinite(n) && n > 0 ? { upto: Math.floor(n) } : {}
+  // ?done=: the same for the done ones (DONE_PAGE).
+  validateSearch: (s: Record<string, unknown>): { upto?: number; done?: number } => {
+    const size = (v: unknown) => {
+      const n = Math.floor(Number(v))
+      return Number.isFinite(n) && n > 0 ? n : undefined
+    }
+    const upto = size(s.upto)
+    const done = size(s.done)
+    return { ...(upto && { upto }), ...(done && { done }) }
   },
-  loaderDeps: ({ search }) => ({ upto: search.upto }),
-  loader: ({ deps }) => getTodos({ data: { upto: deps.upto } }),
+  loaderDeps: ({ search }) => ({ upto: search.upto, done: search.done }),
+  loader: ({ deps }) => getTodos({ data: { upto: deps.upto, doneUpto: deps.done } }),
   head: () => ({ meta: [{ title: 'To-do · Nocha' }] }),
   component: TodoPage,
 })
@@ -100,8 +106,9 @@ function useInternalLinks() {
 }
 
 function TodoPage() {
-  const { open, done, count, left } = Route.useLoaderData()
+  const { open, done, moreDone, count, left } = Route.useLoaderData()
   const upto = Route.useSearch({ select: (q) => q.upto ?? TODO_PAGE })
+  const doneUpto = Route.useSearch({ select: (q) => q.done ?? DONE_PAGE })
   const onClick = useInternalLinks()
   useTodoToasts()
   // Ticks waiting to be sent: shown as ticked (or, unticked from Done, as back on the list soon).
@@ -149,7 +156,7 @@ function TodoPage() {
           {left > 0 && (
             <Link
               to="/todo"
-              search={{ upto: upto + TODO_PAGE }}
+              search={(q) => ({ ...q, upto: upto + TODO_PAGE })}
               replace
               resetScroll={false}
               className="block rounded-xl border bg-card px-4 py-3 text-center text-sm text-muted-foreground hover:text-foreground"
@@ -159,7 +166,7 @@ function TodoPage() {
           )}
         </div>
 
-        <DoneSection label="Done" count={done.length}>
+        {done.length > 0 && <DoneSection label="Done">
           {done.map((item) => (
             <div key={`${item.noteId}:${item.line}`} className="flex items-center gap-3 px-4 py-2">
               <span className="w-20 shrink-0 truncate text-xs text-muted-foreground">{item.from}</span>
@@ -178,7 +185,18 @@ function TodoPage() {
               </Button>
             </div>
           ))}
-        </DoneSection>
+          {moreDone && (
+            <Link
+              to="/todo"
+              search={(q) => ({ ...q, done: doneUpto + DONE_PAGE })}
+              replace
+              resetScroll={false}
+              className="block px-4 py-3 text-center text-sm text-muted-foreground hover:text-foreground"
+            >
+              Show more
+            </Link>
+          )}
+        </DoneSection>}
       </div>
     </div>
   )

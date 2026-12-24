@@ -5,6 +5,7 @@ import { keyFrom, once } from '#/server/once.server'
 import {
   addTodo,
   allTodos,
+  fieldsOf,
   rewriteTodo,
   setTodoDone as setDone,
   todoHtml,
@@ -43,14 +44,19 @@ function toItem(t: TodoLine): TodoItem {
  * The To-do page: open to-dos with a 📅 day by deadline (soonest on top), whatever note they're in,
  * and those without one by note, daily notes oldest day first (what's been waiting longest on top),
  * then other notes by name. The ones without a day come after Overdue and Today, before Tomorrow
- * (orderSections). And the latest done ones (from notes edited in the last two weeks), newest note first.
+ * (orderSections). And the done ones, latest first: the first `doneUpto`, and whether there are more.
  */
 export const TODO_PAGE = 200
+export const DONE_PAGE = 50
 
 export const getTodos = createServerFn({ method: 'GET' })
   .validator((d: unknown) => {
-    const n = Number((d as { upto?: unknown } | undefined)?.upto)
-    return { upto: Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), 100_000) : TODO_PAGE }
+    const { upto, doneUpto } = (d ?? {}) as { upto?: unknown; doneUpto?: unknown }
+    const size = (v: unknown, page: number) => {
+      const n = Math.floor(Number(v))
+      return Number.isFinite(n) && n > 0 ? Math.min(n, 100_000) : page
+    }
+    return { upto: size(upto, TODO_PAGE), doneUpto: size(doneUpto, DONE_PAGE) }
   })
   .handler(async ({ data }) => {
   const todos = allTodos()
@@ -96,16 +102,16 @@ export const getTodos = createServerFn({ method: 'GET' })
     }
     shown += open[i].items.length
   }
-  const since = Date.now() - 14 * DAY_MS
-  const done = todos
-    .filter((t) => t.done && t.mtime >= since)
-    .map((t) => ({ ...toItem(t), from: groupTitle(t), when: t.day?.getTime() ?? t.mtime }))
-    // By the day it was ticked (✅), else its note's day.
-    .map((t) => (t.fields?.doneOn ? { ...t, when: Date.parse(`${t.fields.doneOn}T23:59:59`) } : t))
+  // By the day it was ticked (✅), else its note's day. Only the shown ones are rendered.
+  const ticked = todos
+    .filter((t) => t.done)
+    .map((t) => {
+      const { doneOn } = fieldsOf(t)
+      return { t, when: doneOn ? Date.parse(`${doneOn}T23:59:59`) : (t.day?.getTime() ?? t.mtime) }
+    })
     .sort((a, b) => b.when - a.when)
-    .slice(0, 50)
-    .map(({ when: _w, ...t }) => t)
-  return { open: open.slice(0, cut), done, count, left: count - shown }
+  const done = ticked.slice(0, data.doneUpto).map(({ t }) => ({ ...toItem(t), from: groupTitle(t) }))
+  return { open: open.slice(0, cut), done, moreDone: ticked.length > done.length, count, left: count - shown }
 })
 
 /** A typed to-do: `- [ ] text` at the end of today's note (a later 📅 day's: its note). Returns where (Undo: undoCapture in functions/voice). */
