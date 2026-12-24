@@ -16,7 +16,7 @@ import { getStarter } from '#/functions/starter'
 import { createCustomJob, createNewJob, customJobNeeds, draftNewJob, getNewJobPage, newJobNeeds } from '#/functions/new-job'
 import type { Draft, JobTemplate } from '#/functions/new-job'
 import type { Limits } from '#/functions/agents'
-import { DAYS, MAX_TIMES, entryWords, formatEntry, parseEntry } from '#/lib/schedule-words'
+import { DAYS, MAX_TIMES, entryWords, formatEntry, ordinal, parseEntry } from '#/lib/schedule-words'
 import type { Day, Slot } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
 
@@ -340,7 +340,8 @@ function Review({
             <span className="text-xs text-muted-foreground">When it runs (at most {MAX_TIMES} times a day, an hour apart)</span>
             {form.slots.map((s, i) => (
               <div key={i} className="flex flex-wrap items-center gap-1.5">
-                {DAYS.map((d: Day) => (
+                {s.date && <span className="text-xs">Monthly, on the {ordinal(s.date)}</span>}
+                {!s.date && DAYS.map((d: Day) => (
                   <button
                     key={d}
                     type="button"

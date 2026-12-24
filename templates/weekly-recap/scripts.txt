@@ -1,0 +1,1 @@
+Its own script sends your AI the week’s daily notes and your open to-dos, and makes today’s note if there isn’t one

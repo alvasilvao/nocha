@@ -645,7 +645,7 @@ function TimesForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
   return (
     <div className="space-y-2 rounded-lg bg-muted p-2 text-xs">
       <p className="text-muted-foreground">
-        A time a day (<code>07:30</code>), on some days (<code>Mon..Fri 06:00</code>, <code>Sat,Sun 09:00</code>). At most {MAX_TIMES}, an hour apart. None: off.
+        A time a day (<code>07:30</code>), on some days (<code>Mon..Fri 06:00</code>, <code>Sat,Sun 09:00</code>), on a day of the month (<code>1st 08:00</code>). At most {MAX_TIMES}, an hour apart. None: off.
       </p>
       {times.map((t, i) => (
         <div key={i} className="flex items-center gap-1">

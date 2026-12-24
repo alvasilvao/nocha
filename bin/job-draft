@@ -28,7 +28,7 @@ SCHEMA = {
         "label": {"type": "string", "description": "the job's name, 1-4 words, in the request's language"},
         "icon": {"type": "string", "description": "one emoji"},
         "schedule": {"type": "array", "items": {"type": "string"},
-                     "description": "1-4 entries: \"07:00\", \"Mon..Fri 07:00\", \"Mon,Thu 18:30\", \"Sat,Sun 09:00\""},
+                     "description": "1-4 entries: \"07:00\", \"Mon..Fri 07:00\", \"Mon,Thu 18:30\", \"Sat,Sun 09:00\", \"1st 08:00\" (monthly, 1st to 28th)"},
         "instructions": {"type": "string", "description": "standing instructions for the job, from the request"},
         "web": {"type": "boolean", "description": "whether each run must look things up on the web"},
         "prompt": {"type": "string", "description": "template \"custom\": what the job does every run, as instructions to it; else \"\""},

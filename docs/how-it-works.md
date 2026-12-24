@@ -40,7 +40,7 @@ shows it):
   ```toml
   label = "Football"
   icon = "⚽"
-  schedule = ["07:30"]          # "07:30", "Mon,Thu 07:30", "Mon..Fri 07:00"; [] = off; at most 24 a day, an hour apart
+  schedule = ["07:30"]          # "07:30", "Mon,Thu 07:30", "Mon..Fri 07:00", "1st 08:00"; [] = off; at most 24 a day, an hour apart
   post = "channel"              # "none", or { thread = "daily", under = "{daily}/{date}" }: its last words go in that note's thread
 
   [rules]                       # what a run may do: places job, job:<folder>, notes, notes:<folder>

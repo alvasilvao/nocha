@@ -1,4 +1,4 @@
-// A job's schedule entries ("07:00", "Mon..Fri 07:00", "Sat,Sun 09:30": lib/scheduler.py's forms) as
+// A job's schedule entries ("07:00", "Mon..Fri 07:00", "Sat,Sun 09:30", "1st 08:00": lib/scheduler.py's forms) as
 // days and a time, for the New job screen's picker, and back. Shared by server and client.
 
 /** A job's times, at most (lib/scheduler.py's MAX_TIMES, which has the last word). */
@@ -6,7 +6,13 @@ export const MAX_TIMES = 24
 
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 export type Day = (typeof DAYS)[number]
-export type Slot = { days: Day[]; time: string }
+/** `date`: monthly, on that day of the month (1–28); `days` is then every day. */
+export type Slot = { days: Day[]; time: string; date?: number }
+
+export function ordinal(n: number): string {
+  const end = n % 100 > 10 && n % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
+  return `${n}${end}`
+}
 
 const FULL: Record<string, Day> = {
   monday: 'Mon', tuesday: 'Tue', wednesday: 'Wed', thursday: 'Thu', friday: 'Fri', saturday: 'Sat', sunday: 'Sun',
@@ -26,6 +32,11 @@ export function parseEntry(entry: string): Slot | null {
   if (h > 23 || min > 59) return null
   const time = `${String(h).padStart(2, '0')}:${m[3]}`
   if (!m[1]) return { days: [...DAYS], time }
+  const monthly = /^(\d{1,2})(?:st|nd|rd|th)$/i.exec(m[1])
+  if (monthly) {
+    const date = Number(monthly[1])
+    return date >= 1 && date <= 28 ? { days: [...DAYS], time, date } : null
+  }
   const days = new Set<Day>()
   for (const part of m[1].split(',')) {
     const [a, b] = part.split('..')
@@ -48,6 +59,7 @@ export function parseEntry(entry: string): Slot | null {
 
 /** Days and a time → an entry: every day "07:00", a run of days "Mon..Fri 07:00", else "Mon,Thu 07:00". */
 export function formatEntry(s: Slot): string {
+  if (s.date) return `${ordinal(s.date)} ${s.time}`
   const on = DAYS.filter((d) => s.days.includes(d))
   if (on.length === 7) return s.time
   const idx = on.map((d) => DAYS.indexOf(d))
@@ -59,6 +71,7 @@ export function formatEntry(s: Slot): string {
 export function entryWords(entry: string): string {
   const s = parseEntry(entry)
   if (!s) return entry
+  if (s.date) return `monthly on the ${ordinal(s.date)} at ${s.time}`
   const e = formatEntry(s)
   const days = e === s.time ? 'every day' : e.split(' ')[0].replace('..', '–').replace(/,/g, ', ')
   return `${days} at ${s.time}`

@@ -9,10 +9,17 @@ import { jobTemplates, makeFromIdea, makeJob } from '#/server/new-job.server'
 import { chooseNotesHistory, notesHistory } from '#/server/welcome.server'
 import type { Access } from '#/server/new-job.server'
 
-export type StarterPart = 'checkin' | 'review' | 'morning' | 'picks' | 'brief' | 'tutor'
-const TEMPLATE: Record<StarterPart, string> = { checkin: 'check-in', review: 'daily-review', morning: 'morning', picks: 'picks', brief: 'brief', tutor: 'study' }
+export type StarterPart = 'checkin' | 'review' | 'recaps' | 'morning' | 'picks' | 'brief' | 'tutor'
+const TEMPLATES: Record<StarterPart, string[]> = {
+  checkin: ['check-in'], review: ['daily-review'], recaps: ['weekly-recap', 'monthly-recap'],
+  morning: ['morning'], picks: ['picks'], brief: ['brief'], tutor: ['study'],
+}
+const RECAPS = [
+  { template: 'weekly-recap', label: 'Weekly recap', icon: '🗓', schedule: ['Sun 22:00'] },
+  { template: 'monthly-recap', label: 'Monthly recap', icon: '📅', schedule: ['1st 08:00'] },
+]
 /** The order they're shown and made in. */
-const PARTS: StarterPart[] = ['checkin', 'review', 'morning', 'picks', 'brief', 'tutor']
+const PARTS: StarterPart[] = ['checkin', 'review', 'recaps', 'morning', 'picks', 'brief', 'tutor']
 
 export type Starter = {
   /** The parts there's no job for yet. */
@@ -26,15 +33,23 @@ export type StartSpec = { parts: StarterPart[]; city: string; topic: string; his
  *  to work on until you've written. */
 export type Started = { name: string; label: string; now: boolean }
 
-async function missingParts() {
+async function haveTemplates() {
   clearJobsCache()
-  const have = new Set((await listJobs()).jobs.map((j) => j.template))
-  return PARTS.filter((p) => !have.has(TEMPLATE[p]))
+  return new Set((await listJobs()).jobs.map((j) => j.template))
+}
+
+async function missingParts() {
+  const have = await haveTemplates()
+  return PARTS.filter((p) => TEMPLATES[p].some((t) => !have.has(t)))
 }
 
 export async function starter(): Promise<Starter> {
   const [missing, templates, history] = await Promise.all([missingParts(), jobTemplates(), notesHistory()])
-  const access = Object.fromEntries(PARTS.map((p) => [p, templates.find((t) => t.name === TEMPLATE[p])?.access ?? []]))
+  const access = Object.fromEntries(PARTS.map((p) => {
+    // A part of two jobs: what either may do, each line once.
+    const all = TEMPLATES[p].flatMap((name) => templates.find((t) => t.name === name)?.access ?? [])
+    return [p, [...new Map(all.map((a) => [a.text, a])).values()]]
+  }))
   return { missing, historyChosen: history.choice !== null, access: access as Starter['access'] }
 }
 
@@ -69,6 +84,13 @@ export async function startDay(s: StartSpec): Promise<Started[]> {
   if (parts.includes('review')) {
     const { name } = await makeJob({ template: 'daily-review', label: 'Daily review', icon: '🗒', schedule: ['02:00'], instructions: '' })
     made.push({ name, label: '🗒 Daily review', now: false })
+  }
+  if (parts.includes('recaps')) {
+    const have = await haveTemplates()
+    for (const r of RECAPS.filter((x) => !have.has(x.template))) {
+      const { name } = await makeJob({ ...r, instructions: '' })
+      made.push({ name, label: `${r.icon} ${r.label}`, now: false })
+    }
   }
   if (parts.includes('morning')) {
     // widen: its access (the calendar too) is listed on the screen where it's ticked.

@@ -1,0 +1,20 @@
+# A job made from the weekly-recap template: what it is, when it runs and what it may do (lib/jobs.py reads it).
+label = "Weekly recap"
+icon = "🗓"
+# When it runs: "22:00", "Sun 22:00", "1st 08:00" (monthly). [] = off. At most 24 a day, an hour apart
+# (bin/job-schedule applies it; a reply in its thread may change this line).
+schedule = ["Sun 22:00"]
+# Its last words go in the thread under that day's note.
+post = { thread = "daily", under = "{daily}/{date}" }
+# Its prompt and scripts: templates/weekly-recap/ (shared; my additions in instructions.md).
+template = "weekly-recap"
+
+# What a run may do. Places: job, job:<folder>, notes, notes:<folder>. It writes only to `write`
+# (the OS enforces it). shell = true: any command; else only `commands` (a bin/ tool or a program).
+[rules]
+web = false
+agents = false
+shell = false
+read = ["job"]
+write = ["job:data"]
+commands = []

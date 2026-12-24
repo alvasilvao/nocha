@@ -28,6 +28,19 @@ class Parse(unittest.TestCase):
         self.assertEqual(s.parse("Fri..Mon 06:00").days, frozenset({4, 5, 6, 0}))
         self.assertEqual(s.parse("monday 06:00").days, frozenset({0}))
 
+    def test_a_day_of_the_month(self):
+        self.assertEqual(s.parse("1st 08:00"), s.At(frozenset(range(7)), 8, 0, 1))
+        t = job_task("1st 08:00")
+        self.assertEqual(s.next_time(t, T(2026, 12, 2, 9, 0), None), T(2027, 1, 1, 8, 0))
+        self.assertEqual(s.occurrences(t.when[0], T(2026, 12, 1), T(2027, 2, 2)),
+                         [T(2026, 12, 1, 8), T(2027, 1, 1, 8), T(2027, 2, 1, 8)])
+        self.assertEqual(s.describe(t), "1st 08:00")
+        for bad in ("0th 08:00", "29th 08:00", "31st 08:00"):
+            with self.assertRaises(s.BadSchedule, msg=bad):
+                s.parse(bad)
+        with self.assertRaisesRegex(s.BadSchedule, "an hour apart"):
+            s.check(["Sun 22:00", "1st 22:30"])  # only in a month whose 1st is a Sunday
+
     def test_anything_else_is_refused(self):
         for bad in ("*-*-* 07:30", "Funday 07:00", "25:00", "07:61", "07:30 Mon", "hourly", "", "07:30:15"):
             with self.assertRaises(s.BadSchedule, msg=bad):

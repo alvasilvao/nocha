@@ -5,7 +5,8 @@ What it schedules:
 - the housekeeping, TASKS below.
 
 A job's times are the documented ones (docs/writing-a-job.md): "22:00", "07:30:00", "Mon,Thu 07:30",
-"Sat,Sun 09:00", "Mon..Fri 06:00". Anything else is refused (and said), never guessed. As
+"Sat,Sun 09:00", "Mon..Fri 06:00", "1st 08:00" (that day of each month, 1st to 28th: every month has
+them). Anything else is refused (and said), never guessed. As
 bin/job-schedule: at most MAX_TIMES times, runs at least MIN_GAP apart.
 
 A run missed while the scheduler was down or the machine asleep happens when it's back: once per job,
@@ -30,10 +31,11 @@ class BadSchedule(ValueError):
 
 @dataclasses.dataclass(frozen=True)
 class At:
-    """A time of day, on some weekdays (0 = Monday)."""
+    """A time of day, on some weekdays (0 = Monday), or on one day of each month (`date`)."""
     days: frozenset
     hour: int
     minute: int
+    date: int | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -95,11 +97,15 @@ def parse(text):
     m = re.fullmatch(r"(?:(\S+) )?(\d{1,2}):(\d\d)(?::00)?", s)
     if not m:
         raise BadSchedule(f"`{text}` isn't a time the scheduler reads (e.g. 22:00 or Mon,Thu 07:30)")
-    days = _days(m[1]) if m[1] else frozenset(range(7))
+    monthly = re.fullmatch(r"(\d{1,2})(?:st|nd|rd|th)", m[1] or "", re.I)
+    date = int(monthly[1]) if monthly else None
+    if date is not None and not 1 <= date <= 28:
+        raise BadSchedule(f"`{text}`: a day of the month is 1st to 28th")
+    days = _days(m[1]) if m[1] and not monthly else frozenset(range(7))
     hour, minute = int(m[2]), int(m[3])
     if hour > 23 or minute > 59:
         raise BadSchedule(f"`{text}`: no such time")
-    return At(days, hour, minute)
+    return At(days, hour, minute, date)
 
 
 def occurrences(at, start, end):
@@ -107,7 +113,7 @@ def occurrences(at, start, end):
     out = []
     day = start.date()
     while day <= end.date():
-        if day.weekday() in at.days:
+        if day.weekday() in at.days and at.date in (None, day.day):
             t = dt.datetime.combine(day, dt.time(at.hour, at.minute))
             if start < t <= end:
                 out.append(t)
@@ -121,7 +127,9 @@ def check(entries):
     if len(ats) > MAX_TIMES:
         raise BadSchedule(f"at most {MAX_TIMES} times")
     week = dt.datetime(2026, 1, 5)  # a Monday: one week of runs, and the first of the next
-    runs = sorted({t for a in ats for t in occurrences(a, week - dt.timedelta(seconds=1), week + dt.timedelta(days=8))})
+    # With a day of the month, long enough for it to meet every weekday.
+    span = dt.timedelta(days=400 if any(a.date for a in ats) else 8)
+    runs = sorted({t for a in ats for t in occurrences(a, week - dt.timedelta(seconds=1), week + span)})
     for a, b in zip(runs, runs[1:]):
         if b - a < MIN_GAP:
             raise BadSchedule(f"runs at least an hour apart ({a:%a %H:%M} and {b:%H:%M} are closer)")
@@ -169,14 +177,14 @@ def due(task, now, prev, last_run, started):
 
 
 def next_time(task, now, last_run, started=None):
-    """When `task` runs next after `now` (None: never in the next 8 days)."""
+    """When `task` runs next after `now` (None: never in the next 32 days)."""
     out = []
     for w in task.when:
         if isinstance(w, Every):
             base = last_run if last_run and (started is None or last_run >= started) else (started or now)
             out.append(max(base + (w.every if last_run and base == last_run else w.first), now))
         else:
-            times = occurrences(w, now, now + dt.timedelta(days=8))
+            times = occurrences(w, now, now + dt.timedelta(days=32))
             if times:
                 out.append(times[0])
     return min(out) if out else None
@@ -193,6 +201,10 @@ def all_tasks():
     return TASKS + found, bad
 
 
+def ordinal(n):
+    return f"{n}{'th' if 10 < n % 100 < 14 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
 def describe(task):
     parts = []
     for w in task.when:
@@ -200,6 +212,8 @@ def describe(task):
             parts.append(f"every {int(w.every.total_seconds() // 60)} min")
         else:
             days = "daily" if len(w.days) == 7 else ",".join(DAYS[d].title() for d in sorted(w.days))
+            if w.date:
+                days = ordinal(w.date)
             parts.append(f"{days} {w.hour:02d}:{w.minute:02d}")
     return " · ".join(parts)
 

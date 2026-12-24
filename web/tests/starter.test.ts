@@ -26,7 +26,7 @@ const job = (name: string, file = 'job.toml') => fs.readFileSync(path.join(ROOT,
 describe('superpower your notes', () => {
   it('asks for what it needs before making anything', async () => {
     fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
-    expect((await starter()).missing).toEqual(['checkin', 'review', 'morning', 'picks', 'brief', 'tutor'])
+    expect((await starter()).missing).toEqual(['checkin', 'review', 'recaps', 'morning', 'picks', 'brief', 'tutor'])
     await expect(startDay({ parts: ['brief'], city: ' ', topic: '', history: false })).rejects.toThrow('Your city?')
     await expect(startDay({ parts: ['checkin', 'tutor'], city: '', topic: '', history: false })).rejects.toThrow('What are you learning?')
     expect(fs.readdirSync(path.join(ROOT, 'jobs'))).toEqual([])
@@ -34,13 +34,15 @@ describe('superpower your notes', () => {
   })
 
   it('makes its jobs, and none twice', async () => {
-    const all = { parts: ['checkin', 'review', 'morning', 'picks', 'brief', 'tutor'] as const, city: 'Berlin', topic: 'Italian', history: false }
+    const all = { parts: ['checkin', 'review', 'recaps', 'morning', 'picks', 'brief', 'tutor'] as const, city: 'Berlin', topic: 'Italian', history: false }
     const made = await startDay({ ...all, parts: [...all.parts] })
     expect(made.map((m) => [m.name, m.now])).toEqual([
       ['study-italian', true],
       ['brief-berlin', true],
       ['check-in', false],
       ['daily-review', false],
+      ['weekly-recap', false],
+      ['monthly-recap', false],
       ['morning', false],
       ['picks', false],
     ])
@@ -50,6 +52,8 @@ describe('superpower your notes', () => {
     expect(job('check-in')).toContain('schedule = ["21:00"]')
     expect(job('morning')).toContain('calendar = true')
     expect(job('daily-review')).toContain('template = "daily-review"')
+    expect(job('weekly-recap')).toContain('schedule = ["Sun 22:00"]')
+    expect(job('monthly-recap')).toContain('schedule = ["1st 08:00"]')
     expect((await starter()).missing).toEqual([])
     expect((await starter()).historyChosen).toBe(true)
     expect(await startDay({ ...all, parts: [...all.parts] })).toEqual([])
