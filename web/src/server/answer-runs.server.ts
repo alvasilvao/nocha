@@ -5,7 +5,14 @@ import { notify } from './bus.server'
 import { replyCommand } from './paths.server'
 
 /** What a page shows while the bot answers. */
-export type RunView = { replyId: number; state: 'queued' | 'running'; startedAt: number; steps: string[] }
+export type RunView = {
+  replyId: number
+  state: 'queued' | 'running'
+  startedAt: number
+  steps: string[]
+  /** The agent asked with @, by name; else whoever answers in that thread. */
+  who?: string
+}
 type Run = RunView & { threadId: number; channelId: string; unit: string; updatedAt: number; checking?: boolean }
 
 const g = globalThis as unknown as { __nochaRuns?: Map<number, Run> }
@@ -49,7 +56,7 @@ export function runOf(threadId: number): RunView | null {
     if (Date.now() - r.updatedAt > SILENT_MS && r.unit) checkUnit(r)
     if (!found || r.replyId > found.replyId) found = r
   }
-  return found && { replyId: found.replyId, state: found.state, startedAt: found.startedAt, steps: found.steps }
+  return found && { replyId: found.replyId, state: found.state, startedAt: found.startedAt, steps: found.steps, who: found.who }
 }
 
 export const replyRunning = (replyId: number) => runs.has(replyId)

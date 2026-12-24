@@ -12,10 +12,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { runs } from './answer-runs.server'
 import { notify } from './bus.server'
+import { agentLabel, mentionOf } from './mentions.server'
 import { ROOT, db, stmt } from './db.server'
 import { NOTES_DIR } from './notes.server'
 import { replyCommand } from './paths.server'
 import { botReplyIn, isQuestion, isSessionId, metaOf, replyRow, threadRows } from './threads.server'
+import { dmChannelOf } from '#/lib/dm'
 import { errorText } from '#/lib/errors'
 
 type Launcher = (unit: string, specFile: string, opts?: { maxSec?: number }) => Promise<void>
@@ -54,7 +56,9 @@ export async function startReply(replyId: number) {
   const question = reply.thread_id === null
   if (question && !isQuestion(reply)) throw new Error('Not a reply of mine')
   const post = threadRows(question ? reply.id : reply.thread_id!)
-  if (!post?.botAnswers) throw new Error('No bot answers on this post')
+  // An agent I named with @ answers this one, on any post.
+  const mention = question ? null : mentionOf(reply.meta)
+  if (!post || (!post.botAnswers && !mention)) throw new Error('No bot answers on this post')
   if (runs.has(replyId)) return
 
   // The conversation to continue: the latest answer's, else the post's (its job run). Only a UUID:
@@ -63,6 +67,11 @@ export async function startReply(replyId: number) {
   // Answered by the agent (in the vault, with its rules) only when it's my question: meta.agent on
   // anyone else's post (any poster sets meta) doesn't choose the runner.
   const asked = isQuestion(post.post)
+  const byAgent = asked || mention !== null
+  const context = byAgent
+    ? await import('./dm.server').then((m) => m.dmContext(mention ? dmChannelOf(mention) : post.post.channel_id)).catch(() => '')
+    : undefined
+  if (mention && !context) throw new Error(`${agentLabel(mention)} can’t answer: there’s no such agent now`)
   const lastSession = [...post.replies]
     .reverse()
     .map((r) => (r.author !== 'me' ? metaOf(r.meta).claudeSession : undefined))
@@ -79,28 +88,44 @@ export async function startReply(replyId: number) {
     // the channel is the job. For a
     // question to Claude: the agent, which bin/bot-reply runs in the notes vault.
     job:
-      asked
+      byAgent
         ? 'claude'
         : typeof meta.job === 'string'
           ? meta.job
           : (replyJob ?? post.post.channel_id),
-    agent: asked ? 'claude' : undefined,
+    agent: byAgent ? 'claude' : undefined,
+    // Asked with @: that agent, reading only, from a new conversation.
+    mention: mention ?? undefined,
     // A DM's agent: who it is, its instructions, jobs and latest posts (dm.server.ts).
-    dmContext: asked ? await import('./dm.server').then((m) => m.dmContext(post.post.channel_id)).catch(() => '') : undefined,
+    dmContext: context,
     // Its own folder in the vault (DMs/Tutor): it may write there, within the vault's rules.
-    dmFolder: asked
+    dmFolder: asked && !mention
       ? ((stmt('SELECT folder FROM channels WHERE id = ?').get(post.post.channel_id) as { folder: string | null } | undefined)
           ?.folder ?? null)
       : undefined,
     question,
-    session: lastSession ?? (isSessionId(meta.claudeSession) ? meta.claudeSession : null),
+    session: mention ? null : (lastSession ?? (isSessionId(meta.claudeSession) ? meta.claudeSession : null)),
     text: reply.body,
     // For a fresh conversation when that one is gone (Claude keeps them ~30 days).
-    post: { body: post.post.body, createdAt: post.post.created_at, noteId: post.post.note_id },
-    // So far in this thread, also for a fresh conversation.
+    post: {
+      body: post.post.body,
+      createdAt: post.post.created_at,
+      noteId: post.post.note_id,
+      name: post.post.author === 'me' ? undefined : post.post.author_name,
+    },
+    // So far in this thread, also for a fresh conversation, and what was said with an agent asked with @
+    // (mention: who), which the conversation that made the post hasn't seen.
     history: post.replies
       .filter((r) => r.id < replyId)
-      .map((r) => ({ who: r.author === 'me' ? 'me' : 'bot', text: r.body })),
+      .map((r) => {
+        const to = mentionOf(r.meta)
+        return {
+          who: r.author === 'me' ? 'me' : 'bot',
+          text: r.body,
+          name: r.author === 'me' ? undefined : r.author_name,
+          mention: to ? agentLabel(to) : undefined,
+        }
+      }),
   }
   fs.mkdirSync(REPLIES_DIR(), { recursive: true })
   // A Stop marker left from an earlier try mustn't make this one end quietly.
@@ -119,9 +144,10 @@ export async function startReply(replyId: number) {
     startedAt: now,
     updatedAt: now,
     steps: [],
+    who: mention ? agentLabel(mention) : undefined,
   })
   try {
-    await launcher(unit, specFile, { maxSec: meta.agent === 'claude' ? AGENT_MAX_SEC : MAX_SEC })
+    await launcher(unit, specFile, { maxSec: byAgent ? AGENT_MAX_SEC : MAX_SEC })
   } catch (e) {
     runs.delete(replyId)
     throw new Error(`Couldn’t start the answer: ${errorText(e)}`, { cause: e })
@@ -184,6 +210,7 @@ export function applyStatus(u: StatusUpdate) {
   }
   if (!run) {
     // Nocha restarted while it ran: take it up again.
+    const mention = mentionOf(reply.meta)
     run = {
       replyId: u.replyId,
       threadId,
@@ -193,6 +220,7 @@ export function applyStatus(u: StatusUpdate) {
       startedAt: Date.now(),
       updatedAt: Date.now(),
       steps: [],
+      who: mention ? agentLabel(mention) : undefined,
     }
     runs.set(u.replyId, run)
   }

@@ -138,6 +138,14 @@ a run sees only those of its own folder.
 - **A DM with an agent** reads your notes and may use the web, so of its web jobs' latest posts it's given only the
   heading and a link (`latestPosts` in `web/src/server/dm.server.ts`). A page it opens itself, or a post you ask it
   to read, could still try to steer it.
+- **An agent you name with `@` in a thread** (`@Tutor what do you think?`) answers that reply, and only reads
+  your notes: no web, no writing, no commands, no changes to its jobs, whatever its limits say
+  (`spec.mention` in `bin/bot-reply`). The thread can hold text from web pages, and one could tell it to send
+  your notes out or change them. It's off in every thread, not only in those of web jobs: a job without the web
+  may pass on what another found there. Its answer may quote any note, so the job that wrote the post isn't told
+  what it said if that job uses the web (`seen_history`), the thread's note only links to it (jobs with the
+  web may read those), and its pictures load only when tapped. Only your own replies ask an agent: an `@` in a
+  post or an answer does nothing.
 - **Any other conversation with Claude about the notes** follows the vault's own rules
   (`<vault>/.claude/settings.json`), but **the web only as its job says**: under a job with `web = false` (a check-in, a daily review) the vault's `WebSearch` and
   `WebFetch` are dropped and there's no network (`strict_args` and `bin/bot-reply`). Claude in

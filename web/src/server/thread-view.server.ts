@@ -7,9 +7,11 @@ import { preview } from './markdown.server'
 import { savedState, toMessage } from './message-view.server'
 import type { Message } from './message-view.server'
 import { agentMarks } from './answers.server'
+import { mentionOf, mentionable } from './mentions.server'
 import { listThreads, metaOf, threadInfo, threadRows } from './threads.server'
 import type { RunView } from './answer-runs.server'
 import { shortWhen } from '#/lib/dates'
+import type { Mentionable } from '#/lib/mentions'
 
 type ThreadMessage = Message & {
   /** A bot's "✗ Couldn't answer" to my reply with this id: Try again reruns it. */
@@ -25,6 +27,8 @@ export type ThreadPage = {
   canReply: boolean
   /** The bot answers my replies (a post from a Claude run); else the thread is my notes on it. */
   botAnswers: boolean
+  /** The agents a reply can ask with @. */
+  mentionable: Mentionable[]
   answering: RunView | null
   /** My last reply, when nothing answered it and nothing is answering it (stopped, crashed). */
   unanswered: number | null
@@ -103,7 +107,8 @@ export function threadPage(postId: number): ThreadPage | null {
   const last = t.replies.at(-1)
   // My last reply with no answer, or a question to Claude with none yet (it's its own first reply).
   const latest = last ?? t.post
-  const unanswered = !t.botAnswers || answering || agentMark.get(latest.id) === 'done' ? null
+  const asks = t.botAnswers || (last !== undefined && last.author === 'me' && mentionOf(last.meta) !== null)
+  const unanswered = !asks || answering || agentMark.get(latest.id) === 'done' ? null
     : last ? (last.author === 'me' ? last.id : null)
     : t.post.author === 'me' ? t.post.id : null
   return {
@@ -113,6 +118,7 @@ export function threadPage(postId: number): ThreadPage | null {
     lastReadId: t.lastReadId,
     canReply: t.canReply,
     botAnswers: t.botAnswers,
+    mentionable: mentionable(t),
     answering,
     unanswered,
     draft: draftOf(postId)?.body ?? null,

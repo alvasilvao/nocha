@@ -6,19 +6,30 @@ import { clearDraft } from './drafts.server'
 import { postMessage } from './messages.server'
 import { replyRunning } from './answer-runs.server'
 import { startReply } from './answers.server'
+import { mentionIn } from './mentions.server'
 import { latestReplyId, markThreadRead, markThreadUnread, threadRows } from './threads.server'
 import { currentMessageId } from './todos.server'
 import { errorText } from '#/lib/errors'
 
-/** Posts my reply in a post's thread, removes its draft and, on a post from a Claude run, starts the bot's answer. */
+/**
+ * Posts my reply in a post's thread, removes its draft and starts its answer: the agent's it names with
+ * @, else, on a post from a Claude run, the bot's.
+ */
 export async function sendReply(postId: number, text: string) {
   const t = threadRows(postId)
   if (!t) throw new Error('That post is gone')
   if (!t.canReply) throw new Error('This post doesn’t take replies')
-  const id = postMessage({ channel: t.post.channel_id, body: text, author: 'me', threadId: t.post.id })
+  const mention = mentionIn(t, text)
+  const id = postMessage({
+    channel: t.post.channel_id,
+    body: text,
+    author: 'me',
+    threadId: t.post.id,
+    ...(mention ? { meta: { mention } } : {}),
+  })
   clearDraft(t.post.id)
   markThreadRead(t.post.id, id)
-  if (!t.botAnswers) return { id, error: null as string | null }
+  if (!t.botAnswers && !mention) return { id, error: null as string | null }
   try {
     await startReply(id)
     return { id, error: null as string | null }

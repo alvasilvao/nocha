@@ -22,6 +22,7 @@ import type { RunView } from '#/server/answer-runs.server'
 import type { ThreadInfo } from '#/server/threads.server'
 import { cn } from '#/lib/utils'
 import { clock } from '#/lib/dates'
+import type { Mentionable } from '#/lib/mentions'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 import { useAssistant, useDmWith, useOpenDm } from '#/hooks/use-assistant'
@@ -67,7 +68,7 @@ function Answering({ run, who, lastStep = false }: { run: RunView; who: string; 
       ) : (
         <>
           <span className="shrink-0">
-            {who} is {step ? 'working' : 'answering'}… <Elapsed since={run.startedAt} />
+            {run.who ?? who} is {step ? 'working' : 'answering'}… <Elapsed since={run.startedAt} />
           </span>
           {step && <span className="min-w-0 truncate font-normal text-muted-foreground">· {step}</span>}
         </>
@@ -169,11 +170,13 @@ function ReplyBox({
   postId,
   noteId,
   draft,
+  agents,
   onSent,
 }: {
   postId: number
   noteId: string
   draft: string | null
+  agents: Mentionable[]
   onSent: () => void
 }) {
   const router = useRouter()
@@ -297,6 +300,7 @@ function ReplyBox({
       onSend={send}
       voice={{ id: noteId, label: 'this thread' }}
       postId={postId}
+      agents={agents}
     />
   )
 }
@@ -520,6 +524,7 @@ export function ThreadView({
                 ? `${assistant} will answer here.`
                 : `Ask ${post.authorName} about this post. It remembers how it made it.`
               : 'Your notes on this post: nobody answers here.'}
+            {data.mentionable.length > 0 && ' Type @ to ask an agent.'}
           </p>
         )}
         {data.unanswered !== null && (
@@ -554,7 +559,7 @@ export function ThreadView({
       </div>
 
       {data.canReply && (
-        <ReplyBox postId={post.id} noteId={threadNote} draft={data.draft} onSent={() => setTimeout(() => end.current?.scrollIntoView({ block: 'end' }), 100)} />
+        <ReplyBox postId={post.id} noteId={threadNote} draft={data.draft} agents={data.mentionable} onSent={() => setTimeout(() => end.current?.scrollIntoView({ block: 'end' }), 100)} />
       )}
     </div>
   )

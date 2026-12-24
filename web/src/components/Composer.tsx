@@ -12,6 +12,8 @@ import { runSlash } from '#/components/slash'
 import { getJobNames } from '#/functions/commands'
 import { parseCommand, suggestions } from '#/lib/commands'
 import type { Command, Where } from '#/lib/commands'
+import { mentionMenu } from '#/lib/mentions'
+import type { Mentionable } from '#/lib/mentions'
 import { afterSend } from '#/lib/after-send'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
@@ -50,7 +52,8 @@ function useTextareaHandle(ta: React.RefObject<HTMLTextAreaElement | null>, setT
 /**
  * `voice`: where the 🎤's words go (useVoiceTarget's id and words for it). `send` is "Send"/"Ask",
  * the ➤'s label. `postId`: the thread's post, for /remind. A line starting with a slash command
- * (lib/commands.ts) does it instead of being sent; typing `/` shows them.
+ * (lib/commands.ts) does it instead of being sent; typing `/` shows them. `agents`: who @ can ask here;
+ * typing `@` shows them.
  */
 export function Composer({
   ta,
@@ -62,6 +65,7 @@ export function Composer({
   onSend,
   voice,
   postId,
+  agents = NO_AGENTS,
 }: {
   ta: React.RefObject<HTMLTextAreaElement | null>
   text: string
@@ -72,13 +76,25 @@ export function Composer({
   onSend: () => void
   voice: { id: string; label: string }
   postId?: number
+  agents?: Mentionable[]
 }) {
   const ui = useParts()
   const router = useRouter()
   const runner = useLoaderData({ from: '__root__', select: (d) => d.runner ?? true })
   const where: Where = useMemo(() => ({ thread: postId !== undefined, runner }), [postId, runner])
   const [running, setRunning] = useState(false)
-  const menu = useSlashMenu(text, where)
+  const slash = useSlashMenu(text, where)
+  // Where the cursor is, for the @ being typed; null once its menu is left (Esc), until the next key.
+  const [cursor, setCursor] = useState<number | null>(null)
+  const asked = cursor === null ? null : mentionMenu(text, cursor, agents)
+  const menu: MenuRow[] = asked
+    ? asked.agents.map((a) => ({
+        label: `${a.icon} ${a.label}`,
+        what: 'Reads your notes and answers here',
+        fill: `${text.slice(0, asked.from)}@${a.label} ${text.slice(cursor!).replace(/^ /, '')}`,
+        cursor: asked.from + a.label.length + 2,
+      }))
+    : slash
   const [at, setAt] = useState(0)
   useEffect(() => setAt(0), [menu.length])
 
@@ -97,9 +113,12 @@ export function Composer({
     el?.focus()
   }
 
-  const pick = (fill: string) => {
-    setText(() => fill)
+  const pick = (row: MenuRow) => {
+    setText(() => row.fill)
+    setCursor(null)
     ta.current?.focus()
+    // Mid-text, the cursor goes after the name, not to the end.
+    if (row.cursor !== undefined) requestAnimationFrame(() => ta.current?.setSelectionRange(row.cursor!, row.cursor!))
   }
 
   /** ➤ or ⌘/Ctrl+Enter: a command is done here; anything else is the caller's to send. */
@@ -135,7 +154,7 @@ export function Composer({
     <div className="sticky bottom-0 z-10 border-t bg-background/95 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur-md md:px-4">
       <div className={cn('relative', ui.composerColumn)}>
         {menu.length > 0 && (
-          <div role="listbox" aria-label="Commands" className="absolute inset-x-0 bottom-full mb-3 max-h-64 overflow-y-auto rounded-lg border bg-popover py-1 text-sm shadow-md">
+          <div role="listbox" aria-label={asked ? 'Agents' : 'Commands'} className="absolute inset-x-0 bottom-full mb-3 max-h-64 overflow-y-auto rounded-lg border bg-popover py-1 text-sm shadow-md">
             {menu.map((m, i) => (
               <button
                 key={m.fill}
@@ -144,7 +163,7 @@ export function Composer({
                 // Keeps the focus (and the phone's keyboard) in the box.
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseMove={() => setAt(i)}
-                onClick={() => pick(m.fill)}
+                onClick={() => pick(m)}
                 className={cn('flex w-full items-baseline gap-2 px-3 py-1.5 text-left', i === at && 'bg-accent')}
               >
                 <span className="font-medium whitespace-nowrap">{m.label}</span>
@@ -159,7 +178,11 @@ export function Composer({
             value={text}
             rows={1}
             placeholder={placeholder}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value)
+              setCursor(e.target.selectionEnd)
+            }}
+            onBlur={() => setCursor(null)}
             onFocus={claim}
             onPaste={(e) => {
               const files = filesOf(e.clipboardData)
@@ -184,12 +207,13 @@ export function Composer({
                 }
                 if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing)) {
                   e.preventDefault()
-                  pick(menu[at]?.fill ?? text)
+                  if (menu[at]) pick(menu[at])
                   return
                 }
                 if (e.key === 'Escape') {
                   e.preventDefault()
-                  setText((t) => t + ' ')
+                  if (asked) setCursor(null)
+                  else setText((t) => t + ' ')
                   return
                 }
               }
@@ -212,7 +236,10 @@ export function Composer({
   )
 }
 
-type MenuRow = { label: string; what: string; fill: string }
+const NO_AGENTS: Mentionable[] = []
+
+/** fill: the whole text once picked; cursor: where the cursor goes then (else the end). */
+type MenuRow = { label: string; what: string; fill: string; cursor?: number }
 
 /**
  * What the command menu shows for what's typed: commands while `/name` is typed (each fills in

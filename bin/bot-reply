@@ -45,6 +45,13 @@ no session yet, so a fresh conversation with just the question.
 When I ask, a DM may also change the agent's jobs as a thread under their posts may: their EDITABLE
 files (not scripts/), and nothing else of theirs; the same check after (settle), job by job.
 
+An agent I name with @ in any thread (spec.mention; spec.agent too): it answers that one reply, as itself,
+from a new conversation given the post and the thread so far (lib/mention-prompt.md). Whatever its limits
+say, it reads my notes and does nothing else: no web, no writing, no commands, no changes to jobs. The
+thread can hold what web pages said, which could tell it to send my notes out or change them. Its answer
+isn't the thread's conversation (no session kept), and who answers there anyway is told of it on my next
+reply, but not what it said if that's a job with the web (seen_history).
+
 The default agent may also change when any job runs, whichever agent has it, and nothing else of it.
 It gets no file for this: its prompt lists the jobs' times (all_times_text), it asks with a line in its
 answer (`⏰ picks = ["06:10"]`), and set_times has `bin/agent schedule` do it, with its checks and commit.
@@ -161,6 +168,16 @@ def take_slot(deadline):
         time.sleep(2)
 
 
+def said(h, names=False):
+    """A message of the thread, with who said it: me, you (the thread's own bot), or an agent I named with
+    @. names: everyone by name (for that agent: none of them is "you")."""
+    if h.get("who") == "me":
+        who = f"Me, to {h['mention']}" if h.get("mention") else "Me"
+    else:
+        who = h.get("mention") or (names and h.get("name")) or "You"
+    return f"**{who}:** {h.get('text', '').strip()}"
+
+
 def fresh_context(spec):
     """For a conversation Claude no longer has: the post and the thread so far."""
     post = spec.get("post") or {}
@@ -170,7 +187,7 @@ def fresh_context(spec):
         lines = ["(This continues an earlier conversation of ours that's gone. My first question was:)", "",
                  post.get("body", "").strip(), ""]
         for h in spec.get("history") or []:
-            lines += [f"**{'Me' if h.get('who') == 'me' else 'You'}:** {h.get('text', '').strip()}", ""]
+            lines += [said(h), ""]
         return "\n".join(lines)
     day = time.strftime("%Y-%m-%d", time.localtime((post.get("createdAt") or 0) / 1000))
     lines = [f"(This is a new conversation: the one that made the result is gone. The result you posted on {day}:)",
@@ -179,8 +196,46 @@ def fresh_context(spec):
     if history:
         lines += ["(The thread so far:)", ""]
         for h in history:
-            lines += [f"**{'Me' if h.get('who') == 'me' else 'You'}:** {h.get('text', '').strip()}", ""]
+            lines += [said(h), ""]
     return "\n".join(lines)
+
+
+def meanwhile(spec):
+    """For a conversation that goes on: what I said since its last answer to an agent named with @, and
+    what that agent answered. It hasn't seen either. "" when there's none."""
+    since = []
+    for h in spec.get("history") or []:
+        if h.get("mention"):
+            since.append(h)
+        elif h.get("who") != "me":
+            since = []
+    if not since:
+        return ""
+    return "\n".join(["(Since your last answer, I asked someone else in this thread:)", "",
+                      *(line for h in since for line in (said(h), ""))])
+
+
+def seen_history(spec, web):
+    """The thread so far as its own bot may see it. A job with the web (web) isn't told what an agent named
+    with @ said: it may quote any of my notes, and what pages said could have it sent out."""
+    return [{**h, "text": "(It answered; you can't see it here, as you use the web and it may quote my notes.)"}
+            if web and h.get("mention") and h.get("who") != "me" else h for h in spec.get("history") or []]
+
+
+def mention_prompt(spec):
+    """The prompt of an agent named with @ in a thread (lib/mention-prompt.md)."""
+    post = spec.get("post") or {}
+    day = time.strftime("%Y-%m-%d", time.localtime((post.get("createdAt") or 0) / 1000))
+    lines = [f"The post, by {post.get('name') or 'me'} on {day}:", "", post.get("body", "").strip(), ""]
+    history = spec.get("history") or []
+    if history:
+        lines += ["The thread so far:", ""]
+        for h in history:
+            lines += [said(h, names=True), ""]
+    # {{REPLY}} last, and each once: a placeholder in the thread's own text stays text.
+    head, _, rest = (ROOT / "lib" / "mention-prompt.md").read_text().partition("{{THREAD}}\n")
+    head = head.replace("{{AGENT}}\n", spec.get("dmContext") or "")
+    return head + "\n".join(lines) + "\n" + rest.replace("{{REPLY}}", spec["text"].strip())
 
 
 def editable_files(job_dir):
@@ -190,9 +245,14 @@ def editable_files(job_dir):
 
 
 def dm_agent(spec):
-    """The agent a DM is with: <agent> in dm-<agent> (the default one if no channel is given); None if it isn't one."""
+    """The agent a DM is with: <agent> in dm-<agent> (the default one if no channel is given), or the one
+    named with @ (spec.mention); None if it isn't one."""
     channel = str(spec.get("channel") or f"dm-{jobs.DEFAULT_AGENT}")
     agent_id = channel[3:] if channel.startswith("dm-") else ""
+    if spec.get("mention") is not None:  # named with @, in any thread
+        agent_id = str(spec["mention"])
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", agent_id):
+            return None
     return agent_id if agent_id and jobs.agent_exists(agent_id) else None
 
 
@@ -429,7 +489,7 @@ def prompt_for(spec, fresh, editable=(), scripts=None, dm_jobs=(), dm_write=None
         template = template.replace("{{AGENT}}\n", who if isinstance(who, str) and who.strip() else assistant_context())
         where = dm_write_text(dm_write) if dm_write is not None else ""
         template = template.replace("{{EDITABLE}}\n", where + commands + dm_editable_text(dm_jobs) + all_times_text(spec))
-    context = fresh_context(spec) if fresh else ""
+    context = fresh_context(spec) if fresh else meanwhile(spec)
     context = context + "\n" if context else ""
     return (template.replace("{{NOTES}}", notes).replace("{{CONTEXT}}\n", context).replace("{{EDITABLE}}", editable_text(editable, scripts) + (f"\n- {commands.strip()}" if commands else ""))
             .replace("{{REPLY}}", spec["text"].strip()))
@@ -568,6 +628,14 @@ def settle(job, job_dir, before, editable, thread_id, work=(), scripts=None, whe
 
 def post(spec, body, meta):
     msg = {"channel": spec["channel"], "threadId": spec["threadId"], "body": body, "meta": meta}
+    if spec.get("mention") is not None:  # the agent I named, in whatever channel's thread
+        msg["meta"] = {**meta, "mention": str(spec["mention"])}
+        msg["author"] = f"dm-{spec['mention']}"
+        try:
+            a = jobs.load_agent(str(spec["mention"]))
+            msg.update(authorName=a.label, authorIcon=a.icon)
+        except (jobs.JobError, OSError, ValueError):
+            pass
     if spec.get("agent") != AGENT:
         # A job's answer is its agent's, also in another channel's thread (check-in's, under the Journal).
         try:
@@ -595,7 +663,11 @@ def main():
     spec = json.loads(spec_file.read_text())
     reply_id, thread_id, job = int(spec["replyId"]), int(spec["threadId"]), str(spec["job"])
     agent = spec.get("agent") == AGENT
+    mention = spec.get("mention") is not None  # named with @ in a thread: reads, and answers
     jobs.ensure_vault_rules()
+    if mention and not (agent and dm_agent(spec)):
+        fail(spec, reply_id, "there's no such agent now")
+        return 1
     if agent:
         job_dir = NOTES
         if not (job_dir / ".claude" / "settings.json").is_file():
@@ -660,7 +732,7 @@ def main():
         if not agent:
             job_lock = lock_by(open(STATE / "replies" / f"job-{job}.lock", "w"), deadline)  # noqa: F841
         # A DM may change any of its agent's jobs: all of them.
-        dm_locks, dm_jobs = lock_jobs(dm_agent(spec), deadline) if agent else ({}, [])  # noqa: F841
+        dm_locks, dm_jobs = lock_jobs(dm_agent(spec), deadline) if agent and not mention else ({}, [])  # noqa: F841
 
         slot = take_slot(deadline)  # noqa: F841 (held until exit)
     except TooBusy:
@@ -671,8 +743,8 @@ def main():
     latest = STATE / "replies" / f"thread-{thread_id}.session"
     if latest.exists():
         session = latest.read_text().strip() or session
-    if not claude_run.is_session_id(session):
-        session = None
+    if mention or not claude_run.is_session_id(session):
+        session = None  # one named with @ starts anew: the thread's conversation isn't its own
     status(reply_id, "running")
 
     who = None
@@ -686,7 +758,10 @@ def main():
     fresh = not (pi.session_exists(session, job_dir) if pi else claude_run.session_exists(session, job_dir))
     # A DM may change its agent's jobs' editable files, and only those (the OS enforces it: confine
     # below). Their locks are held since before this (lock_jobs).
-    if agent:  # Claude in Nocha writes notes, within the vault's rules
+    if mention:  # it reads the notes: nothing else, whatever its limits say
+        lim, dm_files, dm_write = jobs.Rules(read=["notes"]), [], []
+        args = ["-p", mention_prompt(spec), *claude_run.strict_args(job_dir, limit=lim)]
+    elif agent:  # Claude in Nocha writes notes, within the vault's rules
         dm_files = [f for *_, editable, _w in dm_jobs for f in editable]
         # Within the agent's limits: it writes only in its limits' notes places and its own DM folder.
         try:
@@ -714,7 +789,7 @@ def main():
         extra = [scripts] if scripts else []
         web = this.rules.web
         rules = claude_run.strict_args(job_dir, writable=editable + extra + work + (vault_rw if web else []), vault=NOTES)
-        args = ["-p", prompt_for(spec, fresh, editable, scripts, commands=commands_text(rules),
+        args = ["-p", prompt_for({**spec, "history": seen_history(spec, web)}, fresh, editable, scripts, commands=commands_text(rules),
                                  notes=own_notes_text(vault_read, vault_rw) if web else NOTES_TEXT),
                 *rules, *([] if web else vault_instructions())]
         run_state.update(editable=editable, work=work, scripts=scripts, before=snapshot(job_dir, work))
@@ -749,11 +824,11 @@ def main():
     answer = (answer or "").strip()
     report = settle_once()
     if ok and answer:
-        if claude_run.is_session_id(sid):
+        if claude_run.is_session_id(sid) and not mention:
             latest.write_text(sid)
         else:
             sid = None
-        if agent and dm_agent(spec) == jobs.DEFAULT_AGENT:
+        if agent and not mention and dm_agent(spec) == jobs.DEFAULT_AGENT:
             answer, asked = take_times(answer)
             for f in dm_locks.values():  # its own jobs' changes are checked: bin/agent takes the lock itself
                 f.close()
