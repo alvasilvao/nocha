@@ -224,6 +224,14 @@ describe('renameNote', () => {
     expect(read('B')).toBe('b')
   })
 
+  it('refuses to overwrite a note whose name differs only in case', () => {
+    vault({ Plan: 'the plan', plan: 'another', Draft: 'c', 'Work/A': 'a', 'work/B': 'b' })
+    expect(() => renameNote('plan', 'Plan')).toThrow(Conflict)
+    expect(() => renameNote('Draft', 'PLAN')).toThrow(Conflict)
+    expect(() => renameFolder('work', 'Work')).toThrow(Conflict)
+    expect([read('Plan'), read('plan'), read('Draft'), read('Work/A'), read('work/B')]).toEqual(['the plan', 'another', 'c', 'a', 'b'])
+  })
+
   it('leaves links in code alone (note and folder renames)', () => {
     vault({ 'W/Old': '', B: '[[W/Old]] `[[W/Old]]`' })
     renameFolder('W', 'X')

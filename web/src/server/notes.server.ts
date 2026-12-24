@@ -137,6 +137,12 @@ export function appendNote(id: string, text: string, ifNew: () => string = () =>
   notify('notes')
 }
 
+/** Whether two paths are one file: a rename by case alone, where the disk ignores case (a Mac's). */
+function sameFile(a: string, b: string) {
+  const [x, y] = [fs.statSync(a), fs.statSync(b)]
+  return x.ino === y.ino && x.dev === y.dev
+}
+
 /**
  * Renames or moves a note, and updates [[links]] to it in other notes so they keep working
  * (as Obsidian does). Returns how many notes had links updated.
@@ -148,7 +154,9 @@ export function renameNote(id: string, newId: string) {
   const self = index.get(id)
   if (!self) throw new Conflict('This note was deleted or renamed elsewhere')
   if (id === newId) return 0
-  if (fs.existsSync(to) && id.toLowerCase() !== newId.toLowerCase())
+  // Another note there, in any case: 'plan' renamed to 'Plan' would replace Plan.md, for good.
+  const clash = [...index.keys()].some((k) => k !== id && k.toLowerCase() === newId.toLowerCase())
+  if (clash || (fs.existsSync(to) && !sameFile(from, to)))
     throw new Conflict(`There’s already a note called “${newId}”`)
 
   // Which notes link here, found before the move (links resolve against the old name).
@@ -219,7 +227,7 @@ export function renameFolder(from: string, to: string) {
   const src = folderPath(a)
   const dest = folderPath(b)
   if (!fs.existsSync(src)) throw new Conflict('This folder was moved or deleted elsewhere')
-  if (fs.existsSync(dest) && a.toLowerCase() !== b.toLowerCase()) throw new Conflict(`There’s already a folder called “${b}”`)
+  if (fs.existsSync(dest) && !sameFile(src, dest)) throw new Conflict(`There’s already a folder called “${b}”`)
   // Where links pointed before the move.
   refresh()
   const before = new Map(index)
