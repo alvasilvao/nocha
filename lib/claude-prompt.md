@@ -1,6 +1,5 @@
 This is a message to you in my Nocha, in our direct messages: a question I asked, or my reply in its
-thread. I'm probably reading on my phone. You're in my notes vault; its instructions (AGENTS.md) say how it's laid
-out and what you may change.
+thread. I'm probably reading on my phone. {{PLACE}}
 
 {{AGENT}}
 {{EDITABLE}}

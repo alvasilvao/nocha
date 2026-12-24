@@ -397,7 +397,10 @@ def from_manifest(d, text):
 AGENT_FILE = "agent.toml"
 SOUL_FILE = "soul.md"
 LIMITS_FILE = "limits.toml"
-AGENT_KEYS = {"label": str, "icon": str, "about": str, "model": str}
+# dm: what its DM keeps when its limits have both the web and all the notes, "notes" (if not said) or "web"
+# (lib/access.py: never both, but for the default agent).
+AGENT_KEYS = {"label": str, "icon": str, "about": str, "model": str, "dm": str}
+DM_KEEPS = ("", "notes", "web")
 # A new agent's limits when it has no limits.toml: the web and the job's own folder; no notes, no
 # commands, no helper agents.
 DEFAULT_LIMITS = {"web": True, "agents": False, "shell": False, "read": ["job"], "write": ["job"], "commands": []}
@@ -419,6 +422,7 @@ class Agent:
     icon: str
     about: str
     model: str = ""             # its jobs' and DM's model, unless a job has its own
+    dm: str = ""                # AGENT_KEYS' dm
 
     @property
     def default(self):
@@ -444,10 +448,12 @@ def load_agent(agent_id):
             raise JobError(f"agents/{agent_id}/{AGENT_FILE}: {e}") from None
     where = f"agents/{agent_id}/{AGENT_FILE}"
     if set(m) - set(AGENT_KEYS) or not all(isinstance(m.get(k, ""), t) for k, t in AGENT_KEYS.items()):
-        raise JobError(f"{where}: it has label, icon and about (and model), each text")
+        raise JobError(f"{where}: it has label, icon and about (and model and dm), each text")
+    if m.get("dm", "") not in DM_KEEPS:
+        raise JobError(f"{where}: dm is \"notes\" or \"web\"")
     base = DEFAULT_AGENT_INFO if agent_id == DEFAULT_AGENT else {"label": agent_id, "icon": "🤖", "about": ""}
     return Agent(agent_id, d, m.get("label") or base["label"], m.get("icon") or base["icon"],
-                 m.get("about", base["about"]).strip(), m.get("model", ""))
+                 m.get("about", base["about"]).strip(), m.get("model", ""), m.get("dm", ""))
 
 
 def all_agents():

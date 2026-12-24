@@ -2,11 +2,15 @@
 """Agents and their jobs, changed from the Agents page (or the shell): every change is checked with the
 job reader (lib/jobs.py) and committed in the data folder, as a thread's change to a job is.
 
-    agent list                          JSON: {"agents": [{id, label, icon, about, default, soul, limits, limitsAccess, jobs}], "errors"}
+    agent list                          JSON: {"agents": [{id, label, icon, about, default, soul, limits, limitsAccess, dm, jobs}],
+                                        "errors", "rule", "why", "situations"} (lib/access.py, in words)
     agent new --label TEXT [--icon EMOJI] [--about TEXT] [--soul TEXT] [--limits JSON] [--model NAME]
+                                        [--dm notes|web]
                                         makes agents/<id>/ (the id from the label); prints {"id": …}
     agent edit <id> [--label TEXT] [--icon EMOJI] [--about TEXT] [--soul TEXT] [--limits JSON] [--model NAME]
                                         --model "": the default model
+                                        --dm: what its DM keeps when its limits have the web and all the
+                                        notes (lib/access.py: never both)
                                         the default agent (assistant) too: its agent.toml is made then.
                                         --limits replaces its limits.toml; refused if a job of it wouldn't fit
     agent needs <id> --rules JSON       what those rules ask for past the agent's limits: {"beyond": [words]}
@@ -39,6 +43,7 @@ import unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
+import access  # noqa: E402
 import jobs  # noqa: E402
 import runlog  # noqa: E402
 import scheduler  # noqa: E402
@@ -169,7 +174,7 @@ def write_agent(agent_id, *args, **kw):
         raise
 
 
-def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None):
+def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None, dm=None):
     """agents/<id>/agent.toml (soul.md and limits.toml when given): the fields given, the rest kept."""
     d = jobs.AGENTS / agent_id
     cur = jobs.load_agent(agent_id) if jobs.agent_exists(agent_id) else None
@@ -181,11 +186,15 @@ def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None):
     model = model.strip() if model is not None else (cur.model if cur else "")
     if model and not jobs.any_model(model):
         raise Refused("That isn't a model's name")
+    dm = dm if dm is not None else (cur.dm if cur else "")
+    if dm not in jobs.DM_KEEPS:
+        raise Refused("A DM keeps `notes` or `web`")
     d.mkdir(parents=True, exist_ok=True)
     (d / jobs.AGENT_FILE).write_text(
         f"# The agent {agent_id}: who its jobs post as (lib/jobs.py reads it; bin/agent changes it).\n"
         f"label = {toml_str(label)}\nicon = {toml_str(icon or '🤖')}\nabout = {toml_str(about)}\n"
-        + (f"model = {toml_str(model)}\n" if model else ""))
+        + (f"model = {toml_str(model)}\n" if model else "")
+        + (f"dm = {toml_str(dm)}\n" if dm else ""))
     files = [d / jobs.AGENT_FILE]
     if soul is not None:
         text = soul.strip()
@@ -368,7 +377,7 @@ def options(args, names):
     return opts, rest
 
 
-FIELDS = ("--label", "--icon", "--about", "--soul", "--instructions", "--limits", "--model")
+FIELDS = ("--label", "--icon", "--about", "--soul", "--instructions", "--limits", "--model", "--dm")
 
 
 def soul_opt(opts):
@@ -380,8 +389,13 @@ def main(argv):
     if cmd == "list" and not args:
         out = []
         for a in jobs.all_agents():
-            out.append({**jobs.describe_agent(a), "jobs": [j.name for j in jobs_of(a.id)]})
-        print(json.dumps({"agents": out, "errors": jobs.agent_errors()}, ensure_ascii=False))
+            try:
+                dm = access.dm_words(a)
+            except jobs.JobError:  # its limits don't read (limitsError says why): its DM doesn't answer
+                dm = None
+            out.append({**jobs.describe_agent(a), "dm": dm, "jobs": [j.name for j in jobs_of(a.id)]})
+        print(json.dumps({"agents": out, "errors": jobs.agent_errors(), "rule": access.RULE, "why": access.WHY,
+                          "situations": access.SITUATIONS}, ensure_ascii=False))
         return 0
     if cmd == "new":
         opts, rest = options(args, FIELDS)
@@ -393,7 +407,7 @@ def main(argv):
             agent_id, n = f"{base}-{n}", n + 1
         try:
             lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else jobs.Rules(**jobs.DEFAULT_LIMITS)
-            files = write_agent(agent_id, opts["label"], opts.get("icon", "🤖"), opts.get("about", ""), soul_opt(opts), lim, opts.get("model"))
+            files = write_agent(agent_id, opts["label"], opts.get("icon", "🤖"), opts.get("about", ""), soul_opt(opts), lim, opts.get("model"), opts.get("dm"))
         except (Refused, jobs.JobError):
             shutil.rmtree(jobs.AGENTS / agent_id, ignore_errors=True)
             raise
@@ -405,7 +419,7 @@ def main(argv):
         if len(rest) != 1 or not jobs.agent_exists(rest[0]):
             raise Refused(f"no agent `{rest[0] if rest else ''}`")
         lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else None
-        files = write_agent(rest[0], opts.get("label"), opts.get("icon"), opts.get("about"), soul_opt(opts), lim, opts.get("model"))
+        files = write_agent(rest[0], opts.get("label"), opts.get("icon"), opts.get("about"), soul_opt(opts), lim, opts.get("model"), opts.get("dm"))
         commit(files, f"agents/{rest[0]}: changed (Agents page)")
         return 0
     if cmd in ("needs", "widen"):

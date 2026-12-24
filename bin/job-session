@@ -26,6 +26,7 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
+import access  # noqa: E402
 import claude_run  # noqa: E402
 import limits  # noqa: E402
 import nocha_client  # noqa: E402
@@ -48,12 +49,13 @@ def run_claude(job, prompt):
     start = time.time()
     pi = pi_run.engine_of(job)
     strict = claude_run.strict_args(job_dir)
+    may = access.run(job)  # refuses the web with all the notes
     transcript = LOGS / f"{job_dir.name}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
     sid, ok, answer = claude_run.run(
         ["-p", prompt, *strict, *(["--model", job.model] if job.model and not pi else [])], job_dir, transcript,
         on_step=lambda text: print(f"  {int(time.time() - start):>4}s  {text[:80]}", flush=True),
         confine=jobs.writable(job), timeout=job.max_minutes * 60,
-        read=[*jobs.readable(job), *claude_run.program_places(jobs.programs(job))], web=job.rules.web, pi=pi,
+        read=[*jobs.readable(job), *claude_run.program_places(jobs.programs(job))], web=may.web, pi=pi,
     )
     print(f"\n  done in {int(time.time() - start)}s", flush=True)
     engine = "pi" if pi else "claude"

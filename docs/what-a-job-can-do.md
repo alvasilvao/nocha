@@ -122,6 +122,31 @@ a Claude run with a shell can read Claude's. With `web = false`, a run reaches o
 addresses (`lib/pi_run.py`). Its conversations are kept in the data folder's `state/pi-sessions/`, and
 a run sees only those of its own folder.
 
+## Notes and the web: never both
+
+**Nothing gets both the web and all your notes.** A web page can hold text that tells an agent what to do,
+and one with both could be told to send your notes out. `lib/access.py` decides what each run and
+conversation reaches of your notes and the web, and refuses to make one with both; the runs' rules, the OS
+confinement and the page in Nocha (**Agents → What agents can reach**) all follow it.
+
+| | Reads notes | Web | Writes notes |
+|---|---|---|---|
+| A job's run | the folders the job names | if the job allows it | where the job says |
+| A reply under a job without the web | all | no | where the vault's rules allow |
+| A reply under a job with the web | the job's folders | yes | the job's folders |
+| A DM, agent without the web | all | no | where its limits allow, and its DM folder |
+| A DM, agent with the web | the folders in its limits, and its DM folder | yes | the same |
+| An `@mention` in a thread | all | no | no |
+| **Assistant's DM, the one exception** | all | yes | where the vault's rules allow |
+
+- An agent whose limits have the web and all the notes keeps one of them in its DM: the notes, or the web
+  with `dm = "web"` in its `agent.toml` (Edit on the Agents page).
+- A DM with the web runs in a folder of its own (`state/dm/<agent>/`), not in the vault: the folder a run
+  works in is always readable to it.
+- What could quote your other notes is kept from it too: the text of its jobs' posts when the job has no
+  web (`dm.server.ts`), and an answer of an agent you mentioned there (`seen_history`).
+- What an answer said before this rule stays in its thread, and in the DM's own folder.
+
 ## Thread replies and conversations
 
 - **A reply under a job's post** runs as that job, with its rules, except that it may not write the
@@ -133,9 +158,9 @@ a run sees only those of its own folder.
   scheduled run of that job waits until the reply has ended and been checked before it reads
   `job.toml` (`load_settled` in `bin/job-session`), so it never follows rules a reply widened.
 - **In a thread of a job with `web = true`**, the answer sees only the notes the job itself may read, and
-  changes only the job's own, where the vault's rules don't refuse it (`thread_places` in
-  `lib/claude_run.py`): what pages said is in that conversation, and one could tell it to send your notes out.
-- **A DM with an agent** reads your notes and may use the web, so of its web jobs' latest posts it's given only the
+  changes only the job's own, where the vault's rules don't refuse it (`thread` in
+  `lib/access.py`): what pages said is in that conversation, and one could tell it to send your notes out.
+- **Assistant's DM** reads your notes and may use the web, so of its web jobs' latest posts it's given only the
   heading and a link (`latestPosts` in `web/src/server/dm.server.ts`). A page it opens itself, or a post you ask it
   to read, could still try to steer it.
 - **An agent you name with `@` in a thread** (`@Tutor what do you think?`) answers that reply, and only reads

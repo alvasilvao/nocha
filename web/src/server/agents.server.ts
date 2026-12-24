@@ -27,8 +27,18 @@ export type AgentInfo = {
   limitsError: string
   /** Its limits in plain words; wide: reaches past a job's own folder (all your notes, any command). */
   limitsAccess: { text: string; wide: boolean }[]
+  /** What its DM may reach (lib/access.py); null when its limits don't read. */
+  dm: DmAccess | null
   jobs: string[]
 }
+
+/** An agent's DM: reads and writes in words ('' for no notes). choice: its limits have the web and all
+ *  the notes, and its DM keeps one of them (AgentFields.dm). */
+export type DmAccess = { web: boolean; all_notes: boolean; choice: boolean; reads: string; writes: string }
+
+/** What each kind of run and conversation may reach, in words (lib/access.py SITUATIONS). */
+export type Situation = { id: string; title: string; what: string; reads: string; web: string; writes: string; jobs: string }
+export type Permissions = { rule: string; why: string; situations: Situation[]; agents: Pick<AgentInfo, 'id' | 'label' | 'icon' | 'default' | 'dm' | 'limitsError'>[] }
 
 /** A job's [rules], or an agent's limits: the same keys (lib/jobs.py RULE_KEYS). */
 export type Limits = { web: boolean; agents: boolean; shell: boolean; read: string[]; write: string[]; commands: string[]; calendar?: boolean }
@@ -63,8 +73,21 @@ const command = () => process.env.NOCHA_AGENT || binPath('agent')
 
 const agentTool = (args: string[]) => runBin(command(), args, 30_000)
 
-export async function listAgentInfo(): Promise<{ agents: AgentInfo[]; errors: Record<string, string> }> {
-  return JSON.parse(await agentTool(['list'])) as { agents: AgentInfo[]; errors: Record<string, string> }
+type AgentList = { agents: AgentInfo[]; errors: Record<string, string> } & Pick<Permissions, 'rule' | 'why' | 'situations'>
+
+export async function listAgentInfo(): Promise<AgentList> {
+  return JSON.parse(await agentTool(['list'])) as AgentList
+}
+
+/** The Permissions page: the rule, each situation, and what each agent's DM really gets. */
+export async function permissions(): Promise<Permissions> {
+  const { rule, why, situations, agents } = await listAgentInfo()
+  return {
+    rule,
+    why,
+    situations,
+    agents: agents.map(({ id, label, icon, default: isDefault, dm, limitsError }) => ({ id, label, icon, default: isDefault, dm, limitsError })),
+  }
 }
 
 /** Every agent with its jobs (the default agent first), and what doesn't read, with why. */
@@ -153,10 +176,10 @@ export async function syncAgentAuthors() {
   })()
 }
 
-export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; model?: string; limits?: Limits }
+export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; model?: string; dm?: string; limits?: Limits }
 
 const fieldArgs = (f: AgentFields) => [
-  ...(['label', 'icon', 'about', 'soul', 'model'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]])),
+  ...(['label', 'icon', 'about', 'soul', 'model', 'dm'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]])),
   ...(f.limits ? ['--limits', JSON.stringify(f.limits)] : []),
 ]
 

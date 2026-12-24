@@ -56,7 +56,7 @@ class Rules(unittest.TestCase):
     def test_its_rules_only_read(self):
         vault_rules(["Read(./**)", "Edit(./**)", f"Bash({CODE}/bin/note:*)", "WebSearch", "WebFetch"], ["Edit(./Jobs/**)"])
         self.addCleanup(vault_rules)
-        args = bot.claude_run.strict_args(NOTES, limit=bot.jobs.Rules(read=["notes"]))
+        args = bot.claude_run.strict_args(NOTES, may=bot.access.mention())
         self.assertEqual(json.loads(args[args.index("--settings") + 1])["permissions"]["allow"], ["Read(./**)"])
 
 

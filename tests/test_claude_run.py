@@ -9,6 +9,7 @@ import time
 import unittest
 
 from support import HOME, NOTES, claude_run, jobs, make_job, vault_rules
+import access
 import landlock
 
 
@@ -34,7 +35,7 @@ class VaultRules(unittest.TestCase):
             self.assertEqual(claude_run.anchored(rule, NOTES), rule)
 
     def test_off_limits_folders_stay_read_only_for_the_os_too(self):
-        self.assertEqual(claude_run.vault_places(NOTES), ([NOTES], [NOTES / "Jobs", NOTES / "Archive"]))
+        self.assertEqual(access.vault_places(NOTES), ([NOTES], [NOTES / "Jobs", NOTES / "Archive"]))
 
     def test_git_obsidian_and_claude_stay_read_only_in_any_write_place(self):
         shutil.rmtree(NOTES / ".claude", ignore_errors=True)
@@ -102,7 +103,8 @@ class JobRules(unittest.TestCase):
             self.addCleanup(shutil.rmtree, NOTES / d, True)
         rules = '[rules]\nweb = {}\nread = ["job", "notes:Study"]\nwrite = ["job:data", "notes:Plans"]\n'
         web = make_job("webby", rules.format("true"), {"prompt.md": "p"})
-        write, keep, read = claude_run.thread_places(web)
+        may = access.thread(web)
+        write, keep, read = may.write, may.keep, may.read
         home = jobs.home_notes(web)
         self.assertTrue(home.is_dir())
         self.assertEqual(write, [NOTES / "Plans"])  # its own Notes/ is in Jobs/, which the vault keeps from edits
@@ -110,12 +112,13 @@ class JobRules(unittest.TestCase):
         self.assertEqual(sorted(read), sorted([NOTES / "Plans", home, NOTES / "Study"]))
         # Without the web: the vault, by its own rules.
         offline = make_job("offline", rules.format("false"), {"prompt.md": "p"})
-        self.assertEqual(claude_run.thread_places(offline), ([NOTES], [NOTES / "Jobs"], [NOTES]))
+        may = access.thread(offline)
+        self.assertEqual((may.write, may.keep, may.read), ([NOTES], [NOTES / "Jobs"], [NOTES]))
         # A Notes/ that's a link elsewhere isn't followed.
         home.rmdir()
         home.symlink_to(NOTES / "Private")
         with self.assertRaises(jobs.JobError):
-            claude_run.thread_places(web)
+            access.thread(web)
 
 
 def fake_claude(folder, script):

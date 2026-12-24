@@ -45,6 +45,7 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
   const [model, setModel] = useState(agent?.model ?? '')
   const base = agent?.limits ?? NO_LIMITS
   const [lim, setLim] = useState(base)
+  const [dm, setDm] = useState<'notes' | 'web'>(agent?.dm?.choice && agent.dm.web ? 'web' : 'notes')
   const [read, setRead] = useState(notesOf(base.read))
   const [write, setWrite] = useState(notesOf(base.write))
   const [commands, setCommands] = useState(base.commands.join(', '))
@@ -58,6 +59,8 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
       .map((c) => c.trim().replace(/\s+/g, ' '))
       .filter(Boolean),
   })
+  // The web and all the notes: its DM keeps one of them (lib/access.py), but for the default agent's.
+  const dmChoice = !agent?.default && lim.web && (read.all || write.all)
   const save = async () => {
     const l = limits()
     const added = await limitsAdded({ data: { id: agent?.id ?? null, limits: l } }).catch(() => null)
@@ -70,7 +73,7 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
       })
       if (!ok) return
     }
-    const fields = { label, icon, about, soul, model, limits: l }
+    const fields = { label, icon, about, soul, model, limits: l, ...(dmChoice ? { dm } : {}) }
     const done = await change(
       () => (agent ? changeAgent({ data: { id: agent.id, fields } }) : createAgent({ data: fields })),
       agent ? undefined : `Made ${label.trim()}: give it a job`,
@@ -154,6 +157,18 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
           <span>Start helper agents (with the same rules)</span>
         </label>
       </fieldset>
+      {dmChoice && (
+        <fieldset className="space-y-2 rounded-lg border p-3">
+          <legend className="px-1 text-xs font-medium text-muted-foreground">In its direct messages</legend>
+          <p className="text-xs text-muted-foreground">Its limits have the web and all your notes. A conversation never gets both: which one does it keep?</p>
+          {(['notes', 'web'] as const).map((k) => (
+            <label key={k} className={check}>
+              <input type="radio" name="dm" checked={dm === k} onChange={() => setDm(k)} className="mt-1" />
+              <span>{k === 'notes' ? 'All your notes, without the web' : 'The web, without your notes'}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className="flex gap-2">
         <Button size="sm" onClick={save} disabled={busy || !label.trim()}>
           {agent ? 'Save' : 'Make it'}

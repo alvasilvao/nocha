@@ -1,7 +1,7 @@
 // The Agents page (server/agents.server.ts) and Settings → Housekeeping. Bodies run on the server only.
 import { MAX_TIMES } from '#/lib/schedule-words'
 import { createServerFn } from '@tanstack/react-start'
-import { agentsPage, deleteAgent, deleteJob, draftAgent, editAgent, editJob, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, scheduleJob } from '#/server/agents.server'
+import { agentsPage, deleteAgent, deleteJob, draftAgent, editAgent, editJob, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, permissions, scheduleJob } from '#/server/agents.server'
 import { agentIntro } from '#/server/dm.server'
 import type { AgentFields, DraftChat, JobFields, Limits } from '#/server/agents.server'
 
@@ -13,6 +13,11 @@ export const getAgents = createServerFn({ method: 'GET' }).handler(async () => {
   const page = await agentsPage().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }))
   return { page, now: Date.now() }
 })
+
+/** The Permissions page (routes/permissions.tsx). */
+export const getPermissions = createServerFn({ method: 'GET' }).handler(() =>
+  permissions().catch((e) => ({ error: e instanceof Error ? e.message : String(e) })),
+)
 
 export const getHousekeeping = createServerFn({ method: 'GET' }).handler(async () => {
   const rows = await housekeeping().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }))
@@ -38,7 +43,7 @@ export const limitsOf = (l: Partial<Limits> | undefined): Limits => ({
 })
 const fields = (f: AgentFields): AgentFields => {
   const out: AgentFields = {}
-  for (const k of ['label', 'icon', 'about', 'soul', 'model'] as const) if (f?.[k] !== undefined) out[k] = String(f[k]).slice(0, 6000)
+  for (const k of ['label', 'icon', 'about', 'soul', 'model', 'dm'] as const) if (f?.[k] !== undefined) out[k] = String(f[k]).slice(0, 6000)
   if (f?.limits) out.limits = limitsOf(f.limits)
   return out
 }

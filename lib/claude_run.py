@@ -75,35 +75,6 @@ def own_tool(rule):
     return f"Bash({jobs.BIN / m.group(2)}{m.group(3)}{m.group(4) or ''})"
 
 
-def dm_places(limit, own=()):
-    """Where a DM with an agent may write in the vault: its limits' notes places (`notes`, `notes:Study`;
-    `job` places are its jobs' own) and its own DM folder. The vault's deny rules still hold there, and
-    a place inside a folder they keep from edits (Study/ in mine) is left out."""
-    keep = [k.resolve() for k in vault_places(jobs.NOTES)[1]]
-    places = [jobs.place_path(jobs.NOTES, p) for p in limit.write if p.partition(":")[0] == "notes"]
-    out = []
-    for p in map(pathlib.Path, [*places, *own]):
-        if not any(p.resolve().is_relative_to(k) for k in keep) and p not in out:
-            out.append(p)
-    return out
-
-
-def thread_places(job):
-    """An answer in a job's thread: (what it may write in the vault, what's read-only inside that, what it
-    may read of it). The whole vault by its own rules, but not for a job with the web: its conversation holds
-    what pages said, and one could tell it to send the notes out. So it reads only the notes its job may, and
-    writes only its job's places that the vault's rules don't keep from conversations."""
-    write, keep = vault_places(jobs.NOTES)
-    if not job.rules.web:
-        return write, keep, [pathlib.Path(jobs.NOTES)]
-    jobs.make_home_notes(job)  # Landlock grants only what exists; refuses one that's a link
-    vault, own = pathlib.Path(jobs.NOTES).resolve(), jobs.notes_places(job)
-    read = own + [p for p in jobs.readable(job) if p.resolve().is_relative_to(vault) and p not in own]
-    keep = [k.resolve() for k in keep]
-    write = [p for p in own if not any(p.resolve().is_relative_to(k) for k in keep)]
-    return write, [k for k in keep if any(k.is_relative_to(p.resolve()) for p in write)], read
-
-
 def _bash_inner(rule):
     """Bash(/x/bin/note --day:*) → ['note', '--day'] (the program by its name); None if not a Bash rule.
     A bare Bash: [] (any command)."""
@@ -128,19 +99,6 @@ def dm_commands(allow, limit):
         if any(mine[:len(v)] == v for v in map(_bash_inner, vault)):
             out.append(jobs.command_rule(c))
     return out
-
-
-def vault_places(vault):
-    """What a conversation may write in the vault, for confined(): the vault, and the folders its own
-    deny rules keep from edits (Edit(./Jobs/**) → Jobs/), which stay read-only. A glob rule
-    (./**/.channel) has no folder: Claude's rules still refuse it."""
-    vault = pathlib.Path(vault).resolve()
-    keep = []
-    for rule in folder_rules(vault)[1]:
-        m = re.fullmatch(r"(?:Edit|Write)\(\./([^*]+?)/?\*\*\)", rule.strip())
-        if m:
-            keep.append(vault / m.group(1))
-    return [vault], keep
 
 
 # What a run may never change in a write place: what's there is run later outside any confinement.
@@ -208,7 +166,7 @@ def anchored(rule, folder):
     return f"{m.group(1)}(/{pathlib.Path(folder).resolve()}/{m.group(2)})" if m else rule
 
 
-def strict_args(job_dir, writable=None, vault=None, also=(), limit=None, own=()):
+def strict_args(job_dir, writable=None, vault=None, also=(), may=None):
     """Flags for a job that may do only what its own rules say: dontAsk (refuse everything else
     instead of falling back to the default mode in ~/.claude/settings.json), no MCP servers, and the
     allow and deny lists, merged from .claude/settings.json and settings.local.json and passed with
@@ -223,24 +181,30 @@ def strict_args(job_dir, writable=None, vault=None, also=(), limit=None, own=())
     added, anchored to it. A conversation with me follows the vault's rules, whichever job it's on;
     a scheduled run follows only its job's. The web, though, as the job says: a job with web = false
     has no web in its threads either, whatever the vault allows. And one with the web gets only what the
-    vault refuses, not what it allows: it keeps to the job's own notes (thread_places).
+    vault refuses, not what it allows: it keeps to the job's own notes (access.thread).
     also (files; bin/bot-reply, for a DM with an agent): files outside the folder it may also read and
     write, on top of its own rules (the agent's jobs' editable files).
-    limit (an agent's limits, Rules; bin/bot-reply, for a DM): the vault's rules narrowed to them. It
-    reads as the vault allows, writes only in dm_places (its limits' notes places and `own`, its DM
-    folder; the vault's deny rules still hold), and has the web and the vault's commands only as far
-    as its limits go."""
+    may (access.dm or access.mention; bin/bot-reply): the vault's rules narrowed to it, whatever folder it
+    runs in. It reads as the vault allows, or only its places; writes only in its places (the vault's
+    deny rules still hold); and has the web and the vault's commands only as far as it says."""
     job = None
-    if (pathlib.Path(job_dir) / jobs.MANIFEST).is_file():  # a job: rules from its job.toml
+    if may is not None:
+        allow, deny = folder_rules(jobs.NOTES)
+    elif (pathlib.Path(job_dir) / jobs.MANIFEST).is_file():  # a job: rules from its job.toml
         job = jobs.load(pathlib.Path(job_dir))
         allow, deny = jobs.permissions(job)
     else:  # the vault (Claude in Nocha, bin/bot-reply): its own .claude/settings.json
         allow, deny = folder_rules(job_dir)
-    if limit is not None:
+    if may is not None:
         tool = lambda r: r.split("(", 1)[0]  # noqa: E731
-        commands = dm_commands(allow, limit)
-        allow = [r for r in allow if tool(r) not in (*WRITE_TOOLS, "Bash") and (limit.web or tool(r) not in WEB_TOOLS)]
-        allow += [f"Edit(/{p.resolve()}/**)" for p in dm_places(limit, own)] + commands
+        commands = dm_commands(allow, may.limits)
+        web = [r for r in allow if may.web and tool(r) in WEB_TOOLS]
+        if may.all_notes:
+            allow = [r for r in allow if tool(r) not in (*WRITE_TOOLS, *WEB_TOOLS, "Bash")]
+        else:
+            allow = ["Glob", "Grep", *(f"Read(/{p.resolve()}/**)" for p in may.read)]
+            deny = [anchored(r, jobs.NOTES) for r in deny]  # it doesn't run in the vault
+        allow += web + [f"Edit(/{p.resolve()}/**)" for p in may.write] + commands
     if writable is not None:
         allow = [r for r in allow if r.split("(", 1)[0] not in WRITE_TOOLS]
         # //path: an absolute path in a permission rule. Edit rules cover every tool that writes files.

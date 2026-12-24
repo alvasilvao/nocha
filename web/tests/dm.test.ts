@@ -6,7 +6,7 @@ import path from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { askClaude } from '#/server/agent.server'
 import { agentIntro } from '#/server/dm.server'
-import { deleteAgent, moveJob, newAgent, syncAgentAuthors } from '#/server/agents.server'
+import { deleteAgent, editAgent, moveJob, newAgent, permissions, syncAgentAuthors } from '#/server/agents.server'
 import { ROOT, db } from '#/server/db.server'
 import { clearJobsCache, jobsByName } from '#/server/jobs.server'
 import { postMessage } from '#/server/messages.server'
@@ -82,6 +82,16 @@ describe('the top of a DM', () => {
   })
 })
 
+describe('the Permissions page', () => {
+  it('has the rule, each situation and what each agent’s DM gets', async () => {
+    const p = await permissions()
+    expect(p.rule).toMatch(/never|Nothing gets both/)
+    expect(p.situations.map((s) => s.id)).toEqual(['run', 'thread', 'dm', 'mention'])
+    expect(p.agents.find((a) => a.id === 'assistant')).toMatchObject({ default: true, dm: { web: true, all_notes: true } })
+    expect(p.agents.find((a) => a.id === 'tutor')!.dm).toEqual({ web: true, all_notes: false, choice: false, reads: '', writes: '' })
+  })
+})
+
 describe('asking in a DM', () => {
   it('keeps the question in the agent’s folder and answers it as the agent, knowing its jobs', async () => {
     vault({})
@@ -112,7 +122,9 @@ describe('asking in a DM', () => {
     expect(s.dmContext).toContain('🇮🇹 Italian (job `italian`): 07:00; posts in #italian.')
     expect(s.dmContext).toContain('A short lesson in Italian every morning.')
     expect(s.dmContext).not.toContain('{{DATE}}')
-    expect(s.dmContext).toContain('#italian: Oggi: i verbi in -are.')
+    // Tutor's DM has the web and no notes: of a job without the web, where its post is, not its text (lib/access.py).
+    expect(s.dmContext).toMatch(/#italian: \[post\]\(\/m\/\d+\)/)
+    expect(s.dmContext).not.toContain('Oggi')
   })
 
   it('gets only the heading and a link of what a job with the web wrote', async () => {
@@ -150,6 +162,23 @@ describe('asking in a DM', () => {
     const { id } = await askClaude('Two', 'dm-tutor')
     expect(fs.existsSync(path.join(NOTES_DIR, 'DMs', 'Tutor', '.channel'))).toBe(true)
     expect(db.prepare('SELECT note_id FROM messages WHERE id = ?').get(id)).toEqual({ note_id: expect.stringMatching(/^DMs\/Tutor\//) })
+  })
+
+  it('with the web and not all my notes, isn’t given what a job without the web posted', async () => {
+    vault({})
+    const dir = path.join(ROOT, 'jobs', 'quiet')
+    fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "Quiet"\nagent = "tutor"\n[rules]\nweb = false\nread = ["job"]\n')
+    fs.writeFileSync(path.join(dir, 'prompt.md'), 'Look at my notes.\n')
+    clearJobsCache()
+    postMessage({ channel: 'quiet', body: '# TITLE\n\nQUOTED', note: 'one', channelInfo: { label: 'Quiet' } })
+    // Tutor's limits: a new agent's, the web and no notes.
+    const web = await askClaude('Hi', 'dm-tutor')
+    expect(spec(web.id).dmContext).toContain('/one]]')
+    expect(spec(web.id).dmContext).not.toMatch(/TITLE|QUOTED/)
+    await editAgent('tutor', { limits: { web: false, agents: false, shell: false, read: ['job'], write: ['job'], commands: [] } })
+    const offline = await askClaude('Hi again', 'dm-tutor')
+    expect(spec(offline.id).dmContext).toContain('QUOTED')
   })
 
   it('is only in a DM', async () => {
