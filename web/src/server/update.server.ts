@@ -98,7 +98,7 @@ const at = (s: string | undefined) => {
 
 /** What bin/nocha update is doing, from what it said last. */
 export function stepOf(log: string) {
-  // eslint-disable-next-line no-control-regex
+  // eslint-disable-next-line no-control-regex -- the terminal's colour codes start with one
   const said = log.replace(/\x1b\[[0-9;]*m/g, '').split('\n')
   const last = said.filter((l) => /^(Trying|A run is going|Still going|Switching|Moving|Replacing|Live)|(Downloading|Adding|Building) /.test(l)).at(-1) ?? ''
   if (last.startsWith('Trying')) return 'Trying it on a copy of your data'

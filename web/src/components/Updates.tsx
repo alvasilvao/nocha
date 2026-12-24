@@ -69,14 +69,14 @@ export function Updates() {
       take(first)
       if (first.auto && !first.fresh && first.run?.state !== 'updating') void check()
     }, failed)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
   }, [])
   const updating = s?.run?.state === 'updating'
   useEffect(() => {
     if (!updating) return
     const t = setTimeout(() => void load(), 2000)
     return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- every 2 s while it updates: tick is each answer
   }, [updating, tick])
 
   if (!s) return <p className="text-sm text-muted-foreground">Looking…</p>

@@ -626,7 +626,7 @@ function FullNote({
     () => () => {
       void s.flush().then(() => router.invalidate());
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on closing: flush reads what's typed through refs, so the first one will do
     [],
   );
   return (

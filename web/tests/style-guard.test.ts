@@ -57,6 +57,14 @@ describe('the page keeps to Nocha’s look', () => {
       expect(found, `Use ${rule.use}:\n${found.join('\n')}`).toEqual([])
     })
 
+  // A check switched off can hide a bug: the next reader has to know why it's safe there.
+  test('no lint exception without its reason', () => {
+    const bare = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+      .filter((f) => /\.tsx?$/.test(f) && !f.endsWith('.gen.ts'))
+      .flatMap((f) => readFileSync(path.join(SRC, f), 'utf8').split('\n').flatMap((line, i) => (/eslint-disable(?!.* -- \S)/.test(line) ? [`${f}:${i + 1}`] : [])))
+    expect(bare, `Say why after " -- ":\n${bare.join('\n')}`).toEqual([])
+  })
+
   test('the rules catch what they are for', () => {
     const caught = (name: string, line: string) => broken(RULES[name]!, 'x.tsx', line).length === 1
     expect(caught('browser dropdown', '<select value={v}>')).toBe(true)

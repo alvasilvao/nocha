@@ -16,7 +16,8 @@ import { agentOfDm } from '#/lib/dm'
 import { cn } from '#/lib/utils'
 import { useAssistant } from '#/hooks/use-assistant'
 
-type Loaded = { about: About | null; now: number }
+/** `of`: the channel it's about. */
+type Loaded = { of: string; about: About | null; now: number }
 
 const RESULT: Record<NonNullable<ChannelJob['timer']>['result'], { dot: string; text: string }> = {
   success: { dot: 'bg-success', text: 'OK' },
@@ -35,18 +36,21 @@ type ButtonProps = { channelId: string; name: string; icon: string; open: boolea
 export function ChannelAboutButton({ channelId, name, icon, open, onOpenChange }: ButtonProps) {
   // name: '#italian', or a DM's agent ('Assistant'), as the header shows it.
   const agent = agentOfDm(channelId)
-  const [data, setData] = useState<Loaded | null>(null)
-  const load = () => getChannelAbout({ data: channelId }).then(setData, () => {})
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
+  // Another channel's, until this one's answer comes: not shown.
+  const data = loaded?.of === channelId ? loaded : null
+  // Asked again each time it opens or closes: a job may have run since.
   useEffect(() => {
-    setData(null)
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channelId])
-  // Asked again each time it opens: a job may have run since.
-  useEffect(() => {
-    if (open) load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+    let here = true
+    getChannelAbout({ data: channelId }).then(
+      (r) => here && setLoaded({ ...r, of: channelId }),
+      // Not read: what was there stays; nothing there, the panel says so.
+      () => here && setLoaded((was) => (was?.of === channelId ? was : { of: channelId, about: null, now: Date.now() })),
+    )
+    return () => {
+      here = false
+    }
+  }, [channelId, open])
   const next = data?.about ? soonest(data.about) : null
   return (
     <>
@@ -78,7 +82,7 @@ export function ChannelAboutButton({ channelId, name, icon, open, onOpenChange }
           {!data ? (
             <p className="py-4 text-sm text-muted-foreground">Loading…</p>
           ) : !data.about ? (
-            <p className="py-4 text-sm text-muted-foreground">Couldn't read this channel.</p>
+            <p className="py-4 text-sm text-muted-foreground">Couldn’t read this channel.</p>
           ) : (
             <AboutBody about={data.about} now={data.now} name={name} />
           )}

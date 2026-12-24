@@ -143,7 +143,7 @@ export function makeFolder(parent: string, name: string) {
   const p = allowed(parent)
   if (!p) throw new Error('Not a place notes can go')
   const n = name.trim()
-  // eslint-disable-next-line no-control-regex
+  // eslint-disable-next-line no-control-regex -- control characters are what this refuses
   if (!n || n.startsWith('.') || /[/\\\u0000-\u001f\u007f]/.test(n) || n.length > 80) throw new Error('A folder name, without / or a leading dot')
   const made = path.join(p, n)
   if (fs.existsSync(made)) throw new Error(`There’s already a ${n} there`)

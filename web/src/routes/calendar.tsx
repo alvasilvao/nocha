@@ -88,7 +88,7 @@ function CalendarPage() {
     setHiddenCalendars(p.hiddenCalendars)
     setLength(p.length)
     if (!search.view && p.view !== 'week') void navigate({ search: (s) => ({ ...s, view: p.view }), replace: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening: after that the view is the link's
   }, [])
 
   const go = (s: Search) => {
