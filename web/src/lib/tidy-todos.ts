@@ -81,6 +81,43 @@ function holdsTodos(lines: string[], i: number) {
   return !text
 }
 
+export type TodoSection = {
+  kind: 'open' | 'done'
+  /** The heading's line, and the end (not included) of the to-dos right under it; from 0. */
+  heading: number
+  end: number
+  /** How many there are: the open ones under To do, the ticked ones under Done. */
+  count: number
+}
+
+/**
+ * The `## To do` and `## Done` sections with to-dos right under them (components/section-folds.ts). One ends
+ * at the first line that isn't one of its to-dos: what was added under them, not tidied yet, isn't in it.
+ */
+export function todoSections(lines: string[]): TodoSection[] {
+  const out: TodoSection[] = []
+  let fence = false
+  for (let i = 0; i < lines.length; i++) {
+    if (FENCE.test(lines[i])) fence = !fence
+    if (fence || !isTodoHeading(lines[i])) continue
+    const s: TodoSection = { kind: DONE_HEADING.test(lines[i]) ? 'done' : 'open', heading: i, end: i + 1, count: 0 }
+    for (let k = i + 1; k < lines.length; ) {
+      if (blank(lines[k])) {
+        k++
+        continue
+      }
+      const task = TASK.exec(lines[k])
+      const done = !!task && task[1] !== ' '
+      if (!task || (s.kind === 'done' && !done)) break
+      if (task[2] && done === (s.kind === 'done')) s.count++
+      s.end = k = itemEnd(lines, k)
+    }
+    if (s.end > i + 1) out.push(s)
+    i = s.end - 1
+  }
+  return out
+}
+
 /** The text's lines with the to-dos taken out: no gap left where they were, and no two paragraphs run together. */
 function textOf(parts: Part[]) {
   const out: string[] = []

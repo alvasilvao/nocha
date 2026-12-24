@@ -4,7 +4,7 @@
 // and # and a letter the tags in use.
 import { autocompletion } from '@codemirror/autocomplete'
 import type { CompletionContext } from '@codemirror/autocomplete'
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language'
 import { Annotation, Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
@@ -28,6 +28,9 @@ import { embedCards, embedTargets, setEmbeds } from '#/components/embeds'
 import { getEmbeds } from '#/functions/notes'
 import { editorViews } from '#/lib/note-editor'
 import { filesOf, uploadFiles } from '#/lib/upload'
+import { pastedLink } from '#/lib/paste-link'
+import { titleEdit } from '#/lib/link-title'
+import { isFolded, outsideFolds, sectionFolds } from '#/components/section-folds'
 import { textChanges } from '#/lib/merge3'
 import { textEnd } from '#/lib/tidy-todos'
 
@@ -252,6 +255,32 @@ const theme = EditorView.theme({
     userSelect: 'none',
   },
   '.cm-todo-edit:hover': { opacity: '1', backgroundColor: 'var(--accent)' },
+  // Folds a to-do section (section-folds.ts). Padding for a finger, given back so the line keeps its height.
+  '.cm-fold': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.4em',
+    margin: '-10px 0 -10px 0.1em',
+    padding: '10px 14px 10px 8px',
+    verticalAlign: 'middle',
+    fontSize: '13px',
+    fontWeight: '500',
+    lineHeight: '1',
+    letterSpacing: '0',
+    fontVariantNumeric: 'tabular-nums',
+    color: 'var(--muted-foreground)',
+    cursor: 'pointer',
+    userSelect: 'none',
+  },
+  '.cm-fold:hover': { color: 'var(--foreground)' },
+  '.cm-fold-arrow': {
+    width: '7px',
+    height: '7px',
+    borderRight: '1.5px solid currentColor',
+    borderBottom: '1.5px solid currentColor',
+    transform: 'translateY(-2px) rotate(45deg)',
+  },
+  '.cm-fold-closed .cm-fold-arrow': { transform: 'rotate(-45deg)' },
   '.cm-voice-mark': {
     display: 'inline-block',
     width: '0.55em',
@@ -454,6 +483,7 @@ export const NoteEditor = forwardRef<
           voiceMark,
           flashLine,
           embedCards,
+          sectionFolds,
           EditorView.updateListener.of((u) => {
             if (u.docChanged) loadEmbedsSoon()
           }),
@@ -479,7 +509,11 @@ export const NoteEditor = forwardRef<
             // A picture or file pasted or dropped: into the vault's attachments, `![[name]]` where it went.
             paste: (e, v) => {
               const files = filesOf(e.clipboardData)
-              if (!files.length) return false
+              if (!files.length) {
+                // The editor pastes; a link gets its title after.
+                void nameLink(v, e.clipboardData, v.state.selection.main.from)
+                return false
+              }
               e.preventDefault()
               void insertFiles(v, files, v.state.selection.main.head)
               return true
@@ -529,7 +563,7 @@ export const NoteEditor = forwardRef<
     if (autoFocus && !document.activeElement?.closest('input, textarea, [contenteditable="true"]')) {
       touched.current = true
       v.focus()
-      v.dispatch({ selection: { anchor: writeAt(v) } })
+      v.dispatch({ selection: { anchor: outsideFolds(v.state, writeAt(v)) } })
     }
     void loadEmbeds()
     return () => {
@@ -548,7 +582,7 @@ export const NoteEditor = forwardRef<
     if (i < 0) return void toast('That line isn’t in the note any more', { icon: '❝' })
     const from = v.state.doc.line(i + 1).from
     const show = () => v.dispatch({ effects: EditorView.scrollIntoView(from, { y: 'center' }) })
-    v.dispatch({ effects: [setFlash.of(from), EditorView.scrollIntoView(from, { y: 'center' })] })
+    v.dispatch({ selection: isFolded(v.state, from) ? { anchor: from } : undefined, effects: [setFlash.of(from), EditorView.scrollIntoView(from, { y: 'center' })] })
     const again = setTimeout(show, 250)
     const off = setTimeout(() => v.dispatch({ effects: setFlash.of(null) }), 2400)
     return () => {
@@ -649,6 +683,17 @@ export const NoteEditor = forwardRef<
 
 /** A to-do's line: its start up to `[`, the mark, `] `, and its words with their details. */
 const TODO_LINE = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\](?:\s+|$))(.*)$/
+
+/** A link pasted at `at`: its page's title in place of the bare address, once known. Undo brings the address back. */
+async function nameLink(v: EditorView, data: DataTransfer | null, at: number) {
+  const link = await pastedLink(data)
+  if (!link || !v.dom.isConnected) return
+  const edit = titleEdit(v.state.doc.toString(), link.url, link.title, at)
+  if (!edit || edit.from < frontmatterEnd(v.state.doc)) return
+  for (let n: { name: string; parent: unknown } | null = syntaxTree(v.state).resolveInner(edit.from, 1); n; n = n.parent as typeof n)
+    if (/Code/.test(n.name)) return
+  v.dispatch({ changes: edit, annotations: isolateHistory.of('full'), userEvent: 'input.linktitle' })
+}
 
 /** Uploads files and puts their `![[…]]` at `at`, each on a line of its own. */
 async function insertFiles(v: EditorView, files: File[], at: number) {

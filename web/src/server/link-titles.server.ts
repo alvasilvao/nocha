@@ -15,6 +15,7 @@ import { Readable } from 'node:stream'
 import zlib from 'node:zlib'
 import { db } from './db.server'
 import { notify } from './bus.server'
+import { bareUrls, isPrivateLink, linkMarkdown, slugTitle, slugWords, titleBefore, words } from '#/lib/link-title'
 
 const TIMEOUT_MS = 8_000
 const MAX_BYTES = 512 * 1024 // a <head> is in the first few KB; some sites put 300 KB of inline JS first
@@ -261,10 +262,6 @@ export function usable(title: string | null | undefined): title is string {
   return t.length >= 4 && !JUNK.test(t) && !JUNK_WHOLE.test(t) && !/^https?:\/\//i.test(t)
 }
 
-const FILLER = new Set(['with', 'from', 'that', 'this', 'your', 'what', 'here', 'have', 'will', 'about', 'into', 'their', 'there', 'when', 'were', 'they'])
-const words = (s: string) =>
-  new Set((s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').match(/\p{L}{4,}/gu) ?? []).filter((w) => !FILLER.has(w)))
-
 /**
  * Whether a title fits a URL whose path spells out what it is ("/events/lucia-concert-with-vocalhouse"):
  * it shares a word with the path's most wordy segment (the slug, not the "/events/" section). Catches a
@@ -272,16 +269,7 @@ const words = (s: string) =>
  * A path with no such slug (ids, YouTube) proves nothing.
  */
 export function fitsUrl(title: string, url: string) {
-  let path: string
-  try {
-    path = decodeURIComponent(new URL(url).pathname)
-  } catch {
-    return true
-  }
-  const slug = path
-    .split('/')
-    .map((seg) => words(seg.replace(/[-_.+]/g, ' ')))
-    .reduce((a, b) => (b.size > a.size ? b : a), new Set<string>())
+  const slug = slugWords(url)
   if (slug.size < 3) return true
   for (const w of words(title)) if (slug.has(w)) return true
   return false
@@ -408,6 +396,38 @@ export async function fetchPreview(url: string): Promise<PagePreview | null> {
   } catch {
     return null
   }
+}
+
+// ── Names for bare links ─────────────────────────────────────────────────────────────────
+
+/** A link's name: its page's title, or when the page can't be had (some sites turn servers away) what its address says. */
+export async function titleFor(url: string, fetcher = fetchTitle): Promise<string | null> {
+  return (isPrivateLink(url) ? null : await fetcher(url).catch(() => null)) ?? slugTitle(url)
+}
+
+/** More bare links than this in one go is a list: left as it is. */
+const MAX_NAMED = 5
+/** Saving what was jotted down waits this long for titles, then goes by the addresses. */
+const NAME_WAIT_MS = 3000
+
+/**
+ * Bare links in what I jotted down or shared, named: `[title](url)`. The title an app shared along
+ * ("Title https://…") becomes the link's own words, with nothing fetched.
+ */
+export async function titleLinks(text: string, fetcher = fetchTitle, wait = NAME_WAIT_MS): Promise<string> {
+  const found = bareUrls(text)
+  if (!found.length || found.length > MAX_NAMED) return text
+  const named = await Promise.all(
+    found.map(async ({ from, to, url }, i) => {
+      const before = text.slice(found[i - 1]?.to ?? 0, from)
+      const title =
+        titleBefore(before, url) ??
+        (await Promise.race([titleFor(url, fetcher), new Promise<string | null>((r) => setTimeout(() => r(slugTitle(url)), wait).unref())]))
+      const said = titleBefore(before, url, title)
+      return { from: said ? text.lastIndexOf(said, from - 1) : from, to, insert: title ? linkMarkdown(said ?? title, url) : url }
+    }),
+  )
+  return named.reduceRight((t, e) => t.slice(0, e.from) + e.insert + t.slice(e.to), text)
 }
 
 // ── Saved links ──────────────────────────────────────────────────────────────────────────

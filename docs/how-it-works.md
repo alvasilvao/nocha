@@ -222,6 +222,10 @@ committed every 15 min by the scheduler's `notes-commit` (`bin/notes-commit`), o
 Code: `web/src/server/notes.server.ts` (and `notes-index`, `notes-find`, `notes-text`), `periodic.server.ts`, `web/src/functions/notes.ts`,
 `web/src/components/NotesPanel.tsx`, `NoteEditor.tsx`, `web/src/routes/notes*.tsx`.
 
+A bare link pasted in a note, a to-do or a reply box, or captured or shared to today's note, becomes `[title](url)`: the page's own title,
+or the words of its address when the site turns Nocha away. Links that sign in, reset or invite are never fetched
+(`web/src/lib/link-title.ts`, `web/src/lib/paste-link.ts`, `titleLinks` in `web/src/server/link-titles.server.ts`).
+
 ### To-do
 A note's checklist is `- ( ) milk` (ticked `- (x)`): square boxes that tick in the note and are not to-dos.
 Typing `/` in a note lists what can be added (to-do, checklist, list, heading, link, date, table); a phone has
@@ -233,7 +237,8 @@ without a date by note (daily notes oldest day first), then Tomorrow, This week,
 the note. The daily-review job gathers yesterday's to-dos, including ones only said in passing, under `## To do` at the note's bottom, over the ticked ones in `## Done`.
 Settings → Notes → **Keep to-dos at the bottom of daily notes** (on by default) does the moving during the day too: 3 minutes
 after a daily note was last changed, or read in Nocha, its `- [ ]` and `- [x]` lines go to those two sections (open ones with a `📅` first, soonest on top),
-and the rest stays as written (`web/src/server/tidy-todos.server.ts`, `web/src/lib/tidy-todos.ts`). "Add to To-do" in a
+and the rest stays as written (`web/src/server/tidy-todos.server.ts`, `web/src/lib/tidy-todos.ts`). The arrow beside either heading folds
+its to-dos away in the editor, in every note on that device (`web/src/components/section-folds.ts`; the file isn't changed). "Add to To-do" in a
 message's menu adds one at the end of today's note, as do the To-do page's box, the calendar and voice (the pressed `### item`, or the whole message; the line links back with `/messages/<id>`, which still
 finds the message after a job replaces it with a new version), or typed/dictated anywhere as `- [ ]`.
 From a shell: `bin/note --today --section "To do" "- [ ] call the bank"` (`bin/note -h`).

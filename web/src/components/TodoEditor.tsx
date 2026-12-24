@@ -19,6 +19,7 @@ import { DAY_NAMES, MONTHS } from '#/lib/calendar'
 import { ymd } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
 import { haptic } from '#/lib/haptics'
+import { titlePasted } from '#/lib/paste-link'
 import { DEFAULT_SETTINGS, todoRemindOf } from '#/lib/settings'
 import { REMIND_CHOICES, REPEAT_CHOICES, hhmm, remindLabel } from '#/lib/todo-fields'
 import type { Remind, TodoFields } from '#/lib/todo-fields'
@@ -193,6 +194,7 @@ export function TodoEditor({ fields, done: saved, source, onSave, onToggleDone, 
           ref={words}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => void titlePasted(e, setText)}
           onKeyDown={(e) => {
             // One line, as in the note: Enter saves.
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {

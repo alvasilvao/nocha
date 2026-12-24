@@ -18,6 +18,7 @@ import { afterSend } from '#/lib/after-send'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 import { AttachButton } from '#/components/AttachButton'
+import { titlePasted } from '#/lib/paste-link'
 import { filesOf, uploadFiles } from '#/lib/upload'
 
 /** A textarea standing in for the note editor, so the mic's Insert (CaptureButton) works in it too. */
@@ -186,7 +187,7 @@ export function Composer({
             onFocus={claim}
             onPaste={(e) => {
               const files = filesOf(e.clipboardData)
-              if (!files.length) return
+              if (!files.length) return void titlePasted(e, setText)
               e.preventDefault()
               void addFiles(files)
             }}

@@ -1,5 +1,6 @@
 // Server functions for voice (the audio itself goes through /api/voice/*, as a raw WAV).
 import { createServerFn } from '@tanstack/react-start'
+import { titleLinks } from '#/server/link-titles.server'
 import { keyFrom, once } from '#/server/once.server'
 import { ownDictation } from '#/server/setup.server'
 import { removeVoiceKey, setCustomVoice, setVoiceKey, switchVoice } from '#/server/voice-key.server'
@@ -23,7 +24,7 @@ export const saveCapture = createServerFn({ method: 'POST' })
   })
   .handler(async ({ data }) => {
     if (!data.text) throw new Error('No text to save')
-    return once(data.key, () => saveCaptureText(data.text, data.to, new Date(data.at)))
+    return once(data.key, async () => saveCaptureText(await titleLinks(data.text), data.to, new Date(data.at)))
   })
 
 /** Takes a captured line back out of today's note. */

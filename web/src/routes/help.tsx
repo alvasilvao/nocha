@@ -216,6 +216,10 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
+          Paste a link into a note, a to-do or a reply box and it gets its page's title a moment later (undo brings the
+          address back). So does one you capture or share to Today or To-do.
+        </li>
+        <li>
           Paste or drop a picture or a file into a note or a reply box. On a phone, tap 📎 to pick from Photos, the camera
           or Files.
         </li>
@@ -241,6 +245,10 @@ const SECTIONS: Section[] = [
           Give one a day and time: <C>📅 2026-12-20 14:00-15:00</C>. It shows on the Calendar and sends a notification
           before it starts (<C>🔔 30m</C>, <C>🔕</C> for none, or the default in <Link to="/settings/{-$section}" params={{ section: 'notifications' }}>Settings → Notifications</Link>). Ticking it adds <C>✅</C> and
           the day.
+        </li>
+        <li>
+          In a note, tap the arrow beside <b>To do</b> or <b>Done</b> to fold that section away. It stays folded in every
+          note on that device, with how many there are; the file isn't changed.
         </li>
         <li>
           To repeat one, pick <b>Repeat</b> in its editor or write <C>🔁 every week</C> (or <C>every 3 days</C>,{' '}
