@@ -118,8 +118,11 @@ class Scripts(Base):
         job = make_job("s", f"[rules]\n{lim(web, ['notes:Study'], ['job:data'])}", {"prompt.md": "p"})
         (NOTES / "Private" / "n.md").write_text("SECRET\n")
         (NOTES / "Study" / "n.md").write_text("LESSON\n")
+        if not (NOCHA / "history").exists():
+            self.addCleanup(shutil.rmtree, NOCHA / "history")  # not left for test_notes_commit
         (NOCHA / "history").mkdir(exist_ok=True)
         (NOCHA / "history" / "h").write_text("HISTORY\n")
+        self.addCleanup((NOCHA / "history" / "h").unlink)
         (NOCHA / "state").mkdir(exist_ok=True)
         (NOCHA / "state" / "notes-search.db").write_text("INDEX\n")
         self.addCleanup((NOCHA / "state" / "notes-search.db").unlink)
