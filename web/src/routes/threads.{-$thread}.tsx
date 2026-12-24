@@ -18,21 +18,18 @@ import { closeOverlay, openOverlay } from '#/lib/overlay'
 import { leavingBy } from '#/lib/page-transition'
 import { reset } from '#/lib/swipe'
 import { cn } from '#/lib/utils'
-import { channelLink } from '#/lib/channel-link'
+import { postId } from '#/lib/channel-route'
+import { channelLink, threadsLink } from '#/lib/channel-link'
 
 // Threads: every conversation with a bot, those with new answers first. New answers
 // count here (the sidebar's Threads row), not in their channel or Catch up, which are for posts.
-// A row opens the thread (?thread=<post id>: the whole screen on a phone, a pane on the right when
+// A row opens the thread (/threads/<post id>: the whole screen on a phone, a pane on the right when
 // wide), which marks it read. Without opening it: the ✓✓ on a new one marks it read, and a
 // long-press (or a right-click) marks it read or unread.
-export const Route = createFileRoute('/threads')({
-  validateSearch: (s: Record<string, unknown>): { thread?: number } => {
-    const n = Number(s.thread)
-    return Number.isSafeInteger(n) && n > 0 ? { thread: n } : {}
-  },
-  loaderDeps: ({ search }) => ({ thread: search.thread }),
-  loader: async ({ deps }) => {
-    const [threads, thread] = await Promise.all([getThreads(), deps.thread ? getThread({ data: deps.thread }) : Promise.resolve(null)])
+export const Route = createFileRoute('/threads/{-$thread}')({
+  loader: async ({ params }) => {
+    const id = postId(params.thread)
+    const [threads, thread] = await Promise.all([getThreads(), id ? getThread({ data: id }) : Promise.resolve(null)])
     return { threads, thread }
   },
   head: () => ({ meta: [{ title: 'Threads · Nocha' }] }),
@@ -43,12 +40,12 @@ function ThreadsPage() {
   const queued = useOutbox()
   const router = useRouter()
   const { thread } = Route.useLoaderData()
-  const selected = Route.useSearch().thread
+  const selected = postId(Route.useParams().thread)
   const open = !!selected
   // Back to the list as it was (lib/overlay.ts). by: the ‹ arrow, or a swipe, which has moved the page.
   const close = (by: 'arrow' | 'swipe' = 'arrow') => {
     leavingBy(by)
-    closeOverlay(router, router.buildLocation({ to: '/threads' }).href)
+    closeOverlay(router, router.buildLocation(threadsLink()).href)
   }
   const threadBox = useRef<HTMLDivElement>(null)
   const listBox = useRef<HTMLDivElement>(null)
@@ -132,7 +129,7 @@ function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean;
   // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
   const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
   const ref = useLongPress<HTMLAnchorElement>((_link, _target, at) => setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet'))
-  const to = { to: '/threads', search: { thread: t.postId } } as const
+  const to = threadsLink(t.postId)
   // Over this page, in place of a thread already open, so one Back closes it (lib/overlay.ts).
   const show = () => openOverlay(router, router.buildLocation(to).href, { open })
 

@@ -96,7 +96,7 @@ function SettingsNav() {
  * list; on a computer the panel is narrow, so rows like the others. Lit: something new in it.
  */
 function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit }: {
-  to: '/catch-up' | '/notes-news' | '/threads' | '/drafts'
+  to: '/catch-up' | '/notes-news' | '/threads/{-$thread}' | '/drafts'
   icon: LucideIcon
   name: string
   /** The card's name, where the whole one doesn't fit. */
@@ -109,7 +109,8 @@ function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit }: {
 }) {
   const ui = useParts()
   return (
-    <Link to={to} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
+    // No thread open: a link keeps the address's own otherwise.
+    <Link to={to} params={{ thread: undefined }} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
       <Icon className={sidebarIcon} />
       <span className="max-w-full truncate max-md:mt-1.5 md:hidden">{short}</span>
       <span className="hidden flex-1 truncate md:block">{name}</span>
@@ -286,7 +287,7 @@ export function ChannelList({
               {/* Your conversations with the bots: new answers count here, not in channels. */}
               {threads.any && (
                 <Shortcut
-                  to="/threads"
+                  to="/threads/{-$thread}"
                   icon={MessagesSquare}
                   name="Threads"
                   n={threads.unread}

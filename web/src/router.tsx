@@ -48,7 +48,7 @@ export function getRouter() {
 
 const scroller = (id: string) => document.querySelector(`[data-scroll-restoration-id="${id}"]`)
 
-// Wide, a thread opens beside its channel, which stays where it was: the same page.
+// Wide, a thread opens beside its channel or the Threads list, which stays where it was: the same page.
 const pageOf = (pathname: string) => (isWide() ? withoutThread(pathname) : pathname)
 
 function serverNonce(): string | undefined {

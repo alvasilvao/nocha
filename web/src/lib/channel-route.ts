@@ -6,7 +6,8 @@ import type { ChannelPage } from '#/functions/channels'
 import { getThread } from '#/functions/threads'
 import { channelLink } from '#/lib/channel-link'
 
-const postId = (v: unknown) => {
+/** A post's id in an address; undefined for anything else. */
+export const postId = (v: unknown) => {
   const n = Number(v)
   return Number.isSafeInteger(n) && n > 0 ? n : undefined
 }

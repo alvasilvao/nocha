@@ -15,7 +15,8 @@ import { useCallback, useEffect } from 'react'
 import { toast } from 'sonner'
 import { newNote } from '#/functions/notes'
 import { noteSlug } from '#/lib/note-links'
-import { hasThread, openOverlay } from '#/lib/overlay'
+import { hasThreadAt } from '#/lib/channel-link'
+import { openOverlay } from '#/lib/overlay'
 import { isWide } from '#/lib/viewport'
 
 
@@ -42,7 +43,7 @@ function open(router: AnyRouter, slug: string, click?: Click, line?: string) {
   }
   // The page stays as it is (and where it was scrolled); only the pane changes. Opened from the
   // page, it replaces whatever was beside it (a thread); from the pane, it stacks (lib/overlay.ts).
-  const open = new URLSearchParams(here.search).has('side') || hasThread(here)
+  const open = new URLSearchParams(here.search).has('side') || hasThreadAt(here.pathname)
   const search = new URLSearchParams()
   search.set('side', line ? `${slug}#${line}` : slug)
   const hash = fromPane ? '' : here.hash ? `#${here.hash.replace(/^#/, '')}` : ''

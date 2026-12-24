@@ -28,7 +28,6 @@ import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as ShareRouteImport } from './routes/share'
 import { Route as SuperpowerRouteImport } from './routes/superpower'
-import { Route as ThreadsRouteImport } from './routes/threads'
 import { Route as TodoRouteImport } from './routes/todo'
 import { Route as TrashRouteImport } from './routes/trash'
 import { Route as WelcomeRouteImport } from './routes/welcome'
@@ -51,6 +50,7 @@ import { Route as NotesTodayRouteImport } from './routes/notes.today'
 import { Route as SettingsChar123SectionChar125RouteImport } from './routes/settings.{-$section}'
 import { Route as TagsIndexRouteImport } from './routes/tags.index'
 import { Route as TagsSplatRouteImport } from './routes/tags.$'
+import { Route as ThreadsChar123ThreadChar125RouteImport } from './routes/threads.{-$thread}'
 import { Route as ApiAuthActionRouteImport } from './routes/api/auth/$action'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file.$'
 import { Route as ApiVoiceCaptureRouteImport } from './routes/api/voice/capture'
@@ -152,11 +152,6 @@ const ShareRoute = ShareRouteImport.update({
 const SuperpowerRoute = SuperpowerRouteImport.update({
   id: '/superpower',
   path: '/superpower',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ThreadsRoute = ThreadsRouteImport.update({
-  id: '/threads',
-  path: '/threads',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TodoRoute = TodoRouteImport.update({
@@ -270,6 +265,12 @@ const TagsSplatRoute = TagsSplatRouteImport.update({
   path: '/tags/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ThreadsChar123ThreadChar125Route =
+  ThreadsChar123ThreadChar125RouteImport.update({
+    id: '/threads/{-$thread}',
+    path: '/threads/{-$thread}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAuthActionRoute = ApiAuthActionRouteImport.update({
   id: '/api/auth/$action',
   path: '/api/auth/$action',
@@ -328,7 +329,6 @@ export interface FileRoutesByFullPath {
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
   '/superpower': typeof SuperpowerRoute
-  '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
   '/welcome': typeof WelcomeRoute
@@ -349,6 +349,7 @@ export interface FileRoutesByFullPath {
   '/notes/today': typeof NotesTodayRoute
   '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
   '/tags/$': typeof TagsSplatRoute
+  '/threads/{-$thread}': typeof ThreadsChar123ThreadChar125Route
   '/notes/': typeof NotesIndexRoute
   '/tags/': typeof TagsIndexRoute
   '/api/auth/$action': typeof ApiAuthActionRoute
@@ -378,7 +379,6 @@ export interface FileRoutesByTo {
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
   '/superpower': typeof SuperpowerRoute
-  '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
   '/welcome': typeof WelcomeRoute
@@ -399,6 +399,7 @@ export interface FileRoutesByTo {
   '/notes/today': typeof NotesTodayRoute
   '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
   '/tags/$': typeof TagsSplatRoute
+  '/threads/{-$thread}': typeof ThreadsChar123ThreadChar125Route
   '/notes': typeof NotesIndexRoute
   '/tags': typeof TagsIndexRoute
   '/api/auth/$action': typeof ApiAuthActionRoute
@@ -430,7 +431,6 @@ export interface FileRoutesById {
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
   '/superpower': typeof SuperpowerRoute
-  '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
   '/welcome': typeof WelcomeRoute
@@ -451,6 +451,7 @@ export interface FileRoutesById {
   '/notes/today': typeof NotesTodayRoute
   '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
   '/tags/$': typeof TagsSplatRoute
+  '/threads/{-$thread}': typeof ThreadsChar123ThreadChar125Route
   '/notes/': typeof NotesIndexRoute
   '/tags/': typeof TagsIndexRoute
   '/api/auth/$action': typeof ApiAuthActionRoute
@@ -483,7 +484,6 @@ export interface FileRouteTypes {
     | '/search'
     | '/share'
     | '/superpower'
-    | '/threads'
     | '/todo'
     | '/trash'
     | '/welcome'
@@ -504,6 +504,7 @@ export interface FileRouteTypes {
     | '/notes/today'
     | '/settings/{-$section}'
     | '/tags/$'
+    | '/threads/{-$thread}'
     | '/notes/'
     | '/tags/'
     | '/api/auth/$action'
@@ -533,7 +534,6 @@ export interface FileRouteTypes {
     | '/search'
     | '/share'
     | '/superpower'
-    | '/threads'
     | '/todo'
     | '/trash'
     | '/welcome'
@@ -554,6 +554,7 @@ export interface FileRouteTypes {
     | '/notes/today'
     | '/settings/{-$section}'
     | '/tags/$'
+    | '/threads/{-$thread}'
     | '/notes'
     | '/tags'
     | '/api/auth/$action'
@@ -584,7 +585,6 @@ export interface FileRouteTypes {
     | '/search'
     | '/share'
     | '/superpower'
-    | '/threads'
     | '/todo'
     | '/trash'
     | '/welcome'
@@ -605,6 +605,7 @@ export interface FileRouteTypes {
     | '/notes/today'
     | '/settings/{-$section}'
     | '/tags/$'
+    | '/threads/{-$thread}'
     | '/notes/'
     | '/tags/'
     | '/api/auth/$action'
@@ -636,7 +637,6 @@ export interface RootRouteChildren {
   SearchRoute: typeof SearchRoute
   ShareRoute: typeof ShareRoute
   SuperpowerRoute: typeof SuperpowerRoute
-  ThreadsRoute: typeof ThreadsRoute
   TodoRoute: typeof TodoRoute
   TrashRoute: typeof TrashRoute
   WelcomeRoute: typeof WelcomeRoute
@@ -655,6 +655,7 @@ export interface RootRouteChildren {
   MessagesIdRoute: typeof MessagesIdRoute
   SettingsChar123SectionChar125Route: typeof SettingsChar123SectionChar125Route
   TagsSplatRoute: typeof TagsSplatRoute
+  ThreadsChar123ThreadChar125Route: typeof ThreadsChar123ThreadChar125Route
   TagsIndexRoute: typeof TagsIndexRoute
   ApiAuthActionRoute: typeof ApiAuthActionRoute
   ApiFileSplatRoute: typeof ApiFileSplatRoute
@@ -798,13 +799,6 @@ declare module '@tanstack/react-router' {
       path: '/superpower'
       fullPath: '/superpower'
       preLoaderRoute: typeof SuperpowerRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/threads': {
-      id: '/threads'
-      path: '/threads'
-      fullPath: '/threads'
-      preLoaderRoute: typeof ThreadsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/todo': {
@@ -961,6 +955,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TagsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/threads/{-$thread}': {
+      id: '/threads/{-$thread}'
+      path: '/threads/{-$thread}'
+      fullPath: '/threads/{-$thread}'
+      preLoaderRoute: typeof ThreadsChar123ThreadChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$action': {
       id: '/api/auth/$action'
       path: '/api/auth/$action'
@@ -1047,7 +1048,6 @@ const rootRouteChildren: RootRouteChildren = {
   SearchRoute: SearchRoute,
   ShareRoute: ShareRoute,
   SuperpowerRoute: SuperpowerRoute,
-  ThreadsRoute: ThreadsRoute,
   TodoRoute: TodoRoute,
   TrashRoute: TrashRoute,
   WelcomeRoute: WelcomeRoute,
@@ -1066,6 +1066,7 @@ const rootRouteChildren: RootRouteChildren = {
   MessagesIdRoute: MessagesIdRoute,
   SettingsChar123SectionChar125Route: SettingsChar123SectionChar125Route,
   TagsSplatRoute: TagsSplatRoute,
+  ThreadsChar123ThreadChar125Route: ThreadsChar123ThreadChar125Route,
   TagsIndexRoute: TagsIndexRoute,
   ApiAuthActionRoute: ApiAuthActionRoute,
   ApiFileSplatRoute: ApiFileSplatRoute,

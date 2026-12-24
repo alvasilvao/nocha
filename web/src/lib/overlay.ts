@@ -1,4 +1,4 @@
-// Something opened over a page, in its address: a thread over its channel (/channels/<name>/<id>), a note in the
+// Something opened over a page, in its address: a thread over its channel or Threads (/channels/<name>/<id>, /threads/<id>), a note in the
 // side pane (?side), a Calendar item (?open). One rule for all of them, so Back (lib/page-transition.ts)
 // and closing agree:
 // - Opening adds a history entry, so Back (the ‹ arrow, the swipe, the browser's) closes it.
@@ -23,12 +23,8 @@ declare module '@tanstack/react-router' {
 /** How many entries back the page is without what's open over it (0: it came with the address). */
 export const overlayDepth = (router: AnyRouter) => (router.history.location.state as OverlayState | undefined)?.overlay ?? 0
 
-/** The page under what's open over it: a channel's thread is over the channel, though it's in the path. */
+/** The page under what's open over it: a thread is over its channel or Threads, though it's in the path. */
 const pageOf = (pathname: string) => decodeURIComponent(withoutThread(pathname))
-
-/** Whether a thread is open in this address: in a channel's path, or ?thread on Threads. */
-export const hasThread = ({ pathname, search }: { pathname: string; search: string }) =>
-  hasThreadAt(pathname) || new URLSearchParams(search).has('thread')
 
 /**
  * Opens `href`, the page with something open over it. `open`: something already is (it's replaced,
@@ -47,7 +43,7 @@ export function openOverlay(router: AnyRouter, href: string, { open, stack = fal
 export function openThread(router: AnyRouter, channelName: string, postId: number, from?: 'catch-up') {
   const { href } = router.buildLocation({ ...channelLink(channelName, postId), search: {} })
   const here = router.history.location
-  openOverlay(router, href, { open: hasThread(here) || new URLSearchParams(here.search).has('side'), from })
+  openOverlay(router, href, { open: hasThreadAt(here.pathname) || new URLSearchParams(here.search).has('side'), from })
 }
 
 /** Closes what's open over the page: back over the entries opening added, or else to `without` (the page alone). */

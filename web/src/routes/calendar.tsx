@@ -41,16 +41,8 @@ type Search = { view?: View; date?: string; open?: string }
 
 
 export const Route = createFileRoute('/calendar')({
-  // ?day= and ?month= were the first version's links: still understood.
   validateSearch: (s: Record<string, unknown>): Search => {
-    const date =
-      typeof s.date === 'string' && isDay(s.date)
-        ? s.date
-        : typeof s.day === 'string' && isDay(s.day)
-          ? s.day
-          : typeof s.month === 'string' && /^\d{4}-\d{2}$/.test(s.month)
-            ? `${s.month}-01`
-            : undefined
+    const date = typeof s.date === 'string' && isDay(s.date) ? s.date : undefined
     const open = typeof s.open === 'string' && s.open ? s.open : undefined
     return { view: isView(s.view) ? s.view : undefined, date, open }
   },

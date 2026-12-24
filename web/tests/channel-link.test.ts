@@ -26,4 +26,11 @@ describe('a channel’s address', () => {
     expect(withoutThread('/channels/football/7')).toBe('/channels/football')
     expect(withoutThread('/notes/a/7')).toBe('/notes/a/7')
   })
+
+  it('knows one on the Threads page, which is no channel', () => {
+    expect(hasThreadAt('/threads/7')).toBe(true)
+    expect(hasThreadAt('/threads')).toBe(false)
+    expect(withoutThread('/threads/7')).toBe('/threads')
+    expect(channelAt('/threads/7')).toBeNull()
+  })
 })
