@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/compone
 import { Select } from '#/components/ui/select'
 import { deleteTodo } from '#/functions/calendar'
 import { editTodo, setTodoDone } from '#/functions/todos'
+import { DAY_NAMES, MONTHS } from '#/lib/calendar'
 import { ymd } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
 import { haptic } from '#/lib/haptics'
@@ -23,8 +24,6 @@ import { REMIND_CHOICES, REPEAT_CHOICES, hhmm, remindLabel } from '#/lib/todo-fi
 import type { Remind, TodoFields } from '#/lib/todo-fields'
 import { cn } from '#/lib/utils'
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const STEP = 30 // the start times offered, in minutes
 const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240]
 

@@ -4,7 +4,7 @@ import { useHold } from '#/components/calendar/gestures'
 import { BLOCK, CHIP, DayList } from '#/components/calendar/items'
 import { Button } from '#/components/ui/button'
 import type { CalItem } from '#/functions/calendar'
-import { addDays, DAY_NAMES, dayLabel, eventStyle, KINDS, monthOf, MONTHS, parseDay, WEEKDAYS } from '#/lib/calendar'
+import { addDays, DAY_NAMES, dayLabel, eventStyle, KINDS, longDay, monthOf, MONTHS, WEEKDAYS } from '#/lib/calendar'
 import { hm, weekOf, ymd } from '#/lib/dates'
 import { cn } from '#/lib/utils'
 
@@ -125,13 +125,12 @@ function DayPane({
   onOpenDay: (day: string) => void
   onAdd: (day: string) => void
 }) {
-  const d = parseDay(day)
   const rel = dayLabel(day, today)
   return (
     <section className="mt-6 space-y-3 lg:mt-0">
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => onOpenDay(day)} className="min-w-0 px-1 text-left text-lg font-bold hover:underline">
-          {DAY_NAMES[d.getDay()]} {d.getDate()} {MONTHS[d.getMonth()]}
+          {longDay(day)}
           {rel && <span className="ml-2 text-sm font-medium text-muted-foreground">{rel}</span>}
         </button>
         <Button variant="outline" size="sm" className="ml-auto gap-1" onClick={() => onAdd(day)}>

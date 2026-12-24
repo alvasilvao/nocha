@@ -28,6 +28,12 @@ export function parseDay(s: string) {
   const [y, m, d] = s.split('-').map(Number)
   return new Date(y, m - 1, d)
 }
+
+/** 'Thursday 24 December' */
+export const longDay = (day: string) => {
+  const d = parseDay(day)
+  return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
+}
 export const monthOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
 export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
 export const mondayOf = (d: Date) => addDays(d, -((d.getDay() + 6) % 7))
