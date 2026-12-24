@@ -27,6 +27,18 @@ export default tseslint.config(
     },
   },
   {
+    // Only src/server/ has the database: a server function (src/functions/) checks what it's given and
+    // calls the module there that does the work (web/README.md).
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/server/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['**/db.server'], message: 'Only src/server/ uses the database: put this in a module there and call it.' }] },
+      ],
+    },
+  },
+  {
     files: ['scripts/**/*.mjs', 'public/**/*.js'],
     languageOptions: { globals: { ...globals.node, ...globals.serviceworker } },
   },

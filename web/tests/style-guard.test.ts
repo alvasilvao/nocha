@@ -16,6 +16,7 @@ type Rule = {
 
 const RULES: Record<string, Rule> = {
   'browser dropdown': { use: 'Select from components/ui/select', find: /<select\b|<datalist\b/ },
+  'own errorText': { use: 'errorText from lib/errors: it says when Nocha can’t be reached', find: /(const|function) errorText\b/, except: ['lib/errors.ts'] },
   'browser box': { use: 'askConfirm or askText from components/Ask', find: /\bwindow\.(confirm|prompt|alert)\(|(?<![\w.])(confirm|alert)\(/ },
   'browser date or time picker': {
     use: 'DateField, DatePopover or TimeField from components/ui/date-time',
@@ -59,6 +60,7 @@ describe('the page keeps to Nocha’s look', () => {
   test('the rules catch what they are for', () => {
     const caught = (name: string, line: string) => broken(RULES[name]!, 'x.tsx', line).length === 1
     expect(caught('browser dropdown', '<select value={v}>')).toBe(true)
+    expect(caught('own errorText', 'const errorText = (e: unknown) => String(e)')).toBe(true)
     expect(caught('browser box', "if (window.confirm('Sure?'))")).toBe(true)
     expect(caught('browser date or time picker', '<input type="date" />')).toBe(true)
     expect(caught('raw colour', 'className="text-red-600"')).toBe(true)
