@@ -399,6 +399,20 @@ describe('spoken', () => {
   })
 })
 
+it('every + shows the same count, whichever one sent', async () => {
+  server.saveCapture.mockRejectedValueOnce(OFFLINE)
+  show({ compose: true })
+  show({ compose: true, floating: true })
+  fireEvent.click(screen.getAllByRole('button', { name: /^Write/ })[0])
+  fireEvent.change(await box(), { target: { value: 'milk' } })
+  await press('Add to today')
+  await closed()
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /1 waiting to send/ })).toHaveLength(2))
+  fireEvent(window, new Event('online'))
+  await waitFor(() => expect(waiting()).toEqual([]))
+  await waitFor(() => expect(screen.queryAllByRole('button', { name: /waiting to send/ })).toEqual([]))
+})
+
 it('sending a recording with no connection is offline, not an error', async () => {
   const { postWav } = await vi.importActual<typeof import('#/lib/recorder')>('#/lib/recorder')
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))

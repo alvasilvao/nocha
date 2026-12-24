@@ -1,6 +1,6 @@
 // The captures waiting on this device (lib/voice-queue.ts): sending them, and saying where each went.
 import { useNavigate, useRouter } from '@tanstack/react-router'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { preview, toastCaptured } from '#/components/capture-toast'
 import { MIN_BYTES, nothingHeard, refused, send } from '#/components/capture/send'
@@ -31,12 +31,24 @@ async function withQueueLock(fn: () => Promise<void>) {
   }
 }
 
+// How many wait, for every button: only one of them does the sending.
+let pendingCount = 0
+const watchers = new Set<() => void>()
+const watchPending = (f: () => void) => {
+  watchers.add(f)
+  return () => void watchers.delete(f)
+}
+function setPending(n: number) {
+  pendingCount = n
+  for (const f of watchers) f()
+}
+
 /** `dailyFolder`: where the daily notes are. `setText`: the box's, for words that come back to it. */
 export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string) => string) => void) {
   const navigate = useNavigate()
   const router = useRouter()
   const assistant = useAssistant().label
-  const [pending, setPending] = useState(0)
+  const pending = useSyncExternalStore(watchPending, () => pendingCount, () => 0)
   const [sending, setSending] = useState(false)
 
   // A daily note is a post in the Journal; any other note opens on its page.
