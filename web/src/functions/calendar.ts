@@ -4,7 +4,7 @@ import { calendarItems, retime } from '#/server/calendar.server'
 import { listCalendars } from '#/server/outside-calendars.server'
 import { stmt } from '#/server/db.server'
 import { renderMarkdown } from '#/server/markdown.server'
-import { addTodo, removeLines, rewriteTodo } from '#/server/todos.server'
+import { addTodo, removeTodo, rewriteTodo } from '#/server/todos.server'
 import { formatTodo, parseTodo } from '#/lib/todo-fields'
 
 export type { CalItem, CalKind } from '#/server/calendar.server'
@@ -72,9 +72,9 @@ export const moveTodo = createServerFn({ method: 'POST' })
 
 /** Takes a to-do's line out of its note, if it's still as the page saw it. */
 export const deleteTodo = createServerFn({ method: 'POST' })
-  .validator((d: { noteId: string; raw: string }) => ({ noteId: String(d.noteId), raw: String(d.raw) }))
+  .validator((d: { noteId: string; line: number; raw: string }) => ({ noteId: String(d.noteId), line: Number(d.line), raw: String(d.raw) }))
   .handler(async ({ data }) => {
-    if (!removeLines(data.noteId, [data.raw])) throw new Error('It was changed since; open its note')
+    removeTodo(data.noteId, data.line, data.raw)
     return { ok: true }
   })
 

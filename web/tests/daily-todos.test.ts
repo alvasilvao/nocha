@@ -4,7 +4,7 @@ import { ROOT } from '#/server/paths.server'
 import { describe, expect, it } from 'vitest'
 import { Conflict, fileOf } from '#/server/notes.server'
 import { ensureDaily, fillTemplate, formatDate, isoWeek, parseDaily, startToday } from '#/server/periodic.server'
-import { addTodo, allTodos, removeLines, setTodoDone, todoHtml } from '#/server/todos.server'
+import { addTodo, allTodos, removeLines, removeTodo, setTodoDone, todoHtml } from '#/server/todos.server'
 import { read, vault } from './helpers'
 import { ymd } from '#/lib/dates'
 import formats from '../../tests/date-formats.json'
@@ -98,6 +98,15 @@ describe('to-dos in notes', () => {
     expect(read('Daily/2026-12-18')).toBe('- [ ] pack 📅 2026-12-18 19:45-20:05\n')
     expect(addTodo('now 📅 2026-12-17', day(2026, 12, 17)).noteId).toBe('Daily/2026-12-17')
     expect(addTodo('late 📅 2026-12-01', day(2026, 12, 17)).noteId).toBe('Daily/2026-12-17')
+  })
+
+  it('deletes one to-do, not others that say the same', () => {
+    vault({ A: '## Mon\n- [ ] gym\n## Tue\n- [ ] gym\n- [ ] eat' })
+    removeTodo('A', 3, '- [ ] gym')
+    expect(read('A')).toBe('## Mon\n- [ ] gym\n## Tue\n- [ ] eat')
+    removeTodo('A', 9, '- [ ] eat') // it moved
+    expect(read('A')).toBe('## Mon\n- [ ] gym\n## Tue')
+    expect(() => removeTodo('A', 3, '- [ ] eat')).toThrow('changed in its note')
   })
 
   it('removes lines only if they are still there', () => {

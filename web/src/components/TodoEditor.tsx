@@ -362,7 +362,7 @@ export function useServerTodo(ref: TodoRef | null, done: boolean, opts?: { onSav
     },
     onDelete: async () => {
       if (!ref) return false
-      const r = await deleteTodo({ data: { noteId: ref.noteId, raw: ref.raw } }).catch((e: unknown) => {
+      const r = await deleteTodo({ data: { noteId: ref.noteId, line: ref.line, raw: ref.raw } }).catch((e: unknown) => {
         toast.error(errorText(e))
         return null
       })

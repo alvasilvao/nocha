@@ -194,6 +194,15 @@ export function addTodo(text: string, d = new Date()) {
   return { noteId: id, raw }
 }
 
+/** Takes one to-do's line out of its note: the one at `line`, not others that say the same. */
+export function removeTodo(noteId: string, line: number, raw: string) {
+  editNote(noteId, (body) => {
+    const lines = body.split('\n')
+    lines.splice(findLine(lines, line, raw), 1)
+    return lines.join('\n')
+  })
+}
+
 /** Takes lines out of a note, if they're still there as written. */
 export function removeLines(noteId: string, raws: string[]) {
   return editNote(noteId, (body) => {
