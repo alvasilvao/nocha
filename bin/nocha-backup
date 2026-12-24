@@ -26,7 +26,7 @@ if [[ -f "$DB" ]]; then
 fi
 . "$CODE/lib/git-unlock.sh"
 unlock_git "$HOME_DIR"
-git -C "$HOME_DIR" add -A
+add_all "$HOME_DIR"
 if ! git -C "$HOME_DIR" diff --cached --quiet; then
   git -C "$HOME_DIR" commit -q -m "Backup $(date +%F)"
 fi

@@ -29,7 +29,7 @@ fi
 # Atomic writes (Nocha, bin/note) go through .<name>.<pid>.tmp next to the note: never commit one caught mid-write.
 unlock_git .
 grep -qxF '.*.tmp' .gitignore 2>/dev/null || echo '.*.tmp' >> .gitignore
-git add -A
+add_all .
 if ! git diff --cached --quiet; then
   n=$(git diff --cached --name-only | wc -l)
   git -c commit.gpgsign=false commit -qm "Notes: $n file(s) changed, $(date '+%Y-%m-%d %H:%M')"

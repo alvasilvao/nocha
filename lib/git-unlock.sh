@@ -10,3 +10,17 @@ unlock_git() {
   echo "removing a stale git lock: $lock" >&2
   rm -f "$lock"
 }
+
+# Everything in a repo's folder added, but what's in a git repository inside it: git would run commands in
+# there, by that repository's own config (a filter, core.fsmonitor), and a job's run can make one.
+#   add_all <repo folder>
+add_all() {
+  local d only=(.)
+  while IFS= read -r -d '' d; do
+    d="${d#./}"
+    d="${d%/*}"
+    echo "not kept in the history: $1/$d, a git repository of its own" >&2
+    only+=(":(exclude,literal)$d")
+  done < <(cd "$1" && find . -path ./.git -prune -o -iname .git -print0 -prune 2>/dev/null)
+  git -C "$1" add -A -- "${only[@]}"
+}

@@ -63,6 +63,30 @@ class NotesCommit(unittest.TestCase):
         self.assertRegex(git("log", "-1", "--format=%s").stdout, r"^Notes: ")
         self.assertFalse(ran.exists())
 
+    def test_a_repo_inside_is_left_out_and_runs_nothing(self):
+        CHOICE.write_text("on\n")
+        inner, ran = NOTES / "Jobs" / "x [1]", NOTES.parent / "ran-inside"
+        self.addCleanup(shutil.rmtree, NOTES / "Jobs", True)
+        ran.unlink(missing_ok=True)
+        inner.mkdir(parents=True)
+        (inner / "n.md").write_text("n\n")
+        self.assertEqual(commit().returncode, 0)
+        subprocess.run(["git", "init", "-q", str(inner)], check=True, env=ENV)
+        for args in (["add", "n.md"], ["commit", "-q", "-m", "inner"],
+                     ["config", "core.fsmonitor", f"touch {ran}; true"],
+                     ["config", "filter.x.clean", f"touch {ran}; cat"]):
+            subprocess.run(["git", "-C", str(inner), *args], check=True, env=ENV)
+        (inner / ".gitattributes").write_text("* filter=x\n")
+        ran.unlink(missing_ok=True)
+        for text in ("one\n", "two\n"):
+            (inner / "n.md").write_text(text)
+            (NOTES / "a.md").write_text(text)
+            r = commit()
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("a git repository of its own", r.stderr)
+            self.assertEqual(git("show", "HEAD:a.md").stdout, text)
+        self.assertFalse(ran.exists())
+
     def test_a_stale_lock_is_removed_a_fresh_one_kept(self):
         CHOICE.write_text("on\n")
         git("init", "-q")
