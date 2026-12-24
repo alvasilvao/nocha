@@ -1,11 +1,12 @@
 // What's left to set up (server/setup.server.ts), as the home list shows it.
 import fs from 'node:fs'
 import path from 'node:path'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
 import { ROOT } from '#/server/paths.server'
 import { claudeIsIn, deviceSeen, ownDictation, setupSteps } from '#/server/setup.server'
+import { readSettings, saveSettings } from '#/server/settings.server'
 import { TS_DIR, forgetBundled } from '#/server/tailscale.server'
 
 const setupLeft = (r: Request) => setupSteps(r).left
@@ -62,6 +63,15 @@ describe('what’s left to set up', () => {
     } finally {
       delete process.env.NOCHA_NOTES_ON_HOST
     }
+  })
+
+  it('has the name done when the install asked for it, until another is saved', () => {
+    vi.stubEnv('NOCHA_NAME', 'Ana')
+    expect(setupSteps(here).done).toContain('profile')
+    expect(readSettings().name).toBe('Ana')
+    saveSettings({ name: 'Bea' })
+    expect(readSettings().name).toBe('Bea')
+    vi.unstubAllEnvs()
   })
 
   it('asks for the phone again at a new address', () => {

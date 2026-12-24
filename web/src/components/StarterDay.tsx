@@ -5,13 +5,16 @@ import { Check, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ClaudeSignIn } from '#/components/ClaudeSignIn'
 import { RunWatch } from '#/components/RunWatch'
+import { SetupNext } from '#/components/SetupNext'
 import { StarterJobs } from '#/components/StarterJobs'
 import { Button } from '#/components/ui/button'
 import { getAiStatus } from '#/functions/claude-login'
 import { startMyDay } from '#/functions/starter'
 import type { Started, Starter, StarterPart } from '#/functions/starter'
+import { getStartHere } from '#/functions/welcome'
 import { DEFAULT_AGENT } from '#/lib/dm'
-import { STARTER_PARTS } from '#/lib/starter-parts'
+import { STARTER_PARTS, firstRuns } from '#/lib/starter-parts'
+import { noteHref } from '#/lib/switcher'
 
 export function StarterDay({ starter }: { starter: Starter }) {
   const [answers, setAnswers] = useState<Partial<Record<StarterPart, string>>>({})
@@ -116,25 +119,24 @@ export function StarterDay({ starter }: { starter: Starter }) {
 /** Made: the first posts run now, or once signed in; the rest wait for something of yours to work on. */
 function Made({ made }: { made: Started[] }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
+  const [startHere, setStartHere] = useState<string | null>(null)
+  const [soon] = useState(() => firstRuns(made.map((m) => m.part)))
   useEffect(() => {
     getAiStatus().then(
       (s) => setSignedIn(s.loggedIn),
       () => setSignedIn(false),
     )
+    getStartHere().then(setStartHere, () => {})
   }, [])
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <h2 className="flex items-center gap-2 font-medium">
         <Check className="size-4 text-success" /> Your notes are superpowered
       </h2>
-      <p className="text-muted-foreground">
-        Now write something in{' '}
-        <Link to="/notes/today" className="text-primary underline">
-          today’s note
-        </Link>
-        : an idea, a plan, a few lines on your day, however rough. The
-        review, picks and check-in work from it.
-      </p>
+      <p>Now give them something to work with: an idea, a plan, a few lines on your day, however rough.</p>
+      <Button asChild size="lg">
+        <Link to="/notes/today">Write today’s note</Link>
+      </Button>
       {signedIn === false && (
         <div className="space-y-2 rounded-lg border p-3">
           <p>
@@ -159,6 +161,32 @@ function Made({ made }: { made: Started[] }) {
               <RunWatch job={m.name} canRun={signedIn} autoStart notReady="Starts once you’re signed in." />
             </div>
           ))}
+      {soon.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="font-medium">What comes next{signedIn === false && ', once you’re signed in'}</h3>
+          <ol className="space-y-1.5">
+            {soon.map((p) => (
+              <li key={p.part} className="flex gap-3">
+                <span className="w-28 shrink-0 text-muted-foreground tabular-nums">{p.when}</span>
+                <span>
+                  {p.icon} <b className="font-medium">{p.title}:</b> {p.soon}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="text-xs text-muted-foreground">If this computer is off or asleep then, a job runs when it’s back.</p>
+        </div>
+      )}
+      {signedIn !== false && <SetupNext after="job" />}
+      {startHere && (
+        <p className="text-muted-foreground">
+          How it all works is in a note,{' '}
+          <Link to={noteHref(startHere)} className="text-primary underline">
+            Start here
+          </Link>
+          .
+        </p>
+      )}
     </section>
   )
 }

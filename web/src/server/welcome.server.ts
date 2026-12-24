@@ -114,6 +114,7 @@ export async function notesHistory(): Promise<NotesHistory> {
 export async function chooseNotesHistory(on: boolean) {
   fs.mkdirSync(path.dirname(HISTORY()), { recursive: true })
   fs.writeFileSync(HISTORY(), on ? 'on\n' : 'off\n')
+  ensureStartHere() // before the first commit, so it's in it
   if (on) await run(path.join(CODE, 'bin', 'notes-commit'), [], { timeout: 120_000 })
   return notesHistory()
 }

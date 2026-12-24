@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { NOTES_DIR } from '#/server/notes.server'
 import { startQueued } from '#/server/first-runs.server'
 import { ROOT } from '#/server/paths.server'
+import { firstRuns } from '#/lib/starter-parts'
 import { startDay, starter } from '#/server/starter.server'
 
 // bin/study-add opens Nocha's home page: never the one running on this computer.
@@ -67,5 +68,11 @@ describe('superpower your notes', () => {
     await startQueued()
     await startQueued()
     expect(fs.readFileSync(started, 'utf8')).toBe('study-italian\nbrief-berlin\n')
+  })
+
+  it('says when the first posts come, soonest first', () => {
+    const when = (at: string) => firstRuns(['checkin', 'review', 'morning', 'brief'], new Date(`2026-03-10T${at}:00`)).map((r) => `${r.part} ${r.when}`)
+    expect(when('15:00')).toEqual(['checkin Today 21:00', 'review Tomorrow 02:00', 'morning Tomorrow 07:00'])
+    expect(when('01:00')).toEqual(['review Today 02:00', 'morning Today 07:00', 'checkin Today 21:00'])
   })
 })

@@ -38,9 +38,12 @@ describe('a new install', () => {
     // A first job turns the notes' history on.
     const history = path.join(ROOT, 'state', 'notes-history')
     expect(fs.readFileSync(history, 'utf8')).toBe('on\n')
+    // And with it the note on how it all works, without a visit to Settings.
+    const startHere = [path.join(NOTES_DIR, 'Start here.md'), path.join(ROOT, 'state', 'start-here')]
+    expect(fs.existsSync(startHere[0])).toBe(true)
     await expect(addIdea('your-team', '  ')).rejects.toThrow(/Your team\?/)
     await expect(addIdea('nope', 'x')).rejects.toThrow(/no idea `nope`/)
-    for (const p of [dir, history, path.join(NOTES_DIR, '.git')]) fs.rmSync(p, { recursive: true, force: true })
+    for (const p of [dir, history, ...startHere, path.join(NOTES_DIR, '.git')]) fs.rmSync(p, { recursive: true, force: true })
     clearJobsCache()
   })
 
@@ -98,7 +101,7 @@ describe('a new install', () => {
   it('writes the Start here note once the first step is answered, and a deleted one stays deleted', async () => {
     const file = path.join(NOTES_DIR, 'Start here.md')
     const choice = path.join(ROOT, 'state', 'notes-history')
-    fs.rmSync(choice, { force: true })
+    for (const f of [choice, file, path.join(ROOT, 'state', 'start-here')]) fs.rmSync(f, { force: true })
     expect((await setupState()).startHere).toBeNull() // nothing in the vault before the notes' history is chosen
     expect(fs.existsSync(file)).toBe(false)
     fs.writeFileSync(choice, 'off\n')

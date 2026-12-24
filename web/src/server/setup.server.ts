@@ -10,7 +10,7 @@ import { aiStatus } from './claude-login.server'
 import { startQueued } from './first-runs.server'
 import { stmt } from './db.server'
 import { ROOT, replyCommand } from './paths.server'
-import { storeOnce, stored } from './settings.server'
+import { givenName, storeOnce, stored } from './settings.server'
 import { listCalendars } from '#/server/outside-calendars.server'
 import { voiceProvider } from '#/server/voice-providers.server'
 
@@ -87,7 +87,7 @@ export function setupSteps(request: Request): { left: SetupStep[]; done: SetupSt
   const history = fs.existsSync(path.join(ROOT, 'state', 'notes-history'))
   // The install asked which folder (bin/nocha setup, mounted by compose.yml); else it's done once saved there.
   step('notes', !!process.env.NOCHA_NOTES_ON_HOST || history)
-  step('profile', has('name')) // Settings → Profile saved one
+  step('profile', has('name') || !!givenName()) // Settings → Profile saved one, or the install asked
   // A plain inbox (nocha.toml's reply = "") runs no jobs.
   const runs = replyCommand() !== null
   if (runs) {

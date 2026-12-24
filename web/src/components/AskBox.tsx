@@ -14,6 +14,12 @@ import { DM_CHANNEL } from '#/lib/dm'
 // The default agent's DM keeps the key it had before other agents had DMs, so a draft there isn't lost.
 const draftKey = (channel: string) => (channel === DM_CHANNEL ? 'nocha:ask-claude-draft' : `nocha:ask-draft:${channel}`)
 
+/** Puts a question in the DM's box, after what's typed there: the box reads it when it starts. */
+export function suggestQuestion(channel: string, question: string) {
+  const typed = localStorage.getItem(draftKey(channel))?.trim()
+  keepLocal(draftKey(channel), typed ? `${typed}\n${question}` : question)
+}
+
 /** channel: the DM; who: its agent's name. */
 export function AskBox({ channel, who, onAsked }: { channel: string; who: string; onAsked: (postId: number) => void }) {
   const router = useRouter()

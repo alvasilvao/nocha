@@ -2,33 +2,16 @@
 // heading if you like (server/setup.server.ts), then what this device needs (hooks/use-device-steps.ts). Each row opens the place that
 // does it, or does it. What's done stays, ticked, until its part of the list is.
 import { Link } from '@tanstack/react-router'
-import type { LinkProps } from '@tanstack/react-router'
-import { Bell, BriefcaseBusiness, CalendarDays, Check, ChevronDown, Lightbulb, MessageCircle, Mic, NotebookText, Smartphone, Sparkles, SquarePlus, UserRound } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { Bell, Check, ChevronDown, Lightbulb, SquarePlus } from 'lucide-react'
 import { sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import type { SetupStep } from '#/functions/welcome'
 import { useDeviceSteps } from '#/hooks/use-device-steps'
-import { DM_CHANNEL } from '#/lib/dm'
+import { FIRST, LATER, STEPS, nextStep } from '#/lib/setup-steps'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
-
-const FIRST: SetupStep[] = ['notes', 'profile', 'claude', 'job']
-const LATER: SetupStep[] = ['dm', 'phone', 'voice', 'calendar']
-
-const settings = (section: string): LinkProps => ({ to: '/settings/{-$section}', params: { section } })
-const STEPS: Record<SetupStep, { name: string; icon: LucideIcon; link: LinkProps }> = {
-  notes: { name: 'Choose your notes folder', icon: NotebookText, link: settings('notes') },
-  profile: { name: 'Choose your name and emoji', icon: UserRound, link: settings('profile') },
-  claude: { name: 'Sign in to your AI', icon: Sparkles, link: settings('ai') },
-  job: { name: 'Superpower your notes', icon: BriefcaseBusiness, link: { to: '/superpower' } },
-  dm: { name: 'DM an agent', icon: MessageCircle, link: { to: '/c/$channel/{-$thread}', params: { channel: DM_CHANNEL, thread: undefined } } },
-  phone: { name: 'Add a phone or laptop', icon: Smartphone, link: settings('phone') },
-  voice: { name: 'Choose how to dictate', icon: Mic, link: settings('voice') },
-  calendar: { name: 'Show your calendar', icon: CalendarDays, link: settings('calendar') },
-}
 
 export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[] }) {
   const device = useDeviceSteps()
@@ -42,19 +25,22 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
   const count = musts + optional
   if (count === 0) return null
 
+  const next = nextStep(left)
   const show = (names: SetupStep[]) =>
     names
       .filter((s) => left.includes(s) || done.includes(s))
       .map((s) => {
         const { name, icon: Icon, link } = STEPS[s]
         const isDone = done.includes(s)
+        const isNext = s === next
         return (
-          <Link key={s} {...link} className={cn(row, isDone && 'opacity-60')}>
+          <Link key={s} {...link} aria-current={isNext ? 'step' : undefined} className={cn(row, isDone && 'opacity-60', isNext && 'font-semibold text-sidebar-foreground data-[status=active]:text-sidebar-foreground')}>
             {isDone ? <Check className={sidebarIcon} /> : <Icon className={sidebarIcon} />}
             <span className="flex-1 truncate">
               {name}
               {isDone && <span className="sr-only"> (done)</span>}
             </span>
+            {isNext && <span className="rounded-full bg-sidebar-foreground/15 px-2 text-xs font-medium">Next</span>}
           </Link>
         )
       })

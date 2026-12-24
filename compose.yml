@@ -7,6 +7,7 @@
 #   NOCHA_DATA      Nocha's own folder: jobs, its database, run history (full path)
 #   NOCHA_UID/GID   who Nocha runs as: you, so what it writes in those folders is yours
 #   TZ            the time zone jobs run in, e.g. Europe/Berlin
+#   NOCHA_NAME                        what Nocha calls you (setup asks)
 #   NOCHA_GIT_NAME, NOCHA_GIT_EMAIL   the name on Nocha's commits in your vault and data folder
 #   NOCHA_PORT      the port on this computer (127.0.0.1 only: this computer gets in without signing in), 8787
 #   NOCHA_CONTAINER the container's name, nocha (a second Nocha on this computer: another name and port)
@@ -21,6 +22,8 @@ services:
       - "127.0.0.1:${NOCHA_PORT:-8787}:8787"
     environment:
       TZ: ${TZ:-UTC}
+      # What Nocha calls you, until Settings → Profile says otherwise.
+      NOCHA_NAME: ${NOCHA_NAME:-}
       NOCHA_GIT_NAME: ${NOCHA_GIT_NAME:-}
       NOCHA_GIT_EMAIL: ${NOCHA_GIT_EMAIL:-}
       # Where /notes is on this computer: Welcome shows it (the path, not access to anything else).

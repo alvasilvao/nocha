@@ -1,23 +1,27 @@
 // What you can do with Nocha, and why: a new install opens here once (routes/index.tsx), and it stays in
 // Nocha's menu and on top of Finish setting up. It only tells: the jobs Nocha comes with, and examples of
 // what comes of them. Setting up is Finish setting up's (components/SetupList.tsx).
-import { createFileRoute, useLoaderData } from '@tanstack/react-router'
+import { Link, createFileRoute, useLoaderData } from '@tanstack/react-router'
 import { useState } from 'react'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { StarterJobs } from '#/components/StarterJobs'
+import { getStartHere } from '#/functions/welcome'
 import { DEFAULT_AGENT } from '#/lib/dm'
+import { noteHref } from '#/lib/switcher'
 import { STARTER_PARTS } from '#/lib/starter-parts'
 import { cn } from '#/lib/utils'
 import { EXAMPLES } from '#/lib/welcome-examples'
 
 export const Route = createFileRoute('/welcome')({
   head: () => ({ meta: [{ title: 'Welcome · Nocha' }] }),
+  loader: () => getStartHere(),
   component: Welcome,
 })
 
 function Welcome() {
   const settingUp = useLoaderData({ from: '__root__', select: (d) => d.setup.left.includes('job') })
+  const startHere = Route.useLoaderData()
   const [id, setId] = useState(EXAMPLES[0].id)
   const example = EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0]
 
@@ -27,18 +31,32 @@ function Welcome() {
       <div className="mx-auto max-w-2xl space-y-5 px-4 py-6 pb-[20vh] text-sm">
         <div className="space-y-2">
           <h2 className="text-xl font-semibold">Your notes and ideas, with AI behind them</h2>
+          <p className="text-muted-foreground">Write things down as they come, rough is fine. Nocha’s agents take it from there:</p>
+          <ol className="list-decimal space-y-1 pl-5 marker:text-muted-foreground">
+            <li>
+              <b className="font-medium">You write in the Journal,</b> one note for each day.
+            </li>
+            <li>
+              <b className="font-medium">Agents do jobs with your notes,</b> each at its time: tidying the day, or finding something to read.
+            </li>
+            <li>
+              <b className="font-medium">What they make arrives as posts,</b> under your day’s note or in a channel, like messages from a colleague.
+            </li>
+            <li>
+              <b className="font-medium">You reply under a post,</b> and the agent answers, or changes how it does the job.
+            </li>
+          </ol>
           <p className="text-muted-foreground">
-            Writing notes and keeping track of your ideas is a good habit, and AI can help you get more out of it: agents
-            tidy them, ask about your day, and follow up on your ideas. The notes stay plain files in a folder of yours.
-          </p>
-          <p className="text-muted-foreground">
-            <b className="font-medium text-foreground">The Journal is the place to start:</b> one note for each day, for whatever
-            comes up. The more you put there, the more there is to ask about and build on.
-          </p>
-          <p className="text-muted-foreground">
-            <b className="font-medium text-foreground">A channel is a folder of notes,</b> each note a post. It suits things
-            that arrive over time, like a job’s results or meeting notes. What you keep and rewrite, like a plan or a person,
-            is better as a plain note.
+            It’s all plain files in a folder of yours.
+            {startHere && (
+              <>
+                {' '}
+                <Link to={noteHref(startHere)} className="text-primary underline">
+                  Start here
+                </Link>{' '}
+                says more, in a note.
+              </>
+            )}
           </p>
         </div>
 

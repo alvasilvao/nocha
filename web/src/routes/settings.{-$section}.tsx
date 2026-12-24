@@ -1,10 +1,11 @@
-import { Link, createFileRoute, notFound, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, notFound, useRouter, useLoaderData } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { AiSettings } from '#/components/AiSettings'
 import { CalendarSettings } from '#/components/CalendarSettings'
 import { Housekeeping } from '#/components/Housekeeping'
 import { Confinement, NotesSetup } from '#/components/NotesSetup'
 import { PaneHeader } from '#/components/PaneHeader'
+import { SetupNext } from '#/components/SetupNext'
 import { PushSettings } from '#/components/PushSettings'
 import { Updates } from '#/components/Updates'
 import { VoiceSetup } from '#/components/VoiceSetup'
@@ -45,6 +46,7 @@ function SettingsPage() {
   // beforeLoad has let only a section's name through.
   const section = Route.useParams().section as SettingsSection | undefined
   const { settings, change } = useSettings(initial)
+  const unchosen = useLoaderData({ from: '__root__', select: (d) => d.setup.left.includes('profile') })
 
   // Each section starts at its top: on a computer the router doesn't reset the pane.
   useEffect(() => {
@@ -61,7 +63,7 @@ function SettingsPage() {
       <PaneHeader title="Settings" />
       <div className="px-4 py-6 md:px-8">
         {!section && <SectionList />}
-        <Profile settings={settings} change={change} className={shows('profile')} />
+        <Profile settings={settings} change={change} className={shows('profile')} unchosen={unchosen} next={<SetupNext after="profile" />} />
 
         <Appearance settings={settings} change={change} className={shows('appearance')} />
         <TabOrder settings={settings} change={change} className={cn('mt-10', shows('appearance'))} />
@@ -70,6 +72,7 @@ function SettingsPage() {
           <h3 className="text-base font-semibold">Notes</h3>
           {section === 'notes' && <NotesSetup />}
           <TidyTodosChoice settings={settings} change={change} />
+          {section === 'notes' && <SetupNext after="notes" />}
         </section>
 
         <section id="calendar" className={cn('space-y-4', shows('calendar'))}>
@@ -100,6 +103,7 @@ function SettingsPage() {
             <>
               <Confinement />
               <AiSettings onChanged={() => void router.invalidate()} />
+              <SetupNext after="claude" />
             </>
           )}
         </section>

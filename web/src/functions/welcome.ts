@@ -1,13 +1,16 @@
 // Setting up a new install (server/welcome.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
 import { listRuns } from '#/server/runs.server'
-import { addIdea, chooseNotesHistory, markWelcomeOpened, runFirst, setupState, welcomeNeeded } from '#/server/welcome.server'
+import { START_HERE_ID, addIdea, chooseNotesHistory, ensureStartHere, markWelcomeOpened, runFirst, setupState, welcomeNeeded } from '#/server/welcome.server'
 
 export type { NotesHistory, SetupState, Template } from '#/server/welcome.server'
 export type { SetupStep } from '#/server/setup.server'
 export type { Idea } from '#/server/new-job.server'
 
 export const getSetupState = createServerFn({ method: 'GET' }).handler(() => setupState())
+
+/** The Start here note's id, while it's in the vault. */
+export const getStartHere = createServerFn({ method: 'GET' }).handler(() => (ensureStartHere(false) ? START_HERE_ID : null))
 
 export const needsWelcome = createServerFn({ method: 'GET' }).handler(() => welcomeNeeded())
 

@@ -1,15 +1,18 @@
 // Settings → Profile: the name and emoji on my posts.
 import { useState } from 'react'
+import type { ReactNode } from 'react'
+import { Button } from '#/components/ui/button'
 import { IconTile } from '#/components/IconTile'
 import type { SettingsProps } from '#/components/settings/props'
-import { DEFAULT_SETTINGS, MAX_NAME, firstGrapheme } from '#/lib/settings'
+import { MAX_NAME, firstGrapheme } from '#/lib/settings'
 import type { Settings } from '#/lib/settings'
 import { cn } from '#/lib/utils'
 
 const QUICK_EMOJI = ['🙂', '😎', '🧗', '🦊', '🐻', '🌵', '🔥', '⭐️', '🚀', '🎧']
 
-/** My name and avatar on my posts; saving renames my earlier posts too (functions/settings.ts updateSettings). */
-export function Profile({ settings, change, className }: SettingsProps & { className?: string }) {
+/** `unchosen`: no name chosen yet (Finish setting up), so the one shown can be kept as it is; `next`: the way on.
+ * My name and avatar on my posts; saving renames my earlier posts too (functions/settings.ts updateSettings). */
+export function Profile({ settings, change, className, unchosen = false, next }: SettingsProps & { className?: string; unchosen?: boolean; next?: ReactNode }) {
   const [name, setName] = useState(settings.name)
   const [emoji, setEmoji] = useState(settings.emoji)
   const save = async (patch: Partial<Settings>) => {
@@ -21,8 +24,7 @@ export function Profile({ settings, change, className }: SettingsProps & { class
     const n = name.trim()
     if (!n) return setName(settings.name)
     setName(n)
-    // The one it comes with can be kept too: saved, it's chosen (Finish setting up).
-    if (n !== settings.name || n === DEFAULT_SETTINGS.name) void save({ name: n })
+    if (n !== settings.name) void save({ name: n })
   }
   const pickEmoji = (raw: string) => {
     // Typing after the emoji that's there replaces it: keep the newest one.
@@ -30,7 +32,7 @@ export function Profile({ settings, change, className }: SettingsProps & { class
     const e = segs.at(-1) ?? ''
     if (!e || !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(e)) return setEmoji(raw.trim() ? emoji : settings.emoji)
     setEmoji(e)
-    if (e !== settings.emoji) void save({ emoji: firstGrapheme(e) })
+    if (e !== settings.emoji) void save({ emoji: firstGrapheme(e), ...(unchosen && { name: name.trim() || settings.name }) })
   }
   return (
     <section id="profile" className={cn('space-y-6', className)}>
@@ -84,6 +86,11 @@ export function Profile({ settings, change, className }: SettingsProps & { class
           </button>
         ))}
       </div>
+      {unchosen && (
+        // The name is saved when its box is left, so a press here after typing has only the unchanged one to keep.
+        <Button onClick={() => void save({ name: name.trim() || settings.name })}>That’s me</Button>
+      )}
+      {next}
     </section>
   )
 }

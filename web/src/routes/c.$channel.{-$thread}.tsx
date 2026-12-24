@@ -15,7 +15,7 @@ import { DayDivider, Empty, NewDivider, PaneHeader } from '#/components/PaneHead
 import { ThreadView } from '#/components/Thread'
 import { useOpenThread } from '#/components/threads/open-thread'
 import { AgentIntro } from '#/components/AgentIntro'
-import { AskBox } from '#/components/AskBox'
+import { AskBox, suggestQuestion } from '#/components/AskBox'
 import { ChannelAboutButton } from '#/components/ChannelAbout'
 import { getThread } from '#/functions/threads'
 import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
@@ -181,6 +181,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
 
   // the Journal: my daily notes. Today's is made when I start writing it (the button, or arriving at
   // #today from the Notes panel), then opens in its editor here.
+  const [suggested, setSuggested] = useState(0) // the ask box starts again with what was picked
   const isDaily = channel.id === 'daily'
   // The DM with the default agent (lib/dm.ts): questions, each answered in its thread (AskBox).
   const isAgent = channel.dm !== null
@@ -418,10 +419,12 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
           </div>
         </section>
       )}
-      {messages.length === 0 && pinned.length === 0 && !channel.dm && <Empty>No messages yet.</Empty>}
+      {messages.length === 0 && pinned.length === 0 && !channel.dm && (
+        <Empty>{isDaily ? 'Your Journal: a note for each day. Write whatever comes up, rough is fine.' : 'No messages yet.'}</Empty>
+      )}
       <div className={cn('pb-4', ui.postColumn, isAgent && 'flex-1')}>
         {/* In the list (not above it): when it fills in, the view stays where it landed. */}
-        {channel.dm && <AgentIntro id={agentOfDm(channel.id)!} who={channel.dm} empty={messages.length === 0} />}
+        {channel.dm && <AgentIntro id={agentOfDm(channel.id)!} who={channel.dm} empty={messages.length === 0} onSuggest={(q) => (suggestQuestion(channel.id, q), setSuggested((n) => n + 1))} />}
         {/* A box per day, so its pill sticks under the header only while that day scrolls by. */}
         {days(upToNow)}
         {isDaily && !hasToday && (
@@ -455,7 +458,7 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
           </div>
         )}
       </div>
-      {channel.dm && <AskBox key={channel.id} channel={channel.id} who={channel.dm.label} onAsked={(id) => openThread(id)} />}
+      {channel.dm && <AskBox key={`${channel.id}:${suggested}`} channel={channel.id} who={channel.dm.label} onAsked={(id) => openThread(id)} />}
     </div>
   )
 }

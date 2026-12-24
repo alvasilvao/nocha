@@ -29,7 +29,7 @@ export type Starter = {
 export type StartSpec = { parts: StarterPart[]; city: string; topic: string }
 /** now: run it at once, so there's something to read. The others wait for their time: they have nothing
  *  to work on until you've written. */
-export type Started = { name: string; label: string; now: boolean }
+export type Started = { part: StarterPart; name: string; label: string; now: boolean }
 
 async function haveTemplates() {
   clearJobsCache()
@@ -64,31 +64,31 @@ export async function startDay(s: StartSpec): Promise<Started[]> {
     if (!name) throw new Error('The tutor wasn’t made')
     clearJobsCache()
     void import('#/server/agents.server').then((m) => m.syncAgentAuthors()).catch(() => {})
-    made.push({ name, label: `🎓 ${topic}`, now: true })
+    made.push({ part: 'tutor', name, label: `🎓 ${topic}`, now: true })
   }
   if (parts.includes('brief')) {
     const { name } = await makeFromIdea('morning-brief', city)
-    made.push({ name, label: `📰 ${city}`, now: true })
+    made.push({ part: 'brief', name, label: `📰 ${city}`, now: true })
   }
   if (parts.includes('checkin')) {
     const { name } = await makeJob({ template: 'check-in', label: 'Check-in', icon: '🌙', schedule: ['21:00'], instructions: '' })
-    made.push({ name, label: '🌙 Check-in', now: false })
+    made.push({ part: 'checkin', name, label: '🌙 Check-in', now: false })
   }
   if (parts.includes('review')) {
     const { name } = await makeJob({ template: 'daily-review', label: 'Daily review', icon: '🗒', schedule: ['02:00'], instructions: '' })
-    made.push({ name, label: '🗒 Daily review', now: false })
+    made.push({ part: 'review', name, label: '🗒 Daily review', now: false })
   }
   if (parts.includes('recaps')) {
     const have = await haveTemplates()
     for (const r of RECAPS.filter((x) => !have.has(x.template))) {
       const { name } = await makeJob({ ...r, instructions: '' })
-      made.push({ name, label: `${r.icon} ${r.label}`, now: false })
+      made.push({ part: 'recaps', name, label: `${r.icon} ${r.label}`, now: false })
     }
   }
   if (parts.includes('morning')) {
     // widen: the page says it works from your calendar.
     const { name } = await makeJob({ template: 'morning', label: 'Morning', icon: '☀️', schedule: ['07:00'], instructions: '', widen: true })
-    made.push({ name, label: '☀️ Morning', now: false })
+    made.push({ part: 'morning', name, label: '☀️ Morning', now: false })
   }
   if (parts.includes('picks')) {
     // Two jobs: Picks topics reads the notes without the web, Picks has the web and gets only its topics.
@@ -97,7 +97,7 @@ export async function startDay(s: StartSpec): Promise<Started[]> {
     const { name } = old
       ? await makeJob({ template: 'picks-topics', label: 'Picks topics', icon: '🧭', schedule: ['05:30'], instructions: '' })
       : await makeJob({ template: 'picks', label: 'Picks', icon: '📚', schedule: ['06:00'], instructions: '' })
-    made.push({ name, label: old ? '🧭 Picks topics' : '📚 Picks', now: false })
+    made.push({ part: 'picks', name, label: old ? '🧭 Picks topics' : '📚 Picks', now: false })
   }
   // Not signed in yet: they start when it is (the page starts them itself otherwise).
   if (!(await aiStatus()).loggedIn) queueFirstRuns(made.filter((m) => m.now).map((m) => m.name))

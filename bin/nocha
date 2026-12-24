@@ -355,7 +355,9 @@ setup() {
   if ! checks; then
     fix_docker ${args[@]+"${args[@]}"} || fail "fix that, then bin/nocha setup again"
   fi
-  [[ -z $FIRST ]] || { ok "Docker is ready, and there's room"; step "2 of 4  Your notes"; }
+  [[ -z $FIRST ]] || { ok "Docker is ready, and there's room"; step "2 of 4  You and your notes"; }
+  # Asked once, at a terminal; Settings → Profile changes it after.
+  [[ -z $FIRST || -n "$(get NOCHA_NAME)" || ! -t 0 ]] || put NOCHA_NAME "$(ask_name)"
   asked="$notes"
   # The first setup at a terminal asks which notes; one with no terminal gets a folder of its own.
   if [[ -z "$notes" && -z "$(get NOCHA_NOTES)" && -t 0 ]]; then
@@ -531,9 +533,8 @@ outro() { # before (set: the data folder had a Nocha's data in it already)
     cat <<'END'
 
 Next, in the browser, "Finish setting up" has the rest, a click each:
-  1. You           your name and emoji
-  2. Your AI       sign in with a subscription or an API key
-  3. Your notes    the jobs Nocha comes with: a check-in, a daily review, your morning, picks
+  1. Your AI       sign in with a subscription or an API key
+  2. Your notes    the jobs Nocha comes with: a check-in, a daily review, your morning, picks
 Nothing runs until you add a job. Your phone and dictation can wait: say so there.
 END
   fi
@@ -577,6 +578,20 @@ pick_folder() {
   fi
   [[ -n "$p" ]] && printf '%s' "$p"
 }
+
+# What Nocha calls you: your first name in git's config, or on this computer, unless you type another.
+ask_name() {
+  local a="" known
+  known="$(git config --global user.name 2>/dev/null || true)"
+  known="$(env_safe "${known:-$(id -un)}")"
+  known="${known%% *}"
+  read -r -p "  What should Nocha call you? [$known]: " a || true
+  a="$(env_safe "$a")"
+  a="${a:0:40}"
+  printf '%s' "${a:-$known}"
+}
+# A name as .env can hold it: Docker reads $, quotes, # and \ there as more than letters.
+env_safe() { printf '%s' "$1" | tr -d '$"`#\\\r\n' | sed "s/^[[:space:]']*//; s/[[:space:]]*\$//"; }
 
 # A new folder for the notes, or the one you choose. It must be there: a mistyped path isn't a new one.
 ask_notes() {

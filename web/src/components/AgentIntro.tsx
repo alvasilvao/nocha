@@ -1,6 +1,6 @@
 // The top of a DM (lib/dm.ts): who the agent is, what it's for, its jobs and when they run, and the
 // way to it on the Agents page, where it's changed.
-import { Link } from '@tanstack/react-router'
+import { Link, useLoaderData } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { IconTile } from '#/components/IconTile'
@@ -8,14 +8,20 @@ import { Button } from '#/components/ui/button'
 import { getAgentIntro } from '#/functions/agents'
 import type { AgentIntro as Intro } from '#/functions/agents'
 import { entryWords } from '#/lib/schedule-words'
+import { DEFAULT_SETTINGS } from '#/lib/settings'
+import { STEPS } from '#/lib/setup-steps'
 
 const MAX_JOBS = 5
+const SUGGESTIONS = ['What can you do for me?', 'What did I write about this week?', 'What’s still open in my notes?']
 
 /** What was shown last, by agent: a DM opened again has it at once, while it's asked again. */
 const known = new Map<string, Intro>()
 
-/** `who`: its name and icon, known before the rest is. `empty`: nothing said yet, so how to start too. */
-export function AgentIntro({ id, who, empty }: { id: string; who: { label: string; icon: string }; empty: boolean }) {
+/** `who`: its name and icon, known before the rest is. `empty`: nothing said yet, so a hello, and questions to start with
+ * (`onSuggest` puts one in the ask box). */
+export function AgentIntro({ id, who, empty, onSuggest }: { id: string; who: { label: string; icon: string }; empty: boolean; onSuggest?: (question: string) => void }) {
+  const signedOut = useLoaderData({ from: '__root__', select: (d) => d.setup.left.includes('claude') })
+  const name = useLoaderData({ from: '__root__', select: (d) => (d.settings.name === DEFAULT_SETTINGS.name ? '' : d.settings.name) })
   const [intro, setIntro] = useState<Intro | null>(() => known.get(id) ?? null)
   useEffect(() => {
     let here = true
@@ -75,9 +81,27 @@ export function AgentIntro({ id, who, empty }: { id: string; who: { label: strin
         </ul>
       )}
       {empty && (
-        <p className="text-sm text-muted-foreground">
-          Ask {who.label} anything below: it knows your notes{intro && intro.jobs.length > 0 ? ' and its jobs' : ''}, and answers in a thread.
-        </p>
+        <div className="space-y-2 text-sm">
+          <p>
+            👋 Hi{name && `, ${name}`}. I’m {who.label}. I can read your notes{intro && intro.jobs.length > 0 ? ' and I know my jobs' : ''}: ask me anything below, and I’ll answer in a thread.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {SUGGESTIONS.map((q) => (
+              <Button key={q} size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal text-left" onClick={() => onSuggest?.(q)}>
+                {q}
+              </Button>
+            ))}
+          </div>
+          {signedOut && (
+            <p className="text-muted-foreground">
+              I can’t answer until you{' '}
+              <Link {...STEPS.claude.link} className="text-primary underline">
+                sign in to your AI
+              </Link>
+              .
+            </p>
+          )}
+        </div>
       )}
     </section>
   )

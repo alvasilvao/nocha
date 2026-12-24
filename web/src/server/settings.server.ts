@@ -5,9 +5,12 @@ import { db, stmt } from './db.server'
 import { cleanSettings } from '#/lib/settings'
 import type { Settings } from '#/lib/settings'
 
+/** The name given to the install (bin/nocha setup asks, compose.yml passes it), until one is saved here. */
+export const givenName = () => process.env.NOCHA_NAME?.trim() || undefined
+
 export function readSettings(): Settings {
   const rows = stmt('SELECT key, value FROM settings').all() as { key: string; value: string }[]
-  return cleanSettings(Object.fromEntries(rows.map((r) => [r.key, r.value])))
+  return cleanSettings({ name: givenName(), ...Object.fromEntries(rows.map((r) => [r.key, r.value])) })
 }
 
 /** Saves these; a new name or avatar goes on my earlier posts too. */

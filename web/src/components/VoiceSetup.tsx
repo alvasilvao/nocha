@@ -1,5 +1,6 @@
 // Settings → Voice: who writes out what you say (your device, or a provider Nocha's mic uses), and each
 // provider's key, to add, replace or remove.
+import { useLoaderData } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { Choice, ChoiceList } from '#/components/ChoiceList'
@@ -28,6 +29,8 @@ const PROVIDERS: Info[] = [
 type Props = { chosen: Voice; setUp: ProviderId[]; custom: { url: string; model: string }; musePrice: number; onSaved: () => void }
 
 export function VoiceSetup({ chosen, setUp, custom, musePrice, onSaved }: Props) {
+  // The device's is what there is until one is chosen (Finish setting up asks).
+  const unchosen = useLoaderData({ from: '__root__', select: (d) => d.setup.left.includes('voice') })
   const [open, setOpen] = useState<Voice | null>(chosen)
   const [key, setKey] = useState('')
   const [url, setUrl] = useState(custom.url)
@@ -122,7 +125,7 @@ export function VoiceSetup({ chosen, setUp, custom, musePrice, onSaved }: Props)
   return (
     <div className="space-y-4">
       <ChoiceList title="Free">
-        <Choice name="Your device’s dictation" hint="Built into your phone or computer" inUse={chosen === 'device'} open={open === 'device'} onToggle={() => toggle('device')}>
+        <Choice name="Your device’s dictation" hint="Built into your phone or computer" inUse={chosen === 'device' && !unchosen} open={open === 'device'} onToggle={() => toggle('device')}>
           <ul className="list-disc space-y-1 pl-5 text-sm">
             <li>
               <b>iPhone, Android:</b> the mic on the keyboard.
@@ -137,7 +140,7 @@ export function VoiceSetup({ chosen, setUp, custom, musePrice, onSaved }: Props)
               <b>An app:</b> <Ext href="https://wisprflow.ai">Wispr Flow</Ext> or <Ext href="https://superwhisper.com">Superwhisper</Ext>.
             </li>
           </ul>
-          {chosen !== 'device' && chooser('device')}
+          {(chosen !== 'device' || unchosen) && chooser('device')}
           {failed}
         </Choice>
       </ChoiceList>
