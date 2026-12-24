@@ -77,7 +77,6 @@ const anyJob = () => {
 
 /** The device's own dictation will do: no key asked for any more. */
 export const ownDictation = () => mark('setup_voice')
-export const usesOwnDictation = () => has('setup_voice')
 
 /** Every step this Nocha has, in order, and whether it's done: ticked in the list until all are. */
 export function setupSteps(request: Request): { left: SetupStep[]; done: SetupStep[] } {

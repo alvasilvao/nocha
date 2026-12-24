@@ -9,7 +9,6 @@ import { syncFeeds } from './feeds.server'
 import { fillHues } from './hues.server'
 import { toReadSummary } from './later.server'
 import { preview } from './markdown.server'
-import { shortWhen } from './message-view.server'
 import { drainOutbox } from './messages.server'
 import { newRunCount } from './notes-new.server'
 import { unreadNotifications } from './notifications.server'
@@ -21,7 +20,7 @@ import { UNREAD_REPLY, unreadThreadCount } from './threads.server'
 import { allTodos, fieldsOf } from './todos.server'
 import { updateRow } from './update.server'
 import { voiceProvider } from './voice-providers.server'
-import { ymd } from '#/lib/dates'
+import { shortWhen, ymd } from '#/lib/dates'
 
 /** New answers in threads over unmuted channels. */
 const unreadAnswers = () =>

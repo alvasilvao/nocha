@@ -39,7 +39,7 @@ import { changeKey } from '#/lib/change-key'
 import { useKeptText } from '#/lib/kept-text'
 import { addPending, adoptLeft, allPending, holdRecording, removePending } from '#/lib/voice-queue'
 import type { Held, Pending } from '#/lib/voice-queue'
-import { dailyNoteId, ymd } from '#/lib/dates'
+import { dailyNoteId, isDay, ymd } from '#/lib/dates'
 import { errorText, isUnavailable } from '#/lib/errors'
 import { savedOffline } from '#/lib/notice'
 import { onReachable } from '#/lib/offline'
@@ -210,7 +210,7 @@ export function CaptureButton({
       // Sent late (it waited offline) from another day: say which.
       const today = ymd(new Date())
       const day = r.id.split('/').pop()!
-      const otherDay = !(day.startsWith(today) || !/^\d{4}-\d{2}-\d{2}$/.test(day))
+      const otherDay = !(day.startsWith(today) || !isDay(day))
       toastCaptured(r, r.text, {
         icon,
         open: () => open(r.id),

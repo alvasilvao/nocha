@@ -4,10 +4,11 @@ import { stmt } from './db.server'
 import { allDrafts, draftOf, listDrafts } from './drafts.server'
 import type { DraftRow } from './drafts.server'
 import { preview } from './markdown.server'
-import { savedState, shortWhen, toMessage } from './message-view.server'
+import { savedState, toMessage } from './message-view.server'
 import type { Message } from './message-view.server'
-import { agentMarks, listThreads, threadInfo, threadRows } from './threads.server'
+import { agentMarks, listThreads, metaOf, threadInfo, threadRows } from './threads.server'
 import type { RunView } from './threads.server'
+import { shortWhen } from '#/lib/dates'
 
 type ThreadMessage = Message & {
   /** A bot's "✗ Couldn't answer" to my reply with this id: Try again reruns it. */
@@ -84,14 +85,6 @@ export const draftList = (): DraftSummary[] =>
     when: shortWhen(d.updatedAt),
     text: preview(d.body),
   }))
-
-const metaOf = (meta: string | null) => {
-  try {
-    return meta ? (JSON.parse(meta) as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
-}
 
 /** A post's thread, or null if it's gone. */
 export function threadPage(postId: number): ThreadPage | null {

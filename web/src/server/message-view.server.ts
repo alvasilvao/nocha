@@ -12,6 +12,7 @@ import { allReminders } from './reminders.server'
 import { messagesWithOpenTodos } from './todos.server'
 import type { LinkPreview } from './link-previews.server'
 import type { AgentMark, ThreadInfo } from './threads.server'
+import { daysAgo, hm } from '#/lib/dates'
 
 export type Message = {
   id: number
@@ -40,23 +41,11 @@ export type Message = {
   previews: LinkPreview[]
 }
 
-export const DAY_MS = 86_400_000
-const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0)
-export const hhmm = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-
 function dayLabel(t: number) {
-  const diff = Math.round((startOfDay(Date.now()) - startOfDay(t)) / DAY_MS)
+  const diff = daysAgo(t)
   if (diff === 0) return 'Today'
   if (diff === 1) return 'Yesterday'
   return new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
-}
-
-export function shortWhen(t: number) {
-  const diff = Math.round((startOfDay(Date.now()) - startOfDay(t)) / DAY_MS)
-  if (diff === 0) return hhmm(t)
-  if (diff === 1) return 'Yesterday'
-  if (diff < 7) return new Date(t).toLocaleDateString('en-GB', { weekday: 'short' })
-  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
 
 /**
@@ -93,7 +82,7 @@ export const toMessage =
     authorIcon: m.author_icon,
     html: renderMarkdown(m.body, { pictures: loadsWeb(m) }),
     createdAt: m.created_at,
-    time: hhmm(m.created_at),
+    time: hm(new Date(m.created_at)),
     day: dayLabel(m.created_at),
     todo: saved.todo.has(m.id),
     savedUrls: saved.read.size ? links(m.body).map((l) => l.url).filter((u) => saved.read.has(u)) : [],

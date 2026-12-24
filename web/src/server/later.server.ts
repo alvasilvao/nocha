@@ -7,12 +7,12 @@ import { stmt } from './db.server'
 import { previewOfUrl } from './link-previews.server'
 import { links, preview, renderMarkdown, shortUrl } from './markdown.server'
 import { messageById } from './message-actions.server'
-import { shortWhen } from './message-view.server'
 import { hashOf, readNoteFile, saveNote } from './notes.server'
 import { captureToToday } from './voice.server'
 import { dailyId } from './periodic.server'
 import { refreshTitle } from './link-titles.server'
 import { pushSavedReminder } from './push.server'
+import { shortWhen } from '#/lib/dates'
 
 const MAX_AHEAD_MS = 366 * 86_400_000
 

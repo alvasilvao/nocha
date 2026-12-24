@@ -10,9 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/compone
 import { createAgent, draftNewAgent } from '#/functions/agents'
 import type { AgentDraft, DraftMessage } from '#/functions/agents'
 import { unsent } from '#/lib/after-send'
+import { errorText } from '#/lib/errors'
 import { cn } from '#/lib/utils'
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** New agent, by saying what you want: each message gets a whole agent drafted (every field, with no
  *  tools), shown with what it may do; say what to change, or Make it. Nothing is made before that. */

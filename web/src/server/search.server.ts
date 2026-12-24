@@ -1,7 +1,7 @@
 // Search over messages (routes/search.tsx, through functions/messages.ts searchMessages). Server only.
 import { stmt } from './db.server'
 import { syncFeeds } from './feeds.server'
-import { shortWhen } from './message-view.server'
+import { shortWhen } from '#/lib/dates'
 import { escapeHtml } from '#/lib/html'
 import { hasFilters, parseSearch } from '#/lib/search-query'
 import type { Has } from '#/lib/search-query'

@@ -6,6 +6,9 @@ export const pad = (n: number, width = 2) => String(n).padStart(width, '0')
 /** '2026-12-15' */
 export const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
+/** Whether it's a day written that way (not whether the calendar has it). */
+export const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s)
+
 /** '15:32' ('1532' with sep ''). */
 export const hm = (d: Date, sep = ':') => `${pad(d.getHours())}${sep}${pad(d.getMinutes())}`
 
@@ -35,6 +38,18 @@ export function fromNow(t: number, now: number) {
   const txt =
     a < 60 ? `${a}s` : a < 3600 ? `${Math.round(a / 60)}m` : a < 86400 ? `${Math.floor(a / 3600)}h ${Math.round((a % 3600) / 60)}m` : `${Math.round(a / 86400)}d`
   return s >= 0 ? `in ${txt}` : `${txt} ago`
+}
+
+/** How many days ago, by the calendar: 0 today, 1 yesterday. */
+export const daysAgo = (t: number, now = Date.now()) => Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86_400_000)
+
+/** When something happened, in a list: "15:32" today, "Yesterday", "Mon", "3 Dec"; `year`: "3 Dec 2025" for one from long ago. */
+export function shortWhen(t: number, { year = false } = {}) {
+  const diff = daysAgo(t)
+  if (diff === 0) return hm(new Date(t))
+  if (diff === 1) return 'Yesterday'
+  if (diff < 7) return new Date(t).toLocaleDateString('en-GB', { weekday: 'short' })
+  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: year && diff > 300 ? 'numeric' : undefined })
 }
 
 /** "Today 22:00", "Tomorrow 07:00", "Yesterday 02:00", "Sun 13 22:00". */

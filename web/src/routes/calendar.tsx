@@ -18,7 +18,7 @@ import { getCalendar, moveTodo } from '#/functions/calendar'
 import type { CalItem, CalKind } from '#/functions/calendar'
 import { addDays, AGENDA_DAYS, DAY_NAMES, DAY_SHORT, DEFAULT_LENGTH, hhmm, isView, KINDS, LENGTHS, MON, mondayOf, monthOf, MONTHS, parseDay, rangeOf, readPrefs, stepOf, titleOf, VIEWS, WEEKDAYS, writePrefs, zoomOf } from '#/lib/calendar'
 import type { View } from '#/lib/calendar'
-import { weekOf, ymd } from '#/lib/dates'
+import { isDay, weekOf, ymd } from '#/lib/dates'
 import { closeOverlay, openOverlay } from '#/lib/overlay'
 import { useTabAgain } from '#/lib/tab-again'
 import { cn } from '#/lib/utils'
@@ -39,15 +39,14 @@ import { cn } from '#/lib/utils'
 
 type Search = { view?: View; date?: string; open?: string }
 
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 
 export const Route = createFileRoute('/calendar')({
   // ?day= and ?month= were the first version's links: still understood.
   validateSearch: (s: Record<string, unknown>): Search => {
     const date =
-      typeof s.date === 'string' && DAY_RE.test(s.date)
+      typeof s.date === 'string' && isDay(s.date)
         ? s.date
-        : typeof s.day === 'string' && DAY_RE.test(s.day)
+        : typeof s.day === 'string' && isDay(s.day)
           ? s.day
           : typeof s.month === 'string' && /^\d{4}-\d{2}$/.test(s.month)
             ? `${s.month}-01`

@@ -91,6 +91,12 @@ export function parseTodo(line: string): TodoFields {
   return { text: tidy(text), day, start: at?.start ?? null, end: at?.end ?? null, remind, doneOn, ...(repeat ? { repeat } : {}), ...(b ? { block: b[1] } : {}) }
 }
 
+/** Minutes sent by a page: a whole number from 0 to `max`, else null. */
+export const minutesIn = (v: unknown, max: number) => {
+  const n = Number(v)
+  return Number.isInteger(n) && n >= 0 && n <= max ? n : null
+}
+
 export const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 
 /** `🔔 30m`, `🔔 1h`, `🔕`. */

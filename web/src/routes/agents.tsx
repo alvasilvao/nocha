@@ -16,6 +16,7 @@ import type { AgentCard, AgentJob, Limits } from '#/functions/agents'
 import { runJobNow } from '#/functions/commands'
 import { getTimerDetail } from '#/functions/schedule'
 import type { TimerDetail } from '#/functions/schedule'
+import { errorText } from '#/lib/errors'
 import { fromNow, whenAt } from '#/lib/dates'
 import { dmChannelOf } from '#/lib/dm'
 import { MAX_TIMES, entryWords } from '#/lib/schedule-words'
@@ -30,8 +31,6 @@ export const Route = createFileRoute('/agents')({
   head: () => ({ meta: [{ title: 'Agents · Nocha' }] }),
   component: AgentsPage,
 })
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** Runs a change, says so if it fails, and reloads the page's data. */
 function useChange() {

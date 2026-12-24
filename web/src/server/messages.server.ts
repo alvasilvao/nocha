@@ -9,7 +9,7 @@ import { notify } from './bus.server'
 import { HttpError } from './http.server'
 import { ROOT, db, stmt } from './db.server'
 import { myIdentity } from './settings.server'
-import { channelFolder, writeJobNote } from './feeds.server'
+import { channelFolder, slug, writeJobNote } from './feeds.server'
 import { CHANNEL_MARK, checkTitle, fileOf, markChanged, readNoteFile, writeAtomic } from './notes.server'
 import { asAuthor, claimWrite } from './note-changes.server'
 import { queuePush } from './push.server'
@@ -47,8 +47,6 @@ export class PostRejected extends HttpError {
     super(message, 400)
   }
 }
-
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 /** Checks a post against the format and returns it typed; throws a readable error if it doesn't fit. */
 /** The Journal keeps the id it had as the Journal: posts to either name go to it. */

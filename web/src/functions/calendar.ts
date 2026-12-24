@@ -3,16 +3,15 @@ import { createServerFn } from '@tanstack/react-start'
 import { calendarItems, calendarPost, retime } from '#/server/calendar.server'
 import { listCalendars } from '#/server/outside-calendars.server'
 import { addTodo, removeTodo, rewriteTodo } from '#/server/todos.server'
-import { formatTodo, parseTodo } from '#/lib/todo-fields'
+import { isDay } from '#/lib/dates'
+import { formatTodo, minutesIn, parseTodo } from '#/lib/todo-fields'
 
 export type { CalItem, CalKind } from '#/server/calendar.server'
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 /** What Nocha knows for the days from `from` to `to` (both included, at most ~4 months). */
 export const getCalendar = createServerFn({ method: 'GET' })
   .validator((d: { from: string; to: string }) => {
-    if (!DAY.test(String(d.from)) || !DAY.test(String(d.to))) throw new Error('Days are YYYY-MM-DD')
+    if (!isDay(String(d.from)) || !isDay(String(d.to))) throw new Error('Days are YYYY-MM-DD')
     const span = (Date.parse(d.to) - Date.parse(d.from)) / 86_400_000
     // A month and the months either side of it (a swipe shows them): at most ~16 weeks.
     if (!(span >= 0 && span <= 120)) throw new Error('At most four months at a time')
@@ -24,12 +23,6 @@ export const getCalendar = createServerFn({ method: 'GET' })
     now: Date.now(),
   }))
 
-/** Minutes from midnight, a whole number in the day (end may be 24:00). */
-const minutes = (v: unknown, max: number) => {
-  const n = Number(v)
-  return Number.isInteger(n) && n >= 0 && n <= max ? n : null
-}
-
 /**
  * A to-do for a day, from the calendar: `- [ ] text 📅 day 14:00-15:00` (no times for an all-day
  * one) at the end of its day's note (today's for today or before), as the To-do page's box adds them, so it shows on that day
@@ -40,9 +33,9 @@ export const addTodoOn = createServerFn({ method: 'POST' })
   .validator((d: { text: string; day: string; start?: number | null; end?: number | null }) => {
     const text = String(d.text).replace(/\s+/g, ' ').trim().slice(0, 2000)
     if (!text) throw new Error('Nothing to add')
-    if (!DAY.test(String(d.day))) throw new Error('Days are YYYY-MM-DD')
-    const start = d.start == null ? null : minutes(d.start, 24 * 60 - 1)
-    const end = d.end == null ? null : minutes(d.end, 24 * 60)
+    if (!isDay(String(d.day))) throw new Error('Days are YYYY-MM-DD')
+    const start = d.start == null ? null : minutesIn(d.start, 24 * 60 - 1)
+    const end = d.end == null ? null : minutesIn(d.end, 24 * 60)
     if ((d.start != null && start === null) || (d.end != null && end === null)) throw new Error('Times are minutes in the day')
     if (start !== null && end !== null && end <= start) throw new Error('It ends before it starts')
     return { text, day: String(d.day), start, end: start === null ? null : end }
@@ -59,9 +52,9 @@ export const addTodoOn = createServerFn({ method: 'POST' })
  */
 export const moveTodo = createServerFn({ method: 'POST' })
   .validator((d: { noteId: string; line: number; raw: string; day: string; start: number | null; end: number | null }) => {
-    if (!DAY.test(String(d.day))) throw new Error('Days are YYYY-MM-DD')
-    const start = d.start == null ? null : minutes(d.start, 24 * 60 - 1)
-    const end = d.end == null ? null : minutes(d.end, 24 * 60)
+    if (!isDay(String(d.day))) throw new Error('Days are YYYY-MM-DD')
+    const start = d.start == null ? null : minutesIn(d.start, 24 * 60 - 1)
+    const end = d.end == null ? null : minutesIn(d.end, 24 * 60)
     if ((d.start != null && start === null) || (d.end != null && end === null)) throw new Error('Times are minutes in the day')
     if (start !== null && end !== null && end <= start) throw new Error('It ends before it starts')
     return { noteId: String(d.noteId), line: Number(d.line), raw: String(d.raw), day: String(d.day), start, end: start === null ? null : end }

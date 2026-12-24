@@ -1,24 +1,19 @@
 // Server functions for To-do: checkboxes in the notes (server/todos.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
-import { db } from '#/server/db.server'
-import { preview } from '#/server/markdown.server'
-import { notify } from '#/server/bus.server'
 import { formatDate } from '#/server/periodic.server'
 import { keyFrom, once } from '#/server/once.server'
 import {
   addTodo,
   allTodos,
-  messageTodoLine,
-  openTodosFor,
-  removeLines,
   rewriteTodo,
   setTodoDone as setDone,
   todoHtml,
 } from '#/server/todos.server'
 import type { TodoLine } from '#/server/todos.server'
+import { putMessageOnTodo } from '#/server/message-actions.server'
 import { noteSlug } from '#/lib/note-links'
-import { DEADLINES, deadlineOf, formatTodo, orderSections, parseTodo } from '#/lib/todo-fields'
-import { ymd } from '#/lib/dates'
+import { DEADLINES, deadlineOf, formatTodo, minutesIn, orderSections, parseTodo } from '#/lib/todo-fields'
+import { isDay, ymd } from '#/lib/dates'
 import type { Remind, TodoFields } from '#/lib/todo-fields'
 import { sourceOf } from '#/server/calendar.server'
 
@@ -151,35 +146,7 @@ export const setMessageTodo = createServerFn({ method: 'POST' })
     item: d.item ? String(d.item).replace(/\s+/g, ' ').trim().slice(0, 200) : null,
     on: d.on === undefined ? undefined : Boolean(d.on),
   }))
-  .handler(async ({ data }) => {
-    const m = db
-      .prepare(
-        'SELECT m.id, m.body, m.note_id, c.id AS channel_id, c.name FROM messages m JOIN channels c ON c.id = m.channel_id WHERE m.id = ?',
-      )
-      .get(data.messageId) as { id: number; body: string; note_id: string | null; channel_id: string; name: string } | undefined
-    if (!m) throw new Error('No such message')
-    const text = data.item || preview(m.body) || `Message in #${m.name}`
-    const line = messageTodoLine(text, m.name, m.id, m.note_id)
-    const all = openTodosFor(m.id)
-    // The one for this item: same text before the link (the link may point at an older version).
-    const mine = data.item ? all.filter((t) => t.text.startsWith(`${text} ([`)) : all
-    const on = data.on ?? !mine.length
-
-    if (on && !mine.length) addTodo(line)
-    if (!on) {
-      const byNote = new Map<string, string[]>()
-      for (const t of mine) byNote.set(t.noteId, [...(byNote.get(t.noteId) ?? []), t.raw])
-      for (const [noteId, raws] of byNote) removeLines(noteId, raws)
-    }
-    notify(m.channel_id)
-    return { on }
-  })
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/
-const minutes = (v: unknown, max: number) => {
-  const n = Number(v)
-  return Number.isInteger(n) && n >= 0 && n <= max ? n : null
-}
+  .handler(async ({ data }) => ({ on: putMessageOnTodo(data.messageId, data.item, data.on) }))
 
 /**
  * A to-do changed in its editor (To-do page, Calendar): its words, day, time and notification.
@@ -192,13 +159,13 @@ export const editTodo = createServerFn({ method: 'POST' })
       const text = String(d.text).replace(/\s+/g, ' ').trim().slice(0, 2000)
       if (!text) throw new Error('It needs some words')
       const day = d.day == null ? null : String(d.day)
-      if (day !== null && !DAY.test(day)) throw new Error('Days are YYYY-MM-DD')
-      const start = day === null || d.start == null ? null : minutes(d.start, 24 * 60 - 1)
-      const end = start === null || d.end == null ? null : minutes(d.end, 24 * 60)
+      if (day !== null && !isDay(day)) throw new Error('Days are YYYY-MM-DD')
+      const start = day === null || d.start == null ? null : minutesIn(d.start, 24 * 60 - 1)
+      const end = start === null || d.end == null ? null : minutesIn(d.end, 24 * 60)
       if ((day !== null && d.start != null && start === null) || (start !== null && d.end != null && end === null))
         throw new Error('Times are minutes in the day')
       if (start !== null && end !== null && end <= start) throw new Error('It ends before it starts')
-      const remind: Remind = d.remind === 'off' ? 'off' : d.remind == null ? null : minutes(d.remind, 24 * 60)
+      const remind: Remind = d.remind === 'off' ? 'off' : d.remind == null ? null : minutesIn(d.remind, 24 * 60)
       if (d.remind != null && remind === null) throw new Error('A notification is minutes before')
       // Only the characters a rule has, so it can't bring other details or lines with it.
       const repeat = String(d.repeat ?? '').replace(/[^A-Za-z0-9,! ]/g, '').trim().slice(0, 100) || null

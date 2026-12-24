@@ -9,21 +9,13 @@ import { changeLines, newSince } from './notes-new.server'
 import type { ChangeLine, NewNote } from './notes-new.server'
 import { noteReminders } from './reminders.server'
 import { postNoteOfThreadNote } from './threads.server'
+import { shortWhen } from '#/lib/dates'
 import { hasFilters, notesApply, parseSearch } from '#/lib/search-query'
 import { cleanTag, isUnder, tagKey } from '#/lib/tags'
 
 type NoteSummary = { id: string; title: string; folder: string; when: string; excerpt: string }
 
-const DAY_MS = 86_400_000
-const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0)
-
-function when(t: number) {
-  const diff = Math.round((startOfDay(Date.now()) - startOfDay(t)) / DAY_MS)
-  if (diff === 0) return new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-  if (diff === 1) return 'Yesterday'
-  if (diff < 7) return new Date(t).toLocaleDateString('en-GB', { weekday: 'short' })
-  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: diff > 300 ? 'numeric' : undefined })
-}
+const when = (t: number) => shortWhen(t, { year: true })
 
 const summary = (e: NoteEntry): NoteSummary => ({
   id: e.id,

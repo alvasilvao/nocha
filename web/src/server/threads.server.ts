@@ -157,7 +157,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** A Claude session id: a UUID, nothing else. */
 const isSessionId = (s: unknown): s is string => typeof s === 'string' && UUID.test(s)
 
-const metaOf = (meta: string | null): Record<string, unknown> => {
+/** A message's extra data (meta), {} if it has none. */
+export const metaOf = (meta: string | null): Record<string, unknown> => {
   try {
     return meta ? JSON.parse(meta) : {}
   } catch {
