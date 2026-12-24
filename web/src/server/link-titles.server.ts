@@ -419,6 +419,28 @@ export async function backfillTitles(fetcher = fetchTitle) {
   for (const url of urls) await refreshTitle(url, fetcher) // one at a time: no burst at startup
 }
 
+// ── Calendars ────────────────────────────────────────────────────────────────────────────
+
+const MAX_CALENDAR_BYTES = 20 * 1024 * 1024
+
+/** An iCal file's text (server/outside-calendars.server.ts): public addresses only; null if it can't be had or is too big. */
+export async function fetchCalendarText(url: string): Promise<string | null> {
+  try {
+    const res = await get(url, 'text/calendar,*/*;q=0.5', AbortSignal.timeout(TIMEOUT_MS * 2))
+    if (!res?.body) return null
+    const parts: Uint8Array[] = []
+    let size = 0
+    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+      size += chunk.length
+      if (size > MAX_CALENDAR_BYTES) return null
+      parts.push(chunk)
+    }
+    return Buffer.concat(parts).toString('utf8')
+  } catch {
+    return null
+  }
+}
+
 // ── Pictures ─────────────────────────────────────────────────────────────────────────────
 
 /** The biggest picture fetched for a post (a photo in a brief, a preview's thumbnail). */

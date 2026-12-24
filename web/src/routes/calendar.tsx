@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -13,7 +13,7 @@ import { CalendarItem } from '#/components/CalendarItem'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import { getCalendar, moveTodo } from '#/functions/calendar'
 import type { CalItem, CalKind } from '#/functions/calendar'
 import { addDays, AGENDA_DAYS, DAY_NAMES, DAY_SHORT, DEFAULT_LENGTH, hhmm, isView, KINDS, LENGTHS, MON, mondayOf, monthOf, MONTHS, parseDay, rangeOf, readPrefs, stepOf, titleOf, VIEWS, WEEKDAYS, writePrefs, zoomOf } from '#/lib/calendar'
@@ -32,7 +32,7 @@ import { cn } from '#/lib/utils'
 // opens in its channel: components/CalendarItem.tsx). Phone: swipe sideways for the period before or
 // after (from the very edge: the tab beside, as on other tabs); pinch to show more or fewer days
 // (the days follow the fingers; let go past a little way and it zooms, on the day under them).
-// No outside calendar yet.
+// Outside calendars' events (Settings → Calendar) show in their colours, read-only.
 //
 // This file: the page, its header and shortcuts. The views, gestures and Add are in components/calendar/,
 // the dates and what's remembered in lib/calendar.ts.
@@ -70,7 +70,7 @@ export const Route = createFileRoute('/calendar')({
 // ── Page ────────────────────────────────────────────────────────────────────────────────
 
 function CalendarPage() {
-  const { items, now: loadedAt } = Route.useLoaderData()
+  const { items, calendars, now: loadedAt } = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = useNavigate({ from: '/calendar' })
   const today = ymd(new Date(loadedAt))
@@ -80,11 +80,13 @@ function CalendarPage() {
   const router = useRouter()
 
   const [hidden, setHidden] = useState<CalKind[]>([])
+  const [hiddenCalendars, setHiddenCalendars] = useState<string[]>([])
   const [length, setLength] = useState(DEFAULT_LENGTH)
   // The view last used here, when the link didn't say (the rail's Calendar icon).
   useEffect(() => {
     const p = readPrefs()
     setHidden(p.hidden)
+    setHiddenCalendars(p.hiddenCalendars)
     setLength(p.length)
     if (!search.view && p.view !== 'week') void navigate({ search: (s) => ({ ...s, view: p.view }), replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -113,6 +115,11 @@ function CalendarPage() {
     const next = hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k]
     setHidden(next)
     writePrefs({ hidden: next })
+  }
+  const toggleCalendar = (id: string) => {
+    const next = hiddenCalendars.includes(id) ? hiddenCalendars.filter((x) => x !== id) : [...hiddenCalendars, id]
+    setHiddenCalendars(next)
+    writePrefs({ hiddenCalendars: next })
   }
   const step = (dir: 1 | -1) => go({ date: ymd(stepOf(view, anchor, dir)) })
   /** Pinch or ⌘-scroll: one step towards more days (out) or fewer (in), around `focal` (the day under the fingers). */
@@ -201,7 +208,7 @@ function CalendarPage() {
 
   const byDay = new Map<string, CalItem[]>()
   for (const it of items) {
-    if (hidden.includes(it.kind)) continue
+    if (hidden.includes(it.kind) || (it.calendar && hiddenCalendars.includes(it.calendar))) continue
     const list = byDay.get(it.day)
     if (list) list.push(it)
     else byDay.set(it.day, [it])
@@ -266,6 +273,9 @@ function CalendarPage() {
             length={length}
             onView={(v) => go({ view: v })}
             onToggle={toggle}
+            calendars={calendars}
+            hiddenCalendars={hiddenCalendars}
+            onToggleCalendar={toggleCalendar}
             onLength={(n) => {
               setLength(n)
               writePrefs({ length: n })
@@ -329,6 +339,9 @@ function ViewMenu({
   length,
   onView,
   onToggle,
+  calendars,
+  hiddenCalendars,
+  onToggleCalendar,
   onLength,
 }: {
   view: View
@@ -336,6 +349,9 @@ function ViewMenu({
   length: number
   onView: (v: View) => void
   onToggle: (k: CalKind) => void
+  calendars: { id: string; name: string; color: string }[]
+  hiddenCalendars: string[]
+  onToggleCalendar: (id: string) => void
   onLength: (n: number) => void
 }) {
   return (
@@ -357,7 +373,8 @@ function ViewMenu({
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-xs text-muted-foreground">Show</DropdownMenuLabel>
-        {KINDS.map((k) => (
+        {/* Events: a row for each outside calendar, not one for them all. */}
+        {KINDS.filter((k) => k.kind !== 'event').map((k) => (
           <DropdownMenuCheckboxItem
             key={k.kind}
             checked={!hidden.includes(k.kind)}
@@ -368,6 +385,22 @@ function ViewMenu({
             {k.label}
           </DropdownMenuCheckboxItem>
         ))}
+        {calendars.map((c) => (
+          <DropdownMenuCheckboxItem
+            key={c.id}
+            checked={!hiddenCalendars.includes(c.id)}
+            onCheckedChange={() => onToggleCalendar(c.id)}
+            onSelect={(e) => e.preventDefault()}
+          >
+            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
+            <span className="truncate">{c.name}</span>
+          </DropdownMenuCheckboxItem>
+        ))}
+        <DropdownMenuItem asChild>
+          <Link to="/settings/{-$section}" params={{ section: 'calendar' }}>
+            {calendars.length ? 'Manage calendars' : 'Add your calendar…'}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-xs text-muted-foreground">New to-do lasts</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={String(length)} onValueChange={(v) => onLength(Number(v))}>

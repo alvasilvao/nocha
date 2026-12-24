@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import type { CalItem, CalKind } from '#/functions/calendar'
 import { setTodoDone } from '#/functions/todos'
 import { useInstantDone } from '#/hooks/use-instant-done'
-import { DOT, keyOf } from '#/lib/calendar'
+import { DOT, eventStyle, keyOf } from '#/lib/calendar'
 import { hm } from '#/lib/dates'
 import { haptic } from '#/lib/haptics'
 import { cn } from '#/lib/utils'
@@ -15,10 +15,12 @@ export const BLOCK: Partial<Record<CalKind, string>> = {
   reminder: 'bg-amber-500/25 border-amber-500 font-medium',
   post: 'bg-sky-500/15 border-sky-500',
   job: 'bg-transparent border-violet-500 border-dashed text-muted-foreground',
+  event: 'bg-indigo-500/20 border-indigo-500',
 }
 export const CHIP: Partial<Record<CalKind, string>> = {
   note: 'bg-muted text-muted-foreground',
   todo: 'bg-emerald-500/20',
+  event: 'bg-indigo-500/20',
 }
 
 /**
@@ -110,6 +112,7 @@ export function ItemChip({ item, lifted }: { item: CalItem; lifted?: boolean }) 
       draggable={false}
       title={item.title}
       className={cls}
+      style={eventStyle(item)}
     >
       {body}
     </a>
@@ -129,9 +132,9 @@ export function useNow() {
 export function DayList({ items, isToday, compactRuns = false }: { items: CalItem[]; isToday: boolean; compactRuns?: boolean }) {
   const now = useNow()
   const note = items.find((x) => x.kind === 'note')
-  const allDay = items.filter((x) => x.kind === 'todo' && x.time === null)
+  const allDay = items.filter((x) => (x.kind === 'todo' || x.kind === 'event') && x.time === null)
   const timed = items
-    .filter((x) => x.kind === 'reminder' || x.kind === 'post' || (x.kind === 'todo' && x.time !== null))
+    .filter((x) => x.kind === 'reminder' || x.kind === 'post' || ((x.kind === 'todo' || x.kind === 'event') && x.time !== null))
     .sort((a, b) => a.time! - b.time!)
   const runs = items.filter((x) => x.kind === 'job')
 
@@ -199,7 +202,7 @@ function Row({ item }: { item: CalItem }) {
       {item.kind === 'todo' ? (
         <TodoTick item={item} big className="mt-px text-emerald-600 dark:text-emerald-400" />
       ) : (
-        <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', DOT[item.kind])} />
+        <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', DOT[item.kind])} style={item.color ? { backgroundColor: item.color } : undefined} />
       )}
       <span className="min-w-0 flex-1">
         {item.kind === 'todo' ? (

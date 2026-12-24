@@ -247,6 +247,10 @@ const SECTIONS: Section[] = [
           <b>Add to To-do</b>. Changes made offline go through when Nocha is back.
         </li>
         <li>
+          <b>Your own calendar</b> (Google's, Outlook's, iCloud's) shows there too, read-only: add its iCal address in{' '}
+          <Link to="/settings/{-$section}" params={{ section: 'calendar' }}>Settings → Calendar</Link>. Jobs don't see it.
+        </li>
+        <li>
           Calendar keys: <K>d</K> day, <K>x</K> 4 days, <K>w</K> week, <K>m</K> month, <K>a</K> agenda, <K>t</K> today,{' '}
           <K>c</K> new, <K>g</K> go to a date, <K>j</K>/<K>k</K> next and previous.
         </li>

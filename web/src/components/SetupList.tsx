@@ -3,7 +3,7 @@
 // does it, or does it. What's done stays, ticked, until its part of the list is.
 import { Link, useLocation } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
-import { Bell, BriefcaseBusiness, Check, ChevronDown, History, MessageCircle, Mic, NotebookText, Smartphone, Sparkles, SquarePlus, UserRound } from 'lucide-react'
+import { Bell, BriefcaseBusiness, CalendarDays, Check, ChevronDown, History, MessageCircle, Mic, NotebookText, Smartphone, Sparkles, SquarePlus, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
@@ -19,7 +19,7 @@ import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 
 const FIRST: SetupStep[] = ['notes', 'history', 'claude', 'job']
-const LATER: SetupStep[] = ['profile', 'dm', 'phone', 'voice']
+const LATER: SetupStep[] = ['profile', 'dm', 'phone', 'voice', 'calendar']
 
 export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[] }) {
   const device = useDeviceSteps()
@@ -46,6 +46,7 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
     dm: { name: 'DM an agent', icon: MessageCircle, link: { to: '/c/$channel/{-$thread}', params: { channel: DM_CHANNEL, thread: undefined } } },
     phone: { name: 'Add a phone or laptop', icon: Smartphone, link: { to: '/settings/{-$section}', params: { section: 'phone' } } },
     voice: { name: 'Choose how to dictate', icon: Mic, link: { to: '/settings/{-$section}', params: { section: 'voice' } } },
+    calendar: { name: 'Show your calendar', icon: CalendarDays, link: { to: '/settings/{-$section}', params: { section: 'calendar' } } },
   }
   const show = (names: SetupStep[]) =>
     names

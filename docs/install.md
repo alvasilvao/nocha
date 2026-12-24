@@ -316,6 +316,21 @@ There are two `.env` files:
   languages = ["English"]      # the languages you speak in, e.g. ["English", "Spanish"]
   ```
 
+## Your own calendar
+
+**Settings → Calendar** shows Google Calendar, or any calendar with an iCal address (Outlook, iCloud),
+on Nocha's Calendar page. It's read-only: you change events where they are now.
+
+For Google, on a computer (the phone app doesn't show the address): point at the calendar in the list on the
+left, then **⋮ → Settings and sharing → Integrate calendar**, copy the **Secret address in iCal format**
+and paste it in Nocha. Add as many calendars as you like. Some work and school accounts don't offer the
+address.
+
+Anyone with that address can read the calendar, so treat it like a password; Google can reset it on the same
+page. Nocha keeps it in the data folder's `.env`, reads the calendar again about every 15 minutes while you
+look at it, and keeps the last copy in `state/calendars/` (neither is in the backups' git history). Jobs don't
+see your events. A new event shows once Google has put it in the feed.
+
 ## Back up
 
 `bin/nocha-backup` runs every night at 03:30 (the scheduler's `nocha-backup`; a failure goes to `#alerts`) and keeps a
@@ -399,6 +414,7 @@ Nocha keeps your notes, posts and conversations here, and its backups too. What 
   OpenRouter, which passes it on to the model's maker): the same, for what you set to run on pi.
 - **Web pages**: a job with `web = true` searches and reads the web. Nocha itself fetches the
   pages you link in posts and notes, for their titles and previews (and YouTube's oEmbed for videos).
+- **Calendars**, if you add one: Nocha fetches its iCal address (from Google, say).
 - **Voice**, only with a voice key: your recordings, to Meta, to be written out.
 - **Push notifications**: through your phone's push service (Apple's, Google's or Mozilla's),
   encrypted so they can't read them.

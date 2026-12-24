@@ -6,8 +6,10 @@
 //     `- [ ] call the dentist 📅 2026-12-20 14:00-15:00` (lib/todo-fields.ts)
 //   - reminders on posts (⏰), at their time
 //   - posts from bots on past days, and the runs the scheduler has planned for the days to come
+//   - events of outside calendars (Google's and others), read-only (outside-calendars.server.ts)
 // Server only.
 import { stmt } from '#/server/db.server'
+import { outsideEvents } from '#/server/outside-calendars.server'
 import { jobsByName } from '#/server/jobs.server'
 import { plannedRuns } from '#/server/runs.server'
 import { bodyOf, refresh, splitFrontmatter } from '#/server/notes.server'
@@ -19,7 +21,7 @@ import { ymd } from '#/lib/dates'
 import { formatTodo, parseTodo } from '#/lib/todo-fields'
 import type { TodoFields } from '#/lib/todo-fields'
 
-export type CalKind = 'note' | 'todo' | 'reminder' | 'post' | 'job'
+export type CalKind = 'note' | 'todo' | 'reminder' | 'post' | 'job' | 'event'
 
 export type CalItem = {
   id: string // what ?open= names: n:<day>, t:<note>:<line>, r:<message>, p:<message>, j:<job>:<ms>
@@ -35,6 +37,10 @@ export type CalItem = {
   icon?: string
   href?: string // a Nocha page
   done?: boolean
+  color?: string // events: their calendar's
+  calendar?: string // events: their calendar's id
+  location?: string
+  description?: string
 }
 
 /** A to-do's due day and its words without the date and time (lib/todo-fields.ts). */
@@ -242,6 +248,7 @@ export async function calendarItems(from: string, to: string): Promise<CalItem[]
     ...reminders(fromMs, toMs, icons),
     ...posts(fromMs, toMs, icons),
     ...(await jobRuns(fromMs, toMs, icons)),
+    ...(await outsideEvents(from, to)),
   ]
   return items.sort((a, b) =>
     a.day !== b.day ? (a.day < b.day ? -1 : 1) : (a.time ?? -1) - (b.time ?? -1),

@@ -126,6 +126,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'appearance', name: 'Appearance', group: 'you' },
   { id: 'notifications', name: 'Notifications', group: 'you' },
   { id: 'notes', name: 'Notes', group: 'nocha' },
+  { id: 'calendar', name: 'Calendar', group: 'nocha' },
   { id: 'phone', name: 'Phone & devices', group: 'nocha' },
   { id: 'ai', name: 'AI', group: 'nocha' },
   { id: 'voice', name: 'Voice', group: 'nocha' },

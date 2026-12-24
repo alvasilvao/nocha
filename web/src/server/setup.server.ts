@@ -10,9 +10,10 @@ import { aiStatus } from './claude-login.server'
 import { startQueued } from './first-runs.server'
 import { stmt } from './db.server'
 import { ROOT, replyCommand } from './paths.server'
+import { listCalendars } from '#/server/outside-calendars.server'
 import { voiceProvider } from '#/server/voice-providers.server'
 
-export type SetupStep = 'notes' | 'history' | 'profile' | 'claude' | 'dm' | 'job' | 'phone' | 'voice'
+export type SetupStep = 'notes' | 'history' | 'profile' | 'claude' | 'dm' | 'job' | 'phone' | 'voice' | 'calendar'
 
 const has = (key: string) => !!stmt('SELECT 1 FROM settings WHERE key = ?').get(key)
 /** Remembered; open pages are told, so the list there follows. */
@@ -97,5 +98,6 @@ export function setupSteps(request: Request): { left: SetupStep[]; done: SetupSt
   if (runs) step('dm', messagedAgent())
   step('phone', deviceSeen())
   step('voice', !!voiceProvider() || has('setup_voice'))
+  step('calendar', listCalendars().length > 0)
   return { left, done }
 }

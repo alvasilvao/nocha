@@ -1,6 +1,7 @@
 // Server function for the Calendar page (server/calendar.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
 import { calendarItems, retime } from '#/server/calendar.server'
+import { listCalendars } from '#/server/outside-calendars.server'
 import { stmt } from '#/server/db.server'
 import { renderMarkdown } from '#/server/markdown.server'
 import { addTodo, removeLines, rewriteTodo } from '#/server/todos.server'
@@ -19,7 +20,11 @@ export const getCalendar = createServerFn({ method: 'GET' })
     if (!(span >= 0 && span <= 120)) throw new Error('At most four months at a time')
     return { from: String(d.from), to: String(d.to) }
   })
-  .handler(async ({ data }) => ({ items: await calendarItems(data.from, data.to), now: Date.now() }))
+  .handler(async ({ data }) => ({
+    items: await calendarItems(data.from, data.to),
+    calendars: listCalendars().map(({ id, name, color }) => ({ id, name, color })),
+    now: Date.now(),
+  }))
 
 /** Minutes from midnight, a whole number in the day (end may be 24:00). */
 const minutes = (v: unknown, max: number) => {

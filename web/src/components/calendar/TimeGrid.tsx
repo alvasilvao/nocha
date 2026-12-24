@@ -4,7 +4,7 @@ import { useGridGestures, useHold } from '#/components/calendar/gestures'
 import type { Draft } from '#/components/calendar/gestures'
 import { BLOCK, ItemChip, TodoTick, useNow } from '#/components/calendar/items'
 import type { CalItem } from '#/functions/calendar'
-import { DAY_SHORT, hhmm, HOUR_PX, keyOf, parseDay, SLOT_MIN } from '#/lib/calendar'
+import { DAY_SHORT, eventStyle, hhmm, HOUR_PX, keyOf, parseDay, SLOT_MIN } from '#/lib/calendar'
 import { hm, pad, weekOf } from '#/lib/dates'
 import { cn } from '#/lib/utils'
 
@@ -249,7 +249,7 @@ function TimedBlock({ p, lifted }: { p: Placed; lifted: boolean }) {
         item.done && 'line-through opacity-60',
         lifted && 'opacity-25',
       )}
-      style={{ top: p.top + 1, height: p.height - 2, left: `calc(${p.col * w}% + 1px)`, width: `calc(${w}% - 2px)` }}
+      style={{ ...eventStyle(item), top: p.top + 1, height: p.height - 2, left: `calc(${p.col * w}% + 1px)`, width: `calc(${w}% - 2px)` }}
     >
       {item.kind === 'todo' ? <TodoTick item={item} /> : <span className="shrink-0">{item.icon}</span>}
       {/* No time: its place on the grid says when. Room for more, the title wraps. */}

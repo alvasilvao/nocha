@@ -5,6 +5,7 @@ import { SECTION_ICONS } from '#/components/NochaMenu'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { AiSettings } from '#/components/AiSettings'
+import { CalendarSettings } from '#/components/CalendarSettings'
 import { Housekeeping } from '#/components/Housekeeping'
 import { VoiceSetup } from '#/components/VoiceSetup'
 import { Confinement, NotesSetup } from '#/components/NotesSetup'
@@ -174,6 +175,16 @@ function SettingsPage() {
         <section id="notes" className={cn('space-y-4', shows('notes'))}>
           <h3 className="text-base font-semibold">Notes</h3>
           {section === 'notes' && <NotesSetup />}
+        </section>
+
+        <section id="calendar" className={cn('space-y-4', shows('calendar'))}>
+          <div>
+            <h3 className="text-base font-semibold">Calendar</h3>
+            <p className="text-sm text-muted-foreground">
+              See your Google Calendar, or any other with an iCal address, on Nocha’s Calendar. Read-only: you change events where they are now.
+            </p>
+          </div>
+          {section === 'calendar' && <CalendarSettings />}
         </section>
 
         <section id="phone" className={cn('space-y-4', shows('phone'))}>

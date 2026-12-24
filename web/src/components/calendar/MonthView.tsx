@@ -4,7 +4,7 @@ import { useHold } from '#/components/calendar/gestures'
 import { BLOCK, CHIP, DayList } from '#/components/calendar/items'
 import { Button } from '#/components/ui/button'
 import type { CalItem } from '#/functions/calendar'
-import { addDays, DAY_NAMES, dayLabel, KINDS, monthOf, MONTHS, parseDay, WEEKDAYS } from '#/lib/calendar'
+import { addDays, DAY_NAMES, dayLabel, eventStyle, KINDS, monthOf, MONTHS, parseDay, WEEKDAYS } from '#/lib/calendar'
 import { hm, weekOf, ymd } from '#/lib/dates'
 import { cn } from '#/lib/utils'
 
@@ -91,7 +91,7 @@ export function MonthView({
                 </span>
                 <span className="hidden min-w-0 flex-col gap-0.5 lg:flex">
                   {named.slice(0, 3).map((x, j) => (
-                    <span key={j} className={cn('truncate rounded px-1 text-left text-[11px] leading-4', CHIP[x.kind] ?? BLOCK[x.kind])}>
+                    <span key={j} className={cn('truncate rounded px-1 text-left text-[11px] leading-4', CHIP[x.kind] ?? BLOCK[x.kind])} style={eventStyle(x)}>
                       {x.time !== null && <span className="opacity-70">{hm(new Date(x.time))} </span>}
                       {x.title}
                     </span>

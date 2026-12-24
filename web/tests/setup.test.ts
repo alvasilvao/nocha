@@ -29,7 +29,7 @@ beforeEach(() => {
 
 describe('what’s left to set up', () => {
   it('drops each step once it’s done, and nothing is left at the end', () => {
-    expect(setupLeft(here)).toEqual(['notes', 'history', 'job', 'profile', 'dm', 'phone', 'voice'])
+    expect(setupLeft(here)).toEqual(['notes', 'history', 'job', 'profile', 'dm', 'phone', 'voice', 'calendar'])
     postMessage({ channel: 'dm-assistant', body: 'From the agent', author: 'dm-assistant' })
     expect(setupLeft(here)).toContain('dm') // the agent's own post isn't mine
     postMessage({ channel: 'dm-assistant', body: 'Hi', author: 'me' })
@@ -37,14 +37,16 @@ describe('what’s left to set up', () => {
     db.exec("INSERT INTO settings (key, value) VALUES ('name', 'Ana')")
     fs.mkdirSync(job, { recursive: true })
     fs.writeFileSync(path.join(job, 'job.toml'), '')
-    expect(setupLeft(here)).toEqual(['phone', 'voice'])
+    expect(setupLeft(here)).toEqual(['phone', 'voice', 'calendar'])
     expect(setupSteps(here).done).toEqual(['notes', 'history', 'claude', 'job', 'profile', 'dm'])
     ownDictation()
-    expect(setupLeft(here)).toEqual(['phone'])
+    expect(setupLeft(here)).toEqual(['phone', 'calendar'])
     at('nocha.tail1234.ts.net')
-    expect(setupLeft(here)).toEqual(['phone']) // an address, but no device has opened it
-    expect(setupLeft(from('nocha.tail1234.ts.net'))).toEqual([])
+    expect(setupLeft(here)).toEqual(['phone', 'calendar']) // an address, but no device has opened it
+    expect(setupLeft(from('nocha.tail1234.ts.net'))).toEqual(['calendar'])
+    process.env.NOCHA_CALENDARS_SECRET = Buffer.from(JSON.stringify([{ id: 'a', name: 'A', url: 'https://x.test/a.ics', color: '#000000' }])).toString('base64url')
     expect(setupLeft(here)).toEqual([])
+    delete process.env.NOCHA_CALENDARS_SECRET
   })
 
   it('asks for the AI’s sign-in from the first page, before it has been looked at', () => {

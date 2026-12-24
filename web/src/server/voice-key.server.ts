@@ -13,7 +13,7 @@ const ENV = () => path.join(ROOT, '.env')
 const shellValue = (s: string) => (/^[\w.:/+=@%-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`)
 
 /** Sets these names in .env and here; an empty value takes the name out. */
-function setEnv(values: Record<string, string>) {
+export function setEnv(values: Record<string, string>) {
   let text = ''
   try {
     text = fs.readFileSync(ENV(), 'utf8')

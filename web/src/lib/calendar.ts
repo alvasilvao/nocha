@@ -90,6 +90,7 @@ export const KINDS: { kind: CalKind; label: string; dot: string }[] = [
   { kind: 'reminder', label: 'Reminders', dot: 'bg-amber-500' },
   { kind: 'post', label: 'Bot posts', dot: 'bg-sky-500' },
   { kind: 'job', label: 'Scheduled runs', dot: 'bg-violet-500' },
+  { kind: 'event', label: 'Events', dot: 'bg-indigo-500' },
 ]
 export const DOT = Object.fromEntries(KINDS.map((k) => [k.kind, k.dot])) as Record<CalKind, string>
 
@@ -97,7 +98,7 @@ const PREFS_KEY = 'nocha.calendar'
 /** A new to-do's length in the hours (minutes), as Google's default event duration. */
 export const LENGTHS = [15, 20, 30, 45, 60] as const
 export const DEFAULT_LENGTH = 20
-type Prefs = { view: View; hidden: CalKind[]; length: number }
+type Prefs = { view: View; hidden: CalKind[]; hiddenCalendars: string[]; length: number }
 
 /** The view when none was chosen on this device: a week is too narrow to read on a phone. */
 const defaultView = (): View => (isNarrow() ? '3day' : 'week')
@@ -108,10 +109,11 @@ export function readPrefs(): Prefs {
     return {
       view: isView(p.view) ? p.view : defaultView(),
       hidden: Array.isArray(p.hidden) ? p.hidden : [],
+      hiddenCalendars: Array.isArray(p.hiddenCalendars) ? p.hiddenCalendars : [],
       length: LENGTHS.includes(p.length) ? p.length : DEFAULT_LENGTH,
     }
   } catch {
-    return { view: defaultView(), hidden: [], length: DEFAULT_LENGTH }
+    return { view: defaultView(), hidden: [], hiddenCalendars: [], length: DEFAULT_LENGTH }
   }
 }
 export const writePrefs = (p: Partial<Prefs>) => {
@@ -128,6 +130,10 @@ export const dayLabel = (day: string, today: string) => {
 export const HOUR_PX = 56
 /** Things at a time have no end: each takes this long on the grid. */
 export const SLOT_MIN = 20
+
+/** An event in its calendar's colour: a tint behind, the colour itself at its edge and its dot. */
+export const eventStyle = (item: CalItem) =>
+  item.kind === 'event' && item.color ? { backgroundColor: `${item.color}33`, borderColor: item.color } : undefined
 
 /** A week's days, as "14 – 20 Dec" or "28 Dec – 3 Jan". */
 export function weekSpan(d: Date) {

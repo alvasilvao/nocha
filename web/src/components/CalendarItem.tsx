@@ -73,6 +73,7 @@ const KIND_LABEL: Record<CalItem["kind"], string> = {
   reminder: "Reminder",
   post: "Post",
   job: "Scheduled run",
+  event: "Event",
 };
 
 const parseDay = (s: string) => {
@@ -302,6 +303,8 @@ export function CalendarItem({
             <PostDetail key={item.id} item={item} />
           ) : item.kind === "note" ? (
             <NoteDetail key={item.id} item={item} onClose={onClose} />
+          ) : item.kind === "event" ? (
+            <EventDetail item={item} />
           ) : (
             <JobDetail item={item} items={items} />
           )}
@@ -643,6 +646,28 @@ function NoteHead({ item, status }: { item: CalItem; status?: string }) {
         </span>
       )}
     </div>
+  );
+}
+
+// ── An event of an outside calendar ─────────────────────────────────────────────────────
+
+/** Read-only: its calendar's app is where it's changed. Its text is other people's: shown as text. */
+function EventDetail({ item }: { item: CalItem }) {
+  return (
+    <>
+      <div>
+        <h3 className="text-lg leading-snug font-semibold">{item.title}</h3>
+        <When item={item} />
+        <p className="flex items-center gap-1.5 pt-1 text-sm text-muted-foreground">
+          <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+          {item.sub}
+        </p>
+      </div>
+      {item.location && <p className="text-sm break-words">📍 {item.location}</p>}
+      {item.description && (
+        <p className="rounded-xl border bg-card p-3 text-sm break-words whitespace-pre-wrap">{item.description}</p>
+      )}
+    </>
   );
 }
 
