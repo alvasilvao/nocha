@@ -3,7 +3,9 @@ import os
 import pathlib
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
 import folders  # noqa: E402
@@ -24,6 +26,26 @@ class Folders(unittest.TestCase):
         b = folders.browse("", self.home, self.own)
         self.assertEqual([f["name"] for f in b["folders"]], ["Vault", "Documents"])
         self.assertEqual((b["folders"][0]["notes"], b["folders"][0]["vault"], b["usable"]), (1, True, False))
+
+    def test_a_slow_disk_costs_counts_not_the_list(self):
+        many = self.home / "Many"
+        for i in range(100):
+            (many / f"F{i:03}" / "a" / "b").mkdir(parents=True)
+        (many / "F099" / ".obsidian").mkdir()
+        real = os.scandir
+
+        def slow(p):  # a Mac's folders, through Docker
+            time.sleep(0.05)
+            return real(p)
+
+        with mock.patch.object(os, "scandir", slow):
+            start = time.monotonic()
+            b = folders.browse(str(many), self.home, [], seconds=0.3)
+            took = time.monotonic() - start
+        self.assertLess(took, 2)  # one after another: 15 s
+        self.assertEqual([f["name"] for f in b["folders"][:2]], ["F099", "F000"])
+        self.assertEqual(len(b["folders"]), 100)
+        self.assertIn(None, [f["notes"] for f in b["folders"]])
 
     def test_stays_inside_home(self):
         for path in ("/etc", str(self.home / ".ssh"), str(self.home / "out"), str(self.home / "Vault" / ".." / "..")):

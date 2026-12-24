@@ -65,7 +65,7 @@ function OtherNotes({ shown, count, code }: { shown: string; count: number; code
   )
 }
 
-const notesSaid = (n: number) => (n ? `${n >= 5000 ? '5000+' : n} ${n === 1 ? 'note' : 'notes'}` : '')
+const notesSaid = (n: number | null) => (n ? `${n >= 5000 ? '5000+' : n} ${n === 1 ? 'note' : 'notes'}` : '')
 
 function FolderList({ folders, current, open }: { folders: FolderEntry[]; current: string; open: (path: string) => void }) {
   return (
@@ -281,7 +281,7 @@ function LocalPicker({ path, shown = path, mounted = false, count, code = null }
       <FolderList folders={b.folders} current={b.current} open={go} />
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={() => use(b.path)} disabled={!!busy || b.path === b.current || b.roots.includes(b.path)}>
-          {b.path === b.current ? 'In use' : `Use ${b.here.name}${b.here.notes ? ` (${b.here.notes >= 5000 ? '5000+' : b.here.notes} notes)` : ''}`}
+          {b.path === b.current ? 'In use' : `Use ${b.here.name}${b.here.notes ? ` (${notesSaid(b.here.notes)})` : ''}`}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setB(null)}>
           Cancel

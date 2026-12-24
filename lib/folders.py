@@ -14,9 +14,11 @@ import pathlib
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor, wait
 
 FRESH = 60  # a request older than this (seconds) isn't followed
 MOST = 300  # folders listed
+COUNTING = 1.0  # seconds a list waits for its note counts
 
 
 def inside(p, root):
@@ -49,9 +51,12 @@ def usable(path, home, own):
     return p, None
 
 
-def count(folder, limit=5000, budget=300):
+def count(folder, until, limit=5000, budget=300):
+    """Its notes, up to `limit`, in at most `budget` folders. None: time was up (`until`) first."""
     notes = seen = 0
     for _, dirs, files in os.walk(folder):
+        if time.monotonic() > until:
+            return None
         dirs[:] = [d for d in dirs if not d.startswith(".") and d != "node_modules"]
         notes += sum(1 for f in files if f.endswith(".md") and not f.startswith("."))
         seen += 1
@@ -60,19 +65,33 @@ def count(folder, limit=5000, budget=300):
     return min(notes, limit)
 
 
-def entry(p):
-    return {"name": p.name or str(p), "path": str(p), "notes": count(p), "vault": (p / ".obsidian").is_dir()}
-
-
-def browse(path, home, own):
+def browse(path, home, own, seconds=COUNTING):
+    """The folders in `path`. Reading one is slow on a Mac (each goes through Docker's file sharing), so the list
+    never waits for all the counts: they're made side by side, and what isn't ready in `seconds` is None."""
     at = (allowed(path, home, own) if path else None) or home
     try:
         names = sorted(e.name for e in os.scandir(at) if e.is_dir(follow_symlinks=False) and not e.name.startswith(".") and e.name != "node_modules")
     except OSError:
         names = []
-    folders = [entry(c) for n in names[:MOST] if (c := allowed(at / n, home, own))]
-    folders.sort(key=lambda f: (not f["vault"], -f["notes"], f["name"].lower()))
-    return {"path": str(at), "parent": None if at == home else str(at.parent), "home": str(home), "folders": folders, "here": entry(at), "usable": usable(at, home, own)[0] is not None}
+    # `at` is resolved and these are no links: all that can rule one out is being Nocha's.
+    inner = [c for c in (at / n for n in names[:MOST]) if not any(inside(c, o) for o in own)]
+    until = time.monotonic() + seconds
+    pool = ThreadPoolExecutor(16)
+    vaults = [pool.submit((p / ".obsidian").is_dir) for p in (at, *inner)]
+    counts = [pool.submit(count, p, until) for p in (at, *inner)]
+    wait([*vaults, *counts], timeout=seconds)
+    pool.shutdown(wait=False, cancel_futures=True)
+
+    def got(f, otherwise):
+        return f.result() if f.done() and not f.cancelled() and not f.exception() else otherwise
+
+    here, *folders = [
+        {"name": p.name or str(p), "path": str(p), "notes": got(n, None), "vault": got(v, False)}
+        for p, v, n in zip((at, *inner), vaults, counts)
+    ]
+    # Not by their notes: the order would change with which counts were ready.
+    folders.sort(key=lambda f: (not f["vault"], f["name"].lower()))
+    return {"path": str(at), "parent": None if at == home else str(at.parent), "home": str(home), "folders": folders, "here": here, "usable": usable(at, home, own)[0] is not None}
 
 
 def request(file):

@@ -11,7 +11,8 @@ import path from 'node:path'
 import { NOTES_DIR } from '#/server/notes.server'
 import { CODE, ROOT } from '#/server/paths.server'
 
-export type FolderEntry = { name: string; path: string; notes: number; vault: boolean }
+/** `notes`: null when counting them would have kept the list waiting. */
+export type FolderEntry = { name: string; path: string; notes: number | null; vault: boolean }
 export type Browse = { path: string; parent: string | null; roots: string[]; current: string; folders: FolderEntry[]; here: FolderEntry }
 /** The same for the computer's folders, as the updater lists them (lib/folders.py). `usable`: the notes may be `path`. */
 export type HostBrowse = { path: string; parent: string | null; home: string; folders: FolderEntry[]; here: FolderEntry; usable: boolean }
@@ -39,12 +40,13 @@ function allowed(p: string) {
   return real
 }
 
-/** Markdown notes under a folder (hidden folders aside), counted up to `limit`, in at most `budget` folders. */
-function count(dir: string, limit = 5000, budget = 400) {
+/** Markdown notes under a folder (hidden folders aside), counted up to `limit`, in at most `budget` folders;
+ * null when time is up (`until`) first. */
+function count(dir: string, until: number, limit = 5000, budget = 400) {
   let n = 0
   let seen = 0
   const walk = (d: string) => {
-    if (n >= limit || seen++ > budget) return
+    if (n >= limit || Date.now() > until || seen++ > budget) return
     let entries: fs.Dirent[]
     try {
       entries = fs.readdirSync(d, { withFileTypes: true })
@@ -58,10 +60,10 @@ function count(dir: string, limit = 5000, budget = 400) {
     }
   }
   walk(dir)
-  return n
+  return Date.now() > until ? null : n
 }
 
-const entry = (p: string): FolderEntry => ({ name: path.basename(p) || p, path: p, notes: count(p), vault: fs.existsSync(path.join(p, '.obsidian')) })
+const entry = (p: string, until: number): FolderEntry => ({ name: path.basename(p) || p, path: p, notes: count(p, until), vault: fs.existsSync(path.join(p, '.obsidian')) })
 
 export function browse(dir?: string): Browse {
   const start = dir ? allowed(dir) : (allowed(NOTES_DIR) ?? null)
@@ -77,15 +79,18 @@ export function browse(dir?: string): Browse {
   } catch {
     // unreadable: no folders
   }
-  const folders = names.map((n) => path.join(at, n)).filter((p) => allowed(p)).map(entry)
+  // Counting holds up everything else here, and on a Mac each folder is slow to read (Docker): a second for them all.
+  const until = Date.now() + 1000
+  const here = entry(at, until)
+  const folders = names.map((n) => path.join(at, n)).filter((p) => allowed(p)).map((p) => entry(p, until))
   const root = roots().find((r) => inside(at, r))
   return {
     path: at,
     parent: root && at !== root ? path.dirname(at) : null,
     roots: roots(),
     current: NOTES_DIR,
-    folders: folders.sort((a, b) => Number(b.vault) - Number(a.vault) || b.notes - a.notes || a.name.localeCompare(b.name)),
-    here: entry(at),
+    folders: folders.sort((a, b) => Number(b.vault) - Number(a.vault) || a.name.localeCompare(b.name)),
+    here,
   }
 }
 
