@@ -215,7 +215,9 @@ clone can be deleted afterwards.
   folders, change them there too. `bin/nocha exec bin/nocha-config` prints what Nocha uses.
 - The vault's own rules for Claude (what a conversation may write, what's off limits) are in the vault,
   in `.claude/settings.json`. Claude Code reads them there in any conversation in the vault, and
-  Nocha applies them to replies in job threads.
+  Nocha applies them to replies in job threads. A folder without any gets default ones at the first
+  reply (all the notes may be read and written, except `Jobs/`, threads and config folders; the web as
+  the agent or job allows): change them as you like.
 - Each job is a folder in the data folder's `jobs/<name>/` with a `job.toml` ([Write a job](writing-a-job.md)).
   A job made from a template (`template = "study"`) uses the code's `templates/study/` for its prompt
   and scripts: an update updates every job made from it, and leaves your own files alone.

@@ -578,6 +578,7 @@ def main():
     spec = json.loads(spec_file.read_text())
     reply_id, thread_id, job = int(spec["replyId"]), int(spec["threadId"]), str(spec["job"])
     agent = spec.get("agent") == AGENT
+    jobs.ensure_vault_rules()
     if agent:
         job_dir = NOTES
         if not (job_dir / ".claude" / "settings.json").is_file():

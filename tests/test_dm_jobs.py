@@ -138,6 +138,30 @@ class DmJobs(unittest.TestCase):
 BIN = bot.jobs.BIN
 
 
+class DefaultRules(unittest.TestCase):
+    """A new notes folder has no rules for Claude, and nothing would answer in it without them."""
+
+    def setUp(self):
+        shutil.rmtree(NOTES / ".claude", ignore_errors=True)
+        self.file = NOTES / ".claude" / "settings.json"
+
+    def test_a_folder_without_rules_gets_them(self):
+        bot.jobs.ensure_vault_rules()
+        perms = json.loads(self.file.read_text())["permissions"]
+        self.assertIn("Edit(./**)", perms["allow"])
+        self.assertIn(f"Bash({BIN}/note:*)", perms["allow"])
+        self.assertIn("Edit(./.claude/**)", perms["deny"])
+        self.assertIn("Edit(./Jobs/**)", perms["deny"])
+
+    def test_my_rules_are_left_alone(self):
+        for name in ("settings.json", "settings.local.json"):
+            shutil.rmtree(NOTES / ".claude", ignore_errors=True)
+            (NOTES / ".claude").mkdir()
+            (NOTES / ".claude" / name).write_text("{}")
+            bot.jobs.ensure_vault_rules()
+            self.assertEqual({f.name: f.read_text() for f in (NOTES / ".claude").iterdir()}, {name: "{}"})
+
+
 class DmLimits(unittest.TestCase):
     """A DM follows its agent's limits: it reads as the vault allows, writes only in its limits' notes
     places and its own DM folder (never where the vault forbids), with the web and commands only as

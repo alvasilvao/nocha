@@ -193,6 +193,19 @@ NOTES = pathlib.Path(os.environ.get("NOTES_DIR") or settings().get("notes") or "
 
 FOLDERS = {**DEFAULT_FOLDERS, "daily": daily_folder(NOTES), **settings().get("folders", {})}
 VOICE = {**DEFAULT_VOICE, **settings().get("voice", {})}
+
+
+def ensure_vault_rules():
+    """Gives a notes folder with no rules for Claude the default ones, in its .claude/settings.json:
+    a new folder has none, and nothing answers in it without them. Rules already there are mine."""
+    claude = NOTES / ".claude"
+    if not NOTES.is_dir() or any((claude / n).exists() for n in ("settings.json", "settings.local.json")):
+        return
+    kept = (f"{FOLDERS['jobs']}/**", "**/Threads/**", "**/.channel", ".claude/**", ".git/**", ".obsidian/**")
+    rules = {"allow": ["Read(./**)", "Edit(./**)", f"Bash({BIN / 'note'}:*)", "WebSearch", "WebFetch"],
+             "deny": [f"Edit(./{p})" for p in kept]}
+    claude.mkdir(exist_ok=True)
+    (claude / "settings.json").write_text(json.dumps({"permissions": rules}, indent=2) + "\n")
 # What answers my replies in threads (nocha.toml's `reply`): a command with start/stop/running, as
 # bin/nocha-reply, the default. A relative path is in this repo; "" means none: Nocha is a plain inbox
 # (no bot answers, no DMs, no Schedule).
