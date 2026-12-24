@@ -238,7 +238,7 @@ the note. The daily-review job gathers yesterday's to-dos, including ones only s
 Settings → Notes → **Keep to-dos at the bottom of daily notes** (on by default) does the moving during the day too: 3 minutes
 after a daily note was last changed, or read in Nocha, its `- [ ]` and `- [x]` lines go to those two sections (open ones with a `📅` first, soonest on top),
 and the rest stays as written (`web/src/server/tidy-todos.server.ts`, `web/src/lib/tidy-todos.ts`). The arrow beside either heading folds
-its to-dos away in the editor, in every note on that device (`web/src/components/section-folds.ts`; the file isn't changed). "Add to To-do" in a
+its to-dos away in the editor, in every note on that device; Done starts folded (`web/src/components/section-folds.ts`; the file isn't changed). "Add to To-do" in a
 message's menu adds one at the end of today's note, as do the To-do page's box, the calendar and voice (the pressed `### item`, or the whole message; the line links back with `/messages/<id>`, which still
 finds the message after a job replaces it with a new version), or typed/dictated anywhere as `- [ ]`.
 From a shell: `bin/note --today --section "To do" "- [ ] call the bank"` (`bin/note -h`).

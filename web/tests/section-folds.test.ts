@@ -2,7 +2,7 @@
 // Folding a note's To do and Done (components/section-folds.ts): on screen only, never the file.
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { isFolded, outsideFolds, sectionFolds } from '#/components/section-folds'
 import { foldedSections, toggleSection } from '#/lib/section-folds'
 import { todoSections } from '#/lib/tidy-todos'
@@ -30,6 +30,18 @@ it('a section is its to-dos: not what was added under them', () => {
   ])
   expect(todoSections(['## Done', '- [x] a', '- [ ] new'])).toEqual([{ kind: 'done', heading: 0, end: 2, count: 1 }])
   expect(todoSections(['## Done', 'only text', '```', '## To do', '- [ ] a', '```'])).toEqual([])
+})
+
+it('Done starts folded, and stays open once opened', async () => {
+  const fresh = async () => {
+    vi.resetModules()
+    return import('#/lib/section-folds')
+  }
+  localStorage.clear()
+  const first = await fresh()
+  expect([...first.foldedSections()]).toEqual(['done'])
+  first.toggleSection('done')
+  expect([...(await fresh()).foldedSections()]).toEqual([])
 })
 
 it('folds in every editor and leaves the text as it was', () => {

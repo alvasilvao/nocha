@@ -1,17 +1,19 @@
 // Which of a note's to-do sections (`## To do`, `## Done`) are folded to their heading, on this device: the
-// same in every note, so Done folded once stays out of the way in tomorrow's too. The files know nothing of it.
+// same in every note. Done is, until it's opened once. The files know nothing of it.
 import type { TodoSection } from '#/lib/tidy-todos'
 
 type Kind = TodoSection['kind']
 const KEY = 'nocha-folded-sections'
+/** Before anything was folded or opened on this device. */
+const FIRST: Kind = 'done'
 const listeners = new Set<() => void>()
 let folded: ReadonlySet<Kind> | null = null
 
 function read(): ReadonlySet<Kind> {
   try {
-    return new Set((localStorage.getItem(KEY) ?? '').split(',').filter((k): k is Kind => k === 'open' || k === 'done'))
+    return new Set((localStorage.getItem(KEY) ?? FIRST).split(',').filter((k): k is Kind => k === 'open' || k === 'done'))
   } catch {
-    return new Set()
+    return new Set([FIRST])
   }
 }
 
