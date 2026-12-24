@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from support import CODE, NOCHA
+from support import CODE, NOCHA, NOTES
 import jobs
 
 ENV = dict(os.environ)
@@ -59,23 +59,39 @@ class NewJob(unittest.TestCase):
         self.assertFalse(jobs.load(NOCHA / "jobs" / "brief-a").rules.web)
         self.assertNotEqual(sh(CODE / "bin/job-new", "check-in", "brief-b", "--web", "--no-timer").returncode, 0)
 
-    def draft(self, template, web):
+    def draft(self, template, web, **more):
         """job-draft with a stand-in for Claude that picks `template` and says whether it needs the web."""
         fake = NOCHA / "fake-claude"
         out = {"structured_output": {"template": template, "label": "L", "icon": "📰", "schedule": [],
-                                     "instructions": "i", "web": web, "why": "w"}}
+                                     "instructions": "i", "web": web, "why": "w", **more}}
         fake.write_text(f"#!/bin/sh\ncat <<'EOF'\n{json.dumps(out)}\nEOF\n")
         fake.chmod(0o755)
         self.addCleanup(fake.unlink, missing_ok=True)
         r = subprocess.run([str(CODE / "bin/job-draft"), "a request"], capture_output=True, text=True,
                            env={**ENV, "CLAUDE_BIN": str(fake)})
         self.assertEqual(r.returncode, 0, r.stderr)
-        return json.loads(r.stdout)["web"]
+        out = json.loads(r.stdout)
+        return out if more else out["web"]
 
     def test_a_draft_drops_the_web_a_job_doesnt_need_and_never_adds_it(self):
         self.assertTrue(self.draft("brief", True))
         self.assertFalse(self.draft("brief", False))
         self.assertFalse(self.draft("check-in", True))  # check-in has no web: a draft can't give it one
+
+    def test_neither_a_draft_nor_one_written_by_hand_gets_the_web_and_private_notes(self):
+        for d in ("People", "Study"):
+            if not (NOTES / d).exists():
+                (NOTES / d).mkdir()
+                self.addCleanup((NOTES / d).rmdir)
+        custom = {"prompt": "p", "notes_read": ["People", "Study"], "notes_write": [], "commands": []}
+        out = self.draft("custom", True, **custom)
+        self.assertEqual(out["custom"]["rules"]["read"], ["job", "notes:Study"])
+        self.assertIn("People/", out["why"])
+        self.assertEqual(self.draft("custom", False, **custom)["custom"]["rules"]["read"], ["job", "notes:People", "notes:Study"])
+        r = sh(CODE / "bin/job-new", "--blank", "mine", "--rules", '{"web": true, "read": ["notes:People"]}', "--no-timer")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Use two jobs", r.stderr)
+        self.assertFalse((NOCHA / "jobs" / "mine").exists())
 
     def test_when_refuses_what_the_scheduler_would(self):
         for when in (["07:00", "07:30"], ["soon"], [*(f"{h}:00" for h in range(24)), "12:00"]):

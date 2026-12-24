@@ -138,14 +138,14 @@ class Rules(unittest.TestCase):
         j = make_job("p", '''[rules]
 web = true
 agents = true
-read = ["job", "notes:Daily"]
+read = ["job", "notes:Topics"]
 write = ["job:data", "notes:Study"]
 commands = ["note", "git log"]
 ''')
         allow, deny = jobs.permissions(j)
         self.assertEqual(deny, [])
         for rule in ["WebSearch", "WebFetch", "Agent", "Glob", "Grep",
-                     f"Read(/{j.dir}/**)", f"Read(/{NOTES}/Daily/**)",
+                     f"Read(/{j.dir}/**)", f"Read(/{NOTES}/Topics/**)",
                      f"Edit(/{j.dir}/data/**)", f"Edit(/{NOTES}/Study/**)",
                      f"Bash({CODE}/bin/note:*)", "Bash(git log:*)"]:
             self.assertIn(rule, allow)

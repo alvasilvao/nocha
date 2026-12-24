@@ -80,6 +80,25 @@ class Rule(Base):
         self.assertEqual((may.web, may.all_notes, may.exception), (True, True, True))
         self.assertFalse(access.dm(agent("tutor", lim(True, ["notes"]))).exception)
 
+    def test_no_job_with_the_web_names_a_private_folder(self):
+        self.assertIn("People", jobs.PRIVATE)
+        for place in ("notes:{daily}", "notes:People", "notes:people/Ann", "notes:Archive", "notes:{jobs}/General", "notes:{dms}"):
+            for read, write in (([place], ["job:data"]), ([], ["job:data", place])):
+                with self.assertRaisesRegex(jobs.JobError, "Use two jobs"):
+                    make_job("j", f"[rules]\n{lim(True, read, write)}")
+                make_job("j", f"[rules]\n{lim(False, read, write)}")
+        make_job("j", f"[rules]\n{lim(True, ['notes:Study', 'notes:Peoples'])}")
+        with mock.patch.object(jobs, "PRIVATE", ["Study/Private"]):
+            for place in ("notes:Study", "notes:Study/Private/x"):  # one that holds it, one inside
+                with self.assertRaises(jobs.JobError):
+                    make_job("j", f"[rules]\n{lim(True, [place])}")
+
+    def test_a_dm_with_the_web_isnt_given_a_private_folder(self):
+        may = access.dm(agent("tutor", lim(True, ["notes:Study", "notes:People"], ["job", "notes:{daily}"])))
+        self.assertEqual((may.read, may.write), ([NOTES / "Study"], []))
+        with self.assertRaises(jobs.JobError):
+            access.Access(True, False, [NOTES / "People" / "x"], [], [])
+
     def test_a_mention(self):
         may = access.mention()
         self.assertEqual((may.web, may.all_notes, may.write, may.hides), (False, True, [], False))

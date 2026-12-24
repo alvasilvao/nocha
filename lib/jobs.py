@@ -56,6 +56,7 @@ TEMPLATES = CODE / "templates"
 def settings():
     """nocha.toml, the data folder's settings ({} if there's none): `notes`, the vault's folder,
     `hosts`, the names Nocha answers to besides this machine (e.g. its tailnet name),
+    `private`, the folders nothing with the web is given (PRIVATE),
     `reply`, the command that answers replies in threads (REPLY), `[folders]`, the vault's
     folders Nocha and the templates use (FOLDERS), and `[voice]`, Nocha's voice capture (VOICE)."""
     try:
@@ -83,6 +84,9 @@ def settings():
     every = {**DEFAULT_FOLDERS, **folders, "daily": folders.get("daily") or daily_folder(vault)}
     if (every["dms"] + "/").lower().startswith(every["daily"].lower() + "/"):
         raise SystemExit(f"{SETTINGS}: folders.dms can't be in folders.daily ({every['daily']}): that's a channel's folder")
+    private = s.get("private", [])
+    if not isinstance(private, list) or not all(isinstance(f, str) and f.strip("/ ") and ".." not in f for f in private):
+        raise SystemExit(f"{SETTINGS}: private is a list of folders in the vault, e.g. [\"{{daily}}\", \"People\"]")
     voice = s.get("voice", {})
     if not isinstance(voice, dict) or set(voice) - set(DEFAULT_VOICE):
         raise SystemExit(f"{SETTINGS}: [voice] has {', '.join(DEFAULT_VOICE)}")
@@ -204,6 +208,9 @@ def article_folders():
 
 FOLDERS = {**DEFAULT_FOLDERS, "daily": daily_folder(NOTES), **settings().get("folders", {})}
 VOICE = {**DEFAULT_VOICE, **settings().get("voice", {})}
+# The vault's folders that nothing with the web may be given (nocha.toml's `private` replaces them): my days,
+# their originals (Archive/), people, my DMs, and what jobs without the web posted, which quotes them.
+DEFAULT_PRIVATE = ["{daily}", "People", "{dms}", "Archive", "{jobs}"]
 
 
 def ensure_vault_rules():
@@ -376,6 +383,8 @@ def from_manifest(d, text):
     if web_and_vault(rules):
         raise JobError(f"{where}: a job with the web can't read all your notes: name the folders it needs "
                        "(notes:<folder>)")
+    if web_and_private(rules):
+        raise JobError(f"{where}: {web_and_private(rules)}")
     if rules.web and rules.calendar:
         raise JobError(f"{where}: a job with the web can't see your calendar: a page it reads could send it out")
     default, default_model = default_engine()
@@ -571,6 +580,25 @@ def beyond(rules, lim):
     return out
 
 
+def private(places):
+    """The notes places among `places` that are, hold or are inside a private folder (PRIVATE). All the
+    notes (`notes`) isn't listed: web_and_vault is about that."""
+    def meets(sub, folder):
+        a, b = f"{sub.lower()}/", f"{folder.lower()}/"
+        return a.startswith(b) or b.startswith(a)
+    return [p for p in places for base, sub in [_sub(p)] if base == "notes" and sub and any(meets(sub, f) for f in PRIVATE)]
+
+
+def web_and_private(rules):
+    """What a job with the web may not name, in a line ("" when it's fine)."""
+    named = private(rules.read + rules.write) if rules.web else []
+    if not named:
+        return ""
+    folders = ", ".join(dict.fromkeys(f"{_sub(p)[1]}/" for p in named))
+    return (f"a job with the web can't have {folders}: private folders (nocha.toml's `private`). Use two jobs: one "
+            "without the web reads them and writes what to look for, the other looks (docs/writing-a-job.md)")
+
+
 def web_and_vault(rules):
     """A job with the web that reads or writes all the notes: never (only folders named)."""
     return rules.web and any(_sub(p) == ("notes", "") for p in rules.read + rules.write)
@@ -717,6 +745,9 @@ def with_folders(sub):
     for k, v in FOLDERS.items():
         sub = sub.replace("{" + k + "}", v)
     return sub
+
+
+PRIVATE = [with_folders(f).strip("/ ") for f in settings().get("private", DEFAULT_PRIVATE)]
 
 
 def place_path(d, place):

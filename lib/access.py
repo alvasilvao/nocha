@@ -22,7 +22,8 @@ import jobs
 
 RULE = "Nothing gets both the web and all your notes."
 WHY = ("A web page can hold text that tells an agent what to do. An agent with both could be told to send your "
-       "notes out, so each one gets the web, or all your notes, never both.")
+       "notes out, so each one gets the web, or all your notes, never both. Your private folders ("
+       + (", ".join(f"{f}/" for f in jobs.PRIVATE) or "none set") + ") are never given to one with the web.")
 
 # reads, web, writes, jobs: what the page's table says of each. id: the function here.
 SITUATIONS = [
@@ -65,6 +66,11 @@ class Access:
         whole = self.all_notes or any(pathlib.Path(p).resolve() == vault for p in (*self.read, *self.write))
         if self.web and whole and not self.exception:
             raise jobs.JobError("the web and all the notes together: refused (lib/access.py)")
+        # Not the DMs' and jobs' folders: a DM has its own, and a job its notes, inside those.
+        folders = [vault / f for f in jobs.PRIVATE if f not in (jobs.FOLDERS["dms"], jobs.FOLDERS["jobs"])]
+        places = [pathlib.Path(p).resolve() for p in (*self.read, *self.write)]
+        if self.web and not self.exception and any(p.is_relative_to(f) or f.is_relative_to(p) for p in places for f in folders):
+            raise jobs.JobError("the web and a private folder together: refused (lib/access.py)")
 
     @property
     def hides(self):
@@ -130,14 +136,15 @@ def dm_choice(agent, lim):
 
 def dm(agent, own=()):
     """An answer in an agent's DM. Without the web it reads all the notes; with it, only the folders its
-    limits name and `own`, its DM's folder. The default agent has both. It writes in its limits' notes
+    limits name (never a private one) and `own`, its DM's folder. The default agent has both. It writes in its limits' notes
     places and `own` (`job` places are its jobs' own)."""
     lim = jobs.limits(agent)
     web = lim.web and not (dm_choice(agent, lim) and agent.dm != "web")
     everything = not web or agent.default
 
     def named(places):
-        paths = [jobs.real_place(agent.dir, p) for p in places if p.partition(":")[0] == "notes"]
+        hidden = [] if everything else jobs.private(places)
+        paths = [jobs.real_place(agent.dir, p) for p in places if p.partition(":")[0] == "notes" and p not in hidden]
         return paths if everything else [p for p in paths if p.resolve() != jobs.NOTES.resolve()]
 
     writes = [*named(lim.write), *own]

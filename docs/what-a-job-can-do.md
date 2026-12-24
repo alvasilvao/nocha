@@ -135,7 +135,7 @@ confinement and the page in Nocha (**Agents → What agents can reach**) all fol
 | A reply under a job without the web | all | no | where the vault's rules allow |
 | A reply under a job with the web | the job's folders | yes | the job's folders |
 | A DM, agent without the web | all | no | where its limits allow, and its DM folder |
-| A DM, agent with the web | the folders in its limits, and its DM folder | yes | the same |
+| A DM, agent with the web | the folders in its limits that aren't private, and its DM folder | yes | the same |
 | An `@mention` in a thread | all | no | no |
 | **Assistant's DM, the one exception** | all | yes | where the vault's rules allow |
 
@@ -238,6 +238,10 @@ an agent it doesn't fit is refused, and so are limits narrower than a job of the
 
 One rule holds whatever the limits: **a job with the web never reads or writes all the notes**
 (`web_and_vault`), only folders named. A page could try to steer it, and then it can't reach everything.
+**Nor can it name a private folder** (`web_and_private`): your daily notes, `People/`, `DMs/`, `Archive/` and
+`Jobs/`, or the ones `private` in `nocha.toml` lists instead. Both are checked every time a job is read, so
+they hold for one drafted in New job, written by hand or edited later: it isn't run, and why is posted to
+#alerts. Something that needs both is two jobs ([writing a job](writing-a-job.md)).
 
 Only I widen limits: on the Agents page (Edit), or when a new job needs more and I allow it. Both say
 in plain words what they'd add and ask first (`bin/agent needs`, then `bin/agent widen` or `edit

@@ -439,6 +439,8 @@ def main(argv):
             return 0
         if jobs.web_and_vault(rules):
             raise Refused("A job with the web can't read all your notes: name the folders it needs")
+        if jobs.web_and_private(rules):
+            raise Refused(jobs.web_and_private(rules))
         if more:
             f = write_limits(agent.id, jobs.widened(lim, rules))
             commit([f], f"agents/{agent.id}: limits widened: {', '.join(more)} (Agents page)")
