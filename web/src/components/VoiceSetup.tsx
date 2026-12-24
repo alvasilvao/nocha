@@ -123,7 +123,7 @@ export function VoiceSetup({ chosen, setUp, custom, musePrice, onSaved }: Props)
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-7">
       <ChoiceList title="Free">
         <Choice name="Your device’s dictation" hint="Built into your phone or computer" inUse={chosen === 'device' && !unchosen} open={open === 'device'} onToggle={() => toggle('device')}>
           <ul className="list-disc space-y-1 pl-5 text-sm">

@@ -1,4 +1,5 @@
 // Settings → Calendar: outside calendars by their iCal address, shown on /calendar read-only.
+import { Body, Group } from '#/components/settings/parts'
 import { useRouter } from '@tanstack/react-router'
 import { Loader2, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -18,7 +19,10 @@ export function CalendarSettings() {
   const [busy, setBusy] = useState<string | null>(null)
   const [removing, setRemoving] = useState<OutsideCalendar | null>(null)
 
-  const load = () => getCalendars().then(setList).catch((e: unknown) => failed(e, "Couldn't read your calendars"))
+  const load = () =>
+    getCalendars()
+      .then(setList)
+      .catch((e: unknown) => failed(e, "Couldn't read your calendars"))
   useEffect(() => void load(), [])
   const after = async () => {
     await load()
@@ -50,9 +54,9 @@ export function CalendarSettings() {
   }
 
   return (
-    <div className="max-w-xl space-y-6">
+    <>
       {!!list?.length && (
-        <ul className="divide-y rounded-lg border bg-card">
+        <Group title="Your calendars" list>
           {list.map((c) => (
             <li key={c.id} className="flex items-center gap-2 p-3">
               <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
@@ -71,7 +75,9 @@ export function CalendarSettings() {
                 />
                 <p className={c.failed ? 'px-2 pt-0.5 text-xs text-destructive' : 'px-2 pt-0.5 text-xs text-muted-foreground'}>
                   {c.failed ? 'Couldn’t read it the last time. ' : ''}
-                  {c.readAt ? `Read ${new Date(c.readAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} at ${hm(new Date(c.readAt))}` : 'Not read yet'}
+                  {c.readAt
+                    ? `Read ${new Date(c.readAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} at ${hm(new Date(c.readAt))}`
+                    : 'Not read yet'}
                   {` · ${c.host}`}
                 </p>
               </div>
@@ -90,46 +96,49 @@ export function CalendarSettings() {
               </Button>
             </li>
           ))}
-        </ul>
+        </Group>
       )}
 
-      <form onSubmit={add} className="space-y-3">
-        <div className="text-sm font-medium">{list?.length ? 'Add another calendar' : 'Add a calendar'}</div>
-        <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-          <li>On a computer, open Google Calendar in the browser (the phone app doesn’t show the address).</li>
-          <li>Point at your calendar in the list on the left, then ⋮ → Settings and sharing.</li>
-          <li>Under Integrate calendar, copy the Secret address in iCal format.</li>
-        </ol>
-        <p className="text-sm text-muted-foreground">
-          Not the public address: that one only works for a calendar anyone can see. Treat the secret one like a password, as whoever has it
-          can read your calendar. If it gets out, reset it in Google on the same page, then add the new one here.
-        </p>
-        <input
-          className="field h-9 w-full px-3 text-sm"
-          // Anyone with the address can read the calendar: kept off the screen.
-          type="password"
-          autoComplete="off"
-          aria-label="iCal address"
-          placeholder="Paste the address"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-        />
-        <input
-          className="field h-9 w-full px-3 text-sm"
-          aria-label="Name (optional)"
-          placeholder="Name (optional)"
-          maxLength={60}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <Button type="submit" size="sm" className="gap-1.5" disabled={!url.trim() || busy === 'add'}>
-          {busy === 'add' && <Loader2 className="size-3.5 animate-spin" />}
-          Add
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          Read about every 15 minutes while you look at the calendar. The address stays on the computer Nocha runs on, and jobs don’t see your events.
-        </p>
-      </form>
+      <Group
+        title={list?.length ? 'Add another calendar' : 'Add a calendar'}
+        note="Read about every 15 minutes while you look at the calendar. The address stays on the computer Nocha runs on, and jobs don’t see your events."
+      >
+        <Body>
+          <form onSubmit={add} className="space-y-3">
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+              <li>On a computer, open Google Calendar in the browser (the phone app doesn’t show the address).</li>
+              <li>Point at your calendar in the list on the left, then ⋮ → Settings and sharing.</li>
+              <li>Under Integrate calendar, copy the Secret address in iCal format.</li>
+            </ol>
+            <p className="text-sm text-muted-foreground">
+              Not the public address: that one only works for a calendar anyone can see. Treat the secret one like a password, as whoever has it can read your
+              calendar. If it gets out, reset it in Google on the same page, then add the new one here.
+            </p>
+            <input
+              className="field h-9 w-full px-3 text-sm"
+              // Anyone with the address can read the calendar: kept off the screen.
+              type="password"
+              autoComplete="off"
+              aria-label="iCal address"
+              placeholder="Paste the address"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+            <input
+              className="field h-9 w-full px-3 text-sm"
+              aria-label="Name (optional)"
+              placeholder="Name (optional)"
+              maxLength={60}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <Button type="submit" size="sm" className="gap-1.5" disabled={!url.trim() || busy === 'add'}>
+              {busy === 'add' && <Loader2 className="size-3.5 animate-spin" />}
+              Add
+            </Button>
+          </form>
+        </Body>
+      </Group>
 
       <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         <DialogContent>
@@ -155,6 +164,6 @@ export function CalendarSettings() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }

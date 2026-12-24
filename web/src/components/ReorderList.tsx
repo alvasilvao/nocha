@@ -55,7 +55,7 @@ export function ReorderList({ items, onMove, look = 'panel' }: { items: ReorderI
       onDragEnd={onDragEnd}
     >
       <SortableContext items={order} strategy={verticalListSortingStrategy}>
-        <ul className={cn('relative', look === 'card' && 'divide-y overflow-hidden rounded-lg border')} aria-label="Drag to reorder">
+        <ul className={cn('relative', look === 'card' && 'divide-y overflow-hidden rounded-xl border')} aria-label="Drag to reorder">
           {order.map((id) => {
             const item = byId.get(id)
             return item ? <Row key={id} item={item} look={look} /> : null

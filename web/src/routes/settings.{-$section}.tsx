@@ -10,11 +10,12 @@ import { PushSettings } from '#/components/PushSettings'
 import { Updates } from '#/components/Updates'
 import { VoiceSetup } from '#/components/VoiceSetup'
 import { About } from '#/components/settings/About'
-import { Appearance, TabOrder } from '#/components/settings/Appearance'
-import { QuietHours, SilencedChannels, TodoReminders } from '#/components/settings/Notifications'
+import { Appearance } from '#/components/settings/Appearance'
+import { SilencedChannels, WhenToNotify } from '#/components/settings/Notifications'
 import { PhoneSettings } from '#/components/settings/PhoneSettings'
 import { Profile } from '#/components/settings/Profile'
 import { SectionList } from '#/components/settings/SectionList'
+import { Group, Row, Section } from '#/components/settings/parts'
 import { TidyTodosChoice } from '#/components/settings/TidyTodosChoice'
 import { useSettings } from '#/components/settings/use-settings'
 import { getPushConfig } from '#/functions/push'
@@ -23,9 +24,9 @@ import { getNochaVersion } from '#/functions/version'
 import { getVoiceUsage } from '#/functions/voice'
 import { isSettingsSection } from '#/lib/settings'
 import type { SettingsSection } from '#/lib/settings'
-import { cn } from '#/lib/utils'
 
 // The parts: components/settings/, and a component of its own for each that has much to set up.
+// All of the same parts (components/settings/parts.tsx).
 // One section at a time (/settings/voice). None named: on a phone the list of sections, on a
 // computer Profile (the side panel lists them there).
 export const Route = createFileRoute('/settings/{-$section}')({
@@ -66,39 +67,36 @@ function SettingsPage() {
         <Profile settings={settings} change={change} className={shows('profile')} unchosen={unchosen} next={<SetupNext after="profile" />} />
 
         <Appearance settings={settings} change={change} className={shows('appearance')} />
-        <TabOrder settings={settings} change={change} className={cn('mt-10', shows('appearance'))} />
 
-        <section id="notes" className={cn('space-y-4', shows('notes'))}>
-          <h3 className="text-base font-semibold">Notes</h3>
+        <Section id="notes" title="Notes" about="Where your notes are, and how Nocha looks after them." className={shows('notes')}>
           {section === 'notes' && <NotesSetup />}
           <TidyTodosChoice settings={settings} change={change} />
           {section === 'notes' && <SetupNext after="notes" />}
-        </section>
+        </Section>
 
-        <section id="calendar" className={cn('space-y-4', shows('calendar'))}>
-          <div>
-            <h3 className="text-base font-semibold">Calendar</h3>
-            <p className="text-sm text-muted-foreground">
-              See your Google Calendar, or any other with an iCal address, on Nocha’s Calendar. Read-only: you change events where they are now.
-            </p>
-          </div>
+        <Section
+          id="calendar"
+          title="Calendar"
+          about="See your Google Calendar, or any other with an iCal address, on Nocha’s Calendar. Read-only: you change events where they are now."
+          className={shows('calendar')}
+        >
           {section === 'calendar' && <CalendarSettings />}
-        </section>
+        </Section>
 
         <PhoneSettings settings={settings} change={change} open={section === 'phone'} className={shows('phone')} />
 
-        <section id="notifications" className={cn('space-y-6', shows('notifications'))}>
+        <Section
+          id="notifications"
+          title="Notifications"
+          about="New posts and alerts on this device, even with Nocha closed. Per channel: its menu (right-click, or long-press on a phone) › Turn off notifications."
+          className={shows('notifications')}
+        >
           <PushSettings config={push} />
-          <TodoReminders settings={settings} change={change} />
-          <QuietHours settings={settings} change={change} />
+          <WhenToNotify settings={settings} change={change} />
           <SilencedChannels />
-        </section>
+        </Section>
 
-        <section id="ai" className={cn('space-y-2', shows('ai'))}>
-          <div>
-            <h3 className="text-base font-semibold">AI</h3>
-            <p className="text-sm text-muted-foreground">What runs the jobs and answers in threads. Bring your own subscription or API key.</p>
-          </div>
+        <Section id="ai" title="AI" about="What runs the jobs and answers in threads. Bring your own subscription or API key." className={shows('ai')}>
           {section === 'ai' && (
             <>
               <Confinement />
@@ -106,48 +104,42 @@ function SettingsPage() {
               <SetupNext after="claude" />
             </>
           )}
-        </section>
+        </Section>
 
-        <section id="voice" className={cn('space-y-2', shows('voice'))}>
-          <div>
-            <h3 className="text-base font-semibold">Voice</h3>
-            <p className="text-sm text-muted-foreground">Talk instead of typing.</p>
-          </div>
-          {voice.requests > 0 && (
-            <p className="text-sm">
-              This month: <span className="font-medium tabular-nums">{voice.minutes.toFixed(1)} min</span>
-              {' · '}
-              <span className="tabular-nums">${voice.cost.toFixed(2)}</span>
-              <span className="text-muted-foreground">
-                {' · '}
-                {voice.requests} {voice.requests === 1 ? 'recording' : 'recordings'}
-                {voice.failed ? `, ${voice.failed} failed` : ''}
-              </span>
-            </p>
-          )}
+        <Section id="voice" title="Voice" about="Talk instead of typing." className={shows('voice')}>
           {section === 'voice' && (
             <VoiceSetup chosen={voice.chosen} setUp={voice.setUp} custom={voice.custom} musePrice={voice.musePrice} onSaved={() => void router.invalidate()} />
           )}
-        </section>
+          {voice.requests > 0 && (
+            <Group title="This month">
+              <Row
+                label={`${voice.minutes.toFixed(1)} min · $${voice.cost.toFixed(2)}`}
+                hint={`${voice.requests} ${voice.requests === 1 ? 'recording' : 'recordings'}${voice.failed ? `, ${voice.failed} failed` : ''}`}
+              />
+            </Group>
+          )}
+        </Section>
 
-        <section id="housekeeping" className={cn('space-y-2', shows('housekeeping'))}>
-          <div>
-            <h3 className="text-base font-semibold">Housekeeping</h3>
-            <p className="text-sm text-muted-foreground">
+        <Section
+          id="housekeeping"
+          title="Housekeeping"
+          about={
+            <>
               What Nocha runs on its own: posting job results, committing your notes, the nightly backup. A failure also goes to #alerts. Jobs are on the{' '}
-              <Link to="/agents" className="underline underline-offset-4">
+              <Link to="/agents" className="text-primary underline">
                 Agents
               </Link>{' '}
               page.
-            </p>
-          </div>
+            </>
+          }
+          className={shows('housekeeping')}
+        >
           {section === 'housekeeping' && <Housekeeping />}
-        </section>
+        </Section>
 
-        <section id="updates" className={cn('space-y-3', shows('updates'))}>
-          <h3 className="text-base font-semibold">Updates</h3>
+        <Section id="updates" title="Updates" about="New versions of Nocha." className={shows('updates')}>
           {section === 'updates' && <Updates />}
-        </section>
+        </Section>
 
         <About version={version} className={shows('about')} />
       </div>

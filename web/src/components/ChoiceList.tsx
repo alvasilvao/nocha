@@ -1,14 +1,14 @@
 // A settings list to pick from, one row open at a time (Settings → AI and Voice): the look of
 // Housekeeping's list.
+import { Group } from '#/components/settings/parts'
 import { ChevronRight } from 'lucide-react'
 import { cn } from '#/lib/utils'
 
 export function ChoiceList({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div className="max-w-2xl space-y-2">
-      {title && <div className="text-sm font-medium">{title}</div>}
-      <ul className="divide-y rounded-xl border bg-card">{children}</ul>
-    </div>
+    <Group title={title} list>
+      {children}
+    </Group>
   )
 }
 

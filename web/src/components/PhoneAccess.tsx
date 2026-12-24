@@ -1,6 +1,7 @@
 // Phone & devices, in Settings (server/access.server.ts): Nocha's address (its own Tailscale,
 // signed in once), then one way in for every device: a one-time link, a passkey (made there, or synced from another), a row in the list. The
 // address is on the internet (Funnel) or, by choice, on the Tailscale network only; adding is the same.
+import { Body, Group, Row, SwitchRow } from '#/components/settings/parts'
 import { askConfirm } from '#/components/Ask'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -128,47 +129,50 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
   }
 
   const devices = (a.devices.length > 0 || unused.length > 0) && (
-    <div className="space-y-2">
-      <div className="text-sm font-medium">Your devices</div>
-      <ul className="divide-y rounded-lg border">
+    <>
+      <Group title="Your devices" list>
         {a.devices.map((d) => (
-          <li key={d.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-            <div className="min-w-0 flex-1">
-              <div className="truncate">
-                {d.name || 'A device'}
-                {d.here && <span className="text-muted-foreground"> · this one</span>}
-              </div>
-              <div className="text-xs text-muted-foreground">{at(d.rpId) ?? `Since ${when(d.createdAt)} · last used ${when(d.lastSeenAt)}`}</div>
-            </div>
-            <Button variant="ghost" size="sm" disabled={busy} aria-label={`Remove ${d.name}`} onClick={() => setRemoving(d)}>
-              Remove
-            </Button>
+          <li key={d.id}>
+            <Row
+              label={
+                <>
+                  {d.name || 'A device'}
+                  {d.here && <span className="font-normal text-muted-foreground"> · this one</span>}
+                </>
+              }
+              hint={at(d.rpId) ?? `Since ${when(d.createdAt)} · last used ${when(d.lastSeenAt)}`}
+            >
+              <Button variant="ghost" size="sm" disabled={busy} aria-label={`Remove ${d.name}`} onClick={() => setRemoving(d)}>
+                Remove
+              </Button>
+            </Row>
           </li>
         ))}
         {unused.map((p) => (
-          <li key={p.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-            <div className="min-w-0 flex-1">
-              <div className="truncate">Passkey from {p.name}</div>
-              <div className="text-xs text-muted-foreground">{at(p.rpId) ?? 'Not signed in anywhere, but it still can be'}</div>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              aria-label={`Remove the passkey from ${p.name}`}
-              onClick={() => {
-                void askConfirm({ title: `Remove the passkey from ${p.name}?`, body: 'It can’t sign in any more.', action: 'Remove', destructive: true }).then(
-                  async (ok) => {
+          <li key={p.id}>
+            <Row label={`Passkey from ${p.name}`} hint={at(p.rpId) ?? 'Not signed in anywhere, but it still can be'}>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                aria-label={`Remove the passkey from ${p.name}`}
+                onClick={() => {
+                  void askConfirm({
+                    title: `Remove the passkey from ${p.name}?`,
+                    body: 'It can’t sign in any more.',
+                    action: 'Remove',
+                    destructive: true,
+                  }).then(async (ok) => {
                     if (ok) await act(() => removePasskeyOf({ data: p.id }), 'Removed')
-                  },
-                )
-              }}
-            >
-              Remove
-            </Button>
+                  })
+                }}
+              >
+                Remove
+              </Button>
+            </Row>
           </li>
         ))}
-      </ul>
+      </Group>
       <Dialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)}>
         <DialogContent>
           <DialogHeader>
@@ -177,7 +181,8 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
           </DialogHeader>
           <p className="text-sm">
             <b>Lost it?</b> Someone who can unlock it could sign in again with its passkey: remove that too.
-            {sharing.length > 0 && ` It also signs out ${sharing.join(', ')}, which ${sharing.length > 1 ? 'use' : 'uses'} the same passkey; add ${sharing.length > 1 ? 'them' : 'it'} again with a new link.`}
+            {sharing.length > 0 &&
+              ` It also signs out ${sharing.join(', ')}, which ${sharing.length > 1 ? 'use' : 'uses'} the same passkey; add ${sharing.length > 1 ? 'them' : 'it'} again with a new link.`}
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => removing && remove(() => removePasskeyOf({ data: removing.passkeyId }))}>
@@ -187,7 +192,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 
   // Signing in the Tailscale shipped with Nocha: ask for a link, then open it.
@@ -199,8 +204,8 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
         </a>
       </Button>
       <p className="text-muted-foreground">
-        Sign in, or make a free account (Google, GitHub, Microsoft or Apple). Nocha joins your tailnet as a machine called
-        “nocha”. This page carries on by itself.
+        Sign in, or make a free account (Google, GitHub, Microsoft or Apple). Nocha joins your tailnet as a machine called “nocha”. This page carries on by
+        itself.
       </p>
     </>
   ) : (
@@ -219,124 +224,123 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
 
   if (b.state !== 'running' && b.state !== 'off')
     return (
-      <div className="space-y-4 text-sm">
-        <div className="space-y-3 rounded-lg border p-3">
-          <div className="font-medium">First, give Nocha an address</div>
-          <p className="text-muted-foreground">
-            Sign in to Tailscale once, here. Your devices don’t need it: they open Nocha’s address, and only the ones you add get in.
-          </p>
-          {signIn}
-        </div>
+      <>
+        <Group title="First, give Nocha an address">
+          <Body>
+            <p className="text-muted-foreground">
+              Sign in to Tailscale once, here. Your devices don’t need it: they open Nocha’s address, and only the ones you add get in.
+            </p>
+            {signIn}
+          </Body>
+        </Group>
         {!compact && devices}
-      </div>
+      </>
     )
 
   if (!a.address) {
     const command = `${a.code ? `cd ${quoted(a.code)} && ` : ''}bin/nocha tailscale`
     return (
-      <div className="space-y-2 text-sm">
-        <p>Nocha’s Tailscale isn’t running. It’s what lets your other devices open Nocha.</p>
-        {a.start.state === 'failed' && <p className="break-words text-destructive">It couldn’t start{a.start.problem ? `: ${a.start.problem}` : ''}</p>}
-        {a.start.button ? (
-          <Button disabled={busy || a.start.state === 'starting'} onClick={() => act(() => startTailscale())}>
-            {a.start.state === 'starting' ? 'Starting Tailscale…' : a.start.state === 'failed' ? 'Try again' : 'Start Tailscale'}
-          </Button>
-        ) : (
-          <>
-            <p>Start it in a terminal on Nocha’s computer. This page follows.</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="min-w-0 rounded bg-muted px-2 py-1 text-xs break-all">{command}</code>
-              <CopyButton text={command} label="Copy command" />
-            </div>
-          </>
-        )}
-      </div>
+      <Group title="Nocha’s address">
+        <Body>
+          <p>Nocha’s Tailscale isn’t running. It’s what lets your other devices open Nocha.</p>
+          {a.start.state === 'failed' && <p className="break-words text-destructive">It couldn’t start{a.start.problem ? `: ${a.start.problem}` : ''}</p>}
+          {a.start.button ? (
+            <Button disabled={busy || a.start.state === 'starting'} onClick={() => act(() => startTailscale())}>
+              {a.start.state === 'starting' ? 'Starting Tailscale…' : a.start.state === 'failed' ? 'Try again' : 'Start Tailscale'}
+            </Button>
+          ) : (
+            <>
+              <p>Start it in a terminal on Nocha’s computer. This page follows.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="min-w-0 rounded bg-muted px-2 py-1 text-xs break-all">{command}</code>
+                <CopyButton text={command} label="Copy command" />
+              </div>
+            </>
+          )}
+        </Body>
+      </Group>
     )
   }
 
   return (
-    <div className="space-y-4 text-sm">
-      <div className="space-y-3 rounded-lg border p-3">
-        <div className="font-medium">Add a device</div>
-        {!ready ? (
-          allow ? (
-            <>
-              <p className="text-muted-foreground">
-                Tailscale asks you to allow {b.https ? 'Funnel, which lets your devices reach Nocha from anywhere' : 'HTTPS for your network'}. Once; this page
-                carries on by itself.
-              </p>
-              <Button asChild>
-                <a href={allow} target="_blank" rel="noreferrer">
-                  Allow in Tailscale
-                </a>
-              </Button>
-            </>
-          ) : b.error ? (
-            <>
-              <p className="text-destructive">Tailscale didn’t take it: {b.error}</p>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => retryTailscale())}>
-                Try again
-              </Button>
-            </>
-          ) : (
-            <p className="text-muted-foreground">Setting up Nocha’s address…</p>
-          )
-        ) : pair ? (
-          <div className="flex flex-wrap items-start gap-4">
-            <QrCode text={pair.url} className="size-40 shrink-0 rounded" />
-            <div className="min-w-52 flex-1 space-y-2">
-              <p>
-                Scan it with the phone, or open the link on the other computer, and make a passkey there (Face ID, a fingerprint or the device’s
-                code). It works once, for another <TimeLeft until={pair.expiresAt} /> minutes.
-              </p>
-              {pair.private && <p>The device needs the Tailscale app on, signed in to your network.</p>}
-              <p className="break-all text-xs text-muted-foreground">{pair.url}</p>
-              <div className="flex gap-2">
-                <CopyButton text={pair.url} label="Copy link" />
-                <Button variant="ghost" size="sm" onClick={() => setPair(null)}>
-                  Cancel
+    <>
+      <Group title="Add a device" note={ready && 'Then turn on Settings → Notifications there (on an iPhone, add Nocha to the home screen first).'}>
+        <Body>
+          {!ready ? (
+            allow ? (
+              <>
+                <p className="text-muted-foreground">
+                  Tailscale asks you to allow {b.https ? 'Funnel, which lets your devices reach Nocha from anywhere' : 'HTTPS for your network'}. Once; this
+                  page carries on by itself.
+                </p>
+                <Button asChild>
+                  <a href={allow} target="_blank" rel="noreferrer">
+                    Allow in Tailscale
+                  </a>
                 </Button>
+              </>
+            ) : b.error ? (
+              <>
+                <p className="text-destructive">Tailscale didn’t take it: {b.error}</p>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => retryTailscale())}>
+                  Try again
+                </Button>
+              </>
+            ) : (
+              <p className="text-muted-foreground">Setting up Nocha’s address…</p>
+            )
+          ) : pair ? (
+            <div className="flex flex-wrap items-start gap-4">
+              <QrCode text={pair.url} className="size-40 shrink-0 rounded" />
+              <div className="min-w-52 flex-1 space-y-2">
+                <p>
+                  Scan it with the phone, or open the link on the other computer, and make a passkey there (Face ID, a fingerprint or the device’s code). It
+                  works once, for another <TimeLeft until={pair.expiresAt} /> minutes.
+                </p>
+                {pair.private && <p>The device needs the Tailscale app on, signed in to your network.</p>}
+                <p className="break-all text-xs text-muted-foreground">{pair.url}</p>
+                <div className="flex gap-2">
+                  <CopyButton text={pair.url} label="Copy link" />
+                  <Button variant="ghost" size="sm" onClick={() => setPair(null)}>
+                    Cancel
+                  </Button>
+                </div>
               </div>
             </div>
-          </div>
-        ) : (
-          <>
-            <p className="text-muted-foreground">A phone or another computer, with a one-time link.</p>
-            <Button disabled={busy} onClick={() => act(async () => setPair({ ...(await newPairLink()), asked: Math.max(0, ...a.devices.map((d) => d.createdAt)) }))}>
-              Add a device
-            </Button>
-          </>
-        )}
-        {ready && <p className="text-xs text-muted-foreground">Then turn on Settings → Notifications there (on an iPhone, add Nocha to the home screen first).</p>}
-      </div>
+          ) : (
+            <>
+              <p className="text-muted-foreground">A phone or another computer, with a one-time link.</p>
+              <Button
+                disabled={busy}
+                onClick={() => act(async () => setPair({ ...(await newPairLink()), asked: Math.max(0, ...a.devices.map((d) => d.createdAt)) }))}
+              >
+                Add a device
+              </Button>
+            </>
+          )}
+        </Body>
+      </Group>
 
       {devices}
 
       {!compact && (
-        <div className="space-y-3 rounded-lg border p-3">
-          <div>
-            <div className="font-medium">Nocha’s address</div>
-            <p className="break-all">
-              <Ext href={a.address}>{a.address}</Ext>
-            </p>
-          </div>
+        <Group title="Nocha’s address">
+          <Row label={<Ext href={a.address}>{a.address}</Ext>} />
           {b.dnsName && (
-            <div className="flex items-start gap-3 border-t pt-3">
-              <div className="min-w-0 flex-1">
-                <div className="font-medium">Only on my Tailscale network</div>
-                <p className="text-muted-foreground">
-                  {b.wanted === 'tailnet'
-                    ? 'On: a device also needs the Tailscale app, signed in to your network.'
-                    : 'Off: the address is on the internet. Anyone else sees only a sign-in page.'}
-                </p>
-              </div>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => changeFunnel({ data: b.wanted === 'tailnet' }))}>
-                {b.wanted === 'tailnet' ? 'Turn off' : 'Turn on'}
-              </Button>
-            </div>
+            <SwitchRow
+              label="Only on my Tailscale network"
+              hint={
+                b.wanted === 'tailnet'
+                  ? 'A device also needs the Tailscale app, signed in to your network.'
+                  : 'The address is on the internet. Anyone else sees only a sign-in page.'
+              }
+              checked={b.wanted === 'tailnet'}
+              disabled={busy}
+              onChange={(on) => void act(() => changeFunnel({ data: !on }))}
+            />
           )}
-        </div>
+        </Group>
       )}
-    </div>
+    </>
   )
 }

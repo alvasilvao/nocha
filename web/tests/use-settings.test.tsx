@@ -20,24 +20,25 @@ function Page() {
     </>
   )
 }
-const tidy = () => screen.getByRole<HTMLInputElement>('checkbox')
+const tidy = () => screen.getByRole('switch')
+const tidied = () => tidy().getAttribute('aria-checked')
 const mode = () => [screen.getByRole('status').textContent, document.documentElement.dataset.mode]
 
 it('saved: it stays, and the rest of Nocha hears of it', async () => {
   server.updateSettings.mockResolvedValue({})
   render(<Page />)
   fireEvent.click(tidy())
-  expect(tidy().checked).toBe(true)
+  expect(tidied()).toBe('true')
   await waitFor(() => expect(router.invalidate).toHaveBeenCalled())
   expect(server.updateSettings).toHaveBeenCalledExactlyOnceWith({ data: { tidyTodos: 'on' } })
-  expect(tidy().checked).toBe(true)
+  expect(tidied()).toBe('true')
 })
 
 it('not saved: it goes back, saying so', async () => {
   server.updateSettings.mockRejectedValue(new Error('disk full'))
   render(<Page />)
   fireEvent.click(tidy())
-  await waitFor(() => expect(tidy().checked).toBe(false))
+  await waitFor(() => expect(tidied()).toBe('false'))
   expect(toast.error).toHaveBeenCalledExactlyOnceWith('Couldn’t save: disk full')
   expect(router.invalidate).not.toHaveBeenCalled()
 })

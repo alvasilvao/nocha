@@ -1,4 +1,5 @@
 // Settings → Profile: the name and emoji on my posts.
+import { Body, Group, Row, Section } from '#/components/settings/parts'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '#/components/ui/button'
@@ -35,23 +36,13 @@ export function Profile({ settings, change, className, unchosen = false, next }:
     if (e !== settings.emoji) void save({ emoji: firstGrapheme(e), ...(unchosen && { name: name.trim() || settings.name }) })
   }
   return (
-    <section id="profile" className={cn('space-y-6', className)}>
-      <div>
-        <h3 className="text-base font-semibold">Profile</h3>
-        <p className="text-sm text-muted-foreground">How your posts are signed, the ones already there too.</p>
-      </div>
-      <div className="flex max-w-md items-center gap-3 rounded-lg border bg-card p-3">
-        <IconTile icon={emoji} />
-        <div className="min-w-0 text-sm">
-          <div className="truncate font-semibold">{name.trim() || settings.name}</div>
-          <div className="text-muted-foreground">How your posts look</div>
-        </div>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,24rem)_auto]">
-        <label className="space-y-1.5">
-          <div className="text-sm font-medium">Name</div>
+    <Section id="profile" title="Profile" about="How your posts are signed, the ones already there too." className={className}>
+      <Group>
+        <Row before={<IconTile icon={emoji} />} label={<span className="block truncate">{name.trim() || settings.name}</span>} hint="How your posts look" />
+        <Row label="Name">
           <input
-            className="field h-9 w-full px-3 text-sm"
+            className="field h-9 w-56 min-w-0 px-3"
+            aria-label="Name"
             value={name}
             maxLength={MAX_NAME}
             autoComplete="name"
@@ -59,38 +50,32 @@ export function Profile({ settings, change, className, unchosen = false, next }:
             onBlur={saveName}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
-        </label>
-        <label className="space-y-1.5">
-          <div className="text-sm font-medium">Emoji</div>
-          <input
-            className="field h-9 w-20 px-3 text-center text-lg"
-            value={emoji}
-            aria-label="Emoji"
-            onChange={(e) => pickEmoji(e.target.value)}
-          />
-        </label>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {QUICK_EMOJI.map((e) => (
-          <button
-            key={e}
-            type="button"
-            aria-pressed={emoji === e}
-            onClick={() => pickEmoji(e)}
-            className={cn(
-              'grid size-9 place-items-center rounded-md border text-lg transition-colors hover:bg-accent',
-              emoji === e && 'border-primary ring-1 ring-primary',
-            )}
-          >
-            {e}
-          </button>
-        ))}
-      </div>
+        </Row>
+        <Row label="Emoji" hint="Type one, or pick one below">
+          <input className="field h-9 w-16 px-3 text-center text-lg" value={emoji} aria-label="Emoji" onChange={(e) => pickEmoji(e.target.value)} />
+        </Row>
+        <Body className="flex flex-wrap gap-1.5 space-y-0">
+          {QUICK_EMOJI.map((e) => (
+            <button
+              key={e}
+              type="button"
+              aria-pressed={emoji === e}
+              onClick={() => pickEmoji(e)}
+              className={cn(
+                'grid size-9 place-items-center rounded-md border text-lg transition-colors hover:bg-accent',
+                emoji === e && 'border-primary ring-1 ring-primary',
+              )}
+            >
+              {e}
+            </button>
+          ))}
+        </Body>
+      </Group>
       {unchosen && (
         // The name is saved when its box is left, so a press here after typing has only the unchanged one to keep.
         <Button onClick={() => void save({ name: name.trim() || settings.name })}>That’s me</Button>
       )}
       {next}
-    </section>
+    </Section>
   )
 }

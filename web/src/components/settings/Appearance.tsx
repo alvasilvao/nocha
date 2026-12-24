@@ -1,4 +1,5 @@
 // Settings → Appearance: how Nocha looks, and the order of its tabs.
+import { Group, Row, Section } from '#/components/settings/parts'
 import { BookOpen, Bot, CalendarDays, Check, House, ListTodo, Monitor, Moon, Search, Sun } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ReorderList } from '#/components/ReorderList'
@@ -23,15 +24,9 @@ export function Appearance({ settings, change, className }: SettingsProps & { cl
   }, [className])
 
   return (
-    <section id="appearance" className={cn('space-y-6', className)}>
-      <div>
-        <h3 className="text-base font-semibold">Appearance</h3>
-        <p className="text-sm text-muted-foreground">Saved in Nocha, so every device uses the same palette.</p>
-      </div>
-
+    <Section id="appearance" title="Appearance" about="Saved in Nocha, so every device looks the same." className={className}>
       {STYLES.length > 1 && (
-        <div className="space-y-3">
-          <div className="text-sm font-medium">Style</div>
+        <Group title="Style" bare>
           <ToggleGroup
             type="single"
             variant="outline"
@@ -46,11 +41,10 @@ export function Appearance({ settings, change, className }: SettingsProps & { cl
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-        </div>
+        </Group>
       )}
 
-      <div className="space-y-3">
-        <div className="text-sm font-medium">Palette</div>
+      <Group title="Palette" bare>
         {/* A phone: one row that scrolls sideways, out to the screen's edge so the next card peeks in.
             A wide screen: a grid, all in view. */}
         <div
@@ -82,30 +76,32 @@ export function Appearance({ settings, change, className }: SettingsProps & { cl
             )
           })}
         </div>
-      </div>
+      </Group>
 
-      <div className="space-y-3">
-        <div className="text-sm font-medium">Mode</div>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          value={settings.mode}
-          // Radix sends '' when the selected item is clicked again: keep the current mode.
-          onValueChange={(v) => v && change({ mode: v as Mode })}
-        >
-          {MODES.map((m) => {
-            const Icon = MODE_ICONS[m.id]
-            return (
-              <ToggleGroupItem key={m.id} value={m.id} className="gap-1.5 px-3">
-                <Icon className="size-4" />
-                {m.name}
-              </ToggleGroupItem>
-            )
-          })}
-        </ToggleGroup>
-        <p className="text-xs text-muted-foreground">System follows each device's own light or dark setting.</p>
-      </div>
-    </section>
+      <Group title="Light or dark" note="System follows each device’s own setting.">
+        <Row label="Mode">
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            value={settings.mode}
+            // Radix sends '' when the selected item is clicked again: keep the current mode.
+            onValueChange={(v) => v && change({ mode: v as Mode })}
+          >
+            {MODES.map((m) => {
+              const Icon = MODE_ICONS[m.id]
+              return (
+                <ToggleGroupItem key={m.id} value={m.id} className="gap-1.5 px-3">
+                  <Icon className="size-4" />
+                  {m.name}
+                </ToggleGroupItem>
+              )
+            })}
+          </ToggleGroup>
+        </Row>
+      </Group>
+
+      <TabOrder settings={settings} change={change} />
+    </Section>
   )
 }
 
@@ -141,31 +137,21 @@ const TAB_ICONS: Record<TabId, React.ReactNode> = {
 }
 
 /** The order of the rail and the phone's tab bar (components/NavRail.tsx); a sideways swipe follows it. */
-export function TabOrder({ settings, change, className }: SettingsProps & { className?: string }) {
-  const items = useMemo(
-    () => tabsOf(settings).map((t) => ({ id: t.id, label: t.name, icon: TAB_ICONS[t.id] })),
-    [settings],
-  )
+function TabOrder({ settings, change }: SettingsProps) {
+  const items = useMemo(() => tabsOf(settings).map((t) => ({ id: t.id, label: t.name, icon: TAB_ICONS[t.id] })), [settings])
   // The list keeps the order it was dragged to: not saved, a new one, in the order before.
   const [refused, setRefused] = useState(0)
   const move = async (ids: string[]) => {
     if (!(await change({ tabOrder: ids.join(',') }))) setRefused((n) => n + 1)
   }
   return (
-    <section className={cn('space-y-3', className)}>
-      <div>
-        <div className="text-sm font-medium">Tab bar</div>
-        <p className="text-sm text-muted-foreground">
-          Drag to reorder: the bar along the bottom on a phone, the rail on a computer, and swiping between tabs all follow it. The phone’s bar
-          shows the first {PHONE_TABS}; the rest are in the switcher (and the rail).
-        </p>
-      </div>
-      <div className="max-w-md">
-        <ReorderList items={items} key={refused} onMove={(ids) => void move(ids)} look="card" />
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Tap the tab you’re on to go back to the top. At the top already: Calendar goes to today, Search opens the keyboard.
-      </p>
-    </section>
+    <Group
+      title="Tab bar"
+      about={`Drag to reorder: the bar along the bottom on a phone, the rail on a computer, and swiping between tabs all follow it. The phone’s bar shows the first ${PHONE_TABS}; the rest are in the switcher (and the rail).`}
+      note="Tap the tab you’re on to go back to the top. At the top already: Calendar goes to today, Search opens the keyboard."
+      bare
+    >
+      <ReorderList items={items} key={refused} onMove={(ids) => void move(ids)} look="card" />
+    </Group>
   )
 }

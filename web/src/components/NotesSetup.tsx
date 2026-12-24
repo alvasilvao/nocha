@@ -1,5 +1,6 @@
 // Settings → Notes, and the first step of Finish setting up: which folder your notes are, and whether
 // Nocha keeps a history of it.
+import { Body, Group, SwitchRow } from '#/components/settings/parts'
 import { Link, useRouter } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -19,32 +20,28 @@ export function NotesSetup() {
   useEffect(() => void load(), [])
   if (!s) return <p className="text-sm text-muted-foreground">Looking…</p>
   return (
-    <div className="space-y-3 text-sm">
-      <Folder
-        s={s}
-        onDone={async () => {
-          toast('Saved')
-          await makeToday().catch(() => {})
-          await Promise.all([load(), router.invalidate()])
-        }}
-      />
-      {s.startHere && (
-        <p className="text-muted-foreground">
-          New here? Read{' '}
-          <Link to={noteHref(s.startHere)} className="text-primary underline">
-            Start here
-          </Link>
-          , a note on how it all works.
-        </p>
-      )}
-    </div>
+    <Folder
+      s={s}
+      onDone={async () => {
+        toast('Saved')
+        await makeToday().catch(() => {})
+        await Promise.all([load(), router.invalidate()])
+      }}
+    />
   )
 }
 
 /** Whether jobs can run here at all: said over Claude's sign-in, only when they can't. */
 export function Confinement() {
   const [state, setState] = useState<SetupState['confinement']>('works')
-  useEffect(() => void getSetupState().then((s) => setState(s.confinement), () => {}), [])
+  useEffect(
+    () =>
+      void getSetupState().then(
+        (s) => setState(s.confinement),
+        () => {},
+      ),
+    [],
+  )
   if (state === 'works') return null
   return (
     <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive">
@@ -62,13 +59,16 @@ function Folder({ s, onDone }: { s: SetupState; onDone: () => Promise<void> }) {
   const [keep, setKeep] = useState(h.choice ? h.choice === 'on' : h.remotes.length === 0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const go = async () => {
+  const go = async (on = keep) => {
     setBusy(true)
     setError(null)
     try {
-      await setNotesHistory({ data: keep })
+      await setNotesHistory({ data: on })
       await onDone()
     } catch (e) {
+      // The choice may be saved and only the first commit have failed: show what Nocha has now.
+      const now = (await getSetupState().catch(() => null))?.history.choice
+      if (now) setKeep(now === 'on')
       setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
@@ -76,31 +76,59 @@ function Folder({ s, onDone }: { s: SetupState; onDone: () => Promise<void> }) {
   }
   return (
     <>
-      <NotesPicker path={s.notes.path} shown={s.notes.shown} mounted={s.notes.mounted} count={s.notes.count} code={s.notes.code} host={s.notes.host} />
-      <label className="flex items-start gap-2">
-        <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="mt-0.5 size-4" />
-        <span>
-          Keep a history, so changes can be undone
-          <span className="block text-xs text-muted-foreground">
-            {h.git ? 'Commits to the folder’s git repo every 15 minutes. Never pushes.' : 'In a git repo in the folder, on this computer.'}
-          </span>
-        </span>
-      </label>
-      {h.remotes.length > 0 && keep && (
-        <p className="rounded-md border border-warning/40 bg-warning/10 p-2">
-          What you push to <code>{h.remotes.join(', ')}</code> would include those commits.
-        </p>
-      )}
-      {h.outside.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Nocha can’t follow {h.outside.length === 1 ? 'a link' : `${h.outside.length} links`} to places outside this folder: <code>{h.outside.slice(0, 3).join(', ')}</code>
-          {h.outside.length > 3 ? ' …' : ''}
-        </p>
-      )}
-      <Button size="sm" onClick={() => void go()} disabled={busy}>
-        {busy ? <Loader2 className="size-4 animate-spin" /> : 'Save'}
-      </Button>
-      {error && <p className="text-destructive">{error}</p>}
+      <Group
+        title="Folder"
+        note={
+          s.startHere && (
+            <>
+              New here? Read{' '}
+              <Link to={noteHref(s.startHere)} className="text-primary underline">
+                Start here
+              </Link>
+              , a note on how it all works.
+            </>
+          )
+        }
+      >
+        <Body>
+          <NotesPicker path={s.notes.path} shown={s.notes.shown} mounted={s.notes.mounted} count={s.notes.count} code={s.notes.code} host={s.notes.host} />
+          {h.outside.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Nocha can’t follow {h.outside.length === 1 ? 'a link' : `${h.outside.length} links`} to places outside this folder:{' '}
+              <code>{h.outside.slice(0, 3).join(', ')}</code>
+              {h.outside.length > 3 ? ' …' : ''}
+            </p>
+          )}
+        </Body>
+      </Group>
+      <Group title="History">
+        <SwitchRow
+          label="Keep a history, so changes can be undone"
+          hint={h.git ? 'Commits to the folder’s git repo every 15 minutes. Never pushes.' : 'In a git repo in the folder, on this computer.'}
+          checked={keep}
+          disabled={busy}
+          onChange={(on) => {
+            setKeep(on)
+            // Chosen before: saved at once. The first time, with Save, as the step it is.
+            if (h.choice) void go(on)
+          }}
+        />
+        {h.remotes.length > 0 && keep && (
+          <Body className="text-warning-text">
+            What you push to <code>{h.remotes.join(', ')}</code> would include those commits.
+          </Body>
+        )}
+        {(!h.choice || error) && (
+          <Body>
+            {!h.choice && (
+              <Button size="sm" onClick={() => void go()} disabled={busy}>
+                {busy ? <Loader2 className="size-4 animate-spin" /> : 'Save'}
+              </Button>
+            )}
+            {error && <p className="text-destructive">{error}</p>}
+          </Body>
+        )}
+      </Group>
     </>
   )
 }

@@ -1,6 +1,7 @@
 // Settings → Housekeeping: what Nocha itself runs on a schedule (posting results, committing the notes,
 // the nightly backup: lib/scheduler.py's TASKS), with how each last went and its log. Loaded when
 // the section is opened. Failures also go to #alerts. Jobs are on the Agents page.
+import { Group } from '#/components/settings/parts'
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getHousekeeping } from '#/functions/agents'
@@ -27,11 +28,11 @@ export function Housekeeping() {
   if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>
   if ('error' in data.rows) return <p className="text-sm text-destructive">Couldn't read them: {data.rows.error}</p>
   return (
-    <ul className="max-w-2xl divide-y rounded-xl border bg-card">
+    <Group list>
       {data.rows.map((r) => (
         <Item key={r.id} r={r} now={data.now} />
       ))}
-    </ul>
+    </Group>
   )
 }
 

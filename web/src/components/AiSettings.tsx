@@ -126,7 +126,7 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-7">
       {list('Your subscription', SUBSCRIPTIONS)}
       {list('Or an API key, paid per use', API_KEYS)}
     </div>
