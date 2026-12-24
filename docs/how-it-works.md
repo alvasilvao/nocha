@@ -244,7 +244,8 @@ pressed), Remind me…, Copy text or link, Open as note, Mark unread, Hide. Your
 too (react, reply, To-do, copy, ⋯).
 - **Replies**: any post takes replies; on a post from a Claude run the job's Claude answers, on
   others the thread is just your notes on it. The rule for what an answer may write is the same for
-  every job: in the job, only its setup files (prompt, topic, schedule) when you ask; in the notes,
+  every job: in the job, only its setup files (prompt, topic, schedule) when you ask; in the notes
+  (for a job with the web, only the job's own: [what a job can do](what-a-job-can-do.md#thread-replies-and-conversations)),
   what the vault's own rules allow (the vault's `.claude/settings.json` and `AGENTS.md`; a DM with an
   agent also stays within that agent's limits: it writes only where they let its jobs write, and in its
   own DM folder), so a correction in a the Journal thread fixes the note. A scheduled run follows only its

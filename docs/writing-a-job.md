@@ -184,8 +184,8 @@ conversation. In a thread, when you ask, it may change:
   confinement, so you change them yourself.
 - its work places: the job's own `write` places other than `data/`, such as `job:scratch` for building
   examples. Its results in `data/` are for scheduled runs only.
-- your notes, within the vault's own rules (`.claude/settings.json` in the vault). A conversation with
-  you follows the vault's rules, whichever job it's in. Unattended scheduled runs follow only their job's.
+- your notes, within the vault's own rules (`.claude/settings.json` in the vault). For a job with
+  `web = true`, only the notes its own rules name, and still not where the vault's rules refuse. Unattended scheduled runs follow only their job's.
 
 Each change is committed in the data folder and reported in the thread with its diff.
 

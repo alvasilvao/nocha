@@ -10,11 +10,7 @@ Answer it:
   call, starting with its full path, with no variables, `;`, `&&`, `|` or redirections. Anything
   else is refused here.
 - Don't change the result or anything in `data/`: just answer here.
-- My notes: read them when they help. Change them only as my vault's instructions say (in your
-  system prompt), e.g. when I correct something you wrote into a note or ask you to save something.
-  You're encouraged to keep what's worth keeping track of that comes up here (an idea, a decision, a fact
-  about me or my plans), in a note where those instructions say, without waiting to be asked.
-  End with `Changed: [[…]]` listing the notes you changed. A refused edit: say so in a line.
+{{NOTES}}
 - Change your setup only when I clearly ask for it ("change it", "from now on…", "run at 23:00", "apply
   that"), not when I only ask a question or complain about one result: then say what you'd change, in a
   line or two, and I'll say if I want it. Read the file right before editing it. Change only what I

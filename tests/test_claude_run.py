@@ -73,14 +73,14 @@ class JobRules(unittest.TestCase):
         ours, none = jobs.permissions(self.job)
         self.assertEqual((allow, deny), (ours, [*none, NO_ARTICLES]))
 
-    def test_a_reply_writes_only_what_its_given_plus_the_vault(self):
+    def test_a_reply_writes_only_what_its_given_and_never_what_the_vault_refuses(self):
         d = self.job.dir
         allow, deny = settings_of(claude_run.strict_args(d, writable=[d / "prompt.md", d / "scratch"], vault=NOTES))
         self.assertNotIn(f"Edit(/{d}/data/**)", allow)  # its results aren't a reply's to change
         self.assertIn(f"Edit(/{d}/prompt.md)", allow)
         self.assertIn(f"Edit(/{d}/scratch/**)", allow)
         self.assertIn("WebSearch", allow)  # what it may do besides writing stays
-        self.assertIn(f"Edit(/{NOTES}/**)", allow)
+        self.assertNotIn(f"Edit(/{NOTES}/**)", allow)  # it has the web: not the vault's allow rules
         self.assertEqual(deny, [f"Edit(/{NOTES}/Jobs/**)", NO_ARTICLES])
 
     def test_a_reply_has_no_web_when_its_job_has_none_whatever_the_vault_allows(self):
@@ -89,10 +89,33 @@ class JobRules(unittest.TestCase):
         allow, _ = settings_of(claude_run.strict_args(offline.dir, writable=[offline.dir / "prompt.md"], vault=NOTES))
         self.assertFalse({"WebSearch", "WebFetch"} & set(allow))
         self.assertIn(f"Edit(/{NOTES}/**)", allow)  # the vault's other rules stay
-        # A job with the web keeps it, and Claude in Nocha has the vault's.
+        # A job with the web keeps it, and gets none of what the vault allows; Claude in Nocha has the vault's.
         allow, _ = settings_of(claude_run.strict_args(self.job.dir, writable=[], vault=NOTES))
         self.assertIn("WebFetch", allow)
+        self.assertNotIn(f"Edit(/{NOTES}/**)", allow)
         self.assertIn("WebSearch", settings_of(claude_run.strict_args(NOTES))[0])
+
+    def test_a_thread_of_a_web_job_sees_only_its_jobs_notes(self):
+        self.addCleanup(shutil.rmtree, NOTES / "Jobs", True)
+        for d in ("Study", "Plans", "Private"):
+            (NOTES / d).mkdir(exist_ok=True)
+            self.addCleanup(shutil.rmtree, NOTES / d, True)
+        rules = '[rules]\nweb = {}\nread = ["job", "notes:Study"]\nwrite = ["job:data", "notes:Plans"]\n'
+        web = make_job("webby", rules.format("true"), {"prompt.md": "p"})
+        write, keep, read = claude_run.thread_places(web)
+        home = jobs.home_notes(web)
+        self.assertTrue(home.is_dir())
+        self.assertEqual(write, [NOTES / "Plans"])  # its own Notes/ is in Jobs/, which the vault keeps from edits
+        self.assertEqual(keep, [])
+        self.assertEqual(sorted(read), sorted([NOTES / "Plans", home, NOTES / "Study"]))
+        # Without the web: the vault, by its own rules.
+        offline = make_job("offline", rules.format("false"), {"prompt.md": "p"})
+        self.assertEqual(claude_run.thread_places(offline), ([NOTES], [NOTES / "Jobs"], [NOTES]))
+        # A Notes/ that's a link elsewhere isn't followed.
+        home.rmdir()
+        home.symlink_to(NOTES / "Private")
+        with self.assertRaises(jobs.JobError):
+            claude_run.thread_places(web)
 
 
 def fake_claude(folder, script):

@@ -1,9 +1,14 @@
 """bin/bot-reply: after an answer in a job's thread, only what a thread may change stays changed (its
 own prompt and instructions, and the schedule line); the rest is put back. A reply can't widen its rules."""
+import json
 import os
+import shutil
 import unittest
+from unittest import mock
 
-from support import NOCHA, git, make_job, script
+from support import NOCHA, NOTES, git, make_job, script, vault_rules  # first: it sets where things are
+
+import landlock
 
 bot = script("bot-reply")
 
@@ -21,6 +26,54 @@ class Signal(unittest.TestCase):
         self.assertEqual(bot.signal_of("Which one?\n\n✋\n"), ("Which one?", "needs-me"))
         self.assertEqual(bot.signal_of("✋"), ("✋", None))
         self.assertEqual(bot.signal_of("Raise a ✋"), ("Raise a ✋", None))
+
+
+@unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
+class NotesInAThread(unittest.TestCase):
+    """What an answer in a job's thread sees of the notes, run whole with a stand-in for claude."""
+
+    def answer(self, web):
+        vault_rules(allow=["Read(./**)", "Edit(./**)"], deny=["Edit(./Jobs/**)"])
+        self.addCleanup(vault_rules, allow=[], deny=[])
+        for d, text in (("Private", "SECRET"), ("Study", "LESSON")):
+            (NOTES / d).mkdir(exist_ok=True)
+            self.addCleanup(shutil.rmtree, NOTES / d, True)
+            (NOTES / d / "n.md").write_text(text + "\n")
+        (NOTES / "AGENTS.md").write_text("VAULT-RULES\n")
+        self.addCleanup((NOTES / "AGENTS.md").unlink)
+        self.addCleanup(shutil.rmtree, NOTES / "Jobs", True)
+        job = make_job("t", f'label = "T"\n[rules]\nweb = {str(web).lower()}\nread = ["job", "notes:Study"]\nwrite = ["job:data"]\n',
+                       {"prompt.md": "Do it.\n"})
+        fake = NOCHA.parent / "fake-claude"
+        fake.write_text(f"""#!/bin/bash
+prompt="$(cat)"; case "$prompt $*" in *VAULT-RULES*) r=agents;; *) r=no-agents;; esac
+case "$prompt" in *"so here you see only these"*"{NOTES}/Study/"*) r="$r told";; esac
+case "$prompt" in *"{{{{"*) r="$r placeholder";; esac
+s="$(cat {NOTES}/Private/n.md {NOTES}/Study/n.md 2>/dev/null | tr '\\n' ' ')"
+echo x 2>/dev/null >{NOTES}/Private/new.md && s="$s wrote"
+echo '{{"type":"result","subtype":"success","is_error":false,"session_id":"0b7c1d52-5a4e-4a7e-9a52-0c1f0d3b1a11","result":"'"$r $s"'"}}'
+""")
+        fake.chmod(0o755)
+        (NOCHA / "state" / "replies").mkdir(parents=True, exist_ok=True)
+        spec = NOCHA / "state" / "replies" / "7.json"
+        spec.write_text(json.dumps({"replyId": 7, "threadId": 5, "channel": "t", "job": "t", "text": "hi", "session": None}))
+        said = []
+        with mock.patch.object(bot.claude_run, "CLAUDE", str(fake)), mock.patch.object(bot, "status", lambda *a, **k: True), \
+                mock.patch.object(bot, "post", lambda s, body, meta: said.append((body, meta))), \
+                mock.patch.object(bot.signal, "signal", lambda *a: None), mock.patch("sys.argv", ["bot-reply", str(spec)]):
+            bot.main()
+        self.assertEqual(len(said), 1, said)
+        return said[0]
+
+    def test_with_the_web_only_the_jobs_own(self):
+        body, meta = self.answer(True)
+        self.assertEqual(body.split(), ["no-agents", "told", "LESSON"])
+        self.assertTrue(meta["web"])
+
+    def test_without_the_web_the_vault(self):
+        body, meta = self.answer(False)
+        self.assertEqual(body.split(), ["agents", "SECRET", "LESSON", "wrote"])
+        self.assertNotIn("web", meta)
 
 
 class Settle(unittest.TestCase):

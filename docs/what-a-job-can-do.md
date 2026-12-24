@@ -131,9 +131,11 @@ a run sees only those of its own folder.
   of these, and its rules can't name one as a write place (`lib/jobs.py` refuses `job:prepare`). A
   scheduled run of that job waits until the reply has ended and been checked before it reads
   `job.toml` (`load_settled` in `bin/job-session`), so it never follows rules a reply widened.
-- **A conversation with Claude about the notes** follows the vault's own rules
-  (`<vault>/.claude/settings.json`), whichever job it started on, but **the web only as its job
-  says**: under a job with `web = false` (a check-in, a daily review) the vault's `WebSearch` and
+- **In a thread of a job with `web = true`**, the answer sees only the notes the job itself may read, and
+  changes only the job's own, where the vault's rules don't refuse it (`thread_places` in
+  `lib/claude_run.py`): what pages said is in that conversation, and one could tell it to send your notes out.
+- **Any other conversation with Claude about the notes** follows the vault's own rules
+  (`<vault>/.claude/settings.json`), but **the web only as its job says**: under a job with `web = false` (a check-in, a daily review) the vault's `WebSearch` and
   `WebFetch` are dropped and there's no network (`strict_args` and `bin/bot-reply`). Claude in
   Nocha, on no job, has the vault's.
 - **The default agent's DM can change when any job runs**, not only its own jobs: at most 24 times a

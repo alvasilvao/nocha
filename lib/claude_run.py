@@ -88,6 +88,22 @@ def dm_places(limit, own=()):
     return out
 
 
+def thread_places(job):
+    """An answer in a job's thread: (what it may write in the vault, what's read-only inside that, what it
+    may read of it). The whole vault by its own rules, but not for a job with the web: its conversation holds
+    what pages said, and one could tell it to send the notes out. So it reads only the notes its job may, and
+    writes only its job's places that the vault's rules don't keep from conversations."""
+    write, keep = vault_places(jobs.NOTES)
+    if not job.rules.web:
+        return write, keep, [pathlib.Path(jobs.NOTES)]
+    jobs.make_home_notes(job)  # Landlock grants only what exists; refuses one that's a link
+    vault, own = pathlib.Path(jobs.NOTES).resolve(), jobs.notes_places(job)
+    read = own + [p for p in jobs.readable(job) if p.resolve().is_relative_to(vault) and p not in own]
+    keep = [k.resolve() for k in keep]
+    write = [p for p in own if not any(p.resolve().is_relative_to(k) for k in keep)]
+    return write, [k for k in keep if any(k.is_relative_to(p.resolve()) for p in write)], read
+
+
 def _bash_inner(rule):
     """Bash(/x/bin/note --day:*) → ['note', '--day'] (the program by its name); None if not a Bash rule.
     A bare Bash: [] (any command)."""
@@ -206,7 +222,8 @@ def strict_args(job_dir, writable=None, vault=None, also=(), limit=None, own=())
     vault (a folder; bin/bot-reply, for an answer in a job's thread): the notes vault's own rules are
     added, anchored to it. A conversation with me follows the vault's rules, whichever job it's on;
     a scheduled run follows only its job's. The web, though, as the job says: a job with web = false
-    has no web in its threads either, whatever the vault allows.
+    has no web in its threads either, whatever the vault allows. And one with the web gets only what the
+    vault refuses, not what it allows: it keeps to the job's own notes (thread_places).
     also (files; bin/bot-reply, for a DM with an agent): files outside the folder it may also read and
     write, on top of its own rules (the agent's jobs' editable files).
     limit (an agent's limits, Rules; bin/bot-reply, for a DM): the vault's rules narrowed to them. It
@@ -231,8 +248,8 @@ def strict_args(job_dir, writable=None, vault=None, also=(), limit=None, own=())
         allow += [f"Edit(/{pathlib.Path(p).resolve()}{'/**' if pathlib.Path(p).is_dir() else ''})" for p in writable]
     if vault is not None:
         v_allow, v_deny = folder_rules(vault)
-        if job is not None and not job.rules.web:
-            v_allow = [r for r in v_allow if r.split("(", 1)[0] not in WEB_TOOLS]
+        if job is not None:
+            v_allow = [] if job.rules.web else [r for r in v_allow if r.split("(", 1)[0] not in WEB_TOOLS]
         allow += [anchored(r, vault) for r in v_allow]
         deny += [anchored(r, vault) for r in v_deny]
     for p in also:

@@ -68,7 +68,7 @@ export function AgentsGuide() {
           </p>
           <p>
             <b>A job with the web never reads all your notes</b>, whatever its agent allows: only folders you name. A page
-            could try to steer it, so it can't reach everything.
+            could try to steer it, so it can't reach everything. The same when you reply in its thread: ask about your other notes in a DM.
           </p>
           <p>
             Only you widen limits: here, in <b>Edit</b>, or when a new job needs more and you allow it. Nocha says in plain

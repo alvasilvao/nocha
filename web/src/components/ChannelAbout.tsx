@@ -120,7 +120,7 @@ function AboutBody({ about, now, name }: { about: About; now: number; name: stri
         {about.kind === 'agent'
           ? `${name === assistant ? `${name}, your default agent,` : name} answers each question in its thread. It reads your notes, and writes only where its limits on the Agents page allow. It knows its jobs and their latest posts, and changes a job's prompt, instructions or times when you ask; its own instructions are on the Agents page.`
           : about.kind === 'jobs'
-            ? "The job answers, continuing the run that wrote the post. It changes its own files only when you ask (listed above), and your notes as every conversation may:"
+            ? "The job answers, continuing the run that wrote the post. It changes its own files only when you ask (listed above), and your notes as every conversation may (below). A job with the web sees and changes only its own notes here, not the rest of yours:"
             : about.folder
               ? 'No job posts here: a thread is just your notes on a post. Nothing answers.'
               : 'No job posts here: messages come from scripts on this machine. Nothing answers.'}
