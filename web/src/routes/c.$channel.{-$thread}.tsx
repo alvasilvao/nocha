@@ -10,6 +10,7 @@ import type { ChannelPage, Message } from '#/functions/nocha'
 import { MessageItem, byDay, continues } from '#/components/MessageItem'
 import { DayDivider, Empty, NewDivider, PaneHeader } from '#/components/PaneHeader'
 import { ThreadView, useOpenThread } from '#/components/Thread'
+import { AgentIntro } from '#/components/AgentIntro'
 import { AskBox } from '#/components/AskBox'
 import { ChannelAboutButton } from '#/components/ChannelAbout'
 import { getThread } from '#/functions/threads'
@@ -20,6 +21,7 @@ import { closeOverlay } from '#/lib/overlay'
 import { goBack, leavingBy } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
+import { agentOfDm } from '#/lib/dm'
 import { dailyNoteId } from '#/lib/dates'
 import { headingSlug } from '#/lib/blocks'
 import { failed, savedOffline } from '#/lib/notice'
@@ -401,10 +403,10 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
           </div>
         </section>
       )}
-      {messages.length === 0 && pinned.length === 0 && (
-        <Empty>{channel.dm ? `Ask ${channel.dm.label} anything below: it knows your notes, and answers in a thread.` : 'No messages yet.'}</Empty>
-      )}
+      {messages.length === 0 && pinned.length === 0 && !channel.dm && <Empty>No messages yet.</Empty>}
       <div className={cn('pb-4', ui.postColumn, isAgent && 'flex-1')}>
+        {/* In the list (not above it): when it fills in, the view stays where it landed. */}
+        {channel.dm && <AgentIntro id={agentOfDm(channel.id)!} who={channel.dm} empty={messages.length === 0} />}
         {/* A box per day, so its pill sticks under the header only while that day scrolls by. */}
         {days(upToNow)}
         {isDaily && !hasToday && (

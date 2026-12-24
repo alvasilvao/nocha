@@ -69,9 +69,10 @@ function AgentsPage() {
       if (!next.delete(id)) next.add(id)
       return next
     })
-  // A link to a job (#job-<name>: a channel's About, the calendar) opens its agent and goes there.
+  // A link to a job (#job-<name>: a channel's About, the calendar) or an agent (#agent-<id>: its DM)
+  // opens the agent and goes there.
   const hash = useRouterState({ select: (s) => s.location.hash })
-  const linked = agents.find((a) => a.jobs.some((j) => `job-${j.name}` === hash))?.id
+  const linked = agents.find((a) => `agent-${a.id}` === hash || a.jobs.some((j) => `job-${j.name}` === hash))?.id
   useEffect(() => {
     if (linked) setOpened((was) => new Set(was).add(linked))
   }, [linked, hash])
@@ -182,7 +183,7 @@ function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard; agents
   }
   const failed = a.jobs.filter((j) => j.result === 'failed').length
   return (
-    <section className="rounded-xl border bg-card">
+    <section id={`agent-${a.id}`} className="scroll-mt-[calc(var(--pane-header)+0.75rem)] rounded-xl border bg-card">
       {editing ? (
         <AgentForm agent={a} onDone={() => setEditing(false)} />
       ) : (

@@ -107,7 +107,7 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
   runs `bin/post-results --all` every 2 min to pick up anything else (e.g. results edited by hand); only new or changed files are sent.
 - A channel reads as a feed: each post led by its heading, then who wrote it and when. Posts you've read fold
   when long (Read more), except the latest. Oldest first; a channel opens with the first new post, else the latest,
-  at the top of the screen. DMs and threads are chats; the Journal is your daily notes, on top of the side panel.
+  at the top of the screen. DMs and threads are chats, a DM starting with who the agent is, its jobs and a link to it on Agents; the Journal is your daily notes, on top of the side panel.
 - Pages update live (server-sent events). ⚡ Catch up shows each channel with updates in turn, then each
   folder of notes someone else (a job, a reply, Claude, an edit outside Nocha) changed since you last
   saw them, with the lines they added. A note’s page shows the same at the top, and its Changes at the end.

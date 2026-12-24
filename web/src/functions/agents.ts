@@ -2,9 +2,12 @@
 import { MAX_TIMES } from '#/lib/schedule-words'
 import { createServerFn } from '@tanstack/react-start'
 import { agentsPage, deleteAgent, deleteJob, draftAgent, editAgent, editJob, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, scheduleJob } from '#/server/agents.server'
+import { agentIntro } from '#/server/dm.server'
 import type { AgentFields, DraftChat, JobFields, Limits } from '#/server/agents.server'
 
 export type { AgentCard, AgentDraft, AgentJob, DraftMessage, Housekeeping, Limits } from '#/server/agents.server'
+
+export type { AgentIntro } from '#/server/dm.server'
 
 export const getAgents = createServerFn({ method: 'GET' }).handler(async () => {
   const page = await agentsPage().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }))
@@ -39,6 +42,11 @@ const fields = (f: AgentFields): AgentFields => {
   if (f?.limits) out.limits = limitsOf(f.limits)
   return out
 }
+
+/** Who an agent is, for the top of its DM (components/AgentIntro.tsx). */
+export const getAgentIntro = createServerFn({ method: 'GET' })
+  .validator((x: string) => id(x, 'an agent'))
+  .handler(({ data }) => agentIntro(data))
 
 /** What new limits for an agent (null: a new one) add to what it has now, in plain words: the page
  *  asks before saving them. */

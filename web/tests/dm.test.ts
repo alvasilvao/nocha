@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { askClaude } from '#/server/agent.server'
+import { agentIntro } from '#/server/dm.server'
 import { deleteAgent, moveJob, newAgent, syncAgentAuthors } from '#/server/agents.server'
 import { ROOT, db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
@@ -60,6 +61,22 @@ describe('the DM channels', () => {
     postMessage({ channel: 'dm-chef', body: 'An answer' })
     await deleteAgent('chef')
     expect(channel('dm-chef')).toMatchObject({ bot_label: 'Chef' })
+  })
+})
+
+describe('the top of a DM', () => {
+  it('says what the agent is for and its jobs, not another agent’s', async () => {
+    expect(await agentIntro('tutor')).toEqual({
+      id: 'tutor',
+      about: 'Teaches me a little every morning.',
+      default: false,
+      jobs: [{ name: 'italian', label: 'Italian', icon: '🇮🇹', paused: false, when: ['07:00'] }],
+    })
+    expect(await agentIntro('assistant')).toMatchObject({ default: true, jobs: [] })
+  })
+
+  it('is nothing for an agent that’s gone', async () => {
+    expect(await agentIntro('nobody')).toBeNull()
   })
 })
 

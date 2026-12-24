@@ -55,6 +55,30 @@ function latestPosts(job: JobInfo): string[] {
   return rows.map((r) => `  - ${ymd(new Date(r.created_at))}, #${r.channel}: ${cut(r.body, POST_CHARS).replace(/\n+/g, ' ')}`)
 }
 
+export type AgentIntro = {
+  id: string
+  about: string
+  default: boolean
+  /** Its jobs, by name; when: its times as job.toml has them. */
+  jobs: { name: string; label: string; icon: string; paused: boolean; when: string[] }[]
+}
+
+/** Who an agent is, for the top of its DM: what it's for and its jobs. Null when the agent is gone. */
+export async function agentIntro(id: string): Promise<AgentIntro | null> {
+  const [{ agents }, { jobs }] = await Promise.all([listAgentInfo(), listJobs()])
+  const agent = agents.find((a) => a.id === id)
+  if (!agent) return null
+  return {
+    id,
+    about: agent.about.trim(),
+    default: agent.default,
+    jobs: jobs
+      .filter((j) => j.agent === id)
+      .map((j) => ({ name: j.name, label: j.label, icon: j.icon, paused: j.paused, when: j.schedule }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  }
+}
+
 /** The agent's part of the prompt for a question in DM `channel`; '' if it isn't one (or its agent is gone). */
 export async function dmContext(channel: string): Promise<string> {
   const id = agentOfDm(channel)
