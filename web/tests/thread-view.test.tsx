@@ -19,6 +19,7 @@ const page = (over: Partial<ThreadPage> = {}): ThreadPage => ({
   answering: null,
   unanswered: null,
   draft: null,
+  mentionable: [],
   ...over,
 })
 const show = (over: Partial<ThreadPage> = {}, onClose = vi.fn()) => ({ onClose, ...render(<ThreadView data={page(over)} onClose={onClose} />) })
@@ -113,7 +114,8 @@ describe('the reply box', () => {
     const { unmount } = show()
     type('Later')
     unmount()
-    await waitFor(() => expect(server.saveThreadDraft).toHaveBeenCalledOnce())
+    // Not when the pause after typing (0.8 s) is over.
+    await waitFor(() => expect(server.saveThreadDraft).toHaveBeenCalledOnce(), { timeout: 300 })
     show()
     expect(box().value).toBe('Later')
   })
@@ -135,6 +137,17 @@ describe('the reply box', () => {
     expect(sessionStorage.length).toBe(0)
   })
 
+  it('@ lists the agents that can be asked, and picking one names it', () => {
+    show({ mentionable: [{ id: 'tutor', label: 'Tutor', icon: '🎓' }, { id: 'coach', label: 'Coach', icon: '🏋️' }] })
+    expect(screen.getByText(/Type @ to ask an agent/)).toBeTruthy()
+    type('Ask @tu')
+    const options = within(screen.getByRole('listbox', { name: 'Agents' })).getAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual([expect.stringContaining('🎓 Tutor')])
+    fireEvent.click(options[0])
+    expect(box().value).toBe('Ask @Tutor ')
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
   it('isn’t there where no reply is taken', () => {
     show({ canReply: false })
     expect(screen.queryByPlaceholderText('Reply…')).toBeNull()
@@ -151,6 +164,11 @@ describe('the answer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
     await waitFor(() => expect(router.invalidate).toHaveBeenCalled())
     expect(server.stopAnswer).toHaveBeenCalledWith({ data: 8 })
+  })
+
+  it('from an agent asked with @: that one’s name', () => {
+    show({ replies: [mine(8)], answering: { ...answering, who: 'Tutor' } })
+    expect(screen.getByText(/Tutor is answering…/)).toBeTruthy()
   })
 
   it('waiting for a slot', () => {

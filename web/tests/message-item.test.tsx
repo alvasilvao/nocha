@@ -4,7 +4,8 @@
 import { enqueue, longPress, message, pressToast, router, server, toast } from './ui'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { MessageItem, byDay, continues } from '#/components/MessageItem'
+import { MessageItem } from '#/components/MessageItem'
+import { byDay, continues } from '#/components/messages/days'
 import type { Message } from '#/functions/messages'
 
 type Props = Omit<React.ComponentProps<typeof MessageItem>, 'm'>

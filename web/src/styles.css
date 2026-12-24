@@ -346,7 +346,7 @@ input[type='checkbox'] { accent-color: var(--primary); }
   .md p > em:only-child { @apply text-muted-foreground; }
   .md h2 { @apply mt-4 mb-1 text-xs font-bold tracking-wide text-muted-foreground uppercase; }
   .md h3 { @apply mt-3.5 mb-0.5 font-bold leading-snug; }
-  /* 💬 at the end of an item of a post that takes replies (components/Thread.tsx). */
+  /* 💬 at the end of an item of a post that takes replies (components/threads/use-item-reply-buttons.ts). */
   .md h3 .item-reply {
     @apply ml-1.5 inline-grid size-7 place-items-center rounded-md align-middle text-[13px] opacity-60 transition-opacity hover:bg-muted hover:opacity-100 md:size-6 md:opacity-0;
   }

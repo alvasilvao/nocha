@@ -191,7 +191,7 @@ row, not in their channel or Catch up (those are for posts); they add to the app
 The conversation is also kept as a note next to the post, `<channel folder>/Threads/<post>.md` (`Jobs/Football/Threads/…`), which
 Nocha only appends to (search finds it and opens the thread). Transcripts: `logs/<job>-reply-<time>.jsonl` (in the data folder);
 its log: the data folder's `state/replies/<unit>.log`.
-Code: `web/src/server/threads.server.ts` (and `thread-notes`, `answers`), `web/src/functions/threads.ts`, `web/src/components/Thread.tsx`,
+Code: `web/src/server/threads.server.ts` (and `thread-notes`, `answers`), `web/src/functions/threads.ts`, `web/src/components/Thread.tsx` (and `threads/`),
 `web/src/routes/api/thread-status.ts`, `bin/bot-reply`, `lib/claude_run.py` (shared with `bin/job-session`).
 
 
@@ -264,7 +264,7 @@ too (react, reply, To-do, copy, ⋯).
 - **Remind me** (in 1 or 3 hours, this evening, tomorrow 08:00, next week, or a time): at that time a
   push "⏰ Reminder", and the post counts as unread in its channel and Catch up until its channel is
   opened (or marked read). Table `reminders`, checked every 30 s.
-Both move to a new version of the post. Code: `web/src/components/MessageMenu.tsx`, `MessageItem.tsx`,
+Both move to a new version of the post. Code: `web/src/components/MessageMenu.tsx`, `MessageItem.tsx`, `messages/`,
 `web/src/server/reactions.server.ts`, `reminders.server.ts`.
 
 Saving a link, from a post or shared from another app, also adds `- HH:MM 📖 [title](url)` under the daily note's
