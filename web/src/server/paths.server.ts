@@ -9,6 +9,18 @@ import os from 'node:os'
 import path from 'node:path'
 
 export const CODE = path.resolve(process.env.NOCHA_CODE || path.resolve(process.cwd(), '..'))
+/**
+ * Under tests (vitest sets VITEST), both folders must be given and temporary. The tests delete what's in
+ * them: run without tests/setup.ts (vitest from the repo's root, say), they'd delete the real ones.
+ */
+export function checkTestFolders(env: NodeJS.ProcessEnv) {
+  if (!env.VITEST) return
+  const tmp = path.resolve(os.tmpdir()) + path.sep
+  for (const name of ['NOCHA_HOME', 'NOTES_DIR'] as const)
+    if (!env[name] || !path.resolve(env[name]).startsWith(tmp))
+      throw new Error(`Tests may only use temporary folders, and ${name} isn’t one. Run them from web/ with npm test.`)
+}
+checkTestFolders(process.env)
 // A Nocha given its own notes (NOTES_DIR: a trial on a copy) gets its own data folder too, never
 // ~/nocha by default: the real database next to other notes hides every post whose note the copy lacks.
 if (!process.env.NOCHA_HOME && process.env.NOTES_DIR)
