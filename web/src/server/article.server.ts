@@ -3,20 +3,15 @@
 //
 // All of it is a stranger's text: what could turn into something in the vault (a link, a tag, a to-do,
 // HTML, a plugin's code block) is escaped, and jobs may not read the folder (lib/claude_run.py).
+import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { Readability } from '@mozilla/readability'
-import { parseHTML } from 'linkedom'
-import TurndownService from 'turndown'
 import { notify } from './bus.server'
 import { stmt } from './db.server'
 import { fetchPage } from './link-titles.server'
 import { renderMarkdown } from './markdown.server'
 import { createNote, readNoteFile } from './notes.server'
-import { ROOT, folders } from './paths.server'
-
-const MIN_TEXT = 500 // less than this isn't an article: a video page, a login wall, an app
-const MAX_MARKDOWN = 300_000
+import { CODE, ROOT, folders } from './paths.server'
 
 const httpUrl = (raw: string | null, base: string) => {
   if (!raw) return null
@@ -28,40 +23,28 @@ const httpUrl = (raw: string | null, base: string) => {
   }
 }
 
-/** A page's article as markdown, or null when there's no article in it. */
-export function articleMarkdown(html: string, pageUrl: string): string | null {
-  const { document } = parseHTML(html)
-  const found = new Readability(document as unknown as Document).parse()
-  if (!found?.content || (found.textContent ?? '').trim().length < MIN_TEXT) return null
+/** Longest a page may take to read: most take well under a second. */
+const PARSE_MS = 10_000
 
-  const turndown = new TurndownService({ headingStyle: 'atx', bulletListMarker: '-', codeBlockStyle: 'fenced' })
-  const escape = turndown.escape.bind(turndown)
-  turndown.escape = (s) => escape(s).replace(/[#<|~^%$]|=(?==)|(?<==)=/g, '\\$&')
-  turndown.remove(['script', 'style', 'iframe', 'form', 'button'])
-  turndown.addRule('link', {
-    filter: 'a',
-    replacement: (text, node) => {
-      const href = httpUrl((node as Element).getAttribute('href'), pageUrl)
-      return href && text.trim() ? `[${text}](${href})` : text
-    },
+/**
+ * A page's article as markdown, or null when there's no article in it. Read in a process of its own
+ * (lib/article.mjs), stopped after PARSE_MS: a page made for it (10 KB of nested tags) takes the reader minutes, and
+ * here nothing else would be answered meanwhile.
+ */
+export function articleMarkdown(html: string, pageUrl: string, timeout = PARSE_MS): Promise<string | null> {
+  return new Promise((resolve) => {
+    const child = execFile(
+      process.execPath,
+      ['--max-old-space-size=512', path.join(CODE, 'lib', 'article.mjs'), pageUrl],
+      { timeout, killSignal: 'SIGKILL', maxBuffer: 4 << 20, env: { PATH: process.env.PATH } },
+      (err, stdout) => {
+        if (err) console.error(`read later article: ${new URL(pageUrl).hostname}: ${err.killed ? 'took too long to read' : 'couldn’t be read'}`)
+        resolve(err ? null : stdout || null)
+      },
+    )
+    child.stdin?.on('error', () => {}) // it ended before reading it all
+    child.stdin?.end(html)
   })
-  turndown.addRule('picture', {
-    filter: 'img',
-    replacement: (_text, node) => {
-      const src = httpUrl((node as Element).getAttribute('src'), pageUrl)
-      return src ? `![${turndown.escape((node as Element).getAttribute('alt') ?? '').replace(/\s+/g, ' ')}](${src})` : ''
-    },
-  })
-  // No language on a code block: Obsidian's plugins run some (dataview, tasks).
-  turndown.addRule('code', {
-    filter: 'pre',
-    replacement: (_text, node) => {
-      const code = (node.textContent ?? '').replace(/\n+$/, '')
-      const fence = '`'.repeat(Math.max(3, ...[...code.matchAll(/`+/g)].map((m) => m[0].length + 1)))
-      return `\n\n${fence}\n${code}\n${fence}\n\n`
-    },
-  })
-  return turndown.turndown(found.content).slice(0, MAX_MARKDOWN) || null
 }
 
 const fileName = (title: string) =>
@@ -116,7 +99,7 @@ export function saveArticle(url: string, fetcher = fetchPage): Promise<string | 
     const had = articleOf(saved()?.article ?? null)
     if (had) return had
     const page = await fetcher(url)
-    const text = page && articleMarkdown(page.html, page.url)
+    const text = page && (await articleMarkdown(page.html, page.url))
     const row = saved()
     if (!text || !row) return null
     const folder = folders().reading

@@ -18,8 +18,8 @@ const html = `<html><head><title>T</title></head><body><article>
   <script>alert(2)</script></article></body></html>`
 
 describe('an article as a note', () => {
-  it('keeps the text and nothing that acts', () => {
-    const md = articleMarkdown(html, 'https://example.com/a/b')!
+  it('keeps the text and nothing that acts', async () => {
+    const md = (await articleMarkdown(html, 'https://example.com/a/b'))!
     expect(md).toContain('[next](https://example.com/next)')
     expect(md).toContain('![a](https://example.com/a/pic.png)')
     expect(md).not.toMatch(/javascript:|alert\(2\)|```dataview|(?<!\\)\[\[|(?<!\\)#tag|(?<!\\)==|(?<!\\)<script/)
@@ -27,8 +27,27 @@ describe('an article as a note', () => {
     expect(shown).not.toMatch(/<script|wikilink|class="tag|type="checkbox"/)
   })
 
-  it('is null without an article', () => {
-    expect(articleMarkdown('<html><body><p>Log in</p></body></html>', 'https://example.com')).toBeNull()
+  it('is null without an article', async () => {
+    expect(await articleMarkdown('<html><body><p>Log in</p></body></html>', 'https://example.com')).toBeNull()
+  })
+
+  it('is given up on when it takes too long, and Nocha answers meanwhile', async () => {
+    const deep = `<html><body>${'<div>'.repeat(2000)}${'x'.repeat(600)}</body></html>`
+    let ticks = 0
+    const tick = setInterval(() => ticks++, 20)
+    const before = Date.now()
+    expect(await articleMarkdown(deep, 'https://example.com/deep', 1000)).toBeNull()
+    clearInterval(tick)
+    expect(Date.now() - before).toBeLessThan(4000)
+    expect(ticks).toBeGreaterThan(20)
+  })
+
+  it('keeps letters that aren’t ASCII, and a long page whole', async () => {
+    const long = `<html><body><article><h1>Año</h1>${`<p>Ünïcode ✓ ${filler}</p>`.repeat(300)}<p>The end.</p></article></body></html>`
+    const md = (await articleMarkdown(long, 'https://example.com/long'))!
+    expect(md.length).toBeGreaterThan(200_000)
+    expect(md).toContain('Ünïcode ✓')
+    expect(md.trimEnd().endsWith('The end.')).toBe(true)
   })
 
   it('is shown without its properties and link line', () => {
