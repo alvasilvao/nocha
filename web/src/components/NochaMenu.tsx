@@ -1,6 +1,6 @@
 // Nocha's logo and name, at the top of the side panel: a tap opens this Nocha's menu (its devices, Claude, voice, housekeeping; Help, About). What's yours is in your emoji's (ProfileMenu).
 import { Link, useLoaderData } from '@tanstack/react-router'
-import { Bell, CalendarDays, ChevronDown, CircleArrowUp, CircleHelp, Info, Lightbulb, Mic, NotebookText, Palette, Smartphone, Sparkles, UserRound, Wrench } from 'lucide-react'
+import { Bell, CalendarDays, ChartColumn, ChevronDown, CircleArrowUp, CircleHelp, Info, Lightbulb, Mic, NotebookText, Palette, Smartphone, Sparkles, UserRound, Wrench } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +12,7 @@ import { iconUrl } from '#/lib/icon-version'
 import { SETTINGS_SECTIONS } from '#/lib/settings'
 import type { SettingsSection } from '#/lib/settings'
 
-export const SECTION_ICONS = { profile: UserRound, appearance: Palette, notifications: Bell, notes: NotebookText, calendar: CalendarDays, phone: Smartphone, voice: Mic, ai: Sparkles, housekeeping: Wrench, updates: CircleArrowUp, about: Info }
+export const SECTION_ICONS = { profile: UserRound, appearance: Palette, notifications: Bell, notes: NotebookText, calendar: CalendarDays, phone: Smartphone, voice: Mic, ai: Sparkles, housekeeping: Wrench, stats: ChartColumn, updates: CircleArrowUp, about: Info }
 
 // Roomier rows on a phone, for a finger.
 const item = 'py-2.5 md:py-1.5'

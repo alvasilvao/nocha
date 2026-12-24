@@ -15,6 +15,7 @@ import { SilencedChannels, WhenToNotify } from '#/components/settings/Notificati
 import { PhoneSettings } from '#/components/settings/PhoneSettings'
 import { Profile } from '#/components/settings/Profile'
 import { SectionList } from '#/components/settings/SectionList'
+import { Stats } from '#/components/settings/Stats'
 import { Group, Row, Section } from '#/components/settings/parts'
 import { TidyTodosChoice } from '#/components/settings/TidyTodosChoice'
 import { useSettings } from '#/components/settings/use-settings'
@@ -135,6 +136,10 @@ function SettingsPage() {
           className={shows('housekeeping')}
         >
           {section === 'housekeeping' && <Housekeeping />}
+        </Section>
+
+        <Section id="stats" title="Stats" about="How much this Nocha holds, and the space it takes." className={shows('stats')}>
+          {section === 'stats' && <Stats />}
         </Section>
 
         <Section id="updates" title="Updates" about="New versions of Nocha." className={shows('updates')}>

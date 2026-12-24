@@ -154,6 +154,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'ai', name: 'AI', group: 'nocha' },
   { id: 'voice', name: 'Voice', group: 'nocha' },
   { id: 'housekeeping', name: 'Housekeeping', group: 'nocha' },
+  { id: 'stats', name: 'Stats', group: 'nocha' },
   { id: 'updates', name: 'Updates', group: 'nocha' },
   { id: 'about', name: 'About', group: 'nocha' },
 ] as const
