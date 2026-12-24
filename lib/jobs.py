@@ -830,12 +830,20 @@ def _channel_of(folder):
 
 
 def _tagged(channel):
-    """The folder tagged as this channel, wherever it was moved to; None if there's none."""
+    """The folder tagged as this channel, wherever it was moved to; None if there's none. A run can write a
+    tag in the notes it may write, so that another job would keep its notes there: a tag inside a channel's
+    folder (its Notes/, say) isn't one, as in Nocha, and two folders with the same tag are refused."""
+    found = []
     for here, dirs, files in os.walk(NOTES):
         dirs[:] = sorted(d for d in dirs if not d.startswith("."))
-        if ".channel" in files and _channel_of(pathlib.Path(here)) == channel:
-            return pathlib.Path(here)
-    return None
+        if ".channel" in files:
+            dirs[:] = []
+            if _channel_of(pathlib.Path(here)) == channel:
+                found.append(pathlib.Path(here))
+    if len(found) > 1:
+        raise JobError(f"two folders are tagged as the channel {channel}: "
+                       f"{' and '.join(str(f.relative_to(NOTES)) for f in found)}. Delete the .channel file in the wrong one")
+    return found[0] if found else None
 
 
 def channel_folder(job, channel=None, label=None):

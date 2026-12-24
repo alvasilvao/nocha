@@ -151,7 +151,8 @@ a run sees only those of its own folder.
 
 Every job that posts to a channel can also read and write `Notes/` inside that channel's folder
 (`Jobs/<label>/Notes/`), whatever its rules and its agent's limits say, and is told to keep there what's worth
-keeping (`lib/keep-notes.md`). A note there isn't a post. A job that reads the web can put what a page said into
+keeping (`lib/keep-notes.md`). A note there isn't a post. A `.channel` a job puts in there is ignored, and when two
+folders carry the same tag that job doesn't run until one is gone (`_tagged` in `lib/jobs.py`). A job that reads the web can put what a page said into
 those notes, which you, and agents that read all your notes, will see later.
 
 ## Code that isn't confined
