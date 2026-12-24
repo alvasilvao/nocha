@@ -2,18 +2,22 @@ import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 import { getGlobalStartContext } from '@tanstack/react-start'
 import { routeTree } from './routeTree.gen'
 import { pageTransition } from './lib/page-transition'
-import { isNarrow } from './lib/viewport'
+import { isNarrow, isWide } from './lib/viewport'
 import { RouteError } from './components/RouteError'
 
 export function getRouter() {
+  // Whether the navigation under way goes to another page. Not a reload, a change of the search, or
+  // an address rewritten in place (a renamed note).
+  let newPage = false
+
   const router = createTanStackRouter({
     routeTree,
     scrollRestoration: true,
-    // Phone: a page opens at its top. Its panes scroll, not the window, which is all the router resets.
+    // A page opens at its top. Its panes scroll, not the window, which is all the router resets.
+    // Back to a page keeps its place. A computer's side panel stays put from page to page.
     scrollToTopSelectors: [
-      ...['pane', 'home'].map((id) => () => (isNarrow() ? scroller(id) : null)),
-      // Notifications opens at its top on a computer too: the newest are there. Back to it keeps the place.
-      (): Element | null => (window.location.pathname === '/notifications' ? scroller('pane') : null),
+      () => (isNarrow() || newPage ? scroller('pane') : null),
+      () => (isNarrow() ? scroller('home') : null),
     ],
     defaultPreload: 'intent',
     // What a touch (or an unread channel in view) preloaded is used for 30 s. Live updates
@@ -32,12 +36,19 @@ export function getRouter() {
   router.subscribe('onBeforeLoad', ({ fromLocation, toLocation }) => {
     const reload = fromLocation?.href === toLocation.href && fromLocation.state.__TSR_key === toLocation.state.__TSR_key
     if (reload) toLocation.state.__hashScrollIntoViewOptions = false
+    newPage =
+      !!fromLocation &&
+      fromLocation.state.__TSR_index !== toLocation.state.__TSR_index &&
+      pageOf(fromLocation.pathname) !== pageOf(toLocation.pathname)
   })
 
   return router
 }
 
 const scroller = (id: string) => document.querySelector(`[data-scroll-restoration-id="${id}"]`)
+
+// Wide, a thread opens beside its channel, which stays where it was: the same page.
+const pageOf = (pathname: string) => (isWide() ? pathname.replace(/^(\/c\/[^/]+)\/.*/, '$1') : pathname)
 
 function serverNonce(): string | undefined {
   if (typeof window !== 'undefined') return undefined
