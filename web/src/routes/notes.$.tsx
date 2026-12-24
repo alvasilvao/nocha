@@ -1,5 +1,5 @@
-import { Link, createFileRoute, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
-import { MoreHorizontal } from 'lucide-react'
+import { Link, createFileRoute, useLoaderData, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
+import { AlarmClock, MoreHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { toastDeleted } from '#/components/delete-toast'
@@ -22,9 +22,13 @@ import { loadNoteEditor } from '#/lib/note-editor'
 import { noteSlug } from '#/lib/note-links'
 import { deleteNote, getNote, markNotesSeen, moveNote } from '#/functions/notes'
 import type { NoteView } from '#/functions/notes'
+import { setStarred } from '#/functions/nocha'
 import { cn } from '#/lib/utils'
 import { fromNow } from '#/lib/dates'
 import { NoteWhere } from '#/components/NoteWhere'
+import { MessageSheet, whenLabel } from '#/components/MessageMenu'
+import { useRemindNote } from '#/components/note-reminder'
+import { remindAction } from '#/components/NotesSection'
 
 // One note, always editable: /notes/daily/2026-12-13 (the URL is the note's path in lower case,
 // spaces as dashes). Changes save by themselves a moment after you stop typing (and when you leave).
@@ -138,6 +142,20 @@ function NoteHeader({
     }
   }, [focusTitle])
 
+  // The side panel's Starred, from the root's loader, so both change together.
+  const starred = useLoaderData({ from: '__root__', select: (d) => d.stars.some((x) => x.kind === 'note' && x.ref === note.id) })
+  const toggleStar = async () => {
+    try {
+      await setStarred({ data: { kind: 'note', ref: note.id, on: !starred } })
+    } catch {
+      return void toast.error(starred ? 'Couldn’t unstar it' : 'Couldn’t star it')
+    }
+    await router.invalidate()
+  }
+
+  const remind = useRemindNote()
+  const [reminding, setReminding] = useState(false)
+
   const move = async (folder: string, name: string) => {
     await flush()
     const r = await moveNote({ data: { id: note.id, folder, title: name } })
@@ -213,6 +231,11 @@ function NoteHeader({
             aria-label="Title"
             className="w-full truncate bg-transparent text-lg font-title outline-none"
           />
+          {note.reminderAt !== null && (
+            <button type="button" onClick={() => setReminding(true)} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+              <AlarmClock className="size-3" /> {whenLabel(note.reminderAt)}
+            </button>
+          )}
         </div>
         <span
           className={cn('shrink-0 text-xs text-muted-foreground tabular-nums', status === 'error' && 'text-destructive')}
@@ -228,6 +251,8 @@ function NoteHeader({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={toggleStar}>{starred ? 'Unstar' : 'Star'}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setReminding(true)}>Remind me…</DropdownMenuItem>
             <DropdownMenuItem onSelect={moveToFolder}>Move to folder…</DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {
@@ -245,6 +270,16 @@ function NoteHeader({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <MessageSheet
+          model={{
+            title: note.title,
+            actions: [remindAction(note.reminderAt)],
+            remind: { dueAt: note.reminderAt, set: (dueAt) => void remind(note.id, dueAt) },
+          }}
+          open={reminding}
+          view="remind"
+          onClose={() => setReminding(false)}
+        />
       </div>
     </header>
   )

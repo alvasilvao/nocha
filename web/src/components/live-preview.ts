@@ -18,6 +18,7 @@ import { frontmatterEnd } from '#/components/frontmatter'
 import { parseLink, resolveNote } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { INLINE_TAG, cleanTag } from '#/lib/tags'
+import { CHECK_ITEM } from '#/lib/editor-blocks'
 import { doneTarget, isEmptyItem } from '#/lib/task-lines'
 import { ymd } from '#/lib/dates'
 import { dayLabel, fieldRanges, markDoneOn, parseTodo, remindChip, whenLabel } from '#/lib/todo-fields'
@@ -66,18 +67,22 @@ class EditButton extends WidgetType {
 const editButton = Decoration.widget({ widget: new EditButton(), side: 1 })
 
 class CheckboxWidget extends WidgetType {
-  constructor(readonly checked: boolean) {
+  constructor(
+    readonly checked: boolean,
+    /** A checklist's `( )`, square: not a to-do. */
+    readonly list = false,
+  ) {
     super()
   }
   eq(other: CheckboxWidget) {
-    return other.checked === this.checked
+    return other.checked === this.checked && other.list === this.list
   }
   toDOM() {
     const box = document.createElement('span')
-    box.className = this.checked ? 'cm-task cm-task-checked' : 'cm-task'
+    box.className = `cm-task${this.list ? ' cm-task-list' : ''}${this.checked ? ' cm-task-checked' : ''}`
     box.setAttribute('role', 'checkbox')
     box.setAttribute('aria-checked', String(this.checked))
-    box.setAttribute('aria-label', this.checked ? 'Done' : 'To do')
+    box.setAttribute('aria-label', this.list ? 'Checklist item' : this.checked ? 'Done' : 'To do')
     if (this.checked) box.textContent = '✓'
     return box
   }
@@ -204,7 +209,18 @@ function build(view: EditorView, notes: NoteRef[]) {
               const prev = state.doc.line(line.number - 1).text
               if (prev.trim() && !LIST_ITEM.test(prev) && !HEADING.test(prev)) decos.push(listStart.range(line.from))
             }
-            if (marker?.name === 'TaskMarker') {
+            const item = marker ? null : CHECK_ITEM.exec(line.text)
+            // The box must be this mark's: `- ( ) milk`, from the mark to the space after `)`.
+            if (item && line.from + item[1].search(/\S/) === n.from) {
+              const checked = item[2] !== ' '
+              const start = /\d/.test(state.sliceDoc(n.from, n.to)) ? line.from + item[1].length - 1 : n.from
+              const end = line.from + item[1].length + 2 + (/^\)\s/.test(item[3]) ? 1 : 0)
+              const r = Decoration.replace({ widget: new CheckboxWidget(checked, true) }).range(start, end)
+              decos.push(r)
+              atomic.push(r)
+              if (checked) decos.push(doneLine.range(line.from))
+              if (top && start === n.from) decos.push(itemLine.range(line.from))
+            } else if (marker?.name === 'TaskMarker') {
               // `- [ ] ` (the space too) is one round checkbox; `1. [ ]` keeps its number.
               const checked = /x/i.test(state.sliceDoc(marker.from, marker.to))
               const start = /\d/.test(state.sliceDoc(n.from, n.to)) ? marker.from : n.from
@@ -311,14 +327,16 @@ function inCode(state: EditorState, pos: number) {
 /** `- [ ]` ⇄ `- [x]` for the checkbox at `pos` (the start of its drawn range), with ✅ the day it was ticked. */
 export function toggleTask(view: EditorView, pos: number) {
   const line = view.state.doc.lineAt(pos)
-  const m = /\[( |x|X)\]/.exec(line.text.slice(pos - line.from))
+  const m = /\[( |x|X)\]|\(( |x|X)\)/.exec(line.text.slice(pos - line.from))
   if (!m) return
   const at = pos + m.index + 1
-  const ticking = m[1] === ' '
+  // A checklist's box: no ✅ date, it isn't a to-do.
+  const list = m[0].startsWith('(')
+  const ticking = (m[1] ?? m[2]) === ' '
   const rest = view.state.sliceDoc(at + 2, line.to)
   const words = rest.trimStart()
   const changes = [{ from: at, to: at + 1, insert: ticking ? 'x' : ' ' }]
-  if (words) {
+  if (words && !list) {
     const dated = markDoneOn(words, ticking ? ymd(new Date()) : null)
     if (dated !== words) changes.push({ from: line.to - words.length, to: line.to, insert: dated })
   }

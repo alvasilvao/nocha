@@ -299,6 +299,18 @@ export function CalendarItem({
               onShowDay={onShowDay}
               onGone={onClose}
             />
+          ) : item.id.startsWith("rn:") ? (
+            <>
+              <h3 className="text-lg leading-snug font-semibold">{item.title}</h3>
+              <p className="text-sm text-muted-foreground">
+                ⏰ Reminder · {longDay(item.day)},{" "}
+                <span className="tabular-nums">{item.time !== null ? hm(new Date(item.time)) : ""}</span>
+              </p>
+              <OpenLink href={item.href!}>
+                <ExternalLink className="size-3.5" />
+                Open the note
+              </OpenLink>
+            </>
           ) : item.kind === "reminder" || item.kind === "post" ? (
             <PostDetail key={item.id} item={item} />
           ) : item.kind === "note" ? (

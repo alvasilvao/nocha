@@ -16,6 +16,7 @@ import { claimMove, claimWrite } from '#/server/note-changes.server'
 import { bodyOf, CHANNEL_MARK, checkFolder, fileOf, folderPath, index, markChanged, noteChanged, NOTES_DIR, refresh, resolve } from '#/server/notes-index.server'
 import type { Entry } from '#/server/notes-index.server'
 import { retargetLinks } from '#/server/notes-text.server'
+import { dropNoteReminder, renameFolderReminders, renameNoteReminder } from '#/server/note-reminders.server'
 import { dropFolderStars, dropNoteStar, renameFolderStars, renameNoteStar } from '#/server/stars.server'
 import { noteTrashed, trashName } from '#/server/trash.server'
 import type { TrashedPost } from '#/server/trash.server'
@@ -93,6 +94,7 @@ export function createNote(id: string, body: string) {
   if (fs.existsSync(file) || resolve(id)?.id.toLowerCase() === id.toLowerCase())
     throw new Conflict(`There’s already a note called “${id}”`)
   writeAtomic(file, body)
+  dropNoteReminder(id)
   refresh()
   notify('notes')
   return id
@@ -159,6 +161,7 @@ export function renameNote(id: string, newId: string) {
   claimMove(to)
   fs.renameSync(from, to)
   renameNoteStar(id, newId)
+  renameNoteReminder(id, newId)
   markChanged()
   refresh()
 
@@ -231,6 +234,7 @@ export function renameFolder(from: string, to: string) {
     }
   fs.renameSync(src, dest)
   renameFolderStars(a, b)
+  renameFolderReminders(a, b)
   markChanged()
   refresh()
   const prefix = a.toLowerCase() + '/'

@@ -16,7 +16,7 @@ import { lateCutoff, storedAt } from '#/server/late.server'
 import { readLaterNotifications, readReplyNotifications, setNotificationsRead, unreadNotifications } from '#/server/notifications.server'
 import { UNREAD_REPLY, agentMarks, markThreadsRead, threadInfo, unreadThreadCount } from '#/server/threads.server'
 import { setReaction as setReactionRow } from '#/server/reactions.server'
-import { DUE_REMINDER, clearDueReminders, setReminder as setReminderRow } from '#/server/reminders.server'
+import { DUE_REMINDER, clearDueReminders, noteReminders, setReminder as setReminderRow } from '#/server/reminders.server'
 import type { AgentMark, ThreadInfo } from '#/server/threads.server'
 import { allTodos, currentMessageId, fieldsOf } from '#/server/todos.server'
 import { refreshTitle } from '#/server/link-titles.server'
@@ -164,6 +164,8 @@ export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => 
     voice: !!voiceProvider(),
     // Starred, in order: channels by id, folders and notes by path (the panel leaves out any gone since).
     stars: starred,
+    // Notes' reminders, by note: their menus show the time.
+    noteReminders: noteReminders(),
     // The app badge: new posts and new thread answers (as push.server's unreadTotal).
     totalUnread: channels.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0) + unreadAnswers(),
     // Runs (a job's, Claude's, a stretch outside Nocha) that changed notes I haven't seen: New in notes' count.

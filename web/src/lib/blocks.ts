@@ -33,7 +33,7 @@ export function plainLine(line: string) {
     .replace(/!?\[\[([^\]|\n]+)\|([^\]\n]+)\]\]/g, '$2')
     .replace(/!?\[\[([^\]\n]+)\]\]/g, (_, t: string) => t.replace(/#\^?/g, ' '))
     .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
-    .replace(/^\s*(?:#{1,6}\s+|>\s?|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)+/, '')
+    .replace(/^\s*(?:#{1,6}\s+|>\s?|(?:[-*+]|\d+[.)])\s+(?:(?:\[[ xX]\]|\([ xX]\))\s+)?)+/, '')
     .replace(/[*_`~=]/g, '')
     .replace(/\s+/g, ' ')
     .trim()

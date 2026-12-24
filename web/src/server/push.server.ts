@@ -5,10 +5,11 @@
 // Nocha encrypts a small payload for each device and POSTs it there; the device's service worker
 // (public/sw.js) shows it. The phone never talks to Nocha for this, so it works off the tailnet.
 //
+import { noteSlug } from '../lib/note-links'
 import { createHash } from 'node:crypto'
 import webpush from 'web-push'
 import { stmt } from './db.server'
-import { laterTarget, postTarget, recordNotification, setNotificationsRead, threadTarget } from './notifications.server'
+import { laterTarget, postTarget, recordNotification, setNotificationsRead, threadTarget, noteTarget } from './notifications.server'
 import { preview } from './markdown.server'
 import { DUE_REMINDER } from './reminders.server'
 import { UNREAD_REPLY } from './threads.server'
@@ -391,6 +392,19 @@ export async function pushReminder(messageId: number) {
     const nid = recordNotification({ kind: 'reminder', ...note, target: postTarget(messageId) })
     if (!pushConfigured()) return
     await sendToAll({ ...note, tag: `reminder-${messageId}`, unread: unreadTotal(), icon: iconUrl(), nid }, 'normal')
+  } catch (e) {
+    console.error('push:', e)
+  }
+}
+
+/** A note's reminder came due (server/reminders.server.ts): it opens the note. */
+export async function pushNoteReminder(noteId: string) {
+  try {
+    const note = { title: '⏰ Reminder', body: noteId.slice(noteId.lastIndexOf('/') + 1).slice(0, 180), url: `/notes/${noteSlug(noteId)}` }
+    const nid = recordNotification({ kind: 'reminder', ...note, target: noteTarget(noteId) })
+    if (!pushConfigured()) return
+    const tag = `note-reminder-${createHash('sha256').update(noteId).digest('base64url').slice(0, 16)}`
+    await sendToAll({ ...note, tag, unread: unreadTotal(), icon: iconUrl(), nid }, 'normal')
   } catch (e) {
     console.error('push:', e)
   }

@@ -46,6 +46,7 @@ import { cleanTag, isUnder, tagKey } from '#/lib/tags'
 import { renderMarkdown } from '#/server/markdown.server'
 import { hasFilters, notesApply, parseSearch } from '#/lib/search-query'
 import { noteTarget, readNotificationsAbout } from '#/server/notifications.server'
+import { clearDueNoteReminder, noteReminders, setNoteReminder } from '#/server/reminders.server'
 
 type NoteSummary = { id: string; title: string; folder: string; when: string; excerpt: string }
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string }
@@ -196,6 +197,8 @@ export type NoteView = {
   /** Who changed it, newest first (server/note-changes.server.ts). */
   changes: ChangeView[]
   /** What's new since my last visit (someone else's changes), or null. */
+  /** When "Remind me" brings it back (ms). */
+  reminderAt: number | null
   news: NewNote | null
 }
 
@@ -233,6 +236,7 @@ export const getNote = createServerFn({ method: 'GET' })
       when: when(e.mtime),
       backlinks: backlinksOf(e.id).map((b) => ({ ...summary(b), lines: linkLines(bodyOf(b), e.id) })),
       post: postOf(e.id),
+      reminderAt: noteReminders()[e.id] ?? null,
       changes: await changeViews(e.id),
       news: await newSince(e.id),
     }
@@ -436,6 +440,15 @@ export const markNotesSeen = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     markSeen(data.notes)
     // A to-do alert's note opened: the alert is read too.
-    if (data.opened) readNotificationsAbout(data.notes.map((n) => noteTarget(typeof n === 'string' ? n : n.id)))
+    if (data.opened) {
+      const ids = data.notes.map((n) => (typeof n === 'string' ? n : n.id))
+      readNotificationsAbout(ids.map(noteTarget))
+      ids.forEach(clearDueNoteReminder)
+    }
     return { ok: true }
   })
+
+/** "Remind me" about a note: a push at dueAt (ms), or never (null). */
+export const remindNote = createServerFn({ method: 'POST' })
+  .validator((d: { id: string; dueAt: number | null }) => ({ id: String(d.id), dueAt: d.dueAt === null ? null : Number(d.dueAt) }))
+  .handler(async ({ data }) => attempt(() => (setNoteReminder(data.id, data.dueAt), {})))

@@ -7,7 +7,7 @@
 // new note and new folder, and a long-press (right-click) menu on each note and folder, the same sheet as a channel's or a message's. Searching is the side panel's search box, which covers notes too.
 // Keyboard: ↑/↓ move through the tree and open notes as you go, → opens a folder (or steps into
 // it), ← closes it (or steps out to its folder).
-import { Link, useNavigate, useParams, useRouter } from '@tanstack/react-router'
+import { Link, useNavigate, useParams, useRouter, useLoaderData } from '@tanstack/react-router'
 import {
   CalendarDays,
   ChevronRight,
@@ -25,6 +25,7 @@ import {
   Star,
   StarOff,
   Trash2,
+  AlarmClock,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -34,13 +35,14 @@ import { sectionArrow, sectionTrigger, sidebarIcon, sidebarRow } from '#/compone
 import { pickFolder } from '#/components/FolderPicker'
 import { askConfirm, askText } from '#/components/Ask'
 import { toastDeleted } from '#/components/delete-toast'
-import { MessageSheet, PointMenu } from '#/components/MessageMenu'
+import { MessageSheet, PointMenu, whenLabel } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { useLongPress } from '#/hooks/use-long-press'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { deleteFolder, deleteNote, moveFolder, moveNote, newFolder, newUntitled, setChannel } from '#/functions/notes'
 import { setStarred } from '#/functions/nocha'
+import { useRemindNote } from '#/components/note-reminder'
 import type { Star as StarRef, StarKind } from '#/functions/nocha'
 import type { PostPlace } from '#/functions/notes'
 import { cn } from '#/lib/utils'
@@ -180,7 +182,12 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
   }
   const linksToast = (n: number) => n && toast(`Links updated in ${n} ${n === 1 ? 'note' : 'notes'}`)
 
+  const reminders = useLoaderData({ from: '__root__', select: (d) => d.noteReminders })
+  const remind = useRemindNote()
+
   const actions: Actions = {
+    reminderOf: (id) => reminders[id] ?? null,
+    remind,
     isStarred: (kind, ref) => starred.has(`${kind}:${ref}`),
     async star(kind, ref, on) {
       try {
@@ -370,6 +377,8 @@ export function NotesSection({ notes }: { notes: Notes }) {
 
 type Actions = {
   isStarred: (kind: StarKind, ref: string) => boolean
+  reminderOf: (noteId: string) => number | null
+  remind: (noteId: string, dueAt: number | null) => void
   star: (kind: StarKind, ref: string, on: boolean) => void
   today: () => void
   newNote: (folder: string) => void
@@ -409,11 +418,21 @@ function RowMenu<T extends HTMLElement>({
   // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
   const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
   const ref = useLongPress<T>((_link, _target, at) => setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet'))
+  // "Remind me" picked from the menu at the pointer, which closes as this opens.
+  const [remind, setRemind] = useState(false)
   return (
     <>
-      {children(ref, menu !== null)}
-      <MessageSheet model={model} open={menu === 'sheet'} onClose={() => setMenu(null)} />
-      {menu !== 'sheet' && <PointMenu model={model} at={menu} onClose={() => setMenu(null)} onView={() => {}} />}
+      {children(ref, menu !== null || remind)}
+      <MessageSheet
+        model={model}
+        open={menu === 'sheet' || remind}
+        view={remind ? 'remind' : 'main'}
+        onClose={() => {
+          setMenu(null)
+          setRemind(false)
+        }}
+      />
+      {menu !== 'sheet' && <PointMenu model={model} at={menu} onClose={() => setMenu(null)} onView={() => setRemind(true)} />}
     </>
   )
 }
@@ -422,6 +441,15 @@ const starAction = (kind: StarKind, ref: string, actions: Actions): MenuAction =
   actions.isStarred(kind, ref)
     ? { label: 'Unstar', icon: <StarOff />, onSelect: () => actions.star(kind, ref, false) }
     : { label: 'Star', icon: <Star />, hint: 'Shown on top, in Starred', onSelect: () => actions.star(kind, ref, true) }
+
+/** "Remind me", showing the time if set: the menu goes on to the times. */
+export const remindAction = (dueAt: number | null): MenuAction => ({
+  label: 'Remind me',
+  icon: <AlarmClock />,
+  hint: dueAt === null ? undefined : whenLabel(dueAt),
+  remind: true,
+  onSelect: () => {},
+})
 
 const folderMenu = (f: Node, channel: Channel | undefined, canBeChannel: boolean, actions: Actions): MenuModel => {
   const list: MenuAction[] = []
@@ -456,12 +484,13 @@ const noteMenu = (n: NoteRef, isPost: boolean, actions: Actions): MenuModel => (
   actions: [
     ...(isPost ? [{ label: 'Open as note', icon: <NotebookPen />, onSelect: () => actions.openAsNote(n) }] : []),
     starAction('note', n.id, actions),
+    remindAction(actions.reminderOf(n.id)),
     { label: 'Rename…', icon: <Pencil />, onSelect: () => actions.renameNote(n) },
     { label: 'Move to folder…', icon: <FolderInput />, onSelect: () => actions.moveNote(n) },
     { label: 'Copy [[link]]', icon: <Link2 />, onSelect: () => actions.copyLink(n) },
     { label: 'Delete', icon: <Trash2 />, destructive: true, onSelect: () => actions.deleteNote(n) },
   ],
-  remind: null,
+  remind: { dueAt: actions.reminderOf(n.id), set: (dueAt) => actions.remind(n.id, dueAt) },
 })
 
 export function FolderContents({

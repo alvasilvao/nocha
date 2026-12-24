@@ -4,8 +4,8 @@
 // are moved; nested lists are left as they are.
 
 const TOP_ITEM = /^(?:[-*+]|\d+[.)]) /
-const DONE_TASK = /^(?:[-*+]|\d+[.)]) \[[xX]\] *\S/
-const EMPTY_ITEM = /^\s*(?:[-*+]|\d+[.)])(?: \[[ xX]\])?\s*$/
+const DONE_TASK = /^(?:[-*+]|\d+[.)]) (?:\[[xX]\]|\([xX]\)) *\S/
+const EMPTY_ITEM = /^\s*(?:[-*+]|\d+[.)])(?: (?:\[[ xX]\]|\([ xX]\)))?\s*$/
 
 const isTopItem = (line: string) => TOP_ITEM.test(line)
 const isDoneTask = (line: string) => DONE_TASK.test(line)

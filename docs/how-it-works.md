@@ -200,7 +200,9 @@ Markdown files in your notes folder (`NOCHA_NOTES`, `/notes` in the container), 
 Nocha keeps only an in-memory index (links, backlinks, search). The Notes tile opens today's note
 (`/notes/today` → `Daily/YYYY-MM-DD`, from `Templates/Daily.md`); on Notes pages Nocha's side panel
 shows the notes folder tree in place of the channels (arrow keys move through it and open notes), with
-Today, new note (at the top level; a folder's menu makes one in it) and new folder. The side panel's search covers notes too. `/notes/<path>` (lower case, dashes for spaces: `/notes/lists/shopping-list`) is the note itself, always editable (CodeMirror on the markdown) and saved by itself
+Today, new note (at the top level; a folder's menu makes one in it) and new folder. A note's menu (on its page, or its row in the tree)
+stars it or sets "Remind me": a push, a notification and a calendar entry, done once the note is opened (a note
+that is a post shares the post's reminder). The side panel's search covers notes too. `/notes/<path>` (lower case, dashes for spaces: `/notes/lists/shopping-list`) is the note itself, always editable (CodeMirror on the markdown) and saved by itself
 a moment after typing stops; the title renames it, and renaming updates `[[links]]` to it.
 `[[links]]` follow Obsidian's rules and typing `[[` suggests notes. Tags follow Obsidian's too
 (`web/src/lib/tags.ts`): `#idea` or `#sport/cycling` in the text, or `tags:` in the frontmatter; not in
@@ -221,6 +223,10 @@ Code: `web/src/server/notes.server.ts` (and `notes-index`, `notes-find`, `notes-
 `web/src/components/NotesPanel.tsx`, `NoteEditor.tsx`, `web/src/routes/notes*.tsx`.
 
 ### To-do
+A note's checklist is `- ( ) milk` (ticked `- (x)`): square boxes that tick in the note and are not to-dos.
+Typing `/` in a note lists what can be added (to-do, checklist, list, heading, link, date, table); a phone has
+the same as buttons above the keyboard (`web/src/components/editor-actions.ts`).
+
 To-dos are checkboxes in the notes: any `- [ ]` line in your notes is an open to-do, `- [x]` a done one.
 `/todo` lists the open ones by note (daily notes oldest day first) and ticking one writes `[x]` into
 the note. The daily-review job gathers yesterday's to-dos, including ones only said in passing, under `## To do`. "Add to To-do" in a

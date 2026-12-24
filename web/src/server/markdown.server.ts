@@ -167,6 +167,15 @@ const marked = new Marked({
   // A line break in the markdown stays a line break, so "one line each" lists don't run together.
   breaks: true,
   renderer: {
+    // A checklist item (`- ( ) milk`, lib/editor-blocks.ts): a square box, read only here.
+    listitem(item) {
+      const body = this.parser.parse(item.tokens)
+      const m = /^\(([ xX])\)(?:\s|$)/.exec(item.text)
+      if (!m) return `<li>${body}</li>\n`
+      const done = m[1] !== ' '
+      const box = `<input type="checkbox" class="checklist" disabled${done ? ' checked' : ''}> `
+      return `<li>${body.replace(/^(<p>)?\([ xX]\)\s?/, (_all, p = '') => p + box)}</li>\n`
+    },
     html({ text }) {
       return escapeHtml(text)
     },

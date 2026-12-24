@@ -8,6 +8,8 @@
 //   - posts from bots on past days, and the runs the scheduler has planned for the days to come
 //   - events of outside calendars (Google's and others), read-only (outside-calendars.server.ts)
 // Server only.
+import { fileOf } from './notes-index.server'
+import fs from 'node:fs'
 import { stmt } from '#/server/db.server'
 import { outsideEvents } from '#/server/outside-calendars.server'
 import { jobsByName } from '#/server/jobs.server'
@@ -161,7 +163,23 @@ function reminders(fromMs: number, toMs: number, icons: ReturnType<typeof channe
     `SELECT rm.message_id AS id, rm.due_at, m.body, m.channel_id FROM reminders rm JOIN messages m ON m.id = rm.message_id
      WHERE m.hidden_at IS NULL AND rm.due_at >= ? AND rm.due_at < ? ORDER BY rm.due_at`,
   ).all(fromMs, toMs) as { id: number; due_at: number; body: string; channel_id: string }[]
-  return rows.map((r) => ({
+  const notes = stmt('SELECT note_id, due_at FROM note_reminders WHERE due_at >= ? AND due_at < ?').all(fromMs, toMs) as {
+    note_id: string
+    due_at: number
+  }[]
+  const ofNotes: CalItem[] = notes
+    .filter((r) => fs.existsSync(fileOf(r.note_id)))
+    .map((r) => ({
+      id: `rn:${r.note_id}`,
+      day: dayOf(r.due_at),
+      kind: 'reminder' as const,
+      time: r.due_at,
+      title: r.note_id.slice(r.note_id.lastIndexOf('/') + 1),
+      sub: 'Note',
+      icon: '⏰',
+      href: `/notes/${noteSlug(r.note_id)}`,
+    }))
+  return ofNotes.concat(rows.map((r) => ({
     id: `r:${r.id}`,
     day: dayOf(r.due_at),
     kind: 'reminder' as const,
@@ -170,7 +188,7 @@ function reminders(fromMs: number, toMs: number, icons: ReturnType<typeof channe
     sub: `#${icons.get(r.channel_id)?.name ?? r.channel_id}`,
     icon: '⏰',
     href: `/m/${r.id}`,
-  }))
+  })))
 }
 
 function posts(fromMs: number, toMs: number, icons: ReturnType<typeof channelIcons>): CalItem[] {

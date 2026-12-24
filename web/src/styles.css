@@ -376,6 +376,8 @@ input[type='checkbox'] { accent-color: var(--primary); }
   .md ul { @apply my-1 list-disc pl-5; }
   .md ol { @apply my-1 list-decimal pl-5; }
   .md li { @apply my-0.5; }
+  .md li:has(> input.checklist), .md li:has(> p > input.checklist) { @apply list-none; }
+  .md input.checklist { border-radius: 4px !important; }
   .md img { @apply max-w-full rounded-lg; }
   .md code { @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]; }
   .md pre { @apply my-2 overflow-x-auto rounded-lg bg-muted p-3 text-[13px]; }

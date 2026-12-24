@@ -388,6 +388,12 @@ const MIGRATIONS: string[] = [
   // One notification per thread for its replies (server/notifications.server.ts): the older rows go.
   `DELETE FROM notifications WHERE kind = 'reply' AND id NOT IN
      (SELECT MAX(id) FROM notifications WHERE kind = 'reply' GROUP BY target);`,
+  // "Remind me" on a note that isn't a post (server/reminders.server.ts), by its path.
+  `CREATE TABLE note_reminders (
+     note_id  TEXT PRIMARY KEY,
+     due_at   INTEGER NOT NULL,
+     fired_at INTEGER
+   );`,
 ]
 
 function open() {

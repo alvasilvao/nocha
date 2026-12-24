@@ -1,11 +1,14 @@
 // Reminders ("Remind me" on a post): the post comes back at due_at, with a push, and counts as
 // unread in its channel (sidebar, Catch up) until I see it: opening the channel, or Mark read in
 // Catch up or on the channel. One per post; they move to a new version of it (postMessage).
+// A note has one too: its push, notification and calendar entry, done once I open the note.
 // Server only.
+import fs from 'node:fs'
 import { notify } from './bus.server'
 import { stmt } from './db.server'
+import { fileOf } from './notes-index.server'
 import { postTarget, readNotificationsAbout } from './notifications.server'
-import { pushReminder } from './push.server'
+import { pushNoteReminder, pushReminder } from './push.server'
 import { fireTodoAlerts } from './todo-alerts.server'
 import { fireSavedReminders } from './later.server'
 import { watchUpdates } from './update.server'
@@ -14,6 +17,47 @@ import { watchUpdates } from './update.server'
 const MAX_AHEAD_MS = 366 * 86_400_000
 /** How often due reminders are looked for. */
 const CHECK_MS = 30_000
+
+function checkDue(dueAt: number) {
+  if (!Number.isSafeInteger(dueAt) || dueAt < Date.now() - 60_000 || dueAt > Date.now() + MAX_AHEAD_MS)
+    throw new Error('Pick a time in the next year')
+}
+
+/** The post a note is, if it is one: its reminder is the note's. */
+const postIdOf = (noteId: string) =>
+  stmt('SELECT id FROM messages WHERE note_id = ? AND thread_id IS NULL AND hidden_at IS NULL', true).get(noteId) as number | undefined
+
+/** Sets a note's reminder (replacing one it had), or clears it (dueAt null). */
+export function setNoteReminder(noteId: string, dueAt: number | null) {
+  const post = postIdOf(noteId)
+  if (post !== undefined) return void setReminder(post, dueAt)
+  if (dueAt === null) stmt('DELETE FROM note_reminders WHERE note_id = ?').run(noteId)
+  else {
+    checkDue(dueAt)
+    if (!fs.existsSync(fileOf(noteId))) throw new Error('No such note')
+    stmt(
+      `INSERT INTO note_reminders (note_id, due_at) VALUES (?, ?)
+       ON CONFLICT(note_id) DO UPDATE SET due_at = excluded.due_at, fired_at = NULL`,
+    ).run(noteId, dueAt)
+  }
+  notify('notes')
+  if (dueAt !== null && dueAt <= Date.now()) void fireDue()
+}
+
+/** Every note's reminder, by note (a post's too): what the notes' menus and page show. */
+export function noteReminders(): Record<string, number> {
+  const rows = stmt(
+    `SELECT note_id, due_at FROM note_reminders
+     UNION ALL SELECT m.note_id, rm.due_at FROM reminders rm JOIN messages m ON m.id = rm.message_id
+       WHERE m.note_id IS NOT NULL AND m.thread_id IS NULL AND m.hidden_at IS NULL`,
+  ).all() as { note_id: string; due_at: number }[]
+  return Object.fromEntries(rows.map((r) => [r.note_id, r.due_at]))
+}
+
+/** The note opened: its reminder, if due, is done. */
+export function clearDueNoteReminder(noteId: string) {
+  if (stmt('DELETE FROM note_reminders WHERE note_id = ? AND due_at <= ?').run(noteId, Date.now()).changes) notify('notes')
+}
 
 /** Sets a post's reminder (replacing one it had), or clears it (dueAt null). */
 export function setReminder(messageId: number, dueAt: number | null) {
@@ -25,8 +69,7 @@ export function setReminder(messageId: number, dueAt: number | null) {
   if (dueAt === null) {
     stmt('DELETE FROM reminders WHERE message_id = ?').run(messageId)
   } else {
-    if (!Number.isSafeInteger(dueAt) || dueAt < Date.now() - 60_000 || dueAt > Date.now() + MAX_AHEAD_MS)
-      throw new Error('Pick a time in the next year')
+    checkDue(dueAt)
     stmt(
       `INSERT INTO reminders (message_id, due_at, created_at) VALUES (?, ?, ?)
        ON CONFLICT(message_id) DO UPDATE SET due_at = excluded.due_at, fired_at = NULL, created_at = excluded.created_at`,
@@ -101,6 +144,14 @@ export async function fireDue() {
       const channel = stmt('SELECT channel_id FROM messages WHERE id = ?', true).get(id) as string | undefined
       if (channel) notify(channel)
       await pushReminder(id)
+    }
+    const notes = stmt('SELECT note_id FROM note_reminders WHERE fired_at IS NULL AND due_at <= ?', true).all(Date.now()) as string[]
+    for (const id of notes) {
+      // A deleted note's waits, in case it's restored.
+      if (!fs.existsSync(fileOf(id))) continue
+      if (!stmt('UPDATE note_reminders SET fired_at = ? WHERE note_id = ? AND fired_at IS NULL').run(Date.now(), id).changes) continue
+      notify('notes')
+      await pushNoteReminder(id)
     }
   } catch (e) {
     console.error('reminders:', e)

@@ -7,13 +7,16 @@ import type { CompletionContext } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language'
-import { Annotation, Compartment, EditorState, StateEffect, StateField } from '@codemirror/state'
+import { Annotation, Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, keymap, placeholder } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import { useRouter } from '@tanstack/react-router'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { frontmatter, frontmatterEnd } from '#/components/frontmatter'
+import { enterCheck, slashCompletion } from '#/components/editor-actions'
+import { EditorBar } from '#/components/EditorBar'
+import { useTouch } from '#/hooks/use-touch'
 import { livePreview, toggleTask } from '#/components/live-preview'
 import { TodoSheet } from '#/components/TodoEditor'
 import { formatTodo, parseTodo } from '#/lib/todo-fields'
@@ -203,6 +206,7 @@ const theme = EditorView.theme({
     transition: 'border-color 150ms, background-color 150ms',
   },
   '.cm-task:hover': { borderColor: 'var(--primary)' },
+  '.cm-task-list': { borderRadius: '4px' },
   '.cm-task-checked': {
     borderColor: 'var(--primary)',
     backgroundColor: 'var(--primary)',
@@ -260,6 +264,7 @@ const theme = EditorView.theme({
   '.cm-voice-partial': { color: 'var(--muted-foreground)', fontStyle: 'italic' },
   '@keyframes cm-voice-pulse': { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.25' } },
   '.cm-tooltip': { border: '1px solid var(--border)', backgroundColor: 'var(--popover)', borderRadius: '8px', overflow: 'hidden' },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'inherit' },
   '.cm-tooltip-autocomplete > ul > li': { padding: '4px 10px !important' },
   '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' },
   '.cm-completionDetail': { color: 'var(--muted-foreground)', fontStyle: 'normal', marginLeft: '8px' },
@@ -338,6 +343,9 @@ export const NoteEditor = forwardRef<
   const links = useRef(new Compartment())
   // Whether the cursor was ever placed: until then, dictation goes at the end of the note.
   const touched = useRef(false)
+  // Writing in it now: a phone shows the button bar.
+  const [focused, setFocused] = useState(false)
+  const touch = useTouch()
   // Latest props for callbacks created once with the editor.
   const router = useRouter()
   const latest = useRef({ notes, tags, onChange, onOpenLink, onEscape, router, editTodo: (_v: EditorView, _pos: number) => {} })
@@ -424,6 +432,8 @@ export const NoteEditor = forwardRef<
             // The suggestion list handles its own Esc first, so Esc closes suggestions before leaving.
             { key: 'Escape', run: () => (latest.current.onEscape ? (latest.current.onEscape(), true) : false) },
           ]),
+          // Before markdown's own Enter (so listed before it); the suggestion list's still comes first.
+          Prec.high(keymap.of([{ key: 'Enter', run: enterCheck }])),
           markdown({ base: markdownLanguage }),
           syntaxHighlighting(highlight),
           EditorView.lineWrapping,
@@ -431,7 +441,7 @@ export const NoteEditor = forwardRef<
           placeholder('Start writing…'),
           theme,
           links.current.of(livePreview(latest.current.notes, (v, pos) => latest.current.editTodo(v, pos))),
-          autocompletion({ override: [linkCompletion(() => latest.current.notes), tagCompletion(() => latest.current.tags)], icons: false }),
+          autocompletion({ override: [linkCompletion(() => latest.current.notes), tagCompletion(() => latest.current.tags), slashCompletion], icons: false }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged && !u.transactions.some((tr) => tr.annotation(external)))
               latest.current.onChange(u.state.doc.toString())
@@ -441,6 +451,9 @@ export const NoteEditor = forwardRef<
           embedCards,
           EditorView.updateListener.of((u) => {
             if (u.docChanged) loadEmbedsSoon()
+          }),
+          EditorView.updateListener.of((u) => {
+            if (u.focusChanged) setFocused(u.view.hasFocus)
           }),
           EditorView.domEventHandlers({
             focus: () => {
@@ -610,6 +623,7 @@ export const NoteEditor = forwardRef<
   return (
     <>
       <div ref={host} />
+      {touch && focused && <EditorBar view={() => view.current} />}
       {editing && (
         <TodoSheet open onClose={() => setEditing(null)} fields={editing.fields} done={editing.done} autoFocus={false} {...todoHandlers} />
       )}
