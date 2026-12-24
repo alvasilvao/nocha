@@ -238,6 +238,8 @@ def strict_args(job_dir, writable=None, vault=None, also=(), limit=None, own=())
     for p in also:
         p = pathlib.Path(p).resolve()
         allow += [f"Read(/{p})", f"Edit(/{p})"]
+    # Read later's articles are strangers' text, which could tell an agent what to do: no run reads them.
+    deny += [f"Read(/{pathlib.Path(jobs.NOTES).resolve() / jobs.FOLDERS['reading']}/**)"]
     return ["--permission-mode", "dontAsk", "--strict-mcp-config",
             "--settings", json.dumps({"permissions": {"allow": allow, "deny": deny}})]
 

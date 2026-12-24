@@ -21,7 +21,7 @@ const { ymd } = await import('#/lib/dates')
 
 describe('folders from nocha.toml', () => {
   it('reads them through bin/nocha-config', () => {
-    expect(folders()).toEqual({ daily: 'Journal/Days', dailyTemplate: 'Meta/Day', jobs: 'Bots', dms: 'Talk', attachments: 'Attachments' })
+    expect(folders()).toEqual({ daily: 'Journal/Days', dailyTemplate: 'Meta/Day', jobs: 'Bots', dms: 'Talk', attachments: 'Attachments', reading: 'Reading' })
   })
 
   it('makes daily notes in the daily folder, from its template, and the Journal is that folder', () => {

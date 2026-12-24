@@ -2,6 +2,7 @@
 // read (done_at), or archived (archived_at: put away without reading). A reminder (remind_at) brings it
 // back on top of the list with a push, archived or not, once. Server only.
 import { notify } from './bus.server'
+import { articleOf, saveArticle } from './article.server'
 import { stmt } from './db.server'
 import { hashOf, readNoteFile, saveNote } from './notes.server'
 import { captureToToday } from './voice.server'
@@ -29,18 +30,19 @@ const plain = (s: string) => s.replace(/\s+/g, ' ').trim().replace(/[\\`*_[\]<>#
 export const isToRead = (url: string) =>
   Boolean(stmt("SELECT 1 FROM saved WHERE kind = 'read' AND url = ? AND done_at IS NULL AND archived_at IS NULL").get(url))
 
-/** Adds the line to today's note, once the page's title has been looked up. Never throws. */
-export async function noteSaved(url: string, titled: Promise<unknown>, d = new Date()) {
-  await titled.catch(() => {})
+/** Adds the line to today's note, once the page's title (and text) has been fetched. Never throws. */
+export async function noteSaved(url: string, fetched: Promise<unknown>, d = new Date()) {
+  await fetched.catch(() => {})
   try {
     const r = stmt(
-      `SELECT COALESCE(s.page_title, s.title) AS title, c.name AS channel FROM saved s
+      `SELECT COALESCE(s.page_title, s.title) AS title, c.name AS channel, s.article FROM saved s
        LEFT JOIN channels c ON c.id = s.channel_id WHERE s.kind = 'read' AND s.url = ?`,
-    ).get(url) as { title: string; channel: string | null } | undefined
+    ).get(url) as { title: string; channel: string | null; article: string | null } | undefined
     if (!r) return // taken off while the title was looked up
     if (readNoteFile(dailyId(d))?.split('\n').some((l) => isLineOf(l, url))) return
     const title = r.title === url ? url.replace(/^https?:\/\/(www\.)?/, '') : r.title
-    captureToToday(`📖 [${plain(title)}]${target(url)}${r.channel ? ` (from #${r.channel})` : ''}`, d)
+    const article = articleOf(r.article)
+    captureToToday(`📖 [${plain(title)}]${target(url)}${r.channel ? ` (from #${r.channel})` : ''}${article ? ` · [[${article}|text]]` : ''}`, d)
   } catch (e) {
     console.error('read later daily note:', e)
   }
@@ -61,7 +63,12 @@ export function unnoteSaved(url: string, savedAt: number) {
 }
 
 /** A link from outside Nocha (shared from another app) on Read later; one already there comes back to read. Its id. */
-export function saveLink(url: string, title: string, fetcher?: Parameters<typeof refreshTitle>[1]) {
+export function saveLink(
+  url: string,
+  title: string,
+  fetcher?: Parameters<typeof refreshTitle>[1],
+  pages?: Parameters<typeof saveArticle>[1],
+) {
   if (!/^https?:\/\/\S+$/.test(url) || url.length > 4000) throw new Error('Not a web address')
   const waiting = isToRead(url)
   const { id } = stmt(
@@ -75,7 +82,8 @@ export function saveLink(url: string, title: string, fetcher?: Parameters<typeof
   notify('sidebar')
   // The page's own title, in the background.
   const titled = refreshTitle(url, fetcher).catch(() => {})
-  if (!waiting) void noteSaved(url, titled)
+  const fetched = titled.then(() => saveArticle(url, pages))
+  if (!waiting) void noteSaved(url, fetched)
   return id
 }
 

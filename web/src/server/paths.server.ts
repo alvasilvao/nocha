@@ -60,8 +60,10 @@ export type Folders = {
   dms: string
   /** Pictures and files pasted or dropped in Nocha, shown with ![[name.png]] ('Attachments'). */
   attachments: string
+  /** The text of links saved to Read later, a note each ('Reading'). */
+  reading: string
 }
-const DEFAULT_FOLDERS: Folders = { daily: 'Daily', dailyTemplate: 'Templates/Daily', jobs: 'Jobs', dms: 'DMs', attachments: 'Attachments' }
+const DEFAULT_FOLDERS: Folders = { daily: 'Daily', dailyTemplate: 'Templates/Daily', jobs: 'Jobs', dms: 'DMs', attachments: 'Attachments', reading: 'Reading' }
 
 /** Voice capture (nocha.toml's [voice]; lib/jobs.py has the defaults, these are the same). */
 export type VoiceSettings = {
@@ -94,7 +96,7 @@ function config(): Config {
       const f = c.folders
       const v = c.voice
       cached = {
-        folders: { daily: f.daily, dailyTemplate: f.daily_template, jobs: f.jobs, dms: f.dms ?? DEFAULT_FOLDERS.dms, attachments: f.attachments ?? DEFAULT_FOLDERS.attachments },
+        folders: { daily: f.daily, dailyTemplate: f.daily_template, jobs: f.jobs, dms: f.dms ?? DEFAULT_FOLDERS.dms, attachments: f.attachments ?? DEFAULT_FOLDERS.attachments, reading: f.reading ?? DEFAULT_FOLDERS.reading },
         reply: c.reply,
         voice: { taskWords: v.task_words, pricePerHour: v.price_per_hour, keywords: v.keywords, languages: v.languages },
       }

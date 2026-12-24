@@ -20,6 +20,7 @@ const TIMEOUT_MS = 8_000
 const MAX_BYTES = 512 * 1024 // a <head> is in the first few KB; some sites put 300 KB of inline JS first
 const MAX_REDIRECTS = 5
 const MAX_TITLE = 140
+const MAX_PAGE_BYTES = 3 * 1024 * 1024 // a whole article's page
 const UA = 'Mozilla/5.0 (compatible; NochaLinkTitles/1.0)'
 
 // ── Addresses ────────────────────────────────────────────────────────────────────────────
@@ -309,6 +310,28 @@ export async function fetchTitle(url: string): Promise<string | null> {
     }
     const title = titleFromHtml(decode(await head(res), res.headers.get('content-type')), new URL(res.url || url).hostname)
     return usable(title) && fitsUrl(title, url) ? clip(title) : null
+  } catch {
+    return null
+  }
+}
+
+/** A whole HTML page (public addresses only, as for titles), for its article; null if it can't be had. */
+export async function fetchPage(url: string): Promise<{ html: string; url: string } | null> {
+  try {
+    const res = await get(url, 'text/html,application/xhtml+xml;q=0.9', AbortSignal.timeout(TIMEOUT_MS * 2))
+    if (!res?.body) return null
+    if (!/html/i.test(res.headers.get('content-type') ?? 'text/html')) {
+      await res.body.cancel().catch(() => {})
+      return null
+    }
+    const parts: Uint8Array[] = []
+    let size = 0
+    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+      size += chunk.length
+      if (size > MAX_PAGE_BYTES) return null
+      parts.push(chunk)
+    }
+    return { html: decode(Buffer.concat(parts), res.headers.get('content-type')), url: res.url || url }
   } catch {
     return null
   }

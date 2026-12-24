@@ -264,6 +264,9 @@ Both move to a new version of the post. Code: `web/src/components/MessageMenu.ts
 
 Saving a link, from a post or shared from another app, also adds `- HH:MM 📖 [title](url)` under the daily note's
 Log (`server/later.server.ts`). The list itself stays in the database.
+The article's text is kept too, as `Reading/<title>.md` (`server/article.server.ts`; `[folders] reading` in
+`nocha.toml`). It is a stranger's text, so markdown in it is escaped and Claude's and pi's file tools are denied
+that folder in every run. That is a permission rule, not a sandbox: a job with a full shell can still read it.
 
 ### Voice
 🎤 in a note's header (and round at the bottom right on the phone) dictates at the cursor: what you say

@@ -26,10 +26,10 @@ describe('saveLink', () => {
   const rows = () => db.prepare("SELECT * FROM saved WHERE url = ?").all(url) as { id: number; channel_id: string | null; title: string; archived_at: number | null }[]
 
   it('puts a link with no message on Read later, once, and brings it back', () => {
-    const id = saveLink(url, 'A page', async () => null)
+    const id = saveLink(url, 'A page', async () => null, async () => null)
     expect(rows()).toMatchObject([{ id, channel_id: null, title: 'A page' }])
     setArchived(id, true)
-    expect(saveLink(url, '', async () => null)).toBe(id)
+    expect(saveLink(url, '', async () => null, async () => null)).toBe(id)
     expect(rows()).toMatchObject([{ id, title: 'A page', archived_at: null }])
   })
 

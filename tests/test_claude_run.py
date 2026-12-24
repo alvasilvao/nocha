@@ -20,6 +20,10 @@ def settings_of(args):
     return p["allow"], p["deny"]
 
 
+# Read later's articles, which no run reads.
+NO_ARTICLES = f"Read(/{NOTES}/Reading/**)"
+
+
 class VaultRules(unittest.TestCase):
     def setUp(self):
         vault_rules(allow=["Edit(./**)", "Read(./**)"], deny=["Edit(./Jobs/**)", "Write(./Archive/**)", "Edit(./**/.channel)"])
@@ -47,7 +51,7 @@ class VaultRules(unittest.TestCase):
 
     def test_claude_in_the_nocha_follows_the_vaults_rules(self):
         allow, deny = settings_of(claude_run.strict_args(NOTES))
-        self.assertEqual((allow, deny), (["Edit(./**)", "Read(./**)"], ["Edit(./Jobs/**)", "Write(./Archive/**)", "Edit(./**/.channel)"]))
+        self.assertEqual((allow, deny), (["Edit(./**)", "Read(./**)"], ["Edit(./Jobs/**)", "Write(./Archive/**)", "Edit(./**/.channel)", NO_ARTICLES]))
 
 
 class JobRules(unittest.TestCase):
@@ -58,7 +62,8 @@ class JobRules(unittest.TestCase):
 
     def test_a_scheduled_run_gets_its_jobs_rules_only(self):
         allow, deny = settings_of(claude_run.strict_args(self.job.dir))
-        self.assertEqual((allow, deny), jobs.permissions(self.job))
+        ours, none = jobs.permissions(self.job)
+        self.assertEqual((allow, deny), (ours, [*none, NO_ARTICLES]))
 
     def test_a_reply_writes_only_what_its_given_plus_the_vault(self):
         d = self.job.dir
@@ -68,7 +73,7 @@ class JobRules(unittest.TestCase):
         self.assertIn(f"Edit(/{d}/scratch/**)", allow)
         self.assertIn("WebSearch", allow)  # what it may do besides writing stays
         self.assertIn(f"Edit(/{NOTES}/**)", allow)
-        self.assertEqual(deny, [f"Edit(/{NOTES}/Jobs/**)"])
+        self.assertEqual(deny, [f"Edit(/{NOTES}/Jobs/**)", NO_ARTICLES])
 
     def test_a_reply_has_no_web_when_its_job_has_none_whatever_the_vault_allows(self):
         vault_rules(allow=["Edit(./**)", "WebSearch", "WebFetch"], deny=[])

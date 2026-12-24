@@ -53,12 +53,12 @@ def tags_in(body):
 
 
 def tags_used():
-    """Each tag in the notes (not the archive, nor hidden folders) and how many notes have it,
+    """Each tag in the notes (not the archive, saved articles, nor hidden folders) and how many notes have it,
     most used first."""
     count, shown = {}, {}
     for f in NOTES.rglob("*.md"):
         rel = f.relative_to(NOTES)
-        if rel.parts[0] == "Archive" or any(p.startswith(".") for p in rel.parts):
+        if rel.parts[0] in ("Archive", pages.jobs.FOLDERS["reading"]) or any(p.startswith(".") for p in rel.parts):
             continue
         try:
             body = f.read_text()

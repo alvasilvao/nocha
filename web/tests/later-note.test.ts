@@ -29,7 +29,7 @@ describe('Read later in the daily note', () => {
 
   it('is written when a shared link is saved', async () => {
     const url = 'https://example.com/shared'
-    saveLink(url, '', async () => 'The page title')
+    saveLink(url, '', async () => 'The page title', async () => null)
     await expect.poll(() => readNoteFile(dailyId(new Date())) ?? '').toContain(`📖 [The page title](${url})`)
   })
 })

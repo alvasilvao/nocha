@@ -219,7 +219,7 @@ class Folders(unittest.TestCase):
 
     def test_defaults(self):
         self.assertEqual(jobs.FOLDERS, {"daily": "Daily", "daily_template": "Templates/Daily", "jobs": "Jobs",
-                                       "dms": "DMs", "attachments": "Attachments"})
+                                       "dms": "DMs", "attachments": "Attachments", "reading": "Reading"})
 
     def test_the_daily_folder_when_the_settings_dont_say(self):
         with tempfile.TemporaryDirectory() as d:

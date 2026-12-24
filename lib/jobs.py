@@ -168,6 +168,7 @@ DEFAULT_FOLDERS = {
     "jobs": "Jobs",                        # a job's channel gets its folder here: Jobs/<label>
     "dms": "DMs",                          # direct messages with my agents, a folder each: DMs/Assistant
     "attachments": "Attachments",          # pictures and files pasted or dropped in Nocha: ![[name.png]]
+    "reading": "Reading",                  # the text of links saved to Read later; jobs may not read it
 }
 
 

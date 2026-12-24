@@ -1,5 +1,5 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { AlarmClock, Archive, ArchiveRestore, Check, MoreHorizontal, RotateCcw } from 'lucide-react'
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
+import { AlarmClock, Archive, ArchiveRestore, Check, ExternalLink, FileText, MoreHorizontal, RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
@@ -15,10 +15,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
-import { getSaved, readLaterSeen, setSavedArchived, setSavedReminder } from '#/functions/nocha'
+import { getSaved, keepSavedText, readLaterSeen, setSavedArchived, setSavedReminder } from '#/functions/nocha'
 import type { SavedItem } from '#/functions/nocha'
 import { cn } from '#/lib/utils'
 import { failed } from '#/lib/notice'
+import { noteSlug } from '#/lib/note-links'
 
 // Links you long-pressed in a channel: to read, archived (put away without reading)
 // and read. Only the ✓ marks one read (and ↺ puts it back); opening a link doesn't change it. ⋯: a
@@ -87,12 +88,7 @@ function LinkRow({
   const remind = item.remind && !read ? item.remind : null
   return (
     <div className={cn('flex items-center gap-3 px-4 py-3', remind?.fired && 'bg-warning/10')}>
-      <a
-        href={item.url ?? undefined}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex min-w-0 flex-1 items-center gap-3"
-      >
+      <Opens item={item}>
         {item.image && !broken ? (
           <img
             src={item.image}
@@ -117,7 +113,14 @@ function LinkRow({
             {item.domain} · {item.channel && `#${item.channel.name} · `}{item.savedWhen}
           </span>
         </span>
-      </a>
+      </Opens>
+      {item.article && item.url && (
+        <Button size="icon-sm" variant="ghost" asChild>
+          <a href={item.url} target="_blank" rel="noopener noreferrer" aria-label="Open the original page">
+            <ExternalLink />
+          </a>
+        </Button>
+      )}
       {read ? (
         <Button size="icon-sm" variant="ghost" aria-label="Back on Read later" onClick={onReopen}>
           <RotateCcw />
@@ -131,6 +134,20 @@ function LinkRow({
         </>
       )}
     </div>
+  )
+}
+
+/** A row opens the link's text in Nocha when it's kept, else the page. */
+function Opens({ item, children }: { item: SavedItem; children: React.ReactNode }) {
+  const look = 'flex min-w-0 flex-1 items-center gap-3'
+  return item.article ? (
+    <Link to="/notes/$" params={{ _splat: noteSlug(item.article) }} className={look}>
+      {children}
+    </Link>
+  ) : (
+    <a href={item.url ?? undefined} target="_blank" rel="noopener noreferrer" className={look}>
+      {children}
+    </a>
   )
 }
 
@@ -165,6 +182,17 @@ function RowMenu({ item }: { item: SavedItem }) {
       () => setSavedArchived({ data: { id: item.id, on: !on } }),
     )
 
+  const keepText = async () => {
+    try {
+      const { article } = await keepSavedText({ data: { id: item.id } })
+      toast(article ? 'Text saved' : 'No article text found on that page', { icon: '📄' })
+    } catch (e) {
+      failed(e)
+      return
+    }
+    void router.invalidate()
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -194,6 +222,11 @@ function RowMenu({ item }: { item: SavedItem }) {
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
+        {!item.article && (
+          <DropdownMenuItem onSelect={() => void keepText()}>
+            <FileText /> Save the text
+          </DropdownMenuItem>
+        )}
         {item.archived ? (
           <DropdownMenuItem onSelect={() => void archive(false)}>
             <ArchiveRestore /> Back on Read later

@@ -21,6 +21,7 @@ import type { AgentMark, ThreadInfo } from '#/server/threads.server'
 import { allTodos, currentMessageId, fieldsOf } from '#/server/todos.server'
 import { refreshTitle } from '#/server/link-titles.server'
 import { previewOfUrl, setPreviewHidden } from '#/server/link-previews.server'
+import { articleOf, saveArticle } from '#/server/article.server'
 import { isToRead, noteSaved, saveLink, setArchived, unnoteSaved, setSavedReminder as setSavedReminderRow } from '#/server/later.server'
 import { checkUpdate, cleanSettings } from '#/lib/settings'
 import { DEFAULT_AGENT, DM_CHANNEL, OLD_DM_CHANNEL, agentOfDm } from '#/lib/dm'
@@ -548,6 +549,7 @@ export type SavedItem = {
   html: string // todo: the saved message
   preview: string // todo: one line of it; read: the page's title, else the link's
   url: string | null // read
+  article: string | null // read: the note holding its text, if there is one
   domain: string | null // read
   savedWhen: string
   done: boolean
@@ -574,6 +576,7 @@ type SavedRow = {
   archived_at: number | null
   remind_at: number | null
   reminded_at: number | null
+  article: string | null
 }
 
 const messageById = (id: number) =>
@@ -609,7 +612,8 @@ export const setReadLater = createServerFn({ method: 'POST' })
       ).run(m.id, m.channel_id, link.url, link.title, Date.now())
       // The page's own title, in the background: the list shows the guess until it comes.
       const titled = refreshTitle(link.url).catch(() => {})
-      if (!waiting) void noteSaved(link.url, titled)
+      const fetched = titled.then(() => saveArticle(link.url))
+      if (!waiting) void noteSaved(link.url, fetched)
     }
     notify(m.channel_id)
     return { ok: true }
@@ -666,6 +670,7 @@ export const getSaved = createServerFn({ method: 'GET' })
       html: r.body ? renderMarkdown(r.body) : '',
       preview: r.kind === 'todo' ? preview(r.body ?? '') : (r.page_title ?? r.title ?? ''),
       url: r.url,
+      article: articleOf(r.article),
       domain: r.url ? shortUrl(r.url).split('/')[0] : null,
       savedWhen: shortWhen(r.created_at),
       done: r.done_at !== null,
@@ -674,6 +679,15 @@ export const getSaved = createServerFn({ method: 'GET' })
       image: r.url ? (previewOfUrl(r.url, r.message_id ?? 0)?.image ?? null) : null,
     })
     return { open: open.map(toItem), archived: archived.map(toItem), done: done.map(toItem) }
+  })
+
+/** Fetches a saved link's text into the notes (one saved before that was done, or whose fetch failed). */
+export const keepSavedText = createServerFn({ method: 'POST' })
+  .validator((d: { id: number }) => ({ id: Number(d.id) }))
+  .handler(async ({ data }) => {
+    const url = stmt("SELECT url FROM saved WHERE id = ? AND kind = 'read'", true).get(data.id) as string | undefined
+    if (!url) throw new Error('No such link')
+    return { article: await saveArticle(url) }
   })
 
 /** Archives a saved link (on) or puts it back to read. */

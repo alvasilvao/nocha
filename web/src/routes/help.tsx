@@ -272,6 +272,10 @@ const SECTIONS: Section[] = [
           Long-press a link in a post and pick <b>Save to Read later</b>. The list shows the page's own title and
           picture.
         </li>
+        <li>
+          The article’s text is kept as a note in <b>Reading</b> and opens in Nocha; ↗ opens the original page. Jobs can’t
+          read that folder. For a link saved earlier, ⋯ → <b>Save the text</b>.
+        </li>
         <li>Saving a link also adds it to that day’s note. Taking it off from the post’s menu removes that line.</li>
         <li>
           ✓ marks a link read. ⋯ sets a reminder (it comes back to the top with a push) or archives it (put away without

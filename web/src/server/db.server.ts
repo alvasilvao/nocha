@@ -425,6 +425,8 @@ const MIGRATIONS: string[] = [
    CREATE UNIQUE INDEX saved_todo ON saved(message_id) WHERE kind = 'todo';
    CREATE UNIQUE INDEX saved_read ON saved(url) WHERE kind = 'read';
    CREATE INDEX saved_kind ON saved(kind, done_at, created_at);`,
+  // A saved link's text, kept as a note (server/article.server.ts): that note's id.
+  'ALTER TABLE saved ADD COLUMN article TEXT;',
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */
