@@ -69,7 +69,7 @@ function Rules({ page }: { page: Permissions }) {
       </section>
 
       <section className="space-y-2">
-        <h2 className="px-1 text-sm font-medium text-muted-foreground">Your agents, in their direct messages</h2>
+        <h2 className="px-1 text-sm font-medium text-muted-foreground">Your agents, in direct messages and when you tag them</h2>
         <ul className="divide-y rounded-xl border bg-card">
           {page.agents.map((a) => (
             <li key={a.id} className="flex items-start gap-3 p-3 text-sm">

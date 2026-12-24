@@ -167,7 +167,7 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
       </fieldset>
       {dmChoice && (
         <fieldset className="space-y-2 rounded-lg border p-3">
-          <legend className="px-1 text-xs font-medium text-muted-foreground">In its direct messages</legend>
+          <legend className="px-1 text-xs font-medium text-muted-foreground">In direct messages, and when you tag it</legend>
           <p className="text-xs text-muted-foreground">Its limits have the web and all your notes. Which does it get when you talk to it?</p>
           {DM_KEEPS.map((k) => (
             <label key={k} className={check}>

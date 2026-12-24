@@ -38,10 +38,10 @@ SITUATIONS = [
      "writes": "Where your notes’ rules allow, or only the job’s folders if it has the web",
      "jobs": "Its own prompt, instructions and times, when you ask"},
     {"id": "dm", "title": "A direct message", "what": "The agent answers in its DM.",
-     "reads": "All of them, or only the folders in its limits if it has the web", "web": "If its limits allow it",
+     "reads": "All of them, or only the folders in its limits if it has the web, unless you gave it both", "web": "If its limits allow it",
      "writes": "Where its limits allow, and its own DM folder", "jobs": "Its own jobs’, when you ask; Assistant, any job’s times too"},
     {"id": "mention", "title": "An @mention in a thread", "what": "The agent you name answers that one reply.",
-     "reads": "The same as in its direct messages", "web": "If its limits allow it",
+     "reads": "The same as in its direct messages, without its DM folder", "web": "If its limits allow it",
      "writes": "Where its limits allow", "jobs": "Nothing"},
 ]
 
