@@ -62,7 +62,7 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
       {!device.folded && (
         <>
           {/* What it's all for. Not a step, so never counted or ticked: it's there while the list is. */}
-          <Link to="/welcome" className={row}>
+          <Link to="/settings/{-$section}" params={{ section: 'welcome' }} className={row}>
             <Lightbulb className={sidebarIcon} />
             <span className="flex-1 truncate">What you can do with Nocha</span>
           </Link>

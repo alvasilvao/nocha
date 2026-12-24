@@ -31,7 +31,7 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
-          New here? <Link to="/welcome">What you can do with Nocha</Link>, with examples (also in the logo's menu, and on top of <b>Finish setting up</b>).
+          New here? <Link to="/settings/{-$section}" params={{ section: 'welcome' }}>What you can do with Nocha</Link>, with examples (in Settings and the logo's menu, and on top of <b>Finish setting up</b>).
         </li>
         <li>
           <b>Home</b> is the side panel: Catch up, Threads, Drafts, your <b>Starred</b> channels, notes and folders, then{' '}

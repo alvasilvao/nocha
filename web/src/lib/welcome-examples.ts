@@ -1,4 +1,4 @@
-// The examples on the Welcome page (routes/welcome.tsx): what a post or a note looks like once Nocha is
+// The examples on the Welcome page (components/settings/Welcome.tsx): what a post or a note looks like once Nocha is
 // doing something for you. Written by hand, not made by a run, so they must stay true to what the
 // templates do (templates/<name>/prompt.md).
 

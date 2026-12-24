@@ -29,7 +29,6 @@ import { Route as ShareRouteImport } from './routes/share'
 import { Route as SuperpowerRouteImport } from './routes/superpower'
 import { Route as TodoRouteImport } from './routes/todo'
 import { Route as TrashRouteImport } from './routes/trash'
-import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ApiCalendarTodayRouteImport } from './routes/api/calendar-today'
 import { Route as ApiEventsRouteImport } from './routes/api/events'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
@@ -157,11 +156,6 @@ const TodoRoute = TodoRouteImport.update({
 const TrashRoute = TrashRouteImport.update({
   id: '/trash',
   path: '/trash',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const WelcomeRoute = WelcomeRouteImport.update({
-  id: '/welcome',
-  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCalendarTodayRoute = ApiCalendarTodayRouteImport.update({
@@ -331,7 +325,6 @@ export interface FileRoutesByFullPath {
   '/superpower': typeof SuperpowerRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
-  '/welcome': typeof WelcomeRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
@@ -381,7 +374,6 @@ export interface FileRoutesByTo {
   '/superpower': typeof SuperpowerRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
-  '/welcome': typeof WelcomeRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
@@ -433,7 +425,6 @@ export interface FileRoutesById {
   '/superpower': typeof SuperpowerRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
-  '/welcome': typeof WelcomeRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
@@ -486,7 +477,6 @@ export interface FileRouteTypes {
     | '/superpower'
     | '/todo'
     | '/trash'
-    | '/welcome'
     | '/api/calendar-today'
     | '/api/events'
     | '/api/health'
@@ -536,7 +526,6 @@ export interface FileRouteTypes {
     | '/superpower'
     | '/todo'
     | '/trash'
-    | '/welcome'
     | '/api/calendar-today'
     | '/api/events'
     | '/api/health'
@@ -587,7 +576,6 @@ export interface FileRouteTypes {
     | '/superpower'
     | '/todo'
     | '/trash'
-    | '/welcome'
     | '/api/calendar-today'
     | '/api/events'
     | '/api/health'
@@ -639,7 +627,6 @@ export interface RootRouteChildren {
   SuperpowerRoute: typeof SuperpowerRoute
   TodoRoute: typeof TodoRoute
   TrashRoute: typeof TrashRoute
-  WelcomeRoute: typeof WelcomeRoute
   ApiCalendarTodayRoute: typeof ApiCalendarTodayRoute
   ApiEventsRoute: typeof ApiEventsRoute
   ApiHealthRoute: typeof ApiHealthRoute
@@ -807,13 +794,6 @@ declare module '@tanstack/react-router' {
       path: '/trash'
       fullPath: '/trash'
       preLoaderRoute: typeof TrashRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/welcome': {
-      id: '/welcome'
-      path: '/welcome'
-      fullPath: '/welcome'
-      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/calendar-today': {
@@ -1050,7 +1030,6 @@ const rootRouteChildren: RootRouteChildren = {
   SuperpowerRoute: SuperpowerRoute,
   TodoRoute: TodoRoute,
   TrashRoute: TrashRoute,
-  WelcomeRoute: WelcomeRoute,
   ApiCalendarTodayRoute: ApiCalendarTodayRoute,
   ApiEventsRoute: ApiEventsRoute,
   ApiHealthRoute: ApiHealthRoute,

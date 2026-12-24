@@ -18,11 +18,13 @@ import { SectionList } from '#/components/settings/SectionList'
 import { Stats } from '#/components/settings/Stats'
 import { Group, Row, Section } from '#/components/settings/parts'
 import { TidyTodosChoice } from '#/components/settings/TidyTodosChoice'
+import { Welcome } from '#/components/settings/Welcome'
 import { useSettings } from '#/components/settings/use-settings'
 import { getPushConfig } from '#/functions/push'
 import { getSettings } from '#/functions/settings'
 import { getNochaVersion } from '#/functions/version'
 import { getVoiceUsage } from '#/functions/voice'
+import { getStartHere } from '#/functions/welcome'
 import { isSettingsSection } from '#/lib/settings'
 import type { SettingsSection } from '#/lib/settings'
 
@@ -34,9 +36,15 @@ export const Route = createFileRoute('/settings/{-$section}')({
   beforeLoad: ({ params }) => {
     if (params.section !== undefined && !isSettingsSection(params.section)) throw notFound()
   },
-  loader: async () => {
-    const [settings, voice, push, version] = await Promise.all([getSettings(), getVoiceUsage(), getPushConfig(), getNochaVersion()])
-    return { settings, voice, push, version }
+  loader: async ({ params }) => {
+    const [settings, voice, push, version, startHere] = await Promise.all([
+      getSettings(),
+      getVoiceUsage(),
+      getPushConfig(),
+      getNochaVersion(),
+      params.section === 'welcome' ? getStartHere() : null,
+    ])
+    return { settings, voice, push, version, startHere }
   },
   head: () => ({ meta: [{ title: 'Settings · Nocha' }] }),
   component: SettingsPage,
@@ -44,7 +52,7 @@ export const Route = createFileRoute('/settings/{-$section}')({
 
 function SettingsPage() {
   const router = useRouter()
-  const { settings: initial, voice, push, version } = Route.useLoaderData()
+  const { settings: initial, voice, push, version, startHere } = Route.useLoaderData()
   // beforeLoad has let only a section's name through.
   const section = Route.useParams().section as SettingsSection | undefined
   const { settings, change } = useSettings(initial)
@@ -145,6 +153,8 @@ function SettingsPage() {
         <Section id="updates" title="Updates" about="New versions of Nocha." className={shows('updates')}>
           {section === 'updates' && <Updates />}
         </Section>
+
+        {section === 'welcome' && <Welcome startHere={startHere} />}
 
         <About version={version} className={shows('about')} />
       </div>
