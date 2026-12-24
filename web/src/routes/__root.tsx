@@ -17,7 +17,8 @@ import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
 import { NavProgress } from '#/components/NavProgress'
 import { OfflineBar } from '#/components/OfflineBar'
 import { RouteError } from '#/components/RouteError'
-import { startOfflineWatch } from '#/lib/offline'
+import { onReachable, startOfflineWatch } from '#/lib/offline'
+import { liveEvents } from '#/lib/live-events'
 import { liveRefresh, notAgents, trackReloads } from '#/lib/live-refresh'
 import { flush as flushOutbox, setOutboxRefresh } from '#/lib/outbox'
 import { failed } from '#/lib/notice'
@@ -284,27 +285,31 @@ function Layout() {
       sidebar: () => void router.invalidate({ filter: (m) => m.routeId === '__root__' }),
       hidden: () => document.visibilityState === 'hidden',
     })
-    const events = new EventSource('/api/events')
-    events.onmessage = live.changed
     // A deploy since this page loaded: its server functions and scripts are gone, so saves would fail.
     // Reload when the app comes back into view (unsaved note text is kept as a draft and restored), or
     // at the next page change if no note has unsaved text.
     let stale = false
-    events.addEventListener('build', (e) => {
-      const server = (e as MessageEvent<string>).data
-      stale = server !== BUILD && server !== 'dev' && BUILD !== 'dev'
+    const events = liveEvents('/api/events', {
+      message: live.changed,
+      build: (server) => {
+        stale = server !== BUILD && server !== 'dev' && BUILD !== 'dev'
+      },
+      back: live.changed,
     })
+    const offReachable = onReachable(events.retry)
     const offNav = router.subscribe('onBeforeNavigate', (e) => {
       if (stale && e.pathChanged && !hasUnsavedDraft()) location.assign(e.toLocation.href)
     })
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
+      events.retry()
       if (stale) location.reload()
       else live.refresh()
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => {
-      events.close()
+      events.stop()
+      offReachable()
       offNav()
       live.stop()
       reloads.stop()
