@@ -72,6 +72,8 @@ export type Message = {
   noteId: string | null // the note it is (a post in a channel's folder), to edit it in place
   noteBody: string | null // the note's text and its hash (what an edit is saved over)
   noteHash: string | null
+  /** When noteBody was read, to order versions (lib/note-version.ts). */
+  noteAt: number
   thread?: ThreadInfo // on a channel page: replies, unread answers, whether it takes replies, answering
   isReply: boolean // a reply in a thread (no reminders on those)
   reactions: string[] // my emoji reactions, in the order added

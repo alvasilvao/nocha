@@ -28,6 +28,7 @@ import {
   trashFolder,
   trashNote,
 } from '#/server/notes.server'
+import { readStamp } from '#/server/hash.server'
 import { emptyTrash, listTrash, restoreTrashed } from '#/server/trash.server'
 import type { NoteEntry, NoteHit } from '#/server/notes.server'
 import { keepOldNameAsAlias } from '#/server/page-aliases.server'
@@ -185,6 +186,8 @@ export type NoteView = {
   folder: string
   body: string
   hash: string
+  /** When it was read, to order versions (lib/note-version.ts). */
+  at: number
   when: string
   /** Each note linking here, with its lines that do (none if the link is only in the frontmatter). */
   backlinks: (NoteSummary & { lines: string[] })[]
@@ -226,6 +229,7 @@ export const getNote = createServerFn({ method: 'GET' })
       folder: e.folder,
       body,
       hash: hashOf(body),
+      at: readStamp(),
       when: when(e.mtime),
       backlinks: backlinksOf(e.id).map((b) => ({ ...summary(b), lines: linkLines(bodyOf(b), e.id) })),
       post: postOf(e.id),
@@ -330,17 +334,17 @@ export const saveNoteBody = createServerFn({ method: 'POST' })
   }))
   .handler(
     // ok, `body`: what the file holds now; not the text sent when it was merged with a change made elsewhere.
-    async ({ data }): Promise<{ ok: true; hash: string; body: string } | { ok: false; error: string; current: { body: string; hash: string } | null }> => {
+    async ({ data }): Promise<{ ok: true; hash: string; body: string; at: number } | { ok: false; error: string; current: { body: string; hash: string; at: number } | null }> => {
       try {
-        return { ok: true, ...saveNote(data.id, data.body, data.baseHash, data.baseBody) }
+        return { ok: true, ...saveNote(data.id, data.body, data.baseHash, data.baseBody), at: readStamp() }
       } catch (e) {
         if (!(e instanceof Error)) throw e
         // On a conflict, send what's in the file now, so both versions can be shown.
-        let current: { body: string; hash: string } | null = null
+        let current: { body: string; hash: string; at: number } | null = null
         if (e instanceof Conflict) {
           recordConflict({ at: Date.now(), note: data.id, where: 'save', why: e.why ?? 'clash', dev: data.dev, build: data.build, clash: e.clash })
           const body = readNoteFile(data.id)
-          if (body !== null) current = { body, hash: hashOf(body) }
+          if (body !== null) current = { body, hash: hashOf(body), at: readStamp() }
         }
         return { ok: false, error: e.message, current }
       }

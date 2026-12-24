@@ -17,16 +17,18 @@ export function PostEditor({
   noteId,
   body,
   hash,
+  at,
   active,
   autoFocus,
 }: {
   noteId: string
   body: string
   hash: string
+  at: number
   active: boolean
   autoFocus: boolean // today's note, opened to write in (not on a phone: tap the text, as on a note)
 }) {
-  const s = useNoteSession({ id: noteId, title: noteId.slice(noteId.lastIndexOf('/') + 1), body, hash }, { voice: active })
+  const s = useNoteSession({ id: noteId, title: noteId.slice(noteId.lastIndexOf('/') + 1), body, hash, at }, { voice: active })
   return (
     <div className="mt-1" onFocusCapture={() => !active && activatePost(noteId)}>
       {active && <FloatingMic />}

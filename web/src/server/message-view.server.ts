@@ -4,6 +4,7 @@ import { stmt } from './db.server'
 import { links, renderMarkdown } from './markdown.server'
 import { previewsOf } from './link-previews.server'
 import type { MessageRow } from './messages.server'
+import { readStamp } from './hash.server'
 import { hashOf } from './notes.server'
 import { allReactions } from './reactions.server'
 import { allReminders } from './reminders.server'
@@ -55,6 +56,7 @@ export const toMessage =
     noteId: m.note_id,
     noteBody: m.note_id ? m.body : null,
     noteHash: m.note_id ? hashOf(m.body) : null,
+    noteAt: readStamp(),
     isReply: !!m.thread_id,
     reactions: saved.reactions.get(m.id) ?? [],
     reminder: reminderOf(saved.reminders.get(m.id)),

@@ -22,11 +22,12 @@ import { useNoteEditor } from '#/lib/note-editor'
 import { onReachable } from '#/lib/offline'
 import { merge3, mergeOrClash, type Clash } from '#/lib/merge3'
 import { BUILD } from '#/lib/build'
+import { trackVersion } from '#/lib/note-version'
 import { device } from '#/lib/perf'
 
 const root = getRouteApi('__root__')
 
-type NoteDoc = { id: string; title: string; body: string; hash: string }
+type NoteDoc = { id: string; title: string; body: string; hash: string; at: number }
 export type Status = 'saved' | 'unsaved' | 'saving' | 'offline' | 'error'
 export const STATUS_TEXT: Record<Status, string> = {
   saved: 'Saved',
@@ -54,14 +55,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const { claim: claimVoice } = useVoiceTarget(note.id, note.title, editor, voice)
 
   // What the file holds (as far as we know) and what's in the editor.
-  const base = useRef(note.hash)
-  // Versions this editor has moved past: one arriving late (a page reload that started before a
-  // save) is old news, never taken in as a change made elsewhere.
-  const past = useRef(new Set<string>())
-  const setBase = (h: string) => {
-    if (h !== base.current) past.current.add(base.current)
-    base.current = h
-  }
+  const [base] = useState(() => trackVersion(note))
   const saved = useRef(note.body)
   const text = useRef(note.body)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -95,14 +89,14 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   /** The text now, for an editor being made. */
   const current = useCallback(() => text.current, [])
   const [status, setStatus] = useState<Status>(restored?.stale ? 'error' : 'saved')
-  const [conflict, setConflict] = useState<{ body: string; hash: string } | null>(() =>
-    restored?.stale ? { body: note.body, hash: note.hash } : null,
+  const [conflict, setConflict] = useState<{ body: string; hash: string; at: number } | null>(() =>
+    restored?.stale ? { body: note.body, hash: note.hash, at: note.at } : null,
   )
   const blocked = useRef(!!restored?.stale) // while a conflict is open, nothing saves
 
   const writeDraft = useCallback(
-    () => localStorage.setItem(draftKey(note.id), JSON.stringify({ base: base.current, body: text.current, baseBody: saved.current } satisfies Draft)),
-    [note.id],
+    () => localStorage.setItem(draftKey(note.id), JSON.stringify({ base: base.hash, body: text.current, baseBody: saved.current } satisfies Draft)),
+    [base, note.id],
   )
 
   const flush = useCallback(async (): Promise<void> => {
@@ -116,12 +110,12 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     setStatus('saving')
     const run = (async () => {
       let away = false
-      const r = await saveNoteBody({ data: { id: note.id, body, baseHash: base.current, baseBody: saved.current, dev: device(), build: BUILD } }).catch((e: unknown) => {
+      const r = await saveNoteBody({ data: { id: note.id, body, baseHash: base.hash, baseBody: saved.current, dev: device(), build: BUILD } }).catch((e: unknown) => {
         away = isUnavailable(e)
         return null
       })
       if (r?.ok) {
-        setBase(r.hash)
+        base.moveTo(r)
         saved.current = r.body
         if (r.body !== body) {
           // Merged with a change made elsewhere: the editor takes it in, with anything typed since.
@@ -129,7 +123,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
           if ('clash' in m) {
             report(note.id, 'typing', m.clash)
             blocked.current = true
-            setConflict({ body: r.body, hash: r.hash })
+            setConflict({ body: r.body, hash: r.hash, at: r.at })
             setStatus('error')
             return
           }
@@ -159,7 +153,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     inflight.current = run
     await run
     if (inflight.current === run) inflight.current = null
-  }, [note.id, writeDraft])
+  }, [base, note.id, writeDraft])
 
   const onChange = useCallback(
     (t: string) => {
@@ -203,21 +197,21 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   // anything typed here and not saved yet; the cursor stays put (only the lines that differ change).
   // During a save, the save merges it; if both changed the same lines, the next save shows the box.
   useEffect(() => {
-    if (note.hash === base.current || past.current.has(note.hash)) return
+    if (!base.isNews(note)) return
     if (inflight.current || blocked.current) return
     const next = text.current === saved.current ? note.body : merge3(saved.current, text.current, note.body)
     if (next === null) return
-    setBase(note.hash)
+    base.moveTo(note)
     saved.current = note.body
     text.current = next
     editor.current?.setText(next)
     if (next !== note.body) writeDraft()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refs and a stable callback
-  }, [note.hash, note.body])
+  }, [note.hash, note.body, note.at])
 
   const resolveConflict = (keep: 'mine' | 'file') => {
     if (!conflict) return
-    setBase(conflict.hash)
+    base.moveTo(conflict)
     if (keep === 'file') {
       saved.current = text.current = conflict.body
       editor.current?.setText(conflict.body)
