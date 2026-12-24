@@ -100,7 +100,9 @@ once_notes() { # folder
 # A container of its own next to this one, as switching remakes this one too.
 beside() { # command...
   docker rm -f "$NAME-updating" >/dev/null 2>&1
-  NOCHA_SRC="$HOST_SRC" docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" run -d --rm --no-deps \
+  # What compose.yml takes from bin/nocha, again: a clone's stays one, and keeps running these scripts.
+  NOCHA_SRC="$HOST_SRC" NOCHA_CLONE="${NOCHA_HOST_CLONE:-}" NOCHA_UPDATER_CODE="$(cd "$(dirname "$0")/.." && pwd)" \
+    docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" run -d --rm --no-deps \
     --name "$NAME-updating" updater "$@" 2>&1
 }
 

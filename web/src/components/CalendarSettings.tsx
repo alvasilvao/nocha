@@ -100,6 +100,10 @@ export function CalendarSettings() {
           <li>Point at your calendar in the list on the left, then ⋮ → Settings and sharing.</li>
           <li>Under Integrate calendar, copy the Secret address in iCal format.</li>
         </ol>
+        <p className="text-sm text-muted-foreground">
+          Not the public address: that one only works for a calendar anyone can see. Treat the secret one like a password, as whoever has it
+          can read your calendar. If it gets out, reset it in Google on the same page, then add the new one here.
+        </p>
         <input
           className="field h-9 w-full px-3 text-sm"
           // Anyone with the address can read the calendar: kept off the screen.

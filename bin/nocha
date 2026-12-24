@@ -51,8 +51,9 @@ PUBLISHED="${NOCHA_PUBLISHED-ghcr.io/alvasilvao/nocha}"
 # below) with its release in RELEASE, and never builds from code. Otherwise it's a clone of the repo, to work on.
 INSTALLED=""
 [[ ! -f "$SRC/RELEASE" ]] || INSTALLED=1
-# In a clone's updater this runs from the image (/app), which has a RELEASE either way: compose.yml says which it is.
-[[ -z "${NOCHA_HOST_INSTALLED+set}" ]] || INSTALLED="$NOCHA_HOST_INSTALLED"
+# In a clone's updater this runs from the image (/app), which has a RELEASE either way: compose.yml says it's a clone.
+# Nothing said (an updater started by another version's compose call): the folder says, as above.
+[[ -z "${NOCHA_HOST_CLONE:-}" ]] || INSTALLED=""
 APP="${NOCHA_APP:-$HOME/.local/share/nocha}"
 PAGES=(/ /c/journal /todo /catch-up /search /agents /later /settings /calendar /help)
 
@@ -618,7 +619,7 @@ load() {
 # The sign-in volume of a Nocha from before compose is the same volume, made by docker run: compose says
 # so every time, and uses it.
 compose() {
-  NOCHA_SRC="${NOCHA_HOST_SRC:-$SRC}" NOCHA_INSTALLED="$INSTALLED" NOCHA_BROWSE_HOME="${NOCHA_BROWSE_HOME:-$HOME}" docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" "$@" \
+  NOCHA_SRC="${NOCHA_HOST_SRC:-$SRC}" NOCHA_INSTALLED="$INSTALLED" NOCHA_CLONE="$([[ -n $INSTALLED ]] || echo 1)" NOCHA_BROWSE_HOME="${NOCHA_BROWSE_HOME:-$HOME}" docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" "$@" \
     2> >(grep -v 'already exists but was not created by Docker Compose' >&2)
 }
 
@@ -1226,7 +1227,7 @@ check() {
   say "Checking with Node $(node --version)"
   (cd "$SRC/web" && npm ci --no-audit --no-fund --loglevel=error && npx tsc --noEmit -p . &&
     npx vitest run --reporter=dot && npx eslint .) || fail "web/ didn't pass"
-  (cd "$SRC" && python3 -m unittest discover -s tests 2>&1 | tail -3; exit "${PIPESTATUS[0]}") || fail "the runner's tests didn't pass"
+  (cd "$SRC" && python3 -m unittest discover -s tests 2>&1 | tail -60; exit "${PIPESTATUS[0]}") || fail "the runner's tests didn't pass"
   say "All checks passed"
 }
 

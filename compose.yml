@@ -171,7 +171,7 @@ services:
       NOCHA_DOCKER_GID: ${NOCHA_DOCKER_GID:-0}
       NOCHA_PUBLISHED: ${NOCHA_PUBLISHED:-ghcr.io/alvasilvao/nocha}
       NOCHA_HOST_SRC: ${NOCHA_SRC:-}
-      NOCHA_HOST_INSTALLED: ${NOCHA_INSTALLED:-}
+      NOCHA_HOST_CLONE: ${NOCHA_CLONE:-}
       NOCHA_ENV_FILE: ${NOCHA_SRC:-/code}/.env
       NOCHA_BROWSE_HOME: ${NOCHA_BROWSE_HOME:-}
       TMPDIR: ${NOCHA_DATA:?run bin/nocha setup}/state/update/tmp

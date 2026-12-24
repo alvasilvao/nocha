@@ -121,11 +121,7 @@ def main(argv):
 
     def copy():
         for raw in proc.stdout:
-            try:
-                sys.stdout.buffer.write(raw)
-                sys.stdout.buffer.flush()
-            except OSError:
-                pass
+            # The log first: whoever has read a line finds it there.
             if sink["out"]:
                 try:
                     stamp = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -133,6 +129,11 @@ def main(argv):
                     sink["out"].flush()
                 except (OSError, ValueError):
                     sink["out"] = None
+            try:
+                sys.stdout.buffer.write(raw)
+                sys.stdout.buffer.flush()
+            except OSError:
+                pass
 
     # The run ends when the command does: something it left running that still holds the output
     # (a background process) mustn't keep the run going, so the output gets 2 s more, then no more.
