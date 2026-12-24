@@ -117,6 +117,9 @@ const wikiMark = Decoration.mark({ class: 'cm-wikilink-mark' })
 const timeMark = Decoration.mark({ class: 'cm-time' })
 const blockIdMark = Decoration.mark({ class: 'cm-block-id' })
 const quoteLine = Decoration.line({ class: 'cm-quote-line' })
+// Headings and blank lines are marked for posts, which space them as a rendered post (styles.css).
+const headingLines = [1, 2, 3, 4, 5, 6].map((level) => Decoration.line({ class: `cm-h${level}` }))
+const blankLine = Decoration.line({ class: 'cm-blank' })
 
 // Hidden empty items cover whole lines (line breaks included), so they live in a state
 // field rather than the view plugin. They go by the selection, not focus: the line you were on
@@ -194,12 +197,24 @@ function build(view: EditorView, notes: NoteRef[]) {
   for (const { from: visibleFrom, to } of view.visibleRanges) {
     const from = Math.max(visibleFrom, body)
     if (from > to) continue
+    for (let n = state.doc.lineAt(from).number; n <= state.doc.lineAt(to).number; n++) {
+      const line = state.doc.line(n)
+      if (!line.text.trim() && !active.has(n)) decos.push(blankLine.range(line.from))
+    }
     syntaxTree(state).iterate({
       from,
       to,
       enter: (n) => {
         if (body && n.to <= body) return false
         switch (n.name) {
+          case 'ATXHeading1':
+          case 'ATXHeading2':
+          case 'ATXHeading3':
+          case 'ATXHeading4':
+          case 'ATXHeading5':
+          case 'ATXHeading6':
+            decos.push(headingLines[Number(n.name.slice(-1)) - 1].range(state.doc.lineAt(n.from).from))
+            return
           case 'ListMark': {
             const task = n.node.nextSibling
             const marker = task?.name === 'Task' ? task.firstChild : null

@@ -203,6 +203,7 @@ export function botAnswers(post: { id: number; thread_id: number | null; author:
 export type ThreadInfo = {
   canReply: boolean
   botAnswers: boolean
+  question: boolean // my question to an agent (in its DM)
   replies: number
   lastAt: number | null
   unread: number
@@ -233,6 +234,7 @@ export function threadInfo(postIds: number[]): Map<number, ThreadInfo> {
     out.set(p.id, {
       canReply: canReply(p),
       botAnswers: botAnswers(p),
+      question: isQuestion(p),
       replies: c?.replies ?? 0,
       lastAt: c?.lastAt ?? null,
       unread: c?.unread ?? 0,

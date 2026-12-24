@@ -104,8 +104,9 @@ export function MessageItem({
   const compact = !feed && continued && ui.groupPosts
   // My own posts that are notes (the Journal) are edited where they are, always: the editor is the post,
   // as on a note page (PostEditor). Posts by jobs are read-only in channels.
-  // Not a question to an agent (in its DM): it's answered as asked, so it reads as a message.
-  const editable = !inThread && !!(m.noteId && m.noteBody !== null && m.noteHash && m.author === 'me' && !m.thread?.botAnswers)
+  // Also one a job replied under (daily-review on a daily note). Not a question to an agent (in its
+  // DM): it's answered as asked, so it reads as a message.
+  const editable = !inThread && !!(m.noteId && m.noteBody !== null && m.noteHash && m.author === 'me' && !m.thread?.question)
   const [active, setActive] = useState(primary || startEditing)
   const body = useRef<HTMLDivElement>(null)
   const [long, setLong] = useState(false)
