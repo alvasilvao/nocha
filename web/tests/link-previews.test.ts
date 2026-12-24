@@ -2,8 +2,8 @@
 // page, fetched once in the background, only for messages with one or two links.
 import { describe, expect, it } from 'vitest'
 import { previewFromHtml } from '#/server/link-titles.server'
-import { drain, pendingPreviews, previewedLinks, previewsOf } from '#/server/link-previews.server'
-import { links } from '#/server/markdown.server'
+import { drain, pendingPreviews, previewedLinks, previewsOf, setPreviewHidden } from '#/server/link-previews.server'
+import { links, shortUrl } from '#/server/markdown.server'
 import { postMessage } from '#/server/messages.server'
 
 describe('previewFromHtml', () => {
@@ -32,7 +32,28 @@ describe('previewFromHtml', () => {
   })
 })
 
+describe('shortUrl', () => {
+  it('says when the address is cut', () => {
+    expect(shortUrl('https://www.youtube.com/watch?v=1')).toBe('youtube.com/watch')
+    expect(shortUrl('https://github.com/alvasilvao/nocha/compare/v0.2.1...v0.3.0')).toBe('github.com/alvasilvao/nocha/compar…')
+  })
+})
+
 describe('previews of messages', () => {
+  it('a card taken off one post stays off it, not off others, and can come back', async () => {
+    const fetcher = async () => ({ title: 'A page', description: null, image: null, site: 'h.example' })
+    const body = 'See https://h.example/p'
+    const one = postMessage({ channel: 'lp-hide', body })
+    const two = postMessage({ channel: 'lp-hide', body })
+    previewsOf(one, body, fetcher)
+    while (pendingPreviews()) await drain(fetcher)
+    setPreviewHidden(one, 'https://h.example/p', true)
+    expect(previewsOf(one, body, fetcher)).toEqual([])
+    expect(previewsOf(two, body, fetcher)).toHaveLength(1)
+    setPreviewHidden(one, 'https://h.example/p', false)
+    expect(previewsOf(one, body, fetcher)).toHaveLength(1)
+  })
+
   it('only for one or two links', () => {
     expect(previewedLinks('See https://a.example/x')).toEqual(['https://a.example/x'])
     expect(previewedLinks('[a](https://a.example) [b](https://b.example) [c](https://c.example)')).toEqual([])

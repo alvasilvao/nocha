@@ -92,7 +92,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Link previews:</b> a post with one or two links shows a card for each (the page's title, a line about it,
-          its picture). A post with more links is left as it is.
+          its picture); ✕ takes one off. A post with more links is left as it is.
         </li>
       </ul>
     ),

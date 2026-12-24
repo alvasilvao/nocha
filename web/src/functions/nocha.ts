@@ -20,7 +20,7 @@ import { DUE_REMINDER, clearDueReminders, noteReminders, setReminder as setRemin
 import type { AgentMark, ThreadInfo } from '#/server/threads.server'
 import { allTodos, currentMessageId, fieldsOf } from '#/server/todos.server'
 import { refreshTitle } from '#/server/link-titles.server'
-import { previewOfUrl } from '#/server/link-previews.server'
+import { previewOfUrl, setPreviewHidden } from '#/server/link-previews.server'
 import { setArchived, setSavedReminder as setSavedReminderRow } from '#/server/later.server'
 import { checkUpdate, cleanSettings } from '#/lib/settings'
 import { DEFAULT_AGENT, DM_CHANNEL, OLD_DM_CHANNEL, agentOfDm } from '#/lib/dm'
@@ -478,6 +478,15 @@ export const setReaction = createServerFn({ method: 'POST' })
     notify(r.channelId)
     return { on: r.on }
   })
+
+/** A link's card, taken off a message with its ✕ (or put back, Undo). */
+export const hidePreview = createServerFn({ method: 'POST' })
+  .validator((d: { messageId: number; url: string; hidden: boolean }) => ({
+    messageId: Number(d.messageId),
+    url: String(d.url),
+    hidden: Boolean(d.hidden),
+  }))
+  .handler(async ({ data }) => setPreviewHidden(data.messageId, data.url, data.hidden))
 
 /** "Remind me": the post comes back at dueAt (ms), or never (null). */
 export const setReminder = createServerFn({ method: 'POST' })

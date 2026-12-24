@@ -331,7 +331,8 @@ export function postMessage(raw: PostInput | unknown, opts: { quiet?: boolean } 
           stmt('UPDATE OR REPLACE thread_reads SET thread_id = ? WHERE thread_id = ?').run(newId, old.id)
           // Saved items follow too; a to-do keeps its copy of the old body.
           stmt('UPDATE saved SET message_id = ? WHERE message_id = ?').run(newId, old.id)
-          // So do reactions, a reminder and a draft reply.
+          // So do reactions, a reminder, a draft reply and the previews taken off.
+          stmt('UPDATE OR IGNORE hidden_previews SET message_id = ? WHERE message_id = ?').run(newId, old.id)
           stmt('UPDATE OR IGNORE reactions SET message_id = ? WHERE message_id = ?').run(newId, old.id)
           stmt('UPDATE OR IGNORE reminders SET message_id = ? WHERE message_id = ?').run(newId, old.id)
           stmt('UPDATE OR IGNORE drafts SET thread_id = ? WHERE thread_id = ?').run(newId, old.id)

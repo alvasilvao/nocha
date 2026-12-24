@@ -32,7 +32,19 @@ export function previewedLinks(md: string) {
  * and its card comes with a later refresh.
  */
 export function previewsOf(messageId: number, md: string, fetcher = fetchPreview): LinkPreview[] {
-  return previewedLinks(md).flatMap((url) => previewOfUrl(url, messageId, fetcher) ?? [])
+  const urls = previewedLinks(md)
+  if (!urls.length) return []
+  const hidden = new Set(stmt('SELECT url FROM hidden_previews WHERE message_id = ?', true).all(messageId) as string[])
+  return urls.flatMap((url) => (hidden.has(url) ? [] : (previewOfUrl(url, messageId, fetcher) ?? [])))
+}
+
+/** Takes a link's card off one message (or puts it back). The link stays in its text. */
+export function setPreviewHidden(messageId: number, url: string, hidden: boolean) {
+  const channel = stmt('SELECT channel_id FROM messages WHERE id = ?', true).get(messageId) as string | undefined
+  if (!channel) throw new Error('No such message')
+  if (hidden) stmt('INSERT OR IGNORE INTO hidden_previews (message_id, url) VALUES (?, ?)').run(messageId, url)
+  else stmt('DELETE FROM hidden_previews WHERE message_id = ? AND url = ?').run(messageId, url)
+  notify(channel)
 }
 
 /** One link's preview, if fetched; queued if not yet (or due a retry). `messageId`: whose channel refreshes. */

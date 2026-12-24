@@ -394,6 +394,13 @@ const MIGRATIONS: string[] = [
      due_at   INTEGER NOT NULL,
      fired_at INTEGER
    );`,
+  // Link previews taken off a message with their ✕ (server/link-previews.server.ts). Moves to a new
+  // version of its message (postMessage).
+  `CREATE TABLE hidden_previews (
+     message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+     url        TEXT NOT NULL,
+     PRIMARY KEY (message_id, url)
+   );`,
 ]
 
 function open() {

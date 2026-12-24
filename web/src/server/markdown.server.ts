@@ -343,7 +343,7 @@ function findLinks(md: string): MessageLink[] {
 export function shortUrl(href: string) {
   try {
     const u = new URL(href)
-    return u.hostname.replace(/^www\./, '') + (u.pathname.length > 1 ? u.pathname.slice(0, 24) : '')
+    return u.hostname.replace(/^www\./, '') + (u.pathname.length > 25 ? u.pathname.slice(0, 24) + '…' : u.pathname.length > 1 ? u.pathname : '')
   } catch {
     return href
   }
