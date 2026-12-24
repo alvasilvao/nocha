@@ -1,10 +1,10 @@
 // One to-do's editor, the same on the To-do page, on Calendar and in a note: its words, then one line
-// each, with dropdowns, for its day (the next week, or any date from the calendar button), its time
+// each: its day (by name and date, which opens the calendar), then dropdowns for its time
 // (all day, or a half-hour start and an end, its length under "Time") and its notification. Whatever it changes is written into the to-do's line, after its
 // words (lib/todo-fields.ts). Where it's saved is up to who opens it: a note's own server function
 // (useServerTodo) or the note open in the editor (NoteEditor). TodoSheet puts it in a sheet.
 import { getRouteApi, useRouter } from '@tanstack/react-router'
-import { Bell, CalendarDays, CalendarSearch, Clock, Loader2, Trash2 } from 'lucide-react'
+import { Bell, CalendarDays, Clock, Loader2, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useInstantDone } from '#/hooks/use-instant-done'
@@ -15,11 +15,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/compone
 import { Select } from '#/components/ui/select'
 import { deleteTodo } from '#/functions/calendar'
 import { editTodo, setTodoDone } from '#/functions/todos'
-import { ymd } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
 import { haptic } from '#/lib/haptics'
 import { DEFAULT_SETTINGS, todoRemindOf } from '#/lib/settings'
-import { REMIND_CHOICES, dayLabel, hhmm, remindLabel } from '#/lib/todo-fields'
+import { REMIND_CHOICES, hhmm, remindLabel } from '#/lib/todo-fields'
 import type { Remind, TodoFields } from '#/lib/todo-fields'
 import { cn } from '#/lib/utils'
 
@@ -28,10 +27,6 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const STEP = 30 // the start times offered, in minutes
 const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240]
 
-const addDays = (day: string, n: number) => {
-  const [y, m, d] = day.split('-').map(Number)
-  return ymd(new Date(y, m - 1, d + n))
-}
 const longDay = (day: string) => {
   const [y, m, d] = day.split('-').map(Number)
   const date = new Date(y, m - 1, d)
@@ -75,24 +70,28 @@ function Row({ icon, title, note, children }: { icon: React.ReactNode; title: st
   )
 }
 
-/** The calendar button by "Day": the phone's own calendar, or Nocha's with a mouse. */
-function AnotherDay({ value, onChange }: { value: string; onChange: (day: string) => void }) {
+/** The day, by name and date; tapping it opens the calendar: the phone's own, or Nocha's with a mouse. */
+function DayButton({ value, onChange }: { value: string; onChange: (day: string) => void }) {
   const touch = useTouch()
-  const look = 'relative grid size-8 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-md transition-colors hover:bg-accent'
-  const sign = <CalendarSearch className="size-4 text-muted-foreground" />
+  const look = cn(
+    'relative flex h-8 min-w-0 cursor-pointer items-center overflow-hidden rounded-md px-2.5 text-sm font-medium tabular-nums outline-none',
+    'transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+    !value && 'font-normal text-muted-foreground',
+  )
+  const shown = <span className="truncate">{value ? longDay(value) : 'No date'}</span>
   if (!touch)
     return (
       <DatePopover value={value} onChange={onChange}>
-        <button type="button" aria-label="Another day" title="Another day" className={look}>
-          {sign}
+        <button type="button" aria-label={`Day: ${value ? longDay(value) : 'No date'}`} className={look}>
+          {shown}
         </button>
       </DatePopover>
     )
-  // A real date field over the button: tapping it opens the phone's calendar.
+  // A real date field over the words: tapping them opens the phone's calendar.
   return (
     <span className={look}>
-      {sign}
-      <input type="date" aria-label="Another day" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} className="absolute inset-0 opacity-0" />
+      {shown}
+      <input type="date" aria-label="Day" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 opacity-0" />
     </span>
   )
 }
@@ -100,7 +99,6 @@ function AnotherDay({ value, onChange }: { value: string; onChange: (day: string
 export function TodoEditor({ fields, done: saved, source, onSave, onToggleDone, onDelete, onDone, autoFocus }: TodoEditorProps) {
   const [done, instant] = useInstantDone(saved)
   const fallback = useDefaultRemind()
-  const today = ymd(new Date())
   const [text, setText] = useState(fields.text)
   const [day, setDay] = useState(fields.day)
   const [start, setStart] = useState(fields.start)
@@ -133,7 +131,6 @@ export function TodoEditor({ fields, done: saved, source, onSave, onToggleDone, 
     next.text !== fields.text || next.day !== fields.day || next.start !== fields.start || next.end !== fields.end || next.remind !== fields.remind
   const badTimes = next.start !== null && next.end !== null && next.end <= next.start
 
-  const days = useMemo(() => Array.from({ length: 8 }, (_, i) => addDays(today, i)), [today])
   const length = start !== null && end !== null ? end - start : null
   // Every half hour, and its own start or length when it's off that grid.
   const starts = useMemo(() => {
@@ -214,18 +211,18 @@ export function TodoEditor({ fields, done: saved, source, onSave, onToggleDone, 
 
       <div className="rounded-xl border px-3">
         <Row icon={<CalendarDays className="size-4" />} title="Day">
-          <Select
-            label="Day"
-            value={day ?? ''}
-            onChange={(v) => setDay(v || null)}
-            muted={!day}
-            options={[
-              { value: '', label: 'No date' },
-              ...(day && !days.includes(day) ? [{ value: day, label: longDay(day) }] : []),
-              ...days.map((d) => ({ value: d, label: dayLabel(d, today) })),
-            ]}
-          />
-          <AnotherDay value={day ?? ''} onChange={setDay} />
+          <DayButton value={day ?? ''} onChange={(v) => setDay(v || null)} />
+          {day && (
+            <button
+              type="button"
+              onClick={() => setDay(null)}
+              aria-label="No date"
+              title="No date"
+              className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent"
+            >
+              <X className="size-4" />
+            </button>
+          )}
         </Row>
 
         {day && (
