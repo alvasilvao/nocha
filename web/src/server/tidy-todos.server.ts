@@ -4,7 +4,7 @@
 //
 // Left alone: its file hasn't changed, and nobody typed, tapped or scrolled in it where it's open
 // (touchNote, sent by the page: components/NoteSession.tsx). A note saved in between isn't written over.
-// Looked at with the reminders' timer (reminders.server.ts). Server only.
+// Looked at with the reminders (plugins/background.ts). Server only.
 import fs from 'node:fs'
 import { asAuthor } from './note-changes.server'
 import { Conflict, fileOf, hashOf, readNoteFile, refresh, saveNote } from './notes.server'

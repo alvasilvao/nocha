@@ -4,14 +4,34 @@
 // globalThis, so a dev server's reload never starts a second one.
 import { definePlugin } from 'nitro'
 import { drainOutbox, startOutboxDrain } from '#/server/messages.server'
-import { fireDue, startReminders } from '#/server/reminders.server'
+import { fireSavedReminders } from '#/server/later.server'
+import { fireDue } from '#/server/reminders.server'
+import { tidyIdle } from '#/server/tidy-todos.server'
+import { fireTodoAlerts } from '#/server/todo-alerts.server'
+import { watchUpdates } from '#/server/update.server'
 import { backfillTitles } from '#/server/link-titles.server'
 import { ensureAgentChannel, moveOldDmFolder } from '#/server/agent.server'
 import { replyCommand } from '#/server/paths.server'
 import { pruneChanges } from '#/server/note-changes.server'
 import { syncAgentAuthors } from '#/server/agents.server'
 
-const g = globalThis as { __nochaPruneTimer?: ReturnType<typeof setInterval>; __nochaAgentsTimer?: ReturnType<typeof setInterval> }
+const g = globalThis as { __nochaReminderTimer?: ReturnType<typeof setInterval>; __nochaPruneTimer?: ReturnType<typeof setInterval>; __nochaAgentsTimer?: ReturnType<typeof setInterval> }
+
+/** How often what's due is looked for. */
+const CHECK_MS = 30_000
+
+/** Due reminders (on posts, notes and saved links), timed to-dos about to start, a new version of Nocha (a few times a day), and
+ * daily notes left alone, to tidy their to-dos. */
+function startChecks() {
+  // unref: a timer mustn't keep the process alive when the server stops.
+  g.__nochaReminderTimer ??= setInterval(() => {
+    void fireDue()
+    void fireTodoAlerts()
+    void fireSavedReminders()
+    void watchUpdates()
+    tidyIdle()
+  }, CHECK_MS).unref()
+}
 
 function prune() {
   try {
@@ -28,7 +48,7 @@ export default definePlugin(() => {
   } catch (e) {
     console.error('Couldn’t move Claude/ to the DMs:', e)
   }
-  startReminders()
+  startChecks()
   startOutboxDrain()
   // Anything that came due or was queued while Nocha was down.
   drainOutbox(true)

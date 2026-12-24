@@ -4,7 +4,7 @@ import { syncFeeds } from './feeds.server'
 import { savedState, toMessage } from './message-view.server'
 import type { Message } from './message-view.server'
 import { drainOutbox, unreadByChannel } from './messages.server'
-import { DUE_REMINDER } from './reminders.server'
+import { DUE_REMINDER } from './due-reminder.server'
 
 export type CatchUpChannel = {
   kind: 'channel'

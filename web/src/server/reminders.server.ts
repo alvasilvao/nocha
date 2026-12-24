@@ -2,22 +2,17 @@
 // unread in its channel (sidebar, Catch up) until I see it: opening the channel, or Mark read in
 // Catch up or on the channel. One per post; they move to a new version of it (postMessage).
 // A note has one too: its push, notification and calendar entry, done once I open the note.
-// Server only.
+// Due ones are looked for by plugins/background.ts. Server only.
 import fs from 'node:fs'
 import { notify } from './bus.server'
 import { stmt } from './db.server'
+import { DUE_REMINDER } from './due-reminder.server'
 import { fileOf } from './notes-index.server'
 import { postTarget, readNotificationsAbout } from './notifications.server'
 import { pushNoteReminder, pushReminder } from './push.server'
-import { fireTodoAlerts } from './todo-alerts.server'
-import { fireSavedReminders } from './later.server'
-import { watchUpdates } from './update.server'
-import { tidyIdle } from './tidy-todos.server'
 
 /** How far ahead a reminder can be set. */
 const MAX_AHEAD_MS = 366 * 86_400_000
-/** How often due reminders are looked for. */
-const CHECK_MS = 30_000
 
 function checkDue(dueAt: number) {
   if (!Number.isSafeInteger(dueAt) || dueAt < Date.now() - 60_000 || dueAt > Date.now() + MAX_AHEAD_MS)
@@ -81,10 +76,6 @@ export function setReminder(messageId: number, dueAt: number | null) {
   if (dueAt !== null && dueAt <= Date.now()) void fireDue()
   return { channelId: m.channel_id }
 }
-
-/** SQL: reminder `rm` of a visible post is due (to count it as unread). */
-export const DUE_REMINDER = `rm.due_at <= CAST(unixepoch('subsec') * 1000 AS INTEGER)
-  AND EXISTS (SELECT 1 FROM messages p WHERE p.id = rm.message_id AND p.hidden_at IS NULL)`
 
 /** Every reminder (pending or due), by post: what the pages show. */
 export function allReminders() {
@@ -157,21 +148,4 @@ export async function fireDue() {
   } catch (e) {
     console.error('reminders:', e)
   }
-}
-
-/**
- * Look for due reminders, timed to-dos about to start (todo-alerts.server.ts) and a new version of
- * Nocha (update.server.ts, a few times a day), every CHECK_MS
- * in the background (started with the server: plugins/background.ts).
- */
-export function startReminders() {
-  const g = globalThis as unknown as { __nochaReminderTimer?: NodeJS.Timeout }
-  // unref: a timer mustn't keep the process alive when the server stops.
-  g.__nochaReminderTimer ??= setInterval(() => {
-    void fireDue()
-    void fireTodoAlerts()
-    void fireSavedReminders()
-    void watchUpdates()
-    tidyIdle()
-  }, CHECK_MS).unref()
 }

@@ -2,7 +2,7 @@
 // phone before 14:00, by the to-do's own 🔔 (`🔔 30m`, `🔔 0m` at its start, `🔕` none) or else the
 // lead time in Settings (todoRemind). All-day to-dos and ticked ones never notify. Each goes once
 // (todo_alerts); one more than LATE_MS overdue (Nocha was down, the note came late) is skipped
-// rather than sent late. Checked with the reminders' timer (reminders.server.ts). Server only.
+// rather than sent late. Checked with the reminders (plugins/background.ts). Server only.
 import { createHash } from 'node:crypto'
 import { stmt } from './db.server'
 import { readSettledTodoAlerts, recordNotification, todoUrl } from './notifications.server'
