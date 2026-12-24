@@ -531,7 +531,7 @@ function Made({ name, label, autoStart = false }: { name: string; label: string;
           job={name}
           canRun={signedIn}
           autoStart={autoStart}
-          notReady="Not signed in: Settings → AI, then run it here or with /run."
+          notReady={<>Not signed in: <Link to="/settings/{-$section}" params={{ section: 'ai' }} className="text-primary underline">Settings → AI</Link>, then run it here or with /run.</>}
         />
       )}
       <div className="flex gap-3">

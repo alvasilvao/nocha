@@ -239,7 +239,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           Give one a day and time: <C>📅 2026-12-20 14:00-15:00</C>. It shows on the Calendar and sends a notification
-          before it starts (<C>🔔 30m</C>, <C>🔕</C> for none, or the default in Settings). Ticking it adds <C>✅</C> and
+          before it starts (<C>🔔 30m</C>, <C>🔕</C> for none, or the default in <Link to="/settings/{-$section}" params={{ section: 'notifications' }}>Settings → Notifications</Link>). Ticking it adds <C>✅</C> and
           the day.
         </li>
         <li>
@@ -373,7 +373,7 @@ const SECTIONS: Section[] = [
           <b>Show all jobs</b>) for its jobs: when each runs next, how the last run went, its log and prompt. Pause a job, change its times, move it to another agent, or <b>Run now</b> (or type{' '}
           <C>/run &lt;job&gt;</C>{' '}in any box). <b>New agent</b>, under the list, makes one: say what you want it to help with, change the draft by replying,
           then <b>Make it</b>.
-          What Nocha runs on its own (posting results, committing notes, the backup) is in Settings → Housekeeping.
+          What Nocha runs on its own (posting results, committing notes, the backup) is in <Link to="/settings/{-$section}" params={{ section: 'housekeeping' }}>Settings → Housekeeping</Link>.
         </li>
         <li>
           <Link to="/new-job" search={{ what: undefined }}>New job</Link> (on Agents, or <C>/new &lt;what it should do&gt;</C>):
@@ -437,7 +437,7 @@ const SECTIONS: Section[] = [
         <li>
           <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your notes folder, a history of them, the AI’s sign-in and a first job, then
           your name, a DM, your phone and dictation. It goes away once everything is done; <b>I’ll do these later</b> puts
-          off the optional ones on this device (they’re all here in Settings). Until then, a tap on its heading folds it or opens it, on this device.
+          off the optional ones on this device (they’re all here in <Link to="/settings/{-$section}">Settings</Link>). Until then, a tap on its heading folds it or opens it, on this device.
         </li>
         <li>
           <b>Updates</b> says whether there’s a new version of Nocha, and the command that installs it. When there is one, the

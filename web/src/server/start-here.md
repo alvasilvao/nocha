@@ -100,7 +100,7 @@ it does reaches your other files' settings. [Help](/help#jobs) has the details.
 1. **Superpower your notes** (in [New job](/new-job)): the check-in, the daily review, your morning, picks, a city brief and a tutor.
 2. Write in today's note as things happen. Rough is fine: the review tidies it overnight.
 3. Answer each job in its thread until it's how you want it: the instructions stay.
-4. Put Nocha on your phone's home screen (Settings → Notifications for the alerts).
+4. Put Nocha on your phone's home screen ([Settings → Notifications](/settings/notifications) for the alerts).
 
 ## Where things are
 

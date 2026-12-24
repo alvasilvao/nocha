@@ -223,7 +223,7 @@ def look(state, now, started, refused):
         if waiting and not before:
             who = " and ".join(sorted({called(engine_of(n)[0]) for n in waiting}))
             tell(f"# 🔑 {who} isn't signed in\nJobs aren't running: each one due is held and runs as soon as "
-                 "it's signed in again (Settings → AI), within a week.\n"
+                 "it's signed in again ([Settings → AI](/settings/ai)), within a week.\n"
                  f"Waiting: {', '.join(waiting)}.\n", f"signed-out:{now:%Y-%m-%dT%H:%M}")
     if held != before:
         save_held(held)

@@ -3,6 +3,7 @@
 import { Link } from '@tanstack/react-router'
 import { Check, Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '#/components/ui/button'
 import { getRunProgress, startFirstRun } from '#/functions/welcome'
 
@@ -12,12 +13,12 @@ export function RunWatch({
   job,
   canRun,
   autoStart = false,
-  notReady = 'Not signed in: Settings → AI.',
+  notReady = <>Not signed in: <Link to="/settings/{-$section}" params={{ section: 'ai' }} className="text-primary underline">Settings → AI</Link>.</>,
 }: {
   job: string
   canRun: boolean
   autoStart?: boolean
-  notReady?: string
+  notReady?: ReactNode
 }) {
   const [state, setState] = useState<'idle' | 'starting' | 'running' | 'success' | 'failed' | 'limit'>('idle')
   const [log, setLog] = useState<string[]>([])

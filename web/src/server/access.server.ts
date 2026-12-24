@@ -110,7 +110,7 @@ export function sayAdded(name: string) {
     postMessage({
       channel: 'alerts',
       channelInfo: { name: 'alerts', icon: '🚨', label: 'Alerts' },
-      body: `# 📱 New device: ${plain}\n\nIt signed in and can open Nocha. Not you? Remove it, and its passkey, in Settings → Phone & devices.`,
+      body: `# 📱 New device: ${plain}\n\nIt signed in and can open Nocha. Not you? Remove it, and its passkey, in [Settings → Phone & devices](/settings/phone).`,
     })
   } catch (e) {
     console.error('new device:', e)
