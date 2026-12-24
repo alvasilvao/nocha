@@ -16,8 +16,8 @@ import { useParts } from '#/styles'
 export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[] }) {
   const device = useDeviceSteps()
   const ui = useParts()
-  // Never lit as the open page: these are things to do.
-  const row = cn(sidebarRow, ui.panelLink, 'mx-1.5 px-2 data-[status=active]:bg-transparent data-[status=active]:text-muted-foreground')
+  // Lit while its page is open, as the panel's other rows.
+  const row = cn(sidebarRow, ui.panelLink, 'mx-1.5 px-2')
   const deviceRow = cn(row, 'w-[calc(100%-0.75rem)] text-left')
   // The optional steps hold the list too, until they're done or I say they'll wait.
   const musts = FIRST.filter((s) => left.includes(s)).length
@@ -34,7 +34,7 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
         const isDone = done.includes(s)
         const isNext = s === next
         return (
-          <Link key={s} {...link} aria-current={isNext ? 'step' : undefined} className={cn(row, isDone && 'opacity-60', isNext && 'font-semibold text-sidebar-foreground data-[status=active]:text-sidebar-foreground')}>
+          <Link key={s} {...link} aria-current={isNext ? 'step' : undefined} className={cn(row, isDone && 'opacity-60 data-[status=active]:opacity-100', isNext && 'font-semibold text-sidebar-foreground')}>
             {isDone ? <Check className={sidebarIcon} /> : <Icon className={sidebarIcon} />}
             <span className="flex-1 truncate">
               {name}
