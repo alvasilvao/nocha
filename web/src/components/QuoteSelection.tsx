@@ -19,6 +19,7 @@ import type { QuoteSource } from '#/lib/quote'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, useOutboxEvents } from '#/lib/outbox'
 import type { Op, Sent } from '#/lib/outbox'
+import { channelLink } from '#/lib/channel-link'
 
 /** Asks where the quote goes (the sheet QuoteSelection draws). */
 export function askQuote(text: string, src: QuoteSource) {
@@ -105,7 +106,7 @@ function useQuoteToasts() {
               label: 'Open',
               onClick: () =>
                 id.startsWith(`${dailyFolder}/`) && !id.slice(dailyFolder.length + 1).includes('/')
-                  ? navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'journal', thread: undefined } })
+                  ? navigate(channelLink('journal'))
                   : navigate({ to: '/notes/$', params: { _splat: noteSlug(id) }, search: {} }),
             }
           : undefined,

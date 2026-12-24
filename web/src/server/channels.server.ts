@@ -46,7 +46,7 @@ export type ChannelPage = {
 const onTimeline = (noteId: string | null) => !noteId || /^\d{4}-\d{2}-\d{2}/.test(noteId.slice(noteId.lastIndexOf('/') + 1))
 
 /**
- * A channel by its name (its URL: /c/football), with its messages (channelMessages: the latest, or
+ * A channel by its name (its URL: /channels/football), with its messages (channelMessages: the latest, or
  * from an older one linked to). Given the channel's id instead (an old URL), it
  * returns only `redirectTo`, the name to go to.
  */
@@ -81,7 +81,7 @@ export function channelPage(name: string, from?: number): ChannelPage | { redire
   for (const m of [...pinned, ...messages]) m.thread = threads.get(m.id)
   const marks = agentMarks([...pinned, ...messages].filter((m) => m.author === 'me').map((m) => m.id))
   for (const m of [...pinned, ...messages]) m.agentMark = marks.get(m.id)
-  // Its due reminders are done once the page shows them (c.$channel.tsx), not here: this also
+  // Its due reminders are done once the page shows them (ChannelRoute.tsx), not here: this also
   // runs for a preload (an unread channel in view in the sidebar), which isn't seeing them.
   return { channel, messages, pinned, lastReadId }
 }

@@ -47,6 +47,7 @@ import { useRemindNote } from '#/components/note-reminder'
 import type { Star as StarRef, StarKind } from '#/functions/sidebar'
 import type { PostPlace } from '#/functions/notes'
 import { cn } from '#/lib/utils'
+import { channelLink } from '#/lib/channel-link'
 
 type Channel = { folder: string; name: string; fixed: boolean }
 export type Tree = {
@@ -167,10 +168,10 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     if (on && r.channel) toast(`${folder} is #${r.channel} now`, { action: { label: 'Open', onClick: () => openChannel(r.channel!) } })
     else if (!on) toast(`${folder} is a plain folder again`)
   }
-  const openChannel = (name: string) => navigate({ to: '/c/$channel/{-$thread}', params: { channel: name, thread: undefined } })
+  const openChannel = (name: string) => navigate(channelLink(name))
 
   // Today's note is a post in the Journal, opened there to write in.
-  const today = () => navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'journal', thread: undefined }, hash: 'today' })
+  const today = () => navigate({ ...channelLink('journal'), hash: 'today' })
 
   // ── Long-press (right-click with a mouse) menus ──
   const done = async (r: { ok: true } | { ok: false; error: string }) => {
@@ -627,8 +628,7 @@ export function FolderContents({
           {/* A post opens in its channel, at it (a thread's note, in its thread). */}
           {post ? (
             <Link
-              to="/c/$channel/{-$thread}"
-              params={{ channel: post.channel, thread: post.thread ? String(post.id) : undefined }}
+              {...channelLink(post.channel, post.thread ? post.id : undefined)}
               search={post.thread ? {} : { at: post.id }}
               hash={`m${post.id}`}
               {...rowProps}

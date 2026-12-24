@@ -1,5 +1,6 @@
 // Doing a slash command typed in a reply box or the ask box (lib/commands.ts reads them). Each says
 // what it did in a toast, with Undo or Open where that makes sense.
+import { channelHref } from '#/lib/channel-link'
 import { DM_CHANNEL } from '#/lib/dm'
 import { toast } from 'sonner'
 import { toastCaptured } from '#/components/capture-toast'
@@ -54,7 +55,7 @@ export async function runSlash(command: Command, arg: string, ctx: SlashContext)
       case 'note': {
         if (!arg) return need('What to add? /note <text>')
         const r = await addToToday({ data: arg })
-        toastCaptured(r, arg, { icon: '📝', open: () => ctx.go('/c/journal#today'), refresh: ctx.refresh })
+        toastCaptured(r, arg, { icon: '📝', open: () => ctx.go('/channels/journal#today'), refresh: ctx.refresh })
         ctx.refresh()
         return true
       }
@@ -89,7 +90,7 @@ export async function runSlash(command: Command, arg: string, ctx: SlashContext)
         toast(`${job.label} is running`, {
           icon: '▶️',
           description: 'It posts when it’s done.',
-          action: { label: 'Open', onClick: () => ctx.go(`/c/${encodeURIComponent(job.channel)}`) },
+          action: { label: 'Open', onClick: () => ctx.go(channelHref(job.channel)) },
         })
         return true
       }
@@ -97,7 +98,7 @@ export async function runSlash(command: Command, arg: string, ctx: SlashContext)
         if (!arg) return need('What to ask? /ask <question>')
         const r = await ask({ data: arg })
         if (r.error) toast.error(r.error)
-        ctx.go(`/c/${DM_CHANNEL}/${r.id}#m${r.id}`)
+        ctx.go(`${channelHref(DM_CHANNEL, r.id)}#m${r.id}`)
         return true
       }
     }

@@ -42,7 +42,7 @@ describe('rank', () => {
   })
 
   it('finds channels, places and notes, a note also by its folder', () => {
-    expect(rank(items, 'cyc')[0].href).toBe('/c/cycling')
+    expect(rank(items, 'cyc')[0].href).toBe('/channels/cycling')
     expect(rank(items, 'read l')[0].href).toBe('/later')
     expect(rank(items, 'training')[0].href).toBe('/notes/jobs/football/training-plan')
     expect(rank(items, 'football/train').map((i) => i.kind)).toContain('note')

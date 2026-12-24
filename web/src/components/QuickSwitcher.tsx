@@ -21,17 +21,15 @@ import type { NoteRef } from '#/lib/note-links'
 import { PLACES, panelOrder, rank, stepChannel, switchItems } from '#/lib/switcher'
 import type { SwitchItem } from '#/lib/switcher'
 import { cn } from '#/lib/utils'
+import { channelAt, channelLink } from '#/lib/channel-link'
 
 /** Typing in a note's editor: Alt+↑/↓ there moves lines (CodeMirror), so it's left to the editor. */
 const inRichEditor = (t: EventTarget | null) => t instanceof HTMLElement && t.isContentEditable
 const inField = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 
-/** The channel open now, from the address (/c/<name>). */
-const currentChannel = () => {
-  const m = location.pathname.match(/^\/c\/([^/]+)/)
-  return m ? decodeURIComponent(m[1]) : null
-}
+/** The channel or DM open now, from the address. */
+const currentChannel = () => channelAt(location.pathname)
 
 export const SHORTCUTS: [keys: string, what: string][] = [
   ['⌘/Ctrl K', 'Jump to a channel, note or place'],
@@ -109,7 +107,7 @@ export function QuickSwitcher({
         if (inRichEditor(e.target)) return
         const next = stepChannel(latest.current.order, currentChannel(), e.key === 'ArrowDown' ? 1 : -1, e.shiftKey)
         e.preventDefault()
-        if (next) void router.navigate({ to: '/c/$channel/{-$thread}', params: { channel: next.name, thread: undefined } })
+        if (next) void router.navigate(channelLink(next.name))
         else if (e.shiftKey) toast('No unread channels', { icon: '✓' })
         return
       }

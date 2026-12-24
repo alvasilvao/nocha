@@ -14,6 +14,7 @@ import type { CatchUpCard, CatchUpChannel } from '#/functions/catch-up'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 import { goBack } from '#/lib/page-transition'
+import { channelLink } from '#/lib/channel-link'
 
 // Catch up: one channel with new posts at a time (thread answers are on Threads; notes others changed,
 // on New in notes). "Mark read" or "Keep unread" moves on to the next, until you're through. "Mark all
@@ -134,8 +135,7 @@ function ChannelCard({ card, onLeave }: { card: CatchUpChannel; onLeave: () => v
             <IconTile icon={card.channel.icon} seed={card.channel.id} />
             <div>
               <Link
-                to="/c/$channel/{-$thread}"
-                params={{ channel: card.channel.name, thread: undefined }}
+                {...channelLink(card.channel.name)}
                 className="text-lg font-title hover:underline underline-offset-4"
               >
                 # {card.channel.name}

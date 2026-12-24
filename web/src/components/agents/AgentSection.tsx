@@ -13,6 +13,7 @@ import { removeAgent } from '#/functions/agents'
 import type { AgentCard } from '#/functions/agents'
 import { dmChannelOf } from '#/lib/dm'
 import { cn } from '#/lib/utils'
+import { channelLink } from '#/lib/channel-link'
 
 export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard; agents: AgentCard[]; now: number; open: boolean; onToggle: () => void }) {
   const [editing, setEditing] = useState(false)
@@ -58,7 +59,7 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild size="sm" variant="outline" className="h-7">
-              <Link to="/c/$channel/{-$thread}" params={{ channel: dmChannelOf(a.id), thread: undefined }} aria-label={`DM ${a.label}`}>
+              <Link {...channelLink(dmChannelOf(a.id))} aria-label={`DM ${a.label}`}>
                 <MessageCircle /> DM
               </Link>
             </Button>

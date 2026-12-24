@@ -15,6 +15,7 @@ import { getStartHere } from '#/functions/welcome'
 import { DEFAULT_AGENT } from '#/lib/dm'
 import { STARTER_PARTS, firstRuns } from '#/lib/starter-parts'
 import { noteHref } from '#/lib/switcher'
+import { channelLink } from '#/lib/channel-link'
 
 export function StarterDay({ starter }: { starter: Starter }) {
   const [answers, setAnswers] = useState<Partial<Record<StarterPart, string>>>({})
@@ -155,7 +156,7 @@ function Made({ made }: { made: Started[] }) {
           .filter((m) => m.now)
           .map((m) => (
             <div key={m.name} className="space-y-1">
-              <Link to="/c/$channel/{-$thread}" params={{ channel: m.name, thread: undefined }} className="font-medium text-primary underline">
+              <Link {...channelLink(m.name)} className="font-medium text-primary underline">
                 {m.label}
               </Link>
               <RunWatch job={m.name} canRun={signedIn} autoStart notReady="Starts once you’re signed in." />

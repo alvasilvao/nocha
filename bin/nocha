@@ -55,7 +55,7 @@ INSTALLED=""
 # Nothing said (an updater started by another version's compose call): the folder says, as above.
 [[ -z "${NOCHA_HOST_CLONE:-}" ]] || INSTALLED=""
 APP="${NOCHA_APP:-$HOME/.local/share/nocha}"
-PAGES=(/ /c/journal /todo /catch-up /search /agents /later /settings /calendar /help)
+PAGES=(/ /channels/journal /todo /catch-up /search /agents /later /settings /calendar /help)
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\033[31mnocha: %s\033[0m\n' "$*" >&2; exit 1; }

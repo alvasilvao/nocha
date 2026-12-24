@@ -7,7 +7,7 @@ import { lateCutoff } from '#/server/late.server'
 export type { ChannelPage, ChannelSummary } from '#/server/channels.server'
 
 /**
- * A channel by its name (its URL: /c/football), with its messages (channelMessages: the latest, or
+ * A channel by its name (its URL: /channels/football), with its messages (channelMessages: the latest, or
  * from an older one linked to). Given the channel's id instead (an old URL), it
  * returns only `redirectTo`, the name to go to.
  */

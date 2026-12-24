@@ -528,7 +528,7 @@ input[type='checkbox'] { accent-color: var(--primary); }
 }
 
 /* A line a link pointed at (a quote's link back): highlighted for a moment, in a note (NoteEditor's
-   cm-flash) or in a post (routes/c.$channel.tsx). */
+   cm-flash) or in a post (components/ChannelRoute.tsx). */
 @keyframes quote-flash {
   from { background-color: color-mix(in oklab, var(--primary) 22%, transparent); }
   to { background-color: transparent; }

@@ -8,6 +8,7 @@ import type { SearchHit } from '#/functions/messages'
 import { noteSlug } from '#/lib/note-links'
 import { searchNotes } from '#/functions/notes'
 import type { NoteHit } from '#/functions/notes'
+import { channelLink } from '#/lib/channel-link'
 
 const markCls = '[&_mark]:rounded-sm [&_mark]:bg-warning/30 [&_mark]:px-0.5 [&_mark]:text-foreground'
 
@@ -66,7 +67,7 @@ export function SearchResults({ query }: { query: string }) {
               key={n.id}
               // A thread's note: open the thread.
               {...(n.thread
-                ? { to: '/c/$channel/{-$thread}', params: { channel: n.thread.channel, thread: String(n.thread.postId) } }
+                ? channelLink(n.thread.channel, n.thread.postId)
                 : { to: '/notes/$', params: { _splat: noteSlug(n.id) }, search: {} })}
               className="mx-2 flex flex-col gap-0.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent"
             >
@@ -95,8 +96,7 @@ export function SearchResults({ query }: { query: string }) {
           {messages.map((h) => (
             <Link
               key={h.id}
-              to="/c/$channel/{-$thread}"
-              params={{ channel: h.channel.name, thread: undefined }}
+              {...channelLink(h.channel.name)}
               search={{ at: h.id }}
               hash={`m${h.id}`}
               className="mx-2 flex gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-accent"

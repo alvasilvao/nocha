@@ -1,7 +1,7 @@
 // The thread: the post and its replies as one line of messages, the reply box with 🎤 (threads/ReplyBox.tsx).
 // On the post in its channel: threads/ThreadFooter.tsx, and the 💬 on each `### item`
 // (threads/use-item-reply-buttons.ts).
-// Phone: the thread is the whole screen; wide: a pane right of the channel (c.$channel.tsx) or of the
+// Phone: the thread is the whole screen; wide: a pane right of the channel (ChannelRoute.tsx) or of the
 // Threads page (threads.tsx).
 // Data: functions/threads.ts.
 import { useRouter } from '@tanstack/react-router'

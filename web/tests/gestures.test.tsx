@@ -166,7 +166,7 @@ describe('swiping between tabs', () => {
     start({ path: tabPaths()[1] })
     drag(screen.getByText('row'), far)
     drag(screen.getByText('days'), far)
-    router.state.matches = [{ pathname: '/c/italian' }]
+    router.state.matches = [{ pathname: '/channels/italian' }]
     drag(screen.getByText('row').parentElement!, far)
     phone({ path: tabPaths()[1], narrow: false })
     drag(screen.getByText('row').parentElement!, far)
@@ -199,7 +199,7 @@ describe('swiping back', () => {
     )
   }
   const start = (o: Parameters<typeof phone>[0] = {}) => {
-    phone({ path: '/c/italian', ...o })
+    phone({ path: '/channels/italian', ...o })
     render(<Page />)
   }
   const back = () => router.navigate.mock.calls.length + router.history.back.mock.calls.length

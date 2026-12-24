@@ -146,7 +146,7 @@ const embed: TokenizerAndRendererExtension = {
 
 /**
  * A block id at the end of a line (` ^k3f9a`, lib/blocks.ts): not shown, only marked, so a link to the
- * line (a quote's, /m/48?b=^k3f9a) can find it in the post (routes/c.$channel.tsx).
+ * line (a quote's, /m/48?b=^k3f9a) can find it in the post (components/ChannelRoute.tsx).
  */
 const blockId: TokenizerAndRendererExtension = {
   name: 'blockId',

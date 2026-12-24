@@ -87,7 +87,7 @@ const MIGRATIONS: string[] = [
      INSERT INTO messages_fts(rowid, body) VALUES (new.id, new.body);
    END;
    INSERT INTO messages_fts(messages_fts) VALUES ('rebuild');`,
-  // 8: a channel's URL is its name (/c/football), so names are unique. Any duplicate gets a suffix.
+  // 8: a channel's URL is its name (/channels/football), so names are unique. Any duplicate gets a suffix.
   `UPDATE channels SET name = name || '-' || rowid
      WHERE rowid NOT IN (SELECT MIN(rowid) FROM channels GROUP BY name);
    CREATE UNIQUE INDEX channels_name ON channels(name);`,

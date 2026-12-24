@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '#/components/ui/button'
 import { getRunProgress, startFirstRun } from '#/functions/welcome'
+import { channelLink } from '#/lib/channel-link'
 
 /** A job's run, started here and watched as it goes. autoStart: it starts by itself as soon as it can
  * (an idea just added; or Claude was signed in after). */
@@ -75,7 +76,7 @@ export function RunWatch({
       {state === 'success' && (
         <p className="flex items-center gap-2">
           <Check className="size-4 text-success" /> Done.{' '}
-          <Link to="/c/$channel/{-$thread}" params={{ channel, thread: undefined }} className="text-primary underline">
+          <Link {...channelLink(channel)} className="text-primary underline">
             Open its channel
           </Link>
         </p>

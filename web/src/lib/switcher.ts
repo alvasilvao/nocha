@@ -1,5 +1,6 @@
 // The quick switcher's list (components/QuickSwitcher.tsx, ⌘/Ctrl+K): channels, notes and Nocha's
 // places, ranked against what's typed. Runs in the page; no server call per key.
+import { channelHref } from '#/lib/channel-link'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 
@@ -20,7 +21,7 @@ type ChannelLike = { id: string; name: string; icon: string; unread: number; mut
 /** Nocha's own places, as the rail and side panel name them. */
 export const PLACES: SwitchItem[] = [
   { key: 'p:/', kind: 'place', label: 'Home', icon: '🏠', href: '/' },
-  { key: 'p:today', kind: 'place', label: 'Today', detail: 'Today’s note in the Journal', icon: '📅', href: '/c/journal#today' },
+  { key: 'p:today', kind: 'place', label: 'Today', detail: 'Today’s note in the Journal', icon: '📅', href: '/channels/journal#today' },
   { key: 'p:/catch-up', kind: 'place', label: 'Catch up', icon: '⚡', href: '/catch-up' },
   { key: 'p:/notes-news', kind: 'place', label: 'New in notes', icon: '📝', href: '/notes-news' },
   { key: 'p:/threads', kind: 'place', label: 'Threads', icon: '💬', href: '/threads' },
@@ -35,7 +36,6 @@ export const PLACES: SwitchItem[] = [
   { key: 'p:/help', kind: 'place', label: 'Help', detail: 'Every feature, explained', icon: '❓', href: '/help' },
 ]
 
-export const channelHref = (name: string) => `/c/${encodeURIComponent(name)}`
 export const noteHref = (id: string) => '/notes/' + noteSlug(id).split('/').map(encodeURIComponent).join('/')
 
 /** Everything the switcher can open. `places`: without Agents when nothing runs jobs. */

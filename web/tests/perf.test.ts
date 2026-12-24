@@ -10,7 +10,7 @@ describe('perf timings', () => {
   it('keeps well-formed entries and drops the rest', () => {
     const out = checkPerf([
       { kind: 'tap', ms: 41.6, at: now, path: '/todo', what: 'Done', doneMs: 300, app: 'home-screen' },
-      { kind: 'nav', ms: 120, at: now, path: '/c/daily' },
+      { kind: 'nav', ms: 120, at: now, path: '/channels/daily' },
       { kind: 'evil', ms: 1, at: now, path: '/' },
       { kind: 'tap', ms: -5, at: now, path: '/' },
       { kind: 'tap', ms: 5, at: 12, path: '/' },
@@ -20,13 +20,13 @@ describe('perf timings', () => {
     ])
     expect(out).toEqual([
       { kind: 'tap', ms: 42, at: now, path: '/todo', what: 'Done', doneMs: 300, app: 'home-screen' },
-      { kind: 'nav', ms: 120, at: now, path: '/c/daily' },
+      { kind: 'nav', ms: 120, at: now, path: '/channels/daily' },
     ])
   })
 
   it('keeps live updates, the device, how long the page was open and its build', () => {
-    expect(checkPerf([{ kind: 'live', ms: 80, at: now, path: '/c/daily', dev: 'ipad', up: 125_000.4, build: 'mxte5j6a' }])).toEqual([
-      { kind: 'live', ms: 80, at: now, path: '/c/daily', dev: 'ipad', up: 125_000, build: 'mxte5j6a' },
+    expect(checkPerf([{ kind: 'live', ms: 80, at: now, path: '/channels/daily', dev: 'ipad', up: 125_000.4, build: 'mxte5j6a' }])).toEqual([
+      { kind: 'live', ms: 80, at: now, path: '/channels/daily', dev: 'ipad', up: 125_000, build: 'mxte5j6a' },
     ])
     expect(checkPerf([{ kind: 'tap', ms: 1, at: now, path: '/', dev: 'Evil UA', up: -1, build: '../x' }])).toEqual([
       { kind: 'tap', ms: 1, at: now, path: '/' },

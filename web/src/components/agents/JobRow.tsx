@@ -16,6 +16,7 @@ import { fromNow, whenAt } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
 import { entryWords } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
+import { channelLink } from '#/lib/channel-link'
 
 const RESULT: Record<AgentJob['result'], { dot: string; text: string }> = {
   success: { dot: 'bg-success', text: 'OK' },
@@ -119,7 +120,7 @@ function JobDetail({ j, agent, agents }: { j: AgentJob; agent: AgentCard; agents
           </span>
         )}
         {(j.post.kind === 'channel' || j.post.kind === 'general') && (
-          <Link to="/c/$channel/{-$thread}" params={{ channel: j.post.kind === 'general' ? 'general' : j.name, thread: undefined }} className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
+          <Link {...channelLink(j.post.kind === 'general' ? 'general' : j.name)} className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
             Open its channel
           </Link>
         )}

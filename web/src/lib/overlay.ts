@@ -1,4 +1,4 @@
-// Something opened over a page, in its address: a thread over its channel (/c/<name>/<id>), a note in the
+// Something opened over a page, in its address: a thread over its channel (/channels/<name>/<id>), a note in the
 // side pane (?side), a Calendar item (?open). One rule for all of them, so Back (lib/page-transition.ts)
 // and closing agree:
 // - Opening adds a history entry, so Back (the ‹ arrow, the swipe, the browser's) closes it.
@@ -8,6 +8,7 @@
 //   scrolled), so history doesn't pile up channel, thread, channel, thread. One that came with the
 //   address (a link, a reload of an old tab) has no such entry: closing then just takes it away.
 import type { AnyRouter } from '@tanstack/react-router'
+import { channelLink, hasThreadAt, withoutThread } from '#/lib/channel-link'
 
 /** History state on an entry with something open over the page: how many entries opening added. */
 type OverlayState = { overlay?: number; from?: 'drafts' | 'catch-up' }
@@ -23,11 +24,11 @@ declare module '@tanstack/react-router' {
 export const overlayDepth = (router: AnyRouter) => (router.history.location.state as OverlayState | undefined)?.overlay ?? 0
 
 /** The page under what's open over it: a channel's thread is over the channel, though it's in the path. */
-const pageOf = (pathname: string) => decodeURIComponent(pathname).replace(/^(\/c\/[^/]+)\/\d+$/, '$1')
+const pageOf = (pathname: string) => decodeURIComponent(withoutThread(pathname))
 
 /** Whether a thread is open in this address: in a channel's path, or ?thread on Threads. */
 export const hasThread = ({ pathname, search }: { pathname: string; search: string }) =>
-  /^\/c\/[^/]+\/\d+$/.test(pathname) || new URLSearchParams(search).has('thread')
+  hasThreadAt(pathname) || new URLSearchParams(search).has('thread')
 
 /**
  * Opens `href`, the page with something open over it. `open`: something already is (it's replaced,
@@ -44,7 +45,7 @@ export function openOverlay(router: AnyRouter, href: string, { open, stack = fal
 
 /** Opens a thread over its channel. `from`: the page its ‹ names, when opened from another one. */
 export function openThread(router: AnyRouter, channelName: string, postId: number, from?: 'catch-up') {
-  const { href } = router.buildLocation({ to: '/c/$channel/{-$thread}', params: { channel: channelName, thread: String(postId) }, search: {} })
+  const { href } = router.buildLocation({ ...channelLink(channelName, postId), search: {} })
   const here = router.history.location
   openOverlay(router, href, { open: hasThread(here) || new URLSearchParams(here.search).has('side'), from })
 }

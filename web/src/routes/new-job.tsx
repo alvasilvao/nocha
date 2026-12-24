@@ -20,6 +20,7 @@ import { unsent } from '#/lib/after-send'
 import { DAYS, MAX_TIMES, entryWords, formatEntry, ordinal, parseEntry } from '#/lib/schedule-words'
 import type { Day, Slot } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
+import { channelLink } from '#/lib/channel-link'
 
 // New job: a message first. Claude (with no tools) drafts the job from the conversation: a template
 // filled in, or one of its own; its card says when it runs and what it may do, and every field opens
@@ -555,7 +556,7 @@ function Made({ name, channel = name, label, autoStart = false }: { name: string
         />
       )}
       <div className="flex gap-3">
-        <Link to="/c/$channel/{-$thread}" params={{ channel, thread: undefined }} className="text-primary underline">
+        <Link {...channelLink(channel)} className="text-primary underline">
           Open its channel
         </Link>
         <Link to="/new-job" search={{ what: undefined }} reloadDocument className="text-primary underline">

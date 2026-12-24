@@ -8,6 +8,7 @@
 //   - posts from bots on past days, and the runs the scheduler has planned for the days to come
 //   - events of outside calendars (Google's and others), read-only (outside-calendars.server.ts)
 // Server only.
+import { channelHref } from '#/lib/channel-link'
 import { fileOf } from './notes-index.server'
 import fs from 'node:fs'
 import { stmt } from '#/server/db.server'
@@ -250,7 +251,7 @@ async function jobRuns(fromMs: number, toMs: number, icons: ReturnType<typeof ch
         time: r.at,
         title: withoutIcon(label ?? ch?.name ?? r.job, ch?.icon),
         icon: ch?.icon ?? '⚙️',
-        href: ch ? `/c/${r.job}` : `/agents#job-${r.job}`,
+        href: ch ? channelHref(r.job) : `/agents#job-${r.job}`,
       }
     })
 }

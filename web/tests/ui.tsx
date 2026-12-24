@@ -24,7 +24,7 @@ for (const file of fs.readdirSync(FUNCTIONS)) {
 export const router = {
   invalidate: vi.fn(async () => {}),
   navigate: vi.fn(async () => {}),
-  buildLocation: ({ params }: { params: { channel: string; thread: string } }) => ({ href: `/c/${params.channel}/${params.thread}` }),
+  buildLocation: ({ params }: { params: { channel: string; thread: string } }) => ({ href: `/channels/${params.channel}/${params.thread}` }),
   state: { matches: [{ pathname: '/' }], location: { pathname: '/' } },
   subscribe: vi.fn(() => () => {}),
   history: { location: { pathname: '/', search: '', hash: '', state: {} }, push: vi.fn(), replace: vi.fn(), go: vi.fn(), back: vi.fn() },

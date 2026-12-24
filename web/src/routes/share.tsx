@@ -12,6 +12,7 @@ import { getSettings } from '#/functions/settings'
 import { saveCapture } from '#/functions/voice'
 import { errorText } from '#/lib/errors'
 import { readShared } from '#/lib/share'
+import { channelLink } from '#/lib/channel-link'
 
 export const Route = createFileRoute('/share')({
   loader: () => getSettings(),
@@ -23,7 +24,7 @@ type To = 'later' | 'today' | 'task'
 
 const PLACES = {
   later: { name: 'Read later', short: 'Later', icon: <BookOpen />, link: { to: '/later' } },
-  today: { name: 'Today', short: 'Today', icon: <CalendarPlus />, link: { to: '/c/$channel/{-$thread}', params: { channel: 'journal', thread: undefined } } },
+  today: { name: 'Today', short: 'Today', icon: <CalendarPlus />, link: channelLink('journal') },
   task: { name: 'To-do', short: 'Task', icon: <ListTodo />, link: { to: '/todo' } },
 } as const
 

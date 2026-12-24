@@ -1,8 +1,7 @@
-import { Link, createFileRoute, notFound, redirect, useHydrated, useLoaderData, useLocation, useRouter } from '@tanstack/react-router'
+import { Link, useHydrated, useLoaderData, useLocation, useRouter } from '@tanstack/react-router'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, BellOff, EyeOff, Hash, MailOpen, NotebookPen, Pin } from 'lucide-react'
 import { toast } from 'sonner'
-import { getChannel } from '#/functions/channels'
 import { setMessageHidden } from '#/functions/messages'
 import { openToday } from '#/functions/notes'
 import { clearNotifications } from '#/lib/push'
@@ -17,10 +16,11 @@ import { useOpenThread } from '#/components/threads/open-thread'
 import { AgentIntro } from '#/components/AgentIntro'
 import { AskBox, suggestQuestion } from '#/components/AskBox'
 import { ChannelAboutButton } from '#/components/ChannelAbout'
-import { getThread } from '#/functions/threads'
+import type { getThread } from '#/functions/threads'
 import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { reset } from '#/lib/swipe'
+import { channelLink } from '#/lib/channel-link'
 import { closeOverlay } from '#/lib/overlay'
 import { goBack, leavingBy } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
@@ -31,135 +31,92 @@ import { headingSlug } from '#/lib/blocks'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 
-const postId = (v: unknown) => {
-  const n = Number(v)
-  return Number.isSafeInteger(n) && n > 0 ? n : undefined
+/** A channel's page, or a DM's, with the thread `threadId` open over it if there's one. */
+export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thread: Awaited<ReturnType<typeof getThread>>; threadId?: string }) {
+  // The page the thread was opened from (history state, not the address: a copied link has none).
+  // Not until hydrated: the server never has it, and a reload keeps it.
+  const hydrated = useHydrated()
+  const opener = useLocation({ select: (l) => l.state.from })
+  const from = hydrated ? opener : undefined
+  const hash = useLocation({ select: (l) => l.hash })
+  const router = useRouter()
+  const back =
+    from === 'drafts'
+        ? { label: 'Drafts', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
+        : from === 'catch-up'
+          ? { label: 'Catch up', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
+          : undefined
+  // Closing the thread (lib/overlay.ts): back to the channel as it was, or else the channel at its post.
+  // by: the ‹ arrow (the channel slides back in), or a swipe, which has already moved the page.
+  const close = (by: 'arrow' | 'swipe' = 'arrow') => {
+    leavingBy(by)
+    closeOverlay(
+      router,
+      router.buildLocation({
+        ...channelLink(data.channel.name),
+        search: thread ? { at: thread.post.id } : {},
+        hash: thread ? `m${thread.post.id}` : undefined,
+      }).href,
+    )
+  }
+  const open = !!threadId
+  // Phone: a swipe right closes the thread, the channel showing under it, at the post (or back
+  // to the page it was opened from).
+  const threadBox = useRef<HTMLDivElement>(null)
+  const channelBox = useRef<HTMLDivElement>(null)
+  useSwipeToClose(threadBox, () => (back ? back.go('swipe') : close('swipe')), {
+    under: () => (back ? null : channelBox.current),
+    reveal: (under) => {
+      const post = thread && under.querySelector<HTMLElement>(`#m${thread.post.id}`)
+      if (post) under.scrollTop = post.getBoundingClientRect().top - under.getBoundingClientRect().top - under.clientHeight / 3
+    },
+    key: thread?.post.id,
+  })
+  useLayoutEffect(() => reset(channelBox.current), [open])
+  // Remount per channel (and per message jumped to) so the "New" divider and the scroll
+  // position are worked out fresh. A thread opening or closing keeps the channel as it is.
+  return (
+    // Wide: the thread starts under the channel's header, which runs across both (components/PaneTop.tsx).
+    <div
+      className={cn(
+        open &&
+          'relative lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)] lg:grid-rows-[var(--pane-header)_minmax(0,1fr)]',
+      )}
+    >
+      <div ref={channelBox} className={cn(open && 'max-lg:hidden lg:row-span-2 lg:h-full lg:overflow-y-auto')}>
+        <ChannelView key={`${data.channel.id}#${open ? '' : hash}`} {...data} />
+      </div>
+      {open && (
+        <>
+          <PaneTopFill />
+          <PaneTopLine top="var(--pane-header)" />
+        </>
+      )}
+      {open &&
+        (thread ? (
+          <div ref={threadBox} data-swipe-close className="lg:col-start-2 lg:row-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
+            <ThreadView key={thread.post.id} data={thread} onClose={() => close()} back={back} />
+          </div>
+        ) : (
+          <Empty>
+            That post is gone.{' '}
+            <button type="button" className="text-primary hover:underline" onClick={() => close()}>
+              Back
+            </button>
+          </Empty>
+        ))}
+    </div>
+  )
 }
 
-export const Route = createFileRoute('/c/$channel/{-$thread}')({
-  // /c/<name>/<post id>: that post's thread is open (phone: the whole screen; wide: a pane on the right).
-  // ?at=<post id>: opened at that post (with #m<id>, which scrolls to it). See the loader.
-  validateSearch: (s: Record<string, unknown>): { at?: number } => {
-    const at = postId(s.at)
-    return at ? { at } : {}
-  },
-  loaderDeps: ({ search }) => ({ at: search.at }),
-  loader: async ({ params, location, deps }) => {
-    const threadId = postId(params.thread)
-    // Opened at a message (from search, To-do, a notification): load back to it, even if it's old.
-    // ?at=<id> says which: the server never sees #m<id> (browsers keep the hash to themselves), so
-    // on a fresh load (reload, pasted link, the app opening from a notification) only ?at works.
-    // #m<id> alone still counts when Nocha is already open. (In a thread, #m<id> is a reply: the
-    // channel loads as usual.)
-    const from = threadId ? undefined : (deps.at ?? Number(/^m(\d+)$/.exec(location.hash)?.[1] ?? 0)) || undefined
-    const [data, thread] = await Promise.all([
-      getChannel({ data: { name: params.channel, from } }),
-      threadId ? getThread({ data: threadId }) : Promise.resolve(null),
-    ])
-    if (!data) throw notFound()
-    // An old URL (the channel's id, e.g. /c/football-highlights): go to its name instead.
-    if ('redirectTo' in data) {
-      throw redirect({
-        to: '/c/$channel/{-$thread}',
-        params: { channel: data.redirectTo, thread: params.thread },
-        search: deps.at ? { at: deps.at } : {},
-        hash: location.hash,
-        replace: true,
-      })
-    }
-    return { ...data, thread }
-  },
-  head: ({ loaderData }) => ({
-    meta: loaderData ? [{ title: `${loaderData.channel.dm?.label ?? (loaderData.channel.id === 'daily' ? 'Journal' : `#${loaderData.channel.name}`)} · Nocha` }] : [],
-  }),
-  component: function ChannelRoute() {
-    const { thread, ...data } = Route.useLoaderData()
-    const threadId = Route.useParams().thread
-    // The page the thread was opened from (history state, not the address: a copied link has none).
-    // Not until hydrated: the server never has it, and a reload keeps it.
-    const hydrated = useHydrated()
-    const opener = useLocation({ select: (l) => l.state.from })
-    const from = hydrated ? opener : undefined
-    const hash = useLocation({ select: (l) => l.hash })
-    const router = useRouter()
-    const back =
-      from === 'drafts'
-          ? { label: 'Drafts', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
-          : from === 'catch-up'
-            ? { label: 'Catch up', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
-            : undefined
-    // Closing the thread (lib/overlay.ts): back to the channel as it was, or else the channel at its post.
-    // by: the ‹ arrow (the channel slides back in), or a swipe, which has already moved the page.
-    const close = (by: 'arrow' | 'swipe' = 'arrow') => {
-      leavingBy(by)
-      closeOverlay(
-        router,
-        router.buildLocation({
-          to: '/c/$channel/{-$thread}',
-          params: { channel: data.channel.name, thread: undefined },
-          search: thread ? { at: thread.post.id } : {},
-          hash: thread ? `m${thread.post.id}` : undefined,
-        }).href,
-      )
-    }
-    const open = !!threadId
-    // Phone: a swipe right closes the thread, the channel showing under it, at the post (or back
-    // to the page it was opened from).
-    const threadBox = useRef<HTMLDivElement>(null)
-    const channelBox = useRef<HTMLDivElement>(null)
-    useSwipeToClose(threadBox, () => (back ? back.go('swipe') : close('swipe')), {
-      under: () => (back ? null : channelBox.current),
-      reveal: (under) => {
-        const post = thread && under.querySelector<HTMLElement>(`#m${thread.post.id}`)
-        if (post) under.scrollTop = post.getBoundingClientRect().top - under.getBoundingClientRect().top - under.clientHeight / 3
-      },
-      key: thread?.post.id,
-    })
-    useLayoutEffect(() => reset(channelBox.current), [open])
-    // Remount per channel (and per message jumped to) so the "New" divider and the scroll
-    // position are worked out fresh. A thread opening or closing keeps the channel as it is.
-    return (
-      // Wide: the thread starts under the channel's header, which runs across both (components/PaneTop.tsx).
-      <div
-        className={cn(
-          open &&
-            'relative lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)] lg:grid-rows-[var(--pane-header)_minmax(0,1fr)]',
-        )}
-      >
-        <div ref={channelBox} className={cn(open && 'max-lg:hidden lg:row-span-2 lg:h-full lg:overflow-y-auto')}>
-          <ChannelView key={`${data.channel.id}#${open ? '' : hash}`} {...data} />
-        </div>
-        {open && (
-          <>
-            <PaneTopFill />
-            <PaneTopLine top="var(--pane-header)" />
-          </>
-        )}
-        {open &&
-          (thread ? (
-            <div ref={threadBox} data-swipe-close className="lg:col-start-2 lg:row-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
-              <ThreadView key={thread.post.id} data={thread} onClose={() => close()} back={back} />
-            </div>
-          ) : (
-            <Empty>
-              That post is gone.{' '}
-              <button type="button" className="text-primary hover:underline" onClick={() => close()}>
-                Back
-              </button>
-            </Empty>
-          ))}
-      </div>
-    )
-  },
-  notFoundComponent: () => (
-    <Empty>
-      No such channel.{' '}
-      <Link to="/" className="text-primary underline-offset-4 hover:underline">
-        Back
-      </Link>
-    </Empty>
-  ),
-})
+export const NoChannel = () => (
+  <Empty>
+    No such channel.{' '}
+    <Link to="/" className="text-primary underline-offset-4 hover:underline">
+      Back
+    </Link>
+  </Empty>
+)
 
 type ChannelData = ChannelPage
 

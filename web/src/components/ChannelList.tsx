@@ -51,6 +51,7 @@ import { useStuckDrafts } from '#/lib/unsent-notes'
 import { cn } from '#/lib/utils'
 import { DM_CHANNEL } from '#/lib/dm'
 import { useParts } from '#/styles'
+import { channelLink } from '#/lib/channel-link'
 
 // A side-panel row: one line, an icon or # before the name. TanStack marks the current page's link
 // with data-status="active" (the palette's accent, white text).
@@ -514,8 +515,7 @@ function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; h
       <div className="w-20 shrink-0 snap-start">
         <Link
           ref={ref}
-          to="/c/$channel/{-$thread}"
-          params={{ channel: c.name, thread: undefined }}
+          {...channelLink(c.name)}
           preload={unread && !c.muted ? 'viewport' : undefined}
           data-menu={menu ? '' : undefined}
           className="group/tile flex touch-manipulation flex-col items-center gap-1.5 py-1 select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent]"
@@ -539,8 +539,7 @@ function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; h
     <div className="relative mx-2 overflow-hidden rounded-md">
       <Link
         ref={ref}
-        to="/c/$channel/{-$thread}"
-        params={{ channel: c.name, thread: undefined }}
+        {...channelLink(c.name)}
         // Unread: likely the next tap, so its messages load while the list is on screen.
         preload={unread && !c.muted ? 'viewport' : undefined}
         data-status={holdsNote ? 'active' : undefined}

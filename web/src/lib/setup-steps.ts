@@ -5,6 +5,7 @@ import { BriefcaseBusiness, CalendarDays, MessageCircle, Mic, NotebookText, Smar
 import type { LucideIcon } from 'lucide-react'
 import type { SetupStep } from '#/functions/welcome'
 import { DM_CHANNEL } from '#/lib/dm'
+import { channelLink } from '#/lib/channel-link'
 
 /** To get started, in order. */
 export const FIRST: SetupStep[] = ['notes', 'profile', 'claude', 'job']
@@ -17,7 +18,7 @@ export const STEPS: Record<SetupStep, { name: string; icon: LucideIcon; link: Li
   profile: { name: 'Your name and emoji', icon: UserRound, link: settings('profile') },
   claude: { name: 'Sign in to your AI', icon: Sparkles, link: settings('ai') },
   job: { name: 'Superpower your notes', icon: BriefcaseBusiness, link: { to: '/superpower' } },
-  dm: { name: 'DM an agent', icon: MessageCircle, link: { to: '/c/$channel/{-$thread}', params: { channel: DM_CHANNEL, thread: undefined } } },
+  dm: { name: 'DM an agent', icon: MessageCircle, link: channelLink(DM_CHANNEL) },
   phone: { name: 'Add a phone or laptop', icon: Smartphone, link: settings('phone') },
   voice: { name: 'Choose how to dictate', icon: Mic, link: settings('voice') },
   calendar: { name: 'Show your calendar', icon: CalendarDays, link: settings('calendar') },

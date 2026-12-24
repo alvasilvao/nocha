@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { NoteView } from '#/functions/notes'
+import { channelLink } from '#/lib/channel-link'
 
 /** Where the note lives: its channel post (a link there), else its folder path. */
 export function NoteWhere({ note }: { note: NoteView }) {
@@ -7,8 +8,7 @@ export function NoteWhere({ note }: { note: NoteView }) {
   if (p)
     return (
       <Link
-        to="/c/$channel/{-$thread}"
-        params={{ channel: p.channel, thread: p.thread ? String(p.id) : undefined }}
+        {...channelLink(p.channel, p.thread ? p.id : undefined)}
         search={p.thread ? {} : { at: p.id }}
         hash={`m${p.id}`}
         className="block truncate text-xs text-muted-foreground hover:text-foreground hover:underline"

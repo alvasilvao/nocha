@@ -2,6 +2,7 @@ import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 import { getGlobalStartContext } from '@tanstack/react-start'
 import { routeTree } from './routeTree.gen'
 import { pageTransition } from './lib/page-transition'
+import { withoutThread } from './lib/channel-link'
 import { isNarrow, isWide } from './lib/viewport'
 import { RouteError } from './components/RouteError'
 
@@ -48,7 +49,7 @@ export function getRouter() {
 const scroller = (id: string) => document.querySelector(`[data-scroll-restoration-id="${id}"]`)
 
 // Wide, a thread opens beside its channel, which stays where it was: the same page.
-const pageOf = (pathname: string) => (isWide() ? pathname.replace(/^(\/c\/[^/]+)\/.*/, '$1') : pathname)
+const pageOf = (pathname: string) => (isWide() ? withoutThread(pathname) : pathname)
 
 function serverNonce(): string | undefined {
   if (typeof window !== 'undefined') return undefined

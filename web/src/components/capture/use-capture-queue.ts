@@ -17,6 +17,7 @@ import { openThread as openThreadOver } from '#/lib/overlay'
 import { addPending, adoptLeft, allPending, removePending } from '#/lib/voice-queue'
 import type { Held, Pending } from '#/lib/voice-queue'
 import type { VoiceTarget } from '#/lib/voice-target'
+import { channelLink } from '#/lib/channel-link'
 
 let localBusy = false
 /** Runs fn unless another button or tab is already sending (then that one picks this up too). */
@@ -55,7 +56,7 @@ export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string)
   const open = useCallback(
     (id: string) =>
       id.startsWith(`${dailyFolder}/`) && !id.slice(dailyFolder.length + 1).includes('/')
-        ? navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'journal', thread: undefined } })
+        ? navigate(channelLink('journal'))
         : navigate({ to: '/notes/$', params: { _splat: noteSlug(id) }, search: {} }),
     [navigate, dailyFolder],
   )

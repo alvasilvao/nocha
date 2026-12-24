@@ -1,0 +1,35 @@
+// A channel's address, the one place that knows it: /channels/<name>, or for a DM /dms/<agent>, and
+// after either /<post id> with that post's thread open. A DM is stored as a channel named dm-<agent>
+// (lib/dm.ts); that name stays out of the address.
+import { agentOfDm, dmChannelOf } from '#/lib/dm'
+
+/** The route to a channel or DM by its channel's name, for a <Link {...}> or navigate({...}). */
+export function channelLink(name: string, thread?: number | string) {
+  const agent = agentOfDm(name)
+  const id = thread === undefined ? undefined : String(thread)
+  return agent
+    ? { to: '/dms/$agent/{-$thread}' as const, params: { agent, thread: id } }
+    : { to: '/channels/$channel/{-$thread}' as const, params: { channel: name, thread: id } }
+}
+
+/** The same as an address. */
+export function channelHref(name: string, thread?: number | string) {
+  const agent = agentOfDm(name)
+  return (agent ? `/dms/${agent}` : `/channels/${encodeURIComponent(name)}`) + (thread === undefined ? '' : `/${thread}`)
+}
+
+const AT = /^(\/(channels|dms)\/([^/]+))(?:\/(\d+))?\/?$/
+
+/** The name of the channel (or DM) open at this path, or null on another page. */
+export function channelAt(pathname: string): string | null {
+  const m = AT.exec(pathname)
+  if (!m) return null
+  const name = decodeURIComponent(m[3])
+  return m[2] === 'dms' ? dmChannelOf(name) : name
+}
+
+/** Whether this path has a channel's thread open. */
+export const hasThreadAt = (pathname: string) => AT.exec(pathname)?.[4] !== undefined
+
+/** The path without the thread open over its channel; any other path as it is. */
+export const withoutThread = (pathname: string) => AT.exec(pathname)?.[1] ?? pathname

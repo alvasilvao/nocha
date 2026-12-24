@@ -31,7 +31,7 @@ export function useNear(ref: RefObject<HTMLElement | null>) {
     const el = ref.current
     if (near || !el) return
     const root = scrollerOf(el)
-    // Until then the page itself stays on what it was opened at (c.$channel), and both would move it twice.
+    // Until then the page itself stays on what it was opened at (ChannelRoute.tsx), and both would move it twice.
     let byHand = false
     const scrolls = () => void (byHand = true)
     for (const e of BY_HAND) window.addEventListener(e, scrolls, { capture: true, passive: true })

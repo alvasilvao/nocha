@@ -312,7 +312,7 @@ describe('who signs in', () => {
   })
 
   it('goes back only to a page of Nocha after signing in', () => {
-    expect(safeNext('/c/daily?x=1')).toBe('/c/daily?x=1')
+    expect(safeNext('/channels/daily?x=1')).toBe('/channels/daily?x=1')
     expect(safeNext('//evil.example')).toBe('/')
     expect(safeNext('/\\evil.example')).toBe('/')
     expect(safeNext('https://evil.example')).toBe('/')

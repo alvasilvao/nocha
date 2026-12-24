@@ -16,6 +16,7 @@ import { noteSlug } from '#/lib/note-links'
 import { failed } from '#/lib/notice'
 import { dropDraft, useStuckDrafts } from '#/lib/unsent-notes'
 import type { StuckDraft } from '#/lib/unsent-notes'
+import { channelLink } from '#/lib/channel-link'
 
 // Drafts: every reply typed in a thread and not sent, from any device, the latest
 // first; above them, text written in a note on this device that couldn't be saved by itself (lib/unsent-notes.ts). A row opens the thread with the draft in its reply box; its menu (⋯, a long-press, a
@@ -156,7 +157,7 @@ function DraftRow({ d, onDelete }: { d: DraftSummary; onDelete: () => void }) {
     setSheet(null)
   }
 
-  const open = () => navigate({ to: '/c/$channel/{-$thread}', params: { channel: d.channel.name, thread: String(d.postId) }, state: { from: 'drafts' } })
+  const open = () => navigate({ ...channelLink(d.channel.name, d.postId), state: { from: 'drafts' } })
   const send = async () => {
     try {
       const r = await sendDraft({ data: d.postId })
@@ -183,8 +184,7 @@ function DraftRow({ d, onDelete }: { d: DraftSummary; onDelete: () => void }) {
     <div className="group relative has-[[data-state=open]]:bg-muted/50">
       <Link
         ref={ref}
-        to="/c/$channel/{-$thread}"
-        params={{ channel: d.channel.name, thread: String(d.postId) }}
+        {...channelLink(d.channel.name, d.postId)}
         state={{ from: 'drafts' }}
         className="flex items-start gap-3 py-3 pr-12 pl-4 transition-colors hover:bg-muted/50 data-[pressed]:bg-muted/80 md:pl-5"
       >

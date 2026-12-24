@@ -18,6 +18,7 @@ import { closeOverlay, openOverlay } from '#/lib/overlay'
 import { leavingBy } from '#/lib/page-transition'
 import { reset } from '#/lib/swipe'
 import { cn } from '#/lib/utils'
+import { channelLink } from '#/lib/channel-link'
 
 // Threads: every conversation with a bot, those with new answers first. New answers
 // count here (the sidebar's Threads row), not in their channel or Catch up, which are for posts.
@@ -105,8 +106,7 @@ function ThreadsPage() {
               onClose={() => close()}
               onChannel={() =>
                 void router.navigate({
-                  to: '/c/$channel/{-$thread}',
-                  params: { channel: thread.channel.name, thread: undefined },
+                  ...channelLink(thread.channel.name),
                   search: { at: thread.post.id },
                   hash: `m${thread.post.id}`,
                 })

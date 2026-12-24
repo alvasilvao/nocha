@@ -3,6 +3,7 @@ import { useLayoutEffect } from 'react'
 import { Empty } from '#/components/PaneHeader'
 import { needsWelcome, openedWelcome } from '#/functions/welcome'
 import { isNarrow } from '#/lib/viewport'
+import { channelLink } from '#/lib/channel-link'
 
 // On a phone the channel list (in the layout) is the home screen; on a wide screen Home opens the Journal
 // in the right pane (replacing /, so Back doesn't land on an empty pane). A new install opens, once, on
@@ -20,7 +21,7 @@ function Home() {
         if (welcome) {
           void openedWelcome().catch(() => {})
           void navigate({ to: '/welcome', replace: true })
-        } else void navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'journal', thread: undefined }, replace: true })
+        } else void navigate({ ...channelLink('journal'), replace: true })
       })
     return () => {
       gone = true

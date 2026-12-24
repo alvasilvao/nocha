@@ -33,7 +33,7 @@ export function useArrival({
     const go = () => start?.scrollIntoView({ block: 'start' })
     go()
     // Stay there while the page settles (the router's scroll reset comes after this effect, more
-    // than once on a phone, and pictures load), until I scroll myself (as in c.$channel.tsx).
+    // than once on a phone, and pictures load), until I scroll myself (as in ChannelRoute.tsx).
     const unsub = router.subscribe('onRendered', go)
     const list = end.current?.parentElement
     const settle = list ? new ResizeObserver(go) : null
