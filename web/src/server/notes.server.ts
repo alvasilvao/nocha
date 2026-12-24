@@ -7,7 +7,7 @@
 // a note's text on its own in notes-text.server.ts; all are imported from here. Server only.
 import fs from 'node:fs'
 import path from 'node:path'
-import { mergeOrClash } from '#/lib/merge3'
+import { mergeEdit } from '#/lib/tidy-todos'
 import type { Clash } from '#/lib/merge3'
 import { notify } from '#/server/bus.server'
 import { hashOf } from '#/server/hash.server'
@@ -118,7 +118,7 @@ export function saveNote(id: string, body: string, baseHash: string, baseBody?: 
   if (current === body) return { hash: hashOf(body), body }
   if (hashOf(current) !== baseHash) {
     if (baseBody === undefined || hashOf(baseBody) !== baseHash) throw conflict(CHANGED, 'no-base')
-    const r = mergeOrClash(baseBody, body, current)
+    const r = mergeEdit(baseBody, body, current)
     if ('clash' in r) throw conflict(CHANGED, 'clash', r.clash)
     console.info(`notes: merged an edit of ${id} with a change made elsewhere`)
     body = r.text

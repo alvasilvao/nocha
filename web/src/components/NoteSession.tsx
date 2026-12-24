@@ -14,13 +14,15 @@ import type { NoteEditorHandle } from '#/components/NoteEditor'
 import { Button } from '#/components/ui/button'
 import { useCreateAndOpen, useOpenNote } from '#/hooks/use-open-note'
 import { noteSlug, parseLink, resolveNote } from '#/lib/note-links'
-import { reportNoteConflict, saveNoteBody } from '#/functions/notes'
+import { noteInUse, reportNoteConflict, saveNoteBody } from '#/functions/notes'
+import { DEFAULT_SETTINGS } from '#/lib/settings'
+import { mergeEdit } from '#/lib/tidy-todos'
 import { useVoiceTarget } from '#/lib/voice-target'
 import { isCoarsePointer } from '#/lib/viewport'
 import { isUnavailable } from '#/lib/errors'
 import { useNoteEditor } from '#/lib/note-editor'
 import { onReachable } from '#/lib/offline'
-import { merge3, mergeOrClash, type Clash } from '#/lib/merge3'
+import { mergeOrClash, type Clash } from '#/lib/merge3'
 import { BUILD } from '#/lib/build'
 import { trackVersion } from '#/lib/note-version'
 import { keepLocal } from '#/lib/keep-local'
@@ -43,6 +45,10 @@ export const STATUS_TEXT: Record<Status, string> = {
 }
 
 const SAVE_AFTER_MS = 700
+/** How often Nocha is told a daily note is in use, while it is. */
+const IN_USE_MS = 20_000
+/** A note with a day's name: maybe a daily one (Nocha knows which folder is theirs). */
+const DAY_NAME = /(?:^|\/)\d{4}-\d{2}-\d{2}$/
 
 /** Logs a conflict found here, not by a save (server/note-conflicts.server.ts). Never in the way. */
 const report = (id: string, where: 'draft' | 'typing', clash?: Clash) =>
@@ -53,6 +59,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const notes = root.useLoaderData({ select: (d) => d.notesTree.notes })
   const tags = root.useLoaderData({ select: (d) => d.notesTree.tags })
   const version = root.useLoaderData({ select: (d) => d.notesTree.version })
+  const tidied = root.useLoaderData({ select: (d) => (d.settings ?? DEFAULT_SETTINGS).tidyTodos === 'on' }) && DAY_NAME.test(note.id)
   const editor = useRef<NoteEditorHandle>(null)
   const openNote = useOpenNote()
   const { claim: claimVoice } = useVoiceTarget(note.id, note.title, editor, voice)
@@ -82,7 +89,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
       }
       let clash: Clash | undefined
       if (d.base !== note.hash && d.baseBody !== undefined) {
-        const r = mergeOrClash(d.baseBody, d.body, note.body)
+        const r = mergeEdit(d.baseBody, d.body, note.body)
         if ('text' in r) {
           text.current = r.text
           return { body: r.text, stale: false }
@@ -240,8 +247,9 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   useEffect(() => {
     if (!base.isNews(note)) return
     if (inflight.current || blocked.current || sent.current) return
-    const next = text.current === saved.current ? note.body : merge3(saved.current, text.current, note.body)
-    if (next === null) return
+    const merged = text.current === saved.current ? { text: note.body } : mergeEdit(saved.current, text.current, note.body)
+    if ('clash' in merged) return
+    const next = merged.text
     base.moveTo(note)
     saved.current = note.body
     text.current = next
@@ -249,6 +257,14 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     if (next !== note.body) writeDraft()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refs and a stable callback
   }, [note.hash, note.body, note.at])
+
+  // Its to-dos move to the bottom once it's left alone: any key, tap or scroll in it says it isn't.
+  const told = useRef(0)
+  const inUse = useCallback(() => {
+    if (!tidied || Date.now() - told.current < IN_USE_MS) return
+    told.current = Date.now()
+    void noteInUse({ data: { id: me.id } }).catch(() => {})
+  }, [tidied, me])
 
   const resolveConflict = (keep: 'mine' | 'file') => {
     if (!conflict) return
@@ -277,7 +293,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     else void createAndOpen(name, click)
   }
 
-  return { note, notes, tags, version, editor, claimVoice, current, status, flush, onChange, conflict, resolveConflict, openLink }
+  return { note, notes, tags, version, editor, claimVoice, current, status, flush, onChange, conflict, resolveConflict, openLink, tidied, inUse }
 }
 
 export type NoteSession = ReturnType<typeof useNoteSession>
@@ -308,7 +324,7 @@ export function NoteBody({ s, autoFocus, onEscape, reveal, plain }: { s: NoteSes
         </div>
       )}
       {/* Written in, it's where the mic's Insert goes. Its text can be quoted elsewhere (QuoteSelection). */}
-      <div onFocusCapture={s.claimVoice} {...quoteAttr({ note: s.note.id, label: s.note.title })}>
+      <div onFocusCapture={s.claimVoice} onKeyDownCapture={s.inUse} onPointerDownCapture={s.inUse} onTouchMove={s.inUse} onWheel={s.inUse} {...quoteAttr({ note: s.note.id, label: s.note.title })}>
       {NoteEditor && NoteEditor !== 'failed' && !plain ? (
         <NoteEditor
           ref={s.editor}
@@ -321,6 +337,7 @@ export function NoteBody({ s, autoFocus, onEscape, reveal, plain }: { s: NoteSes
           onEscape={onEscape}
           autoFocus={autoFocus}
           reveal={reveal}
+          todosBelow={s.tidied}
         />
       ) : (
         <>

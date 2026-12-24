@@ -135,8 +135,8 @@ export async function newSince(id: string): Promise<NewNote | null> {
 
 type IndexEntry = NonNullable<ReturnType<ReturnType<typeof refresh>['get']>>
 const seenOf = (id: string) => stmt(`SELECT hash, body, seen_at FROM note_seen WHERE note_id = ?`).get(id) as Seen | undefined
-/** Changes by someone other than me since I saw it, newest first. */
-const othersSince = (id: string, seen: Seen | undefined) => changesOf(id, 50).filter((c) => c.at >= (seen?.seen_at ?? 0) && c.author !== 'me')
+/** Changes by someone other than me since I saw it, newest first; not to-dos only moved (tidy-todos.server.ts). */
+const othersSince = (id: string, seen: Seen | undefined) => changesOf(id, 50).filter((c) => c.at >= (seen?.seen_at ?? 0) && c.author !== 'me' && c.via !== 'tidy')
 
 async function newsOf(e: IndexEntry, seen: Seen | undefined, rows: NoteChange[]): Promise<NewNote> {
   const { added, removed } = lineDiff(seen?.body ?? '', bodyOf(e))

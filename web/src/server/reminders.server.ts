@@ -12,6 +12,7 @@ import { pushNoteReminder, pushReminder } from './push.server'
 import { fireTodoAlerts } from './todo-alerts.server'
 import { fireSavedReminders } from './later.server'
 import { watchUpdates } from './update.server'
+import { tidyIdle } from './tidy-todos.server'
 
 /** How far ahead a reminder can be set. */
 const MAX_AHEAD_MS = 366 * 86_400_000
@@ -171,5 +172,6 @@ export function startReminders() {
     void fireTodoAlerts()
     void fireSavedReminders()
     void watchUpdates()
+    tidyIdle()
   }, CHECK_MS).unref()
 }

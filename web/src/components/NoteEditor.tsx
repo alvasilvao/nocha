@@ -29,6 +29,7 @@ import { getEmbeds } from '#/functions/notes'
 import { editorViews } from '#/lib/note-editor'
 import { filesOf, uploadFiles } from '#/lib/upload'
 import { textChanges } from '#/lib/merge3'
+import { textEnd } from '#/lib/tidy-todos'
 
 type TagCount = { tag: string; count: number }
 
@@ -336,8 +337,10 @@ export const NoteEditor = forwardRef<
     autoFocus?: boolean
     /** A line to show, briefly highlighted: a heading's text, or ^ and a block id (lib/blocks.ts findRefLine). */
     reveal?: string
+    /** Its to-dos are kept at the bottom (lib/tidy-todos.ts): writing goes on above them, not at the very end. */
+    todosBelow?: boolean
   }
->(function NoteEditor({ initial, notes, tags = [], version, onChange, onOpenLink, onEscape, autoFocus, reveal }, ref) {
+>(function NoteEditor({ initial, notes, tags = [], version, onChange, onOpenLink, onEscape, autoFocus, reveal, todosBelow }, ref) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const links = useRef(new Compartment())
@@ -346,9 +349,11 @@ export const NoteEditor = forwardRef<
   // Writing in it now: a phone shows the button bar.
   const [focused, setFocused] = useState(false)
   const touch = useTouch()
+  /** Where writing goes on when the cursor was never placed. */
+  const writeAt = (v: EditorView) => (latest.current.todosBelow ? textEnd(v.state.doc.toString()) : v.state.doc.length)
   // Latest props for callbacks created once with the editor.
   const router = useRouter()
-  const latest = useRef({ notes, tags, onChange, onOpenLink, onEscape, router, editTodo: (_v: EditorView, _pos: number) => {} })
+  const latest = useRef({ notes, tags, onChange, onOpenLink, onEscape, router, todosBelow, editTodo: (_v: EditorView, _pos: number) => {} })
   // The to-do open in its editor (TodoSheet): its line as it was then, and where.
   const [editing, setEditing] = useState<{ pos: number; raw: string; fields: TodoFields; done: boolean } | null>(null)
   const editTodo = (v: EditorView, pos: number) => {
@@ -368,7 +373,7 @@ export const NoteEditor = forwardRef<
     toast.error('That to-do changed meanwhile')
     return null
   }
-  latest.current = { notes, tags, onChange, onOpenLink, onEscape, router, editTodo }
+  latest.current = { notes, tags, onChange, onOpenLink, onEscape, router, todosBelow, editTodo }
   const todoHandlers = {
     onSave: async (f: TodoFields) => {
       const line = editingLine()
@@ -460,6 +465,17 @@ export const NoteEditor = forwardRef<
               touched.current = true
               return false
             },
+            // A tap in the empty space under the note: on with the text, above the to-dos at the bottom.
+            mousedown: (e, v) => {
+              if (e.button !== 0 || e.shiftKey || !latest.current.todosBelow) return false
+              const at = writeAt(v)
+              const bottom = v.coordsAtPos(v.state.doc.length)?.bottom
+              if (at === v.state.doc.length || bottom === undefined || e.clientY <= bottom) return false
+              e.preventDefault()
+              v.focus()
+              v.dispatch({ selection: { anchor: at }, scrollIntoView: true })
+              return true
+            },
             // A picture or file pasted or dropped: into the vault's attachments, `![[name]]` where it went.
             paste: (e, v) => {
               const files = filesOf(e.clipboardData)
@@ -513,7 +529,7 @@ export const NoteEditor = forwardRef<
     if (autoFocus && !document.activeElement?.closest('input, textarea, [contenteditable="true"]')) {
       touched.current = true
       v.focus()
-      v.dispatch({ selection: { anchor: v.state.doc.length } })
+      v.dispatch({ selection: { anchor: writeAt(v) } })
     }
     void loadEmbeds()
     return () => {
@@ -557,7 +573,7 @@ export const NoteEditor = forwardRef<
   useImperativeHandle(ref, () => ({
     addFiles(files) {
       const v = view.current
-      if (v) void insertFiles(v, files, touched.current ? v.state.selection.main.head : v.state.doc.length)
+      if (v) void insertFiles(v, files, touched.current ? v.state.selection.main.head : writeAt(v))
     },
     setText(text) {
       const v = view.current
@@ -571,7 +587,7 @@ export const NoteEditor = forwardRef<
     markInsert() {
       const v = view.current
       if (!v) return
-      v.dispatch({ effects: setMark.of(touched.current ? v.state.selection.main.head : v.state.doc.length) })
+      v.dispatch({ effects: setMark.of(touched.current ? v.state.selection.main.head : writeAt(v)) })
     },
     insertAtMark(text) {
       const v = view.current

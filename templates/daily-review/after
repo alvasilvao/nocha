@@ -3,8 +3,8 @@
 
     after data/2026-12-13.md
 
-The result is Claude's organized version of Daily/<date>.md (summary, Log, To do, Ideas; no
-frontmatter). This:
+The result is Claude's organized version of Daily/<date>.md (summary, Log, Ideas, To do,
+Done; no frontmatter). This:
 
 1. archives the note as I wrote it in Archive/Daily/<date> (original).md, with a link back to the
    organized one. Its checkboxes are escaped (`- \\[ ] …`): they read the same but aren't live
@@ -15,7 +15,7 @@ frontmatter). This:
    aren't there yet, and adds the day's mention to each (data/<date>.pages; see pages.py).
 
 It refuses (changes nothing, exits 1) if the note changed since prepare read it (copy in
-data/<date>.note), if the original is already archived, or if the organized version lost a link,
+data/<date>.note; to-dos only moved to its bottom, by Nocha's setting, is no change), if the original is already archived, or if the organized version lost a link,
 URL, #tag or done line from the original. The note is written in one go (temp file + rename).
 """
 import os
@@ -47,6 +47,13 @@ def outside_fences(text):
             continue
         if not fence:
             yield line
+
+
+def words(text):
+    """The note's lines whatever their order, without blank ones, empty items and the headings over
+    to-dos: what Nocha moving the to-dos to the bottom (web/src/lib/tidy-todos.ts) leaves the same."""
+    skip = re.compile(r"\s*|##\s+(to[ -]?dos?|done)\s*|(?:[-*+]|\d+[.)])(\s+\[[ xX]\])?\s*", re.I)
+    return sorted(l for l in text.split("\n") if not skip.fullmatch(l))
 
 
 def must_keep(text):
@@ -83,7 +90,7 @@ def main():
     if not seen.exists():
         sys.exit(f"after: no {seen.name}: the review didn't read {DAILY}/{day}; not changing it")
     body = note.read_text()
-    if seen.read_text() != body:
+    if words(seen.read_text()) != words(body):
         sys.exit(f"after: {DAILY}/{day} changed since the review read it; not changing it (run the job again)")
     if archived.exists():
         sys.exit(f"after: {ARCHIVE}/{archived.name} already exists; {DAILY}/{day} was organized before")

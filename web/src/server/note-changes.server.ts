@@ -22,7 +22,8 @@ import { notesDir } from './paths.server'
 export type NoteChange = { id: number; noteId: string; author: string; via: string; at: number; summary: string }
 
 const VIA = ['nocha', 'run', 'after', 'reply', 'agent'] as const
-type Via = (typeof VIA)[number]
+/** `tidy`: to-dos moved to the note's end (tidy-todos.server.ts), which is never news. */
+type Via = (typeof VIA)[number] | 'tidy'
 
 const CLAIM_MS = 60_000
 /** A session without an end (its writer crashed) counts as ended this long after it started. */

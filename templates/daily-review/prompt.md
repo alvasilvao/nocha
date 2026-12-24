@@ -78,17 +78,20 @@ Write the note in this order, leaving out any section that would be empty:
 - 11:50 What I was doing or thinking, cleaned up. Keep the time at the start where I gave one.
 - Related thoughts grouped in one bullet or a few; plain paragraphs are fine too.
 
+## Ideas
+- Thoughts, plans and project ideas worth coming back to that aren't tasks yet.
+
 ## To do
 - [ ] Every open to-do: the `- [ ]` lines I already had, and the ones hidden in my text
       ("I need to call the bank", "should fix the login bug"). Clear, actionable wording.
-- [x] Then every `- [x]` line exactly as it was, character for character.
 
-## Ideas
-- Thoughts, plans and project ideas worth coming back to that aren't tasks yet.
+## Done
+- [x] Every `- [x]` line exactly as it was, character for character.
 ```
 
-- All to-dos, open and done, are in the one `## To do` section: open ones first, then done ones.
-  I tick them off later where they are, so there's no separate Done section.
+- To-dos are at the bottom: the open ones in `## To do`, the ticked ones in `## Done`, nothing else in
+  either. Text of mine that stands among them belongs in the Log or Ideas.
+- In `## To do`, the ones with a `📅` first, soonest on top; then the rest, those on the same subject together.
 - A to-do is never also an idea. Indented lines under a to-do stay under it.
 - Never drop an open to-do: rewording or merging true duplicates is fine, losing one is not.
 - No frontmatter (I keep mine as it is) and nothing after the last section.

@@ -39,6 +39,7 @@ import { stmt } from '#/server/db.server'
 import { cachedTree } from '#/server/notes-tree.server'
 import type { NotesTree } from '#/server/notes-tree.server'
 import { nameNow } from '#/server/note-moves.server'
+import { touchNote } from '#/server/tidy-todos.server'
 import { keyFrom, markSent, once, wasSent } from '#/server/once.server'
 import { changesOf } from '#/server/note-changes.server'
 import { checkClash, recordConflict } from '#/server/note-conflicts.server'
@@ -338,6 +339,11 @@ export const markQuoted = createServerFn({ method: 'POST' })
     }
     return { ref: null }
   })
+
+/** The page: this daily note is being read or written in, so its to-dos stay where they are for now (server/tidy-todos.server.ts). */
+export const noteInUse = createServerFn({ method: 'POST' })
+  .validator((d: { id: string }) => ({ id: String(d.id).slice(0, 300) }))
+  .handler(async ({ data }) => touchNote(nameNow(data.id)))
 
 export const saveNoteBody = createServerFn({ method: 'POST' })
   .validator((d: { id: string; body: string; baseHash: string; baseBody?: string; key?: string; dev?: string; build?: string }) => ({

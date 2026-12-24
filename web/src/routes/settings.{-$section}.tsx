@@ -179,6 +179,7 @@ function SettingsPage() {
         <section id="notes" className={cn('space-y-4', shows('notes'))}>
           <h3 className="text-base font-semibold">Notes</h3>
           {section === 'notes' && <NotesSetup />}
+          <TidyTodosChoice settings={settings} change={change} />
         </section>
 
         <section id="calendar" className={cn('space-y-4', shows('calendar'))}>
@@ -519,6 +520,27 @@ function SectionList() {
         </div>
       ))}
     </nav>
+  )
+}
+
+/** Daily notes' to-dos at the note's end (server/tidy-todos.server.ts). */
+function TidyTodosChoice({ settings, change }: { settings: Settings; change: (patch: Partial<Settings>) => Promise<void> }) {
+  return (
+    <div className="space-y-2">
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          className="size-4 accent-(--primary)"
+          checked={settings.tidyTodos === 'on'}
+          onChange={(e) => change({ tidyTodos: e.target.checked ? 'on' : 'off' })}
+        />
+        Keep to-dos at the bottom of daily notes
+      </label>
+      <p className="pl-6 text-xs text-muted-foreground">
+        A few minutes after you stop using a daily note, its open to-dos move under “To do” and the ticked ones under “Done”, at the
+        end. Your words stay as you wrote them.
+      </p>
+    </div>
   )
 }
 

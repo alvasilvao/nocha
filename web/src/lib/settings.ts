@@ -57,6 +57,7 @@ export type Settings = {
   tabOrder: string
   shareLink: ShareLink
   shareText: ShareText
+  tidyTodos: TidyTodos
 }
 
 /** Where what's shared from another app goes unless I pick otherwise (routes/share.tsx): a link, and other text. */
@@ -70,6 +71,9 @@ export const SHARE_TEXT = [
 ] as const
 export type ShareLink = (typeof SHARE_LINK)[number]['id']
 export type ShareText = (typeof SHARE_TEXT)[number]['id']
+/** Daily notes' to-dos moved to the note's end once it's left alone (server/tidy-todos.server.ts). */
+export type TidyTodos = 'on' | 'off'
+const isTidyTodos = (v: unknown): v is TidyTodos => v === 'on' || v === 'off'
 const isShareLink = (v: unknown): v is ShareLink => SHARE_LINK.some((x) => x.id === v)
 const isShareText = (v: unknown): v is ShareText => SHARE_TEXT.some((x) => x.id === v)
 
@@ -97,6 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tabOrder: TABS.map((t) => t.id).join(','),
   shareLink: 'later',
   shareText: 'today',
+  tidyTodos: 'off',
 }
 
 export const MAX_NAME = 40
@@ -190,6 +195,7 @@ export function cleanSettings(raw: Record<string, unknown>): Settings {
     tabOrder: tabOrderOf(raw.tabOrder) ?? DEFAULT_SETTINGS.tabOrder,
     shareLink: isShareLink(raw.shareLink) ? raw.shareLink : DEFAULT_SETTINGS.shareLink,
     shareText: isShareText(raw.shareText) ? raw.shareText : DEFAULT_SETTINGS.shareText,
+    tidyTodos: isTidyTodos(raw.tidyTodos) ? raw.tidyTodos : DEFAULT_SETTINGS.tidyTodos,
   }
 }
 
@@ -208,6 +214,7 @@ export function checkUpdate(raw: unknown): Partial<Settings> {
     else if (k === 'tabOrder' && isTabOrder(v)) out.tabOrder = v
     else if (k === 'shareLink' && isShareLink(v)) out.shareLink = v
     else if (k === 'shareText' && isShareText(v)) out.shareText = v
+    else if (k === 'tidyTodos' && isTidyTodos(v)) out.tidyTodos = v
     else throw new Error(`settings: bad value for ${k}`)
   }
   return out
