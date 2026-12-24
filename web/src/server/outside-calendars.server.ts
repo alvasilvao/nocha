@@ -118,6 +118,25 @@ export function ownerOf(url: string) {
 
 type Occurrence = { e: ICAL.Event; start: ICAL.Time; end: ICAL.Time }
 
+/**
+ * Where to start counting a repeating event from, for its times from `ms` on: a time of its own shortly before, not
+ * its first, years ago. Only a daily or weekly rule without a count: others have few times, or need them all.
+ */
+function startNear(e: ICAL.Event, ms: number): ICAL.Time | undefined {
+  const rules = e.component.getAllProperties('rrule')
+  if (rules.length !== 1 || e.component.getFirstProperty('exrule')) return undefined
+  const rule = rules[0].getFirstValue() as ICAL.Recur
+  const days = rule.freq === 'DAILY' ? 1 : rule.freq === 'WEEKLY' ? 7 : 0
+  if (!days || rule.count) return undefined
+  const step = days * Math.max(1, rule.interval)
+  // Two steps short: a week's rule can have days before its first one, and clocks change.
+  const steps = Math.floor((ms - e.startDate.toJSDate().getTime()) / (step * 86_400_000)) - 2
+  if (steps <= 0) return undefined
+  const at = e.startDate.clone()
+  at.addDuration(new ICAL.Duration({ days: steps * step }))
+  return at
+}
+
 /** The times events happen between two moments (ms). */
 function occurrences(cal: Parsed, fromMs: number, toMs: number): Occurrence[] {
   const out: Occurrence[] = []
@@ -128,8 +147,8 @@ function occurrences(cal: Parsed, fromMs: number, toMs: number): Occurrence[] {
   }
   for (const e of cal.single) add(e, e.startDate, e.endDate)
   for (const e of cal.series) {
-    const it = e.iterator()
     const length = e.duration
+    const it = e.iterator(startNear(e, fromMs - Math.max(0, length.toSeconds()) * 1000))
     // Bounded: a rule can't keep the server busy (every minute, for years).
     for (let n = 0; n < 40_000; n++) {
       const start = it.next() as ICAL.Time | null

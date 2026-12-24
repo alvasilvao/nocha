@@ -88,6 +88,8 @@ const mayPass = (e: unknown) => isUnavailable(e) || (e instanceof Error && /serv
 
 // Who's watching: pages showing the queue, and those waiting for what was sent.
 let ops: Op[] = []
+// Sent, but the page isn't up to date with them yet: shown as if they still waited.
+let landed: Op[] = []
 const watchers = new Set<(ops: Op[]) => void>()
 const sentWatchers = new Set<(s: Sent) => void>()
 const failWatchers = new Set<(op: Op, error: string) => void>()
@@ -97,7 +99,7 @@ const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastCh
 channel?.addEventListener('message', () => void reload())
 
 async function reload() {
-  ops = await all().catch(() => ops)
+  ops = await all().then((l) => [...landed, ...l], () => ops)
   for (const w of watchers) w(ops)
 }
 const changed = async () => {
@@ -229,13 +231,14 @@ export async function retry(id: number) {
 }
 
 /**
- * Sends everything waiting, oldest first; stops at the first that fails in a way that may pass
+ * Sends everything waiting, oldest first, then brings the page up to date, once; stops at the first that fails in a way that may pass
  * (offline). One Nocha refuses doesn't hold up the rest: a to-do added is kept, marked failed.
  */
 export function flush(wait = false) {
   if (typeof indexedDB === 'undefined') return Promise.resolve()
   return withLock(async () => {
     let sent = 0
+    const took: Sent[] = []
     for (;;) {
       const op = (await all().catch(() => [])).find((o) => !o.failed)
       if (!op) break
@@ -253,12 +256,20 @@ export function flush(wait = false) {
         continue
       }
       sent++
-      // The page catches up before the queued copy goes, so nothing flickers back.
-      if (result.ok) await refresh().catch(() => {})
+      if (result.ok) {
+        landed.push(op)
+        took.push({ op, result: result.value })
+      }
       await remove(op.id!)
       await changed()
-      if (result.ok) for (const w of sentWatchers) w({ op, result: result.value })
-      else for (const w of failWatchers) w(op, result.error)
+      if (!result.ok) for (const w of failWatchers) w(op, result.error)
+    }
+    if (took.length) {
+      // The page catches up before the queued copies go, so nothing flickers back.
+      await refresh().catch(() => {})
+      landed = []
+      await changed()
+      for (const s of took) for (const w of sentWatchers) w(s)
     }
     if (!sent) await reload()
   }, wait)

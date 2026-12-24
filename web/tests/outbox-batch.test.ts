@@ -1,0 +1,50 @@
+// Changes made offline go out together, and the page is brought up to date once (lib/outbox.ts).
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+const store = vi.hoisted(() => ({ ops: new Map<number, Record<string, unknown>>(), next: 1 }))
+vi.mock('#/lib/idb', () => ({
+  idbStore: () => async (_mode: string, f: (s: unknown) => unknown) =>
+    f({
+      getAll: () => [...store.ops.values()].map((o) => ({ ...o })),
+      delete: (id: number) => void store.ops.delete(id),
+      put: (o: { id: number }) => void store.ops.set(o.id, o),
+      add: (o: object) => (store.ops.set(store.next, { ...o, id: store.next }), store.next++),
+    }),
+}))
+const net = vi.hoisted(() => ({ down: false, sent: [] as string[] }))
+vi.mock('#/functions/todos', () => ({
+  addTodoText: async ({ data }: { data: { text: string } }) => {
+    if (net.down) throw new TypeError('Failed to fetch')
+    if (data.text === 'refused') throw new Error('No')
+    net.sent.push(data.text)
+    return { noteId: 'n', raw: data.text }
+  },
+  setTodoDone: vi.fn(),
+}))
+for (const m of ['nocha', 'notes', 'push', 'threads']) vi.doMock(`#/functions/${m}`, () => new Proxy({}, { get: (_t, k) => (k === 'then' ? undefined : vi.fn()), has: () => true }))
+
+beforeEach(() => {
+  vi.stubGlobal('indexedDB', {})
+  store.ops.clear()
+  net.sent = []
+})
+afterEach(() => vi.unstubAllGlobals())
+
+it('sends all that waits, then refreshes once; what was sent never goes twice', async () => {
+  const { enqueue, flush, setOutboxRefresh } = await import('#/lib/outbox')
+  net.down = true
+  for (const t of ['one', 'two', 'refused', 'three']) expect(await enqueue({ kind: 'todo-add', text: t })).toBe('queued')
+  net.down = false
+  const refresh = vi.fn(async () => {
+    // Sent, and out of the store already: a page closed here doesn't send them again.
+    expect(net.sent).toEqual(['one', 'two', 'three'])
+    expect([...store.ops.values()].map((o) => o.text)).toEqual(['refused'])
+  })
+  setOutboxRefresh(refresh)
+  await flush(true)
+  expect(refresh).toHaveBeenCalledTimes(1)
+  await flush(true)
+  expect(net.sent).toEqual(['one', 'two', 'three'])
+  expect(await enqueue({ kind: 'todo-add', text: 'four' })).toBe('sent')
+  expect(refresh).toHaveBeenCalledTimes(2)
+}, 10_000)

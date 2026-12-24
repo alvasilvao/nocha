@@ -2,7 +2,8 @@
 import { stripBlockId } from '#/lib/blocks'
 import { inlineTags, isUnder } from '#/lib/tags'
 
-export const WIKILINK = /(!?)\[\[([^\]\n]+?)\]\]/g
+// Bounded, here and below: a long run of [ would be searched to its end from each one.
+export const WIKILINK = /(!?)\[\[([^\]\n]{1,1000}?)\]\]/g
 
 /** Splits 'Note#Heading|shown' into its parts. */
 export function parseLink(inner: string) {
@@ -22,7 +23,7 @@ export function targetsOf(body: string) {
     if (note) out.add(note)
   }
   // [text](Other%20note.md): only relative links ending in .md count, as in Obsidian.
-  for (const m of stripCode(body).matchAll(/\]\(([^)\s]+)\)/g)) {
+  for (const m of stripCode(body).matchAll(/\]\(([^)\s]{1,4000})\)/g)) {
     if (/^[a-z][a-z0-9+.-]*:/i.test(m[1])) continue
     let href = m[1]
     try {
@@ -59,7 +60,7 @@ export function retargetLinks(body: string, to: (target: string) => string | nul
       if (now === null) return all
       return `${bang}[[${now}${heading !== undefined ? '#' + heading : ''}${alias !== undefined ? '|' + alias : ''}]]`
     })
-    .replace(/(\[[^\]\n]*\]\()([^)\s]+)\)/g, (all: string, head: string, href: string) => {
+    .replace(/(\[[^\]\n]{0,2000}\]\()([^)\s]{1,4000})\)/g, (all: string, head: string, href: string) => {
       if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return all // http:, mailto:, ...
       let target = href
       try {
@@ -93,7 +94,7 @@ export function plainLine(line: string) {
       const { note, heading, alias } = parseLink(inner)
       return alias || note || heading || ''
     })
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/!?\[([^\]]{0,2000})\]\([^)]{0,4000}\)/g, '$1')
     // A checkbox can be escaped (`\[x]`: daily-review's archived originals, kept off the to-do list).
     .replace(/^[-*+]\s*(\\?\[[ xX]\\?\]\s*|\([ xX]\)\s+)?|^\d+\.\s*|^>\s*/, '')
     .replace(/\\([\\`*_{}[\]()#+\-.!>])/g, (_m, c: string) => (c === '*' || c === '_' || c === '`' ? '' : c))

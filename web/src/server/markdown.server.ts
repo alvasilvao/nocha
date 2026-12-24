@@ -3,6 +3,7 @@
 // they found on the web.
 import { Marked } from 'marked'
 import type { Token, TokenizerAndRendererExtension, Tokens } from 'marked'
+import { startOf } from './marked-starts.server'
 import { embedSource, notesVersion, resolve } from './notes.server'
 import { fileUrl, findFile, isImageName } from './attachments.server'
 import { viaNocha } from './link-titles.server'
@@ -22,7 +23,7 @@ export const notePath = (id: string) => '/notes/' + noteSlug(id).split('/').map(
 const wikilink: TokenizerAndRendererExtension = {
   name: 'wikilink',
   level: 'inline',
-  start: (src) => src.match(/!?\[\[/)?.index,
+  start: startOf('wikilink', (src) => src.match(/!?\[\[/)?.index),
   tokenizer(src) {
     const m = /^!?\[\[([^\]\n]+?)\]\]/.exec(src)
     if (!m) return undefined
@@ -49,10 +50,10 @@ const TAG_START = /(^|[\s(])#[\p{L}\p{N}_/-]*[\p{L}_/-]/u
 const hashtag: TokenizerAndRendererExtension = {
   name: 'hashtag',
   level: 'inline',
-  start(src) {
+  start: startOf('hashtag', (src) => {
     const m = TAG_START.exec(src)
     return m ? m.index + m[1].length : undefined
-  },
+  }),
   tokenizer(src, tokens) {
     if (this.lexer.state.inLink) return undefined
     // Right after a word (C#), or after bold or a link, it's not a tag.
@@ -110,7 +111,7 @@ let embedDepth = 0
 const embed: TokenizerAndRendererExtension = {
   name: 'embed',
   level: 'block',
-  start: (src) => src.match(/^ {0,3}!\[\[/m)?.index,
+  start: startOf('embed', (src) => src.match(/^ {0,3}!\[\[/m)?.index),
   tokenizer(src) {
     const m = /^ {0,3}!\[\[([^\]\n]+?)\]\][ \t]*(?:\n+|$)/.exec(src)
     if (!m) return undefined
@@ -150,10 +151,10 @@ const embed: TokenizerAndRendererExtension = {
 const blockId: TokenizerAndRendererExtension = {
   name: 'blockId',
   level: 'inline',
-  start: (src) => {
+  start: startOf('blockId', (src) => {
     const i = src.search(/[ \t]\^[A-Za-z0-9-]+[ \t]*(?:\n|$)/)
     return i < 0 ? undefined : i
-  },
+  }),
   tokenizer(src) {
     const m = /^[ \t]+\^[A-Za-z0-9-]+[ \t]*(?=\n|$)/.exec(src)
     return m ? { type: 'blockId', raw: m[0], id: m[0].trim().slice(1) } : undefined
