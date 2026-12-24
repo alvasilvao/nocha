@@ -36,19 +36,16 @@ export function address(b = bundled()) {
   return HOSTS[0] ? `https://${HOSTS[0]}` : null
 }
 
-const once = (key: string) => {
-  if (stmt('SELECT 1 FROM settings WHERE key = ?').get(key)) return false
-  stmt("INSERT OR IGNORE INTO settings (key, value) VALUES (?, '1')").run(key)
-  return true
-}
-
-/** Signed in: Nocha goes on the tailnet with Funnel
- * on (once: turned off after, it stays off). Funnel by default: a phone needs nothing installed, and
- * from outside only the sign-in and pairing pages answer without a passkey. However it was signed
- * in: here, or bin/nocha phone. */
+/** Signed in as a machine Nocha hasn't served yet (the first time, a sign-in lost and made again, a
+ * rename): serve it as last chosen, else with Funnel. Funnel by default: a phone needs nothing
+ * installed, and from outside only the sign-in and pairing pages answer without a passkey. Once per
+ * machine, so what I choose after stays. However it was signed in: here, or bin/nocha phone. */
 function settle(b = bundled()) {
-  if (b.state !== 'running') return
-  if (b.wanted === 'off' && once('tailscale_served')) requestServing('funnel')
+  if (!b.node) return
+  const known = stmt("SELECT value FROM settings WHERE key = 'tailscale_node'", true).get() as string | undefined
+  if (known === b.node) return
+  if (b.wanted === 'off' || b.serving !== b.wanted) requestServing(b.wanted === 'off' ? 'funnel' : b.wanted)
+  stmt("INSERT INTO settings (key, value) VALUES ('tailscale_node', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(b.node)
 }
 
 /** Looks every 10 s (src/start.ts starts it). */

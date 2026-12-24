@@ -31,6 +31,8 @@ export type Bundled = {
   enableUrl: string | null
   /** The last request failed: what it said. */
   error: string | null
+  /** Which machine on the tailnet it's signed in as (its id and name), once running. */
+  node: string | null
 }
 
 /** status.json is written every 2 s: older than this, the container isn't running. */
@@ -39,7 +41,7 @@ const STALE_MS = 30_000
 type Status = {
   BackendState?: string
   AuthURL?: string
-  Self?: { DNSName?: string; CapMap?: Record<string, unknown> | null; Capabilities?: string[] | null }
+  Self?: { ID?: string; DNSName?: string; CapMap?: Record<string, unknown> | null; Capabilities?: string[] | null }
 }
 
 function readJson<T>(file: string): { value: T; mtime: number } | null {
@@ -83,7 +85,7 @@ export function bundled(now = Date.now()): Bundled {
   const st = read?.value
   const off: Bundled = {
     state: 'off', authUrl: null, dnsName: null, https: false, funnelAllowed: false,
-    serving: 'off', wanted: 'off', enableUrl: null, error: null,
+    serving: 'off', wanted: 'off', enableUrl: null, error: null, node: null,
   }
   if (!st || !read || now - read.mtime > STALE_MS) return off
   const self = st.Self
@@ -107,6 +109,7 @@ export function bundled(now = Date.now()): Bundled {
     wanted,
     enableUrl,
     error: failed ? log.trim().split('\n').slice(-3).join('\n') : null,
+    node: dnsName ? `${self?.ID ?? ''} ${dnsName}` : null,
   }
 }
 

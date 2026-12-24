@@ -22,6 +22,7 @@ beforeEach(() => {
   fs.mkdirSync(TS_DIR, { recursive: true })
   forgetBundled()
   db.exec('DELETE FROM passkeys')
+  db.exec("DELETE FROM settings WHERE key = 'tailscale_node'")
 })
 
 describe('the shipped Tailscale', () => {
@@ -79,7 +80,6 @@ describe('Settings → Phone & devices', () => {
   })
 
   it('puts it on with Funnel once signed in, and leaves a later choice alone', () => {
-    db.exec("DELETE FROM settings WHERE key = 'tailscale_served'")
     put('status.json', running)
     accessState()
     expect(fs.readFileSync(path.join(TS_DIR, 'serve'), 'utf8')).toMatch(/^funnel \d+/)
@@ -98,9 +98,31 @@ describe('Settings → Phone & devices', () => {
 
 describe('just signed in', () => {
   it('says at once that Funnel was asked for, so the page keeps looking', () => {
-    db.exec("DELETE FROM settings WHERE key = 'tailscale_served'")
     put('status.json', running)
     expect(accessState().bundled).toMatchObject({ wanted: 'funnel', serving: 'off' })
+  })
+})
+
+describe('signed in again, as another machine', () => {
+  const again = { ...running, Self: { ...running.Self, ID: 'new' } }
+  const serve = () => fs.readFileSync(path.join(TS_DIR, 'serve'), 'utf8')
+
+  it('serves it, though an earlier one was already served', () => {
+    put('status.json', running)
+    accessState()
+    fs.rmSync(path.join(TS_DIR, 'serve'))
+    put('status.json', again)
+    accessState()
+    expect(serve()).toMatch(/^funnel \d+/)
+  })
+
+  it('keeps the tailnet-only choice, asked for again', () => {
+    put('status.json', running)
+    accessState()
+    put('serve', 'tailnet 1\n')
+    put('status.json', again)
+    accessState()
+    expect(serve()).toMatch(/^tailnet \d{3,}/)
   })
 })
 
