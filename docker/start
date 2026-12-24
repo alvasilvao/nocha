@@ -16,11 +16,13 @@ getent passwd "$uid" >/dev/null || echo "nocha:x:$uid:$gid:Nocha:/home/node:/bin
 claude_dir=/home/node/.claude
 bad=()
 [[ "$(stat -c '%u %a' "$claude_dir")" == "0 1777" ]] || bad+=("$claude_dir (owner root, mode 1777)")
-for e in agents commands hooks output-styles rules skills plugins settings.json settings.local.json CLAUDE.md; do
+for e in agents commands hooks output-styles rules skills plugins settings.json settings.local.json remote-settings.json CLAUDE.md; do
   [[ -e "$claude_dir/$e" && "$(stat -c '%u' "$claude_dir/$e")" == 0 ]] || bad+=("$claude_dir/$e (made by the image, owner root)")
 done
 [[ -L "$claude_dir/projects" && "$(stat -c '%u' "$claude_dir/projects")" == 0 && "$(readlink "$claude_dir/projects")" == /home/node/.claude-projects ]] ||
   bad+=("$claude_dir/projects (a link, root's, to /home/node/.claude-projects)")
+[[ -L "$claude_dir/.config.json" && "$(stat -c '%u' "$claude_dir/.config.json")" == 0 && "$(readlink "$claude_dir/.config.json")" == /data/state/claude.json ]] ||
+  bad+=("$claude_dir/.config.json (a link, root's, to /data/state/claude.json)")
 if (( ${#bad[@]} )); then
   printf "Claude's folder isn't as the image made it, so runs could change Claude's config:\n" >&2
   printf '  %s\n' "${bad[@]}" >&2

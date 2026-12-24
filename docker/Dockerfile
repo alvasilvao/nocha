@@ -64,13 +64,16 @@ RUN [ -z "$NOCHA_VERSION_JSON" ] || printf '%s\n' "$NOCHA_VERSION_JSON" > web/.o
 # /home/node/.claude-projects, which docker/start points into the data folder (state/claude-projects).
 # Landlock goes by where a path really is, so a run writes only its own project folder there, never
 # another job's sessions or memory (lib/claude_run.py, landlocked).
+# Two more that Claude Code obeys when they're there: remote-settings.json (an organization's settings, hooks
+# among them) and .config.json (read instead of ~/.claude.json, its `env` too): a link to the file docker/start
+# keeps that in, so it's the same one, and runs can't write it.
 RUN mkdir -p /data /notes /home/node/.claude \
     && cd /home/node/.claude \
     && mkdir -p agents commands hooks output-styles rules skills plugins \
-    && echo '{}' > settings.json && echo '{}' > settings.local.json && : > CLAUDE.md \
-    && ln -s /home/node/.claude-projects projects \
-    && chown -R root:root agents commands hooks output-styles rules skills plugins settings.json settings.local.json CLAUDE.md \
-    && chmod 0755 agents commands hooks output-styles rules skills plugins && chmod 0644 settings.json settings.local.json CLAUDE.md \
+    && echo '{}' > settings.json && echo '{}' > settings.local.json && echo '{}' > remote-settings.json && : > CLAUDE.md \
+    && ln -s /home/node/.claude-projects projects && ln -s /data/state/claude.json .config.json \
+    && chown -R root:root agents commands hooks output-styles rules skills plugins settings.json settings.local.json remote-settings.json CLAUDE.md \
+    && chmod 0755 agents commands hooks output-styles rules skills plugins && chmod 0644 settings.json settings.local.json remote-settings.json CLAUDE.md \
     && chown root:root /home/node/.claude && chmod 1777 /home/node/.claude \
     && chown node:node /data /notes
 # pi's folder, the same way: its sign-in (auth.json) is added to it, its config is root's.

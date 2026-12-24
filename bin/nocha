@@ -671,16 +671,27 @@ stop_native() {
 }
 
 # Claude's folder in a volume from an older image, brought up to date: `rules` (instructions every Claude
-# session reads), root's as its other config entries, so a run can't add any (docker/start refuses to
-# start without it). One a run made is put aside, not trusted. A new volume is a copy of the image's.
+# session reads), `remote-settings.json` and `.config.json` (docker/Dockerfile), root's as its other config
+# entries, so a run can't add any (docker/start refuses to start without them). One a run made is put aside,
+# not trusted. A new volume is a copy of the image's.
 claude_folder() { # image
   local volume="${NOCHA_CLAUDE_VOLUME:-$(get NOCHA_CLAUDE_VOLUME)}"
   volume="${volume:-nocha-claude}"
   docker volume inspect "$volume" >/dev/null 2>&1 || return 0
   docker run --rm --user 0:0 --network none --entrypoint sh -v "$volume:/home/node/.claude" "$1" -c '
     cd /home/node/.claude || exit 1
-    if [ -L rules ] || { [ -e rules ] && [ "$(stat -c %u rules)" != 0 ]; }; then mv rules "rules.set-aside-$(date +%s)" || exit 1; fi
-    [ -d rules ] || mkdir -m 0755 rules'
+    for e in rules remote-settings.json .config.json; do
+      if [ -L "$e" ] || [ -e "$e" ]; then
+        # Ours already: root made it, and only .config.json is a link.
+        if [ "$(stat -c %u "$e")" = 0 ] && { [ ! -L "$e" ] || [ "$e" = .config.json ]; }; then continue; fi
+        mv "$e" "set-aside-$(date +%s)-${e#.}" || exit 1
+      fi
+      case "$e" in
+      rules) mkdir -m 0755 rules ;;
+      remote-settings.json) echo "{}" >"$e" && chmod 0644 "$e" ;;
+      .config.json) ln -s /data/state/claude.json "$e" ;;
+      esac || exit 1
+    done'
 }
 
 # Start (or remake) Nocha from an image; true when it answers. The Tailscale shipped with it (compose.yml)
