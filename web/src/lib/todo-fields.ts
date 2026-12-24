@@ -201,6 +201,19 @@ const dateOf = (day: string) => {
 /** Whole days from `today` to `day` (both YYYY-MM-DD). */
 export const daysBetween = (today: string, day: string) => Math.round((dateOf(day).getTime() - dateOf(today).getTime()) / 86_400_000)
 
+/** The To-do page's sections for dated to-dos, in the order shown. */
+export const DEADLINES = ['Overdue', 'Today', 'Tomorrow', 'This week', 'Next week', 'Later'] as const
+
+/** The section a 📅 day belongs to, as of `today`. Weeks start on Monday, as on the calendar. */
+export function deadlineOf(day: string, today: string): (typeof DEADLINES)[number] {
+  const n = daysBetween(today, day)
+  if (n < 0) return 'Overdue'
+  if (n === 0) return 'Today'
+  if (n === 1) return 'Tomorrow'
+  const toSunday = (7 - dateOf(today).getDay()) % 7
+  return n <= toSunday ? 'This week' : n <= toSunday + 7 ? 'Next week' : 'Later'
+}
+
 /** "Today", "Tomorrow", "Yesterday", "Sat" (this week), "Fri 2 Jan" (further), "Fri 2 Jan 2027" (another year). */
 export function dayLabel(day: string, today: string) {
   const n = daysBetween(today, day)

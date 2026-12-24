@@ -18,8 +18,8 @@ import { ymd } from '#/lib/dates'
 import { daysBetween, remindChip, whenLabel } from '#/lib/todo-fields'
 import { noteSlug } from '#/lib/note-links'
 
-// Every open checkbox (`- [ ]`) in the notes, by note: daily notes oldest day first, so what has
-// waited longest is on top. Ticking one writes `- [x]` into its note. New ones come from the
+// Every open checkbox (`- [ ]`) in the notes: dated (📅) ones by deadline, the rest by note
+// (getTodos in functions/todos.ts). Ticking one writes `- [x]` into its note. New ones come from the
 // daily review (into today's note), long-pressing a message, typing `- [ ]` in any note, the box at
 // the top here, or a voice capture (the mic's Task button, or start with "task"/"todo").
 export const Route = createFileRoute('/todo')({
@@ -117,16 +117,29 @@ function TodoPage() {
         <AddBox />
         {open.length === 0 && <Empty>Nothing to do.</Empty>}
         <div className="space-y-5 px-3 pt-3">
-          {open.map((g) => (
-            <section key={g.noteId}>
+          {open.map((g, i) => (
+            <section key={g.id}>
+              {/* Once, between the deadlines and the notes' own lists. */}
+              {g.slug && i > 0 && !open[i - 1].slug && <p className="px-1 pb-3 font-semibold">No date</p>}
               <h2 className="px-1 pb-1.5 text-sm font-medium text-muted-foreground">
-                <Link to="/notes/$" params={{ _splat: g.slug }} className="hover:text-foreground hover:underline underline-offset-4">
-                  {g.title}
-                </Link>
+                {g.slug ? (
+                  <Link to="/notes/$" params={{ _splat: g.slug }} className="hover:text-foreground hover:underline underline-offset-4">
+                    {g.title}
+                  </Link>
+                ) : (
+                  g.title
+                )}
               </h2>
               <ul className="divide-y rounded-xl border bg-card">
                 {g.items.map((item) => (
-                  <Row key={`${item.line}:${item.raw}`} item={item} ticked={waiting(item, true)} onTick={() => tick(item, true)} />
+                  <Row
+                    key={`${item.noteId}:${item.line}:${item.raw}`}
+                    item={item}
+                    // Under a deadline, which note it's from; under a note, the heading says it.
+                    showSource={!g.slug}
+                    ticked={waiting(item, true)}
+                    onTick={() => tick(item, true)}
+                  />
                 ))}
               </ul>
             </section>
@@ -257,7 +270,7 @@ function AddBox() {
   )
 }
 
-function Row({ item, ticked: waiting, onTick }: { item: TodoItem; ticked: boolean; onTick: () => void }) {
+function Row({ item, showSource, ticked: waiting, onTick }: { item: TodoItem; showSource: boolean; ticked: boolean; onTick: () => void }) {
   // Ticked at once; the list catches up when the note is saved. Refused (the line changed since):
   // unticked again, the error toast saying why.
   const [clicked, setClicked] = useState(false)
@@ -298,7 +311,7 @@ function Row({ item, ticked: waiting, onTick }: { item: TodoItem; ticked: boolea
         onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && setEditing(true)}
       >
         <div className={cn('md', ticked && 'text-muted-foreground line-through')} dangerouslySetInnerHTML={{ __html: item.html }} />
-        <TodoChips item={item} />
+        <TodoChips item={item} showSource={showSource} />
       </div>
       {item.fields && (
         <TodoSheet
@@ -315,7 +328,7 @@ function Row({ item, ticked: waiting, onTick }: { item: TodoItem; ticked: boolea
 }
 
 /** Its day and time, and its own notification, as small chips under its words: overdue ones in red. */
-function TodoChips({ item }: { item: TodoItem }) {
+function TodoChips({ item, showSource }: { item: TodoItem; showSource: boolean }) {
   const f = item.fields
   if (!f?.day) return null
   const today = ymd(new Date())
@@ -332,6 +345,11 @@ function TodoChips({ item }: { item: TodoItem }) {
       </span>
       {f.repeat && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">🔁 {f.repeat}</span>}
       {f.start !== null && f.remind !== null && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{remindChip(f.remind)}</span>}
+      {showSource && item.source && (
+        <Link to="/notes/$" params={{ _splat: noteSlug(item.noteId) }} onClick={(e) => e.stopPropagation()} className="py-0.5 text-muted-foreground hover:underline">
+          {item.source}
+        </Link>
+      )}
     </div>
   )
 }

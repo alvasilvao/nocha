@@ -16,13 +16,15 @@ import {
 } from '#/server/todos.server'
 import type { TodoLine } from '#/server/todos.server'
 import { noteSlug } from '#/lib/note-links'
-import { formatTodo, parseTodo } from '#/lib/todo-fields'
+import { DEADLINES, deadlineOf, formatTodo, parseTodo } from '#/lib/todo-fields'
+import { ymd } from '#/lib/dates'
 import type { Remind, TodoFields } from '#/lib/todo-fields'
 import { sourceOf } from '#/server/calendar.server'
 
 /** html: its words without the details, which come apart in `fields` (shown as chips). */
 export type TodoItem = { noteId: string; line: number; raw: string; html: string; done: boolean; fields?: TodoFields; source?: string }
-type TodoGroup = { noteId: string; slug: string; title: string; items: TodoItem[] }
+/** A section of the page: a deadline's (no slug), or a note's to-dos without one. */
+type TodoGroup = { id: string; slug?: string; title: string; items: TodoItem[] }
 
 const DAY_MS = 86_400_000
 const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0)
@@ -42,9 +44,10 @@ function toItem(t: TodoLine): TodoItem {
 }
 
 /**
- * The To-do page: open to-dos by note, daily notes oldest day first (what's been waiting longest
- * on top), then other notes by name; and the latest done ones (from notes edited in the last two
- * weeks), newest note first.
+ * The To-do page: open to-dos with a 📅 day first, by deadline (Overdue to Later, soonest on top),
+ * whatever note they're in; then those without one by note, daily notes oldest day first (what's
+ * been waiting longest on top), then other notes by name. And the latest done ones (from notes
+ * edited in the last two weeks), newest note first.
  */
 export const TODO_PAGE = 200
 
@@ -55,23 +58,39 @@ export const getTodos = createServerFn({ method: 'GET' })
   })
   .handler(async ({ data }) => {
   const todos = allTodos()
-  const groups = new Map<string, TodoGroup & { day: number | null }>()
+  const today = ymd(new Date())
+  const dated: TodoItem[] = []
+  const notes = new Map<string, TodoGroup & { day: number | null }>()
   for (const t of todos) {
     if (t.done) continue
-    let g = groups.get(t.noteId)
-    if (!g) {
-      g = { noteId: t.noteId, slug: noteSlug(t.noteId), title: groupTitle(t), items: [], day: t.day?.getTime() ?? null }
-      groups.set(t.noteId, g)
+    const item = toItem(t)
+    if (item.fields?.day) {
+      dated.push(item)
+      continue
     }
-    g.items.push(toItem(t))
+    let g = notes.get(t.noteId)
+    if (!g) {
+      g = { id: t.noteId, slug: noteSlug(t.noteId), title: groupTitle(t), items: [], day: t.day?.getTime() ?? null }
+      notes.set(t.noteId, g)
+    }
+    g.items.push(item)
   }
-  const open = [...groups.values()]
+  // By day, then time (without one: after the timed ones).
+  const due = (i: TodoItem) => `${i.fields!.day} ${String(i.fields!.start ?? 9999).padStart(4, '0')}`
+  dated.sort((a, b) => due(a).localeCompare(due(b)))
+  const deadlines: TodoGroup[] = DEADLINES.map((title) => ({
+    id: title,
+    title,
+    items: dated.filter((i) => deadlineOf(i.fields!.day!, today) === title),
+  })).filter((g) => g.items.length)
+  const undated = [...notes.values()]
     .sort((a, b) =>
       a.day !== null && b.day !== null ? a.day - b.day : a.day !== null ? -1 : b.day !== null ? 1 : a.title.localeCompare(b.title),
     )
     .map(({ day: _d, ...g }) => g)
+  const open = [...deadlines, ...undated]
   const count = open.reduce((n, g) => n + g.items.length, 0)
-  // A big vault has thousands: the first `upto` (whole notes, so a note's list isn't cut), the rest on asking.
+  // A big vault has thousands: the first `upto` (whole sections, so none is cut), the rest on asking.
   let shown = 0
   let cut = open.length
   for (let i = 0; i < open.length; i++) {
