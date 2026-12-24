@@ -1,7 +1,7 @@
 // For tests that render a component (`// @vitest-environment happy-dom` on their first line): import this
 // first, before the component. Every server function is a spy, by its name in `server`, so a test says
 // what Nocha answers and sees what it was asked; the router, the outbox and toasts are spies too. The
-// post's editor and the mic, which need a real browser, are stand-ins.
+// post's editor, which needs a real browser, is a stand-in.
 import fs from 'node:fs'
 import path from 'node:path'
 import { cleanup, fireEvent } from '@testing-library/react'
@@ -24,11 +24,13 @@ for (const file of fs.readdirSync(FUNCTIONS)) {
 export const router = {
   invalidate: vi.fn(async () => {}),
   navigate: vi.fn(async () => {}),
+  buildLocation: ({ params }: { params: { channel: string; thread: string } }) => ({ href: `/c/${params.channel}/${params.thread}` }),
+  state: { matches: [{ pathname: '/' }], location: { pathname: '/' } },
   subscribe: vi.fn(() => () => {}),
-  history: { location: { pathname: '/', search: '', hash: '', state: {} }, push: vi.fn(), replace: vi.fn(), go: vi.fn() },
+  history: { location: { pathname: '/', search: '', hash: '', state: {} }, push: vi.fn(), replace: vi.fn(), go: vi.fn(), back: vi.fn() },
 }
 /** What the root layout loaded (its channels, for who a DM is with). */
-export const root = { channels: [] as { id: string; dm: { label: string; icon: string } | null }[], runner: true }
+export const root = { channels: [] as { id: string; dm: { label: string; icon: string } | null }[], runner: true, voice: true }
 const loaded = (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select(root) : root)
 vi.doMock('@tanstack/react-router', () => ({
   useRouter: () => router,
@@ -50,14 +52,14 @@ vi.doMock('#/components/PostEditor', () => ({
   POST_EDITOR_OPEN: 'nocha:post-editor',
   PostEditor: (p: { noteId: string; body: string; active: boolean }) => <textarea aria-label={`Editor of ${p.noteId}`} data-active={p.active} defaultValue={p.body} />,
 }))
-vi.doMock('#/components/CaptureButton', () => ({ CaptureButton: () => <button type="button">Mic</button> }))
 
 beforeEach(() => {
-  for (const f of [...Object.values(server), router.invalidate, router.navigate, toast, toast.error]) f.mockReset()
+  for (const f of [...Object.values(server), router.invalidate, router.navigate, router.history.push, router.history.back, toast, toast.error]) f.mockReset()
   for (const f of Object.values(server)) f.mockResolvedValue(undefined)
   router.invalidate.mockResolvedValue(undefined)
+  router.navigate.mockResolvedValue(undefined)
   enqueue.mockReset().mockResolvedValue('sent')
-  root.channels = []
+  Object.assign(root, { channels: [], runner: true, voice: true })
   localStorage.clear()
   sessionStorage.clear()
   window.location.hash = ''

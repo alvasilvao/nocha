@@ -6,6 +6,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { ThreadView } from '#/components/Thread'
 import type { ThreadPage } from '#/functions/threads'
 
+// The reply box's mic (tests/capture.test.tsx).
+vi.mock('#/components/CaptureButton', () => ({ CaptureButton: () => 'Mic' }))
+
 type Reply = ThreadPage['replies'][number]
 const reply = (id: number, over: Partial<Reply> = {}): Reply => ({ ...message({ id, isReply: true, html: `<p>Reply ${id}</p>`, createdAt: message().createdAt + id * 60_000 }), failedReply: null, ...over })
 const mine = (id: number, over: Partial<Reply> = {}) => reply(id, { author: 'me', authorName: 'Me', ...over })
