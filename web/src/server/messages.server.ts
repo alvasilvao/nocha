@@ -14,7 +14,8 @@ import { CHANNEL_MARK, checkTitle, fileOf, markChanged, readNoteFile, writeAtomi
 import { asAuthor, claimWrite } from './note-changes.server'
 import { queuePush } from './push.server'
 import { postTarget, threadTarget } from './notifications.server'
-import { appendToThreadNote, moveRuns } from './threads.server'
+import { moveRuns } from './answer-runs.server'
+import { appendToThreadNote } from './thread-notes.server'
 import { errorText } from '#/lib/errors'
 
 type ChannelInfo = {

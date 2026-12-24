@@ -3,7 +3,7 @@
 
     bot-reply <spec.json>
 
-Started by Nocha (web/src/server/threads.server.ts), through bin/nocha-reply, as `nocha-reply-<id>-…`, when I
+Started by Nocha (web/src/server/answers.server.ts), through bin/nocha-reply, as `nocha-reply-<id>-…`, when I
 reply on a post from a Claude run. The spec (state/replies/<reply id>.json, written by Nocha) says the
 channel, the post (thread) id, the job, the Claude session to continue, and my text.
 
@@ -76,7 +76,7 @@ MAX_RUNS = 3  # answers at once (this box is also a prod server); jobs aren't co
 # The unit's RuntimeMaxSec is 20 min, waiting included. Everything here fits in it: waiting for the
 # thread and a slot at most WAIT_MAX, then the answer gets what's left, minus a margin to post.
 BUDGET = 19 * 60
-AGENT_BUDGET = 29 * 60  # Claude in Nocha: RuntimeMaxSec=1800 (threads.server.ts)
+AGENT_BUDGET = 29 * 60  # Claude in Nocha: RuntimeMaxSec=1800 (answers.server.ts)
 WAIT_MAX = 8 * 60
 STARTED = time.monotonic()
 # What an answer in a job's thread may change, when I ask: the job's own instructions and schedule.

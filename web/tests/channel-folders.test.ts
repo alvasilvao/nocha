@@ -7,7 +7,7 @@ import { db } from '#/server/db.server'
 import { renameJobFolder, setChannel, syncFeeds } from '#/server/feeds.server'
 import { postMessage, showChannelAs } from '#/server/messages.server'
 import { CHANNEL_MARK, NOTES_DIR, channelMarks, refresh, renameFolder } from '#/server/notes.server'
-import { postNoteOfThreadNote } from '#/server/threads.server'
+import { postNoteOfThreadNote } from '#/server/thread-notes.server'
 import { read, vault } from './helpers'
 
 const channelOfFolder = (folder: string) =>

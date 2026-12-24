@@ -191,7 +191,7 @@ row, not in their channel or Catch up (those are for posts); they add to the app
 The conversation is also kept as a note next to the post, `<channel folder>/Threads/<post>.md` (`Jobs/Football/Threads/…`), which
 Nocha only appends to (search finds it and opens the thread). Transcripts: `logs/<job>-reply-<time>.jsonl` (in the data folder);
 its log: the data folder's `state/replies/<unit>.log`.
-Code: `web/src/server/threads.server.ts`, `web/src/functions/threads.ts`, `web/src/components/Thread.tsx`,
+Code: `web/src/server/threads.server.ts` (and `thread-notes`, `answers`), `web/src/functions/threads.ts`, `web/src/components/Thread.tsx`,
 `web/src/routes/api/thread-status.ts`, `bin/bot-reply`, `lib/claude_run.py` (shared with `bin/job-session`).
 
 
@@ -259,7 +259,7 @@ too (react, reply, To-do, copy, ⋯).
   time: ⏳ waiting for a free slot, 👀 seen and working on it, ✅ done with nothing to say (no message, no
   push), ✋ its answer waits for you (until you write in the thread again), ⚠️ it couldn't answer (tap to
   try again). Answered: no mark. Worked out from the run and the thread (`agentMarks` in
-  `threads.server.ts`); only ✅ is stored (`meta.ack` of your message). The agent asks for ✅ and ✋ in its
+  `answers.server.ts`); only ✅ is stored (`meta.ack` of your message). The agent asks for ✅ and ✋ in its
   answer (`signal_of` in `bin/bot-reply`; `lib/reply-prompt.md`, `lib/claude-prompt.md`).
 - **Remind me** (in 1 or 3 hours, this evening, tomorrow 08:00, next week, or a time): at that time a
   push "⏰ Reminder", and the post counts as unread in its channel and Catch up until its channel is

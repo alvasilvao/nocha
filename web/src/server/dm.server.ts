@@ -1,6 +1,6 @@
 // What an agent knows in its DM (lib/dm.ts), besides the thread: who it is, my standing
 // instructions for it, its jobs (when they run, what they do) and its latest posts. Put in the
-// answer's spec (threads.server.ts startReply) and so in its prompt (bin/bot-reply,
+// answer's spec (answers.server.ts startReply) and so in its prompt (bin/bot-reply,
 // lib/claude-prompt.md's {{AGENT}}). Server only.
 //
 // What it may change of its jobs, when I ask (their instructions, prompt and schedule), bin/bot-reply

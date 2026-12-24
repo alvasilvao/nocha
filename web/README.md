@@ -59,7 +59,7 @@ work as for any message. Plain folders are notes only.
   top. If you didn't edit it, it's simply replaced. Callouts show as in Obsidian.
 - Posts without `note` (alerts) are messages only, as before.
 - Replies in a thread on a post that's a note are also appended to `<folder>/Threads/<note>.md`
-  (`server/threads.server.ts`): a subfolder, so not a post. Nocha only appends to it.
+  (`server/thread-notes.server.ts`): a subfolder, so not a post. Nocha only appends to it.
 
 Unknown fields or wrong types are rejected with `400 {"error": "..."}`, so a poster that
 drifts from the format fails loudly instead of showing something odd.

@@ -10,7 +10,8 @@ fs.writeFileSync(path.join(process.env.NOCHA_HOME!, 'nocha.toml'), 'reply = ""\n
 
 const { replyCommand } = await import('#/server/paths.server')
 const { postMessage } = await import('#/server/messages.server')
-const { threadInfo, startReply } = await import('#/server/threads.server')
+const { threadInfo } = await import('#/server/threads.server')
+const { startReply } = await import('#/server/answers.server')
 const { askClaude } = await import('#/server/agent.server')
 const { vault } = await import('./helpers')
 

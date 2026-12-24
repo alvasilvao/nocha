@@ -2,7 +2,7 @@
 //
 // A question I ask is a post of mine in a DM, kept as a note in DMs/<Agent>/ (DMs/Assistant/ for the
 // default agent), a folder tagged as the channel, not under Jobs/: these aren't job results. The agent answers in its thread:
-// the question is its own "reply" for bin/bot-reply (threads.server.ts startReply), which runs in
+// the question is its own "reply" for bin/bot-reply (answers.server.ts startReply), which runs in
 // the notes vault with its rules (~/notes/.claude/). Follow-ups are replies, as in any bot thread.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -10,7 +10,7 @@ import { stmt } from './db.server'
 import { safeName, syncFeeds } from './feeds.server'
 import { postMessage } from './messages.server'
 import { CHANNEL_MARK, NOTES_DIR, refresh, renameFolder, writeChannelMark } from './notes.server'
-import { startReply } from './threads.server'
+import { startReply } from './answers.server'
 import { hm, ymd } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
 import { folders, replyCommand } from './paths.server'

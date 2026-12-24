@@ -17,7 +17,7 @@ import { DEFAULT_AGENT, agentOfDm } from '#/lib/dm'
 import { jobsByName } from './jobs.server'
 import { changesOf, ownsNote, type NoteChange } from './note-changes.server'
 import { bodyOf, refresh } from './notes.server'
-import { postNoteOfThreadNote } from './threads.server'
+import { postNoteOfThreadNote } from './thread-notes.server'
 
 export type ChangeLine = { id: number; who: string; how: string; at: number; summary: string }
 export type NewNote = {

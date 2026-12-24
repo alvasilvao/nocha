@@ -11,7 +11,8 @@ import { allReactions } from './reactions.server'
 import { allReminders } from './reminders.server'
 import { messagesWithOpenTodos } from './todos.server'
 import type { LinkPreview } from './link-previews.server'
-import type { AgentMark, ThreadInfo } from './threads.server'
+import type { AgentMark } from './answers.server'
+import type { ThreadInfo } from './threads.server'
 import { daysAgo, hm } from '#/lib/dates'
 
 export type Message = {

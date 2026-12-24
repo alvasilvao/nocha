@@ -1,10 +1,10 @@
 // The agent's mark on a message of mine: one emoji among its reactions, for how answering it goes
-// (server/threads.server.ts, agentMarks). Not a reaction of mine: grey, and only ⚠️ can be pressed.
+// (server/answers.server.ts, agentMarks). Not a reaction of mine: grey, and only ⚠️ can be pressed.
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { retryAnswer } from '#/functions/threads'
 import { failed } from '#/lib/notice'
-import type { AgentMark as Mark } from '#/server/threads.server'
+import type { AgentMark as Mark } from '#/server/answers.server'
 import { useParts } from '#/styles'
 
 const MARKS: Record<Mark, { emoji: string; label: string }> = {

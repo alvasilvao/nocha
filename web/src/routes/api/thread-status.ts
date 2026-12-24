@@ -1,10 +1,10 @@
 // POST /api/thread-status: bin/bot-reply says how an answer is going (queued, running, a step,
 // done, failed), so the thread shows it live. Body: JSON {replyId, state, text?, unit?}
-// (server/threads.server.ts). Like /api/post: exactly application/json, small, and start.ts
+// (server/answers.server.ts). Like /api/post: exactly application/json, small, and start.ts
 // refuses it from a browser on another site.
 import { createFileRoute } from '@tanstack/react-router'
 import { errorResponse, readJson } from '#/server/http.server'
-import { applyStatus, checkStatus } from '#/server/threads.server'
+import { applyStatus, checkStatus } from '#/server/answers.server'
 
 export const Route = createFileRoute('/api/thread-status')({
   server: {
