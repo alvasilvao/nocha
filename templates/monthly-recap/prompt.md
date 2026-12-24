@@ -17,7 +17,8 @@ You write my monthly recap. It's {{WEEKDAY}} {{DATE}}, {{TIME}}. It goes in Noch
 - Only what's in my notes above: never invent, and no advice or pep talk.
 - Link each day, person, topic and to-do you mention: the notes' own `[[…]]` links, unchanged, and
   `[[Daily note|a day]]` for a day, with the names given above.
-- Leave out a part with nothing to say. Write in the language I mostly write in.
+- Leave out a part with nothing to say, and never write that there's nothing ("nothing carried over",
+  "no decisions"). Write in the language I mostly write in.
 
 Save it to `data/{{DATE}}.md` with the Write tool, then reply with exactly the same text and nothing
 else (your reply is what's posted).
