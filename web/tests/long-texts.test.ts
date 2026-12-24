@@ -24,9 +24,14 @@ it('finds links, tags and block ids wherever they are', () => {
   for (const x of ['>One<', '>Two<', '>Three<', 'data-tag="tag"', 'data-tag="x"', 'data-tag="y"', 'data-block="ab12"', 'embed']) expect(html).toContain(x)
 })
 
-it('reads links out of runs of brackets quickly', () => {
-  const run = '['.repeat(60_000)
-  expect(took(() => [targetsOf(run), excerpt(run), retargetLinks(run, () => 'x')])).toBeLessThan(2500)
+it('reads links out of runs of brackets in about as long as their length says', () => {
+  const read = (n: number) => {
+    const run = '['.repeat(n)
+    return took(() => [targetsOf(run), excerpt(run), retargetLinks(run, () => 'x')])
+  }
+  // Against itself, so a slow computer doesn't matter: 4 times the length takes about 4 times as long; quadratic, it took 16.
+  const short = Math.min(read(15_000), read(15_000))
+  expect(read(60_000) / short).toBeLessThan(9)
 }, 30_000)
 
 const cal = (...events: string[]) => parseCalendar(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:t', ...events, 'END:VCALENDAR'].join('\r\n'))

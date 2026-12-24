@@ -18,5 +18,10 @@ fs.writeFileSync(path.join(process.env.NOCHA_HOME, 'nocha.toml'), '[folders]\nda
 // The job reader (lib/jobs.py, through bin/job-config) of this checkout, on the test's jobs.
 process.env.NOCHA_CODE = path.resolve(import.meta.dirname, '..', '..')
 process.env.JOB_CONFIG = path.join(process.env.NOCHA_CODE, 'bin', 'job-config')
+// Commits the tests make are by nobody in particular: a computer without a git name (GitHub's) runs them too.
+for (const who of ['AUTHOR', 'COMMITTER']) {
+  process.env[`GIT_${who}_NAME`] = 'Nocha test'
+  process.env[`GIT_${who}_EMAIL`] = 'test@example.com'
+}
 
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
