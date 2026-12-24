@@ -770,7 +770,7 @@ tailscale_off() { # what was said
   printf '%s\n' "${1:-nothing (bin/nocha logs tailscale)}" | tail -5 | sed 's/^/  /' >&2
 }
 
-# The updater (compose.yml): Settings → Updates' button, and Settings → Notes' folder picker. An installed Nocha's is
+# The updater (compose.yml): Settings → About's button, and Settings → Notes' folder picker. An installed Nocha's is
 # its release's image and runs this folder's scripts. A clone you work in gets one too (Nocha's own image plus
 # Docker's commands), which runs the image's scripts, never your working copy, and never updates it.
 updater() {
@@ -785,7 +785,7 @@ updater() {
     fi
     image="$PUBLISHED:$rel-updater"
     if ! docker image inspect "$image" >/dev/null 2>&1 && ! docker pull -q "$image" >/dev/null 2>&1; then
-      say "The updater couldn't be downloaded: Settings → Updates has the command instead of a button" >&2
+      say "The updater couldn't be downloaded: Settings → About has the command instead of a button" >&2
       return 0
     fi
   elif [[ -n $INSIDE ]]; then

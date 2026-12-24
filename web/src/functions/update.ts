@@ -1,4 +1,4 @@
-// New versions of Nocha (server/update.server.ts): Settings → Updates. Bodies run on the server only.
+// New versions of Nocha (server/update.server.ts): Settings → About. Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
 import { checkNow, requestUpdate, setChecksItself, updateState } from '#/server/update.server'
 

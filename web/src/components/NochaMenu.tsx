@@ -1,6 +1,6 @@
 // Nocha's logo and name, at the top of the side panel: a tap opens this Nocha's menu (its devices, Claude, voice, housekeeping; Welcome, Help, About). What's yours is in your emoji's (ProfileMenu).
 import { Link, useLoaderData } from '@tanstack/react-router'
-import { Bell, CalendarDays, ChartColumn, ChevronDown, CircleArrowUp, CircleHelp, Info, Lightbulb, Mic, NotebookText, Palette, Smartphone, Sparkles, UserRound, Wrench } from 'lucide-react'
+import { Bell, CalendarDays, ChartColumn, ChevronDown, CircleHelp, Info, Lightbulb, Mic, NotebookText, Palette, Smartphone, Sparkles, UserRound, Wrench } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +12,7 @@ import { iconUrl } from '#/lib/icon-version'
 import { SETTINGS_SECTIONS } from '#/lib/settings'
 import type { SettingsSection } from '#/lib/settings'
 
-export const SECTION_ICONS = { profile: UserRound, appearance: Palette, notifications: Bell, notes: NotebookText, calendar: CalendarDays, phone: Smartphone, voice: Mic, ai: Sparkles, housekeeping: Wrench, stats: ChartColumn, updates: CircleArrowUp, welcome: Lightbulb, about: Info }
+export const SECTION_ICONS = { profile: UserRound, appearance: Palette, notifications: Bell, notes: NotebookText, calendar: CalendarDays, phone: Smartphone, voice: Mic, ai: Sparkles, housekeeping: Wrench, stats: ChartColumn, welcome: Lightbulb, about: Info }
 
 // Roomier rows on a phone, for a finger.
 const item = 'py-2.5 md:py-1.5'
@@ -30,8 +30,8 @@ export function SectionItem({ id, name }: { id: SettingsSection; name: string })
   )
 }
 
-/** How this Nocha runs; Welcome and About go last, with Help. */
-const RUNS = SETTINGS_SECTIONS.filter((x) => x.group === 'nocha' && x.id !== 'welcome' && x.id !== 'about')
+/** How this Nocha runs; Welcome goes first, About last, with Help. */
+const RUNS = SETTINGS_SECTIONS.filter((x) => x.group === 'nocha' && x.id !== 'about')
 
 export function NochaMenu() {
   const palette = useLoaderData({ from: '__root__', select: (d) => d.settings.palette })
@@ -44,11 +44,12 @@ export function NochaMenu() {
         <ChevronDown className="size-4 opacity-60" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
+        <SectionItem id="welcome" name="Welcome" />
+        <DropdownMenuSeparator />
         {RUNS.map((x) => (
           <SectionItem key={x.id} id={x.id} name={x.name} />
         ))}
         <DropdownMenuSeparator />
-        <SectionItem id="welcome" name="Welcome" />
         <DropdownMenuItem asChild className={item}>
           <Link to="/help">
             <CircleHelp />

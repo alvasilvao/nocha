@@ -37,7 +37,7 @@ describe('updates', () => {
     expect(updateRow(live)).toBe('available')
     expect(posts()).toHaveLength(1)
     expect(posts()[0]).toContain('- Faster')
-    expect(posts()[0]).toContain('[Update](/settings/updates)')
+    expect(posts()[0]).toContain('[Update](/settings/about)')
     expect(updateRow({ release: 'v0.2.0', commit: 'bbb' })).toBe(null) // once it's live
     await checkNow(live, github('v0.3.0'))
     expect(posts()).toHaveLength(1)

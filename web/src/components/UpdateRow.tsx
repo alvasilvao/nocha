@@ -1,4 +1,4 @@
-// The left panel's row about a new version of Nocha: there's one, or it's going in. Settings → Updates.
+// The left panel's row about a new version of Nocha: there's one, or it's going in. Settings → About.
 import { Link, useRouter } from '@tanstack/react-router'
 import { CircleArrowUp, LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -29,7 +29,7 @@ export function UpdateRow({ update, className }: { update: 'available' | 'updati
   if (updating && over) return null
   const Icon = updating ? LoaderCircle : CircleArrowUp
   return (
-    <Link to="/settings/{-$section}" params={{ section: 'updates' }} activeProps={{ 'data-status': undefined }} className={className}>
+    <Link to="/settings/{-$section}" params={{ section: 'about' }} activeProps={{ 'data-status': undefined }} className={className}>
       <Icon className={cn(sidebarIcon, updating && 'animate-spin')} />
       <span className="flex-1 truncate">{updating ? 'Updating Nocha…' : 'Update available'}</span>
     </Link>

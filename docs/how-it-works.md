@@ -111,7 +111,7 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
 - Pages update live (server-sent events). ⚡ Catch up shows each channel with updates in turn, then each
   folder of notes someone else (a job, a reply, Claude, an edit outside Nocha) changed since you last
   saw them, with the lines they added. A note’s page shows the same at the top, and its Changes at the end.
-- New versions (Settings → Updates): Nocha asks GitHub for the newest release every 6 hours
+- New versions (Settings → About): Nocha asks GitHub for the newest release every 6 hours
   (`web/src/server/update.server.ts`) and compares it with the newest `v1.2.3` tag in the live version, which
   `bin/nocha` stamps in the image. Nothing in the container can update it: the Update button
   leaves a file in `state/update/`, and the updater, a container of its own with Docker's socket, does it

@@ -1,23 +1,18 @@
-// Settings → About: which Nocha this is.
+// Settings → About: which Nocha this is, and new versions of it.
 import { Body, Group, Row, Section } from '#/components/settings/parts'
 import { Link } from '@tanstack/react-router'
 import type { NochaVersion } from '#/functions/version'
 import { HowTo } from '#/components/HowTo'
+import { Updates } from '#/components/Updates'
 import { Button } from '#/components/ui/button'
 
 /** Which Nocha is running: the version bin/nocha update built (server/version.server.ts), not the git checkout. */
-export function About({ version: v, className }: { version: NochaVersion | null; className?: string }) {
+export function About({ version: v, open, className }: { version: NochaVersion | null; open: boolean; className?: string }) {
   // Exactly a release (bin/nocha's exact_release): its number says which commit it is.
   const isRelease = !!v?.fromRelease && /^v\d+\.\d+\.\d+$/.test(v.version)
   return (
-    <Section id="about" title="About" about="Which Nocha this is." className={className}>
-      <Group title="Help">
-        <Row label="Every feature, explained" hint="⌘/Ctrl+/ shows the keyboard shortcuts">
-          <Button asChild size="sm" variant="outline">
-            <Link to="/help">Open Help</Link>
-          </Button>
-        </Row>
-      </Group>
+    <Section id="about" title="About" about="Which Nocha this is, and new versions of it." className={className}>
+      {open && <Updates />}
       <Group
         title="This version"
         note={
@@ -30,13 +25,7 @@ export function About({ version: v, className }: { version: NochaVersion | null;
           <Body className="text-muted-foreground">The version isn’t known: no stamp from bin/nocha update and no git.</Body>
         ) : (
           <>
-            <Row label="Version" hint={isRelease ? v.version : !v.fromRelease ? 'dev (not deployed)' : v.release ? `${v.release} + unreleased changes` : 'unreleased'}>
-              <Button asChild size="sm" variant="outline">
-                <Link to="/settings/{-$section}" params={{ section: 'updates' }}>
-                  Check for updates
-                </Link>
-              </Button>
-            </Row>
+            <Row label="Version" hint={isRelease ? v.version : !v.fromRelease ? 'dev (not deployed)' : v.release ? `${v.release} + unreleased changes` : 'unreleased'} />
             {!isRelease && (
               <Row
                 label="Commit"
@@ -62,6 +51,13 @@ export function About({ version: v, className }: { version: NochaVersion | null;
             )}
           </>
         )}
+      </Group>
+      <Group title="Help">
+        <Row label="Every feature, explained" hint="⌘/Ctrl+/ shows the keyboard shortcuts">
+          <Button asChild size="sm" variant="outline">
+            <Link to="/help">Open Help</Link>
+          </Button>
+        </Row>
       </Group>
     </Section>
   )

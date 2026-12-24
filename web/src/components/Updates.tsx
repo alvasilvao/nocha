@@ -1,4 +1,4 @@
-// Settings → Updates: whether there's a new version of Nocha, and putting it in: a button where the updater
+// In Settings → About: whether there's a new version of Nocha, and putting it in: a button where the updater
 // runs (bin/nocha-updater), else, for a new version, the command (server/update.server.ts).
 import { Body, Group, Row, SwitchRow } from '#/components/settings/parts'
 import { useRouter } from '@tanstack/react-router'
@@ -83,11 +83,16 @@ export function Updates() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- every 2 s while it updates: tick is each answer
   }, [updating, tick])
 
-  if (!s) return <p className="text-sm text-muted-foreground">Looking…</p>
+  if (!s)
+    return (
+      <Group title="Updates">
+        <Body className="text-muted-foreground">Looking…</Body>
+      </Group>
+    )
   const a = s.available
   if (updating)
     return (
-      <Group>
+      <Group title="Updates">
         <Body className="space-y-1">
           <div role="status">
             <p className="flex items-center gap-2 font-medium">
@@ -102,7 +107,7 @@ export function Updates() {
     )
   const command = `${s.code ? `cd ${quoted(s.code)} && ` : ''}${s.installed ? '' : 'git pull && '}bin/nocha update`
   return (
-    <Group>
+    <Group title="Updates">
       <Row
         label={
           a

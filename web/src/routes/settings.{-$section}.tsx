@@ -7,7 +7,6 @@ import { Confinement, NotesSetup } from '#/components/NotesSetup'
 import { PaneHeader } from '#/components/PaneHeader'
 import { SetupNext } from '#/components/SetupNext'
 import { PushSettings } from '#/components/PushSettings'
-import { Updates } from '#/components/Updates'
 import { VoiceSetup } from '#/components/VoiceSetup'
 import { About } from '#/components/settings/About'
 import { Appearance } from '#/components/settings/Appearance'
@@ -150,13 +149,9 @@ function SettingsPage() {
           {section === 'stats' && <Stats />}
         </Section>
 
-        <Section id="updates" title="Updates" about="New versions of Nocha." className={shows('updates')}>
-          {section === 'updates' && <Updates />}
-        </Section>
-
         {section === 'welcome' && <Welcome startHere={startHere} />}
 
-        <About version={version} className={shows('about')} />
+        <About version={version} open={section === 'about'} className={shows('about')} />
       </div>
     </div>
   )

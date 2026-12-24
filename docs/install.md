@@ -139,7 +139,7 @@ looks every minute); `docker ps` shows it as healthy or unhealthy.
 
 ## Update
 
-**Settings → Updates** says when there's a new version: press **Update**. When there's one, the home list has
+**Settings → About** says when there's a new version: press **Update**. When there's one, the home list has
 **Update available** on top and `#nocha-updates` a post, which reaches your phone like any other. Nocha asks GitHub
 for the newest release every 6 hours (untick **Look for new versions** to stop that).
 
@@ -463,7 +463,7 @@ Nocha keeps your notes, posts and conversations here, and its backups too. What 
 - **Push notifications**: through your phone's push service (Apple's, Google's or Mozilla's),
   encrypted so they can't read them.
 - **To GitHub**, every 6 hours: the question which release of Nocha is the newest, with nothing about you or your
-  notes (GitHub sees your address, as any site does). Settings → Updates turns it off.
+  notes (GitHub sees your address, as any site does). Settings → About turns it off.
 - **Tailscale**, if you use it: its coordination server knows your devices; the traffic between them
   is encrypted end to end.
 
@@ -481,7 +481,7 @@ Nothing else: no analytics, no accounts, no hosted service.
   that folder, or do what the message says to replace it or have a second one.
 - **"port 8787 is taken"**: another program uses it; `NOCHA_PORT=…` in the install folder's
   `.env`.
-- **An update from the page didn't go in**: Settings → Updates says why, and `state/update/update.log` in the data folder
+- **An update from the page didn't go in**: Settings → About says why, and `state/update/update.log` in the data folder
   has all of it. `nocha update` does the same from a terminal.
 - **"Landlock off" / "older than 5.13"**: runs can't be confined, so they don't run. A newer kernel,
   or Landlock turned on (`lsm=landlock,…` on the kernel command line). **"no Landlock in the container"** on a

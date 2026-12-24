@@ -1,4 +1,4 @@
-// New versions of Nocha: asks GitHub for the newest release a few times a day (Settings → Updates turns that
+// New versions of Nocha: asks GitHub for the newest release a few times a day (Settings → About turns that
 // off) and says so when it's newer than the live one. Server only.
 //
 // Nocha's container reaches neither Docker nor its folder on the computer, on purpose, so it can't update itself. The
@@ -229,7 +229,7 @@ function tell(f: Found, live: Live) {
     channelInfo: { name: 'nocha-updates', icon: '⬆️', label: 'Nocha updates' },
     source: 'nocha-update',
     version: release,
-    body: [`# Nocha ${release} is out`, f.notes, `[On GitHub](${releasePage(release)}). [Update](/settings/updates).`].filter(Boolean).join('\n\n'),
+    body: [`# Nocha ${release} is out`, f.notes, `[On GitHub](${releasePage(release)}). [Update](/settings/about).`].filter(Boolean).join('\n\n'),
   })
   store('update_told', release)
 }

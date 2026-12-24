@@ -61,14 +61,14 @@ const useRow = () => cn(sidebarRow, useParts().panelLink)
 
 /** The Settings page's sections; each opens on its own. Lit: the one shown (Profile when none is named). */
 function SettingsNav() {
-  const current = useLocation({ select: (l) => SETTINGS_SECTIONS.find((x) => l.pathname === `/settings/${x.id}`)?.id ?? SETTINGS_SECTIONS[0].id })
+  const current = useLocation({ select: (l) => SETTINGS_SECTIONS.find((x) => l.pathname === `/settings/${x.id}`)?.id ?? 'profile' })
   const ui = useParts()
   const row = useRow()
   return (
     <div className="hidden md:block">
       {SETTINGS_GROUPS.map((g) => (
         <div key={g.id}>
-          <div className={cn(sectionTrigger, 'pointer-events-none')}>{g.name}</div>
+          {g.name ? <div className={cn(sectionTrigger, 'pointer-events-none')}>{g.name}</div> : <div className="mt-4" />}
           {SETTINGS_SECTIONS.filter((x) => x.group === g.id).map((x) => {
             const Icon = SECTION_ICONS[x.id]
             return (
@@ -197,7 +197,7 @@ export function ChannelList({
   newNotes?: number
   /** What's left to set up, and what's done: Finish setting up shows it, first. */
   setup?: { left: SetupStep[]; done: SetupStep[] }
-  /** A new version of Nocha, out or going in (Settings → Updates). */
+  /** A new version of Nocha, out or going in (Settings → About). */
   update?: 'available' | 'updating' | null
 }) {
   const router = useRouter()

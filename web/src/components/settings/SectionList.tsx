@@ -9,7 +9,7 @@ export function SectionList() {
     <nav aria-label="Settings" className="-mx-4 space-y-6 md:hidden">
       {SETTINGS_GROUPS.map((g) => (
         <div key={g.id}>
-          <div className="px-4 pb-1.5 text-sm text-muted-foreground">{g.name}</div>
+          {g.name && <div className="px-4 pb-1.5 text-sm text-muted-foreground">{g.name}</div>}
           <div className="divide-y border-y">
             {SETTINGS_SECTIONS.filter((x) => x.group === g.id).map((x) => {
               const Icon = SECTION_ICONS[x.id]

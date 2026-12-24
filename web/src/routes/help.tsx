@@ -454,7 +454,7 @@ const SECTIONS: Section[] = [
           off the optional ones on this device (they’re all here in <Link to="/settings/{-$section}">Settings</Link>). Until then, a tap on its heading folds it or opens it, on this device.
         </li>
         <li>
-          <b>Updates</b> says whether there’s a new version of Nocha, and the command that installs it. When there is one, the
+          <b>About</b> says whether there’s a new version of Nocha, with a button (or the command) that installs it. When there is one, the
           home list has <b>Update available</b> on top, and #nocha-updates a post.
         </li>
         <li>

@@ -143,23 +143,25 @@ const isTodoRemind = (v: unknown): v is string => (TODO_REMIND_CHOICES as readon
 export const todoRemindOf = (s: Pick<Settings, 'todoRemind'>): number | 'off' => (s.todoRemind === 'off' ? 'off' : Number(s.todoRemind))
 
 /** The Settings page's sections, in order: the side panel lists them, each shown on its own (/settings/<id>).
- * In two groups, each with its menu: You (your emoji's) and Nocha, this install (the logo's). */
+ * Welcome on top, then two groups, each with its menu: You (your emoji's) and Nocha, this install (the logo's).
+ * Nocha's: what it needs first, then what's optional, then looking after it. */
 export const SETTINGS_SECTIONS = [
+  { id: 'welcome', name: 'Welcome', group: 'start' },
   { id: 'profile', name: 'Profile', group: 'you' },
   { id: 'appearance', name: 'Appearance', group: 'you' },
   { id: 'notifications', name: 'Notifications', group: 'you' },
   { id: 'notes', name: 'Notes', group: 'nocha' },
-  { id: 'calendar', name: 'Calendar', group: 'nocha' },
-  { id: 'phone', name: 'Phone & devices', group: 'nocha' },
   { id: 'ai', name: 'AI', group: 'nocha' },
   { id: 'voice', name: 'Voice', group: 'nocha' },
+  { id: 'calendar', name: 'Calendar', group: 'nocha' },
+  { id: 'phone', name: 'Phone & devices', group: 'nocha' },
   { id: 'housekeeping', name: 'Housekeeping', group: 'nocha' },
   { id: 'stats', name: 'Stats', group: 'nocha' },
-  { id: 'updates', name: 'Updates', group: 'nocha' },
-  { id: 'welcome', name: 'Welcome', group: 'nocha' },
   { id: 'about', name: 'About', group: 'nocha' },
 ] as const
+/** No name: no heading over it. */
 export const SETTINGS_GROUPS = [
+  { id: 'start', name: null },
   { id: 'you', name: 'You' },
   { id: 'nocha', name: 'Nocha' },
 ] as const

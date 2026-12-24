@@ -96,7 +96,7 @@ EXPOSE 8787
 ENTRYPOINT ["/usr/bin/tini", "--", "/app/docker/start"]
 
 # The updater (compose.yml, bin/nocha-updater): Nocha's image and Docker's own commands, to run bin/nocha update
-# when Settings → Updates asks. Published as <version>-updater. Nocha itself never has these, nor Docker's socket.
+# when Settings → About asks. Published as <version>-updater. Nocha itself never has these, nor Docker's socket.
 FROM docker:29.10.2-cli AS docker-cli
 FROM app AS updater
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker

@@ -10,3 +10,8 @@ describe('links into Nocha from a post', () => {
     expect(renderMarkdown('[x](/api/thing) [y](/calendarx?a=1)')).not.toContain('<a ')
   })
 })
+
+it('a link to a Settings section opens in place; no other path does', () => {
+  expect(renderMarkdown('[Update](/settings/about)')).toContain('<a href="/settings/about" class="nocha-link">Update</a>')
+  for (const p of ['/settings/../api/x', '//settings/about', '/api/post']) expect(renderMarkdown(`[x](${p})`)).not.toContain('<a ')
+})

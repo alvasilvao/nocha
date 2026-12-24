@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Updates Nocha when its page asks (Settings → Updates). Runs in the updater's container (compose.yml), which
+# Updates Nocha when its page asks (Settings → About). Runs in the updater's container (compose.yml), which
 # has Docker and Nocha's install folder; Nocha's has neither.
 #
 #   listen   waits for the request, and starts `once` in a container of its own (<name>-updating): an update
