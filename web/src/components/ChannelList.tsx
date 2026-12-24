@@ -302,11 +302,6 @@ export function ChannelList({
               )}
             </div>
           )}
-          {journal && (
-            <div className="mt-3">
-              <ChannelRow c={journal} holdsNote={journal.name === noteChannel} first />
-            </div>
-          )}
           {/* Phone: the agents you DM, in a row that slides sideways, so they're on the first screen
               however many channels there are. On a computer they're a section under Channels. */}
           {dms.length > 0 && (
@@ -315,6 +310,11 @@ export function ChannelList({
                 <ChannelRow key={c.id} c={c} tile />
               ))}
             </nav>
+          )}
+          {journal && (
+            <div className="mt-3">
+              <ChannelRow c={journal} holdsNote={journal.name === noteChannel} first />
+            </div>
           )}
           {/* Starred: channels, folders and notes, in the order you drag them (stars.server.ts). */}
           {starred.length > 0 && (
