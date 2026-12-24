@@ -1,13 +1,14 @@
 // On a phone, the buttons just above the keyboard while a note is being written: what "/" lists on a
 // computer (components/editor-actions.ts), a tap each.
 import type { EditorView } from '@codemirror/view'
-import { Calendar, CircleCheck, Heading, IndentDecrease, IndentIncrease, Link2, List, ListOrdered, Quote, SquareCheck, Table } from 'lucide-react'
+import { Calendar, CircleCheck, Heading, IndentDecrease, IndentIncrease, Link2, List, ListOrdered, Quote, Repeat, SquareCheck, Table } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { EDITOR_ACTIONS } from '#/components/editor-actions'
 
 const ICONS: Record<string, typeof List> = {
   todo: CircleCheck,
+  repeat: Repeat,
   checklist: SquareCheck,
   bullet: List,
   heading: Heading,

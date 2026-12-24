@@ -27,6 +27,19 @@ export type EditorAction = { id: string; label: string; hint?: string; run: (vie
 
 export const EDITOR_ACTIONS: EditorAction[] = [
   { id: 'todo', label: 'To-do', hint: 'Shows on To-do', run: (v, t) => block(v, 'todo', t) },
+  {
+    id: 'repeat',
+    label: 'Repeating to-do',
+    hint: 'Comes back when ticked',
+    run: (v) => {
+      block(v, 'todo', false)
+      // The cursor stays before the rule, for the words.
+      const at = v.state.selection.main.head
+      const line = v.state.doc.lineAt(at)
+      if (/🔁/u.test(line.text)) return
+      v.dispatch({ changes: { from: line.to, insert: ` 🔁 every week 📅 ${ymd(new Date())}` }, selection: { anchor: at }, userEvent: 'input.insert' })
+    },
+  },
   { id: 'checklist', label: 'Checklist', hint: 'Ticks in the note only', run: (v, t) => block(v, 'check', t) },
   { id: 'bullet', label: 'Bullet list', run: (v, t) => block(v, 'bullet', t) },
   { id: 'heading', label: 'Heading', run: (v, t) => block(v, 'heading', t) },

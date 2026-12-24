@@ -2,7 +2,7 @@
 // starts with /todo, /note, /remind, /run, /ask or /help does that instead of being sent.
 // Reading what's typed and the times /remind takes are here (no server); doing them: components/slash.ts.
 
-export type CommandName = 'todo' | 'note' | 'remind' | 'run' | 'new' | 'ask' | 'help'
+export type CommandName = 'todo' | 'note' | 'save' | 'remind' | 'run' | 'new' | 'ask' | 'help'
 
 export type Command = {
   name: CommandName
@@ -17,6 +17,7 @@ export type Command = {
 export const COMMANDS: Command[] = [
   { name: 'todo', args: '<what>', what: 'Add a to-do (a day and time inside, 📅 2026-12-20 14:00, as on To-do)' },
   { name: 'note', args: '<text>', what: 'Add a line to today’s Log' },
+  { name: 'save', args: '', what: 'Save this post as a note, in Saved/', thread: true },
   { name: 'remind', args: '<when>', what: 'Bring this post back: 30m, 2h, tonight, tomorrow 9, mon, 18:00', thread: true },
   { name: 'run', args: '<job>', what: 'Run a job now', runner: true },
   { name: 'new', args: '<what it should do>', what: 'Make a new job: it’s drafted, you check it', runner: true },

@@ -6,10 +6,12 @@ import { toastCaptured } from '#/components/capture-toast'
 import { ask } from '#/functions/agent'
 import { addToToday, runJobNow } from '#/functions/commands'
 import { setReminder } from '#/functions/nocha'
+import { saveMessageNote } from '#/functions/notes'
 import { addTodoText } from '#/functions/todos'
 import { undoCapture } from '#/functions/voice'
 import { parseWhen } from '#/lib/commands'
 import type { Command } from '#/lib/commands'
+import { noteSlug } from '#/lib/note-links'
 import { failed } from '#/lib/notice'
 
 export type SlashContext = {
@@ -54,6 +56,14 @@ export async function runSlash(command: Command, arg: string, ctx: SlashContext)
         const r = await addToToday({ data: arg })
         toastCaptured(r, arg, { icon: '📝', open: () => ctx.go('/c/journal#today'), refresh: ctx.refresh })
         ctx.refresh()
+        return true
+      }
+      case 'save': {
+        if (!ctx.postId) return need('/save works in a post’s thread')
+        const r = await saveMessageNote({ data: ctx.postId })
+        if (!r.ok) return need(r.error)
+        ctx.refresh()
+        toast(`Saved in ${r.id}`, { icon: '📝', action: { label: 'Open', onClick: () => ctx.go(`/notes/${noteSlug(r.id).split('/').map(encodeURIComponent).join('/')}`) } })
         return true
       }
       case 'remind': {
