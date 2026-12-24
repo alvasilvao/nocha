@@ -777,7 +777,7 @@ updater() {
   fi
   # Whose Docker's socket is, seen from a container (a Mac's is its VM's).
   gid="$(docker run --rm --network none --entrypoint stat -v /var/run/docker.sock:/s "$image" -c %g /s 2>/dev/null || echo 0)"
-  mkdir -p "$DATA/state/update/tmp"
+  mkdir -p "$DATA/state/update"
   NOCHA_HOST_SRC="$folder" NOCHA_UPDATER_CODE="$code" NOCHA_UPDATER_IMAGE="$image" NOCHA_DOCKER_GID="$gid" \
     compose --progress quiet up -d --no-build updater >/dev/null 2>&1 ||
     say "The updater didn't start (bin/nocha logs updater): the page has commands instead of its buttons" >&2
@@ -1129,7 +1129,7 @@ update() { # [image]
   trap - INT TERM HUP
   if [[ -n "$prev" ]] && docker image inspect "$prev" >/dev/null 2>&1; then
     compose stop nocha tailscale >/dev/null 2>&1 || true
-    db_for "$prev"
+    db_for "$prev" || true
     up "$prev" && fail "$image didn't come up; back on $prev" ||
       fail "neither $image nor $prev answers (bin/nocha logs)"
   fi
@@ -1142,7 +1142,7 @@ back_on() { # image
   if [[ -n "$1" ]] && docker image inspect "$1" >/dev/null 2>&1; then
     say "Stopped during the switch: starting $1 again"
     compose stop nocha tailscale >/dev/null 2>&1 || true
-    db_for "$1"
+    db_for "$1" || true
     up "$1" || say "$1 doesn't answer (bin/nocha logs)"
   else
     say "Stopped during the switch, with no version before to start: bin/nocha update again"
@@ -1151,30 +1151,40 @@ back_on() { # image
 }
 
 # The database's tables are as they were before the last update? Only tables: an index added since
-# (a faster lookup) doesn't stop the version before from reading it.
+# (a faster lookup) doesn't stop the version before from reading it. 0: yes; 3: no; anything else: couldn't tell.
 same_tables() { # image
   docker run --rm --user "$NOCHA_UID:$NOCHA_GID" --entrypoint python3 -v "$DATA/state:/s" "$1" -c '
 import sqlite3, sys
 def tables(f):
     c = sqlite3.connect(f"file:{f}?mode=ro", uri=True)
     return sorted(r for r in c.execute("SELECT type, name, sql FROM sqlite_master WHERE type = \"table\" AND name NOT LIKE \"sqlite_%\""))
-sys.exit(tables("/s/nocha.db") != tables("/s/nocha.db.before-update"))'
+sys.exit(3 if tables("/s/nocha.db") != tables("/s/nocha.db.before-update") else 0)'
 }
 
 # Before starting an older image (rollback, or update going back after the new one failed): the
 # database as it was before the last update, if that update changed its tables, since the older one
-# wouldn't know them. What changed since (messages, reads) is lost then; today's stays as
-# state/nocha.db.after, with its -wal (its last writes; a stop that ran out of time may not have folded
-# them in). Tables as they were: today's database stays. Only while Nocha is stopped.
+# wouldn't know them. What changed since (messages, reads) isn't in it; today's stays as
+# state/nocha.db.after-<when>, never written over, with its -wal (its last writes; a stop that ran out of time
+# may not have folded them in). Tables as they were: today's database stays. If that can't be told, it stays
+# too, and this fails. Only while Nocha is stopped.
 db_for() { # image
-  local s="$DATA/state" f
+  local s="$DATA/state" f code=0 kept
   [[ -f "$s/nocha.db.before-update" && -f "$s/nocha.db" ]] || return 0
-  same_tables "$1" && return 0
-  say "The update changed the database's tables: back to the database from before it (today's is kept as state/nocha.db.after)"
-  for f in "" -wal -shm; do
-    if [[ -f "$s/nocha.db$f" ]]; then mv -f "$s/nocha.db$f" "$s/nocha.db.after$f"; else rm -f "$s/nocha.db.after$f"; fi
+  same_tables "$1" || code=$?
+  [[ $code != 0 ]] || return 0
+  if [[ $code != 3 ]]; then
+    say "Couldn't tell whether the update changed the database's tables: the database stays as it is (the one from before the update is state/nocha.db.before-update)" >&2
+    return 1
+  fi
+  # Copied first: with no room for it, today's is still in its place.
+  cp "$s/nocha.db.before-update" "$s/nocha.db.going-back" ||
+    { rm -f "$s/nocha.db.going-back"; say "Couldn't copy the database from before the update: the database stays as it is" >&2; return 1; }
+  kept="nocha.db.after-$(date +%Y%m%d-%H%M%S)"
+  say "The update changed the database's tables: back to the database from before it (today's is kept as state/$kept)"
+  for f in -wal -shm ""; do
+    [[ ! -f "$s/nocha.db$f" ]] || mv "$s/nocha.db$f" "$s/$kept$f" || return 1
   done
-  cp "$s/nocha.db.before-update" "$s/nocha.db"
+  mv "$s/nocha.db.going-back" "$s/nocha.db"
 }
 
 # The database from a dump (bin/nocha-backup's backup/nocha.sql), with the image's sqlite3, Nocha stopped:
@@ -1208,7 +1218,10 @@ rollback() {
   wait_runs
   say "Back: $cur → $prev"
   compose stop nocha tailscale >/dev/null 2>&1 || true
-  db_for "$prev"
+  if ! db_for "$prev"; then
+    up "$cur" || true
+    fail "not rolled back: still on $cur"
+  fi
   up "$prev" || fail "$prev doesn't answer (bin/nocha logs)"
   put NOCHA_IMAGE "$prev"
   put NOCHA_PREVIOUS "$cur"

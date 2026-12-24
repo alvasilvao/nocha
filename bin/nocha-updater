@@ -37,14 +37,34 @@ NAME="${NAME:-nocha}"
 DIR="$DATA/state/update"
 # Nocha can write in the data folder: a link there could send what's written here somewhere else.
 [[ ! -L "$DATA/state" && ! -L "$DIR" ]] || { echo "nocha-updater: $DIR is a link" >&2; exit 1; }
-mkdir -p "$DIR/tmp" || exit 1
+mkdir -p "$DIR" "${TMPDIR:-/tmp}" || exit 1
 
 now() { date +%s; }
-write() { # name: whole or not at all, and never through a link
-  local t
-  t="$(mktemp "$DIR/.$1.XXXXXX")" && cat >"$t" && mv -fT "$t" "$DIR/$1"
+# Nocha can write in $DIR, so nothing in it is trusted: never opened by a name that may be a link by then, and
+# never as numbers unless they're digits ((( )) runs a command it finds in x[$(…)]).
+fresh() { # name: a new file there, open as $FD and only then given its name
+  local t="$DIR/.$1.$$.$RANDOM$RANDOM" mask code=0
+  mask="$(umask)"
+  # noclobber: made here, or it fails (O_EXCL), a link included.
+  set -C
+  umask 077
+  { exec {FD}>"$t"; } 2>/dev/null || code=1
+  umask "$mask"
+  set +C
+  ((code == 0)) && mv -fT "$t" "$DIR/$1"
 }
-field() { sed -n "s/^$1=//p" "$DIR/run" 2>/dev/null | head -1; }
+write() { # name: whole or not at all
+  local text
+  text="$(cat; echo .)"
+  local t="$DIR/.$1.$$.$RANDOM$RANDOM"
+  (umask 077; set -C; printf '%s' "${text%.}" >"$t") 2>/dev/null && mv -fT "$t" "$DIR/$1"
+}
+field() { sed -n "s/^$1=//p" "$DIR/${2:-run}" 2>/dev/null | head -1; }
+number() { # field [file]: its digits, 0 if none
+  local n
+  n="$(field "$@" | tr -cd 0-9 | cut -c1-12)"
+  echo "$((10#${n:-0}))"
+}
 STARTED=""
 ran() { # state [problem]
   printf 'state=%s\nstarted=%s\nended=%s\nproblem=%s\n' "$1" "$STARTED" "$([[ $1 == updating ]] || now)" \
@@ -55,15 +75,15 @@ ran() { # state [problem]
 give_up() { ran failed "$1"; exit 1; }
 
 once() {
-  local why log
+  local why
   STARTED="$(now)"
   ran updating
-  log="$(mktemp "$DIR/.log.XXXXXX")" && mv -fT "$log" "$DIR/update.log"
+  fresh update.log || give_up "It couldn't write in $DIR"
   # Stopped (this computer restarts, say): bin/nocha puts the version before back, then this says so.
   trap 'STOPPED=1; [[ -z "${CHILD:-}" ]] || kill -TERM "$CHILD" 2>/dev/null' TERM INT
   [[ -f "$SRC/RELEASE" ]] || give_up "Nocha runs from a copy of its code here ($SRC): update it there"
   # A process of its own, which goes on as the new release's once it has it.
-  "$SRC/bin/nocha" update >"$DIR/update.log" 2>&1 </dev/null &
+  "$SRC/bin/nocha" update >&"$FD" 2>&1 </dev/null &
   CHILD=$!
   # A signal ends a wait early: the code that counts is from the wait after which it's gone.
   local code
@@ -87,9 +107,9 @@ switched() { # state [problem]
 }
 
 once_notes() { # folder
-  local log why
-  log="$(mktemp "$DIR/.log.XXXXXX")" && mv -fT "$log" "$DIR/notes.log"
-  if "$SRC/bin/nocha" use-notes "$1" >"$DIR/notes.log" 2>&1 </dev/null; then
+  local why
+  fresh notes.log || { switched failed "It couldn't write in $DIR"; return; }
+  if "$SRC/bin/nocha" use-notes "$1" >&"$FD" 2>&1 </dev/null; then
     switched "done"
   else
     why="$(LC_ALL=C sed $'s/\033\\[[0-9;]*m//g' "$DIR/notes.log" | sed -n 's/^nocha: //p' | tail -1)"
@@ -117,17 +137,20 @@ asked() { # update or tailscale: just now? The request is taken away.
   [[ -n "$at" ]] && ((10#$at > $(now) - FRESH))
 }
 
-# Cut short while it switched, Nocha may be stopped, with nothing else to start it again.
-interrupted() {
+# Cut short while it switched, Nocha may be stopped, with nothing else to start it again. What that says goes to
+# this container's own log (bin/nocha logs updater).
+start_again() {
   [[ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null)" == true ]] ||
-    NOCHA_KEEP_UPDATER=1 "$SRC/bin/nocha" start >>"$DIR/update.log" 2>&1 </dev/null
+    NOCHA_KEEP_UPDATER=1 "$SRC/bin/nocha" start </dev/null
+}
+interrupted() {
+  start_again
   ran failed "The update was interrupted"
 }
 
 tailscale() { # beside the loop, as its image may take a while to download
-  local log why state="done"
-  log="$(mktemp "$DIR/.log.XXXXXX")" && mv -fT "$log" "$DIR/tailscale.log"
-  "$SRC/bin/nocha" tailscale >"$DIR/tailscale.log" 2>&1 </dev/null || state=failed
+  local why state="done"
+  if fresh tailscale.log; then "$SRC/bin/nocha" tailscale >&"$FD" 2>&1 </dev/null || state=failed; else state=failed; fi
   # The last line is what Docker said.
   why="$(LC_ALL=C sed $'s/\033\\[[0-9;]*m//g' "$DIR/tailscale.log" | sed 's/^ *//' | grep . | tail -1 | cut -c1-400)"
   [[ $state == failed ]] || why=""
@@ -147,9 +170,9 @@ listen() {
       echo "$beat" | write alive
       # One cut short with no time to say so (the power went).
       if [[ "$(field state)" == updating ]] && ! updating; then
-        STARTED="$(field started)"
+        STARTED="$(number started)"
         # Just started, or just ended and saying so.
-        ((beat - ${STARTED:-0} < 30)) || [[ "$(field state)" != updating ]] || interrupted
+        ((beat - STARTED < 30)) || [[ "$(field state)" != updating ]] || interrupted
       fi
     fi
     if [[ -n "${NOCHA_BROWSE_HOME:-}" && -f "$DIR/notes" ]] && [[ -z "$ts" ]] && ! updating; then
@@ -163,10 +186,9 @@ listen() {
       fi
     fi
     # Cut short, Nocha may be stopped.
-    if [[ "$(sed -n 's/^state=//p' "$DIR/notes.run" 2>/dev/null)" == switching ]] && ! updating &&
-      (($(now) - $(sed -n 's/^at=//p' "$DIR/notes.run") > 30)); then
-      [[ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null)" == true ]] ||
-        NOCHA_KEEP_UPDATER=1 "$SRC/bin/nocha" start >>"$DIR/notes.log" 2>&1 </dev/null
+    if [[ "$(field state notes.run)" == switching ]] && ! updating &&
+      (($(now) - $(number at notes.run) > 30)); then
+      start_again
       switched failed "Switching folders was interrupted"
     fi
     if [[ -n "$ts" ]] && ! kill -0 "$ts" 2>/dev/null; then ts=""; fi

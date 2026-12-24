@@ -174,7 +174,9 @@ services:
       NOCHA_HOST_CLONE: ${NOCHA_CLONE:-}
       NOCHA_ENV_FILE: ${NOCHA_SRC:-/code}/.env
       NOCHA_BROWSE_HOME: ${NOCHA_BROWSE_HOME:-}
-      TMPDIR: ${NOCHA_DATA:?run bin/nocha setup}/state/update/tmp
+      # Next to the settings, not in the data folder: Nocha can write there, and could swap what's unpacked in
+      # it before it's installed. A path Docker knows too (an update's trial mounts a folder in it).
+      TMPDIR: ${NOCHA_SRC:-/code}/.tmp
       HOME: /tmp
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

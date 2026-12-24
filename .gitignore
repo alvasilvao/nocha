@@ -11,4 +11,6 @@ state/
 /data/
 /notes/
 .env.lock
+# The updater's temporary files (compose.yml)
+/.tmp/
 .env.lock.d/

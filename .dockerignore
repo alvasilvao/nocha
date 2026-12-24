@@ -11,3 +11,4 @@ web/.deploy*
 *.log
 .env.lock
 .env.lock.d
+.tmp

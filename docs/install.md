@@ -171,7 +171,8 @@ as it was:
 4. It switches. If the new version doesn't answer, it goes back to the one before by itself.
 
 `bin/nocha rollback` goes back to the version before the last update. It puts back the database from
-before that update only if the update changed the database's tables. Two versions are kept: the live
+before that update only if the update changed the database's tables; the newer one is then kept as
+`state/nocha.db.after-<when>` (delete it when you no longer need it). Two versions are kept: the live
 one and the one before.
 
 If `update` is stopped while it switches (Ctrl-C), it starts the version before again rather than
