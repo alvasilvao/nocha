@@ -537,7 +537,7 @@ function TidyTodosChoice({ settings, change }: { settings: Settings; change: (pa
         Keep to-dos at the bottom of daily notes
       </label>
       <p className="pl-6 text-xs text-muted-foreground">
-        A few minutes after you stop using a daily note, its open to-dos move under “To do” and the ticked ones under “Done”, at the
+        A few minutes after you stop using a daily note, its open to-dos move under “To do” (dated ones first) and the ticked ones under “Done”, at the
         end. Your words stay as you wrote them.
       </p>
     </div>

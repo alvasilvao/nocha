@@ -2,10 +2,11 @@
 // then `## Done` (Settings → Notes; server/tidy-todos.server.ts runs it once a note is left alone).
 // Lines are only moved, never reworded. Shared by the server and the page.
 //
-// What moves: `- [ ]` and `- [x]` items at the start of a line, with what's indented under them, each
-// kind in the order it was in. Everything else is text and keeps its order: also what was typed under
+// What moves: `- [ ]` and `- [x]` items at the start of a line, with what's indented under them, the
+// open ones with a 📅 first, soonest on top, the rest in the order they were in. Everything else is text and keeps its order: also what was typed under
 // the two headings, which goes back up. Items inside a quote, code, or another item stay where they are.
 import { mergeOrClash, type Clash } from './merge3'
+import { parseTodo } from './todo-fields'
 
 const TASK = /^(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*\S))?\s*$/
 const FENCE = /^\s*(```|~~~)/
@@ -111,7 +112,7 @@ export function tidyTodos(body: string): string {
   const front = FRONTMATTER.exec(body)?.[0] ?? ''
   const lines = body.slice(front.length).split('\n')
   const parts = partsOf(lines)
-  const open = linesOf(parts, 'open')
+  const open = byDay(parts.filter((p) => p.kind === 'open')).flatMap((p) => p.lines)
   const done = linesOf(parts, 'done')
   if (!open.length && !done.length) return body
   // An empty line on top when there's no text: somewhere to write.
@@ -129,6 +130,19 @@ export function tidyTodos(body: string): string {
 }
 
 const linesOf = (parts: Part[], kind: Part['kind']) => parts.filter((p) => p.kind === kind).flatMap((p) => p.lines)
+
+/** Open to-dos by day, then time (a day's without one after its timed ones), then those without a day, as on the To-do page. */
+function byDay(todos: Part[]) {
+  const due = (p: Part) => {
+    const { day, start } = parseTodo(TASK.exec(p.lines[0])?.[2] ?? '')
+    return day ? `${day} ${String(start ?? 9999).padStart(4, '0')}` : '~'
+  }
+  return todos
+    .map((p) => ({ p, at: due(p) }))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+    .map(({ p }) => p)
+}
+
 const headingOf = (lines: string[], re: RegExp) => lines.find((l) => re.test(l))
 
 /**

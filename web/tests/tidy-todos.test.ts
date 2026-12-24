@@ -20,6 +20,13 @@ describe('to-dos at the bottom of a note', () => {
     expect(tidyTodos(tidy)).toBe(tidy)
   })
 
+  it('puts open to-dos with a day first, soonest on top, with what’s under them; done ones stay in order', () => {
+    const body = lines('hi', '', '## To do', '- [ ] some day', '- [ ] gift 📅 2027-01-05 13:30-14:00', '- [ ] all day 📅 2026-12-25', '  - part', '- [ ] laundry 📅 2026-12-25 09:00', '- [ ] other', '', '## Done', '- [x] b 📅 2026-12-23', '- [x] a 📅 2026-12-22')
+    const sorted = lines('hi', '', '## To do', '- [ ] laundry 📅 2026-12-25 09:00', '- [ ] all day 📅 2026-12-25', '  - part', '- [ ] gift 📅 2027-01-05 13:30-14:00', '- [ ] some day', '- [ ] other', '', '## Done', '- [x] b 📅 2026-12-23', '- [x] a 📅 2026-12-22')
+    expect(tidyTodos(body)).toBe(sorted)
+    expect(tidyTodos(sorted)).toBe(sorted)
+  })
+
   it('takes what’s indented under a to-do with it', () => {
     expect(tidyTodos('- [ ] a\n  - [x] part\n\n  more\n- [x] b\n  ```\nx\n  ```\ntext\n')).toBe(
       lines('text', '', '## To do', '- [ ] a', '  - [x] part', '', '  more', '', '## Done', '- [x] b', '  ```', 'x', '  ```'),
