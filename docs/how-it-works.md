@@ -228,8 +228,8 @@ Typing `/` in a note lists what can be added (to-do, checklist, list, heading, l
 the same as buttons above the keyboard (`web/src/components/editor-actions.ts`).
 
 To-dos are checkboxes in the notes: any `- [ ]` line in your notes is an open to-do, `- [x]` a done one.
-`/todo` lists the open ones with a `📅` day first, by deadline (Overdue, Today, Tomorrow, This week,
-Next week, Later), then the rest by note (daily notes oldest day first); ticking one writes `[x]` into
+`/todo` lists the open ones: those with a `📅` day by deadline, Overdue and Today first, then the ones
+without a date by note (daily notes oldest day first), then Tomorrow, This week, Next week, Later; ticking one writes `[x]` into
 the note. The daily-review job gathers yesterday's to-dos, including ones only said in passing, under `## To do`. "Add to To-do" in a
 message's menu adds one at the end of today's note, as do the To-do page's box, the calendar and voice (the pressed `### item`, or the whole message; the line links back with `/m/<id>`, which still
 finds the message after a job replaces it with a new version), or typed/dictated anywhere as `- [ ]`.

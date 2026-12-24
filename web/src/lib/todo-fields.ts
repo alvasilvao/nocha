@@ -214,6 +214,12 @@ export function deadlineOf(day: string, today: string): (typeof DEADLINES)[numbe
   return n <= toSunday ? 'This week' : n <= toSunday + 7 ? 'Next week' : 'Later'
 }
 
+/** The To-do page's order: Overdue and Today, then the to-dos without a date (else they get lost at the end), then the days to come. */
+export function orderSections<T extends { title: string }>(deadlines: T[], undated: T[]): T[] {
+  const now = (g: T) => g.title === 'Overdue' || g.title === 'Today'
+  return [...deadlines.filter(now), ...undated, ...deadlines.filter((g) => !now(g))]
+}
+
 /** "Today", "Tomorrow", "Yesterday", "Sat" (this week), "Fri 2 Jan" (further), "Fri 2 Jan 2027" (another year). */
 export function dayLabel(day: string, today: string) {
   const n = daysBetween(today, day)

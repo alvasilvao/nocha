@@ -16,7 +16,7 @@ import {
 } from '#/server/todos.server'
 import type { TodoLine } from '#/server/todos.server'
 import { noteSlug } from '#/lib/note-links'
-import { DEADLINES, deadlineOf, formatTodo, parseTodo } from '#/lib/todo-fields'
+import { DEADLINES, deadlineOf, formatTodo, orderSections, parseTodo } from '#/lib/todo-fields'
 import { ymd } from '#/lib/dates'
 import type { Remind, TodoFields } from '#/lib/todo-fields'
 import { sourceOf } from '#/server/calendar.server'
@@ -44,10 +44,10 @@ function toItem(t: TodoLine): TodoItem {
 }
 
 /**
- * The To-do page: open to-dos with a 📅 day first, by deadline (Overdue to Later, soonest on top),
- * whatever note they're in; then those without one by note, daily notes oldest day first (what's
- * been waiting longest on top), then other notes by name. And the latest done ones (from notes
- * edited in the last two weeks), newest note first.
+ * The To-do page: open to-dos with a 📅 day by deadline (soonest on top), whatever note they're in,
+ * and those without one by note, daily notes oldest day first (what's been waiting longest on top),
+ * then other notes by name. The ones without a day come after Overdue and Today, before Tomorrow
+ * (orderSections). And the latest done ones (from notes edited in the last two weeks), newest note first.
  */
 export const TODO_PAGE = 200
 
@@ -88,7 +88,7 @@ export const getTodos = createServerFn({ method: 'GET' })
       a.day !== null && b.day !== null ? a.day - b.day : a.day !== null ? -1 : b.day !== null ? 1 : a.title.localeCompare(b.title),
     )
     .map(({ day: _d, ...g }) => g)
-  const open = [...deadlines, ...undated]
+  const open = orderSections(deadlines, undated)
   const count = open.reduce((n, g) => n + g.items.length, 0)
   // A big vault has thousands: the first `upto` (whole sections, so none is cut), the rest on asking.
   let shown = 0

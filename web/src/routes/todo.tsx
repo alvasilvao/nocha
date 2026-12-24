@@ -18,7 +18,7 @@ import { ymd } from '#/lib/dates'
 import { daysBetween, remindChip, whenLabel } from '#/lib/todo-fields'
 import { noteSlug } from '#/lib/note-links'
 
-// Every open checkbox (`- [ ]`) in the notes: dated (📅) ones by deadline, the rest by note
+// Every open checkbox (`- [ ]`) in the notes: dated (📅) ones by deadline, the rest by note after Today's
 // (getTodos in functions/todos.ts). Ticking one writes `- [x]` into its note. New ones come from the
 // daily review (into today's note), long-pressing a message, typing `- [ ]` in any note, the box at
 // the top here, or a voice capture (the mic's Task button, or start with "task"/"todo").
@@ -119,8 +119,9 @@ function TodoPage() {
         <div className="space-y-5 px-3 pt-3">
           {open.map((g, i) => (
             <section key={g.id}>
-              {/* Once, between the deadlines and the notes' own lists. */}
-              {g.slug && i > 0 && !open[i - 1].slug && <p className="px-1 pb-3 font-semibold">No date</p>}
+              {/* Around the notes' own lists, so the days after them don't read as more notes. */}
+              {g.slug && !open[i - 1]?.slug && open.some((o) => !o.slug) && <p className="px-1 pb-3 font-semibold">No date</p>}
+              {!g.slug && i > 0 && open[i - 1].slug && <p className="px-1 pb-3 font-semibold">Coming up</p>}
               <h2 className="px-1 pb-1.5 text-sm font-medium text-muted-foreground">
                 {g.slug ? (
                   <Link to="/notes/$" params={{ _splat: g.slug }} className="hover:text-foreground hover:underline underline-offset-4">
