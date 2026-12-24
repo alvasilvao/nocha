@@ -1,6 +1,6 @@
 // The gallery (templates/gallery.toml, server/new-job.server.ts): good first jobs, each added with one
 // answer. New job's ideas.
-import { Link, useLoaderData, useRouter } from '@tanstack/react-router'
+import { useRouter } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '#/components/ui/button'
@@ -29,7 +29,6 @@ export function Gallery({
   agent?: string
   onMade: (name: string, label: string) => void
 }) {
-  const historyChosen = useLoaderData({ from: '__root__', select: (d) => !d.setup.left.includes('notes') })
   const [pick, setPick] = useState<Idea | null>(() => ideas.find((i) => i.id === initial) ?? null)
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState(false)
@@ -95,10 +94,7 @@ export function Gallery({
           <p className="text-xs text-muted-foreground">
             Runs {when(pick.schedule)}. {pick.access.map((a) => a.text).join(' · ')}.
           </p>
-          {pick.needsNotes && !historyChosen && (
-            <p className="text-muted-foreground">This one changes your notes: first choose whether to keep a history of them, in <Link to="/settings/{-$section}" params={{ section: 'notes' }} className="text-primary underline">Settings → Notes</Link>.</p>
-          )}
-          <Button size="sm" type="submit" disabled={busy || (!!pick.ask && !answer.trim()) || (pick.needsNotes && !historyChosen)}>
+          <Button size="sm" type="submit" disabled={busy || (!!pick.ask && !answer.trim())}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : 'Add it'}
           </Button>
           {error && <p className="text-destructive">{error}</p>}

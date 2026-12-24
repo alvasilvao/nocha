@@ -12,6 +12,5 @@ export const startMyDay = createServerFn({ method: 'POST' })
     parts: Array.isArray(d?.parts) ? d.parts : [],
     city: String(d?.city ?? '').slice(0, 200),
     topic: String(d?.topic ?? '').slice(0, 60),
-    history: d?.history === true,
   }))
   .handler(({ data }) => startDay(data))

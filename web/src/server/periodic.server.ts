@@ -112,7 +112,7 @@ export function ensureDaily(d = new Date()) {
 
 /**
  * Nocha was opened: today's note is made, once a day (deleted, it stays deleted). Not in a new install's
- * folder until its first step (Settings → Notes) is answered: nothing is written there before.
+ * folder until Settings → Notes is saved or a first job is made: nothing is written there before.
  */
 export function startToday(d = new Date()) {
   const day = formatDate(d, 'YYYY-MM-DD')

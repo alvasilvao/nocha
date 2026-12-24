@@ -14,7 +14,7 @@ import { storeOnce, stored } from './settings.server'
 import { listCalendars } from '#/server/outside-calendars.server'
 import { voiceProvider } from '#/server/voice-providers.server'
 
-export type SetupStep = 'notes' | 'history' | 'profile' | 'claude' | 'dm' | 'job' | 'phone' | 'voice' | 'calendar'
+export type SetupStep = 'notes' | 'profile' | 'claude' | 'dm' | 'job' | 'phone' | 'voice' | 'calendar'
 
 const has = (key: string) => stored(key) !== undefined
 /** Remembered; open pages are told, so the list there follows. */
@@ -85,16 +85,15 @@ export function setupSteps(request: Request): { left: SetupStep[]; done: SetupSt
   const done: SetupStep[] = []
   const step = (name: SetupStep, isDone: boolean) => void (isDone ? done : left).push(name)
   const history = fs.existsSync(path.join(ROOT, 'state', 'notes-history'))
-  // The install asked which folder (bin/nocha setup, mounted by compose.yml): only their history is left to choose.
+  // The install asked which folder (bin/nocha setup, mounted by compose.yml); else it's done once saved there.
   step('notes', !!process.env.NOCHA_NOTES_ON_HOST || history)
-  step('history', history)
+  step('profile', has('name')) // Settings → Profile saved one
   // A plain inbox (nocha.toml's reply = "") runs no jobs.
   const runs = replyCommand() !== null
   if (runs) {
     step('claude', claudeSignedIn())
     step('job', anyJob())
   }
-  step('profile', has('name')) // Settings → Profile saved one
   if (runs) step('dm', messagedAgent())
   step('phone', deviceSeen())
   step('voice', !!voiceProvider() || has('setup_voice'))

@@ -31,7 +31,7 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
-          New here? <Link to="/welcome">What you can do with Nocha</Link>, with examples (also in the logo's menu).
+          New here? <Link to="/welcome">What you can do with Nocha</Link>, with examples (also in the logo's menu, and on top of <b>Finish setting up</b>).
         </li>
         <li>
           <b>Home</b> is the side panel: Catch up, Threads, Drafts, your <b>Starred</b> channels, notes and folders, then{' '}
@@ -440,8 +440,8 @@ const SECTIONS: Section[] = [
           signing in from the page (a link to open, then a code or key).
         </li>
         <li>
-          <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your notes folder, a history of them, the AI’s sign-in and a first job, then
-          your name, a DM, your phone and dictation. It goes away once everything is done; <b>I’ll do these later</b> puts
+          <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your notes folder, your name, the AI’s sign-in and your first jobs, then
+          a DM, your phone and dictation. It goes away once everything is done; <b>I’ll do these later</b> puts
           off the optional ones on this device (they’re all here in <Link to="/settings/{-$section}">Settings</Link>). Until then, a tap on its heading folds it or opens it, on this device.
         </li>
         <li>

@@ -5,9 +5,8 @@ import { listJobs, clearJobsCache } from '#/server/jobs.server'
 import { runBin } from '#/server/bin.server'
 import { aiStatus } from '#/server/claude-login.server'
 import { queueFirstRuns } from '#/server/first-runs.server'
-import { jobTemplates, makeFromIdea, makeJob } from '#/server/new-job.server'
-import { chooseNotesHistory, notesHistory } from '#/server/welcome.server'
-import type { Access } from '#/server/new-job.server'
+import { makeFromIdea, makeJob } from '#/server/new-job.server'
+import { notesHistory, settleNotesHistory } from '#/server/welcome.server'
 
 export type StarterPart = 'checkin' | 'review' | 'recaps' | 'morning' | 'picks' | 'brief' | 'tutor'
 const TEMPLATES: Record<StarterPart, string[]> = {
@@ -24,11 +23,10 @@ const PARTS: StarterPart[] = ['checkin', 'review', 'recaps', 'morning', 'picks',
 export type Starter = {
   /** The parts there's no job for yet. */
   missing: StarterPart[]
-  /** Whether the notes' history was chosen: the check-in and the review change notes. */
-  historyChosen: boolean
-  access: Record<StarterPart, Access[]>
+  /** Making them turns the notes' history on (settleNotesHistory): said on the page. */
+  startsHistory: boolean
 }
-export type StartSpec = { parts: StarterPart[]; city: string; topic: string; history: boolean }
+export type StartSpec = { parts: StarterPart[]; city: string; topic: string }
 /** now: run it at once, so there's something to read. The others wait for their time: they have nothing
  *  to work on until you've written. */
 export type Started = { name: string; label: string; now: boolean }
@@ -44,13 +42,8 @@ async function missingParts() {
 }
 
 export async function starter(): Promise<Starter> {
-  const [missing, templates, history] = await Promise.all([missingParts(), jobTemplates(), notesHistory()])
-  const access = Object.fromEntries(PARTS.map((p) => {
-    // A part of two jobs: what either may do, each line once.
-    const all = TEMPLATES[p].flatMap((name) => templates.find((t) => t.name === name)?.access ?? [])
-    return [p, [...new Map(all.map((a) => [a.text, a])).values()]]
-  }))
-  return { missing, historyChosen: history.choice !== null, access: access as Starter['access'] }
+  const [missing, history] = await Promise.all([missingParts(), notesHistory()])
+  return { missing, startsHistory: history.choice === null && history.remotes.length === 0 }
 }
 
 /** Makes the chosen parts that aren't there yet, so trying again after a failure makes no second copy. */
@@ -61,7 +54,7 @@ export async function startDay(s: StartSpec): Promise<Started[]> {
   const topic = s.topic.trim().replace(/\s+/g, ' ').slice(0, 60)
   if (parts.includes('brief') && !city) throw new Error('Your city?')
   if (parts.includes('tutor') && !topic) throw new Error('What are you learning?')
-  if ((await notesHistory()).choice === null) await chooseNotesHistory(s.history)
+  await settleNotesHistory()
 
   const made: Started[] = []
   // The tutor first: its topic is the one thing that can be refused (bin/study-add).
@@ -93,7 +86,7 @@ export async function startDay(s: StartSpec): Promise<Started[]> {
     }
   }
   if (parts.includes('morning')) {
-    // widen: its access (the calendar too) is listed on the screen where it's ticked.
+    // widen: the page says it works from your calendar.
     const { name } = await makeJob({ template: 'morning', label: 'Morning', icon: '☀️', schedule: ['07:00'], instructions: '', widen: true })
     made.push({ name, label: '☀️ Morning', now: false })
   }

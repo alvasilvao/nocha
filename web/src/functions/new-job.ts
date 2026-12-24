@@ -2,6 +2,7 @@
 import { MAX_TIMES } from '#/lib/schedule-words'
 import { createServerFn } from '@tanstack/react-start'
 import { customNeeds, draftJob, galleryIdeas, jobNeeds, jobTemplates, makeCustomJob, makeJob } from '#/server/new-job.server'
+import { settleNotesHistory } from '#/server/welcome.server'
 import type { CustomSpec, DraftChat, JobSpec } from '#/server/new-job.server'
 import { limitsOf } from '#/functions/agents'
 
@@ -43,7 +44,10 @@ export const createCustomJob = createServerFn({ method: 'POST' })
     agent: j?.agent ? String(j.agent) : undefined,
     widen: j?.widen === true,
   }))
-  .handler(({ data }) => makeCustomJob(data))
+  .handler(async ({ data }) => {
+    await settleNotesHistory()
+    return makeCustomJob(data)
+  })
 
 export const createNewJob = createServerFn({ method: 'POST' })
   .validator((j: JobSpec) => ({
@@ -56,7 +60,10 @@ export const createNewJob = createServerFn({ method: 'POST' })
     agent: j.agent ? String(j.agent) : undefined,
     widen: j.widen === true,
   }))
-  .handler(({ data }) => makeJob(data))
+  .handler(async ({ data }) => {
+    await settleNotesHistory()
+    return makeJob(data)
+  })
 
 /** What a job from this template needs past its agent's limits ([] if it fits). */
 export const newJobNeeds = createServerFn({ method: 'POST' })

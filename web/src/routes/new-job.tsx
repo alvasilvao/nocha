@@ -7,7 +7,6 @@ import type { Said } from '#/components/DraftChat'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { RunWatch } from '#/components/RunWatch'
-import { StarterDay } from '#/components/StarterDay'
 import { Button } from '#/components/ui/button'
 import { TimeField } from '#/components/ui/date-time'
 import { getAiStatus } from '#/functions/claude-login'
@@ -29,7 +28,7 @@ import { cn } from '#/lib/utils'
 export const Route = createFileRoute('/new-job')({
   validateSearch: (s: Record<string, unknown>): { what?: string; agent?: string; idea?: string; template?: string } => ({
     what: typeof s.what === 'string' ? s.what : undefined,
-    // Chosen already (the Welcome page): a gallery idea, or a template.
+    // Chosen already, by a link: a gallery idea, or a template.
     idea: typeof s.idea === 'string' ? s.idea : undefined,
     template: typeof s.template === 'string' ? s.template : undefined,
     // New job for an agent (the Agents page); none: the default agent.
@@ -226,7 +225,12 @@ function NewJob() {
             </details>
 
             {/* New job for an agent is that agent's one job, not your day. */}
-            {!agent && <StarterDay starter={starter} />}
+            {!agent && starter.missing.length > 0 && (
+              <Link to="/superpower" className="block rounded-xl border bg-card p-4 hover:bg-accent">
+                <span className="font-medium">⚡ Superpower your notes</span>
+                <span className="block text-muted-foreground">The jobs Nocha comes with, all at once: the ones you don’t have yet.</span>
+              </Link>
+            )}
           </>
         )}
       </div>

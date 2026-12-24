@@ -16,7 +16,7 @@ const run = promisify(execFile)
 // Dismissed, back when it was a page (Welcome).
 const WELCOMED = () => path.join(ROOT, 'state', 'welcomed')
 // The Start here note (server/start-here.md): written once, when the first step is answered
-// (the notes' history chosen, either way), never before: a new install writes nothing in someone's
+// (the notes' history settled: chosen in Settings → Notes, or by a first job), never before: a new install writes nothing in someone's
 // vault until they've said what Nocha may do there. Deleted, it stays deleted (state/start-here).
 export const START_HERE_ID = 'Start here'
 const START_WRITTEN = () => path.join(ROOT, 'state', 'start-here')
@@ -116,6 +116,15 @@ export async function chooseNotesHistory(on: boolean) {
   fs.writeFileSync(HISTORY(), on ? 'on\n' : 'off\n')
   if (on) await run(path.join(CODE, 'bin', 'notes-commit'), [], { timeout: 120_000 })
   return notesHistory()
+}
+
+/** Before a job is made: jobs change notes, so a history is kept unless you chose not to (Settings → Notes). Off
+ * when the vault is a git repo that's pushed somewhere: Nocha's commits would go along, so that's only if asked. */
+export async function settleNotesHistory() {
+  const { choice, remotes } = await notesHistory()
+  if (choice !== null) return
+  // Chosen even if the first commit fails: the scheduler tries again.
+  await chooseNotesHistory(remotes.length === 0).catch((e: unknown) => console.error('notes history: the first commit failed:', e))
 }
 
 /** Writes the Start here note into the vault, once (a vault that has one keeps its own); with
@@ -231,6 +240,7 @@ export function markWelcomeOpened() {
  * is signed in. */
 export async function addIdea(id: string, answer: string, agent?: string): Promise<{ name: string }> {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error('No such idea')
+  await settleNotesHistory()
   return makeFromIdea(id, answer, agent)
 }
 

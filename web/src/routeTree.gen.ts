@@ -27,6 +27,7 @@ import { Route as PermissionsRouteImport } from './routes/permissions'
 import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as ShareRouteImport } from './routes/share'
+import { Route as SuperpowerRouteImport } from './routes/superpower'
 import { Route as ThreadsRouteImport } from './routes/threads'
 import { Route as TodoRouteImport } from './routes/todo'
 import { Route as TrashRouteImport } from './routes/trash'
@@ -144,6 +145,11 @@ const SearchRoute = SearchRouteImport.update({
 const ShareRoute = ShareRouteImport.update({
   id: '/share',
   path: '/share',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuperpowerRoute = SuperpowerRouteImport.update({
+  id: '/superpower',
+  path: '/superpower',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ThreadsRoute = ThreadsRouteImport.update({
@@ -308,6 +314,7 @@ export interface FileRoutesByFullPath {
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
+  '/superpower': typeof SuperpowerRoute
   '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
@@ -355,6 +362,7 @@ export interface FileRoutesByTo {
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
+  '/superpower': typeof SuperpowerRoute
   '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
@@ -404,6 +412,7 @@ export interface FileRoutesById {
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
+  '/superpower': typeof SuperpowerRoute
   '/threads': typeof ThreadsRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
@@ -454,6 +463,7 @@ export interface FileRouteTypes {
     | '/schedule'
     | '/search'
     | '/share'
+    | '/superpower'
     | '/threads'
     | '/todo'
     | '/trash'
@@ -501,6 +511,7 @@ export interface FileRouteTypes {
     | '/schedule'
     | '/search'
     | '/share'
+    | '/superpower'
     | '/threads'
     | '/todo'
     | '/trash'
@@ -549,6 +560,7 @@ export interface FileRouteTypes {
     | '/schedule'
     | '/search'
     | '/share'
+    | '/superpower'
     | '/threads'
     | '/todo'
     | '/trash'
@@ -598,6 +610,7 @@ export interface RootRouteChildren {
   ScheduleRoute: typeof ScheduleRoute
   SearchRoute: typeof SearchRoute
   ShareRoute: typeof ShareRoute
+  SuperpowerRoute: typeof SuperpowerRoute
   ThreadsRoute: typeof ThreadsRoute
   TodoRoute: typeof TodoRoute
   TrashRoute: typeof TrashRoute
@@ -751,6 +764,13 @@ declare module '@tanstack/react-router' {
       path: '/share'
       fullPath: '/share'
       preLoaderRoute: typeof ShareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/superpower': {
+      id: '/superpower'
+      path: '/superpower'
+      fullPath: '/superpower'
+      preLoaderRoute: typeof SuperpowerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/threads': {
@@ -985,6 +1005,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScheduleRoute: ScheduleRoute,
   SearchRoute: SearchRoute,
   ShareRoute: ShareRoute,
+  SuperpowerRoute: SuperpowerRoute,
   ThreadsRoute: ThreadsRoute,
   TodoRoute: TodoRoute,
   TrashRoute: TrashRoute,

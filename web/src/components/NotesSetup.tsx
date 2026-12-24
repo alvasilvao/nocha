@@ -55,7 +55,7 @@ export function Confinement() {
   )
 }
 
-/** The folder, and whether Nocha keeps a history of it (bin/notes-commit): asked before a job may change a note. */
+/** The folder, and whether Nocha keeps a history of it (bin/notes-commit): on with the first job, unless chosen here. */
 function Folder({ s, onDone }: { s: SetupState; onDone: () => Promise<void> }) {
   const h = s.history
   // A repo that's pushed somewhere would push Nocha's commits too: only if you say so.

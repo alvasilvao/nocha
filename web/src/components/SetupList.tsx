@@ -1,11 +1,10 @@
 // Finish setting up: what a new install still needs, on top of the home list until it's done, folded to its
 // heading if you like (server/setup.server.ts), then what this device needs (hooks/use-device-steps.ts). Each row opens the place that
 // does it, or does it. What's done stays, ticked, until its part of the list is.
-import { Link, useLocation } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
-import { Bell, BriefcaseBusiness, CalendarDays, Check, ChevronDown, History, MessageCircle, Mic, NotebookText, Smartphone, Sparkles, SquarePlus, UserRound } from 'lucide-react'
+import { Bell, BriefcaseBusiness, CalendarDays, Check, ChevronDown, Lightbulb, MessageCircle, Mic, NotebookText, Smartphone, Sparkles, SquarePlus, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
 import { sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
@@ -13,21 +12,27 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import type { SetupStep } from '#/functions/welcome'
 import { useDeviceSteps } from '#/hooks/use-device-steps'
 import { DM_CHANNEL } from '#/lib/dm'
-import { keptPick, pickSearch } from '#/lib/first-job'
-import type { Pick } from '#/lib/welcome-examples'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 
-const FIRST: SetupStep[] = ['notes', 'history', 'claude', 'job']
-const LATER: SetupStep[] = ['profile', 'dm', 'phone', 'voice', 'calendar']
+const FIRST: SetupStep[] = ['notes', 'profile', 'claude', 'job']
+const LATER: SetupStep[] = ['dm', 'phone', 'voice', 'calendar']
+
+const settings = (section: string): LinkProps => ({ to: '/settings/{-$section}', params: { section } })
+const STEPS: Record<SetupStep, { name: string; icon: LucideIcon; link: LinkProps }> = {
+  notes: { name: 'Choose your notes folder', icon: NotebookText, link: settings('notes') },
+  profile: { name: 'Choose your name and emoji', icon: UserRound, link: settings('profile') },
+  claude: { name: 'Sign in to your AI', icon: Sparkles, link: settings('ai') },
+  job: { name: 'Superpower your notes', icon: BriefcaseBusiness, link: { to: '/superpower' } },
+  dm: { name: 'DM an agent', icon: MessageCircle, link: { to: '/c/$channel/{-$thread}', params: { channel: DM_CHANNEL, thread: undefined } } },
+  phone: { name: 'Add a phone or laptop', icon: Smartphone, link: settings('phone') },
+  voice: { name: 'Choose how to dictate', icon: Mic, link: settings('voice') },
+  calendar: { name: 'Show your calendar', icon: CalendarDays, link: settings('calendar') },
+}
 
 export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[] }) {
   const device = useDeviceSteps()
   const ui = useParts()
-  // The example chosen on Welcome; read after the page shows, as the server can't know it.
-  const [picked, setPicked] = useState<Pick | null>(null)
-  const path = useLocation({ select: (l) => l.pathname })
-  useEffect(() => setPicked(keptPick()), [path])
   // Never lit as the open page: these are things to do.
   const row = cn(sidebarRow, ui.panelLink, 'mx-1.5 px-2 data-[status=active]:bg-transparent data-[status=active]:text-muted-foreground')
   const deviceRow = cn(row, 'w-[calc(100%-0.75rem)] text-left')
@@ -37,22 +42,11 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
   const count = musts + optional
   if (count === 0) return null
 
-  const steps: Record<SetupStep, { name: string; icon: LucideIcon; link: LinkProps }> = {
-    notes: { name: 'Choose your notes folder', icon: NotebookText, link: { to: '/settings/{-$section}', params: { section: 'notes' } } },
-    history: { name: 'Keep a notes history', icon: History, link: { to: '/settings/{-$section}', params: { section: 'notes' } } },
-    claude: { name: 'Sign in to your AI', icon: Sparkles, link: { to: '/settings/{-$section}', params: { section: 'ai' } } },
-    job: { name: 'Superpower your notes', icon: BriefcaseBusiness, link: { to: '/new-job', search: pickSearch(picked) } },
-    profile: { name: 'Choose your name and emoji', icon: UserRound, link: { to: '/settings/{-$section}', params: { section: 'profile' } } },
-    dm: { name: 'DM an agent', icon: MessageCircle, link: { to: '/c/$channel/{-$thread}', params: { channel: DM_CHANNEL, thread: undefined } } },
-    phone: { name: 'Add a phone or laptop', icon: Smartphone, link: { to: '/settings/{-$section}', params: { section: 'phone' } } },
-    voice: { name: 'Choose how to dictate', icon: Mic, link: { to: '/settings/{-$section}', params: { section: 'voice' } } },
-    calendar: { name: 'Show your calendar', icon: CalendarDays, link: { to: '/settings/{-$section}', params: { section: 'calendar' } } },
-  }
   const show = (names: SetupStep[]) =>
     names
       .filter((s) => left.includes(s) || done.includes(s))
       .map((s) => {
-        const { name, icon: Icon, link } = steps[s]
+        const { name, icon: Icon, link } = STEPS[s]
         const isDone = done.includes(s)
         return (
           <Link key={s} {...link} className={cn(row, isDone && 'opacity-60')}>
@@ -81,6 +75,11 @@ export function SetupList({ left, done }: { left: SetupStep[]; done: SetupStep[]
       </h2>
       {!device.folded && (
         <>
+          {/* What it's all for. Not a step, so never counted or ticked: it's there while the list is. */}
+          <Link to="/welcome" className={row}>
+            <Lightbulb className={sidebarIcon} />
+            <span className="flex-1 truncate">What you can do with Nocha</span>
+          </Link>
           {musts > 0 && (
             <>
               <h3 className={label}>To get started</h3>

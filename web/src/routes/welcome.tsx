@@ -1,37 +1,25 @@
 // What you can do with Nocha, and why: a new install opens here once (routes/index.tsx), and it stays in
-// Nocha's menu. Pick an example to see what it leaves you; "Get this one" carries it to your first job.
-import { createFileRoute, useLoaderData, useNavigate } from '@tanstack/react-router'
+// Nocha's menu and on top of Finish setting up. It only tells: the jobs Nocha comes with, and examples of
+// what comes of them. Setting up is Finish setting up's (components/SetupList.tsx).
+import { createFileRoute, useLoaderData } from '@tanstack/react-router'
 import { useState } from 'react'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
-import { StarterDay } from '#/components/StarterDay'
-import { Button } from '#/components/ui/button'
-import { getStarter } from '#/functions/starter'
-import { keepPick, pickSearch } from '#/lib/first-job'
+import { StarterJobs } from '#/components/StarterJobs'
+import { DEFAULT_AGENT } from '#/lib/dm'
+import { STARTER_PARTS } from '#/lib/starter-parts'
 import { cn } from '#/lib/utils'
 import { EXAMPLES } from '#/lib/welcome-examples'
 
 export const Route = createFileRoute('/welcome')({
   head: () => ({ meta: [{ title: 'Welcome · Nocha' }] }),
-  loader: () => getStarter(),
   component: Welcome,
 })
 
 function Welcome() {
-  const left = useLoaderData({ from: '__root__', select: (d) => d.setup.left })
-  const starter = Route.useLoaderData()
-  const navigate = useNavigate()
+  const settingUp = useLoaderData({ from: '__root__', select: (d) => d.setup.left.includes('job') })
   const [id, setId] = useState(EXAMPLES[0].id)
   const example = EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0]
-  // What a job needs before it can be made and run: those come first.
-  const first = left.includes('notes') ? 'notes' : left.includes('claude') ? 'ai' : null
-
-  const go = () => {
-    if (example.pick) keepPick(example.pick)
-    if (first) void navigate({ to: '/settings/{-$section}', params: { section: first } })
-    else if (example.pick) void navigate({ to: '/new-job', search: pickSearch(example.pick) })
-    else void navigate({ to: '/c/$channel/{-$thread}', params: { channel: 'journal', thread: undefined } })
-  }
 
   return (
     <div>
@@ -54,7 +42,23 @@ function Welcome() {
           </p>
         </div>
 
-        <StarterDay starter={starter} />
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-base font-semibold">What you get</h2>
+            <p className="text-muted-foreground">
+              Your agent, {DEFAULT_AGENT.icon} {DEFAULT_AGENT.label}, does these jobs for you, each at its time.
+            </p>
+          </div>
+          <div className="rounded-xl border bg-card p-4">
+            <StarterJobs parts={STARTER_PARTS} />
+          </div>
+          {settingUp && <p className="text-muted-foreground">To get them, go through “Finish setting up”, on top of the list.</p>}
+        </section>
+
+        <div>
+          <h2 className="text-base font-semibold">What it looks like</h2>
+          <p className="text-muted-foreground">Made-up examples of what you’d find in Nocha once it’s set up. Choose one to see it.</p>
+        </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Examples">
           {EXAMPLES.map((e) => (
@@ -89,8 +93,6 @@ function Welcome() {
               </div>
             ))}
           </div>
-          <Button onClick={go}>{example.pick ? 'Get this one' : first ? 'Set it up' : 'Start writing'}</Button>
-          {example.pick && first && <p className="text-xs text-muted-foreground">A couple of setup steps first; your choice waits for you at “Superpower your notes”.</p>}
         </section>
       </div>
     </div>

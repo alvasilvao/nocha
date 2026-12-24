@@ -5,12 +5,11 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { EXAMPLES } from '#/lib/welcome-examples'
 import { clearJobsCache } from '#/server/jobs.server'
 import { galleryIdeas, makeJob } from '#/server/new-job.server'
 import { NOTES_DIR } from '#/server/notes.server'
 import { ROOT } from '#/server/paths.server'
-import { addIdea, chooseNotesHistory, markWelcomeOpened, notesHistory, setupState, templates, welcomeNeeded } from '#/server/welcome.server'
+import { addIdea, chooseNotesHistory, markWelcomeOpened, notesHistory, settleNotesHistory, setupState, templates, welcomeNeeded } from '#/server/welcome.server'
 
 describe('a new install', () => {
   it('offers the templates, those that need no notes first', () => {
@@ -36,20 +35,13 @@ describe('a new install', () => {
     expect(toml).toContain('icon = "⚽"')
     expect(toml).toContain('schedule = ["08:00"]')
     expect(fs.readFileSync(path.join(dir, 'instructions.md'), 'utf8')).toContain('- Arsenal: the last result')
+    // A first job turns the notes' history on.
+    const history = path.join(ROOT, 'state', 'notes-history')
+    expect(fs.readFileSync(history, 'utf8')).toBe('on\n')
     await expect(addIdea('your-team', '  ')).rejects.toThrow(/Your team\?/)
     await expect(addIdea('nope', 'x')).rejects.toThrow(/no idea `nope`/)
-    fs.rmSync(dir, { recursive: true, force: true })
+    for (const p of [dir, history, path.join(NOTES_DIR, '.git')]) fs.rmSync(p, { recursive: true, force: true })
     clearJobsCache()
-  })
-
-  it('shows examples that lead to something New job has', async () => {
-    fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
-    const ideas = (await galleryIdeas()).map((i) => i.id)
-    const names = templates().map((t) => t.name)
-    for (const { pick } of EXAMPLES) {
-      if (pick && 'idea' in pick) expect(ideas).toContain(pick.idea)
-      else if (pick) expect(names).toContain(pick.template)
-    }
   })
 
   it('opens on a new install, and not once there’s a job', async () => {
@@ -83,6 +75,12 @@ describe('a new install', () => {
       execFileSync('git', ['-C', NOTES_DIR, 'init', '-q'])
       execFileSync('git', ['-C', NOTES_DIR, 'remote', 'add', 'origin', 'https://me:secret@example.com/notes.git'])
       expect(await notesHistory()).toMatchObject({ git: true, remotes: ['https://example.com/notes.git'] })
+      // Pushed somewhere: a first job doesn't turn the history on by itself.
+      await settleNotesHistory()
+      expect((await notesHistory()).choice).toBe('off')
+      expect(await chooseNotesHistory(true)).toMatchObject({ choice: 'on' })
+      await settleNotesHistory() // chosen: left as it is
+      expect((await notesHistory()).choice).toBe('on')
       expect(await chooseNotesHistory(false)).toMatchObject({ choice: 'off' })
       expect(fs.readFileSync(path.join(ROOT, 'state', 'notes-history'), 'utf8')).toBe('off\n')
     } finally {

@@ -531,10 +531,10 @@ outro() { # before (set: the data folder had a Nocha's data in it already)
     cat <<'END'
 
 Next, in the browser, "Finish setting up" has the rest, a click each:
-  1. A history     of your notes, so changes can be undone (or not)
+  1. You           your name and emoji
   2. Your AI       sign in with a subscription or an API key
-  3. Your notes    a check-in, a daily review, picks, a brief and a tutor, or a job of your own
-Nothing runs until you add a job. Your phone, your name and dictation can wait: say so there.
+  3. Your notes    the jobs Nocha comes with: a check-in, a daily review, your morning, picks
+Nothing runs until you add a job. Your phone and dictation can wait: say so there.
 END
   fi
   # In full, to work from any folder.

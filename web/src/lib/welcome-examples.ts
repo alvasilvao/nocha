@@ -2,12 +2,9 @@
 // doing something for you. Written by hand, not made by a run, so they must stay true to what the
 // templates do (templates/<name>/prompt.md).
 
-/** What "Get this one" leads to in New job: a gallery idea, or a template. */
-export type Pick = { idea: string } | { template: string }
-
 export type Entry = { who: string; icon: string; when: string; html: string; reply?: boolean }
 
-export type Example = { id: string; tab: string; icon: string; why: string; where: string; entries: Entry[]; pick: Pick | null }
+export type Example = { id: string; tab: string; icon: string; why: string; where: string; entries: Entry[] }
 
 export const EXAMPLES: Example[] = [
   {
@@ -30,7 +27,6 @@ export const EXAMPLES: Example[] = [
         html: '<blockquote><p>🗒 Lunch with Sam about the garden; slept badly again. · original</p></blockquote><h3>Log</h3><ul><li>Lunch with <a>Sam</a>, who liked the idea for <a>the garden</a>.</li><li>Slept badly again.</li></ul><h3>To do</h3><ul><li>☐ Price wood for the raised beds</li><li>☐ Dentist, moved to Friday at 10:00</li></ul>',
       },
     ],
-    pick: { template: 'daily-review' },
   },
   {
     id: 'ask',
@@ -48,7 +44,6 @@ export const EXAMPLES: Example[] = [
         html: '<p>Raised beds. Sam liked the idea at lunch on <a>9 March</a>, and on <a>21 March</a> you chose larch over pine. Still open in your notes: ordering the soil.</p>',
       },
     ],
-    pick: null,
   },
   {
     id: 'brief',
@@ -66,7 +61,6 @@ export const EXAMPLES: Example[] = [
       { who: 'You', icon: '🙂', when: '07:41', reply: true, html: '<p>From tomorrow, add anything about bike lanes.</p>' },
       { who: 'Assistant', icon: '📰', when: '07:41', reply: true, html: '<p>Done: bike lanes are in from tomorrow’s brief.</p>' },
     ],
-    pick: { idea: 'morning-brief' },
   },
   {
     id: 'lesson',
@@ -84,6 +78,5 @@ export const EXAMPLES: Example[] = [
       { who: 'You', icon: '🙂', when: '08:15', reply: true, html: '<p>Vorrei due cornetti?</p>' },
       { who: 'Assistant', icon: '🎓', when: '08:15', reply: true, html: '<p>Exactly. Add <i>per favore</i> and you’re set.</p>' },
     ],
-    pick: { idea: 'lesson' },
   },
 ]

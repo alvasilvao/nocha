@@ -15,14 +15,14 @@ You need curl, about 3 GB free, and a Claude subscription or
    downloads Nocha, which takes a few minutes, and ends with **Nocha is running**, its address and what's next.
 2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
    from yours first.) **Finish setting up** is on the left, with the next three steps under **To get started**.
-3. **Choose whether to keep a history** of your notes, so changes can be undone, and **Save**. Their folder is ticked
-   already, as the install asked; if you took the new one and have notes after all, **I already have notes** says how to use them.
+3. **Choose your name and emoji**, and **Save**. (The notes folder is ticked already, as the install asked; if you took the new one
+   and have notes after all, Settings → Notes → **I already have notes** says how to use them.)
 4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code or a key to paste. On pi, pick a model too.
-5. **Superpower your notes.** An evening check-in, a review of each day's note, your morning, picks from what you write, a city brief and a tutor, made
-   with one button; untick what you don't want. Or add one job: a ready one, or say what you want. Its channel appears on the left with its first post;
-   write under the post, and the job answers.
+5. **Superpower your notes.** One button makes the jobs Nocha comes with: an evening check-in, a review of each day's note, recaps, your
+   morning, and picks from what you write. Add your city for a brief, and what you're learning for a tutor, if you like. Their posts appear
+   on the left as they run; write under a post, and the job answers. Any other job is in **New job**.
 
-That's all Nocha needs. **When you want**, below those three, has the rest: your name, a DM to an agent,
+That's all Nocha needs. **When you want**, below those three, has the rest: a DM to an agent,
 [your phone](#reach-it-from-your-phone) and dictation.
 
 Something didn't work? [When something's wrong](#when-somethings-wrong). The rest of this page is the
@@ -114,10 +114,9 @@ An existing vault works as it is. A new empty folder fills in as you write (a da
 
 **A history of your notes.** Jobs and Claude write in your notes, so Nocha can keep a history of
 them: every 15 minutes it commits what changed (`bin/notes-commit`), in a git repo inside the folder,
-on this computer only, and any change can be undone. It never does so unasked: its first step, Settings → Notes,
-asks, and until you choose it leaves the folder alone (and won't make a job that changes notes). If
-your notes are a git repo of yours already, it says so, and warns when that repo has a remote:
-whatever pushes there (you, or a plugin like Obsidian Git) would push Nocha's commits too. The choice
+on this computer only, and any change can be undone. It starts with your first job; until then Nocha leaves
+the folder alone. Settings → Notes turns it on or off. If your notes are a git repo with a remote, it stays off unless you turn it
+on there: whatever pushes (you, or a plugin like Obsidian Git) would push Nocha's commits too. The choice
 is kept in the data folder's `state/notes-history` (`on` or `off`). Settings → Notes also lists links in your
 notes that point outside the folder: Nocha sees only the folder, so it can't follow them.
 
