@@ -79,6 +79,11 @@ Step by step, with what you should see: [From zero to your first job](docs/insta
 - [Security](SECURITY.md): what's known to be open, and how to report a problem privately.
 - [Contributing](CONTRIBUTING.md): run it from the code, test it, propose a change.
 
+## Contact
+
+Bugs and feature requests: [open an issue](https://github.com/alvasilvao/nocha/issues). Anything else:
+[alvaro@sanluca.cc](mailto:alvaro@sanluca.cc). Security problems: see [SECURITY.md](SECURITY.md).
+
 ## License
 
 [Apache-2.0](LICENSE). It covers Nocha's code, not what it runs or builds on, such as Claude Code, which have
