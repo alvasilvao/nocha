@@ -262,6 +262,9 @@ too (react, reply, To-do, copy, ⋯).
 Both move to a new version of the post. Code: `web/src/components/MessageMenu.tsx`, `MessageItem.tsx`,
 `web/src/server/reactions.server.ts`, `reminders.server.ts`.
 
+Saving a link, from a post or shared from another app, also adds `- HH:MM 📖 [title](url)` under the daily note's
+Log (`server/later.server.ts`). The list itself stays in the database.
+
 ### Voice
 🎤 in a note's header (and round at the bottom right on the phone) dictates at the cursor: what you say
 streams to Muse and shows in grey as you speak (other providers: the text comes when you stop); Insert puts the final text in (~0.3 s), autosaved like

@@ -63,7 +63,7 @@ const ordinal = (n: number) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 ===
 
 // ── Day ↔ note ───────────────────────────────────────────────────────────────────────────
 
-const dailyId = (d: Date) => `${DAILY.folder}/${formatDate(d, DAILY.format)}`
+export const dailyId = (d: Date) => `${DAILY.folder}/${formatDate(d, DAILY.format)}`
 
 /** The date of a daily note's id ('Daily/2026-12-13'), or null if it isn't one. */
 export function parseDaily(id: string): Date | null {

@@ -427,18 +427,41 @@ const MIGRATIONS: string[] = [
    CREATE INDEX saved_kind ON saved(kind, done_at, created_at);`,
 ]
 
+/** The tables as they are: what bin/nocha's rollback compares too (same_tables). */
+const tablesOf = (db: Database.Database) =>
+  JSON.stringify(db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all())
+
+/**
+ * Brings the database up to this code's version. One made by a newer Nocha is opened only if that one
+ * changed no tables since (as after a rollback): each migration that does is noted in the settings
+ * (tables_changed), so older code knows to stop instead of writing to tables it doesn't understand.
+ */
+export function migrate(db: Database.Database, migrations: readonly string[] = MIGRATIONS) {
+  const version = db.pragma('user_version', { simple: true }) as number
+  const noted = () => Number(db.prepare("SELECT value FROM settings WHERE key = 'tables_changed'").pluck().get() ?? 0)
+  if (version > migrations.length && noted() > migrations.length)
+    throw new Error(
+      `This database was made by a newer Nocha (version ${version}; this one knows ${migrations.length}). Update Nocha: it is left as it is.`,
+    )
+  let changed = 0
+  for (let v = version; v < migrations.length; v++) {
+    db.transaction(() => {
+      const before = tablesOf(db)
+      db.exec(migrations[v])
+      db.pragma(`user_version = ${v + 1}`)
+      if (tablesOf(db) !== before) changed = v + 1
+    })()
+  }
+  if (changed)
+    db.prepare("INSERT INTO settings (key, value) VALUES ('tables_changed', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(changed))
+}
+
 function open() {
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true })
   const db = new Database(DB_PATH)
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
-  const version = db.pragma('user_version', { simple: true }) as number
-  for (let v = version; v < MIGRATIONS.length; v++) {
-    db.transaction(() => {
-      db.exec(MIGRATIONS[v])
-      db.pragma(`user_version = ${v + 1}`)
-    })()
-  }
+  migrate(db)
   // The Journal's folder is the daily notes' (nocha.toml's [folders]; migration 13 wrote the default, Daily).
   db.prepare("UPDATE channels SET folder = ? WHERE id = 'daily'").run(folders().daily)
   return db

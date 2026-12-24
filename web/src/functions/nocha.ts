@@ -21,7 +21,7 @@ import type { AgentMark, ThreadInfo } from '#/server/threads.server'
 import { allTodos, currentMessageId, fieldsOf } from '#/server/todos.server'
 import { refreshTitle } from '#/server/link-titles.server'
 import { previewOfUrl, setPreviewHidden } from '#/server/link-previews.server'
-import { saveLink, setArchived, setSavedReminder as setSavedReminderRow } from '#/server/later.server'
+import { isToRead, noteSaved, saveLink, setArchived, unnoteSaved, setSavedReminder as setSavedReminderRow } from '#/server/later.server'
 import { checkUpdate, cleanSettings } from '#/lib/settings'
 import { DEFAULT_AGENT, DM_CHANNEL, OLD_DM_CHANNEL, agentOfDm } from '#/lib/dm'
 import { timelineOrder, ymd } from '#/lib/dates'
@@ -594,8 +594,12 @@ export const setReadLater = createServerFn({ method: 'POST' })
     const link = links(m.body).find((l) => l.url === data.url)
     if (!link) throw new Error('That link is not in the message')
     if (!data.on) {
-      stmt(`DELETE FROM saved WHERE kind = 'read' AND url = ? AND done_at IS NULL`).run(link.url)
+      const gone = stmt(`DELETE FROM saved WHERE kind = 'read' AND url = ? AND done_at IS NULL RETURNING created_at`).get(link.url) as
+        | { created_at: number }
+        | undefined
+      if (gone) unnoteSaved(link.url, gone.created_at)
     } else {
+      const waiting = isToRead(link.url)
       stmt(
         `INSERT INTO saved (kind, message_id, channel_id, url, title, created_at) VALUES ('read', ?, ?, ?, ?, ?)
          ON CONFLICT(url) WHERE kind = 'read' DO UPDATE SET
@@ -604,7 +608,8 @@ export const setReadLater = createServerFn({ method: 'POST' })
            done_at = NULL, archived_at = NULL`,
       ).run(m.id, m.channel_id, link.url, link.title, Date.now())
       // The page's own title, in the background: the list shows the guess until it comes.
-      void refreshTitle(link.url).catch(() => {})
+      const titled = refreshTitle(link.url).catch(() => {})
+      if (!waiting) void noteSaved(link.url, titled)
     }
     notify(m.channel_id)
     return { ok: true }
