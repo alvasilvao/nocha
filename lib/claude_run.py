@@ -518,6 +518,9 @@ class Started:
     def __init__(self):
         self.before = set(descendants())
         self.root = None  # the run's first process: its Popen reaps it
+        # One kill at a time (its time, its memory and its end each may), and none once it's over: what's
+        # below this process then is the next run's. Reentrant: a signal's handler may come in the middle.
+        self.lock, self.over = threading.RLock(), False
         subreaper(True)
 
     def alive(self):
@@ -532,6 +535,11 @@ class Started:
 
     def kill(self, within=5):
         """Kills it all: held still first, so none starts another meanwhile."""
+        with self.lock:
+            if not self.over:
+                self._kill(within)
+
+    def _kill(self, within):
         import signal
 
         until, held = time.monotonic() + within, set()
@@ -550,8 +558,10 @@ class Started:
                     pass
 
     def end(self):
-        self.kill()
-        subreaper(False)
+        with self.lock:
+            self.kill()
+            self.over = True
+            subreaper(False)
 
 
 def forward_signals(started, last=lambda: None):

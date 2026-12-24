@@ -402,6 +402,14 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"done"}}'"
         self.assertTrue(self.gone("a") and self.gone("b"))
         self.assertIsNone(mine.poll())
 
+    def test_a_late_stop_doesnt_reach_the_next_run(self):
+        first = claude_run.Started()
+        first.end()
+        after = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(lambda: (after.kill(), after.wait()))
+        first.kill()  # its timer, say, a moment late
+        self.assertIsNone(after.poll())
+
     def test_a_session_of_its_own_counts_for_time_and_memory(self):
         claude_run.CLAUDE = fake_claude(self.d, f"""setsid sh -c 'echo $$ > "{self.d}/a"; exec sleep 60' &\nsleep 60\n""")
         self.assertIn("longer than 1 s", claude_run.run(["-p", "hi"], self.d / "job", self.d / "t.jsonl", timeout=1, confine=[self.d])[2])
