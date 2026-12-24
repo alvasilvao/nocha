@@ -1,4 +1,5 @@
 // Server functions for the Notes pages. Bodies run on the server only.
+import { saveAsNote } from '#/server/save-note.server'
 import { createServerFn } from '@tanstack/react-start'
 import {
   Conflict,
@@ -266,6 +267,11 @@ export const newNote = createServerFn({ method: 'POST' })
   )
 
 /** A new empty note called "Untitled" (or "Untitled 2", ...) in a folder, to be named in place. */
+/** "Save as note" on a message. */
+export const saveMessageNote = createServerFn({ method: 'POST' })
+  .validator((messageId: number) => Number(messageId))
+  .handler(async ({ data }) => attempt(() => ({ id: saveAsNote(data) })))
+
 /** Every notes folder, for "Move to folder" (components/FolderPicker.tsx). */
 export const getFolders = createServerFn({ method: 'GET' }).handler(async () => {
   refresh()

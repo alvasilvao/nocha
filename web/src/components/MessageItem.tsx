@@ -4,6 +4,7 @@ import {
   BookOpen,
   Copy,
   ExternalLink,
+  FileDown,
   Link2,
   ListChecks,
   ListTodo,
@@ -26,7 +27,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { MenuItems, MessageSheet, PointMenu, QUICK_REACTIONS, whenLabel } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel, MenuView } from '#/components/MessageMenu'
 import { useLongPress } from '#/hooks/use-long-press'
+import { useOpenNote } from '#/hooks/use-open-note'
 import { hidePreview, setReaction, setReminder } from '#/functions/nocha'
+import { saveMessageNote } from '#/functions/notes'
 import { setMessageTodo } from '#/functions/todos'
 import { noteSlug } from '#/lib/note-links'
 import type { LinkPreview, Message } from '#/functions/nocha'
@@ -129,6 +132,14 @@ export function MessageItem({
   const [savedUrls, setSavedUrls] = useState(() => new Set(m.savedUrls))
   useEffect(() => setTodo(m.todo), [m.todo])
   useEffect(() => setSavedUrls(new Set(m.savedUrls)), [m.savedUrls])
+
+  const openNote = useOpenNote()
+  const saveNote = async () => {
+    const r = await saveMessageNote({ data: m.id }).catch((e: unknown) => ({ ok: false as const, error: e }))
+    if (!r.ok) return failed(r.error, "Couldn't save it")
+    router.invalidate()
+    toast(`Saved in ${r.id}`, { icon: '📝', action: { label: 'Open', onClick: () => openNote(noteSlug(r.id)) } })
+  }
 
   // item: the pressed item's title, or null for the whole message. on: undefined toggles it.
   const changeTodo = async (item: string | null, on?: boolean, undoable = true) => {
@@ -337,6 +348,7 @@ export function MessageItem({
           },
         ]
       : []),
+    { label: 'Save as note', icon: <FileDown />, onSelect: () => void saveNote() },
     { label: 'Copy text', icon: <Copy />, onSelect: copyText },
     // A finger's long-press opens this menu, so a post's text is selected from here (a mouse just drags).
     ...(!editable && menu && !menu.at
