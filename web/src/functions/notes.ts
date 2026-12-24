@@ -39,6 +39,7 @@ import { stmt } from '#/server/db.server'
 import { cachedTree } from '#/server/notes-tree.server'
 import type { NotesTree } from '#/server/notes-tree.server'
 import { nameNow } from '#/server/note-moves.server'
+import { keyFrom, markSent, once, wasSent } from '#/server/once.server'
 import { changesOf } from '#/server/note-changes.server'
 import { checkClash, recordConflict } from '#/server/note-conflicts.server'
 import { changeLines, markSeen, newSince, type ChangeLine, type NewNote, type SeenNote } from '#/server/notes-new.server'
@@ -299,15 +300,15 @@ export const openToday = createServerFn({ method: 'POST' }).handler(async () => 
 
 /** A quote (lib/quote.ts quoteMarkdown) at the end of a note, after a blank line: today's note if none is given. */
 export const saveQuote = createServerFn({ method: 'POST' })
-  .validator((d: { text: string; id?: string }) => ({ text: String(d.text ?? '').slice(0, 20_000), id: d.id ? String(d.id) : undefined }))
+  .validator((d: { text: string; id?: string; key?: string }) => ({ text: String(d.text ?? '').slice(0, 20_000), id: d.id ? String(d.id) : undefined, key: keyFrom(d.key) }))
   .handler(async ({ data }) =>
-    attempt(() => {
+    once(data.key, () => attempt(() => {
       if (!data.text.trim()) throw new Error('Nothing to quote')
       const id = data.id ?? ensureDaily()
       if (readNoteFile(id) === null) throw new Error('That note is gone')
       appendNote(id, '\n' + data.text)
       return { id }
-    }),
+    })),
   )
 
 /**
@@ -339,8 +340,9 @@ export const markQuoted = createServerFn({ method: 'POST' })
   })
 
 export const saveNoteBody = createServerFn({ method: 'POST' })
-  .validator((d: { id: string; body: string; baseHash: string; baseBody?: string; dev?: string; build?: string }) => ({
+  .validator((d: { id: string; body: string; baseHash: string; baseBody?: string; key?: string; dev?: string; build?: string }) => ({
     id: String(d.id),
+    key: keyFrom(d.key),
     body: String(d.body),
     baseHash: String(d.baseHash),
     baseBody: typeof d.baseBody === 'string' ? d.baseBody : undefined,
@@ -354,8 +356,13 @@ export const saveNoteBody = createServerFn({ method: 'POST' })
     > => {
       // Renamed since, on another device: into the note by its new name (`id`).
       const id = nameNow(data.id)
+      // Sent again because its answer never came: it's in the file, with whatever changed since.
+      const there = wasSent(data.key) ? readNoteFile(id) : null
+      if (there !== null) return { ok: true, id, hash: hashOf(there), body: there, at: readStamp() }
       try {
-        return { ok: true, id, ...saveNote(id, data.body, data.baseHash, data.baseBody), at: readStamp() }
+        const saved = saveNote(id, data.body, data.baseHash, data.baseBody)
+        markSent(data.key)
+        return { ok: true, id, ...saved, at: readStamp() }
       } catch (e) {
         if (!(e instanceof Error)) throw e
         // On a conflict, send what's in the file now, so both versions can be shown.

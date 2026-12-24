@@ -17,7 +17,11 @@ export const BUILD: string = import.meta.env.SSR
 /** Whether a note has text not saved yet (components/NoteSession.tsx keeps it as a draft). */
 export function hasUnsavedDraft() {
   try {
-    for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i)?.startsWith('note-draft:')) return true
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      // Not one that waits for me on the Drafts page (lib/unsent-notes.ts).
+      if (k?.startsWith('note-draft:') && !localStorage.getItem(k)?.includes('"stuck":')) return true
+    }
   } catch {}
   return false
 }

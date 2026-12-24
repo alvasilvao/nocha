@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { DoneSection } from '#/components/SavedList'
+import { useKeptText } from '#/lib/kept-text'
 import { Button } from '#/components/ui/button'
 import { TODO_PAGE, getTodos } from '#/functions/todos'
 import { undoCapture } from '#/functions/voice'
@@ -188,7 +189,7 @@ function TodoPage() {
  * once and the to-do shows under it until today's note has it, or, offline, until it's sent.
  */
 function AddBox() {
-  const [text, setText] = useState('')
+  const [text, setText] = useKeptText('todo')
   const pending = useOutbox().filter((o) => o.kind === 'todo-add')
   const offline = useOffline()
   const input = useRef<HTMLInputElement>(null)

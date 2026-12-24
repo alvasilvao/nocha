@@ -35,8 +35,10 @@ import { ask } from '#/functions/agent'
 import { preview, toastCaptured } from '#/components/capture-toast'
 import { useCurrentTarget } from '#/lib/voice-target'
 import type { VoiceTarget } from '#/lib/voice-target'
-import { addPending, allPending, removePending } from '#/lib/voice-queue'
-import type { Pending } from '#/lib/voice-queue'
+import { changeKey } from '#/lib/change-key'
+import { useKeptText } from '#/lib/kept-text'
+import { addPending, adoptLeft, allPending, holdRecording, removePending } from '#/lib/voice-queue'
+import type { Held, Pending } from '#/lib/voice-queue'
 import { dailyNoteId, ymd } from '#/lib/dates'
 import { errorText, isUnavailable } from '#/lib/errors'
 import { savedOffline } from '#/lib/notice'
@@ -76,15 +78,15 @@ type Saved = {
 }
 
 /** Asks Claude, answering as the capture route does for to=claude. */
-const askNow = async (text: string): Promise<Saved> => {
-  const r = await ask({ data: text })
+const askNow = async (text: string, key?: string): Promise<Saved> => {
+  const r = await ask({ data: { text, key } })
   return { id: DM_CHANNEL, postId: r.id, error: r.error, text, asked: true }
 }
 
 const nothingHeard = () => toast('Didn’t catch anything', { icon: '🎤' })
 
 const captureUrl = (p: Pending) =>
-  `/api/voice/capture?to=${p.to}&at=${p.at}${p.noteId ? `&id=${encodeURIComponent(p.noteId)}` : ''}`
+  `/api/voice/capture?to=${p.to}&at=${p.at}${p.key ? `&key=${p.key}` : ''}${p.noteId ? `&id=${encodeURIComponent(p.noteId)}` : ''}`
 
 /**
  * A capture Nocha won't ever take, so it's dropped: a recording it refused (not a WAV, too long),
@@ -103,15 +105,15 @@ const refused = (p: Pending, e: unknown) => {
 async function send(p: Pending): Promise<Saved> {
   if (p.wav) return (await postWav(captureUrl(p), p.wav)) as Saved
   const text = p.text ?? ''
-  if (p.to === 'claude') return askNow(text)
+  if (p.to === 'claude') return askNow(text, p.key)
   if (p.to === 'append' && p.noteId) {
     try {
-      return { ...(await appendDictation({ data: { id: p.noteId, text } })), text, appended: true }
+      return { ...(await appendDictation({ data: { id: p.noteId, text, key: p.key } })), text, appended: true }
     } catch (e) {
       if (isUnavailable(e)) throw e
     }
   }
-  return { ...(await saveCapture({ data: { to: p.to === 'task' ? 'task' : 'today', text, at: p.at } })), text }
+  return { ...(await saveCapture({ data: { to: p.to === 'task' ? 'task' : 'today', text, at: p.at, key: p.key } })), text }
 }
 
 /**
@@ -153,8 +155,9 @@ export function CaptureButton({
   const [sending, setSending] = useState(false)
   // The sheet when not recording (while recording it follows the recorder).
   const [sheet, setSheet] = useState<SheetState | null>(null)
-  // The words in the box (typed, or spoken and stopped). Closed without saving, they stay for next time.
-  const [text, setText] = useState('')
+  // The words in the box (typed, or spoken and stopped), the same in every one. Closed without saving, or the page
+  // reloaded, they stay for next time.
+  const [text, setText] = useKeptText('capture')
   // The live stream while recording, and its text so far.
   const live = useRef<LiveStream | null>(null)
   const [partial, setPartial] = useState('')
@@ -180,7 +183,7 @@ export function CaptureButton({
   const putBack = useCallback((words: string, e: unknown) => {
     setText((t) => (t.trim() ? `${words}\n${t}` : words))
     toast.error(`Couldn’t save it: ${errorText(e)}. The text is back in the box.`)
-  }, [])
+  }, [setText])
 
   const saved = useCallback(
     (p: Pending, r: Saved) => {
@@ -225,9 +228,10 @@ export function CaptureButton({
   const flush = useCallback(() => withQueueLock(async () => {
     setSending(true)
     try {
+      await allPending().then(adoptLeft).catch((e: unknown) => console.warn('recordings left:', errorText(e)))
       // One at a time, re-reading the queue, so a capture added meanwhile goes out in this run.
       for (;;) {
-        const queue = (await allPending().catch(() => [])).sort((x, y) => x.at - y.at)
+        const queue = (await allPending().catch(() => [])).filter((x) => !x.held).sort((x, y) => x.at - y.at)
         setPending(queue.length)
         const p = queue[0]
         if (!p) break
@@ -248,17 +252,18 @@ export function CaptureButton({
           break
         }
       }
-      setPending((await allPending().catch(() => [])).length)
+      setPending((await allPending().catch(() => [])).filter((x) => !x.held).length)
     } finally {
       setSending(false)
     }
   }), [saved, putBack])
 
   const keep = useCallback(
-    // t: for append, the note it's added to.
-    async (wav: Blob, to: Exclude<Pending['to'], 'note'>, t?: VoiceTarget | null) => {
+    // t: for append, the note it's added to. held: it's kept already, while it was being written out.
+    async (wav: Blob, to: Exclude<Pending['to'], 'note'>, t?: VoiceTarget | null, held?: Held) => {
       if (wav.size < MIN_BYTES) return void nothingHeard()
-      const p: Pending = { wav, to, at: Date.now(), ...(to === 'append' && t ? { noteId: t.id, title: t.title } : {}) }
+      if (await held?.release()) return void flush()
+      const p: Pending = { wav, to, at: Date.now(), key: held?.key ?? changeKey(), ...(to === 'append' && t ? { noteId: t.id, title: t.title } : {}) }
       try {
         await addPending(p)
       } catch {
@@ -279,16 +284,16 @@ export function CaptureButton({
   )
 
   /** The words, into the editor at its mark; its note's end if the editor is gone by now. */
-  const place = async (t: VoiceTarget, words: string) => {
+  const place = async (t: VoiceTarget, words: string, key = changeKey()) => {
     const editor = t.editor.current
     if (editor) return editor.insertAtMark(words)
     try {
-      await appendDictation({ data: { id: t.id, text: words } })
+      await appendDictation({ data: { id: t.id, text: words, key } })
       toast(`Added to the end of “${t.title}”`, { icon: '✏️' })
     } catch (e) {
       // Offline: kept here, and sent to the end of the note once Nocha is back.
       if (isUnavailable(e)) {
-        const kept = await addPending({ text: words, to: 'append', noteId: t.id, title: t.title, at: Date.now() }).then(
+        const kept = await addPending({ text: words, key, to: 'append', noteId: t.id, title: t.title, at: Date.now() }).then(
           () => true,
           () => false,
         )
@@ -302,7 +307,7 @@ export function CaptureButton({
   /** Words (typed, or written out already) to where they go: kept on the device until Nocha has them. */
   const saveText = async (words: string, to: SaveTo, t: VoiceTarget | null) => {
     if (to === 'here' && t) return place(t, words)
-    const p: Pending = { text: words, to: to === 'here' ? 'today' : to, at: Date.now() }
+    const p: Pending = { text: words, to: to === 'here' ? 'today' : to, at: Date.now(), key: changeKey() }
     try {
       await addPending(p)
     } catch {
@@ -332,6 +337,8 @@ export function CaptureButton({
       t.editor.current?.clearMark()
       return void nothingHeard()
     }
+    // Kept before anything else: writing it out can take a while, and the app may be closed meanwhile.
+    const held = holdRecording({ wav, to: 'append', noteId: t.id, title: t.title, at: Date.now(), typed })
     let words: string | null = null
     if (stream && !stream.failed) {
       try {
@@ -348,17 +355,19 @@ export function CaptureButton({
         console.warn('transcribing failed, keeping the recording:', errorText(e))
         if (typed) await place(t, typed)
         else t.editor.current?.clearMark()
-        return keep(wav, 'append', t)
+        return keep(wav, 'append', t, held)
       } finally {
         setSending(false)
       }
     }
     const all = joinWords(typed, words)
     if (!all) {
+      void held.drop()
       t.editor.current?.clearMark()
       return void nothingHeard()
     }
-    await place(t, all)
+    await place(t, all, held.key)
+    await held.drop()
   }
 
   /** Recording stopped by a place's button: typed words and the live text if the stream held up, else the file. */
@@ -377,23 +386,29 @@ export function CaptureButton({
       return void (await keep(wav, to))
     }
     const at = Date.now()
+    // Kept before anything else: writing it out can take a while, and the app may be closed meanwhile.
+    const held = holdRecording({ wav, to, at, typed })
     let words: string
     try {
       words = (await stream.end()).trim()
     } catch (e) {
       console.warn('live capture failed, sending the recording instead:', errorText(e))
       alone()
-      return void (await keep(wav, to))
+      return void (await keep(wav, to, null, held))
     }
     const all = joinWords(typed, words)
-    if (!all) return void nothingHeard()
+    if (!all) {
+      void held.drop()
+      return void nothingHeard()
+    }
     try {
-      const r = to === 'claude' ? await askNow(all) : { ...(await saveCapture({ data: { to, text: all, at } })), text: all }
+      const r = to === 'claude' ? await askNow(all, held.key) : { ...(await saveCapture({ data: { to, text: all, at, key: held.key } })), text: all }
+      await held.drop()
       saved({ wav, to, at }, r)
     } catch (e) {
       console.warn('saving the live capture failed, sending the recording instead:', errorText(e))
       alone()
-      keep(wav, to)
+      void keep(wav, to, null, held)
     }
   }
 
@@ -519,6 +534,9 @@ export function CaptureButton({
       return setSheet({ stage: 'compose' })
     }
     setSheet({ stage: 'writing' })
+    const goesTo = into.current
+    const inNote = primaryRef.current === 'here' && goesTo ? { to: 'append' as const, noteId: goesTo.id, title: goesTo.title } : { to: 'today' as const }
+    const held = holdRecording({ wav, at: Date.now(), ...inNote })
     let words: string | null = null
     if (stream && !stream.failed) {
       try {
@@ -534,8 +552,8 @@ export function CaptureButton({
       } catch (e) {
         // Not lost: the recording waits here and goes where the big button says once sent.
         const t = into.current
-        if (primaryRef.current === 'here' && t) keep(wav, 'append', t)
-        else keep(wav, 'today')
+        if (primaryRef.current === 'here' && t) void keep(wav, 'append', t, held)
+        else void keep(wav, 'today', null, held)
         const goes = t && primaryRef.current === 'here' ? `at the end of “${t.title}”` : 'to today'
         if (isUnavailable(e)) savedOffline(`The recording is kept and goes ${goes}`)
         else toast.error(`Couldn’t write it out: ${errorText(e)}. The recording is kept and goes ${goes} once sent.`)
@@ -544,6 +562,8 @@ export function CaptureButton({
       }
     }
     if (words) setText((t) => joinWords(t, words))
+    // In the box, which is kept too.
+    if (words !== null) void held.drop()
     setPartial('')
     setSheet((s) => (s?.stage === 'writing' ? { stage: 'compose' } : s))
   }

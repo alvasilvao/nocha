@@ -12,6 +12,7 @@ import { markNotesSeen, markQuoted, saveQuote } from '#/functions/notes'
 import { markNotificationsRead } from '#/functions/push'
 import { markAllThreadsRead, markThread } from '#/functions/threads'
 import { addTodoText, setTodoDone } from '#/functions/todos'
+import { changeKey } from '#/lib/change-key'
 import { errorText, isUnavailable } from '#/lib/errors'
 import { idbStore } from '#/lib/idb'
 import { onReachable } from '#/lib/offline'
@@ -20,7 +21,8 @@ import type { QuoteSource } from '#/lib/quote'
 
 // failed: Nocha refused it (an error that isn't Nocha being out of reach). A to-do added stays
 // queued, shown with the error (Retry or drop it), and is no longer sent by itself; the rest go on.
-export type Op = { id?: number; at: number; failed?: string } & (
+// key: its own, so that sent twice (the answer never came) it's done once (server/once.server.ts).
+export type Op = { id?: number; at: number; key?: string; failed?: string } & (
   | { kind: 'todo-add'; text: string }
   // undo: this one undoes a tick (no Undo offered for it in turn).
   | { kind: 'todo-done'; noteId: string; line: number; raw: string; done: boolean; undo?: boolean }
@@ -44,7 +46,7 @@ export type Op = { id?: number; at: number; failed?: string } & (
   | { kind: 'later-done'; savedId: number; done: boolean }
   | { kind: 'later-save'; messageId: number; url: string; on: boolean }
 )
-type OpInput = Op extends infer T ? (T extends Op ? Omit<T, 'id' | 'at' | 'failed'> : never) : never
+type OpInput = Op extends infer T ? (T extends Op ? Omit<T, 'id' | 'at' | 'key' | 'failed'> : never) : never
 
 /** What sending one returned: the to-do as written (todo-add: where it went, for Undo). */
 export type Sent = { op: Op; result: { noteId?: string; raw: string } }
@@ -118,7 +120,7 @@ export function setOutboxRefresh(fn: () => Promise<unknown>) {
  * directly, and throws if that fails.
  */
 export async function enqueue(input: OpInput): Promise<'sent' | 'queued'> {
-  const op = { ...input, at: Date.now() } as Op
+  const op = { ...input, at: Date.now(), key: changeKey() } as Op
   let id: number
   try {
     id = (await run('readwrite', (s) => s.add(op))) as number
@@ -150,9 +152,9 @@ const done: Result = { ok: true, value: { raw: '' } }
 async function send(op: Op): Promise<Result> {
   switch (op.kind) {
     case 'todo-add':
-      return { ok: true, value: await addTodoText({ data: { text: op.text } }) }
+      return { ok: true, value: await addTodoText({ data: { text: op.text, key: op.key } }) }
     case 'todo-done': {
-      const r = await setTodoDone({ data: { noteId: op.noteId, line: op.line, raw: op.raw, done: op.done, at: op.at } })
+      const r = await setTodoDone({ data: { noteId: op.noteId, line: op.line, raw: op.raw, done: op.done, at: op.at, key: op.key } })
       return r.ok ? { ok: true, value: { noteId: op.noteId, raw: r.raw } } : { ok: false, error: r.error }
     }
     case 'quote': {
@@ -165,7 +167,7 @@ async function send(op: Op): Promise<Result> {
         })
         if (r.ref) src = { ...src, ref: r.ref }
       }
-      const r = await saveQuote({ data: { text: quoteMarkdown(op.text, src), id: op.noteId } })
+      const r = await saveQuote({ data: { text: quoteMarkdown(op.text, src), id: op.noteId, key: op.key } })
       return r.ok ? { ok: true, value: { noteId: r.id, raw: '' } } : { ok: false, error: r.error }
     }
     case 'channel-read':

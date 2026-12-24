@@ -17,6 +17,8 @@ import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
 import { NavProgress } from '#/components/NavProgress'
 import { OfflineBar } from '#/components/OfflineBar'
 import { RouteError } from '#/components/RouteError'
+import { toast } from 'sonner'
+import { sendNoteDrafts } from '#/lib/unsent-notes'
 import { onReachable, startOfflineWatch } from '#/lib/offline'
 import { liveEvents } from '#/lib/live-events'
 import { liveRefresh, notAgents, trackReloads } from '#/lib/live-refresh'
@@ -251,7 +253,16 @@ function Layout() {
     // sync: it resolves only once the new data is in. Without it the loaders run in the background, and
     // the queued change goes first: the page shows the old state again for a moment.
     setOutboxRefresh(() => router.invalidate({ filter: notAgents, sync: true }))
-    const send = () => document.visibilityState === 'visible' && void flushOutbox()
+    const openDrafts = { label: 'Open Drafts', onClick: () => void router.navigate({ to: '/drafts' }) }
+    const send = () => {
+      if (document.visibilityState !== 'visible') return
+      void flushOutbox()
+      sendNoteDrafts(({ saved, stuck }) => {
+        if (saved.length) toast(`Saved what you wrote in ${saved.length === 1 ? `“${saved[0].split('/').pop()}”` : `${saved.length} notes`}`, { icon: '📝' })
+        if (stuck) toast('Something you wrote couldn’t be saved by itself', { icon: '📝', action: openDrafts })
+      })
+    }
+    const offReachable = onReachable(send)
     // Back online: live data in place of the kept copy.
     const online = () => {
       send()
@@ -269,6 +280,7 @@ function Layout() {
     document.addEventListener('visibilitychange', send)
     window.addEventListener('unhandledrejection', unhandled)
     return () => {
+      offReachable()
       window.removeEventListener('online', online)
       document.removeEventListener('visibilitychange', send)
       window.removeEventListener('unhandledrejection', unhandled)

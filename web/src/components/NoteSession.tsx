@@ -25,8 +25,9 @@ import { BUILD } from '#/lib/build'
 import { trackVersion } from '#/lib/note-version'
 import { keepLocal } from '#/lib/keep-local'
 import { retryWhileOffline } from '#/lib/save-retry'
-import { draftKey, maySave, moveDraft, openSession } from '#/lib/note-sessions'
-import type { Session } from '#/lib/note-sessions'
+import { changeKey } from '#/lib/change-key'
+import { draftKey, maySave, moveDraft, openSession, readDraft } from '#/lib/note-sessions'
+import type { Draft, Session } from '#/lib/note-sessions'
 import { device } from '#/lib/perf'
 
 const root = getRouteApi('__root__')
@@ -41,8 +42,6 @@ export const STATUS_TEXT: Record<Status, string> = {
   error: 'Not saved',
 }
 
-/** baseBody: the text of `base`, to merge with when the note changed meanwhile (older drafts lack it). */
-type Draft = { base: string; body: string; baseBody?: string }
 const SAVE_AFTER_MS = 700
 
 /** Logs a conflict found here, not by a save (server/note-conflicts.server.ts). Never in the way. */
@@ -59,8 +58,6 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const { claim: claimVoice } = useVoiceTarget(note.id, note.title, editor, voice)
 
   // What the file holds (as far as we know) and what's in the editor.
-  const [base] = useState(() => trackVersion(note))
-  const saved = useRef(note.body)
   const text = useRef(note.body)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const inflight = useRef<Promise<void> | null>(null)
@@ -69,14 +66,19 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   // Text left unsaved last time (tab closed mid-edit, a save that failed) comes back. If the file
   // changed since (daily-review, bin/note, another device), the two are merged; only when both
   // changed the same lines does it come back with both versions to choose from. Never dropped.
-  const [restored] = useState((): { body: string; stale: boolean; clash?: Clash } | null => {
+  const [restored] = useState((): { body: string; stale: boolean; clash?: Clash; pending?: Required<Pick<Draft, 'base' | 'baseBody' | 'sent'>> } | null => {
     if (typeof localStorage === 'undefined') return null
     try {
-      const d = JSON.parse(localStorage.getItem(draftKey(note.id)) ?? 'null') as Draft | null
+      const d = readDraft(note.id)
       if (!d) return null
       if (d.body === note.body) {
         localStorage.removeItem(draftKey(note.id))
         return null
+      }
+      // A save whose answer never came: whether it's in the file, only Nocha knows. Asked first (flush).
+      if (d.sent && d.baseBody !== undefined) {
+        text.current = d.body
+        return { body: d.body, stale: false, pending: { base: d.base, baseBody: d.baseBody, sent: d.sent } }
       }
       let clash: Clash | undefined
       if (d.base !== note.hash && d.baseBody !== undefined) {
@@ -92,6 +94,10 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     } catch {}
     return null
   })
+  const [base] = useState(() => trackVersion(restored?.pending ? { hash: restored.pending.base, at: 0 } : note))
+  const saved = useRef(restored?.pending?.baseBody ?? note.body)
+  /** The save being sent, or whose answer never came. */
+  const sent = useRef(restored?.pending?.sent ?? null)
   /** The text now, for an editor being made. */
   const current = useCallback(() => text.current, [])
   const [status, setStatus] = useState<Status>(restored?.stale ? 'error' : 'saved')
@@ -101,7 +107,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const blocked = useRef(!!restored?.stale) // while a conflict is open, nothing saves
 
   const writeDraft = useCallback(
-    () => keepLocal(draftKey(me.id), JSON.stringify({ base: base.hash, body: text.current, baseBody: saved.current } satisfies Draft)),
+    () => keepLocal(draftKey(me.id), JSON.stringify({ base: base.hash, body: text.current, baseBody: saved.current, ...(sent.current ? { sent: sent.current } : {}) } satisfies Draft)),
     [base, me],
   )
 
@@ -111,16 +117,20 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     // (a request hanging on a bad connection, then the timer, coming back online, the page hiding):
     // each looks again once it's done, so none goes out from the version before it.
     while (inflight.current) await inflight.current
-    if (blocked.current || text.current === saved.current || !maySave(me)) return
-    const body = text.current
+    if (blocked.current || (text.current === saved.current && !sent.current) || !maySave(me)) return
+    // One whose answer never came goes again as it was, by its key: Nocha may have it already, and the newer text
+    // saved over it would then look like a change made elsewhere to the same lines.
+    const { key, body } = (sent.current ??= { key: changeKey(), body: text.current })
+    writeDraft()
     const id = me.id
     setStatus('saving')
     const run = (async () => {
       let away = false
-      const r = await saveNoteBody({ data: { id, body, baseHash: base.hash, baseBody: saved.current, dev: device(), build: BUILD } }).catch((e: unknown) => {
+      const r = await saveNoteBody({ data: { id, body, baseHash: base.hash, baseBody: saved.current, key, dev: device(), build: BUILD } }).catch((e: unknown) => {
         away = isUnavailable(e)
         return null
       })
+      if (!away) sent.current = null
       if (r && r.id !== id) {
         // Renamed on another device: the text is in that note (or its draft, to choose from there).
         moveDraft(id, r.id)
@@ -157,12 +167,14 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
         }
       } else if (r && r.current) {
         blocked.current = true
+        writeDraft()
         setConflict(r.current)
         setStatus('error')
       } else if (away) {
         // The draft (localStorage) holds it; saved when Nocha answers again (below).
         setStatus('offline')
       } else {
+        writeDraft()
         setStatus('error')
         toast.error(r?.error ?? 'Couldn’t save. Your text is kept in this browser.')
       }
@@ -227,7 +239,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   // During a save, the save merges it; if both changed the same lines, the next save shows the box.
   useEffect(() => {
     if (!base.isNews(note)) return
-    if (inflight.current || blocked.current) return
+    if (inflight.current || blocked.current || sent.current) return
     const next = text.current === saved.current ? note.body : merge3(saved.current, text.current, note.body)
     if (next === null) return
     base.moveTo(note)

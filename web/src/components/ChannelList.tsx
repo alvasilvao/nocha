@@ -45,6 +45,7 @@ import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, unreadNow, useOutbox } from '#/lib/outbox'
 import type { NoteRef } from '#/lib/note-links'
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '#/lib/settings'
+import { useStuckDrafts } from '#/lib/unsent-notes'
 import { cn } from '#/lib/utils'
 import { DM_CHANNEL } from '#/lib/dm'
 import { useParts } from '#/styles'
@@ -199,6 +200,9 @@ export function ChannelList({
   const ui = useParts()
   const row = useRow()
   const notes = useNotes(notesTree, stars)
+  // Text of notes that couldn't be saved by itself, on this device, with the replies not sent.
+  const stuck = useStuckDrafts().length
+  const unsent = drafts + stuck
   const withUpdates = channels.filter((c) => c.unread > 0 && !c.muted).length
   // Starred, leaving out what's gone since (a note deleted outside Nocha, say).
   const starred = useMemo(() => {
@@ -250,7 +254,7 @@ export function ChannelList({
           {update && <UpdateRow update={update} className={cn(row, 'mt-1 font-bold text-foreground')} />}
           {section === 'settings' && <SettingsNav />}
           <div className={cn('contents', section === 'settings' && 'md:hidden')}>
-          {(withUpdates > 0 || newNotes > 0 || threads.any || drafts > 0) && (
+          {(withUpdates > 0 || newNotes > 0 || threads.any || unsent > 0) && (
             <div className={ui.shortcuts}>
               {withUpdates > 0 && (
                 <Shortcut
@@ -289,14 +293,14 @@ export function ChannelList({
                 />
               )}
               {/* Replies typed and not sent, on any device. Not unread: never lit. */}
-              {drafts > 0 && (
+              {unsent > 0 && (
                 <Shortcut
                   to="/drafts"
                   icon={SquarePen}
                   name="Drafts"
-                  n={drafts}
+                  n={unsent}
                   what="unsent"
-                  title={`${drafts} ${drafts === 1 ? 'reply' : 'replies'} not sent`}
+                  title={stuck ? 'Replies not sent, and text not saved in its note' : `${drafts} ${drafts === 1 ? 'reply' : 'replies'} not sent`}
                   lit={false}
                 />
               )}

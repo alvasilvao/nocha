@@ -6,6 +6,22 @@ import { keepLocal } from '#/lib/keep-local'
 export const DRAFT = 'note-draft:'
 export const draftKey = (id: string) => DRAFT + id
 
+/**
+ * Text not saved yet, in localStorage. baseBody: the text of `base`, to merge with when the note changed meanwhile
+ * (older drafts lack it). sent: a save whose answer hasn't come; it's sent again as it was, before anything newer.
+ * stuck: why it can't be saved by itself (lib/unsent-notes.ts).
+ */
+export type Draft = { base: string; body: string; baseBody?: string; sent?: { key: string; body: string }; stuck?: string }
+
+export function readDraft(id: string): Draft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey(id)) ?? 'null') as Draft | null
+    return d && typeof d.body === 'string' && typeof d.base === 'string' ? d : null
+  } catch {
+    return null
+  }
+}
+
 /** One editor of a note. It can outlive its place on the page by a save. */
 export type Session = {
   /** The note's name now: a rename changes it. */
@@ -25,10 +41,22 @@ export type Session = {
 }
 
 const sessions = new Set<Session>()
+const LOCK = 'nocha-note:'
+
+/** The notes open in an editor, in any tab: each saves its own text. */
+export async function openNotes() {
+  const held = (await navigator.locks?.query().catch(() => null))?.held ?? []
+  return new Set([...[...sessions].map((s) => s.id), ...held.flatMap((l) => (l.name?.startsWith(LOCK) ? [l.name.slice(LOCK.length)] : []))])
+}
 export function openSession(s: Session) {
   s.live = true
   sessions.add(s)
+  // Other tabs know it's open here by this lock (openNotes).
+  let release = () => {}
+  const closed = new Promise<void>((r) => (release = r))
+  void navigator.locks?.request(LOCK + s.id, { mode: 'shared' }, () => closed).catch(() => {})
   return () => {
+    release()
     s.live = false
     sessions.delete(s)
   }

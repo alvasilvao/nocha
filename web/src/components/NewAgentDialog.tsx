@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Bubbles, Drafting, MessageBox } from '#/components/DraftChat'
 import { IconTile } from '#/components/IconTile'
+import { useKeptText } from '#/lib/kept-text'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { createAgent, draftNewAgent } from '#/functions/agents'
@@ -29,7 +30,7 @@ function Chat({ onClose, onByHand }: { onClose: () => void; onByHand: () => void
   const router = useRouter()
   const [messages, setMessages] = useState<DraftMessage[]>([])
   const [draft, setDraft] = useState<AgentDraft | null>(null)
-  const [text, setText] = useState('')
+  const [text, setText] = useKeptText('new-agent')
   const [busy, setBusy] = useState<'drafting' | 'making' | null>(null)
   const end = useRef<HTMLDivElement>(null)
   // Closed while a draft is on its way: its answer is dropped.

@@ -4,6 +4,7 @@ import { db } from '#/server/db.server'
 import { preview } from '#/server/markdown.server'
 import { notify } from '#/server/bus.server'
 import { formatDate } from '#/server/periodic.server'
+import { keyFrom, once } from '#/server/once.server'
 import {
   addTodo,
   allTodos,
@@ -114,15 +115,16 @@ export const getTodos = createServerFn({ method: 'GET' })
 
 /** A typed to-do: `- [ ] text` at the end of today's note (a later 📅 day's: its note). Returns where (Undo: undoCapture in functions/voice). */
 export const addTodoText = createServerFn({ method: 'POST' })
-  .validator((d: { text: string }) => ({ text: String(d.text).replace(/\s+/g, ' ').trim().slice(0, 2000) }))
+  .validator((d: { text: string; key?: string }) => ({ text: String(d.text).replace(/\s+/g, ' ').trim().slice(0, 2000), key: keyFrom(d.key) }))
   .handler(async ({ data }) => {
     if (!data.text) throw new Error('Nothing to add')
-    return addTodo(data.text)
+    return once(data.key, () => addTodo(data.text))
   })
 
 /** Ticks a to-do in its note (done: true) or unticks it. `raw` is the line as the page saw it. */
 export const setTodoDone = createServerFn({ method: 'POST' })
-  .validator((d: { noteId: string; line: number; raw: string; done: boolean; at?: number }) => ({
+  .validator((d: { noteId: string; line: number; raw: string; done: boolean; at?: number; key?: string }) => ({
+    key: keyFrom(d.key),
     noteId: String(d.noteId),
     line: Number(d.line),
     raw: String(d.raw),
@@ -132,7 +134,7 @@ export const setTodoDone = createServerFn({ method: 'POST' })
   }))
   .handler(async ({ data }) => {
     try {
-      return { ok: true as const, ...setDone(data.noteId, data.line, data.raw, data.done, data.at) }
+      return await once(data.key, () => ({ ok: true as const, ...setDone(data.noteId, data.line, data.raw, data.done, data.at) }))
     } catch (e) {
       return { ok: false as const, error: e instanceof Error ? e.message : String(e) }
     }

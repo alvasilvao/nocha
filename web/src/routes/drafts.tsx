@@ -1,4 +1,4 @@
-import { Link, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, useLoaderData, useNavigate, useRouter } from '@tanstack/react-router'
 import { MessageSquare, MoreHorizontal, SendHorizontal, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -10,10 +10,15 @@ import { Button } from '#/components/ui/button'
 import { useLongPress } from '#/hooks/use-long-press'
 import { deleteDrafts, getDrafts, sendDraft, undoDeleteDrafts } from '#/functions/threads'
 import type { DraftSummary } from '#/functions/threads'
+import { saveQuote } from '#/functions/notes'
+import { changeKey } from '#/lib/change-key'
+import { noteSlug } from '#/lib/note-links'
 import { failed } from '#/lib/notice'
+import { dropDraft, useStuckDrafts } from '#/lib/unsent-notes'
+import type { StuckDraft } from '#/lib/unsent-notes'
 
 // Drafts: every reply typed in a thread and not sent, from any device, the latest
-// first. A row opens the thread with the draft in its reply box; its menu (⋯, a long-press, a
+// first; above them, text written in a note on this device that couldn't be saved by itself (lib/unsent-notes.ts). A row opens the thread with the draft in its reply box; its menu (⋯, a long-press, a
 // right-click) also sends it as it is or deletes it. Delete and Delete all can be undone from the
 // toast. Data: server/drafts.server.ts.
 export const Route = createFileRoute('/drafts')({
@@ -26,6 +31,7 @@ export const Route = createFileRoute('/drafts')({
 function DraftsPage() {
   const router = useRouter()
   const drafts = Route.useLoaderData()
+  const stuck = useStuckDrafts()
 
   /** Deletes these drafts (all of them with no ids), with Undo in the toast. */
   const remove = async (postIds?: number[]) => {
@@ -65,12 +71,74 @@ function DraftsPage() {
         )}
       </PaneHeader>
       <div className="pb-[30vh]">
-        {drafts.length === 0 && <Empty>No drafts. A reply you start in a thread and don't send waits here.</Empty>}
+        {stuck.length > 0 && (
+          <section className="divide-y border-b" aria-label="Not saved in its note">
+            {stuck.map((d) => (
+              <StuckRow key={d.id} d={d} />
+            ))}
+          </section>
+        )}
+        {drafts.length === 0 && stuck.length === 0 && <Empty>No drafts. A reply you start in a thread and don't send waits here.</Empty>}
         <div className="divide-y">
           {drafts.map((d) => (
             <DraftRow key={d.postId} d={d} onDelete={() => remove([d.postId])} />
           ))}
         </div>
+      </div>
+    </div>
+  )
+}
+
+/** Text for a note, waiting for me: the note is gone, or changed on the same lines. */
+function StuckRow({ d }: { d: StuckDraft }) {
+  const [busy, setBusy] = useState(false)
+  const title = d.id.split('/').pop()!
+  const there = useLoaderData({ from: '__root__', select: (r) => r.notesTree.notes.some((n) => n.id === d.id) })
+  const drop = (said: string) => {
+    const undo = dropDraft(d.id)
+    toast(said, { icon: '🗑️', duration: 8000, action: { label: 'Undo', onClick: undo } })
+  }
+  const toToday = async () => {
+    setBusy(true)
+    try {
+      const r = await saveQuote({ data: { text: `**${title}**\n\n${d.body}`, key: changeKey() } })
+      if (!r.ok) throw new Error(r.error)
+      dropDraft(d.id)
+      toast('Added to today’s note', { icon: '📝' })
+    } catch (e) {
+      failed(e, 'Couldn’t add it to today’s note')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const copy = () =>
+    navigator.clipboard.writeText(d.body).then(
+      () => toast('Copied', { icon: '📋' }),
+      (e: unknown) => failed(e, 'Couldn’t copy it'),
+    )
+  return (
+    <div className="space-y-2 px-4 py-3 md:px-5">
+      <div className="leading-snug font-medium">{title}</div>
+      <p className="text-xs text-muted-foreground">Written on this device, not saved. {d.why}.</p>
+      <p className="line-clamp-4 text-sm leading-snug whitespace-pre-wrap">{d.body}</p>
+      <div className="flex flex-wrap gap-2">
+        {there ? (
+          <Button asChild size="sm">
+            <Link to="/notes/$" params={{ _splat: noteSlug(d.id) }} search={{}}>
+              Open, to choose a version
+            </Link>
+          </Button>
+        ) : (
+          <Button size="sm" disabled={busy} onClick={() => void toToday()}>
+            Add to today’s note
+          </Button>
+        )}
+        <Button size="sm" variant="outline" onClick={() => void copy()}>
+          Copy
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => drop('Text deleted')}>
+          Delete
+        </Button>
       </div>
     </div>
   )

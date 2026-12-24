@@ -16,6 +16,7 @@ import { getStarter } from '#/functions/starter'
 import { createCustomJob, createNewJob, customJobNeeds, draftNewJob, getNewJobPage, newJobNeeds } from '#/functions/new-job'
 import type { Draft, JobTemplate } from '#/functions/new-job'
 import type { Limits } from '#/functions/agents'
+import { useKeptText } from '#/lib/kept-text'
 import { unsent } from '#/lib/after-send'
 import { DAYS, MAX_TIMES, entryWords, formatEntry, ordinal, parseEntry } from '#/lib/schedule-words'
 import type { Day, Slot } from '#/lib/schedule-words'
@@ -57,7 +58,10 @@ const slotsOf = (schedule: string[]) => {
 function NewJob() {
   const { templates, ideas, starter } = Route.useLoaderData()
   const { what, agent, idea, template } = Route.useSearch()
-  const [text, setText] = useState(what ?? '')
+  const [text, setText] = useKeptText('new-job')
+  useEffect(() => {
+    if (what) setText(what)
+  }, [what, setText])
   const [messages, setMessages] = useState<Said[]>([])
   const [drafting, setDrafting] = useState(false)
   const [card, setCard] = useState<Card | null>(null)

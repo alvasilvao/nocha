@@ -440,6 +440,8 @@ const MIGRATIONS: string[] = [
    );`,
   // What Nocha renamed notes to (server/note-moves.server.ts).
   'CREATE TABLE note_moves (from_id TEXT PRIMARY KEY, to_id TEXT NOT NULL); CREATE INDEX note_moves_to ON note_moves (to_id);',
+  // Changes the page may send twice, by their key (server/once.server.ts).
+  'CREATE TABLE sent_changes (key TEXT PRIMARY KEY, at INTEGER NOT NULL, result TEXT NOT NULL); CREATE INDEX sent_changes_at ON sent_changes (at);',
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */

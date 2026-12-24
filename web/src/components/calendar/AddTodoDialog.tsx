@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { SNAP } from '#/components/calendar/gestures'
 import type { Draft } from '#/components/calendar/gestures'
+import { useKeptText } from '#/lib/kept-text'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { TimeField } from '#/components/ui/date-time'
@@ -19,7 +20,7 @@ import { DAY_SHORT, dayLabel, hhmm, MON, parseDay, toMin } from '#/lib/calendar'
  */
 export function AddTodoDialog({ draft, today, length, onClose }: { draft: Draft | null; today: string; length: number; onClose: () => void }) {
   const router = useRouter()
-  const [text, setText] = useState('')
+  const [text, setText] = useKeptText('calendar-todo')
   const [busy, setBusy] = useState(false)
   const [allDay, setAllDay] = useState(true)
   const [from, setFrom] = useState('09:00')
