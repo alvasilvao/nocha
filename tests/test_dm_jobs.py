@@ -154,12 +154,18 @@ class DefaultRules(unittest.TestCase):
         self.assertIn("Edit(./Jobs/**)", perms["deny"])
 
     def test_my_rules_are_left_alone(self):
-        for name in ("settings.json", "settings.local.json"):
-            shutil.rmtree(NOTES / ".claude", ignore_errors=True)
-            (NOTES / ".claude").mkdir()
-            (NOTES / ".claude" / name).write_text("{}")
-            bot.jobs.ensure_vault_rules()
-            self.assertEqual({f.name: f.read_text() for f in (NOTES / ".claude").iterdir()}, {name: "{}"})
+        self.file.parent.mkdir()
+        self.file.write_text("{}")
+        bot.jobs.ensure_vault_rules()
+        self.assertEqual(self.file.read_text(), "{}")
+
+    def test_local_approvals_alone_are_not_rules_for_nocha(self):
+        self.file.parent.mkdir()
+        local = self.file.with_name("settings.local.json")
+        local.write_text("{}")
+        bot.jobs.ensure_vault_rules()
+        self.assertTrue(self.file.is_file())
+        self.assertEqual(local.read_text(), "{}")
 
 
 class DmLimits(unittest.TestCase):

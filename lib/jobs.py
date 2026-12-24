@@ -196,10 +196,10 @@ VOICE = {**DEFAULT_VOICE, **settings().get("voice", {})}
 
 
 def ensure_vault_rules():
-    """Gives a notes folder with no rules for Claude the default ones, in its .claude/settings.json:
-    a new folder has none, and nothing answers in it without them. Rules already there are mine."""
+    """Gives a notes folder without a .claude/settings.json the default one: a new folder has none, and
+    nothing answers in it without it. One that's there is mine; settings.local.json is merged with it."""
     claude = NOTES / ".claude"
-    if not NOTES.is_dir() or any((claude / n).exists() for n in ("settings.json", "settings.local.json")):
+    if not NOTES.is_dir() or (claude / "settings.json").exists():
         return
     kept = (f"{FOLDERS['jobs']}/**", "**/Threads/**", "**/.channel", ".claude/**", ".git/**", ".obsidian/**")
     rules = {"allow": ["Read(./**)", "Edit(./**)", f"Bash({BIN / 'note'}:*)", "WebSearch", "WebFetch"],
