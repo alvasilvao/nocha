@@ -33,11 +33,27 @@ const FORWARDED = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', '
  */
 export const isThisComputer = (request: Request) => !FORWARDED.some((h) => request.headers.has(h))
 
-/** What someone not signed in may load (src/start.ts): the sign-in pages, their script, and the app's
- * static files (the code, icons: nothing of yours). */
-const OPEN = new Set(['/login', '/pair', '/manifest.webmanifest', '/sw.js', '/offline-assets.json', '/favicon.ico'])
-const OPEN_UNDER = ['/api/auth/', '/assets/', '/icons/', '/brand/']
-export const isOpen = (pathname: string) => OPEN.has(pathname) || OPEN_UNDER.some((p) => pathname.startsWith(p))
+/** What someone not signed in may ask for (src/start.ts), method and path together: each of these has a
+ * handler of its own that answers. Never a prefix, a path alone, or HEAD: what no handler takes falls
+ * through to the app, whose page (its 404 too) has the notes in it, any note's text with ?side=. */
+const OPEN = new Set([
+  'GET /login',
+  'GET /pair',
+  'GET /manifest.webmanifest',
+  'GET /api/auth/client.js',
+  'POST /api/auth/register-options',
+  'POST /api/auth/register',
+  'POST /api/auth/login-options',
+  'POST /api/auth/login',
+  'POST /api/auth/logout',
+])
+export const isOpen = (method: string, pathname: string) => OPEN.has(`${method} ${pathname}`)
+
+/** The app's static files (the code, icons: nothing of yours) are open too, but Nitro answers those before
+ * src/start.ts. One that gets there doesn't exist: a plain 404 for someone not signed in. */
+const STATIC = new Set(['/sw.js', '/offline-assets.json', '/favicon.ico'])
+const STATIC_UNDER = ['/assets/', '/icons/', '/brand/']
+export const isStatic = (pathname: string) => STATIC.has(pathname) || STATIC_UNDER.some((p) => pathname.startsWith(p))
 
 /** Whether a request a browser sent came from another site (Sec-Fetch-Site, else Origin). */
 export function isCrossSite(request: Request) {

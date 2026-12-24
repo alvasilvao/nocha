@@ -6,7 +6,7 @@
 //   to read and write Nocha as if it were same-origin).
 // - Who: this machine always. Any other device, on the tailnet or through Funnel, needs a session (a
 //   passkey, made when it was added: server/auth.server.ts); without one, only the sign-in pages
-//   and what they load (OPEN), a page goes to /login, and anything else is 401 (lib/signed-out.ts).
+//   and what they load (OPEN: exact requests, never a prefix), a page goes to /login, and anything else is 401 (lib/signed-out.ts).
 // - Server functions: TanStack's CSRF check (Sec-Fetch-Site / Origin must be Nocha). It's the
 //   default when there is no start.ts, so it has to be listed here now that there is one.
 // - Any other write (POST /api/post, /api/voice/*): refused when the browser says it came from
@@ -17,7 +17,7 @@ import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/r
 import { setResponseHeader } from '@tanstack/react-start/server'
 import { compressed } from '#/server/compress.server'
 import { sessionCookie, sessionOf } from '#/server/auth.server'
-import { isAllowedHost, isCrossSite, isOpen, isThisComputer, newNonce, securityHeadersFor } from '#/server/request-checks.server'
+import { isAllowedHost, isCrossSite, isOpen, isStatic, isThisComputer, newNonce, securityHeadersFor } from '#/server/request-checks.server'
 import { SIGNED_OUT } from '#/lib/signed-out'
 import { watchAccess } from '#/server/access.server'
 
@@ -34,7 +34,8 @@ const hostCheck = createMiddleware().server(({ request, pathname, next }) => {
     if (session.refresh) setResponseHeader('set-cookie', sessionCookie(session.token))
     return next()
   }
-  if (isOpen(pathname)) return next()
+  if (isOpen(request.method, pathname)) return next()
+  if (isStatic(pathname)) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } })
   const page = request.method === 'GET' && (request.headers.get('sec-fetch-mode') === 'navigate' || (request.headers.get('accept') ?? '').includes('text/html'))
   if (page && !pathname.startsWith('/_serverFn/') && !pathname.startsWith('/api/')) {
     const next = pathname + new URL(request.url).search

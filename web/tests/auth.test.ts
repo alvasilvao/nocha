@@ -28,7 +28,7 @@ import {
 import { bus } from '#/server/bus.server'
 import { db } from '#/server/db.server'
 import { Route as Events } from '#/routes/api/events'
-import { isOpen } from '#/server/request-checks.server'
+import { isOpen, isStatic } from '#/server/request-checks.server'
 import { CLIENT_JS, safeNext } from '#/server/auth-pages.server'
 
 // ---- a tiny authenticator: CBOR, a P-256 key, authenticator data ---------------------------------
@@ -274,11 +274,24 @@ describe('live updates', () => {
 })
 
 describe('who signs in', () => {
-  it('opens only the sign-in pages and static files before signing in', () => {
-    for (const p of ['/login', '/pair', '/api/auth/login', '/api/auth/client.js', '/assets/index-abc.js', '/manifest.webmanifest', '/sw.js'])
-      expect(isOpen(p), p).toBe(true)
-    for (const p of ['/', '/settings', '/api/pair-code', '/api/post', '/api/file/x', '/api/events', '/_serverFn/abc', '/loginx', '/pair/x', '/api/authx', '/share', '/api/capture'])
-      expect(isOpen(p), p).toBe(false)
+  it('opens only the sign-in requests before signing in', () => {
+    for (const r of ['GET /login', 'GET /pair', 'GET /manifest.webmanifest', 'GET /api/auth/client.js', 'POST /api/auth/login', 'POST /api/auth/login-options', 'POST /api/auth/register', 'POST /api/auth/register-options', 'POST /api/auth/logout'])
+      expect(isOpen(...(r.split(' ') as [string, string])), r).toBe(true)
+    for (const p of ['/', '/settings', '/api/pair-code', '/api/post', '/api/file/x', '/api/events', '/_serverFn/abc', '/loginx', '/login/', '/pair/x', '/api/authx', '/share', '/api/capture'])
+      for (const m of ['GET', 'POST']) expect(isOpen(m, p), `${m} ${p}`).toBe(false)
+  })
+
+  // These had no handler, so the app's page answered, with the notes in it (?side=<note>: its text).
+  it('opens nothing that would fall through to the app', () => {
+    for (const p of ['/icons/nope', '/brand/nope', '/assets/nope.js', '/favicon.ico', '/sw.js', '/offline-assets.json', '/icons/..%2ftodo']) {
+      expect(isStatic(p), p).toBe(true) // a plain 404
+      for (const m of ['GET', 'HEAD', 'POST', 'PUT']) expect(isOpen(m, p), `${m} ${p}`).toBe(false)
+    }
+    for (const p of ['/api/auth/', '/api/auth/x', '/api/auth/a/b']) for (const m of ['GET', 'POST', 'PUT']) expect(isOpen(m, p), `${m} ${p}`).toBe(false)
+    for (const p of ['/login', '/pair', '/manifest.webmanifest', '/api/auth/client.js'])
+      for (const m of ['HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) expect(isOpen(m, p), `${m} ${p}`).toBe(false)
+    for (const m of ['GET', 'HEAD', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) expect(isOpen(m, '/api/auth/login'), m).toBe(false)
+    expect(isStatic('/todo')).toBe(false)
   })
 
   it('takes what was kept to read offline off a device on the sign-in page, not on the pairing page', () => {
