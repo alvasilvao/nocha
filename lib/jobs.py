@@ -775,7 +775,10 @@ def access(job):
 
 def script_access(job):
     """What a template's own prepare and after do beyond its [rules] (they run unconfined), one line
-    each in templates/<name>/scripts.txt. Not for a job with scripts of its own in their place."""
+    each in templates/<name>/scripts.txt. For a prepare of the job's own, what lib/prepare.py lets it open."""
+    if job.dir.parent != TEMPLATES and (job.dir / "prepare").exists():
+        return ["Its own script runs first, and can open only the notes it may read" if job.rules.web
+                else "Its own script runs first, and may hand it any of your notes"]
     if not job.template:
         return []
     shared = TEMPLATES / job.template

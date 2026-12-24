@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Context for the picks-topics job (bin/claude-job puts this in place of {{CONTEXT}}).
+
+What I've been into lately comes only from my daily notes: those changed since the last run. Plus the topics
+already given to Picks (this job's own data/<date>.md). This job has no web; Picks, which has, never sees
+the notes.
+
+Exits 10 (bin/claude-job: skip the run) if no daily note with something in it changed since the last
+run. The last run is the newest of data/<date>.md and data/skipped.txt; before any, the last 2 days.
+"""
+import datetime as dt
+import os
+import pathlib
+import re
+import sys
+
+# The job this runs for: JOB_DIR (bin/claude-job sets it: this script is a template's), else the folder
+# it's run from (bin/job-prepare <job>).
+JOB_DIR = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve()
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "lib"))
+import jobs  # noqa: E402
+
+DAILY = jobs.FOLDERS["daily"]
+TOPICS_SHOWN = 14  # earlier days of topics listed
+NOTE_CHARS = 6000  # per note
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def last_run():
+    data = JOB_DIR / "data"
+    marks = [p for p in data.glob("*.md") if DAY.match(p.stem)] + [data / "skipped.txt"]
+    times = [p.stat().st_mtime for p in marks if p.exists()]
+    return dt.datetime.fromtimestamp(max(times)) if times else dt.datetime.now() - dt.timedelta(days=2)
+
+
+def daily_notes(since):
+    out = []
+    for p in sorted((jobs.NOTES / DAILY).glob("*.md")):
+        if p.is_symlink() or not DAY.match(p.stem) or dt.datetime.fromtimestamp(p.stat().st_mtime) < since:
+            continue
+        text = re.sub(r"(?s)\A---\n.*?\n---\n", "", p.read_text(errors="replace")).strip()
+        if re.search(r"\w", re.sub(r"(?m)^#.*$", "", text)):
+            out.append((p.stem, text[:NOTE_CHARS]))
+    return out
+
+
+def earlier():
+    files = sorted(p for p in (JOB_DIR / "data").glob("*.md") if DAY.match(p.stem))[-TOPICS_SHOWN:]
+    return [f"{p.stem}:\n{p.read_text(errors='replace').strip()[:600]}" for p in files]
+
+
+def section(title, items):
+    print(f"\n### {title}\n")
+    print("\n".join(items))
+
+
+def main():
+    since = last_run()
+    notes = daily_notes(since)
+    if not notes:
+        print(f"no daily note changed since {since:%Y-%m-%d %H:%M}", file=sys.stderr)
+        sys.exit(10)
+    section(f"My daily notes changed since {since:%Y-%m-%d %H:%M}",
+            [f"#### {day}\n````markdown\n{text}\n````\n" for day, text in notes])
+    section("Topics already given", earlier() or ["None yet."])
+
+
+if __name__ == "__main__":
+    main()

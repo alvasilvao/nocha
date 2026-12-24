@@ -27,7 +27,7 @@ WHY = ("A web page can hold text that tells an agent what to do. An agent with b
 # reads, web, writes, jobs: what the page's table says of each. id: the function here.
 SITUATIONS = [
     {"id": "run", "title": "A job’s run", "what": "On its schedule, or when you press Run now.",
-     "reads": "Only the folders the job names", "web": "If the job allows it",
+     "reads": "The folders the job names. Without the web, also what its script hands it", "web": "If the job allows it",
      "writes": "Only where the job says", "jobs": "Nothing"},
     {"id": "thread", "title": "A reply under a job’s post", "what": "The job that wrote the post answers.",
      "reads": "All of them, or only the job’s folders if it has the web", "web": "If the job allows it",
@@ -38,6 +38,15 @@ SITUATIONS = [
      "writes": "Where its limits allow, and its own DM folder", "jobs": "Its own jobs’, when you ask; Assistant, any job’s times too"},
     {"id": "mention", "title": "An @mention in a thread", "what": "The agent you name answers that one reply.",
      "reads": "All of them", "web": "Never", "writes": "Nothing", "jobs": "Nothing"},
+]
+
+
+# What the rule doesn't stop, for the page: said plainly, so it promises no more than it does.
+GAPS = [
+    "A job with the web can be given what a job without it wrote: Scout and Picks get their topics that way. "
+    "The first job is told to leave private things out, but that's a request, not a lock.",
+    "Notes written by jobs with the web may hold text from a page, and agents that see all your notes read them.",
+    "Every run can read the sign-in to your AI, so one with the web could send it out.",
 ]
 
 

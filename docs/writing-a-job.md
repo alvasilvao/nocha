@@ -202,7 +202,9 @@ template's script is shared by several jobs.
 - **`prepare`** gathers what Claude should start from: today's note, the last results, Nocha's
   database (`$NOCHA_HOME/state/nocha.db`, read-only). Its output fills `{{CONTEXT}}`. Exit 10 means
   "nothing to do today": the run is skipped quietly. Any other non-zero exit fails the run. Try it with
-  `bin/nocha exec bin/job-prepare <name> [args]`.
+  `bin/nocha exec bin/job-prepare <name> [args]`. For a job with the web it can open only the notes the job's
+  rules name (`lib/prepare.py`). To search the web about your notes, use two jobs, as `picks-topics` and
+  `picks` do: one without the web writes what to look for, the other reads that.
 - **`after`** gets the result file's path. It runs outside the run's confinement, as your own code, so
   it can do what the run itself may not. daily-review's checks the new note and archives the old one.
   A failure is reported in the run.

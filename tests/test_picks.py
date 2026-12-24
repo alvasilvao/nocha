@@ -1,4 +1,4 @@
-"""templates/picks/prepare: the daily notes it shows, and when it skips."""
+"""Picks in two jobs: picks-topics sees the daily notes, without the web; picks gets only its topics."""
 import os
 import shutil
 import subprocess
@@ -10,8 +10,8 @@ from support import CODE, NOCHA, NOTES, make_job
 
 
 class Prepare(unittest.TestCase):
-    def run_prepare(self, job):
-        return subprocess.run([sys.executable, str(CODE / "templates/picks/prepare")], capture_output=True, text=True,
+    def run_prepare(self, job, template="picks-topics"):
+        return subprocess.run([sys.executable, str(CODE / "templates" / template / "prepare")], capture_output=True, text=True,
                               cwd=job.dir, env={**os.environ, "JOB_DIR": str(job.dir), "NOCHA_DB": str(NOCHA / "none.db")})
 
     def test_only_new_notes_with_something_in_them(self):
@@ -32,6 +32,26 @@ class Prepare(unittest.TestCase):
         (job.dir / "data" / "skipped.txt").write_text("nothing\n")
         os.utime(job.dir / "data" / "skipped.txt", (time.time() + 60,) * 2)
         self.assertEqual(self.run_prepare(job).returncode, 10)
+
+    def test_picks_gets_the_topics_and_not_the_notes(self):
+        topics = make_job("p-topics", 'label = "T"\ntemplate = "picks-topics"\n[rules]\nread = ["job"]\n')
+        job = make_job("p", 'label = "P"\ntemplate = "picks"\n[rules]\nweb = true\nread = ["job"]\n')
+        for j in (topics, job):
+            self.addCleanup(shutil.rmtree, j.dir)
+            (j.dir / "data").mkdir(exist_ok=True)
+        self.assertEqual(self.run_prepare(job, "picks").returncode, 10)
+        (topics.dir / "data" / "2026-01-03.md").write_text("- raised beds\n")
+        r = self.run_prepare(job, "picks")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("raised beds", r.stdout)
+        (job.dir / "data" / "skipped.txt").write_text("x\n")
+        os.utime(job.dir / "data" / "skipped.txt", (time.time() + 60,) * 2)
+        self.assertEqual(self.run_prepare(job, "picks").returncode, 10)
+        shutil.rmtree(topics.dir)
+        r = self.run_prepare(job, "picks")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("picks-topics", r.stderr)
+        topics.dir.mkdir()
 
 
 if __name__ == "__main__":

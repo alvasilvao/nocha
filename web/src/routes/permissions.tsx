@@ -90,6 +90,13 @@ function Rules({ page }: { page: Permissions }) {
           job's own access is on its row there.
         </p>
       </section>
+
+      <section className="space-y-2">
+        <h2 className="px-1 text-sm font-medium text-muted-foreground">What this doesn't stop</h2>
+        <ul className="list-disc space-y-1.5 rounded-xl border bg-card p-3 pl-8 text-sm">
+          {page.gaps.map((g) => <li key={g}>{g}</li>)}
+        </ul>
+      </section>
     </>
   )
 }

@@ -57,7 +57,8 @@ instructions_file=$(mktemp "${TMPDIR:-/tmp}/claude-job-$JOB.XXXXXX.ins")
 trap 'rm -f "$context_file" "$instructions_file"' EXIT
 if [[ -n "$PREPARE" && -x "$PREPARE" ]]; then
   set +e
-  (cd "$JOB_DIR" && "$PREPARE") > "$context_file"
+  # For a job with the web it can open only the notes the job may (lib/prepare.py).
+  (cd "$JOB_DIR" && python3 "$ROOT/lib/prepare.py" "$JOB" "$PREPARE") > "$context_file"
   rc=$?
   set -e
   if (( rc == 10 )); then

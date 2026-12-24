@@ -3,7 +3,7 @@
 job reader (lib/jobs.py) and committed in the data folder, as a thread's change to a job is.
 
     agent list                          JSON: {"agents": [{id, label, icon, about, default, soul, limits, limitsAccess, dm, jobs}],
-                                        "errors", "rule", "why", "situations"} (lib/access.py, in words)
+                                        "errors", "rule", "why", "situations", "gaps"} (lib/access.py, in words)
     agent new --label TEXT [--icon EMOJI] [--about TEXT] [--soul TEXT] [--limits JSON] [--model NAME]
                                         [--dm notes|web]
                                         makes agents/<id>/ (the id from the label); prints {"id": …}
@@ -395,7 +395,7 @@ def main(argv):
                 dm = None
             out.append({**jobs.describe_agent(a), "dm": dm, "jobs": [j.name for j in jobs_of(a.id)]})
         print(json.dumps({"agents": out, "errors": jobs.agent_errors(), "rule": access.RULE, "why": access.WHY,
-                          "situations": access.SITUATIONS}, ensure_ascii=False))
+                          "situations": access.SITUATIONS, "gaps": access.GAPS}, ensure_ascii=False))
         return 0
     if cmd == "new":
         opts, rest = options(args, FIELDS)

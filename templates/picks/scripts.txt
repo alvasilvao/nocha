@@ -1,1 +1,1 @@
-Its own script sends your AI the daily notes you changed since its last run, and your replies and reactions to past picks
+Its own script sends your AI the topics Picks topics chose from your notes, and your replies and reactions to past picks

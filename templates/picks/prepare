@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 """Context for the picks job (bin/claude-job puts this in place of {{CONTEXT}}).
 
-What I've been into lately comes only from my daily notes: those changed since the last run. Plus what
-was already picked (data/given.jsonl) and how I reacted to past picks (my replies and reactions), so it
-never repeats itself and learns what I like.
+What to look for comes from the picks-topics job, which reads my daily notes and has no web; this one has
+the web and can't open them (lib/prepare.py). Plus what was already picked (data/given.jsonl) and how I
+reacted to past picks (my replies and reactions), so it never repeats itself and learns what I like.
 
-Exits 10 (bin/claude-job: skip the run) if no daily note with something in it changed since the last
-run. The last run is the newest of data/<date>.md and data/skipped.txt; before any, the last 2 days.
+Exits 10 (bin/claude-job: skip the run) when there are no topics newer than the last run, or they're more
+than 2 days old. The last run is the newest of data/<date>.md and data/skipped.txt. Fails when there's no
+picks-topics job.
 """
-import datetime as dt
 import json
 import os
 import pathlib
 import re
 import sqlite3
 import sys
+import time
 
 # The job this runs for: JOB_DIR (bin/claude-job sets it: this script is a template's), else the folder
 # it's run from (bin/job-prepare <job>).
@@ -23,28 +24,26 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "
 import jobs  # noqa: E402
 
 DB = pathlib.Path(os.environ.get("NOCHA_DB", jobs.ROOT / "state" / "nocha.db"))
-DAILY = jobs.FOLDERS["daily"]
 GIVEN_SHOWN = 80  # past picks listed, newest first
-NOTE_CHARS = 6000  # per note
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def last_run():
-    data = JOB_DIR / "data"
-    marks = [p for p in data.glob("*.md") if DAY.match(p.stem)] + [data / "skipped.txt"]
-    times = [p.stat().st_mtime for p in marks if p.exists()]
-    return dt.datetime.fromtimestamp(max(times)) if times else dt.datetime.now() - dt.timedelta(days=2)
-
-
-def daily_notes(since):
-    out = []
-    for p in sorted((jobs.NOTES / DAILY).glob("*.md")):
-        if p.is_symlink() or not DAY.match(p.stem) or dt.datetime.fromtimestamp(p.stat().st_mtime) < since:
+def topics_job():
+    """The job that chooses the topics: made with this one (<its name>-topics), else any of that kind."""
+    names = [f"{JOB_DIR.name}-topics", *sorted(p.name for p in jobs.JOBS.iterdir() if jobs.is_job(p))]
+    for name in names:
+        try:
+            if jobs.load(name).template == "picks-topics":
+                return jobs.JOBS / name
+        except jobs.JobError:
             continue
-        text = re.sub(r"(?s)\A---\n.*?\n---\n", "", p.read_text(errors="replace")).strip()
-        if re.search(r"\w", re.sub(r"(?m)^#.*$", "", text)):
-            out.append((p.stem, text[:NOTE_CHARS]))
-    return out
+    return None
+
+
+def newest(folder, *more):
+    """The newest of a job's data/<date>.md, and `more`, with its time; (None, 0) when there's none."""
+    files = [p for p in (folder / "data").glob("*.md") if DAY.match(p.stem)] + [folder / "data" / n for n in more]
+    return max(((p, p.stat().st_mtime) for p in files if p.exists()), key=lambda x: x[1], default=(None, 0))
 
 
 def db_rows(sql, args):
@@ -61,12 +60,13 @@ def reactions():
     """My replies under past picks and my reactions to them, newest first."""
     replies = db_rows(
         """SELECT date(created_at / 1000, 'unixepoch', 'localtime'), body FROM messages
-           WHERE channel_id = ? AND author = 'me' AND thread_id IS NOT NULL ORDER BY id DESC LIMIT 30""",
+           WHERE author = 'me' AND thread_id IN (SELECT id FROM messages WHERE author = ? AND thread_id IS NULL)
+           ORDER BY id DESC LIMIT 30""",
         (JOB_DIR.name,))
     emoji = db_rows(
         """SELECT date(m.created_at / 1000, 'unixepoch', 'localtime'), x.emoji, substr(m.body, 1, 80)
            FROM reactions x JOIN messages m ON m.id = x.message_id
-           WHERE m.channel_id = ? ORDER BY x.created_at DESC LIMIT 30""", (JOB_DIR.name,))
+           WHERE m.author = ? AND m.thread_id IS NULL ORDER BY x.created_at DESC LIMIT 30""", (JOB_DIR.name,))
     return ([f"- {d} I replied: {t}" for d, t in replies]
             + [f"- {d} {e} on “{(b.splitlines() or [''])[0]}”" for d, e, b in emoji])
 
@@ -89,13 +89,15 @@ def section(title, items):
 
 
 def main():
-    since = last_run()
-    notes = daily_notes(since)
-    if not notes:
-        print(f"no daily note changed since {since:%Y-%m-%d %H:%M}", file=sys.stderr)
+    source = topics_job()
+    if not source:
+        sys.exit("Picks no longer reads your notes: it needs the job that chooses its topics. In Nocha, open "
+                 "Superpower your notes and add Picks, or run bin/job-new picks-topics picks-topics")
+    topics, at = newest(source)
+    if not topics or at <= newest(JOB_DIR, "skipped.txt")[1] or at < time.time() - 2 * 86400:
+        print("no new topics", file=sys.stderr)
         sys.exit(10)
-    section(f"My daily notes changed since {since:%Y-%m-%d %H:%M}",
-            [f"#### {day}\n````markdown\n{text}\n````\n" for day, text in notes])
+    section("What to look for", [topics.read_text(errors="replace").strip()[:3000]])
     past = reactions()
     if past:
         section("How I reacted to past picks", past)

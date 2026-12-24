@@ -12,7 +12,7 @@ import type { Access } from '#/server/new-job.server'
 export type StarterPart = 'checkin' | 'review' | 'recaps' | 'morning' | 'picks' | 'brief' | 'tutor'
 const TEMPLATES: Record<StarterPart, string[]> = {
   checkin: ['check-in'], review: ['daily-review'], recaps: ['weekly-recap', 'monthly-recap'],
-  morning: ['morning'], picks: ['picks'], brief: ['brief'], tutor: ['study'],
+  morning: ['morning'], picks: ['picks', 'picks-topics'], brief: ['brief'], tutor: ['study'],
 }
 const RECAPS = [
   { template: 'weekly-recap', label: 'Weekly recap', icon: '🗓', schedule: ['Sun 22:00'] },
@@ -98,8 +98,13 @@ export async function startDay(s: StartSpec): Promise<Started[]> {
     made.push({ name, label: '☀️ Morning', now: false })
   }
   if (parts.includes('picks')) {
-    const { name } = await makeJob({ template: 'picks', label: 'Picks', icon: '📚', schedule: ['06:00'], instructions: '' })
-    made.push({ name, label: '📚 Picks', now: false })
+    // Two jobs: Picks topics reads the notes without the web, Picks has the web and gets only its topics.
+    // Making Picks makes both (bin/job-new); a Picks from before that gets the other half.
+    const old = (await haveTemplates()).has('picks')
+    const { name } = old
+      ? await makeJob({ template: 'picks-topics', label: 'Picks topics', icon: '🧭', schedule: ['05:30'], instructions: '' })
+      : await makeJob({ template: 'picks', label: 'Picks', icon: '📚', schedule: ['06:00'], instructions: '' })
+    made.push({ name, label: old ? '🧭 Picks topics' : '📚 Picks', now: false })
   }
   // Not signed in yet: they start when it is (the page starts them itself otherwise).
   if (!(await aiStatus()).loggedIn) queueFirstRuns(made.filter((m) => m.now).map((m) => m.name))

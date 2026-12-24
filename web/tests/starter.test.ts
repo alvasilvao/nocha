@@ -51,6 +51,9 @@ describe('superpower your notes', () => {
     expect(job('brief-berlin', 'instructions.md')).toContain('Berlin: the weather today')
     expect(job('check-in')).toContain('schedule = ["21:00"]')
     expect(job('morning')).toContain('calendar = true')
+    // Picks is two jobs: the one that reads the notes has no web.
+    expect(job('picks')).toContain('web = true')
+    expect(job('picks-topics')).toContain('web = false')
     expect(job('daily-review')).toContain('template = "daily-review"')
     expect(job('weekly-recap')).toContain('schedule = ["Sun 22:00"]')
     expect(job('monthly-recap')).toContain('schedule = ["1st 08:00"]')

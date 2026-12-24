@@ -27,6 +27,8 @@ INSTRUCTIONS = """<!-- My standing instructions for this job, on top of its {wha
 stress or skip. Added to the prompt on every run; a reply in its threads may change them
 (bin/bot-reply), or edit them by hand. Empty: nothing beyond the {short}. -->
 """
+# A template whose job needs another beside it: made with it, as <job>-<suffix>, unless there's one already.
+BESIDE = {"picks": ("picks-topics", "topics")}
 BLANK = '''# The job {name}: what it is, when it runs and what it may do (lib/jobs.py reads it).
 label = {label}
 icon = {icon}
@@ -57,6 +59,13 @@ def custom_rules(text):
     return (f"[rules]\nweb = {str(r.web).lower()}\nagents = {str(r.agents).lower()}\nshell = {str(r.shell).lower()}\n"
             f"read = {lst(read)}\nwrite = {lst(write)}\ncommands = {lst(r.commands)}\n"
             + ("calendar = true\n" if r.calendar else ""))
+
+
+def has_template(folder, template):
+    try:
+        return jobs.is_job(folder) and jobs.load(folder).template == template
+    except jobs.JobError:
+        return False
 
 
 def first_line(f):
@@ -166,6 +175,9 @@ def main(argv):
     if timer:
         r = subprocess.run([str(ROOT / "bin" / "job-schedule"), name], capture_output=True, text=True)
         print(f"schedule: {(r.stdout or r.stderr).strip()}")
+    other, suffix = BESIDE.get(template, (None, None))
+    if other and not any(has_template(p, other) for p in jobs.JOBS.iterdir()):
+        return main([other, f"{name}-{suffix}", *(["--agent", agent] if agent else []), *([] if timer else ["--no-timer"])])
     return 0
 
 

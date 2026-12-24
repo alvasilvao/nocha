@@ -38,7 +38,7 @@ export type DmAccess = { web: boolean; all_notes: boolean; choice: boolean; read
 
 /** What each kind of run and conversation may reach, in words (lib/access.py SITUATIONS). */
 export type Situation = { id: string; title: string; what: string; reads: string; web: string; writes: string; jobs: string }
-export type Permissions = { rule: string; why: string; situations: Situation[]; agents: Pick<AgentInfo, 'id' | 'label' | 'icon' | 'default' | 'dm' | 'limitsError'>[] }
+export type Permissions = { rule: string; why: string; situations: Situation[]; gaps: string[]; agents: Pick<AgentInfo, 'id' | 'label' | 'icon' | 'default' | 'dm' | 'limitsError'>[] }
 
 /** A job's [rules], or an agent's limits: the same keys (lib/jobs.py RULE_KEYS). */
 export type Limits = { web: boolean; agents: boolean; shell: boolean; read: string[]; write: string[]; commands: string[]; calendar?: boolean }
@@ -73,7 +73,7 @@ const command = () => process.env.NOCHA_AGENT || binPath('agent')
 
 const agentTool = (args: string[]) => runBin(command(), args, 30_000)
 
-type AgentList = { agents: AgentInfo[]; errors: Record<string, string> } & Pick<Permissions, 'rule' | 'why' | 'situations'>
+type AgentList = { agents: AgentInfo[]; errors: Record<string, string> } & Pick<Permissions, 'rule' | 'why' | 'situations' | 'gaps'>
 
 export async function listAgentInfo(): Promise<AgentList> {
   return JSON.parse(await agentTool(['list'])) as AgentList
@@ -81,11 +81,12 @@ export async function listAgentInfo(): Promise<AgentList> {
 
 /** The Permissions page: the rule, each situation, and what each agent's DM really gets. */
 export async function permissions(): Promise<Permissions> {
-  const { rule, why, situations, agents } = await listAgentInfo()
+  const { rule, why, situations, gaps, agents } = await listAgentInfo()
   return {
     rule,
     why,
     situations,
+    gaps,
     agents: agents.map(({ id, label, icon, default: isDefault, dm, limitsError }) => ({ id, label, icon, default: isDefault, dm, limitsError })),
   }
 }

@@ -1,0 +1,18 @@
+# A job made from the picks-topics template: what it is, when it runs and what it may do (lib/jobs.py reads it).
+label = "Picks topics"
+icon = "🧭"
+# Before Picks, which searches the web for what this chooses.
+schedule = ["05:30"]
+# Not posted: it's for Picks.
+post = "none"
+# Its prompt and script: templates/picks-topics/ (shared; my additions in instructions.md).
+template = "picks-topics"
+
+# What a run may do. No web: `prepare` hands it the recent daily notes.
+[rules]
+web = false
+agents = false
+shell = false
+read = ["job"]
+write = ["job:data"]
+commands = []

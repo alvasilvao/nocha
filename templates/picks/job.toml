@@ -2,14 +2,14 @@
 label = "Picks"
 icon = "📚"
 # When it runs: "22:00", "Mon,Thu 07:30", "Mon..Fri 06:00". [] = off. At most 24 a day,
-# an hour apart. After the daily review, so it reads the organized note.
+# an hour apart. After Picks topics (templates/picks-topics/), which chooses what it looks for.
 schedule = ["06:00"]
 # The General channel, shared ("channel": one of its own).
 post = "general"
 # Its prompt and script: templates/picks/ (shared; my additions in instructions.md).
 template = "picks"
 
-# What a run may do. It doesn't read the notes itself: `prepare` hands it the recent daily notes.
+# What a run may do. It has the web, so it never sees the notes: only the topics.
 [rules]
 web = true
 agents = false

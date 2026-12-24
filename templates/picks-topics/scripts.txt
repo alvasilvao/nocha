@@ -1,0 +1,1 @@
+Its own script sends your AI, without the web, the daily notes you changed since its last run

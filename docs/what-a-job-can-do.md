@@ -131,7 +131,7 @@ confinement and the page in Nocha (**Agents → What agents can reach**) all fol
 
 | | Reads notes | Web | Writes notes |
 |---|---|---|---|
-| A job's run | the folders the job names | if the job allows it | where the job says |
+| A job's run | the folders the job names; without the web, also what its `prepare` hands it | if the job allows it | where the job says |
 | A reply under a job without the web | all | no | where the vault's rules allow |
 | A reply under a job with the web | the job's folders | yes | the job's folders |
 | A DM, agent without the web | all | no | where its limits allow, and its DM folder |
@@ -192,7 +192,10 @@ those notes, which you, and agents that read all your notes, will see later.
 
 These run as the user, without confinement, so they have to be code you trust:
 
-- a job's `prepare` and `after` (its own scripts, or its template's),
+- a job's `prepare` and `after` (its own scripts, or its template's), except that the `prepare` of a job with
+  the web can't open your notes, their history or their search index, but in the folders the job names
+  (`lib/prepare.py`): what it prints goes to a run that has the web. It can still read Nocha's database and
+  what other jobs wrote, which is how Scout and Picks get their topics from a job without the web,
 - Nocha itself, the scheduler and the housekeeping (`nocha-sync`, `notes-commit`, `nocha-backup`).
 
 Only Claude runs are confined: what the model decides is what needs holding.

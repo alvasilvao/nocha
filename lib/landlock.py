@@ -22,6 +22,9 @@ Signals (Linux 6.12 or later, ABI 6): a run can't signal processes outside its c
 the scheduler, other runs).
 
     lib/landlock.py --write PLACE... [--keep FOLDER...] [--read PLACE...] [--connect PORT...] -- command args...
+    lib/landlock.py --hide PLACE... [--but PLACE...] -- command args...
+                                       only hides: it can't read those places (but the ones after --but);
+                                       everything else, and writing, stays as it was (lib/prepare.py)
     lib/landlock.py --check FOLDER     exit 3 and why, when a run confined to it couldn't use its files
 """
 import ctypes
@@ -156,6 +159,57 @@ def restrict(write, keep=(), connect=None, read=None):
     return v
 
 
+def around(hidden):
+    """Every path to grant so that all but `hidden` can be read: the entries beside each of them, up to /."""
+    hidden = {os.path.realpath(h) for h in hidden}
+    out = []
+
+    def walk(folder):
+        try:
+            entries = sorted(os.scandir(folder), key=lambda e: e.name)
+        except OSError:
+            return
+        for e in entries:
+            if e.path in hidden or e.is_symlink():  # a link's target is granted, or not, where it is
+                continue
+            if any(h.startswith(e.path + "/") for h in hidden):
+                walk(e.path)
+            else:
+                out.append(e.path)
+
+    walk("/")
+    return out
+
+
+def hide(places, but=()):
+    """From now on this process and what it starts can't read `places`, except what's in `but`."""
+    v = abi()
+    if v < 1:
+        raise Unavailable("landlock: not available (Linux 5.13 or later, with landlock in lsm=)")
+    # Moving files between folders is refused by any ruleset that doesn't grant it.
+    handled = READ | (REFER if v >= 2 else 0)
+    attr = _Ruleset(handled, 0, 0)
+    rs = _libc.syscall(_CREATE, ctypes.byref(attr), ctypes.c_size_t(8), ctypes.c_uint32(0))
+    if rs < 0:
+        raise _err("create ruleset")
+    try:
+        for path in (*around(places), *(os.path.realpath(b) for b in but)):
+            try:
+                fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
+            except OSError:
+                continue  # gone meanwhile, or not ours to open: not granted
+            try:
+                _add(rs, fd, handled if os.path.isdir(path) else READ_FILE | EXECUTE, path)
+            finally:
+                os.close(fd)
+        if _libc.prctl(_NO_NEW_PRIVS, 1, 0, 0, 0) < 0:
+            raise _err("no_new_privs")
+        if _libc.syscall(_RESTRICT, ctypes.c_int(rs), ctypes.c_uint32(0)) < 0:
+            raise _err("restrict")
+    finally:
+        os.close(rs)
+
+
 def check(folder):
     """Tries, in a child confined to a new folder inside `folder`, to read a file there, write it and
     make another. False when that's refused; True when it works, or when it can't be tried (no
@@ -200,6 +254,7 @@ def main(argv):
             sys.exit(REFUSED_EXIT)
         return
     write, keep, connect, read, cur = [], [], None, None, None
+    hidden, but = [], []
     while argv and argv[0] != "--":
         a = argv.pop(0)
         if a in ("--write", "--keep"):
@@ -208,6 +263,8 @@ def main(argv):
             cur = connect = []
         elif a == "--read":
             cur = read = []
+        elif a in ("--hide", "--but"):
+            cur = hidden if a == "--hide" else but
         elif cur is None:
             sys.exit(__doc__.strip().splitlines()[-1].strip())
         else:
@@ -215,6 +272,9 @@ def main(argv):
     if len(argv) < 2:
         sys.exit(__doc__.strip().splitlines()[-1].strip())
     try:
+        if hidden:
+            hide(hidden, but)
+            os.execvp(argv[1], argv[1:])
         v = restrict(write, keep, connect, read)
     except Unavailable as e:
         sys.exit(str(e))

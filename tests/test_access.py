@@ -1,11 +1,13 @@
 """lib/access.py: nothing gets both the web and all the notes, but the default agent's DM; and the words the
 Permissions page shows are what the code does."""
 import json
+import os
 import shutil
+import subprocess
 import unittest
 from unittest import mock
 
-from support import NOCHA, NOTES, make_job, script, vault_rules  # first: it sets where things are
+from support import CODE, NOCHA, NOTES, make_job, script, vault_rules  # first: it sets where things are
 
 import access
 import claude_run
@@ -90,6 +92,41 @@ class Rule(Base):
         self.assertEqual((words["mention"]["web"], words["mention"]["writes"]), ("Never", "Nothing"))
         for s in ("thread", "dm"):  # all, but with the web only folders: test_a_job, test_a_dm
             self.assertIn("if it has the web", words[s]["reads"])
+
+
+@unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
+class Scripts(Base):
+    """lib/prepare.py: what a job's prepare hands its run follows the rule too."""
+
+    def seen(self, web):
+        job = make_job("s", f"[rules]\n{lim(web, ['notes:Study'], ['job:data'])}", {"prompt.md": "p"})
+        (NOTES / "Private" / "n.md").write_text("SECRET\n")
+        (NOTES / "Study" / "n.md").write_text("LESSON\n")
+        (NOCHA / "history").mkdir(exist_ok=True)
+        (NOCHA / "history" / "h").write_text("HISTORY\n")
+        (NOCHA / "state").mkdir(exist_ok=True)
+        (NOCHA / "state" / "notes-search.db").write_text("INDEX\n")
+        self.addCleanup((NOCHA / "state" / "notes-search.db").unlink)
+        (NOTES / "link").symlink_to(NOTES / "Private")
+        self.addCleanup((NOTES / "link").unlink)
+        (job.dir / "data").mkdir(exist_ok=True)
+        p = job.dir / "prepare"
+        p.write_text(f"""#!/bin/bash
+cat {NOTES}/Study/n.md {NOTES}/Private/n.md {NOTES}/link/n.md {NOCHA}/history/h {NOCHA}/state/notes-search.db 2>/dev/null
+echo ok > data/a && mkdir -p data/sub && mv data/a data/sub/a && cat data/sub/a
+exit 0
+""")
+        p.chmod(0o755)
+        r = subprocess.run([str(CODE / "bin" / "job-prepare"), "s"], capture_output=True, text=True,
+                           env={**os.environ, "NOCHA_HOME": str(NOCHA), "NOTES_DIR": str(NOTES)})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.split()
+
+    def test_with_the_web_it_opens_only_the_jobs_folders(self):
+        self.assertEqual(self.seen(True), ["LESSON", "ok"])
+
+    def test_without_it_any_note(self):
+        self.assertEqual(self.seen(False), ["LESSON", "SECRET", "SECRET", "HISTORY", "INDEX", "ok"])
 
 
 @unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
