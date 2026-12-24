@@ -185,8 +185,9 @@ export async function postWav(url: string, wav: Blob) {
   let res: Response
   try {
     res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav })
-  } catch {
-    throw Object.assign(new Error('Nocha can’t be reached'), { status: 0 })
+  } catch (e) {
+    // As it came: isUnavailable (lib/errors.ts) knows it, so it reads as offline and not as a failure.
+    throw Object.assign(e instanceof Error ? e : new Error(String(e)), { status: 0 })
   }
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw Object.assign(new Error(data.error ?? `Error ${res.status}`), { status: res.status })

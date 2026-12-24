@@ -6,6 +6,7 @@ import { root, router, server, toast } from './ui'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ymd } from '#/lib/dates'
+import { isUnavailable } from '#/lib/errors'
 import type { Pending } from '#/lib/voice-queue'
 
 const store = vi.hoisted(() => ({ all: new Map<number, Record<string, unknown>>(), next: 1, broken: false }))
@@ -46,7 +47,7 @@ const { CaptureButton } = await import('#/components/CaptureButton')
 const { setKeptText, keptText } = await import('#/lib/kept-text')
 
 const OFFLINE = new TypeError('Failed to fetch')
-const offlineWav = () => Object.assign(new Error('Nocha can’t be reached'), { status: 0 })
+const offlineWav = () => Object.assign(new TypeError('Failed to fetch'), { status: 0 })
 const waiting = () => [...store.all.values()] as Pending[]
 const saved = { id: `Daily/${ymd(new Date())}`, line: '- 10:00 milk' }
 
@@ -159,11 +160,14 @@ describe('typed', () => {
     expect((await box()).value).toBe('half a tho')
   })
 
-  it('the + key opens it, but not in a text box', async () => {
+  it('the + key opens it, but not in a text box or with a dialog open', async () => {
+    const { unmount } = render(<div role="dialog">other</div>)
     render(<input aria-label="other" />)
     show({ compose: true })
     fireEvent.keyDown(screen.getByLabelText('other'), { key: '+' })
-    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.keyDown(document.body, { key: '+' })
+    expect(screen.queryByText('Add a note')).toBeNull()
+    unmount()
     fireEvent.keyDown(document.body, { key: '+' })
     expect(await screen.findByRole('dialog')).toBeTruthy()
   })
@@ -210,6 +214,8 @@ describe('into the editor on screen', () => {
     await write('bread')
     await press('Add note to “Oslo”')
     await waitFor(() => expect(waiting()).toMatchObject([{ text: 'bread', to: 'append', noteId: 'Trips/Oslo' }]))
+    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(expect.stringContaining('The words for “Oslo” are kept'), expect.anything()))
+    expect(keptText('capture')).toBe('')
   })
 
   it('spoken: the live words go in', async () => {
@@ -285,7 +291,8 @@ describe('spoken', () => {
     show()
     await speak()
     await press('Add to today')
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('kept here and sent later'), expect.anything()))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('The recording is kept'), expect.anything()))
+    expect(toast.error).not.toHaveBeenCalled()
     expect(waiting()).toMatchObject([{ wav: mic.wav, to: 'today' }])
   })
 
@@ -348,7 +355,7 @@ describe('spoken', () => {
     show()
     await speak()
     await press('Type instead')
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('The recording is kept and goes to today')))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('The recording is kept and goes to today'), expect.anything()))
     await waitFor(() => expect(waiting()).toMatchObject([{ wav: mic.wav, to: 'today' }]))
   })
 
@@ -390,6 +397,15 @@ describe('spoken', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Microphone blocked', expect.anything()))
     expect((await box()).value).toBe('Buy')
   })
+})
+
+it('sending a recording with no connection is offline, not an error', async () => {
+  const { postWav } = await vi.importActual<typeof import('#/lib/recorder')>('#/lib/recorder')
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+  const e = await postWav('/api/voice/capture', mic.wav).catch((x: unknown) => x)
+  vi.unstubAllGlobals()
+  expect(isUnavailable(e)).toBe(true)
+  expect(e).toMatchObject({ status: 0 })
 })
 
 it('what waited from before goes out on opening Nocha, oldest first', async () => {
