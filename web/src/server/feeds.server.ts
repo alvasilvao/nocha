@@ -23,10 +23,11 @@ import {
   NOTES_DIR,
   channelAround,
   channelMarks,
-  bodyOf,
   fileOf,
   hashOf,
   isChannelFolder,
+  isUnread,
+  markChanged,
   notesVersion,
   readNoteFile,
   refresh,
@@ -195,6 +196,8 @@ export function setChannel(folder: string, on: boolean) {
     const id = channelMarks().get(folder) || (stmt('SELECT id FROM channels WHERE folder = ?', true).get(folder) as string | undefined)
     if (id && !canUntag(id)) throw new Error('This is a job’s channel (or the Journal): it stays one')
     removeChannelMark(folder)
+    syncFeeds({ force: true, untagged: id })
+    return null
   }
   syncFeeds()
   return on ? channelNameOf(folder) : null
@@ -327,6 +330,9 @@ function postTime(e: { id: string; mtime: number }) {
   return t < start ? start : t > end ? end : t
 }
 
+/** How long a channel whose folder went missing waits for it. */
+const GONE_DAYS = 30
+
 type Row = { id: number; channel_id: string; note_id: string; hidden_at: number | null }
 
 // __postHash: each post's note's hash when its text was last compared with the post (by message id).
@@ -335,10 +341,10 @@ const synced = globalThis as unknown as { __feedsSyncedAt?: number; __postHash?:
 /**
  * Brings the posts of every channel folder in line with the notes on disk. Called before pages
  * read messages: when the notes haven't changed since the last sync (notesVersion), it does nothing
- * more than refresh() (`force`: sync anyway). Nocha's own changes to posts that are notes go
+ * more than refresh() (`force`: sync anyway; `untagged`: a channel just turned off in Nocha, deleted now). Nocha's own changes to posts that are notes go
  * through their files, so they move the version too.
  */
-export function syncFeeds({ force = false } = {}) {
+export function syncFeeds({ force = false, untagged }: { force?: boolean; untagged?: string } = {}) {
   if (!fs.existsSync(NOTES_DIR)) return
   const notes = refresh()
   const version = notesVersion()
@@ -352,15 +358,24 @@ export function syncFeeds({ force = false } = {}) {
   // Oldest first, so posts found together get ids in the order they were written (a channel is
   // in id order); a daily note counts from its day.
   const files = [...notes.values()]
-    .filter((e) => feedFolderOf(e.id) !== null)
+    .filter((e) => feedFolderOf(e.id) !== null && !isUnread(e.id))
     .sort((a, b) => postTime(a) - postTime(b))
   const present = new Set(files.map((e) => e.id))
   const changed = new Set<string>()
   // A note's text, read from its file when needed, once per sync (the index keeps none).
-  const texts = new Map<string, string>()
+  // Null: it can't be read now (it went just after the walk, say), so nothing is done with it.
+  const texts = new Map<string, string | null>()
   const text = (e: { id: string }) => {
     let t = texts.get(e.id)
-    if (t === undefined) texts.set(e.id, (t = bodyOf(e)))
+    if (t === undefined) {
+      try {
+        t = fs.readFileSync(path.join(NOTES_DIR, ...e.id.split('/')) + '.md', 'utf8')
+      } catch {
+        t = null
+        markChanged()
+      }
+      texts.set(e.id, t)
+    }
     return t
   }
   const postHash = (synced.__postHash ??= new Map())
@@ -407,8 +422,9 @@ export function syncFeeds({ force = false } = {}) {
     }
 
     // Files gone from where their row says they are: moved (the same text turns up elsewhere) or deleted.
-    const orphans = rows.filter((r) => !present.has(r.note_id))
-    const orphanByBody = new Map<string, Row>()
+    // Not one that's there but couldn't be read.
+    const orphans = rows.filter((r) => !present.has(r.note_id) && !isUnread(r.note_id))
+    const orphanByBody = new Map<string | null, Row>()
     for (const r of orphans) {
       const body = postBody(r)
       if (!orphanByBody.has(body)) orphanByBody.set(body, r)
@@ -449,6 +465,7 @@ export function syncFeeds({ force = false } = {}) {
         // Only a note whose hash moved since the last sync is read and compared.
         if (postHash.get(row.id) !== e.hash) {
           const body = text(e)
+          if (body === null) continue
           if (postBody(row) !== body) {
             update.run(body, row.id)
             changed.add(row.channel_id)
@@ -457,13 +474,26 @@ export function syncFeeds({ force = false } = {}) {
         }
         continue
       }
-      const moved = orphanByBody.size ? orphanByBody.get(text(e)) : undefined
+      const body = text(e)
+      if (body === null) continue
+      const moved = orphanByBody.size ? orphanByBody.get(body) : undefined
       if (moved) {
-        orphanByBody.delete(text(e))
+        orphanByBody.delete(body)
         stmt('UPDATE messages SET note_id = ?, channel_id = ?, hidden_at = NULL WHERE id = ?').run(e.id, channel, moved.id)
         stmt('UPDATE messages SET channel_id = ? WHERE thread_id = ?').run(channel, moved.id)
         moved.note_id = e.id
         changed.add(moved.channel_id).add(channel)
+        continue
+      }
+      // One that went missing and is back: its post too, with its thread.
+      const back = stmt('SELECT g.message_id AS id, g.hidden_at, m.channel_id FROM gone_posts g JOIN messages m ON m.id = g.message_id WHERE g.note_id = ? AND m.note_id IS NULL').get(e.id) as
+        | { id: number; hidden_at: number | null; channel_id: string }
+        | undefined
+      if (back) {
+        stmt('UPDATE messages SET note_id = ?, channel_id = ?, hidden_at = ?, body = ? WHERE id = ?').run(e.id, channel, back.hidden_at, body, back.id)
+        stmt('UPDATE messages SET channel_id = ? WHERE thread_id = ?').run(channel, back.id)
+        stmt('DELETE FROM gone_posts WHERE note_id = ?').run(e.id)
+        changed.add(back.channel_id).add(channel)
         continue
       }
       // A note I put in the folder: a post from me. If the channel was all read, it stays so.
@@ -473,7 +503,7 @@ export function syncFeeds({ force = false } = {}) {
       const { lastInsertRowid } = stmt(
         `INSERT INTO messages (channel_id, author, author_name, author_icon, body, created_at, note_id, stored_at)
          VALUES (?, 'me', ?, ?, ?, ?, ?, ?)`,
-      ).run(channel, me.name, me.emoji, text(e), postTime(e), e.id, Date.now())
+      ).run(channel, me.name, me.emoji, body, postTime(e), e.id, Date.now())
       if (maxId === null || (cursor ?? 0) >= maxId)
         stmt(
           `INSERT INTO reads (channel_id, last_read_id) VALUES (?, ?)
@@ -483,20 +513,42 @@ export function syncFeeds({ force = false } = {}) {
     }
 
     // Deleted (or moved out of its channel's folder, or the folder's tag taken away): the post leaves the channel. It stays as a hidden row, so its
-    // thread and links to it aren't lost, and comes back if the note does.
+    // thread and links to it aren't lost, and comes back if the note does (gone_posts). One deleted in Nocha comes
+    // back from the trash instead (trash.server.ts): a new note by its name is a new post.
+    const trashed = new Set<number>()
+    if (orphans.length)
+      for (const posts of stmt('SELECT posts FROM trash', true).all() as string[]) for (const p of JSON.parse(posts) as { id: number }[]) trashed.add(p.id)
     for (const r of orphans) {
       if (present.has(r.note_id)) continue
+      if (!trashed.has(r.id)) stmt('INSERT OR REPLACE INTO gone_posts (note_id, message_id, hidden_at) VALUES (?, ?, ?)').run(r.note_id, r.id, r.hidden_at)
       stmt('UPDATE messages SET note_id = NULL, hidden_at = COALESCE(hidden_at, ?) WHERE id = ?').run(Date.now(), r.id)
       changed.add(r.channel_id)
     }
 
-    // A tagged folder that's gone (or untagged) takes its channel with it, once nothing in it is left to show.
+    // A tagged folder that's gone (or untagged) takes its channel with it, once nothing in it is left to show: not
+    // listed from then on, and deleted if it's not back in GONE_DAYS (setChannel doesn't wait). One with replies is kept.
     const gone = (stmt(`SELECT id, folder FROM channels WHERE id LIKE 'folder:%'`).all() as { id: string; folder: string }[]).filter(
-      (c) => !feedFolders.some((f) => f.toLowerCase() === c.folder.toLowerCase()),
+      (c) =>
+        !feedFolders.some((f) => f.toLowerCase() === c.folder.toLowerCase()) &&
+        !isUnread(c.folder) &&
+        !stmt('SELECT 1 FROM messages WHERE channel_id = ? AND thread_id IS NULL AND hidden_at IS NULL').get(c.id),
     )
+    const since = new Map((stmt('SELECT channel_id, gone_at FROM gone_channels').all() as { channel_id: string; gone_at: number }[]).map((r) => [r.channel_id, r.gone_at]))
+    for (const id of since.keys())
+      if (!gone.some((c) => c.id === id)) {
+        stmt('DELETE FROM gone_channels WHERE channel_id = ?').run(id)
+        changed.add(id)
+      }
     for (const c of gone) {
-      const left = stmt('SELECT COUNT(*) FROM messages WHERE channel_id = ? AND hidden_at IS NULL', true).get(c.id) as number
-      if (left) continue
+      const at = since.get(c.id)
+      const replies = stmt('SELECT 1 FROM messages WHERE channel_id = ? AND hidden_at IS NULL').get(c.id)
+      if (replies || (c.id !== untagged && (at === undefined || Date.now() - at < GONE_DAYS * 86_400_000))) {
+        if (at === undefined) {
+          stmt('INSERT INTO gone_channels (channel_id, gone_at) VALUES (?, ?)').run(c.id, Date.now())
+          changed.add(c.id)
+        }
+        continue
+      }
       stmt('DELETE FROM saved WHERE channel_id = ?').run(c.id)
       stmt('DELETE FROM message_moves WHERE new_id IN (SELECT id FROM messages WHERE channel_id = ?)').run(c.id)
       stmt('UPDATE messages SET thread_id = NULL WHERE thread_id IN (SELECT id FROM messages WHERE channel_id = ?)').run(c.id)

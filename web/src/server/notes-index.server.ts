@@ -79,6 +79,7 @@ const g = globalThis as unknown as {
   __channelMarks?: Map<string, string>
   __recentBodies?: Map<string, { hash: string; body: string }>
   __searchHashes?: Map<string, string>
+  __notesUnread?: { files: Set<string>; dirs: Set<string> }
 }
 export const index: Map<string, Entry> = (g.__notes ??= new Map<string, Entry>())
 /**
@@ -158,11 +159,27 @@ export function noteChanged(file: string) {
   pending.add(rel.slice(0, -3).split(path.sep).join('/'))
 }
 
-function walk(dir: string, rel: string, out: { id: string; file: string }[], dirs: string[], marks: string[]) {
+// What's there but couldn't be read (its permissions, a disk or network folder failing): not gone. What was known
+// of it stays, and so do its posts (feeds.server.ts), until a walk can tell.
+const unread = () => (g.__notesUnread ??= { files: new Set(), dirs: new Set() })
+const under = (dirs: Set<string>, id: string) => dirs.size > 0 && [...dirs].some((d) => !d || id === d || id.startsWith(d + '/'))
+/** Whether it can't be told if this note, or folder, is there (as of the last refresh). */
+export const isUnread = (id: string) => unread().files.has(id) || under(unread().dirs, id)
+const isGone = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '')
+/** Marks a note as one that couldn't be read; said once. */
+function couldntRead(id: string, e: unknown) {
+  if (!unread().files.has(id)) console.error(`notes: couldn’t read ${id}, left as it was:`, e instanceof Error ? e.message : e)
+  unread().files.add(id)
+}
+
+function walk(dir: string, rel: string, out: { id: string; file: string }[], dirs: string[], marks: string[], closed: Set<string>) {
   let items: fs.Dirent[]
   try {
     items = fs.readdirSync(dir, { withFileTypes: true })
-  } catch {
+  } catch (e) {
+    if (isGone(e)) return
+    if (!unread().dirs.has(rel)) console.error(`notes: couldn’t read the folder ${rel || '(all of it)'}, left as it was:`, e instanceof Error ? e.message : e)
+    closed.add(rel)
     return
   }
   for (const d of items) {
@@ -171,7 +188,7 @@ function walk(dir: string, rel: string, out: { id: string; file: string }[], dir
     const relPath = rel ? `${rel}/${d.name}` : d.name
     if (d.isDirectory()) {
       dirs.push(relPath)
-      walk(path.join(dir, d.name), relPath, out, dirs, marks)
+      walk(path.join(dir, d.name), relPath, out, dirs, marks, closed)
     }
     else if (d.isFile() && d.name.endsWith('.md')) out.push({ id: relPath.slice(0, -3), file: path.join(dir, d.name) })
   }
@@ -186,12 +203,32 @@ export function refresh({ force = false } = {}) {
   pending.clear()
   // Cleared before the walk: a change during it marks the index dirty again.
   state.dirty = false
+  try {
+    walkAll()
+  } catch (e) {
+    // Half an index isn't one: the next call walks again.
+    state.dirty = true
+    throw e
+  }
+  return index
+}
+
+function walkAll() {
   state.lastWalk = Date.now()
   fs.mkdirSync(NOTES_DIR, { recursive: true })
   const found: { id: string; file: string }[] = []
   const dirs: string[] = []
   const marks: string[] = []
-  walk(NOTES_DIR, '', found, dirs, marks)
+  const closed = new Set<string>()
+  walk(NOTES_DIR, '', found, dirs, marks, closed)
+  const couldnt = () => [...unread().dirs, '', ...unread().files].sort().join('\n')
+  const before = couldnt()
+  unread().dirs = closed
+  // In a folder that couldn't be read, the folders and channels known before.
+  if (closed.size) {
+    for (const d of g.__noteFolders ?? []) if (under(closed, d) && !dirs.includes(d)) dirs.push(d)
+    for (const f of (g.__channelMarks ?? new Map<string, string>()).keys()) if (under(closed, f) && !marks.includes(f)) marks.push(f)
+  }
   dirs.sort((a, b) => a.localeCompare(b))
   if (dirs.join('\n') !== (g.__noteFolders ?? []).join('\n')) {
     state.version++
@@ -208,25 +245,26 @@ export function refresh({ force = false } = {}) {
   g.__channelMarks = nextMarks
   const seen = new Set<string>()
   const ctx = indexing()
-  for (const { id, file } of found) {
-    seen.add(id)
-    indexFile(id, file, ctx)
-  }
-  const searchGone = [...ctx.searched.keys()].filter((id) => !seen.has(id))
+  for (const { id, file } of found) if (indexFile(id, file, ctx) !== 'gone') seen.add(id)
+  for (const id of [...unread().files]) if (!seen.has(id)) unread().files.delete(id)
+  // One of these can turn out to be gone, which moves nothing else for a note never read.
+  if (couldnt() !== before) state.version++
+  /** Known, and not there any more: not one in a folder that couldn't be read. */
+  const isMissing = (id: string) => !seen.has(id) && !under(closed, id)
+  const searchGone = [...ctx.searched.keys()].filter(isMissing)
   flushSearch(ctx.toSearch, searchGone)
   for (const id of index.keys())
-    if (!seen.has(id)) {
+    if (isMissing(id)) {
       index.delete(id)
       state.version++
       treeChanged()
     }
-  const gone = [...knownIds()].filter((id) => !seen.has(id)).map((id) => ({ id, file: path.join(NOTES_DIR, ...id.split('/')) + '.md' }))
+  const gone = [...knownIds()].filter(isMissing).map((id) => ({ id, file: path.join(NOTES_DIR, ...id.split('/')) + '.md' }))
   try {
     recordChanges(ctx.changed, gone)
   } catch (e) {
     console.error('notes: recording who changed them failed:', e)
   }
-  return index
 }
 
 type Indexing = { changed: Seen[]; first: boolean; searched: Map<string, string>; toSearch: Parameters<typeof updateSearch>[0] }
@@ -237,19 +275,32 @@ function indexing(): Indexing {
   return { changed: [], first: seeding(), searched: (g.__searchHashes ??= searchHashes()), toSearch: [] }
 }
 
-/** One note's entry, read again if its file changed (by its time, size and inode). False: it isn't there. */
-function indexFile(id: string, file: string, ctx: Indexing): boolean {
+/** One note's entry, read again if its file changed (by its time, size and inode). Unread: what was known of it stays. */
+function indexFile(id: string, file: string, ctx: Indexing): 'read' | 'gone' | 'unread' {
   let st: fs.Stats
   try {
     st = fs.statSync(file)
-  } catch {
-    return false
+  } catch (e) {
+    if (isGone(e)) return 'gone'
+    couldntRead(id, e)
+    return 'unread'
   }
-  if (!st.isFile()) return false
+  if (!st.isFile()) return 'gone'
   const { changed, first, searched } = ctx
   const old = index.get(id)
-  if (old && old.mtime === st.mtimeMs && old.size === st.size && old.ino === st.ino) return true
-  const body = fs.readFileSync(file, 'utf8')
+  if (old && old.mtime === st.mtimeMs && old.size === st.size && old.ino === st.ino) {
+    unread().files.delete(id)
+    return 'read'
+  }
+  let body: string
+  try {
+    body = fs.readFileSync(file, 'utf8')
+  } catch (e) {
+    if (isGone(e)) return 'gone'
+    couldntRead(id, e)
+    return 'unread'
+  }
+  unread().files.delete(id)
   const hash = hashOf(body)
   const known = knownHash(id)
   if (known !== hash) {
@@ -284,7 +335,7 @@ function indexFile(id: string, file: string, ctx: Indexing): boolean {
       ctx.toSearch = []
     }
   }
-  return true
+  return 'read'
 }
 
 /** refresh() for the notes in `pending` alone. One gone, or new in a folder not known yet: a walk. */
@@ -299,7 +350,7 @@ function refreshSome() {
       state.dirty = true
       break
     }
-    if (!indexFile(id, path.join(NOTES_DIR, ...id.split('/')) + '.md', ctx)) {
+    if (indexFile(id, path.join(NOTES_DIR, ...id.split('/')) + '.md', ctx) === 'gone') {
       state.dirty = true
       break
     }

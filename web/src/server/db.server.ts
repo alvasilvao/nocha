@@ -427,6 +427,17 @@ const MIGRATIONS: string[] = [
    CREATE INDEX saved_kind ON saved(kind, done_at, created_at);`,
   // A saved link's text, kept as a note (server/article.server.ts): that note's id.
   'ALTER TABLE saved ADD COLUMN article TEXT;',
+  // Notes and channel folders that went missing outside Nocha (server/feeds.server.ts): the post of each, to
+  // come back with it (hidden_at: as it was before), and the channels not listed meanwhile.
+  `CREATE TABLE gone_posts (
+     note_id    TEXT PRIMARY KEY,
+     message_id INTEGER NOT NULL UNIQUE REFERENCES messages(id) ON DELETE CASCADE,
+     hidden_at  INTEGER
+   );
+   CREATE TABLE gone_channels (
+     channel_id TEXT PRIMARY KEY REFERENCES channels(id) ON DELETE CASCADE,
+     gone_at    INTEGER NOT NULL
+   );`,
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */

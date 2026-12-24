@@ -111,6 +111,7 @@ export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => 
          (SELECT body FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL AND m.hidden_at IS NULL
             ORDER BY id DESC LIMIT 1) AS lastBody
        FROM channels c LEFT JOIN reads r ON r.channel_id = c.id
+       WHERE c.id NOT IN (SELECT channel_id FROM gone_channels)
        ORDER BY ${CHANNEL_ORDER}`,
     )
     .all() as {
