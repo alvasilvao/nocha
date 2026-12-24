@@ -1,0 +1,18 @@
+# A job made from the morning template: what it is, when it runs and what it may do (lib/jobs.py reads it).
+label = "Morning"
+icon = "☀️"
+# When it runs: "07:00", "Mon..Fri 06:00". [] = off. At most 24 a day, an hour apart.
+schedule = ["07:00"]
+post = "channel"
+template = "morning"
+
+# What a run may do. It writes only to `write` (the OS enforces it). calendar = true: it's given today's
+# events, titles and times; never together with web = true.
+[rules]
+web = false
+agents = false
+shell = false
+read = ["job", "notes:{daily}"]
+write = ["job:data"]
+commands = []
+calendar = true

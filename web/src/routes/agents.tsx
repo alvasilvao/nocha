@@ -410,6 +410,10 @@ function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void })
         </label>
         {notesField('read', read, setRead)}
         {notesField('write', write, setWrite)}
+        <label className={check}>
+          <input type="checkbox" checked={!!lim.calendar} onChange={(e) => setLim({ ...lim, calendar: e.target.checked })} className="mt-1" />
+          <span>See today’s calendar events (a job with the web still can’t)</span>
+        </label>
         <label className="block">
           <span className="text-xs text-muted-foreground">Commands its jobs may run (Nocha’s tools or programs, e.g. video-search, cargo)</span>
           <input value={commands} onChange={(e) => setCommands(e.target.value)} placeholder="None" className={input} disabled={lim.shell} />

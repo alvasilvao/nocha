@@ -211,7 +211,7 @@ SETUP = (MANIFEST, *EDITABLE, "prepare", "after", SCRIPTS)
 # The files a template can give a job (the job's own copy wins).
 SHARED = ("prompt.md", "prepare", "after")
 POSTS = ("channel", "none")
-RULE_KEYS = {"web": bool, "agents": bool, "shell": bool, "read": list, "write": list, "commands": list}
+RULE_KEYS = {"web": bool, "agents": bool, "shell": bool, "read": list, "write": list, "commands": list, "calendar": bool}
 TOP_KEYS = {"label", "icon", "agent", "paused", "schedule", "post", "template", "rules", "max_minutes", "engine", "model"}
 MAX_MINUTES = 20   # a run's default time limit; the unit's TimeoutStartSec=1h is the backstop
 
@@ -228,6 +228,7 @@ class Rules:
     read: list = dataclasses.field(default_factory=list)
     write: list = dataclasses.field(default_factory=list)
     commands: list = dataclasses.field(default_factory=list)
+    calendar: bool = False      # today's events, titles and times, handed to the run (never with the web)
 
 
 @dataclasses.dataclass
@@ -346,6 +347,8 @@ def from_manifest(d, text):
     if web_and_vault(rules):
         raise JobError(f"{where}: a job with the web can't read all your notes: name the folders it needs "
                        "(notes:<folder>)")
+    if rules.web and rules.calendar:
+        raise JobError(f"{where}: a job with the web can't see your calendar: a page it reads could send it out")
     default, default_model = default_engine()
     engine, own = m.get("engine", default), m.get("model", "")
     if engine not in ENGINES:
@@ -373,7 +376,7 @@ DEFAULT_LIMITS = {"web": True, "agents": False, "shell": False, "read": ["job"],
 # idea or job of your own fits it. The web, helper agents, all notes to read and write, and Nocha's
 # own tools; never any command. Rule 4 still holds for each job: one with the web names its folders.
 ASSISTANT_LIMITS = {"web": True, "agents": True, "shell": False, "read": ["job", "notes"],
-                    "write": ["job", "notes"], "commands": ["note", "page", "video-search"]}
+                    "write": ["job", "notes"], "commands": ["note", "page", "video-search"], "calendar": True}
 DEFAULT_AGENT = "assistant"
 # The default agent, when agents/assistant/ has no agent.toml: it takes any job given no other.
 DEFAULT_AGENT_INFO = {"label": "Assistant", "icon": "🤖", "about": "Takes any job you don't give to another agent."}
@@ -522,6 +525,8 @@ def beyond(rules, lim):
         out.append("the web")
     if rules.agents and not lim.agents:
         out.append("helper agents")
+    if rules.calendar and not lim.calendar:
+        out.append("your calendar")
     if rules.shell and not lim.shell:
         out.append("any command")
     out += [f"reading {place_words(p)}" for p in rules.read if not covers(lim.read + lim.write, p)]
@@ -549,6 +554,7 @@ def widened(lim, rules):
     """The limits `lim` with what `rules` need added."""
     out = Rules(**dataclasses.asdict(lim))
     out.web, out.agents, out.shell = lim.web or rules.web, lim.agents or rules.agents, lim.shell or rules.shell
+    out.calendar = lim.calendar or rules.calendar
     out.read += [p for p in rules.read if not covers(out.read + out.write, p)]
     out.write += [p for p in rules.write if not covers(out.write, p)]
     if not out.shell:
@@ -562,7 +568,8 @@ def limits_toml(lim):
     return ("# The most this agent's jobs may do (lib/jobs.py checks every job against it). Widened only by\n"
             "# you, on the Agents page or by hand; a thread, a draft or a run never changes it.\n"
             f"web = {str(lim.web).lower()}\nagents = {str(lim.agents).lower()}\nshell = {str(lim.shell).lower()}\n"
-            f"read = {lst(lim.read)}\nwrite = {lst(lim.write)}\ncommands = {lst(lim.commands)}\n")
+            f"read = {lst(lim.read)}\nwrite = {lst(lim.write)}\ncommands = {lst(lim.commands)}\n"
+            + ("calendar = true\n" if lim.calendar else ""))
 
 
 def describe_agent(agent):
@@ -754,6 +761,8 @@ def access_of(r):
     else:
         say("Writes nothing (its reply is what's posted)")
     say("Can search and read the web" if r.web else "No web")
+    if r.calendar:
+        say("Sees today’s events on your calendar (titles and times)")
     if r.shell:
         say("Can run any command (a command can read any file this account can, and reach the network)", wide=True)
     elif r.commands:

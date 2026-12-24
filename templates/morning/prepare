@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Context for the morning brief: open to-dos due by today, and today's and yesterday's daily notes."""
+import datetime as dt
+import os
+import pathlib
+import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "lib"))
+import jobs  # noqa: E402
+
+DAILY = jobs.FOLDERS["daily"]
+daily = jobs.NOTES / DAILY
+today = dt.date.today()
+read = lambda day: (daily / f"{day}.md").read_text(errors="replace").strip() if (daily / f"{day}.md").is_file() else ""
+
+todos = []
+for f in sorted(daily.glob("*.md")):
+    for line in f.read_text(errors="replace").splitlines():
+        m = re.match(r"\s*[-*+]\s+\[ \].*📅\s*(\d{4}-\d{2}-\d{2})", line)
+        if m and m[1] <= f"{today}":
+            todos.append(f"{line.strip()}  (in [[{DAILY}/{f.stem}]])")
+
+print("### Open to-dos due today or overdue\n\n" + ("\n".join(todos) or "None."))
+for title, day in (("Today", today), ("Yesterday", today - dt.timedelta(days=1))):
+    text = read(day)[:4000]
+    print(f"\n### {title}’s note: [[{DAILY}/{day}]]\n\n" + (f"````markdown\n{text}\n````" if text else "Nothing written."))

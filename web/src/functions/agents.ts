@@ -31,6 +31,7 @@ export const limitsOf = (l: Partial<Limits> | undefined): Limits => ({
   read: list(l?.read),
   write: list(l?.write),
   commands: list(l?.commands),
+  calendar: l?.calendar === true,
 })
 const fields = (f: AgentFields): AgentFields => {
   const out: AgentFields = {}

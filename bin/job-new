@@ -55,7 +55,8 @@ def custom_rules(text):
     write = ["job:data"] + [p for p in r.write if p not in ("job", "job:data")]
     lst = lambda xs: "[" + ", ".join(jobs._q(x) for x in xs) + "]"  # noqa: E731
     return (f"[rules]\nweb = {str(r.web).lower()}\nagents = {str(r.agents).lower()}\nshell = {str(r.shell).lower()}\n"
-            f"read = {lst(read)}\nwrite = {lst(write)}\ncommands = {lst(r.commands)}\n")
+            f"read = {lst(read)}\nwrite = {lst(write)}\ncommands = {lst(r.commands)}\n"
+            + ("calendar = true\n" if r.calendar else ""))
 
 
 def first_line(f):

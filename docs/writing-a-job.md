@@ -73,6 +73,8 @@ shell = false                     # run any command; false: only `commands`
 read = ["job", "notes"]           # places it may read
 write = ["job:data"]              # places it may write: the only ones, enforced by the system
 commands = ["video-search"]       # with shell = false: a tool in the code's bin/, or a program on PATH
+# calendar = true                 # it's given today's events (Settings → Calendar), titles and times;
+                                  # never together with web = true
 ```
 
 **Places** are `job` (its folder), `job:<folder>` (e.g. `job:data`), `notes` (the whole vault) and

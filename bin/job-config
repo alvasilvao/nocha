@@ -7,6 +7,7 @@
     job-config <job> --file NAME the path of its prompt.md, prepare or after (its own, else its
                                  template's); exit 1 if it has none
     job-config <job> --instructions   what {{INSTRUCTIONS}} becomes: its standing instructions, or nothing
+    job-config <job> --calendar  what {{CALENDAR}} becomes: today's events if it has `calendar = true`
 """
 import json
 import pathlib
@@ -36,6 +37,11 @@ def main(argv):
             return 1
         if argv[1:] == ["--instructions"]:
             print(jobs.instructions_block(job), end="")
+            return 0
+        if argv[1:] == ["--calendar"]:
+            if job.rules.calendar:
+                import nocha_client
+                print(nocha_client.calendar_today(), end="")
             return 0
         if len(argv) == 3 and argv[1] == "--file":
             f = job.file(argv[2])

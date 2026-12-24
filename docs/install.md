@@ -18,7 +18,7 @@ You need curl, about 3 GB free, and a Claude subscription or
 3. **Choose whether to keep a history** of your notes, so changes can be undone, and **Save**. Their folder is ticked
    already, as the install asked; if you took the new one and have notes after all, **I already have notes** says how to use them.
 4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code or a key to paste. On pi, pick a model too.
-5. **Superpower your notes.** An evening check-in, a review of each day's note, picks from what you write, a morning brief and a tutor, made
+5. **Superpower your notes.** An evening check-in, a review of each day's note, your morning, picks from what you write, a city brief and a tutor, made
    with one button; untick what you don't want. Or add one job: a ready one, or say what you want. Its channel appears on the left with its first post;
    write under the post, and the job answers.
 
@@ -328,8 +328,9 @@ address.
 
 Anyone with that address can read the calendar, so treat it like a password; Google can reset it on the same
 page. Nocha keeps it in the data folder's `.env`, reads the calendar again about every 15 minutes while you
-look at it, and keeps the last copy in `state/calendars/` (neither is in the backups' git history). Jobs don't
-see your events. A new event shows once Google has put it in the feed.
+look at it, and keeps the last copy in `state/calendars/` (neither is in the backups' git history). A job sees
+your events only if it has `calendar = true` (the Morning job does): today's titles and times, nothing
+else, and never together with the web. A new event shows once Google has put it in the feed.
 
 ## Back up
 

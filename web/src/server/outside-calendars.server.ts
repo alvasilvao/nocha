@@ -277,6 +277,25 @@ export async function outsideEvents(from: string, to: string, fetcher: Fetcher =
   return out
 }
 
+/**
+ * Today for a job's run (/api/calendar-today, a job with `calendar = true`): each event's time, title
+ * and link, nothing else (no place, description or guests). Calendars past FRESH_MS are read first.
+ */
+export async function todayForRuns(now = new Date(), fetcher: Fetcher = fetchCalendarText) {
+  const list = stored()
+  await Promise.all(list.filter((c) => Date.now() - (readAt(c.id) ?? 0) > FRESH_MS).map((c) => refreshCalendar(c.id, fetcher)))
+  const day = ymd(now)
+  const hm = (ms: number) => new Date(ms).toTimeString().slice(0, 5)
+  const events = (await outsideEvents(day, day, fetcher))
+    .sort((a, b) => (a.time ?? 0) - (b.time ?? 0))
+    .map((e) => ({
+      when: e.time == null ? 'all day' : e.end ? `${hm(e.time)}–${hm(e.end)}` : hm(e.time),
+      title: e.title.replace(/[\s[\]]+/g, ' ').trim().slice(0, 120),
+      href: e.href,
+    }))
+  return { calendars: list.length, events, stale: list.filter((c) => state.failed.has(c.id)).map((c) => c.name) }
+}
+
 // ── Settings ─────────────────────────────────────────────────────────────────────────────
 
 /** Adds a calendar, once it has been read. Returns its name and how many events the next 7 days have. */

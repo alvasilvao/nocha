@@ -31,7 +31,7 @@ export type AgentInfo = {
 }
 
 /** A job's [rules], or an agent's limits: the same keys (lib/jobs.py RULE_KEYS). */
-export type Limits = { web: boolean; agents: boolean; shell: boolean; read: string[]; write: string[]; commands: string[] }
+export type Limits = { web: boolean; agents: boolean; shell: boolean; read: string[]; write: string[]; commands: string[]; calendar?: boolean }
 
 export type AgentJob = {
   name: string

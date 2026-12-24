@@ -1,4 +1,4 @@
-// Superpower your notes (server/starter.server.ts): its four jobs, made for real on the test's data folder.
+// Superpower your notes (server/starter.server.ts): its jobs, made for real on the test's data folder.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -26,7 +26,7 @@ const job = (name: string, file = 'job.toml') => fs.readFileSync(path.join(ROOT,
 describe('superpower your notes', () => {
   it('asks for what it needs before making anything', async () => {
     fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
-    expect((await starter()).missing).toEqual(['checkin', 'review', 'picks', 'brief', 'tutor'])
+    expect((await starter()).missing).toEqual(['checkin', 'review', 'morning', 'picks', 'brief', 'tutor'])
     await expect(startDay({ parts: ['brief'], city: ' ', topic: '', history: false })).rejects.toThrow('Your city?')
     await expect(startDay({ parts: ['checkin', 'tutor'], city: '', topic: '', history: false })).rejects.toThrow('What are you learning?')
     expect(fs.readdirSync(path.join(ROOT, 'jobs'))).toEqual([])
@@ -34,19 +34,21 @@ describe('superpower your notes', () => {
   })
 
   it('makes its jobs, and none twice', async () => {
-    const all = { parts: ['checkin', 'review', 'picks', 'brief', 'tutor'] as const, city: 'Berlin', topic: 'Italian', history: false }
+    const all = { parts: ['checkin', 'review', 'morning', 'picks', 'brief', 'tutor'] as const, city: 'Berlin', topic: 'Italian', history: false }
     const made = await startDay({ ...all, parts: [...all.parts] })
     expect(made.map((m) => [m.name, m.now])).toEqual([
       ['study-italian', true],
       ['brief-berlin', true],
       ['check-in', false],
       ['daily-review', false],
+      ['morning', false],
       ['picks', false],
     ])
     expect(job('study-italian')).toContain('label = "Italian"')
     expect(fs.readFileSync(path.join(NOTES_DIR, 'Study', 'Italian.md'), 'utf8')).toContain('Learn Italian.')
     expect(job('brief-berlin', 'instructions.md')).toContain('Berlin: the weather today')
     expect(job('check-in')).toContain('schedule = ["21:00"]')
+    expect(job('morning')).toContain('calendar = true')
     expect(job('daily-review')).toContain('template = "daily-review"')
     expect((await starter()).missing).toEqual([])
     expect((await starter()).historyChosen).toBe(true)

@@ -20,6 +20,7 @@ shell = false              # any shell command (true), or only these:
 commands = []              # e.g. ["bin/fetch-results"]
 read = ["job", "notes:Study"]          # where it may read
 write = ["job:data", "notes:Study"]    # where it may write
+calendar = false                       # today's events (titles and times); never with web = true
 ```
 
 - `job` is the job's own folder, `job:data` its results, `notes:<folder>` a folder of the vault,

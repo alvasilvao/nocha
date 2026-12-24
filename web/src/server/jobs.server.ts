@@ -11,6 +11,7 @@ export type JobRules = {
   read: string[]
   write: string[]
   commands: string[]
+  calendar?: boolean
 }
 
 export type JobInfo = {

@@ -69,6 +69,8 @@ if [[ -n "$PREPARE" && -x "$PREPARE" ]]; then
 fi
 # The job's own standing instructions (instructions.md): at {{INSTRUCTIONS}}, or at the end.
 "$ROOT/bin/job-config" "$JOB" --instructions > "$instructions_file"
+# Today's events, only for a job with `calendar = true`: at {{CALENDAR}}, or at the end.
+calendar=$("$ROOT/bin/job-config" "$JOB" --calendar)
 prompt_file=$(mktemp "${TMPDIR:-/tmp}/claude-job-$JOB.XXXXXX.md")
 sed -e "s/{{DATE}}/$(date +%F)/g" \
     -e "s/{{WEEKDAY}}/$(date +%A)/g" \
@@ -84,6 +86,13 @@ sed -e "s/{{DATE}}/$(date +%F)/g" \
     -e "/^{{INSTRUCTIONS}}\$/{r $instructions_file" -e "d}" \
     -e "/^{{FORMAT}}\$/{r $ROOT/lib/job-format.md" -e "d}" \
     "$PROMPT" > "$prompt_file"
+# Added after sed: a title is other people's text, and never part of a sed script.
+if grep -q '^{{CALENDAR}}$' "$prompt_file"; then
+  whole=$(<"$prompt_file")
+  printf '%s\n' "${whole//'{{CALENDAR}}'/"$calendar"}" > "$prompt_file"
+elif [[ -n "$calendar" ]]; then
+  printf '\n%s\n' "$calendar" >> "$prompt_file"
+fi
 if [[ -s "$instructions_file" ]] && ! grep -q '^{{INSTRUCTIONS}}$' "$PROMPT"; then
   printf '\n' >> "$prompt_file"
   cat "$instructions_file" >> "$prompt_file"

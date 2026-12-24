@@ -24,6 +24,8 @@ export type RuleSummary = {
   agents?: boolean
   /** Any command (shell = true), else only `commands`. */
   anyCommand?: boolean
+  /** Given today's calendar events (calendar = true). */
+  calendar?: boolean
   reads: string[]
   writes: string[]
   /** What the deny rules keep from writes, inside what writes allows. */
@@ -142,6 +144,7 @@ function describeJobRules(r: JobRules): RuleSummary {
     web: r.web,
     agents: r.agents,
     anyCommand: r.shell,
+    calendar: r.calendar,
     reads: r.read.map(placeWords),
     writes: r.write.map(placeWords),
     except: [],
