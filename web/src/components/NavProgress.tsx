@@ -1,4 +1,5 @@
 import { useRouterState } from '@tanstack/react-router'
+import { pagePath } from '#/lib/calendar-link'
 
 /**
  * A thin bar along the top while a page is on its way (its data still a round trip off on a phone),
@@ -8,7 +9,7 @@ import { useRouterState } from '@tanstack/react-router'
  */
 export function NavProgress() {
   const going = useRouterState({
-    select: (s) => s.isLoading && !!s.resolvedLocation && s.location.pathname !== s.resolvedLocation.pathname,
+    select: (s) => s.isLoading && !!s.resolvedLocation && pagePath(s.location.pathname) !== pagePath(s.resolvedLocation.pathname),
   })
   return (
     <div

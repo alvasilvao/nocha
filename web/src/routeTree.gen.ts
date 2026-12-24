@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgentsRouteImport } from './routes/agents'
-import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as CatchUpRouteImport } from './routes/catch-up'
 import { Route as DraftsRouteImport } from './routes/drafts'
 import { Route as HelpRouteImport } from './routes/help'
@@ -56,6 +55,7 @@ import { Route as ApiFileSplatRouteImport } from './routes/api/file.$'
 import { Route as ApiVoiceCaptureRouteImport } from './routes/api/voice/capture'
 import { Route as ApiVoiceLiveRouteImport } from './routes/api/voice/live'
 import { Route as ApiVoiceTranscribeRouteImport } from './routes/api/voice/transcribe'
+import { Route as CalendarChar123ViewChar125Char123DateChar125RouteImport } from './routes/calendar.{-$view}.{-$date}'
 import { Route as ChannelsChannelChar123ThreadChar125RouteImport } from './routes/channels.$channel.{-$thread}'
 import { Route as DmsAgentChar123ThreadChar125RouteImport } from './routes/dms.$agent.{-$thread}'
 
@@ -67,11 +67,6 @@ const IndexRoute = IndexRouteImport.update({
 const AgentsRoute = AgentsRouteImport.update({
   id: '/agents',
   path: '/agents',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CalendarRoute = CalendarRouteImport.update({
-  id: '/calendar',
-  path: '/calendar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CatchUpRoute = CatchUpRouteImport.update({
@@ -296,6 +291,12 @@ const ApiVoiceTranscribeRoute = ApiVoiceTranscribeRouteImport.update({
   path: '/api/voice/transcribe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CalendarChar123ViewChar125Char123DateChar125Route =
+  CalendarChar123ViewChar125Char123DateChar125RouteImport.update({
+    id: '/calendar/{-$view}/{-$date}',
+    path: '/calendar/{-$view}/{-$date}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ChannelsChannelChar123ThreadChar125Route =
   ChannelsChannelChar123ThreadChar125RouteImport.update({
     id: '/channels/$channel/{-$thread}',
@@ -312,7 +313,6 @@ const DmsAgentChar123ThreadChar125Route =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/agents': typeof AgentsRoute
-  '/calendar': typeof CalendarRoute
   '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
@@ -357,13 +357,13 @@ export interface FileRoutesByFullPath {
   '/api/voice/capture': typeof ApiVoiceCaptureRoute
   '/api/voice/live': typeof ApiVoiceLiveRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
+  '/calendar/{-$view}/{-$date}': typeof CalendarChar123ViewChar125Char123DateChar125Route
   '/channels/$channel/{-$thread}': typeof ChannelsChannelChar123ThreadChar125Route
   '/dms/$agent/{-$thread}': typeof DmsAgentChar123ThreadChar125Route
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agents': typeof AgentsRoute
-  '/calendar': typeof CalendarRoute
   '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
@@ -407,6 +407,7 @@ export interface FileRoutesByTo {
   '/api/voice/capture': typeof ApiVoiceCaptureRoute
   '/api/voice/live': typeof ApiVoiceLiveRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
+  '/calendar/{-$view}/{-$date}': typeof CalendarChar123ViewChar125Char123DateChar125Route
   '/channels/$channel/{-$thread}': typeof ChannelsChannelChar123ThreadChar125Route
   '/dms/$agent/{-$thread}': typeof DmsAgentChar123ThreadChar125Route
 }
@@ -414,7 +415,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/agents': typeof AgentsRoute
-  '/calendar': typeof CalendarRoute
   '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
@@ -459,6 +459,7 @@ export interface FileRoutesById {
   '/api/voice/capture': typeof ApiVoiceCaptureRoute
   '/api/voice/live': typeof ApiVoiceLiveRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
+  '/calendar/{-$view}/{-$date}': typeof CalendarChar123ViewChar125Char123DateChar125Route
   '/channels/$channel/{-$thread}': typeof ChannelsChannelChar123ThreadChar125Route
   '/dms/$agent/{-$thread}': typeof DmsAgentChar123ThreadChar125Route
 }
@@ -467,7 +468,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/agents'
-    | '/calendar'
     | '/catch-up'
     | '/drafts'
     | '/help'
@@ -512,13 +512,13 @@ export interface FileRouteTypes {
     | '/api/voice/capture'
     | '/api/voice/live'
     | '/api/voice/transcribe'
+    | '/calendar/{-$view}/{-$date}'
     | '/channels/$channel/{-$thread}'
     | '/dms/$agent/{-$thread}'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/agents'
-    | '/calendar'
     | '/catch-up'
     | '/drafts'
     | '/help'
@@ -562,13 +562,13 @@ export interface FileRouteTypes {
     | '/api/voice/capture'
     | '/api/voice/live'
     | '/api/voice/transcribe'
+    | '/calendar/{-$view}/{-$date}'
     | '/channels/$channel/{-$thread}'
     | '/dms/$agent/{-$thread}'
   id:
     | '__root__'
     | '/'
     | '/agents'
-    | '/calendar'
     | '/catch-up'
     | '/drafts'
     | '/help'
@@ -613,6 +613,7 @@ export interface FileRouteTypes {
     | '/api/voice/capture'
     | '/api/voice/live'
     | '/api/voice/transcribe'
+    | '/calendar/{-$view}/{-$date}'
     | '/channels/$channel/{-$thread}'
     | '/dms/$agent/{-$thread}'
   fileRoutesById: FileRoutesById
@@ -620,7 +621,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AgentsRoute: typeof AgentsRoute
-  CalendarRoute: typeof CalendarRoute
   CatchUpRoute: typeof CatchUpRoute
   DraftsRoute: typeof DraftsRoute
   HelpRoute: typeof HelpRoute
@@ -662,6 +662,7 @@ export interface RootRouteChildren {
   ApiVoiceCaptureRoute: typeof ApiVoiceCaptureRoute
   ApiVoiceLiveRoute: typeof ApiVoiceLiveRoute
   ApiVoiceTranscribeRoute: typeof ApiVoiceTranscribeRoute
+  CalendarChar123ViewChar125Char123DateChar125Route: typeof CalendarChar123ViewChar125Char123DateChar125Route
   ChannelsChannelChar123ThreadChar125Route: typeof ChannelsChannelChar123ThreadChar125Route
   DmsAgentChar123ThreadChar125Route: typeof DmsAgentChar123ThreadChar125Route
 }
@@ -680,13 +681,6 @@ declare module '@tanstack/react-router' {
       path: '/agents'
       fullPath: '/agents'
       preLoaderRoute: typeof AgentsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/calendar': {
-      id: '/calendar'
-      path: '/calendar'
-      fullPath: '/calendar'
-      preLoaderRoute: typeof CalendarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/catch-up': {
@@ -997,6 +991,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVoiceTranscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/calendar/{-$view}/{-$date}': {
+      id: '/calendar/{-$view}/{-$date}'
+      path: '/calendar/{-$view}/{-$date}'
+      fullPath: '/calendar/{-$view}/{-$date}'
+      preLoaderRoute: typeof CalendarChar123ViewChar125Char123DateChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/channels/$channel/{-$thread}': {
       id: '/channels/$channel/{-$thread}'
       path: '/channels/$channel/{-$thread}'
@@ -1031,7 +1032,6 @@ const NotesRouteWithChildren = NotesRoute._addFileChildren(NotesRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AgentsRoute: AgentsRoute,
-  CalendarRoute: CalendarRoute,
   CatchUpRoute: CatchUpRoute,
   DraftsRoute: DraftsRoute,
   HelpRoute: HelpRoute,
@@ -1073,6 +1073,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiVoiceCaptureRoute: ApiVoiceCaptureRoute,
   ApiVoiceLiveRoute: ApiVoiceLiveRoute,
   ApiVoiceTranscribeRoute: ApiVoiceTranscribeRoute,
+  CalendarChar123ViewChar125Char123DateChar125Route:
+    CalendarChar123ViewChar125Char123DateChar125Route,
   ChannelsChannelChar123ThreadChar125Route:
     ChannelsChannelChar123ThreadChar125Route,
   DmsAgentChar123ThreadChar125Route: DmsAgentChar123ThreadChar125Route,

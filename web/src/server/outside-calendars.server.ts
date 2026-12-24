@@ -13,6 +13,7 @@ import { fetchCalendarText } from '#/server/link-titles.server'
 import { ROOT } from '#/server/paths.server'
 import { setEnv } from '#/server/voice-key.server'
 import { ymd } from '#/lib/dates'
+import { calendarHref } from '#/lib/calendar-link'
 import type { CalItem } from '#/server/calendar.server'
 
 // "SECRET" in the name: left out of runs' environment by that too.
@@ -195,7 +196,7 @@ export function itemsOf(cal: Parsed, c: { id: string; name: string; color: strin
         end: allDay || b === a ? undefined : Math.min(b, next),
         title: e.summary?.trim() || '(No title)',
         sub: c.name,
-        href: `/calendar?date=${day}&open=${encodeURIComponent(id)}`,
+        href: calendarHref({ date: day }, id),
         color: c.color,
         calendar: c.id,
         location: e.location?.slice(0, 500) || undefined,

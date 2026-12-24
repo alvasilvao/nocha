@@ -1,4 +1,4 @@
-// The calendar page’s views, dates and what’s remembered on this device (routes/calendar.tsx).
+// The calendar page’s views, dates and what’s remembered on this device (routes/calendar.{-$view}.{-$date}.tsx).
 import type { CalItem, CalKind } from '#/functions/calendar'
 import { pad } from '#/lib/dates'
 import { isNarrow } from '#/lib/viewport'

@@ -1,4 +1,4 @@
-// Adding a to-do from the calendar (routes/calendar.tsx).
+// Adding a to-do from the calendar (routes/calendar.{-$view}.{-$date}.tsx).
 import { useRouter } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'

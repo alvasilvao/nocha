@@ -1,4 +1,4 @@
-// The calendar’s items as its views show them: a chip, a row, a to-do’s tick, a day’s list (routes/calendar.tsx).
+// The calendar’s items as its views show them: a chip, a row, a to-do’s tick, a day’s list (routes/calendar.{-$view}.{-$date}.tsx).
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'

@@ -8,7 +8,7 @@ import { useRef } from 'react'
 import { useEdgeSwipeBack } from '#/hooks/use-edge-swipe-back'
 import { useLongPress } from '#/hooks/use-long-press'
 import { useTabSwipe } from '#/hooks/use-tab-swipe'
-import { tabPaths } from '#/lib/page-transition'
+import { tabLink, tabPaths } from '#/lib/page-transition'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -133,7 +133,7 @@ describe('swiping between tabs', () => {
     const page = screen.getByText(/^page/)
     expect(drag(page, [[300, 200], [280, 202], [150, 205]])).toEqual([true, true])
     drag(page, [[100, 200], [120, 200], [250, 200]])
-    expect(went()).toEqual([tabPaths()[2], tabPaths()[0]])
+    expect(went()).toEqual([tabLink(tabPaths()[2]).to, tabPaths()[0]])
   })
 
   it('a short one springs back; a flick doesn’t have to go far', async () => {
@@ -143,7 +143,7 @@ describe('swiping between tabs', () => {
     expect(went()).toEqual([])
     await wait(0)
     drag(page, [[300, 200], [280, 200], [250, 200]], 10)
-    expect(went()).toEqual([tabPaths()[2]])
+    expect(went()).toEqual([tabLink(tabPaths()[2]).to])
   })
 
   it('has to be twice as sideways as vertical: else it’s a scroll, to its end', () => {
@@ -180,7 +180,7 @@ describe('swiping between tabs', () => {
     expect(went()).toEqual([])
     phone({ path: tabPaths()[1] })
     drag(screen.getByText('days'), edge)
-    expect(went()).toEqual([tabPaths()[2]])
+    expect(went()).toEqual([tabLink(tabPaths()[2]).to])
   })
 })
 

@@ -37,7 +37,7 @@ describe('notifications page', () => {
     const [n] = listNotifications(at(13, 55))
     expect(n).toMatchObject({ kind: 'todo', title: '⏰ dentist', body: '14:00–15:00 · in 10 min', time: '13:50', read: false })
     expect(n.todo).toEqual({ state: 'open' })
-    expect(n.url).toBe(`/calendar?view=day&date=2026-12-20&open=${encodeURIComponent(`t:${NOTE}:2`)}`)
+    expect(n.url).toBe(`/calendar/day/2026-12-20?open=${encodeURIComponent(`t:${NOTE}:2`)}`)
     expect(unreadNotifications(at(13, 55))).toBe(1)
   })
 
@@ -50,12 +50,12 @@ describe('notifications page', () => {
     vault({ [NOTE]: '# Today\n\nnew line\n- [ ] dentist 📅 2026-12-21 09:00\n' })
     const [moved] = listNotifications(at(14, 0))
     expect(moved.todo).toEqual({ state: 'moved', when: 'Tomorrow · 09:00' })
-    expect(moved.url).toBe(`/calendar?view=day&date=2026-12-21&open=${encodeURIComponent(`t:${NOTE}:3`)}`)
+    expect(moved.url).toBe(`/calendar/day/2026-12-21?open=${encodeURIComponent(`t:${NOTE}:3`)}`)
 
     vault({ [NOTE]: '# Today\n' })
     const [gone] = listNotifications(at(14, 0))
     expect(gone.todo).toEqual({ state: 'gone' })
-    expect(gone.url).toContain('date=2026-12-20') // the alert's own link
+    expect(gone.url).toContain('/calendar/day/2026-12-20') // the alert's own link
   })
 
   it('is read one by one, or all at once, and forgotten after 30 days', () => {

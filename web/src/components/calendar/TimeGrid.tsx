@@ -1,4 +1,4 @@
-// The calendar’s day, 3 days, 4 days and week: the hours down the side (routes/calendar.tsx).
+// The calendar’s day, 3 days, 4 days and week: the hours down the side (routes/calendar.{-$view}.{-$date}.tsx).
 import { useLayoutEffect, useRef } from 'react'
 import { useGridGestures, useHold } from '#/components/calendar/gestures'
 import type { Draft } from '#/components/calendar/gestures'

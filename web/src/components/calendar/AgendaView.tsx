@@ -1,4 +1,4 @@
-// The calendar’s agenda: the days one after the other (routes/calendar.tsx).
+// The calendar’s agenda: the days one after the other (routes/calendar.{-$view}.{-$date}.tsx).
 import { Plus } from 'lucide-react'
 import { DayList } from '#/components/calendar/items'
 import { Button } from '#/components/ui/button'

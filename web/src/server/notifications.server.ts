@@ -17,6 +17,7 @@ import { db, stmt } from './db.server'
 import { allTodos } from './todos.server'
 import { fieldsOf, type TodoLine } from './todos.server'
 import { hm, ymd } from '#/lib/dates'
+import { calendarHref } from '#/lib/calendar-link'
 import { whenLabel } from '#/lib/todo-fields'
 
 /** Kept this long. */
@@ -164,7 +165,7 @@ export type NotificationItem = {
 
 /** Calendar link to a to-do on its day, open beside it (as the alert's own). */
 export const todoUrl = (day: string, noteId: string, line: number) =>
-  `/calendar?view=day&date=${day}&open=${encodeURIComponent(`t:${noteId}:${line}`)}`
+  calendarHref({ view: 'day', date: day }, `t:${noteId}:${line}`)
 
 /**
  * The to-do an alert was about, now: in the same note with the same words (the nearest to its old

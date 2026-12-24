@@ -201,8 +201,8 @@ const marked = new Marked({
       // A bare URL as link text is shown short: youtube.com/watch
       if (text === escapeHtml(href) || text === href) text = escapeHtml(shortUrl(href))
       // A message in Nocha (a quote's link back: /messages/48, at a line ?b=^k3f9a): in place, not a new tab.
-      // So is a calendar event or day: /calendar?date=2026-12-24&open=….
-      if (/^\/(?:messages|m)\/\d+(?:\?b=[^\s"'<>#]*)?$/.test(href) || /^\/calendar\?[^\s"'<>#]*$/.test(href)) return `<a href="${escapeHtml(href)}" class="nocha-link">${text}</a>`
+      // So is a calendar event or day: /calendar/2026-12-24?open=….
+      if (/^\/(?:messages|m)\/\d+(?:\?b=[^\s"'<>#]*)?$/.test(href) || /^\/calendar(?:\/[\w-]+){0,2}(?:\?[^\s"'<>#]*)?$/.test(href)) return `<a href="${escapeHtml(href)}" class="nocha-link">${text}</a>`
       if (!/^(https?:|mailto:)/i.test(href)) return text
       const t = title ? ` title="${escapeHtml(title)}"` : ''
       return `<a href="${escapeHtml(href)}"${t} target="_blank" rel="noopener noreferrer">${text}</a>`

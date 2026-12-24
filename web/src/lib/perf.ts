@@ -17,6 +17,7 @@
 // Each says the device, how long the page had been open (up) and its build, so slow ones can be told
 // apart: a page just loaded after a deploy, an iPad, a Mac.
 // It does nothing between interactions (no frame loop running all the time).
+import { pagePath } from '#/lib/calendar-link'
 import type { AnyRouter } from '@tanstack/react-router'
 import { BUILD } from '#/lib/build'
 import { isNarrow, isStandalone } from '#/lib/viewport'
@@ -69,7 +70,7 @@ export function startPerfLog(router: AnyRouter) {
     !isNarrow() ? 'wide' : isStandalone() ? 'home-screen' : 'tab'
   const dev = device()
   const wall = (t: number) => Math.round(performance.timeOrigin + t)
-  const here = () => location.pathname
+  const here = () => pagePath(location.pathname)
   const push = (e: Entry) => {
     queue.push({ ...e, app: app(), dev, up: Math.round(performance.now()), build: BUILD })
     if (queue.length >= 30) flush()
@@ -168,7 +169,7 @@ export function startPerfLog(router: AnyRouter) {
     // (A button or tick inside a link is its own thing, not a tap on the link.)
     const a = target instanceof Element ? target.closest('a[href],button,[role=button],[role=checkbox]') : null
     if (!(a instanceof HTMLAnchorElement) || a.target === '_blank' || a.origin !== location.origin) return null
-    return a.pathname === location.pathname ? null : a.pathname
+    return pagePath(a.pathname) === here() ? null : a.pathname
   }
   const onDown = (e: PointerEvent) => (downAt = e.timeStamp)
   // On window, on the way down: before anything on the page can stop it.
@@ -208,15 +209,16 @@ export function startPerfLog(router: AnyRouter) {
     router.subscribe('onBeforeNavigate', (e) => {
       // For a link tap, any new address counts: an item opened over the page only changes ?open=.
       if (link && link.nav === undefined && e.hrefChanged) link.nav = performance.now() - link.t0
-      if (!e.pathChanged) return
-      navStart = { t: performance.now(), to: e.toLocation.pathname }
+      const to = pagePath(e.toLocation.pathname)
+      if (e.fromLocation ? pagePath(e.fromLocation.pathname) === to : !e.pathChanged) return
+      navStart = { t: performance.now(), to }
       watchFrames()
     }),
     router.subscribe('onRendered', (e) => {
       const n = navStart
-      if (!n || e.toLocation.pathname !== n.to) return
+      if (!n || pagePath(e.toLocation.pathname) !== n.to) return
       navStart = null
-      push({ kind: 'nav', ms: performance.now() - n.t, at: wall(n.t), path: n.to, what: e.fromLocation?.pathname })
+      push({ kind: 'nav', ms: performance.now() - n.t, at: wall(n.t), path: n.to, what: e.fromLocation && pagePath(e.fromLocation.pathname) })
     }),
   ]
 

@@ -6,7 +6,7 @@
 // its editor (TodoEditor, as on To-do and in notes) a tap away. A post or reminder shows its text; a
 // daily note the whole note, to read and write in (as in the note pane beside a page); a scheduled
 // run when it comes again.
-// Opening and closing: routes/calendar.tsx.
+// Opening and closing: routes/calendar.{-$view}.{-$date}.tsx.
 // Its details: components/calendar/ (TodoDetail, NoteDetail, item-details).
 import { ChevronLeft, ExternalLink, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'

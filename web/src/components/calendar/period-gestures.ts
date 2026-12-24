@@ -1,4 +1,4 @@
-// The calendar’s swipe to the period beside, and pinch for more or fewer days (routes/calendar.tsx).
+// The calendar’s swipe to the period beside, and pinch for more or fewer days (routes/calendar.{-$view}.{-$date}.tsx).
 import { useEffect, useRef } from 'react'
 import { haptic } from '#/lib/haptics'
 import { keepsDrag, SWIPE_EASE, TAB_EDGE_PX, trackSpeed } from '#/lib/swipe'

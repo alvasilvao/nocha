@@ -5,7 +5,7 @@ import type { AnyRouter } from '@tanstack/react-router'
 
 /**
  * The calendar's days (data-period-swipe) take a sideways swipe for the period before or after
- * (routes/calendar.tsx); from this close to a side of the screen it's still the tab swipe's.
+ * (routes/calendar.{-$view}.{-$date}.tsx); from this close to a side of the screen it's still the tab swipe's.
  */
 export const TAB_EDGE_PX = 30
 

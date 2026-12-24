@@ -1,4 +1,4 @@
-// The calendar’s long-press, drag and resize on its days (routes/calendar.tsx).
+// The calendar’s long-press, drag and resize on its days (routes/calendar.{-$view}.{-$date}.tsx).
 import { useEffect, useRef, useState } from 'react'
 import type { CalItem } from '#/functions/calendar'
 import { HOUR_PX, keyOf, SLOT_MIN } from '#/lib/calendar'

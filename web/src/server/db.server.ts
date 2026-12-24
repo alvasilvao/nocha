@@ -442,6 +442,9 @@ const MIGRATIONS: string[] = [
   'CREATE TABLE note_moves (from_id TEXT PRIMARY KEY, to_id TEXT NOT NULL); CREATE INDEX note_moves_to ON note_moves (to_id);',
   // Changes the page may send twice, by their key (server/once.server.ts).
   'CREATE TABLE sent_changes (key TEXT PRIMARY KEY, at INTEGER NOT NULL, result TEXT NOT NULL); CREATE INDEX sent_changes_at ON sent_changes (at);',
+  // To-do alerts already sent, at the calendar's address since its view and day are in the path (lib/calendar-link.ts).
+  `UPDATE notifications SET url = '/calendar/day/' || substr(url, 25, 10) || '?open=' || substr(url, 41)
+   WHERE url LIKE '/calendar?view=day&date=____-__-__&open=%';`,
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */

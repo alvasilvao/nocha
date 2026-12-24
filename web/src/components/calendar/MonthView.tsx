@@ -1,4 +1,4 @@
-// The calendar’s month, and the day picked in it (routes/calendar.tsx).
+// The calendar’s month, and the day picked in it (routes/calendar.{-$view}.{-$date}.tsx).
 import { Plus } from 'lucide-react'
 import { useHold } from '#/components/calendar/gestures'
 import { BLOCK, CHIP, DayList } from '#/components/calendar/items'

@@ -2,6 +2,7 @@ import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 import { getGlobalStartContext } from '@tanstack/react-start'
 import { routeTree } from './routeTree.gen'
 import { pageTransition } from './lib/page-transition'
+import { pagePath } from './lib/calendar-link'
 import { withoutThread } from './lib/channel-link'
 import { isNarrow, isWide } from './lib/viewport'
 import { RouteError } from './components/RouteError'
@@ -49,7 +50,8 @@ export function getRouter() {
 const scroller = (id: string) => document.querySelector(`[data-scroll-restoration-id="${id}"]`)
 
 // Wide, a thread opens beside its channel or the Threads list, which stays where it was: the same page.
-const pageOf = (pathname: string) => (isWide() ? withoutThread(pathname) : pathname)
+// So is the calendar on another day or view.
+const pageOf = (pathname: string) => (isWide() ? withoutThread(pagePath(pathname)) : pagePath(pathname))
 
 function serverNonce(): string | undefined {
   if (typeof window !== 'undefined') return undefined

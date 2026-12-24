@@ -18,7 +18,8 @@ import { getCalendar, moveTodo } from '#/functions/calendar'
 import type { CalItem, CalKind } from '#/functions/calendar'
 import { addDays, AGENDA_DAYS, DAY_NAMES, DAY_SHORT, DEFAULT_LENGTH, hhmm, isView, KINDS, LENGTHS, MON, mondayOf, monthOf, MONTHS, parseDay, rangeOf, readPrefs, stepOf, titleOf, VIEWS, WEEKDAYS, writePrefs, zoomOf } from '#/lib/calendar'
 import type { View } from '#/lib/calendar'
-import { isDay, weekOf, ymd } from '#/lib/dates'
+import { calendarLink, calendarPlace } from '#/lib/calendar-link'
+import { weekOf, ymd } from '#/lib/dates'
 import { closeOverlay, openOverlay } from '#/lib/overlay'
 import { useTabAgain } from '#/lib/tab-again'
 import { cn } from '#/lib/utils'
@@ -37,21 +38,18 @@ import { cn } from '#/lib/utils'
 // This file: the page, its header and shortcuts. The views, gestures and Add are in components/calendar/,
 // the dates and what's remembered in lib/calendar.ts.
 
-type Search = { view?: View; date?: string; open?: string }
+/** Where to go on it: another view, another day (its address: lib/calendar-link.ts). */
+type Place = { view?: View; date?: string }
 
 
-export const Route = createFileRoute('/calendar')({
-  validateSearch: (s: Record<string, unknown>): Search => {
-    const date = typeof s.date === 'string' && isDay(s.date) ? s.date : undefined
-    const open = typeof s.open === 'string' && s.open ? s.open : undefined
-    return { view: isView(s.view) ? s.view : undefined, date, open }
-  },
-  loaderDeps: ({ search }) => ({ view: search.view ?? 'week', date: search.date }),
+export const Route = createFileRoute('/calendar/{-$view}/{-$date}')({
+  validateSearch: (s: Record<string, unknown>): { open?: string } => (typeof s.open === 'string' && s.open ? { open: s.open } : {}),
   // The period on screen and the ones either side, so a swipe shows them as it goes (usePeriodGestures).
-  loader: ({ deps }) => {
-    const anchor = parseDay(deps.date ?? ymd(new Date()))
-    const before = rangeOf(deps.view, stepOf(deps.view, anchor, -1))
-    const after = rangeOf(deps.view, stepOf(deps.view, anchor, 1))
+  loader: ({ params }) => {
+    const { view = 'week', date } = calendarPlace(params)
+    const anchor = parseDay(date ?? ymd(new Date()))
+    const before = rangeOf(view, stepOf(view, anchor, -1))
+    const after = rangeOf(view, stepOf(view, anchor, 1))
     return getCalendar({ data: { from: ymd(before.from), to: ymd(addDays(after.from, after.days - 1)) } })
   },
   head: () => ({ meta: [{ title: 'Calendar · Nocha' }] }),
@@ -62,11 +60,12 @@ export const Route = createFileRoute('/calendar')({
 
 function CalendarPage() {
   const { items, calendars, now: loadedAt } = Route.useLoaderData()
-  const search = Route.useSearch()
-  const navigate = useNavigate({ from: '/calendar' })
+  const { open: openId } = Route.useSearch()
+  const place = calendarPlace(Route.useParams())
+  const navigate = useNavigate()
   const today = ymd(new Date(loadedAt))
-  const view = search.view ?? 'week'
-  const anchor = parseDay(search.date ?? today)
+  const view = place.view ?? 'week'
+  const anchor = parseDay(place.date ?? today)
   const { from, days } = rangeOf(view, anchor)
   const router = useRouter()
 
@@ -79,20 +78,15 @@ function CalendarPage() {
     setHidden(p.hidden)
     setHiddenCalendars(p.hiddenCalendars)
     setLength(p.length)
-    if (!search.view && p.view !== 'week') void navigate({ search: (s) => ({ ...s, view: p.view }), replace: true })
+    if (!place.view && p.view !== 'week') void navigate({ ...calendarLink({ ...place, view: p.view }), search: (s) => s, replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening: after that the view is the link's
   }, [])
 
-  const go = (s: Search) => {
+  const go = (s: Place) => {
     if (s.view) writePrefs({ view: s.view })
     // Changing view keeps the date being looked at, as Google does; what's open stays open.
-    return navigate({
-      search: (cur) => {
-        const date = 'date' in s ? s.date : cur.date
-        return { view: s.view ?? cur.view ?? view, date: date === today ? undefined : date, open: cur.open }
-      },
-      replace: true,
-    })
+    const date = 'date' in s ? s.date : place.date
+    return navigate({ ...calendarLink({ view: s.view ?? view, date: date === today ? undefined : date }), search: { open: openId }, replace: true })
   }
   // The Calendar tab tapped again (lib/tab-again.ts): back to today, in the same view, the hours at now.
   // The Today button and T too, even when today is already on screen.
@@ -114,7 +108,7 @@ function CalendarPage() {
   }
   const step = (dir: 1 | -1) => go({ date: ymd(stepOf(view, anchor, dir)) })
   /** Pinch or ⌘-scroll: one step towards more days (out) or fewer (in), around `focal` (the day under the fingers). */
-  const zoomTarget = (dir: 'in' | 'out', focal: string | null): Search | null => {
+  const zoomTarget = (dir: 'in' | 'out', focal: string | null): Place | null => {
     const next = zoomOf(view, dir)
     if (!next) return null
     if (!focal) return { view: next }
@@ -131,19 +125,18 @@ function CalendarPage() {
     for (const dir of ['in', 'out'] as const) {
       const to = zoomTarget(dir, focal)
       if (!to) continue
-      const date = to.date ?? search.date
-      void router.preloadRoute({ to: '/calendar', search: { view: to.view, date: date === today ? undefined : date } }).catch(() => {})
+      const date = to.date ?? place.date
+      void router.preloadRoute(calendarLink({ view: to.view, date: date === today ? undefined : date })).catch(() => {})
     }
   }
 
   // ?open=<id>: one thing open beside the calendar (over it on a phone), by the rule for what opens
   // over a page (lib/overlay.ts): Back (and the swipe) closes it, and so does closing.
-  const openId = search.open
   const openItem = (id: string) => {
     if (id === openId) return
-    openOverlay(router, router.buildLocation({ to: '/calendar', search: { ...search, open: id } }).href, { open: !!openId })
+    openOverlay(router, router.buildLocation({ ...calendarLink(place), search: { open: id } }).href, { open: !!openId })
   }
-  const closeItem = () => closeOverlay(router, router.buildLocation({ to: '/calendar', search: { ...search, open: undefined } }).href)
+  const closeItem = () => closeOverlay(router, router.buildLocation({ ...calendarLink(place), search: {} }).href)
   const onBodyClick = useInApp(openItem)
   const body = useRef<HTMLDivElement>(null)
   // 3 and 4 days move by whole days (as Google's): a swipe lands on the nearest day.
@@ -195,7 +188,7 @@ function CalendarPage() {
   }
 
   const [jumping, setJumping] = useState(false)
-  useShortcuts({ go, step, goToday, add: () => addOn(search.date ?? today), jump: () => setJumping(true) })
+  useShortcuts({ go, step, goToday, add: () => addOn(place.date ?? today), jump: () => setJumping(true) })
 
   const byDay = new Map<string, CalItem[]>()
   for (const it of items) {
@@ -249,7 +242,7 @@ function CalendarPage() {
         }
       >
         <div className="flex items-center gap-0.5">
-          <Button variant="ghost" size="sm" className={cn('px-2', showsToday && search.date === undefined && 'text-muted-foreground')} onClick={() => void goToday()}>
+          <Button variant="ghost" size="sm" className={cn('px-2', showsToday && place.date === undefined && 'text-muted-foreground')} onClick={() => void goToday()}>
             Today
           </Button>
           <Button variant="ghost" size="icon-sm" aria-label="Previous" title="Previous (K)" onClick={() => step(-1)}>
@@ -508,7 +501,7 @@ function useShortcuts({
   add,
   jump,
 }: {
-  go: (s: Search) => unknown
+  go: (s: Place) => unknown
   step: (d: 1 | -1) => void
   goToday: () => unknown
   add: () => void

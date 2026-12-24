@@ -9,12 +9,13 @@ import { useEffect, useRef } from 'react'
 import { Bell, BookOpen, Bot, CalendarDays, House, ListTodo, Search } from 'lucide-react'
 import { CaptureButton } from '#/components/CaptureButton'
 import { ProfileMenu } from '#/components/ProfileMenu'
-import { isTabPage, useShownPathname } from '#/lib/page-transition'
+import { isTabPage, useShownPathname, tabLink } from '#/lib/page-transition'
 import { PHONE_TABS } from '#/lib/settings'
 import type { TabPath } from '#/lib/settings'
 import { TAB_AGAIN } from '#/lib/tab-again'
 import { prefersReducedMotion } from '#/lib/viewport'
 import { cn } from '#/lib/utils'
+import { pagePath } from '#/lib/calendar-link'
 import { useParts } from '#/styles'
 
 export type Section = 'home' | 'settings'
@@ -60,7 +61,7 @@ const placesIn = (order: readonly TabPath[]) => order.map((p) => PLACES[p])
  * already: the place's own next step, sent as TAB_AGAIN (Calendar: today; Search: the box).
  */
 function tapAgain(e: React.MouseEvent, place: Place, pathname: string) {
-  if (pathname !== place.to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+  if (pagePath(pathname) !== place.to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
   e.preventDefault()
   // The side panel and the pane each scroll on their own.
   const scrollers = [document.getElementById('pane'), document.querySelector('[data-home-panel]')]
@@ -117,10 +118,10 @@ function PlaceLinks({
     return (
       <Link
         key={p.to}
-        to={p.to}
+        {...tabLink(p.to)}
         title={rail ? label(p, n) : undefined}
         aria-label={label(p, n)}
-        aria-current={p.on(pathname) ? 'page' : undefined}
+        aria-current={p.on(pagePath(pathname)) ? 'page' : undefined}
         onClick={(e) => tapAgain(e, p, pathname)}
         className={item}
       >
