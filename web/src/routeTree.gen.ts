@@ -23,6 +23,7 @@ import { Route as NotesRouteImport } from './routes/notes'
 import { Route as NotesNewsRouteImport } from './routes/notes-news'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PairRouteImport } from './routes/pair'
+import { Route as PermissionsRouteImport } from './routes/permissions'
 import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as ShareRouteImport } from './routes/share'
@@ -123,6 +124,11 @@ const NotificationsRoute = NotificationsRouteImport.update({
 const PairRoute = PairRouteImport.update({
   id: '/pair',
   path: '/pair',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PermissionsRoute = PermissionsRouteImport.update({
+  id: '/permissions',
+  path: '/permissions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScheduleRoute = ScheduleRouteImport.update({
@@ -298,6 +304,7 @@ export interface FileRoutesByFullPath {
   '/notes-news': typeof NotesNewsRoute
   '/notifications': typeof NotificationsRoute
   '/pair': typeof PairRoute
+  '/permissions': typeof PermissionsRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
@@ -344,6 +351,7 @@ export interface FileRoutesByTo {
   '/notes-news': typeof NotesNewsRoute
   '/notifications': typeof NotificationsRoute
   '/pair': typeof PairRoute
+  '/permissions': typeof PermissionsRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
@@ -392,6 +400,7 @@ export interface FileRoutesById {
   '/notes-news': typeof NotesNewsRoute
   '/notifications': typeof NotificationsRoute
   '/pair': typeof PairRoute
+  '/permissions': typeof PermissionsRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
@@ -441,6 +450,7 @@ export interface FileRouteTypes {
     | '/notes-news'
     | '/notifications'
     | '/pair'
+    | '/permissions'
     | '/schedule'
     | '/search'
     | '/share'
@@ -487,6 +497,7 @@ export interface FileRouteTypes {
     | '/notes-news'
     | '/notifications'
     | '/pair'
+    | '/permissions'
     | '/schedule'
     | '/search'
     | '/share'
@@ -534,6 +545,7 @@ export interface FileRouteTypes {
     | '/notes-news'
     | '/notifications'
     | '/pair'
+    | '/permissions'
     | '/schedule'
     | '/search'
     | '/share'
@@ -582,6 +594,7 @@ export interface RootRouteChildren {
   NotesNewsRoute: typeof NotesNewsRoute
   NotificationsRoute: typeof NotificationsRoute
   PairRoute: typeof PairRoute
+  PermissionsRoute: typeof PermissionsRoute
   ScheduleRoute: typeof ScheduleRoute
   SearchRoute: typeof SearchRoute
   ShareRoute: typeof ShareRoute
@@ -710,6 +723,13 @@ declare module '@tanstack/react-router' {
       path: '/pair'
       fullPath: '/pair'
       preLoaderRoute: typeof PairRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/permissions': {
+      id: '/permissions'
+      path: '/permissions'
+      fullPath: '/permissions'
+      preLoaderRoute: typeof PermissionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/schedule': {
@@ -961,6 +981,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotesNewsRoute: NotesNewsRoute,
   NotificationsRoute: NotificationsRoute,
   PairRoute: PairRoute,
+  PermissionsRoute: PermissionsRoute,
   ScheduleRoute: ScheduleRoute,
   SearchRoute: SearchRoute,
   ShareRoute: ShareRoute,

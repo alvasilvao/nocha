@@ -2,6 +2,7 @@
 // and what holds it to that, how jobs are made and changed, DMs and runs. It says what Nocha does
 // today: keep it in step with lib/jobs.py (souls, limits), bin/agent, bin/job-draft, bin/bot-reply and
 // docs/what-a-job-can-do.md.
+import { Link } from '@tanstack/react-router'
 import { BookOpen, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -68,7 +69,8 @@ export function AgentsGuide() {
           </p>
           <p>
             <b>A job with the web never reads all your notes</b>, whatever its agent allows: only folders you name. A page
-            could try to steer it, so it can't reach everything. The same when you reply in its thread: ask about your other notes in a DM.
+            could try to steer it, so it can't reach everything. The same when you reply in its thread, and in an
+            agent's DM. <Link to="/permissions" className="text-primary underline">What agents can reach</Link>
           </p>
           <p>
             Only you widen limits: here, in <b>Edit</b>, or when a new job needs more and you allow it. Nocha says in plain
@@ -104,8 +106,8 @@ export function AgentsGuide() {
 
         <Part title="Talking to an agent">
           <p>
-            <b>DM</b> on an agent, or <b>DM agents</b> on Home: each message you send is a post, and the agent answers in its thread. It reads
-            your notes as the vault's own rules allow, but writes only where its limits let its jobs write (and in its own
+            <b>DM</b> on an agent, or <b>DM agents</b> on Home: each message you send is a post, and the agent answers in its thread. Without the web it reads
+            all your notes; with it, only the folders its limits name (Assistant has both). It writes only where its limits let its jobs write (and in its own
             DM folder), with the web and commands only as far as its limits go. It knows its jobs and their latest posts, and changes a job's prompt,
             instructions or times when you ask, as a thread under its post would.
           </p>

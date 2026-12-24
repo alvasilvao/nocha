@@ -1,5 +1,5 @@
-import { createFileRoute, useRouter, useRouterState } from '@tanstack/react-router'
-import { Plus, RotateCw } from 'lucide-react'
+import { Link, createFileRoute, useRouter, useRouterState } from '@tanstack/react-router'
+import { ChevronRight, Plus, RotateCw, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AgentsGuide } from '#/components/AgentsGuide'
 import { IconTile } from '#/components/IconTile'
@@ -99,6 +99,11 @@ function AgentsPage() {
                 </ul>
               </section>
             )}
+            <Link to="/permissions" className="flex items-center gap-2 rounded-xl border bg-card p-3 text-sm font-medium hover:bg-accent">
+              <ShieldCheck className="size-4 text-muted-foreground" />
+              What agents can reach
+              <ChevronRight className="ml-auto size-4 text-muted-foreground" />
+            </Link>
             <AgentsGuide />
           </>
         )}
