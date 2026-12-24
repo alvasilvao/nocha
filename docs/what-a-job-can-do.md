@@ -134,6 +134,9 @@ a run sees only those of its own folder.
 - **In a thread of a job with `web = true`**, the answer sees only the notes the job itself may read, and
   changes only the job's own, where the vault's rules don't refuse it (`thread_places` in
   `lib/claude_run.py`): what pages said is in that conversation, and one could tell it to send your notes out.
+- **A DM with an agent** reads your notes and may use the web, so of its web jobs' latest posts it's given only the
+  heading and a link (`latestPosts` in `web/src/server/dm.server.ts`). A page it opens itself, or a post you ask it
+  to read, could still try to steer it.
 - **Any other conversation with Claude about the notes** follows the vault's own rules
   (`<vault>/.claude/settings.json`), but **the web only as its job says**: under a job with `web = false` (a check-in, a daily review) the vault's `WebSearch` and
   `WebFetch` are dropped and there's no network (`strict_args` and `bin/bot-reply`). Claude in
