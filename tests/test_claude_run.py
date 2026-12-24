@@ -49,6 +49,14 @@ class VaultRules(unittest.TestCase):
         for n in ("job.toml", "prompt.md", "instructions.md", "prepare", "after", "scripts", ".git", ".claude"):
             self.assertIn(job.dir / n, kept)
 
+    def test_a_folder_articles_were_in_before_stays_unread(self):
+        noted = jobs.ROOT / "state" / "reading-folders"
+        noted.write_text("Old reading\n")
+        self.addCleanup(noted.unlink)
+        deny = settings_of(claude_run.strict_args(NOTES))[1]
+        self.assertIn(f"Read(/{NOTES}/Old reading/**)", deny)
+        self.assertIn(NO_ARTICLES, deny)
+
     def test_claude_in_the_nocha_follows_the_vaults_rules(self):
         allow, deny = settings_of(claude_run.strict_args(NOTES))
         self.assertEqual((allow, deny), (["Edit(./**)", "Read(./**)"], ["Edit(./Jobs/**)", "Write(./Archive/**)", "Edit(./**/.channel)", NO_ARTICLES]))

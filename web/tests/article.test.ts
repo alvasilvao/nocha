@@ -1,9 +1,12 @@
 // A saved link's text as a note (server/article.server.ts): a stranger's page, so nothing in it may act.
+import fs from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { articleMarkdown, saveArticle } from '#/server/article.server'
 import { db } from '#/server/db.server'
 import { renderMarkdown } from '#/server/markdown.server'
 import { readNoteFile } from '#/server/notes.server'
+import { ROOT } from '#/server/paths.server'
 
 const filler = 'An ordinary sentence of the article, long enough to count as text. '.repeat(12)
 const html = `<html><head><title>T</title></head><body><article>
@@ -36,5 +39,6 @@ describe('an article as a note', () => {
     expect(id).toBe('Reading/A long read')
     expect(await saveArticle(url, page)).toBe(id)
     expect(readNoteFile(id!)).toContain(`url: "${url}"`)
+    expect(fs.readFileSync(path.join(ROOT, 'state', 'reading-folders'), 'utf8')).toBe('Reading\n')
   })
 })

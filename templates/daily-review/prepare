@@ -58,7 +58,7 @@ def tags_used():
     count, shown = {}, {}
     for f in NOTES.rglob("*.md"):
         rel = f.relative_to(NOTES)
-        if rel.parts[0] in ("Archive", pages.jobs.FOLDERS["reading"]) or any(p.startswith(".") for p in rel.parts):
+        if rel.parts[0] == "Archive" or any(rel.is_relative_to(a) for a in pages.jobs.article_folders()) or any(p.startswith(".") for p in rel.parts):
             continue
         try:
             body = f.read_text()

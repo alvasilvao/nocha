@@ -3,6 +3,8 @@
 //
 // All of it is a stranger's text: what could turn into something in the vault (a link, a tag, a to-do,
 // HTML, a plugin's code block) is escaped, and jobs may not read the folder (lib/claude_run.py).
+import fs from 'node:fs'
+import path from 'node:path'
 import { Readability } from '@mozilla/readability'
 import { parseHTML } from 'linkedom'
 import TurndownService from 'turndown'
@@ -10,7 +12,7 @@ import { notify } from './bus.server'
 import { stmt } from './db.server'
 import { fetchPage } from './link-titles.server'
 import { createNote, readNoteFile } from './notes.server'
-import { folders } from './paths.server'
+import { ROOT, folders } from './paths.server'
 
 const MIN_TEXT = 500 // less than this isn't an article: a video page, a login wall, an app
 const MAX_MARKDOWN = 300_000
@@ -69,6 +71,15 @@ const fileName = (title: string) =>
     .slice(0, 80)
     .replace(/[. ]+$/, '') || 'Article'
 
+/** Notes a folder articles are written to: jobs stay out of it even after [folders] names another. */
+function noteFolder(folder: string) {
+  const file = path.join(ROOT, 'state', 'reading-folders')
+  const had = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n') : []
+  if (had.includes(folder)) return
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.appendFileSync(file, folder + '\n')
+}
+
 const g = globalThis as unknown as { __nochaArticles?: Map<string, Promise<string | null>> }
 const inFlight = (g.__nochaArticles ??= new Map())
 
@@ -98,6 +109,7 @@ export function saveArticle(url: string, fetcher = fetchPage): Promise<string | 
     const body = `${head}[Original](${httpUrl(url, url)})\n\n${text}\n`
     let id = `${folder}/${name}`
     for (let n = 2; readNoteFile(id) !== null; n++) id = `${folder}/${name} ${n}`
+    noteFolder(folder)
     createNote(id, body)
     stmt("UPDATE saved SET article = ? WHERE kind = 'read' AND url = ?").run(id, url)
     notify(row.channel_id ?? 'sidebar')

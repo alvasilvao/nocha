@@ -200,6 +200,8 @@ clone can be deleted afterwards.
   jobs = "Jobs"                           # a job's channel gets its folder here: Jobs/<label>
   dms = "DMs"                             # your DMs with your agents, a folder each (DMs/Assistant)
   attachments = "Attachments"             # pictures and files you paste or drop in Nocha
+  reading = "Reading"                     # the articles saved to Read later; jobs' file tools can't read it,
+                                          # nor a folder it was before
   ```
   `reply` is a command with three subcommands: `start <unit> <max-seconds> <spec-file>`, `stop <unit>`
   and `running <unit>` (prints its state, exits 0 while it runs). The default, `bin/nocha-reply`, runs

@@ -192,6 +192,16 @@ def daily_folder(vault):
 NOTES = pathlib.Path(os.environ.get("NOTES_DIR") or settings().get("notes") or "~/notes").expanduser().resolve()
 
 
+def article_folders():
+    """Every vault folder that holds Read later's articles: [folders]'s `reading`, and any it was before
+    (Nocha notes each one it writes to in state/reading-folders), whose articles are still there."""
+    try:
+        used = (ROOT / "state" / "reading-folders").read_text().splitlines()
+    except OSError:
+        used = []
+    return sorted({FOLDERS["reading"], *(f.strip() for f in used if f.strip())})
+
+
 FOLDERS = {**DEFAULT_FOLDERS, "daily": daily_folder(NOTES), **settings().get("folders", {})}
 VOICE = {**DEFAULT_VOICE, **settings().get("voice", {})}
 
