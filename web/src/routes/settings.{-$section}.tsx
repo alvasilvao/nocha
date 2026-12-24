@@ -1,5 +1,5 @@
 import { Link, createFileRoute, notFound, useRouter } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { AiSettings } from '#/components/AiSettings'
 import { CalendarSettings } from '#/components/CalendarSettings'
 import { Housekeeping } from '#/components/Housekeeping'
@@ -15,12 +15,13 @@ import { PhoneSettings } from '#/components/settings/PhoneSettings'
 import { Profile } from '#/components/settings/Profile'
 import { SectionList } from '#/components/settings/SectionList'
 import { TidyTodosChoice } from '#/components/settings/TidyTodosChoice'
+import { useSettings } from '#/components/settings/use-settings'
 import { getPushConfig } from '#/functions/push'
-import { getSettings, updateSettings } from '#/functions/settings'
+import { getSettings } from '#/functions/settings'
 import { getNochaVersion } from '#/functions/version'
 import { getVoiceUsage } from '#/functions/voice'
 import { isSettingsSection } from '#/lib/settings'
-import type { Settings, SettingsSection } from '#/lib/settings'
+import type { SettingsSection } from '#/lib/settings'
 import { cn } from '#/lib/utils'
 
 // The parts: components/settings/, and a component of its own for each that has much to set up.
@@ -43,7 +44,7 @@ function SettingsPage() {
   const { settings: initial, voice, push, version } = Route.useLoaderData()
   // beforeLoad has let only a section's name through.
   const section = Route.useParams().section as SettingsSection | undefined
-  const [settings, setSettings] = useState<Settings>(initial)
+  const { settings, change } = useSettings(initial)
 
   // Each section starts at its top: on a computer the router doesn't reset the pane.
   useEffect(() => {
@@ -54,16 +55,6 @@ function SettingsPage() {
   // Shown: the section named, else Profile on a computer and the list on a phone.
   const shows = (id: SettingsSection) =>
     section === id ? '' : !section && id === 'profile' ? 'hidden md:block' : 'hidden'
-
-  // Apply at once, then save; the root reloads the settings and renders the same attributes.
-  const change = async (patch: Partial<Settings>) => {
-    setSettings((s) => ({ ...s, ...patch }))
-    if (patch.style) document.documentElement.dataset.style = patch.style
-    if (patch.palette) document.documentElement.dataset.palette = patch.palette
-    if (patch.mode) document.documentElement.dataset.mode = patch.mode
-    await updateSettings({ data: patch })
-    router.invalidate()
-  }
 
   return (
     <div>

@@ -2,7 +2,6 @@
 import { useState } from 'react'
 import { IconTile } from '#/components/IconTile'
 import type { SettingsProps } from '#/components/settings/props'
-import { failed } from '#/lib/notice'
 import { DEFAULT_SETTINGS, MAX_NAME, firstGrapheme } from '#/lib/settings'
 import type { Settings } from '#/lib/settings'
 import { cn } from '#/lib/utils'
@@ -14,13 +13,9 @@ export function Profile({ settings, change, className }: SettingsProps & { class
   const [name, setName] = useState(settings.name)
   const [emoji, setEmoji] = useState(settings.emoji)
   const save = async (patch: Partial<Settings>) => {
-    try {
-      await change(patch)
-    } catch (e) {
-      failed(e, "Couldn't save")
-      setName(settings.name)
-      setEmoji(settings.emoji)
-    }
+    if (await change(patch)) return
+    setName(settings.name)
+    setEmoji(settings.emoji)
   }
   const saveName = () => {
     const n = name.trim()

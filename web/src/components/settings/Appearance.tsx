@@ -1,10 +1,9 @@
 // Settings → Appearance: how Nocha looks, and the order of its tabs.
 import { BookOpen, Bot, CalendarDays, Check, House, ListTodo, Monitor, Moon, Search, Sun } from 'lucide-react'
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ReorderList } from '#/components/ReorderList'
 import type { SettingsProps } from '#/components/settings/props'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
-import { failed } from '#/lib/notice'
 import { MODES, PALETTES, PHONE_TABS, STYLES, tabsOf } from '#/lib/settings'
 import type { Mode, Style, TabId } from '#/lib/settings'
 import { cn } from '#/lib/utils'
@@ -147,12 +146,10 @@ export function TabOrder({ settings, change, className }: SettingsProps & { clas
     () => tabsOf(settings).map((t) => ({ id: t.id, label: t.name, icon: TAB_ICONS[t.id] })),
     [settings],
   )
+  // The list keeps the order it was dragged to: not saved, a new one, in the order before.
+  const [refused, setRefused] = useState(0)
   const move = async (ids: string[]) => {
-    try {
-      await change({ tabOrder: ids.join(',') })
-    } catch (e) {
-      failed(e, "Couldn't save the order")
-    }
+    if (!(await change({ tabOrder: ids.join(',') }))) setRefused((n) => n + 1)
   }
   return (
     <section className={cn('space-y-3', className)}>
@@ -164,7 +161,7 @@ export function TabOrder({ settings, change, className }: SettingsProps & { clas
         </p>
       </div>
       <div className="max-w-md">
-        <ReorderList items={items} onMove={move} look="card" />
+        <ReorderList items={items} key={refused} onMove={(ids) => void move(ids)} look="card" />
       </div>
       <p className="text-xs text-muted-foreground">
         Tap the tab you’re on to go back to the top. At the top already: Calendar goes to today, Search opens the keyboard.
