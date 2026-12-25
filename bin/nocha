@@ -1001,16 +1001,17 @@ build() { # → the image's name on stdout
   printf '%s' "$REPO:$version"
 }
 
-# Try an image on a copy of the data (the database, the notes without their history, the jobs
-# read-only), without a port and without the scheduler: it never writes the real data, runs nothing.
+# Try an image on a copy of the data (the database, the notes without their history, the jobs: a new
+# version may change them as it starts), without a port and without the scheduler: it never writes the
+# real data, runs nothing.
 trial() { # image
   local image="$1" smoke trial_name code bad=()
-  # The trial copies the notes (not their history): room for them where the copy goes.
+  # The trial copies the notes (not their history) and the jobs: room for them where the copy goes.
   local need avail
-  need="$(du -sk --exclude=.git "$NOTES" 2>/dev/null | cut -f1 || echo 0)"
+  need="$(du -skc --exclude=.git "$NOTES" "$DATA/jobs" 2>/dev/null | tail -1 | cut -f1 || true)"
   avail="$(df -Pk "${TMPDIR:-/tmp}" | awk 'NR==2 {print $4}')"
   [[ -z "$need" || -z "$avail" ]] || ((avail > need + 100 * 1024)) ||
-    fail "not enough room in ${TMPDIR:-/tmp} for a copy of the notes to try the new version on ($((need / 1024)) MB): TMPDIR=… bin/nocha update"
+    fail "not enough room in ${TMPDIR:-/tmp} for a copy of the notes and jobs to try the new version on ($((need / 1024)) MB): TMPDIR=… bin/nocha update"
   smoke="$(mktemp -d)"
   trial_name="$NAME-trial"
   TRIAL_NAME="$trial_name" TRIAL_SMOKE="$smoke"
@@ -1021,9 +1022,10 @@ trial() { # image
       "require('better-sqlite3')('/live/nocha.db', { readonly: true }).backup('/out/nocha.db').catch((e) => { console.error(e); process.exit(1) })"
   fi
   [[ -d "$NOTES" ]] && tar -C "$NOTES" --exclude ./.git -cf - . | tar -C "$smoke/notes" -xf -
+  [[ -d "$DATA/jobs" ]] && tar -C "$DATA/jobs" -cf - . | tar -C "$smoke/data/jobs" -xf -
   printf 'notes = "/notes"\n' >"$smoke/data/nocha.toml"
   docker run -d --name "$trial_name" --user "$NOCHA_UID:$NOCHA_GID" -e TZ="$TZ_" \
-    -e NOCHA_SCHEDULER=off -v "$smoke/data:/data" -v "$smoke/notes:/notes" -v "$DATA/jobs:/data/jobs:ro" "$image" >/dev/null
+    -e NOCHA_SCHEDULER=off -v "$smoke/data:/data" -v "$smoke/notes:/notes" "$image" >/dev/null
   if ! answers_inside "$trial_name" 90; then
     docker logs "$trial_name" >&2
     docker rm -f -v "$trial_name" >/dev/null 2>&1; rm -rf "$smoke"
