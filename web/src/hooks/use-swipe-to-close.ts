@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
-import { BACK_EDGE_PX, backCommits, backDrag, keepsDrag, paintBack, reset, slideBack, trackSpeed } from '#/lib/swipe'
+import { BACK_EDGE_PX, backCommits, backDrag, keepsDrag, paintBack, reset, selectingText, slideBack, trackSpeed } from '#/lib/swipe'
 import { isNarrow } from '#/lib/viewport'
 
 /**
@@ -56,7 +56,7 @@ export function useSwipeToClose(
       const dx = t.clientX - d.x0
       const dy = t.clientY - d.y0
       if (!d.on) {
-        const is = backDrag(d.x0, dx, dy)
+        const is = selectingText() ? 'no' : backDrag(d.x0, dx, dy)
         if (is === 'no') {
           drag = null
           return

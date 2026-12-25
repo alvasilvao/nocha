@@ -2,7 +2,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import type { RefObject } from 'react'
 import { backEntry, backIsHome, goBack, hasPhoneBack } from '#/lib/page-transition'
-import { BACK_EDGE_PX, backCommits, backDrag, followTouch, keepsDrag, paintBack, reset, shownPath, slideBack, trackSpeed } from '#/lib/swipe'
+import { BACK_EDGE_PX, backCommits, backDrag, followTouch, keepsDrag, paintBack, reset, selectingText, shownPath, slideBack, trackSpeed } from '#/lib/swipe'
 import { isNarrow, isStandalone } from '#/lib/viewport'
 
 /**
@@ -73,7 +73,7 @@ export function useEdgeSwipeBack(page: RefObject<HTMLElement | null>, under: Ref
       const dx = t.clientX - d.x0
       const dy = t.clientY - d.y0
       if (!d.on) {
-        const is = backDrag(d.x0, dx, dy)
+        const is = selectingText() ? 'no' : backDrag(d.x0, dx, dy)
         if (is === 'no') {
           drag = null
           return unlisten()

@@ -66,6 +66,13 @@ export function keepsDrag(target: EventTarget | null, bothWays = false) {
   return false
 }
 
+/**
+ * Text is selected: a drag is moving the selection (its handles, or the finger that long-pressed the
+ * word), not a swipe, from the edge too, where a line's first words are. Asked at each move until the
+ * swipe starts, as a long-press selects with the finger already down.
+ */
+export const selectingText = () => document.getSelection()?.isCollapsed === false
+
 /** Puts page and home panel back as the layout has them, after a swipe. */
 export function reset(...els: (HTMLElement | null)[]) {
   for (const el of els) {

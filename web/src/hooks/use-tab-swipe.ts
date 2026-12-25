@@ -2,7 +2,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import type { RefObject } from 'react'
 import { goTab, tabIndex, tabPaths } from '#/lib/page-transition'
-import { SWIPE_EASE, TAB_EDGE_PX, followTouch, keepsDrag, reset, shownPath, trackSpeed } from '#/lib/swipe'
+import { SWIPE_EASE, TAB_EDGE_PX, followTouch, keepsDrag, reset, selectingText, shownPath, trackSpeed } from '#/lib/swipe'
 import { isNarrow, isStandalone } from '#/lib/viewport'
 
 const EDGE_PX = 24 // in a Safari tab the edges are Safari's own back and forward swipes
@@ -95,7 +95,7 @@ export function useTabSwipe(home: RefObject<HTMLElement | null>, page: RefObject
       if (!d.on) {
         // Twice as sideways as vertical, so scrolling a list never turns into changing tabs.
         const sideways = Math.abs(dx) >= 2 * Math.abs(dy)
-        if (!sideways && (Math.abs(dy) > LOCK_PX || Math.abs(dx) > LOCK_PX)) {
+        if (selectingText() || (!sideways && (Math.abs(dy) > LOCK_PX || Math.abs(dx) > LOCK_PX))) {
           drag = null
           return unlisten()
         }

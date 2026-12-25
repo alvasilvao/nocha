@@ -243,6 +243,19 @@ describe('swiping back', () => {
     expect(back()).toBe(0)
   })
 
+  it('not while text is selected (its handles being dragged), from the edge either; once it isn’t, again', async () => {
+    start()
+    const page = screen.getByText(/^page/)
+    const selection = vi.spyOn(document, 'getSelection').mockReturnValue({ isCollapsed: false } as Selection)
+    expect(drag(page, [[200, 200], [220, 200], [390, 200]])).toEqual([false, false])
+    drag(page, [[10, 200], [30, 200], [390, 200]])
+    await wait(20)
+    expect(back()).toBe(0)
+    selection.mockRestore()
+    drag(page, [[200, 200], [220, 200], [390, 200]])
+    await waitFor(() => expect(back()).toBe(1))
+  })
+
   it('Safari’s own swipe is left alone', async () => {
     start({ app: false })
     drag(screen.getByText(/^page/), [[200, 200], [220, 200], [390, 200]])
