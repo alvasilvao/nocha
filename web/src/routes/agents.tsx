@@ -15,7 +15,7 @@ import { whenAt } from '#/lib/dates'
 // The agents (server/agents.server.ts). At first only the agents, each with DM and New job. Opened, an
 // agent shows who it is, its limits and its jobs: every job with its times, its next and last run, and
 // what can be changed here (on or paused, its times, its agent, Run now, Edit, Delete); its log and
-// prompt when opened. Show all jobs opens every agent, with today's runs on top. New agent below.
+// prompt when opened. Show all jobs opens every agent, with today's runs first. New agent on top.
 export const Route = createFileRoute('/agents')({
   loader: () => getAgents(),
   head: () => ({ meta: [{ title: 'Agents · Nocha' }] }),
@@ -75,10 +75,6 @@ function AgentsPage() {
           <Empty>Couldn't read the agents: {page.error}</Empty>
         ) : (
           <>
-            {allOpen && <NextRuns agents={page.agents} now={now} />}
-            {page.agents.map((a) => (
-              <AgentSection key={a.id} a={a} agents={page.agents} now={now} open={opened.has(a.id)} onToggle={() => toggle(a.id)} />
-            ))}
             {adding === 'form' ? (
               <AgentForm onDone={() => setAdding(null)} />
             ) : (
@@ -86,6 +82,10 @@ function AgentsPage() {
                 <Plus /> New agent
               </Button>
             )}
+            {allOpen && <NextRuns agents={page.agents} now={now} />}
+            {page.agents.map((a) => (
+              <AgentSection key={a.id} a={a} agents={page.agents} now={now} open={opened.has(a.id)} onToggle={() => toggle(a.id)} />
+            ))}
             <NewAgentDialog open={adding === 'chat'} onClose={() => setAdding(null)} onByHand={() => setAdding('form')} />
             {Object.keys(page.errors).length > 0 && (
               <section className="rounded-xl border border-destructive/40 bg-card p-3 text-xs">
