@@ -70,9 +70,10 @@ beforeAll(() => {
     ].join('\n'),
   })
   stmt(`INSERT OR IGNORE INTO channels (id, name, icon, label, folder, created_at) VALUES ('cycling', 'cycling', '🚴', 'Cycling', 'Jobs/Cycling', ?)`).run(now)
-  // A job from a shipped template (this checkout's templates/study): no prompt of its own.
+  // A job made from a template: its prompt is a copy, its own.
   job('study-yoga', {
     'job.toml': ['label = "Yoga"', 'icon = "🧘"', 'schedule = ["06:20"]', 'template = "study"', '[rules]', 'write = ["job:data"]'].join('\n'),
+    'prompt.md': 'Teach yoga.',
     'instructions.md': '<!-- mine -->\n- Short lessons.\n',
   })
   stmt(`INSERT OR IGNORE INTO channels (id, name, icon, label, folder, created_at) VALUES ('study-yoga', 'yoga', '🧘', 'Yoga', 'Study/Yoga', ?)`).run(now)
@@ -153,9 +154,9 @@ describe('channelAbout', () => {
     expect(about?.vaultRules).toMatchObject({ web: true, writes: ['your notes'], except: ['Jobs/', 'any .channel'], commands: ['note'] })
   })
 
-  it('a template job: replies change its instructions.md and schedule, not the shared prompt', async () => {
+  it('a job made from a template: replies change its prompt, instructions.md and schedule', async () => {
     const about = await channelAbout('study-yoga')
-    expect(about?.jobs).toMatchObject([{ job: 'study-yoga', how: 'posts', replyFiles: ['instructions.md', 'job.toml'] }])
+    expect(about?.jobs).toMatchObject([{ job: 'study-yoga', how: 'posts', replyFiles: ['prompt.md', 'instructions.md', 'job.toml'] }])
   })
 
   it('a DM is the agent; a tagged folder is just notes; an unknown channel is null', async () => {

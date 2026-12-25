@@ -19,7 +19,7 @@ import pathlib
 import re
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "lib"))
+sys.path.insert(0, os.path.join(os.environ.get("NOCHA_CODE") or pathlib.Path(__file__).resolve().parents[2], "lib"))
 import jobs  # noqa: E402
 
 NOTES = jobs.NOTES  # the vault, as every script finds it (lib/jobs.py)

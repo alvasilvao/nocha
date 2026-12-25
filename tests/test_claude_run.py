@@ -45,9 +45,9 @@ class VaultRules(unittest.TestCase):
         self.assertTrue((NOTES / ".claude").is_dir())  # made, so a run can't make its own
 
     def test_a_jobs_setup_stays_read_only_when_it_may_write_its_folder(self):
-        job = make_job("whole", '[rules]\nwrite = ["job"]\n', {"prompt.md": "p"})
+        job = make_job("whole", '[rules]\nwrite = ["job"]\n', {"prompt.md": "p", "pages.py": "x"})
         kept = claude_run.protected(jobs.writable(job))
-        for n in ("job.toml", "prompt.md", "instructions.md", "prepare", "after", "scripts", ".git", ".claude"):
+        for n in ("pages.py", "scripts.txt", "job.toml", "prompt.md", "instructions.md", "prepare", "after", "scripts", ".git", ".claude"):
             self.assertIn(job.dir / n, kept)
 
     def test_a_folder_articles_were_in_before_stays_unread(self):

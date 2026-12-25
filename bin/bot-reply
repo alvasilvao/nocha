@@ -15,8 +15,7 @@ channel, the post (thread) id, the job, the Claude session to continue, and my t
    servers, and lib/reply-prompt.md around my text. If Claude no longer has that session (~30 days),
    a fresh conversation gets the post and the thread so far instead.
    Writing: none of the job's own write rules (an answer doesn't touch data/, the job's output), only
-   the job's EDITABLE files, when I ask for a change: prompt.md (unless it comes from a template, shared
-   with other jobs), instructions.md (the job's own standing instructions) and its schedule (job.toml's
+   the job's EDITABLE files, when I ask for a change: prompt.md, instructions.md (the job's own standing instructions) and its schedule (job.toml's
    line: when it runs, bin/job-schedule), and, for a job with `shell = true`, helper scripts in its
    scripts/ (its runs use them inside their rules, so they add no power). Never prepare, after or the
    rules: they'd run outside the confinement, or widen it.
@@ -91,8 +90,7 @@ STARTED = time.monotonic()
 # What an answer in a job's thread may change, when I ask: the job's own instructions and schedule.
 EDITABLE = {
     "prompt.md": "your instructions for every run",
-    "instructions.md": "my standing instructions for this job, added to its prompt on every run (its "
-                       "template's prompt is shared with other jobs and can't be changed from here): "
+    "instructions.md": "my standing instructions for this job, added to its prompt on every run: "
                        "write them here, as a short list; keep the HTML comment at the top",
     "job.toml": "your settings: change only its `schedule` line, when you run (`[\"22:00\"]`, "
                 "`[\"Mon,Thu 07:30\"]`; at most 24 runs a day, at least an hour apart; `[]` pauses the job). "
@@ -244,8 +242,8 @@ def mention_prompt(spec, may, commands=""):
 
 
 def editable_files(job_dir):
-    """What a reply may change in the job (lib/jobs.py, Job.editable): its own prompt.md and
-    instructions.md (never a template's, shared with other jobs), and its schedule (job.toml's line)."""
+    """What a reply may change in the job (lib/jobs.py, Job.editable): its prompt.md and
+    instructions.md, and its schedule (job.toml's line)."""
     return jobs.load(job_dir).editable()
 
 
@@ -347,8 +345,6 @@ def dm_editable_text(dm_jobs):
     for name, _d, editable, _w in dm_jobs:
         lines.append(f"- Job `{name}`:")
         lines += [f"  - `{f}`: {EDITABLE[f.name]}" for f in editable]
-        if not any(f.name == "prompt.md" for f in editable):
-            lines.append("  - Not its prompt: it comes from a template shared with other jobs.")
     lines.append("Change a job only when I ask for it, and say what you changed.")
     return "\n".join(lines) + "\n"
 
@@ -442,9 +438,6 @@ def editable_text(files, scripts=None):
         lines.append(f"  - `{jobs.SCRIPTS}/`: helper scripts for your runs, when I ask for one or a run needs one "
                      "(say in `instructions.md` when to use it, e.g. `python3 scripts/prices.py`). They run "
                      "inside your rules. `prepare` and `after` aren't yours to change: they run outside them")
-    if not any(f.name == "prompt.md" for f in files):
-        lines.append("  - Not the prompt: it comes from a template shared with other jobs (change "
-                     "`instructions.md` instead, if it's there).")
     return "\n".join(lines)
 
 

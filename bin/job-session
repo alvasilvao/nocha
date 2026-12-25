@@ -75,13 +75,13 @@ def newest_result(job_dir, since, kinds=("*.md",)):
 
 
 def run_after(job, result):
-    """The job's last step (`after <result>`: its own, else its template's), if it has one, in its
-    folder with JOB_DIR and JOB_NAME set (a template's is shared). Returns whether it worked."""
+    """The job's last step (`after <result>`), if it has one, in its folder with JOB_DIR,
+    JOB_NAME and NOCHA_CODE set. Returns whether it worked."""
     job_dir = job.dir
     after = job.file("after")
     if not after or not os.access(after, os.X_OK):
         return True
-    env = {**os.environ, "JOB_DIR": str(job_dir), "JOB_NAME": job.name}
+    env = {**os.environ, "JOB_DIR": str(job_dir), "JOB_NAME": job.name, "NOCHA_CODE": str(jobs.CODE)}
     r = subprocess.run([str(after), str(result)], cwd=job_dir, env=env, capture_output=True, text=True)
     for line in (r.stdout + r.stderr).strip().splitlines():
         print(f"  after: {line}", flush=True)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gate and context for a study topic (the study template's, shared by every topic; see templates/study/README.md).
+"""Gate and context for a study topic (see templates/study/README.md).
 
 1. The gate: if the topic's last lesson is still unread in Nocha (its channel's read cursor is
    behind the newest post), exit 10: bin/claude-job skips the night. No new lesson until I've read
@@ -17,11 +17,9 @@ import re
 import sqlite3
 import sys
 
-# Not resolved: this file is reached through jobs/study-<topic>/prepare, and that folder is the job.
-# The job this runs for: JOB_DIR (bin/claude-job sets it: this script is a template's, shared by every
-# job made from it), else the folder it's run from (bin/job-prepare <job>).
+# The job this runs for: JOB_DIR (bin/claude-job sets it), else the folder it's run from.
 JOB_DIR = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve()
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "lib"))
+sys.path.insert(0, os.path.join(os.environ.get("NOCHA_CODE") or pathlib.Path(__file__).resolve().parents[2], "lib"))
 import jobs  # noqa: E402
 
 # The data folder and the notes, as every script finds them (lib/jobs.py; bin/claude-job sets both).

@@ -7,8 +7,8 @@ import { jobsByName } from '#/server/jobs.server'
 import { listRuns } from '#/server/runs.server'
 
 export type TimerDetail = {
-  /** The job's prompt (its own or its template's), then its instructions.md if it says anything; empty for a timer that isn't a job. */
-  prompt: { file: string; shared: string | null; text: string }[]
+  /** The job's prompt, then its instructions.md if it says anything; empty for a timer that isn't a job. */
+  prompt: { file: string; text: string }[]
   /** The job's times (job.toml's schedule); null for a timer that isn't a job. */
   schedule: string[] | null
   /** What it runs. */
@@ -30,17 +30,17 @@ export async function timerDetail(id: string): Promise<TimerDetail> {
   let schedule: string[] | null = null
   if (dir) {
     const info = job ? (await jobsByName()).get(job) : undefined
-    // Its prompt (its own, or its template's: shared), then its own standing instructions.
+    // Its prompt, then its own standing instructions.
     const own = info?.files['prompt.md']
     if (own) {
       try {
         const text = fs.readFileSync(own.path, 'utf8')
-        prompt.push({ file: 'prompt.md', shared: own.template ? `templates/${own.template}/prompt.md` : null, text })
+        prompt.push({ file: 'prompt.md', text })
       } catch {
         // gone meanwhile
       }
     }
-    if (info?.instructions) prompt.push({ file: 'instructions.md', shared: null, text: info.instructions })
+    if (info?.instructions) prompt.push({ file: 'instructions.md', text: info.instructions })
     schedule = info?.schedule ?? []
   }
 

@@ -44,6 +44,13 @@ class NewJob(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(jobs.load(NOCHA / "jobs" / "brief-a").schedule, ["Mon..Fri 07:00", "Sat,Sun 09:30"])
 
+    def test_a_job_gets_its_own_copy_of_the_template(self):
+        r = sh(CODE / "bin/job-new", "daily-review", "brief-a", "--no-timer")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        d = NOCHA / "jobs" / "brief-a"
+        self.assertEqual({p.name for p in d.iterdir()}, {"job.toml", "instructions.md", "data", "prompt.md", "prepare", "after", "pages.py", "scripts.txt"})
+        self.assertIn("rewrites that daily note", " ".join(a["text"] for a in jobs.access(jobs.load(d))))
+
     def test_a_label_is_only_a_label(self):
         label = 'a\\"\nmax_minutes = 55\n#'
         r = sh(CODE / "bin/job-new", "brief", "brief-b", "--label", label, "--no-timer")

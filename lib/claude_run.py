@@ -104,7 +104,7 @@ def dm_commands(allow, limit):
 # What a run may never change in a write place: what's there is run later outside any confinement.
 # In any folder: git's hooks and config (by notes-commit, and by you on your computer), Obsidian's
 # plugins, Claude Code's settings and hooks (your own sessions there). In a job's folder (write =
-# ["job"]): its settings, prompt and scripts (prepare and after run unconfined). A reply changes the
+# ["job"]): its settings, prompt and scripts (prepare and after run unconfined, and import its *.py). A reply changes the
 # ones it may as places of their own (bin/bot-reply), which this doesn't touch.
 PROTECTED = (".git", ".obsidian", ".claude", ".pi", "AGENTS.md", "CLAUDE.md")
 JOB_SETUP = jobs.SETUP
@@ -122,7 +122,7 @@ def protected(places):
             (place / ".claude").mkdir(exist_ok=True)
         out += [place / n for n in PROTECTED]
         if (place / jobs.MANIFEST).is_file():
-            out += [place / n for n in JOB_SETUP]
+            out += [place / n for n in JOB_SETUP] + sorted(place.glob("*.py"))
     return out
 
 

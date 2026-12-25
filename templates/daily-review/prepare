@@ -87,7 +87,7 @@ def main():
     if not re.search(r"[A-Za-z0-9À-ÿ]", re.sub(r"(?m)^\s*(#.*|[-*+]\s*)$", "", text)):
         print(f"{DAILY}/{day:%Y-%m-%d}: nothing written", file=sys.stderr)
         sys.exit(10)
-    # The job's data/ (JOB_DIR: bin/claude-job sets it; this script is the template's, shared).
+    # The job's data/ (JOB_DIR: bin/claude-job sets it).
     data = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve() / "data"
     data.mkdir(exist_ok=True)
     (data / f"{day:%Y-%m-%d}.note").write_text(body)

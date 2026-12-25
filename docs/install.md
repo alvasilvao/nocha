@@ -225,8 +225,8 @@ clone can be deleted afterwards.
   reply (all the notes may be read and written, except `Jobs/`, threads and config folders; the web as
   the agent or job allows): change them as you like.
 - Each job is a folder in the data folder's `jobs/<name>/` with a `job.toml` ([Write a job](writing-a-job.md)).
-  A job made from a template (`template = "study"`) uses the code's `templates/study/` for its prompt
-  and scripts: an update updates every job made from it, and leaves your own files alone.
+  A job made from a template has its own copy of the prompt and scripts: an update never changes
+  your jobs, only what new ones start with.
 
 ## Your first job
 

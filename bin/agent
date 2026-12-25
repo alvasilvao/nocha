@@ -23,8 +23,7 @@ job reader (lib/jobs.py) and committed in the data folder, as a thread's change 
                                         (--from TEXT: who asked, for the commit; else the Agents page)
 
     agent job-edit <job> [--label TEXT] [--icon EMOJI] [--instructions TEXT] [--prompt TEXT]
-                                        the job's name, icon, instructions.md and own prompt.md (not a
-                                        template's). A study topic keeps its name: its topic note has it
+                                        the job's name, icon, instructions.md and prompt.md. A study topic keeps its name: its topic note has it
     agent job-delete <job>              off the list; its folder and run history to state/deleted-jobs/,
                                         its posts stay. Refused while it runs or a reply is changing it
 
@@ -323,7 +322,7 @@ def edit_job(name, label=None, icon=None, instructions=None, prompt=None, check=
                 raise Refused(f"{what} is a link: change it where it points")
             if what == "prompt.md":
                 if not f.is_file():
-                    raise Refused("Its prompt is its template's: say what to change in its instructions")
+                    raise Refused("It has no prompt.md to change")
                 if not text:
                     raise Refused("A prompt can't be empty")
                 writes[f] = text + "\n"

@@ -4,8 +4,7 @@
     job-config <job>             JSON: label, icon, schedule, post, rules, editable, permissions…
     job-config --all             JSON: every job, by name ({"jobs": [...], "errors": {...}})
     job-config <job> --window    one line: icon and label, e.g. "⚽ Football" (a run's window name)
-    job-config <job> --file NAME the path of its prompt.md, prepare or after (its own, else its
-                                 template's); exit 1 if it has none
+    job-config <job> --file NAME the path of its prompt.md, prepare or after ; exit 1 if it has none
     job-config <job> --instructions   what {{INSTRUCTIONS}} becomes: its standing instructions, or nothing
     job-config <job> --calendar  what {{CALENDAR}} becomes: today's events if it has `calendar = true`
 """

@@ -31,7 +31,7 @@ export type JobInfo = {
   /** What a reply may change: its own prompt.md and instructions.md, and job.toml (only its schedule). */
   editable: string[]
   /** Where its prompt and scripts come from: its own folder (template null) or its template; null: none. */
-  files: Record<'prompt.md' | 'prepare' | 'after', { path: string; template: string | null } | null>
+  files: Record<'prompt.md' | 'prepare' | 'after', { path: string } | null>
   /** Its own standing instructions (instructions.md, comments aside), added to the prompt. */
   instructions: string
   /** What it may do, in plain words (lib/jobs.py access); wide: reaches past the job. */

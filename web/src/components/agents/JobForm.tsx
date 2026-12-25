@@ -17,7 +17,7 @@ export function JobForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
   const [label, setLabel] = useState(j.label)
   const [icon, setIcon] = useState(j.icon)
   const [instructions, setInstructions] = useState(j.instructions)
-  // Its own prompt.md, loaded with the form; null until then (and for a template's).
+  // Its own prompt.md, loaded with the form; null until then.
   const [prompt, setPrompt] = useState<string | null>(null)
   const { busy, change } = useChange()
   useEffect(() => {

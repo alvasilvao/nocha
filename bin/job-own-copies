@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Once per data folder (docker/start runs it before Nocha): jobs made when a template's prompt and scripts
+were shared get their own copies, committed there (lib/jobs.py, own_copies). Does nothing after that."""
+import pathlib
+import subprocess
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+import jobs  # noqa: E402
+
+
+def git(*args):
+    return subprocess.run(["git", "-C", str(jobs.ROOT), *args], capture_output=True, text=True, timeout=60)
+
+
+made = [str(p.relative_to(jobs.ROOT)) for p in jobs.own_copies()]
+if made:
+    if git("add", "--", *made).returncode == 0:
+        git("commit", "-q", "-m", "Every job has its own prompt and scripts", "--", *made)
+    print(f"jobs: {len(made) - 1} files copied from the templates: every job has its own now")

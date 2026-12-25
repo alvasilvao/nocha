@@ -10,7 +10,7 @@ type Tab = 'log' | 'prompt'
 
 const PRE = 'max-h-72 overflow-auto rounded-lg bg-muted p-2 text-[11px] leading-snug whitespace-pre-wrap break-words'
 
-/** Its last run's log, and its prompt (its own or its template's, and its instructions), loaded when opened. */
+/** Its last run's log, and its prompt (and its instructions), loaded when opened. */
 export function JobTabs({ j }: { j: AgentJob }) {
   const [tab, setTab] = useState<Tab>('log')
   const [detail, setDetail] = useState<TimerDetail | { error: string } | null>(null)
@@ -51,12 +51,6 @@ export function JobTabs({ j }: { j: AgentJob }) {
             <div key={f.file} className="space-y-1">
               <div className="px-1 text-xs text-muted-foreground">
                 <code>{f.file}</code>
-                {f.shared && (
-                  <>
-                    {' '}
-                    · shared, from <code>{f.shared}</code>
-                  </>
-                )}
               </div>
               <pre className={PRE}>{f.text.trim() || '(empty)'}</pre>
             </div>

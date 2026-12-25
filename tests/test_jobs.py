@@ -4,9 +4,10 @@ import pathlib
 import tempfile
 import re
 import subprocess
+import sys
 import unittest
 
-from support import CODE, NOTES, jobs, make_job
+from support import CODE, NOCHA, NOTES, git, jobs, make_job
 
 
 class Reading(unittest.TestCase):
@@ -49,7 +50,8 @@ commands = ["video-search"]
             ('colour = "red"', "unknown key colour"),
             ('schedule = "07:30"', "schedule is a list of times"),
             ('post = "email"', 'post is "channel", "none"'),
-            ('template = "nope"', "no template `nope`"),
+            ('template = "../study"', "template is a template's name"),
+            ('[rules]\nwrite = ["job:pages.py"]', "the job's own setup"),
             ('[rules]\nweb = "yes"', "rules.web is true or false"),
             ('[rules]\nwrite = "job:data"', "rules.write is a list of text"),
             ('[rules]\nnetwork = true', "[rules] holds only"),
@@ -72,16 +74,49 @@ commands = ["video-search"]
 
 
 class Templates(unittest.TestCase):
-    def test_a_job_uses_its_templates_files_unless_it_has_its_own(self):
-        j = make_job("study-x", 'template = "study"\n', {"instructions.md": "Go slow."})
-        self.assertEqual(j.file("prompt.md"), CODE / "templates" / "study" / "prompt.md")
-        self.assertEqual(j.file("after"), None if not (CODE / "templates/study/after").exists() else CODE / "templates/study/after")
-        own = make_job("study-y", 'template = "study"\n', {"prompt.md": "Mine."})
-        self.assertEqual(own.file("prompt.md"), own.dir / "prompt.md")
+    def test_a_job_never_uses_its_templates_files(self):
+        self.assertIsNone(make_job("study-x", 'template = "study"\n').file("prompt.md"))
+        self.assertEqual(make_job("study-y", 'template = "gone"\n', {"prompt.md": "Mine."}).template, "gone")  # it outlives it
+
+    def test_every_template_is_copied_whole_and_its_scripts_run_from_the_job(self):
+        for t in jobs.templates():
+            with self.subTest(template=t):
+                d = make_job("copied", f'template = "{t}"\n', load=False)
+                jobs.copy_template(t, d)
+                src = CODE / "templates" / t
+                for f in src.iterdir():
+                    if f.name not in jobs.NOT_COPIED:
+                        self.assertEqual((d / f.name).read_bytes(), f.read_bytes())
+                        self.assertFalse((d / f.name).is_symlink())
+                for n in ("prepare", "after"):
+                    if (d / n).exists():
+                        self.assertTrue(os.access(d / n, os.X_OK))
+                        # Loaded, not run (its name isn't __main__) unless it has no main: then exit 0 or 10 will do.
+                        r = subprocess.run([sys.executable, "-c", "import runpy, sys; sys.path.insert(0, '.'); runpy.run_path(sys.argv[1], run_name='x')",
+                                            str(d / n)], cwd=d, capture_output=True, text=True,
+                                           env={**os.environ, "NOCHA_CODE": str(CODE), "JOB_DIR": str(d), "JOB_NAME": "copied"})
+                        self.assertIn(r.returncode, (0, 10), r.stderr)
+
+    def test_older_jobs_get_their_own_copies_once(self):
+        mark = NOCHA / jobs.COPIED_MARK
+        self.addCleanup(mark.unlink, missing_ok=True)
+        old = make_job("old-review", 'template = "daily-review"\n', {"prompt.md": "Mine.", "prepare": "#!/bin/sh\n"}, load=False)
+        gone = make_job("old-gone", 'template = "gone"\n', {"prompt.md": "Mine."}, load=False)
+        r = subprocess.run([str(CODE / "bin/job-own-copies")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((old / "prompt.md").read_text(), "Mine.")
+        self.assertEqual((old / "prepare").read_text(), "#!/bin/sh\n")
+        self.assertTrue((old / "after").is_file() and (old / "pages.py").is_file())
+        self.assertFalse((old / "scripts.txt").exists())  # it speaks for the template's prepare, not this one
+        self.assertEqual(sorted(p.name for p in gone.iterdir()), ["job.toml", "prompt.md"])
+        self.assertIn("jobs/old-review/after", git("ls-files"))
+        (old / "after").unlink()
+        self.assertEqual(subprocess.run([str(CODE / "bin/job-own-copies")], capture_output=True, text=True).stdout, "")
+        self.assertFalse((old / "after").exists())  # taken out by me: it stays out
 
     def test_a_reply_may_change_only_the_jobs_own_files(self):
-        shared = make_job("study-x", 'template = "study"\n', {"instructions.md": "Go slow."})
-        self.assertEqual([p.name for p in shared.editable()], ["instructions.md", "job.toml"])  # never the template's prompt
+        own = make_job("study-x", 'template = "study"\n', {"prompt.md": "x", "instructions.md": "Go slow.", "prepare": "x", "pages.py": "x"})
+        self.assertEqual([p.name for p in own.editable()], ["prompt.md", "instructions.md", "job.toml"])  # never its scripts
         linked = make_job("linked", "", {"elsewhere.md": "x"})
         os.symlink(linked.dir / "elsewhere.md", linked.dir / "prompt.md")
         self.assertEqual([p.name for p in jobs.load("linked").editable()], ["job.toml"])

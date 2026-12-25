@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run a job's prepare by hand, as bin/claude-job does (its own, else its template's; in the job's folder
-# with JOB_DIR, JOB_NAME, NOCHA_HOME and NOTES_DIR set), to see the context it would give Claude.
+# Run a job's prepare by hand, as bin/claude-job does (in the job's folder with JOB_DIR,
+# JOB_NAME, NOCHA_HOME, NOCHA_CODE and NOTES_DIR set), to see the context it would give Claude.
 #
 #   job-prepare <job> [args...]     e.g. job-prepare check-in --dry-run --force
 set -euo pipefail
@@ -11,6 +11,6 @@ PREPARE=$("$ROOT/bin/job-config" "$JOB" --file prepare) || { echo "$JOB has no p
 # else ~/nocha; nocha.toml's `notes`), passed on to everything this runs.
 export NOCHA_HOME="$("$ROOT/bin/nocha-config" home)"
 export NOTES_DIR="${NOTES_DIR:-$("$ROOT/bin/nocha-config" notes)}"
-export JOB_NAME="$JOB" JOB_DIR="$NOCHA_HOME/jobs/$JOB"
+export JOB_NAME="$JOB" JOB_DIR="$NOCHA_HOME/jobs/$JOB" NOCHA_CODE="$ROOT"
 cd "$JOB_DIR"
 exec python3 "$ROOT/lib/prepare.py" "$JOB" "$PREPARE" "$@"

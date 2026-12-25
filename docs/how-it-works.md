@@ -63,9 +63,9 @@ shows it):
   confinement); both run in the job's folder with `JOB_DIR`, `JOB_NAME`, `NOCHA_HOME` and `NOTES_DIR` set.
   `instructions.md`: your standing instructions, added at `{{INSTRUCTIONS}}` (else at the end). `{{BIN}}`
   in a prompt is this repo's `bin/`. With `post = "none"`, a `.json` result counts too.
-- **Templates** (`templates/<name>/`, see its README): a kind of job shipped with Nocha. A job with
-  `template = "<name>"` uses the template's `prompt.md`, `prepare` and `after` (unless it has its own),
-  so a fix reaches every job made from it; its own part is `job.toml`, `instructions.md` and `data/`.
+- **Templates** (`templates/<name>/`, see its README): a kind of job shipped with Nocha. A job made
+  from one gets a copy of everything, its own from then on: a change to the template reaches only jobs
+  made after it. `template = "<name>"` in `job.toml` says which it was.
   `bin/job-new --list` shows them; `bin/job-new <template> <job>` makes one (`--blank` for an empty job).
   The templates: brief, check-in, daily-review, lesson, picks, study and watch.
 
@@ -174,8 +174,8 @@ wide screen, with the post folded on top. Your reply starts the reply command (`
 with **only the rules from its `job.toml`** (`--permission-mode dontAsk`, no connectors; `lib/reply-prompt.md`)
 **minus its write rules**, and posts the answer in the thread.
 
-**A thread can change its job's setup, when you ask** ("from now on…", "run at 23:00"): its own
-`prompt.md` (not a template's, shared with other jobs), `instructions.md` (its standing instructions)
+**A thread can change its job's setup, when you ask** ("from now on…", "run at 23:00"): its
+`prompt.md`, `instructions.md` (its standing instructions)
 and the `schedule` line of `job.toml`. Nothing else can be written, and the scheduled runs themselves never get
 this (they read the web: a page mustn't rewrite its job). After the answer, `bot-reply` undoes any
 change to another file of the job, puts back a schedule `bin/job-schedule` refuses and applies a good

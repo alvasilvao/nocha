@@ -15,9 +15,9 @@
     commands = ["video-search"]           # names: a tool in bin/, or a program on PATH
 
 Next to it: prompt.md (what the job does), and optionally instructions.md (my standing instructions,
-added to the prompt; a thread may change them), prepare and after. With `template = "<name>"`, the
-job uses templates/<name>/'s prompt.md, prepare and after (shared, so a fix reaches every job made
-from it) unless it has its own. A folder in jobs/ without a job.toml isn't a job.
+added to the prompt; a thread may change them), prepare and after. `template = "<name>"` says
+which template it was made from: its prompt and scripts were copied from templates/<name>/ then
+(copy_template) and are the job's own, so a change to the template doesn't reach it. A folder in jobs/ without a job.toml isn't a job.
 
 Every job belongs to an agent (`agent = "tutor"`; none: the default agent, Assistant). In the data
 folder, agents/<id>/ has agent.toml (its name, icon and what it's for), soul.md (who it is: every run
@@ -34,6 +34,8 @@ import json
 import os
 import pathlib
 import re
+import shutil
+import sys
 
 try:
     import tomllib  # Python 3.11+
@@ -231,16 +233,25 @@ _reply = settings().get("reply", "bin/nocha-reply")
 REPLY = str((CODE / pathlib.Path(_reply).expanduser()).resolve()) if _reply else ""
 MANIFEST = "job.toml"
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
-# What a reply in a job's thread may change (bin/bot-reply), when I ask: its own files, never a template's.
+# What a reply in a job's thread may change (bin/bot-reply), when I ask: its own files.
 EDITABLE = ("prompt.md", "instructions.md")
 # Helper scripts a reply may write for a job that may run commands (shell = true): its runs use them,
 # inside their rules. A folder of the job's setup: runs can't change it.
 SCRIPTS = "scripts"
 # A job's setup: what its runs follow. Never written by a run (lib/claude_run.py keeps it read-only;
 # load() refuses a write place that is one); a reply may change only EDITABLE, the schedule and SCRIPTS.
-SETUP = (MANIFEST, *EDITABLE, "prepare", "after", SCRIPTS)
-# The files a template can give a job (the job's own copy wins).
-SHARED = ("prompt.md", "prepare", "after")
+SETUP = (MANIFEST, *EDITABLE, "prepare", "after", SCRIPTS, "scripts.txt", "__pycache__")
+# What a job runs on: its prompt, and the scripts around it.
+JOB_FILES = ("prompt.md", "prepare", "after")
+# A template's files that aren't copied to a job made from it (bin/job-new writes its job.toml).
+NOT_COPIED = (MANIFEST, "README.md", "__pycache__")
+# In the data folder: every job here has its own files (own_copies).
+COPIED_MARK = ".own-copies"
+
+
+def is_setup(name):
+    """Whether this entry of a job's folder is its setup: SETUP, or a module its prepare and after import."""
+    return name in SETUP or name.endswith(".py")
 # "channel": a channel of its own; "none": not posted.
 POSTS = ("channel", "none")
 RULE_KEYS = {"web": bool, "agents": bool, "shell": bool, "read": list, "write": list, "commands": list, "calendar": bool}
@@ -285,17 +296,13 @@ class Job:
         return re.sub(r"[^a-z0-9]+", "-", self.label.lower()).strip("-") or self.name
 
     def file(self, name):
-        """The job's file `name` (prompt.md, prepare, after): its own, else its template's; None if neither."""
+        """The job's file `name` (prompt.md, prepare, after), or None."""
         own = self.dir / name
-        if own.exists():
-            return own
-        if self.template and name in SHARED and (TEMPLATES / self.template / name).exists():
-            return TEMPLATES / self.template / name
-        return None
+        return own if own.exists() else None
 
     def editable(self):
-        """The files a reply may change, when I ask: prompt.md and instructions.md if they're the job's
-        own (not a template's, nor a link), and job.toml (only its schedule line: bin/bot-reply)."""
+        """The files a reply may change, when I ask: prompt.md and instructions.md (not a
+        link), and job.toml (only its schedule line: bin/bot-reply)."""
         files = [self.dir / n for n in EDITABLE if (self.dir / n).is_file() and not (self.dir / n).is_symlink()]
         return files + [self.dir / MANIFEST]
 
@@ -366,16 +373,16 @@ def from_manifest(d, text):
     if not isinstance(paused, bool):
         raise JobError(f"{where}: paused is true or false")
     template = m.get("template")
-    if template is not None and (not isinstance(template, str) or not NAME.fullmatch(template)
-                                 or not (TEMPLATES / template).is_dir()):
-        raise JobError(f"{where}: no template `{template}` (templates/ has {', '.join(templates()) or 'none'})")
+    # Only where it came from: a job outlives its template.
+    if template is not None and (not isinstance(template, str) or not NAME.fullmatch(template)):
+        raise JobError(f"{where}: template is a template's name (lowercase, with dashes)")
     r = m.get("rules", {})
     if not isinstance(r, dict) or set(r) - set(RULE_KEYS):
         raise JobError(f"{where}: [rules] holds only {', '.join(RULE_KEYS)}")
     rules = rules_from(r, where, d, "rules.")
     for p in rules.write:
         base, _, sub = p.partition(":")
-        if base == "job" and sub.strip("/").split("/")[0] in SETUP:
+        if base == "job" and is_setup(sub.strip("/").split("/")[0]):
             raise JobError(f"{where}: `{p}` is the job's own setup: a run can't write it (a reply in its "
                            "thread changes it, when you ask)")
     default, default_model = default_engine()
@@ -645,6 +652,46 @@ def templates():
     return sorted(d.name for d in TEMPLATES.iterdir() if (d / "prompt.md").exists()) if TEMPLATES.is_dir() else []
 
 
+def copy_template(template, job_dir):
+    """Copies the template's files the job doesn't have (its prompt, scripts and what they import) into
+    its folder: its own from then on. Returns the paths made."""
+    made = []
+    # What its scripts do beyond its rules is the template's to say only when all of them are the template's.
+    own_scripts = any((job_dir / n).exists() for n in ("prepare", "after"))
+    for f in sorted((TEMPLATES / template).iterdir()):
+        to = job_dir / f.name
+        if f.name in NOT_COPIED or not f.is_file() or os.path.lexists(to) or (own_scripts and f.name == "scripts.txt"):
+            continue
+        # Under another name first: a copy cut short is never taken for the whole file. A link's file, not the link.
+        part = to.with_name(f".{f.name}.part")
+        shutil.copyfile(f, part)
+        part.chmod(0o755 if os.access(f, os.X_OK) else 0o644)
+        part.rename(to)
+        made.append(to)
+    return made
+
+
+def own_copies():
+    """Once per data folder: jobs from when a template's prompt and scripts were shared get their own copies,
+    as they are now. Read from job.toml's line, not load(): a job that doesn't load gets them too.
+    Returns the paths made (the mark, COPIED_MARK, included), [] when it was done before."""
+    mark = ROOT / COPIED_MARK
+    if mark.exists():
+        return []
+    made = []
+    for d in sorted(JOBS.iterdir()) if JOBS.is_dir() else []:
+        manifest = d / MANIFEST
+        m = manifest.is_file() and re.search(r"""(?m)^template\s*=\s*["']([a-z0-9][a-z0-9-]*)["']""", manifest.read_text())
+        if not m:
+            continue
+        if (TEMPLATES / m[1]).is_dir():
+            made += copy_template(m[1], d)
+        else:
+            print(f"jobs/{d.name}: no template `{m[1]}` to copy from", file=sys.stderr)
+    mark.write_text("Every job here has its own prompt and scripts (lib/jobs.py, own_copies). Keep this file.\n")
+    return [*made, mark]
+
+
 GALLERY = TEMPLATES / "gallery.toml"
 IDEA_KEYS = {"id": str, "title": str, "template": str, "icon": str, "label": str, "line": str, "schedule": list,
              "ask": str, "example": str, "instructions": str}
@@ -799,18 +846,18 @@ def access(job):
 
 
 def script_access(job):
-    """What a template's own prepare and after do beyond its [rules] (they run unconfined), one line
-    each in templates/<name>/scripts.txt. For a prepare of the job's own, what lib/prepare.py lets it open."""
-    if job.dir.parent != TEMPLATES and (job.dir / "prepare").exists():
-        return ["Its own script runs first, and can open only the notes it may read" if job.rules.web
-                else "Its own script runs first, and may hand it any of your notes"]
-    if not job.template:
+    """What its prepare and after do beyond its [rules] (they run unconfined): one line each in its
+    scripts.txt (copied from its template; # starts a comment). Without one, what lib/prepare.py lets its
+    prepare open."""
+    if not job.file("prepare") and not job.file("after"):
         return []
-    shared = TEMPLATES / job.template
-    theirs = any(job.file(n) and job.file(n).resolve().parent == shared.resolve() for n in ("prepare", "after"))
-    if not theirs or not (shared / "scripts.txt").is_file():
+    says = job.dir / "scripts.txt"
+    if says.is_file():
+        return [l.strip() for l in says.read_text().splitlines() if l.strip() and not l.startswith("#")]
+    if not job.file("prepare"):
         return []
-    return [l.strip() for l in (shared / "scripts.txt").read_text().splitlines() if l.strip()]
+    return ["Its own script runs first, and can open only the notes it may read" if job.rules.web
+            else "Its own script runs first, and may hand it any of your notes"]
 
 
 def access_of(r):
@@ -982,9 +1029,7 @@ def describe(job):
         "agent": agent_of(job).id, "paused": job.paused, "schedule": job.schedule, "post": job.post, "template": job.template, "maxMinutes": job.max_minutes,
         "rules": dataclasses.asdict(job.rules),
         "editable": [p.name for p in job.editable()],
-        # Where its prompt and scripts come from: its own folder or its template (shown in Nocha).
-        "files": {n: ({"path": str(f), "template": job.template if f.parent != job.dir else None} if (f := job.file(n)) else None)
-                  for n in SHARED},
+        "files": {n: ({"path": str(f)} if (f := job.file(n)) else None) for n in JOB_FILES},
         "instructions": instructions(job),
         # What it may do, in plain words (the Agents page shows it on every job).
         "access": access(job),

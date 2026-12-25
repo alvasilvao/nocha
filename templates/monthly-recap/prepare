@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
 """Context for the monthly recap (bin/claude-job puts this in place of {{CONTEXT}}): last calendar
-month. What it shares with the weekly recap: templates/weekly-recap/recap.py.
+month. What it shares with the weekly recap: recap.py (in templates/, a link to weekly-recap's).
 """
 import datetime as dt
-import pathlib
-import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "weekly-recap"))
-import recap  # noqa: E402
+import recap
 
 first = dt.date.today().replace(day=1)
 end = first - dt.timedelta(days=1)

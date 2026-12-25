@@ -255,12 +255,6 @@ function Instructions({ job }: { job: string }) {
             <div key={f.file} className="pt-2">
               <div className="pb-1 text-muted-foreground">
                 <code>{f.file}</code>
-                {f.shared && (
-                  <>
-                    {' '}
-                    · shared, from <code>{f.shared}</code>
-                  </>
-                )}
               </div>
               <pre className="max-h-60 overflow-auto rounded-lg bg-muted p-2 text-[11px] leading-snug break-words whitespace-pre-wrap">
                 {f.text.trim() || '(empty)'}

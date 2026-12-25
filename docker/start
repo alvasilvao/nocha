@@ -78,6 +78,8 @@ ln -sfn "$cfg" "$HOME/.claude.json"
 git config --global --get user.name >/dev/null || git config --global user.name "Nocha"
 git config --global --get user.email >/dev/null || git config --global user.email "nocha@localhost"
 git config --global --add safe.directory '*'
+# Jobs from when templates were shared get their own prompt and scripts, once.
+bin/job-own-copies
 # Push keys: made once, kept in the data folder's .env.
 if ! grep -q '^VAPID_PUBLIC_KEY=' "$NOCHA_HOME/.env" 2>/dev/null; then
   keys=$(cd web && node -e 'const k=require("web-push").generateVAPIDKeys();console.log(`VAPID_PUBLIC_KEY=${k.publicKey}\nVAPID_PRIVATE_KEY=${k.privateKey}`)')

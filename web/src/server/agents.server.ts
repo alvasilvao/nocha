@@ -50,7 +50,7 @@ export type AgentJob = {
   /** Where it posts: its own channel, a thread under a note in another channel, or nowhere. */
   post: JobInfo['post']
   template: string | null
-  /** Its own standing instructions, and whether prompt.md is its own (not its template's). */
+  /** Its own standing instructions, and whether it has a prompt.md. */
   instructions: string
   ownPrompt: boolean
   schedule: string[]
@@ -114,7 +114,7 @@ export async function agentsPage(): Promise<{ agents: AgentCard[]; errors: Recor
           post: j.post,
           template: j.template,
           instructions: j.instructions,
-          ownPrompt: !!j.files['prompt.md'] && !j.files['prompt.md'].template,
+          ownPrompt: !!j.files['prompt.md'],
           schedule: j.schedule,
           paused: j.paused,
           when: r?.when ?? (j.schedule.length ? j.schedule.join(' · ') : 'off'),

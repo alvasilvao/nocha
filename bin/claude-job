@@ -7,8 +7,7 @@
 # A job is a folder in jobs/<job-name>/ with (lib/jobs.py reads it):
 #   job.toml                label, icon, schedule, how it posts, and its rules: what a run may do
 #                           (an old job instead: label, schedule, strict, no-post, reply-under, .claude/)
-#   prompt.md               the prompt; placeholders below are filled in (or a template's: job.toml's
-#                           `template`, templates/<name>/; prepare and after too)
+#   prompt.md               the prompt; placeholders below are filled in
 #   instructions.md         optional: my standing instructions, added at {{INSTRUCTIONS}} (or at the end)
 #   data/                   job state and results (gitignored)
 #   prepare                 optional, executable: runs first; its output fills {{CONTEXT}}. Exit 10 means
@@ -24,7 +23,7 @@
 #   {{FORMAT}}  on a line of its own: lib/job-format.md, the result format shared by every job
 #   {{INSTRUCTIONS}}  on a line of its own: the job's instructions.md (else they go at the end)
 #   {{BIN}}  this repo's bin/ (a tool's path, without this machine's paths in the prompt)
-# prepare and after run in the job's folder with JOB_DIR, JOB_NAME, NOCHA_HOME and NOTES_DIR set.
+# prepare and after run in the job's folder with JOB_DIR, JOB_NAME, NOCHA_HOME, NOCHA_CODE and NOTES_DIR set.
 set -euo pipefail
 export LC_TIME=C  # English day names regardless of system locale
 
@@ -43,13 +42,12 @@ export NOTES_DIR="${NOTES_DIR:-$("$ROOT/bin/nocha-config" notes)}"
 JOB_DIR="$NOCHA_HOME/jobs/$JOB"
 LOG="$NOCHA_HOME/logs/claude-job.log"
 
-# Its prompt and scripts: its own, else its template's (lib/jobs.py; bin/job-config --file).
-PROMPT=$("$ROOT/bin/job-config" "$JOB" --file prompt.md) || { echo "no prompt for $JOB (its own or its template's)" >&2; exit 1; }
+# Its prompt and script (lib/jobs.py; bin/job-config --file).
+PROMPT=$("$ROOT/bin/job-config" "$JOB" --file prompt.md) || { echo "no prompt for $JOB " >&2; exit 1; }
 PREPARE=$("$ROOT/bin/job-config" "$JOB" --file prepare) || PREPARE=""
 mkdir -p "$JOB_DIR/data" "$NOCHA_HOME/logs"
-# What a job's scripts (prepare, after) get: they run in the job's folder, and may be a template's,
-# shared by several jobs, so they learn which job from here, not from where they are.
-export JOB_DIR JOB_NAME="$JOB"
+# What a job's scripts (prepare, after) get: which job they're for, and where the code is (lib/).
+export JOB_DIR JOB_NAME="$JOB" NOCHA_CODE="$ROOT"
 
 dow=$(date +%u)
 context_file=$(mktemp "${TMPDIR:-/tmp}/claude-job-$JOB.XXXXXX.ctx")

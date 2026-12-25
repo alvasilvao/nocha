@@ -39,7 +39,7 @@ The result appears as a post in the job's channel (`#weather`). The channel is c
 | File | | |
 |---|---|---|
 | `job.toml` | required | what it is, when it runs, where it posts, what it may do |
-| `prompt.md` | required (or from its template) | what Claude does on every run |
+| `prompt.md` | required | what Claude does on every run |
 | `instructions.md` | optional | your standing instructions on top of the prompt; a thread may change them |
 | `prepare` | optional, executable | runs first; what it prints becomes `{{CONTEXT}}`; exit 10 skips the run |
 | `after` | optional, executable | runs with the result file once it's saved |
@@ -64,7 +64,7 @@ post = "channel"                  # its result is a post in its channel
                                   # note's post in the Journal ({daily} = the daily notes' folder,
                                   # nocha.toml's [folders]; {date} = today)
 # max_minutes = 20               # a run is stopped after this long (default 20, at most 55)
-# template = "study"              # use templates/study/'s prompt and scripts (below)
+# template = "study"              # the template it was made from (below)
 
 [rules]                           # what a run may do: nothing that isn't listed
 web = true                        # search and read web pages
@@ -141,8 +141,7 @@ scheduler reads it again within a minute. Other changes need nothing: each run r
 
 ## Changing and deleting a job
 
-On **Agents**, open the job: **Edit** changes its name, icon, instructions and its own prompt (a template's
-prompt is shared, so change what it does in the instructions). Renaming a study topic also renames its topic note and lessons (`Study/`), with the
+On **Agents**, open the job: **Edit** changes its name, icon, instructions and prompt. Renaming a study topic also renames its topic note and lessons (`Study/`), with the
 links to them. **Delete**
 stops it: its channel and posts stay, and its folder moves to `state/deleted-jobs/` in the data folder.
 From the terminal: `bin/nocha exec bin/agent job-edit <job> …` and `job-delete <job>`.
@@ -168,14 +167,14 @@ doesn't count as failed. A run that ends with neither fails, and the failure is 
 ## `instructions.md`
 
 Your own standing instructions, like "keep it under 300 words" or "skip transfer news". They're kept
-apart from the prompt, so a job made from a template can have its own. The HTML comment at the top is
+apart from the prompt, so what you asked for stays easy to see. The HTML comment at the top is
 for whoever edits the file. The rest is added to the prompt at every run.
 
 ## Talking to a job
 
 Reply under any of its posts in Nocha and the job's Claude answers, continuing that run's
 conversation. In a thread, when you ask, it may change:
-- its `prompt.md` (if it's its own, not a template's), its `instructions.md`, and the `schedule` line of
+- its `prompt.md`, its `instructions.md`, and the `schedule` line of
   `job.toml` ("from now on…", "run at 23:00"). Any other change to `job.toml` is undone, because a
   reply can't widen its own rules.
 - helper scripts in `scripts/`, for a job with `shell = true` ("write a script that checks the three
@@ -195,8 +194,7 @@ start writing; anything else that edits notes (Obsidian, git, a script) shows as
 ## `prepare` and `after`
 
 Both are scripts in any language. They run in the job's folder with `JOB_DIR`, `JOB_NAME`, `NOCHA_HOME`
-(the data folder) and `NOTES_DIR` (the vault) set. Use those, not the script's own location: a
-template's script is shared by several jobs.
+(the data folder) and `NOTES_DIR` (the vault) set, and `NOCHA_CODE` (Nocha's code).
 
 - **`prepare`** gathers what Claude should start from: today's note, the last results, Nocha's
   database (`$NOCHA_HOME/state/nocha.db`, read-only). Its output fills `{{CONTEXT}}`. Exit 10 means
@@ -213,9 +211,8 @@ template's script is shared by several jobs.
 
 A template is a job shipped with the code, `templates/<name>/`: `prompt.md`, optional `prepare` and
 `after`, an example `job.toml`, and a `README.md` whose first line `bin/job-new --list` shows. A job
-with `template = "<name>"` uses the template's files unless it has its own: its own `prompt.md` wins.
-A fix to a template reaches every job made from it, and each job keeps its own `job.toml`,
-`instructions.md` and `data/`.
+made from it gets a copy of its prompt and scripts, its own to change. A later change to the template
+reaches only jobs made after it.
 
 To make one, write it in `templates/<name>/` in the code and give it a `job.toml` with sensible rules.
 It's then available to everyone who installs the code. See [templates/README.md](../templates/README.md).
