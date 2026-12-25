@@ -12,14 +12,11 @@ import { channelLink } from '#/lib/channel-link'
  * (an idea just added; or Claude was signed in after). */
 export function RunWatch({
   job,
-  channel = job,
   canRun,
   autoStart = false,
   notReady = <>Not signed in: <Link to="/settings/{-$section}" params={{ section: 'ai' }} className="text-primary underline">Settings → AI</Link>.</>,
 }: {
   job: string
-  /** Where it posts, if not a channel of its own. */
-  channel?: string
   canRun: boolean
   autoStart?: boolean
   notReady?: ReactNode
@@ -76,7 +73,7 @@ export function RunWatch({
       {state === 'success' && (
         <p className="flex items-center gap-2">
           <Check className="size-4 text-success" /> Done.{' '}
-          <Link {...channelLink(channel)} className="text-primary underline">
+          <Link {...channelLink(job)} className="text-primary underline">
             Open its channel
           </Link>
         </p>

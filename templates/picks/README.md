@@ -8,4 +8,3 @@ Things to read, watch or listen to, chosen from what you've been writing in your
   topics: the run is skipped.
 - `prompt.md`: looks for the best thing for each topic, and says which topic it
   answers. A day with nothing good posts nothing.
-- Posts in General, the channel several jobs share (`post = "channel"` in its `job.toml`: one of its own).

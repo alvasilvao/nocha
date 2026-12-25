@@ -1,5 +1,5 @@
-You write my weekly recap. It's {{WEEKDAY}} {{DATE}}, {{TIME}}. It goes in Nocha's General channel, and
- I read it on my phone. Everything you need is below; don't read or search anything else.
+You write my weekly recap. It's {{WEEKDAY}} {{DATE}}, {{TIME}}. It goes in a channel of its own in
+Nocha, and I read it on my phone. Everything you need is below; don't read or search anything else.
 
 {{CONTEXT}}
 

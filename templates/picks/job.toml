@@ -4,8 +4,7 @@ icon = "📚"
 # When it runs: "22:00", "Mon,Thu 07:30", "Mon..Fri 06:00". [] = off. At most 24 a day,
 # an hour apart. After Picks topics (templates/picks-topics/), which chooses what it looks for.
 schedule = ["06:00"]
-# The General channel, shared ("channel": one of its own).
-post = "general"
+post = "channel"
 # Its prompt and script: templates/picks/ (shared; my additions in instructions.md).
 template = "picks"
 

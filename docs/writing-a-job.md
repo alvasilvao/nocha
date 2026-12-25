@@ -59,7 +59,6 @@ icon = "🌦"
 schedule = ["07:00"]              # times: "22:00", "Mon,Thu 07:30", "Mon..Fri 06:00", "Sat 09:00", "1st 08:00" (monthly)
                                   # [] = off. At most 24 a day, at least an hour apart.
 post = "channel"                  # its result is a post in its channel
-# post = "general"                # a post in General, the channel several jobs share
 # post = "none"                   # not posted (it only writes files: notes, data)
 # post = { thread = "daily", under = "{daily}/{date}" }   # its last words go in the thread of that
                                   # note's post in the Journal ({daily} = the daily notes' folder,

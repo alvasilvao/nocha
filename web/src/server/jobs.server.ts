@@ -24,7 +24,7 @@ export type JobInfo = {
   /** Its times are kept but it doesn't run on them. */
   paused: boolean
   schedule: string[]
-  post: { kind: 'channel' | 'general' | 'none' } | { kind: 'thread'; channel: string; under: string }
+  post: { kind: 'channel' | 'none' } | { kind: 'thread'; channel: string; under: string }
   template: string | null
   /** What its runs may do (job.toml's [rules]). */
   rules: JobRules

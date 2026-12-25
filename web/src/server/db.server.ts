@@ -445,6 +445,19 @@ const MIGRATIONS: string[] = [
   // To-do alerts already sent, at the calendar's address since its view and day are in the path (lib/calendar-link.ts).
   `UPDATE notifications SET url = '/calendar/day/' || substr(url, 25, 10) || '?open=' || substr(url, 41)
    WHERE url LIKE '/calendar?view=day&date=____-__-__&open=%';`,
+  // #general, which several jobs shared, is gone: what was saved from a post that left it goes with the post,
+  // and the channel goes unless something is still in it.
+  `UPDATE saved SET channel_id = (SELECT channel_id FROM messages WHERE id = saved.message_id)
+     WHERE channel_id = 'general' AND message_id IS NOT NULL;
+   DELETE FROM stars WHERE kind = 'channel' AND ref = 'general'
+     AND NOT EXISTS (SELECT 1 FROM messages WHERE channel_id = 'general')
+     AND NOT EXISTS (SELECT 1 FROM saved WHERE channel_id = 'general');
+   DELETE FROM reads WHERE channel_id = 'general'
+     AND NOT EXISTS (SELECT 1 FROM messages WHERE channel_id = 'general')
+     AND NOT EXISTS (SELECT 1 FROM saved WHERE channel_id = 'general');
+   DELETE FROM channels WHERE id = 'general'
+     AND NOT EXISTS (SELECT 1 FROM messages WHERE channel_id = 'general')
+     AND NOT EXISTS (SELECT 1 FROM saved WHERE channel_id = 'general');`,
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */

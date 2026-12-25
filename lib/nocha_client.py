@@ -132,25 +132,20 @@ def channel_info(job):
         j = job_spec.load(JOBS / job)
     except (job_spec.JobError, OSError, ValueError):
         return {"name": job, "icon": "🤖", "label": job}
-    if j.post["kind"] == job_spec.GENERAL:  # the channel is no one job's
-        return {"name": job_spec.GENERAL, "icon": "💬", "label": "General"}
     return {"name": j.channel_name, "icon": j.icon, "label": j.label, "bot": author_of(j)}
 
 
 def author_of(job):
-    """How the job shows as a post's author: its agent, {"label", "icon"}; in General, where several
-    jobs post, the job itself."""
-    if job.post["kind"] == job_spec.GENERAL:
-        return {"label": job.label, "icon": job.icon}
+    """The job's agent as a post's author: {"label", "icon"}."""
     a = job_spec.agent_of(job)
     return {"label": a.label, "icon": a.icon}
 
 
 def result_files(job):
     """A job's results: every markdown file in its data/ folder (and below). None for a job whose
-    `post` is neither "channel" nor "general" (it doesn't post its results)."""
+    `post` isn't "channel" (it doesn't post its results to its own channel)."""
     try:
-        if job_spec.load(JOBS / job).post["kind"] not in ("channel", job_spec.GENERAL):
+        if job_spec.load(JOBS / job).post["kind"] != "channel":
             return []
     except (job_spec.JobError, OSError, ValueError):
         return []
@@ -183,17 +178,6 @@ def _result_message(job, md, meta):
     }
     if NOTES:
         msg["note"] = md.stem
-    try:
-        spec = job_spec.load(JOBS / job)
-    except (job_spec.JobError, OSError, ValueError):
-        spec = None
-    if spec and spec.post["kind"] == job_spec.GENERAL:
-        # Shared by several jobs: each post says whose it is, and its note can't take another's.
-        who = author_of(spec)
-        msg.update(channel=job_spec.GENERAL, author=job, authorName=who["label"], authorIcon=who["icon"])
-        if NOTES:
-            msg["note"] = f"{md.stem} {job}"
-        meta = {"job": job, **(meta or {})}  # a reply in its thread goes to this job
     if meta:
         msg["meta"] = meta
     return msg

@@ -20,7 +20,7 @@ export async function runJob(wanted: string, start: Starter = startJob) {
   const w = wanted.trim().replace(/^#/, '').toLowerCase()
   if (!w) throw new Error('Which job? /run <job>')
   const { jobs } = await listJobs()
-  const job = jobs.find((j) => j.name.toLowerCase() === w || j.label.toLowerCase() === w || (j.post.kind !== 'general' && j.channelName.toLowerCase() === w))
+  const job = jobs.find((j) => j.name.toLowerCase() === w || j.label.toLowerCase() === w || j.channelName.toLowerCase() === w)
   if (!job) throw new Error(`No job called “${wanted.trim()}”. Jobs: ${jobs.map((j) => j.name).join(', ') || 'none'}`)
   await start(job.name)
   return { name: job.name, label: `${job.icon} ${job.label}`, channel: job.channelName }

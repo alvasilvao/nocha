@@ -31,6 +31,10 @@ commands = ["video-search"]
         # No rules: nothing but the notes folder every job with a channel has (test_home_notes).
         self.assertEqual(jobs.permissions(make_job("quiet", 'post = "none"\n')), ([], []))
 
+    def test_one_that_posted_in_general_has_its_own_channel(self):
+        j = make_job("recap", 'label = "Weekly recap"\npost = "general"\n')
+        self.assertEqual((j.post, j.channel_name), ({"kind": "channel"}, "weekly-recap"))
+
     def test_a_reply_under_a_note(self):
         j = make_job("review", 'label = "Daily review"\npost = { thread = "daily", under = "Daily/{date}" }\n')
         self.assertEqual(j.post, {"kind": "thread", "channel": "daily", "under": "Daily/{date}"})
@@ -44,7 +48,7 @@ commands = ["video-search"]
         cases = [
             ('colour = "red"', "unknown key colour"),
             ('schedule = "07:30"', "schedule is a list of times"),
-            ('post = "email"', 'post is "channel", "general", "none"'),
+            ('post = "email"', 'post is "channel", "none"'),
             ('template = "nope"', "no template `nope`"),
             ('[rules]\nweb = "yes"', "rules.web is true or false"),
             ('[rules]\nwrite = "job:data"', "rules.write is a list of text"),
