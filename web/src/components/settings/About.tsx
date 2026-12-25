@@ -52,10 +52,17 @@ export function About({ version: v, open, className }: { version: NochaVersion |
           </>
         )}
       </Group>
-      <Group title="Help">
+      <Group title="Help and website">
         <Row label="Every feature, explained" hint="⌘/Ctrl+/ shows the keyboard shortcuts">
           <Button asChild size="sm" variant="outline">
             <Link to="/help">Open Help</Link>
+          </Button>
+        </Row>
+        <Row label="Website" hint="nochanotes.com">
+          <Button asChild size="sm" variant="outline">
+            <a href="https://nochanotes.com/" target="_blank" rel="noreferrer">
+              Open website
+            </a>
           </Button>
         </Row>
       </Group>
