@@ -1,27 +1,100 @@
 #!/usr/bin/env python3
-"""Context for the morning brief: open to-dos due by today, and today's and yesterday's daily notes."""
+"""Context for the morning brief: open to-dos due by today, today's and yesterday's daily notes, and what
+it needs to catch a loose end: its watch list (data/loops.txt), the notes changed since it last wrote
+that, and the loose ends it already asked about, with my answers."""
 import datetime as dt
 import os
 import pathlib
 import re
+import sqlite3
 import sys
 
 sys.path.insert(0, os.path.join(os.environ.get("NOCHA_CODE") or pathlib.Path(__file__).resolve().parents[2], "lib"))
 import jobs  # noqa: E402
 
+JOB_DIR = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve()
+DATA = JOB_DIR / "data"
+LOOPS = DATA / "loops.txt"
+DB = pathlib.Path(os.environ.get("NOCHA_DB", jobs.ROOT / "state" / "nocha.db"))
 DAILY = jobs.FOLDERS["daily"]
+# Not where my loose ends are: other jobs' results, DMs, saved articles, originals of organized notes.
+IGNORE = {jobs.FOLDERS["jobs"], jobs.FOLDERS["dms"], *jobs.article_folders(), "Archive", "Study", "Threads"}
+FIRST_LOOK_DAYS = 7    # how far back the first look goes
+ASKED = 30             # briefs whose loose ends are shown, so none comes back
+MAX_CHANGED = 40
+
 daily = jobs.NOTES / DAILY
 today = dt.date.today()
-read = lambda day: (daily / f"{day}.md").read_text(errors="replace").strip() if (daily / f"{day}.md").is_file() else ""
 
+
+def read(day):
+    f = daily / f"{day}.md"
+    return f.read_text(errors="replace").strip() if f.is_file() else ""
+
+
+def my_notes():
+    """Every note but those in IGNORE: (its name, its file)."""
+    for folder, dirs, files in os.walk(jobs.NOTES):
+        at = pathlib.Path(folder).relative_to(jobs.NOTES)
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d not in IGNORE and (at / d).as_posix() not in IGNORE]
+        for name in files:
+            f = pathlib.Path(folder) / name
+            if name.endswith(".md") and not name.startswith(".") and f.is_file():
+                yield (at / name[:-3]).as_posix(), f
+
+
+def changed_notes(notes):
+    """Those changed since the watch list was last written, newest first."""
+    since = LOOPS.stat().st_mtime if LOOPS.exists() else (dt.datetime.now() - dt.timedelta(days=FIRST_LOOK_DAYS)).timestamp()
+    found = [(f.stat().st_mtime, name) for name, f in notes]
+    return [name for at, name in sorted(found, reverse=True) if at > since]
+
+
+def my_answers(brief):
+    """What I replied in that brief's thread."""
+    if not DB.exists():
+        return []
+    db = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=10)
+    try:
+        return [body for (body,) in db.execute(
+            "SELECT r.body FROM messages p JOIN messages r ON r.thread_id = p.id AND r.author = 'me' "
+            "WHERE p.source = ? ORDER BY r.id", (f"file:{JOB_DIR.name}/data/{brief.name}",))]
+    finally:
+        db.close()
+
+
+def asked():
+    """The loose ends of the last briefs and my answers, newest first."""
+    out = []
+    for brief in sorted(DATA.glob("????-??-??.md"), reverse=True)[:ASKED]:
+        for line in brief.read_text(errors="replace").splitlines():
+            if "🧵" in line:
+                answers = " / ".join(a.strip()[:300] for a in my_answers(brief))
+                out.append(f"- {brief.stem}: {line.strip()[:300]}\n  I answered: {answers or '(nothing)'}")
+    return out
+
+
+def show(title, body):
+    print(f"\n### {title}\n\n{body}")
+
+
+notes = sorted(my_notes())
 todos = []
-for f in sorted(daily.glob("*.md")):
+for name, f in notes:
     for line in f.read_text(errors="replace").splitlines():
         m = re.match(r"\s*[-*+]\s+\[ \].*📅\s*(\d{4}-\d{2}-\d{2})", line)
         if m and m[1] <= f"{today}":
-            todos.append(f"{line.strip()}  (in [[{DAILY}/{f.stem}]])")
+            todos.append(f"{line.strip()}  (in [[{name}]])")
 
 print("### Open to-dos due today or overdue\n\n" + ("\n".join(todos) or "None."))
 for title, day in (("Today", today), ("Yesterday", today - dt.timedelta(days=1))):
     text = read(day)[:4000]
-    print(f"\n### {title}’s note: [[{DAILY}/{day}]]\n\n" + (f"````markdown\n{text}\n````" if text else "Nothing written."))
+    show(f"{title}’s note: [[{DAILY}/{day}]]", f"````markdown\n{text}\n````" if text else "Nothing written.")
+
+changed = changed_notes(notes)
+more = f"\n- and {len(changed) - MAX_CHANGED} more" if len(changed) > MAX_CHANGED else ""
+show("For the loose end: your watch list (data/loops.txt)",
+     (LOOPS.read_text(errors="replace").strip() if LOOPS.exists() else "") or "Empty.")
+show(f"For the loose end: notes changed since your last look (in {jobs.NOTES}/)",
+     "\n".join(f"- [[{n}]]" for n in changed[:MAX_CHANGED]) + more if changed else "None.")
+show("For the loose end: what you already asked, and my answers", "\n".join(asked()) or "Nothing yet.")

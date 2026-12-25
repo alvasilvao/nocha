@@ -1,1 +1,1 @@
-# Nothing beyond its rules.
+Its own script also gives your AI your due to-dos, which notes you changed since its last run, and your answers to the loose ends it asked about
