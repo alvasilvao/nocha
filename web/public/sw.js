@@ -41,8 +41,8 @@ self.addEventListener('activate', (event) =>
 
 /**
  * Fetches this build's scripts, styles and fonts that aren't kept yet, and drops other builds'.
- * When the build changed, the kept pages go too (they point at the old build's files), and / is
- * fetched again, so the app still opens offline.
+ * When the build changed, the kept pages go too (they point at the old build's files), once the new
+ * build's / is here: until then the old ones stay, so the app opens offline at any moment.
  */
 async function precache() {
   const res = await fetch('/offline-assets.json', { cache: 'no-store' })
@@ -62,21 +62,22 @@ async function precache() {
     }
   }
   const same = was && (await was.text()) === build
+  // / is what the app opens at: kept from the start (the page that installed the worker loaded
+  // before it, so wasn't kept), and fetched again with each new build.
+  if (!same || !(await (await caches.open(PAGES)).match('/'))) {
+    let home
+    try {
+      home = await fetch('/', { credentials: 'same-origin' })
+    } catch {}
+    // Not here (offline again, Nocha restarting, or signed out: /login instead): what's kept stays, and
+    // the next time tries again, as the build isn't marked as done.
+    if (!home?.ok || home.redirected) return
+    if (was && !same) await caches.delete(PAGES)
+    await (await caches.open(PAGES)).put('/', home)
+  }
   if (!same) {
     const keep = new Set(files)
     for (const r of await assets.keys()) if (!keep.has(new URL(r.url).pathname)) await assets.delete(r)
-    if (was) await caches.delete(PAGES)
-  }
-  // / is what the app opens at: kept from the start (the page that installed the worker loaded
-  // before it, so wasn't kept), and fetched again with each new build.
-  const pages = await caches.open(PAGES)
-  if (!same || !(await pages.match('/'))) {
-    try {
-      const home = await fetch('/', { credentials: 'same-origin' })
-      if (home.ok) await pages.put('/', home)
-    } catch {
-      return // try again next time: the build isn't marked as done
-    }
   }
   await meta.put('/build', new Response(build))
 }
@@ -217,13 +218,14 @@ async function page(event) {
 }
 
 const waiting = async (why) =>
-  new Response(await waitPage(why), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } })
+  new Response(await waitPage(why, !!(await (await caches.open(PAGES)).match('/'))), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } })
 
 /**
  * "Nocha is restarting" / "can't be reached": checks every 2 s and loads the page when it answers.
+ * With / kept (`home`), a link to it: the app from this device's copies, without waiting.
  * In the palette's colours, as the app last sent them (src/lib/offline.ts); else Cream & cobalt's.
  */
-async function waitPage(why) {
+async function waitPage(why, home) {
   const down = why === 'down'
   let t = null
   try {
@@ -251,7 +253,7 @@ async function waitPage(why) {
   @keyframes spin { to { transform: rotate(360deg) } }
   h1 { font-size: 1.15rem; margin: 0 0 6px }
   p { margin: 0; color: var(--mute); font-size: 0.95rem }
-  button { margin-top: 22px; font: inherit; font-size: 0.95rem; color: var(--accent); background: none;
+  button, a { display: inline-block; margin: 22px 4px 0; text-decoration: none; font: inherit; font-size: 0.95rem; color: var(--accent); background: none;
     border: 1px solid var(--line); border-radius: 999px; padding: 8px 18px }
   #status { margin-top: 14px; font-size: 0.8rem }
 </style></head>
@@ -260,6 +262,7 @@ async function waitPage(why) {
   <h1>${down ? 'Nocha is restarting' : 'Nocha can’t be reached'}</h1>
   <p>${down ? 'Probably an update going in. This page opens by itself as soon as it’s back.' : 'Check the connection (and Tailscale). This page opens by itself as soon as Nocha answers.'}</p>
   <button type="button" onclick="check(true)">Try now</button>
+  ${home ? '<a href="/">Open the saved copy</a>' : ''}
   <p id="status" role="status"></p>
 </main>
 <script>
@@ -291,7 +294,8 @@ async function keep(name, key, res, max) {
 }
 
 async function trim(cache, max) {
-  const keys = await cache.keys()
+  // Never /: it's what the app opens at.
+  const keys = (await cache.keys()).filter((r) => new URL(r.url).pathname !== '/')
   for (const k of keys.slice(0, Math.max(0, keys.length - max))) await cache.delete(k)
 }
 

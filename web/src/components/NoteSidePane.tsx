@@ -25,7 +25,7 @@ function useCloseSide() {
   }
 }
 
-export function NoteSidePane({ note, slug, reveal }: { note: NoteView | null; slug: string; reveal?: string }) {
+export function NoteSidePane({ note, away, slug, reveal }: { note: NoteView | null; away?: boolean; slug: string; reveal?: string }) {
   const close = useCloseSide()
   return (
     <aside
@@ -38,7 +38,9 @@ export function NoteSidePane({ note, slug, reveal }: { note: NoteView | null; sl
       ) : (
         <>
           <SideHeader title="Note" onClose={close} slug={slug} />
-          <p className="px-5 py-10 text-center text-sm text-muted-foreground">There’s no note at this address.</p>
+          <p className="px-5 py-10 text-center text-sm text-muted-foreground">
+            {away ? 'This note isn’t saved on this device yet. It opens once Nocha answers.' : 'There’s no note at this address.'}
+          </p>
         </>
       )}
     </aside>

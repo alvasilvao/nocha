@@ -1,4 +1,4 @@
-import { useRouter } from '@tanstack/react-router'
+import { useCanGoBack, useRouter } from '@tanstack/react-router'
 import type { ErrorComponentProps } from '@tanstack/react-router'
 import { AlertTriangle, CloudOff, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -14,11 +14,13 @@ import { cn } from '#/lib/utils'
  *
  * Nocha not answering (offline, or restarting after a deploy: lib/errors.ts) isn't an error: it
  * says which, checks every few seconds, and loads the page again by itself once Nocha answers.
- * Offline, it's a page this device hasn't kept (public/sw.js keeps the ones opened before).
+ * It's a page this device hasn't kept (public/sw.js keeps the ones opened before), so there's always a
+ * way back to those: Back and Home.
  * Anything else: what went wrong, with Try again, Reload and Home.
  */
 export function RouteError({ error, reset, full = false }: ErrorComponentProps & { full?: boolean }) {
   const router = useRouter()
+  const canGoBack = useCanGoBack()
   useOffline() // re-rendered when the connection changes
   const offline = deviceOffline()
   const unavailable = isUnavailable(error)
@@ -77,11 +79,10 @@ export function RouteError({ error, reset, full = false }: ErrorComponentProps &
       offline ? 'You’re offline' : restarting ? 'Nocha is restarting' : 'Nocha can’t be reached',
       <>
         <p>
-          {offline
-            ? 'This page isn’t saved on this device yet. Pages you’ve opened before work offline.'
-            : restarting
-              ? 'Probably an update going in. This page comes back by itself in a moment.'
-              : 'Check the connection (and Tailscale). This page comes back by itself once Nocha answers.'}
+          {restarting
+            ? 'Probably an update going in. This page opens by itself in a moment.'
+            : 'This page isn’t saved on this device yet. It opens by itself once Nocha answers.'}{' '}
+          Pages you’ve opened before still work.
         </p>
         {tries > 10 && <p className="mt-2 text-xs">Still waiting…</p>}
       </>,
@@ -89,11 +90,15 @@ export function RouteError({ error, reset, full = false }: ErrorComponentProps &
         <Button variant="outline" size="sm" onClick={retry}>
           Try now
         </Button>
-        {offline && !full && (
-          <Button variant="ghost" size="sm" onClick={() => router.history.push('/')}>
-            Home
+        {canGoBack && !full && (
+          <Button variant="ghost" size="sm" onClick={() => router.history.back()}>
+            Back
           </Button>
         )}
+        {/* The whole app failed: started again, from the copy of Home the service worker keeps. */}
+        <Button variant="ghost" size="sm" onClick={() => (full ? location.assign('/') : router.history.push('/'))}>
+          Home
+        </Button>
       </>,
     )
 

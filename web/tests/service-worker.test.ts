@@ -1,0 +1,94 @@
+// What the service worker (public/sw.js) keeps for offline, run here with a stand-in cache and network.
+import fs from 'node:fs'
+import path from 'node:path'
+import vm from 'node:vm'
+import { expect, it } from 'vitest'
+
+const CODE = fs.readFileSync(path.join(import.meta.dirname, '../public/sw.js'), 'utf8')
+const ORIGIN = 'https://nocha.test'
+const full = (k: string | { url: string }) => new URL(typeof k === 'string' ? k : k.url, ORIGIN).href
+
+class FakeCache {
+  m = new Map<string, Response>()
+  match = async (k: string | { url: string }) => this.m.get(full(k))?.clone()
+  put = async (k: string | { url: string }, r: Response) => void this.m.set(full(k), r)
+  delete = async (k: string | { url: string }) => this.m.delete(full(k))
+  keys = async () => [...this.m.keys()].map((url) => ({ url }))
+}
+
+function worker() {
+  const stores = new Map<string, FakeCache>()
+  const caches = {
+    open: async (n: string) => stores.get(n) ?? (stores.set(n, new FakeCache()), stores.get(n)!),
+    delete: async (n: string) => stores.delete(n),
+    keys: async () => [...stores.keys()],
+  }
+  const net = { answer: (_path: string): Response | Promise<Response> => new Response('') }
+  const on: Record<string, (e: unknown) => void> = {}
+  const self = { addEventListener: (n: string, f: (e: unknown) => void) => (on[n] = f), location: { origin: ORIGIN }, clients: { matchAll: async () => [] }, skipWaiting() {} }
+  // As the browser marks an answer from the same site.
+  const fetch = async (r: string | { url: string }) => {
+    const res = await net.answer(new URL(full(r)).pathname)
+    return Object.defineProperty(res, 'type', { value: 'basic' })
+  }
+  vm.runInNewContext(CODE, { self, caches, fetch, Response, URL, Headers, setTimeout, clearTimeout, console })
+  const wait = async (name: string, e: object) => {
+    const all: Promise<unknown>[] = []
+    let answer: Promise<Response> | undefined
+    on[name]({ ...e, waitUntil: (p: Promise<unknown>) => all.push(p), respondWith: (p: Promise<Response>) => (answer = p) })
+    const res = await answer
+    await Promise.all(all)
+    return res
+  }
+  return {
+    net,
+    caches,
+    precache: () => wait('message', { data: { type: 'precache' } }),
+    open: (p: string) => wait('fetch', { request: { method: 'GET', mode: 'navigate', url: ORIGIN + p, headers: new Headers() } }) as Promise<Response>,
+  }
+}
+
+const build = (name: string, home: () => Response | Promise<Response>) => (p: string) =>
+  p === '/offline-assets.json' ? Response.json({ build: name, files: [`/assets/${name}.js`] }) : p === '/' ? home() : new Response(p)
+const offline = () => Promise.reject(new TypeError('Failed to fetch'))
+const kept = async (w: ReturnType<typeof worker>, cache: string) => (await (await w.caches.open(cache)).keys()).map((r) => new URL(r.url).pathname)
+
+it('keeps the old app until the new build’s is here', async () => {
+  const w = worker()
+  w.net.answer = build('one', () => new Response('home one'))
+  await w.precache()
+  // The connection goes, or Nocha restarts, between the new build's scripts and its page.
+  for (const home of [offline, () => new Response('bad gateway', { status: 502 })]) {
+    w.net.answer = build('two', home)
+    await w.precache()
+    expect(await kept(w, 'nocha-pages-v1')).toEqual(['/'])
+    expect(await kept(w, 'nocha-assets')).toContain('/assets/one.js')
+  }
+  w.net.answer = offline
+  expect(await (await w.open('/')).text()).toBe('home one')
+  w.net.answer = build('two', () => new Response('home two'))
+  await w.precache()
+  expect(await kept(w, 'nocha-assets')).toEqual(['/assets/two.js'])
+  w.net.answer = offline
+  expect(await (await w.open('/')).text()).toBe('home two')
+})
+
+it('has a way to the saved copy while it waits for Nocha', async () => {
+  const w = worker()
+  w.net.answer = () => new Response('', { status: 502 })
+  expect(await (await w.open('/todo')).text()).not.toContain('Open the saved copy')
+  w.net.answer = build('one', () => new Response('home'))
+  await w.precache()
+  w.net.answer = () => new Response('', { status: 502 })
+  expect(await (await w.open('/todo')).text()).toContain('<a href="/">Open the saved copy</a>')
+})
+
+it('never drops Home for being old', async () => {
+  const w = worker()
+  w.net.answer = (p) => new Response(p)
+  await w.open('/')
+  for (let i = 0; i < 80; i++) await w.open(`/notes/${i}`)
+  const pages = await kept(w, 'nocha-pages-v1')
+  expect(pages).toContain('/')
+  expect(pages.length).toBeLessThan(65)
+})

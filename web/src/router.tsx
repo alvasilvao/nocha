@@ -5,6 +5,7 @@ import { pageTransition } from './lib/page-transition'
 import { pagePath } from './lib/calendar-link'
 import { withoutThread } from './lib/channel-link'
 import { isNarrow, isWide } from './lib/viewport'
+import { keepLoaded } from './lib/keep-loaded'
 import { RouteError } from './components/RouteError'
 
 export function getRouter() {
@@ -43,6 +44,9 @@ export function getRouter() {
       fromLocation.state.__TSR_index !== toLocation.state.__TSR_index &&
       pageOf(fromLocation.pathname) !== pageOf(toLocation.pathname)
   })
+
+  // Loading a page again with Nocha not answering leaves it as it was.
+  if (typeof window !== 'undefined') keepLoaded(router)
 
   return router
 }

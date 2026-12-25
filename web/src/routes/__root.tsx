@@ -46,6 +46,15 @@ import { iconUrl } from '#/lib/icon-version'
 
 // The notes tree this page holds (the root loader): sent again only when it changed.
 let heldTree: TreeAnswer | undefined
+// The layout's data on screen: what a part of it that gets no answer (offline, Nocha restarting) stays
+// as, so the app never gives way to an error because one request failed.
+let heldRoot: RootData | undefined
+type RootData = Awaited<ReturnType<typeof getSidebar>> & {
+  settings: Awaited<ReturnType<typeof getSettings>>
+  notesTree: TreeAnswer
+  /** away: Nocha didn't answer, and the note isn't kept on this device. */
+  side: { slug: string; note: Awaited<ReturnType<typeof getNote>>; away?: true } | null
+}
 
 export const Route = createRootRoute({
   // ?side=<note slug>, on any page: that note in the pane beside it (components/NoteSidePane.tsx).
@@ -53,22 +62,37 @@ export const Route = createRootRoute({
   validateSearch: (s: Record<string, unknown>): { side?: string } =>
     typeof s.side === 'string' && s.side ? { side: s.side } : {},
   loaderDeps: ({ search }) => ({ side: search.side?.split('#')[0] }),
-  loader: async ({ deps }) => {
+  loader: async ({ deps }): Promise<RootData> => {
     // The notes tree is in the side panel on every page. In the browser the page keeps the one it
     // has and Nocha sends it again only when it changed (functions/notes.ts getNotesTree).
     const held = typeof window === 'undefined' ? undefined : heldTree
-    const [sidebar, settings, answer, sideNote] = await Promise.all([
-      getSidebar(),
-      getSettings(),
-      getNotesTree({ data: { have: held?.hash || undefined, first: typeof window === 'undefined' } }),
-      deps.side ? getNote({ data: deps.side }) : Promise.resolve(null),
+    const was = typeof window === 'undefined' ? undefined : heldRoot
+    const or = async <T,>(asked: Promise<T>, kept: T | undefined) => {
+      try {
+        return await asked
+      } catch (e) {
+        if (kept === undefined || !isUnavailable(e)) throw e
+        return kept
+      }
+    }
+    const [sidebar, settings, answer, side] = await Promise.all([
+      or<Awaited<ReturnType<typeof getSidebar>>>(getSidebar(), was),
+      or(getSettings(), was?.settings),
+      // Its address has the hash in it, so after a change there may be no copy of it offline.
+      or(getNotesTree({ data: { have: held?.hash || undefined, first: typeof window === 'undefined' } }), was?.notesTree),
+      deps.side
+        ? or<RootData['side']>(
+            getNote({ data: deps.side }).then((note) => ({ slug: deps.side!, note })),
+            was && (was.side?.slug === deps.side ? was.side : { slug: deps.side, note: null, away: true }),
+          )
+        : null,
     ])
     // The same tree: the one held (the same object, so nothing showing it draws again), with the
     // notes' version as it is now.
     const notesTree: TreeAnswer =
       'same' in answer && held ? (held.version === answer.version ? held : { ...held, version: answer.version }) : (answer as TreeAnswer)
     if (typeof window !== 'undefined') heldTree = notesTree
-    return { ...sidebar, settings, notesTree, side: deps.side ? { slug: deps.side, note: sideNote } : null }
+    return { ...sidebar, settings, notesTree, side }
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -126,7 +150,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 }
 
 function Layout() {
-  const { channels, stars, totalUnread, threads, drafts, todo, readLater, settings, notesTree, side, newNotes, runner, setup, update } = Route.useLoaderData()
+  const data = Route.useLoaderData()
+  useEffect(() => void (heldRoot = data), [data])
+  const { channels, stars, totalUnread, threads, drafts, todo, readLater, settings, notesTree, side, newNotes, runner, setup, update } = data
   // The line the side note opens at (?side=<slug>#<line>), if any.
   const sideRef = Route.useSearch({ select: (q) => (q.side?.includes('#') ? q.side.slice(q.side.indexOf('#') + 1) : undefined) })
   const ui = PARTS[settings.style]
@@ -383,7 +409,7 @@ function Layout() {
               <>
                 <PaneTopFill />
                 <PaneTopLine top={pageHead} />
-                <NoteSidePane key={side.slug} note={side.note} slug={side.slug} reveal={sideRef} />
+                <NoteSidePane key={side.slug} note={side.note} away={side.away} slug={side.slug} reveal={sideRef} />
               </>
             )}
           </div>
