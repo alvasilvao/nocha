@@ -10,12 +10,13 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { listAgentInfo } from '#/server/agents.server'
 import { stmt } from '#/server/db.server'
 import { listJobs } from '#/server/jobs.server'
 import type { JobInfo, JobRules } from '#/server/jobs.server'
 import { NOTES_DIR } from '#/server/notes.server'
 import { listRuns } from '#/server/runs.server'
-import { agentOfDm } from '#/lib/dm'
+import { agentOfDm, dmChannelOf } from '#/lib/dm'
 
 /** A permission list in plain words. */
 export type RuleSummary = {
@@ -197,4 +198,24 @@ export async function channelAbout(channelId: string): Promise<ChannelAbout | nu
     replyFiles: job.editable,
   }))
   return { kind: jobs.length ? 'jobs' : 'notes', folder: row.folder, jobs, vaultRules }
+}
+
+/** Who works in a channel: its jobs (as the About panel has them) and the agents they belong to; in a DM, its agent. */
+export type ChannelWorkers = {
+  agents: { id: string; label: string; icon: string }[]
+  jobs: { name: string; label: string; icon: string }[]
+}
+
+/** Every channel's workers, by channel id; a channel nobody works in isn't there. */
+export async function channelWorkers(): Promise<Record<string, ChannelWorkers>> {
+  // The agents don't read: the jobs are still worth showing.
+  const [{ jobs }, agents] = await Promise.all([listJobs(), listAgentInfo().then((l) => l.agents, () => [])])
+  const pick = ({ id, label, icon }: (typeof agents)[number]) => ({ id, label, icon })
+  const out: Record<string, ChannelWorkers> = {}
+  for (const id of stmt('SELECT id FROM channels', true).all() as string[]) {
+    const found = channelJobs(jobs, id).map((f) => f.job)
+    const theirs = agents.filter((a) => dmChannelOf(a.id) === id || found.some((j) => j.agent === a.id))
+    if (found.length || theirs.length) out[id] = { agents: theirs.map(pick), jobs: found.map(({ name, label, icon }) => ({ name, label, icon })) }
+  }
+  return out
 }

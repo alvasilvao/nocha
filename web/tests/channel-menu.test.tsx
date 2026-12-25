@@ -1,0 +1,52 @@
+// @vitest-environment happy-dom
+// A channel's menu (components/ChannelList.tsx): the agents and jobs that work in it, each a way to its place on the Agents page.
+import { longPress, root, router, server } from './ui'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import type { ChannelSummary } from '#/functions/channels'
+
+vi.doMock('#/components/NavRail', () => ({ BandIcons: () => null }))
+vi.doMock('#/components/NochaMenu', () => ({ NochaMenu: () => null, SECTION_ICONS: {} }))
+vi.doMock('#/components/NotesSection', () => ({ NotesSection: () => null, FolderContents: () => null, useNotes: () => ({ folderNodes: new Map(), channels: new Map() }) }))
+vi.doMock('#/components/TagsSection', () => ({ TagsSection: () => null }))
+vi.doMock('#/components/SetupList', () => ({ SetupList: () => null }))
+vi.doMock('#/lib/unsent-notes', () => ({ useStuckDrafts: () => [] }))
+vi.doMock('#/lib/outbox', () => ({ enqueue: vi.fn(), unreadNow: (_id: string, n: number) => n, useOutbox: () => [] }))
+vi.doMock('@tanstack/react-router', async () => ({
+  useRouter: () => router,
+  useMatch: () => undefined,
+  useLocation: () => undefined,
+  getRouteApi: () => ({ useLoaderData: (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select(root) : root) }),
+  Link: ({ ref, children }: { ref?: React.Ref<HTMLAnchorElement>; children: React.ReactNode }) => <a ref={ref} href="/x">{children}</a>,
+}))
+const { ChannelList } = await import('#/components/ChannelList')
+
+const channel = (id: string): ChannelSummary => ({
+  id, name: id, icon: '#', hue: 0, unread: 0, lastAt: 1, lastWhen: '', lastPreview: '', starred: false, muted: false, push: true, dm: null,
+})
+const list = () =>
+  render(<ChannelList section="home" channels={[channel('football'), channel('trips')]} stars={[]} threads={{ unread: 0, any: false }} drafts={0} notesTree={{ notes: [], tags: [] } as never} />)
+const works = { football: { agents: [{ id: 'scout', label: 'Football', icon: '🔭' }], jobs: [{ name: 'football', label: 'Football', icon: '⚽' }] } }
+
+it('held: its agent and its job, by the same name, each go to their own place', async () => {
+  server.getChannelWorkers.mockResolvedValue(works)
+  list()
+  longPress(screen.getByText('football'))
+  fireEvent.click(await screen.findByRole('button', { name: /Football.*Job/ }))
+  await waitFor(() => expect(router.navigate).toHaveBeenCalledExactlyOnceWith({ to: '/agents', hash: 'job-football' }))
+  longPress(screen.getByText('football'))
+  fireEvent.click(await screen.findByRole('button', { name: /Football.*Agent/ }))
+  await waitFor(() => expect(router.navigate).toHaveBeenLastCalledWith({ to: '/agents', hash: 'agent-scout' }))
+})
+
+it('right-clicked: the same; a channel nobody works in has no such part', async () => {
+  server.getChannelWorkers.mockResolvedValue(works)
+  list()
+  fireEvent.contextMenu(screen.getByText('trips'))
+  expect(await screen.findByRole('menuitem', { name: /Mute/ })).toBeTruthy()
+  expect(screen.queryByText('Agents and jobs')).toBeNull()
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  fireEvent.contextMenu(screen.getByText('football'))
+  expect(await screen.findByText('Agents and jobs')).toBeTruthy()
+  expect(screen.getByRole('menuitem', { name: /Football.*Job/ })).toBeTruthy()
+})

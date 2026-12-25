@@ -147,7 +147,7 @@ export function MessageSheet({
               {model.actions.map((a, i) => {
                 const start = groupStart(model.actions, i)
                 return (
-                  <Fragment key={a.label}>
+                  <Fragment key={i}>
                     {start && (
                       <div className={cn('px-4 pt-2 pb-1 text-xs font-semibold text-muted-foreground', start.line && 'mt-1 border-t')}>
                         <span className="block truncate">{start.heading}</span>
@@ -304,7 +304,7 @@ export function MenuItems({ actions, onSelect }: { actions: MenuAction[]; onSele
   return actions.map((a, i) => {
     const start = groupStart(actions, i)
     return (
-      <Fragment key={a.label}>
+      <Fragment key={i}>
         {start?.line && <DropdownMenuSeparator />}
         {start?.heading && <DropdownMenuLabel className="max-w-72 truncate text-xs text-muted-foreground">{start.heading}</DropdownMenuLabel>}
         <DropdownMenuItem onSelect={() => onSelect(a)} variant={a.destructive ? 'destructive' : 'default'}>

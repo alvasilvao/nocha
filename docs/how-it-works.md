@@ -165,6 +165,9 @@ and its run history), what a scheduled run may do (`job.toml`'s `[rules]` in pla
 may change, and the vault's rules every conversation follows. Nothing to keep in step:
 it's all read from those files. Code: `web/src/server/channel-about.server.ts`, `components/ChannelAbout.tsx`.
 
+A channel's menu on Home (long-press, or right-click) ends with the same jobs and the agents they belong to (in a DM, its
+agent): each opens at its place on the Agents page. Code: `channelWorkers` there, `web/src/hooks/use-channel-workers.ts`.
+
 ### Threads: talking to the jobs
 Posts from a Claude run (`meta.claudeSession`) take replies, and so does a post of yours a job replied under (a job with `post = { thread = "<channel>", under = "<note>" }` posts its run's last words in that note's thread: daily-review under your daily note): **💬 Reply** under the post, or 💬 at the end of
 an item (quotes it). The thread opens as its own screen on the phone, as a pane right of the channel on a

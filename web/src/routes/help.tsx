@@ -76,6 +76,7 @@ const SECTIONS: Section[] = [
           Unread channels are bold, with a count when there's more than one new post. A line marks where the new posts start. Opening a channel marks it
           read. Long-press a channel (right-click on a computer) for <b>Mark read / Mark unread</b>, <b>Star</b>,
           <b> Move to top</b>, mute 🔕 (counted apart, left out of Catch up and the app badge) and its 🔔 push notifications.
+          Its agents and jobs are there too: each opens on the Agents page.
         </li>
         <li>
           <b>Catch up</b> shows one channel with new posts at a time: <b>Mark read</b> or <b>Keep unread</b>.

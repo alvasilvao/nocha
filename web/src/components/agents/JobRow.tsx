@@ -1,7 +1,7 @@
 // A job in its agent's list: when it runs and how it went; opened, what can be changed here.
-import { Link, useRouter } from '@tanstack/react-router'
+import { Link, useRouter, useRouterState } from '@tanstack/react-router'
 import { ChevronRight, Pencil, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { askConfirm } from '#/components/Ask'
 import { JobForm, TimesForm } from '#/components/agents/JobForm'
@@ -36,6 +36,11 @@ const postsTo = (j: AgentJob) =>
 
 export function JobRow({ j, agent, agents, now }: { j: AgentJob; agent: AgentCard; agents: AgentCard[]; now: number }) {
   const [open, setOpen] = useState(false)
+  // Linked to (#job-<name>: its channel's menu or About, the calendar): shown opened.
+  const linked = useRouterState({ select: (s) => s.location.hash === `job-${j.name}` })
+  useEffect(() => {
+    if (linked) setOpen(true)
+  }, [linked])
   const r = RESULT[j.result]
   const off = j.paused || !j.schedule.length
   return (

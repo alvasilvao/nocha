@@ -20,7 +20,7 @@ import {
   Zap,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { BandIcons } from '#/components/NavRail'
 import { NochaMenu, SECTION_ICONS } from '#/components/NochaMenu'
@@ -37,6 +37,7 @@ import { sectionArrow, sectionTrigger, sidebarIcon, sidebarRow } from '#/compone
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
+import { loadChannelWorkers, useChannelWorkers } from '#/hooks/use-channel-workers'
 import { useLongPress } from '#/hooks/use-long-press'
 import type { SetupStep } from '#/functions/welcome'
 import type { ChannelSummary } from '#/functions/channels'
@@ -49,6 +50,7 @@ import type { NoteRef } from '#/lib/note-links'
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '#/lib/settings'
 import { useStuckDrafts } from '#/lib/unsent-notes'
 import { cn } from '#/lib/utils'
+import { whenQuiet } from '#/lib/when-quiet'
 import { DM_CHANNEL } from '#/lib/dm'
 import { useParts } from '#/styles'
 import { channelLink } from '#/lib/channel-link'
@@ -207,6 +209,8 @@ export function ChannelList({
   // Text of notes that couldn't be saved by itself, on this device, with the replies not sent.
   const stuck = useStuckDrafts().length
   const unsent = drafts + stuck
+  // For the channels' menus: their agents and jobs.
+  useEffect(() => whenQuiet(loadChannelWorkers), [])
   const withUpdates = channels.filter((c) => c.unread > 0 && !c.muted).length
   // Starred, leaving out what's gone since (a note deleted outside Nocha, say).
   const starred = useMemo(() => {
@@ -420,7 +424,8 @@ function StarredRow({ s, notes, noteChannel }: { s: Starred; notes: Notes; noteC
 /**
  * One channel, compact. A long-press on a phone opens its actions in a sheet from the bottom (as a
  * message's: quick, and out from under the thumb); a right-click opens them at the pointer: mark
- * read or unread, star, move to the top, mute, notifications. A sideways swipe on a phone is the tab swipe
+ * read or unread, star, move to the top, mute, notifications, and the agents and jobs that work in it
+ * (each opens on the Agents page). A sideways swipe on a phone is the tab swipe
  * (hooks/use-tab-swipe.ts).
  * `tile`: a DM in the phone's row of agents, its emoji over its name, with the same menu.
  */
@@ -436,7 +441,12 @@ function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; h
   const named = c.dm ? c.dm.label : journal ? 'Journal' : `#${c.name}`
   // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
   const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
-  const ref = useLongPress<HTMLAnchorElement>((_link, _target, at) => setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet'))
+  const ref = useLongPress<HTMLAnchorElement>((_link, _target, at) => {
+    setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet')
+    loadChannelWorkers()
+  })
+  const workers = useChannelWorkers(c.id)
+  const onAgents = (hash: string) => void router.navigate({ to: '/agents', hash })
 
   const run = async (action: () => Promise<unknown>, done?: string) => {
     try {
@@ -496,6 +506,21 @@ function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; h
             onSelect: () => flag('push', !c.push, c.push ? `${named}: no notifications` : `${named}: notifications on`),
           },
         ]),
+    // Last, so the others keep their place.
+    ...(workers?.agents ?? []).map((a) => ({
+      label: a.label,
+      icon: <span aria-hidden>{a.icon}</span>,
+      hint: 'Agent',
+      group: 'Agents and jobs',
+      onSelect: () => onAgents(`agent-${a.id}`),
+    })),
+    ...(workers?.jobs ?? []).map((j) => ({
+      label: j.label,
+      icon: <span aria-hidden>{j.icon}</span>,
+      hint: 'Job',
+      group: 'Agents and jobs',
+      onSelect: () => onAgents(`job-${j.name}`),
+    })),
   ]
   const model: MenuModel = {
     title: c.dm ? `${c.dm.icon} ${c.dm.label}` : journal ? 'Journal' : `# ${c.name}`,

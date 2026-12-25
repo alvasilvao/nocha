@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { channelAbout, describeRules } from '#/server/channel-about.server'
+import { channelAbout, channelWorkers, describeRules } from '#/server/channel-about.server'
 import { clearJobsCache } from '#/server/jobs.server'
 import { ROOT, stmt } from '#/server/db.server'
 import { NOTES_DIR } from '#/server/notes.server'
@@ -164,4 +164,13 @@ describe('channelAbout', () => {
     expect(await channelAbout('folder:Trips')).toMatchObject({ kind: 'notes', jobs: [] })
     expect(await channelAbout('nope')).toBeNull()
   })
+})
+
+it('every channel’s workers: its jobs and their agents; a DM’s agent; none for just notes', async () => {
+  const all = await channelWorkers()
+  const assistant = expect.objectContaining({ id: 'assistant' })
+  expect(all.football).toEqual({ agents: [assistant], jobs: [{ name: 'football', label: 'Football', icon: '⚽' }] })
+  expect(all.daily).toMatchObject({ agents: [assistant], jobs: [{ name: 'daily-review' }] })
+  expect(all['dm-assistant']).toEqual({ agents: [assistant], jobs: [] })
+  expect(all['folder:Trips']).toBeUndefined()
 })
