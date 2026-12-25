@@ -28,6 +28,8 @@ import { failed } from '#/lib/notice'
 import { isUnavailable } from '#/lib/errors'
 import { redirectWhenSignedOut } from '#/lib/signed-out'
 import { measureLive, startPerfLog } from '#/lib/perf'
+import { loadNoteEditor } from '#/lib/note-editor'
+import { whenQuiet } from '#/lib/when-quiet'
 import { registerWorker, setBadge, syncPush, takePendingOpen } from '#/lib/push'
 import { useKeyboardSettle } from '#/hooks/use-keyboard-settle'
 import { useEdgeSwipeBack } from '#/hooks/use-edge-swipe-back'
@@ -271,6 +273,8 @@ function Layout() {
 
   // Timings from this device, for finding what feels slow (lib/perf.ts).
   useEffect(() => startPerfLog(router), [router])
+  // The note editor, ready before the first note or channel that needs it is opened (lib/note-editor.ts).
+  useEffect(() => whenQuiet(loadNoteEditor), [])
 
   // Offline: whether Nocha answers, and changes made without it
   // (lib/outbox.ts) sent when it's back: now, when the connection returns, when the app comes back

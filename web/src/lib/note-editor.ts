@@ -1,5 +1,6 @@
 // The note editor (components/NoteEditor.tsx, with CodeMirror: 150 KB compressed) is loaded when a note is
-// first shown to write in, or about to be (routes/notes.$.tsx, on hover or touch), not with every page.
+// first shown to write in, or about to be (routes/notes.$.tsx, on hover or touch), or a moment after the app
+// starts, once nothing is going on (routes/__root.tsx): never in the way of the page showing.
 // Offline it still opens: the service worker keeps every script of the build (public/sw.js).
 // Nothing here or in what every page loads may import CodeMirror itself, only its types. Browser only.
 import type { EditorView } from '@codemirror/view'
