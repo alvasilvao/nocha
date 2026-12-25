@@ -5,7 +5,9 @@
 //   stopped changing. Only taps on something tappable (a link, a button, a field, anything with a
 //   pointer cursor); not kept if nothing changed, if the first change was typing, or if the app left
 //   the screen meanwhile (those measured the person or the background, not Nocha).
-// - nav: from a route change starting to the new page rendered (its data loaded and shown).
+// - nav: from a route change starting to the new page rendered (its data loaded and shown). With it,
+//   until its data was here, the server's part of that, and whether it was a kept copy
+//   (lib/data-timing.ts); none of these: it showed data it already had. The same for boot.
 // - jank: a frame that took over 100 ms, in the 1.5 s after a tap or a route change. Not a gap the
 //   app spent off screen (it used to report minutes in the background as one frozen frame).
 // - boot: from the page starting to load to the app running.
@@ -20,6 +22,7 @@
 import { pagePath } from '#/lib/calendar-link'
 import type { AnyRouter } from '@tanstack/react-router'
 import { BUILD } from '#/lib/build'
+import { bootTiming, dataTiming, watchData } from '#/lib/data-timing'
 import { isNarrow, isStandalone } from '#/lib/viewport'
 
 type Entry = {
@@ -32,6 +35,9 @@ type Entry = {
   click?: number
   nav?: number
   held?: number
+  data?: number
+  srv?: number
+  copy?: boolean
 }
 
 /** The kind of device, from its user agent (an iPad's Safari says Macintosh, but has touch). */
@@ -62,6 +68,7 @@ const QUIET_MS = 400 // no change for this long: the tap's effect is over
 const MAX_MS = 3000 // a tap's changes counted for at most this long
 const JANK_MS = 100
 const PAUSED_MS = 5000 // a "frame" this long is the page paused (iOS freezing it), not jank
+const MAX_WAITING = 100 // timings kept while they can't be sent
 const LINK_MS = 3000 // a link tap with no page move by now led nowhere
 
 export function startPerfLog(router: AnyRouter) {
@@ -77,12 +84,16 @@ export function startPerfLog(router: AnyRouter) {
   }
   const flush = () => {
     if (!queue.length) return
+    const batch = queue.splice(0)
     fetch('/api/perf', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(queue.splice(0)),
+      body: JSON.stringify(batch),
       keepalive: true,
-    }).catch(() => {})
+    }).catch(() => {
+      // Offline: kept for the next time, up to what one send takes.
+      queue.unshift(...batch.slice(0, Math.max(0, MAX_WAITING - queue.length)))
+    })
   }
 
   // Frames after an interaction: any that took too long.
@@ -204,6 +215,7 @@ export function startPerfLog(router: AnyRouter) {
   document.addEventListener('pointerup', onUp, { capture: true, passive: true })
 
   // Route changes.
+  const requests = watchData()
   let navStart: { t: number; to: string } | null = null
   const offs = [
     router.subscribe('onBeforeNavigate', (e) => {
@@ -218,11 +230,12 @@ export function startPerfLog(router: AnyRouter) {
       const n = navStart
       if (!n || pagePath(e.toLocation.pathname) !== n.to) return
       navStart = null
-      push({ kind: 'nav', ms: performance.now() - n.t, at: wall(n.t), path: n.to, what: e.fromLocation && pagePath(e.fromLocation.pathname) })
+      const now = performance.now()
+      push({ kind: 'nav', ms: now - n.t, at: wall(n.t), path: n.to, what: e.fromLocation && pagePath(e.fromLocation.pathname), ...dataTiming(requests.recent(), n.t, now) })
     }),
   ]
 
-  push({ kind: 'boot', ms: performance.now(), at: wall(0), path: here() })
+  push({ kind: 'boot', ms: performance.now(), at: wall(0), path: here(), ...bootTiming() })
 
   // Live updates: to the page shown (a frame callback runs just before the paint; a task queued
   // from it, just after). Frames frozen meanwhile are jank after "live update".
@@ -249,6 +262,7 @@ export function startPerfLog(router: AnyRouter) {
     finishLink()
     flush()
     offs.forEach((off) => off())
+    requests.stop()
     clearInterval(timer)
     timeLive = null
     document.removeEventListener('pointerup', onUp, { capture: true })

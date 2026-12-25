@@ -8,6 +8,17 @@ const TYPES = /^(text\/html|application\/json)\b/i
 /** Below this a body isn't worth it (and a small one may be all there is of a stream so far). */
 const MIN_BYTES = 1024
 
+/**
+ * `response` saying how long Nocha took to start answering (Server-Timing), for the page's own timings
+ * (lib/data-timing.ts) to tell the server's share of a wait from the network's. Pages and data only.
+ */
+export function timed(response: Response, ms: number): Response {
+  if (!TYPES.test(response.headers.get('content-type') ?? '')) return response
+  const headers = new Headers(response.headers)
+  headers.set('server-timing', `nocha;dur=${Math.max(0, ms).toFixed(1)}`)
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
+
 /** br, else gzip, if the caller takes it (q=0 means no). */
 export function pickEncoding(accept: string | null): 'br' | 'gzip' | null {
   const ok = new Set<string>()

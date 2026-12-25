@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { dataTiming } from '#/lib/data-timing'
+import { timed } from '#/server/compress.server'
 import { checkPerf, recordPerf } from '#/server/perf.server'
 
 const now = Date.now()
@@ -36,6 +38,30 @@ describe('perf timings', () => {
   it('keeps a link tap, with or without its click and page', () => {
     const tap = { kind: 'link', ms: 3000, at: now, path: '/', what: '🗞 Stockholm', held: 90 }
     expect(checkPerf([tap, { ...tap, click: 4, nav: 6.4 }])).toEqual([tap, { ...tap, click: 4, nav: 6 }])
+  })
+
+  it('keeps where the wait for a page went', () => {
+    const nav = { kind: 'nav', ms: 300, at: now, path: '/todo' }
+    expect(checkPerf([{ ...nav, data: 210.4, srv: 12.2, copy: false }, { ...nav, data: 'x', srv: -1, copy: 'yes' }])).toEqual([{ ...nav, data: 210, srv: 12, copy: false }, nav])
+  })
+
+  it('splits the wait: until the last answer for this page, and the server’s longest', () => {
+    const nocha = (duration: number) => [{ name: 'nocha', duration }]
+    const all = [
+      { responseEnd: 90, serverTiming: nocha(500) }, // before this page
+      { responseEnd: 150, serverTiming: nocha(20) },
+      { responseEnd: 240, serverTiming: nocha(8) },
+      { responseEnd: 400, serverTiming: nocha(500) }, // after it showed
+    ]
+    expect(dataTiming(all, 100, 300)).toEqual({ data: 140, srv: 20, copy: false })
+    expect(dataTiming([{ responseEnd: 150, serverTiming: [{ name: 'copy', duration: 0 }] }], 100, 300)).toEqual({ data: 50, copy: true })
+    expect(dataTiming(all, 500, 600)).toEqual({})
+  })
+
+  it('says how long the server took on pages and data, not on the rest', async () => {
+    const res = timed(new Response('{}', { status: 201, headers: { 'content-type': 'application/json', 'x-a': 'b' } }), 12.34)
+    expect([res.status, res.headers.get('server-timing'), res.headers.get('x-a'), await res.text()]).toEqual([201, 'nocha;dur=12.3', 'b', '{}'])
+    expect(timed(new Response('x', { headers: { 'content-type': 'text/event-stream' } }), 5).headers.has('server-timing')).toBe(false)
   })
 
   it('refuses a body that is not a list, and cuts long text', () => {

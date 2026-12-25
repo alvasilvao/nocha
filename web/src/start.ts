@@ -15,7 +15,7 @@
 // - Every answer: no framing by other sites, no Referer to them, a CSP (SECURITY_HEADERS).
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start'
 import { setResponseHeader } from '@tanstack/react-start/server'
-import { compressed } from '#/server/compress.server'
+import { compressed, timed } from '#/server/compress.server'
 import { sessionCookie, sessionOf } from '#/server/auth.server'
 import { isAllowedHost, isCrossSite, isOpen, isStatic, isThisComputer, newNonce, securityHeadersFor } from '#/server/request-checks.server'
 import { SIGNED_OUT } from '#/lib/signed-out'
@@ -59,10 +59,11 @@ const securityHeaders = createMiddleware().server(({ pathname, next }) => {
   return next({ context: { nonce } })
 })
 
-// Pages and data compressed (server/compress.server.ts).
+// Pages and data compressed, and saying how long they took here (server/compress.server.ts).
 const compress = createMiddleware().server(async ({ request, next }) => {
+  const t0 = performance.now()
   const result = await next()
-  return compressed(request, result.response)
+  return timed(compressed(request, result.response), performance.now() - t0)
 })
 
 const csrf = createCsrfMiddleware({ filter: (ctx) => ctx.handlerType === 'serverFn' })

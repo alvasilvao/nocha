@@ -27,6 +27,11 @@ type PerfEntry = {
   click?: number
   nav?: number
   held?: number
+  /** For a page opening (nav) or the app starting (boot): until its data was here (the rest is drawing),
+   *  the server's part of that, and whether any of it was a copy kept on the device (lib/data-timing.ts). */
+  data?: number
+  srv?: number
+  copy?: boolean
   /** Home Screen app, Safari tab or wide screen. */
   app?: string
   /** iphone, ipad, mac, linux, … (lib/perf.ts device()). */
@@ -62,6 +67,9 @@ export function checkPerf(body: unknown): PerfEntry[] {
       ...(num(r.click) !== undefined ? { click: num(r.click) } : {}),
       ...(num(r.nav) !== undefined ? { nav: num(r.nav) } : {}),
       ...(num(r.held) !== undefined ? { held: num(r.held) } : {}),
+      ...(num(r.data) !== undefined ? { data: num(r.data) } : {}),
+      ...(num(r.srv) !== undefined ? { srv: num(r.srv) } : {}),
+      ...(typeof r.copy === 'boolean' ? { copy: r.copy } : {}),
       ...(str(r.app, 20) ? { app: str(r.app, 20) } : {}),
       ...(typeof r.dev === 'string' && /^[a-z]{1,12}$/.test(r.dev) ? { dev: r.dev } : {}),
       ...(typeof r.up === 'number' && Number.isFinite(r.up) && r.up >= 0 && r.up < 1e10 ? { up: Math.round(r.up) } : {}),

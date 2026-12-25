@@ -173,7 +173,14 @@ async function networkFirst(event, name, max, { key = event.request, report = tr
   clearTimeout(timer)
   if (first !== 'failed' && first !== 'late' && !isDown(first)) return first
   if (report) tell(true)
-  return kept
+  return asCopy(kept)
+}
+
+/** A kept copy, saying so to the page's timings (src/lib/data-timing.ts), in place of how long Nocha once took. */
+function asCopy(kept) {
+  const headers = new Headers(kept.headers)
+  headers.set('server-timing', 'copy')
+  return new Response(kept.body, { status: kept.status, statusText: kept.statusText, headers })
 }
 
 /**

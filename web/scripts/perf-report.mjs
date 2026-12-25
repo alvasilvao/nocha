@@ -65,6 +65,18 @@ table('Taps, by what was tapped (first change on screen; until it settled)', gro
 const live = (by.get('live') ?? []).map((r) => r.ms)
 if (live.length) console.log(`\nLive updates (a change elsewhere to the page shown again): median ${pct(live, 50)} ms, p90 ${pct(live, 90)} ms, ${live.length} updates`)
 table('Pages opening (route change to page shown)', group(by.get('nav') ?? [], (r) => pageKind(r.path)), [['open', (r) => r.ms]])
+// Where the wait went, for those that say (logged since lib/data-timing.ts): data already here, a copy
+// kept on the device, or Nocha's answer, split into its own time, the network's and the drawing.
+const src = (r) => (r.data === undefined ? 'already loaded' : r.copy ? 'kept copy' : 'from Nocha')
+const says = new Set((by.get('nav') ?? []).filter((r) => r.data !== undefined).map((r) => r.build))
+const split = [
+  ['total', (r) => r.ms],
+  ['server', (r) => r.srv ?? 0],
+  ['network', (r) => Math.max(0, (r.data ?? 0) - (r.srv ?? 0))],
+  ['drawing', (r) => Math.max(0, r.ms - (r.data ?? 0))],
+]
+table('Pages opening, by where the data came from', group((by.get('nav') ?? []).filter((r) => says.has(r.build)), src), split)
+table('App start, by where the page came from', group((by.get('boot') ?? []).filter((r) => r.data !== undefined), src), split)
 // Gaps over 5 s are the app off screen (logged that way before src/lib/perf.ts stopped it), not jank.
 const jank = (by.get('jank') ?? []).filter((r) => r.ms < 5000)
 if (jank.length) {
