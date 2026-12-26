@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installing and updating, end to end: made-up releases from this checkout's last commit, in a registry on this
 # computer. install.sh installs the first, the updater (the page's Update button) puts in the second, a broken one
-# must leave Nocha as it was, and an install from a clone (how it was done before) moves to the installed layout.
+# must leave Nocha as it was, an install from a clone (how it was done before) moves to the installed layout, and
+# the install line again, at a terminal, starts fresh with the one before put aside.
 # Needs Docker. GitHub runs it on every push (.github/workflows/check.yml); it isn't part of bin/nocha check.
 # Everything it makes is named nocha-rehearsal, and goes at the end.
 set -euo pipefail
@@ -15,7 +16,7 @@ clean() {
   local code=$?
   if ((code)); then cat "$T/setup.log" "$D/run" "$D/update.log" 2>/dev/null || true; docker logs "$N-updater" 2>&1 | tail -20 || true; fi
   docker rm -f -v "$N" "$N-updater" "$N-updating" "$N-tailscale" "$N-trial" "$N-registry" >/dev/null 2>&1 || true
-  docker volume rm "$N-claude" "$N-pi" >/dev/null 2>&1 || true
+  docker volume ls -q | grep "^$N-" | xargs -r docker volume rm >/dev/null 2>&1 || true
   docker network rm "${N}_default" >/dev/null 2>&1 || true
   { docker images -q "$N"; docker images -q "$NOCHA_PUBLISHED"; } | sort -u | xargs -r docker rmi -f >/dev/null 2>&1 || true
   rm -rf "$T"
@@ -99,4 +100,29 @@ is v0.0.2
 HOME="$T/home" NOCHA_APP="$T/moved" "$T/code/bin/nocha" update </dev/null >"$T/setup.log" 2>&1
 is v0.0.4
 [[ -f "$T/moved/.env" && ! -e "$T/code/.env" && ! -e "$T/moved/.git" ]] || { echo "it didn't move"; exit 1; }
+say "Start fresh, from the install line again"
+echo mine >"$T/notes/mine.md"
+echo old >"$T/data/old"
+# At a terminal: 2, yes, then a new folder for the notes.
+env -u DISPLAY -u WAYLAND_DISPLAY HOME="$T/home" NOCHA_APP="$T/moved" NOCHA_LAUNCHER_URL="file://$SRC/bin/nocha" \
+  python3 -c '
+import os, pty, sys
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("bash", ["bash", "-c", "cat \"$1\" | bash", "-", sys.argv[1]])
+os.write(fd, b"2\ny\n1\n")
+while True:
+    try:
+        got = os.read(fd, 4096)
+    except OSError:
+        break
+    if not got:
+        break
+    os.write(1, got)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))' "$SRC/install.sh" >"$T/setup.log" 2>&1
+is v0.0.4
+curl -fsS -m 10 "http://127.0.0.1:$PORT/api/health" >/dev/null
+[[ "$(cat "$T"/data-before-*/old)" == old && ! -e "$T/data/old" && -f "$T/data/nocha.toml" && "$(cat "$T/notes/mine.md")" == mine ]] ||
+  { echo "the one before wasn't put aside whole"; exit 1; }
+docker volume inspect "$N-claude" >/dev/null || { echo "the sign-in before is gone"; exit 1; }
 say "All good"

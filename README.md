@@ -62,6 +62,8 @@ It puts Nocha's few files in `~/.local/share/nocha`, then `setup` checks this co
 use (a new folder, `~/nocha-notes`, or one you have, an Obsidian vault say), downloads the newest release (a
 few minutes), starts it and says what's next. To choose another folder later: `nocha notes`.
 
+Installed already? The same line offers to update it, or to start fresh, which deletes nothing.
+
 Then open http://127.0.0.1:8787.
 
 ![A new install: what's left to set up on the left, what you can do with Nocha beside it](docs/images/setup.png)

@@ -1,0 +1,197 @@
+"""install.sh where Nocha may be installed already, piped into bash as people run it, with a Docker and a launcher
+that are pretended: everything is in a folder of the test's own, and the real Nocha is never asked."""
+import os
+import pathlib
+import pty
+import subprocess
+import tempfile
+import unittest
+
+INSTALL = pathlib.Path(__file__).resolve().parent.parent / "install.sh"
+LAUNCHER = '#!/bin/sh\necho "$(basename "$0") %s $*" >>"$HOME/did"\n[ ! -e "$HOME/fails-$1" ]\n'
+DOCKER = """#!/bin/sh
+echo "docker $*" >>"$HOME/docker"
+case "$*" in
+*config_files*) cat "$HOME/from" 2>/dev/null ;;
+*State.Running*) [ "$4" = nocha-test ] && cat "$HOME/running" 2>/dev/null ;;
+esac
+exit 0
+"""
+# The release page's address is made up; the launcher is copied from a file.
+CURL = """#!/bin/sh
+case "$*" in *url_effective*) cat "$HOME/latest" 2>/dev/null; exit 0 ;; esac
+[ ! -e "$HOME/offline" ] || exit 6
+while [ "$1" != -o ]; do shift; done
+cp "$HOME/new-launcher" "$2"
+"""
+
+
+class Install(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.home = pathlib.Path(t.name)
+        self.app = self.home / ".local/share/nocha"
+        self.data = self.home / "nocha"
+        self.notes = self.home / "my notes"
+        self.write("stubs/docker", DOCKER, 0o755)
+        self.write("stubs/curl", CURL, 0o755)
+        self.write("new-launcher", LAUNCHER % "new")
+        self.write("latest", "https://github.com/x/nocha/releases/tag/v0.5.10")
+
+    def write(self, name, text, mode=0o644):
+        p = self.home / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+        p.chmod(mode)
+
+    def install(self, release="v0.5.9"):
+        self.write(".local/share/nocha/bin/nocha", LAUNCHER % "old", 0o755)
+        self.write(".local/share/nocha/RELEASE", release + "\n")
+        self.env = (f"NOCHA_CONTAINER=nocha-test\nNOCHA_PORT=8899\nNOCHA_NOTES={self.notes}\nNOCHA_DATA={self.data}\n"
+                    "NOCHA_IMAGE=nocha:1\nNOCHA_PREVIOUS=nocha:0\n")
+        self.write(".local/share/nocha/.env", self.env, 0o600)
+        self.write("nocha/nocha.toml", "old")
+        self.write("my notes/a.md", "mine")
+
+    def run_it(self, answers=None, args=""):
+        """What it says and its exit code. `answers`: at a terminal, with these typed; None: no terminal."""
+        env = {"PATH": f"{self.home}/stubs:{os.environ['PATH']}", "HOME": str(self.home), "TERM": "dumb"}
+        cmd = ["bash", "-c", f"cat '{INSTALL}' | bash -s -- {args}"]
+        if answers is None:
+            r = subprocess.run(cmd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                               timeout=30, start_new_session=True)
+            return r.stdout + r.stderr, r.returncode
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execvpe(cmd[0], cmd, env)
+        os.write(fd, "".join(a + "\n" for a in answers).encode())
+        said = b""
+        while True:
+            try:
+                got = os.read(fd, 4096)
+            except OSError:
+                break
+            if not got:
+                break
+            said += got
+        os.close(fd)
+        return said.decode(), os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+
+    def did(self):
+        p = self.home / "did"
+        return p.read_text().splitlines() if p.exists() else []
+
+    def untouched(self):
+        self.assertEqual((self.app / ".env").read_text(), self.env)
+        self.assertEqual((self.data / "nocha.toml").read_text(), "old")
+        self.assertEqual((self.notes / "a.md").read_text(), "mine")
+        self.assertEqual(list(self.home.glob("nocha-before-*")), [])
+
+    def test_new_here(self):
+        self.assertEqual(self.run_it(args="--notes n")[1], 0)
+        self.assertEqual(self.did(), ["nocha new setup --notes n"])
+        self.assertTrue((self.home / ".local/bin/nocha").samefile(self.app / "bin/nocha"))
+
+    def test_another_nocha_is_said_before_anything_is_made(self):
+        self.write("from", "/gone/compose.yml")
+        said, code = self.run_it()
+        self.assertEqual(code, 1)
+        self.assertIn("already, set up from another folder. Nothing changed", said)
+        self.assertFalse((self.home / ".local").exists())
+
+    def test_update_is_what_enter_does(self):
+        self.install()
+        said, code = self.run_it([""])
+        self.assertIn("Nocha v0.5.9 is already installed (v0.5.10 is out)", said)
+        self.assertEqual((code, self.did()), (0, ["nocha old update"]))
+        self.untouched()
+
+    def test_no_terminal_updates(self):
+        self.install()
+        self.run_it()
+        self.assertEqual(self.did(), ["nocha old update"])
+        self.untouched()
+
+    def test_newest_not_known(self):
+        self.install()
+        (self.home / "latest").unlink()
+        said, _ = self.run_it(["1"])
+        self.assertIn("Nocha v0.5.9 is already installed.", said)
+        self.assertEqual(self.did(), ["nocha old update"])
+
+    def test_the_newest_is_kept_and_started_if_stopped(self):
+        self.install("v0.5.10")
+        self.write("running", "true")
+        for answers in ([""], None):
+            self.assertIn("it's running: http://127.0.0.1:8899", self.run_it(answers)[0])
+        self.assertEqual(self.did(), [])
+        self.write("running", "false")
+        self.run_it([""])
+        self.assertEqual(self.did(), ["nocha old start"])
+
+    def test_options_and_an_unfinished_setup_go_to_setup(self):
+        self.install()
+        self.run_it([], args="--notes n")
+        self.write(".local/share/nocha/.env", "NOCHA_CONTAINER=nocha-test\n")
+        self.run_it([])
+        self.assertEqual(self.did(), ["nocha old setup --notes n", "nocha old setup"])
+
+    def test_nothing_changes_without_a_yes(self):
+        self.install()
+        for answers in (["3"], ["2", ""], ["2", "n"], ["x", "3"]):
+            said, code = self.run_it(answers)
+            self.assertIn("Nothing changed", said)
+            self.assertEqual((code, self.did()), (0, []))
+            self.untouched()
+
+    def test_fresh_puts_everything_aside(self):
+        self.install()
+        said, code = self.run_it(["2", "y"])
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.did(), ["nocha old stop", "nocha new setup"])
+        aside, = self.home.glob("nocha-before-*")
+        self.assertEqual((aside / "nocha.toml").read_text(), "old")
+        self.assertFalse(self.data.exists())
+        self.assertEqual((self.notes / "a.md").read_text(), "mine")
+        kept, = self.app.glob(".env.before-*")
+        self.assertEqual(kept.read_text(), self.env)
+        env = (self.app / ".env").read_text()
+        for gone in ("NOCHA_IMAGE", "NOCHA_PREVIOUS", "NOCHA_NOTES"):
+            self.assertNotIn(gone, env)
+        for stays in ("NOCHA_CONTAINER=nocha-test\n", "NOCHA_PORT=8899\n", f"NOCHA_DATA={self.data}\n",
+                      "NOCHA_CLAUDE_VOLUME=nocha-test-claude-2", "NOCHA_PI_VOLUME=nocha-test-pi-2"):
+            self.assertIn(stays, env)
+        self.assertEqual((self.app / ".env").stat().st_mode & 0o777, 0o600)
+        docker = (self.home / "docker").read_text()
+        self.assertIn("rm -f nocha-test nocha-test-tailscale nocha-test-updater", docker)
+        self.assertNotIn("volume", docker)
+
+    def test_fresh_twice_in_a_day(self):
+        for _ in range(2):
+            self.install()
+            self.assertEqual(self.run_it(["2", "y"])[1], 0)
+        self.assertEqual(len(list(self.home.glob("nocha-before-*"))), 2)
+
+    def test_fresh_that_cant_start_leaves_it_as_it_was(self):
+        self.install()
+        self.write("offline", "")
+        self.assertEqual(self.run_it(["2", "y"])[1], 1)
+        self.assertEqual(self.did(), [])
+        self.untouched()
+        (self.home / "offline").unlink()
+        self.write("fails-stop", "")
+        self.assertEqual(self.run_it(["2", "y"])[1], 1)
+        self.assertEqual(self.did(), ["nocha old stop"])
+        self.untouched()
+
+    def test_fresh_waits_for_no_update(self):
+        self.install()
+        self.write(".local/share/nocha/.env.lock.d/pid", str(os.getpid()))
+        self.assertIn("an update is running", self.run_it(["2", "y"])[0])
+        self.assertEqual(self.did(), [])
+        self.untouched()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -150,6 +150,9 @@ Or on the computer Nocha runs on:
 nocha update
 ```
 
+Running the install line again does it too: it says which version you have and offers to update it, to
+[start fresh](#start-fresh) or to leave it. With no terminal it updates; with options (`--notes`, `--data`) it changes only those settings.
+
 The button is the work of **the updater**, a small container next to Nocha's, which runs that same command. It has
 Docker's socket, which is as good as root on this computer, so only it has that, never Nocha: all Nocha can do is
 ask for an update, and the updater then installs the newest release, nothing else; or for its Tailscale to be started
@@ -420,6 +423,26 @@ there. Never run both: each would run every job.
 
 Leave the old one stopped (it stays so after a reboot) until the new one has run a job, then
 [remove it](#remove). Until then going back is `bin/nocha start` there, without what changed on the new one.
+
+## Start fresh
+
+For a new, empty Nocha on the same computer, run the install line again and choose **Start fresh**. It asks once more first,
+and deletes nothing:
+- **Your notes** aren't touched. You choose again which folder to use.
+- **Nocha's data** is moved to `~/nocha-before-<date>`, and the settings to `.env.before-<date>` in the install folder.
+- **The sign-ins** to your AI stay in their Docker volumes; the new Nocha gets its own, so you sign in again. Your phone
+  and other devices are added again too.
+
+To go back, with the date in those names (and your data folder, if it isn't `~/nocha`):
+
+```sh
+nocha stop
+mv ~/nocha ~/nocha-fresh
+mv ~/nocha-before-<date> ~/nocha
+cp ~/.local/share/nocha/.env.before-<date> ~/.local/share/nocha/.env
+docker rm -f nocha nocha-tailscale nocha-updater     # the containers only
+nocha update
+```
 
 ## Remove
 
