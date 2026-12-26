@@ -222,6 +222,12 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
 
 export type Notes = ReturnType<typeof useNotes>
 
+/** useNotes with the root's tree and stars, for a page that has neither at hand. */
+export function useAllNotes() {
+  const { notesTree, stars } = useLoaderData({ from: '__root__' })
+  return useNotes(notesTree, stars)
+}
+
 type Actions = {
   isStarred: (kind: StarKind, ref: string) => boolean
   reminderOf: (noteId: string) => number | null
@@ -311,7 +317,7 @@ const shortPath = (path: string) => {
   return parts.length > 2 ? `…/${parts.slice(-2).join('/')}` : path
 }
 
-const noteMenu = (n: NoteRef, isPost: boolean, actions: Actions, inSection?: PanelSection): MenuModel => ({
+export const noteMenu = (n: NoteRef, isPost: boolean, actions: Actions, inSection?: PanelSection): MenuModel => ({
   title: n.title,
   actions: [
     { label: shortPath(n.folder) || 'All notes', icon: <Folder />, group: 'In folder', onSelect: () => actions.showFolder(n.folder) },

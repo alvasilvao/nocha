@@ -1,55 +1,42 @@
 import { Link, useLocation, useMatch, useRouter } from '@tanstack/react-router'
 import {
-  ArrowUpToLine,
-  Bell,
   BellOff,
   Bot,
   CheckCheck,
-  CircleDot,
   Hash,
   MessagesSquare,
   NotebookPen,
   SquarePen,
-  Star,
-  StarOff,
-  Trash2,
-  Volume2,
-  VolumeX,
   Zap,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { toast } from 'sonner'
 import { dragChannel, dropLook, useChannelDrop } from '#/components/channel-drag'
 import { BandIcons } from '#/components/NavRail'
 import { NochaMenu, SECTION_ICONS } from '#/components/NochaMenu'
 import type { Section } from '#/components/NavRail'
 import { SetupList } from '#/components/SetupList'
-import { removeGettingStarted } from '#/components/GettingStarted'
 import { UpdateRow } from '#/components/UpdateRow'
 import { PanelNotes } from '#/components/PanelNotes'
 import { PageMenu } from '#/components/RowMenu'
 import { SectionHead } from '#/components/SectionHead'
 import { NewSectionRow, PanelSections, newSectionAction, useNewSection } from '#/components/PanelSections'
-import { sectionActions } from '#/components/SectionDialogs'
 import type { Tree } from '#/components/note-actions'
+import { channelNamed, useChannelMenu, useChannelNow } from '#/components/channel-menu'
 import { ReorderList } from '#/components/ReorderList'
 import { rowMenuLook, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Collapsible, CollapsibleContent } from '#/components/ui/collapsible'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
-import type { MenuAction, MenuModel } from '#/components/MessageMenu'
-import { loadChannelWorkers, useChannelWorkers } from '#/hooks/use-channel-workers'
+import type { MenuAction } from '#/components/MessageMenu'
+import { loadChannelWorkers } from '#/hooks/use-channel-workers'
 import { useLongPress } from '#/hooks/use-long-press'
 import type { Setup } from '#/functions/welcome'
 import type { ChannelSummary } from '#/functions/channels'
-import { putInSection } from '#/functions/sections'
 import type { PanelSection } from '#/functions/sections'
 import type { Star as StarRef } from '#/functions/sidebar'
-import { setChannelFlag } from '#/functions/channels'
 import { markAll } from '#/lib/mark-all'
-import { orderChannels, orderStars, setStarred } from '#/functions/sidebar'
-import { failed, savedOffline } from '#/lib/notice'
-import { enqueue, unreadNow, useOutbox } from '#/lib/outbox'
+import { orderChannels, orderStars } from '#/functions/sidebar'
+import { failed } from '#/lib/notice'
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '#/lib/settings'
 import { useStuckDrafts } from '#/lib/unsent-notes'
 import { cn } from '#/lib/utils'
@@ -371,113 +358,18 @@ export function ChannelList({
  * `inSection`: its row is in that section of mine. `tile`: a DM in the phone's row of agents, its emoji over its name, with the same menu.
  */
 function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: ChannelSummary; holdsNote?: boolean; first?: boolean; tile?: boolean; inSection?: PanelSection }) {
-  const router = useRouter()
   const ui = useParts()
-  // Marked read or unread offline: shown as it'll be once sent (lib/outbox.ts).
-  const unreadCount = unreadNow(given.id, given.unread, useOutbox())
-  const c = unreadCount === given.unread ? given : { ...given, unread: unreadCount }
+  const c = useChannelNow(given)
   const unread = c.unread > 0
-  // How it's named in words: #italian, or for a DM the agent ("Assistant").
   const journal = c.id === 'daily'
-  const named = c.dm ? c.dm.label : journal ? 'Journal' : `#${c.name}`
+  const named = channelNamed(c)
   // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
   const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
   const ref = useLongPress<HTMLAnchorElement>((_link, _target, at) => {
     setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet')
     loadChannelWorkers()
   })
-  const workers = useChannelWorkers(c.id)
-  const onAgents = (hash: string) => void router.navigate({ to: '/agents', hash })
-
-  const run = async (action: () => Promise<unknown>, done?: string) => {
-    try {
-      await action()
-    } catch (e) {
-      failed(e, "Couldn't update the channel")
-      return
-    }
-    router.invalidate()
-    if (done) toast(done)
-  }
-  // Through the outbox: offline, it's kept here and sent when Nocha is back.
-  const mark = (read: boolean) =>
-    void enqueue({ kind: 'channel-read', channelId: c.id, read }).then(
-      (r) => r === 'queued' && savedOffline(read ? `${named} marked read on this device` : `${named} marked unread on this device`),
-      (e) => failed(e, "Couldn't update the channel"),
-    )
-  const flag = (f: 'muted' | 'push', on: boolean, done: string) =>
-    run(() => setChannelFlag({ data: { channelId: c.id, flag: f, on } }), done)
-
-  const hasPosts = c.lastAt !== null
-  const actions: MenuAction[] = [
-    ...(unread
-      ? [{ label: 'Mark read', icon: <CheckCheck />, onSelect: () => mark(true) }]
-      : hasPosts
-        ? [{ label: 'Mark unread', icon: <CircleDot />, onSelect: () => mark(false) }]
-        : []),
-    // In a section of mine it isn't in Starred, nor in Channels.
-    ...(journal || inSection ? [] : [c.starred
-      ? {
-          label: 'Unstar',
-          icon: <StarOff />,
-          onSelect: () => run(() => setStarred({ data: { kind: 'channel', ref: c.id, on: false } })),
-        }
-      : {
-          label: 'Star',
-          icon: <Star />,
-          hint: 'Shown on top, in Starred',
-          onSelect: () => run(() => setStarred({ data: { kind: 'channel', ref: c.id, on: true } })),
-        }]),
-    ...(journal
-      ? []
-      : sectionActions({ kind: 'channel', ref: c.id }, c.dm ? c.dm.label : c.name, inSection, (s) =>
-          void run(() => putInSection({ data: { id: s.id, item: { kind: 'channel', ref: c.id }, on: false } })),
-        )),
-    // In Channels (not Starred, which you drag): straight to the top of the list.
-    ...(c.starred || first || tile || inSection
-      ? []
-      : [{ label: 'Move to top', icon: <ArrowUpToLine />, onSelect: () => run(() => orderChannels({ data: [c.id] })) }]),
-    {
-      label: c.muted ? 'Unmute' : 'Mute',
-      icon: c.muted ? <Volume2 /> : <VolumeX />,
-      hint: c.muted ? undefined : 'Left out of Catch up',
-      onSelect: () => flag('muted', !c.muted, c.muted ? `${named} unmuted` : `${named} muted: left out of Catch up`),
-    },
-    // Push notifications for this channel; a muted channel never sends them.
-    ...(c.muted
-      ? []
-      : [
-          {
-            label: c.push ? 'Turn off notifications' : 'Turn on notifications',
-            icon: c.push ? <BellOff /> : <Bell />,
-            onSelect: () => flag('push', !c.push, c.push ? `${named}: no notifications` : `${named}: notifications on`),
-          },
-        ]),
-    // Last, so the others keep their place.
-    ...(workers?.agents ?? []).map((a) => ({
-      label: a.label,
-      icon: <span aria-hidden>{a.icon}</span>,
-      hint: 'Agent',
-      group: 'Agents and jobs',
-      onSelect: () => onAgents(`agent-${a.id}`),
-    })),
-    ...(workers?.jobs ?? []).map((j) => ({
-      label: j.label,
-      icon: <span aria-hidden>{j.icon}</span>,
-      hint: 'Job',
-      group: 'Agents and jobs',
-      onSelect: () => onAgents(`job-${j.name}`),
-    })),
-    ...(c.gettingStarted
-      ? [{ label: 'Remove Getting started', icon: <Trash2 />, destructive: true, onSelect: () => void removeGettingStarted(router, { name: c.name, folder: c.gettingStarted! }) }]
-      : []),
-  ]
-  const model: MenuModel = {
-    title: c.dm ? `${c.dm.icon} ${c.dm.label}` : journal ? 'Journal' : `# ${c.name}`,
-    subtitle: c.lastWhen ? `Last post: ${c.lastWhen}` : undefined,
-    actions,
-    remind: null,
-  }
+  const model = useChannelMenu(c, { first: first || tile, inSection })
 
   const menus = (
     <>

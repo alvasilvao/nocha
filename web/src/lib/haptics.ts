@@ -7,7 +7,7 @@
  * under the finger, and lifting the finger taps it.
  */
 
-const canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
+export const canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
 
 /** Now, where the platform allows it (Android); nothing on iOS. */
 export function haptic(ms = 10) {
@@ -53,7 +53,8 @@ export function hapticOnRelease(x: number, y: number) {
 
   let gone = false
   const remove = () => {
-    if (gone) return
+    // No window: a test's page that ended before its timers.
+    if (gone || typeof window === 'undefined') return
     gone = true
     window.removeEventListener('touchend', onEnd, true)
     window.removeEventListener('touchcancel', onEnd, true)

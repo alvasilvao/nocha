@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { AddTodoDialog } from '#/components/calendar/AddTodoDialog'
 import { AgendaView } from '#/components/calendar/AgendaView'
+import { CalendarMenu } from '#/components/calendar/CalendarMenu'
 import type { Draft } from '#/components/calendar/gestures'
 import { MonthView } from '#/components/calendar/MonthView'
 import { enterZoom, usePeriodGestures } from '#/components/calendar/period-gestures'
@@ -33,6 +34,7 @@ import { cn } from '#/lib/utils'
 // opens in its channel: components/CalendarItem.tsx). Phone: swipe sideways for the period before or
 // after (from the very edge: the tab beside, as on other tabs); pinch to show more or fewer days
 // (the days follow the fingers; let go past a little way and it zooms, on the day under them).
+// A right-click on a thing has its menu (components/calendar/CalendarMenu.tsx), and a long-press in a list of a day.
 // Outside calendars' events (Settings → Calendar) show in their colours, read-only.
 //
 // This file: the page, its header and shortcuts. The views, gestures and Add are in components/calendar/,
@@ -271,6 +273,7 @@ function CalendarPage() {
     {/* The header isn't in this scroller when a thing is open: what sticks under it sticks at the top. */}
     <div className={cn(openId && 'lg:h-full lg:min-w-0 lg:overflow-y-auto lg:[--under-head:0px]')}>
       <div ref={body} data-period-swipe onClick={onBodyClick}>
+      <CalendarMenu items={items} onOpen={openItem}>
         {view === 'month' ? (
           <Panes
             anchors={[before, anchor, after]}
@@ -301,6 +304,7 @@ function CalendarPage() {
             onMove={moveTo}
           />
         )}
+      </CalendarMenu>
       </div>
       <AddTodoDialog draft={adding} today={today} length={length} onClose={() => setAdding(null)} />
     </div>

@@ -200,11 +200,26 @@ export function addTodo(text: string, d = new Date()) {
   return { noteId: id, raw }
 }
 
-/** Takes one to-do's line out of its note: the one at `line`, not others that say the same. */
+/** Takes one to-do's line out of its note: the one at `line`, not others that say the same. Returns where it was (Undo: restoreTodo). */
 export function removeTodo(noteId: string, line: number, raw: string) {
+  let at = line
   editNote(noteId, (body) => {
     const lines = body.split('\n')
-    lines.splice(findLine(lines, line, raw), 1)
+    at = findLine(lines, line, raw)
+    lines.splice(at, 1)
+    return lines.join('\n')
+  })
+  return { line: at }
+}
+
+/** Puts a to-do's line that was taken out back where it was (at the end of a note that's shorter now). */
+export function restoreTodo(noteId: string, line: number, raw: string) {
+  if (/[\r\n]/.test(raw) || !CHECKBOX.test(raw)) throw new Error('That isn’t a to-do')
+  editNote(noteId, (body) => {
+    const lines = body.split('\n')
+    // Past the end: before the note's last line break, not after it.
+    const end = lines.at(-1) === '' ? lines.length - 1 : lines.length
+    lines.splice(Math.min(line, end), 0, raw)
     return lines.join('\n')
   })
 }

@@ -11,8 +11,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { quoteAttr } from '#/lib/quote'
 import type { NoteEditorHandle } from '#/components/NoteEditor'
+import { NoteLinkMenu } from '#/components/NoteLinkMenu'
 import { Button } from '#/components/ui/button'
 import { useCreateAndOpen, useOpenNote } from '#/hooks/use-open-note'
+import type { Click } from '#/hooks/use-open-note'
 import { noteSlug, parseLink, resolveNote } from '#/lib/note-links'
 import { noteInUse, reportNoteConflict, saveNoteBody } from '#/functions/notes'
 import { DEFAULT_SETTINGS } from '#/lib/settings'
@@ -285,7 +287,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   // A [[link]] opens its note (beside the page on a computer: hooks/use-open-note.ts); a link to a
   // note that doesn't exist yet creates it (as in Obsidian).
   const createAndOpen = useCreateAndOpen()
-  const openLink = (target: string, click?: MouseEvent) => {
+  const openLink = (target: string, click?: Click) => {
     const { note: name, heading } = parseLink(target)
     if (!name) return
     const id = resolveNote(name, notes)?.id
@@ -325,6 +327,7 @@ export function NoteBody({ s, autoFocus, onEscape, reveal, plain }: { s: NoteSes
       )}
       {/* Written in, it's where the mic's Insert goes. Its text can be quoted elsewhere (QuoteSelection). */}
       <div onFocusCapture={s.claimVoice} onKeyDownCapture={s.inUse} onPointerDownCapture={s.inUse} onTouchMove={s.inUse} onWheel={s.inUse} {...quoteAttr({ note: s.note.id, label: s.note.title })}>
+      <NoteLinkMenu s={s}>
       {NoteEditor && NoteEditor !== 'failed' && !plain ? (
         <NoteEditor
           ref={s.editor}
@@ -355,6 +358,7 @@ export function NoteBody({ s, autoFocus, onEscape, reveal, plain }: { s: NoteSes
           </div>
         </>
       )}
+      </NoteLinkMenu>
       </div>
     </>
   )

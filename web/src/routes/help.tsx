@@ -300,6 +300,10 @@ const SECTIONS: Section[] = [
           <b>Add to To-do</b>. Changes made offline go through when Nocha is back.
         </li>
         <li>
+          Long-press a to-do (right-click on a computer) to move it to today, tomorrow or next week, edit it, open its note
+          or delete it. On the calendar's hours a held finger drags it; right-click there for its menu.
+        </li>
+        <li>
           <b>Your own calendar</b> (Google's, Outlook's, iCloud's) shows there too, read-only: add its iCal address in{' '}
           <Link to="/settings/{-$section}" params={{ section: 'calendar' }}>Settings → Calendar</Link>. Jobs don't see it.
         </li>
@@ -407,8 +411,8 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           Each stays unread (bold, with a dot) until you open it, or read what it was about: the post, its channel, the
-          thread to its last reply, the to-do's note, Read later. A to-do you ticked or moved counts as read. Long-press one (right-click on a computer)
-          to mark it read or unread, or use Mark all read at the top.
+          thread to its last reply, the to-do's note, Read later. A to-do you ticked or moved counts as read. The button on
+          each marks it read or unread; Mark all read is at the top.
         </li>
       </ul>
     ),

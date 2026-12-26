@@ -4,7 +4,9 @@ import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { RowMenu, heldRow } from '#/components/RowMenu'
 import { DoneSection } from '#/components/SavedList'
+import { useTodoMenu } from '#/components/todo-menu'
 import { useTypeToStart } from '#/hooks/use-type-to-start'
 import { useKeptText } from '#/lib/kept-text'
 import { Button } from '#/components/ui/button'
@@ -23,7 +25,8 @@ import { noteSlug } from '#/lib/note-links'
 // Every open checkbox (`- [ ]`) in the notes: dated (📅) ones by deadline, the rest by note after Today's
 // (getTodos in functions/todos.ts). Ticking one writes `- [x]` into its note. New ones come from the
 // daily review (into today's note), long-pressing a message, typing `- [ ]` in any note, the box at
-// the top here, or a voice capture (the mic's Task button, or start with "task"/"todo").
+// the top here, or a voice capture (the mic's Task button, or start with "task"/"todo"). A long-press or a
+// right-click on one has its menu (components/todo-menu.tsx): another day, edit, its note, delete.
 export const Route = createFileRoute('/todo')({
   // ?upto=: how many open to-dos to show (TODO_PAGE at first; "Show more" adds a page).
   // ?done=: the same for the done ones (DONE_PAGE).
@@ -112,6 +115,7 @@ function TodoPage() {
   const upto = Route.useSearch({ select: (q) => q.upto ?? TODO_PAGE })
   const doneUpto = Route.useSearch({ select: (q) => q.done ?? DONE_PAGE })
   const onClick = useInternalLinks()
+  const menuOf = useTodoMenu()
   useTodoToasts()
   // Ticks waiting to be sent: shown as ticked (or, unticked from Done, as back on the list soon).
   const queued = useOutbox()
@@ -170,7 +174,9 @@ function TodoPage() {
 
         {done.length > 0 && <DoneSection label="Done">
           {done.map((item) => (
-            <div key={`${item.noteId}:${item.line}`} className="flex items-center gap-3 px-4 py-2">
+            <RowMenu<HTMLDivElement> key={`${item.noteId}:${item.line}`} model={menuOf({ item: { ref: item, fields: item.fields!, done: true }, onTick: () => tick(item, false) })}>
+            {(ref, menuOpen) => (
+            <div ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'flex items-center gap-3 px-4 py-2')}>
               <span className="w-20 shrink-0 truncate text-xs text-muted-foreground">{item.from}</span>
               <span
                 className="md min-w-0 flex-1 truncate text-sm text-muted-foreground line-through"
@@ -186,6 +192,8 @@ function TodoPage() {
                 <RotateCcw />
               </Button>
             </div>
+            )}
+            </RowMenu>
           ))}
           {moreDone && (
             <Link
@@ -305,16 +313,18 @@ function Row({ item, showSource, ticked: waiting, onTick }: { item: TodoItem; sh
   useOutboxEvents(undefined, onFailed)
   const ticked = clicked || waiting
   const server = useServerTodo({ noteId: item.noteId, line: item.line, raw: item.raw }, item.done)
-  return (
-    <li className="flex items-start gap-3 px-3 py-2.5">
+  const menuOf = useTodoMenu()
+  const done = () => {
+    setClicked(true)
+    onTick()
+  }
+  const row = (ref?: React.RefObject<HTMLLIElement | null>, menuOpen = false) => (
+    <li ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'flex items-start gap-3 px-3 py-2.5 first:rounded-t-xl last:rounded-b-xl')}>
       <button
         type="button"
         aria-label="Done"
         disabled={ticked}
-        onClick={() => {
-          setClicked(true)
-          onTick()
-        }}
+        onClick={done}
         className={cn(
           'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 border-muted-foreground/50 transition-colors hover:border-primary',
           ticked && 'border-primary bg-primary text-primary-foreground',
@@ -347,6 +357,11 @@ function Row({ item, showSource, ticked: waiting, onTick }: { item: TodoItem; sh
         />
       )}
     </li>
+  )
+  // Ticked: on its way out.
+  if (ticked || !item.fields) return row()
+  return (
+    <RowMenu<HTMLLIElement> model={menuOf({ item: { ref: item, fields: item.fields, done: false }, onTick: done, onEdit: () => setEditing(true) })}>{row}</RowMenu>
   )
 }
 

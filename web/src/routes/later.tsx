@@ -1,23 +1,19 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { AlarmClock, Archive, ArchiveRestore, Check, ExternalLink, FileText, MoreHorizontal, Plus, RotateCcw, X } from 'lucide-react'
+import { Archive, ArchiveRestore, Check, ExternalLink, FileText, Link2, Plus, RotateCcw, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
-import { remindChoices, whenLabel } from '#/components/MessageMenu'
+import { whenLabel } from '#/components/MessageMenu'
+import type { MenuModel } from '#/components/MessageMenu'
+import { remindAction } from '#/components/note-actions'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { RowMenu, heldRow } from '#/components/RowMenu'
 import { DoneSection, useDoneNow, useSetDone } from '#/components/SavedList'
 import { keysTaken } from '#/hooks/use-type-to-start'
 import { Button } from '#/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '#/components/ui/dropdown-menu'
 import { getSaved, keepSavedText, readLaterSeen, setSavedArchived, setSavedReminder } from '#/functions/saved'
 import type { SavedItem } from '#/functions/saved'
+import { copy } from '#/lib/copy'
 import { cn } from '#/lib/utils'
 import { failed, savedOffline } from '#/lib/notice'
 import { noteSlug } from '#/lib/note-links'
@@ -27,7 +23,8 @@ import type { Op } from '#/lib/outbox'
 import { readTyped } from '#/lib/share'
 
 // Links you long-pressed in a channel, shared from another app or added here: to read, archived (put away without reading)
-// and read. Only the ✓ marks one read (and ↺ puts it back); opening a link doesn't change it. ⋯: a
+// and read. Only the ✓ marks one read (and ↺ puts it back); opening a link doesn't change it. ⋯ (or a
+// long-press, or a right-click): a
 // reminder (it comes back on top with a push, server/later.server.ts) or the archive.
 export const Route = createFileRoute('/later')({
   loader: () => getSaved({ data: 'read' }),
@@ -201,8 +198,11 @@ function LinkRow({
 }) {
   const [broken, setBroken] = useState(false)
   const remind = item.remind && !read ? item.remind : null
+  const model = useLinkMenu(item, read, () => (read ? onReopen : onDone)?.())
   return (
-    <div className={cn('flex items-center gap-3 px-4 py-3', remind?.fired && 'bg-warning/10')}>
+    <RowMenu<HTMLDivElement> model={model}>
+    {(ref, menuOpen, more) => (
+    <div ref={ref} data-menu={menuOpen ? '' : undefined} className={cn('flex items-center gap-3 px-4 py-3', remind?.fired && 'bg-warning/10', heldRow)}>
       <Opens item={item}>
         {item.image && !broken ? (
           <img
@@ -242,13 +242,15 @@ function LinkRow({
         </Button>
       ) : (
         <>
-          <RowMenu item={item} />
+          {more}
           <Button size="icon-sm" variant="ghost" aria-label="Mark read" onClick={() => onDone?.()}>
             <Check />
           </Button>
         </>
       )}
     </div>
+    )}
+    </RowMenu>
   )
 }
 
@@ -266,8 +268,8 @@ function Opens({ item, children }: { item: SavedItem; children: React.ReactNode 
   )
 }
 
-/** ⋯ on a link to read: a reminder, or the archive (and back). */
-function RowMenu({ item }: { item: SavedItem }) {
+/** A link's menu (⋯, a long-press, a right-click): read, a reminder, the archive, its text, the page itself. */
+function useLinkMenu(item: SavedItem, read: boolean, onRead: () => void): MenuModel {
   const router = useRouter()
   const act = async (f: () => Promise<unknown>, said: string, icon: string, undo?: () => Promise<unknown>) => {
     try {
@@ -279,15 +281,16 @@ function RowMenu({ item }: { item: SavedItem }) {
     void router.invalidate()
     toast(said, {
       icon,
-      action: undo ? { label: 'Undo', onClick: () => void undo().then(() => router.invalidate()) } : undefined,
+      action: undo ? { label: 'Undo', onClick: () => void undo().then(() => router.invalidate(), failed) } : undefined,
     })
   }
-  const remindAt = (at: number) =>
-    act(
+  const was = item.remind && !item.remind.fired ? item.remind.at : null
+  const setRemind = (at: number | null) =>
+    void act(
       () => setSavedReminder({ data: { id: item.id, at } }),
-      `Reminder set for ${whenLabel(at)}`,
+      at === null ? 'Reminder removed' : `Reminder set for ${whenLabel(at)}`,
       '⏰',
-      () => setSavedReminder({ data: { id: item.id, at: item.remind && !item.remind.fired ? item.remind.at : null } }),
+      () => setSavedReminder({ data: { id: item.id, at: was } }),
     )
   const archive = (on: boolean) =>
     act(
@@ -296,7 +299,6 @@ function RowMenu({ item }: { item: SavedItem }) {
       on ? '🗄️' : '📖',
       () => setSavedArchived({ data: { id: item.id, on: !on } }),
     )
-
   const keepText = async () => {
     try {
       const { article } = await keepSavedText({ data: { id: item.id } })
@@ -307,51 +309,28 @@ function RowMenu({ item }: { item: SavedItem }) {
     }
     void router.invalidate()
   }
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button size="icon-sm" variant="ghost" aria-label="More for this link">
-          <MoreHorizontal />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-52">
-        <DropdownMenuLabel className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <AlarmClock className="size-3.5" /> Remind me
-        </DropdownMenuLabel>
-        {remindChoices().map((c) => (
-          <DropdownMenuItem key={c.label} onSelect={() => void remindAt(c.at.getTime())}>
-            {c.label}
-            <span className="ml-auto pl-3 text-xs text-muted-foreground">{whenLabel(c.at.getTime())}</span>
-          </DropdownMenuItem>
-        ))}
-        {item.remind && (
-          <DropdownMenuItem
-            onSelect={() =>
-              void act(() => setSavedReminder({ data: { id: item.id, at: null } }), 'Reminder removed', '⏰', () =>
-                setSavedReminder({ data: { id: item.id, at: item.remind!.at } }),
-              )
-            }
-          >
-            Remove the reminder
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        {!item.article && (
-          <DropdownMenuItem onSelect={() => void keepText()}>
-            <FileText /> Save the text
-          </DropdownMenuItem>
-        )}
-        {item.archived ? (
-          <DropdownMenuItem onSelect={() => void archive(false)}>
-            <ArchiveRestore /> Back on Read later
-          </DropdownMenuItem>
-        ) : (
-          <DropdownMenuItem onSelect={() => void archive(true)}>
-            <Archive /> Archive
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
+  const { url } = item
+  return {
+    title: item.preview,
+    subtitle: item.domain ?? undefined,
+    actions: [
+      { label: read ? 'Back on Read later' : 'Mark read', icon: read ? <RotateCcw /> : <Check />, onSelect: onRead },
+      ...(read
+        ? []
+        : [
+            remindAction(item.remind?.at ?? null),
+            item.archived
+              ? { label: 'Take out of the archive', icon: <ArchiveRestore />, onSelect: () => void archive(false) }
+              : { label: 'Archive', icon: <Archive />, onSelect: () => void archive(true) },
+            ...(item.article ? [] : [{ label: 'Save the text', icon: <FileText />, onSelect: () => void keepText() }]),
+          ]),
+      ...(url
+        ? [
+            { label: 'Open the original page', icon: <ExternalLink />, onSelect: () => void window.open(url, '_blank', 'noopener,noreferrer') },
+            { label: 'Copy link', icon: <Link2 />, onSelect: () => void copy(url, 'Link') },
+          ]
+        : []),
+    ],
+    remind: read ? null : { dueAt: item.remind?.at ?? null, set: setRemind },
+  }
 }

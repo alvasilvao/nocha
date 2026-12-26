@@ -2,7 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { calendarItems, calendarPost, retime } from '#/server/calendar.server'
 import { listCalendars } from '#/server/outside-calendars.server'
-import { addTodo, removeTodo, rewriteTodo } from '#/server/todos.server'
+import { addTodo, removeTodo, restoreTodo, rewriteTodo } from '#/server/todos.server'
 import { isDay } from '#/lib/dates'
 import { formatTodo, minutesIn, parseTodo } from '#/lib/todo-fields'
 
@@ -61,11 +61,22 @@ export const moveTodo = createServerFn({ method: 'POST' })
   })
   .handler(async ({ data }) => rewriteTodo(data.noteId, data.line, data.raw, (text) => retime(text, data.day, data.start, data.end)))
 
-/** Takes a to-do's line out of its note, if it's still as the page saw it. */
+/** Takes a to-do's line out of its note, if it's still as the page saw it. Returns where it was, for undoDeleteTodo. */
 export const deleteTodo = createServerFn({ method: 'POST' })
   .validator((d: { noteId: string; line: number; raw: string }) => ({ noteId: String(d.noteId), line: Number(d.line), raw: String(d.raw) }))
   .handler(async ({ data }) => {
-    removeTodo(data.noteId, data.line, data.raw)
+    return removeTodo(data.noteId, data.line, data.raw)
+  })
+
+/** Puts a deleted to-do's line back in its note, where deleteTodo said it was. */
+export const undoDeleteTodo = createServerFn({ method: 'POST' })
+  .validator((d: { noteId: string; line: number; raw: string }) => {
+    const line = Number(d.line)
+    if (!Number.isSafeInteger(line) || line < 0) throw new Error('That isn’t a line')
+    return { noteId: String(d.noteId), line, raw: String(d.raw) }
+  })
+  .handler(async ({ data }) => {
+    restoreTodo(data.noteId, data.line, data.raw)
     return { ok: true }
   })
 

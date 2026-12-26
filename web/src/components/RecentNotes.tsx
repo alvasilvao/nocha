@@ -4,11 +4,14 @@
 import { Link } from '@tanstack/react-router'
 import { FileText } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { heldRow } from '#/components/RowMenu'
+import { NoteMenu, useAllNotes } from '#/components/note-actions'
 import type { Tree } from '#/components/note-actions'
 import { SmallTabs } from '#/components/SmallTabs'
 import type { RecentNotes } from '#/functions/sidebar'
 import type { NoteRef } from '#/lib/note-links'
 import { noteLink } from '#/lib/note-place'
+import { cn } from '#/lib/utils'
 
 const TAB_KEY = 'recent-tab'
 export const RECENT_TABS = { opened: 'Opened', updated: 'Updated' } as const
@@ -49,6 +52,7 @@ const ON_SEARCH = 8
 export function RecentOnSearch({ recent, tree }: { recent: RecentNotes; tree: Tree }) {
   const [tab, pick] = useTab()
   const list = useList(recent, tab, tree.notes)
+  const menus = useAllNotes()
   if (!recent.opened.length && !recent.updated.length) return null
   return (
     <section aria-label="Recent" className="pt-2">
@@ -57,15 +61,20 @@ export function RecentOnSearch({ recent, tree }: { recent: RecentNotes; tree: Tr
         <SmallTabs label="Recent notes" tabs={RECENT_TABS} value={tab} onPick={pick} />
       </div>
       {list.notes.slice(0, ON_SEARCH).map((n) => (
+        <NoteMenu<HTMLAnchorElement> key={n.id} note={n} notes={menus}>
+        {(ref, menuOpen) => (
         <Link
-          key={n.id}
+          ref={ref}
+          data-menu={menuOpen ? '' : undefined}
           {...noteLink(n.id, tree.posts[n.id])}
-          className="mx-2 flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-accent"
+          className={cn(heldRow, 'mx-2 flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-accent')}
         >
           <FileText className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate font-medium">{n.title}</span>
           <span className="ml-auto max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{list.details.get(n.id)}</span>
         </Link>
+        )}
+        </NoteMenu>
       ))}
       {list.notes.length === 0 && <p className="px-4 py-2 text-sm text-muted-foreground">{NONE_RECENT[tab]}</p>}
     </section>

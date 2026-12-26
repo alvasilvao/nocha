@@ -23,7 +23,7 @@ import { isWide } from '#/lib/viewport'
 
 
 /** What a click tells: where it was and with which keys. */
-type Click = { target: EventTarget | null; metaKey: boolean; ctrlKey: boolean }
+export type Click = { target: EventTarget | null; metaKey: boolean; ctrlKey: boolean }
 
 /** Marks the pane's element: a click inside it opens the next note in the pane. */
 export const SIDE_PANE_ATTR = 'data-side-pane'

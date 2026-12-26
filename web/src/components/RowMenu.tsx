@@ -9,6 +9,13 @@ import { Button } from '#/components/ui/button'
 import { useLongPress } from '#/hooks/use-long-press'
 import { isStandalone } from '#/lib/viewport'
 
+/** For a row with a menu: lit while held or with its menu open, and a finger on it selects no text. */
+export const heldRow = 'max-md:select-none [-webkit-touch-callout:none] data-[menu]:bg-accent/50 data-[pressed]:bg-accent/50 has-[[data-pressed]]:bg-accent/50'
+
+/** Where a menu is open: 'sheet' (a finger) or the point right-clicked (a mouse); null when closed. */
+export type MenuAt = 'sheet' | { x: number; y: number } | null
+export const menuAt = (at: { x: number; y: number; mouse: boolean }): MenuAt => (at.mouse ? { x: at.x, y: at.y } : 'sheet')
+
 type Row<T> = (ref: React.RefObject<T | null>, menuOpen: boolean, more: React.ReactNode) => React.ReactNode
 
 /**
@@ -16,8 +23,8 @@ type Row<T> = (ref: React.RefObject<T | null>, menuOpen: boolean, more: React.Re
  * folder. The row gets the ref, and data-menu while its menu is open; `more` is a ⋯ button that opens the same
  * menu, for a row with room for it.
  */
-export function RowMenu<T extends HTMLElement>({ model, children }: { model: MenuModel; children: Row<T> }) {
-  return <Menu<T> modelOf={() => model} title={model.title}>{children}</Menu>
+export function RowMenu<T extends HTMLElement>({ model, onOpen, children }: { model: MenuModel; onOpen?: () => void; children: Row<T> }) {
+  return <Menu<T> modelOf={() => model} title={model.title} onOpen={onOpen}>{children}</Menu>
 }
 
 /** A row that opens a page (its ref is the link's): `actions` of its own, then what the browser's menu, which this one replaces, had for it. */
@@ -25,9 +32,11 @@ export function PageMenu({ title, actions = [], children }: { title: string; act
   return <Menu<HTMLAnchorElement> modelOf={(link) => ({ title, actions: [...actions, ...linkActions(link)], remind: null })} title={title}>{children}</Menu>
 }
 
-const linkActions = (link: HTMLAnchorElement | null): MenuAction[] => {
-  if (!link) return []
-  const { href } = link
+const linkActions = (link: HTMLAnchorElement | null): MenuAction[] => (link ? hrefActions(link.href) : [])
+
+/** What the browser's menu has for a link: a new tab, its address. */
+export const hrefActions = (path: string): MenuAction[] => {
+  const href = typeof location === 'undefined' ? path : new URL(path, location.href).href
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(href)
@@ -43,11 +52,37 @@ const linkActions = (link: HTMLAnchorElement | null): MenuAction[] => {
   ]
 }
 
-function Menu<T extends HTMLElement>({ title, modelOf, children }: { title: string; modelOf: (row: T | null) => MenuModel; children: Row<T> }) {
-  // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
-  const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
-  const ref = useLongPress<T>((_link, _target, at) => setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet'))
+/** A menu, open at `at`. Keep it on the page once closed (`at` null): it closes with its animation, and "Remind me" goes on from it. */
+export function OpenMenu({ model, at, onClose, onRemind }: { model: MenuModel; at: MenuAt; onClose: () => void; onRemind?: (on: boolean) => void }) {
   // "Remind me" picked from the menu at the pointer, which closes as this opens.
+  const [remind, setRemindOn] = useState(false)
+  const setRemind = (on: boolean) => {
+    setRemindOn(on)
+    onRemind?.(on)
+  }
+  return (
+    <>
+      <MessageSheet
+        model={model}
+        open={at === 'sheet' || remind}
+        view={remind ? 'remind' : 'main'}
+        onClose={() => {
+          onClose()
+          setRemind(false)
+        }}
+      />
+      {at !== 'sheet' && <PointMenu model={model} at={at} onClose={onClose} onView={() => setRemind(true)} />}
+    </>
+  )
+}
+
+function Menu<T extends HTMLElement>({ title, modelOf, onOpen, children }: { title: string; modelOf: (row: T | null) => MenuModel; onOpen?: () => void; children: Row<T> }) {
+  const [menu, setMenuAt] = useState<MenuAt>(null)
+  const setMenu = (at: MenuAt) => {
+    setMenuAt(at)
+    if (at) onOpen?.()
+  }
+  const ref = useLongPress<T>((_link, _target, at) => setMenu(menuAt(at)))
   const [remind, setRemind] = useState(false)
   const model = modelOf(ref.current)
   return (
@@ -69,16 +104,7 @@ function Menu<T extends HTMLElement>({ title, modelOf, children }: { title: stri
           <Ellipsis />
         </Button>,
       )}
-      <MessageSheet
-        model={model}
-        open={menu === 'sheet' || remind}
-        view={remind ? 'remind' : 'main'}
-        onClose={() => {
-          setMenu(null)
-          setRemind(false)
-        }}
-      />
-      {menu !== 'sheet' && <PointMenu model={model} at={menu} onClose={() => setMenu(null)} onView={() => setRemind(true)} />}
+      <OpenMenu model={model} at={menu} onClose={() => setMenu(null)} onRemind={setRemind} />
     </>
   )
 }

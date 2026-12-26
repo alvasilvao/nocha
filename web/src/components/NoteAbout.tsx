@@ -4,9 +4,12 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { markNotesSeen } from '#/functions/notes'
 import type { NoteView } from '#/functions/notes'
+import { heldRow } from '#/components/RowMenu'
+import { NoteMenu, useAllNotes } from '#/components/note-actions'
 import { inPane, useOpenNote } from '#/hooks/use-open-note'
 import { fromNow } from '#/lib/dates'
 import { noteSlug } from '#/lib/note-links'
+import { cn } from '#/lib/utils'
 
 type Existing = NoteView
 
@@ -94,8 +97,12 @@ export function Changes({ note }: { note: Existing }) {
 }
 
 export function Backlinks({ note }: { note: Existing }) {
+  return note.backlinks.length === 0 ? null : <LinkedFrom note={note} />
+}
+
+function LinkedFrom({ note }: { note: Existing }) {
   const open = useOpenNote()
-  if (note.backlinks.length === 0) return null
+  const menus = useAllNotes()
   return (
     <section className="border-t pt-3">
       <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
@@ -103,8 +110,11 @@ export function Backlinks({ note }: { note: Existing }) {
       </h3>
       <div className="-mx-2">
         {note.backlinks.map((n) => (
+          <NoteMenu<HTMLAnchorElement> key={n.id} note={n} notes={menus}>
+          {(ref, menuOpen) => (
           <Link
-            key={n.id}
+            ref={ref}
+            data-menu={menuOpen ? '' : undefined}
             to="/notes/$"
             params={{ _splat: noteSlug(n.id) }}
             search={{}}
@@ -113,7 +123,7 @@ export function Backlinks({ note }: { note: Existing }) {
               e.preventDefault()
               open(noteSlug(n.id), e)
             }}
-            className="flex flex-col rounded-md px-2 py-1.5 transition-colors hover:bg-muted/50"
+            className={cn(heldRow, 'flex flex-col rounded-md px-2 py-1.5 transition-colors hover:bg-muted/50')}
           >
             <span className="flex items-baseline gap-2">
               <span className="truncate text-sm font-medium">{n.title}</span>
@@ -132,6 +142,8 @@ export function Backlinks({ note }: { note: Existing }) {
               n.excerpt && <span className="truncate text-xs text-muted-foreground">{n.excerpt}</span>
             )}
           </Link>
+          )}
+          </NoteMenu>
         ))}
       </div>
     </section>

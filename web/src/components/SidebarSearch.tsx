@@ -1,12 +1,15 @@
 // Search (routes/search.tsx): the box, and under it the matching channels and folders (by name), notes and
 // messages (every channel); names close to it when there's none; and a way to ask an agent instead.
-import { Link, useRouter } from '@tanstack/react-router'
+import { Link, useLoaderData, useRouter } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
 import { FileText, Folder, Hash, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
-import type { Tree } from '#/components/note-actions'
+import { PageMenu, RowMenu, heldRow } from '#/components/RowMenu'
+import { useChannelMenu, useChannelNow } from '#/components/channel-menu'
+import { FolderMenu, NoteMenu, useAllNotes } from '#/components/note-actions'
+import type { Notes, Tree } from '#/components/note-actions'
 import { ask } from '#/functions/agent'
 import type { ChannelSummary } from '#/functions/channels'
 import { searchMessages } from '#/functions/messages'
@@ -16,6 +19,7 @@ import { searchNotes } from '#/functions/notes'
 import type { NoteHit } from '#/functions/notes'
 import { channelLink } from '#/lib/channel-link'
 import { useTypeToStart } from '#/hooks/use-type-to-start'
+import { loadChannelWorkers } from '#/hooks/use-channel-workers'
 import { useAssistant } from '#/hooks/use-assistant'
 import { DM_CHANNEL } from '#/lib/dm'
 import { closeNames, folderHits, plainFolders } from '#/lib/find-names'
@@ -24,6 +28,7 @@ import { failed } from '#/lib/notice'
 import { noteLink } from '#/lib/note-place'
 import { onReachable } from '#/lib/offline'
 import { channelHits } from '#/lib/switcher'
+import { cn } from '#/lib/utils'
 
 const markCls = '[&_mark]:rounded-sm [&_mark]:bg-warning/30 [&_mark]:px-0.5 [&_mark]:text-foreground'
 
@@ -57,6 +62,7 @@ export function SearchBox({ query, setQuery, autoFocus }: { query: string; setQu
 export function SearchResults({ query, channels: all, tree, canAsk }: { query: string; channels: ChannelSummary[]; tree: Tree; canAsk: boolean }) {
   const [results, setResults] = useState<{ query: string; messages: SearchHit[]; notes: (NoteHit & { thread?: { channel: string; postId: number } })[] } | null>(null)
 
+  const menus = useAllNotes()
   const channels = useMemo(() => channelHits(all, query), [all, query])
   const plain = useMemo(() => plainFolders(tree.folders, tree.channels), [tree.folders, tree.channels])
   const folders = useMemo(() => folderHits(plain, query), [plain, query])
@@ -108,11 +114,15 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
         {close.length > 0 && <Heading>Did you mean</Heading>}
         {close.map((c) =>
           c.kind === 'note' ? (
-            <NameRow key={c.key} to={noteLink(c.note!.id, tree.posts[c.note!.id])} icon={<FileText />} name={c.name} detail={c.note!.folder} />
+            <NoteMenu<HTMLAnchorElement> key={c.key} note={c.note!} notes={menus}>
+              {(ref, menuOpen) => <NameRow ref={ref} menuOpen={menuOpen} to={noteLink(c.note!.id, tree.posts[c.note!.id])} icon={<FileText />} name={c.name} detail={c.note!.folder} />}
+            </NoteMenu>
           ) : c.kind === 'folder' ? (
-            <FolderRow key={c.key} folder={c.folder!} />
+            <FolderRow key={c.key} folder={c.folder!} menus={menus} />
           ) : (
-            <NameRow key={c.key} to={channelLink(c.channel!)} icon={<Hash />} name={c.name} detail="Channel" />
+            <PageMenu key={c.key} title={c.name}>
+              {(ref, menuOpen) => <NameRow ref={ref} menuOpen={menuOpen} to={channelLink(c.channel!)} icon={<Hash />} name={c.name} detail="Channel" />}
+            </PageMenu>
           ),
         )}
         {canAsk && <AskNotes query={query} />}
@@ -125,11 +135,7 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
         <>
           <Heading>Channels</Heading>
           {channels.map((c) => (
-            <Link key={c.id} {...channelLink(c.name)} className="mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-accent">
-              <IconTile icon={c.dm?.icon ?? c.icon} size="sm" seed={c.id} />
-              <span className="truncate font-medium">{c.dm ? c.dm.label : `# ${c.name}`}</span>
-              {c.dm && <span className="shrink-0 text-xs text-muted-foreground">Direct message</span>}
-            </Link>
+            <ChannelHit key={c.id} channel={c} />
           ))}
         </>
       )}
@@ -137,21 +143,23 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
         <>
           <Heading>Folders</Heading>
           {folders.map((f) => (
-            <FolderRow key={f} folder={f} />
+            <FolderRow key={f} folder={f} menus={menus} />
           ))}
         </>
       )}
       {notes.length > 0 && (
         <>
           <Heading>Notes</Heading>
-          {notes.map((n) => (
+          {notes.map((n) => {
+            const row = (ref: React.RefObject<HTMLAnchorElement | null>, menuOpen: boolean) => (
             <Link
-              key={n.id}
+              ref={ref}
+              data-menu={menuOpen ? '' : undefined}
               // A thread's note: open the thread.
               {...(n.thread
                 ? channelLink(n.thread.channel, n.thread.postId)
                 : { to: '/notes/$', params: { _splat: noteSlug(n.id) }, search: {} })}
-              className="mx-2 flex flex-col gap-0.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent"
+              className={cn(heldRow, 'mx-2 flex flex-col gap-0.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent')}
             >
               <span className="flex items-baseline justify-between gap-2 text-sm">
                 <span className="truncate font-medium">
@@ -167,7 +175,14 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
                 />
               )}
             </Link>
-          ))}
+            )
+            // A thread's note opens the thread: not a note to rename or move.
+            return n.thread ? (
+              <PageMenu key={n.id} title={`Thread on ${n.title}`}>{row}</PageMenu>
+            ) : (
+              <NoteMenu<HTMLAnchorElement> key={n.id} note={n} notes={menus}>{row}</NoteMenu>
+            )
+          })}
         </>
       )}
       {messages.length > 0 && (
@@ -176,12 +191,15 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
             Messages {messages.length === 50 ? '(first 50)' : `(${messages.length})`}
           </Heading>
           {messages.map((h) => (
+            <PageMenu key={h.id} title={`${h.authorName} in #${h.channel.name}`}>
+            {(ref, menuOpen) => (
             <Link
-              key={h.id}
+              ref={ref}
+              data-menu={menuOpen ? '' : undefined}
               {...channelLink(h.channel.name)}
               search={{ at: h.id }}
               hash={`m${h.id}`}
-              className="mx-2 flex gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-accent"
+              className={cn(heldRow, 'mx-2 flex gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-accent')}
             >
               <IconTile icon={h.channel.icon} size="sm" seed={h.channel.id} />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -198,6 +216,8 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
                 />
               </span>
             </Link>
+            )}
+            </PageMenu>
           ))}
         </>
       )}
@@ -207,9 +227,9 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
 }
 
 /** A result that's only a name, and where it is. */
-function NameRow({ to, icon, name, detail }: { to: LinkProps; icon: React.ReactNode; name: string; detail?: string }) {
+function NameRow({ ref, menuOpen, to, icon, name, detail }: { ref: React.RefObject<HTMLAnchorElement | null>; menuOpen: boolean; to: LinkProps; icon: React.ReactNode; name: string; detail?: string }) {
   return (
-    <Link {...to} className="mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-accent [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground">
+    <Link {...to} ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-accent [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground')}>
       {icon}
       <span className="truncate font-medium">{name}</span>
       {detail && <span className="ml-auto max-w-[50%] shrink-0 truncate text-xs text-muted-foreground">{detail}</span>}
@@ -217,14 +237,41 @@ function NameRow({ to, icon, name, detail }: { to: LinkProps; icon: React.ReactN
   )
 }
 
-const FolderRow = ({ folder }: { folder: string }) => (
-  <NameRow
-    to={{ to: '/folders/$', params: { _splat: noteSlug(folder) }, search: {} }}
-    icon={<Folder />}
-    name={folder.slice(folder.lastIndexOf('/') + 1)}
-    detail={folder.includes('/') ? folder.slice(0, folder.lastIndexOf('/')) : undefined}
-  />
-)
+function FolderRow({ folder, menus }: { folder: string; menus: Notes }) {
+  const name = folder.slice(folder.lastIndexOf('/') + 1)
+  return (
+    <FolderMenu<HTMLAnchorElement> folder={{ name, path: folder }} notes={menus}>
+      {(ref, menuOpen) => (
+        <NameRow
+          ref={ref}
+          menuOpen={menuOpen}
+          to={{ to: '/folders/$', params: { _splat: noteSlug(folder) }, search: {} }}
+          icon={<Folder />}
+          name={name}
+          detail={folder.includes('/') ? folder.slice(0, folder.lastIndexOf('/')) : undefined}
+        />
+      )}
+    </FolderMenu>
+  )
+}
+
+/** A channel or DM found, with the menu its row in the side panel has. */
+function ChannelHit({ channel }: { channel: ChannelSummary }) {
+  const c = useChannelNow(channel)
+  const inSection = useLoaderData({ from: '__root__', select: (d) => d.sections?.find((s) => s.items.some((i) => i.kind === 'channel' && i.ref === c.id)) })
+  const model = useChannelMenu(c, { first: true, inSection })
+  return (
+    <RowMenu<HTMLAnchorElement> model={model} onOpen={loadChannelWorkers}>
+      {(ref, menuOpen) => (
+        <Link ref={ref} data-menu={menuOpen ? '' : undefined} {...channelLink(c.name)} className={cn(heldRow, 'mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-accent')}>
+          <IconTile icon={c.dm?.icon ?? c.icon} size="sm" seed={c.id} />
+          <span className="truncate font-medium">{c.dm ? c.dm.label : `# ${c.name}`}</span>
+          {c.dm && <span className="shrink-0 text-xs text-muted-foreground">Direct message</span>}
+        </Link>
+      )}
+    </RowMenu>
+  )
+}
 
 /**
  * When words aren't enough: what's typed, as a question to the default agent in its DM, about my notes. Its

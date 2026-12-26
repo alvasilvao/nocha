@@ -1,0 +1,167 @@
+// @vitest-environment happy-dom
+// The menus of things that aren't the panel's rows: a to-do's (components/todo-menu.tsx), one on the calendar
+// (CalendarMenu.tsx), a [[link]] or #tag in a note's text (NoteLinkMenu.tsx), a job's and an agent's.
+import { longPress, pressToast, root, router, server, toast } from './ui'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, expect, it, vi } from 'vitest'
+import type { CalItem } from '#/functions/calendar'
+import { parseTodo } from '#/lib/todo-fields'
+
+const loaded = (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select(root) : root)
+vi.doMock('@tanstack/react-router', () => ({
+  useRouter: () => router,
+  useNavigate: () => router.navigate,
+  useLoaderData: loaded,
+  useRouterState: () => false,
+  useMatch: () => undefined,
+  getRouteApi: () => ({ useLoaderData: loaded }),
+  Link: ({ ref, children }: { ref?: React.Ref<HTMLAnchorElement>; children: React.ReactNode }) => <a ref={ref} href="/x">{children}</a>,
+}))
+const { CalendarMenu } = await import('#/components/calendar/CalendarMenu')
+const { DayList, ItemChip } = await import('#/components/calendar/items')
+const { NoteLinkMenu } = await import('#/components/NoteLinkMenu')
+const { AgentSection } = await import('#/components/agents/AgentSection')
+const { dayChoices } = await import('#/components/todo-menu')
+
+beforeEach(() => {
+  Object.assign(root, {
+    notesTree: { folders: ['Trips'], notes: [{ id: 'Trips/Boat', title: 'Boat', folder: 'Trips' }], channels: [], posts: {}, tags: [], version: 1 },
+    stars: [], sections: [], noteReminders: {},
+  })
+})
+const names = async () => (await screen.findAllByRole('menuitem')).map((i) => i.querySelector('span')?.textContent)
+const rightClick = (el: Element) => fireEvent.contextMenu(el, { clientX: 5, clientY: 5 })
+
+const raw = '- [ ] call Ana 📅 2020-01-06 14:00-15:00 🔔 1h'
+const todo: CalItem = { id: 't:A:3', day: '2020-01-06', kind: 'todo', time: null, title: 'call Ana', html: 'call Ana', href: '/notes/a', ref: { noteId: 'A', line: 3, raw }, fields: parseTodo(raw.slice(6)) }
+
+it('next week is its Monday, and left out when that is tomorrow', () => {
+  expect(dayChoices(new Date(2026, 11, 26)).map((c) => c.day)).toEqual(['2026-12-26', '2026-12-27', '2026-12-28'])
+  expect(dayChoices(new Date(2026, 11, 27)).map((c) => c.day)).toEqual(['2026-12-27', '2026-12-28'])
+  expect(dayChoices(new Date(2026, 11, 28)).map((c) => c.day)).toEqual(['2026-12-28', '2026-12-29', '2027-01-04'])
+})
+
+it('a to-do moved keeps its time and notification, and Undo puts its day back', async () => {
+  server.editTodo.mockResolvedValue({ raw: 'NEW' })
+  render(<CalendarMenu items={[todo]} onOpen={() => {}}><DayList items={[todo]} isToday={false} /></CalendarMenu>)
+  rightClick(screen.getByText('call Ana'))
+  expect((await names()).slice(0, 3)).toEqual(['Open', 'Mark as done', 'Today'])
+  fireEvent.click(screen.getByRole('menuitem', { name: /Tomorrow/ }))
+  const same = { noteId: 'A', line: 3, text: 'call Ana', start: 840, end: 900, remind: 60 }
+  await waitFor(() => expect(server.editTodo).toHaveBeenCalledExactlyOnceWith({ data: expect.objectContaining({ ...same, raw, day: dayChoices()[1].day }) }))
+  await waitFor(() => expect(toast).toHaveBeenCalled())
+  await act(async () => void (await pressToast()))
+  expect(server.editTodo).toHaveBeenLastCalledWith({ data: expect.objectContaining({ ...same, raw: 'NEW', day: '2020-01-06' }) })
+})
+
+it('a to-do deleted can be put back where it was', async () => {
+  server.deleteTodo.mockResolvedValue({ line: 7 })
+  render(<CalendarMenu items={[todo]} onOpen={() => {}}><DayList items={[todo]} isToday={false} /></CalendarMenu>)
+  rightClick(screen.getByText('call Ana'))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+  await waitFor(() => expect(toast).toHaveBeenCalled())
+  await act(async () => void (await pressToast()))
+  expect(server.undoDeleteTodo).toHaveBeenCalledExactlyOnceWith({ data: { noteId: 'A', line: 7, raw } })
+})
+
+it('on the calendar a held finger opens the menu in a list, not on the hours; a mouse, on both', async () => {
+  vi.useFakeTimers()
+  try {
+    const { container } = render(<CalendarMenu items={[todo]} onOpen={() => {}}><ItemChip item={todo} /></CalendarMenu>)
+    const chip = container.querySelector('[data-open]')!
+    longPress(chip)
+    act(() => vi.advanceTimersByTime(600))
+    // The phone's own contextmenu after it isn't a right-click.
+    rightClick(chip)
+    expect(document.querySelector('[role="dialog"], [role="menu"]')).toBeNull()
+    act(() => vi.advanceTimersByTime(2000))
+    rightClick(chip)
+    expect(document.querySelector('[role="menu"]')).toBeTruthy()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('held in a day’s list: the sheet, with its editor', async () => {
+  render(<CalendarMenu items={[todo]} onOpen={() => {}}><DayList items={[todo]} isToday={false} /></CalendarMenu>)
+  longPress(screen.getByText('call Ana'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit…' }))
+  expect(await screen.findByDisplayValue('call Ana')).toBeTruthy()
+})
+
+it('a post on the calendar can be a to-do or a reminder; a run can start now', async () => {
+  const post: CalItem = { id: 'p:12', day: '2020-01-06', kind: 'post', time: 5, title: 'Results', sub: '#football', href: '/messages/12' }
+  const job: CalItem = { id: 'j:football:9', day: '2020-01-06', kind: 'job', time: 9, title: 'Football run', href: '/channels/football' }
+  server.runJobNow.mockResolvedValue({ label: 'Football' })
+  render(<CalendarMenu items={[post, job]} onOpen={() => {}}><DayList items={[post, job]} isToday={false} /></CalendarMenu>)
+  rightClick(screen.getByText('Results'))
+  expect(await names()).toEqual(['Open', 'Open in #football', 'Add to To-do', 'Remind me', 'Open in new tab', 'Copy link'])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Add to To-do' }))
+  await waitFor(() => expect(server.setMessageTodo).toHaveBeenCalledWith({ data: { messageId: 12, on: true } }))
+  rightClick(screen.getByText('Football run'))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Run now' }))
+  await waitFor(() => expect(server.runJobNow).toHaveBeenCalledWith({ data: 'football' }))
+})
+
+it('in a note’s text only links and tags have a menu; the rest keeps the browser’s', async () => {
+  const s = { openLink: vi.fn(), flush: vi.fn(async () => {}) }
+  render(
+    <NoteLinkMenu s={s}>
+      <div contentEditable suppressContentEditableWarning>
+        plain <span className="cm-wikilink" data-target="Boat|my boat">my boat</span> <span className="cm-wikilink" data-target="Nope">Nope</span>{' '}
+        <span className="cm-wikilink" data-target="#Here">Here</span> <span className="cm-tag" data-tag="sea">#sea</span> <b>words</b>
+      </div>
+    </NoteLinkMenu>,
+  )
+  for (const t of ['words', 'Here']) expect(rightClick(screen.getByText(t))).toBe(true)
+  expect(document.querySelector('[role="menu"]')).toBeNull()
+
+  expect(rightClick(screen.getByText('my boat'))).toBe(false)
+  expect(await names()).toContain('Rename…')
+  expect(s.flush).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByRole('menuitem', { name: /^Open( beside)?$/ }))
+  expect(s.openLink).toHaveBeenCalledWith('Boat|my boat', expect.anything())
+
+  rightClick(screen.getByText('Nope'))
+  expect(await names()).toEqual(['Create the note', 'Copy [[link]]'])
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  rightClick(screen.getByText('#sea'))
+  expect(await names()).toEqual(['Open the tag', 'Search for it', 'Copy tag'])
+})
+
+it('an agent and its job have their menus, and Edit opens the job’s form', async () => {
+  const job = { name: 'football', label: 'Football', icon: '⚽', paused: false, schedule: [], next: null, last: null, result: 'success', post: { kind: 'channel' }, access: [], instructions: '', ownPrompt: false }
+  const agent = { id: 'scout', label: 'Scout', icon: '🔭', about: '', default: false, soul: '', limits: null, limitsAccess: [], jobs: [job] }
+  server.getTimerDetail.mockResolvedValue({ prompt: [], log: '' })
+  render(<AgentSection a={agent as never} agents={[agent as never]} now={0} open onToggle={() => {}} />)
+  rightClick(screen.getByText('Scout'))
+  expect(await names()).toEqual(['DM', 'New job', 'Edit…', 'Delete'])
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  rightClick(screen.getByText(/⚽ Football/))
+  expect(await names()).toEqual(['Run now', 'Pause', 'Open its channel', 'Change times…', 'Edit…', 'Delete'])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit…' }))
+  expect(await screen.findByDisplayValue('Football')).toBeTruthy()
+})
+
+it('letting go of the right button, or lifting the finger, picks nothing in the menu it opened', async () => {
+  const onOpen = vi.fn()
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { vibrate: () => true }))
+  try {
+    render(<CalendarMenu items={[todo]} onOpen={onOpen}><DayList items={[todo]} isToday={false} /></CalendarMenu>)
+    const row = screen.getByText('call Ana')
+    rightClick(row)
+    const first = await screen.findByRole('menuitem', { name: 'Open' })
+    fireEvent.pointerUp(first, { button: 2 })
+    expect(onOpen).not.toHaveBeenCalled()
+    fireEvent.pointerUp(first, { button: 0 })
+    expect(onOpen).toHaveBeenCalledOnce()
+
+    longPress(row)
+    await screen.findByRole('button', { name: 'Open' })
+    // Not prevented, the browser would tap what's under the finger now.
+    expect(fireEvent.touchEnd(row)).toBe(false)
+    expect(fireEvent.touchEnd(row)).toBe(true)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

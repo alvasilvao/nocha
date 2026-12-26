@@ -4,6 +4,8 @@ import { Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { CardsPage } from '#/components/CardsPage'
 import { IconTile } from '#/components/IconTile'
+import { heldRow } from '#/components/RowMenu'
+import { NoteMenu, useAllNotes } from '#/components/note-actions'
 import { Button } from '#/components/ui/button'
 import { getNotesNews } from '#/functions/catch-up'
 import type { NewRun } from '#/functions/catch-up'
@@ -99,6 +101,7 @@ const iconOf = (who: string) => who.match(/^\p{Extended_Pictographic}\uFE0F?/u)?
 
 /** One run's notes: who, how, when; each note with the lines added since I saw it. `onLeave`: a note is opened. */
 function RunCard({ card, onLeave }: { card: NewRun; onLeave: () => void }) {
+  const menus = useAllNotes()
   const [now] = useState(() => Date.now())
   const icon = iconOf(card.who)
   const name = card.who.startsWith(icon) ? card.who.slice(icon.length).trim() : card.who
@@ -119,10 +122,16 @@ function RunCard({ card, onLeave }: { card: NewRun; onLeave: () => void }) {
       <div className="flex flex-col gap-4 px-4 pt-3 md:px-5">
         {card.notes.map((n) => (
           <article key={n.id} className="rounded-lg border p-3">
-            <Link to="/notes/$" params={{ _splat: noteSlug(n.id) }} search={{}} onClick={onLeave} className="font-medium hover:underline underline-offset-4">
-              {n.title}
-            </Link>
-            {n.folder && <span className="ml-2 text-xs text-muted-foreground">{n.folder}</span>}
+            <NoteMenu<HTMLDivElement> note={n} notes={menus}>
+              {(ref, menuOpen) => (
+                <div ref={ref} data-menu={menuOpen ? '' : undefined} className={`${heldRow} -mx-1 rounded-md px-1`}>
+                  <Link to="/notes/$" params={{ _splat: noteSlug(n.id) }} search={{}} onClick={onLeave} className="font-medium hover:underline underline-offset-4">
+                    {n.title}
+                  </Link>
+                  {n.folder && <span className="ml-2 text-xs text-muted-foreground">{n.folder}</span>}
+                </div>
+              )}
+            </NoteMenu>
             <ul className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground">
               {n.changes.slice(0, 3).map((c) => (
                 <li key={c.id}>

@@ -1,14 +1,15 @@
 // An agent on the Agents page: who it is, its limits and, opened, its jobs.
-import { Link } from '@tanstack/react-router'
-import { ChevronRight, MessageCircle, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { ChevronRight, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { askConfirm } from '#/components/Ask'
 import { IconTile } from '#/components/IconTile'
+import type { MenuModel } from '#/components/MessageMenu'
+import { RowMenu, heldRow } from '#/components/RowMenu'
 import { AgentForm } from '#/components/agents/AgentForm'
 import { JobRow } from '#/components/agents/JobRow'
 import { useChange } from '#/components/agents/use-change'
 import { Button } from '#/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import { removeAgent } from '#/functions/agents'
 import type { AgentCard } from '#/functions/agents'
 import { dmChannelOf } from '#/lib/dm'
@@ -17,11 +18,22 @@ import { channelLink } from '#/lib/channel-link'
 
 export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard; agents: AgentCard[]; now: number; open: boolean; onToggle: () => void }) {
   const [editing, setEditing] = useState(false)
-  const { busy, change } = useChange()
+  const { change } = useChange()
+  const navigate = useNavigate()
   const remove = async () => {
     const what = a.jobs.length ? `Its ${a.jobs.length === 1 ? 'job goes' : `${a.jobs.length} jobs go`} to ${agents.find((x) => x.default)?.label ?? 'the default agent'}.` : undefined
     if (!(await askConfirm({ title: `Delete ${a.label}?`, body: what, action: 'Delete', destructive: true }))) return
     void change(() => removeAgent({ data: a.id }), `Deleted ${a.label}`)
+  }
+  const model: MenuModel = {
+    title: `${a.icon} ${a.label}`,
+    actions: [
+      { label: 'DM', icon: <MessageCircle />, onSelect: () => void navigate(channelLink(dmChannelOf(a.id))) },
+      { label: 'New job', icon: <Plus />, onSelect: () => void navigate({ to: '/new-job', search: { what: undefined, agent: a.id } }) },
+      { label: 'Edit…', icon: <Pencil />, onSelect: () => setEditing(true) },
+      ...(a.default ? [] : [{ label: 'Delete', icon: <Trash2 />, destructive: true, onSelect: () => void remove() }]),
+    ],
+    remind: null,
   }
   const failed = a.jobs.filter((j) => j.result === 'failed').length
   return (
@@ -29,7 +41,9 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
       {editing ? (
         <AgentForm agent={a} onDone={() => setEditing(false)} />
       ) : (
-        <div className="space-y-2.5 p-3">
+        <RowMenu<HTMLDivElement> model={model}>
+        {(ref, menuOpen, more) => (
+        <div ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'space-y-2.5 rounded-xl p-3')}>
           <div className="flex items-start gap-3">
             <IconTile icon={a.icon} seed={a.id} />
             <div className="min-w-0 flex-1">
@@ -39,23 +53,7 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
               </h2>
               {a.about && <p className="text-sm text-muted-foreground">{a.about}</p>}
             </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label={`${a.label}: more`} disabled={busy}>
-                  <MoreHorizontal />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setEditing(true)}>
-                  <Pencil /> Edit
-                </DropdownMenuItem>
-                {!a.default && (
-                  <DropdownMenuItem onSelect={remove} className="text-destructive">
-                    <Trash2 /> Delete
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {more}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild size="sm" variant="outline" className="h-7">
@@ -75,6 +73,8 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
             </Button>
           </div>
         </div>
+        )}
+        </RowMenu>
       )}
       {open && !editing && (
         <div className="px-3 pb-3">

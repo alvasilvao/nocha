@@ -4,7 +4,7 @@ import { ROOT } from '#/server/paths.server'
 import { describe, expect, it } from 'vitest'
 import { Conflict, fileOf } from '#/server/notes.server'
 import { ensureDaily, fillTemplate, formatDate, isoWeek, parseDaily, startToday } from '#/server/periodic.server'
-import { addTodo, allTodos, removeLines, removeTodo, setTodoDone, todoHtml } from '#/server/todos.server'
+import { addTodo, allTodos, removeLines, removeTodo, restoreTodo, setTodoDone, todoHtml } from '#/server/todos.server'
 import { read, vault } from './helpers'
 import { ymd } from '#/lib/dates'
 import formats from '../../tests/date-formats.json'
@@ -114,6 +114,24 @@ describe('to-dos in notes', () => {
     expect(removeLines('A', ['- [ ] b'])).toBe(true)
     expect(read('A')).toBe('a\nc')
     expect(removeLines('A', ['- [ ] b'])).toBe(false)
+  })
+})
+
+describe('a deleted to-do put back', () => {
+  it('goes where it was, or to the end of a note that got shorter', () => {
+    vault({ A: '# A\n- [ ] one\n- [ ] two\nend\n' })
+    const { line } = removeTodo('A', 9, '- [ ] two') // it moved: found by its words
+    expect(line).toBe(2)
+    restoreTodo('A', line, '- [ ] two')
+    expect(read('A')).toBe('# A\n- [ ] one\n- [ ] two\nend\n')
+    restoreTodo('A', 40, '- [ ] late')
+    expect(read('A')).toBe('# A\n- [ ] one\n- [ ] two\nend\n- [ ] late\n')
+  })
+  it('is only ever one to-do’s line', () => {
+    vault({ A: 'x\n' })
+    expect(() => restoreTodo('A', 0, '- [ ] a\n# more')).toThrow('isn’t a to-do')
+    expect(() => restoreTodo('A', 0, 'just words')).toThrow('isn’t a to-do')
+    expect(read('A')).toBe('x\n')
   })
 })
 

@@ -13,7 +13,7 @@ import { Button } from '#/components/ui/button'
 import { DatePopover } from '#/components/ui/date-time'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { Select } from '#/components/ui/select'
-import { deleteTodo } from '#/functions/calendar'
+import { deleteTodoLine } from '#/components/todo-menu'
 import { editTodo, setTodoDone } from '#/functions/todos'
 import { DAY_NAMES, MONTHS } from '#/lib/calendar'
 import { ymd } from '#/lib/dates'
@@ -363,15 +363,7 @@ export function useServerTodo(ref: TodoRef | null, done: boolean, opts?: { onSav
     },
     onDelete: async () => {
       if (!ref) return false
-      const r = await deleteTodo({ data: { noteId: ref.noteId, line: ref.line, raw: ref.raw } }).catch((e: unknown) => {
-        toast.error(errorText(e))
-        return null
-      })
-      if (!r) return false
-      opts?.onDeleted?.()
-      await router.invalidate()
-      toast('Deleted from its note', { icon: '🗑' })
-      return true
+      return deleteTodoLine(router, ref, opts?.onDeleted)
     },
   }
 }

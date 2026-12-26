@@ -91,7 +91,7 @@ export function MonthView({
                 </span>
                 <span className="hidden min-w-0 flex-col gap-0.5 lg:flex">
                   {named.slice(0, 3).map((x, j) => (
-                    <span key={j} className={cn('truncate rounded px-1 text-left text-[11px] leading-4', CHIP[x.kind] ?? BLOCK[x.kind])} style={eventStyle(x)}>
+                    <span key={j} data-item={x.id} className={cn('truncate rounded px-1 text-left text-[11px] leading-4', CHIP[x.kind] ?? BLOCK[x.kind])} style={eventStyle(x)}>
                       {x.time !== null && <span className="opacity-70">{hm(new Date(x.time))} </span>}
                       {x.title}
                     </span>

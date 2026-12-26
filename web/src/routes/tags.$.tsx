@@ -1,7 +1,10 @@
-import { Link, createFileRoute, useLoaderData } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { Hash } from 'lucide-react'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { NoteListLink } from '#/components/NoteListLink'
+import { PageMenu, heldRow } from '#/components/RowMenu'
+import { NoteMenu, useAllNotes } from '#/components/note-actions'
+import { useTagActions } from '#/components/tag-menu'
 import { getTagged } from '#/functions/notes'
 import { cn } from '#/lib/utils'
 import { INLINE_TAG, tagKey } from '#/lib/tags'
@@ -17,7 +20,7 @@ export const Route = createFileRoute('/tags/$')({
 
 function TagPage() {
   const view = Route.useLoaderData()
-  const beside = useLoaderData({ from: '__root__', select: (d) => d.side?.note?.id })
+  const menus = useAllNotes()
   if (!view) return <Empty>That isn’t a tag.</Empty>
   const { tag, nested, notes, total } = view
   return (
@@ -39,10 +42,12 @@ function TagPage() {
           <Empty>No notes have #{tag} any more.</Empty>
         ) : (
           notes.map((n) => (
+            <NoteMenu<HTMLDivElement> key={n.id} note={n} notes={menus}>
+            {(ref, menuOpen) => (
+            <div ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'rounded-md')}>
             <NoteListLink
-              key={n.id}
               id={n.id}
-              className={cn('flex flex-col gap-0.5 rounded-md px-2 py-2 transition-colors hover:bg-muted/50', n.id === beside && 'bg-primary/10')}
+              className={cn('flex flex-col gap-0.5 rounded-md px-2 py-2 transition-colors hover:bg-muted/50', n.id === menus.beside && 'bg-primary/10')}
             >
               <span className="flex items-baseline gap-2">
                 <span className="truncate text-sm font-medium">{n.title}</span>
@@ -70,6 +75,9 @@ function TagPage() {
                 </span>
               )}
             </NoteListLink>
+            </div>
+            )}
+            </NoteMenu>
           ))
         )}
         {total > notes.length && <p className="px-2 py-3 text-xs text-muted-foreground">The {notes.length} last changed, of {total}.</p>}
@@ -79,14 +87,20 @@ function TagPage() {
 }
 
 function TagPill({ tag, label }: { tag: string; label: string }) {
+  const actions = useTagActions()
   return (
+    <PageMenu title={`#${tag}`} actions={actions(tag)}>
+    {(ref) => (
     <Link
+      ref={ref}
       to="/tags/$"
       params={{ _splat: tag }}
-      className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary transition-colors hover:bg-primary/20"
+      className="select-none [-webkit-touch-callout:none] rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary transition-colors hover:bg-primary/20"
     >
       {label}
     </Link>
+    )}
+    </PageMenu>
   )
 }
 

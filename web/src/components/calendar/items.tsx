@@ -2,6 +2,7 @@
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { heldRow } from '#/components/RowMenu'
 import type { CalItem, CalKind } from '#/functions/calendar'
 import { setTodoDone } from '#/functions/todos'
 import { useInstantDone } from '#/hooks/use-instant-done'
@@ -150,7 +151,7 @@ export function DayList({ items, isToday, compactRuns = false }: { items: CalIte
   return (
     <div className="space-y-1">
       {note && (
-        <a href={note.href} data-nocha data-open={note.id} className="block rounded-lg px-2 py-1.5 hover:bg-accent">
+        <a href={note.href} data-nocha data-open={note.id} data-held className={cn(heldRow, 'block rounded-lg px-2 py-1.5 hover:bg-accent')}>
           <span className="text-xs text-muted-foreground">🗒 Daily note{note.sub && ` · ${note.sub}`}</span>
           <span className="line-clamp-2 block text-sm">{note.title}</span>
         </a>
@@ -224,16 +225,17 @@ function Row({ item }: { item: CalItem }) {
       </span>
     </>
   )
-  const cls = 'flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent'
+  // data-held: a finger held on it opens its menu (CalendarMenu.tsx); on the hours, a hold drags.
+  const cls = heldRow + ' flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent'
   // A to-do's text can hold links of its own: not inside another link.
   if (item.kind === 'todo')
     return (
-      <div data-open={item.id} className={cls}>
+      <div data-open={item.id} data-held className={cls}>
         {inner}
       </div>
     )
   return (
-    <a href={item.href} data-nocha data-open={item.id} className={cls}>
+    <a href={item.href} data-nocha data-open={item.id} data-held className={cls}>
       {inner}
     </a>
   )

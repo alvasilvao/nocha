@@ -340,7 +340,12 @@ export function PointMenu({
       <DropdownMenuTrigger asChild>
         <span aria-hidden className="pointer-events-none fixed size-0" style={{ left: at.x, top: at.y }} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-60">
+      <DropdownMenuContent
+        align="start"
+        className="min-w-60"
+        // Opened by the press: near an edge it's under the pointer, and letting go of that button isn't picking an item.
+        onPointerUpCapture={(e) => (e.button === 2 || e.ctrlKey) && e.stopPropagation()}
+      >
         {model.onReact && (
           <>
             <div className="flex items-center gap-0.5 px-1 py-1">
