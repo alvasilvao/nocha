@@ -200,8 +200,8 @@ Code: `web/src/server/threads.server.ts` (and `thread-notes`, `answers`), `web/s
 
 
 ### Notes
-How a note is written (links, tags, to-dos, checklists) is in [How notes work](../lib/how-notes-work.md). Every answer gets that page,
-and every run that sees notes: change it when the format changes.
+How a note is written (links, tags, to-dos, checklists) is in [How notes work](../lib/how-notes-work.md). Every answer and every
+run gets that page: change it when the format changes.
 Markdown files in your notes folder (`NOCHA_NOTES`, `/notes` in the container), laid out as an Obsidian vault: the files are the truth,
 Nocha keeps only an in-memory index (links, backlinks, search). The Notes tile opens today's note
 (`/notes/today` → `Daily/YYYY-MM-DD`, from `Templates/Daily.md`); on Notes pages Nocha's side panel

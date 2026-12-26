@@ -176,8 +176,7 @@ def main():
     # write, its `after` anywhere in the vault (it's the job's own code, not confined).
     jobs.make_home_notes(spec)
     home = jobs.home_notes(spec)
-    if home or jobs.sees_notes(spec):
-        prompt += "\n\n" + jobs.how_notes_work()
+    prompt += "\n\n" + jobs.how_notes_work()
     if home:
         prompt += (ROOT / "lib" / "keep-notes.md").read_text().replace("{{NOTES_FOLDER}}", f"{home}/")
     with nocha_client.writer_session(job, "run", jobs.notes_places(spec)):
