@@ -36,7 +36,7 @@ export function PanelNotes({ tree, stars, onPost }: { tree: Tree; stars: StarRef
         </PageMenu>
         <PageMenu title="Starred">
           {(ref, menuOpen) => (
-            <Link ref={ref} to="/starred" data-menu={menuOpen ? '' : undefined} className={row}>
+            <Link ref={ref} to="/starred" data-go={goKey('/starred')} data-menu={menuOpen ? '' : undefined} className={row}>
               <Star className={sidebarIcon} />
               <span className="flex-1 truncate">Starred</span>
             </Link>
@@ -53,7 +53,7 @@ export function PanelNotes({ tree, stars, onPost }: { tree: Tree; stars: StarRef
         </PageMenu>
         <PageMenu title="Tags">
           {(ref, menuOpen) => (
-            <Link ref={ref} to="/tags" data-menu={menuOpen ? '' : undefined} className={row}>
+            <Link ref={ref} to="/tags" data-go={goKey('/tags')} data-menu={menuOpen ? '' : undefined} className={row}>
               <Tag className={sidebarIcon} />
               <span className="flex-1 truncate">Tags</span>
             </Link>

@@ -7,6 +7,8 @@ describe('go keys', () => {
     expect(goTarget('h', true)).toBe('/')
     expect(goTarget('c', true)).toBe('/calendar')
     expect(goTarget('O', true)).toBe('/todo')
+    expect(goTarget('j', true)).toBe('/channels/journal')
+    expect(goTarget('m', true)).toBe('/threads')
     expect(goTarget(',', true)).toBe('/settings')
     expect(goTarget('?', true)).toBe('/help')
     expect(goTarget('/', true)).toBe('/help')

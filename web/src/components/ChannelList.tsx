@@ -39,6 +39,7 @@ import { orderChannels, orderStars } from '#/functions/sidebar'
 import { failed } from '#/lib/notice'
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '#/lib/settings'
 import { useStuckDrafts } from '#/lib/unsent-notes'
+import { goKey } from '#/lib/go-keys'
 import { cn } from '#/lib/utils'
 import { whenQuiet } from '#/lib/when-quiet'
 import { DM_CHANNEL } from '#/lib/dm'
@@ -111,7 +112,7 @@ function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, act
     <PageMenu title={name} actions={actions}>
       {(ref, menuOpen) => (
         // No thread open: a link keeps the address's own otherwise.
-        <Link ref={ref} data-menu={menuOpen ? '' : undefined} to={to} params={{ thread: undefined }} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, rowMenuLook, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
+        <Link ref={ref} data-menu={menuOpen ? '' : undefined} to={to} data-go={goKey(to.replace('/{-$thread}', ''))} params={{ thread: undefined }} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, rowMenuLook, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
           <Icon className={sidebarIcon} />
           <span className="max-w-full truncate max-md:mt-1.5 md:hidden">{short}</span>
           <span className="hidden flex-1 truncate md:block">{name}</span>
@@ -412,6 +413,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
         // Unread: likely the next tap, so its messages load while the list is on screen.
         preload={unread && !c.muted ? 'viewport' : undefined}
         data-status={holdsNote ? 'active' : undefined}
+        data-go={journal ? goKey('/channels/journal') : undefined}
         data-menu={menu ? '' : undefined}
         className={cn(sidebarRow, ui.channelRow)}
         aria-label={unread && !c.muted ? `${named}, ${c.unread} new` : undefined}
