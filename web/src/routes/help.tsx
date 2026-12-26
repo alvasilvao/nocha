@@ -480,7 +480,8 @@ const SECTIONS: Section[] = [
       <>
         <p className="mb-2">
           On a computer. <K>⌃⌘</K> (Mac) or <K>Ctrl Alt</K> (Windows, Linux) with a letter goes straight to a place, even
-          while you're typing in a box. Hold the two to see each place's letter. Agents' needs a runner.
+          while you're typing in a box. With <K>1</K> to <K>9</K>, to one of the first
+          nine channels and DMs of the side panel. Hold the two to see them all. Agents' needs a runner.
         </p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
           {[...SHORTCUTS, ...goShortcuts(true)].map(([keys, what]) => (

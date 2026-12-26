@@ -1,6 +1,7 @@
 // The quick switcher's list (components/QuickSwitcher.tsx, ⌘/Ctrl+K): channels, notes and Nocha's
 // places, ranked against what's typed. Runs in the page; no server call per key.
 import { channelHref } from '#/lib/channel-link'
+import { DM_CHANNEL } from '#/lib/dm'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { hasFilters, parseSearch } from '#/lib/search-query'
@@ -161,4 +162,15 @@ export function panelOrder<C extends { id: string; starred: boolean }>(channels:
   const byId = new Map(channels.map((c) => [c.id, c]))
   const first = [...sections.flatMap((s) => s.items), ...stars].flatMap((s) => (s.kind === 'channel' ? (byId.get(s.ref) ?? []) : []))
   return [...new Set([...first, ...channels])]
+}
+
+type Dm = { id: string; dm?: { label: string } | null }
+/** DM agents, as the side panel lists them: the default agent's first, then by name. */
+export const byDm = (a: Dm, b: Dm) =>
+  Number(b.id === DM_CHANNEL) - Number(a.id === DM_CHANNEL) || (a.dm?.label ?? '').localeCompare(b.dm?.label ?? '')
+
+/** The channels with a number (⌃⌘ or Ctrl+Alt with 1 to 9): the side panel's first nine from the top, under the Journal, which has a letter. */
+export function numbered<C extends Dm & { starred: boolean }>(channels: C[], stars: Refs, sections: { items: Refs }[] = []): C[] {
+  const rows = [...channels.filter((c) => !c.dm), ...channels.filter((c) => c.dm).sort(byDm)]
+  return panelOrder(rows, stars, sections).filter((c) => c.id !== 'daily').slice(0, 9)
 }

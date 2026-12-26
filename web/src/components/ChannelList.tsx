@@ -40,9 +40,9 @@ import { failed } from '#/lib/notice'
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '#/lib/settings'
 import { useStuckDrafts } from '#/lib/unsent-notes'
 import { goKey } from '#/lib/go-keys'
+import { byDm } from '#/lib/switcher'
 import { cn } from '#/lib/utils'
 import { whenQuiet } from '#/lib/when-quiet'
-import { DM_CHANNEL } from '#/lib/dm'
 import { useParts } from '#/styles'
 import { channelLink } from '#/lib/channel-link'
 
@@ -181,10 +181,9 @@ export function ChannelList({
   // A starred channel is in Starred instead; a DM is under DM agents.
   const listed = channels.filter((c) => !c.starred && !c.dm && c.id !== 'daily' && !inMine.has(c.id))
   const journal = channels.find((c) => c.id === 'daily')
-  // The default agent's first (lib/dm.ts), then by name.
   const dms = channels
     .filter((c) => c.dm && !c.starred && !inMine.has(c.id))
-    .sort((a, b) => Number(b.id === DM_CHANNEL) - Number(a.id === DM_CHANNEL) || a.dm!.label.localeCompare(b.dm!.label))
+    .sort(byDm)
   const [editing, setEditing] = useState<'starred' | 'channels' | null>(null)
   // A note opened that's a channel's post (Jobs/Cycling/…): its channel is marked too, where it lives.
   const noteChannel = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.loaderData?.post?.channel })
@@ -414,6 +413,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
         preload={unread && !c.muted ? 'viewport' : undefined}
         data-status={holdsNote ? 'active' : undefined}
         data-go={journal ? goKey('/channels/journal') : undefined}
+        data-go-channel={c.id}
         data-menu={menu ? '' : undefined}
         className={cn(sidebarRow, ui.channelRow)}
         aria-label={unread && !c.muted ? `${named}, ${c.unread} new` : undefined}

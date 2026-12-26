@@ -2,7 +2,7 @@
 // - ⌘/Ctrl+K: the quick switcher, any channel, note or place by a few letters (lib/switcher.ts).
 // - Alt+↑/↓: the channel above or below in the side panel; with Shift, the next one with unread posts.
 // - Shift+Esc: mark everything read (asks first, in a toast).
-// - ⌃⌘ or Ctrl+Alt with a letter: straight to a place (hooks/use-go-keys.ts); the two held show the letters (KeyHints).
+// - ⌃⌘ or Ctrl+Alt with a letter or a number: straight to a place, or one of the first nine channels (hooks/use-go-keys.ts); the two held show the letters (KeyHints).
 // - + : the + box, to add a note or a task or ask Claude (CaptureButton listens), outside a text box.
 // - ⌘/Ctrl+/: these shortcuts.
 // On a phone without a keyboard none of this shows; the Search tab is the way there.
@@ -21,7 +21,7 @@ import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 import { GO_KEYS } from '#/lib/go-keys'
 import type { NoteRef } from '#/lib/note-links'
-import { PLACES, noteHref, panelOrder, rank, stepChannel, switchItems } from '#/lib/switcher'
+import { PLACES, noteHref, numbered, panelOrder, rank, stepChannel, switchItems } from '#/lib/switcher'
 import type { SwitchItem } from '#/lib/switcher'
 import { cn } from '#/lib/utils'
 import { channelAt, channelLink } from '#/lib/channel-link'
@@ -45,6 +45,7 @@ export const SHORTCUTS: [keys: string, what: string][] = [
   ['/', 'In a reply box: commands (/todo, /remind, /run…)'],
   ['⌘/Ctrl /', 'These shortcuts'],
   ['⌃⌘ or Ctrl Alt', 'Held: shows the letter of each place below'],
+  ['⌃⌘ or Ctrl Alt 1 … 9', 'The first nine channels and DMs of the side panel'],
 ]
 
 /** The places' letters, for the list and Help (Agents only with a runner). */
@@ -71,6 +72,8 @@ export function QuickSwitcher({
   const [open, setOpen] = useState(false)
   const [help, setHelp] = useState(false)
   const order = useMemo(() => panelOrder(channels, stars, sections), [channels, stars, sections])
+  const numbers = useMemo(() => numbered(channels, stars, sections), [channels, stars, sections])
+  const numberIds = useMemo(() => numbers.map((c) => c.id), [numbers])
   const items = useMemo(
     () => switchItems(order, notes, runner ? PLACES : PLACES.filter((p) => p.href !== '/agents')),
     [order, notes, runner],
@@ -83,6 +86,13 @@ export function QuickSwitcher({
     setOpen(false)
     setHelp(false)
     void router.navigate({ to })
+  }, (n) => {
+    const c = numbers[n - 1]
+    if (!c) return false
+    setOpen(false)
+    setHelp(false)
+    void router.navigate(channelLink(c.name))
+    return true
   })
 
   useEffect(() => {
@@ -135,7 +145,7 @@ export function QuickSwitcher({
 
   return (
     <>
-      {hints && <KeyHints runner={runner} />}
+      {hints && <KeyHints runner={runner} channels={numberIds} />}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent variant="top" showCloseButton={false} className="gap-0 overflow-hidden p-0 sm:max-w-xl">
           <DialogTitle className="sr-only">Jump to</DialogTitle>

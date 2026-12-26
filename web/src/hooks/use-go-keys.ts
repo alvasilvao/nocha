@@ -1,6 +1,7 @@
 // ⌃⌘ (Mac) or Ctrl+Alt (Windows, Linux) with a place's letter (lib/go-keys.ts) goes there, from a text box
 // too. The two held: true, and components/KeyHints.tsx shows the letters. Before anything else hears the key
-// (capture), so it's only that: not typed, nor one of the editor's.
+// (capture), so it's only that: not typed, nor one of the editor's. With a number: a channel (`onNumber`, false
+// when none has it).
 import { useEffect, useRef, useState } from 'react'
 import { goTarget } from '#/lib/go-keys'
 
@@ -9,10 +10,10 @@ export const SHOW_MS = 150
 
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform)
 
-export function useGoKeys(runner: boolean, onGo: (to: string) => void): boolean {
+export function useGoKeys(runner: boolean, onGo: (to: string) => void, onNumber: (n: number) => boolean = () => false): boolean {
   const [shown, setShown] = useState(false)
-  const latest = useRef({ runner, onGo })
-  latest.current = { runner, onGo }
+  const latest = useRef({ runner, onGo, onNumber })
+  latest.current = { runner, onGo, onNumber }
 
   useEffect(() => {
     let soon: ReturnType<typeof setTimeout> | undefined
@@ -42,7 +43,13 @@ export function useGoKeys(runner: boolean, onGo: (to: string) => void): boolean 
       hide()
       if (!held(e)) return
       // The key's own letter where the two held make it another character.
-      const key = /^[a-z,?/]$/i.test(e.key) ? e.key : (/^Key([A-Z])$/.exec(e.code)?.[1] ?? '')
+      const key = /^[a-z1-9,?/]$/i.test(e.key) ? e.key : (/^(?:Key|Digit)([A-Z1-9])$/.exec(e.code)?.[1] ?? '')
+      if (/[1-9]/.test(key)) {
+        if (e.shiftKey || (!e.repeat && !latest.current.onNumber(Number(key)))) return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        return
+      }
       const to = e.shiftKey && !/^[?/]$/.test(key) ? null : goTarget(key, latest.current.runner)
       if (!to) return
       e.preventDefault()

@@ -1,14 +1,15 @@
 // Each place's letter on its link (`data-go`) while ⌃⌘ or Ctrl+Alt is held (hooks/use-go-keys.ts); the
-// places with no link on screen, in a strip at the bottom.
+// places with no link on screen, in a strip at the bottom. And each numbered channel's number on its row (`data-go-channel`).
 import { useLayoutEffect, useState } from 'react'
 import { GO_KEYS } from '#/lib/go-keys'
 
-export function KeyHints({ runner }: { runner: boolean }) {
+export function KeyHints({ runner, channels }: { runner: boolean; /** The numbered channels' ids, from 1. */ channels: string[] }) {
   const [spots, setSpots] = useState<{ key: string; left: number; top: number }[]>([])
   useLayoutEffect(() => {
     const found: typeof spots = []
-    for (const el of document.querySelectorAll<HTMLElement>('[data-go]')) {
-      const key = el.dataset.go!
+    for (const el of document.querySelectorAll<HTMLElement>('[data-go], [data-go-channel]')) {
+      const key = el.dataset.go ?? (channels.indexOf(el.dataset.goChannel!) + 1 || '').toString()
+      if (!key) continue
       const at = el.getBoundingClientRect()
       // Hidden (the phone's bar), or scrolled away: named in the strip.
       if (!at.width || at.bottom <= 0 || at.top >= window.innerHeight || found.some((s) => s.key === key)) continue
@@ -20,7 +21,7 @@ export function KeyHints({ runner }: { runner: boolean }) {
       )
     }
     setSpots(found)
-  }, [])
+  }, [channels])
 
   const rest = GO_KEYS.filter((g) => (runner || !g.runner) && !spots.some((s) => s.key === g.key))
   return (
