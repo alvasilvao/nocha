@@ -39,7 +39,7 @@ import { useInAppLinks } from '#/hooks/use-in-app-links'
 import { usePageHead } from '#/hooks/use-page-head'
 import { useWikilinkClicks } from '#/hooks/use-open-note'
 import { setTabOrder, trackHistory, useShownPathname } from '#/lib/page-transition'
-import { DEFAULT_SETTINGS, PHONE_TABS, tabsOf, themeColorMeta } from '#/lib/settings'
+import { DEFAULT_SETTINGS, tabsOf, themeColorMeta } from '#/lib/settings'
 import { PARTS } from '#/styles'
 import { cn } from '#/lib/utils'
 import { BUILD, hasUnsavedDraft } from '#/lib/build'
@@ -163,9 +163,9 @@ function Layout() {
   const atHome = pathname === '/'
   const counts = { unread: totalUnread, todo: todo.open, later: readLater.open }
   // The tabs' order (Settings → Appearance): the rail and the tab bar show it, a sideways swipe follows it.
-  // Agents only with something to run jobs (nocha.toml's `reply`); a phone's swipe goes through its bar's tabs.
+  // Agents only with something to run jobs (nocha.toml's `reply`).
   const tabOrder = useMemo(() => tabsOf(settings).map((t) => t.path).filter((p) => runner !== false || p !== '/agents'), [settings, runner])
-  setTabOrder(tabOrder.slice(0, PHONE_TABS))
+  setTabOrder(tabOrder)
   // Each channel's avatar tint, for every IconTile below (components/IconTile.tsx).
   const hues = useMemo(() => new Map(channels.map((c) => [c.id, c.hue])), [channels])
   const router = useRouter()

@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ReorderList } from '#/components/ReorderList'
 import type { SettingsProps } from '#/components/settings/props'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
-import { MODES, PALETTES, PHONE_TABS, STYLES, tabsOf } from '#/lib/settings'
+import { MODES, PALETTES, STYLES, tabsOf } from '#/lib/settings'
 import type { Mode, Style, TabId } from '#/lib/settings'
 import { cn } from '#/lib/utils'
 
@@ -147,7 +147,7 @@ function TabOrder({ settings, change }: SettingsProps) {
   return (
     <Group
       title="Tab bar"
-      about={`Drag to reorder: the bar along the bottom on a phone, the rail on a computer, and swiping between tabs all follow it. The phone’s bar shows the first ${PHONE_TABS}; the rest are in the switcher (and the rail).`}
+      about="Drag to reorder: the bar along the bottom on a phone, the rail on a computer, and swiping between tabs all follow it."
       note="Tap the tab you’re on to go back to the top. At the top already: Calendar goes to today, Search opens the keyboard."
       bare
     >

@@ -41,9 +41,8 @@ export type Mode = (typeof MODES)[number]['id']
  */
 /**
  * tabOrder: the order of the places in the rail and the phone's tab bar, which a sideways swipe
- * follows too: every TABS id once, joined by commas ('home,agents,calendar,todo,later,search'). The
- * phone's bar shows the first PHONE_TABS; the rail all of them. An order saved before Agents was a
- * place reads with it after Home.
+ * follows too: every TABS id once, joined by commas ('home,agents,calendar,todo,later,search').
+ * An order saved before Agents was a place reads with it after Home.
  */
 export type Settings = {
   style: Style
@@ -113,9 +112,6 @@ export const firstGrapheme = (v: string) => [...new Intl.Segmenter().segment(v.t
 /** An avatar: one emoji, not a letter, digit or punctuation. */
 const isEmoji = (v: unknown): v is string =>
   typeof v === 'string' && v.length <= 32 && firstGrapheme(v) === v && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(v)
-
-/** How many places the phone's tab bar shows: the first ones in the order (the rail shows all). */
-export const PHONE_TABS = 5
 
 /** A tab order: every tab once, nothing else. */
 const isTabOrder = (v: unknown): v is string => {

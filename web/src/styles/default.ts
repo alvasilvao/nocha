@@ -52,7 +52,7 @@ export const defaultStyle: Parts = {
   railIcon:
     'grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground [&_svg]:size-[18px]',
   railAdd: "mt-1 size-10 rounded-lg border bg-background [&_svg:not([class*='size-'])]:size-5",
-  tabBar: 'absolute inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] md:hidden',
+  tabBar: 'absolute inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t pb-[env(safe-area-inset-bottom)] md:hidden',
   tabItem:
     'group flex h-(--tab-bar) flex-col items-center justify-center gap-1 text-[11px] font-bold text-muted-foreground aria-[current=page]:text-foreground',
   tabItemIcon:

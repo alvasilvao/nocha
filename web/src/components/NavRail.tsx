@@ -1,6 +1,6 @@
 // Nocha's top-level places: a rail down the left on a computer, a tab bar along the
-// bottom on a phone. One list for both, in the order set in Settings → Appearance (the phone shows the
-// first PHONE_TABS). Home is the side panel (the channels, then the notes tree); Agents, Calendar,
+// bottom on a phone. One list for both, in the order set in Settings → Appearance.
+// Home is the side panel (the channels, then the notes tree); Agents, Calendar,
 // To-do, Read later and Search are pages of their own. The logo's menu (NochaMenu) is this Nocha's settings and
 // Help; what's yours is in your emoji's (ProfileMenu: the rail's foot, the phone's band). Settings shows its own sections
 // in the side panel on a computer.
@@ -10,7 +10,6 @@ import { Bell, BookOpen, Bot, CalendarDays, House, ListTodo, Search } from 'luci
 import { CaptureButton } from '#/components/CaptureButton'
 import { ProfileMenu } from '#/components/ProfileMenu'
 import { isTabPage, useShownPathname, tabLink } from '#/lib/page-transition'
-import { PHONE_TABS } from '#/lib/settings'
 import type { TabPath } from '#/lib/settings'
 import { TAB_AGAIN } from '#/lib/tab-again'
 import { prefersReducedMotion } from '#/lib/viewport'
@@ -93,8 +92,8 @@ function Dot({ n, unread, className }: { n: number; unread: boolean; className?:
 const label = (p: Place, n: number) => (n ? `${p.name}, ${n}` : p.name)
 
 /**
- * The places, as links with their counts: the rail's (`rail`: a tooltip, and "Later" for Read later,
- * to fit) or the tab bar's.
+ * The places, as links with their counts: the rail's (`rail`: with a tooltip) or the tab bar's.
+ * Read later is "Later" in both, to fit.
  */
 function PlaceLinks({
   pathname,
@@ -129,7 +128,7 @@ function PlaceLinks({
           {p.icon}
           <Dot n={n} unread={p.to === '/'} className={dot} />
         </span>
-        {rail && p.name === 'Read later' ? 'Later' : p.name}
+        {p.name === 'Read later' ? 'Later' : p.name}
       </Link>
     )
   })
@@ -222,7 +221,7 @@ export function TabBar({ pathname, counts, order }: { pathname: string; counts: 
         className={cn('tab-bar sidebar-band', ui.tabBar)}
         style={{ backgroundColor: ui.railBackground }}
       >
-        <PlaceLinks pathname={pathname} counts={counts} order={order.slice(0, PHONE_TABS)} item={ui.tabItem} icon={ui.tabItemIcon} dot="-top-1.5 -right-3" />
+        <PlaceLinks pathname={pathname} counts={counts} order={order} item={ui.tabItem} icon={ui.tabItemIcon} dot="-top-1.5 -right-3" />
       </nav>
     </>
   )
