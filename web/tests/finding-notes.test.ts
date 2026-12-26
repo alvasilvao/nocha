@@ -4,7 +4,7 @@ import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
-import { folderView } from '#/server/note-view.server'
+import { folderView, tagView } from '#/server/note-view.server'
 import { NOTES_DIR, refresh, searchNotes } from '#/server/notes.server'
 import { noteOpened } from '#/server/recent-notes.server'
 import { vault } from './helpers'
@@ -79,4 +79,14 @@ describe('a folder’s page', () => {
     expect(v.channel).toBe('fp-cycling')
     expect(v.notes[0].post).toMatchObject({ channel: 'fp-cycling', thread: false })
   })
+})
+
+it('a tag’s page has the 300 notes changed last, and says how many there are', () => {
+  vault(Object.fromEntries(Array.from({ length: 302 }, (_, i) => [`Ideas/${i}`, `Number ${i} #many`])))
+  for (let i = 0; i < 302; i++) fs.utimesSync(path.join(NOTES_DIR, `Ideas/${i}.md`), 1_700_000_000 + i, 1_700_000_000 + i)
+  refresh({ force: true })
+  const v = tagView('many')!
+  expect(v.total).toBe(302)
+  expect(v.notes).toHaveLength(300)
+  expect(v.notes[0]).toMatchObject({ id: 'Ideas/301', lines: ['Number 301 #many'] })
 })

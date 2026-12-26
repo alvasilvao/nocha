@@ -45,7 +45,12 @@ export type TagView = {
   nested: { tag: string; count: number }[]
   /** Each note, its other tags, and its lines that carry the tag (none if it's in the frontmatter). */
   notes: (NoteSummary & { tags: string[]; lines: string[] })[]
+  /** How many notes have it: the page gets the first TAG_NOTES. */
+  total: number
 }
+
+/** Each one listed is read, for its lines. */
+const TAG_NOTES = 300
 
 /** A tag's page: its notes (with the nested tags'), newest first. Null if it isn't a tag's name. */
 export function tagView(asked: string): TagView | null {
@@ -54,7 +59,13 @@ export function tagView(asked: string): TagView | null {
   const all = allTags()
   const tag = all.find((t) => tagKey(t.tag) === tagKey(want))?.tag ?? want
   const nested = all.filter((t) => tagKey(t.tag) !== tagKey(tag) && isUnder(t.tag, tag))
-  return { tag, nested, notes: notesTagged(tag).map((e) => ({ ...summary(e), tags: e.tags, lines: tagLines(bodyOf(e), tag) })) }
+  const tagged = notesTagged(tag)
+  return {
+    tag,
+    nested,
+    notes: tagged.slice(0, TAG_NOTES).map((e) => ({ ...summary(e), tags: e.tags, lines: tagLines(bodyOf(e), tag) })),
+    total: tagged.length,
+  }
 }
 
 export type FolderSort = 'changed' | 'name'

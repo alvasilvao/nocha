@@ -25,6 +25,7 @@ import { toastDeleted } from '#/components/delete-toast'
 import { whenLabel } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { RowMenu } from '#/components/RowMenu'
+import { notesIn } from '#/lib/folder-counts'
 import { noteSlug } from '#/lib/note-links'
 import { closeSide, moveSide } from '#/lib/note-list'
 import type { NoteRef } from '#/lib/note-links'
@@ -99,7 +100,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
 
   // ── Long-press (right-click with a mouse) menus ──
   const openFolder = (path: string) => navigate({ to: '/folders/$', params: { _splat: noteSlug(path) }, search: (q) => ({ sort: (q as { sort?: 'name' }).sort }), replace: true })
-  const countIn = (path: string) => tree.notes.filter((n) => within(n.folder, path)).length
+  const countIn = (path: string) => notesIn(path, tree.notes)
 
   const done = async (r: { ok: true } | { ok: false; error: string }) => {
     if (!r.ok) {

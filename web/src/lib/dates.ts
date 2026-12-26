@@ -30,6 +30,7 @@ export function weekOf(d: Date) {
 }
 
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec']
 
 /** "in 5h 12m", "3m ago". */
 export function fromNow(t: number, now: number) {
@@ -43,13 +44,15 @@ export function fromNow(t: number, now: number) {
 /** How many days ago, by the calendar: 0 today, 1 yesterday. */
 export const daysAgo = (t: number, now = Date.now()) => Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86_400_000)
 
-/** When something happened, in a list: "15:32" today, "Yesterday", "Mon", "3 Dec"; `year`: "3 Dec 2025" for one from long ago. */
+/** When something happened, in a list: "15:32" today, "Yesterday", "Mon", "3 Dec"; `year`: "3 Dec 2025" for one from long ago.
+ * Written by hand: toLocaleDateString makes a formatter each time, most of a long list's time. */
 export function shortWhen(t: number, { year = false } = {}) {
   const diff = daysAgo(t)
-  if (diff === 0) return hm(new Date(t))
+  const d = new Date(t)
+  if (diff === 0) return hm(d)
   if (diff === 1) return 'Yesterday'
-  if (diff < 7) return new Date(t).toLocaleDateString('en-GB', { weekday: 'short' })
-  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: year && diff > 300 ? 'numeric' : undefined })
+  if (diff < 7) return DAY[d.getDay()]
+  return `${d.getDate()} ${MONTH[d.getMonth()]}${year && diff > 300 ? ` ${d.getFullYear()}` : ''}`
 }
 
 /** "Today 22:00", "Tomorrow 07:00", "Yesterday 02:00", "Sun 13 22:00". */

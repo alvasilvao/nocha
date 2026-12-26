@@ -33,8 +33,9 @@ export const Route = createFileRoute('/folders/$')({
 })
 
 const SORTS: Record<FolderSort, string> = { changed: 'Last changed', name: 'Name' }
-/** The box lists this many notes at most: more letters find the rest. */
+/** The box lists this many notes, and folders, at most: more letters find the rest. */
 const FOUND = 100
+const FOUND_FOLDERS = 50
 
 function FolderPage() {
   const view = Route.useLoaderData()
@@ -167,13 +168,14 @@ function Explorer({ view }: { view: FolderView }) {
         </div>
         {found ? (
           <>
-            {found.folders.map((f) => (
+            {found.folders.slice(0, FOUND_FOLDERS).map((f) => (
               <FolderRow key={f} path={f} where={from(parentOf(f))} count={menus.actions.countIn(f)} sort={sort} menus={menus} />
             ))}
+            {found.folders.length > FOUND_FOLDERS && <p className="px-2 py-3 text-xs text-muted-foreground">The first {FOUND_FOLDERS} of {found.folders.length} folders. Type more to narrow it down.</p>}
             {found.notes.slice(0, FOUND).map((n) => (
               <NoteRow key={n.id} note={n} aside={from(n.folder)} menus={menus} />
             ))}
-            {found.notes.length > FOUND && <p className="px-2 py-3 text-xs text-muted-foreground">The first {FOUND} of {found.notes.length}. Type more to narrow it down.</p>}
+            {found.notes.length > FOUND && <p className="px-2 py-3 text-xs text-muted-foreground">The first {FOUND} of {found.notes.length} notes. Type more to narrow it down.</p>}
             {!found.folders.length && !found.notes.length && <Empty>Nothing here by that name.</Empty>}
             <p className="px-2 py-3 text-xs text-muted-foreground">
               By name only.{' '}

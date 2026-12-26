@@ -19,7 +19,7 @@ function TagPage() {
   const view = Route.useLoaderData()
   const beside = useLoaderData({ from: '__root__', select: (d) => d.side?.note?.id })
   if (!view) return <Empty>That isn’t a tag.</Empty>
-  const { tag, nested, notes } = view
+  const { tag, nested, notes, total } = view
   return (
     <div>
       <PaneHeader title={`#${tag}`} icon={<Hash className="size-5 text-muted-foreground" />}>
@@ -72,6 +72,7 @@ function TagPage() {
             </NoteListLink>
           ))
         )}
+        {total > notes.length && <p className="px-2 py-3 text-xs text-muted-foreground">The {notes.length} last changed, of {total}.</p>}
       </div>
     </div>
   )

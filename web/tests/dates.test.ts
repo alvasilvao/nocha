@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clock, dailyNoteId, hm, pad, timelineOrder, weekOf, ymd } from '#/lib/dates'
+import { clock, dailyNoteId, hm, pad, shortWhen, timelineOrder, weekOf, ymd } from '#/lib/dates'
 
 describe('dates', () => {
   const d = new Date(2026, 0, 5, 7, 3)
@@ -39,4 +39,16 @@ describe('dates', () => {
     ]
     expect(timelineOrder(rows).map((r) => r.id)).toEqual([74, 115, 141, 140, 88, 114, 131])
   })
+})
+
+it('says when, in a list, as British English writes dates', () => {
+  const back = (n: number) => new Date(new Date().setHours(12, 0, 0, 0)).setDate(new Date().getDate() - n)
+  const as = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleDateString('en-GB', o)
+  expect(shortWhen(back(0))).toBe('12:00')
+  expect(shortWhen(back(1))).toBe('Yesterday')
+  for (let n = 2; n < 7; n++) expect(shortWhen(back(n))).toBe(as(back(n), { weekday: 'short' }))
+  for (let n = 7; n < 380; n++) {
+    expect(shortWhen(back(n))).toBe(as(back(n), { day: 'numeric', month: 'short' }))
+    expect(shortWhen(back(n), { year: true })).toBe(as(back(n), { day: 'numeric', month: 'short', year: n > 300 ? 'numeric' : undefined }))
+  }
 })
