@@ -196,5 +196,89 @@ update {image}
         self.assertEqual((self.row(self.state / "nocha.db"), self.kept()), ("today", []))
 
 
+@unittest.skipUnless(shutil.which("sqlite3"), "needs sqlite3")
+class Restore(Case):
+    """bin/nocha restore: the database from a dump, in place of the one that's there, which is kept."""
+
+    def setUp(self):
+        super().setUp()
+        self.state, self.dump = self.data / "state", self.data / "backup" / "nocha.sql"
+        self.dump.parent.mkdir()
+        source = (ROOT / "bin" / "nocha").read_text()
+        restore = re.search(r"^restore\(\) \{.*?^\}\n", source, re.M | re.S).group()
+        # Docker runs its command here, on the folders it's given; the rest is said, not done.
+        self.script = """set -euo pipefail
+say() { echo "$*"; }; fail() { echo "$*" >&2; exit 1; }
+get() { echo image; }; full() { printf %s "$1"; }; wait_runs() { echo waited; }; compose() { echo "compose $*" >>"$DATA/did"; }
+up() { echo "up $1" >>"$DATA/did"; [ ! -e "$DATA/wont-start" ]; }
+docker() {
+  local s="${*: -1}"
+  s="${s//\\/s\\//$DATA/state/}"; s="${s//\\/dump.sql/$dump}"
+  sh -c "$s"
+}
+""" + restore + 'restore "$@"\n'
+        self.make("nocha.db", "INSERT INTO m VALUES ('now')")
+
+    def make(self, name, *more):
+        c = sqlite3.connect(self.state / name)
+        self.addCleanup(c.close)
+        c.executescript(";".join(["CREATE TABLE m (body)", *more]) + ";")
+        return c
+
+    def restore(self, dump=None):
+        r = subprocess.run(["bash", "-c", self.script, "restore", *([str(dump)] if dump else [])],
+                           env={**self.env, "DATA": str(self.data), "NOCHA_UID": "1", "NOCHA_GID": "1"}, capture_output=True, text=True)
+        did = self.data / "did"
+        return r, did.read_text().splitlines() if did.exists() else []
+
+    def said(self, path):
+        c = sqlite3.connect(path)
+        self.addCleanup(c.close)
+        return [b for (b,) in c.execute("SELECT body FROM m")]
+
+    def as_it_was(self):
+        self.assertEqual(self.said(self.state / "nocha.db"), ["now"])
+        self.assertEqual(sorted(p.name for p in self.state.iterdir()), ["nocha.db", "update"])
+
+    def test_the_dump_takes_its_place_and_the_old_one_is_kept(self):
+        self.dump.write_text("BEGIN TRANSACTION;\nCREATE TABLE m (body);\nINSERT INTO m VALUES ('last night');\nCOMMIT;\n")
+        # Written since it was last folded in: kept beside it, never read into the restored one.
+        (self.state / "nocha.db-wal").write_bytes(b"")
+        r, did = self.restore()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(did, ["compose stop nocha tailscale", "up image"])
+        self.assertEqual(self.said(self.state / "nocha.db"), ["last night"])
+        kept, = self.state.glob("nocha.db.replaced-*[0-9]")
+        self.assertIn(kept.name, r.stdout)
+        self.assertFalse((self.state / "nocha.db-wal").exists())
+        self.assertTrue(kept.with_name(kept.name + "-wal").exists())
+        self.assertEqual(self.said(kept), ["now"])
+
+    def test_a_dump_cut_short_or_missing_stops_nothing(self):
+        for text, why in ((None, "no dump"), ("BEGIN TRANSACTION;\nCREATE TABLE m (body);\n", "incomplete")):
+            if text:
+                self.dump.write_text(text)
+            r, did = self.restore()
+            self.assertEqual((r.returncode, did), (1, []))
+            self.assertIn(why, r.stderr)
+            self.as_it_was()
+
+    def test_a_dump_that_doesnt_read_changes_nothing_and_nocha_starts_again(self):
+        other = self.data / "other.sql"
+        other.write_text("BEGIN TRANSACTION;\nCREATE TABLE m (body);\nINSERT INTO nowhere VALUES (1);\nCOMMIT;\n")
+        r, did = self.restore(other)
+        self.assertEqual((r.returncode, did), (1, ["compose stop nocha tailscale", "up image"]))
+        self.assertIn("the database is as it was", r.stderr)
+        self.as_it_was()
+
+    def test_says_when_nocha_doesnt_answer_after(self):
+        self.dump.write_text("BEGIN TRANSACTION;\nCREATE TABLE m (body);\nCOMMIT;\n")
+        (self.data / "wont-start").touch()
+        r, _ = self.restore()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("restored, but Nocha doesn't answer", r.stderr)
+        self.assertEqual(self.said(self.state / "nocha.db"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
