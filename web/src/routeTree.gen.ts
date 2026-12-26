@@ -18,6 +18,7 @@ import { Route as LaterRouteImport } from './routes/later'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
 import { Route as NewJobRouteImport } from './routes/new-job'
+import { Route as NewSectionRouteImport } from './routes/new-section'
 import { Route as NotesRouteImport } from './routes/notes'
 import { Route as NotesNewsRouteImport } from './routes/notes-news'
 import { Route as NotificationsRouteImport } from './routes/notifications'
@@ -104,6 +105,11 @@ const ManifestDotwebmanifestRoute = ManifestDotwebmanifestRouteImport.update({
 const NewJobRoute = NewJobRouteImport.update({
   id: '/new-job',
   path: '/new-job',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewSectionRoute = NewSectionRouteImport.update({
+  id: '/new-section',
+  path: '/new-section',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NotesRoute = NotesRouteImport.update({
@@ -332,6 +338,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/new-job': typeof NewJobRoute
+  '/new-section': typeof NewSectionRoute
   '/notes': typeof NotesRouteWithChildren
   '/notes-news': typeof NotesNewsRoute
   '/notifications': typeof NotificationsRoute
@@ -385,6 +392,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/new-job': typeof NewJobRoute
+  '/new-section': typeof NewSectionRoute
   '/notes-news': typeof NotesNewsRoute
   '/notifications': typeof NotificationsRoute
   '/pair': typeof PairRoute
@@ -438,6 +446,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/new-job': typeof NewJobRoute
+  '/new-section': typeof NewSectionRoute
   '/notes': typeof NotesRouteWithChildren
   '/notes-news': typeof NotesNewsRoute
   '/notifications': typeof NotificationsRoute
@@ -493,6 +502,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/manifest.webmanifest'
     | '/new-job'
+    | '/new-section'
     | '/notes'
     | '/notes-news'
     | '/notifications'
@@ -546,6 +556,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/manifest.webmanifest'
     | '/new-job'
+    | '/new-section'
     | '/notes-news'
     | '/notifications'
     | '/pair'
@@ -598,6 +609,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/manifest.webmanifest'
     | '/new-job'
+    | '/new-section'
     | '/notes'
     | '/notes-news'
     | '/notifications'
@@ -652,6 +664,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   NewJobRoute: typeof NewJobRoute
+  NewSectionRoute: typeof NewSectionRoute
   NotesRoute: typeof NotesRouteWithChildren
   NotesNewsRoute: typeof NotesNewsRoute
   NotificationsRoute: typeof NotificationsRoute
@@ -756,6 +769,13 @@ declare module '@tanstack/react-router' {
       path: '/new-job'
       fullPath: '/new-job'
       preLoaderRoute: typeof NewJobRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/new-section': {
+      id: '/new-section'
+      path: '/new-section'
+      fullPath: '/new-section'
+      preLoaderRoute: typeof NewSectionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notes': {
@@ -1079,6 +1099,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   NewJobRoute: NewJobRoute,
+  NewSectionRoute: NewSectionRoute,
   NotesRoute: NotesRouteWithChildren,
   NotesNewsRoute: NotesNewsRoute,
   NotificationsRoute: NotificationsRoute,

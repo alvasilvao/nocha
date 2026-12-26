@@ -45,7 +45,7 @@ export function SetupList({ left, done, did = [] }: Setup) {
         const { name, icon: Icon } = STEPS[s]
         const isDone = done.includes(s)
         const isNext = s === next
-        const step = (ref: React.RefObject<HTMLElement | null>, menuOpen: boolean) => (
+        const step = (ref: React.RefObject<HTMLAnchorElement | null>, menuOpen: boolean) => (
           <SetupStepLink ref={ref} data-menu={menuOpen ? '' : undefined} step={s} aria-current={isNext ? 'step' : undefined} className={cn(row, 'min-w-0 flex-1 text-left', isDone && 'opacity-60 data-[status=active]:opacity-100', isNext && 'font-semibold text-sidebar-foreground')}>
             {isDone ? <Check className={sidebarIcon} /> : <Icon className={sidebarIcon} />}
             <span className="flex-1 truncate">
@@ -62,17 +62,12 @@ export function SetupList({ left, done, did = [] }: Setup) {
             )}
           </SetupStepLink>
         )
-        const actions = isLookStep(s) && !isDone ? [skip([s], 'Skip')] : []
+        const actions = [...(s === 'section' ? [newSection] : []), ...(isLookStep(s) && !isDone ? [skip([s], 'Skip')] : [])]
         return (
           <div key={s} className="flex items-center">
-            {/* Make a section is a button: no page of its own to open. */}
-            {s === 'section' ? (
-              <RowMenu<HTMLElement> model={{ title: name, actions: [newSection, ...actions], remind: null }}>{step}</RowMenu>
-            ) : (
-              <PageMenu title={name} actions={actions}>
-                {step}
-              </PageMenu>
-            )}
+            <PageMenu title={name} actions={actions}>
+              {step}
+            </PageMenu>
             {isLookStep(s) && !isDone && (
               <Button size="sm" variant="ghost" className={cn(quiet, 'mr-1.5 shrink-0')} aria-label={`Skip ${name}`} onClick={() => void skipSteps([s])}>
                 Skip

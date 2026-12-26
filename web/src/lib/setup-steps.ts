@@ -14,7 +14,7 @@ export const FIRST: SetupStep[] = ['notes', 'profile', 'claude', 'job']
 export const LATER: SetupStep[] = ['dm', 'phone', 'voice', 'calendar']
 
 const settings = (section: string): LinkProps => ({ to: '/settings/{-$section}', params: { section } })
-/** Where each is done, but for Try a channel and Make a section (components/SetupStepLink.tsx). */
+/** Where each is done, but for Try a channel (components/SetupStepLink.tsx). */
 export const STEPS: Record<SetupStep, { name: string; icon: LucideIcon; link?: LinkProps }> = {
   notes: { name: 'Choose your notes folder', icon: NotebookText, link: settings('notes') },
   profile: { name: 'Your name and emoji', icon: UserRound, link: settings('profile') },
@@ -22,7 +22,7 @@ export const STEPS: Record<SetupStep, { name: string; icon: LucideIcon; link?: L
   job: { name: 'Superpower your notes', icon: BriefcaseBusiness, link: { to: '/superpower' } },
   channel: { name: 'Try a channel', icon: Hash },
   explore: { name: 'Explore your notes', icon: FolderOpen, link: { to: '/folders/$', params: { _splat: '' }, search: {} } },
-  section: { name: 'Make a section', icon: LayoutList },
+  section: { name: 'Make a section', icon: LayoutList, link: { to: '/new-section' } },
   dm: { name: 'DM an agent', icon: MessageCircle, link: channelLink(DM_CHANNEL) },
   phone: { name: 'Add a phone or laptop', icon: Smartphone, link: settings('phone') },
   voice: { name: 'Choose how to dictate', icon: Mic, link: settings('voice') },
