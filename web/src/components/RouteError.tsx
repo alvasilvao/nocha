@@ -1,8 +1,9 @@
-import { useCanGoBack, useRouter } from '@tanstack/react-router'
+import { useRouter } from '@tanstack/react-router'
 import type { ErrorComponentProps } from '@tanstack/react-router'
 import { AlertTriangle, CloudOff, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '#/components/ui/button'
+import { useCanStepBack } from '#/hooks/use-can-step-back'
 import { isUnavailable } from '#/lib/errors'
 import { deviceOffline, useOffline } from '#/lib/offline'
 import { cn } from '#/lib/utils'
@@ -20,7 +21,7 @@ import { cn } from '#/lib/utils'
  */
 export function RouteError({ error, reset, full = false }: ErrorComponentProps & { full?: boolean }) {
   const router = useRouter()
-  const canGoBack = useCanGoBack()
+  const canGoBack = useCanStepBack()
   useOffline() // re-rendered when the connection changes
   const offline = deviceOffline()
   const unavailable = isUnavailable(error)

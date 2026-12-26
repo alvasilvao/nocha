@@ -1,5 +1,6 @@
-import { Link, useCanGoBack, useRouter } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { ChevronLeft } from 'lucide-react'
+import { useCanStepBack } from '#/hooks/use-can-step-back'
 import { goBack, isTabPage, useShownPathname } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
@@ -12,7 +13,7 @@ import { useParts } from '#/styles'
  */
 export function BackLink({ label, className, tab = false, steady = false }: { label: string; className?: string; tab?: boolean; steady?: boolean }) {
   const router = useRouter()
-  const canStepBack = useCanGoBack()
+  const canStepBack = useCanStepBack()
   if (tab && !canStepBack) return null
   return (
     <Link
