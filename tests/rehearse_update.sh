@@ -125,4 +125,14 @@ curl -fsS -m 10 "http://127.0.0.1:$PORT/api/health" >/dev/null
 [[ "$(cat "$T"/data-before-*/old)" == old && ! -e "$T/data/old" && -f "$T/data/nocha.toml" && "$(cat "$T/notes/mine.md")" == mine ]] ||
   { echo "the one before wasn't put aside whole"; exit 1; }
 docker volume inspect "$N-claude" >/dev/null || { echo "the sign-in before is gone"; exit 1; }
+say "Back to the one before, as docs/install.md says"
+"$T/moved/bin/nocha" stop >"$T/setup.log" 2>&1
+mv "$T/data" "$T/data-fresh"
+mv "$T"/data-before-* "$T/data"
+cp "$T"/moved/.env.before-* "$T/moved/.env"
+docker rm -f "$N" "$N-tailscale" "$N-updater" >/dev/null
+HOME="$T/home" "$T/moved/bin/nocha" update </dev/null >"$T/setup.log" 2>&1
+is v0.0.4
+[[ "$(docker exec "$N" cat /data/old)" == old && "$(docker exec "$N" cat /notes/mine.md)" == mine ]] || { echo "it isn't the one before"; exit 1; }
+docker inspect -f '{{range .Mounts}}{{.Name}} {{end}}' "$N" | grep -qw -- "$N-claude" || { echo "its sign-in isn't back"; exit 1; }
 say "All good"
