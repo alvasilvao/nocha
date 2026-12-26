@@ -26,6 +26,7 @@ import { whenLabel } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { RowMenu } from '#/components/RowMenu'
 import { noteSlug } from '#/lib/note-links'
+import { closeSide, moveSide } from '#/lib/note-list'
 import type { NoteRef } from '#/lib/note-links'
 import { renaming } from '#/lib/note-sessions'
 import { deleteFolder, deleteNote, moveFolder, moveNote, newFolder, newUntitled, setChannel } from '#/functions/notes'
@@ -66,6 +67,8 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
   const activeFolder = folderSlugOpen ? tree.folders.find((f) => noteSlug(f) === noteSlug(folderSlugOpen)) : undefined
   const channels = useMemo(() => new Map(tree.channels.map((c) => [c.folder, c])), [tree.channels])
   const starred = useMemo(() => new Set(stars.map((s) => `${s.kind}:${s.ref}`)), [stars])
+  // The one beside the page: it follows a rename and closes when it's deleted too.
+  const beside = useLoaderData({ from: '__root__', select: (d) => d.side?.note?.id })
   const go = (id: string, isNew = false) =>
     navigate({ to: '/notes/$', params: { _splat: noteSlug(id) }, search: isNew ? { new: true } : {} })
 
@@ -145,6 +148,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
       if (!(await done(r)) || !r.ok) return
       linksToast(r.linksUpdated)
       if (n.id === active?.id) go(r.id)
+      if (n.id === beside) moveSide(router, noteSlug(r.id))
     },
     async moveNote(n) {
       const folder = await pickFolder(n.title, n.folder)
@@ -153,6 +157,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
       if (!(await done(r)) || !r.ok) return
       linksToast(r.linksUpdated)
       if (n.id === active?.id) go(r.id)
+      if (n.id === beside) moveSide(router, noteSlug(r.id))
     },
     copyLink(n) {
       navigator.clipboard?.writeText(`[[${n.title}]]`)
@@ -167,6 +172,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
         if (wasOpen) await go(n.id)
       })
       if (wasOpen) navigate({ to: '/', replace: true })
+      else if (n.id === beside) closeSide(router)
     },
     async renameFolder(f) {
       const to = (await askText({ title: 'Rename or move folder', body: 'Use / for subfolders.', value: f.path, action: 'Save' }))?.replace(/^\/+|\/+$/g, '')
@@ -176,6 +182,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
       linksToast(r.linksUpdated)
       // What's open moved with its folder.
       if (active && within(active.folder, f.path)) go(r.folder + active.id.slice(f.path.length))
+      if (beside && within(parentOf(beside), f.path)) moveSide(router, noteSlug(r.folder + beside.slice(f.path.length)))
       if (activeFolder && within(activeFolder, f.path)) void openFolder(r.folder + activeFolder.slice(f.path.length))
     },
     async deleteFolder(f) {
@@ -202,10 +209,11 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
       })
       if (open) navigate({ to: '/', replace: true })
       if (activeFolder && inside(activeFolder)) void openFolder(parentOf(f.path))
+      else if (beside && inside(parentOf(beside))) closeSide(router)
     },
   }
 
-  return { tree, channels, active, activeFolder, actions }
+  return { tree, channels, active, activeFolder, beside, actions }
 }
 
 export type Notes = ReturnType<typeof useNotes>

@@ -3,6 +3,7 @@
 // - On a computer (wide, from `lg`), the note opens in the side pane beside the page (?side=<slug>,
 //   components/NoteSidePane.tsx), so you don't lose your place. It's the thread pane's slot: the
 //   pane replaces an open thread, and opening a thread closes the pane.
+//   A note in a list (All notes, Recent, Starred, a tag) opens the same way (components/NoteListLink.tsx).
 // - On a phone, or Cmd/Ctrl-click in a note, the note's page. (Cmd/Ctrl/Shift-click on a rendered
 //   link is the browser's: a new tab or window, as for any link.)
 // - A link clicked inside the pane opens in the pane; ‹ there steps back.
@@ -16,6 +17,7 @@ import { toast } from 'sonner'
 import { newNote } from '#/functions/notes'
 import { noteSlug } from '#/lib/note-links'
 import { hasThreadAt } from '#/lib/channel-link'
+import { listName } from '#/lib/note-list'
 import { openOverlay } from '#/lib/overlay'
 import { isWide } from '#/lib/viewport'
 
@@ -25,7 +27,7 @@ type Click = { target: EventTarget | null; metaKey: boolean; ctrlKey: boolean }
 
 /** Marks the pane's element: a click inside it opens the next note in the pane. */
 export const SIDE_PANE_ATTR = 'data-side-pane'
-const inPane = (c?: Click) => !!(c?.target as Element | null)?.closest?.(`[${SIDE_PANE_ATTR}]`)
+export const inPane = (c?: Click) => !!(c?.target as Element | null)?.closest?.(`[${SIDE_PANE_ATTR}]`)
 
 const notePath = (slug: string) => '/notes/' + slug.split('/').map(encodeURIComponent).join('/')
 
@@ -44,7 +46,8 @@ function open(router: AnyRouter, slug: string, click?: Click, line?: string) {
   // The page stays as it is (and where it was scrolled); only the pane changes. Opened from the
   // page, it replaces whatever was beside it (a thread); from the pane, it stacks (lib/overlay.ts).
   const open = new URLSearchParams(here.search).has('side') || hasThreadAt(here.pathname)
-  const search = new URLSearchParams()
+  // A list keeps its own (its order, what's typed in its box).
+  const search = new URLSearchParams(listName(here.pathname, []) ? here.search : '')
   search.set('side', line ? `${slug}#${line}` : slug)
   const hash = fromPane ? '' : here.hash ? `#${here.hash.replace(/^#/, '')}` : ''
   openOverlay(router, `${here.pathname}?${search}${hash}`, { open, stack: fromPane })

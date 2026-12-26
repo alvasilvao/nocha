@@ -1,8 +1,9 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, useLoaderData } from '@tanstack/react-router'
 import { Hash } from 'lucide-react'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { NoteListLink } from '#/components/NoteListLink'
 import { getTagged } from '#/functions/notes'
-import { noteSlug } from '#/lib/note-links'
+import { cn } from '#/lib/utils'
 import { INLINE_TAG, tagKey } from '#/lib/tags'
 
 // One tag's notes, newest first: /tags/sport/cycling. A parent tag (#sport) holds its nested tags'
@@ -16,6 +17,7 @@ export const Route = createFileRoute('/tags/$')({
 
 function TagPage() {
   const view = Route.useLoaderData()
+  const beside = useLoaderData({ from: '__root__', select: (d) => d.side?.note?.id })
   if (!view) return <Empty>That isn’t a tag.</Empty>
   const { tag, nested, notes } = view
   return (
@@ -25,7 +27,7 @@ function TagPage() {
           All tags
         </Link>
       </PaneHeader>
-      <div className="mx-auto max-w-3xl px-2 py-3 md:px-6">
+      <div className="max-w-4xl px-2 py-3 md:px-6">
         {nested.length > 0 && (
           <div className="mb-3 flex flex-wrap gap-1.5 px-2">
             {nested.map((t) => (
@@ -37,12 +39,10 @@ function TagPage() {
           <Empty>No notes have #{tag} any more.</Empty>
         ) : (
           notes.map((n) => (
-            <Link
+            <NoteListLink
               key={n.id}
-              to="/notes/$"
-              params={{ _splat: noteSlug(n.id) }}
-              search={{}}
-              className="flex flex-col gap-0.5 rounded-md px-2 py-2 transition-colors hover:bg-muted/50"
+              id={n.id}
+              className={cn('flex flex-col gap-0.5 rounded-md px-2 py-2 transition-colors hover:bg-muted/50', n.id === beside && 'bg-primary/10')}
             >
               <span className="flex items-baseline gap-2">
                 <span className="truncate text-sm font-medium">{n.title}</span>
@@ -69,7 +69,7 @@ function TagPage() {
                     ))}
                 </span>
               )}
-            </Link>
+            </NoteListLink>
           ))
         )}
       </div>

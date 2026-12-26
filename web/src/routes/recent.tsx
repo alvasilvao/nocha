@@ -1,14 +1,15 @@
-import { Link, createFileRoute, useLoaderData, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, useLoaderData, useNavigate } from '@tanstack/react-router'
 import { FileText, History } from 'lucide-react'
+import { useState } from 'react'
 import { DayList } from '#/components/DayList'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { NONE_RECENT, RECENT_TABS } from '#/components/RecentNotes'
 import { SmallTabs } from '#/components/SmallTabs'
+import { NoteListLink } from '#/components/NoteListLink'
 import { NoteMenu, StarButton, useNotes } from '#/components/note-actions'
 import type { Notes } from '#/components/note-actions'
 import { getRecent } from '#/functions/sidebar'
 import type { RecentItem } from '#/functions/sidebar'
-import { noteLink } from '#/lib/note-place'
 
 // The way back to a note, by day as in Notifications: the ones I opened last, or (?show=updated) the ones a
 // job, an agent or another app changed last, with who and what (server/recent-notes.server.ts). A long-press
@@ -22,8 +23,12 @@ export const Route = createFileRoute('/recent')({
 })
 
 function RecentPage() {
-  const { items, today } = Route.useLoaderData()
-  const tab = Route.useSearch().show ?? 'opened'
+  const { items: latest, today } = Route.useLoaderData()
+  const { show: tab = 'opened', side } = Route.useSearch()
+  // Opening a note puts it first here. Not while one is beside the list: the rows would move under the pointer.
+  const [held, setHeld] = useState({ tab, latest })
+  if (held.tab !== tab || (!side && held.latest !== latest)) setHeld({ tab, latest })
+  const items = held.tab === tab && side ? held.latest : latest
   const navigate = useNavigate()
   const { notesTree, stars } = useLoaderData({ from: '__root__' })
   const notes = useNotes(notesTree, stars)
@@ -34,7 +39,7 @@ function RecentPage() {
           label="Recent notes"
           tabs={RECENT_TABS}
           value={tab}
-          onPick={(t) => void navigate({ to: '/recent', search: t === 'updated' ? { show: t } : {}, replace: true })}
+          onPick={(t) => void navigate({ to: '/recent', search: (s) => ({ side: s.side, show: t === 'updated' ? t : undefined }), state: true, replace: true })}
         />
       </PaneHeader>
       <div className="pb-[30vh]">
@@ -55,9 +60,10 @@ function Row({ item, notes }: { item: RecentItem; notes: Notes }) {
         <div
           ref={ref}
           data-menu={menuOpen ? '' : undefined}
-          className="flex items-start pr-2 select-none [-webkit-touch-callout:none] hover:bg-accent/50 data-[menu]:bg-accent/50 data-[pressed]:bg-accent/50"
+          data-open={notes.beside === item.id ? '' : undefined}
+          className="flex items-start pr-2 select-none [-webkit-touch-callout:none] hover:bg-accent/50 data-[menu]:bg-accent/50 data-[pressed]:bg-accent/50 data-[open]:bg-primary/10"
         >
-          <Link {...noteLink(item.id, item.post)} className="flex min-h-[4.25rem] min-w-0 flex-1 items-start gap-3 py-3 pr-2 pl-4">
+          <NoteListLink id={item.id} post={item.post} className="flex min-h-[4.25rem] min-w-0 flex-1 items-start gap-3 py-3 pr-2 pl-4">
             <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground [&_svg]:size-4">
               {emoji ?? <FileText />}
             </span>
@@ -66,7 +72,7 @@ function Row({ item, notes }: { item: RecentItem; notes: Notes }) {
               <span className="truncate text-sm text-muted-foreground">{[who, item.summary, item.folder || 'Notes'].filter(Boolean).join(' · ')}</span>
             </span>
             <span className="shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">{item.time}</span>
-          </Link>
+          </NoteListLink>
           <span className="pt-1.5">
             <StarButton kind="note" id={item.id} name={item.title} actions={notes.actions} />
           </span>

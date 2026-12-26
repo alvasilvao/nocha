@@ -60,7 +60,7 @@ function StarredPage() {
           )
         )}
       </PaneHeader>
-      <div className="mx-auto max-w-3xl px-2 pt-3 pb-28 md:px-6">
+      <div className="max-w-4xl px-2 pt-3 pb-28 md:px-6">
         {!folders.length && !notes.length && <Empty>Nothing starred yet. Tap the star on a note or folder to keep it here.</Empty>}
         {editing && canEdit ? (
           <div className="flex flex-col gap-4 px-2">

@@ -1,7 +1,6 @@
 import { Link, createFileRoute, useLoaderData, useNavigate } from '@tanstack/react-router'
-import { FilePlus, FolderOpen, FolderPlus, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { FolderPath } from '#/components/FolderPath'
+import { ChevronRight, FilePlus, FolderOpen, FolderPlus, Trash2 } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { SmallTabs } from '#/components/SmallTabs'
 import { LookAround } from '#/components/LookAround'
@@ -14,12 +13,14 @@ import { didExplore } from '#/functions/welcome'
 import { channelLink } from '#/lib/channel-link'
 import { namesUnder } from '#/lib/find-names'
 import { noteSlug } from '#/lib/note-links'
+import { cn } from '#/lib/utils'
 
 // The notes explorer, a folder at a time: /folders/projects/nocha (as a note's address: lower case, dashes
-// for spaces); /folders is the top, which All notes in the side panel opens. The folders in it, then its notes,
+// for spaces); /folders is the top, which All notes in the side panel opens. Its path on top, then the folders in it and its notes,
 // each with its first line and when it changed, and its menu (⋯, a long-press or a right-click: rename, move,
 // star, delete). The box finds notes and folders by name, anywhere inside (?q=, so Back comes to it as it was).
-// ?sort=name: by name, not last changed; it stays on while going from folder to folder. ↑/↓ move through the rows.
+// ?sort=name: by name, not last changed; it stays on while going from folder to folder. ↑/↓ move through the rows. On a computer
+// a note opens beside the list (components/NoteListLink.tsx).
 export const Route = createFileRoute('/folders/$')({
   validateSearch: (s: Record<string, unknown>): { sort?: FolderSort; q?: string } => ({
     ...(s.sort === 'name' ? { sort: 'name' as const } : {}),
@@ -44,8 +45,8 @@ function FolderPage() {
         <Empty>There’s no folder at this address.</Empty>
       </div>
     )
-  // Keyed by the folder, so the box starts empty in each.
-  return <Explorer key={view.path} view={view} />
+  // One explorer for every folder: going to another changes its path and its rows, nothing else moves.
+  return <Explorer view={view} />
 }
 
 /** ↑/↓: from the box or a row to the row above or below. */
@@ -58,20 +59,53 @@ function onArrows(e: React.KeyboardEvent<HTMLElement>) {
   next.focus()
 }
 
+/** Where you are, as the page's title: All notes, each folder on the way (a link to it), and this one. Where it
+ *  doesn't fit, the ones above give way first; on a phone it has a line of its own, which scrolls sideways. A note open beside the list stays. */
+function Crumbs({ path, sort, className }: { path: string; sort?: FolderSort; className?: string }) {
+  const parts = path ? path.split('/') : []
+  const all = [{ name: 'All notes', to: '' }, ...parts.map((name, i) => ({ name, to: parts.slice(0, i + 1).join('/') }))]
+  return (
+    <nav aria-label="Folders" className={cn('flex min-w-0 items-center', className)}>
+      {all.map((c, i) => (
+        <Fragment key={c.to}>
+          {i > 0 && <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
+          {i === all.length - 1 ? (
+            <span aria-current="page" className="max-w-full shrink-0 truncate px-1">
+              {c.name}
+            </span>
+          ) : (
+            <Link
+              to="/folders/$"
+              params={{ _splat: noteSlug(c.to) }}
+              search={(s) => ({ side: s.side, sort })}
+              className="min-w-6 truncate rounded-md px-1 font-medium max-md:shrink-0 max-md:py-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              {c.name}
+            </Link>
+          )}
+        </Fragment>
+      ))}
+    </nav>
+  )
+}
+
 function Explorer({ view }: { view: FolderView }) {
   const { sort, q: asked = '' } = Route.useSearch()
   const navigate = useNavigate()
   const { notesTree, stars } = useLoaderData({ from: '__root__' })
   const menus = useNotes(notesTree, stars)
   const { path, name, channel, folders, notes, total } = view
-  const parent = parentOf(path)
-  const [q, setQ] = useState(asked)
+  // What's in the box, which starts again in each folder.
+  const [box, setBox] = useState({ path, q: asked })
+  if (box.path !== path) setBox({ path, q: asked })
+  const q = box.path === path ? box.q : asked
+  const setQ = (text: string) => setBox({ path, q: text })
   const found = useMemo(() => (q.trim() ? namesUnder(path, q, notesTree) : null), [q, path, notesTree])
 
   // What's typed goes in the address a moment later.
   useEffect(() => {
     if (q === asked) return
-    const t = setTimeout(() => void navigate({ to: '/folders/$', params: { _splat: noteSlug(path) }, search: { sort, q: q || undefined }, replace: true }), 300)
+    const t = setTimeout(() => void navigate({ to: '/folders/$', params: { _splat: noteSlug(path) }, search: (s) => ({ side: s.side, sort, q: q || undefined }), state: true, replace: true }), 300)
     return () => clearTimeout(t)
   }, [q, asked, path, sort, navigate])
 
@@ -92,7 +126,7 @@ function Explorer({ view }: { view: FolderView }) {
 
   return (
     <div>
-      <PaneHeader title={path ? name : 'All notes'} icon={<FolderOpen className="size-5 shrink-0 text-muted-foreground" />}>
+      <PaneHeader steady title={<><Crumbs path={path} sort={sort} className="max-md:hidden" /><span className="truncate md:hidden">{path ? name : 'All notes'}</span></>} icon={<FolderOpen className="size-5 shrink-0 text-muted-foreground" />}>
         {channel && (
           <Link {...channelLink(channel)} className="max-w-32 truncate text-sm text-muted-foreground hover:text-foreground">
             #{channel}
@@ -106,46 +140,31 @@ function Explorer({ view }: { view: FolderView }) {
           <FilePlus />
         </Button>
       </PaneHeader>
-      <div onKeyDown={onArrows} className="mx-auto max-w-3xl px-2 pt-3 pb-28 md:px-6">
+      <div onKeyDown={onArrows} className="max-w-4xl px-2 pt-3 pb-28 md:px-6">
         <LookAround step="explore" className="mx-2 mb-3" />
-        <input
-          data-row
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => e.key === 'Escape' && setQ('')}
-          placeholder={path ? `Find in ${name}` : 'Find a note or folder'}
-          aria-label="Find by name"
-          autoComplete="off"
-          enterKeyHint="search"
-          className="field mx-2 mb-2 h-9 w-[calc(100%-1rem)] px-3 text-base max-md:h-11 md:text-sm"
-        />
-        {(path || (!found && notes.length > 1)) && (
-        <div className="mb-1 flex min-h-9 items-center justify-between gap-3 px-2">
-          <div className="flex min-w-0 flex-1 items-center text-xs text-muted-foreground">
-            {path && (
-              <Link to="/folders/$" params={{ _splat: '' }} search={{ sort }} className="shrink-0 hover:text-foreground hover:underline">
-                All notes
-              </Link>
-            )}
-            {parent && (
-              <>
-                <span className="shrink-0 px-1 opacity-60">/</span>
-                <FolderPath folder={parent} sort={sort} />
-              </>
-            )}
-          </div>
-          {!found && notes.length > 1 && (
-            <SmallTabs
-              label="Order"
-              tabs={SORTS}
-              value={sort ?? 'changed'}
-              onPick={(s) => void navigate({ to: '/folders/$', params: { _splat: noteSlug(path) }, search: s === 'name' ? { sort: s } : {}, replace: true })}
-              className="shrink-0"
-            />
-          )}
+        {path && <Crumbs path={path} sort={sort} className="mx-1 -mt-2 mb-1 overflow-x-auto text-sm [scrollbar-width:none] md:hidden" />}
+        <div className="mx-2 mb-2 flex items-center gap-2">
+          <input
+            data-row
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setQ('')}
+            placeholder={path ? `Find in ${name}` : 'Find a note or folder'}
+            aria-label="Find by name"
+            autoComplete="off"
+            enterKeyHint="search"
+            className="field h-9 min-w-0 flex-1 px-3 text-base max-md:h-11 md:text-sm"
+          />
+          <SmallTabs
+            label="Order"
+            tabs={SORTS}
+            value={sort ?? 'changed'}
+            onPick={(s) => void navigate({ to: '/folders/$', params: { _splat: noteSlug(path) }, search: (was) => ({ side: was.side, sort: s === 'name' ? s : undefined }), state: true, replace: true })}
+            // What's found has its own order. The place stays, so the box does too.
+            className={cn('shrink-0', found && 'invisible')}
+          />
         </div>
-        )}
         {found ? (
           <>
             {found.folders.map((f) => (

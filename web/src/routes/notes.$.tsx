@@ -1,4 +1,4 @@
-import { Link, createFileRoute, redirect, useLoaderData, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
+import { createFileRoute, redirect, useLoaderData, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
 import { AlarmClock, MoreHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -21,13 +21,15 @@ import {
 import { loadNoteEditor } from '#/lib/note-editor'
 import { noteSlug } from '#/lib/note-links'
 import { draftKey, renaming } from '#/lib/note-sessions'
-import { deleteNote, getNote, markNotesSeen, moveNote } from '#/functions/notes'
+import { deleteNote, getNote, moveNote } from '#/functions/notes'
 import type { NoteView } from '#/functions/notes'
 import { setStarred } from '#/functions/sidebar'
 import { useNoteOpened } from '#/hooks/use-note-opened'
 import { cn } from '#/lib/utils'
-import { fromNow } from '#/lib/dates'
 import { OutlineButton } from '#/components/OutlineButton'
+import { Backlinks, Changes, News, useNews } from '#/components/NoteAbout'
+import { NoteListBack } from '#/components/NoteListBack'
+import { closeSide, sideSlug } from '#/lib/note-list'
 import { NoteWhere } from '#/components/NoteWhere'
 import { MessageSheet, whenLabel } from '#/components/MessageMenu'
 import { useRemindNote } from '#/components/note-reminder'
@@ -83,19 +85,7 @@ function Note({ note }: { note: Existing }) {
   useNoteOpened(note.id)
   const reveal = useLocation({ select: (l) => safeDecode(l.hash) || undefined })
 
-  // What's new since my last visit, as it was when I arrived (live reloads don't take it away), and
-  // I've seen it now: on arrival and again on leaving (whatever came in while it was open).
-  const [news, setNews] = useState(note.news)
-  // The version on screen (live reloads bring a newer one): seen is that one, not what's on disk by then.
-  const shown = useRef(note.hash)
-  shown.current = note.hash
-  useEffect(() => {
-    setNews(note.news)
-    const seen = () => void markNotesSeen({ data: { notes: [{ id: note.id, hash: shown.current }], opened: true } }).catch(() => {})
-    seen()
-    return seen
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- per note, not per reload of the same one
-  }, [note.id])
+  const [news, hideNews] = useNews(note)
 
   return (
     <div>
@@ -111,7 +101,7 @@ function Note({ note }: { note: Existing }) {
       />
       <FloatingMic />
       <div className="mx-auto max-w-3xl px-4 pt-3 pb-28 md:px-8">
-        {news && <News news={news} onClose={() => setNews(null)} />}
+        {news && <News news={news} onClose={hideNews} />}
         <NoteBody
           s={s}
           reveal={reveal}
@@ -180,7 +170,7 @@ function NoteHeader({
     }
     if (r.linksUpdated) toast(`Links updated in ${r.linksUpdated} ${r.linksUpdated === 1 ? 'note' : 'notes'}`)
     // There first: reloaded where it is, the page finds no note by the old name.
-    await navigate({ to: '/notes/$', params: { _splat: noteSlug(r.id) }, search: {}, replace: true })
+    await navigate({ to: '/notes/$', params: { _splat: noteSlug(r.id) }, search: {}, state: true, replace: true })
     await router.invalidate()
   }
 
@@ -218,12 +208,17 @@ function NoteHeader({
     })
     // Back where it was opened from (lib/page-transition.ts), as the ‹ arrow would.
     goBack(router, 'arrow')
+    // A list with this note beside it: without it.
+    const off = router.subscribe('onResolved', () => {
+      off()
+      if (sideSlug(router) === noteSlug(note.id)) closeSide(router)
+    })
   }
 
   return (
     <header className="sticky top-0 z-10 border-b bg-background/85 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-1.5 backdrop-blur-md">
       <div className="mx-auto flex max-w-3xl items-center gap-1 px-2 md:px-8">
-        <BackLink label="Back" />
+        <NoteListBack />
         <div className="min-w-0 flex-1 pl-1 md:pl-0">
           <NoteWhere note={note} />
           <input
@@ -298,110 +293,6 @@ function NoteHeader({
         />
       </div>
     </header>
-  )
-}
-
-/** Someone else changed this note since my last visit: who, and the lines they added. */
-function News({ news, onClose }: { news: NonNullable<Existing['news']>; onClose: () => void }) {
-  const who = [...new Set(news.changes.map((c) => c.who))].join(', ')
-  return (
-    <aside className="mb-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
-      <div className="flex items-start gap-2">
-        <p className="flex-1">
-          <span className="font-medium">New since your last visit</span>
-          <span className="text-muted-foreground"> · {who}</span>
-        </p>
-        <button type="button" onClick={onClose} className="text-xs text-muted-foreground hover:text-foreground">
-          Hide
-        </button>
-      </div>
-      {news.added.length > 0 && (
-        <ul className="mt-1.5 flex flex-col gap-0.5 border-l-2 border-primary/40 pl-2.5">
-          {news.added.map((l, i) => (
-            <li key={i} className="line-clamp-2 whitespace-pre-wrap">
-              {l}
-            </li>
-          ))}
-        </ul>
-      )}
-      {(news.more > 0 || news.removed > 0) && (
-        <p className="mt-1 text-xs text-muted-foreground">
-          {[news.more > 0 && `${news.more} more new ${news.more === 1 ? 'line' : 'lines'}`, news.removed > 0 && `${news.removed} ${news.removed === 1 ? 'line' : 'lines'} removed`]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      )}
-    </aside>
-  )
-}
-
-/** Who changed this note, newest first: the last change shown, the rest on a tap. */
-function Changes({ note }: { note: Existing }) {
-  const [now] = useState(() => Date.now())
-  if (!note.changes?.length) return null
-  const line = (c: Existing['changes'][number]) => (
-    <>
-      <span className="font-medium text-foreground">{c.who}</span>
-      {c.how && <span> · {c.how}</span>}
-      <span> · {c.summary}</span>
-      <span title={new Date(c.at).toLocaleString()}> · {fromNow(c.at, now)}</span>
-    </>
-  )
-  const [last, ...rest] = note.changes
-  return (
-    <section className="mt-4 border-t pt-3 text-xs text-muted-foreground">
-      <h3 className="mb-1 font-semibold tracking-wide uppercase">Changes</h3>
-      <p>{line(last)}</p>
-      {rest.length > 0 && (
-        <details className="mt-1">
-          <summary className="cursor-pointer select-none">Earlier ({rest.length})</summary>
-          <ul className="mt-1 flex flex-col gap-0.5">
-            {rest.map((c) => (
-              <li key={c.id}>{line(c)}</li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </section>
-  )
-}
-
-function Backlinks({ note }: { note: Existing }) {
-  if (note.backlinks.length === 0) return null
-  return (
-    <section className="border-t pt-3">
-      <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        Linked from ({note.backlinks.length})
-      </h3>
-      <div className="-mx-2">
-        {note.backlinks.map((n) => (
-          <Link
-            key={n.id}
-            to="/notes/$"
-            params={{ _splat: noteSlug(n.id) }}
-            search={{}}
-            className="flex flex-col rounded-md px-2 py-1.5 transition-colors hover:bg-muted/50"
-          >
-            <span className="flex items-baseline gap-2">
-              <span className="truncate text-sm font-medium">{n.title}</span>
-              {n.folder && <span className="truncate text-xs text-muted-foreground">{n.folder}</span>}
-            </span>
-            {/* The lines that link here (what that day's note said about this one), else the note's first line. */}
-            {n.lines.length > 0 ? (
-              <ul className="mt-0.5 flex flex-col gap-0.5 border-l-2 border-primary/20 pl-2.5 text-sm">
-                {n.lines.map((l, i) => (
-                  <li key={i} className="line-clamp-3">
-                    {l}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              n.excerpt && <span className="truncate text-xs text-muted-foreground">{n.excerpt}</span>
-            )}
-          </Link>
-        ))}
-      </div>
-    </section>
   )
 }
 

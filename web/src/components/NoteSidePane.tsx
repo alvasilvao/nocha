@@ -1,41 +1,48 @@
-// The side pane: a note beside the page, on a computer (from `lg`), opened from a [[link]]
+// The side pane: a note beside the page, on a computer (from `lg`), opened from a [[link]] or a list of notes
 // (hooks/use-open-note.ts) as ?side=<slug> on any page. The same editor as a note page, without
 // taking the cursor from the page; links in it open in it, and ‹ steps back through them.
 // "Open full" makes it the page; ✕ or Esc closes it. `reveal`: a line to show (?side=<slug>#<line>). The root layout (routes/__root.tsx) loads it.
 import { useRouter } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { ChevronLeft, Maximize2, X } from 'lucide-react'
+import { ArticleText } from '#/components/ArticleReader'
+import { Backlinks, Changes, News, useNews } from '#/components/NoteAbout'
 import { NoteBody, STATUS_TEXT, useNoteSession } from '#/components/NoteSession'
 import { Button } from '#/components/ui/button'
 import { SIDE_PANE_ATTR } from '#/hooks/use-open-note'
 import { useNoteOpened } from '#/hooks/use-note-opened'
-import { closeOverlay, overlayDepth } from '#/lib/overlay'
+import { closeSide, openFull } from '#/lib/note-list'
+import { overlayDepth } from '#/lib/overlay'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteView } from '#/functions/notes'
+import { isWide } from '#/lib/viewport'
 import { cn } from '#/lib/utils'
 import { OutlineButton } from '#/components/OutlineButton'
 import { NoteWhere } from '#/components/NoteWhere'
 
-/** Closes the pane (lib/overlay.ts): back to the page as it was, or the same address without ?side. */
-function useCloseSide() {
-  const router = useRouter()
-  return () => {
-    const { pathname, search, hash } = router.history.location
-    const params = new URLSearchParams(search)
-    params.delete('side')
-    const q = params.toString()
-    closeOverlay(router, `${pathname}${q ? `?${q}` : ''}${hash ? `#${hash.replace(/^#/, '')}` : ''}`)
-  }
-}
-
 export function NoteSidePane({ note, away, slug, reveal }: { note: NoteView | null; away?: boolean; slug: string; reveal?: string }) {
-  const close = useCloseSide()
+  const router = useRouter()
+  const close = () => closeSide(router)
+  // Esc from the page too (the editor has its own), unless something else takes it: a box, a menu, a dialog.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.shiftKey || e.defaultPrevented || !isWide()) return
+      const t = e.target as HTMLElement | null
+      if (t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName ?? '') || document.querySelector('[role="dialog"], [role="menu"]')) return
+      closeSide(router)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [router])
   return (
     <aside
       {...{ [SIDE_PANE_ATTR]: '' }}
       aria-label="Note beside the page"
       className="hidden min-h-0 flex-col border-l lg:col-start-2 lg:row-start-2 lg:flex lg:h-full lg:overflow-y-auto"
     >
-      {note ? (
+      {note?.article ? (
+        <SideArticle key={note.id} note={note} article={note.article} onClose={close} />
+      ) : note ? (
         <SideNote key={note.id} note={note} onClose={close} reveal={reveal} />
       ) : (
         <>
@@ -49,16 +56,32 @@ export function NoteSidePane({ note, away, slug, reveal }: { note: NoteView | nu
   )
 }
 
+/** A saved article, to read as on its page. */
+function SideArticle({ note, article, onClose }: { note: NoteView; article: NonNullable<NoteView['article']>; onClose: () => void }) {
+  return (
+    <>
+      <SideHeader title={note.title} slug={noteSlug(note.id)} onClose={onClose}>
+        <NoteWhere note={note} />
+      </SideHeader>
+      <ArticleText note={note} article={article} />
+    </>
+  )
+}
+
 function SideNote({ note, onClose, reveal }: { note: NoteView; onClose: () => void; reveal?: string }) {
   const s = useNoteSession(note)
   useNoteOpened(note.id)
+  const [news, hideNews] = useNews(note)
   return (
     <>
       <SideHeader title={note.title} slug={noteSlug(note.id)} reveal={reveal} onClose={onClose} status={STATUS_TEXT[s.status]} flush={s.flush} outline={<OutlineButton s={s} />}>
         <NoteWhere note={note} />
       </SideHeader>
       <div className="px-5 pt-3 pb-[30vh]">
+        {news && <News news={news} onClose={hideNews} />}
         <NoteBody s={s} autoFocus={false} onEscape={onClose} reveal={reveal} />
+        <Backlinks note={note} />
+        <Changes note={note} />
       </div>
     </>
   )
@@ -86,9 +109,9 @@ function SideHeader({
   const router = useRouter()
   // Reached from another note in the pane (stacked on it, lib/overlay.ts): ‹ goes back to it.
   const canBack = overlayDepth(router) > 1
-  const openFull = async () => {
+  const toFull = async () => {
     await flush?.()
-    router.navigate({ to: '/notes/$', params: { _splat: slug }, search: {}, hash: reveal })
+    await openFull(router, slug, reveal)
   }
   const icon = 'grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground'
   return (
@@ -104,7 +127,7 @@ function SideHeader({
       </div>
       {status && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{status}</span>}
       {outline}
-      <Button size="sm" variant="ghost" onClick={openFull} title="Open as the page" className="text-muted-foreground">
+      <Button size="sm" variant="ghost" onClick={toFull} title="Open as the page" className="text-muted-foreground">
         <Maximize2 className="size-3.5" /> Open full
       </Button>
       <button type="button" onClick={onClose} aria-label="Close" title="Close (Esc)" className={icon}>

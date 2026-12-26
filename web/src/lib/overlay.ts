@@ -11,12 +11,14 @@ import type { AnyRouter } from '@tanstack/react-router'
 import { channelLink, hasThreadAt, withoutThread } from '#/lib/channel-link'
 
 /** History state on an entry with something open over the page: how many entries opening added. */
-type OverlayState = { overlay?: number; from?: 'drafts' | 'catch-up' | 'todo' }
+type OverlayState = { overlay?: number; from?: 'drafts' | 'catch-up' | 'todo'; list?: string }
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
     /** The page a thread was opened from, which its ‹ names. */
     from?: 'drafts' | 'catch-up' | 'todo'
+    /** A note's page: the list it was opened in full from, which its ‹ names (lib/note-list.ts). */
+    list?: string
   }
 }
 
@@ -34,9 +36,10 @@ export function openOverlay(router: AnyRouter, href: string, { open, stack = fal
   const here = router.history.location
   if (pageOf(new URL(href, 'http://x').pathname) !== pageOf(here.pathname)) return router.history.push(href, { from } satisfies OverlayState)
   from ??= (here.state as OverlayState).from
+  const { list } = here.state as OverlayState
   const depth = overlayDepth(router)
-  if (open && !stack) router.history.replace(href, { overlay: depth, from } satisfies OverlayState)
-  else router.history.push(href, { overlay: depth + 1, from } satisfies OverlayState)
+  if (open && !stack) router.history.replace(href, { overlay: depth, from, list } satisfies OverlayState)
+  else router.history.push(href, { overlay: depth + 1, from, list } satisfies OverlayState)
 }
 
 /** Opens a thread over its channel. `from`: the page its ‹ names, when opened from another one. */
