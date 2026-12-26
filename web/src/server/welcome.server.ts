@@ -7,19 +7,14 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { listJobs } from '#/server/jobs.server'
 import { makeFromIdea } from '#/server/new-job.server'
-import { NOTES_DIR, createNote, fileOf } from '#/server/notes.server'
-import START_HERE from '#/server/start-here.md?raw'
+import { gettingStarted, welcomeWithChannel } from '#/server/getting-started.server'
+import { NOTES_DIR } from '#/server/notes.server'
 import { CODE, ROOT } from '#/server/paths.server'
 import { startNow } from '#/server/first-runs.server'
 
 const run = promisify(execFile)
 // Dismissed, back when it was a page (Welcome).
 const WELCOMED = () => path.join(ROOT, 'state', 'welcomed')
-// The Start here note (server/start-here.md): written once, when the first step is answered
-// (the notes' history settled: chosen in Settings → Notes, or by a first job), never before: a new install writes nothing in someone's
-// vault until they've said what Nocha may do there. Deleted, it stays deleted (state/start-here).
-export const START_HERE_ID = 'Start here'
-const START_WRITTEN = () => path.join(ROOT, 'state', 'start-here')
 // Home opens Welcome by itself, once.
 const OPENED = () => path.join(ROOT, 'state', 'welcome-opened')
 
@@ -33,8 +28,8 @@ export type SetupState = {
   /** Runs are confined with Landlock. 'missing': this kernel hasn't it; 'refused': it refuses Nocha's folders or your notes
    *  (Docker Desktop with VirtioFS). Either way runs don't start. */
   confinement: 'works' | 'missing' | 'refused'
-  /** The Start here note's id, while it's in the vault. */
-  startHere: string | null
+  /** The Getting started channel's name, while it's there. */
+  gettingStarted: string | null
   history: NotesHistory
 }
 
@@ -112,9 +107,17 @@ export async function notesHistory(): Promise<NotesHistory> {
 
 /** Your choice about the vault's history. On: the first commit now (bin/notes-commit makes the repo). */
 export async function chooseNotesHistory(on: boolean) {
+  // The first time, on an install that has made no job: a new one.
+  const isNew = !fs.existsSync(HISTORY()) && (await listJobs()).jobs.length === 0
   fs.mkdirSync(path.dirname(HISTORY()), { recursive: true })
   fs.writeFileSync(HISTORY(), on ? 'on\n' : 'off\n')
-  ensureStartHere() // before the first commit, so it's in it
+  // Before the first commit, so it's in it. A choice about the history never fails for it.
+  if (isNew)
+    try {
+      welcomeWithChannel()
+    } catch (e) {
+      console.error('getting started: couldn’t write its channel:', e)
+    }
   if (on) await run(path.join(CODE, 'bin', 'notes-commit'), [], { timeout: 120_000 })
   return notesHistory()
 }
@@ -126,21 +129,6 @@ export async function settleNotesHistory() {
   if (choice !== null) return
   // Chosen even if the first commit fails: the scheduler tries again.
   await chooseNotesHistory(remotes.length === 0).catch((e: unknown) => console.error('notes history: the first commit failed:', e))
-}
-
-/** Writes the Start here note into the vault, once (a vault that has one keeps its own); with
- *  `write` false, only whether it's there. */
-export function ensureStartHere(write = true) {
-  const there = () => fs.existsSync(fileOf(START_HERE_ID))
-  if (!write || fs.existsSync(START_WRITTEN())) return there()
-  try {
-    if (!there()) createNote(START_HERE_ID, START_HERE)
-  } catch {
-    return there()
-  }
-  fs.mkdirSync(path.dirname(START_WRITTEN()), { recursive: true })
-  fs.writeFileSync(START_WRITTEN(), new Date().toISOString() + '\n')
-  return true
 }
 
 /** Markdown notes in the vault (hidden folders aside), counted up to `limit`. */
@@ -215,12 +203,12 @@ export function templates(): Template[] {
 
 export async function setupState(): Promise<SetupState> {
   const history = await notesHistory()
-  const startHere = ensureStartHere(history.choice !== null) ? START_HERE_ID : null
+  const started = gettingStarted()
   return {
-    // Start here is Nocha's, not one of yours.
-    notes: { path: NOTES_DIR, shown: onHost(NOTES_DIR), mounted: !!process.env.NOCHA_BROWSE_ROOTS, host: hostPicker() ? process.env.NOCHA_NOTES_ON_HOST! : null, count: countNotes(NOTES_DIR) - (startHere ? 1 : 0), code: process.env.NOCHA_CODE_ON_HOST || null },
+    // Getting started's are Nocha's, not yours.
+    notes: { path: NOTES_DIR, shown: onHost(NOTES_DIR), mounted: !!process.env.NOCHA_BROWSE_ROOTS, host: hostPicker() ? process.env.NOCHA_NOTES_ON_HOST! : null, count: countNotes(NOTES_DIR) - (started ? countNotes(path.join(NOTES_DIR, ...started.folder.split('/'))) : 0), code: process.env.NOCHA_CODE_ON_HOST || null },
     confinement: await confinement(),
-    startHere,
+    gettingStarted: started?.name ?? null,
     history,
   }
 }

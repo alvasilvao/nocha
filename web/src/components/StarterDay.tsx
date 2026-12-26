@@ -11,10 +11,9 @@ import { Button } from '#/components/ui/button'
 import { getAiStatus } from '#/functions/claude-login'
 import { startMyDay } from '#/functions/starter'
 import type { Started, Starter, StarterPart } from '#/functions/starter'
-import { getStartHere } from '#/functions/welcome'
+import { getGettingStarted } from '#/functions/welcome'
 import { DEFAULT_AGENT } from '#/lib/dm'
 import { STARTER_PARTS, firstRuns } from '#/lib/starter-parts'
-import { noteHref } from '#/lib/switcher'
 import { channelLink } from '#/lib/channel-link'
 
 export function StarterDay({ starter }: { starter: Starter }) {
@@ -120,14 +119,14 @@ export function StarterDay({ starter }: { starter: Starter }) {
 /** Made: the first posts run now, or once signed in; the rest wait for something of yours to work on. */
 function Made({ made }: { made: Started[] }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
-  const [startHere, setStartHere] = useState<string | null>(null)
+  const [started, setStarted] = useState<string | null>(null)
   const [soon] = useState(() => firstRuns(made.map((m) => m.part)))
   useEffect(() => {
     getAiStatus().then(
       (s) => setSignedIn(s.loggedIn),
       () => setSignedIn(false),
     )
-    getStartHere().then(setStartHere, () => {})
+    getGettingStarted().then(setStarted, () => {})
   }, [])
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
@@ -179,11 +178,11 @@ function Made({ made }: { made: Started[] }) {
         </div>
       )}
       {signedIn !== false && <SetupNext after="job" />}
-      {startHere && (
+      {started && (
         <p className="text-muted-foreground">
-          How it all works is in a note,{' '}
-          <Link to={noteHref(startHere)} className="text-primary underline">
-            Start here
+          How it all works is in a channel,{' '}
+          <Link {...channelLink(started)} className="text-primary underline">
+            Getting started
           </Link>
           .
         </p>

@@ -23,7 +23,7 @@ import { getPushConfig } from '#/functions/push'
 import { getSettings } from '#/functions/settings'
 import { getNochaVersion } from '#/functions/version'
 import { getVoiceUsage } from '#/functions/voice'
-import { getStartHere } from '#/functions/welcome'
+import { getGettingStarted } from '#/functions/welcome'
 import { isSettingsSection } from '#/lib/settings'
 import type { SettingsSection } from '#/lib/settings'
 
@@ -36,14 +36,14 @@ export const Route = createFileRoute('/settings/{-$section}')({
     if (params.section !== undefined && !isSettingsSection(params.section)) throw notFound()
   },
   loader: async ({ params }) => {
-    const [settings, voice, push, version, startHere] = await Promise.all([
+    const [settings, voice, push, version, started] = await Promise.all([
       getSettings(),
       getVoiceUsage(),
       getPushConfig(),
       getNochaVersion(),
-      params.section === 'welcome' ? getStartHere() : null,
+      params.section === 'welcome' ? getGettingStarted() : null,
     ])
-    return { settings, voice, push, version, startHere }
+    return { settings, voice, push, version, started }
   },
   head: () => ({ meta: [{ title: 'Settings · Nocha' }] }),
   component: SettingsPage,
@@ -51,7 +51,7 @@ export const Route = createFileRoute('/settings/{-$section}')({
 
 function SettingsPage() {
   const router = useRouter()
-  const { settings: initial, voice, push, version, startHere } = Route.useLoaderData()
+  const { settings: initial, voice, push, version, started } = Route.useLoaderData()
   // beforeLoad has let only a section's name through.
   const section = Route.useParams().section as SettingsSection | undefined
   const { settings, change } = useSettings(initial)
@@ -149,7 +149,7 @@ function SettingsPage() {
           {section === 'stats' && <Stats />}
         </Section>
 
-        {section === 'welcome' && <Welcome startHere={startHere} />}
+        {section === 'welcome' && <Welcome started={started} />}
 
         <About version={version} open={section === 'about'} className={shows('about')} />
       </div>

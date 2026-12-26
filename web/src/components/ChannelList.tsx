@@ -1,21 +1,17 @@
 import { Link, useLocation, useMatch, useRouter } from '@tanstack/react-router'
 import {
-  ArrowUpDown,
   ArrowUpToLine,
   Bell,
   BellOff,
+  Bot,
   CheckCheck,
-  ChevronRight,
   CircleDot,
-  Folder,
   Hash,
-  History,
   MessagesSquare,
   NotebookPen,
   SquarePen,
   Star,
   StarOff,
-  Tag,
   Volume2,
   VolumeX,
   Zap,
@@ -28,23 +24,26 @@ import { NochaMenu, SECTION_ICONS } from '#/components/NochaMenu'
 import type { Section } from '#/components/NavRail'
 import { SetupList } from '#/components/SetupList'
 import { UpdateRow } from '#/components/UpdateRow'
-import { NewSectionRow, PanelSections } from '#/components/PanelSections'
+import { PanelNotes } from '#/components/PanelNotes'
+import { PageMenu } from '#/components/RowMenu'
+import { SectionHead } from '#/components/SectionHead'
+import { NewSectionRow, PanelSections, newSectionAction, useNewSection } from '#/components/PanelSections'
 import { sectionActions } from '#/components/SectionDialogs'
 import type { Tree } from '#/components/note-actions'
 import { ReorderList } from '#/components/ReorderList'
-import { Button } from '#/components/ui/button'
-import { sectionArrow, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
+import { rowMenuLook, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
+import { Collapsible, CollapsibleContent } from '#/components/ui/collapsible'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { loadChannelWorkers, useChannelWorkers } from '#/hooks/use-channel-workers'
 import { useLongPress } from '#/hooks/use-long-press'
-import type { SetupStep } from '#/functions/welcome'
+import type { Setup } from '#/functions/welcome'
 import type { ChannelSummary } from '#/functions/channels'
 import { putInSection } from '#/functions/sections'
 import type { PanelSection } from '#/functions/sections'
 import type { Star as StarRef } from '#/functions/sidebar'
 import { setChannelFlag } from '#/functions/channels'
+import { markAll } from '#/lib/mark-all'
 import { orderChannels, orderStars, setStarred } from '#/functions/sidebar'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, unreadNow, useOutbox } from '#/lib/outbox'
@@ -75,17 +74,22 @@ function SettingsNav() {
           {SETTINGS_SECTIONS.filter((x) => x.group === g.id).map((x) => {
             const Icon = SECTION_ICONS[x.id]
             return (
-              <Link
-                key={x.id}
-                to="/settings/{-$section}"
-                params={{ section: x.id }}
-                // Lit by hand (TanStack's own mark would miss Profile when none is named).
-                activeProps={{ 'data-status': undefined }}
-                className={cn(row, x.id === current && ui.panelLinkOn)}
-              >
-                <Icon className={sidebarIcon} />
-                <span className="flex-1 truncate">{x.name}</span>
-              </Link>
+              <PageMenu key={x.id} title={x.name}>
+                {(ref, menuOpen) => (
+                  <Link
+                    ref={ref}
+                    to="/settings/{-$section}"
+                    params={{ section: x.id }}
+                    // Lit by hand (TanStack's own mark would miss Profile when none is named).
+                    activeProps={{ 'data-status': undefined }}
+                    data-menu={menuOpen ? '' : undefined}
+                    className={cn(row, rowMenuLook, x.id === current && ui.panelLinkOn)}
+                  >
+                    <Icon className={sidebarIcon} />
+                    <span className="flex-1 truncate">{x.name}</span>
+                  </Link>
+                )}
+              </PageMenu>
             )
           })}
         </div>
@@ -98,7 +102,7 @@ function SettingsNav() {
  * What's waiting (Catch up, New in notes, Threads, Drafts). On a phone, cards side by side over the
  * list; on a computer the panel is narrow, so rows like the others. Lit: something new in it.
  */
-function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit }: {
+function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, actions }: {
   to: '/catch-up' | '/notes-news' | '/threads/{-$thread}' | '/drafts'
   icon: LucideIcon
   name: string
@@ -109,50 +113,23 @@ function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit }: {
   what: string
   title: string
   lit: boolean
+  /** Its menu's own. */
+  actions?: MenuAction[]
 }) {
   const ui = useParts()
   return (
-    // No thread open: a link keeps the address's own otherwise.
-    <Link to={to} params={{ thread: undefined }} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
-      <Icon className={sidebarIcon} />
-      <span className="max-w-full truncate max-md:mt-1.5 md:hidden">{short}</span>
-      <span className="hidden flex-1 truncate md:block">{name}</span>
-      <span className={cn(ui.shortcutCount, 'max-w-full truncate md:hidden')}>{n > 0 ? `${n} ${what}` : what}</span>
-      {n > 0 && <span className={cn(ui.shortcutCount, 'hidden md:block')}>{n}</span>}
-    </Link>
-  )
-}
-
-/**
- * A section's heading ("Starred", "Channels"): its name folds the rows away; beside it, Edit order
- * (drag handles on each row) and, while editing, Done.
- */
-function SectionHead({ name, editing, onEdit, canEdit }: { name: string; editing: boolean; onEdit: (on: boolean) => void; canEdit: boolean }) {
-  return (
-    <div className="flex items-center pr-2">
-      <CollapsibleTrigger className={cn(sectionTrigger, 'flex-1')}>
-        <ChevronRight className={sectionArrow} />
-        {name}
-      </CollapsibleTrigger>
-      {editing ? (
-        <Button size="sm" variant="ghost" className="mt-4 mb-0.5 font-semibold" onClick={() => onEdit(false)}>
-          Done
-        </Button>
-      ) : (
-        canEdit && (
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            className="mt-4 mb-0.5 text-muted-foreground"
-            title={`Edit order of ${name}`}
-            aria-label={`Edit order of ${name}`}
-            onClick={() => onEdit(true)}
-          >
-            <ArrowUpDown />
-          </Button>
-        )
+    <PageMenu title={name} actions={actions}>
+      {(ref, menuOpen) => (
+        // No thread open: a link keeps the address's own otherwise.
+        <Link ref={ref} data-menu={menuOpen ? '' : undefined} to={to} params={{ thread: undefined }} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, rowMenuLook, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
+          <Icon className={sidebarIcon} />
+          <span className="max-w-full truncate max-md:mt-1.5 md:hidden">{short}</span>
+          <span className="hidden flex-1 truncate md:block">{name}</span>
+          <span className={cn(ui.shortcutCount, 'max-w-full truncate md:hidden')}>{n > 0 ? `${n} ${what}` : what}</span>
+          {n > 0 && <span className={cn(ui.shortcutCount, 'hidden md:block')}>{n}</span>}
+        </Link>
       )}
-    </div>
+    </PageMenu>
   )
 }
 
@@ -175,7 +152,7 @@ export function ChannelList({
   threads,
   drafts,
   newNotes = 0,
-  setup = { left: [], done: [] },
+  setup = { left: [], done: [], did: [], channel: null },
   update = null,
 }: {
   /** What the panel shows: Home (the Journal, the notes' pages, my own sections, Starred, then channels), or Settings' sections on a computer. */
@@ -190,7 +167,7 @@ export function ChannelList({
   /** Runs that changed notes I haven't seen since: New in notes has a card for each. */
   newNotes?: number
   /** What's left to set up, and what's done: Finish setting up shows it, first. */
-  setup?: { left: SetupStep[]; done: SetupStep[] }
+  setup?: Setup
   /** A new version of Nocha, out or going in (Settings → About). */
   update?: 'available' | 'updating' | null
 }) {
@@ -220,9 +197,7 @@ export function ChannelList({
   const [editing, setEditing] = useState<'starred' | 'channels' | null>(null)
   // A note opened that's a channel's post (Jobs/Cycling/…): its channel is marked too, where it lives.
   const noteChannel = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.loaderData?.post?.channel })
-  // Its name in line with the Journal's and the channels'.
-  const noteRow = cn(row, 'md:gap-1.5')
-  const inNotes = useLocation({ select: (l) => /^\/(notes|folders)(\/|$)/.test(l.pathname) })
+  const newSection = newSectionAction(useNewSection())
   return (
     // On a phone the tab bar (NavRail) is fixed along the bottom: the list leaves room for it.
     <nav className="flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+1rem)] md:pb-[env(safe-area-inset-bottom)]">
@@ -240,7 +215,7 @@ export function ChannelList({
       <>
           {/* Settings: its sections, on a computer. A phone shows this panel only at Home (and under a
               swipe back from Settings, which lands there), so it keeps the channels. */}
-          <SetupList left={setup.left} done={setup.done} />
+          <SetupList {...setup} />
           {update && <UpdateRow update={update} className={cn(row, 'mt-1 font-bold text-foreground')} />}
           {section === 'settings' && <SettingsNav />}
           <div className={cn('contents', section === 'settings' && 'md:hidden')}>
@@ -255,6 +230,7 @@ export function ChannelList({
                   what={withUpdates === 1 ? 'channel' : 'channels'}
                   title={`${withUpdates} ${withUpdates === 1 ? 'channel' : 'channels'} with new posts`}
                   lit
+                  actions={[{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('posts') }]}
                 />
               )}
               {/* Notes others changed (jobs, Claude, Obsidian), a card a run; not what a post already says. */}
@@ -268,6 +244,7 @@ export function ChannelList({
                   what={newNotes === 1 ? 'update' : 'updates'}
                   title={`${newNotes} ${newNotes === 1 ? 'run' : 'runs'} changed notes`}
                   lit
+                  actions={[{ label: 'Mark all seen', icon: <CheckCheck />, onSelect: () => void markAll('notes') }]}
                 />
               )}
               {/* Your conversations with the bots: new answers count here, not in channels. */}
@@ -280,6 +257,7 @@ export function ChannelList({
                   what={threads.unread > 0 ? 'new' : 'None new'}
                   title={threads.unread ? `New answers in ${threads.unread} ${threads.unread === 1 ? 'thread' : 'threads'}` : 'No new answers'}
                   lit={threads.unread > 0}
+                  actions={threads.unread > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('threads') }] : []}
                 />
               )}
               {/* Replies typed and not sent, on any device. Not unread: never lit. */}
@@ -310,29 +288,7 @@ export function ChannelList({
               <ChannelRow c={journal} holdsNote={journal.name === noteChannel} first />
             </div>
           )}
-          {/* The notes' pages. */}
-          <Collapsible defaultOpen>
-            <SectionHead name="Notes" editing={false} onEdit={() => {}} canEdit={false} />
-            <CollapsibleContent>
-              <Link to="/recent" className={noteRow}>
-                <History className={sidebarIcon} />
-                <span className="flex-1 truncate">Recent</span>
-              </Link>
-              <Link to="/starred" className={noteRow}>
-                <Star className={sidebarIcon} />
-                <span className="flex-1 truncate">Starred</span>
-              </Link>
-              {/* The explorer. Lit by hand: on a note's page too, unless it's a channel's post. */}
-              <Link to="/folders/$" params={{ _splat: '' }} search={{}} activeProps={{ 'data-status': undefined }} className={cn(noteRow, inNotes && !noteChannel && ui.panelLinkOn)}>
-                <Folder className={sidebarIcon} />
-                <span className="flex-1 truncate">All notes</span>
-              </Link>
-              <Link to="/tags" className={noteRow}>
-                <Tag className={sidebarIcon} />
-                <span className="flex-1 truncate">Tags</span>
-              </Link>
-            </CollapsibleContent>
-          </Collapsible>
+          <PanelNotes tree={notesTree} stars={stars} onPost={!!noteChannel} />
           <PanelSections
             sections={sections}
             channels={channels}
@@ -346,8 +302,8 @@ export function ChannelList({
               <SectionHead
                 name="Starred"
                 editing={editing === 'starred'}
-                onEdit={(on) => setEditing(on ? 'starred' : null)}
-                canEdit={starred.length > 1}
+                onEdit={starred.length > 1 ? (on) => setEditing(on ? 'starred' : null) : undefined}
+                actions={[newSection]}
               />
               <CollapsibleContent>
                 {editing === 'starred' ? (
@@ -367,8 +323,8 @@ export function ChannelList({
             <SectionHead
               name="Channels"
               editing={editing === 'channels'}
-              onEdit={(on) => setEditing(on ? 'channels' : null)}
-              canEdit={listed.length > 1}
+              onEdit={listed.length > 1 ? (on) => setEditing(on ? 'channels' : null) : undefined}
+              actions={[newSection]}
             />
             <CollapsibleContent>
               {editing === 'channels' ? (
@@ -386,7 +342,7 @@ export function ChannelList({
               (lib/dm.ts): one per agent. */}
           {dms.length > 0 && (
             <Collapsible defaultOpen className="max-md:hidden">
-              <SectionHead name="DM agents" editing={false} onEdit={() => {}} canEdit={false} />
+              <SectionHead name="DM agents" actions={[{ label: 'Go to Agents', icon: <Bot />, onSelect: () => void router.navigate({ to: '/agents' }) }, newSection]} />
               <CollapsibleContent>
                 {dms.map((c) => (
                   <ChannelRow key={c.id} c={c} first />

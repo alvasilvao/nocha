@@ -12,3 +12,5 @@ export const sectionTrigger =
 export const sidebarRow = 'h-(--sidebar-row) text-(length:--sidebar-size)'
 export const sidebarIcon = 'size-[18px] shrink-0 max-md:size-[22px]'
 export const sectionArrow = 'size-[18px] shrink-0 p-0.5 max-md:size-[22px] max-md:p-[3px] transition-transform group-data-[state=open]:rotate-90'
+/** A row with a menu (RowMenu.tsx): held or with it open, it's lit, and a finger on it selects no text. */
+export const rowMenuLook = 'select-none [-webkit-touch-callout:none] data-[menu]:bg-accent data-[pressed]:bg-accent'

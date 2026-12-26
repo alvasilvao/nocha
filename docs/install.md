@@ -14,7 +14,7 @@ You need curl, about 3 GB free, and a Claude subscription or
    To read the script first, open that address in a browser. It says what's missing, if anything is, and offers to install or start Docker (on a Mac: opens its download page, or Docker Desktop). It asks your name and which notes to use, then
    downloads Nocha, which takes a few minutes, and ends with **Nocha is running**, its address and what's next.
 2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
-   from yours first.) **Finish setting up** is on the left, with the next step marked under **To get started**.
+   from yours first.) **Finish setting up** is on the left, with the next step marked under **To get started**. Then **Look around** has you try a channel, your notes and a section of your own; each can be skipped.
 3. **Your notes folder and your name are ticked already**, as the install asked for both. Settings → Profile has your emoji, and
    Settings → Notes another folder. (Not asked, say because it ran without a terminal? Each has its step there.)
 4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code or a key to paste. On pi, pick a model too.

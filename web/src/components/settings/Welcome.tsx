@@ -6,13 +6,13 @@ import { useState } from 'react'
 import { IconTile } from '#/components/IconTile'
 import { StarterJobs } from '#/components/StarterJobs'
 import { DEFAULT_AGENT } from '#/lib/dm'
-import { noteHref } from '#/lib/switcher'
+import { channelLink } from '#/lib/channel-link'
 import { STARTER_PARTS } from '#/lib/starter-parts'
 import { cn } from '#/lib/utils'
 import { EXAMPLES } from '#/lib/welcome-examples'
 
-/** `startHere`: the Start here note, when it's there. */
-export function Welcome({ startHere }: { startHere: string | null }) {
+/** `started`: the Getting started channel's name, while it's there. */
+export function Welcome({ started }: { started: string | null }) {
   const settingUp = useLoaderData({ from: '__root__', select: (d) => d.setup.left.includes('job') })
   const [id, setId] = useState(EXAMPLES[0].id)
   const example = EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0]
@@ -38,13 +38,13 @@ export function Welcome({ startHere }: { startHere: string | null }) {
         </ol>
         <p className="text-muted-foreground">
           It’s all plain files in a folder of yours.
-          {startHere && (
+          {started && (
             <>
               {' '}
-              <Link to={noteHref(startHere)} className="text-primary underline">
-                Start here
+              <Link {...channelLink(started)} className="text-primary underline">
+                Getting started
               </Link>{' '}
-              says more, in a note.
+              shows you around, in a channel.
             </>
           )}
         </p>
@@ -61,6 +61,14 @@ export function Welcome({ startHere }: { startHere: string | null }) {
           <StarterJobs parts={STARTER_PARTS} />
         </div>
         {settingUp && <p className="text-muted-foreground">To get them, go through “Finish setting up”, on top of the list.</p>}
+      </section>
+
+      <section>
+        <h2 className="text-base font-semibold">What stays here</h2>
+        <p className="text-muted-foreground">
+          Your notes, posts and settings are on your own computer. What a job works on goes to your AI’s provider, and a job that uses the web visits
+          pages. Each job can only read and write what its rules say, and it can’t change them.
+        </p>
       </section>
 
       <div>

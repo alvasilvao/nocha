@@ -1,0 +1,125 @@
+// The Getting started channel of a new install, and Look around in Finish setting up.
+import fs from 'node:fs'
+import path from 'node:path'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { channelPage } from '#/server/channels.server'
+import { db } from '#/server/db.server'
+import { gettingStarted, gettingStartedPosts, writeGettingStarted } from '#/server/getting-started.server'
+import { clearJobsCache } from '#/server/jobs.server'
+import { didLook, skipLook } from '#/server/look-around.server'
+import { putMessageOnTodo } from '#/server/message-actions.server'
+import { NOTES_DIR, trashFolder } from '#/server/notes.server'
+import { ROOT } from '#/server/paths.server'
+import { setupSteps } from '#/server/setup.server'
+import { sendReply } from '#/server/thread-actions.server'
+import { restoreTrashed } from '#/server/trash.server'
+import { chooseNotesHistory, setupState } from '#/server/welcome.server'
+
+const steps = () => setupSteps(new Request('http://127.0.0.1:8787/'))
+const look = (names: string[]) => names.filter((s) => ['channel', 'explore', 'section'].includes(s))
+const page = () => {
+  const p = channelPage(gettingStarted()!.name)
+  if (!p || 'redirectTo' in p) throw new Error('no channel')
+  return p
+}
+
+beforeEach(() => {
+  for (const n of fs.readdirSync(NOTES_DIR)) if (/^(Getting started|Start here|\.trash)/i.test(n)) fs.rmSync(path.join(NOTES_DIR, n), { recursive: true })
+  for (const f of ['state/notes-history', 'state/start-here', 'jobs']) fs.rmSync(path.join(ROOT, f), { recursive: true, force: true })
+  fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
+  clearJobsCache()
+  db.exec("DELETE FROM settings WHERE key LIKE 'setup_%' OR key LIKE 'getting_%'; DELETE FROM trash")
+  db.pragma('foreign_keys = OFF')
+  db.exec("DELETE FROM messages WHERE channel_id LIKE 'folder:Getting%'; DELETE FROM gone_posts; DELETE FROM gone_channels; DELETE FROM reads WHERE channel_id LIKE 'folder:Getting%'; DELETE FROM channels WHERE id LIKE 'folder:Getting%'")
+  db.pragma('foreign_keys = ON')
+})
+
+describe('the Getting started channel', () => {
+  it('comes once the notes’ history is settled, in order, by Nocha, unread', async () => {
+    expect((await setupState()).gettingStarted).toBeNull()
+    expect(fs.existsSync(path.join(NOTES_DIR, 'Getting started'))).toBe(false)
+    const { count } = (await setupState()).notes
+    await chooseNotesHistory(false)
+    const s = await setupState()
+    expect(s.gettingStarted).toBe('getting-started')
+    expect(s.notes.count).toBe(count) // not notes of yours
+    const { channel, messages, pinned, lastReadId } = page()
+    expect(channel.gettingStarted).toBe('Getting started')
+    expect(pinned).toEqual([])
+    expect(messages.map((m) => m.noteId)).toEqual(gettingStartedPosts().map((p) => `Getting started/${p.note}`))
+    expect(messages).toHaveLength(5)
+    expect(messages.every((m) => m.authorName === 'Nocha' && m.id > lastReadId)).toBe(true)
+    expect(messages[4].html).toContain('<a href="/notes/today"')
+    // Its link to another of its posts finds it.
+    expect(messages[3].html).toMatch(/<a [^>]*>Welcome to Nocha<\/a>/)
+  })
+
+  it('doesn’t come to an install that had its history, a job, or the Start here note', async () => {
+    fs.mkdirSync(path.join(ROOT, 'state'), { recursive: true })
+    fs.writeFileSync(path.join(ROOT, 'state', 'notes-history'), 'off\n')
+    await chooseNotesHistory(false)
+    expect(gettingStarted()).toBeNull()
+    fs.rmSync(path.join(ROOT, 'state', 'notes-history'))
+    fs.writeFileSync(path.join(NOTES_DIR, 'Start here.md'), '# Start here\n')
+    await chooseNotesHistory(false)
+    expect(gettingStarted()).toBeNull()
+    expect(look(steps().left)).toEqual([])
+  })
+
+  it('stays away once removed, comes back with Undo, and again from Help', async () => {
+    await chooseNotesHistory(false)
+    const post = page().messages[0].id
+    const undo = trashFolder('Getting started')!
+    expect(gettingStarted()).toBeNull()
+    expect(look(steps().left)).toEqual(['explore', 'section'])
+    fs.rmSync(path.join(ROOT, 'state', 'notes-history'))
+    await chooseNotesHistory(false)
+    expect(gettingStarted()).toBeNull()
+    restoreTrashed(undo)
+    expect(page().messages[0].id).toBe(post)
+    trashFolder('Getting started')
+    expect(writeGettingStarted().name).toBe('getting-started')
+    expect(page().messages).toHaveLength(5)
+    expect(writeGettingStarted().name).toBe('getting-started') // there: not written twice
+    expect(page().messages).toHaveLength(5)
+  })
+
+  it('leaves a folder of mine by that name alone', async () => {
+    fs.mkdirSync(path.join(NOTES_DIR, 'getting Started'))
+    fs.writeFileSync(path.join(NOTES_DIR, 'getting Started', 'Mine.md'), 'mine\n')
+    await chooseNotesHistory(false)
+    expect(gettingStarted()?.folder).toBe('Getting started 2')
+    expect(fs.readdirSync(path.join(NOTES_DIR, 'getting Started'))).toEqual(['Mine.md'])
+  })
+})
+
+describe('Look around', () => {
+  it('ticks a step once all its parts are done, where they’re done', async () => {
+    await chooseNotesHistory(false)
+    expect(look(steps().left)).toEqual(['channel', 'explore', 'section'])
+    const id = page().messages[1].id
+    putMessageOnTodo(id, null, true)
+    await sendReply(id, 'Hello')
+    expect(steps().did).toEqual(['todo', 'reply'])
+    expect(look(steps().done)).toEqual([])
+    didLook('react')
+    expect(look(steps().done)).toEqual(['channel'])
+    putMessageOnTodo(id, null, false) // taken off: still done
+    expect(look(steps().done)).toEqual(['channel'])
+  })
+
+  it('skips a step, and asks again with Undo', async () => {
+    await chooseNotesHistory(false)
+    skipLook(['explore', 'section'], true)
+    expect(look(steps().left)).toEqual(['channel'])
+    skipLook(['explore'], false)
+    expect(look(steps().left)).toEqual(['channel', 'explore'])
+  })
+
+  it('isn’t there, nor recorded, on an install that already runs', () => {
+    didLook('react')
+    writeGettingStarted() // from Help: the channel, no steps
+    expect(steps()).toMatchObject({ did: [], channel: null })
+    expect(look([...steps().left, ...steps().done])).toEqual([])
+  })
+})

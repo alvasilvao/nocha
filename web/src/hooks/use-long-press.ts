@@ -64,9 +64,11 @@ export function useLongPress<T extends HTMLElement>(
 
     // Buttons and menus inside the element keep their own behaviour, and so does text being
     // selected ("Select text" in a message's menu marks it data-selecting).
-    const isControl = (target: EventTarget | null) =>
-      target instanceof Element &&
-      !!target.closest('button, [role="menu"], [role="menuitem"], input, textarea, [contenteditable="true"], [data-selecting]')
+    // An element that is a button itself (a heading that folds) isn't one inside it.
+    const isControl = (target: EventTarget | null) => {
+      const control = target instanceof Element ? target.closest('button, [role="menu"], [role="menuitem"], input, textarea, [contenteditable="true"], [data-selecting]') : null
+      return !!control && !(control === el && el instanceof HTMLButtonElement)
+    }
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' || !e.isPrimary || isControl(e.target)) return

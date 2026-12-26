@@ -20,12 +20,13 @@
 // The parts: components/capture/ (send.ts one capture to Nocha, use-capture-queue.ts those waiting,
 // save.ts what's just been said or typed).
 import { useLoaderData } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { Mic, Pencil, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { AddMenu } from '#/components/AddMenu'
 import { CaptureSheet, joinWords } from '#/components/CaptureSheet'
 import type { Primary, SaveTo, SheetState } from '#/components/CaptureSheet'
+import { RowMenu } from '#/components/RowMenu'
 import { MicButton } from '#/components/Voice'
 import { captureSaver } from '#/components/capture/save'
 import { MIN_BYTES, writeOut } from '#/components/capture/send'
@@ -261,11 +262,35 @@ export function CaptureButton({
     <>
       {compose && floating && voice ? (
         <AddMenu state={state} record={() => void record()} write={write} label={fullLabel} badge={pending} />
+      ) : compose ? (
+        // The +: a right-click offers both ways in.
+        <RowMenu<HTMLButtonElement>
+          model={{
+            title: say,
+            actions: [
+              { label: 'Write', icon: <Pencil />, onSelect: write },
+              ...(voice ? [{ label: 'Speak', icon: <Mic />, onSelect: () => void record() }] : []),
+            ],
+            remind: null,
+          }}
+        >
+          {(ref) => (
+            <MicButton
+              ref={ref}
+              state={state}
+              icon={<Plus />}
+              onClick={() => (state === 'idle' ? write() : void record())}
+              label={fullLabel}
+              badge={pending}
+              floating={floating}
+              className={className}
+            />
+          )}
+        </RowMenu>
       ) : (
         <MicButton
           state={state}
-          icon={compose ? <Plus /> : undefined}
-          onClick={() => (compose && state === 'idle' ? write() : void record())}
+          onClick={() => void record()}
           label={fullLabel}
           badge={pending}
           floating={floating}

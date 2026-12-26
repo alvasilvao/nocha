@@ -11,7 +11,7 @@ import { makeToday } from '#/functions/notes'
 import { getSetupState, setNotesHistory } from '#/functions/welcome'
 import type { SetupState } from '#/functions/welcome'
 import { failed } from '#/lib/notice'
-import { noteHref } from '#/lib/switcher'
+import { channelLink } from '#/lib/channel-link'
 
 export function NotesSetup() {
   const router = useRouter()
@@ -79,13 +79,13 @@ function Folder({ s, onDone }: { s: SetupState; onDone: () => Promise<void> }) {
       <Group
         title="Folder"
         note={
-          s.startHere && (
+          s.gettingStarted && (
             <>
               New here? Read{' '}
-              <Link to={noteHref(s.startHere)} className="text-primary underline">
-                Start here
+              <Link {...channelLink(s.gettingStarted)} className="text-primary underline">
+                Getting started
               </Link>
-              , a note on how it all works.
+              , a channel on how it all works.
             </>
           )
         }

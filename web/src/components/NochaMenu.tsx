@@ -8,6 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
+import { useState } from 'react'
 import { iconUrl } from '#/lib/icon-version'
 import { SETTINGS_SECTIONS } from '#/lib/settings'
 import type { SettingsSection } from '#/lib/settings'
@@ -35,9 +36,17 @@ const RUNS = SETTINGS_SECTIONS.filter((x) => x.group === 'nocha' && x.id !== 'ab
 
 export function NochaMenu() {
   const palette = useLoaderData({ from: '__root__', select: (d) => d.settings.palette })
+  const [open, setOpen] = useState(false)
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="-mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-0.5 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-ring">
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      {/* A right-click opens it too, as on the panel's rows. */}
+      <DropdownMenuTrigger
+        onContextMenu={(e) => {
+          e.preventDefault()
+          setOpen(true)
+        }}
+        className="-mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-0.5 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-ring"
+      >
         {/* The app's own icon, in the chosen palette (as the tab and Home Screen icons: public/icons/). */}
         <img src={iconUrl(`/icons/icon-${palette}.svg`)} alt="" className="size-7 rounded-md" />
         Nocha

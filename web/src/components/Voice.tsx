@@ -47,6 +47,7 @@ export function RecordingMeter({ elapsed, level, active = true }: { elapsed: num
 
 /** The mic: idle, recording (red) or busy (sending / starting). */
 export function MicButton({
+  ref,
   state,
   onClick,
   label,
@@ -56,6 +57,7 @@ export function MicButton({
   press,
   icon: shown,
 }: {
+  ref?: React.RefObject<HTMLButtonElement | null>
   /** In place of the mic when idle (the capture button's +). */
   icon?: React.ReactNode
   /** More handlers for the button (capture's hold-and-slide). */
@@ -72,6 +74,7 @@ export function MicButton({
   const icon = state === 'busy' ? <Loader2 className="animate-spin" /> : state === 'idle' && shown ? shown : <Mic />
   return (
     <Button
+      ref={ref}
       size={floating ? 'icon-lg' : 'icon-sm'}
       variant={floating ? 'default' : 'ghost'}
       title={label}

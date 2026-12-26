@@ -1,5 +1,6 @@
 // What I do in a thread: reply, ask again, mark it read (functions/threads.ts). Apart from
 // threads.server.ts, which posting a message needs itself. Server only.
+import { didLook } from './look-around.server'
 import { notify } from './bus.server'
 import { stmt } from './db.server'
 import { clearDraft } from './drafts.server'
@@ -28,6 +29,7 @@ export async function sendReply(postId: number, text: string) {
     threadId: t.post.id,
     ...(mention ? { meta: { mention } } : {}),
   })
+  didLook('reply')
   clearDraft(t.post.id)
   markThreadRead(t.post.id, id)
   if (!t.botAnswers && !mention) return { id, error: null as string | null }

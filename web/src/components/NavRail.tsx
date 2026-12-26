@@ -6,9 +6,14 @@
 // in the side panel on a computer.
 import { Link, useLoaderData } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
-import { Bell, BookOpen, Bot, CalendarDays, House, ListTodo, Search } from 'lucide-react'
+import { Bell, BookOpen, Bot, CalendarDays, CheckCheck, House, ListTodo, Search } from 'lucide-react'
 import { CaptureButton } from '#/components/CaptureButton'
+import type { MenuAction } from '#/components/MessageMenu'
 import { ProfileMenu } from '#/components/ProfileMenu'
+import { PageMenu } from '#/components/RowMenu'
+import { markAll } from '#/lib/mark-all'
+import { failed, savedOffline } from '#/lib/notice'
+import { enqueue } from '#/lib/outbox'
 import { isTabPage, useShownPathname, tabLink } from '#/lib/page-transition'
 import type { TabPath } from '#/lib/settings'
 import { TAB_AGAIN } from '#/lib/tab-again'
@@ -92,7 +97,7 @@ function Dot({ n, unread, className }: { n: number; unread: boolean; className?:
 const label = (p: Place, n: number) => (n ? `${p.name}, ${n}` : p.name)
 
 /**
- * The places, as links with their counts: the rail's (`rail`: with a tooltip) or the tab bar's.
+ * The places, as links with their counts: the rail's (`rail`: with a tooltip, and a menu on a right-click) or the tab bar's.
  * Read later is "Later" in both, to fit.
  */
 function PlaceLinks({
@@ -114,9 +119,11 @@ function PlaceLinks({
 }) {
   return placesIn(order).map((p) => {
     const n = p.count(counts)
-    return (
+    const link = (ref?: React.RefObject<HTMLAnchorElement | null>, menuOpen = false) => (
       <Link
         key={p.to}
+        ref={ref}
+        data-menu={menuOpen ? '' : undefined}
         {...tabLink(p.to)}
         title={rail ? label(p, n) : undefined}
         aria-label={label(p, n)}
@@ -130,6 +137,12 @@ function PlaceLinks({
         </span>
         {p.name === 'Read later' ? 'Later' : p.name}
       </Link>
+    )
+    if (!rail) return link()
+    return (
+      <PageMenu key={p.to} title={p.name} actions={p.to === '/' && n > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('posts') }] : []}>
+        {link}
+      </PageMenu>
     )
   })
 }
@@ -154,32 +167,46 @@ export function Rail({ pathname, counts, order }: { pathname: string; counts: Co
   )
 }
 
-function RailIcon({ to, name, icon, dot = false }: { to: '/notifications'; name: string; icon: React.ReactNode; dot?: boolean }) {
+function RailIcon({ to, name, icon, dot = false, actions }: { to: '/notifications'; name: string; icon: React.ReactNode; dot?: boolean; actions: MenuAction[] }) {
   const ui = useParts()
   const pathname = useShownPathname()
   return (
-    <Link
-      to={to}
-      // Already there: back to the top, as a place tapped again.
-      onClick={(e) => {
-        if (pathname !== to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
-        e.preventDefault()
-        document.getElementById('pane')?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
-      }}
-      title={name}
-      aria-label={name}
-      className={cn(ui.railIcon, 'relative')}
-    >
-      {icon}
-      {dot && <span aria-hidden className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-background" />}
-    </Link>
+    <PageMenu title={name} actions={actions}>
+      {(ref, menuOpen) => (
+        <Link
+          ref={ref}
+          data-menu={menuOpen ? '' : undefined}
+          to={to}
+          // Already there: back to the top, as a place tapped again.
+          onClick={(e) => {
+            if (pathname !== to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+            e.preventDefault()
+            document.getElementById('pane')?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+          }}
+          title={name}
+          aria-label={name}
+          className={cn(ui.railIcon, 'relative')}
+        >
+          {icon}
+          {dot && <span aria-hidden className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-background" />}
+        </Link>
+      )}
+    </PageMenu>
   )
+}
+
+const readNotifications = async () => {
+  try {
+    if ((await enqueue({ kind: 'notifications-read', ids: 'all', read: true })) === 'queued') savedOffline('Marked read on this device')
+  } catch (e) {
+    failed(e, "Couldn't update the notifications")
+  }
 }
 
 /** Notifications: what Nocha sent (to-do alerts, reminders); a dot while some came since the page was opened. */
 function BellIcon() {
   const n = useLoaderData({ from: '__root__', select: (d) => d.notifications ?? 0 })
-  return <RailIcon to="/notifications" name={n ? `Notifications, ${n} new` : 'Notifications'} icon={<Bell />} dot={n > 0} />
+  return <RailIcon to="/notifications" name={n ? `Notifications, ${n} new` : 'Notifications'} icon={<Bell />} dot={n > 0} actions={n > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void readNotifications() }] : []} />
 }
 
 /** Phone: Notifications and you (ProfileMenu), in the header band of the home screens (this Nocha's menu: the logo, NochaMenu). */

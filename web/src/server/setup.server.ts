@@ -4,17 +4,29 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { DM_PREFIX } from '#/lib/dm'
+import type { LookPart, LookStep } from '#/lib/look-around'
 import { address } from './access.server'
 import { notify } from './bus.server'
 import { aiStatus } from './claude-login.server'
 import { startQueued } from './first-runs.server'
 import { stmt } from './db.server'
+import { gettingStarted } from './getting-started.server'
+import { lookAround } from './look-around.server'
 import { ROOT, replyCommand } from './paths.server'
 import { givenName, storeOnce, stored } from './settings.server'
 import { listCalendars } from '#/server/outside-calendars.server'
 import { voiceProvider } from '#/server/voice-providers.server'
 
-export type SetupStep = 'notes' | 'profile' | 'claude' | 'dm' | 'job' | 'phone' | 'voice' | 'calendar'
+export type SetupStep = 'notes' | 'profile' | 'claude' | 'dm' | 'job' | 'phone' | 'voice' | 'calendar' | LookStep
+
+export type Setup = {
+  left: SetupStep[]
+  done: SetupStep[]
+  /** The parts of Look around that are done (lib/look-around.ts). */
+  did: LookPart[]
+  /** The Getting started channel's name, while it's there. */
+  channel: string | null
+}
 
 const has = (key: string) => stored(key) !== undefined
 /** Remembered; open pages are told, so the list there follows. */
@@ -79,7 +91,7 @@ const anyJob = () => {
 export const ownDictation = () => mark('setup_voice')
 
 /** Every step this Nocha has, in order, and whether it's done: ticked in the list until all are. */
-export function setupSteps(request: Request): { left: SetupStep[]; done: SetupStep[] } {
+export function setupSteps(request: Request): Setup {
   seeDevice(request)
   const left: SetupStep[] = []
   const done: SetupStep[] = []
@@ -98,5 +110,9 @@ export function setupSteps(request: Request): { left: SetupStep[]; done: SetupSt
   step('phone', deviceSeen())
   step('voice', !!voiceProvider() || has('setup_voice'))
   step('calendar', listCalendars().length > 0)
-  return { left, done }
+  // Try a channel needs the channel: gone, it's not asked for.
+  const look = lookAround()
+  const channel = look.steps.length ? (gettingStarted()?.name ?? null) : null
+  for (const s of look.steps) if (s.step !== 'channel' || s.done || channel) step(s.step, s.done)
+  return { left, done, did: look.did, channel }
 }

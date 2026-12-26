@@ -108,6 +108,9 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
 - A channel reads as a feed: each post led by its heading, then who wrote it and when. Posts you've read fold
   when long (Read more), except the latest. Oldest first; a channel opens with the first new post, else the latest,
   at the top of the screen. DMs and threads are chats, a DM starting with who the agent is, its jobs and a link to it on Agents; the Journal is your daily notes, on top of the side panel. Under it: Notes, your own sections (`web/src/server/sections.server.ts`: channels, folders and notes under a name you give; a channel is in one at most, and shows only there), Starred, Channels and DM agents.
+- A new install gets one channel, **Getting started** (`web/src/server/getting-started.md`, a post per heading), when it's
+  settled how its notes are kept, never before. With it, **Look around** in Finish setting up asks to try a channel, All notes
+  and a section: each part ticks where it's done (`web/src/server/look-around.server.ts`), and each step can be skipped.
 - Pages update live (server-sent events). ⚡ Catch up shows each channel with updates in turn, then each
   folder of notes someone else (a job, a reply, Claude, an edit outside Nocha) changed since you last
   saw them, with the lines they added. A note’s page shows the same at the top, and its Changes at the end.
@@ -168,6 +171,7 @@ it's all read from those files. Code: `web/src/server/channel-about.server.ts`, 
 
 A channel's menu on Home (long-press, or right-click) ends with the same jobs and the agents they belong to (in a DM, its
 agent): each opens at its place on the Agents page. Code: `channelWorkers` there, `web/src/hooks/use-channel-workers.ts`.
+Every other row and heading of the side panel, and every place in the rail, has a menu the same way (`web/src/components/RowMenu.tsx`).
 
 ### Threads: talking to the jobs
 Posts from a Claude run (`meta.claudeSession`) take replies, and so does a post of yours a job replied under (a job with `post = { thread = "<channel>", under = "<note>" }` posts its run's last words in that note's thread: daily-review under your daily note): **💬 Reply** under the post, or 💬 at the end of

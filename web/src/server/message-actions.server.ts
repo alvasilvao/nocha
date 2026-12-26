@@ -2,6 +2,7 @@
 import { notify } from './bus.server'
 import { stmt } from './db.server'
 import { preview } from './markdown.server'
+import { didLook } from './look-around.server'
 import { addTodo, currentMessageId, messageTodoLine, openTodosFor, removeLines } from './todos.server'
 
 export const messageById = (id: number) =>
@@ -46,6 +47,7 @@ export function putMessageOnTodo(messageId: number, item: string | null, want?: 
   const on = want ?? !mine.length
 
   if (on && !mine.length) addTodo(line)
+  if (on) didLook('todo')
   if (!on) {
     const byNote = new Map<string, string[]>()
     for (const t of mine) byNote.set(t.noteId, [...(byNote.get(t.noteId) ?? []), t.raw])

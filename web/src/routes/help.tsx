@@ -1,5 +1,6 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { OpenGettingStarted } from '#/components/GettingStarted'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { SHORTCUTS, goShortcuts } from '#/components/QuickSwitcher'
@@ -32,6 +33,12 @@ const SECTIONS: Section[] = [
       <ul>
         <li>
           New here? <Link to="/settings/{-$section}" params={{ section: 'welcome' }}>What you can do with Nocha</Link>, with examples (in Settings and the logo's menu, and on top of <b>Finish setting up</b>).
+        </li>
+        <li>
+          <b>Getting started</b> is a channel with five short posts, each with something to try: reactions, to-dos, replies,
+          your notes and the Journal. A new Nocha has it, with <b>Look around</b> in Finish setting up, where each step can be
+          skipped. The button under its last post removes it. To have it (again), as a folder in your notes:
+          <span className="mt-1.5 block"><OpenGettingStarted /></span>
         </li>
         <li>
           <b>Home</b> is the side panel: Catch up, Threads, Drafts, the Journal, <b>Notes</b> (Recent, Starred, All notes, Tags), sections of your own, your <b>Starred</b> channels, then{' '}
@@ -82,7 +89,7 @@ const SECTIONS: Section[] = [
           Unread channels are bold, with a count when there's more than one new post. A line marks where the new posts start. Opening a channel marks it
           read. Long-press a channel (right-click on a computer) for <b>Mark read / Mark unread</b>, <b>Star</b>,
           <b> Move to top</b>, mute 🔕 (counted apart, left out of Catch up and the app badge) and its 🔔 push notifications.
-          Its agents and jobs are there too: each opens on the Agents page.
+          Its agents and jobs are there too: each opens on the Agents page. The panel’s other rows and headings have a menu the same way, and so do the places down the left on a computer.
         </li>
         <li>
           <b>Catch up</b> shows one channel with new posts at a time: <b>Mark read</b> or <b>Keep unread</b>.

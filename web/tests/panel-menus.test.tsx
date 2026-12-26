@@ -1,0 +1,92 @@
+// @vitest-environment happy-dom
+// Every row and heading of the side panel has Nocha's menu (components/RowMenu.tsx), on a right-click and a long-press.
+import { enqueue, longPress, root, router, server } from './ui'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, expect, it, vi } from 'vitest'
+import type { ChannelSummary } from '#/functions/channels'
+
+vi.doMock('#/components/NavRail', () => ({ BandIcons: () => null }))
+vi.doMock('#/lib/unsent-notes', () => ({ useStuckDrafts: () => [] }))
+vi.doMock('#/lib/outbox', () => ({ enqueue, unreadNow: (_id: string, n: number) => n, useOutbox: () => [] }))
+vi.doMock('#/hooks/use-device-steps', () => ({
+  useDeviceSteps: () => ({ steps: ['home', 'push'], folded: false, later: false, putOff: () => {}, busy: false, showing: false, setShowing: () => {}, home: () => {}, push: () => {}, toggle: () => {} }),
+}))
+const loaded = (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select(root) : root)
+vi.doMock('@tanstack/react-router', () => ({
+  useRouter: () => router,
+  useNavigate: () => router.navigate,
+  useLoaderData: loaded,
+  useMatch: () => undefined,
+  useLocation: (o: { select: (l: { pathname: string }) => unknown }) => o.select({ pathname: '/' }),
+  getRouteApi: () => ({ useLoaderData: loaded }),
+  Link: ({ to, params: _p, search: _s, activeProps: _a, preload: _l, ...rest }: { to: string; [k: string]: unknown }) => <a href={to} {...rest} />,
+}))
+const { ChannelList } = await import('#/components/ChannelList')
+
+const channel = (id: string, over: Partial<ChannelSummary> = {}): ChannelSummary => ({
+  id, name: id, icon: '#', hue: 0, unread: 0, lastAt: 1, lastWhen: '', lastPreview: '', starred: false, muted: false, push: true, dm: null, ...over,
+})
+const tree = { folders: ['Trips'], notes: [{ id: 'Trips/Boat', title: 'Boat', folder: 'Trips' }], channels: [], posts: {}, tags: [], version: 1 }
+const list = (section: 'home' | 'settings' = 'home') =>
+  render(
+    <ChannelList
+      section={section}
+      channels={[channel('daily'), channel('football', { unread: 2 }), channel('trips'), channel('cycling', { starred: true }), channel('dm', { dm: { label: 'Assistant', icon: '🤖' } as never })]}
+      stars={[{ kind: 'channel', ref: 'cycling' }]}
+      sections={[
+        { id: 1, name: 'Mine', items: [{ kind: 'folder', ref: 'Trips' }, { kind: 'note', ref: 'Trips/Boat' }] },
+        { id: 2, name: 'Bare', items: [] },
+      ]}
+      notesTree={tree as never}
+      threads={{ unread: 1, any: true }}
+      drafts={1}
+      newNotes={1}
+      setup={{ left: ['job', 'channel', 'explore', 'section'], done: [], did: [], channel: null } as never}
+      update="available"
+    />,
+  )
+
+beforeEach(() => {
+  server.getChannelWorkers.mockResolvedValue({})
+  Object.assign(root, { settings: { palette: 'x' }, noteReminders: {}, setup: { left: [], done: [], channel: null } })
+})
+
+for (const section of ['home', 'settings'] as const)
+  it(`${section}: a right-click on any row or heading opens a menu with something in it`, () => {
+    const { container } = list(section)
+    // Small buttons beside a row (⋯, Edit order, Skip) aren't rows.
+    const rows = [...container.querySelectorAll<HTMLElement>('nav a, nav button')].filter((el) => el.tagName === 'A' || !el.matches('[data-slot="button"], [aria-label^="Actions for"]'))
+    expect(rows.length).toBeGreaterThan(20)
+    const without = rows.filter((el) => {
+      const ours = !fireEvent.contextMenu(el, { clientX: 5, clientY: 5 })
+      const some = document.querySelectorAll('[role="menuitem"]').length > 0
+      const open = document.querySelector('[role="menu"]')
+      if (open) fireEvent.keyDown(open, { key: 'Escape' })
+      return !ours || !some
+    })
+    expect(without.map((el) => el.textContent)).toEqual([])
+  })
+
+it('held, a heading opens its sheet, and lifting the finger does not fold it', async () => {
+  list()
+  const heading = screen.getByRole('button', { name: 'Notes' })
+  longPress(heading)
+  expect(await screen.findByRole('button', { name: 'New folder…' })).toBeTruthy()
+  fireEvent.click(heading)
+  expect(heading.getAttribute('data-state')).toBe('open')
+})
+
+it('a section of mine: its name has what its ⋯ has', async () => {
+  list()
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'Mine' }))
+  const names = (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
+  expect(names).toEqual(['Add…', 'Edit order', 'Rename…', 'Move sections', 'Delete section'])
+})
+
+it('New in notes: all seen, each in the version it has, with Undo', async () => {
+  server.getNotesNews.mockResolvedValue([{ notes: [{ id: 'a', hash: '1' }, { id: 'b', hash: '2' }] }])
+  list()
+  fireEvent.contextMenu(screen.getByText('New in notes'))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark all seen' }))
+  await waitFor(() => expect(enqueue).toHaveBeenCalledWith({ kind: 'notes-seen', notes: [{ id: 'a', hash: '1' }, { id: 'b', hash: '2' }], undoKey: expect.any(String) }))
+})

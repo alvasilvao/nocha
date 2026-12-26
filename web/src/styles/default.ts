@@ -46,11 +46,11 @@ export const defaultStyle: Parts = {
   rail: 'sticky top-0 hidden h-dvh flex-col items-center gap-1 py-3 md:flex',
   railBackground: 'color-mix(in oklch, var(--panel), black 28%)',
   railItem:
-    'group flex w-14 flex-col items-center gap-0.5 py-1 text-[11px] font-bold text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground',
+    'group flex w-14 flex-col items-center gap-0.5 py-1 text-[11px] font-bold text-muted-foreground transition-colors select-none [-webkit-touch-callout:none] hover:text-foreground data-[menu]:text-foreground aria-[current=page]:text-foreground',
   railItemIcon:
-    'relative grid size-9 place-items-center rounded-lg transition-colors group-hover:bg-accent group-aria-[current=page]:bg-sidebar-accent group-aria-[current=page]:text-sidebar-accent-foreground [&_svg]:size-5',
+    'relative grid size-9 place-items-center rounded-lg transition-colors group-hover:bg-accent group-data-[menu]:bg-accent group-aria-[current=page]:bg-sidebar-accent group-aria-[current=page]:text-sidebar-accent-foreground [&_svg]:size-5',
   railIcon:
-    'grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground [&_svg]:size-[18px]',
+    'grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors select-none [-webkit-touch-callout:none] hover:bg-accent hover:text-foreground data-[menu]:bg-accent data-[menu]:text-foreground data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground [&_svg]:size-[18px]',
   railAdd: "mt-1 size-10 rounded-lg border bg-background [&_svg:not([class*='size-'])]:size-5",
   tabBar: 'absolute inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t pb-[env(safe-area-inset-bottom)] md:hidden',
   tabItem:

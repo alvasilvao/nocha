@@ -2,7 +2,8 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { CircleArrowUp, LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { sidebarIcon } from '#/components/sidebar-styles'
+import { PageMenu } from '#/components/RowMenu'
+import { rowMenuLook, sidebarIcon } from '#/components/sidebar-styles'
 import { getUpdate } from '#/functions/update'
 import { cn } from '#/lib/utils'
 
@@ -29,9 +30,13 @@ export function UpdateRow({ update, className }: { update: 'available' | 'updati
   if (updating && over) return null
   const Icon = updating ? LoaderCircle : CircleArrowUp
   return (
-    <Link to="/settings/{-$section}" params={{ section: 'about' }} activeProps={{ 'data-status': undefined }} className={className}>
-      <Icon className={cn(sidebarIcon, updating && 'animate-spin')} />
-      <span className="flex-1 truncate">{updating ? 'Updating Nocha…' : 'Update available'}</span>
-    </Link>
+    <PageMenu title={updating ? 'Updating Nocha…' : 'Update available'}>
+      {(ref, menuOpen) => (
+        <Link ref={ref} to="/settings/{-$section}" params={{ section: 'about' }} activeProps={{ 'data-status': undefined }} data-menu={menuOpen ? '' : undefined} className={cn(className, rowMenuLook)}>
+          <Icon className={cn(sidebarIcon, updating && 'animate-spin')} />
+          <span className="flex-1 truncate">{updating ? 'Updating Nocha…' : 'Update available'}</span>
+        </Link>
+      )}
+    </PageMenu>
   )
 }

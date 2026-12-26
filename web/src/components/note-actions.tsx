@@ -4,7 +4,6 @@
 import { useMatch, useNavigate, useRouter, useLoaderData } from '@tanstack/react-router'
 import {
   AlarmClock,
-  Ellipsis,
   FilePlus,
   Folder,
   FolderInput,
@@ -17,15 +16,15 @@ import {
   StarOff,
   Trash2,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { toast } from 'sonner'
 import { Button } from '#/components/ui/button'
 import { pickFolder } from '#/components/FolderPicker'
 import { askConfirm, askText } from '#/components/Ask'
 import { toastDeleted } from '#/components/delete-toast'
-import { MessageSheet, PointMenu, whenLabel } from '#/components/MessageMenu'
+import { whenLabel } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
-import { useLongPress } from '#/hooks/use-long-press'
+import { RowMenu } from '#/components/RowMenu'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { renaming } from '#/lib/note-sessions'
@@ -232,57 +231,6 @@ type Actions = {
   deleteNote: (n: NoteRef) => void
   renameFolder: (f: FolderRef) => void
   deleteFolder: (f: FolderRef) => void
-}
-
-/**
- * A row's menu, as a channel's (ChannelList.tsx): a long-press on a phone opens it in a sheet from
- * the bottom, a right-click opens it at the pointer. The tap that ends a long-press is swallowed
- * (useLongPress), so it doesn't also open the note or fold the folder. The row gets the ref, and
- * data-menu while its menu is open; `more` is a ⋯ button that opens the same menu, for a row with room for it.
- */
-function RowMenu<T extends HTMLElement>({
-  model,
-  children,
-}: {
-  model: MenuModel
-  children: (ref: React.RefObject<T | null>, menuOpen: boolean, more: React.ReactNode) => React.ReactNode
-}) {
-  // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
-  const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
-  const ref = useLongPress<T>((_link, _target, at) => setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet'))
-  // "Remind me" picked from the menu at the pointer, which closes as this opens.
-  const [remind, setRemind] = useState(false)
-  return (
-    <>
-      {children(
-        ref,
-        menu !== null || remind,
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={`Actions for ${model.title}`}
-          title="Actions"
-          className="shrink-0 text-muted-foreground"
-          onClick={(e) => {
-            const at = e.currentTarget.getBoundingClientRect()
-            setMenu(matchMedia('(pointer: coarse)').matches ? 'sheet' : { x: at.left, y: at.bottom })
-          }}
-        >
-          <Ellipsis />
-        </Button>,
-      )}
-      <MessageSheet
-        model={model}
-        open={menu === 'sheet' || remind}
-        view={remind ? 'remind' : 'main'}
-        onClose={() => {
-          setMenu(null)
-          setRemind(false)
-        }}
-      />
-      {menu !== 'sheet' && <PointMenu model={model} at={menu} onClose={() => setMenu(null)} onView={() => setRemind(true)} />}
-    </>
-  )
 }
 
 /** A note's or a folder's star, a tap to put on or take off. */

@@ -3,6 +3,7 @@
 // a computer. The logo's menu (NochaMenu) is this Nocha's: its devices, Claude, voice, Help.
 import { Link, useLoaderData } from '@tanstack/react-router'
 import { LogOut } from 'lucide-react'
+import { useState } from 'react'
 import { IconTile } from '#/components/IconTile'
 import { SectionItem } from '#/components/NochaMenu'
 import {
@@ -31,9 +32,15 @@ const signOut = async () => {
 
 export function ProfileMenu({ rail = false, className }: { rail?: boolean; className?: string }) {
   const me = useLoaderData({ from: '__root__', select: (d) => ({ name: d.settings.name, emoji: d.settings.emoji, signedIn: d.signedIn }) })
+  const [open, setOpen] = useState(false)
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      {/* A right-click opens it too, as on the rail's places. */}
       <DropdownMenuTrigger
+        onContextMenu={(e) => {
+          e.preventDefault()
+          setOpen(true)
+        }}
         title={me.name}
         aria-label={`${me.name}: your menu`}
         className={cn('rounded-lg outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring', className)}

@@ -2,6 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { notify } from '#/server/bus.server'
+import { didLook } from '#/server/look-around.server'
 import { recentNotes, recentPage } from '#/server/recent-notes.server'
 import { sidebar } from '#/server/sidebar.server'
 import { ymd } from '#/lib/dates'
@@ -30,6 +31,7 @@ export const setStarred = createServerFn({ method: 'POST' })
   .validator((d: Star & { on: boolean }) => ({ ...checkStar(d), on: Boolean(d.on) }))
   .handler(async ({ data: { on, ...star } }) => {
     setStar(star, on)
+    if (on && star.kind === 'note') didLook('star')
     notify('sidebar')
     return { ok: true }
   })

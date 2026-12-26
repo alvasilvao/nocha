@@ -2,6 +2,7 @@
 import { notify } from './bus.server'
 import { db, stmt } from './db.server'
 import { syncFeeds } from './feeds.server'
+import { gettingStarted } from './getting-started.server'
 import { storedAt } from './late.server'
 import { savedState, toMessage } from './message-view.server'
 import type { Message } from './message-view.server'
@@ -35,7 +36,7 @@ export const dmOf = (id: string, label: string | null, icon: string | null): Cha
   agentOfDm(id) !== null ? { label: label ?? DEFAULT_AGENT.label, icon: icon ?? DEFAULT_AGENT.icon } : null
 
 export type ChannelPage = {
-  channel: { id: string; name: string; icon: string; silent: boolean; dm: ChannelSummary['dm'] } // silent: no notifications (off, or muted)
+  channel: { id: string; name: string; icon: string; silent: boolean; dm: ChannelSummary['dm']; gettingStarted: string | null } // silent: no notifications (off, or muted); gettingStarted: its folder, when it's that channel
   messages: Message[]
   /** Notes in the channel's folder that aren't named by a date: standing notes, shown on top, out of the timeline. */
   pinned: Message[]
@@ -62,7 +63,8 @@ export function channelPage(name: string, from?: number): ChannelPage | { redire
     return byId ? { redirectTo: byId } : null
   }
   const { id, muted, push, bot_label, bot_icon, ...rest } = row
-  const channel = { id, ...rest, silent: muted === 1 || push !== 1, dm: dmOf(id, bot_label, bot_icon) }
+  const started = gettingStarted()
+  const channel = { id, ...rest, silent: muted === 1 || push !== 1, dm: dmOf(id, bot_label, bot_icon), gettingStarted: started?.id === id ? started.folder : null }
   const lastReadId =
     (stmt('SELECT last_read_id FROM reads WHERE channel_id = ?', true).get(id) as number | undefined) ?? 0
   const saved = savedState()

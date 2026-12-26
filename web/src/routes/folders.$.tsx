@@ -4,11 +4,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { FolderPath } from '#/components/FolderPath'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { SmallTabs } from '#/components/SmallTabs'
+import { LookAround } from '#/components/LookAround'
 import { StarButton, parentOf, useNotes } from '#/components/note-actions'
 import { FolderRow, NoteRow, noteRow } from '#/components/note-rows'
 import { Button } from '#/components/ui/button'
 import { getFolder } from '#/functions/notes'
 import type { FolderSort, FolderView } from '#/functions/notes'
+import { didExplore } from '#/functions/welcome'
 import { channelLink } from '#/lib/channel-link'
 import { namesUnder } from '#/lib/find-names'
 import { noteSlug } from '#/lib/note-links'
@@ -73,6 +75,18 @@ function Explorer({ view }: { view: FolderView }) {
     return () => clearTimeout(t)
   }, [q, asked, path, sort, navigate])
 
+  // Look around's parts, while it asks for them (components/LookAround.tsx).
+  const setup = useLoaderData({ from: '__root__', select: (d) => d.setup })
+  const asks = (part: 'open' | 'find') => setup.left.includes('explore') && !setup.did.includes(part)
+  const asksOpen = asks('open')
+  const foundOne = asks('find') && q.trim().length > 1 && !!found?.notes.length
+  useEffect(() => {
+    if (asksOpen) void didExplore({ data: 'open' }).catch(() => {})
+  }, [asksOpen])
+  useEffect(() => {
+    if (foundOne) void didExplore({ data: 'find' }).catch(() => {})
+  }, [foundOne])
+
   /** Where a found one is, from here. */
   const from = (folder: string) => (folder === path ? undefined : path ? folder.slice(path.length + 1) : folder)
 
@@ -93,6 +107,7 @@ function Explorer({ view }: { view: FolderView }) {
         </Button>
       </PaneHeader>
       <div onKeyDown={onArrows} className="mx-auto max-w-3xl px-2 pt-3 pb-28 md:px-6">
+        <LookAround step="explore" className="mx-2 mb-3" />
         <input
           data-row
           type="search"

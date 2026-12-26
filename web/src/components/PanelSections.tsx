@@ -1,5 +1,5 @@
-// My own sections in the side panel (server/sections.server.ts), above Starred. Each has a ⋯ menu: add to it,
-// put it in order, rename it, delete it. A channel's row is the panel's own (`channelRow`); a folder opens its
+// My own sections in the side panel (server/sections.server.ts), above Starred. Each has a menu (its ⋯, or a right-click
+// or a long-press on its name): add to it, put it in order, rename it, delete it. A channel's row is the panel's own (`channelRow`); a folder opens its
 // page, and a note opens itself.
 import { Link, useRouter } from '@tanstack/react-router'
 import { ArrowUpDown, ChevronRight, Ellipsis, FileText, Folder, Hash, ListOrdered, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
@@ -8,13 +8,16 @@ import { toast } from 'sonner'
 import { askText } from '#/components/Ask'
 import { ReorderList } from '#/components/ReorderList'
 import type { ReorderItem } from '#/components/ReorderList'
+import { MenuItems } from '#/components/MessageMenu'
+import type { MenuAction, MenuModel } from '#/components/MessageMenu'
+import { RowMenu } from '#/components/RowMenu'
 import { fillSection } from '#/components/SectionDialogs'
 import { FolderMenu, NoteMenu, useNotes } from '#/components/note-actions'
 import type { Notes, Tree } from '#/components/note-actions'
-import { sectionArrow, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
+import { rowMenuLook, sectionArrow, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Button } from '#/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import type { ChannelSummary } from '#/functions/channels'
 import { nameSection, newSection, removeSection, sortSection, sortSections, undoRemoveSection } from '#/functions/sections'
 import type { PanelSection, SectionItem } from '#/functions/sections'
@@ -126,14 +129,27 @@ function OneSection({
     if (was) toast(`Deleted the section ${name}`, { icon: '🗑️', duration: 8000, action: { label: 'Undo', onClick: () => void save(() => undoRemoveSection({ data: was })) } })
   }
 
+  const actions: MenuAction[] = [
+    { label: 'Add…', icon: <ListPlus />, onSelect: () => fillSection(id) },
+    ...(items.length > 1 ? [{ label: 'Edit order', icon: <ArrowUpDown />, onSelect: () => setEditing(true) }] : []),
+    { label: 'Rename…', icon: <Pencil />, onSelect: () => void rename() },
+    ...(onSort ? [{ label: 'Move sections', icon: <ListOrdered />, onSelect: onSort }] : []),
+  ]
+  const deleting: MenuAction = { label: 'Delete section', icon: <Trash2 />, destructive: true, onSelect: () => void remove() }
+  const model: MenuModel = { title: name, actions: [...actions, deleting], remind: null }
+
   return (
     <Collapsible defaultOpen asChild>
       <section aria-label={name}>
         <div className="flex items-center pr-2">
-          <CollapsibleTrigger className={cn(sectionTrigger, 'min-w-0 flex-1')}>
-            <ChevronRight className={sectionArrow} />
-            <span className="truncate">{name}</span>
-          </CollapsibleTrigger>
+          <RowMenu<HTMLButtonElement> model={model}>
+            {(ref, menuOpen) => (
+              <CollapsibleTrigger ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(sectionTrigger, rowMenuLook, 'min-w-0 flex-1')}>
+                <ChevronRight className={sectionArrow} />
+                <span className="truncate">{name}</span>
+              </CollapsibleTrigger>
+            )}
+          </RowMenu>
           {editing && items.length > 1 ? (
             <Done onClick={() => setEditing(false)} />
           ) : (
@@ -144,26 +160,9 @@ function OneSection({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-52">
-                <DropdownMenuItem onSelect={() => fillSection(id)}>
-                  <ListPlus /> Add…
-                </DropdownMenuItem>
-                {items.length > 1 && (
-                  <DropdownMenuItem onSelect={() => setEditing(true)}>
-                    <ArrowUpDown /> Edit order
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onSelect={() => void rename()}>
-                  <Pencil /> Rename…
-                </DropdownMenuItem>
-                {onSort && (
-                  <DropdownMenuItem onSelect={onSort}>
-                    <ListOrdered /> Move sections
-                  </DropdownMenuItem>
-                )}
+                <MenuItems actions={actions} onSelect={(a) => a.onSelect()} />
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={() => void remove()}>
-                  <Trash2 /> Delete section
-                </DropdownMenuItem>
+                <MenuItems actions={[deleting]} onSelect={(a) => a.onSelect()} />
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -175,10 +174,14 @@ function OneSection({
             items.map((i) => (i.kind === 'channel' ? channelRow(i.channel, section) : <NotesItem key={i.key} item={i} notes={notes} section={section} />))
           )}
           {items.length === 0 && (
-            <button type="button" onClick={() => fillSection(id)} className={cn(sidebarRow, 'mx-2 flex w-[calc(100%-1rem)] items-center gap-1.5 rounded-md px-3 text-muted-foreground hover:bg-accent max-md:gap-2.5 max-md:px-2')}>
-              <Plus className={sidebarIcon} />
-              <span className="truncate">Add channels, folders, notes</span>
-            </button>
+            <RowMenu<HTMLButtonElement> model={model}>
+              {(ref, menuOpen) => (
+                <button ref={ref} type="button" onClick={() => fillSection(id)} data-menu={menuOpen ? '' : undefined} className={cn(sidebarRow, rowMenuLook, 'mx-2 flex w-[calc(100%-1rem)] items-center gap-1.5 rounded-md px-3 text-muted-foreground hover:bg-accent max-md:gap-2.5 max-md:px-2')}>
+                  <Plus className={sidebarIcon} />
+                  <span className="truncate">Add channels, folders, notes</span>
+                </button>
+              )}
+            </RowMenu>
           )}
         </CollapsibleContent>
       </section>
@@ -196,7 +199,7 @@ const asReorder = (i: Found): ReorderItem =>
 /** A folder's or a note's row. */
 function NotesItem({ item, notes, section }: { item: Exclude<Found, { kind: 'channel' }>; notes: Notes; section: PanelSection }) {
   const ui = useParts()
-  const row = cn(sidebarRow, ui.panelLink, 'select-none [-webkit-touch-callout:none] data-[menu]:bg-accent data-[pressed]:bg-accent md:gap-1.5')
+  const row = cn(sidebarRow, ui.panelLink, rowMenuLook, 'md:gap-1.5')
   // Lit by hand: only when it's this one that's open, not a folder inside it.
   const byHand = { activeProps: { 'data-status': undefined } }
   if (item.kind === 'note')
@@ -222,20 +225,32 @@ function NotesItem({ item, notes, section }: { item: Exclude<Found, { kind: 'cha
   )
 }
 
-/** The last row of the panel: names a section, then asks what goes in it. */
-export function NewSectionRow() {
+/** Makes a section: asks its name, then what goes in it. */
+export function useNewSection() {
   const save = useSave()
-  const ui = useParts()
-  const add = async () => {
+  return async () => {
     const name = await askText({ title: 'New section', body: 'For the channels, folders and notes you want together. An emoji in front works too: 🚴 Cycling', action: 'Create' })
     if (!name) return
     const r = await save(() => newSection({ data: { name } }))
     if (r) fillSection(r.id)
   }
+}
+
+/** Makes a section, as a line of a menu. */
+export const newSectionAction = (add: () => Promise<void>): MenuAction => ({ label: 'New section…', icon: <Plus />, onSelect: () => void add() })
+
+/** The last row of the panel. */
+export function NewSectionRow() {
+  const add = useNewSection()
+  const ui = useParts()
   return (
-    <button type="button" onClick={() => void add()} className={cn(sidebarRow, ui.panelLink, 'mt-4 mb-4 w-[calc(100%-1rem)] text-left md:gap-1.5')}>
-      <Plus className={sidebarIcon} />
-      <span className="flex-1 truncate">New section</span>
-    </button>
+    <RowMenu<HTMLButtonElement> model={{ title: 'Sections', actions: [newSectionAction(add)], remind: null }}>
+      {(ref, menuOpen) => (
+        <button ref={ref} type="button" onClick={() => void add()} data-menu={menuOpen ? '' : undefined} className={cn(sidebarRow, ui.panelLink, rowMenuLook, 'mt-4 mb-4 w-[calc(100%-1rem)] text-left md:gap-1.5')}>
+          <Plus className={sidebarIcon} />
+          <span className="flex-1 truncate">New section</span>
+        </button>
+      )}
+    </RowMenu>
   )
 }

@@ -4,6 +4,7 @@ import { notify } from '#/server/bus.server'
 import { lateCutoff } from '#/server/late.server'
 import { setPreviewHidden } from '#/server/link-previews.server'
 import { hideMessage, whereIs } from '#/server/message-actions.server'
+import { didLook } from '#/server/look-around.server'
 import { setReaction as setReactionRow } from '#/server/reactions.server'
 import { clearDueReminders, setReminder as setReminderRow } from '#/server/reminders.server'
 import { keyFrom } from '#/server/once.server'
@@ -41,6 +42,7 @@ export const setReaction = createServerFn({ method: 'POST' })
   }))
   .handler(async ({ data }) => {
     const r = setReactionRow(data.messageId, data.emoji, data.on)
+    if (r.on) didLook('react')
     notify(r.channelId)
     return { on: r.on }
   })

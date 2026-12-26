@@ -1,6 +1,7 @@
 // My own sections in the side panel (server/sections.server.ts). They come with the panel (getSidebar).
 import { createServerFn } from '@tanstack/react-start'
 import { notify } from '#/server/bus.server'
+import { didLook } from '#/server/look-around.server'
 import {
   createSection,
   deleteSection,
@@ -41,6 +42,7 @@ export const newSection = createServerFn({ method: 'POST' })
   .validator((d: { name: string; item?: Star }) => ({ name: checkName(d.name), item: d.item ? checkItem(d.item) : undefined }))
   .handler(async ({ data }) => {
     const id = createSection(data.name, data.item)
+    didLook('section')
     notify('sidebar')
     return { id }
   })

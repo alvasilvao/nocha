@@ -1,16 +1,36 @@
 // Setting up a new install (server/welcome.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
 import { listRuns } from '#/server/runs.server'
-import { START_HERE_ID, addIdea, chooseNotesHistory, ensureStartHere, markWelcomeOpened, runFirst, setupState, welcomeNeeded } from '#/server/welcome.server'
+import { isLookStep } from '#/lib/look-around'
+import type { LookStep } from '#/lib/look-around'
+import { gettingStarted, writeGettingStarted } from '#/server/getting-started.server'
+import { didLook, skipLook } from '#/server/look-around.server'
+import { addIdea, chooseNotesHistory, markWelcomeOpened, runFirst, setupState, welcomeNeeded } from '#/server/welcome.server'
 
 export type { NotesHistory, SetupState, Template } from '#/server/welcome.server'
-export type { SetupStep } from '#/server/setup.server'
+export type { Setup, SetupStep } from '#/server/setup.server'
 export type { Idea } from '#/server/new-job.server'
 
 export const getSetupState = createServerFn({ method: 'GET' }).handler(() => setupState())
 
-/** The Start here note's id, while it's in the vault. */
-export const getStartHere = createServerFn({ method: 'GET' }).handler(() => (ensureStartHere(false) ? START_HERE_ID : null))
+/** The Getting started channel's name, while it's there. */
+export const getGettingStarted = createServerFn({ method: 'GET' }).handler(() => gettingStarted()?.name ?? null)
+
+/** Writes the Getting started channel if it isn't there (Help's button). Its name. */
+export const openGettingStarted = createServerFn({ method: 'POST' }).handler(() => writeGettingStarted().name)
+
+/** All notes opened, or a note found in it: parts of Look around that only the page sees. */
+export const didExplore = createServerFn({ method: 'POST' })
+  .validator((part: 'open' | 'find') => (part === 'find' ? 'find' : 'open'))
+  .handler(({ data }) => didLook(data))
+
+/** Skips steps of Look around, or (Undo) takes that back. */
+export const skipLookSteps = createServerFn({ method: 'POST' })
+  .validator((d: { steps: LookStep[]; skip: boolean }) => {
+    if (!Array.isArray(d.steps) || !d.steps.every(isLookStep)) throw new Error('Not a step')
+    return { steps: d.steps, skip: Boolean(d.skip) }
+  })
+  .handler(({ data }) => skipLook(data.steps, data.skip))
 
 export const needsWelcome = createServerFn({ method: 'GET' }).handler(() => welcomeNeeded())
 

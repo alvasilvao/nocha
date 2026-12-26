@@ -7,7 +7,8 @@ import type { ChannelSummary } from '#/functions/channels'
 
 vi.doMock('#/components/NavRail', () => ({ BandIcons: () => null }))
 vi.doMock('#/components/NochaMenu', () => ({ NochaMenu: () => null, SECTION_ICONS: {} }))
-vi.doMock('#/components/PanelSections', () => ({ PanelSections: () => null, NewSectionRow: () => null }))
+vi.doMock('#/components/PanelSections', () => ({ PanelSections: () => null, NewSectionRow: () => null, useNewSection: () => async () => {}, newSectionAction: () => ({ label: 'New section…', onSelect: () => {} }) }))
+vi.doMock('#/components/PanelNotes', () => ({ PanelNotes: () => null }))
 vi.doMock('#/components/SetupList', () => ({ SetupList: () => null }))
 vi.doMock('#/lib/unsent-notes', () => ({ useStuckDrafts: () => [] }))
 vi.doMock('#/lib/outbox', () => ({ enqueue: vi.fn(), unreadNow: (_id: string, n: number) => n, useOutbox: () => [] }))
