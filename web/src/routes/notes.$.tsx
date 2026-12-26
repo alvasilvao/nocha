@@ -27,6 +27,7 @@ import { setStarred } from '#/functions/sidebar'
 import { useNoteOpened } from '#/hooks/use-note-opened'
 import { cn } from '#/lib/utils'
 import { fromNow } from '#/lib/dates'
+import { OutlineButton } from '#/components/OutlineButton'
 import { NoteWhere } from '#/components/NoteWhere'
 import { MessageSheet, whenLabel } from '#/components/MessageMenu'
 import { useRemindNote } from '#/components/note-reminder'
@@ -103,6 +104,7 @@ function Note({ note }: { note: Existing }) {
     <div>
       <NoteHeader
         note={note}
+        outline={<OutlineButton s={s} />}
         status={s.status}
         flush={s.flush}
         blockRef={() => s.editor.current?.blockRef?.() ?? null}
@@ -129,6 +131,7 @@ function Note({ note }: { note: Existing }) {
 
 function NoteHeader({
   note,
+  outline,
   status,
   flush,
   blockRef,
@@ -137,6 +140,7 @@ function NoteHeader({
   onTitleDone,
 }: {
   note: Existing
+  outline: React.ReactNode
   status: Status
   flush: () => Promise<void>
   /** The cursor's line, to link to or quote (NoteEditor's blockRef). */
@@ -258,6 +262,7 @@ function NoteHeader({
         >
           {STATUS_TEXT[status]}
         </span>
+        {outline}
         <AttachButton onFiles={addFiles} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

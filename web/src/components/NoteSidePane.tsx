@@ -12,6 +12,7 @@ import { closeOverlay, overlayDepth } from '#/lib/overlay'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteView } from '#/functions/notes'
 import { cn } from '#/lib/utils'
+import { OutlineButton } from '#/components/OutlineButton'
 import { NoteWhere } from '#/components/NoteWhere'
 
 /** Closes the pane (lib/overlay.ts): back to the page as it was, or the same address without ?side. */
@@ -53,7 +54,7 @@ function SideNote({ note, onClose, reveal }: { note: NoteView; onClose: () => vo
   useNoteOpened(note.id)
   return (
     <>
-      <SideHeader title={note.title} slug={noteSlug(note.id)} reveal={reveal} onClose={onClose} status={STATUS_TEXT[s.status]} flush={s.flush}>
+      <SideHeader title={note.title} slug={noteSlug(note.id)} reveal={reveal} onClose={onClose} status={STATUS_TEXT[s.status]} flush={s.flush} outline={<OutlineButton s={s} />}>
         <NoteWhere note={note} />
       </SideHeader>
       <div className="px-5 pt-3 pb-[30vh]">
@@ -70,6 +71,7 @@ function SideHeader({
   onClose,
   status,
   flush,
+  outline,
   children,
 }: {
   title: string
@@ -78,6 +80,7 @@ function SideHeader({
   onClose: () => void
   status?: string
   flush?: () => Promise<void>
+  outline?: React.ReactNode
   children?: React.ReactNode
 }) {
   const router = useRouter()
@@ -100,6 +103,7 @@ function SideHeader({
         {children}
       </div>
       {status && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{status}</span>}
+      {outline}
       <Button size="sm" variant="ghost" onClick={openFull} title="Open as the page" className="text-muted-foreground">
         <Maximize2 className="size-3.5" /> Open full
       </Button>

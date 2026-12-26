@@ -57,7 +57,7 @@ export function switchItems(channels: ChannelLike[], notes: NoteRef[], places: S
   ]
 }
 
-const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 
 /**
  * How well `query` matches `text`, higher is better, or null for no match: the whole of it, its

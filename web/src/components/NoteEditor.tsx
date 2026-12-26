@@ -55,6 +55,22 @@ export type NoteEditorHandle = {
   blockRef?: () => string | null
   /** Uploads pictures or files and puts their `![[…]]` at the cursor (the 📎). The note editor's only. */
   addFiles?: (files: File[]) => void
+  /** Goes to a line (counted from 0), highlighted for a moment. The note editor's only. */
+  showLine?: (line: number) => void
+}
+
+/** Scrolls to a line (counted from 0) and highlights it for a moment. Returns what stops it, before the editor goes. */
+function flashAt(v: EditorView, line: number, y: 'center' | 'start') {
+  const from = v.state.doc.line(line + 1).from
+  // At the top: clear of the page's header.
+  const scroll = () => EditorView.scrollIntoView(from, { y, yMargin: y === 'start' ? 90 : 5 })
+  v.dispatch({ selection: isFolded(v.state, from) ? { anchor: from } : undefined, effects: [setFlash.of(from), scroll()] })
+  const again = setTimeout(() => v.dispatch({ effects: scroll() }), 250)
+  const off = setTimeout(() => v.dispatch({ effects: setFlash.of(null) }), 2400)
+  return () => {
+    clearTimeout(again)
+    clearTimeout(off)
+  }
 }
 
 // A line a link pointed at (a quote's [[Note#^k3f9a]]), highlighted for a moment: its start, or null.
@@ -580,15 +596,7 @@ export const NoteEditor = forwardRef<
     if (!v || !reveal) return
     const i = findRefLine(v.state.doc.toString(), reveal)
     if (i < 0) return void toast('That line isn’t in the note any more', { icon: '❝' })
-    const from = v.state.doc.line(i + 1).from
-    const show = () => v.dispatch({ effects: EditorView.scrollIntoView(from, { y: 'center' }) })
-    v.dispatch({ selection: isFolded(v.state, from) ? { anchor: from } : undefined, effects: [setFlash.of(from), EditorView.scrollIntoView(from, { y: 'center' })] })
-    const again = setTimeout(show, 250)
-    const off = setTimeout(() => v.dispatch({ effects: setFlash.of(null) }), 2400)
-    return () => {
-      clearTimeout(again)
-      clearTimeout(off)
-    }
+    return flashAt(v, i, 'center')
   }, [reveal])
 
   // A note changed somewhere: the quotes show it.
@@ -604,7 +612,16 @@ export const NoteEditor = forwardRef<
     view.current?.dispatch({ effects: links.current.reconfigure(livePreview(notes, (v, pos) => latest.current.editTodo(v, pos))) })
   }, [notes])
 
+  const flashing = useRef<() => void>(undefined)
+  useEffect(() => () => flashing.current?.(), [])
+
   useImperativeHandle(ref, () => ({
+    showLine(line) {
+      const v = view.current
+      if (!v || line >= v.state.doc.lines) return
+      flashing.current?.()
+      flashing.current = flashAt(v, line, 'start')
+    },
     addFiles(files) {
       const v = view.current
       if (v) void insertFiles(v, files, touched.current ? v.state.selection.main.head : writeAt(v))

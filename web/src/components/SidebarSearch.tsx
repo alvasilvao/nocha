@@ -1,8 +1,13 @@
-// Search (routes/search.tsx): the box, and under it the matching channels (by name), notes and messages (every channel).
-import { Link } from '@tanstack/react-router'
-import { Search, X } from 'lucide-react'
+// Search (routes/search.tsx): the box, and under it the matching channels and folders (by name), notes and
+// messages (every channel); names close to it when there's none; and a way to ask an agent instead.
+import { Link, useRouter } from '@tanstack/react-router'
+import type { LinkProps } from '@tanstack/react-router'
+import { FileText, Folder, Hash, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
+import type { Tree } from '#/components/NotesSection'
+import { ask } from '#/functions/agent'
 import type { ChannelSummary } from '#/functions/channels'
 import { searchMessages } from '#/functions/messages'
 import type { SearchHit } from '#/functions/messages'
@@ -10,6 +15,11 @@ import { noteSlug } from '#/lib/note-links'
 import { searchNotes } from '#/functions/notes'
 import type { NoteHit } from '#/functions/notes'
 import { channelLink } from '#/lib/channel-link'
+import { useAssistant } from '#/hooks/use-assistant'
+import { DM_CHANNEL } from '#/lib/dm'
+import { closeNames, folderHits, plainFolders } from '#/lib/find-names'
+import { failed } from '#/lib/notice'
+import { noteLink } from '#/lib/note-place'
 import { channelHits } from '#/lib/switcher'
 
 const markCls = '[&_mark]:rounded-sm [&_mark]:bg-warning/30 [&_mark]:px-0.5 [&_mark]:text-foreground'
@@ -38,10 +48,14 @@ export function SearchBox({ query, setQuery, autoFocus }: { query: string; setQu
   )
 }
 
-export function SearchResults({ query, channels: all }: { query: string; channels: ChannelSummary[] }) {
+export function SearchResults({ query, channels: all, tree, canAsk }: { query: string; channels: ChannelSummary[]; tree: Tree; canAsk: boolean }) {
   const [results, setResults] = useState<{ messages: SearchHit[]; notes: (NoteHit & { thread?: { channel: string; postId: number } })[] } | null>(null)
 
   const channels = useMemo(() => channelHits(all, query), [all, query])
+  const plain = useMemo(() => plainFolders(tree.folders, tree.channels), [tree.folders, tree.channels])
+  const folders = useMemo(() => folderHits(plain, query), [plain, query])
+  const none = !!results && !results.messages.length && !results.notes.length && !channels.length && !folders.length
+  const close = useMemo(() => (none ? closeNames(query, { notes: tree.notes, folders: plain, channels: all }) : []), [none, query, tree.notes, plain, all])
 
   // A moment after the last key.
   useEffect(() => {
@@ -58,8 +72,23 @@ export function SearchResults({ query, channels: all }: { query: string; channel
 
   if (!results) return <p className="px-4 py-6 text-center text-sm text-muted-foreground">Searching…</p>
   const { messages, notes } = results
-  if (!messages.length && !notes.length && !channels.length)
-    return <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nothing found for “{query}”.</p>
+  if (none)
+    return (
+      <div className="pb-6">
+        <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nothing found for “{query}”.</p>
+        {close.length > 0 && <Heading>Did you mean</Heading>}
+        {close.map((c) =>
+          c.kind === 'note' ? (
+            <NameRow key={c.key} to={noteLink(c.note!.id, tree.posts[c.note!.id])} icon={<FileText />} name={c.name} detail={c.note!.folder} />
+          ) : c.kind === 'folder' ? (
+            <FolderRow key={c.key} folder={c.folder!} />
+          ) : (
+            <NameRow key={c.key} to={channelLink(c.channel!)} icon={<Hash />} name={c.name} detail="Channel" />
+          ),
+        )}
+        {canAsk && <AskNotes query={query} />}
+      </div>
+    )
 
   return (
     <div className="pb-6">
@@ -72,6 +101,14 @@ export function SearchResults({ query, channels: all }: { query: string; channel
               <span className="truncate font-medium">{c.dm ? c.dm.label : `# ${c.name}`}</span>
               {c.dm && <span className="shrink-0 text-xs text-muted-foreground">Direct message</span>}
             </Link>
+          ))}
+        </>
+      )}
+      {folders.length > 0 && (
+        <>
+          <Heading>Folders</Heading>
+          {folders.map((f) => (
+            <FolderRow key={f} folder={f} />
           ))}
         </>
       )}
@@ -91,7 +128,7 @@ export function SearchResults({ query, channels: all }: { query: string; channel
                 <span className="truncate font-medium">
                   {n.thread ? '💬' : '📝'} {n.thread ? `Thread on ${n.title}` : n.title}
                 </span>
-                {n.folder && <span className="shrink-0 truncate text-xs text-muted-foreground">{n.folder}</span>}
+                {n.folder && <span className="max-w-[50%] shrink-0 truncate text-xs text-muted-foreground">{n.folder}</span>}
               </span>
               {n.snippet && (
                 <span
@@ -135,7 +172,64 @@ export function SearchResults({ query, channels: all }: { query: string; channel
           ))}
         </>
       )}
+      {canAsk && <AskNotes query={query} />}
     </div>
+  )
+}
+
+/** A result that's only a name, and where it is. */
+function NameRow({ to, icon, name, detail }: { to: LinkProps; icon: React.ReactNode; name: string; detail?: string }) {
+  return (
+    <Link {...to} className="mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-accent [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground">
+      {icon}
+      <span className="truncate font-medium">{name}</span>
+      {detail && <span className="ml-auto max-w-[50%] shrink-0 truncate text-xs text-muted-foreground">{detail}</span>}
+    </Link>
+  )
+}
+
+const FolderRow = ({ folder }: { folder: string }) => (
+  <NameRow
+    to={{ to: '/folders/$', params: { _splat: noteSlug(folder) }, search: {} }}
+    icon={<Folder />}
+    name={folder.slice(folder.lastIndexOf('/') + 1)}
+    detail={folder.includes('/') ? folder.slice(0, folder.lastIndexOf('/')) : undefined}
+  />
+)
+
+/**
+ * When words aren't enough: what's typed, as a question to the default agent in its DM, about my notes. Its
+ * thread opens, where the answer comes. Only on a tap: each one is a run of the agent.
+ */
+function AskNotes({ query }: { query: string }) {
+  const router = useRouter()
+  const who = useAssistant()
+  const [asking, setAsking] = useState(false)
+  const go = async () => {
+    if (asking) return
+    setAsking(true)
+    try {
+      const r = await ask({ data: { text: `Look in my notes: ${query.trim()}` } })
+      if (r.error) toast.error(r.error)
+      await router.navigate(channelLink(DM_CHANNEL, r.id))
+    } catch (e) {
+      failed(e, 'Couldn’t ask')
+      setAsking(false)
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={go}
+      disabled={asking}
+      className="mx-4 mt-4 flex w-[calc(100%-2rem)] items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors hover:bg-accent disabled:opacity-60"
+    >
+      <span className="text-lg">{who.icon}</span>
+      <span className="min-w-0">
+        <span className="block font-medium">{asking ? `Asking ${who.label}…` : `Ask ${who.label} to look in your notes`}</span>
+        <span className="block truncate text-xs text-muted-foreground">“{query.trim()}”. It answers in a thread, with links.</span>
+      </span>
+    </button>
   )
 }
 
