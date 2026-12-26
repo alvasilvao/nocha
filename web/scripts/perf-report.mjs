@@ -63,6 +63,14 @@ table('Taps, by what was tapped (first change on screen; until it settled)', gro
   ['settled', (r) => r.doneMs ?? r.ms],
 ])
 table('Recording starting, by step (“now”: the page is held for it; “wait”: it isn’t)', group(by.get('mic') ?? [], (r) => r.what), [['took', (r) => r.ms]])
+// Which steps a frozen frame fell in: it ends at `at`, a step starts there.
+const frozen = (by.get('jank') ?? []).flatMap((j) =>
+  (by.get('mic') ?? []).flatMap((m) => {
+    const ms = Math.min(j.at, m.at + m.ms) - Math.max(j.at - j.ms, m.at)
+    return ms > 20 && m.dev === j.dev ? [{ ms, what: m.what }] : []
+  }),
+)
+table('Page frozen while recording started, by the step it was in', group(frozen, (r) => r.what), [['frozen', (r) => r.ms]])
 const live = (by.get('live') ?? []).map((r) => r.ms)
 if (live.length) console.log(`\nLive updates (a change elsewhere to the page shown again): median ${pct(live, 50)} ms, p90 ${pct(live, 90)} ms, ${live.length} updates`)
 table('Pages opening (route change to page shown)', group(by.get('nav') ?? [], (r) => pageKind(r.path)), [['open', (r) => r.ms]])
