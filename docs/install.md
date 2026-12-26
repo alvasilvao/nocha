@@ -429,6 +429,8 @@ Leave the old one stopped (it stays so after a reboot) until the new one has run
 For a new, empty Nocha on the same computer, run the install line again and choose **Start fresh**. It asks once more first,
 and deletes nothing:
 - **Your notes** aren't touched. You choose again which folder to use.
+  In the same one, the new Nocha uses the **Getting started** folder that's there if nothing in it is yours, else makes
+  **Getting started 2** beside it.
 - **Nocha's data** is moved to `~/nocha-before-<date>`, and the settings to `.env.before-<date>` in the install folder.
 - **The sign-ins** to your AI stay in their Docker volumes; the new Nocha gets its own, so you sign in again. Your phone
   and other devices are added again too.

@@ -10,7 +10,7 @@ import { syncFeeds } from './feeds.server'
 import POSTS from './getting-started.md?raw'
 import { beginLook } from './look-around.server'
 import { postMessage } from './messages.server'
-import { NOTES_DIR, createFolder, writeChannelMark } from './notes.server'
+import { NOTES_DIR, createFolder, fileOf, hashOf, writeChannelMark } from './notes.server'
 import { ROOT } from './paths.server'
 import { store, stored } from './settings.server'
 
@@ -41,12 +41,48 @@ export function gettingStarted(): Channel | null {
   return ch?.folder && folderThere(ch.folder) ? ch : null
 }
 
-/** A name no folder at the top has, whatever its case. */
-function freeFolder() {
-  const taken = new Set(fs.readdirSync(NOTES_DIR).map((n) => n.toLowerCase()))
-  let folder = FOLDER
-  for (let n = 2; taken.has(folder.toLowerCase()); n++) folder = `${FOLDER} ${n}`
-  return folder
+/** Every wording of a post that was ever in getting-started.md (wordingOf): a note with one of these has nothing of yours in it.
+ * Changing a post? Add its new hash, and keep the old ones (tests/getting-started.test.ts says which is missing). */
+const WORDINGS = new Set<string>([
+  'c883ee60726afbc6',
+  '9d2851a3c1b2c4bf',
+  'c1c2b49b3035c6a6',
+  'ea6c36b7c44eed09',
+  'f695d07692cdffb9',
+  '80b880f33071cbc9',
+])
+/** A post's text whatever its day, which its links have. */
+export const wordingOf = (text: string, day: string) => hashOf(text.trim().replaceAll(day, 'DAY'))
+export const isOurs = (text: string, day: string) => WORDINGS.has(wordingOf(text, day))
+
+/** The day of the posts in this folder, when it's a Getting started of a Nocha before this one with nothing of yours in it: its
+ * posts, all of them, as Nocha wrote them, and no other file. Null: leave it alone. */
+function untouched(folder: string) {
+  const dir = path.join(NOTES_DIR, folder)
+  try {
+    if (!fs.lstatSync(dir).isDirectory()) return null
+    const files = fs.readdirSync(dir).filter((n) => n !== '.channel' && n !== '.DS_Store')
+    const day = /^\d{4}-\d{2}-\d{2}(?= )/.exec(files[0] ?? '')?.[0]
+    if (!day) return null
+    const ours = gettingStartedPosts(day).map((p) => `${p.note}.md`)
+    if (files.length !== ours.length || !ours.every((n) => files.includes(n))) return null
+    return files.every((n) => fs.lstatSync(path.join(dir, n)).isFile() && isOurs(fs.readFileSync(path.join(dir, n), 'utf8'), day)) ? day : null
+  } catch {
+    return null // it can't be read: not ours to say
+  }
+}
+
+/** The first of Getting started, Getting started 2, … that no folder at the top has, whatever its case, or, with `reuse`, that a
+ * Nocha before this one left untouched (`day`: its posts'). */
+function pickFolder(reuse: boolean): { folder: string; day: string | null } {
+  const taken = new Map(fs.readdirSync(NOTES_DIR).map((n) => [n.toLowerCase(), n]))
+  for (let n = 1; ; n++) {
+    const folder = n === 1 ? FOLDER : `${FOLDER} ${n}`
+    const there = taken.get(folder.toLowerCase())
+    if (!there) return { folder, day: null }
+    const day = reuse ? untouched(there) : null
+    if (day) return { folder: there, day }
+  }
 }
 
 /** Writes the channel, unless it's there. */
@@ -55,7 +91,9 @@ export function writeGettingStarted(): Channel {
   const there = gettingStarted()
   if (there) return there
   const old = row()
-  const folder = createFolder(freeFolder())
+  // Reused only by a Nocha that never had one: a new one, on the notes of one before (install.sh, Start fresh).
+  const { folder, day } = pickFolder(!old)
+  if (!day) createFolder(folder)
   // Removed before: its channel again, if that still has this folder's name.
   if (old?.folder === folder) {
     writeChannelMark(folder, old.id)
@@ -63,7 +101,13 @@ export function writeGettingStarted(): Channel {
   } else setChannel(folder, true)
   const { id } = stmt('SELECT id FROM channels WHERE folder = ?').get(folder) as { id: string }
   store(CHANNEL, id)
-  const posts = gettingStartedPosts()
+  const posts = gettingStartedPosts(day ?? undefined)
+  // Reused, its notes are there as posts of yours (syncFeeds): Nocha's again, in the same notes, with today's wording.
+  if (day)
+    for (const p of posts) {
+      const note = `${folder}/${p.note}`
+      stmt('UPDATE messages SET job_hash = ? WHERE note_id = ?').run(hashOf(fs.readFileSync(fileOf(note), 'utf8').trim()), note)
+    }
   const now = Date.now()
   posts.forEach((p, i) =>
     postMessage({ channel: id, author: 'nocha', authorName: 'Nocha', authorIcon: '👋', note: p.note, body: p.body, createdAt: now - (posts.length - i) * 1000 }),

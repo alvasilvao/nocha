@@ -4,7 +4,7 @@ import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { channelPage } from '#/server/channels.server'
 import { db } from '#/server/db.server'
-import { gettingStarted, gettingStartedPosts, writeGettingStarted } from '#/server/getting-started.server'
+import { gettingStarted, gettingStartedPosts, isOurs, wordingOf, writeGettingStarted } from '#/server/getting-started.server'
 import { clearJobsCache } from '#/server/jobs.server'
 import { didLook, skipWant } from '#/server/look-around.server'
 import { putMessageOnTodo } from '#/server/message-actions.server'
@@ -17,6 +17,7 @@ import { sendReply } from '#/server/thread-actions.server'
 import { restoreTrashed } from '#/server/trash.server'
 import { chooseNotesHistory, newInstall, setupState } from '#/server/welcome.server'
 
+const V055_END = 'Done with these? **Remove Getting started**, below, takes this channel and its folder away. You can undo it.'
 const steps = () => setupSteps(new Request('http://127.0.0.1:8787/'))
 const look = (names: string[]) => names.filter((s) => ['channel', 'explore', 'section'].includes(s))
 const page = () => {
@@ -25,7 +26,7 @@ const page = () => {
   return p
 }
 
-beforeEach(() => {
+const empty = () => {
   for (const n of fs.readdirSync(NOTES_DIR)) if (/^(Getting started|Start here|\.trash)/i.test(n)) fs.rmSync(path.join(NOTES_DIR, n), { recursive: true })
   for (const f of ['state/notes-history', 'state/start-here', 'state/new-install', 'jobs']) fs.rmSync(path.join(ROOT, f), { recursive: true, force: true })
   fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
@@ -34,7 +35,8 @@ beforeEach(() => {
   db.pragma('foreign_keys = OFF')
   db.exec("DELETE FROM messages WHERE channel_id LIKE 'folder:Getting%'; DELETE FROM gone_posts; DELETE FROM gone_channels; DELETE FROM reads WHERE channel_id LIKE 'folder:Getting%'; DELETE FROM channels WHERE id LIKE 'folder:Getting%'")
   db.pragma('foreign_keys = ON')
-})
+}
+beforeEach(empty)
 
 describe('the Getting started channel', () => {
   it('comes once the notes’ history is settled, in order, by Nocha, unread', async () => {
@@ -110,6 +112,64 @@ describe('the Getting started channel', () => {
     await chooseNotesHistory(false)
     expect(gettingStarted()?.folder).toBe('Getting started 2')
     expect(fs.readdirSync(path.join(NOTES_DIR, 'getting Started'))).toEqual(['Mine.md'])
+  })
+
+  // A new Nocha (its database empty) on the notes of one before, whose posts are from another day.
+  const DAY = '2026-12-01'
+  const before = (change?: (dir: string) => void) => {
+    const dir = path.join(NOTES_DIR, 'Getting started')
+    fs.mkdirSync(dir)
+    fs.writeFileSync(path.join(dir, '.channel'), 'channel: folder:Getting started\n')
+    for (const p of gettingStartedPosts(DAY)) fs.writeFileSync(path.join(dir, `${p.note}.md`), p.body + '\n')
+    change?.(dir)
+    return dir
+  }
+  const read = (dir: string) => Object.fromEntries(fs.readdirSync(dir).filter((n) => n.endsWith('.md')).map((n) => [n, fs.readFileSync(path.join(dir, n), 'utf8')]))
+  const last = `${DAY} Start with today.md`
+
+  it('knows every wording of its posts', () => {
+    // Changed a post? Add this to WORDINGS (getting-started.server.ts), and keep the ones there.
+    expect(gettingStartedPosts(DAY).filter((p) => !isOurs(p.body, DAY)).map((p) => `${p.note}: ${wordingOf(p.body, DAY)}`)).toEqual([])
+  })
+
+  it('is the one a Nocha before left, when nothing in it is mine', async () => {
+    const dir = before()
+    const was = read(dir)
+    await chooseNotesHistory(false)
+    expect(gettingStarted()?.folder).toBe('Getting started')
+    expect(fs.existsSync(path.join(NOTES_DIR, 'Getting started 2'))).toBe(false)
+    expect(read(dir)).toEqual(was)
+    const { messages, lastReadId } = page()
+    expect(messages.map((m) => m.noteId)).toEqual(gettingStartedPosts(DAY).map((p) => `Getting started/${p.note}`))
+    expect(messages.every((m) => m.authorName === 'Nocha' && m.id > lastReadId)).toBe(true)
+    expect(steps().channel).toBe('getting-started')
+  })
+
+  it('brings the wording of v0.5.5 up to date', async () => {
+    const dir = before((d) => {
+      const f = path.join(d, last)
+      const text = fs.readFileSync(f, 'utf8')
+      fs.writeFileSync(f, text.slice(0, text.indexOf('Done with these?')) + V055_END + '\n')
+    })
+    await chooseNotesHistory(false)
+    expect(gettingStarted()?.folder).toBe('Getting started')
+    expect(read(dir)[last].trim()).toBe(gettingStartedPosts(DAY)[4].body)
+  })
+
+  it('is a new one beside it when I wrote in it, added a note or removed one', async () => {
+    const changes = [
+      (d: string) => fs.appendFileSync(path.join(d, last), 'mine\n'),
+      (d: string) => fs.writeFileSync(path.join(d, 'Mine.md'), 'mine\n'),
+      (d: string) => fs.rmSync(path.join(d, last)),
+    ]
+    for (const [i, change] of changes.entries()) {
+      const dir = before(change)
+      const was = read(dir)
+      writeGettingStarted()
+      expect(gettingStarted()?.folder, `change ${i}`).toBe('Getting started 2')
+      expect(read(dir)).toEqual(was)
+      empty()
+    }
   })
 })
 
