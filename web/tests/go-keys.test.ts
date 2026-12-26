@@ -1,4 +1,4 @@
-// "g" then a letter (lib/go-keys.ts): each place, case, and Schedule only with a runner.
+// ⌘/Ctrl+G then a letter (lib/go-keys.ts): each place, case, and Schedule only with a runner.
 import { describe, expect, it } from 'vitest'
 import { GO_KEYS, goTarget } from '#/lib/go-keys'
 

@@ -1,11 +1,12 @@
 import { Link, createFileRoute, useLoaderData, useNavigate } from '@tanstack/react-router'
 import { ChevronRight, FilePlus, FolderOpen, FolderPlus, Trash2 } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { SmallTabs } from '#/components/SmallTabs'
 import { LookAround } from '#/components/LookAround'
 import { StarButton, parentOf, useNotes } from '#/components/note-actions'
 import { FolderRow, NoteRow, noteRow } from '#/components/note-rows'
+import { useTypeToStart } from '#/hooks/use-type-to-start'
 import { Button } from '#/components/ui/button'
 import { getFolder } from '#/functions/notes'
 import type { FolderSort, FolderView } from '#/functions/notes'
@@ -104,6 +105,8 @@ function Explorer({ view }: { view: FolderView }) {
     const mine = box.sent.indexOf(asked)
     setBox({ path, q: mine < 0 ? asked : box.q, asked, sent: mine < 0 ? [] : box.sent.slice(mine + 1) })
   }
+  const find = useRef<HTMLInputElement>(null)
+  useTypeToStart(find)
   const q = box.path === path ? box.q : asked
   const setQ = (text: string) => setBox((b) => ({ ...b, q: text }))
   const found = useMemo(() => (q.trim() ? namesUnder(path, q, notesTree) : null), [q, path, notesTree])
@@ -154,6 +157,7 @@ function Explorer({ view }: { view: FolderView }) {
         {path && <Crumbs path={path} sort={sort} className="mx-1 -mt-2 mb-1 overflow-x-auto text-sm [scrollbar-width:none] md:hidden" />}
         <div className="mx-2 mb-2 flex items-center gap-2">
           <input
+            ref={find}
             data-row
             type="search"
             value={q}

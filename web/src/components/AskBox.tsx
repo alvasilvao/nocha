@@ -5,6 +5,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Composer } from '#/components/Composer'
+import { useTypeToStart } from '#/hooks/use-type-to-start'
 import { ask } from '#/functions/agent'
 import { afterSend } from '#/lib/after-send'
 import { keepLocal } from '#/lib/keep-local'
@@ -20,11 +21,12 @@ export function suggestQuestion(channel: string, question: string) {
   keepLocal(draftKey(channel), typed ? `${typed}\n${question}` : question)
 }
 
-/** channel: the DM; who: its agent's name. */
-export function AskBox({ channel, who, onAsked }: { channel: string; who: string; onAsked: (postId: number) => void }) {
+/** channel: the DM; who: its agent's name; threadOpen: over the DM, so letters typed on the page are its reply box's. */
+export function AskBox({ channel, who, threadOpen, onAsked }: { channel: string; who: string; threadOpen: boolean; onAsked: (postId: number) => void }) {
   const router = useRouter()
   const DRAFT_KEY = draftKey(channel)
   const ta = useRef<HTMLTextAreaElement>(null)
+  useTypeToStart(ta, !threadOpen)
   const [text, setTextState] = useState(() => (typeof window === 'undefined' ? '' : (localStorage.getItem(DRAFT_KEY) ?? '')))
   const [sending, setSending] = useState(false)
 

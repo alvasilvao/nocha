@@ -1,5 +1,5 @@
-// "g" then a letter: straight to a place, as Gmail's and GitHub's. Only outside a text box, so
-// typing a "g" is never taken (components/QuickSwitcher.tsx listens; Help lists them).
+// ⌘/Ctrl+G, then a letter: straight to a place, from a text box too. Not a bare "g": letters typed on
+// a page start in its box (hooks/use-type-to-start.ts). components/QuickSwitcher.tsx listens; Help lists them.
 
 export type GoKey = { key: string; name: string; to: string; runner?: true }
 
@@ -17,10 +17,10 @@ export const GO_KEYS: GoKey[] = [
   { key: '?', name: 'Help', to: '/help' },
 ]
 
-/** How long after the "g" the second key still counts. */
+/** How long after ⌘/Ctrl+G the second key still counts. */
 export const GO_WINDOW_MS = 1500
 
-/** Where "g" then `key` goes; null for a key that isn't one (or Agents with no runner). */
+/** Where ⌘/Ctrl+G then `key` goes; null for a key that isn't one (or Agents with no runner). */
 export function goTarget(key: string, runner: boolean): string | null {
   const hit = GO_KEYS.find((g) => g.key === key.toLowerCase() && (runner || !g.runner))
   return hit?.to ?? null

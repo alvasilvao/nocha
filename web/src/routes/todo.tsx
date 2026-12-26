@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { DoneSection } from '#/components/SavedList'
+import { useTypeToStart } from '#/hooks/use-type-to-start'
 import { useKeptText } from '#/lib/kept-text'
 import { Button } from '#/components/ui/button'
 import { DONE_PAGE, TODO_PAGE, getTodos } from '#/functions/todos'
@@ -212,6 +213,7 @@ function AddBox() {
   const pending = useOutbox().filter((o) => o.kind === 'todo-add')
   const offline = useOffline()
   const input = useRef<HTMLInputElement>(null)
+  useTypeToStart(input)
 
   const add = async () => {
     const t = text.trim()

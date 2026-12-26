@@ -416,7 +416,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
             Centred, clear of the phone's floating mic (bottom right); in a DM, above the ask box. */}
         {messages.length > 0 && <JumpToNow now={now} isDaily={isDaily} isAgent={isAgent} />}
       </div>
-      {channel.dm && <AskBox key={`${channel.id}:${suggested}`} channel={channel.id} who={channel.dm.label} onAsked={(id) => openThread(id)} />}
+      {channel.dm && <AskBox key={`${channel.id}:${suggested}`} channel={channel.id} who={channel.dm.label} threadOpen={threadOpen} onAsked={(id) => openThread(id)} />}
     </div>
   )
 }

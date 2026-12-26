@@ -3,7 +3,7 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
 import { FileText, Folder, Hash, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
 import type { Tree } from '#/components/note-actions'
@@ -15,6 +15,7 @@ import { noteSlug } from '#/lib/note-links'
 import { searchNotes } from '#/functions/notes'
 import type { NoteHit } from '#/functions/notes'
 import { channelLink } from '#/lib/channel-link'
+import { useTypeToStart } from '#/hooks/use-type-to-start'
 import { useAssistant } from '#/hooks/use-assistant'
 import { DM_CHANNEL } from '#/lib/dm'
 import { closeNames, folderHits, plainFolders } from '#/lib/find-names'
@@ -27,10 +28,13 @@ import { channelHits } from '#/lib/switcher'
 const markCls = '[&_mark]:rounded-sm [&_mark]:bg-warning/30 [&_mark]:px-0.5 [&_mark]:text-foreground'
 
 export function SearchBox({ query, setQuery, autoFocus }: { query: string; setQuery: (q: string) => void; autoFocus?: boolean }) {
+  const box = useRef<HTMLInputElement>(null)
+  useTypeToStart(box)
   return (
     <label className="mx-4 mb-2 flex items-center gap-2 rounded-lg border bg-background px-3 py-1.5 text-sm focus-within:border-ring">
       <Search className="size-4 shrink-0 text-muted-foreground" />
       <input
+        ref={box}
         type="text"
         data-search-box
         enterKeyHint="search"

@@ -6,6 +6,7 @@ import { IconTile } from '#/components/IconTile'
 import { remindChoices, whenLabel } from '#/components/MessageMenu'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { DoneSection, useDoneNow, useSetDone } from '#/components/SavedList'
+import { keysTaken } from '#/hooks/use-type-to-start'
 import { Button } from '#/components/ui/button'
 import {
   DropdownMenu,
@@ -94,6 +95,20 @@ function AddBox() {
       if (op.kind === 'later-add') toast.error(`Couldn’t add ${op.url}: ${why}`)
     }, []),
   )
+
+  // A link pasted anywhere on the page goes in the box, to add with Enter.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const url = !e.defaultPrevented && !keysTaken(e.target) && readTyped(e.clipboardData?.getData('text/plain').trim() ?? '')
+      if (!url) return
+      e.preventDefault()
+      setText(url)
+      setError('')
+      input.current?.focus()
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  }, [])
 
   const add = async () => {
     const typed = text.trim()

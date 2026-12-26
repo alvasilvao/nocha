@@ -2,7 +2,7 @@
 // - ⌘/Ctrl+K: the quick switcher, any channel, note or place by a few letters (lib/switcher.ts).
 // - Alt+↑/↓: the channel above or below in the side panel; with Shift, the next one with unread posts.
 // - Shift+Esc: mark everything read (asks first, in a toast).
-// - g then a letter: straight to a place (lib/go-keys.ts), outside a text box.
+// - ⌘/Ctrl+G then a letter: straight to a place (lib/go-keys.ts).
 // - + : the + box, to add a note or a task or ask Claude (CaptureButton listens), outside a text box.
 // - ⌘/Ctrl+/: these shortcuts.
 // On a phone without a keyboard none of this shows; the Search tab is the way there.
@@ -35,6 +35,7 @@ const currentChannel = () => channelAt(location.pathname)
 export const SHORTCUTS: [keys: string, what: string][] = [
   ['⌘/Ctrl K', 'Jump to a channel, note or place'],
   ['+', 'Add a note or a task, or ask your agent'],
+  ['Any letter', 'On To-do, a DM, a thread, All notes or Search: starts typing in its box'],
   ['Alt ↑ / ↓', 'Channel above or below'],
   ['Alt Shift ↑ / ↓', 'Next channel with unread posts'],
   ['Shift Esc', 'Mark everything read'],
@@ -43,9 +44,9 @@ export const SHORTCUTS: [keys: string, what: string][] = [
   ['⌘/Ctrl /', 'These shortcuts'],
 ]
 
-/** The "g then a letter" ones, for the list and Help (Agents only with a runner). */
+/** The "⌘/Ctrl+G then a letter" ones, for the list and Help (Agents only with a runner). */
 export const goShortcuts = (runner: boolean): [keys: string, what: string][] =>
-  GO_KEYS.filter((g) => runner || !g.runner).map((g) => [`g ${g.key}`, g.name])
+  GO_KEYS.filter((g) => runner || !g.runner).map((g) => [`⌘/Ctrl G, ${g.key}`, g.name])
 
 export function QuickSwitcher({
   channels,
@@ -75,28 +76,36 @@ export function QuickSwitcher({
   const latest = useRef({ order, runner })
   latest.current = { order, runner }
 
+  // ⌘/Ctrl+G, then a letter. Before anything else hears it (capture), so the letter only goes there:
+  // it isn't typed, nor one of Calendar's.
   useEffect(() => {
-    // When "g" was pressed, while the next key may still finish it.
     let gAt = 0
     const onKey = (e: KeyboardEvent) => {
+      if (/^(Shift|Control|Meta|Alt)$/.test(e.key)) return
+      const armed = Date.now() - gAt < GO_WINDOW_MS
       const mod = e.metaKey || e.ctrlKey
-      if (!mod && !e.altKey && !inField(e.target) && !e.repeat) {
-        const armed = Date.now() - gAt < GO_WINDOW_MS
-        gAt = 0
-        if (armed) {
-          const to = goTarget(e.key, latest.current.runner)
-          if (to) {
-            e.preventDefault()
-            setOpen(false)
-            setHelp(false)
-            void router.navigate({ to })
-            return
-          }
-        } else if (e.key === 'g' && !e.shiftKey) {
-          gAt = Date.now()
-          return
-        }
+      if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'g') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        gAt = Date.now()
+        return
       }
+      gAt = 0
+      const to = armed && !mod && !e.altKey && !e.repeat ? goTarget(e.key, latest.current.runner) : null
+      if (!to) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      setOpen(false)
+      setHelp(false)
+      void router.navigate({ to })
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [router])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey
       if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setHelp(false)

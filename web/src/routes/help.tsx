@@ -468,8 +468,8 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p className="mb-2">
-          On a computer. <K>g</K> then a letter goes straight to a place (one key, then the other); it does nothing while
-          you're typing in a box. Agents' needs a runner.
+          On a computer. <K>⌘/Ctrl G</K>, let go, then a letter goes straight to a place, even while you're typing in a box.
+          Agents' needs a runner.
         </p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
           {[...SHORTCUTS, ...goShortcuts(true)].map(([keys, what]) => (

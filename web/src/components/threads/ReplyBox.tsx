@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Composer } from '#/components/Composer'
 import { quoteKey } from '#/components/threads/open-thread'
 import { useDraft } from '#/components/threads/use-draft'
+import { useTypeToStart } from '#/hooks/use-type-to-start'
 import { postReply } from '#/functions/threads'
 import type { Mentionable } from '#/lib/mentions'
 import { failed } from '#/lib/notice'
@@ -34,6 +35,8 @@ export function ReplyBox({
 }) {
   const router = useRouter()
   const ta = useRef<HTMLTextAreaElement>(null)
+  // Not on a card: the page has many.
+  useTypeToStart(ta, !inline)
   const { text, setText, sendWith } = useDraft(postId, draft, ta)
   const [sending, setSending] = useState(false)
   const writing = !!text.trim()
