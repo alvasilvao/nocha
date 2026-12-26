@@ -5,7 +5,7 @@ import { db, stmt } from './db.server'
 import { cleanSettings } from '#/lib/settings'
 import type { Settings } from '#/lib/settings'
 
-/** The name given to the install (bin/nocha setup asks, compose.yml passes it), until one is saved here. */
+/** The name in the install's .env (setup asked for it until 2026-12-26, compose.yml passes it), until one is saved here. */
 export const givenName = () => process.env.NOCHA_NAME?.trim() || undefined
 
 export function readSettings(): Settings {

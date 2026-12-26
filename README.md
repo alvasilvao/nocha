@@ -58,7 +58,7 @@ The details, and what to do when a check fails: [Install](docs/install.md#requir
 curl -fsSL https://raw.githubusercontent.com/alvasilvao/nocha/release/install.sh | bash
 ```
 
-It puts Nocha's few files in `~/.local/share/nocha`, then `setup` checks this computer, asks your name and which notes to
+It puts Nocha's few files in `~/.local/share/nocha`, then `setup` checks this computer, asks which notes to
 use (a new folder, `~/nocha-notes`, or one you have, an Obsidian vault say), downloads the newest release (a
 few minutes), starts it and says what's next. To choose another folder later: `nocha notes`.
 
@@ -66,7 +66,7 @@ Then open http://127.0.0.1:8787.
 
 ![A new install: what's left to set up on the left, what you can do with Nocha beside it](docs/images/setup.png)
 
-**Finish setting up**, on the left, has the rest, a click each. The install has asked for your notes and your name, so what's left is signing
+**Finish setting up**, on the left, has the rest, a click each. The install has asked for your notes, so what's left is your name and emoji, signing
 in to your AI and **Superpower your notes**: a check-in, a daily review, your morning, picks, a city brief and a tutor, built on your notes. Then **Look around** shows you Nocha by having you try it, in a **Getting started** channel you can remove after. A DM to an agent, your phone, notifications and dictation are optional: do them, or say you’ll do them later.
 
 Step by step, with what you should see: [From zero to your first job](docs/install.md#from-zero-to-your-first-job).

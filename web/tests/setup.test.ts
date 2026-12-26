@@ -65,7 +65,7 @@ describe('what’s left to set up', () => {
     }
   })
 
-  it('has the name done when the install asked for it, until another is saved', () => {
+  it('has the name done when the install’s .env has one, until another is saved', () => {
     vi.stubEnv('NOCHA_NAME', 'Ana')
     expect(setupSteps(here).done).toContain('profile')
     expect(readSettings().name).toBe('Ana')

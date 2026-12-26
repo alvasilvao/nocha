@@ -11,18 +11,18 @@ You need curl, about 3 GB free, and a Claude subscription or
    ```sh
    curl -fsSL https://raw.githubusercontent.com/alvasilvao/nocha/release/install.sh | bash
    ```
-   To read the script first, open that address in a browser. It says what's missing, if anything is, and offers to install or start Docker (on a Mac: opens its download page, or Docker Desktop). It asks your name and which notes to use, then
+   To read the script first, open that address in a browser. It says what's missing, if anything is, and offers to install or start Docker (on a Mac: opens its download page, or Docker Desktop). It asks which notes to use, then
    downloads Nocha, which takes a few minutes, and ends with **Nocha is running**, its address and what's next.
 2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
    from yours first.) **Finish setting up** is on the left, with the next step marked under **To get started**. Then **Look around** has you try a channel, your notes and a section of your own; each can be skipped.
-3. **Your notes folder and your name are ticked already**, as the install asked for both. Settings → Profile has your emoji, and
-   Settings → Notes another folder. (Not asked, say because it ran without a terminal? Each has its step there.)
+3. **Your name and emoji** sign what you post. Your notes folder is ticked already, as the install asked for it;
+   Settings → Notes has another folder.
 4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code or a key to paste. On pi, pick a model too.
 5. **Superpower your notes.** One button makes the jobs Nocha comes with: an evening check-in, a review of each day's note, recaps, your
    morning, and picks from what you write. Add your city for a brief, and what you're learning for a tutor, if you like. Their posts appear
    on the left as they run; write under a post, and the job answers. Any other job is in **New job**.
 
-That's all Nocha needs. **When you want**, below those three, has the rest: a DM to an agent,
+That's all Nocha needs. **When you want**, below those, has the rest: a DM to an agent,
 [your phone](#reach-it-from-your-phone) and dictation.
 
 Something didn't work? [When something's wrong](#when-somethings-wrong). The rest of this page is the
@@ -100,7 +100,7 @@ and Nocha starts again with it:
 - `NOCHA_NOTES`, `NOCHA_DATA`: the two folders, as full paths. It makes the data folder if it isn't there.
 - `NOCHA_UID`, `NOCHA_GID`: you. Nocha runs as you, so what it writes in your folders is yours.
 - `TZ`: this computer's time zone. Jobs run at its times (07:00 is yours, not UTC's).
-- `NOCHA_NAME`: what Nocha calls you, until you change it in Settings → Profile.
+- Optional, by hand: `NOCHA_NAME`, what Nocha calls you until you choose a name in Settings → Profile.
 - `NOCHA_GIT_NAME`, `NOCHA_GIT_EMAIL`: from your git config. Nocha's commits in your vault are in your name.
 - Optional, by hand: `NOCHA_PORT` (8787), `NOCHA_CONTAINER` (`nocha`). A second Nocha on the same computer
   needs both changed, plus `NOCHA_CLAUDE_VOLUME`, in its own `.env` (`NOCHA_ENV_FILE=path bin/nocha …`).

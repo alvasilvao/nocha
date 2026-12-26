@@ -11,25 +11,25 @@ import type { Settings } from '#/lib/settings'
 
 const QUICK_EMOJI = ['🙂', '😎', '🧗', '🦊', '🐻', '🌵', '🔥', '⭐️', '🚀', '🎧']
 
-/** `unchosen`: no name chosen yet (Finish setting up), so the one shown can be kept as it is; `next`: the way on.
+/** `unchosen`: no name chosen yet (Finish setting up), so its box starts empty; `next`: the way on.
  * My name and avatar on my posts; saving renames my earlier posts too (functions/settings.ts updateSettings). */
 export function Profile({ settings, change, className, unchosen = false, next }: SettingsProps & { className?: string; unchosen?: boolean; next?: ReactNode }) {
-  const [name, setName] = useState(settings.name)
+  const [name, setName] = useState(unchosen ? '' : settings.name)
   const [emoji, setEmoji] = useState(settings.emoji)
   const save = async (patch: Partial<Settings>) => {
     if (await change(patch)) return
-    setName(settings.name)
+    setName(unchosen ? '' : settings.name)
     setEmoji(settings.emoji)
   }
   const saveName = () => {
     const n = name.trim()
-    if (!n) return setName(settings.name)
+    if (!n) return setName(unchosen ? '' : settings.name)
     setName(n)
-    if (n !== settings.name) void save({ name: n })
+    if (unchosen || n !== settings.name) void save({ name: n })
   }
   const pickEmoji = (e: string) => {
     setEmoji(e)
-    if (e !== settings.emoji) void save({ emoji: firstGrapheme(e), ...(unchosen && { name: name.trim() || settings.name }) })
+    if (e !== settings.emoji) void save({ emoji: firstGrapheme(e) })
   }
   return (
     <Section id="profile" title="Profile" about="How your posts are signed, the ones already there too." className={className}>
@@ -39,6 +39,7 @@ export function Profile({ settings, change, className, unchosen = false, next }:
           <input
             className="field h-9 w-56 min-w-0 px-3"
             aria-label="Name"
+            placeholder="Your name"
             value={name}
             maxLength={MAX_NAME}
             autoComplete="name"
@@ -53,8 +54,10 @@ export function Profile({ settings, change, className, unchosen = false, next }:
         </Body>
       </Group>
       {unchosen && (
-        // The name is saved when its box is left, so a press here after typing has only the unchanged one to keep.
-        <Button onClick={() => void save({ name: name.trim() || settings.name })}>That’s me</Button>
+        // Leaving the box saves the name, so pressing this does too.
+        <Button disabled={!name.trim()} onClick={saveName}>
+          Save
+        </Button>
       )}
       {next}
     </Section>

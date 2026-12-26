@@ -288,8 +288,8 @@ class Demo:
                "NITRO_PORT": str(PORT), "NITRO_HOST": "127.0.0.1", "LANG": "C.UTF-8",
                # Python before 3.11 reads TOML with tomli, which may be installed for this user only.
                "PYTHONUSERBASE": site.getuserbase()}
-        if self.fresh:  # as in Docker, where the page shows the folder's place on the computer; the install asked the name
-            env |= {"NOCHA_BROWSE_ROOTS": str(vault), "NOCHA_NOTES_ON_HOST": "/home/you/nocha-notes", "NOCHA_NAME": "Maya"}
+        if self.fresh:  # as in Docker, where the page shows the folder's place on the computer
+            env |= {"NOCHA_BROWSE_ROOTS": str(vault), "NOCHA_NOTES_ON_HOST": "/home/you/nocha-notes"}
         try:
             urllib.request.urlopen(URL, timeout=2)
             sys.exit(f"demo: port {PORT} is taken (DEMO_PORT=… picks another)")

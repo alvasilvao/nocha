@@ -2,7 +2,7 @@
 // Changing a setting (components/settings/use-settings.ts): shown at once, and back as it was, saying so, when it isn't saved.
 import { router, server, toast } from './ui'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { TidyTodosChoice } from '#/components/settings/TidyTodosChoice'
 import { Profile } from '#/components/settings/Profile'
 import { useSettings } from '#/components/settings/use-settings'
@@ -60,4 +60,18 @@ it('a name not saved leaves its box too', async () => {
   fireEvent.blur(box)
   await waitFor(() => expect(box.value).toBe('Ana'))
   expect(toast.error).toHaveBeenCalledOnce()
+})
+
+it('no name chosen yet: the box starts empty, an emoji alone doesn’t choose one, and leaving the box saves it', async () => {
+  const change = vi.fn().mockResolvedValue(true)
+  render(<Profile settings={DEFAULT_SETTINGS} change={change} unchosen />)
+  const box = screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' })
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
+  expect([box.value, button.disabled]).toEqual(['', true])
+  fireEvent.click(screen.getByText('🦊'))
+  expect(change).toHaveBeenLastCalledWith({ emoji: '🦊' })
+  fireEvent.change(box, { target: { value: 'Ana' } })
+  expect(button.disabled).toBe(false)
+  fireEvent.blur(box)
+  expect(change).toHaveBeenLastCalledWith({ name: 'Ana' })
 })
