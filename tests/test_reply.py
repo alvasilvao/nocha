@@ -28,6 +28,29 @@ class Signal(unittest.TestCase):
         self.assertEqual(bot.signal_of("Raise a ✋"), ("Raise a ✋", None))
 
 
+class PromptSaysNotesCanBeCorrected(unittest.TestCase):
+    """A job that writes my notes (the daily review) once said it couldn't correct one from its thread,
+    though it could: the prompt read as if only the job's own files could be written."""
+
+    def test_notes_are_apart_from_the_jobs_files(self):
+        spec = {"replyId": 7, "threadId": 5, "channel": "t", "job": "t", "text": "It's Ellery", "session": None}
+        said = " ".join(bot.prompt_for(spec, False, [NOCHA / "prompt.md"]).split())
+        self.assertNotIn("{{", said)
+        self.assertNotIn("Don't change the result", said)
+        self.assertIn("make the correction in the note itself", said)
+        self.assertIn("nothing else in that folder can be written. My notes are apart from it", said)
+
+    def test_a_vault_without_instructions_gets_default_ones(self):
+        flag, text = bot.vault_instructions()
+        self.assertEqual(flag, "--append-system-prompt")
+        self.assertIn("is my yes for that change only", text)
+        (NOTES / "AGENTS.md").write_text("VAULT-RULES\n")
+        self.addCleanup((NOTES / "AGENTS.md").unlink)
+        text = bot.vault_instructions()[1]
+        self.assertIn("VAULT-RULES", text)
+        self.assertNotIn("is my yes", text)
+
+
 @unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
 class NotesInAThread(unittest.TestCase):
     """What an answer in a job's thread sees of the notes, run whole with a stand-in for claude."""

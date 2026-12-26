@@ -432,7 +432,8 @@ def editable_text(files, scripts=None):
     """For {{EDITABLE}} in lib/reply-prompt.md: which files this thread may change, and what they are."""
     if not files:
         return "- Nothing here can be changed from a thread: if I ask for a change, say what you'd change."
-    lines = ["- The files you may edit in this folder (with the Edit tool; nothing else here can be written):"]
+    lines = ["- The files you may edit in the job's folder (with the Edit tool; nothing else in that folder can be "
+             "written. My notes are apart from it: see above):"]
     lines += [f"  - `{f.name}`: {EDITABLE[f.name]}" for f in files]
     if scripts:
         lines.append(f"  - `{jobs.SCRIPTS}/`: helper scripts for your runs, when I ask for one or a run needs one "
@@ -455,12 +456,23 @@ def commands_text(args):
             "another path, use the one here. To read files, use Read, Grep and Glob.\n")
 
 
+# For a vault without an AGENTS.md (a new install has none): what an answer in a job's thread may change.
+DEFAULT_VAULT_RULES = f"""My notes vault is {NOTES}. It has no instructions of its own, so follow these when you read or change notes.
+You're in a job's folder, not in it: use full paths (`{NOTES}/{jobs.FOLDERS['daily']}/…`).
+- A correction or change I ask for ("it's called Ellery, not Hilary") is my yes for that change only: make it in
+  the note, as small as it can be, and touch nothing else. Otherwise don't rewrite or restructure a note I
+  have: say what you'd change, and edit only after I say yes.
+- Something worth keeping goes in as added lines, or as a new note. Keep a note's frontmatter as it is.
+- Never delete notes: if I ask, move them to `.trash/` in the vault, or say you can't.
+- Links are `[[Note]]` or `[[Note|shown text]]`; `- [ ]` lines are to-dos."""
+
+
 def vault_instructions():
     """For an answer in a job's thread: the vault's AGENTS.md, as the notes' rules (where
-    things go, the format, what may change). None without one: then the vault's deny rules still hold."""
+    things go, the format, what may change). Without one, DEFAULT_VAULT_RULES; the vault's deny rules hold either way."""
     files = jobs.instructions_files(NOTES)
     if not files:
-        return []
+        return ["--append-system-prompt", DEFAULT_VAULT_RULES]
     head = (f"My notes vault is {NOTES}. You're in a job's folder, not in it: paths in its instructions "
             f"below are relative to {NOTES}, so use the full path (`{NOTES}/{jobs.FOLDERS['daily']}/…`). When you read or "
             "change notes, follow them.\n\n")
@@ -483,10 +495,12 @@ def assistant_context():
 
 
 NOTES_TEXT = """- My notes: read them when they help. Change them only as my vault's instructions say (in your
-  system prompt), e.g. when I correct something you wrote into a note or ask you to save something.
+  system prompt), e.g. when I correct something you wrote into a note or ask you to save something: then
+  make the correction in the note itself, with the Edit tool and the note's full path.
   You're encouraged to keep what's worth keeping track of that comes up here (an idea, a decision, a fact
   about me or my plans), in a note where those instructions say, without waiting to be asked.
-  End with `Changed: [[…]]` listing the notes you changed. A refused edit: say so in a line."""
+  End with `Changed: [[…]]` listing the notes you changed. Never say you
+  can't change a note those instructions let you change without trying it. A refused edit: say so in a line."""
 
 
 def own_notes_text(read, write):
