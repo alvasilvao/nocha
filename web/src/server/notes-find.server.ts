@@ -5,6 +5,7 @@ import { isUnder, tagKey } from '#/lib/tags'
 import { bodyOf, index, isChannelFolder, refresh, resolve, state } from '#/server/notes-index.server'
 import type { Entry } from '#/server/notes-index.server'
 import { fold, matchNotes } from '#/server/notes-search.server'
+import { openedOrder } from '#/server/opened-notes.server'
 import { CODE, dedent, indentOf, parseLink, plainLine, splitFrontmatter, targetsOf, WIKILINK } from '#/server/notes-text.server'
 
 /**
@@ -151,9 +152,20 @@ function passes(e: Entry, f: NoteFilter) {
   return true
 }
 
+/** How a note's name fits the words typed: it's them (4), starts with them (3), has them all (2), has some (1), or none (0). */
+function nameFit(title: string, words: string[]) {
+  const name = (fold(title).match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')
+  const typed = words.join(' ')
+  if (name === typed) return 4
+  if (name.startsWith(typed)) return 3
+  const has = words.filter((w) => name.includes(w)).length
+  return has === words.length ? 2 : has > 0 ? 1 : 0
+}
+
 /**
  * Notes holding every word of the query (anywhere in the title, folder or text; a word also
- * matches the start of longer words). Title matches first, then by how often the words appear.
+ * matches the start of longer words). By how well its name fits first (nameFit): among names that fit as
+ * well, those I opened last, then by how often the words appear.
  * The snippet is escaped HTML with <mark> around matches.
  */
 export function searchNotes(q: string, limit = 50, only?: NoteFilter): NoteHit[] {
@@ -164,13 +176,17 @@ export function searchNotes(q: string, limit = 50, only?: NoteFilter): NoteHit[]
   const found = words.length
     ? matchNotes(words).flatMap(({ id, score }) => {
         const e = notes.get(id)
-        return e ? [{ e, score }] : []
+        // A score under a word's in the title (matchNotes): no word is in it.
+        return e ? [{ e, score, fit: score < 100 ? 0 : nameFit(e.title, words) }] : []
       })
-    : [...notes.values()].map((e) => ({ e, score: 0 }))
+    : [...notes.values()].map((e) => ({ e, score: 0, fit: 0 }))
+  const opened = words.length ? openedOrder() : new Map<string, number>()
+  const place = (e: Entry) => opened.get(e.id) ?? Infinity
+  const byOpened = (a: Entry, b: Entry) => (place(a) === place(b) ? 0 : place(a) - place(b))
   return found
     // Posts in a channel (a tagged folder: Jobs/Football/, Daily/) are found as messages (searchMessages); not twice.
     .filter(({ e }) => !isChannelFolder(e.folder) && (!only || passes(e, only)))
-    .sort((a, b) => b.score - a.score || b.e.mtime - a.e.mtime)
+    .sort((a, b) => b.fit - a.fit || (a.fit > 0 ? byOpened(a.e, b.e) : 0) || b.score - a.score || byOpened(a.e, b.e) || b.e.mtime - a.e.mtime)
     .slice(0, limit)
     // Only the notes shown are read, for their snippet.
     .map(({ e }) => ({ id: e.id, title: e.title, folder: e.folder, mtime: e.mtime, snippet: snippetOf(bodyOf(e), words, e.title) }))

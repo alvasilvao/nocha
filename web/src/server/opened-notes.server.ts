@@ -1,6 +1,10 @@
 // Where notes I opened (recent-notes.server.ts) went when they're renamed: apart, as the notes' own modules use it. Server only.
 import { db, stmt } from './db.server'
 
+/** The notes I opened, by id, each with its place (0: the last one opened). */
+export const openedOrder = () =>
+  new Map((stmt('SELECT note_id FROM note_opened ORDER BY opened_at DESC, rowid DESC', true).all() as string[]).map((id, i) => [id, i]))
+
 /** A note renamed or moved keeps its place. */
 export function renameOpened(from: string, to: string) {
   if (from !== to) stmt('UPDATE OR REPLACE note_opened SET note_id = ? WHERE note_id = ?').run(to, from)

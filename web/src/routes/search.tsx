@@ -16,7 +16,7 @@ export const Route = createFileRoute('/search')({
 function SearchPage() {
   const { q = '' } = Route.useSearch()
   const navigate = useNavigate({ from: '/search' })
-  const { recent, notesTree } = useLoaderData({ from: '__root__' })
+  const { channels, recent, notesTree } = useLoaderData({ from: '__root__' })
   // Each key replaces the entry, so history keeps one search, not a step per letter.
   const setQuery = (query: string) => navigate({ search: query ? { q: query } : {}, replace: true })
   return (
@@ -26,7 +26,7 @@ function SearchPage() {
         {/* Opened from the bar, ready to type; not when coming back to results (the keyboard would cover them). */}
         <SearchBox query={q} setQuery={setQuery} autoFocus={!q} />
         {q.trim() ? (
-          <SearchResults query={q} />
+          <SearchResults query={q} channels={channels} />
         ) : (
           <>
             {/* Missing in a page's data kept from before there was one (offline). */}

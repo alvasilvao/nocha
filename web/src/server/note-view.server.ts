@@ -4,7 +4,7 @@ import { stmt } from './db.server'
 import { readStamp } from './hash.server'
 import { changesOf } from './note-changes.server'
 import { movedFrom } from './note-moves.server'
-import { allTags, backlinksOf, bodyOf, bySlug, hashOf, linkLines, notesTagged, refresh, searchNotes, tagLines } from './notes.server'
+import { allTags, backlinksOf, bodyOf, bySlug, channelMarks, folders, hashOf, linkLines, notesTagged, refresh, searchNotes, tagLines } from './notes.server'
 import type { NoteEntry, NoteHit } from './notes.server'
 import { changeLines, newSince } from './notes-new.server'
 import type { ChangeLine, NewNote } from './notes-new.server'
@@ -12,6 +12,7 @@ import { noteReminders } from './reminders.server'
 import { postNoteOfThreadNote } from './thread-notes.server'
 import { shortWhen } from '#/lib/dates'
 import { hasFilters, notesApply, parseSearch } from '#/lib/search-query'
+import { noteSlug } from '#/lib/note-links'
 import { cleanTag, isUnder, tagKey } from '#/lib/tags'
 
 type NoteSummary = { id: string; title: string; folder: string; when: string; excerpt: string }
@@ -54,6 +55,57 @@ export function tagView(asked: string): TagView | null {
   const tag = all.find((t) => tagKey(t.tag) === tagKey(want))?.tag ?? want
   const nested = all.filter((t) => tagKey(t.tag) !== tagKey(tag) && isUnder(t.tag, tag))
   return { tag, nested, notes: notesTagged(tag).map((e) => ({ ...summary(e), tags: e.tags, lines: tagLines(bodyOf(e), tag) })) }
+}
+
+export type FolderSort = 'changed' | 'name'
+export type FolderView = {
+  /** '' at the top. */
+  path: string
+  name: string
+  /** The channel it is, if it's one. */
+  channel?: string
+  /** The folders in it, with how many notes are anywhere inside. */
+  folders: { path: string; count: number; channel: boolean }[]
+  notes: (NoteSummary & { post?: PostPlace })[]
+  /** How many notes it has itself: the page gets the first FOLDER_NOTES. */
+  total: number
+}
+
+const FOLDER_NOTES = 300
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+const isDated = (s: string) => /^\d{4}-/.test(s)
+/** A–Z; two named by a date, the newest first (as in the notes tree). */
+const byName = (a: string, b: string) => (isDated(a) && isDated(b) ? collator.compare(b, a) : collator.compare(a, b))
+
+/** A folder's page, by its address (noteSlug of its path; '' is the top); null if there's none. */
+export function folderView(slug: string, sort: FolderSort): FolderView | null {
+  const all = refresh()
+  const want = noteSlug(slug.replace(/^\/+|\/+$/g, ''))
+  // Two can share an address, as notes can ("To do" and "to-do"): the first by name.
+  const path = want === '' ? '' : folders().filter((f: string) => noteSlug(f) === want).sort()[0]
+  if (path === undefined) return null
+  const under = path ? `${path}/` : ''
+  const inside = folders().filter((f: string) => f.startsWith(under) && !f.slice(under.length).includes('/'))
+  const counts = new Map<string, number>(inside.map((f: string) => [f, 0]))
+  const notes: NoteEntry[] = []
+  for (const e of all.values()) {
+    if (e.folder === path) notes.push(e)
+    else if (e.folder.startsWith(under)) {
+      const child = under + e.folder.slice(under.length).split('/')[0]
+      counts.set(child, (counts.get(child) ?? 0) + 1)
+    }
+  }
+  notes.sort((a, b) => (sort === 'name' ? 0 : b.mtime - a.mtime) || byName(a.title, b.title))
+  const marks = channelMarks()
+  const channel = marks.has(path) ? (stmt('SELECT name FROM channels WHERE folder = ? COLLATE NOCASE', true).get(path) as string | undefined) : undefined
+  return {
+    path,
+    name: path.split('/').pop() || 'Notes',
+    channel,
+    folders: [...counts].sort((a, b) => byName(a[0], b[0])).map(([p, count]) => ({ path: p, count, channel: marks.has(p) })),
+    notes: notes.slice(0, FOLDER_NOTES).map((e) => ({ ...summary(e), post: postOf(e.id) })),
+    total: notes.length,
+  }
 }
 
 /** Search's words and filters (lib/search-query.ts), on notes: from: and has:reaction/thread/reminder leave notes out. */

@@ -1,6 +1,6 @@
 // The quick switcher's ranking and Alt+↑/↓'s channel order (lib/switcher.ts).
 import { describe, expect, it } from 'vitest'
-import { PLACES, panelOrder, rank, score, stepChannel, switchItems } from '#/lib/switcher'
+import { PLACES, channelHits, panelOrder, rank, score, stepChannel, switchItems } from '#/lib/switcher'
 
 const ch = (id: string, unread = 0, extra: Partial<{ muted: boolean; starred: boolean }> = {}) => ({
   id,
@@ -82,5 +82,20 @@ describe('channel steps', () => {
     const cs = [ch('a'), ch('b', 0, { starred: true }), ch('c', 0, { starred: true })]
     const stars = [{ kind: 'channel', ref: 'c' }, { kind: 'note', ref: 'x' }, { kind: 'channel', ref: 'b' }]
     expect(panelOrder(cs, stars).map((c) => c.id)).toEqual(['c', 'b', 'a'])
+  })
+})
+
+describe('channels in Search', () => {
+  const all = [ch('football'), ch('euro-football'), ch('cycling'), { ...ch('dm-tutor'), dm: { label: 'Tutor', icon: '🎓' } }]
+  const hits = (q: string) => channelHits(all, q).map((c) => c.id)
+  it('finds them by name, best first, with or without the #', () => {
+    expect(hits('foot')).toEqual(['football', 'euro-football'])
+    expect(hits('#euro football')).toEqual(['euro-football'])
+    expect(hits('tutor')).toEqual(['dm-tutor'])
+  })
+  it('not from letters here and there, nor in a search with filters', () => {
+    expect(hits('fbl')).toEqual([])
+    expect(hits('football in:#cycling')).toEqual([])
+    expect(hits(' ')).toEqual([])
   })
 })

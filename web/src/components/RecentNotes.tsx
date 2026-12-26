@@ -7,12 +7,12 @@ import { ChevronRight, FileText } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { FolderContents } from '#/components/NotesSection'
 import type { Notes, Tree } from '#/components/NotesSection'
+import { SmallTabs } from '#/components/SmallTabs'
 import { sectionArrow, sectionTrigger } from '#/components/sidebar-styles'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
 import type { RecentNotes } from '#/functions/sidebar'
-import { channelLink } from '#/lib/channel-link'
-import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
+import { noteLink } from '#/lib/note-place'
 import { cn } from '#/lib/utils'
 
 const TAB_KEY = 'recent-tab'
@@ -49,27 +49,6 @@ function useList(recent: RecentNotes, tab: Tab, all: NoteRef[]) {
   }, [recent, tab, byId])
 }
 
-function Tabs({ tab, pick, className }: { tab: Tab; pick: (t: Tab) => void; className?: string }) {
-  return (
-    <div role="group" aria-label="Recent notes" className={cn('flex gap-0.5 text-xs', className)}>
-      {(Object.keys(TABS) as Tab[]).map((t) => (
-        <button
-          key={t}
-          type="button"
-          aria-pressed={t === tab}
-          onClick={() => pick(t)}
-          className={cn(
-            'h-7 rounded-md px-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:h-9 max-md:px-2.5 max-md:text-sm',
-            t === tab && 'bg-accent font-semibold text-foreground',
-          )}
-        >
-          {TABS[t]}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 /** The side panel's section: rows as in the notes tree, with the same menus, a few and then the rest. */
 export function RecentSection({ recent, notes }: { recent: RecentNotes; notes: Notes }) {
   const [tab, pick] = useTab()
@@ -90,7 +69,7 @@ export function RecentSection({ recent, notes }: { recent: RecentNotes; notes: N
             <ChevronRight className={sectionArrow} />
             Recent
           </CollapsibleTrigger>
-          {open && <Tabs tab={tab} pick={pick} className="mt-4 mb-0.5 max-md:mt-5" />}
+          {open && <SmallTabs label="Recent notes" tabs={TABS} value={tab} onPick={pick} className="mt-4 mb-0.5 max-md:mt-5" />}
         </div>
         <CollapsibleContent>
           <FolderContents
@@ -127,25 +106,19 @@ export function RecentOnSearch({ recent, tree }: { recent: RecentNotes; tree: Tr
     <section aria-label="Recent" className="pt-2">
       <div className="mx-4 mb-1 flex items-center justify-between">
         <h2 className="text-xs font-medium text-muted-foreground">Recent notes</h2>
-        <Tabs tab={tab} pick={pick} />
+        <SmallTabs label="Recent notes" tabs={TABS} value={tab} onPick={pick} />
       </div>
-      {list.notes.slice(0, ON_SEARCH).map((n) => {
-        const post = tree.posts[n.id]
-        return (
-          <Link
-            key={n.id}
-            // A post opens in its channel, at it (a thread's note, in its thread), as in the tree.
-            {...(post
-              ? { ...channelLink(post.channel, post.thread ? post.id : undefined), search: post.thread ? {} : { at: post.id }, hash: `m${post.id}` }
-              : { to: '/notes/$', params: { _splat: noteSlug(n.id) }, search: {} })}
-            className="mx-2 flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-accent"
-          >
-            <FileText className="size-4 shrink-0 text-muted-foreground" />
-            <span className="truncate font-medium">{n.title}</span>
-            <span className="ml-auto max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{list.details.get(n.id)}</span>
-          </Link>
-        )
-      })}
+      {list.notes.slice(0, ON_SEARCH).map((n) => (
+        <Link
+          key={n.id}
+          {...noteLink(n.id, tree.posts[n.id])}
+          className="mx-2 flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-accent"
+        >
+          <FileText className="size-4 shrink-0 text-muted-foreground" />
+          <span className="truncate font-medium">{n.title}</span>
+          <span className="ml-auto max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{list.details.get(n.id)}</span>
+        </Link>
+      ))}
       {list.notes.length === 0 && <p className="px-4 py-2 text-sm text-muted-foreground">{EMPTY[tab]}</p>}
     </section>
   )

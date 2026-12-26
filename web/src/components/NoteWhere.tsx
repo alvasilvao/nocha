@@ -1,21 +1,23 @@
 import { Link } from '@tanstack/react-router'
+import { FolderPath } from '#/components/FolderPath'
 import type { NoteView } from '#/functions/notes'
-import { channelLink } from '#/lib/channel-link'
+import { noteLink } from '#/lib/note-place'
 
-/** Where the note lives: its channel post (a link there), else its folder path. */
+/** Where the note lives: its channel post, if it is one, and its folders; each a link there. */
 export function NoteWhere({ note }: { note: NoteView }) {
   const p = note.post
-  if (p)
-    return (
-      <Link
-        {...channelLink(p.channel, p.thread ? p.id : undefined)}
-        search={p.thread ? {} : { at: p.id }}
-        hash={`m${p.id}`}
-        className="block truncate text-xs text-muted-foreground hover:text-foreground hover:underline"
-      >
-        {p.thread ? 'Thread in' : 'Post in'} #{p.channel} · {note.folder.split('/').join(' / ')}
-      </Link>
-    )
-  if (!note.folder) return null
-  return <div className="truncate text-xs text-muted-foreground">{note.folder.split('/').join(' / ')}</div>
+  if (!p && !note.folder) return null
+  return (
+    <div className="flex min-w-0 items-center text-xs text-muted-foreground">
+      {p && (
+        <>
+          <Link {...noteLink(note.id, p)} className="max-w-[60%] shrink-0 truncate hover:text-foreground hover:underline">
+            {p.thread ? 'Thread in' : 'Post in'} #{p.channel}
+          </Link>
+          <span className="shrink-0 px-1">·</span>
+        </>
+      )}
+      <FolderPath folder={note.folder} />
+    </div>
+  )
 }

@@ -1,14 +1,16 @@
-// Search (routes/search.tsx): the box, and matching messages (every channel) and notes under it.
+// Search (routes/search.tsx): the box, and under it the matching channels (by name), notes and messages (every channel).
 import { Link } from '@tanstack/react-router'
 import { Search, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { IconTile } from '#/components/IconTile'
+import type { ChannelSummary } from '#/functions/channels'
 import { searchMessages } from '#/functions/messages'
 import type { SearchHit } from '#/functions/messages'
 import { noteSlug } from '#/lib/note-links'
 import { searchNotes } from '#/functions/notes'
 import type { NoteHit } from '#/functions/notes'
 import { channelLink } from '#/lib/channel-link'
+import { channelHits } from '#/lib/switcher'
 
 const markCls = '[&_mark]:rounded-sm [&_mark]:bg-warning/30 [&_mark]:px-0.5 [&_mark]:text-foreground'
 
@@ -36,8 +38,10 @@ export function SearchBox({ query, setQuery, autoFocus }: { query: string; setQu
   )
 }
 
-export function SearchResults({ query }: { query: string }) {
+export function SearchResults({ query, channels: all }: { query: string; channels: ChannelSummary[] }) {
   const [results, setResults] = useState<{ messages: SearchHit[]; notes: (NoteHit & { thread?: { channel: string; postId: number } })[] } | null>(null)
+
+  const channels = useMemo(() => channelHits(all, query), [all, query])
 
   // A moment after the last key.
   useEffect(() => {
@@ -54,11 +58,23 @@ export function SearchResults({ query }: { query: string }) {
 
   if (!results) return <p className="px-4 py-6 text-center text-sm text-muted-foreground">Searching…</p>
   const { messages, notes } = results
-  if (!messages.length && !notes.length)
+  if (!messages.length && !notes.length && !channels.length)
     return <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nothing found for “{query}”.</p>
 
   return (
     <div className="pb-6">
+      {channels.length > 0 && (
+        <>
+          <Heading>Channels</Heading>
+          {channels.map((c) => (
+            <Link key={c.id} {...channelLink(c.name)} className="mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-accent">
+              <IconTile icon={c.dm?.icon ?? c.icon} size="sm" seed={c.id} />
+              <span className="truncate font-medium">{c.dm ? c.dm.label : `# ${c.name}`}</span>
+              {c.dm && <span className="shrink-0 text-xs text-muted-foreground">Direct message</span>}
+            </Link>
+          ))}
+        </>
+      )}
       {notes.length > 0 && (
         <>
           <Heading>Notes</Heading>

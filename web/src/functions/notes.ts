@@ -6,7 +6,7 @@ import { renderMarkdown } from '#/server/markdown.server'
 import { addQuote, makeNote, markQuote, moveFolderTo, moveNoteTo, saveBody, sawNotes } from '#/server/note-actions.server'
 import { checkClash, recordConflict } from '#/server/note-conflicts.server'
 import { nameNow } from '#/server/note-moves.server'
-import { findNotes, noteView, tagView } from '#/server/note-view.server'
+import { findNotes, folderView, noteView, tagView } from '#/server/note-view.server'
 import { checkFolder, createFolder, createNote, freeName, notesVersion, refresh, trashFolder, trashNote } from '#/server/notes.server'
 import type { SeenNote } from '#/server/notes-new.server'
 import { cachedTree } from '#/server/notes-tree.server'
@@ -21,7 +21,7 @@ import { touchNote } from '#/server/tidy-todos.server'
 import { emptyTrash, listTrash, restoreTrashed } from '#/server/trash.server'
 
 export type { NoteHit } from '#/server/notes.server'
-export type { NoteView, PostPlace, TagView } from '#/server/note-view.server'
+export type { FolderSort, FolderView, NoteView, PostPlace, TagView } from '#/server/note-view.server'
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string }
 
@@ -79,6 +79,11 @@ export const getEmbeds = createServerFn({ method: 'POST' })
 export const getTagged = createServerFn({ method: 'GET' })
   .validator((tag: string) => String(tag ?? '').slice(0, 200))
   .handler(async ({ data }) => tagView(data))
+
+/** A folder's page: the folders and notes in it. Null if there's no folder at that address. */
+export const getFolder = createServerFn({ method: 'GET' })
+  .validator((d: { slug: string; sort?: string }) => ({ slug: String(d?.slug ?? '').slice(0, 1000), sort: d?.sort === 'name' ? ('name' as const) : ('changed' as const) }))
+  .handler(async ({ data }) => folderView(data.slug, data.sort))
 
 /** Shows a folder as a channel (on: tags it), or as a plain folder again (off). */
 export const setChannel = createServerFn({ method: 'POST' })

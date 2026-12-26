@@ -3,6 +3,7 @@
 import { channelHref } from '#/lib/channel-link'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
+import { hasFilters, parseSearch } from '#/lib/search-query'
 
 export type SwitchItem = {
   key: string
@@ -89,6 +90,18 @@ export function score(query: string, text: string): number | null {
 
 /** How many of the notes opened last show before anything's typed. */
 const OPENED_SHOWN = 5
+
+/** The channels and DMs whose name has every word of a search in it, best first (the Search page). None for a search with filters. */
+export function channelHits<C extends ChannelLike>(channels: C[], q: string, limit = 5): C[] {
+  const query = parseSearch(q.trim().replace(/^#/, ''))
+  const words = fold(query.words).split(/[\s-]+/).filter(Boolean)
+  if (!words.length || hasFilters(query)) return []
+  const nameOf = (c: C) => c.dm?.label ?? c.name
+  return channels
+    .filter((c) => words.every((w) => fold(nameOf(c)).includes(w)))
+    .sort((a, b) => (score(query.words, nameOf(b)) ?? 0) - (score(query.words, nameOf(a)) ?? 0) || nameOf(a).localeCompare(nameOf(b)))
+    .slice(0, limit)
+}
 
 /** Kinds in a tie: a channel before a place before a note (the switcher is mostly for channels). */
 const KIND_ORDER = { channel: 0, place: 1, note: 2 }

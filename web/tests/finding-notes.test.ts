@@ -1,0 +1,82 @@
+// Finding a note: search's order (server/notes-find.server.ts), and a folder's page (server/note-view.server.ts folderView).
+import fs from 'node:fs'
+import path from 'node:path'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '#/server/db.server'
+import { postMessage } from '#/server/messages.server'
+import { folderView } from '#/server/note-view.server'
+import { NOTES_DIR, refresh, searchNotes } from '#/server/notes.server'
+import { noteOpened } from '#/server/recent-notes.server'
+import { vault } from './helpers'
+
+beforeEach(() => void db.exec('DELETE FROM note_opened'))
+
+describe('search’s order', () => {
+  const ids = (q: string) => searchNotes(q).map((h) => h.id)
+  beforeEach(() =>
+    vault({
+      'Notes on a boat': 'x',
+      'Boat costs': 'boat boat boat boat boat boat',
+      'Projects/Boat': 'the plan',
+      'Boat trips': 'x',
+      Garden: 'a boat boat boat in the pond',
+    }),
+  )
+
+  it('is the note with that name, names that start with it, names with it, then texts', () => {
+    expect(ids('boat')).toEqual(['Projects/Boat', 'Boat costs', 'Boat trips', 'Notes on a boat', 'Garden'])
+  })
+
+  it('has the ones I opened first, among names that fit as well', () => {
+    noteOpened('Boat trips')
+    noteOpened('Garden')
+    expect(ids('boat')).toEqual(['Projects/Boat', 'Boat trips', 'Boat costs', 'Notes on a boat', 'Garden'])
+  })
+})
+
+describe('a folder’s page', () => {
+  beforeEach(() =>
+    vault({
+      'Projects/My Boat/Plan B': 'Second',
+      'Projects/My Boat/Plan 10': 'x',
+      'Projects/My Boat/Plan 9': '# Plan 9\n\nFirst line',
+      'Projects/My Boat/Costs/2026': 'x',
+      'Projects/My Boat/Costs/Old/2025': 'x',
+      'Projects/My Boats/Other': 'x',
+      Top: 'x',
+    }),
+  )
+
+  it('has its folders, with all the notes inside, and its own notes, last changed first', () => {
+    fs.mkdirSync(path.join(NOTES_DIR, 'Projects/My Boat/Empty'))
+    refresh({ force: true })
+    const v = folderView('projects/my-boat', 'changed')!
+    expect(v).toMatchObject({ path: 'Projects/My Boat', name: 'My Boat', total: 3 })
+    expect(v.folders).toEqual([
+      { path: 'Projects/My Boat/Costs', count: 2, channel: false },
+      { path: 'Projects/My Boat/Empty', count: 0, channel: false },
+    ])
+    expect(v.notes.map((n) => n.title)).toEqual(['Plan 9', 'Plan 10', 'Plan B'])
+    expect(v.notes[0].excerpt).toContain('First line')
+  })
+
+  it('sorts by name, numbers as numbers', () => {
+    expect(folderView('projects/my-boat', 'name')!.notes.map((n) => n.title)).toEqual(['Plan 9', 'Plan 10', 'Plan B'])
+  })
+
+  it('has the top of the notes at no path, and nothing at one that isn’t there', () => {
+    const top = folderView('', 'changed')!
+    expect(top.name).toBe('Notes')
+    expect(top.folders).toEqual([{ path: 'Projects', count: 6, channel: false }])
+    expect(top.notes.map((n) => n.id)).toEqual(['Top'])
+    expect(folderView('projects/car', 'changed')).toBeNull()
+  })
+
+  it('says which channel it is, and where its posts open', () => {
+    postMessage({ channel: 'fp-cycling', body: '# Races\n\nToday.', note: '2026-12-18' })
+    const { folder } = db.prepare("SELECT folder FROM channels WHERE id = 'fp-cycling'").get() as { folder: string }
+    const v = folderView(folder, 'changed')!
+    expect(v.channel).toBe('fp-cycling')
+    expect(v.notes[0].post).toMatchObject({ channel: 'fp-cycling', thread: false })
+  })
+})

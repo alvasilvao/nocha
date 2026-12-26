@@ -205,6 +205,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     showAsChannel,
     openChannel,
     openAsNote: (n) => go(n.id),
+    openFolder: (folder) => void navigate({ to: '/folders/$', params: { _splat: noteSlug(folder) }, search: {} }),
     async renameNote(n) {
       const title = await askText({ title: 'Rename note', value: n.title, action: 'Rename' })
       if (!title || title === n.title) return
@@ -388,6 +389,7 @@ type Actions = {
   showAsChannel: (folder: string, on: boolean) => void
   openChannel: (name: string) => void
   openAsNote: (n: NoteRef) => void
+  openFolder: (folder: string) => void
   renameNote: (n: NoteRef) => void
   moveNote: (n: NoteRef) => void
   copyLink: (n: NoteRef) => void
@@ -457,6 +459,7 @@ const folderMenu = (f: Node, channel: Channel | undefined, canBeChannel: boolean
   const list: MenuAction[] = []
   if (channel) list.push({ label: `Open #${channel.name}`, icon: <Hash />, onSelect: () => actions.openChannel(channel.name) })
   list.push(
+    { label: 'Open as page', icon: <FolderOpen />, hint: 'All its notes, with their first lines', onSelect: () => actions.openFolder(f.path) },
     { label: 'New note here', icon: <FilePlus />, onSelect: () => actions.newNote(f.path) },
     { label: 'New folder inside…', icon: <FolderPlus />, onSelect: () => actions.newFolder(f.path) },
   )

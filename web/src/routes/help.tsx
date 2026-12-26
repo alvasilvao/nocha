@@ -210,6 +210,10 @@ const SECTIONS: Section[] = [
           too, and <C>⌘/Ctrl K</C> the ones you opened.
         </li>
         <li>
+          The folders above a note's title are links: each opens that folder's page, with all its notes, their first
+          lines and when they changed, by last changed or by name. A folder's menu in the tree has it too (<b>Open as page</b>).
+        </li>
+        <li>
           The notes tree: long-press or right-click a note or folder to rename, move, star, delete, or make a new note or
           folder in it. On a computer, the arrow keys move through it.
         </li>
@@ -310,8 +314,9 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>
-          Search finds posts in every channel and your notes. A word also finds longer words that start with it. Narrow
-          it down with:
+          Search finds posts in every channel and your notes. A word also finds longer words that start with it. The note
+          with that name comes first, then names that start with it, the ones you opened lately before the others. Channels
+          are found by name. Narrow it down with:
         </p>
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
           {SEARCH_TIPS.map(([f, what]) => (
