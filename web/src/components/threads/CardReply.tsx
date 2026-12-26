@@ -1,7 +1,9 @@
-// Reply on a card of Catch up: 💬 under a post opens its thread's reply box right there, with the
-// thread's draft. The answer comes in Threads, as to any reply.
+// Reply on a card of Catch up, with the thread's draft. A card with one post has the box along its bottom
+// (CardReplyBar); with several, 💬 under each opens it there (CardReply), so it's clear which one it answers.
+// A channel has the bar under its last post (ChannelReplyBar).
+// The answer comes in Threads, as to any reply.
 import { MessageSquare } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { ReplyBox } from '#/components/threads/ReplyBox'
 import { Button } from '#/components/ui/button'
@@ -9,6 +11,86 @@ import { getThread } from '#/functions/threads'
 import type { ThreadPage } from '#/functions/threads'
 import { failed } from '#/lib/notice'
 import { threadNoteOf } from '#/lib/thread-note'
+
+const Sent = ({ onOpenThread }: { onOpenThread: () => void }) => (
+  <span role="status">
+    Sent ·{' '}
+    <button type="button" className="text-primary hover:underline" onClick={onOpenThread}>
+      Open thread
+    </button>
+  </span>
+)
+
+/**
+ * The box from the start, without the cursor (no keyboard over the post). Give it the post's id as key.
+ * `named`: says which post it answers. `onWriting`: whether there's text in it.
+ */
+export function CardReplyBar({
+  postId,
+  onOpenThread,
+  named = false,
+  onWriting,
+}: {
+  postId: number
+  onOpenThread: () => void
+  named?: boolean
+  onWriting?: (writing: boolean) => void
+}) {
+  const [thread, setThread] = useState<ThreadPage | null>()
+  const [sent, setSent] = useState(false)
+  useEffect(() => {
+    let here = true
+    getThread({ data: postId }).then(
+      (t) => here && setThread(t),
+      () => here && setThread(null),
+    )
+    return () => {
+      here = false
+    }
+  }, [postId])
+  // Not loaded (offline): the button, which tries again and says why not.
+  if (thread === null) return <CardReply postId={postId} onOpenThread={onOpenThread} />
+  // Its place is kept while it loads, so the post doesn't move.
+  if (!thread) return <div className={named ? 'h-[4.125rem]' : 'h-10'} />
+  const title = thread.title ?? 'this post' // ?? an offline copy from before it was sent
+  return (
+    <>
+      {(sent || named) && (
+        <p className="mb-1.5 truncate text-[13px]/5 text-muted-foreground">
+          {sent ? <Sent onOpenThread={onOpenThread} /> : `${thread.botAnswers ? 'Reply to' : 'Your note on'} “${title}”`}
+        </p>
+      )}
+      <ReplyBox
+        inline
+        postId={thread.post.id}
+        noteId={threadNoteOf(thread.post)}
+        draft={thread.draft}
+        agents={thread.mentionable}
+        placeholder={thread.botAnswers ? 'Reply…' : 'Your note on this post…'}
+        onSent={() => setSent(true)}
+        onWriting={onWriting}
+      />
+    </>
+  )
+}
+
+/**
+ * Under a channel's last post, to answer it. A post that comes in while I write (or have the cursor in
+ * it) doesn't take the reply: it stays with the one it was for, and moves on once it's empty and left.
+ */
+export function ChannelReplyBar({ lastId, onOpenThread }: { lastId: number; onOpenThread: (postId: number) => void }) {
+  const [postId, setPostId] = useState(lastId)
+  const [writing, setWriting] = useState(false)
+  const [focused, setFocused] = useState(false)
+  useEffect(() => {
+    if (!writing && !focused) setPostId(lastId)
+  }, [lastId, writing, focused])
+  return (
+    <div className="px-4 pt-3 md:px-5" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
+      <CardReplyBar key={postId} postId={postId} named onOpenThread={() => onOpenThread(postId)} onWriting={setWriting} />
+    </div>
+  )
+}
 
 export function CardReply({ postId, onOpenThread }: { postId: number; onOpenThread: () => void }) {
   // The thread as it is when the box opens: its draft, who answers there, who @ can ask.
@@ -38,19 +120,13 @@ export function CardReply({ postId, onOpenThread }: { postId: number; onOpenThre
         <Button variant="ghost" size="sm" className="-ml-2.5 text-[13px] font-normal" aria-expanded={!!thread} disabled={loading} onClick={() => void toggle()}>
           <MessageSquare className="size-3.5" /> {sent ? 'Reply again' : 'Reply'}
         </Button>
-        {sent && (
-          <span role="status">
-            Sent ·{' '}
-            <button type="button" className="text-primary hover:underline" onClick={onOpenThread}>
-              Open thread
-            </button>
-          </span>
-        )}
+        {sent && <Sent onOpenThread={onOpenThread} />}
       </div>
       {thread && (
         <>
           <ReplyBox
             inline
+            autoFocus
             postId={thread.post.id}
             noteId={threadNoteOf(thread.post)}
             draft={thread.draft}

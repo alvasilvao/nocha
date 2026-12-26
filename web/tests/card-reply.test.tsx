@@ -4,11 +4,11 @@ import { message, server, toast } from './ui'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { MessageItem } from '#/components/MessageItem'
-import { CardReply } from '#/components/threads/CardReply'
+import { CardReply, CardReplyBar, ChannelReplyBar } from '#/components/threads/CardReply'
 
 vi.mock('#/components/CaptureButton', () => ({ CaptureButton: () => 'Mic' }))
 
-const thread = { channel: { id: 'italian', name: 'italian', icon: '🇮🇹' }, post: message(), replies: [], lastReadId: 0, canReply: true, botAnswers: true, answering: null, unanswered: null, draft: 'Ciao', mentionable: [] }
+const thread = { channel: { id: 'italian', name: 'italian', icon: '🇮🇹' }, post: message(), title: 'Lesson 12', replies: [], lastReadId: 0, canReply: true, botAnswers: true, answering: null, unanswered: null, draft: 'Ciao', mentionable: [] }
 const show = () => {
   const open = vi.fn()
   render(<MessageItem m={message()} onOpenThread={open} reply={<CardReply postId={7} onOpenThread={open} />} />)
@@ -46,4 +46,37 @@ it('a reply that couldn’t go stays in the box', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(toast.error).toHaveBeenCalled())
   expect(ta.value).toBe('Ciao')
+})
+
+it('one post on the card: the box is there from the start, without the cursor, and stays after sending', async () => {
+  server.getThread.mockResolvedValue(thread)
+  server.postReply.mockResolvedValue({ id: 8, error: null })
+  render(<CardReplyBar postId={7} onOpenThread={vi.fn()} />)
+  const ta = await box()
+  expect(ta.value).toBe('Ciao')
+  expect(document.activeElement).not.toBe(ta)
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await screen.findByRole('status')
+  expect((await box()).value).toBe('')
+})
+
+it('one post, offline: the Reply button instead', async () => {
+  server.getThread.mockRejectedValue(new TypeError('Failed to fetch'))
+  render(<CardReplyBar postId={7} onOpenThread={vi.fn()} />)
+  expect(await screen.findByRole('button', { name: 'Reply' })).toBeTruthy()
+})
+
+it('a channel: names its last post, and stays with it while I write though a newer one comes', async () => {
+  server.getThread.mockImplementation(async ({ data }: { data: number }) => ({ ...thread, draft: null, post: message({ id: data }), title: `Lesson ${data}` }))
+  server.postReply.mockResolvedValue({ id: 20, error: null })
+  const { rerender } = render(<ChannelReplyBar lastId={7} onOpenThread={vi.fn()} />)
+  expect(await screen.findByText('Reply to “Lesson 7”')).toBeTruthy()
+  rerender(<ChannelReplyBar lastId={8} onOpenThread={vi.fn()} />)
+  await screen.findByText('Reply to “Lesson 8”')
+  fireEvent.change(await box(), { target: { value: 'About 8' } })
+  rerender(<ChannelReplyBar lastId={9} onOpenThread={vi.fn()} />)
+  expect(screen.getByText('Reply to “Lesson 8”')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await screen.findByText('Reply to “Lesson 9”')
+  expect(server.postReply).toHaveBeenCalledWith({ data: { postId: 8, text: 'About 8' } })
 })

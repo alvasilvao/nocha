@@ -15,6 +15,7 @@ const mine = (id: number, over: Partial<Reply> = {}) => reply(id, { author: 'me'
 const page = (over: Partial<ThreadPage> = {}): ThreadPage => ({
   channel: { id: 'italian', name: 'italian', icon: '🇮🇹' },
   post: message(),
+  title: 'Buongiorno',
   replies: [],
   lastReadId: 0,
   canReply: true,

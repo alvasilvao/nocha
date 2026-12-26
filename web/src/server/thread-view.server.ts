@@ -21,6 +21,7 @@ type ThreadMessage = Message & {
 export type ThreadPage = {
   channel: { id: string; name: string; icon: string }
   post: Message
+  title: string // the post's (its first heading or line)
   replies: ThreadMessage[]
   /** The thread's read marker before this visit (where "New" goes). */
   lastReadId: number
@@ -114,6 +115,7 @@ export function threadPage(postId: number): ThreadPage | null {
   return {
     channel,
     post: { ...toMsg(t.post), agentMark: agentMark.get(t.post.id) },
+    title: preview(t.post.body) || 'A post',
     replies,
     lastReadId: t.lastReadId,
     canReply: t.canReply,

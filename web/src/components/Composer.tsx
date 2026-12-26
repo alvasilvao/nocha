@@ -54,7 +54,7 @@ function useTextareaHandle(ta: React.RefObject<HTMLTextAreaElement | null>, setT
  * `voice`: where the 🎤's words go (useVoiceTarget's id and words for it). `send` is "Send"/"Ask",
  * the ➤'s label. `postId`: the thread's post, for /remind. A line starting with a slash command
  * (lib/commands.ts) does it instead of being sent; typing `/` shows them. `agents`: who @ can ask here;
- * typing `@` shows them. `inline`: in the text of a page, with the cursor in it, not along its bottom.
+ * typing `@` shows them. `inline`: placed by what it's in, not along the bottom of the page. `autoFocus`: the cursor in it from the start.
  */
 export function Composer({
   ta,
@@ -68,6 +68,7 @@ export function Composer({
   postId,
   agents = NO_AGENTS,
   inline = false,
+  autoFocus = false,
 }: {
   ta: React.RefObject<HTMLTextAreaElement | null>
   text: string
@@ -80,6 +81,7 @@ export function Composer({
   postId?: number
   agents?: Mentionable[]
   inline?: boolean
+  autoFocus?: boolean
 }) {
   const ui = useParts()
   const router = useRouter()
@@ -151,7 +153,9 @@ export function Composer({
   }, [ta, text])
 
   const handle = useTextareaHandle(ta, setText)
-  const { target, claim } = useVoiceTarget(voice.id, voice.label, handle)
+  // A box that's just there (inline, not opened to write in) takes the page's mic once it's written in, not before.
+  const [used, setUsed] = useState(!inline || autoFocus)
+  const { target, claim } = useVoiceTarget(voice.id, voice.label, handle, used)
 
   return (
     <div
@@ -184,14 +188,17 @@ export function Composer({
             ref={ta}
             value={text}
             rows={1}
-            autoFocus={inline}
+            autoFocus={autoFocus}
             placeholder={placeholder}
             onChange={(e) => {
               setText(e.target.value)
               setCursor(e.target.selectionEnd)
             }}
             onBlur={() => setCursor(null)}
-            onFocus={claim}
+            onFocus={() => {
+              setUsed(true)
+              claim()
+            }}
             onPaste={(e) => {
               const files = filesOf(e.clipboardData)
               if (!files.length) return void titlePasted(e, setText)

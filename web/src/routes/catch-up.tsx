@@ -6,7 +6,7 @@ import { CardsPage } from '#/components/CardsPage'
 import { IconTile } from '#/components/IconTile'
 import { MessageItem } from '#/components/MessageItem'
 import { byDay, continues } from '#/components/messages/days'
-import { CardReply } from '#/components/threads/CardReply'
+import { CardReply, CardReplyBar } from '#/components/threads/CardReply'
 import { useOpenThread } from '#/components/threads/open-thread'
 import { DayDivider } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
@@ -32,6 +32,7 @@ function CatchUp() {
   const loaded: CatchUpCard[] = Route.useLoaderData()
   const pass = useCardsPass('/catch-up', loaded)
   const { cards, card, i } = pass
+  const open = useOpenThread(card?.channel.name ?? '', 'catch-up')
 
   // Nothing (left) to catch up on: no empty page, go back home and say so in a toast.
   useEffect(() => {
@@ -79,6 +80,11 @@ function CatchUp() {
     })
 
   if (!card) return null
+  const only = onlyPost(card)
+  const openThread: OpenThread = (postId, item) => {
+    pass.leave()
+    open(postId, item)
+  }
   return (
     <CardsPage
       title="Catch up"
@@ -95,6 +101,7 @@ function CatchUp() {
           </Button>
         </>
       }
+      bar={only !== null && <CardReplyBar key={only} postId={only} onOpenThread={() => openThread(only)} />}
       actions={
         <>
           <Button variant="outline" size="lg" className="flex-1" onClick={() => pass.next()}>
@@ -106,17 +113,22 @@ function CatchUp() {
         </>
       }
     >
-      <ChannelCard card={card} onLeave={pass.leave} />
+      <ChannelCard card={card} openThread={openThread} replies={only === null} />
     </CardsPage>
   )
 }
 
-function ChannelCard({ card, onLeave }: { card: CatchUpChannel; onLeave: () => void }) {
-  const open = useOpenThread(card.channel.name, 'catch-up')
-  const openThread = (postId: number, item?: string) => {
-    onLeave()
-    open(postId, item)
-  }
+/** The card's post, if it has just one (it may be both new and a reminder); null: several. */
+function onlyPost(card: CatchUpChannel) {
+  const ids = new Set([...card.reminders, ...card.messages].map((m) => m.id))
+  return ids.size === 1 ? [...ids][0] : null
+}
+
+type OpenThread = (postId: number, item?: string) => void
+
+/** `replies`: Reply under each post (several; a card with one has the box along its bottom). */
+function ChannelCard({ card, openThread, replies }: { card: CatchUpChannel; openThread: OpenThread; replies: boolean }) {
+  const reply = (id: number) => (replies ? <CardReply postId={id} onOpenThread={() => openThread(id)} /> : undefined)
   return (
         <>
           <div className="flex items-center gap-3 px-4 pt-4 pb-1 md:px-5">
@@ -144,7 +156,7 @@ function ChannelCard({ card, onLeave }: { card: CatchUpChannel; onLeave: () => v
             {card.reminders.length > 0 && (
               <section className="border-b pb-2">
                 {card.reminders.map((m) => (
-                  <MessageItem key={m.id} m={m} onOpenThread={(item) => openThread(m.id, item)} reply={<CardReply postId={m.id} onOpenThread={() => openThread(m.id)} />} />
+                  <MessageItem key={m.id} m={m} onOpenThread={(item) => openThread(m.id, item)} reply={reply(m.id)} />
                 ))}
               </section>
             )}
@@ -157,7 +169,7 @@ function ChannelCard({ card, onLeave }: { card: CatchUpChannel; onLeave: () => v
                     m={m}
                     compact={continues(ms[j - 1], m)}
                     onOpenThread={(item) => openThread(m.id, item)}
-                    reply={<CardReply postId={m.id} onOpenThread={() => openThread(m.id)} />}
+                    reply={reply(m.id)}
                   />
                 ))}
               </section>

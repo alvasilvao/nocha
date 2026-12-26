@@ -12,6 +12,7 @@ import { MessageItem } from '#/components/MessageItem'
 import { byDay, continues } from '#/components/messages/days'
 import { DayDivider, Empty, NewDivider, PaneHeader } from '#/components/PaneHeader'
 import { ThreadView } from '#/components/Thread'
+import { ChannelReplyBar } from '#/components/threads/CardReply'
 import { useOpenThread } from '#/components/threads/open-thread'
 import { AgentIntro } from '#/components/AgentIntro'
 import { AskBox, suggestQuestion } from '#/components/AskBox'
@@ -391,6 +392,8 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
         {channel.dm && <AgentIntro id={agentOfDm(channel.id)!} who={channel.dm} empty={messages.length === 0} onSuggest={(q) => (suggestQuestion(channel.id, q), setSuggested((n) => n + 1))} />}
         {/* A box per day, so its pill sticks under the header only while that day scrolls by. */}
         {days(upToNow)}
+        {/* Not with a thread open: it has its own box, maybe for the same post. */}
+        {isFeed && !threadOpen && messages.length > 0 && <ChannelReplyBar lastId={messages[messages.length - 1].id} onOpenThread={(id) => openThread(id)} />}
         {isDaily && !hasToday && (
           <div className="px-4 pt-3 md:px-5">
             <Button variant="outline" size="sm" onClick={writeToday}>

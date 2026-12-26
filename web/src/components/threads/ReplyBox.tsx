@@ -16,19 +16,28 @@ export function ReplyBox({
   agents,
   onSent,
   inline,
+  autoFocus,
+  placeholder = 'Reply…',
+  onWriting,
 }: {
   postId: number
   noteId: string
   draft: string | null
   agents: Mentionable[]
   onSent: () => void
-  /** On a card (CardReply.tsx), not along the bottom of the thread: opened to write in, so it has the cursor. */
+  /** On a card (CardReply.tsx), not along the bottom of the thread. */
   inline?: boolean
+  autoFocus?: boolean
+  placeholder?: string
+  /** Whether there's text in it, as that changes. */
+  onWriting?: (writing: boolean) => void
 }) {
   const router = useRouter()
   const ta = useRef<HTMLTextAreaElement>(null)
   const { text, setText, sendWith } = useDraft(postId, draft, ta)
   const [sending, setSending] = useState(false)
+  const writing = !!text.trim()
+  useEffect(() => onWriting?.(writing), [writing, onWriting])
 
   // From an item's 💬: quote it and put the cursor after it.
   useEffect(() => {
@@ -68,7 +77,7 @@ export function ReplyBox({
       ta={ta}
       text={text}
       setText={setText}
-      placeholder="Reply…"
+      placeholder={placeholder}
       send="Send"
       sending={sending}
       onSend={send}
@@ -76,6 +85,7 @@ export function ReplyBox({
       postId={postId}
       agents={agents}
       inline={inline}
+      autoFocus={autoFocus}
     />
   )
 }

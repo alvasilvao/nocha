@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { Undo2 } from 'lucide-react'
 import { PaneHeader } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
+import { cn } from '#/lib/utils'
 
 /**
  * A page that goes through cards one at a time (Catch up, New in notes): its header, the card, and
@@ -10,7 +11,7 @@ import { Button } from '#/components/ui/button'
  * fixed bar, iOS could leave the header and the bar behind, floating in the middle of the text.
  * `at`: which card it is; each starts at its top.
  */
-export function CardsPage({ title, extra, at, startAt = 0, onUndo, actions, children }: {
+export function CardsPage({ title, extra, at, startAt = 0, onUndo, bar, actions, children }: {
   title: string
   /** At the header's right: how far along, and Mark all. */
   extra?: React.ReactNode
@@ -19,6 +20,8 @@ export function CardsPage({ title, extra, at, startAt = 0, onUndo, actions, chil
   startAt?: number
   /** Back to the card before, as it was (none yet: the button is there, off, so the others don't move). */
   onUndo?: () => void
+  /** Above the buttons: a reply box. */
+  bar?: React.ReactNode
   /** The buttons along the bottom, after Undo. */
   actions: React.ReactNode
   children: React.ReactNode
@@ -54,7 +57,8 @@ export function CardsPage({ title, extra, at, startAt = 0, onUndo, actions, chil
       <div key={at} ref={scroller} data-cards-scroll className="pane-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 [--pane-header:0px]">
         {children}
       </div>
-      <div className="flex shrink-0 gap-2.5 border-t bg-background px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+      {bar && <div className="relative z-10 shrink-0 border-t bg-background px-4 pt-3">{bar}</div>}
+      <div className={cn('flex shrink-0 gap-2.5 bg-background px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]', !bar && 'border-t')}>
         <Button variant="outline" size="icon-lg" aria-label="Undo" title="Undo" disabled={!onUndo} onClick={onUndo}>
           <Undo2 />
         </Button>

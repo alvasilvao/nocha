@@ -16,7 +16,8 @@ import { errorText } from '#/lib/errors'
  * @, else, on a post from a Claude run, the bot's.
  */
 export async function sendReply(postId: number, text: string) {
-  const t = threadRows(postId)
+  // The post may have a newer version since the page showed it, which has the thread now.
+  const t = threadRows(currentMessageId(postId))
   if (!t) throw new Error('That post is gone')
   if (!t.canReply) throw new Error('This post doesn’t take replies')
   const mention = mentionIn(t, text)

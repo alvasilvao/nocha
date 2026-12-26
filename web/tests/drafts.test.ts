@@ -4,6 +4,7 @@ import { bus } from '#/server/bus.server'
 import { db } from '#/server/db.server'
 import { clearDraft, draftCount, draftOf, listDrafts, removeDrafts, restoreDrafts, saveDraft } from '#/server/drafts.server'
 import { postMessage } from '#/server/messages.server'
+import { sendReply } from '#/server/thread-actions.server'
 import { vault } from './helpers'
 
 const changes = (f: () => void) => {
@@ -64,6 +65,15 @@ describe('drafts', () => {
     expect(saveDraft(v1, 'Still typing')).toBe(v2)
     expect(draftOf(v2)?.body).toBe('Still typing')
     expect(draftOf(v1)?.body).toBe('Still typing')
+  })
+
+  it('a reply written to the old version goes to the new one, and its draft goes', async () => {
+    const v1 = postMessage({ channel: 'd-sent', body: '# v1', note: 'day', source: 's2', version: '1', channelInfo: { label: 'd' } })
+    saveDraft(v1, 'Typed on v1')
+    const v2 = postMessage({ channel: 'd-sent', body: '# v2', note: 'day', source: 's2', version: '2' })
+    const { id } = await sendReply(v1, 'Typed on v1')
+    expect(db.prepare('SELECT thread_id FROM messages WHERE id = ?').pluck().get(id)).toBe(v2)
+    expect(draftOf(v2)).toBeNull()
   })
 
   it('deletes one draft or all of them, and Undo puts them back as they were', () => {
