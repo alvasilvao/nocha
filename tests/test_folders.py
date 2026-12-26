@@ -1,6 +1,8 @@
 import json
 import os
 import pathlib
+import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -9,6 +11,9 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
 import folders  # noqa: E402
+
+NOCHA = (pathlib.Path(__file__).resolve().parent.parent / "bin" / "nocha").read_text()
+HOLDABLE = re.search(r"^holdable\(\) \{.*?^\}\n", NOCHA, re.M | re.S).group()
 
 
 class Folders(unittest.TestCase):
@@ -58,8 +63,12 @@ class Folders(unittest.TestCase):
         self.assertEqual(folders.usable(self.home / "Documents" / "Notes", self.home, self.own)[0], self.home / "Documents" / "Notes")
 
     def test_a_name_docker_would_cut_short(self):
-        for name, ok in (("Notes #1", False), ("Notes#1", True), ("My notes", True)):
+        for name, ok in (("Notes #1", False), ("Notes#1", True), ("My notes", True), ("Pay$lips", False), ("o'x", False),
+                         ('q"x', False), ("b\\c", False), ("n\nl", False), ("ünï", True)):
             (self.home / name).mkdir()
+            # In setup's words too (bin/nocha, holdable).
+            r = subprocess.run(["bash", "-c", HOLDABLE + '\nholdable "$1"', "x", str(self.home / name)])
+            self.assertEqual(r.returncode == 0, ok, name)
             self.assertEqual(folders.usable(self.home / name, self.home, self.own)[0] is not None, ok, name)
 
     def test_a_request_is_taken_once_and_never_through_a_link(self):

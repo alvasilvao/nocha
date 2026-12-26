@@ -104,6 +104,11 @@ put() { # name value
   chmod 600 "$tmp"
   mv -f "$tmp" "$ENV_FILE"
 }
+# Whether .env can hold a path as it is: after " #" the rest of the line is a comment, and $x a setting, so Docker
+# would mount another folder. As lib/folders.py's usable, for the folder picked in Settings → Notes.
+holdable() { # path
+  case "$1" in *[\$\"\'\\]* | *" #"* | *$'\t#'* | *$'\n'* | *$'\r'*) return 1 ;; esac
+}
 full() { # a path, ~ and relative ones made full (the folder needn't exist)
   local p="${1/#\~/$HOME}"
   [[ "$p" == /* ]] || p="$PWD/$p"
@@ -372,8 +377,7 @@ setup() {
     fail "the data folder and the notes must be apart (data $data, notes $notes)"
   local d
   for d in "$notes" "$data"; do
-    # In .env the rest of the line after " #" is a comment: Docker would mount another folder.
-    [[ "$d" != *[[:space:]]"#"* ]] || fail "$d has a space and # in it, which Docker's settings can't hold: rename it, or choose another"
+    holdable "$d" || fail "$d has a \$, a quote, a backslash or a space and # in it, which Docker's settings can't hold: rename it, or choose another"
     [[ ! "$d" -ef "$SRC" && "$d/" != "$SRC/"* ]] || fail "$d is in Nocha's code folder ($SRC): choose one outside it"
   done
   # Other notes for a Nocha that's here already: a mistyped path isn't a new, empty folder.
@@ -913,12 +917,18 @@ move_in() { # image
     -v "$DATA:/data" -v "$NOTES:/notes" "$1" /app/bin/nocha-move-in --data "$DATA" --notes "$NOTES"
 }
 
-# A copy of the database (consistent, while Nocha may still write) in state/, before every update:
-# what `rollback` puts back if the new version changed it.
+# A copy of the database (consistent, while Nocha may still write) in state/, before every update: what puts it back if
+# the new version doesn't come up. Once it's live, it becomes the one `rollback` puts back (keep_backup). Until then
+# that one stays: it goes with NOCHA_PREVIOUS, which a failed update doesn't change.
 backup_db() { # image
+  rm -f "$DATA/state/nocha.db.updating" # one from an update that was cut off
   [[ -f "$DATA/state/nocha.db" ]] || return 0
   docker run --rm --user "$NOCHA_UID:$NOCHA_GID" --entrypoint node -v "$DATA/state:/s" -w /app/web "$1" -e \
-    "require('better-sqlite3')('/s/nocha.db', { readonly: true }).backup('/s/nocha.db.before-update').catch((e) => { console.error(e); process.exit(1) })"
+    "require('better-sqlite3')('/s/nocha.db', { readonly: true }).backup('/s/nocha.db.updating').catch((e) => { console.error(e); process.exit(1) })"
+}
+
+keep_backup() {
+  [[ ! -f "$DATA/state/nocha.db.updating" ]] || mv -f "$DATA/state/nocha.db.updating" "$DATA/state/nocha.db.before-update"
 }
 
 # The newest release (the highest v1.2.3 tag) in this version, or nothing: Nocha compares GitHub's with it.
@@ -1180,7 +1190,13 @@ update() { # [image]
   move_in "$image"
   if up "$image"; then
     trap - INT TERM HUP
-    [[ -n "$prev" && "$prev" != "$image" ]] && put NOCHA_PREVIOUS "$prev"
+    # The same version again: what `rollback` goes back to, and its database, stay.
+    if [[ "$prev" != "$image" ]]; then
+      [[ -z "$prev" ]] || put NOCHA_PREVIOUS "$prev"
+      keep_backup
+    else
+      rm -f "$DATA/state/nocha.db.updating"
+    fi
     put NOCHA_IMAGE "$image"
     prune
     updater
@@ -1193,7 +1209,7 @@ update() { # [image]
   trap - INT TERM HUP
   if [[ -n "$prev" ]] && docker image inspect "$prev" >/dev/null 2>&1; then
     compose stop nocha tailscale >/dev/null 2>&1 || true
-    db_for "$prev" || true
+    if db_for "$prev" nocha.db.updating; then rm -f "$DATA/state/nocha.db.updating"; fi
     up "$prev" && fail "$image didn't come up; back on $prev" ||
       fail "neither $image nor $prev answers (bin/nocha logs)"
   fi
@@ -1206,7 +1222,7 @@ back_on() { # image
   if [[ -n "$1" ]] && docker image inspect "$1" >/dev/null 2>&1; then
     say "Stopped during the switch: starting $1 again"
     compose stop nocha tailscale >/dev/null 2>&1 || true
-    db_for "$1" || true
+    if db_for "$1" nocha.db.updating; then rm -f "$DATA/state/nocha.db.updating"; fi
     up "$1" || say "$1 doesn't answer (bin/nocha logs)"
   else
     say "Stopped during the switch, with no version before to start: bin/nocha update again"
@@ -1214,34 +1230,34 @@ back_on() { # image
   exit 1
 }
 
-# The database's tables are as they were before the last update? Only tables: an index added since
+# The database's tables are as they were in that copy of it, from before an update? Only tables: an index added since
 # (a faster lookup) doesn't stop the version before from reading it. 0: yes; 3: no; anything else: couldn't tell.
-same_tables() { # image
+same_tables() { # image copy
   docker run --rm --user "$NOCHA_UID:$NOCHA_GID" --entrypoint python3 -v "$DATA/state:/s" "$1" -c '
 import sqlite3, sys
 def tables(f):
     c = sqlite3.connect(f"file:{f}?mode=ro", uri=True)
     return sorted(r for r in c.execute("SELECT type, name, sql FROM sqlite_master WHERE type = \"table\" AND name NOT LIKE \"sqlite_%\""))
-sys.exit(3 if tables("/s/nocha.db") != tables("/s/nocha.db.before-update") else 0)'
+sys.exit(3 if tables("/s/nocha.db") != tables("/s/'"$2"'") else 0)'
 }
 
 # Before starting an older image (rollback, or update going back after the new one failed): the
-# database as it was before the last update, if that update changed its tables, since the older one
-# wouldn't know them. What changed since (messages, reads) isn't in it; today's stays as
+# database as it was before that update (`copy`: update's own is nocha.db.updating), if that update changed
+# its tables, since the older one wouldn't know them. What changed since (messages, reads) isn't in it; today's stays as
 # state/nocha.db.after-<when>, never written over, with its -wal (its last writes; a stop that ran out of time
 # may not have folded them in). Tables as they were: today's database stays. If that can't be told, it stays
 # too, and this fails. Only while Nocha is stopped.
-db_for() { # image
-  local s="$DATA/state" f code=0 kept
-  [[ -f "$s/nocha.db.before-update" && -f "$s/nocha.db" ]] || return 0
-  same_tables "$1" || code=$?
+db_for() { # image [copy]
+  local s="$DATA/state" copy="${2:-nocha.db.before-update}" f code=0 kept
+  [[ -f "$s/$copy" && -f "$s/nocha.db" ]] || return 0
+  same_tables "$1" "$copy" || code=$?
   [[ $code != 0 ]] || return 0
   if [[ $code != 3 ]]; then
-    say "Couldn't tell whether the update changed the database's tables: the database stays as it is (the one from before the update is state/nocha.db.before-update)" >&2
+    say "Couldn't tell whether the update changed the database's tables: the database stays as it is (the one from before the update is state/$copy)" >&2
     return 1
   fi
   # Copied first: with no room for it, today's is still in its place.
-  cp "$s/nocha.db.before-update" "$s/nocha.db.going-back" ||
+  cp "$s/$copy" "$s/nocha.db.going-back" ||
     { rm -f "$s/nocha.db.going-back"; say "Couldn't copy the database from before the update: the database stays as it is" >&2; return 1; }
   kept="nocha.db.after-$(date +%Y%m%d-%H%M%S)"
   say "The update changed the database's tables: back to the database from before it (today's is kept as state/$kept)"

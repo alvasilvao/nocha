@@ -50,9 +50,20 @@ newest() {
   [[ ! "${url##*/}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || printf '%s' "${url##*/}"
 }
 
+# The release that runs here. Its image says: the install folder's files are the newest release's from the moment an
+# update downloads it, also when the update then fails or is rolled back.
+have() {
+  local rel="" image
+  image="$(get NOCHA_IMAGE)"
+  ! docker image inspect "$image" >/dev/null 2>&1 ||
+    rel="$(docker run --rm --network none --entrypoint cat "$image" /app/RELEASE 2>/dev/null || true)"
+  [[ "$rel" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || rel="$(cat "$APP/RELEASE" 2>/dev/null || true)"
+  printf '%s' "$rel"
+}
+
 installed() { # Nocha is here: update it, start fresh, or leave it
   local have new current="" a
-  have="$(cat "$APP/RELEASE" 2>/dev/null || true)"
+  have="$(have)"
   new="$(newest)"
   [[ -z "$have" || -z "$new" || "$(printf '%s\n' "$have" "$new" | sort -V | tail -1)" != "$have" ]] || current=1
   if [[ ! -t 0 ]]; then
@@ -85,8 +96,9 @@ keep() { # release
 }
 
 # A new, empty Nocha in place of this one, whose data folder, settings and sign-ins are put aside, never deleted.
+# If the new one can't be set up, or it's stopped before it is, this one is put back.
 fresh() {
-  local data notes a when aside lock pid
+  local notes a lock pid
   data="$(get NOCHA_DATA)" notes="$(get NOCHA_NOTES)"
   [[ -n "$data" ]] || fail "$APP/.env doesn't say where Nocha's data is: nothing changed"
   when="$(date +%Y-%m-%d)"
@@ -112,24 +124,78 @@ END
     fail "an update is running: nothing changed"
   fi
   launcher
+  files="$APP/.files-before-$when"
+  stopped="" switched=""
+  trap cut_off INT TERM HUP
+  keep_files || put_back "Couldn't keep a copy of the settings"
   echo "Stopping Nocha (a job that's running gets a minute to end)"
-  WAIT_RUNS=60 "$APP/bin/nocha" stop || fail "Nocha didn't stop: nothing was moved"
+  stopped=1
+  WAIT_RUNS=60 "$APP/bin/nocha" stop || put_back "Nocha didn't stop"
   if [[ -e "$data" ]]; then
-    mv "$data" "$aside" || { "$APP/bin/nocha" start || true; fail "couldn't move $data: Nocha is as it was"; }
+    mv "$data" "$aside" || put_back "Couldn't move $data"
   fi
-  cp -p "$APP/.env" "$APP/.env.before-$when"
-  # What was set by hand (its name, its port) stays; the sign-ins are new, in volumes of their own.
-  { grep -vE '^(NOCHA_IMAGE|NOCHA_PREVIOUS|NOCHA_NOTES|NOCHA_NAME|NOCHA_CLAUDE_VOLUME|NOCHA_PI_VOLUME)=' "$APP/.env.before-$when" || true
-    printf 'NOCHA_CLAUDE_VOLUME=%s-claude-%s\nNOCHA_PI_VOLUME=%s-pi-%s\n' "$NAME" "$when" "$NAME" "$when"; } >"$APP/.env.new"
-  chmod 600 "$APP/.env.new"
-  mv -f "$APP/.env.new" "$APP/.env"
+  mv -f "$APP/.env.new" "$APP/.env" || put_back "Couldn't change the settings"
+  switched=1
   # The containers only: they're attached to the folder that moved.
   docker rm -f "$NAME" "$NAME-tailscale" "$NAME-updater" >/dev/null 2>&1 || true
-  use_launcher
+  use_launcher || put_back "Couldn't put the new launcher in place"
   link_command
-  printf 'The Nocha from before is kept: its data in %s, its settings in %s\n(to go back: docs/install.md, Start fresh)\n\n' \
+  # Setup says when it's live by naming its image: from then on the new one stays, whatever comes after.
+  "$APP/bin/nocha" setup || a=failed
+  live || put_back "The new Nocha wasn't set up"
+  trap - INT TERM HUP
+  rm -rf "$files"
+  kept
+  [[ "$a" != failed ]] || exit 1
+  exit 0
+}
+live() { [[ -n $switched && -n "$(get NOCHA_IMAGE)" ]]; }
+kept() {
+  printf '\nThe Nocha from before is kept: its data in %s, its settings in %s\n(to go back: docs/install.md, Start fresh)\n' \
     "$(short "$aside")" "$(short "$APP/.env.before-$when")"
-  exec "$APP/bin/nocha" setup
+}
+cut_off() { # Ctrl-C, a closed terminal
+  live || put_back "Stopped"
+  rm -rf "$files"
+  kept || true
+  exit 130
+}
+FILES=(bin compose.yml docker RELEASE) # the install folder's own
+# Everything that can fail for want of room, before anything is stopped: a copy of the install's files, the settings
+# as they are, and the new Nocha's.
+keep_files() {
+  local f
+  mkdir -p "$files" || return 1
+  for f in "${FILES[@]}"; do
+    [[ ! -e "$APP/$f" ]] || cp -Rp "$APP/$f" "$files/" || return 1
+  done
+  cp -p "$APP/.env" "$APP/.env.before-$when" || return 1
+  # What was set by hand (its name, its port) stays; the sign-ins are new, in volumes of their own.
+  { grep -vE '^(NOCHA_IMAGE|NOCHA_PREVIOUS|NOCHA_NOTES|NOCHA_NAME|NOCHA_CLAUDE_VOLUME|NOCHA_PI_VOLUME)=' "$APP/.env.before-$when" || true
+    printf 'NOCHA_CLAUDE_VOLUME=%s-claude-%s\nNOCHA_PI_VOLUME=%s-pi-%s\n' "$NAME" "$when" "$NAME" "$when"; } >"$APP/.env.new" || return 1
+  chmod 600 "$APP/.env.new"
+}
+# The Nocha from before again, from wherever starting fresh got to. What the new one made is moved aside too.
+put_back() { # why
+  trap '' INT TERM HUP
+  set +e # its terminal may be gone: saying so mustn't stop it
+  local f left=""
+  printf '\n%s: putting back the Nocha from before\n' "$1" >&2
+  if [[ -e "$aside" ]]; then
+    docker rm -f "$NAME" "$NAME-tailscale" "$NAME-updater" >/dev/null 2>&1
+    if [[ -e "$data" ]]; then left="$data-unfinished-$when-$(date +%H%M%S)"; mv "$data" "$left"; fi
+    if [[ -e "$data" ]] || ! mv "$aside" "$data"; then
+      fail "couldn't move it back. Nothing is lost: its data is in $aside, its settings in $APP/.env.before-$when (to go back: docs/install.md, Start fresh)"
+    fi
+  fi
+  if [[ -f "$APP/.env.before-$when" ]]; then mv -f "$APP/.env.before-$when" "$APP/.env"; fi
+  for f in "${FILES[@]}"; do
+    [[ ! -e "$files/$f" ]] || { rm -rf "${APP:?}/$f" && mv "$files/$f" "$APP/$f"; }
+  done
+  rm -rf "$files" "$APP/.env.new" "$APP/bin/nocha.new"
+  [[ -z $stopped ]] || "$APP/bin/nocha" start || fail "Nocha is as it was, but it didn't start: nocha start"
+  [[ -z "$left" ]] || printf 'What the new one had made is in %s\n' "$(short "$left")" >&2
+  fail "Nocha is as it was"
 }
 
 main() {

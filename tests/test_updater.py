@@ -103,8 +103,9 @@ class GoesBack(Case):
         super().setUp()
         self.state = self.data / "state"
         code = (ROOT / "bin" / "nocha").read_text()
-        parts = [re.search(rf"^{f}\(\) \{{.*?^\}}\n", code, re.M | re.S).group() for f in ("same_tables", "db_for")]
-        self.script = "set -euo pipefail\nsay() { echo \"$*\"; }\n" + "".join(parts) + 'db_for image\n'
+        parts = [re.search(rf"^{f}\(\) \{{.*?^\}}\n", code, re.M | re.S).group() for f in ("same_tables", "db_for", "backup_db", "keep_backup", "update")]
+        self.functions = "set -euo pipefail\nsay() { echo \"$*\"; }\n" + "".join(parts)
+        self.script = self.functions + 'db_for image\n'
         self.env.update(DATA=str(self.data), NOCHA_UID="1", NOCHA_GID="1")
 
     def db(self, name, *tables, row=None):
@@ -142,6 +143,49 @@ class GoesBack(Case):
             self.assertEqual(self.row(self.state / "nocha.db"), "before")
             time.sleep(1.1)  # named by the second
         self.assertEqual(self.kept(), ["later", "month"])
+
+    def update(self, image, comes_up=True):
+        """The real update(), its Docker and settings pretended: the image changes the database's tables when it starts."""
+        script = self.functions + f'''
+FIRST="" PORT=1 NAME=x
+fail() {{ echo "$*" >&2; exit 1; }}
+get() {{ cat "$DATA/$1" 2>/dev/null || true; }}
+put() {{ printf %s "$2" >"$DATA/$1"; }}
+own_jobs() {{ :; }}; trial() {{ :; }}; wait_runs() {{ :; }}; compose() {{ :; }}; remove_old() {{ :; }}; stop_native() {{ :; }}
+move_in() {{ :; }}; prune() {{ :; }}; updater() {{ :; }}; confine_check() {{ :; }}; running() {{ :; }}; back_on() {{ :; }}
+docker() {{
+  case "$*" in *backup*) cp "$DATA/state/nocha.db" "$DATA/state/nocha.db.updating" ;; "image inspect"*) ;; *) command docker "$@" ;; esac
+}}
+up() {{
+  [[ $1 != {image} ]] || sqlite "CREATE TABLE IF NOT EXISTS {image} (x)"
+  [[ $1 != {image} || -n "{'1' if comes_up else ''}" ]]
+}}
+sqlite() {{ python3 -c 'import sqlite3, sys; c = sqlite3.connect(sys.argv[1]); c.execute(sys.argv[2]); c.commit()' "$DATA/state/nocha.db" "$1"; }}
+update {image}
+'''
+        return subprocess.run(["bash", "-c", script], env=self.env, capture_output=True, text=True)
+
+    def tables(self, name):
+        c = sqlite3.connect(self.state / name)
+        self.addCleanup(c.close)
+        return sorted(r[0] for r in c.execute("SELECT name FROM sqlite_master"))
+
+    def test_a_failed_update_leaves_rollback_its_database(self):
+        self.db("nocha.db", "a")
+        (self.data / "NOCHA_IMAGE").write_text("v1")
+        self.assertEqual(self.update("v2").returncode, 0)
+        r = self.update("v3", comes_up=False)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("back on v2", r.stderr)
+        self.assertEqual((self.data / "NOCHA_PREVIOUS").read_text(), "v1")
+        self.assertEqual(self.tables("nocha.db"), ["a", "v2"])
+        self.assertEqual(self.tables("nocha.db.before-update"), ["a"])
+        self.assertFalse((self.state / "nocha.db.updating").exists())
+        # The same version again changes neither.
+        self.assertEqual(self.update("v2").returncode, 0)
+        self.assertEqual(self.tables("nocha.db.before-update"), ["a"])
+        self.assertEqual(self.back().returncode, 0)
+        self.assertEqual(self.tables("nocha.db"), ["a"])
 
     def test_not_knowing_changes_nothing(self):
         self.db("nocha.db", "a", "b", row="today")

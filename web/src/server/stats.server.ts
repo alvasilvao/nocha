@@ -17,7 +17,7 @@ const PARTS: { name: string; hint: string; is: (rel: string) => boolean }[] = [
   { name: 'Claude’s sessions', hint: 'What lets a thread carry on', is: (p) => p.startsWith('state/claude-projects/') },
   { name: 'Run logs', hint: 'What each job did', is: (p) => p.startsWith('logs/') || p.startsWith('state/runs/') },
   { name: 'Notes’ history', hint: 'Earlier versions of your notes', is: (p) => p.startsWith('history/') },
-  { name: 'Backups', hint: 'Copies of the database', is: (p) => p.startsWith('backup/') || p === 'state/nocha.db.before-update' },
+  { name: 'Backups', hint: 'Copies of the database', is: (p) => p.startsWith('backup/') || p === 'state/nocha.db.before-update' || p === 'state/nocha.db.updating' },
 ]
 
 /** Calls `each` for every file under `dir`, with its path from there. Links aren't followed; what goes or can't be read meanwhile is skipped. */

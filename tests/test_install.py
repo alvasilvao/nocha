@@ -8,11 +8,19 @@ import tempfile
 import unittest
 
 INSTALL = pathlib.Path(__file__).resolve().parent.parent / "install.sh"
-LAUNCHER = '#!/bin/sh\necho "$(basename "$0") %s $*${WAIT_RUNS:+ (waits $WAIT_RUNS s)}" >>"$HOME/did"\n[ ! -e "$HOME/fails-$1" ]\n'
+# Its setup makes the data folder and names its image, as the real one does once it's live; does-<command> is run first.
+LAUNCHER = '''#!/bin/sh
+echo "$(basename "$0") %s $*${WAIT_RUNS:+ (waits $WAIT_RUNS s)}" >>"$HOME/did"
+[ ! -e "$HOME/does-$1" ] || . "$HOME/does-$1"
+[ ! -e "$HOME/fails-$1" ] || exit 1
+[ "$1" != setup ] || echo NOCHA_IMAGE=nocha:new >>"$HOME/.local/share/nocha/.env"
+'''
 DOCKER = """#!/bin/sh
 echo "docker $*" >>"$HOME/docker"
 case "$*" in
 *config_files*) cat "$HOME/from" 2>/dev/null ;;
+*"image inspect"*) [ -e "$HOME/image-release" ]; exit ;;
+*/app/RELEASE*) cat "$HOME/image-release" ;;
 *State.Running*) [ "$4" = nocha-test ] && cat "$HOME/running" 2>/dev/null ;;
 esac
 exit 0
@@ -113,6 +121,13 @@ class Install(unittest.TestCase):
         self.assertEqual(self.did(), ["nocha old update"])
         self.untouched()
 
+    def test_an_update_that_failed_is_offered_again(self):
+        # Its files are the newest release's already; what runs isn't.
+        self.install("v0.5.10")
+        self.write("image-release", "v0.5.9\n")
+        self.assertIn("Nocha v0.5.9 is already installed (v0.5.10 is out)", self.run_it([""])[0])
+        self.assertEqual(self.did(), ["nocha old update"])
+
     def test_newest_not_known(self):
         self.install()
         (self.home / "latest").unlink()
@@ -157,7 +172,7 @@ class Install(unittest.TestCase):
         kept, = self.app.glob(".env.before-*")
         self.assertEqual(kept.read_text(), self.env)
         env = (self.app / ".env").read_text()
-        for gone in ("NOCHA_IMAGE", "NOCHA_PREVIOUS", "NOCHA_NOTES"):
+        for gone in ("NOCHA_IMAGE=nocha:1", "NOCHA_PREVIOUS", "NOCHA_NOTES"):
             self.assertNotIn(gone, env)
         for stays in ("NOCHA_CONTAINER=nocha-test\n", "NOCHA_PORT=8899\n", f"NOCHA_DATA={self.data}\n",
                       "NOCHA_CLAUDE_VOLUME=nocha-test-claude-2", "NOCHA_PI_VOLUME=nocha-test-pi-2"):
@@ -182,8 +197,53 @@ class Install(unittest.TestCase):
         (self.home / "offline").unlink()
         self.write("fails-stop", "")
         self.assertEqual(self.run_it(["2", "y"])[1], 1)
-        self.assertEqual(self.did(), ["nocha old stop (waits 60 s)"])
+        self.assertEqual(self.did(), ["nocha old stop (waits 60 s)", "nocha old start"])
         self.untouched()
+        self.tidy()
+
+    def tidy(self):
+        """Nothing of a try at starting fresh is left in the install folder."""
+        self.assertEqual(sorted(p.name for p in self.app.iterdir()), [".env", "RELEASE", "bin"])
+        self.assertEqual([p.name for p in (self.app / "bin").iterdir()], ["nocha"])
+        self.assertEqual((self.app / "RELEASE").read_text(), "v0.5.9\n")
+
+    def test_fresh_that_cant_be_set_up_puts_the_old_one_back(self):
+        self.install()
+        self.write("fails-setup", "")
+        self.write("does-setup", 'mkdir -p "$HOME/nocha/jobs"; echo v9 >"$HOME/.local/share/nocha/RELEASE"\n')
+        said, code = self.run_it(["2", "y"])
+        self.assertEqual(code, 1)
+        self.assertIn("putting back the Nocha from before", said)
+        self.assertEqual(self.did(), ["nocha old stop (waits 60 s)", "nocha new setup", "nocha old start"])
+        self.untouched()
+        self.tidy()
+        left, = self.home.glob("nocha-unfinished-*")
+        self.assertTrue((left / "jobs").is_dir())
+
+    def test_fresh_stopped_halfway_puts_the_old_one_back(self):
+        self.install()
+        self.write("does-setup", "kill -TERM $PPID; exit 1\n")
+        said, code = self.run_it(["2", "y"])
+        self.assertEqual(code, 1, said)
+        self.assertEqual(self.did()[-1], "nocha old start")
+        self.untouched()
+        self.tidy()
+
+    def test_fresh_stopped_once_its_live_stays(self):
+        self.install()
+        self.write("does-setup", 'echo NOCHA_IMAGE=nocha:new >>"$HOME/.local/share/nocha/.env"; kill -TERM $PPID; exit 1\n')
+        said, code = self.run_it(["2", "y"])
+        self.assertEqual(code, 130, said)
+        self.assertEqual(self.did()[-1], "nocha new setup")
+        self.assertEqual(len(list(self.home.glob("nocha-before-*"))), 1)
+
+    def test_fresh_with_no_room_for_the_settings_changes_nothing(self):
+        self.install()
+        self.write("stubs/cp", '#!/bin/sh\ncase "$*" in *.env.before*) exit 1 ;; esac\nexec /bin/cp "$@"\n', 0o755)
+        self.assertEqual(self.run_it(["2", "y"])[1], 1)
+        self.assertEqual(self.did(), [])
+        self.untouched()
+        self.tidy()
 
     def test_fresh_never_copies_and_deletes(self):
         # The data folder is a disk of its own: mv would copy it, then delete it.

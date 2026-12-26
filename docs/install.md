@@ -172,7 +172,7 @@ as it was:
    jobs), without the scheduler: every page, live updates, the
    request checks, Landlock, a clean stop. The copy is thrown away after.
 3. It waits for a run that's going (up to 25 minutes), and backs up the database
-   (`state/nocha.db.before-update`).
+   (`state/nocha.db.updating`; once the new version is live, `state/nocha.db.before-update`).
 4. It switches. If the new version doesn't answer, it goes back to the one before by itself.
 
 `bin/nocha rollback` goes back to the version before the last update. It puts back the database from
@@ -433,6 +433,8 @@ and deletes nothing:
   **Getting started 2** beside it.
 - **Nocha's data** is moved to `~/nocha-before-<date>`, and the settings to `.env.before-<date>` in the install folder.
   A data folder that's a disk of its own can't be moved like that: Nocha says so, and changes nothing.
+- **If the new one can't be set up** (no room, no network, no notes folder chosen, Ctrl-C), the one from before is put
+  back and started. What the new one had made is moved to `~/nocha-unfinished-<date>`.
 - **The sign-ins** to your AI stay in their Docker volumes; the new Nocha gets its own, so you sign in again. Your phone
   and other devices are added again too.
 
