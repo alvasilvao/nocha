@@ -2,15 +2,21 @@
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { notify } from '#/server/bus.server'
-import { recentNotes } from '#/server/recent-notes.server'
+import { recentNotes, recentPage } from '#/server/recent-notes.server'
 import { sidebar } from '#/server/sidebar.server'
+import { ymd } from '#/lib/dates'
 import { STAR_KINDS, orderChannels as orderChannelRows, orderStars as orderStarRows, setStar } from '#/server/stars.server'
 import type { Star } from '#/server/stars.server'
 
-export type { RecentNotes } from '#/server/recent-notes.server'
+export type { RecentItem, RecentNotes } from '#/server/recent-notes.server'
 export type { Star, StarKind } from '#/server/stars.server'
 
 export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => ({ ...sidebar(getRequest()), recent: await recentNotes() }))
+
+/** The Recent page: the notes I opened last, or those others changed last. */
+export const getRecent = createServerFn({ method: 'GET' })
+  .validator((list: string) => (list === 'updated' ? ('updated' as const) : ('opened' as const)))
+  .handler(async ({ data }) => ({ items: await recentPage(data), today: ymd(new Date()) }))
 
 const checkStar = (d: Star): Star => {
   if (!STAR_KINDS.includes(d?.kind)) throw new Error('Unknown kind')

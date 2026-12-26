@@ -31,7 +31,7 @@ const summary = (e: NoteEntry): NoteSummary => ({
 export type PostPlace = { channel: string; id: number; thread: boolean }
 
 /** The channel post a note is (or whose thread it holds), if any. */
-function postOf(noteId: string): PostPlace | undefined {
+export function postOf(noteId: string): PostPlace | undefined {
   const thread = postNoteOfThreadNote(noteId)
   const row = stmt('SELECT m.id, c.name FROM messages m JOIN channels c ON c.id = m.channel_id WHERE m.note_id = ? AND m.hidden_at IS NULL')
     .get(thread ?? noteId) as { id: number; name: string } | undefined

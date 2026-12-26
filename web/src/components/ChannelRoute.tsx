@@ -147,7 +147,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
   const openThread = useOpenThread(channel.name)
 
   // the Journal: my daily notes. Today's is made when I start writing it (the button, or arriving at
-  // #today from the Notes panel), then opens in its editor here.
+  // #today from the quick switcher), then opens in its editor here.
   const [suggested, setSuggested] = useState(0) // the ask box starts again with what was picked
   const isDaily = channel.id === 'daily'
   // The DM with the default agent (lib/dm.ts): questions, each answered in its thread (AskBox).

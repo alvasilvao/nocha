@@ -1,7 +1,6 @@
 import { Outlet, createFileRoute } from '@tanstack/react-router'
 
-// Notes live inside Nocha: the tree shows in Nocha's side panel (the root's loader brings it)
-// and the open note on the right.
+// A note is a page of Nocha, beside its side panel. The way to one: the notes explorer (routes/folders.$.tsx).
 export const Route = createFileRoute('/notes')({
   head: () => ({ meta: [{ title: 'Notes · Nocha' }] }),
   component: Outlet,

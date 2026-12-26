@@ -65,7 +65,7 @@ export const Route = createRootRoute({
     typeof s.side === 'string' && s.side ? { side: s.side } : {},
   loaderDeps: ({ search }) => ({ side: search.side?.split('#')[0] }),
   loader: async ({ deps }): Promise<RootData> => {
-    // The notes tree is in the side panel on every page. In the browser the page keeps the one it
+    // The notes tree (every folder's and note's name) is used on every page: links, ⌘K, the explorer. In the browser the page keeps the one it
     // has and Nocha sends it again only when it changed (functions/notes.ts getNotesTree).
     const held = typeof window === 'undefined' ? undefined : heldTree
     const was = typeof window === 'undefined' ? undefined : heldRoot
@@ -384,7 +384,7 @@ function Layout() {
             !atHome && 'hidden',
           )}
         >
-          <ChannelList section={sectionOf(pathname)} channels={channels} stars={stars} threads={threads} drafts={drafts} notesTree={notesTree} recent={recent} newNotes={newNotes} setup={setup} update={update} />
+          <ChannelList section={sectionOf(pathname)} channels={channels} stars={stars} threads={threads} drafts={drafts} newNotes={newNotes} setup={setup} update={update} />
         </aside>
         <section
           ref={pageRef}

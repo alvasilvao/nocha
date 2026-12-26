@@ -3,7 +3,7 @@
 import { router, server } from './ui'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import type { Tree } from '#/components/NotesSection'
+import type { Tree } from '#/components/note-actions'
 
 vi.doMock('@tanstack/react-router', () => ({
   useRouter: () => router,

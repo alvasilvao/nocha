@@ -8,7 +8,7 @@ import { postMessage } from '#/server/messages.server'
 import { saveBody } from '#/server/note-actions.server'
 import { asAuthor, closeSession, openSession } from '#/server/note-changes.server'
 import { NOTES_DIR, hashOf, refresh, renameFolder, renameNote, trashNote } from '#/server/notes.server'
-import { noteOpened, postOpened, recentNotes } from '#/server/recent-notes.server'
+import { noteOpened, postOpened, recentNotes, recentPage } from '#/server/recent-notes.server'
 import { vault } from './helpers'
 
 const file = (id: string) => path.join(NOTES_DIR, ...id.split('/')) + '.md'
@@ -57,6 +57,15 @@ describe('Opened', () => {
     expect((await opened())[0]).toBe(post.note_id)
   })
 
+  it('goes on past the short list’s twenty on the Recent page', async () => {
+    vault(Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`Ideas/N${i}`, 'x'])))
+    for (let i = 0; i < 25; i++) noteOpened(`Ideas/N${i}`)
+    expect(await opened()).toHaveLength(20)
+    const page = await recentPage('opened')
+    expect(page).toHaveLength(25)
+    expect(page[0].id).toBe('Ideas/N24')
+  })
+
   it('follows a note renamed, or in a folder renamed; a deleted one goes', async () => {
     noteOpened('Ideas/Trip')
     noteOpened('Ideas/Boat')
@@ -86,6 +95,16 @@ describe('Updated', () => {
       ['Trips/Rail', 'scout'],
       ['People/Olivia', 'scout'],
     ])
+  })
+
+  it('says on the Recent page who changed what, and when', async () => {
+    asJob('scout', () => write('Trips/Rail', 'Berlin\nHamburg\n'))
+    const [item, ...more] = await recentPage('updated')
+    expect(more).toEqual([])
+    expect(item).toMatchObject({ id: 'Trips/Rail', title: 'Rail', folder: 'Trips', who: 'scout' })
+    expect(item.summary).toBeTruthy()
+    expect(item.day).toMatch(/^\d{4}-\d\d-\d\d$/)
+    expect(item.time).toMatch(/^\d\d:\d\d$/)
   })
 
   it('leaves out mine, upkeep, moves and Archive/', async () => {

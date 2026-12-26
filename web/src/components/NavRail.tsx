@@ -1,6 +1,6 @@
 // Nocha's top-level places: a rail down the left on a computer, a tab bar along the
 // bottom on a phone. One list for both, in the order set in Settings → Appearance.
-// Home is the side panel (the channels, then the notes tree); Agents, Calendar,
+// Home is the side panel (the Journal, the notes' pages, then the channels); Agents, Calendar,
 // To-do, Read later and Search are pages of their own. The logo's menu (NochaMenu) is this Nocha's settings and
 // Help; what's yours is in your emoji's (ProfileMenu: the rail's foot, the phone's band). Settings shows its own sections
 // in the side panel on a computer.

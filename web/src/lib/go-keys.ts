@@ -10,6 +10,8 @@ export const GO_KEYS: GoKey[] = [
   { key: 'l', name: 'Read later', to: '/later' },
   { key: 's', name: 'Search', to: '/search' },
   { key: 'n', name: 'Notifications', to: '/notifications' },
+  { key: 'r', name: 'Recent notes', to: '/recent' },
+  { key: 'f', name: 'All notes', to: '/folders' },
   { key: 'a', name: 'Agents', to: '/agents', runner: true },
   { key: ',', name: 'Settings', to: '/settings' },
   { key: '?', name: 'Help', to: '/help' },

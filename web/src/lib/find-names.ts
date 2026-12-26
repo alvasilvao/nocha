@@ -34,6 +34,22 @@ export function folderHits(folders: string[], q: string, limit = 5): string[] {
     .slice(0, limit)
 }
 
+/** A folder's page, its box: the folders and notes anywhere under `path` with every word typed in their name, best first. */
+export function namesUnder(path: string, q: string, all: { notes: NoteRef[]; folders: string[] }): { folders: string[]; notes: NoteRef[] } {
+  const words = wordsOf(q)
+  if (!words.length) return { folders: [], notes: [] }
+  const query = words.join(' ')
+  const under = path ? `${path}/` : ''
+  const best = <T,>(list: T[], name: (x: T) => string) =>
+    list
+      .filter((x) => words.every((w) => fold(name(x)).includes(w)))
+      .sort((a, b) => (score(query, name(b)) ?? 0) - (score(query, name(a)) ?? 0) || name(a).localeCompare(name(b)))
+  return {
+    folders: best(all.folders.filter((f) => f.startsWith(under)), nameOf),
+    notes: best(all.notes.filter((n) => n.id.startsWith(under)), (n) => n.title),
+  }
+}
+
 /** How many letters may be wrong in a word this long. */
 const slack = (w: string) => (/\d/.test(w) || w.length < 4 ? 0 : w.length < 8 ? 1 : 2)
 

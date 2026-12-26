@@ -1,10 +1,10 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { AlarmClock, Bell, CheckCheck, CircleDot, ListTodo, MessagesSquare } from 'lucide-react'
+import { DayList } from '#/components/DayList'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
 import { getNotifications } from '#/functions/push'
-import { dayLabel } from '#/lib/todo-fields'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, useOutbox } from '#/lib/outbox'
 import { cn } from '#/lib/utils'
@@ -58,12 +58,6 @@ function NotificationsPage() {
   const mark = useMark()
   const unread = items.filter((i) => !i.read).length
 
-  const days: { day: string; items: Item[] }[] = []
-  for (const i of items) {
-    if (days.at(-1)?.day !== i.day) days.push({ day: i.day, items: [] })
-    days.at(-1)!.items.push(i)
-  }
-
   return (
     <div>
       <PaneHeader title="Notifications" icon={<IconTile icon="🔔" size="sm" />}>
@@ -75,18 +69,7 @@ function NotificationsPage() {
       </PaneHeader>
       <div className="pb-[30vh]">
         {items.length === 0 && <Empty>No notifications in the last 30 days. To-do alerts and reminders show up here.</Empty>}
-        {days.map((d) => (
-          <section key={d.day}>
-            <h2 className="sticky top-[var(--under-head,var(--pane-header))] z-10 bg-background px-4 pt-4 pb-1 text-xs font-semibold text-muted-foreground">
-              {dayLabel(d.day, today)}
-            </h2>
-            <div className="divide-y">
-              {d.items.map((i) => (
-                <Row key={i.id} item={i} mark={mark} />
-              ))}
-            </div>
-          </section>
-        ))}
+        <DayList items={items} today={today} row={(i) => <Row key={i.id} item={i} mark={mark} />} />
       </div>
     </div>
   )

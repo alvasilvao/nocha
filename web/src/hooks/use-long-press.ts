@@ -63,11 +63,10 @@ export function useLongPress<T extends HTMLElement>(
     }
 
     // Buttons and menus inside the element keep their own behaviour, and so does text being
-    // selected ("Select text" in a message's menu marks it data-selecting). A button marked data-hold
-    // is the row itself (a folder's name in the notes tree): a long-press on it is the row's.
+    // selected ("Select text" in a message's menu marks it data-selecting).
     const isControl = (target: EventTarget | null) =>
       target instanceof Element &&
-      !!target.closest('button:not([data-hold]), [role="menu"], [role="menuitem"], input, textarea, [contenteditable="true"], [data-selecting]')
+      !!target.closest('button, [role="menu"], [role="menuitem"], input, textarea, [contenteditable="true"], [data-selecting]')
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' || !e.isPrimary || isControl(e.target)) return

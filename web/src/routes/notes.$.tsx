@@ -32,7 +32,7 @@ import { NoteWhere } from '#/components/NoteWhere'
 import { MessageSheet, whenLabel } from '#/components/MessageMenu'
 import { useRemindNote } from '#/components/note-reminder'
 import { ArticleReader } from '#/components/ArticleReader'
-import { remindAction } from '#/components/NotesSection'
+import { remindAction } from '#/components/note-actions'
 
 // One note, always editable: /notes/daily/2026-12-13 (the URL is the note's path in lower case,
 // spaces as dashes). Changes save by themselves a moment after you stop typing (and when you leave).
@@ -83,9 +83,6 @@ function Note({ note }: { note: Existing }) {
   useNoteOpened(note.id)
   const reveal = useLocation({ select: (l) => safeDecode(l.hash) || undefined })
 
-  // Esc goes back to the note in the panel, where the arrows move between notes.
-  const toPanel = () => document.querySelector<HTMLElement>('[data-notes-panel] [data-current]')?.focus()
-
   // What's new since my last visit, as it was when I arrived (live reloads don't take it away), and
   // I've seen it now: on arrival and again on leaving (whatever came in while it was open).
   const [news, setNews] = useState(note.news)
@@ -118,9 +115,8 @@ function Note({ note }: { note: Existing }) {
         <NoteBody
           s={s}
           reveal={reveal}
-          onEscape={toPanel}
-          // Not while arrowing through the panel: the focus stays there.
-          autoFocus={!isNew && typeof document !== 'undefined' && !document.activeElement?.closest('[data-notes-panel]') && canAutoFocus()}
+          onEscape={() => (document.activeElement as HTMLElement | null)?.blur()}
+          autoFocus={!isNew && typeof document !== 'undefined' && canAutoFocus()}
         />
         <Backlinks note={note} />
         <Changes note={note} />

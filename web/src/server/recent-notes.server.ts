@@ -1,4 +1,4 @@
-// Recent, in the side panel under the Journal: the notes I opened last (Opened), and those someone else
+// Recent, a page (routes/recent.tsx), and shorter on Search and in the quick switcher: the notes I opened last (Opened), and those someone else
 // changed last (Updated). New in notes (notes-new.server.ts) is what I haven't seen yet, and empties as I
 // see it; this is only a way back to a note, seen or not. Server only.
 import { notify } from './bus.server'
@@ -8,12 +8,14 @@ import { nameNow } from './note-moves.server'
 import { changeLines } from './notes-new.server'
 import type { NoteChange } from './note-changes.server'
 import { refresh } from './notes.server'
+import { postOf } from './note-view.server'
+import type { PostPlace } from './note-view.server'
 import { postNoteOfThreadNote } from './thread-notes.server'
-import { shortWhen } from '#/lib/dates'
+import { hm, shortWhen, ymd } from '#/lib/dates'
 
-/** How many each list holds; the panel shows the first few. */
+/** How many each list holds on Search and in the switcher; the page has KEPT. */
 const LISTED = 20
-/** How many opened notes are remembered: more than are listed, as some may be gone. */
+/** How many opened notes are remembered, some gone since. */
 const KEPT = 200
 
 export type UpdatedNote = { id: string; who: string; when: string }
@@ -40,17 +42,17 @@ export function postOpened(messageId: number) {
 }
 
 /** The notes I opened last, newest first; a deleted one isn't listed, and is back if it's restored. */
-function opened() {
+function opened(limit: number) {
   const notes = refresh()
-  const ids = stmt('SELECT note_id FROM note_opened ORDER BY opened_at DESC, rowid DESC', true).all() as string[]
-  return ids.filter((id) => notes.has(id)).slice(0, LISTED)
+  const rows = stmt('SELECT note_id AS id, opened_at AS at FROM note_opened ORDER BY opened_at DESC, rowid DESC').all() as { id: string; at: number }[]
+  return rows.filter((r) => notes.has(r.id)).slice(0, limit)
 }
 
 /**
  * The last change to each note by someone else, newest first. Not Nocha's own upkeep (links, aliases,
  * to-dos moved), nor a note only moved, nor Archive/, nor a thread's note (its answers are in Threads).
  */
-function updated() {
+function updated(limit: number) {
   const notes = refresh()
   const found = new Map<string, NoteChange>()
   const rows = stmt(
@@ -61,17 +63,17 @@ function updated() {
   for (const c of rows) {
     if (found.has(c.noteId) || !notes.has(c.noteId) || c.noteId.startsWith('Archive/') || postNoteOfThreadNote(c.noteId) !== null) continue
     found.set(c.noteId, c)
-    if (found.size === LISTED) break
+    if (found.size === limit) break
   }
   return [...found.values()]
 }
 
-/** Both lists, for the side panel, the switcher and Search. */
+/** Both lists, for the switcher and Search. */
 export async function recentNotes(): Promise<RecentNotes> {
-  const changes = updated()
+  const changes = updated(LISTED)
   const lines = await changeLines(changes)
   return {
-    opened: opened(),
+    opened: opened(LISTED).map((r) => r.id),
     updated: changes.map((c, i) => ({
       id: c.noteId,
       // A narrow row: "Scout", not "🔭 Scout"; "Outside", not "Outside Nocha".
@@ -79,4 +81,31 @@ export async function recentNotes(): Promise<RecentNotes> {
       when: shortWhen(c.at),
     })),
   }
+}
+
+export type RecentItem = {
+  id: string
+  title: string
+  folder: string
+  day: string // YYYY-MM-DD it was opened or changed
+  time: string // HH:MM
+  /** Where it opens, if it's a channel's post. */
+  post?: PostPlace
+  /** Updated: who changed it ("🔭 Scout"), and what. */
+  who?: string
+  summary?: string
+}
+
+/** One of the lists, whole, for the Recent page. */
+export async function recentPage(list: 'opened' | 'updated'): Promise<RecentItem[]> {
+  const notes = refresh()
+  const item = (id: string, at: number): RecentItem => {
+    const { title, folder } = notes.get(id)!
+    const d = new Date(at)
+    return { id, title, folder, day: ymd(d), time: hm(d), post: postOf(id) }
+  }
+  if (list === 'opened') return opened(KEPT).map((r) => item(r.id, r.at))
+  const changes = updated(KEPT)
+  const lines = await changeLines(changes)
+  return changes.map((c, i) => ({ ...item(c.noteId, c.at), who: lines[i].who, summary: c.summary }))
 }

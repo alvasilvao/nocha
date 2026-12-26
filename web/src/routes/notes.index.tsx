@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
-// /notes (old links and bookmarks): the notes tree is on Home now, under the channels.
+// /notes: the notes explorer, at the top folder (routes/folders.$.tsx).
 export const Route = createFileRoute('/notes/')({
   beforeLoad: () => {
-    throw redirect({ to: '/', replace: true })
+    throw redirect({ to: '/folders/$', params: { _splat: '' }, search: {}, replace: true })
   },
 })

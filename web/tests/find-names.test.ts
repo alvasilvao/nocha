@@ -1,6 +1,6 @@
 // Search by name (lib/find-names.ts): folders, and the closest names when a search finds nothing; and a note's outline (lib/outline.ts).
 import { describe, expect, it } from 'vitest'
-import { closeNames, folderHits, lettersOff, plainFolders } from '#/lib/find-names'
+import { closeNames, folderHits, lettersOff, plainFolders, namesUnder } from '#/lib/find-names'
 import { outlineOf } from '#/lib/outline'
 
 const note = (id: string) => ({ id, title: id.split('/').pop()!, folder: id.split('/').slice(0, -1).join('/') })
@@ -64,5 +64,18 @@ describe('a note’s outline', () => {
       { text: 'End', line: 12, depth: 0 },
     ])
     expect(outlineOf('no headings')).toEqual([])
+  })
+})
+
+describe('namesUnder', () => {
+  const note = (id: string) => ({ id, title: id.split('/').pop()!, folder: id.includes('/') ? id.slice(0, id.lastIndexOf('/')) : '' })
+  const all = { folders: ['Trips', 'Trips/Rail plans', 'Work'], notes: ['Trips/My plan', 'Trips/Rail plans/Berlin', 'Work/Plan B', 'Plan'].map(note) }
+
+  it('finds folders and notes by their own name, anywhere inside, best first', () => {
+    const top = namesUnder('', 'plan', all)
+    expect(top.folders).toEqual(['Trips/Rail plans'])
+    expect(top.notes.map((n) => n.id)).toEqual(['Plan', 'Work/Plan B', 'Trips/My plan'])
+    expect(namesUnder('Trips', 'PLAN', all).notes.map((n) => n.id)).toEqual(['Trips/My plan'])
+    expect(namesUnder('', ' ', all)).toEqual({ folders: [], notes: [] })
   })
 })

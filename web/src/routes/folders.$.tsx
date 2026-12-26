@@ -1,36 +1,40 @@
-import { Link, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
-import { FilePlus, Folder, FolderOpen, Hash } from 'lucide-react'
-import { toast } from 'sonner'
+import { Link, createFileRoute, useLoaderData, useNavigate } from '@tanstack/react-router'
+import { FilePlus, FolderOpen, FolderPlus, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { FolderPath } from '#/components/FolderPath'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { SmallTabs } from '#/components/SmallTabs'
+import { StarButton, parentOf, useNotes } from '#/components/note-actions'
+import { FolderRow, NoteRow, noteRow } from '#/components/note-rows'
 import { Button } from '#/components/ui/button'
-import { getFolder, newUntitled } from '#/functions/notes'
-import type { FolderSort } from '#/functions/notes'
+import { getFolder } from '#/functions/notes'
+import type { FolderSort, FolderView } from '#/functions/notes'
 import { channelLink } from '#/lib/channel-link'
+import { namesUnder } from '#/lib/find-names'
 import { noteSlug } from '#/lib/note-links'
-import { noteLink } from '#/lib/note-place'
 
-// One folder: /folders/projects/nocha (as a note's address: lower case, dashes for spaces). The folders in
-// it, then its notes, each with its first line and when it changed. ?sort=name: by name, not last changed;
-// it stays on while going from folder to folder. /folders: the top of the notes.
+// The notes explorer, a folder at a time: /folders/projects/nocha (as a note's address: lower case, dashes
+// for spaces); /folders is the top, which All notes in the side panel opens. The folders in it, then its notes,
+// each with its first line and when it changed, and its menu (⋯, a long-press or a right-click: rename, move,
+// star, delete). The box finds notes and folders by name, anywhere inside (?q=, so Back comes to it as it was).
+// ?sort=name: by name, not last changed; it stays on while going from folder to folder. ↑/↓ move through the rows.
 export const Route = createFileRoute('/folders/$')({
-  validateSearch: (s: Record<string, unknown>): { sort?: FolderSort } => (s.sort === 'name' ? { sort: 'name' } : {}),
+  validateSearch: (s: Record<string, unknown>): { sort?: FolderSort; q?: string } => ({
+    ...(s.sort === 'name' ? { sort: 'name' as const } : {}),
+    ...(s.q !== undefined && s.q !== '' ? { q: String(s.q).slice(0, 200) } : {}),
+  }),
   loaderDeps: ({ search }) => ({ sort: search.sort }),
   loader: ({ params, deps }) => getFolder({ data: { slug: params._splat ?? '', sort: deps.sort } }),
-  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.name ?? 'Folder'} · Notes · Nocha` }] }),
+  head: ({ loaderData }) => ({ meta: [{ title: loaderData?.path ? `${loaderData.name} · Notes · Nocha` : 'All notes · Nocha' }] }),
   component: FolderPage,
 })
 
 const SORTS: Record<FolderSort, string> = { changed: 'Last changed', name: 'Name' }
-
-const row = 'flex rounded-md px-2 py-2 transition-colors hover:bg-muted/50'
+/** The box lists this many notes at most: more letters find the rest. */
+const FOUND = 100
 
 function FolderPage() {
   const view = Route.useLoaderData()
-  const { sort } = Route.useSearch()
-  const navigate = useNavigate()
-  const router = useRouter()
   if (!view)
     return (
       <div>
@@ -38,34 +42,75 @@ function FolderPage() {
         <Empty>There’s no folder at this address.</Empty>
       </div>
     )
-  const { path, name, channel, folders, notes, total } = view
-  const parent = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
+  // Keyed by the folder, so the box starts empty in each.
+  return <Explorer key={view.path} view={view} />
+}
 
-  const newNote = async () => {
-    const r = await newUntitled({ data: path })
-    if (!r.ok) return void toast.error(r.error)
-    await navigate({ to: '/notes/$', params: { _splat: noteSlug(r.id) }, search: { new: true } })
-    void router.invalidate()
-  }
+/** ↑/↓: from the box or a row to the row above or below. */
+function onArrows(e: React.KeyboardEvent<HTMLElement>) {
+  if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.metaKey || e.ctrlKey || e.altKey) return
+  const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-row]')]
+  const next = stops[stops.indexOf(document.activeElement as HTMLElement) + (e.key === 'ArrowDown' ? 1 : -1)]
+  if (!stops.includes(document.activeElement as HTMLElement) || !next) return
+  e.preventDefault()
+  next.focus()
+}
+
+function Explorer({ view }: { view: FolderView }) {
+  const { sort, q: asked = '' } = Route.useSearch()
+  const navigate = useNavigate()
+  const { notesTree, stars } = useLoaderData({ from: '__root__' })
+  const menus = useNotes(notesTree, stars)
+  const { path, name, channel, folders, notes, total } = view
+  const parent = parentOf(path)
+  const [q, setQ] = useState(asked)
+  const found = useMemo(() => (q.trim() ? namesUnder(path, q, notesTree) : null), [q, path, notesTree])
+
+  // What's typed goes in the address a moment later.
+  useEffect(() => {
+    if (q === asked) return
+    const t = setTimeout(() => void navigate({ to: '/folders/$', params: { _splat: noteSlug(path) }, search: { sort, q: q || undefined }, replace: true }), 300)
+    return () => clearTimeout(t)
+  }, [q, asked, path, sort, navigate])
+
+  /** Where a found one is, from here. */
+  const from = (folder: string) => (folder === path ? undefined : path ? folder.slice(path.length + 1) : folder)
 
   return (
     <div>
-      <PaneHeader title={name} icon={<FolderOpen className="size-5 shrink-0 text-muted-foreground" />}>
+      <PaneHeader title={path ? name : 'All notes'} icon={<FolderOpen className="size-5 shrink-0 text-muted-foreground" />}>
         {channel && (
           <Link {...channelLink(channel)} className="max-w-32 truncate text-sm text-muted-foreground hover:text-foreground">
             #{channel}
           </Link>
         )}
-        <Button size="icon-sm" variant="ghost" title="New note here" aria-label="New note here" onClick={newNote}>
+        {path && <StarButton kind="folder" id={path} name={name} actions={menus.actions} />}
+        <Button size="icon-sm" variant="ghost" title="New folder here" aria-label="New folder here" onClick={() => menus.actions.newFolder(path)}>
+          <FolderPlus />
+        </Button>
+        <Button size="icon-sm" variant="ghost" title="New note here" aria-label="New note here" onClick={() => menus.actions.newNote(path)}>
           <FilePlus />
         </Button>
       </PaneHeader>
-      <div className="mx-auto max-w-3xl px-2 pt-3 pb-28 md:px-6">
+      <div onKeyDown={onArrows} className="mx-auto max-w-3xl px-2 pt-3 pb-28 md:px-6">
+        <input
+          data-row
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && setQ('')}
+          placeholder={path ? `Find in ${name}` : 'Find a note or folder'}
+          aria-label="Find by name"
+          autoComplete="off"
+          enterKeyHint="search"
+          className="field mx-2 mb-2 h-9 w-[calc(100%-1rem)] px-3 text-base max-md:h-11 md:text-sm"
+        />
+        {(path || (!found && notes.length > 1)) && (
         <div className="mb-1 flex min-h-9 items-center justify-between gap-3 px-2">
           <div className="flex min-w-0 flex-1 items-center text-xs text-muted-foreground">
             {path && (
               <Link to="/folders/$" params={{ _splat: '' }} search={{ sort }} className="shrink-0 hover:text-foreground hover:underline">
-                Notes
+                All notes
               </Link>
             )}
             {parent && (
@@ -75,7 +120,7 @@ function FolderPage() {
               </>
             )}
           </div>
-          {notes.length > 1 && (
+          {!found && notes.length > 1 && (
             <SmallTabs
               label="Order"
               tabs={SORTS}
@@ -85,34 +130,47 @@ function FolderPage() {
             />
           )}
         </div>
-        {folders.map((f) => (
-          <Link key={f.path} to="/folders/$" params={{ _splat: noteSlug(f.path) }} search={{ sort }} className={`${row} items-center gap-2 text-sm`}>
-            {f.channel ? <Hash className="size-4 shrink-0 text-muted-foreground" aria-label="Channel" /> : <Folder className="size-4 shrink-0 text-muted-foreground" />}
-            <span className="truncate font-medium">{f.path.split('/').pop()}</span>
-            <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-              {f.count} {f.count === 1 ? 'note' : 'notes'}
-            </span>
-          </Link>
-        ))}
-        {folders.length > 0 && notes.length > 0 && <hr className="mx-2 my-2" />}
-        {notes.map((n) => (
-          <Link key={n.id} {...noteLink(n.id, n.post)} className={`${row} flex-col gap-0.5`}>
-            <span className="flex items-baseline gap-2">
-              <span className="truncate text-sm font-medium">{n.title}</span>
-              <span className="ml-auto shrink-0 text-xs text-muted-foreground">{n.when}</span>
-            </span>
-            {n.excerpt && <span className="truncate text-xs text-muted-foreground">{n.excerpt}</span>}
-          </Link>
-        ))}
-        {total > notes.length && (
-          <p className="px-2 py-3 text-xs text-muted-foreground">
-            The first {notes.length} of {total}.{' '}
-            <Link to="/search" search={path ? { q: `in:"${path}" ` } : {}} className="text-primary underline">
-              Search in this folder
-            </Link>
-          </p>
         )}
-        {!folders.length && !notes.length && <Empty>Nothing in this folder yet.</Empty>}
+        {found ? (
+          <>
+            {found.folders.map((f) => (
+              <FolderRow key={f} path={f} where={from(parentOf(f))} count={menus.actions.countIn(f)} sort={sort} menus={menus} />
+            ))}
+            {found.notes.slice(0, FOUND).map((n) => (
+              <NoteRow key={n.id} note={n} aside={from(n.folder)} menus={menus} />
+            ))}
+            {found.notes.length > FOUND && <p className="px-2 py-3 text-xs text-muted-foreground">The first {FOUND} of {found.notes.length}. Type more to narrow it down.</p>}
+            {!found.folders.length && !found.notes.length && <Empty>Nothing here by that name.</Empty>}
+            <p className="px-2 py-3 text-xs text-muted-foreground">
+              By name only.{' '}
+              <Link to="/search" search={{ q: path ? `in:"${path}" ${q.trim()}` : q.trim() }} className="text-primary underline">
+                Search inside the notes
+              </Link>
+            </p>
+          </>
+        ) : (
+          <>
+            {folders.map((f) => (
+              <FolderRow key={f.path} path={f.path} count={f.count} sort={sort} menus={menus} />
+            ))}
+            {folders.length > 0 && notes.length > 0 && <hr className="mx-2 my-2" />}
+            {notes.map((n) => (
+              <NoteRow key={n.id} note={n} aside={n.when} excerpt={n.excerpt} menus={menus} />
+            ))}
+            {total > notes.length && (
+              <p className="px-2 py-3 text-xs text-muted-foreground">
+                The first {notes.length} of {total}. Find the others by name, above.
+              </p>
+            )}
+            {!folders.length && !notes.length && <Empty>Nothing in this folder yet.</Empty>}
+            {!path && (
+              <Link to="/trash" data-row className={`${noteRow} mt-2 items-center gap-2 px-2 py-2 text-sm text-muted-foreground`}>
+                <Trash2 className="size-4 shrink-0" />
+                Trash
+              </Link>
+            )}
+          </>
+        )}
       </div>
     </div>
   )

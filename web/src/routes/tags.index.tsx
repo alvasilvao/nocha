@@ -6,7 +6,7 @@ import { cn } from '#/lib/utils'
 const root = getRouteApi('__root__')
 
 // Every tag in the notes, A–Z with how many notes have it; nested tags (#sport/cycling) under their
-// parent. The list comes with the side panel's notes (functions/notes.ts getNotesTree).
+// parent. The list comes with the root's notes tree (functions/notes.ts getNotesTree).
 export const Route = createFileRoute('/tags/')({
   head: () => ({ meta: [{ title: 'Tags · Nocha' }] }),
   component: TagsPage,

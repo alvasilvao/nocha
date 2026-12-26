@@ -7,14 +7,15 @@ import {
   CheckCheck,
   ChevronRight,
   CircleDot,
-  FileText,
   Folder,
   Hash,
+  History,
   MessagesSquare,
   NotebookPen,
   SquarePen,
   Star,
   StarOff,
+  Tag,
   Volume2,
   VolumeX,
   Zap,
@@ -25,14 +26,9 @@ import { toast } from 'sonner'
 import { BandIcons } from '#/components/NavRail'
 import { NochaMenu, SECTION_ICONS } from '#/components/NochaMenu'
 import type { Section } from '#/components/NavRail'
-import { FolderContents, NotesSection, useNotes } from '#/components/NotesSection'
-import { RecentSection } from '#/components/RecentNotes'
-import { TagsSection } from '#/components/TagsSection'
-import type { Node, Notes, Tree } from '#/components/NotesSection'
 import { SetupList } from '#/components/SetupList'
 import { UpdateRow } from '#/components/UpdateRow'
 import { ReorderList } from '#/components/ReorderList'
-import type { ReorderItem } from '#/components/ReorderList'
 import { Button } from '#/components/ui/button'
 import { sectionArrow, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
@@ -42,12 +38,11 @@ import { loadChannelWorkers, useChannelWorkers } from '#/hooks/use-channel-worke
 import { useLongPress } from '#/hooks/use-long-press'
 import type { SetupStep } from '#/functions/welcome'
 import type { ChannelSummary } from '#/functions/channels'
-import type { RecentNotes, Star as StarRef } from '#/functions/sidebar'
+import type { Star as StarRef } from '#/functions/sidebar'
 import { setChannelFlag } from '#/functions/channels'
 import { orderChannels, orderStars, setStarred } from '#/functions/sidebar'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, unreadNow, useOutbox } from '#/lib/outbox'
-import type { NoteRef } from '#/lib/note-links'
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '#/lib/settings'
 import { useStuckDrafts } from '#/lib/unsent-notes'
 import { cn } from '#/lib/utils'
@@ -156,18 +151,6 @@ function SectionHead({ name, editing, onEdit, canEdit }: { name: string; editing
   )
 }
 
-/** A starred item that's still there: its channel, folder or note. */
-type Starred =
-  | { key: string; kind: 'channel'; channel: ChannelSummary }
-  | { key: string; kind: 'folder'; folder: Node }
-  | { key: string; kind: 'note'; note: NoteRef }
-
-const starKey = (s: StarRef) => `${s.kind}:${s.ref}`
-const fromKey = (key: string): StarRef => {
-  const i = key.indexOf(':')
-  return { kind: key.slice(0, i) as StarRef['kind'], ref: key.slice(i + 1) }
-}
-
 /** Saves an order, then reloads the panel (or says it failed). */
 const saveOrder = async (save: () => Promise<unknown>, router: ReturnType<typeof useRouter>) => {
   try {
@@ -184,21 +167,16 @@ export function ChannelList({
   stars,
   threads,
   drafts,
-  notesTree,
-  recent,
   newNotes = 0,
   setup = { left: [], done: [] },
   update = null,
 }: {
-  /** What the panel shows: Home (Starred, channels, then notes), or Settings' sections on a computer. */
+  /** What the panel shows: Home (the Journal, the notes' pages, Starred, then channels), or Settings' sections on a computer. */
   section: Section
   channels: ChannelSummary[]
   stars: StarRef[]
   threads: { unread: number; any: boolean }
   drafts: number
-  notesTree: Tree
-  /** Notes opened, and notes others changed: Recent, under the Journal. */
-  recent?: RecentNotes
   /** Runs that changed notes I haven't seen since: New in notes has a card for each. */
   newNotes?: number
   /** What's left to set up, and what's done: Finish setting up shows it, first. */
@@ -209,32 +187,17 @@ export function ChannelList({
   const router = useRouter()
   const ui = useParts()
   const row = useRow()
-  const notes = useNotes(notesTree, stars)
   // Text of notes that couldn't be saved by itself, on this device, with the replies not sent.
   const stuck = useStuckDrafts().length
   const unsent = drafts + stuck
   // For the channels' menus: their agents and jobs.
   useEffect(() => whenQuiet(loadChannelWorkers), [])
   const withUpdates = channels.filter((c) => c.unread > 0 && !c.muted).length
-  // Starred, leaving out what's gone since (a note deleted outside Nocha, say).
+  // Starred channels and DMs; the Journal has its own row on top, and starred notes and folders a page (routes/starred.tsx).
   const starred = useMemo(() => {
     const byId = new Map(channels.map((c) => [c.id, c]))
-    const noteById = new Map(notesTree.notes.map((n) => [n.id, n]))
-    return stars.flatMap((s): Starred[] => {
-      const key = starKey(s)
-      if (s.kind === 'channel') {
-        if (s.ref === 'daily') return [] // the Journal has its own row on top
-        const channel = byId.get(s.ref)
-        return channel ? [{ key, kind: 'channel', channel }] : []
-      }
-      if (s.kind === 'folder') {
-        const folder = notes.folderNodes.get(s.ref)
-        return folder ? [{ key, kind: 'folder', folder }] : []
-      }
-      const note = noteById.get(s.ref)
-      return note ? [{ key, kind: 'note', note }] : []
-    })
-  }, [stars, channels, notesTree.notes, notes.folderNodes])
+    return stars.flatMap((s) => (s.kind === 'channel' && s.ref !== 'daily' ? (byId.get(s.ref) ?? []) : []))
+  }, [stars, channels])
   // A starred channel is in Starred instead; a DM is under DM agents.
   const listed = channels.filter((c) => !c.starred && !c.dm && c.id !== 'daily')
   const journal = channels.find((c) => c.id === 'daily')
@@ -245,6 +208,9 @@ export function ChannelList({
   const [editing, setEditing] = useState<'starred' | 'channels' | null>(null)
   // A note opened that's a channel's post (Jobs/Cycling/…): its channel is marked too, where it lives.
   const noteChannel = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.loaderData?.post?.channel })
+  // Its name in line with the Journal's and the channels'.
+  const noteRow = cn(row, 'md:gap-1.5')
+  const inNotes = useLocation({ select: (l) => /^\/(notes|folders)(\/|$)/.test(l.pathname) })
   return (
     // On a phone the tab bar (NavRail) is fixed along the bottom: the list leaves room for it.
     <nav className="flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+1rem)] md:pb-[env(safe-area-inset-bottom)]">
@@ -332,8 +298,30 @@ export function ChannelList({
               <ChannelRow c={journal} holdsNote={journal.name === noteChannel} first />
             </div>
           )}
-          {recent && <RecentSection recent={recent} notes={notes} />}
-          {/* Starred: channels, folders and notes, in the order you drag them (stars.server.ts). */}
+          {/* The notes' pages. */}
+          <Collapsible defaultOpen>
+            <SectionHead name="Notes" editing={false} onEdit={() => {}} canEdit={false} />
+            <CollapsibleContent>
+              <Link to="/recent" className={noteRow}>
+                <History className={sidebarIcon} />
+                <span className="flex-1 truncate">Recent</span>
+              </Link>
+              <Link to="/starred" className={noteRow}>
+                <Star className={sidebarIcon} />
+                <span className="flex-1 truncate">Starred</span>
+              </Link>
+              {/* The explorer. Lit by hand: on a note's page too, unless it's a channel's post. */}
+              <Link to="/folders/$" params={{ _splat: '' }} search={{}} activeProps={{ 'data-status': undefined }} className={cn(noteRow, inNotes && !noteChannel && ui.panelLinkOn)}>
+                <Folder className={sidebarIcon} />
+                <span className="flex-1 truncate">All notes</span>
+              </Link>
+              <Link to="/tags" className={noteRow}>
+                <Tag className={sidebarIcon} />
+                <span className="flex-1 truncate">Tags</span>
+              </Link>
+            </CollapsibleContent>
+          </Collapsible>
+          {/* Starred: channels and DMs, in the order you drag them (stars.server.ts). */}
           {starred.length > 0 && (
             <Collapsible defaultOpen>
               <SectionHead
@@ -345,11 +333,11 @@ export function ChannelList({
               <CollapsibleContent>
                 {editing === 'starred' ? (
                   <ReorderList
-                    items={starred.map(starItem)}
-                    onMove={(keys) => saveOrder(() => orderStars({ data: keys.map(fromKey) }), router)}
+                    items={starred.map((c) => ({ id: c.id, label: c.dm?.label ?? c.name, icon: c.dm ? <span>{c.dm.icon}</span> : <Hash strokeWidth={2.25} /> }))}
+                    onMove={(ids) => saveOrder(() => orderStars({ data: ids.map((ref) => ({ kind: 'channel' as const, ref })) }), router)}
                   />
                 ) : (
-                  starred.map((s) => <StarredRow key={s.key} s={s} notes={notes} noteChannel={noteChannel} />)
+                  starred.map((c) => <ChannelRow key={c.id} c={c} holdsNote={c.name === noteChannel} />)
                 )}
               </CollapsibleContent>
             </Collapsible>
@@ -388,42 +376,11 @@ export function ChannelList({
             </Collapsible>
           )}
 
-          {/* The notes tree, under the channels (a folder tagged as a channel shows in both). */}
-          <NotesSection notes={notes} />
-          <TagsSection tags={notesTree.tags} />
           </div>
       </>
 
     </nav>
   )
-}
-
-const starItem = (s: Starred): ReorderItem =>
-  s.kind === 'channel'
-    ? { id: s.key, label: s.channel.dm?.label ?? s.channel.name, icon: s.channel.dm ? <span>{s.channel.dm.icon}</span> : <Hash strokeWidth={2.25} /> }
-    : s.kind === 'folder'
-      ? { id: s.key, label: s.folder.name, icon: <Folder /> }
-      : { id: s.key, label: s.note.title, icon: <FileText /> }
-
-/** One row of Starred: a channel's row, a folder (opening in place, as in the tree), or a note. */
-function StarredRow({ s, notes, noteChannel }: { s: Starred; notes: Notes; noteChannel: string | undefined }) {
-  if (s.kind === 'channel') return <ChannelRow c={s.channel} holdsNote={s.channel.name === noteChannel} />
-  const tree = {
-    depth: 0,
-    open: notes.open,
-    toggle: notes.toggle,
-    full: notes.full,
-    showAll: notes.showAll,
-    activeId: notes.active?.id,
-    actions: notes.actions,
-    channels: notes.channels,
-    posts: notes.tree.posts,
-  }
-  if (s.kind === 'note') return <FolderContents node={{ name: '', path: '', folders: [], notes: [s.note] }} inChannel={false} flat {...tree} />
-  // Inside a channel's folder: its menu has no "Show as channel" (a channel can't hold another).
-  const path = s.folder.path
-  const inChannel = [...notes.channels.keys()].some((c) => path.startsWith(c + '/'))
-  return <FolderContents node={{ name: '', path: '', folders: [s.folder], notes: [] }} inChannel={inChannel} {...tree} />
 }
 
 /**

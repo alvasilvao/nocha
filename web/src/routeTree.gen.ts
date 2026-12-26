@@ -23,9 +23,11 @@ import { Route as NotesNewsRouteImport } from './routes/notes-news'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PairRouteImport } from './routes/pair'
 import { Route as PermissionsRouteImport } from './routes/permissions'
+import { Route as RecentRouteImport } from './routes/recent'
 import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as ShareRouteImport } from './routes/share'
+import { Route as StarredRouteImport } from './routes/starred'
 import { Route as SuperpowerRouteImport } from './routes/superpower'
 import { Route as TodoRouteImport } from './routes/todo'
 import { Route as TrashRouteImport } from './routes/trash'
@@ -129,6 +131,11 @@ const PermissionsRoute = PermissionsRouteImport.update({
   path: '/permissions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RecentRoute = RecentRouteImport.update({
+  id: '/recent',
+  path: '/recent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScheduleRoute = ScheduleRouteImport.update({
   id: '/schedule',
   path: '/schedule',
@@ -142,6 +149,11 @@ const SearchRoute = SearchRouteImport.update({
 const ShareRoute = ShareRouteImport.update({
   id: '/share',
   path: '/share',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarredRoute = StarredRouteImport.update({
+  id: '/starred',
+  path: '/starred',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SuperpowerRoute = SuperpowerRouteImport.update({
@@ -325,9 +337,11 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof NotificationsRoute
   '/pair': typeof PairRoute
   '/permissions': typeof PermissionsRoute
+  '/recent': typeof RecentRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
+  '/starred': typeof StarredRoute
   '/superpower': typeof SuperpowerRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
@@ -375,9 +389,11 @@ export interface FileRoutesByTo {
   '/notifications': typeof NotificationsRoute
   '/pair': typeof PairRoute
   '/permissions': typeof PermissionsRoute
+  '/recent': typeof RecentRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
+  '/starred': typeof StarredRoute
   '/superpower': typeof SuperpowerRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
@@ -427,9 +443,11 @@ export interface FileRoutesById {
   '/notifications': typeof NotificationsRoute
   '/pair': typeof PairRoute
   '/permissions': typeof PermissionsRoute
+  '/recent': typeof RecentRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
+  '/starred': typeof StarredRoute
   '/superpower': typeof SuperpowerRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
@@ -480,9 +498,11 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/pair'
     | '/permissions'
+    | '/recent'
     | '/schedule'
     | '/search'
     | '/share'
+    | '/starred'
     | '/superpower'
     | '/todo'
     | '/trash'
@@ -530,9 +550,11 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/pair'
     | '/permissions'
+    | '/recent'
     | '/schedule'
     | '/search'
     | '/share'
+    | '/starred'
     | '/superpower'
     | '/todo'
     | '/trash'
@@ -581,9 +603,11 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/pair'
     | '/permissions'
+    | '/recent'
     | '/schedule'
     | '/search'
     | '/share'
+    | '/starred'
     | '/superpower'
     | '/todo'
     | '/trash'
@@ -633,9 +657,11 @@ export interface RootRouteChildren {
   NotificationsRoute: typeof NotificationsRoute
   PairRoute: typeof PairRoute
   PermissionsRoute: typeof PermissionsRoute
+  RecentRoute: typeof RecentRoute
   ScheduleRoute: typeof ScheduleRoute
   SearchRoute: typeof SearchRoute
   ShareRoute: typeof ShareRoute
+  StarredRoute: typeof StarredRoute
   SuperpowerRoute: typeof SuperpowerRoute
   TodoRoute: typeof TodoRoute
   TrashRoute: typeof TrashRoute
@@ -767,6 +793,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PermissionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/recent': {
+      id: '/recent'
+      path: '/recent'
+      fullPath: '/recent'
+      preLoaderRoute: typeof RecentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/schedule': {
       id: '/schedule'
       path: '/schedule'
@@ -786,6 +819,13 @@ declare module '@tanstack/react-router' {
       path: '/share'
       fullPath: '/share'
       preLoaderRoute: typeof ShareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starred': {
+      id: '/starred'
+      path: '/starred'
+      fullPath: '/starred'
+      preLoaderRoute: typeof StarredRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/superpower': {
@@ -1044,9 +1084,11 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsRoute: NotificationsRoute,
   PairRoute: PairRoute,
   PermissionsRoute: PermissionsRoute,
+  RecentRoute: RecentRoute,
   ScheduleRoute: ScheduleRoute,
   SearchRoute: SearchRoute,
   ShareRoute: ShareRoute,
+  StarredRoute: StarredRoute,
   SuperpowerRoute: SuperpowerRoute,
   TodoRoute: TodoRoute,
   TrashRoute: TrashRoute,
