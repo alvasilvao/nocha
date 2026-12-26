@@ -33,11 +33,13 @@ export type Ai = {
   /** Claude Code is signed in. */
   claude: boolean
   pi: PiStatus
+  /** There's a key for web search (EXA_API_KEY). */
+  searchKey: boolean
 }
 
 export async function aiState(): Promise<Ai> {
   const [{ chosen, ...c }, claude, pi] = await Promise.all([engineChoice(), claudeStatus(), piStatus()])
-  return { choice: chosen || claude.loggedIn ? c : null, claude: claude.loggedIn, pi }
+  return { choice: chosen || claude.loggedIn ? c : null, claude: claude.loggedIn, pi, searchKey: !!process.env.EXA_API_KEY }
 }
 
 export async function chooseEngine(c: Engine) {

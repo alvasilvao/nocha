@@ -11,11 +11,15 @@ operating system too, not only by Claude's own permissions (docs/what-a-job-can-
   provider's) on 443, which the
   run needs to think at all. A shell command can't fetch a page or send a note anywhere else.
 
+A pi run whose provider has no web search asks SEARCH_HOST here, and this process does the searching
+(lib/websearch.py), so the search service's key never enters the run.
+
 The name is looked up here and the connection made to the address that was checked, so a name that
 changes its answer (DNS rebinding) can't slip a local address in. What it refused is kept (refused),
 so a run's log can say why a page didn't load.
 """
 import ipaddress
+import json
 import os
 import socket
 import threading
@@ -23,6 +27,7 @@ import threading
 CLAUDE_HOSTS = ("anthropic.com", "claude.ai", "claude.com")
 PORTS = tuple(int(p) for p in os.environ.get("NOCHA_RUN_PORTS", "80,443").split(",") if p.strip() and p.strip() != "53")
 HEAD_MAX = 64 * 1024
+SEARCH_HOST = "search.nocha.internal"  # not a real name: answered here, never looked up
 
 
 def is_service(host, service=CLAUDE_HOSTS):
@@ -56,8 +61,9 @@ class Refused(Exception):
 class Proxy:
     """Proxy(web).start() → its port on 127.0.0.1; close() when the run is over."""
 
-    def __init__(self, web, resolve=socket.getaddrinfo, service=CLAUDE_HOSTS):
+    def __init__(self, web, resolve=socket.getaddrinfo, service=CLAUDE_HOSTS, search=None):
         self.web = web
+        self.search = search  # query → text, for SEARCH_HOST; None: no searching here
         self.service = service
         self.resolve = resolve
         self.refused = []  # "host:port: why", in order, without repeats
@@ -147,6 +153,8 @@ class Proxy:
                     return self._answer(c, 400, "a proxy request needs a full http:// address")
                 hostport, _, path = target[7:].partition("/")
                 host, port = split_host(hostport, 80)
+                if self.web and self.search and host.lower() == SEARCH_HOST:
+                    return self._search(c, lines, rest)
                 up = self._open(c, host, port)
                 if up is None:
                     return
@@ -165,6 +173,20 @@ class Proxy:
                         s.close()
                     except OSError:
                         pass
+
+    def _search(self, c, lines, body):
+        """POST {"query"} → {"text"} or {"error"}."""
+        sizes = [h.partition(":")[2] for h in lines[1:] if h.lower().startswith("content-length:")]
+        size = int(sizes[0]) if sizes else 0
+        if not 0 < size <= HEAD_MAX:
+            return self._answer(c, 400, "a search is a POST with a query")
+        while len(body) < size and (chunk := c.recv(4096)):
+            body += chunk
+        try:
+            out = {"text": self.search(str(json.loads(body[:size])["query"]))}
+        except Exception as e:  # the model is told, and goes on without
+            out = {"error": str(e)}
+        self._answer(c, 200, json.dumps(out))
 
     def _open(self, c, host, port):
         try:
@@ -185,7 +207,7 @@ class Proxy:
 
     @staticmethod
     def _answer(c, code, text):
-        reason = {400: "Bad Request", 403: "Forbidden", 502: "Bad Gateway"}[code]
+        reason = {200: "OK", 400: "Bad Request", 403: "Forbidden", 502: "Bad Gateway"}[code]
         body = (text + "\n").encode()
         try:
             c.sendall(f"HTTP/1.1 {code} {reason}\r\nContent-Type: text/plain\r\nContent-Length: {len(body)}\r\n"

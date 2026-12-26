@@ -11,6 +11,7 @@ import {
   startClaudeLogin,
 } from '#/server/claude-login.server'
 import type { Engine } from '#/server/claude-login.server'
+import { setSearchKey } from '#/server/voice-key.server'
 
 export type { Ai, ClaudeStatus, Engine, Link, PiStatus } from '#/server/claude-login.server'
 
@@ -26,6 +27,11 @@ export const getAi = createServerFn({ method: 'GET' }).handler(() => aiState())
 export const setAi = createServerFn({ method: 'POST' })
   .validator((c: Engine): Engine => ({ engine: c.engine === 'pi' ? 'pi' : 'claude', model: String(c.model).slice(0, 200) }))
   .handler(({ data }) => chooseEngine(data))
+
+/** The web search key pasted in Settings → AI; '' removes it. */
+export const saveSearchKey = createServerFn({ method: 'POST' })
+  .validator((key: string) => String(key ?? '').slice(0, 600))
+  .handler(({ data }) => setSearchKey(data))
 
 export const getClaudeStatus = createServerFn({ method: 'GET' }).handler(async () => {
   const s = await claudeStatus()

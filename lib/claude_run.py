@@ -606,7 +606,12 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
             raise ConfineError("this job may run commands (shell or `commands`), and on Linux older than 6.7 nothing "
                                "keeps a command from reaching Nocha itself, which would let it act as you. Use a newer "
                                "kernel (uname -r), or give the job no commands (docs/what-a-job-can-do.md)")
-        proxy = netproxy.Proxy(web, service=pi.hosts() if pi else netproxy.CLAUDE_HOSTS)
+        searches = None
+        if pi is not None and web and not pi.native_search():
+            import websearch
+
+            searches = websearch.Searches()
+        proxy = netproxy.Proxy(web, service=pi.hosts() if pi else netproxy.CLAUDE_HOSTS, search=searches)
         port = proxy.start()
         env.update(proxy.env(port))
         for k in ("NO_PROXY", "no_proxy"):

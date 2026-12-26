@@ -4,7 +4,7 @@ everything that doesn't say. claude_run.run does the running (Landlock, the prox
 
 pi gets what Claude would: the same flags (claude_run.strict_args, the vault's instructions, the
 session to resume) are read here. It has no permission rules of its own, so lib/pi-rules.ts (the only
-extension loaded) holds the allow and deny lists, and adds web search and web_fetch.
+extension loaded) holds the allow and deny lists, and adds web_search and web_fetch.
 Sign in once: `bin/nocha exec pi`, then /login.
 """
 import json
@@ -26,6 +26,10 @@ HOSTS = {
     "zai": ("api.z.ai",),
     "openrouter": ("openrouter.ai",),
 }
+
+# Providers whose own API searches the web when asked to (lib/pi-rules.ts). The others get a web_search
+# tool of Nocha's (lib/websearch.py).
+NATIVE_SEARCH = ("openai", "openai-codex")
 
 
 def engine_of(job=None, agent=None):
@@ -128,6 +132,9 @@ class Pi:
     def hosts(self):
         return HOSTS[self.model.partition("/")[0]]
 
+    def native_search(self):
+        return self.model.partition("/")[0] in NATIVE_SEARCH
+
     def base(self, tools):
         """pi headless with only Nocha's extension: nothing of a folder's or its own is loaded."""
         return [self.program, "--mode", "json", "-p", "--model", self.model,
@@ -145,6 +152,7 @@ class Pi:
         tools += ["edit", "write"] if r["write"] else []
         tools += ["bash"] if r["commands"] else []
         tools += ["web_fetch"] if r["web"] else []
+        tools += ["web_search"] if r["search"] and not self.native_search() else []
         extension = ["--extension", str(jobs.CODE / "lib" / "pi-rules.ts")]
         extra = [*instructions(cwd), *_flag(args, "--append-system-prompt")]
         system = ["--append-system-prompt", "\n\n".join(extra)] if extra else []
@@ -154,7 +162,7 @@ class Pi:
                "--session-dir", str(self.sessions(cwd))]
         for sid in _flag(args, "--resume"):
             cmd += ["--session", sid]
-        checked = {**r, "closed": str(self.folder()), "child": child if r["agents"] else []}
+        checked = {**r, "search": r["search"] and self.native_search(), "closed": str(self.folder()), "child": child if r["agents"] else []}
         return cmd, {"NOCHA_PI_RULES": json.dumps(checked), **self.environment()}
 
     @staticmethod
@@ -171,6 +179,7 @@ class Pi:
             "grep": ("Grep", {"pattern": a.get("pattern", "")}),
             "find": ("Glob", {"pattern": a.get("pattern", "")}),
             "web_fetch": ("WebFetch", {"url": a.get("url", "")}),
+            "web_search": ("WebSearch", {"query": a.get("query", "")}),
             "agent": ("Agent", {"description": a.get("description", "helper")}),
         }.get(name, (name, {}))
         text = claude_run.step(tool, inp)

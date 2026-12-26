@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Choice, ChoiceList } from '#/components/ChoiceList'
 import { ClaudeSignIn } from '#/components/ClaudeSignIn'
 import { ModelSelect } from '#/components/ModelSelect'
+import { SearchKey } from '#/components/SearchKey'
 import { Button } from '#/components/ui/button'
 import { getAi, setAi } from '#/functions/claude-login'
 import type { Ai, Engine } from '#/functions/claude-login'
@@ -23,6 +24,8 @@ const API_KEYS: Names = {
   openai: ['OpenAI API', 'An OpenAI key'],
   openrouter: ['OpenRouter', 'Many models on one key'],
 }
+/** Those with a web search of their own (lib/pi_run.py's NATIVE_SEARCH, and Claude). */
+const OWN_SEARCH = ['openai', 'openai-codex']
 /** The one in use, or null while none is chosen. */
 const providerOf = (c: Engine | null) => (!c ? null : c.engine === 'pi' ? c.model.split('/')[0]! : 'claude')
 
@@ -129,6 +132,9 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
     <div className="space-y-7">
       {list('Your subscription', SUBSCRIPTIONS)}
       {list('Or an API key, paid per use', API_KEYS)}
+      {pi.loggedIn.some((id) => !OWN_SEARCH.includes(id)) && (
+        <SearchKey saved={ai.searchKey} onSaved={(searchKey) => setAiState((now) => now && { ...now, searchKey })} />
+      )}
     </div>
   )
 }

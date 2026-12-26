@@ -45,6 +45,9 @@ export function setVoiceKey(id: ProviderId, key: string) {
   setEnv({ [PROVIDERS[id].keyVar]: k, VOICE_PROVIDER: id })
 }
 
+/** The key for pi's web search (lib/websearch.py reads it from .env at each search); '' forgets it. */
+export const setSearchKey = (key: string) => setEnv({ EXA_API_KEY: checkKey(key.trim()) })
+
 /** A server of your own: the key is what's typed now (none: no key), never one kept for another address. */
 export function setCustomVoice(url: string, model: string, key: string) {
   const u = url.trim().replace(/\/+$/, '').replace(/\/audio\/transcriptions$/, '')

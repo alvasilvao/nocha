@@ -1,6 +1,6 @@
 // A run's rules inside pi (lib/pi_run.py passes Claude's allow and deny lists in NOCHA_PI_RULES): what
 // may be written and not read, which commands bash may run, pi's own folder (its sign-in) closed to its
-// file tools; and the web, since pi has no web tool: the provider's own search, and web_fetch.
+// file tools; and the web, since pi has no web tool: the provider's own search or web_search, and web_fetch.
 // Where a run reads, writes and connects is also held by Landlock and the proxy (lib/claude_run.py).
 import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
@@ -16,13 +16,10 @@ type Rules = {
   noWrite: string[];
   commands: "any" | Command[];
   web: boolean;
-  search: boolean;
+  search: boolean; // with the provider's own search (pi_run.py's NATIVE_SEARCH)
   closed: string;
   child: string[];
 };
-
-// Providers whose own API searches the web when asked to (the Responses API's web_search).
-const SEARCHES = ["openai", "openai-codex"];
 
 // Where a path really is, also for a file that isn't there yet.
 function real(path: string): string {
@@ -60,8 +57,9 @@ export default function (pi: ExtensionAPI) {
       return { block: true, reason: `The rules don't allow ${writes ? "changing" : "reading"} that` };
   });
 
-  pi.on("before_provider_request", (event, ctx) => {
-    if (!rules?.search || !SEARCHES.includes(ctx.model?.provider ?? "")) return;
+  // The Responses API's own web search.
+  pi.on("before_provider_request", (event) => {
+    if (!rules?.search) return;
     const payload = event.payload as { tools?: unknown[] };
     return { ...payload, tools: [...(payload.tools ?? []), { type: "web_search" }] };
   });
@@ -98,6 +96,28 @@ export default function (pi: ExtensionAPI) {
       },
     });
   }
+
+  // The run's proxy answers this address and does the searching (lib/websearch.py): no key in here.
+  pi.registerTool({
+    name: "web_search",
+    label: "Search the web",
+    description: "Search the web: the title, address and best passages of each page found. Open one with web_fetch",
+    parameters: Type.Object({ query: Type.String({ description: "What the page you want says, in plain words" }) }),
+    async execute(_id, params, signal) {
+      const body = await new Promise<string>((done, fail) => {
+        const run = execFile(
+          "curl",
+          ["-sS", "--fail", "--max-time", "45", "--data-binary", "@-", "http://search.nocha.internal/"],
+          { maxBuffer: 2_000_000, signal },
+          (err, stdout, stderr) => (err ? fail(new Error(stderr || err.message)) : done(stdout)),
+        );
+        run.stdin?.end(JSON.stringify({ query: params.query }));
+      });
+      const found: { text?: string; error?: string } = JSON.parse(body);
+      if (found.error) throw new Error(`The search didn't work: ${found.error}`);
+      return { content: [{ type: "text", text: found.text ?? "" }], details: {} };
+    },
+  });
 
   pi.registerTool({
     name: "web_fetch",

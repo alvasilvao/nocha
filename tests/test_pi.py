@@ -69,6 +69,20 @@ class Run(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--session") + 1], sid)
         self.assertEqual(cmd[cmd.index("--tools") + 1], "read,grep,find,ls")
 
+    def test_every_model_can_search(self):
+        for model, tool in (("openrouter/a/b", True), ("xai/x", True), ("openai/x", False), ("openai-codex/x", False)):
+            with self.subTest(model):
+                cmd, env = pi_run.Pi(model).command(args(["WebSearch", "WebFetch"]), jobs.ROOT)
+                self.assertEqual("web_search" in cmd[cmd.index("--tools") + 1].split(","), tool)
+                self.assertEqual(json.loads(env["NOCHA_PI_RULES"])["search"], not tool)
+                cmd, env = pi_run.Pi(model).command(args([]), jobs.ROOT)
+                self.assertNotIn("web_search", cmd[cmd.index("--tools") + 1])
+                self.assertFalse(json.loads(env["NOCHA_PI_RULES"])["search"])
+
+    def test_the_settings_page_knows_who_searches(self):
+        page = (jobs.CODE / "web" / "src" / "components" / "AiSettings.tsx").read_text()
+        self.assertIn("const OWN_SEARCH = [%s]" % ", ".join(f"'{p}'" for p in pi_run.NATIVE_SEARCH), page)
+
     def test_how_it_ended(self):
         said = {"role": "assistant", "stopReason": "stop", "content": [{"type": "text", "text": "hi"}]}
         self.assertIsNone(pi_run.Pi.end({"type": "turn_end"}))

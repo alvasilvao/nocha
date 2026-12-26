@@ -121,8 +121,10 @@ while on pi) is passed over, and counts again when you switch back.
 Pi gets the same rules as Claude: a job's, and in a conversation the vault's `AGENTS.md` and its allow
 and deny lists. `read`, `write` and `web` are also held by the operating system. pi has no permission
 rules of its own, so Nocha adds them (`lib/pi-rules.ts`): with `shell = false`, one plain command at a
-time (no `;`, pipes, redirects or `$`). Web search is the provider's own, for `openai` and
-`openai-codex` models; the other providers' models can only fetch pages.
+time (no `;`, pipes, redirects or `$`). Web search is the provider's own for `openai`
+and `openai-codex` models. The others search with [Exa](https://exa.ai), at most 50 times a run: free up to a
+limit, and past it with a key from Settings → AI. What they search for goes to Exa. The search is made by
+Nocha, outside the run (`lib/websearch.py`), so the run never has the key.
 
 A time missed while the computer was off or asleep isn't lost: the job runs once when it's back,
 however many of its times went by (`CATCH_UP` in `lib/scheduler.py`).
