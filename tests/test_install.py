@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 INSTALL = pathlib.Path(__file__).resolve().parent.parent / "install.sh"
-LAUNCHER = '#!/bin/sh\necho "$(basename "$0") %s $*" >>"$HOME/did"\n[ ! -e "$HOME/fails-$1" ]\n'
+LAUNCHER = '#!/bin/sh\necho "$(basename "$0") %s $*${WAIT_RUNS:+ (waits $WAIT_RUNS s)}" >>"$HOME/did"\n[ ! -e "$HOME/fails-$1" ]\n'
 DOCKER = """#!/bin/sh
 echo "docker $*" >>"$HOME/docker"
 case "$*" in
@@ -149,7 +149,7 @@ class Install(unittest.TestCase):
         self.install()
         said, code = self.run_it(["2", "y"])
         self.assertEqual(code, 0, said)
-        self.assertEqual(self.did(), ["nocha old stop", "nocha new setup"])
+        self.assertEqual(self.did(), ["nocha old stop (waits 60 s)", "nocha new setup"])
         aside, = self.home.glob("nocha-before-*")
         self.assertEqual((aside / "nocha.toml").read_text(), "old")
         self.assertFalse(self.data.exists())
@@ -182,7 +182,7 @@ class Install(unittest.TestCase):
         (self.home / "offline").unlink()
         self.write("fails-stop", "")
         self.assertEqual(self.run_it(["2", "y"])[1], 1)
-        self.assertEqual(self.did(), ["nocha old stop"])
+        self.assertEqual(self.did(), ["nocha old stop (waits 60 s)"])
         self.untouched()
 
     def test_fresh_never_copies_and_deletes(self):

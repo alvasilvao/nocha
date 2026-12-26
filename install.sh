@@ -112,8 +112,8 @@ END
     fail "an update is running: nothing changed"
   fi
   launcher
-  echo "Stopping Nocha (after a run that's going)"
-  "$APP/bin/nocha" stop || fail "Nocha didn't stop: nothing was moved"
+  echo "Stopping Nocha (a job that's running gets a minute to end)"
+  WAIT_RUNS=60 "$APP/bin/nocha" stop || fail "Nocha didn't stop: nothing was moved"
   if [[ -e "$data" ]]; then
     mv "$data" "$aside" || { "$APP/bin/nocha" start || true; fail "couldn't move $data: Nocha is as it was"; }
   fi
