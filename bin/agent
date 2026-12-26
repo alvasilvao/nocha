@@ -44,6 +44,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 import access  # noqa: E402
 import jobs  # noqa: E402
+import agents  # noqa: E402
+import permissions  # noqa: E402
 import runlog  # noqa: E402
 import scheduler  # noqa: E402
 
@@ -136,15 +138,15 @@ def parse_rules(text, where):
         m = json.loads(text)
     except json.JSONDecodeError:
         raise Refused(f"{where} is JSON, e.g. {{\"web\": true, \"read\": [\"job\"]}}") from None
-    return jobs.rules_from(m, where, jobs.AGENTS)
+    return permissions.rules_from(m, where, jobs.AGENTS)
 
 
 def write_limits(agent_id, lim):
     """agents/<id>/limits.toml, refused (and put back) if one of its jobs would no longer fit."""
-    f = jobs.AGENTS / agent_id / jobs.LIMITS_FILE
+    f = jobs.AGENTS / agent_id / agents.LIMITS_FILE
     before = f.read_text() if f.is_file() else None
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(jobs.limits_toml(lim))
+    f.write_text(permissions.limits_toml(lim))
     try:
         for j in jobs_of(agent_id, strict=True):
             jobs.check_limits(j)
@@ -160,7 +162,7 @@ def write_limits(agent_id, lim):
 def write_agent(agent_id, *args, **kw):
     """_write_agent, or nothing: refused halfway (limits a job no longer fits, say), every file is put back."""
     d = jobs.AGENTS / agent_id
-    files = [d / n for n in (jobs.AGENT_FILE, jobs.SOUL_FILE, jobs.LIMITS_FILE, "instructions.md")]
+    files = [d / n for n in (agents.AGENT_FILE, agents.SOUL_FILE, agents.LIMITS_FILE, "instructions.md")]
     before = {f: f.read_bytes() if f.is_file() else None for f in files}
     try:
         return _write_agent(agent_id, *args, **kw)
@@ -176,7 +178,7 @@ def write_agent(agent_id, *args, **kw):
 def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None, dm=None):
     """agents/<id>/agent.toml (soul.md and limits.toml when given): the fields given, the rest kept."""
     d = jobs.AGENTS / agent_id
-    cur = jobs.load_agent(agent_id) if jobs.agent_exists(agent_id) else None
+    cur = agents.load_agent(agent_id) if agents.agent_exists(agent_id) else None
     label = clean_line(label, MAX_LABEL, "A name") if label is not None else (cur.label if cur else "")
     if not label:
         raise Refused("An agent needs a name")
@@ -186,28 +188,28 @@ def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None, dm=No
     if model and not jobs.any_model(model):
         raise Refused("That isn't a model's name")
     dm = dm if dm is not None else (cur.dm if cur else "")
-    if dm not in jobs.DM_KEEPS:
+    if dm not in agents.DM_KEEPS:
         raise Refused("A DM keeps `notes`, `web` or `both`")
     d.mkdir(parents=True, exist_ok=True)
-    (d / jobs.AGENT_FILE).write_text(
+    (d / agents.AGENT_FILE).write_text(
         f"# The agent {agent_id}: who its jobs post as (lib/jobs.py reads it; bin/agent changes it).\n"
         f"label = {toml_str(label)}\nicon = {toml_str(icon or '🤖')}\nabout = {toml_str(about)}\n"
         + (f"model = {toml_str(model)}\n" if model else "")
         + (f"dm = {toml_str(dm)}\n" if dm else ""))
-    files = [d / jobs.AGENT_FILE]
+    files = [d / agents.AGENT_FILE]
     if soul is not None:
         text = soul.strip()
         if len(text) > MAX_SOUL:
             raise Refused(f"A soul is at most {MAX_SOUL} characters")
-        (d / jobs.SOUL_FILE).write_text(SOUL_HEAD + (f"\n{text}\n" if text else ""))
-        files.append(d / jobs.SOUL_FILE)
+        (d / agents.SOUL_FILE).write_text(SOUL_HEAD + (f"\n{text}\n" if text else ""))
+        files.append(d / agents.SOUL_FILE)
         old = d / "instructions.md"  # an older agent's: its soul now
         if old.is_file():
             old.unlink()
             files.append(old)
     if lim is not None:
         files.append(write_limits(agent_id, lim))
-    jobs.load_agent(agent_id)  # reads back
+    agents.load_agent(agent_id)  # reads back
     return files
 
 
@@ -220,7 +222,7 @@ def jobs_of(agent_id, strict=False):
                 j = jobs.from_manifest(d, (d / jobs.MANIFEST).read_text()) if strict else jobs.load(d)
             except jobs.JobError:
                 continue
-            if jobs.agent_of(j).id == agent_id:
+            if agents.agent_of(j).id == agent_id:
                 out.append(j)
     return out
 
@@ -246,16 +248,16 @@ def delete_agent(agent_id):
             try:
                 text = jobs.with_key((d / jobs.MANIFEST).read_text(), "agent", None)
                 job = jobs.from_manifest(d, text)
-                if job.agent != jobs.DEFAULT_AGENT:
+                if job.agent != agents.DEFAULT_AGENT:
                     raise jobs.JobError(f"jobs/{d.name}/{jobs.MANIFEST}: its `agent` line can't be taken out")
                 jobs.check_limits(job)
             except (jobs.JobError, UnicodeDecodeError) as e:
                 raise Refused(f"{e}. It's this agent's job: fix it or move it first") from None
         for d in dirs:
-            set_key(d, "agent", None, lambda x: x.agent == jobs.DEFAULT_AGENT, f"moved to {jobs.DEFAULT_AGENT}")
+            set_key(d, "agent", None, lambda x: x.agent == agents.DEFAULT_AGENT, f"moved to {agents.DEFAULT_AGENT}")
         d = jobs.AGENTS / agent_id
         shutil.rmtree(d)
-        commit([d], f"agents/{agent_id}: deleted (Agents page); its jobs to {jobs.DEFAULT_AGENT}")
+        commit([d], f"agents/{agent_id}: deleted (Agents page); its jobs to {agents.DEFAULT_AGENT}")
     return [d.name for d in dirs]
 
 
@@ -387,13 +389,13 @@ def main(argv):
     cmd, args = (argv[0], argv[1:]) if argv else ("", [])
     if cmd == "list" and not args:
         out = []
-        for a in jobs.all_agents():
+        for a in agents.all_agents():
             try:
                 dm = access.dm_words(a)
             except jobs.JobError:  # its limits don't read (limitsError says why): its DM doesn't answer
                 dm = None
-            out.append({**jobs.describe_agent(a), "dm": dm, "jobs": [j.name for j in jobs_of(a.id)]})
-        print(json.dumps({"agents": out, "errors": jobs.agent_errors(), "rule": access.RULE, "why": access.WHY,
+            out.append({**agents.describe_agent(a), "dm": dm, "jobs": [j.name for j in jobs_of(a.id)]})
+        print(json.dumps({"agents": out, "errors": agents.agent_errors(), "rule": access.RULE, "why": access.WHY,
                           "situations": access.SITUATIONS, "gaps": access.GAPS}, ensure_ascii=False))
         return 0
     if cmd == "new":
@@ -402,10 +404,10 @@ def main(argv):
             raise Refused("An agent needs a name")
         base = slug(opts["label"])
         agent_id, n = base, 2
-        while agent_id == jobs.DEFAULT_AGENT or (jobs.AGENTS / agent_id).exists():
+        while agent_id == agents.DEFAULT_AGENT or (jobs.AGENTS / agent_id).exists():
             agent_id, n = f"{base}-{n}", n + 1
         try:
-            lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else jobs.Rules(**jobs.DEFAULT_LIMITS)
+            lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else permissions.Rules(**agents.DEFAULT_LIMITS)
             files = write_agent(agent_id, opts["label"], opts.get("icon", "🤖"), opts.get("about", ""), soul_opt(opts), lim, opts.get("model"), opts.get("dm"))
         except (Refused, jobs.JobError):
             shutil.rmtree(jobs.AGENTS / agent_id, ignore_errors=True)
@@ -415,7 +417,7 @@ def main(argv):
         return 0
     if cmd == "edit":
         opts, rest = options(args, FIELDS)
-        if len(rest) != 1 or not jobs.agent_exists(rest[0]):
+        if len(rest) != 1 or not agents.agent_exists(rest[0]):
             raise Refused(f"no agent `{rest[0] if rest else ''}`")
         lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else None
         files = write_agent(rest[0], opts.get("label"), opts.get("icon"), opts.get("about"), soul_opt(opts), lim, opts.get("model"), opts.get("dm"))
@@ -424,36 +426,36 @@ def main(argv):
     if cmd in ("needs", "widen"):
         opts, rest = options(args, ("--rules",))
         new = cmd == "needs" and rest == ["-"]
-        if len(rest) != 1 or not (new or jobs.agent_exists(rest[0])) or "rules" not in opts:
+        if len(rest) != 1 or not (new or agents.agent_exists(rest[0])) or "rules" not in opts:
             raise Refused(f"agent {cmd} <id> --rules JSON")
         rules = parse_rules(opts["rules"], "--rules")
         if new:  # an agent's new limits, against a new agent's: what they'd add
-            print(json.dumps({"beyond": jobs.beyond(rules, jobs.Rules(**jobs.DEFAULT_LIMITS)), "agent": ""}))
+            print(json.dumps({"beyond": permissions.beyond(rules, permissions.Rules(**agents.DEFAULT_LIMITS)), "agent": ""}))
             return 0
-        agent = jobs.load_agent(rest[0])
-        lim = jobs.limits(agent)
-        more = jobs.beyond(rules, lim)
+        agent = agents.load_agent(rest[0])
+        lim = agents.limits(agent)
+        more = permissions.beyond(rules, lim)
         if cmd == "needs":
             print(json.dumps({"beyond": more, "agent": agent.label}, ensure_ascii=False))
             return 0
         if more:
-            f = write_limits(agent.id, jobs.widened(lim, rules))
+            f = write_limits(agent.id, permissions.widened(lim, rules))
             commit([f], f"agents/{agent.id}: limits widened: {', '.join(more)} (Agents page)")
         print(json.dumps({"added": more}, ensure_ascii=False))
         return 0
     if cmd == "delete" and len(args) == 1:
         agent_id = args[0]
-        if agent_id == jobs.DEFAULT_AGENT:
+        if agent_id == agents.DEFAULT_AGENT:
             raise Refused("The default agent can't be deleted: it takes the jobs no other agent has")
-        if not jobs.agent_exists(agent_id):
+        if not agents.agent_exists(agent_id):
             raise Refused(f"no agent `{agent_id}`")
         print(json.dumps({"moved": delete_agent(agent_id)}))
         return 0
     if cmd == "move" and len(args) == 2:
         name, agent_id = args
-        if not jobs.agent_exists(agent_id):
+        if not agents.agent_exists(agent_id):
             raise Refused(f"no agent `{agent_id}`")
-        value = None if agent_id == jobs.DEFAULT_AGENT else toml_str(agent_id)
+        value = None if agent_id == agents.DEFAULT_AGENT else toml_str(agent_id)
         change_job(name, "agent", value, lambda x: x.agent == agent_id, f"moved to agent {agent_id}")
         return 0
     if cmd == "job-edit":

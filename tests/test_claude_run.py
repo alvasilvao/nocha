@@ -9,6 +9,7 @@ import time
 import unittest
 
 from support import HOME, NOTES, claude_run, jobs, make_job, vault_rules
+import permissions  # noqa: E402
 import access
 import landlock
 
@@ -46,7 +47,7 @@ class VaultRules(unittest.TestCase):
 
     def test_a_jobs_setup_stays_read_only_when_it_may_write_its_folder(self):
         job = make_job("whole", '[rules]\nwrite = ["job"]\n', {"prompt.md": "p", "pages.py": "x"})
-        kept = claude_run.protected(jobs.writable(job))
+        kept = claude_run.protected(permissions.writable(job))
         for n in ("pages.py", "scripts.txt", "job.toml", "prompt.md", "instructions.md", "prepare", "after", "scripts", ".git", ".claude"):
             self.assertIn(job.dir / n, kept)
 
@@ -71,7 +72,7 @@ class JobRules(unittest.TestCase):
 
     def test_a_scheduled_run_gets_its_jobs_rules_only(self):
         allow, deny = settings_of(claude_run.strict_args(self.job.dir))
-        ours, none = jobs.permissions(self.job)
+        ours, none = permissions.claude_rules(self.job)
         self.assertEqual((allow, deny), (ours, [*none, NO_ARTICLES]))
 
     def test_a_reply_writes_only_what_its_given_and_never_what_the_vault_refuses(self):
@@ -105,7 +106,7 @@ class JobRules(unittest.TestCase):
         web = make_job("webby", rules.format("true"), {"prompt.md": "p"})
         may = access.thread(web)
         write, keep, read = may.write, may.keep, may.read
-        home = jobs.home_notes(web)
+        home = permissions.home_notes(web)
         self.assertTrue(home.is_dir())
         self.assertEqual(write, [NOTES / "Plans"])  # its own Notes/ is in Jobs/, which the vault keeps from edits
         self.assertEqual(keep, [])

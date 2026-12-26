@@ -1,6 +1,6 @@
 // "How agents work", at the foot of the Agents page: what an agent and a job are, what a job may do
 // and what holds it to that, how jobs are made and changed, DMs and runs. It says what Nocha does
-// today: keep it in step with lib/jobs.py (souls, limits), bin/agent, bin/job-draft, bin/bot-reply and
+// today: keep it in step with lib/agents.py (souls, limits), bin/agent, bin/job-draft, bin/bot-reply and
 // docs/what-a-job-can-do.md.
 import { Link } from '@tanstack/react-router'
 import { BookOpen, ChevronRight } from 'lucide-react'

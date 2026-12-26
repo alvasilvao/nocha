@@ -1,5 +1,5 @@
 """New job's command-line half: job-new --when (days and several times, checked by the scheduler),
-job-info (a template's access in plain words) and lib/jobs.py's access."""
+job-info (a template's access in plain words) and lib/permissions.py's access."""
 import json
 import os
 import shutil
@@ -8,6 +8,7 @@ import unittest
 
 from support import CODE, NOCHA, NOTES
 import jobs
+import permissions
 
 ENV = dict(os.environ)
 
@@ -49,7 +50,7 @@ class NewJob(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         d = NOCHA / "jobs" / "brief-a"
         self.assertEqual({p.name for p in d.iterdir()}, {"job.toml", "instructions.md", "data", "prompt.md", "prepare", "after", "pages.py", "scripts.txt"})
-        self.assertIn("rewrites that daily note", " ".join(a["text"] for a in jobs.access(jobs.load(d))))
+        self.assertIn("rewrites that daily note", " ".join(a["text"] for a in permissions.access(jobs.load(d))))
 
     def test_a_label_is_only_a_label(self):
         label = 'a\\"\nmax_minutes = 55\n#'
@@ -105,7 +106,7 @@ class NewJob(unittest.TestCase):
 
     def test_access_says_what_the_templates_scripts_do(self):
         j = jobs.load(jobs.TEMPLATES / "daily-review")
-        self.assertIn("rewrites that daily note", " ".join(a["text"] for a in jobs.access(j) if a["wide"]))
+        self.assertIn("rewrites that daily note", " ".join(a["text"] for a in permissions.access(j) if a["wide"]))
 
     def test_access_in_plain_words(self):
         out = {t["name"]: t for t in json.loads(sh(CODE / "bin/job-info", "--templates").stdout)}
@@ -118,7 +119,7 @@ class NewJob(unittest.TestCase):
     def test_shell_is_wide(self):
         j = jobs.load(jobs.TEMPLATES / "brief")
         j.rules.shell = True
-        wide = [a for a in jobs.access(j) if a["wide"]]
+        wide = [a for a in permissions.access(j) if a["wide"]]
         self.assertEqual(len(wide), 1)
         self.assertIn("any command", wide[0]["text"])
 

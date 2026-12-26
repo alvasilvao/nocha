@@ -7,7 +7,7 @@
     job-info --gallery       the gallery's ideas (templates/gallery.toml): each with its template's
                              summary, needsNotes and access
     job-info --idea ID ANSWER  that idea made someone's: template, icon, label, schedule, instructions
-Access is lib/jobs.py's `access`: the rules as the screen shows them before a job is saved."""
+Access is lib/permissions.py's `access`: the rules as the screen shows them before a job is saved."""
 import dataclasses
 import json
 import pathlib
@@ -16,6 +16,8 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 import jobs  # noqa: E402
+import gallery  # noqa: E402
+import permissions  # noqa: E402
 
 
 def first_line(p):
@@ -29,17 +31,17 @@ def info(d, name):
     j = jobs.load(d)
     notes = any(p.startswith("notes") for p in j.rules.read + j.rules.write) or (d / "prepare").exists()
     # Without the web: what a job made with bin/job-new --no-web may do (New job, when it needs none).
-    narrow = jobs.access(dataclasses.replace(j, rules=dataclasses.replace(j.rules, web=False)))
+    narrow = permissions.access(dataclasses.replace(j, rules=dataclasses.replace(j.rules, web=False)))
     return {"name": name, "summary": first_line(d / "README.md"), "label": j.label, "icon": j.icon,
-            "schedule": j.schedule, "needsNotes": notes, "access": jobs.access(j),
-            "wide": any(a["wide"] for a in jobs.access(j)), "web": j.rules.web, "accessNoWeb": narrow,
+            "schedule": j.schedule, "needsNotes": notes, "access": permissions.access(j),
+            "wide": any(a["wide"] for a in permissions.access(j)), "web": j.rules.web, "accessNoWeb": narrow,
             "rules": dataclasses.asdict(j.rules), "post": j.post}
 
 
 def main(argv):
     if argv == ["--templates"]:
         out = []
-        for t in jobs.templates():
+        for t in gallery.templates():
             try:
                 out.append(info(jobs.TEMPLATES / t, t))
             except jobs.JobError as e:
@@ -47,7 +49,7 @@ def main(argv):
         out.sort(key=lambda t: (t["needsNotes"], t["name"]))
     elif argv == ["--gallery"]:
         try:
-            ideas = jobs.gallery()
+            ideas = gallery.gallery()
         except jobs.JobError as e:
             sys.exit(f"✗ {e}")
         out = []
@@ -56,10 +58,10 @@ def main(argv):
             out.append({**i, "summary": t["summary"], "needsNotes": t["needsNotes"], "access": t["access"], "wide": t["wide"]})
     elif len(argv) == 3 and argv[0] == "--idea":
         try:
-            idea = next((i for i in jobs.gallery() if i["id"] == argv[1]), None)
+            idea = next((i for i in gallery.gallery() if i["id"] == argv[1]), None)
             if idea is None:
                 raise jobs.JobError(f"no idea `{argv[1]}` in the gallery")
-            out = {k: idea[k] for k in ("template", "icon", "schedule")} | jobs.from_idea(idea, argv[2])
+            out = {k: idea[k] for k in ("template", "icon", "schedule")} | gallery.from_idea(idea, argv[2])
         except jobs.JobError as e:
             sys.exit(f"✗ {e}")
     elif len(argv) == 1 and not argv[0].startswith("-"):

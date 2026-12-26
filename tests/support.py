@@ -40,6 +40,8 @@ sys.path.insert(0, str(CODE / "lib"))
 import claude_run  # noqa: E402,F401
 import nocha_client  # noqa: E402,F401
 import jobs  # noqa: E402
+import agents  # noqa: E402
+import permissions  # noqa: E402
 
 assert jobs.ROOT == NOCHA and jobs.NOTES == NOTES, "the tests must never see the real install"
 
@@ -83,13 +85,13 @@ def fit_agent(d):
     """Widens the job's agent's limits to hold its rules (nothing if its job.toml doesn't read)."""
     try:
         j = jobs.from_manifest(d, (d / "job.toml").read_text())
-        a = jobs.load_agent(j.agent)
-        lim = jobs.limits(a)
+        a = agents.load_agent(j.agent)
+        lim = agents.limits(a)
     except jobs.JobError:
         return
-    if jobs.beyond(j.rules, lim):
+    if permissions.beyond(j.rules, lim):
         a.dir.mkdir(parents=True, exist_ok=True)
-        (a.dir / jobs.LIMITS_FILE).write_text(jobs.limits_toml(jobs.widened(lim, j.rules)))
+        (a.dir / agents.LIMITS_FILE).write_text(permissions.limits_toml(permissions.widened(lim, j.rules)))
 
 
 def vault_rules(allow=(), deny=()):

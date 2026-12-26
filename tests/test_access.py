@@ -12,6 +12,8 @@ from support import CODE, NOCHA, NOTES, make_job, script, vault_rules  # first: 
 import access
 import claude_run
 import jobs
+import agents
+import permissions
 import landlock
 
 bot = script("bot-reply")
@@ -25,7 +27,7 @@ def agent(name, limits, dm=""):
     a.mkdir(parents=True, exist_ok=True)
     (a / "agent.toml").write_text(f'label = "{name.title()}"\nicon = "🎓"\n' + (f'dm = "{dm}"\n' if dm else ""))
     (a / "limits.toml").write_text(limits)
-    return jobs.load_agent(name)
+    return agents.load_agent(name)
 
 
 def lim(web, read, write=("job",)):
@@ -54,7 +56,7 @@ class Rule(Base):
         for web in (True, False):
             job = make_job("j", f"[rules]\n{lim(web, ['notes:Study'], ['job:data'])}", {"prompt.md": "p"})
             run, thread = access.run(job), access.thread(job)
-            self.assertEqual((run.web, run.all_notes, run.write), (web, False, jobs.notes_places(job)))
+            self.assertEqual((run.web, run.all_notes, run.write), (web, False, permissions.notes_places(job)))
             self.assertIn(NOTES / "Study", run.read)
             self.assertEqual((thread.web, thread.all_notes, thread.hides), (web, not web, web))
 
@@ -71,24 +73,24 @@ class Rule(Base):
         self.assertEqual((may.web, may.all_notes), (False, True))
         may = access.dm(agent("tutor", both, dm="web"))
         self.assertEqual((may.web, may.all_notes, may.read, may.write), (True, False, [NOTES / "Study"], []))
-        self.assertTrue(access.dm_words(jobs.load_agent("tutor"))["choice"])
+        self.assertTrue(access.dm_words(agents.load_agent("tutor"))["choice"])
         with self.assertRaises(jobs.JobError):
             agent("tutor", both, dm="all")
 
     def test_the_default_agent_has_both(self):
-        may = access.dm(jobs.load_agent("assistant"))
+        may = access.dm(agents.load_agent("assistant"))
         self.assertEqual((may.web, may.all_notes, may.chosen), (True, True, True))
         self.assertFalse(access.dm(agent("tutor", lim(True, ["notes"]))).chosen)
 
     def test_a_job_gets_what_its_rules_name_and_the_risk_is_said(self):
         for place, says in (("notes", "all your notes"), ("notes:{daily}", f"{jobs.FOLDERS['daily']}/"), ("notes:people/Ann", "people/Ann/")):
             job = make_job("j", f"[rules]\n{lim(True, [place])}")
-            self.assertIn(says, jobs.risk(job.rules))
-            self.assertIn(jobs.risk(job.rules), [a["text"] for a in jobs.access(job) if a["wide"]])
+            self.assertIn(says, permissions.risk(job.rules))
+            self.assertIn(permissions.risk(job.rules), [a["text"] for a in permissions.access(job) if a["wide"]])
             self.assertEqual(access.run(job).all_notes, place == "notes")
             self.assertEqual(access.thread(job).all_notes, place == "notes")
-            self.assertEqual(jobs.risk(make_job("j", f"[rules]\n{lim(False, [place])}").rules), "")
-        self.assertEqual(jobs.risk(make_job("j", f"[rules]\n{lim(True, ['notes:Study'])}").rules), "")
+            self.assertEqual(permissions.risk(make_job("j", f"[rules]\n{lim(False, [place])}").rules), "")
+        self.assertEqual(permissions.risk(make_job("j", f"[rules]\n{lim(True, ['notes:Study'])}").rules), "")
 
     def test_a_dm_has_both_only_when_i_choose_it(self):
         both = lim(True, ["notes"], ["job", "notes:Study"])

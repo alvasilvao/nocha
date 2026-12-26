@@ -11,6 +11,7 @@ import threading
 import time
 
 import jobs
+import permissions
 import usage
 
 CLAUDE = os.environ.get("CLAUDE_BIN", str(pathlib.Path.home() / ".local/bin/claude"))
@@ -96,9 +97,9 @@ def dm_commands(allow, limit):
         return vault
     out = []
     for c in limit.commands:
-        mine = _bash_inner(jobs.command_rule(c))
+        mine = _bash_inner(permissions.command_rule(c))
         if any(mine[:len(v)] == v for v in map(_bash_inner, vault)):
-            out.append(jobs.command_rule(c))
+            out.append(permissions.command_rule(c))
     return out
 
 
@@ -193,7 +194,7 @@ def strict_args(job_dir, writable=None, vault=None, also=(), may=None):
         allow, deny = folder_rules(jobs.NOTES)
     elif (pathlib.Path(job_dir) / jobs.MANIFEST).is_file():  # a job: rules from its job.toml
         job = jobs.load(pathlib.Path(job_dir))
-        allow, deny = jobs.permissions(job)
+        allow, deny = permissions.claude_rules(job)
     else:  # the vault (Claude in Nocha, bin/bot-reply): its own .claude/settings.json
         allow, deny = folder_rules(job_dir)
     if may is not None:

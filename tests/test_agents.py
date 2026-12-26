@@ -1,4 +1,4 @@
-"""Agents (lib/jobs.py, bin/agent): every job belongs to one, the default agent without `agent`; their
+"""Agents (lib/agents.py, bin/agent): every job belongs to one, the default agent without `agent`; their
 standing instructions come before a job's own; the Agents page's changes are checked and committed."""
 import json
 import shutil
@@ -6,6 +6,9 @@ import subprocess
 import unittest
 
 from support import CODE, NOCHA, git, jobs, make_job, nocha_client, script
+import agents  # noqa: E402
+import permissions  # noqa: E402
+import reply_prompt  # noqa: E402
 
 AGENT = CODE / "bin" / "agent"
 
@@ -22,7 +25,7 @@ def make_agent(agent_id, toml='label = "Tutor"\nicon = "🎓"\nabout = "Teaches 
     (d / "agent.toml").write_text(toml)
     if instructions is not None:
         (d / "instructions.md").write_text(instructions)
-    return jobs.load_agent(agent_id) if load else d
+    return agents.load_agent(agent_id) if load else d
 
 
 def clean():
@@ -97,7 +100,7 @@ class Limits(unittest.TestCase):
 
     def test_without_limits_a_new_agent_has_the_web_and_its_jobs_folders(self):
         make_agent("tutor")
-        lim = jobs.limits(jobs.load_agent("tutor"))
+        lim = agents.limits(agents.load_agent("tutor"))
         self.assertEqual((lim.web, lim.read, lim.write, lim.commands, lim.shell), (True, ["job"], ["job"], [], False))
         make_job("brief", 'agent = "tutor"\n[rules]\nweb = true\nread = ["job"]\nwrite = ["job:data"]\n', fit=False)
 
@@ -147,12 +150,12 @@ class Limits(unittest.TestCase):
                          ["reading your notes in Study/", "running cargo"])
         self.assertEqual(agent("widen", "tutor", "--rules", rules).returncode, 0)
         self.assertEqual(json.loads(agent("needs", "tutor", "--rules", rules).stdout)["beyond"], [])
-        lim = jobs.limits(jobs.load_agent("tutor"))
+        lim = agents.limits(agents.load_agent("tutor"))
         self.assertEqual((lim.read, lim.commands), (["job", "notes:Study"], ["cargo"]))
         self.assertIn("limits widened", git("log", "-1", "--format=%s"))
         r = agent("widen", "tutor", "--rules", '{"web": true, "read": ["notes"]}')
         self.assertEqual(r.returncode, 0, r.stderr)  # I said so: the web with all the notes too
-        self.assertIn("notes", jobs.limits(jobs.load_agent("tutor")).read)
+        self.assertIn("notes", agents.limits(agents.load_agent("tutor")).read)
 
     def test_assistant_is_capable_from_the_start_but_never_any_command(self):
         (NOCHA / "agents" / "assistant" / "limits.toml").unlink(missing_ok=True)
@@ -165,10 +168,10 @@ class Limits(unittest.TestCase):
     def test_a_new_agent_gets_the_narrow_limits_and_a_soul(self):
         out = agent("new", "--label", "Coach", "--soul", "A calm coach.")
         self.assertEqual(out.returncode, 0, out.stderr)
-        a = jobs.load_agent(json.loads(out.stdout)["id"])
-        self.assertEqual(jobs.soul(a), "A calm coach.")
-        self.assertEqual(jobs.limits(a).read, ["job"])
-        d = jobs.describe_agent(a)
+        a = agents.load_agent(json.loads(out.stdout)["id"])
+        self.assertEqual(agents.soul(a), "A calm coach.")
+        self.assertEqual(agents.limits(a).read, ["job"])
+        d = agents.describe_agent(a)
         self.assertEqual(d["soul"], "A calm coach.")
         self.assertIn("Can search and read the web", [x["text"] for x in d["limitsAccess"]])
 
@@ -180,15 +183,15 @@ class Reading(unittest.TestCase):
     def test_a_job_without_one_is_the_default_agents(self):
         j = make_job("lone", "")
         self.assertEqual((j.agent, j.paused), ("assistant", False))
-        a = jobs.agent_of(j)
+        a = agents.agent_of(j)
         self.assertEqual((a.id, a.label, a.default), ("assistant", "Assistant", True))
 
     def test_a_job_of_an_agent(self):
         make_agent("tutor")
         j = make_job("rust", 'agent = "tutor"\n')
-        self.assertEqual(jobs.agent_of(j).label, "Tutor")
+        self.assertEqual(agents.agent_of(j).label, "Tutor")
         self.assertEqual(jobs.describe(j)["agent"], "tutor")
-        self.assertEqual([a.id for a in jobs.all_agents()], ["assistant", "tutor"])
+        self.assertEqual([a.id for a in agents.all_agents()], ["assistant", "tutor"])
 
     def test_an_unknown_agent_is_refused(self):
         make_job("lost", 'agent = "nobody"\n', load=False)
@@ -204,9 +207,9 @@ class Reading(unittest.TestCase):
     def test_an_agent_file_with_other_keys_is_refused(self):
         make_agent("odd", 'label = "Odd"\ncolour = "red"\n', load=False)
         with self.assertRaisesRegex(jobs.JobError, "label, icon and about"):
-            jobs.load_agent("odd")
-        self.assertNotIn("odd", [a.id for a in jobs.all_agents()])
-        self.assertIn("odd", jobs.agent_errors())
+            agents.load_agent("odd")
+        self.assertNotIn("odd", [a.id for a in agents.all_agents()])
+        self.assertIn("odd", agents.agent_errors())
 
     def test_the_agents_soul_comes_first(self):
         make_agent("tutor", instructions="<!-- note -->\nSpeak plainly.\n")  # an older agent's: its soul
@@ -231,7 +234,7 @@ class Reading(unittest.TestCase):
         """A reply writes only its job's own files (bin/bot-reply: editable, scripts, work places)."""
         a = make_agent("tutor", instructions="x\n")
         j = make_job("rust", 'agent = "tutor"\n[rules]\nshell = true\nwrite = ["job:data"]\n', {"instructions.md": "y\n"})
-        reach = [*j.editable(), j.scripts(), *jobs.work_places(j), *jobs.writable(j)]
+        reach = [*j.editable(), j.scripts(), *permissions.work_places(j), *permissions.writable(j)]
         self.assertFalse(any(p.resolve().is_relative_to(a.dir.resolve()) for p in reach if p))
         self.assertFalse(a.dir.resolve().is_relative_to(j.dir.resolve()))
 
@@ -308,7 +311,7 @@ class Tool(unittest.TestCase):
                 r = agent("delete", "tutor")
                 self.assertEqual(r.returncode, 1)
                 self.assertIn(says, r.stderr)
-                self.assertTrue(jobs.agent_exists("tutor"))
+                self.assertTrue(agents.agent_exists("tutor"))
                 self.assertEqual((NOCHA / "jobs" / "a" / "job.toml").read_text(), first)
 
     def test_deleting_one_with_a_job_past_its_own_limits(self):
@@ -325,7 +328,7 @@ class Tool(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("can't be deleted", r.stderr)
         self.assertEqual(agent("edit", "assistant", "--label", "Helper").returncode, 0)
-        self.assertEqual(jobs.load_agent("assistant").label, "Helper")
+        self.assertEqual(agents.load_agent("assistant").label, "Helper")
 
     def test_a_name_is_needed(self):
         self.assertIn("needs a name", agent("new", "--label", "  ").stderr)
@@ -371,7 +374,7 @@ class Answers(unittest.TestCase):
         bot_reply.nocha_client.post = sent.append
         try:
             bot_reply.post({"channel": "daily", "threadId": 1, "job": "t1"}, "hi", {})
-            bot_reply.post({"channel": "dm-assistant", "threadId": 2, "job": "claude", "agent": bot_reply.AGENT}, "hi", {})
+            bot_reply.post({"channel": "dm-assistant", "threadId": 2, "job": "claude", "agent": reply_prompt.AGENT}, "hi", {})
         finally:
             bot_reply.nocha_client.post = real
             shutil.rmtree(NOCHA / "agents", ignore_errors=True)

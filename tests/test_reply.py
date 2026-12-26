@@ -7,6 +7,9 @@ import unittest
 from unittest import mock
 
 from support import NOCHA, NOTES, git, make_job, script, vault_rules  # first: it sets where things are
+import permissions  # noqa: E402
+import reply_changes  # noqa: E402
+import reply_prompt  # noqa: E402
 
 import landlock
 
@@ -34,24 +37,24 @@ class PromptSaysNotesCanBeCorrected(unittest.TestCase):
 
     def test_notes_are_apart_from_the_jobs_files(self):
         spec = {"replyId": 7, "threadId": 5, "channel": "t", "job": "t", "text": "It's Ellery", "session": None}
-        said = " ".join(bot.prompt_for(spec, False, [NOCHA / "prompt.md"]).split())
+        said = " ".join(reply_prompt.prompt_for(spec, False, [NOCHA / "prompt.md"]).split())
         self.assertNotIn("{{", said)
         self.assertNotIn("Don't change the result", said)
         self.assertIn("make the correction in the note itself", said)
         self.assertIn("nothing else in that folder can be written. My notes are apart from it", said)
 
     def test_a_vault_without_instructions_gets_default_ones(self):
-        text = bot.vault_instructions()
+        text = reply_prompt.vault_instructions()
         self.assertIn("is my yes for that change only", text)
         (NOTES / "AGENTS.md").write_text("VAULT-RULES\n")
         self.addCleanup((NOTES / "AGENTS.md").unlink)
-        text = bot.vault_instructions()
+        text = reply_prompt.vault_instructions()
         self.assertIn("VAULT-RULES", text)
         self.assertNotIn("is my yes", text)
 
     def test_every_answer_is_told_how_notes_work(self):
         for vault in (True, False):
-            flag, text = bot.notes_instructions(vault)
+            flag, text = reply_prompt.notes_instructions(vault)
             self.assertEqual(flag, "--append-system-prompt")
             self.assertIn("- ( ) milk", text)
             self.assertEqual("My notes vault is" in text, vault)
@@ -114,12 +117,12 @@ class Settle(unittest.TestCase):
         os.chmod(self.d / "prepare", 0o755)
         git("add", "-A")
         git("commit", "-q", "--allow-empty", "-m", "the job")
-        self.work = bot.jobs.work_places(self.job)
-        self.before = bot.snapshot(self.d, self.work)
+        self.work = permissions.work_places(self.job)
+        self.before = reply_changes.snapshot(self.d, self.work)
         self.editable = bot.editable_files(self.d)
 
     def settle(self):
-        return "\n".join(bot.settle("r", self.d, self.before, self.editable, 42, self.work))
+        return "\n".join(reply_changes.settle("r", self.d, self.before, self.editable, 42, self.work))
 
     def test_the_snapshot_leaves_out_results_and_work_places(self):
         self.assertEqual(sorted(p.name for p in self.before), ["job.toml", "prepare", "prompt.md"])
@@ -173,10 +176,10 @@ class Scripts(unittest.TestCase):
         git("add", "-A")
         git("commit", "-q", "--allow-empty", "-m", "the job")
         self.scripts = self.job.scripts()
-        self.before = bot.snapshot(self.d, [])
+        self.before = reply_changes.snapshot(self.d, [])
 
     def settle(self):
-        return "\n".join(bot.settle("s", self.d, self.before, bot.editable_files(self.d), 7, [], self.scripts))
+        return "\n".join(reply_changes.settle("s", self.d, self.before, bot.editable_files(self.d), 7, [], self.scripts))
 
     def test_only_a_job_that_may_run_commands_gets_scripts(self):
         self.assertEqual(self.scripts, self.d / "scripts")
@@ -220,7 +223,7 @@ class Scripts(unittest.TestCase):
 
         (self.d / "scripts" / "sub").mkdir()
         (self.d / "scripts" / "sub" / "a.py").write_text("print(2)\n")
-        self.before = bot.snapshot(self.d, [])
+        self.before = reply_changes.snapshot(self.d, [])
         other = NOCHA / "other"
         other.mkdir(exist_ok=True)
         (other / "a.py").write_text("mine\n")
@@ -235,7 +238,7 @@ class Scripts(unittest.TestCase):
         (self.d / "scripts" / "old.py").unlink()
         git("rm", "-q", "--cached", "jobs/s/scripts/old.py")
         git("commit", "-q", "-m", "no scripts")
-        self.before = bot.snapshot(self.d, [])
+        self.before = reply_changes.snapshot(self.d, [])
         self.settle()
         self.assertFalse((self.d / "scripts").exists())
 

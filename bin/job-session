@@ -32,6 +32,7 @@ import limits  # noqa: E402
 import nocha_client  # noqa: E402
 import pi_run  # noqa: E402
 import jobs  # noqa: E402
+import permissions  # noqa: E402
 
 LOGS = jobs.LOGS  # the data folder's (NOCHA_HOME)
 
@@ -54,8 +55,8 @@ def run_claude(job, prompt):
     sid, ok, answer = claude_run.run(
         ["-p", prompt, *strict, *(["--model", job.model] if job.model and not pi else [])], job_dir, transcript,
         on_step=lambda text: print(f"  {int(time.time() - start):>4}s  {text[:80]}", flush=True),
-        confine=jobs.writable(job), timeout=job.max_minutes * 60,
-        read=[*jobs.readable(job), *claude_run.program_places(jobs.programs(job))], web=may.web, pi=pi,
+        confine=permissions.writable(job), timeout=job.max_minutes * 60,
+        read=[*permissions.readable(job), *claude_run.program_places(permissions.programs(job))], web=may.web, pi=pi,
         who={"kind": "run", "job": job.name, "agent": job.agent},
     )
     print(f"\n  done in {int(time.time() - start)}s", flush=True)
@@ -175,12 +176,12 @@ def main():
     started = time.time()
     # The notes it changes are put down to it (Nocha's note Changes): its run where its rules let it
     # write, its `after` anywhere in the vault (it's the job's own code, not confined).
-    jobs.make_home_notes(spec)
-    home = jobs.home_notes(spec)
+    permissions.make_home_notes(spec)
+    home = permissions.home_notes(spec)
     prompt += "\n\n" + jobs.how_notes_work()
     if home:
         prompt += (ROOT / "lib" / "keep-notes.md").read_text().replace("{{NOTES_FOLDER}}", f"{home}/")
-    with nocha_client.writer_session(job, "run", jobs.notes_places(spec)):
+    with nocha_client.writer_session(job, "run", permissions.notes_places(spec)):
         claude_sid, ok, answer = run_claude(spec, prompt)
     no_post = spec.post["kind"] != "channel"
     md = newest_result(job_dir, started, ("*.md", "*.json") if no_post else ("*.md",)) if ok else None

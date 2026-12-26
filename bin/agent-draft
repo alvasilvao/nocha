@@ -15,6 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 import ask  # noqa: E402
 import jobs  # noqa: E402
+import permissions  # noqa: E402
 
 SCHEMA = {
     "type": "object",
@@ -70,7 +71,7 @@ def main(argv):
     print(json.dumps({"reply": str(d.get("reply", "")).strip()[:600], "label": str(d.get("label", ""))[:40],
                       "icon": str(d.get("icon", ""))[:8], "about": " ".join(str(d.get("about", "")).split())[:200],
                       "soul": str(d.get("soul", "")).strip()[:6000], "limits": limits,
-                      "access": jobs.access_of(jobs.Rules(**limits))}, ensure_ascii=False))
+                      "access": permissions.access_of(permissions.Rules(**limits))}, ensure_ascii=False))
     return 0
 
 

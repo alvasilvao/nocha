@@ -8,6 +8,8 @@ import sys
 import unittest
 
 from support import CODE, NOCHA, NOTES, git, jobs, make_job
+import gallery  # noqa: E402
+import permissions  # noqa: E402
 
 
 class Reading(unittest.TestCase):
@@ -30,7 +32,7 @@ commands = ["video-search"]
         j = make_job("plain", "")
         self.assertEqual((j.label, j.icon, j.schedule, j.post), ("plain", "🤖", [], {"kind": "channel"}))
         # No rules: nothing but the notes folder every job with a channel has (test_home_notes).
-        self.assertEqual(jobs.permissions(make_job("quiet", 'post = "none"\n')), ([], []))
+        self.assertEqual(permissions.claude_rules(make_job("quiet", 'post = "none"\n')), ([], []))
 
     def test_one_that_posted_in_general_has_its_own_channel(self):
         j = make_job("recap", 'label = "Weekly recap"\npost = "general"\n')
@@ -79,13 +81,13 @@ class Templates(unittest.TestCase):
         self.assertEqual(make_job("study-y", 'template = "gone"\n', {"prompt.md": "Mine."}).template, "gone")  # it outlives it
 
     def test_every_template_is_copied_whole_and_its_scripts_run_from_the_job(self):
-        for t in jobs.templates():
+        for t in gallery.templates():
             with self.subTest(template=t):
                 d = make_job("copied", f'template = "{t}"\n', load=False)
-                jobs.copy_template(t, d)
+                gallery.copy_template(t, d)
                 src = CODE / "templates" / t
                 for f in src.iterdir():
-                    if f.name not in jobs.NOT_COPIED:
+                    if f.name not in gallery.NOT_COPIED:
                         self.assertEqual((d / f.name).read_bytes(), f.read_bytes())
                         self.assertFalse((d / f.name).is_symlink())
                 for n in ("prepare", "after"):
@@ -98,7 +100,7 @@ class Templates(unittest.TestCase):
                         self.assertIn(r.returncode, (0, 10), r.stderr)
 
     def test_older_jobs_get_their_own_copies_once(self):
-        mark = NOCHA / jobs.COPIED_MARK
+        mark = NOCHA / gallery.COPIED_MARK
         self.addCleanup(mark.unlink, missing_ok=True)
         old = make_job("old-review", 'template = "daily-review"\n', {"prompt.md": "Mine.", "prepare": "#!/bin/sh\n"}, load=False)
         gone = make_job("old-gone", 'template = "gone"\n', {"prompt.md": "Mine."}, load=False)
@@ -132,26 +134,26 @@ class Gallery(unittest.TestCase):
     """templates/gallery.toml: good first jobs, each a template with its instructions chosen."""
 
     def test_every_shipped_idea_is_right(self):
-        ideas = jobs.gallery()
+        ideas = gallery.gallery()
         self.assertGreaterEqual(len(ideas), 6)
         for i in ideas:
-            self.assertIn(i["template"], jobs.templates())
+            self.assertIn(i["template"], gallery.templates())
             if i["ask"]:
                 self.assertTrue(i["example"], i["id"])  # the field's placeholder
-                made = jobs.from_idea(i, i["example"])
+                made = gallery.from_idea(i, i["example"])
                 self.assertNotIn("{answer}", made["label"] + made["instructions"])
                 self.assertLessEqual(len(made["label"]), 60)
 
     def test_an_answer_fills_the_label_and_instructions(self):
-        idea = next(i for i in jobs.gallery() if i["id"] == "your-team")
-        made = jobs.from_idea(idea, "  Arsenal \n")
+        idea = next(i for i in gallery.gallery() if i["id"] == "your-team")
+        made = gallery.from_idea(idea, "  Arsenal \n")
         self.assertEqual(made["label"], "Arsenal")
         self.assertTrue(made["instructions"].startswith("- Arsenal: the last result"))
         with self.assertRaisesRegex(jobs.JobError, "Your team"):
-            jobs.from_idea(idea, " ")
+            gallery.from_idea(idea, " ")
 
     def test_a_wrong_idea_is_refused(self):
-        old = jobs.GALLERY
+        old = gallery.GALLERY
         bad = {
             "no template": 'template = "nope"',
             "isn't a time": 'schedule = ["7am"]',
@@ -165,11 +167,11 @@ class Gallery(unittest.TestCase):
                 good[key] = line.split("= ", 1)[1]
                 f = pathlib.Path(tempfile.mkdtemp()) / "gallery.toml"
                 f.write_text("[[idea]]\n" + "\n".join(f"{k} = {v}" for k, v in good.items()) + "\n")
-                jobs.GALLERY = f
+                gallery.GALLERY = f
                 with self.assertRaisesRegex(jobs.JobError, why):
-                    jobs.gallery()
+                    gallery.gallery()
         finally:
-            jobs.GALLERY = old
+            gallery.GALLERY = old
 
 
 class Rules(unittest.TestCase):
@@ -181,7 +183,7 @@ read = ["job", "notes:Topics"]
 write = ["job:data", "notes:Study"]
 commands = ["note", "git log"]
 ''')
-        allow, deny = jobs.permissions(j)
+        allow, deny = permissions.claude_rules(j)
         self.assertEqual(deny, [])
         for rule in ["WebSearch", "WebFetch", "Agent", "Glob", "Grep",
                      f"Read(/{j.dir}/**)", f"Read(/{NOTES}/Topics/**)",
@@ -191,15 +193,15 @@ commands = ["note", "git log"]
         self.assertNotIn("Bash", allow)
 
     def test_shell_allows_any_command(self):
-        allow, _ = jobs.permissions(make_job("sh", '[rules]\nshell = true\ncommands = ["x"]\n'))
+        allow, _ = permissions.claude_rules(make_job("sh", '[rules]\nshell = true\ncommands = ["x"]\n'))
         self.assertIn("Bash", allow)
         self.assertFalse(any(r.startswith("Bash(") for r in allow))
 
     def test_write_places(self):
         j = make_job("w", 'post = "none"\n[rules]\nwrite = ["job:data", "job:scratch", "notes:Study", "job"]\n')
-        self.assertEqual(jobs.writable(j), [j.dir / "data", j.dir / "scratch", NOTES / "Study", j.dir])
-        self.assertEqual(jobs.notes_places(j), [NOTES / "Study"])  # where its changes are its own (Nocha's note Changes)
-        self.assertEqual(jobs.work_places(j), [j.dir / "scratch"])  # a reply may use these; not data/, not the folder
+        self.assertEqual(permissions.writable(j), [j.dir / "data", j.dir / "scratch", NOTES / "Study", j.dir])
+        self.assertEqual(permissions.notes_places(j), [NOTES / "Study"])  # where its changes are its own (Nocha's note Changes)
+        self.assertEqual(permissions.work_places(j), [j.dir / "scratch"])  # a reply may use these; not data/, not the folder
 
     def test_a_run_cant_be_given_its_own_setup_to_write(self):
         for place in ("job:prepare", "job:after", "job:scripts", "job:scripts/x", "job:prompt.md", "job:job.toml"):
@@ -212,8 +214,8 @@ commands = ["note", "git log"]
         try:
             jobs.FOLDERS["daily"] = "Journal/Days"
             j = make_job("days", 'post = "none"\n[rules]\nwrite = ["notes:{daily}"]\n')
-            self.assertEqual(jobs.writable(j), [NOTES / "Journal" / "Days"])
-            self.assertEqual(jobs.place_words("notes:{daily}"), "your notes in Journal/Days/")
+            self.assertEqual(permissions.writable(j), [NOTES / "Journal" / "Days"])
+            self.assertEqual(permissions.place_words("notes:{daily}"), "your notes in Journal/Days/")
         finally:
             jobs.FOLDERS.clear()
             jobs.FOLDERS.update(old)
@@ -228,12 +230,12 @@ commands = ["note", "git log"]
         (j.dir / "data").mkdir(exist_ok=True)
         (NOTES / "Linked").symlink_to(j.dir.parent)
         try:
-            for f in (jobs.writable, jobs.readable):
+            for f in (permissions.writable, permissions.readable):
                 with self.assertRaisesRegex(jobs.JobError, "is a link"):
                     f(j)
             (NOTES / "Linked").unlink()
             (NOTES / "Linked").mkdir()
-            self.assertEqual(jobs.writable(j), [j.dir / "data", NOTES / "Linked"])
+            self.assertEqual(permissions.writable(j), [j.dir / "data", NOTES / "Linked"])
         finally:
             if (NOTES / "Linked").is_symlink():
                 (NOTES / "Linked").unlink()

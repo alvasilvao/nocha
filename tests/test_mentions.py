@@ -4,6 +4,7 @@ import json
 import unittest
 
 from support import CODE, NOCHA, NOTES, script, vault_rules  # first: it sets where things are
+import reply_prompt  # noqa: E402
 
 bot = script("bot-reply")
 
@@ -16,7 +17,7 @@ class Told(unittest.TestCase):
     def test_a_job_with_the_web_isnt_told_what_it_said(self):
         for web in (True, False):
             spec = {"text": "hi", "history": ASKED}
-            text = bot.meanwhile({**spec, "history": bot.seen_history(spec, web)})
+            text = reply_prompt.meanwhile({**spec, "history": reply_prompt.seen_history(spec, web)})
             self.assertIn("**Me, to Tutor:** @Tutor?", text)
             self.assertIn("**Tutor:**", text)
             self.assertEqual("SECRET" in text, not web)
@@ -24,17 +25,17 @@ class Told(unittest.TestCase):
 
     def test_nothing_once_it_has_answered_since(self):
         since = [*ASKED, {"who": "me", "text": "x"}, {"who": "bot", "text": "y"}]
-        self.assertEqual(bot.meanwhile({"history": since}), "")
-        self.assertEqual(bot.meanwhile({"history": ASKED[:2]}), "")
+        self.assertEqual(reply_prompt.meanwhile({"history": since}), "")
+        self.assertEqual(reply_prompt.meanwhile({"history": ASKED[:2]}), "")
 
     def test_a_new_conversation_isnt_told_either(self):
         spec = {"job": "t", "text": "hi", "post": {"body": "P"}, "history": ASKED}
-        text = bot.fresh_context({**spec, "history": bot.seen_history(spec, True)})
+        text = reply_prompt.fresh_context({**spec, "history": reply_prompt.seen_history(spec, True)})
         self.assertIn("Before that", text)
         self.assertNotIn("SECRET", text)
 
     def test_the_prompt_has_everyone_by_name(self):
-        text = bot.mention_prompt({"mention": "tutor", "dmContext": "You're Tutor.\n", "text": "Why? {{THREAD}}",
+        text = reply_prompt.mention_prompt({"mention": "tutor", "dmContext": "You're Tutor.\n", "text": "Why? {{THREAD}}",
                                    "post": {"body": "P {{REPLY}}", "name": "Scout"}, "history": ASKED[:2]},
                                   bot.access.dm(bot.jobs.load_agent("assistant")))
         self.assertIn("You're Tutor.", text)
@@ -49,10 +50,10 @@ class Rules(unittest.TestCase):
         a = NOCHA / "agents" / "tutor"
         a.mkdir(parents=True, exist_ok=True)
         (a / "agent.toml").write_text('label = "Tutor"\nicon = "🎓"\n')
-        self.assertEqual(bot.dm_agent({"channel": "scout", "mention": "tutor"}), "tutor")
-        self.assertEqual(bot.dm_agent({"channel": "dm-assistant", "mention": "tutor"}), "tutor")
+        self.assertEqual(reply_prompt.dm_agent({"channel": "scout", "mention": "tutor"}), "tutor")
+        self.assertEqual(reply_prompt.dm_agent({"channel": "dm-assistant", "mention": "tutor"}), "tutor")
         for bad in ("gone", "../tutor", "", 3):
-            self.assertIsNone(bot.dm_agent({"channel": "dm-assistant", "mention": bad}))
+            self.assertIsNone(reply_prompt.dm_agent({"channel": "dm-assistant", "mention": bad}))
 
     def rules(self, limits):
         vault_rules(["Read(./**)", "Edit(./**)", f"Bash({CODE}/bin/note:*)", "WebSearch", "WebFetch"], ["Edit(./Jobs/**)"])
@@ -70,13 +71,13 @@ class Rules(unittest.TestCase):
         may, allow = self.rules('web = true\nread = ["job", "notes:Study"]\nwrite = ["job", "notes:Topics"]\n')
         self.assertIn("WebSearch", allow)
         self.assertEqual([r for r in allow if r.startswith("Edit")], [f"Edit(/{NOTES.resolve()}/Topics/**)"])
-        text = bot.mention_prompt({"mention": "tutor", "text": "Look it up"}, may)
+        text = reply_prompt.mention_prompt({"mention": "tutor", "text": "Look it up"}, may)
         self.assertIn("You have the web", text)
         self.assertIn("write notes only in: `Topics/`", text)
         self.assertNotIn("{{", text)
         may, allow = self.rules('web = false\nread = ["job"]\nwrite = ["job"]\n')
         self.assertEqual(allow, ["Read(./**)"])
-        text = bot.mention_prompt({"mention": "tutor", "text": "Save it"}, may)
+        text = reply_prompt.mention_prompt({"mention": "tutor", "text": "Save it"}, may)
         self.assertIn("You have no web here", text)
         self.assertIn("let you write no notes", text)
 

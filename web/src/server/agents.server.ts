@@ -40,7 +40,7 @@ export type DmAccess = { web: boolean; all_notes: boolean; choice: boolean; read
 export type Situation = { id: string; title: string; what: string; reads: string; web: string; writes: string; jobs: string }
 export type Permissions = { rule: string; why: string; situations: Situation[]; gaps: string[]; agents: Pick<AgentInfo, 'id' | 'label' | 'icon' | 'default' | 'dm' | 'limitsError'>[] }
 
-/** A job's [rules], or an agent's limits: the same keys (lib/jobs.py RULE_KEYS). */
+/** A job's [rules], or an agent's limits: the same keys (lib/permissions.py RULE_KEYS). */
 export type Limits = { web: boolean; agents: boolean; shell: boolean; read: string[]; write: string[]; commands: string[]; calendar?: boolean }
 
 export type AgentJob = {

@@ -59,7 +59,7 @@ export function notesDir(): string {
   return path.resolve(dir)
 }
 
-/** The vault's folders with a meaning: nocha.toml's [folders] (lib/jobs.py has the defaults). */
+/** The vault's folders with a meaning: nocha.toml's [folders] (lib/nocha_home.py has the defaults). */
 export type Folders = {
   /** A note a day: the Journal ('Journal'). */
   daily: string
@@ -75,7 +75,7 @@ export type Folders = {
   reading: string
 }
 
-/** Voice capture (nocha.toml's [voice]; lib/jobs.py has the defaults). */
+/** Voice capture (nocha.toml's [voice]; lib/nocha_home.py has the defaults). */
 export type VoiceSettings = {
   /** A capture starting with one of these is a to-do ('task'). */
   taskWords: string[]

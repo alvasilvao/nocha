@@ -22,6 +22,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 import jobs  # noqa: E402
+import agents  # noqa: E402
+import gallery  # noqa: E402
+import permissions  # noqa: E402
 
 INSTRUCTIONS = """<!-- My standing instructions for this job, on top of its prompt (prompt.md): style, format, what to
 stress or skip. Added to the prompt on every run; a reply in its threads may change them
@@ -50,12 +53,12 @@ def custom_rules(text):
     it always reads its own folder and writes its results. No prepare or after: those run unconfined."""
     import json
     try:
-        r = jobs.rules_from(json.loads(text), "--rules", jobs.JOBS)
+        r = permissions.rules_from(json.loads(text), "--rules", jobs.JOBS)
     except (json.JSONDecodeError, jobs.JobError) as e:
         sys.exit(f"✗ --rules: {e}")
     read = ["job"] + [p for p in r.read if p != "job"]
     write = ["job:data"] + [p for p in r.write if p not in ("job", "job:data")]
-    lst = lambda xs: "[" + ", ".join(jobs._q(x) for x in xs) + "]"  # noqa: E731
+    lst = lambda xs: "[" + ", ".join(jobs.toml_text(x) for x in xs) + "]"  # noqa: E731
     return (f"[rules]\nweb = {str(r.web).lower()}\nagents = {str(r.agents).lower()}\nshell = {str(r.shell).lower()}\n"
             f"read = {lst(read)}\nwrite = {lst(write)}\ncommands = {lst(r.commands)}\n"
             + ("calendar = true\n" if r.calendar else ""))
@@ -79,7 +82,7 @@ def first_line(f):
 
 def main(argv):
     if argv == ["--list"]:
-        for t in jobs.templates():
+        for t in gallery.templates():
             print(f"{t:16} {first_line(jobs.TEMPLATES / t / 'README.md')}")
         return 0
     args, opts, i = [], {"--label": None, "--icon": None, "--at": None, "--agent": None, "--rules": None, "--prompt": None}, 0
@@ -129,36 +132,36 @@ def main(argv):
     if (opts["--rules"] is not None or opts["--prompt"] is not None) and not blank:
         sys.exit("✗ --rules and --prompt are for --blank: a template's job has its template's")
     if blank:
-        # Quoted (jobs._q): a label is only a label, never more lines of job.toml.
-        text = BLANK.format(name=name, label=jobs._q(opts["--label"] or name), icon=jobs._q(opts["--icon"] or "🤖"), at=at or "07:00")
+        # Quoted (jobs.toml_text): a label is only a label, never more lines of job.toml.
+        text = BLANK.format(name=name, label=jobs.toml_text(opts["--label"] or name), icon=jobs.toml_text(opts["--icon"] or "🤖"), at=at or "07:00")
         if opts["--rules"] is not None:
             text = text[:text.index("[rules]")] + custom_rules(opts["--rules"])
     else:
-        if template not in jobs.templates() or not (jobs.TEMPLATES / template / jobs.MANIFEST).is_file():
+        if template not in gallery.templates() or not (jobs.TEMPLATES / template / jobs.MANIFEST).is_file():
             sys.exit(f"✗ no template `{template}` (bin/job-new --list)")
         text = (jobs.TEMPLATES / template / jobs.MANIFEST).read_text()
         text = re.sub(r"(?m)^# A .*?(:.*)$", lambda m: f"# The job {name}{m.group(1)}", text, count=1)
         for key, val in (("label", opts["--label"]), ("icon", opts["--icon"])):
             if val:
                 # A function, not a string: re.sub would read \\ and \n in the label as its own escapes.
-                line = f"{key} = {jobs._q(val)}"
+                line = f"{key} = {jobs.toml_text(val)}"
                 text = re.sub(rf"(?m)^{key} = .*$", lambda _m, line=line: line, text, count=1)
         if at:
             text = re.sub(r"(?m)^schedule = .*$", f'schedule = ["{at}"]', text, count=1)
     agent = opts["--agent"]
-    if agent and not jobs.agent_exists(agent):
-        sys.exit(f"✗ no agent `{agent}` (agents/ has {', '.join(a.id for a in jobs.all_agents())})")
-    if agent and agent != jobs.DEFAULT_AGENT:
-        text = jobs.with_key(text, "agent", jobs._q(agent))
+    if agent and not agents.agent_exists(agent):
+        sys.exit(f"✗ no agent `{agent}` (agents/ has {', '.join(a.id for a in agents.all_agents())})")
+    if agent and agent != agents.DEFAULT_AGENT:
+        text = jobs.with_key(text, "agent", jobs.toml_text(agent))
     if not web:  # narrower than the template, never wider: there's no --web
         text = re.sub(r"(?m)^web = true\b", "web = false", text, count=1)
     if when:
-        text = re.sub(r"(?m)^schedule = .*$", lambda _: "schedule = [" + ", ".join(jobs._q(w) for w in when) + "]", text, count=1)
+        text = re.sub(r"(?m)^schedule = .*$", lambda _: "schedule = [" + ", ".join(jobs.toml_text(w) for w in when) + "]", text, count=1)
     d.mkdir(parents=True)
     (d / "data").mkdir()
     (d / jobs.MANIFEST).write_text(text)
     if template:
-        jobs.copy_template(template, d)
+        gallery.copy_template(template, d)
     (d / "instructions.md").write_text(INSTRUCTIONS)
     if blank:
         what = (opts["--prompt"] or "").strip()[:8000] or f"What {name} does, every run."

@@ -6,7 +6,7 @@
 /** A DM's channel: this, then the agent's id ('dm-tutor'). No job may be named so (bin/job-new). */
 export const DM_PREFIX = 'dm-'
 
-/** The default agent as lib/jobs.py has it with no agents/assistant/agent.toml. */
+/** The default agent as lib/agents.py has it with no agents/assistant/agent.toml. */
 export const DEFAULT_AGENT = { id: 'assistant', label: 'Assistant', icon: '🤖' } as const
 
 /** The DM channel with an agent. */

@@ -24,6 +24,7 @@ import sys
 import time
 
 import jobs
+import agents
 
 FILE = jobs.ROOT / "usage.jsonl"
 KEYS = {"in": "inputTokens", "out": "outputTokens", "read": "cacheReadInputTokens", "write": "cacheCreationInputTokens",
@@ -160,9 +161,9 @@ def _import(skip=None):
         except (OSError, ValueError, OverflowError):
             continue
     found.sort(key=lambda x: x[0])
-    agents, dms, totals, out = {}, dm_sessions(), {}, []
+    owners, dms, totals, out = {}, dm_sessions(), {}, []
     for t, who, name, meter in found:
-        d = meter.line(owner(who, meter.session, agents, dms), t, totals.get(meter.session), log=name)
+        d = meter.line(owner(who, meter.session, owners, dms), t, totals.get(meter.session), log=name)
         if d:
             out.append(d)
             if d.get("so_far"):
@@ -173,19 +174,19 @@ def _import(skip=None):
     return len(out)
 
 
-def owner(who, session, agents, dms):
+def owner(who, session, owners, dms):
     """Whose a transcript was, by its name: <job>, <job>-reply, or claude-reply (a DM)."""
     if who == "claude-reply":
-        return {"kind": "chat", "job": None, "agent": dms.get(session, jobs.DEFAULT_AGENT)}
+        return {"kind": "chat", "job": None, "agent": dms.get(session, agents.DEFAULT_AGENT)}
     reply = who.endswith("-reply") and not (jobs.JOBS / who).is_dir()
     job = who.removesuffix("-reply") if reply else who
-    if job not in agents:
+    if job not in owners:
         try:
             with open(jobs.JOBS / job / "job.toml", "rb") as f:  # not jobs.load: it's whose it is even if it can't run
-                agents[job] = jobs.tomllib.load(f).get("agent", jobs.DEFAULT_AGENT)
+                owners[job] = jobs.tomllib.load(f).get("agent", agents.DEFAULT_AGENT)
         except (OSError, ValueError):  # a job that's gone, or doesn't read
-            agents[job] = None
-    return {"kind": "reply" if reply else "run", "job": job, "agent": agents[job]}
+            owners[job] = None
+    return {"kind": "reply" if reply else "run", "job": job, "agent": owners[job]}
 
 
 def dm_sessions():

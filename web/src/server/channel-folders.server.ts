@@ -43,7 +43,7 @@ export function channelFolder(channelId: string) {
   const base = `${JOBS}/${safeName(ch.label) || safeName(channelId) || 'Channel'}`
   const taken = stmt('SELECT 1 FROM channels WHERE folder = ? COLLATE NOCASE')
   let folder = base
-  // A folder a run already tagged as this channel, for its notes (lib/jobs.py), is this channel's.
+  // A folder a run already tagged as this channel, for its notes (lib/permissions.py), is this channel's.
   const others = (f: string) => fs.existsSync(path.join(NOTES_DIR, ...f.split('/'))) && markOf(f) !== channelId
   for (let n = 2; taken.get(folder) || others(folder); n++) folder = `${base} ${n}`
   stmt('UPDATE channels SET folder = ? WHERE id = ?').run(folder, channelId)

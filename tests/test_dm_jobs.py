@@ -5,6 +5,8 @@ import shutil
 import unittest
 
 from support import NOCHA, NOTES, git, make_job, script, vault_rules
+import reply_changes  # noqa: E402
+import reply_prompt  # noqa: E402
 
 bot = script("bot-reply")
 
@@ -31,11 +33,11 @@ class DmJobs(unittest.TestCase):
         git("commit", "-q", "--allow-empty", "-m", "the jobs")
 
     def test_which_agent_a_dm_is_with(self):
-        self.assertEqual(bot.dm_agent({"channel": "dm-assistant"}), "assistant")
-        self.assertEqual(bot.dm_agent({"channel": "dm-tutor"}), "tutor")
-        self.assertIsNone(bot.dm_agent({"channel": "dm-gone"}))
-        self.assertIsNone(bot.dm_agent({"channel": "claude"}))
-        self.assertIsNone(bot.dm_agent({"channel": "daily"}))
+        self.assertEqual(reply_prompt.dm_agent({"channel": "dm-assistant"}), "assistant")
+        self.assertEqual(reply_prompt.dm_agent({"channel": "dm-tutor"}), "tutor")
+        self.assertIsNone(reply_prompt.dm_agent({"channel": "dm-gone"}))
+        self.assertIsNone(reply_prompt.dm_agent({"channel": "claude"}))
+        self.assertIsNone(reply_prompt.dm_agent({"channel": "daily"}))
 
     def test_only_its_own_jobs(self):
         self.assertEqual([n for n, *_ in bot.agent_jobs("tutor")], ["rust", "swedish"])
@@ -45,13 +47,13 @@ class DmJobs(unittest.TestCase):
         self.assertEqual(names, ["instructions.md", "job.toml", "prompt.md"])  # never prepare
 
     def test_the_prompt_lists_what_it_may_change(self):
-        text = bot.prompt_for({"agent": "claude", "channel": "dm-tutor", "text": "hi", "dmContext": "You're Tutor.\n"},
+        text = reply_prompt.prompt_for({"agent": "claude", "channel": "dm-tutor", "text": "hi", "dmContext": "You're Tutor.\n"},
                               False, dm_jobs=bot.agent_jobs("tutor"))
         self.assertIn("Job `rust`", text)
         self.assertIn(str(NOCHA / "jobs" / "rust" / "instructions.md"), text)
         self.assertNotIn("news", text)
         self.assertNotIn("{{EDITABLE}}", text)
-        none = bot.prompt_for({"agent": "claude", "channel": "dm-tutor", "text": "hi"}, False)
+        none = reply_prompt.prompt_for({"agent": "claude", "channel": "dm-tutor", "text": "hi"}, False)
         self.assertNotIn("{{EDITABLE}}", none)
         self.assertNotIn("you may edit these files", none)
 
@@ -70,17 +72,17 @@ class DmJobs(unittest.TestCase):
 
     def test_a_change_is_committed_as_from_a_dm(self):
         d, editable, work = self.settle("rust")
-        before = bot.snapshot(d, work, editable)
+        before = reply_changes.snapshot(d, work, editable)
         (d / "instructions.md").write_text("Short, with one exercise.\n")
-        report = "\n".join(bot.settle("rust", d, before, editable, 7, work, None, where="a Nocha DM", only=editable))
+        report = "\n".join(reply_changes.settle("rust", d, before, editable, 7, work, None, where="a Nocha DM", only=editable))
         self.assertIn("Changed `instructions.md`", report)
         self.assertEqual(git("log", "-1", "--format=%s").strip(), "rust: instructions.md changed from a Nocha DM (#7)")
 
     def test_it_never_undoes_what_else_changed_in_the_job_meanwhile(self):
         d, editable, work = self.settle("rust")
-        before = bot.snapshot(d, work, editable)
+        before = reply_changes.snapshot(d, work, editable)
         (d / "prepare").write_text("#!/bin/sh\necho changed elsewhere\n")  # not the DM's: it can't write there
-        self.assertEqual(bot.settle("rust", d, before, editable, 7, work, None, where="a Nocha DM", only=editable), [])
+        self.assertEqual(reply_changes.settle("rust", d, before, editable, 7, work, None, where="a Nocha DM", only=editable), [])
         self.assertIn("changed elsewhere", (d / "prepare").read_text())
 
     def test_its_jobs_are_locked_while_it_answers(self):
@@ -102,28 +104,28 @@ class DmJobs(unittest.TestCase):
 
     def test_only_the_schedule_of_job_toml(self):
         d, editable, work = self.settle("swedish")
-        before = bot.snapshot(d, work, editable)
+        before = reply_changes.snapshot(d, work, editable)
         (d / "job.toml").write_text(toml("Swedish", "tutor").replace('write = ["job:data"]', 'write = ["job:data"]\nshell = true'))
-        report = "\n".join(bot.settle("swedish", d, before, editable, 7, work, None, where="a Nocha DM", only=editable))
+        report = "\n".join(reply_changes.settle("swedish", d, before, editable, 7, work, None, where="a Nocha DM", only=editable))
         self.assertIn("only its `schedule` may change", report)
         self.assertNotIn("shell", (d / "job.toml").read_text())
 
 
     def test_the_default_agent_sees_every_jobs_times(self):
-        text = bot.prompt_for({"agent": "claude", "channel": "dm-assistant", "text": "hi"}, False)
+        text = reply_prompt.prompt_for({"agent": "claude", "channel": "dm-assistant", "text": "hi"}, False)
         self.assertIn('Rust (`rust`, Tutor\'s): ["07:30"]', text)
         self.assertIn('News (`news`, Assistant\'s): ["07:30"]', text)
-        self.assertEqual(bot.all_times_text({"channel": "dm-tutor"}), "")
+        self.assertEqual(reply_prompt.all_times_text({"channel": "dm-tutor"}), "")
 
     def test_the_times_it_asks_for_are_taken_out_of_its_answer(self):
-        text, asked = bot.take_times('Closer now.\n\n⏰ rust = ["05:00"]\n`⏰ news = ["Mon,Thu 07:30", "Sat 09:00"]`\n⏰ swedish = []\n✋')
+        text, asked = reply_changes.take_times('Closer now.\n\n⏰ rust = ["05:00"]\n`⏰ news = ["Mon,Thu 07:30", "Sat 09:00"]`\n⏰ swedish = []\n✋')
         self.assertEqual(text, "Closer now.\n\n✋")
         self.assertEqual(asked, [("rust", ["05:00"]), ("news", ["Mon,Thu 07:30", "Sat 09:00"]), ("swedish", [])])
-        self.assertEqual(bot.take_times("I'd use `⏰ rust = [\"05:00\"]` here."), ("I'd use `⏰ rust = [\"05:00\"]` here.", []))
-        self.assertEqual(bot.take_times("⏰ rust = [5]"), ("", [("rust", None)]))
+        self.assertEqual(reply_changes.take_times("I'd use `⏰ rust = [\"05:00\"]` here."), ("I'd use `⏰ rust = [\"05:00\"]` here.", []))
+        self.assertEqual(reply_changes.take_times("⏰ rust = [5]"), ("", [("rust", None)]))
 
     def test_it_sets_any_jobs_times_and_only_good_ones(self):
-        report = "\n".join(bot.set_times([("rust", ["05:00"]), ("swedish", ["07:00", "07:10"]), ("gone", ["05:00"]),
+        report = "\n".join(reply_changes.set_times([("rust", ["05:00"]), ("swedish", ["07:00", "07:10"]), ("gone", ["05:00"]),
                                           ("news", None)], 7))
         self.assertIn("`rust` · 07:30 → daily 05:00", report)
         self.assertIn("`swedish` · its times didn't change: runs at least an hour apart", report)
@@ -132,7 +134,7 @@ class DmJobs(unittest.TestCase):
         self.assertEqual(bot.jobs.load("rust").schedule, ["05:00"])
         self.assertEqual(bot.jobs.load("swedish").schedule, ["07:30"])
         self.assertEqual(git("log", "-1", "--format=%s").strip(), "rust: schedule 05:00 (a Nocha DM, #7)")
-        self.assertEqual(bot.set_times([("rust", ["05:00"])], 7), [])  # as it was
+        self.assertEqual(reply_changes.set_times([("rust", ["05:00"])], 7), [])  # as it was
 
 
 BIN = bot.jobs.BIN
@@ -238,7 +240,7 @@ class DmLimits(unittest.TestCase):
     def test_the_prompt_says_where_it_may_write(self):
         self.agent('write = ["job", "notes:Daily"]\n')
         may = bot.dm_access({"channel": "dm-tutor", "dmFolder": "DMs/Tutor"})
-        text = bot.prompt_for({"agent": "claude", "channel": "dm-tutor", "text": "hi", "dmContext": "Tutor.\n"}, False,
+        text = reply_prompt.prompt_for({"agent": "claude", "channel": "dm-tutor", "text": "hi", "dmContext": "Tutor.\n"}, False,
                               may=may)
         self.assertIn("only in: `Daily/`, `DMs/Tutor/`", text)
 
@@ -248,12 +250,12 @@ class DmLimits(unittest.TestCase):
         rules = bot.claude_run.strict_args(bot.NOTES, may=bot.dm_access({"channel": "dm-assistant"}))
         note = bot.claude_run.allowed_commands(rules)
         self.assertTrue(note, "the test vault allows a command")
-        text = bot.prompt_for({"agent": "claude", "channel": "dm-assistant", "text": "hi"}, False,
-                              commands=bot.commands_text(rules))
+        text = reply_prompt.prompt_for({"agent": "claude", "channel": "dm-assistant", "text": "hi"}, False,
+                              commands=reply_prompt.commands_text(rules))
         self.assertIn("Commands you may run: `" + note[0][len("Bash("):].removesuffix(":*)"), text)
         self.assertIn("never through a variable", text)
-        self.assertEqual(bot.commands_text(["--settings", json.dumps({"permissions": {"allow": ["Bash"]}})]), "")
-        self.assertEqual(bot.commands_text(["--settings", json.dumps({"permissions": {"allow": ["Read"]}})]), "")
+        self.assertEqual(reply_prompt.commands_text(["--settings", json.dumps({"permissions": {"allow": ["Bash"]}})]), "")
+        self.assertEqual(reply_prompt.commands_text(["--settings", json.dumps({"permissions": {"allow": ["Read"]}})]), "")
 
     def test_no_agent_no_answer(self):
         with self.assertRaises(bot.jobs.JobError):

@@ -34,7 +34,7 @@ calendar = false                       # today's events (titles and times); with
 
 Each rule is enforced twice where it can be:
 
-1. **Claude Code's permissions** (`lib/jobs.py` `permissions`, `lib/claude_run.py` `strict_args`). This
+1. **Claude Code's permissions** (`lib/permissions.py` `claude_rules`, `lib/claude_run.py` `strict_args`). This
    covers Claude's own tools: Read, Edit, Write, WebFetch, Bash and the rest. It's precise (one folder,
    one command), but it's Claude Code checking itself.
 2. **The operating system**, which holds whatever Claude runs, including shell commands and programs
@@ -130,7 +130,7 @@ shows it, and makes the job when you press Create. `lib/access.py` decides what 
 from there; the runs' rules, the OS confinement and the page in Nocha (**Agents → What agents can reach**) follow it.
 
 **The web together with private notes is a risk you choose.** A web page can hold text that tells an agent what to
-do, and one with both could be told to send your notes out. It isn't refused. `risk` in `lib/jobs.py` says it in
+do, and one with both could be told to send your notes out. It isn't refused. `risk` in `lib/permissions.py` says it in
 red before the job is made and on its row in Agents, when a job with the web gets all your notes, your calendar or a
 private folder: your daily notes, `People/`, `DMs/`, `Archive/`, `Jobs/`, or what `private` in `nocha.toml` lists.
 What you didn't choose never has both. To avoid it, use two jobs ([writing a job](writing-a-job.md)).
@@ -188,7 +188,7 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
 Every job that posts to a channel can also read and write `Notes/` inside that channel's folder
 (`Jobs/<label>/Notes/`), whatever its rules and its agent's limits say, and is told to keep there what's worth
 keeping (`lib/keep-notes.md`). A note there isn't a post. A `.channel` a job puts in there is ignored, and when two
-folders carry the same tag that job doesn't run until one is gone (`_tagged` in `lib/jobs.py`). A job that reads the web can put what a page said into
+folders carry the same tag that job doesn't run until one is gone (`_tagged` in `lib/permissions.py`). A job that reads the web can put what a page said into
 those notes, which you, and agents that read all your notes, will see later.
 
 ## Code that isn't confined
@@ -231,7 +231,7 @@ Agents show with the rules.
 
 Every job belongs to an agent (`agents/<id>/` in the data folder), and the agent sets the most its
 jobs may do: `agents/<id>/limits.toml`, the same keys as a job's `[rules]`. Without one, Assistant,
-the default agent, gets `ASSISTANT_LIMITS` in `lib/jobs.py`, so any template, gallery idea or job of
+the default agent, gets `ASSISTANT_LIMITS` in `lib/agents.py`, so any template, gallery idea or job of
 your own fits it: the web, helper agents, all notes to read and write, and Nocha's own tools (`note`,
 `page`, `video-search`), never any command. Any other agent without one gets `DEFAULT_LIMITS`: the
 web and the job's own folder, no notes, no commands, no helper agents. `jobs.load` refuses a job whose rules ask for more
@@ -257,7 +257,7 @@ notes folders by name (only the vault's real top folders) or all of them, the ca
 **Write it yourself** starts one empty. A job of its own is `bin/job-new --blank --rules --prompt`: no
 `prepare` or `after` (those run unconfined), and it always reads its own folder and writes its results.
 
-The screen shows its access in plain words (`bin/job-info`, lib/jobs.py `access`), wider access in red.
+The screen shows its access in plain words (`bin/job-info`, lib/permissions.py `access`), wider access in red.
 If the job needs more than its agent allows, Create says what, in plain words, and widens the agent
 only if I allow it. Only Create makes the job.
 

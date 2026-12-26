@@ -4,7 +4,7 @@ and the Permissions page follow it.
 
 Each gets what I gave it, and nothing more: a job what its rules name, an agent's DM what its limits do. A
 web page can hold text that tells an agent what to do, so the web together with my private notes could send
-them out. That isn't refused, it's mine to choose: I'm told before the job is made (jobs.risk), and what I
+them out. That isn't refused, it's mine to choose: I'm told before the job is made (permissions.risk), and what I
 haven't chosen never has both. An Access with the web and all my notes can't be made unless it's `chosen`
 (__post_init__).
 
@@ -21,6 +21,8 @@ import pathlib
 import re
 
 import jobs
+import agents
+import permissions
 
 RULE = "Each job and agent can do only what you gave it."
 WHY = ("You say what you want, and Nocha gives the job the access that needs. You see it before the job is made, "
@@ -62,7 +64,7 @@ class Access:
     read: list                       # places in the vault it may read
     write: list                      # places in the vault it may write
     keep: list                       # what stays read-only inside those (the vault's own rules)
-    limits: jobs.Rules | None = None  # a DM's or mention's: which of the vault's commands it may run
+    limits: permissions.Rules | None = None  # a DM's or mention's: which of the vault's commands it may run
     chosen: bool = False             # I gave it both the web and all the notes
 
     def __post_init__(self):
@@ -103,8 +105,8 @@ def _within(places):
 
 def _named(job):
     """The places in the vault a job's rules name: (what it writes, what else it reads)."""
-    vault, own = pathlib.Path(jobs.NOTES).resolve(), jobs.notes_places(job)
-    return own, [p for p in jobs.readable(job) if p.resolve().is_relative_to(vault) and p not in own]
+    vault, own = pathlib.Path(jobs.NOTES).resolve(), permissions.notes_places(job)
+    return own, [p for p in permissions.readable(job) if p.resolve().is_relative_to(vault) and p not in own]
 
 
 def run(job):
@@ -122,7 +124,7 @@ def thread(job):
     if not job.rules.web:
         write, keep = vault_places(jobs.NOTES)
         return Access(False, True, [pathlib.Path(jobs.NOTES)], write, keep)
-    jobs.make_home_notes(job)  # Landlock grants only what exists; refuses one that's a link
+    permissions.make_home_notes(job)  # Landlock grants only what exists; refuses one that's a link
     own, read = _named(job)
     write, keep = _within(own)
     whole = any(p.resolve() == jobs.NOTES.resolve() for p in own + read)
@@ -132,21 +134,21 @@ def thread(job):
 def dm_choice(agent, lim):
     """Whether an agent's limits leave a choice in its DM: they have the web and all the notes, and it
     isn't the default agent. agent.toml's `dm` says which it keeps, or both; the notes when it doesn't."""
-    return lim.web and jobs.web_and_vault(lim) and not agent.default
+    return lim.web and permissions.web_and_vault(lim) and not agent.default
 
 
 def dm(agent, own=()):
     """An answer in an agent's DM. Without the web it reads all the notes; with it, only the folders its
     limits name and `own`, its DM's folder, unless I chose both for it. The default agent has both. It writes in its limits' notes
     places and `own` (`job` places are its jobs' own)."""
-    lim = jobs.limits(agent)
+    lim = agents.limits(agent)
     choice = dm_choice(agent, lim)
     web = lim.web and not (choice and agent.dm not in ("web", "both"))
     both = web and (agent.default or (choice and agent.dm == "both"))
     everything = not web or both
 
     def named(places):
-        paths = [jobs.real_place(agent.dir, p) for p in places if p.partition(":")[0] == "notes"]
+        paths = [permissions.real_place(agent.dir, p) for p in places if p.partition(":")[0] == "notes"]
         return paths if everything else [p for p in paths if p.resolve() != jobs.NOTES.resolve()]
 
     writes = [*named(lim.write), *own]
