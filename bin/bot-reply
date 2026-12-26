@@ -852,7 +852,9 @@ def main():
         read = [*may.read, *dm_files] if agent else [*may.read, job_dir, *jobs.readable(this)]
         sid, ok, answer = claude_run.run(args, job_dir, transcript,
                                          on_step=lambda text: status(reply_id, "step", text), timeout=max(60, left),
-                                         confine=confine, keep=may.keep, read=read, web=may.web, pi=pi)
+                                         confine=confine, keep=may.keep, read=read, web=may.web, pi=pi,
+                                         who={"kind": "chat", "job": None, "agent": dm_agent(spec)} if agent
+                                         else {"kind": "reply", "job": job, "agent": this.agent})
     answer = (answer or "").strip()
     report = settle_once()
     if ok and answer:

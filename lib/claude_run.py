@@ -11,6 +11,7 @@ import threading
 import time
 
 import jobs
+import usage
 
 CLAUDE = os.environ.get("CLAUDE_BIN", str(pathlib.Path.home() / ".local/bin/claude"))
 
@@ -563,7 +564,7 @@ def forward_signals(started, last=lambda: None):
     return restore
 
 
-def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=(), read=None, web=True, pi=None):
+def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=(), read=None, web=True, pi=None, who=None):
     """Run `claude <args> --output-format stream-json --verbose` in cwd, writing every line to
     transcript. on_step(text) gets a progress line per tool call. Stopped, with everything it
     started, after `timeout` seconds (even if it prints nothing meanwhile) or when it uses more than
@@ -573,7 +574,7 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
     read (places): with confine, what it may read besides the system's and Claude's (read_places);
     None: anywhere. pi (lib/pi_run.py's Pi): run pi instead of Claude, with what `args` would give Claude
     (its rules, instructions, session to resume). web: with confine, whether it may reach the web, or only Claude's own service
-    (lib/netproxy.py). A run never gets Nocha's secrets in its environment (run_env)."""
+    (lib/netproxy.py). who: whose run it is, to keep what it used (lib/usage.py). A run never gets Nocha's secrets in its environment (run_env)."""
     prune_transcripts(pathlib.Path(transcript).parent)
     args, prompt = list(args), None
     if len(args) > 1 and args[0] == "-p":
@@ -640,6 +641,7 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
 
     sid, ok, result = None, False, ""
     done, started = threading.Event(), Started()
+    meter = usage.Meter()
     try:
         with open(transcript, "w") as raw, subprocess.Popen(
             cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -664,6 +666,7 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
                     ev = json.loads(line)
                 except ValueError:
                     continue
+                meter.feed(ev)
                 if pi is not None:
                     if ev.get("type") == "session":
                         sid = ev.get("id")
@@ -693,6 +696,8 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
         started.end()  # before what it left is looked at (set_aside)
         if proxy:
             proxy.close()
+        if who:  # stopped too: what it used by then, if it said
+            usage.record(meter, who, "--resume" in args, pathlib.Path(transcript).name)
         if "restore" in locals():
             restore()
         if tmp:

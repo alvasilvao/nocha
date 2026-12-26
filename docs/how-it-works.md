@@ -31,6 +31,11 @@ its job's `max_minutes` (and 15 minutes for its scripts). A run with no result e
 unless it saved `data/skipped.txt` (one line: why) to say there's nothing worth posting today: then
 nothing is posted. Full Claude transcripts of each run: `logs/<job>-<time>.jsonl` (in the data folder).
 
+What each AI call used (a run, a reply, a DM, a draft) is a line in the data folder's `usage.jsonl`: whose it was, the
+models, tokens and the cost at API prices, as Claude or pi reports it (`lib/usage.py`; no text). Settings → Stats adds it
+up per agent and per job. The transcripts go after 30 days; this stays, and is in the nightly backup. It starts with
+what the transcripts still there say (`bin/usage-import`). Helper agents a pi run starts aren't in it.
+
 Result format (all jobs): `# title`, `## section`, `### n · item` with one or two short lines,
 links as `[▶ Watch — channel, 2:15](url)`, `[Backup — …](url)` or `[Details — …](url)`.
 

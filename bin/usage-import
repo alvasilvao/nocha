@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""Fills the data folder's usage.jsonl (lib/usage.py) from the transcripts still in logs/, once: does
+nothing when it's there. docker/start runs it; it never stops Nocha from starting."""
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+
+try:
+    import usage
+
+    n = usage.import_logs()
+    if n:
+        print(f"usage: {n} earlier runs counted")
+except Exception as e:  # noqa: BLE001
+    print(f"usage: earlier runs not counted ({e})", file=sys.stderr)

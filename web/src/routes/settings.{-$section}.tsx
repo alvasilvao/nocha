@@ -15,6 +15,7 @@ import { PhoneSettings } from '#/components/settings/PhoneSettings'
 import { Profile } from '#/components/settings/Profile'
 import { SectionList } from '#/components/settings/SectionList'
 import { Stats } from '#/components/settings/Stats'
+import { Usage } from '#/components/settings/Usage'
 import { Group, Row, Section } from '#/components/settings/parts'
 import { TidyTodosChoice } from '#/components/settings/TidyTodosChoice'
 import { Welcome } from '#/components/settings/Welcome'
@@ -145,8 +146,13 @@ function SettingsPage() {
           {section === 'housekeeping' && <Housekeeping />}
         </Section>
 
-        <Section id="stats" title="Stats" about="How much this Nocha holds, and the space it takes." className={shows('stats')}>
-          {section === 'stats' && <Stats />}
+        <Section id="stats" title="Stats" about="What your agents use, how much this Nocha holds, and the space it takes." className={shows('stats')}>
+          {section === 'stats' && (
+            <>
+              <Usage />
+              <Stats />
+            </>
+          )}
         </Section>
 
         {section === 'welcome' && <Welcome started={started} />}

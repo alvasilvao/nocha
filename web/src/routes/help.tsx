@@ -434,7 +434,7 @@ const SECTIONS: Section[] = [
           <C>/run &lt;job&gt;</C>{' '}in any box). <b>New agent</b>, above the list, makes one: say what you want it to help with, change the draft by replying,
           then <b>Make it</b>.
           What Nocha runs on its own (posting results, committing notes, the backup) is in <Link to="/settings/{-$section}" params={{ section: 'housekeeping' }}>Settings → Housekeeping</Link>.
-          How many notes you have and the space everything takes: <Link to="/settings/{-$section}" params={{ section: 'stats' }}>Settings → Stats</Link>.
+          What each agent and job uses, how many notes you have and the space everything takes: <Link to="/settings/{-$section}" params={{ section: 'stats' }}>Settings → Stats</Link>.
         </li>
         <li>
           <Link to="/new-job" search={{ what: undefined }}>New job</Link> (on Agents, or <C>/new &lt;what it should do&gt;</C>):

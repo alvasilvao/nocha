@@ -9,6 +9,7 @@ import claude_run
 import jobs
 import netproxy
 import pi_run
+import usage
 
 
 class Failed(Exception):
@@ -82,6 +83,10 @@ def draft(prompt, schema, timeout=180):
     finally:
         if proxy:
             proxy.close()
+    meter = usage.Meter()
+    for line in r.stdout.splitlines():
+        meter.feed(as_object(line))
+    usage.record(meter, {"kind": "draft"})
     if pi:
         ends = [pi.end(ev) for line in r.stdout.splitlines() if (ev := as_object(line)) and pi.end(ev)]
         ok, said = ends[-1] if ends else (False, (r.stderr or r.stdout).strip())
