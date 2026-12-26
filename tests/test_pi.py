@@ -30,7 +30,8 @@ class Manifest(unittest.TestCase):
         self.assertEqual(set(pi_run.HOSTS), set(jobs.PI_PROVIDERS))
         for p in jobs.PI_PROVIDERS:
             with self.subTest(p):
-                self.assertRegex(login, rf'(?m)^(const PROVIDERS = .*"{p}"|  "?{p}"?: "https)')
+                if p != "local":  # an address, not a sign-in (web/src/server/local-model.server.ts)
+                    self.assertRegex(login, rf'(?m)^(const PROVIDERS = .*"{p}"|  "?{p}"?: "https)')
                 self.assertRegex(page, rf"(?m)^  '?{p}'?: \['")
 
     def test_the_job_over_its_agent_over_the_default(self):

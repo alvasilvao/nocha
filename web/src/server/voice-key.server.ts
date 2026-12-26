@@ -33,7 +33,7 @@ export function setEnv(values: Record<string, string>) {
   }
 }
 
-function checkKey(key: string) {
+export function checkKey(key: string) {
   if (key.length > 500 || /\s/.test(key)) throw new Error('That doesn’t look like a key (no spaces or line breaks)')
   return key
 }

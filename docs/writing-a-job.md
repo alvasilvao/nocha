@@ -102,6 +102,7 @@ of these:
 | `zai` | Z.AI GLM Coding Plan, global (API key) |
 | `openai` | OpenAI API key |
 | `openrouter` | OpenRouter API key, paid per use |
+| `local` | nothing: a server of your own (below) |
 
 ```toml
 engine = "pi"
@@ -117,6 +118,22 @@ lists the model names.
 **Models.** A run uses the job's `model`, else its agent's (Agents page, or `model` in `agent.toml`),
 else the default in Settings → AI. A DM uses its agent's. One that belongs to the other engine (`opus`
 while on pi) is passed over, and counts again when you switch back.
+
+**Local models.** Ollama, LM Studio, llama.cpp, vLLM: any server with OpenAI's chat API. Give its address in
+Settings → AI (`http://localhost:11434` for Ollama on this computer), then pick a model there, or for one job
+`model = "local/qwen3:0.6b"`. Three things to get right:
+
+- **Reachable from Docker.** Nocha runs in a container, so on Linux a server that listens only on localhost
+  can't be reached: start Ollama with `OLLAMA_HOST=172.17.0.1` (Docker's own address for this computer; `0.0.0.0`
+  opens it to your network too). A firewall may block it as well; with `ufw`:
+  `sudo ufw allow from 172.16.0.0/12 to 172.17.0.1 port 11434 proto tcp`. With Docker Desktop, on a Mac, localhost works.
+- **Context.** Set the server's to 32768 tokens or more (Ollama: `OLLAMA_CONTEXT_LENGTH=32768`; its own default
+  can be less, and it cuts off the start of a longer conversation without saying so), and the same number in Settings.
+- **A model that can use tools**, the more capable the better: small ones often get jobs wrong. Start with a job
+  that only reads.
+
+A run never gets the server's address or key: Nocha passes its chat requests on (`lib/local_model.py`), and
+nothing else, so a run can't delete a model.
 
 Pi gets the same rules as Claude: a job's, and in a conversation the vault's `AGENTS.md` and its allow
 and deny lists. `read`, `write` and `web` are also held by the operating system. pi has no permission

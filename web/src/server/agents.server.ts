@@ -2,7 +2,7 @@
 // job's times and how its last run went (bin/nocha-runs), and the housekeeping for Settings. Changes go
 // through bin/agent, which checks them with the job reader and commits them. Not agent.server.ts:
 // that one asks an agent in its DM. Server only.
-import { binPath, runBin } from '#/server/bin.server'
+import { DRAFT_TIMEOUT, binPath, runBin } from '#/server/bin.server'
 import { db } from '#/server/db.server'
 import { clearJobsCache, listJobs } from '#/server/jobs.server'
 import type { JobInfo } from '#/server/jobs.server'
@@ -208,7 +208,7 @@ export type DraftChat = { messages: DraftMessage[]; draft: AgentDraft | null }
 /** A new agent drafted from what was said so far (bin/agent-draft: Claude with no tools): nothing is made. */
 export async function draftAgent(chat: DraftChat): Promise<AgentDraft> {
   if (!chat.messages.at(-1)?.text.trim()) throw new Error('Say who it should be')
-  return JSON.parse(await runBin('agent-draft', ['--chat', JSON.stringify(chat)], 200_000)) as AgentDraft
+  return JSON.parse(await runBin('agent-draft', ['--chat', JSON.stringify(chat)], DRAFT_TIMEOUT)) as AgentDraft
 }
 
 /** Adds to an agent's limits what `rules` need (after I confirmed it in plain words). */

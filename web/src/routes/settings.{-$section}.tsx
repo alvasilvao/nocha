@@ -104,7 +104,7 @@ function SettingsPage() {
           <SilencedChannels />
         </Section>
 
-        <Section id="ai" title="AI" about="What runs the jobs and answers in threads. Bring your own subscription or API key." className={shows('ai')}>
+        <Section id="ai" title="AI" about="What runs the jobs and answers in threads. Bring your own subscription, API key or local model." className={shows('ai')}>
           {section === 'ai' && (
             <>
               <Confinement />

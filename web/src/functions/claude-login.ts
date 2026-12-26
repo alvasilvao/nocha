@@ -11,8 +11,10 @@ import {
   startClaudeLogin,
 } from '#/server/claude-login.server'
 import type { Engine } from '#/server/claude-login.server'
+import { localServer, removeLocalServer, setLocalServer } from '#/server/local-model.server'
 import { setSearchKey } from '#/server/voice-key.server'
 
+export type { LocalServer } from '#/server/local-model.server'
 export type { Ai, ClaudeStatus, Engine, Link, PiStatus } from '#/server/claude-login.server'
 
 /** Whether the chosen AI is signed in (setup, New job). */
@@ -32,6 +34,16 @@ export const setAi = createServerFn({ method: 'POST' })
 export const saveSearchKey = createServerFn({ method: 'POST' })
   .validator((key: string) => String(key ?? '').slice(0, 600))
   .handler(({ data }) => setSearchKey(data))
+
+/** A server of your own, tried before it's saved. */
+export const saveLocalServer = createServerFn({ method: 'POST' })
+  .validator((d: { url: string; key: string; context: number }) => ({ url: String(d.url).slice(0, 500), key: String(d.key ?? '').slice(0, 600), context: Number(d.context) }))
+  .handler(({ data }) => setLocalServer(data.url, data.key, data.context))
+
+export const forgetLocalServer = createServerFn({ method: 'POST' }).handler(() => {
+  removeLocalServer()
+  return localServer()
+})
 
 export const getClaudeStatus = createServerFn({ method: 'GET' }).handler(async () => {
   const s = await claudeStatus()

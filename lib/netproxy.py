@@ -14,6 +14,8 @@ operating system too, not only by Claude's own permissions (docs/what-a-job-can-
 A pi run whose provider has no web search asks SEARCH_HOST here, and this process does the searching
 (lib/websearch.py), so the search service's key never enters the run.
 
+A pi run on a server of your own asks MODEL_HOST the same way (lib/local_model.py): chat requests only.
+
 The name is looked up here and the connection made to the address that was checked, so a name that
 changes its answer (DNS rebinding) can't slip a local address in. What it refused is kept (refused),
 so a run's log can say why a page didn't load.
@@ -28,6 +30,9 @@ CLAUDE_HOSTS = ("anthropic.com", "claude.ai", "claude.com")
 PORTS = tuple(int(p) for p in os.environ.get("NOCHA_RUN_PORTS", "80,443").split(",") if p.strip() and p.strip() != "53")
 HEAD_MAX = 64 * 1024
 SEARCH_HOST = "search.nocha.internal"  # not a real name: answered here, never looked up
+MODEL_HOST = "model.nocha.internal"  # nor this
+MODEL_PATH = "/v1/chat/completions"
+MODEL_MAX = 64 * 1024 * 1024  # a request: the whole conversation
 
 
 def is_service(host, service=CLAUDE_HOSTS):
@@ -61,9 +66,10 @@ class Refused(Exception):
 class Proxy:
     """Proxy(web).start() → its port on 127.0.0.1; close() when the run is over."""
 
-    def __init__(self, web, resolve=socket.getaddrinfo, service=CLAUDE_HOSTS, search=None):
+    def __init__(self, web, resolve=socket.getaddrinfo, service=CLAUDE_HOSTS, search=None, model=None):
         self.web = web
         self.search = search  # query → text, for SEARCH_HOST; None: no searching here
+        self.model = model  # (socket, request body) → answers it, for MODEL_HOST; None: no server of your own
         self.service = service
         self.resolve = resolve
         self.refused = []  # "host:port: why", in order, without repeats
@@ -128,19 +134,17 @@ class Proxy:
         up = None
         try:
             c.settimeout(30)
-            head = b""
-            while b"\r\n\r\n" not in head:
-                chunk = c.recv(4096)
-                if not chunk:
-                    return
-                head += chunk
-                if len(head) > HEAD_MAX:
-                    return
-            head, rest = head.split(b"\r\n\r\n", 1)
-            lines = head.decode("latin-1").split("\r\n")
+            if (got := read_head(c)) is None:
+                return
+            lines, rest = got
             method, target, version = (lines[0].split(" ") + ["", ""])[:3]
             if method.upper() == "CONNECT":
                 host, port = split_host(target, 443)
+                if self.model and host.lower() == MODEL_HOST:
+                    # pi tunnels plain http too: the request is in the tunnel, which ends here.
+                    c.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
+                    got = read_head(c, rest)
+                    return self._model(c, *got) if got else None
                 up = self._open(c, host, port)
                 if up is None:
                     return
@@ -155,6 +159,8 @@ class Proxy:
                 host, port = split_host(hostport, 80)
                 if self.web and self.search and host.lower() == SEARCH_HOST:
                     return self._search(c, lines, rest)
+                if self.model and host.lower() == MODEL_HOST:
+                    return self._model(c, [f"{method} /{path} {version}", *lines[1:]], rest)
                 up = self._open(c, host, port)
                 if up is None:
                     return
@@ -176,17 +182,25 @@ class Proxy:
 
     def _search(self, c, lines, body):
         """POST {"query"} → {"text"} or {"error"}."""
-        sizes = [h.partition(":")[2] for h in lines[1:] if h.lower().startswith("content-length:")]
-        size = int(sizes[0]) if sizes else 0
-        if not 0 < size <= HEAD_MAX:
+        body = read_body(c, lines, body, HEAD_MAX)
+        if body is None:
             return self._answer(c, 400, "a search is a POST with a query")
-        while len(body) < size and (chunk := c.recv(4096)):
-            body += chunk
         try:
-            out = {"text": self.search(str(json.loads(body[:size])["query"]))}
+            out = {"text": self.search(str(json.loads(body)["query"]))}
         except Exception as e:  # the model is told, and goes on without
             out = {"error": str(e)}
         self._answer(c, 200, json.dumps(out))
+
+    def _model(self, c, lines, body):
+        method, path = (lines[0].split(" ") + [""])[:2]
+        if (method, path) != ("POST", MODEL_PATH):
+            self.note(MODEL_HOST, 80, f"{method} {path}: runs may only chat with the model")
+            return self._answer(c, 403, "refused by Nocha: runs may only chat with the model")
+        body = read_body(c, lines, body, MODEL_MAX)
+        if body is None:
+            return self._answer(c, 400, "a chat request needs a body and its length")
+        c.settimeout(None)
+        self.model(c, body)
 
     def _open(self, c, host, port):
         try:
@@ -214,6 +228,29 @@ class Proxy:
                       f"Connection: close\r\n\r\n".encode() + body)
         except OSError:
             pass
+
+
+def read_head(c, data=b""):
+    """(a request's lines, what came after them), `data` being what's been read of it; None: it's no request."""
+    while b"\r\n\r\n" not in data:
+        chunk = c.recv(4096)
+        if not chunk or len(data) > HEAD_MAX:
+            return None
+        data += chunk
+    head, rest = data.split(b"\r\n\r\n", 1)
+    return head.decode("latin-1").split("\r\n"), rest
+
+
+def read_body(c, lines, start, most):
+    """A request's whole body (`start`: what's been read of it), or None: no length, or more than `most`."""
+    sizes = [h.partition(":")[2] for h in lines[1:] if h.lower().startswith("content-length:")]
+    size = int(sizes[0]) if sizes else 0
+    if not 0 < size <= most:
+        return None
+    body = bytearray(start)
+    while len(body) < size and (chunk := c.recv(65536)):
+        body += chunk
+    return bytes(body[:size]) if len(body) >= size else None
 
 
 def split_host(hostport, default):

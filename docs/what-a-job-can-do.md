@@ -119,7 +119,8 @@ in its own volume (`/home/node/.pi/agent`), whose config is root's, and a pi run
 skills or context files but Nocha's. `lib/pi-rules.ts` holds the run's allow and deny lists and keeps
 pi's file tools out of its folder. A run with `shell = true` can read pi's sign-in with a command, as
 a Claude run with a shell can read Claude's. With `web = false`, a run reaches only its provider's own
-addresses (`lib/pi_run.py`). Its conversations are kept in the data folder's `state/pi-sessions/`, and
+addresses (`lib/pi_run.py`); on a server of your own, only its chat, through the proxy
+(`lib/local_model.py`). Its conversations are kept in the data folder's `state/pi-sessions/`, and
 a run sees only those of its own folder.
 
 ## Notes and the web

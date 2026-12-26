@@ -4,7 +4,7 @@
 import { MAX_TIMES } from '#/lib/schedule-words'
 import fs from 'node:fs'
 import path from 'node:path'
-import { runBin } from '#/server/bin.server'
+import { DRAFT_TIMEOUT, runBin } from '#/server/bin.server'
 import { clearJobsCache, listJobs } from '#/server/jobs.server'
 import { ROOT } from '#/server/paths.server'
 import type { Limits } from '#/server/agents.server'
@@ -92,7 +92,7 @@ export async function makeFromIdea(id: string, answer: string, agent?: string): 
 
 export async function draftJob(chat: DraftChat, agent?: string): Promise<Draft> {
   if (!chat.messages.at(-1)?.text.trim()) throw new Error('Say what it should do')
-  return JSON.parse(await runBin('job-draft', ['--agent', agentOf(agent), '--chat', JSON.stringify(chat)], 200_000)) as Draft
+  return JSON.parse(await runBin('job-draft', ['--agent', agentOf(agent), '--chat', JSON.stringify(chat)], DRAFT_TIMEOUT)) as Draft
 }
 
 const slug = (s: string) =>

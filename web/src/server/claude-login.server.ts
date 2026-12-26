@@ -6,6 +6,8 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { promisify } from 'node:util'
+import { localServer } from '#/server/local-model.server'
+import type { LocalServer } from '#/server/local-model.server'
 import { CODE } from '#/server/paths.server'
 
 const run = promisify(execFile)
@@ -33,13 +35,16 @@ export type Ai = {
   /** Claude Code is signed in. */
   claude: boolean
   pi: PiStatus
+  /** A server of your own; its models are also in pi's, as `local`. */
+  local: LocalServer
   /** There's a key for web search (EXA_API_KEY). */
   searchKey: boolean
 }
 
 export async function aiState(): Promise<Ai> {
-  const [{ chosen, ...c }, claude, pi] = await Promise.all([engineChoice(), claudeStatus(), piStatus()])
-  return { choice: chosen || claude.loggedIn ? c : null, claude: claude.loggedIn, pi, searchKey: !!process.env.EXA_API_KEY }
+  const [{ chosen, ...c }, claude, signedIn, local] = await Promise.all([engineChoice(), claudeStatus(), piStatus(), localServer()])
+  const pi: PiStatus = local.url ? { loggedIn: [...signedIn.loggedIn, 'local'], models: { ...signedIn.models, local: local.models } } : signedIn
+  return { choice: chosen || claude.loggedIn ? c : null, claude: claude.loggedIn, pi, local, searchKey: !!process.env.EXA_API_KEY }
 }
 
 export async function chooseEngine(c: Engine) {
@@ -62,6 +67,7 @@ export async function aiStatus(): Promise<ClaudeStatus> {
   const c = await engineChoice()
   if (c.engine !== 'pi') return claudeStatus()
   const provider = c.model.split('/')[0]!
+  if (provider === 'local') return { loggedIn: !!process.env.LOCAL_MODEL_URL, authMethod: provider }
   return { loggedIn: (await piStatus()).loggedIn.includes(provider), authMethod: provider }
 }
 

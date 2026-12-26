@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Choice, ChoiceList } from '#/components/ChoiceList'
 import { ClaudeSignIn } from '#/components/ClaudeSignIn'
+import { LocalServer } from '#/components/LocalServer'
 import { ModelSelect } from '#/components/ModelSelect'
 import { SearchKey } from '#/components/SearchKey'
 import { Button } from '#/components/ui/button'
@@ -23,6 +24,9 @@ const SUBSCRIPTIONS: Names = {
 const API_KEYS: Names = {
   openai: ['OpenAI API', 'An OpenAI key'],
   openrouter: ['OpenRouter', 'Many models on one key'],
+}
+const OWN: Names = {
+  local: ['Local model', 'Ollama, LM Studio, llama.cpp or another server of yours'],
 }
 /** Those with a web search of their own (lib/pi_run.py's NATIVE_SEARCH, and Claude). */
 const OWN_SEARCH = ['openai', 'openai-codex']
@@ -85,18 +89,22 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
   }
   const panel = (provider: string, name: string) => (
     <>
-      <ClaudeSignIn
-        key={`${provider}-${pi.loggedIn.includes(provider)}`}
-        provider={provider === 'claude' ? null : provider}
-        name={name}
-        apiKey={provider in API_KEYS}
-        signedIn={isSignedIn(provider)}
-        onSignedIn={(_, fresh) => void onSignedIn(provider, fresh)}
-      />
+      {provider === 'local' ? (
+        <LocalServer server={ai.local} inUse={inUse === 'local'} onSaved={() => void onSignedIn('local', false)} />
+      ) : (
+        <ClaudeSignIn
+          key={`${provider}-${pi.loggedIn.includes(provider)}`}
+          provider={provider === 'claude' ? null : provider}
+          name={name}
+          apiKey={provider in API_KEYS}
+          signedIn={isSignedIn(provider)}
+          onSignedIn={(_, fresh) => void onSignedIn(provider, fresh)}
+        />
+      )}
       {!saved || inUse !== provider ? (
         isSignedIn(provider) && (
           <Button size="sm" variant="outline" disabled={provider !== 'claude' && !models.length} onClick={() => void choose()}>
-            Use {name}
+            {provider === 'local' ? 'Use it' : `Use ${name}`}
           </Button>
         )
       ) : (
@@ -106,7 +114,7 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
         </label>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <p className="text-xs text-muted-foreground">Nocha runs {name} with {provider === 'claude' ? 'Claude Code' : 'pi'}.</p>
+      <p className="text-xs text-muted-foreground">Nocha runs {provider === 'local' ? 'it' : name} with {provider === 'claude' ? 'Claude Code' : 'pi'}.</p>
     </>
   )
 
@@ -118,7 +126,7 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
           name={label}
           hint={hint}
           inUse={inUse === id}
-          status={isSignedIn(id) ? 'Signed in' : undefined}
+          status={isSignedIn(id) ? (id === 'local' ? 'Connected' : 'Signed in') : undefined}
           open={provider === id}
           onToggle={() => pick(id)}
         >
@@ -132,6 +140,7 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
     <div className="space-y-7">
       {list('Your subscription', SUBSCRIPTIONS)}
       {list('Or an API key, paid per use', API_KEYS)}
+      {list('Or your own computer', OWN)}
       {pi.loggedIn.some((id) => !OWN_SEARCH.includes(id)) && (
         <SearchKey saved={ai.searchKey} onSaved={(searchKey) => setAiState((now) => now && { ...now, searchKey })} />
       )}

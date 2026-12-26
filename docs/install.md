@@ -455,7 +455,8 @@ Nocha keeps your notes, posts and conversations here, and its backups too. What 
 - **To Anthropic**, by Claude Code: what a job or a reply works on (its prompt, the notes and pages
   it reads), as with any Claude Code session.
 - **To the provider you sign pi in with** (OpenAI, GitHub, Moonshot AI for Kimi, xAI, OpenCode, Z.AI or
-  OpenRouter, which passes it on to the model's maker): the same, for what you set to run on pi.
+  OpenRouter, which passes it on to the model's maker): the same, for what you set to run on pi. With a local
+  model, it goes to the server you gave instead.
 - **Web pages**: a job with `web = true` searches and reads the web. Nocha itself fetches the
   pages you link in posts and notes, for their titles and previews (and YouTube's oEmbed for videos).
 - **Calendars**, if you add one: Nocha fetches its iCal address (from Google, say).

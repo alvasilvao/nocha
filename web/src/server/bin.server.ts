@@ -21,3 +21,6 @@ export async function runBin(cmd: string, args: string[], timeout: number) {
     throw new Error(said || (e instanceof Error ? e.message : String(e)), { cause: e })
   }
 }
+
+/** A draft (lib/ask.py) stops itself: after 3 minutes, or 15 on a model of your own server. */
+export const DRAFT_TIMEOUT = 920_000

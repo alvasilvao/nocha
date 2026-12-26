@@ -15,6 +15,7 @@ import shutil
 
 import claude_run
 import jobs
+import local_model
 
 HOSTS = {
     "openai-codex": ("chatgpt.com", "auth.openai.com"),
@@ -25,6 +26,7 @@ HOSTS = {
     "opencode-go": ("opencode.ai",),
     "zai": ("api.z.ai",),
     "openrouter": ("openrouter.ai",),
+    "local": (),  # a server of your own, only through the run's proxy (lib/local_model.py)
 }
 
 # Providers whose own API searches the web when asked to (lib/pi-rules.ts). The others get a web_search
@@ -100,7 +102,9 @@ def instructions(cwd):
 
 
 def signed_in(model):
-    """Whether pi has a sign-in for the model's provider."""
+    """Whether pi has a sign-in for the model's provider (a server of your own: whether it's set)."""
+    if Pi(model).local():
+        return bool(local_model.url())
     try:
         auth = json.loads((Pi(model).folder() / "auth.json").read_text())
     except (OSError, ValueError):
@@ -132,6 +136,15 @@ class Pi:
     def hosts(self):
         return HOSTS[self.model.partition("/")[0]]
 
+    def local(self):
+        """The name of the model on a server of your own, or ""."""
+        provider, _, name = self.model.partition("/")
+        return name if provider == "local" else ""
+
+    def server(self):
+        """What answers the run's chat requests in its proxy, for a server of your own."""
+        return local_model.forward if self.local() else None
+
     def native_search(self):
         return self.model.partition("/")[0] in NATIVE_SEARCH
 
@@ -139,11 +152,14 @@ class Pi:
         """pi headless with only Nocha's extension: nothing of a folder's or its own is loaded."""
         return [self.program, "--mode", "json", "-p", "--model", self.model,
                 "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files",
-                "--no-approve", *(["--tools", ",".join(tools)] if tools else ["--no-tools"])]
+                "--no-approve", *(["--extension", str(jobs.CODE / "lib" / "pi-local.ts")] if self.local() else []),
+                *(["--tools", ",".join(tools)] if tools else ["--no-tools"])]
 
     def environment(self):
         return {"PI_CODING_AGENT_DIR": str(self.folder()), "PI_OFFLINE": "1", "PI_TELEMETRY": "0",
-                "NODE_USE_ENV_PROXY": "1"}
+                "NODE_USE_ENV_PROXY": "1",
+                **({"NOCHA_PI_LOCAL": json.dumps({"id": self.local(), "context": local_model.context()})}
+                   if self.local() else {})}
 
     def command(self, args, cwd):
         """(the command, its extra environment) for a run Claude would get `args` for."""

@@ -34,6 +34,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import sys
 
@@ -113,7 +114,20 @@ def settings():
 # What runs a job or a conversation: Claude Code (the default) or pi (lib/pi_run.py), with these
 # subscriptions. job.toml says for a job; nocha.toml for the rest.
 ENGINES = ("claude", "pi")
-PI_PROVIDERS = ("openai-codex", "github-copilot", "kimi-coding", "xai", "opencode-go", "zai", "openai", "openrouter")
+PI_PROVIDERS = ("openai-codex", "github-copilot", "kimi-coding", "xai", "opencode-go", "zai", "openai", "openrouter",
+                "local")  # a server of your own (lib/local_model.py)
+
+
+def env_value(name):
+    """A setting in the data folder's .env as it is now ("" if it isn't there): one saved on the page counts at once."""
+    try:
+        for line in (ROOT / ".env").read_text().splitlines():
+            key, _, value = line.strip().removeprefix("export ").partition("=")
+            if key.strip() == name:
+                return "".join(shlex.split(value)[:1])
+    except (OSError, ValueError):
+        pass
+    return ""
 
 
 def default_engine():

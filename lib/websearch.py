@@ -6,7 +6,6 @@ The search happens here, in the process that started the run, not in the run: th
 """
 import json
 import os
-import shlex
 import urllib.error
 import urllib.request
 
@@ -22,18 +21,6 @@ class SearchError(Exception):
     pass
 
 
-def api_key():
-    """EXA_API_KEY as .env has it now: a key saved on the page counts at the next search."""
-    try:
-        for line in (jobs.ROOT / ".env").read_text().splitlines():
-            name, _, value = line.strip().removeprefix("export ").partition("=")
-            if name.strip() == "EXA_API_KEY":
-                return "".join(shlex.split(value)[:1])
-    except (OSError, ValueError):
-        pass
-    return ""
-
-
 def answer(text):
     """The JSON-RPC answer, sent as JSON or as one server-sent event."""
     data = [line[5:] for line in text.splitlines() if line.startswith("data:")]
@@ -42,7 +29,7 @@ def answer(text):
 
 def search(query):
     """What was found, as text: title, address and passages of each page. SearchError says why not."""
-    key = api_key()
+    key = jobs.env_value("EXA_API_KEY")
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
         "name": "web_search_exa", "arguments": {"query": query, "objective": query, "numResults": RESULTS}}}
     req = urllib.request.Request(os.environ.get("NOCHA_SEARCH_URL") or URL, json.dumps(body).encode(), {

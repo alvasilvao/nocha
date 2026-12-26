@@ -611,7 +611,8 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
             import websearch
 
             searches = websearch.Searches()
-        proxy = netproxy.Proxy(web, service=pi.hosts() if pi else netproxy.CLAUDE_HOSTS, search=searches)
+        proxy = netproxy.Proxy(web, service=pi.hosts() if pi else netproxy.CLAUDE_HOSTS, search=searches,
+                               model=pi.server() if pi else None)
         port = proxy.start()
         env.update(proxy.env(port))
         for k in ("NO_PROXY", "no_proxy"):

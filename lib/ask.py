@@ -7,6 +7,7 @@ import tempfile
 
 import claude_run
 import jobs
+import netproxy
 import pi_run
 
 
@@ -52,21 +53,35 @@ def as_object(text):
     return d if isinstance(d, dict) else None
 
 
+LOCAL_TIMEOUT = 900  # a model on your own computer may be slow
+
+
 def draft(prompt, schema, timeout=180):
-    pi = pi_run.engine_of(None)
+    pi, proxy = pi_run.engine_of(None), None
     env = dict(os.environ)
     if pi:
         cmd = [*pi.base([]), "--no-session"]
         env.update(pi.environment())
-        env.pop("NODE_USE_ENV_PROXY")  # not confined: no proxy of ours
+        if pi.local():  # its server is only reached through a proxy of ours
+            timeout = LOCAL_TIMEOUT
+            proxy = netproxy.Proxy(False, service=pi.hosts(), model=pi.server())
+            env.update(proxy.env(proxy.start()))
+            for k in ("NO_PROXY", "no_proxy"):
+                env.pop(k, None)
+        else:
+            env.pop("NODE_USE_ENV_PROXY")  # not confined: no proxy of ours
         asked = f"{prompt}\n\nAnswer with one JSON object and nothing else, matching this schema:\n{json.dumps(schema)}"
     else:
         cmd = [claude_run.CLAUDE, "-p", "--tools", "", "--strict-mcp-config", "--permission-mode", "dontAsk",
                "--output-format", "json", "--json-schema", json.dumps(schema),
                "--model", os.environ.get("JOB_DRAFT_MODEL") or jobs.model_for("claude", jobs.default_engine()[1]) or "sonnet"]
         asked = prompt
-    with tempfile.TemporaryDirectory(prefix="draft-") as cwd:
-        r = subprocess.run(cmd, cwd=cwd, env=env, input=asked, capture_output=True, text=True, timeout=timeout)
+    try:
+        with tempfile.TemporaryDirectory(prefix="draft-") as cwd:
+            r = subprocess.run(cmd, cwd=cwd, env=env, input=asked, capture_output=True, text=True, timeout=timeout)
+    finally:
+        if proxy:
+            proxy.close()
     if pi:
         ends = [pi.end(ev) for line in r.stdout.splitlines() if (ev := as_object(line)) and pi.end(ev)]
         ok, said = ends[-1] if ends else (False, (r.stderr or r.stdout).strip())
