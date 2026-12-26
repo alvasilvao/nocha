@@ -15,41 +15,12 @@ import pathlib
 import re
 import sys
 
-import pages
+import pages  # finds lib/ too
+import tags
 
 NOTES = pages.NOTES  # the vault (lib/jobs.py)
 DAILY = pages.DAILY  # the daily notes' folder
 ARCHIVE = f"Archive/{DAILY}"
-
-
-# Tags as Nocha reads them (web/src/lib/tags.ts): `#idea`, `#sport/cycling` at a line's start or
-# after a space or `(`, not only digits, not in code or inside links; or `tags:` in the frontmatter.
-TAG = re.compile(r"(?:^|(?<=[\s(]))#([\w/-]*[^\W\d][\w/-]*)", re.M)
-FM_TAGS = re.compile(r"^tags?\s*:\s*(.*)$", re.M | re.I)
-
-
-def tags_in(body):
-    m = re.match(r"\A---\n(.*?)\n---[ \t]*(?:\n|\Z)", body, flags=re.S)
-    found = []
-    if m:
-        fm = m.group(1)
-        for t in FM_TAGS.finditer(fm):
-            value = t.group(1).strip()
-            if value:
-                found += [p.strip("\"'#") for p in re.split(r"[,\s]+", value.strip("[]")) if p.strip("\"'#")]
-            else:  # a "- tag" list under it
-                for line in fm[t.end():].split("\n")[1:]:
-                    item = re.match(r"\s*-\s+(.*)", line)
-                    if not item:
-                        if line.strip():
-                            break
-                        continue
-                    found.append(item.group(1).strip().strip("\"'#"))
-        body = body[m.end():]
-    body = re.sub(r"```.*?```|`[^`\n]*`", " ", body, flags=re.S)
-    body = re.sub(r"!?\[\[[^\]\n]*\]\]|\]\([^)\n]*\)", " ", body)
-    found += [t.strip("/") for t in TAG.findall(body)]
-    return {t.lower(): t for t in found if t and "//" not in t}
 
 
 def tags_used():
@@ -64,7 +35,8 @@ def tags_used():
             body = f.read_text()
         except (OSError, UnicodeDecodeError):
             continue
-        for key, tag in tags_in(body).items():
+        for tag in tags.tags_of(body):
+            key = tag.lower()
             count[key] = count.get(key, 0) + 1
             shown.setdefault(key, tag)
     return sorted(((shown[k], n) for k, n in count.items()), key=lambda t: (-t[1], t[0].lower()))

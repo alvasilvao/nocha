@@ -1,0 +1,46 @@
+{
+  "about": "Rules written twice, in Python (lib/) and TypeScript (web/src/): each side's tests read these cases (tests/test_same_rules.py, web/tests/same-rules.test.ts).",
+  "todos": {
+    "text": "---\ntitle: x\nlist:\n- [ ] in frontmatter\n---\n- [ ] call the bank 📅 2026-12-20\n* [x] bins\n  1. [ ] a numbered one\n2) [X] another\n+\t[ ] with a tab\n- [ ]\n- [ ] \n- [] not one\n-[ ] nor this\n- [ ]nor this\n```\n- [ ] in code\n```\n~~~\n- [ ] in code\n~~~\n> - [ ] quoted\n- [ ] paid 📅 2026-12-21 moved from 📅 2026-12-01  \n",
+    "found": [
+      [false, "call the bank 📅 2026-12-20", "2026-12-20"],
+      [true, "bins", null],
+      [false, "a numbered one", null],
+      [true, "another", null],
+      [false, "with a tab", null],
+      [false, "paid 📅 2026-12-21 moved from 📅 2026-12-01", "2026-12-21"]
+    ]
+  },
+  "tags": [
+    ["#idea and #sport/cycling", ["idea", "sport/cycling"]],
+    ["#ñandú (#über) #2026-plan #2026-12", ["ñandú", "über", "2026-plan", "2026-12"]],
+    ["#1 #2026 #12/ a#b &#8212; [#x](u) [a](#b) [[n#h]] ##no", []],
+    ["`#code` and\n```\n#code\n```\n#after/", ["after"]],
+    ["#Idea #idea #a//b", ["Idea"]],
+    ["---\ntags: [one, \"two\", '#three', 4]\n---\n#four", ["one", "two", "three", "four"]],
+    ["---\nTags:\n  - one\n\n  - 'two/three'\nother: x\n- no\n---\ntext", ["one", "two/three"]],
+    ["---\ntag: a b, c\n---\n", ["a", "b", "c"]]
+  ],
+  "schedules": {
+    "same": [
+      ["07:00", [0, 1, 2, 3, 4, 5, 6], "07:00", null],
+      ["7:30:00", [0, 1, 2, 3, 4, 5, 6], "07:30", null],
+      ["Mon,Thu 07:30", [0, 3], "07:30", null],
+      ["mon..Friday  06:00", [0, 1, 2, 3, 4], "06:00", null],
+      ["Sat..Mon,Wed 23:59", [0, 2, 5, 6], "23:59", null],
+      ["1st 08:00", [0, 1, 2, 3, 4, 5, 6], "08:00", 1],
+      ["28TH 08:00", [0, 1, 2, 3, 4, 5, 6], "08:00", 28]
+    ],
+    "refused": ["", "7", "24:00", "07:60", "07:30:15", "Mon..Wed..Fri 07:00", "Mon.. 07:00", "Mon, 07:00", "Mond 07:00", "Mon 1st 07:00", "0th 08:00", "29th 08:00", "hourly", "Mon, Thu 07:00"]
+  },
+  "addresses": {
+    "public": ["1.1.1.1", "93.184.216.34", "172.32.0.1", "100.128.0.1", "2606:4700::1111", "::ffff:8.8.8.8", "::ffff:5db8:d822", "64:ff9b::808:808"],
+    "private": [
+      "0.0.0.0", "10.1.2.3", "100.101.102.103", "127.0.0.1", "169.254.169.254", "172.20.0.1", "192.0.0.1", "192.0.2.1", "192.168.1.5",
+      "198.18.0.1", "198.51.100.1", "203.0.113.1", "224.0.0.1", "240.0.0.1", "255.255.255.255",
+      "::", "::1", "::7f00:1", "::127.0.0.1", "::8.8.8.8", "::ffff:127.0.0.1", "::ffff:7f00:1", "0:0:0:0:0:ffff:7f00:1", "::ffff:a9fe:a9fe", "::ffff:224.0.0.1",
+      "64:ff9b::7f00:1", "64:ff9b::a00:1", "64:ff9b:1::a00:1", "100::1", "2001::1", "2001:db8::1", "2002:7f00:1::1", "2002:808:808::1", "3fff::1",
+      "fc00::1", "fd7a:115c:a1e0::1", "fe80::1", "fec0::1", "ff02::1"
+    ]
+  }
+}

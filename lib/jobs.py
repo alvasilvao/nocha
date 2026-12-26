@@ -1015,14 +1015,27 @@ def work_places(job):
     return [p for p in writable(job) if p.resolve() != d and p.resolve() != d / "data" and p.resolve().is_relative_to(d)]
 
 
+def value_end(text, line):
+    """Where the setting whose first line that is ends: a list may go on over several."""
+    end = line.end()
+    while True:
+        try:
+            tomllib.loads(text[line.start():end])
+            return end
+        except tomllib.TOMLDecodeError:
+            if end >= len(text):
+                return line.end()
+            end = text.find("\n", end) + 1 or len(text)
+
+
 def with_key(text, key, value):
     """job.toml with a top-level `key` set to `value` (TOML text), or taken out (None). Top-level keys go
     before the first [table]; the rest of the file stays as it is."""
     head_end = re.search(r"(?m)^\[", text)
     head, tail = (text[:head_end.start()], text[head_end.start():]) if head_end else (text, "")
     line = re.compile(rf"(?m)^{re.escape(key)}\s*=.*\n?")
-    if line.search(head):
-        head = line.sub(lambda _m: "" if value is None else f"{key} = {value}\n", head, count=1)
+    if m := line.search(head):
+        head = head[:m.start()] + ("" if value is None else f"{key} = {value}\n") + head[value_end(head, m):]
     elif value is not None:
         # After icon (or label), else at the end of the top part.
         anchor = re.search(r"(?m)^icon\s*=.*\n", head) or re.search(r"(?m)^label\s*=.*\n", head)

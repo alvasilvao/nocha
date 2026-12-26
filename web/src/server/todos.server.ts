@@ -76,7 +76,8 @@ export function fieldsOf(t: TodoLine): TodoFields {
 const own = (s: string) => (s.length < 13 ? s : Buffer.from(s, 'utf8').toString('utf8'))
 const ownLine = (t: TodoLine): TodoLine => ({ ...t, raw: own(t.raw), text: own(t.text) })
 
-function scanTodos(notes: Iterable<{ id: string; body: string; mtime: number }>): TodoLine[] {
+/** The checkboxes in these notes. The jobs' scripts read them the same way (lib/checkboxes.py; tests/same-rules.json). */
+export function scanTodos(notes: Iterable<{ id: string; body: string; mtime: number }>): TodoLine[] {
   const out: TodoLine[] = []
   for (const e of notes) {
     if (!e.body.includes('[')) continue

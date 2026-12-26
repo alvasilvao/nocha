@@ -11,6 +11,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.join(os.environ.get("NOCHA_CODE") or pathlib.Path(__file__).resolve().parents[2], "lib"))
+import checkboxes  # noqa: E402
 import jobs  # noqa: E402
 
 NOTES = jobs.NOTES
@@ -22,7 +23,6 @@ TODOS = 60       # open to-dos shown, oldest first
 WORD = re.compile(r"[^\W\d_]{2,}")
 FRONTMATTER = re.compile(r"(?s)\A---\n.*?\n---[ \t]*(?:\n|\Z)")
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
-OPEN = re.compile(r"\s*[-*+]\s+\[ \]")
 
 
 def skip(why):
@@ -53,9 +53,9 @@ def words(text):
 
 def open_todos(notes, end):
     """Open to-dos of the daily notes up to `end`, oldest first, with how long each has been there."""
-    return [f"- ({(end - day).days} days old, {DAILY}/{day}) {line.strip()}"
+    return [f"- ({(end - day).days} days old, {DAILY}/{day}) {line}"
             for day, f in sorted(notes.items()) if day <= end
-            for line in read(f).splitlines() if OPEN.match(line)]
+            for line, _ in checkboxes.open_todos(f.read_text(errors="replace"))]
 
 
 def run(start, end, since, min_days, note_chars):

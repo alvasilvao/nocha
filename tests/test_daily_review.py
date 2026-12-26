@@ -14,7 +14,7 @@ TIDIED = "- 09:00 up early\n\n## To do\n- [ ] call the bank\n\n## Done\n- [x] bi
 RESULT = "> 🗒 A day.\n\n## Log\n- 09:00 Up early.\n\n## To do\n- [ ] Call the bank\n\n## Done\n- [x] bins ✅ 2026-12-13\n"
 
 
-def run(now):
+def run(now, seen=SEEN):
     """Runs after with the note reading `now`; its exit code, the note, and the archive's text (or None)."""
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
@@ -24,7 +24,7 @@ def run(now):
         (home / "nocha.toml").write_text('[folders]\ndaily = "Daily"\n')
         note = notes / "Daily" / "2026-12-13.md"
         note.write_text(now)
-        (data / "2026-12-13.note").write_text(SEEN)
+        (data / "2026-12-13.note").write_text(seen)
         (data / "2026-12-13.pages").write_text("[]")
         (data / "2026-12-13.md").write_text(RESULT)
         p = subprocess.run(
@@ -36,6 +36,13 @@ def run(now):
 
 
 class After(unittest.TestCase):
+    def test_a_tag_lost_is_noticed_whatever_its_letters(self):
+        for tag in ("#ñandú", "#2026-plan", "(#über)"):
+            mine = SEEN + f"- seen {tag}\n"
+            p, note, archive = run(mine, mine)
+            self.assertEqual((p.returncode, note, archive), (1, mine, None), tag)
+            self.assertIn(tag.strip("()"), p.stderr)
+
     def test_todos_moved_meanwhile_is_no_change(self):
         for now in (SEEN, TIDIED):
             p, note, archive = run(now)

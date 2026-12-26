@@ -23,7 +23,8 @@ import pathlib
 import re
 import sys
 
-import pages
+import pages  # finds lib/ too
+import tags
 
 NOTES = pages.NOTES  # the vault (lib/jobs.py)
 DAILY = pages.DAILY  # the daily notes' folder
@@ -64,7 +65,7 @@ def must_keep(text):
     keep = set(re.findall(r"\[\[[^\]\n]+\]\]", body))
     keep |= set(re.findall(r"\]\(([^)\s]+)\)", body))
     keep |= {u.rstrip(".,;:)") for u in re.findall(r"(?<!\()https?://[^\s)\]]+", body)}
-    keep |= set(re.findall(r"(?<![\w\[|/#&])#[A-Za-z][\w/-]*", body)) - {"#idea"}
+    keep |= {f"#{t}" for t in tags.inline(body)} - {"#idea"}
     done = {l.strip() for l in lines if CHECKBOX.match(l) and CHECKBOX.match(l).group(2) in "xX"}
     return keep, done
 

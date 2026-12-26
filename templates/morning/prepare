@@ -5,11 +5,11 @@ that, and the loose ends it already asked about, with my answers."""
 import datetime as dt
 import os
 import pathlib
-import re
 import sqlite3
 import sys
 
 sys.path.insert(0, os.path.join(os.environ.get("NOCHA_CODE") or pathlib.Path(__file__).resolve().parents[2], "lib"))
+import checkboxes  # noqa: E402
 import jobs  # noqa: E402
 
 JOB_DIR = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve()
@@ -81,10 +81,9 @@ def show(title, body):
 notes = sorted(my_notes())
 todos = []
 for name, f in notes:
-    for line in f.read_text(errors="replace").splitlines():
-        m = re.match(r"\s*[-*+]\s+\[ \].*📅\s*(\d{4}-\d{2}-\d{2})", line)
-        if m and m[1] <= f"{today}":
-            todos.append(f"{line.strip()}  (in [[{name}]])")
+    for line, due in checkboxes.open_todos(f.read_text(errors="replace")):
+        if due and due <= f"{today}":
+            todos.append(f"{line}  (in [[{name}]])")
 
 print("### Open to-dos due today or overdue\n\n" + ("\n".join(todos) or "None."))
 for title, day in (("Today", today), ("Yesterday", today - dt.timedelta(days=1))):

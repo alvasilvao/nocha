@@ -41,22 +41,24 @@ def is_service(host, service=CLAUDE_HOSTS):
     return any(host == d or host.endswith("." + d) for d in service)
 
 
-NAT64 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
-COMPATIBLE = ipaddress.ip_network("::/96")
+NAT64 = ipaddress.ip_network("64:ff9b::/96")
+# Not out on the internet, whatever this Python's is_global says of them: other ways of writing an IPv4 address (the
+# old ::1.2.3.4, 6to4, Teredo, NAT64 inside a network), documentation, and the old site-local ones.
+NOT_PUBLIC = [ipaddress.ip_network(n) for n in ("::/96", "64:ff9b:1::/48", "2001::/23", "2002::/16", "3fff::/20", "fec0::/10")]
 
 
 def is_public(ip):
-    """Whether an address is out on the internet. An IPv6 one that stands for an IPv4 one is as public as that is."""
+    """Whether an address is out on the internet. An IPv6 one that stands for an IPv4 one is as public as that is.
+    Nocha's own fetches go by the same (isPrivateAddress in web/src/server/link-titles.server.ts); the same cases
+    test both: tests/same-rules.json."""
     if ip.version == 6:
         if ip.ipv4_mapped:
-            return ip.ipv4_mapped.is_global
-        if ip.sixtofour:
-            return ip.is_global and ip.sixtofour.is_global
-        if ip in NAT64[1] or ip in COMPATIBLE or ip.teredo:
+            return is_public(ip.ipv4_mapped)
+        if ip in NAT64:
+            return is_public(ipaddress.ip_address(int(ip) & 0xFFFFFFFF))
+        if any(ip in n for n in NOT_PUBLIC):
             return False
-        if ip in NAT64[0]:
-            return ipaddress.ip_address(int(ip) & 0xFFFFFFFF).is_global
-    return ip.is_global
+    return ip.is_global and not ip.is_multicast
 
 
 class Refused(Exception):

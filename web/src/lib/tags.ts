@@ -3,7 +3,8 @@
 // tag starts a line or follows a space or `(`, holds letters, digits, `_`, `-` and `/`, and isn't only
 // digits (`#1` is not a tag). Not in code, nor inside [[links]] or [text](urls). Tags are the same
 // whatever their case (#Idea is #idea); the first spelling met is the one shown. A tag with `/` is
-// nested: a note tagged #sport/cycling is also under #sport. Runs in the page and on the server.
+// nested: a note tagged #sport/cycling is also under #sport. Runs in the page and on the server;
+// lib/tags.py is the same for the jobs' scripts (the same cases test both: tests/same-rules.json).
 
 /** A tag's body: what follows the #. */
 const BODY = '[\\p{L}\\p{N}_/-]*[\\p{L}_/-][\\p{L}\\p{N}_/-]*'

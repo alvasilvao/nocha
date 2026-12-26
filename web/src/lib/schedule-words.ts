@@ -1,5 +1,6 @@
 // A job's schedule entries ("07:00", "Mon..Fri 07:00", "Sat,Sun 09:30", "1st 08:00": lib/scheduler.py's forms) as
-// days and a time, for the New job screen's picker, and back. Shared by server and client.
+// days and a time, for the New job screen's picker, and back. Shared by server and client. The same
+// cases test both: tests/same-rules.json.
 
 /** A job's times, at most (lib/scheduler.py's MAX_TIMES, which has the last word). */
 export const MAX_TIMES = 24
@@ -26,7 +27,7 @@ function day(w: string): Day | null {
 
 /** "Mon..Fri 07:00" → { days: [Mon…Fri], time: "07:00" }; null when it isn't one of the forms. */
 export function parseEntry(entry: string): Slot | null {
-  const m = /^(?:(\S+)\s+)?(\d{1,2}):(\d\d)$/.exec(entry.trim().replace(/\s+/g, ' '))
+  const m = /^(?:(\S+)\s+)?(\d{1,2}):(\d\d)(?::00)?$/.exec(entry.trim().replace(/\s+/g, ' '))
   if (!m) return null
   const [h, min] = [Number(m[2]), Number(m[3])]
   if (h > 23 || min > 59) return null
@@ -39,9 +40,9 @@ export function parseEntry(entry: string): Slot | null {
   }
   const days = new Set<Day>()
   for (const part of m[1].split(',')) {
-    const [a, b] = part.split('..')
+    const [a, b, more] = part.split('..')
     const from = day(a)
-    if (!from) return null
+    if (!from || more !== undefined) return null
     if (b === undefined) days.add(from)
     else {
       const to = day(b)

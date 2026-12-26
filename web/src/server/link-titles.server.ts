@@ -26,34 +26,32 @@ const UA = 'Mozilla/5.0 (compatible; NochaLinkTitles/1.0)'
 
 // ── Addresses ────────────────────────────────────────────────────────────────────────────
 
-/** Loopback, private, link-local, CGNAT (the tailnet), multicast and the like: not fetched. */
-export function isPrivateAddress(ip: string): boolean {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number)
-    return (
-      a === 0 || a === 10 || a === 127 || a >= 224 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 198 && (b === 18 || b === 19))
-    )
-  }
-  const v6 = ip.toLowerCase()
-  // An IPv4 address inside IPv6 (::ffff:127.0.0.1, which URL writes as ::ffff:7f00:1, and the old
-  // ::127.0.0.1): the IPv4 address decides.
-  const dotted = v6.match(/^::(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/)
-  if (dotted) return isPrivateAddress(dotted[1])
-  const hex = v6.match(/^::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/)
-  if (hex) {
-    const [hi, lo] = [parseInt(hex[1], 16), parseInt(hex[2], 16)]
-    return isPrivateAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)
-  }
-  return (
-    v6 === '::' || v6 === '::1' || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || v6.startsWith('ff') ||
-    // NAT64 (64:ff9b::/96) and 6to4 (2002::/16) can reach IPv4 addresses too.
-    v6.startsWith('64:ff9b:') || v6.startsWith('2002:')
-  )
+const NOT_PUBLIC = new net.BlockList()
+const V4 = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.0.0.0/24', '192.0.2.0/24',
+  '192.168.0.0/16', '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4']
+const V6 = ['::/96', '64:ff9b:1::/48', '100::/64', '2001::/23', '2001:db8::/32', '2002::/16', '3fff::/20', 'fc00::/7', 'fe80::/10', 'fec0::/10', 'ff00::/8']
+for (const [list, kind] of [[V4, 'ipv4'], [V6, 'ipv6']] as const)
+  for (const n of list) NOT_PUBLIC.addSubnet(n.split('/')[0], Number(n.split('/')[1]), kind)
+
+/** The IPv4 address an IPv6 one stands for (::ffff:127.0.0.1, or 64:ff9b::7f00:1, NAT64), however it's written. */
+function v4Inside(ip: string): string | null {
+  // URL writes it one way: lowercase hex, its zeros shortened.
+  const m = /^(?:::ffff|64:ff9b:):(?:([0-9a-f]{1,4}):)?([0-9a-f]{1,4})$/.exec(new URL(`http://[${ip}]`).hostname.slice(1, -1))
+  if (!m) return null
+  const [hi, lo] = [parseInt(m[1] ?? '0', 16), parseInt(m[2], 16)]
+  return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`
+}
+
+/**
+ * Loopback, private, link-local, CGNAT (the tailnet), multicast, documentation and the like: not fetched. The runs'
+ * proxy goes by the same (is_public in lib/netproxy.py); the same cases test both: tests/same-rules.json.
+ */
+export function isPrivateAddress(address: string): boolean {
+  const ip = address.split('%')[0] // fe80::1%eth0
+  if (net.isIPv4(ip)) return NOT_PUBLIC.check(ip, 'ipv4')
+  if (!net.isIPv6(ip)) return true
+  const v4 = v4Inside(ip)
+  return v4 ? NOT_PUBLIC.check(v4, 'ipv4') : NOT_PUBLIC.check(ip, 'ipv6')
 }
 
 /**
