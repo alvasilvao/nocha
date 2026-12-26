@@ -1,105 +1,103 @@
 // @vitest-environment happy-dom
-// The keys shown while ⌘/Ctrl is held (hooks/use-go-keys.ts, components/KeyHints.tsx).
-import { act, fireEvent, render } from '@testing-library/react'
+// ⌃⌘ or Ctrl+Alt with a place's letter, and the letters shown while the two are held (hooks/use-go-keys.ts,
+// components/KeyHints.tsx).
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { router } from './ui'
 
 const { QuickSwitcher } = await import('#/components/QuickSwitcher')
 
-const down = (key: string, more = {}) => fireEvent.keyDown(document.body, { key, ...more })
-const up = (key: string) => fireEvent.keyUp(document.body, { key })
+const down = (key: string, more = {}) => fireEvent.keyDown(document.activeElement ?? document.body, { key, ...more })
+const up = (key: string, more = {}) => fireEvent.keyUp(document.body, { key, ...more })
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
-const phase = () => document.querySelector('[data-key-hints]')?.getAttribute('data-key-hints') ?? null
-const hold = () => {
-  down('Control', { ctrlKey: true })
-  wait(600)
-}
+const shown = () => !!document.querySelector('[data-key-hints]')
+const MAC = { ctrlKey: true, metaKey: true }
+const PC = { ctrlKey: true, altKey: true }
 
-beforeEach(() => {
-  vi.useFakeTimers()
-  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
-  render(<QuickSwitcher channels={[]} stars={[]} sections={[]} notes={[]} runner />)
-})
+const on = (platform: string) => {
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform)
+  render(
+    <>
+      <input aria-label="box" />
+      <QuickSwitcher channels={[]} stars={[]} sections={[]} notes={[]} runner />
+    </>,
+  )
+}
+beforeEach(() => void vi.useFakeTimers())
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
-describe('holding ⌘/Ctrl', () => {
-  it('shows the keys after a moment, until let go', () => {
+describe.each([
+  ['Mac', 'MacIntel', MAC, 'Meta', PC],
+  ['Linux', 'Linux x86_64', PC, 'Alt', MAC],
+])('on %s', (_, platform, both, second, others) => {
+  beforeEach(() => on(platform))
+  const hold = () => {
     down('Control', { ctrlKey: true })
-    wait(300)
-    expect(phase()).toBeNull()
-    wait(300)
-    expect(phase()).toBe('held')
-    up('Control')
-    expect(phase()).toBeNull()
-  })
-  it('not on the way to a shortcut, and never in its way', () => {
+    down(second, both)
+    wait(200)
+  }
+
+  it('the two held show the letters, until one is let go', () => {
     down('Control', { ctrlKey: true })
-    expect(down('c', { ctrlKey: true })).toBe(true)
     wait(1000)
-    expect(phase()).toBeNull()
+    expect(shown()).toBe(false)
+    down(second, both)
+    wait(200)
+    expect(shown()).toBe(true)
+    up(second, { ctrlKey: true })
+    expect(shown()).toBe(false)
   })
-  it('not with another modifier', () => {
-    down('Control', { ctrlKey: true })
-    down('Shift', { ctrlKey: true, shiftKey: true })
-    wait(1000)
-    expect(phase()).toBeNull()
-  })
-  it.each([
-    ['a click', () => fireEvent.pointerDown(document.body)],
-    ['the wheel', () => fireEvent.wheel(document.body)],
-    ['another window', () => fireEvent.blur(window)],
-    ['a key', () => down('c', { ctrlKey: true })],
-  ])('%s puts them away', (_, act) => {
+  it('a letter goes to its place, and another after it, from a text box too', () => {
+    screen.getByLabelText('box').focus()
     hold()
-    expect(phase()).toBe('held')
-    act()
-    expect(phase()).toBeNull()
+    expect(down('o', both)).toBe(false)
+    expect(router.navigate).toHaveBeenLastCalledWith({ to: '/todo' })
+    expect(shown()).toBe(false)
+    down('c', both)
+    expect(router.navigate).toHaveBeenLastCalledWith({ to: '/calendar' })
+    down('Shift', { ...both, shiftKey: true })
+    down('?', { ...both, shiftKey: true })
+    expect(router.navigate).toHaveBeenLastCalledWith({ to: '/help' })
+  })
+  it('by the key itself where the two make it another character', () => {
+    down('©', { ...both, code: 'KeyC' })
+    expect(router.navigate).toHaveBeenLastCalledWith({ to: '/calendar' })
+  })
+  it('typed fast, no letters shown', () => {
+    down(second, both)
+    down('h', both)
+    wait(1000)
+    expect(shown()).toBe(false)
+    expect(router.navigate).toHaveBeenCalledTimes(1)
+  })
+  it('leaves everything else alone', () => {
+    for (const mods of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, others, { ...both, shiftKey: true }]) expect(down('c', mods)).toBe(true)
+    expect(down('g', { ctrlKey: true })).toBe(true)
+    expect(down('t', both)).toBe(true)
+    expect(router.navigate).not.toHaveBeenCalled()
+  })
+  it('a click or another window puts them away', () => {
+    hold()
+    fireEvent.pointerDown(document.body)
+    expect(shown()).toBe(false)
+    hold()
+    fireEvent.blur(window)
+    expect(shown()).toBe(false)
   })
 })
 
-describe('then G', () => {
-  it('shows the letters once let go, and one goes there', () => {
-    hold()
-    down('g', { ctrlKey: true })
-    expect(phase()).toBe('armed')
-    wait(5000)
-    up('Control')
-    expect(phase()).toBe('go')
-    down('t')
-    expect(phase()).toBeNull()
-    expect(router.navigate).toHaveBeenLastCalledWith({ to: '/todo' })
-  })
-  it('typed fast, no hints; waiting, they come', () => {
-    const g = () => {
-      down('Control', { ctrlKey: true })
-      down('g', { ctrlKey: true })
-      up('Control')
-    }
-    g()
-    wait(100)
-    down('t')
-    wait(1000)
-    expect(phase()).toBeNull()
-    g()
-    wait(300)
-    expect(phase()).toBe('go')
-  })
-  it('Esc or time puts the letters away', () => {
-    const go = () => {
-      hold()
-      down('g', { ctrlKey: true })
-      up('Control')
-    }
-    go()
-    expect(down('Escape')).toBe(false)
-    expect(phase()).toBeNull()
-    go()
-    wait(3100)
-    expect(phase()).toBeNull()
-    expect(down('t')).toBe(true)
-    expect(router.navigate).not.toHaveBeenCalled()
-  })
+it('AltGr, which Windows says is Ctrl+Alt, still types', () => {
+  on('Win32')
+  down('Control', { ctrlKey: true, code: 'ControlLeft' })
+  down('Alt', { ...PC, code: 'AltRight' })
+  wait(1000)
+  expect(shown()).toBe(false)
+  expect(down('€', { ...PC, code: 'KeyE' })).toBe(true)
+  up('Alt', { code: 'AltRight' })
+  down('Alt', { ...PC, code: 'AltLeft' })
+  expect(down('€', { ...PC, code: 'KeyE' })).toBe(false)
+  expect(router.navigate).toHaveBeenLastCalledWith({ to: '/folders' })
 })

@@ -2,8 +2,7 @@
 // - ⌘/Ctrl+K: the quick switcher, any channel, note or place by a few letters (lib/switcher.ts).
 // - Alt+↑/↓: the channel above or below in the side panel; with Shift, the next one with unread posts.
 // - Shift+Esc: mark everything read (asks first, in a toast).
-// - ⌘/Ctrl+G then a letter: straight to a place (hooks/use-go-keys.ts).
-// - ⌘/Ctrl held: the keys, shown on the page (KeyHints).
+// - ⌃⌘ or Ctrl+Alt with a letter: straight to a place (hooks/use-go-keys.ts); the two held show the letters (KeyHints).
 // - + : the + box, to add a note or a task or ask Claude (CaptureButton listens), outside a text box.
 // - ⌘/Ctrl+/: these shortcuts.
 // On a phone without a keyboard none of this shows; the Search tab is the way there.
@@ -45,12 +44,12 @@ export const SHORTCUTS: [keys: string, what: string][] = [
   ['⌘/Ctrl Enter', 'Send a reply or question'],
   ['/', 'In a reply box: commands (/todo, /remind, /run…)'],
   ['⌘/Ctrl /', 'These shortcuts'],
-  ['⌘/Ctrl held', 'Shows the keys on the page'],
+  ['⌃⌘ or Ctrl Alt', 'Held: shows the letter of each place below'],
 ]
 
-/** The "⌘/Ctrl+G then a letter" ones, for the list and Help (Agents only with a runner). */
+/** The places' letters, for the list and Help (Agents only with a runner). */
 export const goShortcuts = (runner: boolean): [keys: string, what: string][] =>
-  GO_KEYS.filter((g) => runner || !g.runner).map((g) => [`⌘/Ctrl G, ${g.key}`, g.name])
+  GO_KEYS.filter((g) => runner || !g.runner).map((g) => [`⌃⌘ or Ctrl Alt ${g.key.toUpperCase()}`, g.name])
 
 export function QuickSwitcher({
   channels,
@@ -80,8 +79,6 @@ export function QuickSwitcher({
   const latest = useRef({ order })
   latest.current = { order }
 
-  // ⌘/Ctrl+G, then a letter. Before anything else hears it (capture), so the letter only goes there:
-  // it isn't typed, nor one of Calendar's.
   const hints = useGoKeys(runner, (to) => {
     setOpen(false)
     setHelp(false)
@@ -138,7 +135,7 @@ export function QuickSwitcher({
 
   return (
     <>
-      <KeyHints phase={hints} runner={runner} />
+      {hints && <KeyHints runner={runner} />}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent variant="top" showCloseButton={false} className="gap-0 overflow-hidden p-0 sm:max-w-xl">
           <DialogTitle className="sr-only">Jump to</DialogTitle>

@@ -1,35 +1,33 @@
-// ⌘/Ctrl+G, then a letter: straight to a place, from a text box too. Not a bare "g": letters typed on
-// a page start in its box (hooks/use-type-to-start.ts). components/QuickSwitcher.tsx listens; Help lists them.
+// ⌃⌘ (Mac) or Ctrl+Alt (Windows, Linux) with a letter: straight to a place (hooks/use-go-keys.ts); Help
+// lists them. Not D, F, Q (macOS: look up, full screen, lock), nor T, L (Linux: a terminal, lock).
 
 export type GoKey = { key: string; name: string; to: string; runner?: true }
 
 export const GO_KEYS: GoKey[] = [
   { key: 'h', name: 'Home', to: '/' },
   { key: 'c', name: 'Calendar', to: '/calendar' },
-  { key: 't', name: 'To-do', to: '/todo' },
-  { key: 'l', name: 'Read later', to: '/later' },
+  { key: 'o', name: 'To-do', to: '/todo' },
+  { key: 'b', name: 'Read later', to: '/later' },
   { key: 's', name: 'Search', to: '/search' },
   { key: 'n', name: 'Notifications', to: '/notifications' },
   { key: 'r', name: 'Recent notes', to: '/recent' },
-  { key: 'f', name: 'All notes', to: '/folders' },
+  { key: 'e', name: 'All notes', to: '/folders' },
   { key: 'a', name: 'Agents', to: '/agents', runner: true },
   { key: ',', name: 'Settings', to: '/settings' },
   { key: '?', name: 'Help', to: '/help' },
 ]
 
-/** How long the second key still counts, from ⌘/Ctrl+G and again from letting go of it. */
-export const GO_WINDOW_MS = 3000
-
-/** Where ⌘/Ctrl+G then `key` goes; null for a key that isn't one (or Agents with no runner). */
+/** Where `key` goes; null for one that isn't a place's (or Agents with no runner). "/" is "?" without its Shift. */
 export function goTarget(key: string, runner: boolean): string | null {
-  const hit = GO_KEYS.find((g) => g.key === key.toLowerCase() && (runner || !g.runner))
+  const k = key === '/' ? '?' : key.toLowerCase()
+  const hit = GO_KEYS.find((g) => g.key === k && (runner || !g.runner))
   return hit?.to ?? null
 }
 
 /** A place's letter, for its link's `data-go`: where components/KeyHints.tsx shows it. */
 export const goKey = (to: string) => GO_KEYS.find((g) => g.to === to)?.key
 
-/** Calendar's own keys (routes/calendar listens), for the hints and Help. */
+/** Calendar's own keys (routes/calendar listens), for Help. */
 export const CALENDAR_KEYS: [key: string, what: string][] = [
   ['D', 'day'],
   ['X', '4 days'],

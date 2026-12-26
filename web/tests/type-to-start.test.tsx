@@ -4,10 +4,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useRef, useState } from 'react'
 import { describe, expect, it } from 'vitest'
-import { router } from './ui'
+import './ui'
 
 const { useTypeToStart } = await import('#/hooks/use-type-to-start')
-const { QuickSwitcher } = await import('#/components/QuickSwitcher')
 
 function Page({ dialog = false, on = true }: { dialog?: boolean; on?: boolean }) {
   const box = useRef<HTMLInputElement>(null)
@@ -48,32 +47,5 @@ describe('typing on the page', () => {
     render(<Page on={false} />)
     press('b')
     expect(started()).toBe(false)
-  })
-})
-
-describe('⌘/Ctrl+G, then a letter', () => {
-  const Both = () => (
-    <>
-      <Page />
-      <QuickSwitcher channels={[]} stars={[]} sections={[]} notes={[]} runner />
-    </>
-  )
-  it('goes to the place, from a text box too, and types nothing', () => {
-    render(<Both />)
-    press('g', { ctrlKey: true })
-    press('h')
-    expect(router.navigate).toHaveBeenLastCalledWith({ to: '/' })
-    expect(started()).toBe(false)
-    fireEvent.keyDown(box(), { key: 'g', metaKey: true })
-    fireEvent.keyDown(box(), { key: 'Shift' })
-    expect(fireEvent.keyDown(box(), { key: '?', shiftKey: true })).toBe(false)
-    expect(router.navigate).toHaveBeenLastCalledWith({ to: '/help' })
-  })
-  it('a bare g is only a letter', () => {
-    render(<Both />)
-    press('g')
-    expect(started()).toBe(true)
-    press('r')
-    expect(router.navigate).not.toHaveBeenCalled()
   })
 })
