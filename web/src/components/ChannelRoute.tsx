@@ -50,7 +50,9 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
         ? { label: 'Drafts', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
         : from === 'catch-up'
           ? { label: 'Catch up', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
-          : undefined
+          : from === 'todo'
+            ? { label: 'To-do', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
+            : undefined
   // Closing the thread (lib/overlay.ts): back to the channel as it was, or else the channel at its post.
   // by: the ‹ arrow (the channel slides back in), or a swipe, which has already moved the page.
   const close = (by: 'arrow' | 'swipe' = 'arrow') => {

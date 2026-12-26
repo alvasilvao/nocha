@@ -8,7 +8,7 @@ import { channelLink } from '#/lib/channel-link'
 // ^ and a block id, or a heading) lands on that line in the post: #m<id>/<line> (components/ChannelRoute.tsx).
 export const Route = createFileRoute('/messages/$id')({
   validateSearch: (s: Record<string, unknown>): { b?: string } => (typeof s.b === 'string' && s.b ? { b: s.b } : {}),
-  beforeLoad: async ({ params, search }) => {
+  beforeLoad: async ({ params, search, location }) => {
     const hit = /^\d+$/.test(params.id) ? await findMessage({ data: Number(params.id) }) : null
     if (!hit) throw notFound()
     throw redirect({
@@ -16,6 +16,8 @@ export const Route = createFileRoute('/messages/$id')({
       // A reply opens its thread, at it; a post, the channel at it (?at loads back to it, #m scrolls).
       search: hit.thread ? {} : { at: hit.id },
       hash: `m${hit.id}${search.b ? '/' + encodeURIComponent(search.b) : ''}`,
+      // The page it was opened from, which a thread's ‹ goes back to (lib/overlay.ts).
+      state: { from: location.state.from },
       replace: true,
     })
   },

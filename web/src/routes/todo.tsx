@@ -101,7 +101,8 @@ function useInternalLinks() {
     const a = e.target instanceof Element ? e.target.closest('a[data-internal]') : null
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return
     e.preventDefault()
-    router.history.push(a.getAttribute('href') ?? '/')
+    // A reply opens its thread: ‹ there comes back here, not to its channel.
+    router.history.push(a.getAttribute('href') ?? '/', { from: 'todo' })
   }
 }
 

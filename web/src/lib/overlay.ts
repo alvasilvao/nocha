@@ -11,12 +11,12 @@ import type { AnyRouter } from '@tanstack/react-router'
 import { channelLink, hasThreadAt, withoutThread } from '#/lib/channel-link'
 
 /** History state on an entry with something open over the page: how many entries opening added. */
-type OverlayState = { overlay?: number; from?: 'drafts' | 'catch-up' }
+type OverlayState = { overlay?: number; from?: 'drafts' | 'catch-up' | 'todo' }
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
     /** The page a thread was opened from, which its ‹ names. */
-    from?: 'drafts' | 'catch-up'
+    from?: 'drafts' | 'catch-up' | 'todo'
   }
 }
 
