@@ -42,21 +42,28 @@ const command = () => process.env.JOB_CONFIG || binPath('job-config')
 
 let cache: { at: number; value: Promise<{ jobs: JobInfo[]; errors: Record<string, string> }> } | null = null
 
-/** Every job (and the ones that don't read, with why). Asked at most once a few seconds. */
+/** Every job (and the ones that don't read, with why). Asked at most once a few seconds. Throws when they can't be
+ *  asked: that isn't having no jobs, which what's made or answered from this would take it for. */
 export function listJobs(): Promise<{ jobs: JobInfo[]; errors: Record<string, string> }> {
   if (cache && Date.now() - cache.at < 5000) return cache.value
-  const value = runBin(command(), ['--all'], 10_000)
-    .then((stdout) => JSON.parse(stdout) as { jobs: JobInfo[]; errors: Record<string, string> })
-    .catch((e: unknown) => ({ jobs: [], errors: { '*': e instanceof Error ? e.message : String(e) } }))
-  cache = { at: Date.now(), value }
+  const value = runBin(command(), ['--all'], 10_000).then((stdout) => JSON.parse(stdout) as { jobs: JobInfo[]; errors: Record<string, string> })
+  const mine = (cache = { at: Date.now(), value })
+  value.catch(() => {
+    if (cache === mine) cache = null // asked again the next time
+  })
   return value
 }
+
+/** The same only to show them: none, with why under `*`, when they can't be asked. Never to decide by. */
+export const jobsToShow = (): ReturnType<typeof listJobs> =>
+  listJobs().catch((e: unknown) => ({ jobs: [], errors: { '*': e instanceof Error ? e.message : String(e) } }))
 
 /** Tests: forget the last answer. */
 export const clearJobsCache = () => {
   cache = null
 }
 
+/** To show their names and settings (jobsToShow). */
 export async function jobsByName() {
-  return new Map((await listJobs()).jobs.map((j) => [j.name, j]))
+  return new Map((await jobsToShow()).jobs.map((j) => [j.name, j]))
 }

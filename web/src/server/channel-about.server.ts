@@ -12,7 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { listAgentInfo } from '#/server/agents.server'
 import { stmt } from '#/server/db.server'
-import { listJobs } from '#/server/jobs.server'
+import { jobsToShow } from '#/server/jobs.server'
 import type { JobInfo, JobRules } from '#/server/jobs.server'
 import { NOTES_DIR } from '#/server/notes.server'
 import { listRuns } from '#/server/runs.server'
@@ -184,7 +184,7 @@ export async function channelAbout(channelId: string): Promise<ChannelAbout | nu
   const vault = folderRules(NOTES_DIR)
   const vaultRules = describeRules(vault.allow, vault.deny, NOTES_DIR)
   if (agentOfDm(channelId) !== null) return { kind: 'agent', folder: row.folder, jobs: [], vaultRules }
-  const found = channelJobs((await listJobs()).jobs, channelId)
+  const found = channelJobs((await jobsToShow()).jobs, channelId)
   const names = [...new Set(found.map((f) => f.job.name))]
   const timers = await jobTimers(names, new Map(found.map((f) => [f.job.name, f.job.schedule])))
   const jobs = found.map(({ job, how, under }): ChannelJob => ({
@@ -209,7 +209,7 @@ export type ChannelWorkers = {
 /** Every channel's workers, by channel id; a channel nobody works in isn't there. */
 export async function channelWorkers(): Promise<Record<string, ChannelWorkers>> {
   // The agents don't read: the jobs are still worth showing.
-  const [{ jobs }, agents] = await Promise.all([listJobs(), listAgentInfo().then((l) => l.agents, () => [])])
+  const [{ jobs }, agents] = await Promise.all([jobsToShow(), listAgentInfo().then((l) => l.agents, () => [])])
   const pick = ({ id, label, icon }: (typeof agents)[number]) => ({ id, label, icon })
   const out: Record<string, ChannelWorkers> = {}
   for (const id of stmt('SELECT id FROM channels', true).all() as string[]) {

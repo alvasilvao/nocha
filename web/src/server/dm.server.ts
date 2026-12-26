@@ -9,7 +9,7 @@
 import fs from 'node:fs'
 import { stmt } from './db.server'
 import { listAgentInfo } from './agents.server'
-import { listJobs } from './jobs.server'
+import { jobsToShow, listJobs } from './jobs.server'
 import type { JobInfo } from './jobs.server'
 import { ymd } from '#/lib/dates'
 import { agentOfDm } from '#/lib/dm'
@@ -77,7 +77,7 @@ export type AgentIntro = {
 
 /** Who an agent is, for the top of its DM: what it's for and its jobs. Null when the agent is gone. */
 export async function agentIntro(id: string): Promise<AgentIntro | null> {
-  const [{ agents }, { jobs }] = await Promise.all([listAgentInfo(), listJobs()])
+  const [{ agents }, { jobs }] = await Promise.all([listAgentInfo(), jobsToShow()])
   const agent = agents.find((a) => a.id === id)
   if (!agent) return null
   return {

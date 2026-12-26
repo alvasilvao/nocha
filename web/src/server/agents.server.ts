@@ -4,7 +4,7 @@
 // that one asks an agent in its DM. Server only.
 import { DRAFT_TIMEOUT, binPath, runBin } from '#/server/bin.server'
 import { db } from '#/server/db.server'
-import { clearJobsCache, listJobs } from '#/server/jobs.server'
+import { clearJobsCache, jobsToShow, listJobs } from '#/server/jobs.server'
 import type { JobInfo } from '#/server/jobs.server'
 import { renameJobFolder, renameTopicNotes } from '#/server/channel-folders.server'
 import { showBotAs, showChannelAs } from '#/server/messages.server'
@@ -95,7 +95,7 @@ export async function permissions(): Promise<Permissions> {
 export async function agentsPage(): Promise<{ agents: AgentCard[]; errors: Record<string, string> }> {
   const [{ agents, errors: agentErrors }, { jobs, errors: jobErrors }, rows] = await Promise.all([
     listAgentInfo(),
-    listJobs(),
+    jobsToShow(),
     listRuns([], { log: true }).catch(() => [] as RunRow[]),
   ])
   const byJob = new Map(rows.filter((r) => r.job).map((r) => [r.job!, r]))

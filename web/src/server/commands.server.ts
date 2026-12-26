@@ -1,6 +1,6 @@
 // What slash commands need from the server (lib/commands.ts, components/slash.ts): /run starts a job
 // now, as `bin/nocha-runs start <name>` does by hand (docs/writing-a-job.md). Server only.
-import { listJobs } from './jobs.server'
+import { jobsToShow, listJobs } from './jobs.server'
 import { replyCommand } from './paths.server'
 import { startJob } from './runs.server'
 
@@ -8,7 +8,7 @@ export type Starter = (job: string) => Promise<unknown>
 
 /** Jobs by name and label, for /run's menu. */
 export async function jobNames() {
-  return (await listJobs()).jobs.map((j) => ({ name: j.name, label: `${j.icon} ${j.label}` }))
+  return (await jobsToShow()).jobs.map((j) => ({ name: j.name, label: `${j.icon} ${j.label}` }))
 }
 
 /**

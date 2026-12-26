@@ -27,30 +27,41 @@ if (!process.env.NOCHA_HOME && process.env.NOTES_DIR)
   throw new Error('NOCHA_HOME is unset but NOTES_DIR is set: give a trial its own data folder (NOCHA_HOME=…), never ~/nocha')
 export const ROOT = path.resolve(process.env.NOCHA_HOME || path.join(os.homedir(), 'nocha'))
 
+/**
+ * What bin/nocha-config prints: the one reader of nocha.toml, which has the defaults too. Tried again when it fails
+ * (a computer busy starting up); then it throws. Going on with defaults of our own would write in other folders than
+ * yours: a Journal, or a whole vault, that isn't the one you use.
+ */
+function askConfig(...args: string[]): string {
+  for (let left = 2; ; left--)
+    try {
+      return execFileSync(path.join(CODE, 'bin', 'nocha-config'), args, {
+        encoding: 'utf8',
+        timeout: 10_000,
+        env: { ...process.env, NOCHA_HOME: ROOT },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e)
+      if (!left) throw new Error(`Nocha can’t read its settings (bin/nocha-config): ${why}`)
+      console.error('nocha-config failed; trying again:', why)
+    }
+}
+
 /** The notes vault, as the scripts see it (one reader of nocha.toml: bin/nocha-config); set in our environment
  * too, so what Nocha starts (bot-reply, the agent) uses the same one. */
 export function notesDir(): string {
   let dir = process.env.NOTES_DIR
   if (!dir) {
-    try {
-      dir = execFileSync(path.join(CODE, 'bin', 'nocha-config'), ['notes'], {
-        encoding: 'utf8',
-        timeout: 5000,
-        env: { ...process.env, NOCHA_HOME: ROOT },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      }).trim()
-    } catch (e) {
-      console.error('nocha-config failed; notes in ~/notes:', e instanceof Error ? e.message : e)
-    }
-    dir = path.resolve(dir || path.join(os.homedir(), 'notes'))
+    dir = path.resolve(askConfig('notes').trim())
     process.env.NOTES_DIR = dir
   }
   return path.resolve(dir)
 }
 
-/** The vault's folders with a meaning: nocha.toml's [folders] (lib/jobs.py has the defaults, these are the same). */
+/** The vault's folders with a meaning: nocha.toml's [folders] (lib/jobs.py has the defaults). */
 export type Folders = {
-  /** A note a day: the Journal ('Daily'). */
+  /** A note a day: the Journal ('Journal'). */
   daily: string
   /** A new daily note starts from this note, if it's there ('Templates/Daily'). */
   dailyTemplate: string
@@ -63,9 +74,8 @@ export type Folders = {
   /** The text of links saved to Read later, a note each ('Reading'). */
   reading: string
 }
-const DEFAULT_FOLDERS: Folders = { daily: 'Daily', dailyTemplate: 'Templates/Daily', jobs: 'Jobs', dms: 'DMs', attachments: 'Attachments', reading: 'Reading' }
 
-/** Voice capture (nocha.toml's [voice]; lib/jobs.py has the defaults, these are the same). */
+/** Voice capture (nocha.toml's [voice]; lib/jobs.py has the defaults). */
 export type VoiceSettings = {
   /** A capture starting with one of these is a to-do ('task'). */
   taskWords: string[]
@@ -76,33 +86,24 @@ export type VoiceSettings = {
   /** The languages people speak in, for speech to text (e.g. ['English', 'Spanish']). */
   languages: string[]
 }
-const DEFAULT_VOICE: VoiceSettings = { taskWords: ['task'], pricePerHour: 0.18, keywords: 'Voice/Keywords', languages: ['English'] }
 
 type Config = { folders: Folders; reply: string; voice: VoiceSettings }
 let cached: Config | undefined
 
-/** This install's settings, read once from nocha.toml through bin/nocha-config (its JSON); the defaults if that fails. */
+type Printed = {
+  folders: { daily: string; daily_template: string; jobs: string; dms: string; attachments: string; reading: string }
+  reply: string
+  voice: { task_words: string[]; price_per_hour: number; keywords: string; languages: string[] }
+}
+
+/** This install's settings, read once from nocha.toml through bin/nocha-config (its JSON). */
 function config(): Config {
   if (!cached) {
-    try {
-      const c = JSON.parse(
-        execFileSync(path.join(CODE, 'bin', 'nocha-config'), [], {
-          encoding: 'utf8',
-          timeout: 5000,
-          env: { ...process.env, NOCHA_HOME: ROOT },
-          stdio: ['ignore', 'pipe', 'pipe'],
-        }),
-      ) as { folders: Record<string, string>; reply: string; voice: { task_words: string[]; price_per_hour: number; keywords: string; languages: string[] } }
-      const f = c.folders
-      const v = c.voice
-      cached = {
-        folders: { daily: f.daily, dailyTemplate: f.daily_template, jobs: f.jobs, dms: f.dms ?? DEFAULT_FOLDERS.dms, attachments: f.attachments ?? DEFAULT_FOLDERS.attachments, reading: f.reading ?? DEFAULT_FOLDERS.reading },
-        reply: c.reply,
-        voice: { taskWords: v.task_words, pricePerHour: v.price_per_hour, keywords: v.keywords, languages: v.languages },
-      }
-    } catch (e) {
-      console.error('nocha-config failed; the default settings:', e instanceof Error ? e.message : e)
-      cached = { folders: DEFAULT_FOLDERS, reply: path.join(CODE, 'bin', 'nocha-reply'), voice: DEFAULT_VOICE }
+    const { folders: f, reply, voice: v } = JSON.parse(askConfig()) as Printed
+    cached = {
+      folders: { daily: f.daily, dailyTemplate: f.daily_template, jobs: f.jobs, dms: f.dms, attachments: f.attachments, reading: f.reading },
+      reply,
+      voice: { taskWords: v.task_words, pricePerHour: v.price_per_hour, keywords: v.keywords, languages: v.languages },
     }
   }
   return cached

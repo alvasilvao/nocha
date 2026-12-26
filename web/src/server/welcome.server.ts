@@ -105,10 +105,13 @@ export async function notesHistory(): Promise<NotesHistory> {
   return { choice, git, remotes, outside: linksOutside(NOTES_DIR) }
 }
 
+/** No job made yet. When they can't be asked, there may be some: not new. */
+const noJobs = () => listJobs().then((l) => l.jobs.length === 0, () => false)
+
 /** Your choice about the vault's history. On: the first commit now (bin/notes-commit makes the repo). */
 export async function chooseNotesHistory(on: boolean) {
   // The first time, on an install that has made no job: a new one.
-  const isNew = !fs.existsSync(HISTORY()) && (await listJobs()).jobs.length === 0
+  const isNew = !fs.existsSync(HISTORY()) && (await noJobs())
   fs.mkdirSync(path.dirname(HISTORY()), { recursive: true })
   fs.writeFileSync(HISTORY(), on ? 'on\n' : 'off\n')
   // Before the first commit, so it's in it. A choice about the history never fails for it.
@@ -224,7 +227,7 @@ export async function setupState(): Promise<SetupState> {
 
 /** Whether Home should open Welcome: no job yet, and not opened before (cheap). */
 export async function welcomeNeeded() {
-  return !fs.existsSync(OPENED()) && !fs.existsSync(WELCOMED()) && (await listJobs()).jobs.length === 0
+  return !fs.existsSync(OPENED()) && !fs.existsSync(WELCOMED()) && (await noJobs())
 }
 
 /** It was: Home goes to the Journal from now on. */
