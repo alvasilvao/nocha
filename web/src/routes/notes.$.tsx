@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { toastDeleted } from '#/components/delete-toast'
 import { pickFolder } from '#/components/FolderPicker'
+import { CaptureButton } from '#/components/CaptureButton'
 import { FloatingMic } from '#/components/FloatingMic'
 import { AttachButton } from '#/components/AttachButton'
 import { NoteBody, STATUS_TEXT, canAutoFocus, useNoteSession } from '#/components/NoteSession'
@@ -93,6 +94,7 @@ function Note({ note }: { note: Existing }) {
       <NoteHeader
         note={note}
         outline={<OutlineButton s={s} />}
+        mic={<CaptureButton target={s.voiceTarget} className="max-md:hidden" />}
         status={s.status}
         flush={s.flush}
         blockRef={() => s.editor.current?.blockRef?.() ?? null}
@@ -119,6 +121,7 @@ function Note({ note }: { note: Existing }) {
 function NoteHeader({
   note,
   outline,
+  mic,
   status,
   flush,
   blockRef,
@@ -128,6 +131,8 @@ function NoteHeader({
 }: {
   note: Existing
   outline: React.ReactNode
+  /** On a computer; a phone has the floating one. */
+  mic: React.ReactNode
   status: Status
   flush: () => Promise<void>
   /** The cursor's line, to link to or quote (NoteEditor's blockRef). */
@@ -257,6 +262,7 @@ function NoteHeader({
         {outline}
         <ExitFull note={note} flush={flush} />
         <AttachButton onFiles={addFiles} />
+        {mic}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="icon-sm" variant="ghost" aria-label="Note menu">

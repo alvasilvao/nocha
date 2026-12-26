@@ -9,6 +9,7 @@ import { useRef, useState } from 'react'
 import { useNear } from '#/hooks/use-near'
 import { cn } from '#/lib/utils'
 import { AttachButton } from '#/components/AttachButton'
+import { CaptureButton } from '#/components/CaptureButton'
 import { FloatingMic } from '#/components/FloatingMic'
 
 /** Sent with a note id when a post becomes the active one (written in). */
@@ -45,6 +46,7 @@ export function PostEditor({
       {active && (
         <div className="mt-1.5 flex items-center justify-end gap-2">
           <AttachButton onFiles={(files) => s.editor.current?.addFiles?.(files)} />
+          <CaptureButton target={s.voiceTarget} className="max-md:hidden" />
           <span className={cn('text-xs text-muted-foreground tabular-nums', s.status === 'error' && 'text-destructive')} aria-live="polite">
             {STATUS_TEXT[s.status]}
           </span>

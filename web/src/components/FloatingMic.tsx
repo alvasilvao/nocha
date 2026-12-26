@@ -1,5 +1,5 @@
-// On a phone, the mic at the bottom right of a note or post being edited (the side panel's mic isn't
-// on screen there). It's the same mic (CaptureButton): its Insert goes into the editor.
+// On a phone, the mic at the bottom right of a note or post being edited (on a computer
+// the mic is by its 📎). It's the same mic (CaptureButton): its Insert goes into the editor.
 import { CaptureButton } from '#/components/CaptureButton'
 
 export function FloatingMic() {
