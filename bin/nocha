@@ -62,6 +62,8 @@ fail() { printf '\033[31mnocha: %s\033[0m\n' "$*" >&2; exit 1; }
 
 # The first setup talks you through it (setup sets FIRST); an update of a Nocha that's here says less.
 FIRST=""
+# What opens a page here (find_opener), and whether you want Nocha opened when it's done: a step only where one can be.
+OPENER="" OPEN="" STEPS=4
 step() { printf '\n\033[1m%s\033[0m\n' "$*" >&2; }
 ok() { printf '  \033[32m✓\033[0m %s\n' "$*" >&2; }
 # ~ for your home folder, to show a path.
@@ -354,13 +356,15 @@ setup() {
   if [[ -z "$(get NOCHA_IMAGE)" && -n $start ]]; then
     FIRST=1
     not_another
+    find_opener
+    [[ -z $OPENER ]] || STEPS=5
     intro
-    step "1 of 4  Checking this computer"
+    step "1 of $STEPS  Checking this computer"
   fi
   if ! checks; then
     fix_docker ${args[@]+"${args[@]}"} || fail "fix that, then bin/nocha setup again"
   fi
-  [[ -z $FIRST ]] || { ok "Docker is ready, and there's room"; step "2 of 4  Your notes"; }
+  [[ -z $FIRST ]] || { ok "Docker is ready, and there's room"; step "2 of $STEPS  Your notes"; }
   asked="$notes"
   # The first setup at a terminal asks which notes; one with no terminal gets a folder of its own.
   if [[ -z "$notes" && -z "$(get NOCHA_NOTES)" && -t 0 ]]; then
@@ -430,8 +434,13 @@ setup() {
     say "Next: bin/nocha update   (gets Nocha and starts it on http://127.0.0.1:$(get NOCHA_PORT | grep . || echo 8787))"
   else
     load
+    # Asked before the download, so nothing waits for you after it.
+    if [[ -n $OPENER ]]; then
+      step "3 of $STEPS  When it's done"
+      if yes "  Open Nocha in your browser once it's installed?"; then OPEN=1; fi
+    fi
     lock
-    step "3 of 4  Getting Nocha (a few minutes, mostly downloading)"
+    step "$((STEPS - 1)) of $STEPS  Getting Nocha (a few minutes, mostly downloading)"
     [[ -z $INSTALLED ]] || fetch "$SRC"
     update
     outro "$before"
@@ -508,7 +517,7 @@ intro() {
   [[ -z "${NOCHA_INTRO:-}" ]] || return 0
   export NOCHA_INTRO=1
   say "Welcome to Nocha: your notes, your channels, your agents, on your own computer."
-  cat <<'END'
+  cat <<END
 
 With it you can:
   • keep notes and to-dos in plain files that stay yours (an Obsidian vault works too)
@@ -517,13 +526,23 @@ With it you can:
   • reply under a post, or ask about your notes, and get an answer
   • read and answer from your phone
 
-This sets it up in 4 steps. You sign in to your AI afterwards, in the browser.
+This sets it up in $STEPS steps. You sign in to your AI afterwards, in the browser.
 END
+}
+
+# The command that opens a page in a browser here; none over SSH, without a terminal or without a desktop.
+find_opener() {
+  [[ -t 0 && -t 1 && -z "${SSH_CONNECTION:-}" ]] || return 0
+  if [[ "$(uname -s)" == Darwin ]]; then
+    OPENER=open
+  elif [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v xdg-open >/dev/null; then
+    OPENER=xdg-open
+  fi
 }
 
 # Nocha runs: where it is, and what's next there.
 outro() { # before (set: the data folder had a Nocha's data in it already)
-  local url="http://127.0.0.1:$PORT" opener=""
+  local url="http://127.0.0.1:$PORT"
   printf '\n'
   say "Nocha is running: $url"
   confine_check
@@ -555,15 +574,9 @@ END
   fi
   printf '  %-34s %s\n' "$n status" "is it running?" "$n stop, $n start" "turn it off and on" \
     "$get" "get a new version (Nocha says when there is one)"
-  [[ -t 0 && -t 1 && -z "${SSH_CONNECTION:-}" ]] || return 0
-  if [[ "$(uname -s)" == Darwin ]]; then
-    opener=open
-  elif [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v xdg-open >/dev/null; then
-    opener=xdg-open
-  fi
-  [[ -n "$opener" ]] || return 0
-  printf '\n'
-  if yes "Open Nocha in your browser now?"; then "$opener" "$url" >/dev/null 2>&1 || true; fi
+  [[ -n $OPEN ]] || return 0
+  printf '\nOpening it in your browser.\n'
+  "$OPENER" "$url" >/dev/null 2>&1 || true
 }
 
 # A folder chosen in this computer's own window for it (Finder's; zenity or kdialog on Linux), else typed
@@ -1168,7 +1181,7 @@ update() { # [image]
   else
     image="$(build)"
   fi
-  if [[ -n $FIRST ]]; then step "4 of 4  Starting it"; else say "Trying $image"; fi
+  if [[ -n $FIRST ]]; then step "$STEPS of $STEPS  Starting it"; else say "Trying $image"; fi
   trial "$image"
   [[ -z $FIRST ]] || ok "Checked that it works on this computer"
   wait_runs

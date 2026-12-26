@@ -11,8 +11,8 @@ You need curl, about 3 GB free, and a Claude subscription or
    ```sh
    curl -fsSL https://raw.githubusercontent.com/alvasilvao/nocha/release/install.sh | bash
    ```
-   To read the script first, open that address in a browser. It says what's missing, if anything is, and offers to install or start Docker (on a Mac: opens its download page, or Docker Desktop). It asks which notes to use, then
-   downloads Nocha, which takes a few minutes, and ends with **Nocha is running**, its address and what's next.
+   To read the script first, open that address in a browser. It says what's missing, if anything is, and offers to install or start Docker (on a Mac: opens its download page, or Docker Desktop). It asks which notes to use and
+   whether to open Nocha in your browser when it's done, then downloads Nocha, which takes a few minutes, and ends with **Nocha is running**, its address and what's next.
 2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
    from yours first.) **Finish setting up** is on the left, with the next step marked under **To get started**. **When you want**, below, has things to try and to add; ✕ skips one, **Skip all** the lot.
 3. **Your name and emoji** sign what you post. Your notes folder is ticked already, as the install asked for it;
