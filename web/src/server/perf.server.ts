@@ -11,8 +11,8 @@ const PERF_LOG = path.join(ROOT, 'logs', 'nocha-perf.jsonl')
 const MAX_BYTES = 5_000_000
 
 type PerfEntry = {
-  /** tap: pointer down to the first paint that changed the page; nav: a route change to its page shown; jank: a frozen frame; boot: page load to the app running. */
-  kind: 'tap' | 'nav' | 'jank' | 'boot' | 'live' | 'link'
+  /** tap: pointer down to the first paint that changed the page; nav: a route change to its page shown; jank: a frozen frame; boot: page load to the app running; mic: a step of a recording starting (`what`). */
+  kind: 'tap' | 'nav' | 'jank' | 'boot' | 'live' | 'link' | 'mic'
   ms: number
   /** When it happened (ms since 1970). */
   at: number
@@ -42,7 +42,7 @@ type PerfEntry = {
   build?: string
 }
 
-const KINDS = new Set(['tap', 'nav', 'jank', 'boot', 'live', 'link'])
+const KINDS = new Set(['tap', 'nav', 'jank', 'boot', 'live', 'link', 'mic'])
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined)
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 600_000 ? Math.round(v) : undefined)
 

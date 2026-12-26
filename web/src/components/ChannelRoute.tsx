@@ -144,7 +144,6 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
   // Where the timeline is now: its end, or in the Journal the end of today, the days ahead (notes made
   // for a later day, e.g. by a to-do's 📅) below it. Arriving lands here; they're a scroll down.
   const now = useRef<HTMLDivElement>(null)
-  const nowAt = useSeen(now)
   const openThread = useOpenThread(channel.name)
 
   // the Journal: my daily notes. Today's is made when I start writing it (the button, or arriving at
@@ -415,25 +414,32 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
         {topId && <div ref={space} aria-hidden />}
         {/* Scrolled away: an arrow to the latest message (#daily: to today, up from the days ahead).
             Centred, clear of the phone's floating mic (bottom right); in a DM, above the ask box. */}
-        {nowAt !== 'here' && messages.length > 0 && (
-          <div
-            className={cn(
-              'pointer-events-none sticky z-20 flex h-0 items-end justify-center',
-              isAgent ? 'bottom-24' : 'bottom-[calc(env(safe-area-inset-bottom)+1rem)]',
-            )}
-          >
-            <button
-              type="button"
-              aria-label={isDaily ? 'Jump to today' : 'Jump to the latest message'}
-              onClick={() => now.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })}
-              className="pointer-events-auto flex size-10 items-center justify-center rounded-full border bg-background/95 text-foreground shadow-lg shadow-black/20 backdrop-blur-md transition-colors hover:bg-accent animate-in fade-in zoom-in-90"
-            >
-              {nowAt === 'above' ? <ArrowUp className="size-5" strokeWidth={2.25} /> : <ArrowDown className="size-5" strokeWidth={2.25} />}
-            </button>
-          </div>
-        )}
+        {messages.length > 0 && <JumpToNow now={now} isDaily={isDaily} isAgent={isAgent} />}
       </div>
       {channel.dm && <AskBox key={`${channel.id}:${suggested}`} channel={channel.id} who={channel.dm.label} onAsked={(id) => openThread(id)} />}
+    </div>
+  )
+}
+
+/** The arrow, a component of its own: scrolling past the end draws only it, not every post again. */
+function JumpToNow({ now, isDaily, isAgent }: { now: React.RefObject<HTMLDivElement | null>; isDaily: boolean; isAgent: boolean }) {
+  const nowAt = useSeen(now)
+  if (nowAt === 'here') return null
+  return (
+    <div
+      className={cn(
+        'pointer-events-none sticky z-20 flex h-0 items-end justify-center',
+        isAgent ? 'bottom-24' : 'bottom-[calc(env(safe-area-inset-bottom)+1rem)]',
+      )}
+    >
+      <button
+        type="button"
+        aria-label={isDaily ? 'Jump to today' : 'Jump to the latest message'}
+        onClick={() => now.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })}
+        className="pointer-events-auto flex size-10 items-center justify-center rounded-full border bg-background/95 text-foreground shadow-lg shadow-black/20 backdrop-blur-md transition-colors hover:bg-accent animate-in fade-in zoom-in-90"
+      >
+        {nowAt === 'above' ? <ArrowUp className="size-5" strokeWidth={2.25} /> : <ArrowDown className="size-5" strokeWidth={2.25} />}
+      </button>
     </div>
   )
 }

@@ -43,3 +43,17 @@ it('has no Ask when nothing answers', async () => {
   await screen.findByText(/Nothing found/)
   expect(screen.queryByText(/^Ask /)).toBeNull()
 })
+
+it('says nothing about words not searched yet, and says when a search failed', async () => {
+  const results = (query: string) => <SearchResults query={query} channels={[]} tree={tree} canAsk={false} />
+  const { rerender } = show('zzz', false)
+  await screen.findByText('Nothing found for “zzz”.')
+  server.searchNotes.mockRejectedValueOnce(new Error('no room'))
+  rerender(results('zzzz'))
+  screen.getByText('Searching…')
+  await screen.findByText('Couldn’t search: no room')
+  // Nocha is back.
+  window.dispatchEvent(new Event('online'))
+  fireEvent.click(screen.getByText('Try again'))
+  await screen.findByText('Nothing found for “zzzz”.')
+})

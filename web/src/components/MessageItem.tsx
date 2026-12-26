@@ -162,9 +162,12 @@ export function MessageItem({
   })
   // On top of the sheet: what was pressed, when it's a link or an item, over whose message it is.
   const byline = `${m.authorName} · ${m.time}`
+  // Read off the page only for an open menu, and kept while it closes: reading it makes the browser lay the page out.
+  const firstLine = useRef<string>(undefined)
+  if (menu) firstLine.current = allText().split('\n')[0]?.slice(0, 120)
   const model: MenuModel = {
     title: pressedName ?? byline,
-    subtitle: pressedName ? byline : allText().split('\n')[0]?.slice(0, 120),
+    subtitle: pressedName ? byline : firstLine.current,
     reactions,
     onReact: react,
     actions: menuActions,

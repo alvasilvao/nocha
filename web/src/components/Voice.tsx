@@ -55,6 +55,7 @@ export function MicButton({
   floating,
   badge,
   press,
+  perf,
   icon: shown,
 }: {
   ref?: React.RefObject<HTMLButtonElement | null>
@@ -64,6 +65,8 @@ export function MicButton({
   press?: React.ButtonHTMLAttributes<HTMLButtonElement>
   state: 'idle' | 'recording' | 'busy'
   onClick: () => void
+  /** What a tap on it is called in the timings (lib/perf.ts), if not its label. */
+  perf?: string
   label: string
   className?: string
   /** The round button at the bottom right on the phone. */
@@ -78,6 +81,7 @@ export function MicButton({
       size={floating ? 'icon-lg' : 'icon-sm'}
       variant={floating ? 'default' : 'ghost'}
       title={label}
+      data-perf={perf ?? (state === 'recording' ? 'stop recording' : undefined)}
       aria-label={label}
       aria-pressed={state === 'recording'}
       // Keep the focus (and the cursor) in the editor on desktop.

@@ -10,6 +10,7 @@ import { NoteMenu, StarButton, useNotes } from '#/components/note-actions'
 import type { Notes } from '#/components/note-actions'
 import { getRecent } from '#/functions/sidebar'
 import type { RecentItem } from '#/functions/sidebar'
+import { heldRows } from '#/lib/held-rows'
 
 // The way back to a note, by day as in Notifications: the ones I opened last, or (?show=updated) the ones a
 // job, an agent or another app changed last, with who and what (server/recent-notes.server.ts). A long-press
@@ -26,9 +27,11 @@ function RecentPage() {
   const { items: latest, today } = Route.useLoaderData()
   const { show: tab = 'opened', side } = Route.useSearch()
   // Opening a note puts it first here. Not while one is beside the list: the rows would move under the pointer.
-  const [held, setHeld] = useState({ tab, latest })
-  if (held.tab !== tab || (!side && held.latest !== latest)) setHeld({ tab, latest })
-  const items = held.tab === tab && side ? held.latest : latest
+  // Their names still follow (lib/held-rows.ts).
+  const [held, setHeld] = useState({ tab, latest, rows: latest, side })
+  if (held.tab !== tab || held.latest !== latest || held.side !== side)
+    setHeld({ tab, latest, side, rows: held.tab === tab && side ? heldRows(held.rows, held.latest, latest) : latest })
+  const items = held.rows
   const navigate = useNavigate()
   const { notesTree, stars } = useLoaderData({ from: '__root__' })
   const notes = useNotes(notesTree, stars)

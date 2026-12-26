@@ -2,16 +2,36 @@
 // MediaRecorder only makes webm/opus, so this taps the raw samples with an AudioWorklet instead.
 // Browser only. Needs a secure page (https or localhost), which Nocha is.
 
+import { measureMic } from '#/lib/perf'
+
 const RATE = 24_000
 /** Muse takes at most 10 minutes; stop a little before. */
 export const MAX_MS = 590_000
 
+// The audio comes 128 samples at a time, 190 times a second: passed on by four, so the page has fewer messages to
+// take while the sheet opens. (What's not passed on yet when it stops is lost: 20 ms at most.)
 const WORKLET = `
 class Tap extends AudioWorkletProcessor {
+  constructor() {
+    super()
+    this.buf = new Float32Array(512)
+    this.n = 0
+  }
   process(inputs) {
     const ch = inputs[0] && inputs[0][0]
-    if (ch) this.port.postMessage(ch.slice(0))
+    if (!ch) return true
+    if (this.n + ch.length > this.buf.length) this.send()
+    if (ch.length > this.buf.length) this.port.postMessage(ch.slice(0))
+    else {
+      this.buf.set(ch, this.n)
+      this.n += ch.length
+      if (this.n === this.buf.length) this.send()
+    }
     return true
+  }
+  send() {
+    if (this.n) this.port.postMessage(this.buf.slice(0, this.n))
+    this.n = 0
   }
 }
 registerProcessor('nocha-tap', Tap)
@@ -56,17 +76,26 @@ export async function startRecording({ onPcm }: { onPcm?: (pcm: Int16Array) => v
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === 'undefined')
     throw new MicError('This browser can’t record here (it needs https or localhost).')
   // Before any await: see newContext.
+  let t = performance.now()
+  const step = (what: string) => {
+    measureMic(what, t)
+    t = performance.now()
+  }
   let early: AudioContext
   try {
     early = newContext(RATE)
   } catch {
     early = newContext()
   }
+  step('audio on (now)')
   let stream: MediaStream
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
+    const asked = navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     })
+    step('microphone asked for (now)')
+    stream = await asked
+    step('microphone opens (wait)')
   } catch (e) {
     early.close().catch(() => {})
     const name = (e as DOMException)?.name
@@ -75,18 +104,21 @@ export async function startRecording({ onPcm }: { onPcm?: (pcm: Int16Array) => v
     )
   }
   const { ctx, src } = await source(early, stream)
+  step('microphone connected (now)')
   const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }))
   try {
     await ctx.audioWorklet.addModule(url)
   } finally {
     URL.revokeObjectURL(url)
   }
+  step('recorder loaded (wait)')
   const tap = new AudioWorkletNode(ctx, 'nocha-tap')
   // Silent output: a node only runs while something pulls from it.
   const mute = ctx.createGain()
   mute.gain.value = 0
   src.connect(tap).connect(mute).connect(ctx.destination)
   if (ctx.state === 'suspended') await ctx.resume()
+  step('recording (wait)')
 
   const chunks: Float32Array[] = []
   let level = 0

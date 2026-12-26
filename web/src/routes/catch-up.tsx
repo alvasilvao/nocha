@@ -113,7 +113,7 @@ function CatchUp() {
         </>
       }
     >
-      <ChannelCard card={card} openThread={openThread} replies={only === null} />
+      <ChannelCard card={card} openThread={openThread} onLeave={pass.leave} replies={only === null} />
     </CardsPage>
   )
 }
@@ -126,8 +126,8 @@ function onlyPost(card: CatchUpChannel) {
 
 type OpenThread = (postId: number, item?: string) => void
 
-/** `replies`: Reply under each post (several; a card with one has the box along its bottom). */
-function ChannelCard({ card, openThread, replies }: { card: CatchUpChannel; openThread: OpenThread; replies: boolean }) {
+/** `onLeave`: the channel is opened. `replies`: Reply under each post (several; a card with one has the box along its bottom). */
+function ChannelCard({ card, openThread, onLeave, replies }: { card: CatchUpChannel; openThread: OpenThread; onLeave: () => void; replies: boolean }) {
   const reply = (id: number) => (replies ? <CardReply postId={id} onOpenThread={() => openThread(id)} /> : undefined)
   return (
         <>
@@ -136,6 +136,7 @@ function ChannelCard({ card, openThread, replies }: { card: CatchUpChannel; open
             <div>
               <Link
                 {...channelLink(card.channel.name)}
+                onClick={onLeave}
                 className="text-lg font-title hover:underline underline-offset-4"
               >
                 # {card.channel.name}

@@ -89,7 +89,7 @@ function NotesNews() {
         </>
       }
     >
-      <RunCard card={card} />
+      <RunCard card={card} onLeave={pass.leave} />
     </CardsPage>
   )
 }
@@ -97,8 +97,8 @@ function NotesNews() {
 /** "🗒 Daily review" → 🗒 for the tile; a writer without an emoji gets 📝. */
 const iconOf = (who: string) => who.match(/^\p{Extended_Pictographic}\uFE0F?/u)?.[0] ?? '📝'
 
-/** One run's notes: who, how, when; each note with the lines added since I saw it. */
-function RunCard({ card }: { card: NewRun }) {
+/** One run's notes: who, how, when; each note with the lines added since I saw it. `onLeave`: a note is opened. */
+function RunCard({ card, onLeave }: { card: NewRun; onLeave: () => void }) {
   const [now] = useState(() => Date.now())
   const icon = iconOf(card.who)
   const name = card.who.startsWith(icon) ? card.who.slice(icon.length).trim() : card.who
@@ -119,7 +119,7 @@ function RunCard({ card }: { card: NewRun }) {
       <div className="flex flex-col gap-4 px-4 pt-3 md:px-5">
         {card.notes.map((n) => (
           <article key={n.id} className="rounded-lg border p-3">
-            <Link to="/notes/$" params={{ _splat: noteSlug(n.id) }} search={{}} className="font-medium hover:underline underline-offset-4">
+            <Link to="/notes/$" params={{ _splat: noteSlug(n.id) }} search={{}} onClick={onLeave} className="font-medium hover:underline underline-offset-4">
               {n.title}
             </Link>
             {n.folder && <span className="ml-2 text-xs text-muted-foreground">{n.folder}</span>}

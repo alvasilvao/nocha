@@ -18,8 +18,10 @@ import { channelLink } from '#/lib/channel-link'
 import { useAssistant } from '#/hooks/use-assistant'
 import { DM_CHANNEL } from '#/lib/dm'
 import { closeNames, folderHits, plainFolders } from '#/lib/find-names'
+import { errorText } from '#/lib/errors'
 import { failed } from '#/lib/notice'
 import { noteLink } from '#/lib/note-place'
+import { onReachable } from '#/lib/offline'
 import { channelHits } from '#/lib/switcher'
 
 const markCls = '[&_mark]:rounded-sm [&_mark]:bg-warning/30 [&_mark]:px-0.5 [&_mark]:text-foreground'
@@ -49,28 +51,51 @@ export function SearchBox({ query, setQuery, autoFocus }: { query: string; setQu
 }
 
 export function SearchResults({ query, channels: all, tree, canAsk }: { query: string; channels: ChannelSummary[]; tree: Tree; canAsk: boolean }) {
-  const [results, setResults] = useState<{ messages: SearchHit[]; notes: (NoteHit & { thread?: { channel: string; postId: number } })[] } | null>(null)
+  const [results, setResults] = useState<{ query: string; messages: SearchHit[]; notes: (NoteHit & { thread?: { channel: string; postId: number } })[] } | null>(null)
 
   const channels = useMemo(() => channelHits(all, query), [all, query])
   const plain = useMemo(() => plainFolders(tree.folders, tree.channels), [tree.folders, tree.channels])
   const folders = useMemo(() => folderHits(plain, query), [plain, query])
-  const none = !!results && !results.messages.length && !results.notes.length && !channels.length && !folders.length
+  const [error, setError] = useState<{ query: string; text: string } | null>(null)
+  // Goes up to search again: a failed one, once Nocha's back or on a tap.
+  const [again, setAgain] = useState(0)
+  // The last words' results stay up while the new ones are looked for, but say nothing about these.
+  const searched = results?.query === query
+  const empty = !!results && !results.messages.length && !results.notes.length && !channels.length && !folders.length
+  const none = empty && searched
   const close = useMemo(() => (none ? closeNames(query, { notes: tree.notes, folders: plain, channels: all }) : []), [none, query, tree.notes, plain, all])
 
   // A moment after the last key.
   useEffect(() => {
     let stale = false
     const t = setTimeout(async () => {
-      const [messages, notes] = await Promise.all([searchMessages({ data: query }), searchNotes({ data: query })])
-      if (!stale) setResults({ messages, notes: notes.slice(0, 10) })
+      try {
+        const [messages, notes] = await Promise.all([searchMessages({ data: query }), searchNotes({ data: query })])
+        if (stale) return
+        setResults({ query, messages, notes: notes.slice(0, 10) })
+        setError(null)
+      } catch (e) {
+        if (!stale) setError({ query, text: errorText(e) })
+      }
     }, 200)
     return () => {
       stale = true
       clearTimeout(t)
     }
-  }, [query])
+  }, [query, again])
+  const failedNow = error?.query === query
+  useEffect(() => (failedNow ? onReachable(() => setAgain((n) => n + 1)) : undefined), [failedNow])
 
-  if (!results) return <p className="px-4 py-6 text-center text-sm text-muted-foreground">Searching…</p>
+  if (failedNow)
+    return (
+      <div className="px-4 py-6 text-center text-sm text-muted-foreground">
+        <p>Couldn’t search: {error.text}</p>
+        <button onClick={() => (setError(null), setAgain((n) => n + 1))} className="mt-2 text-primary underline max-md:py-2">
+          Try again
+        </button>
+      </div>
+    )
+  if (!results || (empty && !searched)) return <p className="px-4 py-6 text-center text-sm text-muted-foreground">Searching…</p>
   const { messages, notes } = results
   if (none)
     return (

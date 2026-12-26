@@ -96,17 +96,25 @@ function Explorer({ view }: { view: FolderView }) {
   const { notesTree, stars } = useLoaderData({ from: '__root__' })
   const menus = useNotes(notesTree, stars)
   const { path, name, channel, folders, notes, total } = view
-  // What's in the box, which starts again in each folder.
-  const [box, setBox] = useState({ path, q: asked })
-  if (box.path !== path) setBox({ path, q: asked })
+  // What's in the box, which starts again in each folder, and when the address asks for something else than what the box
+  // put there (`sent`, not seen in it yet): All notes tapped again, Back.
+  const [box, setBox] = useState({ path, q: asked, asked, sent: [] as string[] })
+  if (box.path !== path) setBox({ path, q: asked, asked, sent: [] })
+  else if (box.asked !== asked) {
+    const mine = box.sent.indexOf(asked)
+    setBox({ path, q: mine < 0 ? asked : box.q, asked, sent: mine < 0 ? [] : box.sent.slice(mine + 1) })
+  }
   const q = box.path === path ? box.q : asked
-  const setQ = (text: string) => setBox({ path, q: text })
+  const setQ = (text: string) => setBox((b) => ({ ...b, q: text }))
   const found = useMemo(() => (q.trim() ? namesUnder(path, q, notesTree) : null), [q, path, notesTree])
 
   // What's typed goes in the address a moment later.
   useEffect(() => {
     if (q === asked) return
-    const t = setTimeout(() => void navigate({ to: '/folders/$', params: { _splat: noteSlug(path) }, search: (s) => ({ side: s.side, sort, q: q || undefined }), state: true, replace: true }), 300)
+    const t = setTimeout(() => {
+      setBox((b) => ({ ...b, sent: [...b.sent, q] }))
+      void navigate({ to: '/folders/$', params: { _splat: noteSlug(path) }, search: (s) => ({ side: s.side, sort, q: q || undefined }), state: true, replace: true })
+    }, 300)
     return () => clearTimeout(t)
   }, [q, asked, path, sort, navigate])
 

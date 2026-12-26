@@ -281,6 +281,7 @@ export function CaptureButton({
               icon={<Plus />}
               onClick={() => (state === 'idle' ? write() : void record())}
               label={fullLabel}
+              perf={state === 'idle' ? '+ write' : undefined}
               badge={pending}
               floating={floating}
               className={className}

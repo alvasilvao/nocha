@@ -58,6 +58,8 @@ export function AddMenu({
       <Button
         size="icon-lg"
         aria-label={label}
+        // In the timings (lib/perf.ts), which of the two it was.
+        data-perf={hot ? '+ write' : '+ record'}
         className="relative size-12 touch-none rounded-full bg-(--panel) text-white shadow-lg ring-1 ring-white/30 select-none [-webkit-touch-callout:none] hover:bg-[color-mix(in_oklch,var(--panel),white_12%)] [&_svg:not([class*=size-])]:size-5"
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {

@@ -43,7 +43,7 @@ function askConfig(...args: string[]): string {
       })
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e)
-      if (!left) throw new Error(`Nocha can’t read its settings (bin/nocha-config): ${why}`)
+      if (!left) throw new Error(`Nocha can’t read its settings (bin/nocha-config): ${why}`, { cause: e })
       console.error('nocha-config failed; trying again:', why)
     }
 }

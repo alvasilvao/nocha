@@ -4,7 +4,8 @@
 // - tap: from lifting the finger (pointerup) to the first paint that changed the page, and until it
 //   stopped changing. Only taps on something tappable (a link, a button, a field, anything with a
 //   pointer cursor); not kept if nothing changed, if the first change was typing, or if the app left
-//   the screen meanwhile (those measured the person or the background, not Nocha).
+//   the screen meanwhile (those measured the person or the background, not Nocha). Nor a tap in text
+//   being written already: it only moves the cursor, and the next change is a save saying so.
 // - nav: from a route change starting to the new page rendered (its data loaded and shown). With it,
 //   until its data was here, the server's part of that, and whether it was a kept copy
 //   (lib/data-timing.ts); none of these: it showed data it already had. The same for boot.
@@ -14,6 +15,7 @@
 // - link: every tap on a link to another page, also when nothing came of it (tap, above, drops
 //   those): when the browser sent the click and when the app began to move, or neither; and how
 //   long the finger was down.
+// - mic: a recording starting, each step of it (lib/recorder.ts), to tell what holds the page then.
 // - live: a live update (__root.tsx: the server said something changed) from reloading the page's
 //   data to it shown.
 // Each says the device, how long the page had been open (up) and its build, so slow ones can be told
@@ -26,7 +28,7 @@ import { bootTiming, dataTiming, watchData } from '#/lib/data-timing'
 import { isNarrow, isStandalone } from '#/lib/viewport'
 
 type Entry = {
-  kind: 'tap' | 'nav' | 'jank' | 'boot' | 'live' | 'link'
+  kind: 'tap' | 'nav' | 'jank' | 'boot' | 'live' | 'link' | 'mic'
   ms: number
   at: number
   path: string
@@ -53,6 +55,10 @@ export function device() {
 }
 
 let timeLive: ((t0: number) => void) | null = null
+let timeMic: ((what: string, t0: number) => void) | null = null
+
+/** Logs a step of the microphone starting, from `t0` (performance.now()) to now. */
+export const measureMic = (what: string, t0: number) => timeMic?.(what, t0)
 
 /**
  * Times a live update: from now to the page showing what `reload` loaded. Logged with the rest
@@ -158,7 +164,7 @@ export function startPerfLog(router: AnyRouter) {
     const e = el instanceof Element ? el : null
     const t = tappable(e)
     if (!t) return e?.tagName.toLowerCase() ?? '?'
-    const text = t.getAttribute('aria-label') || (t instanceof HTMLElement ? t.innerText : '').trim().replace(/\s+/g, ' ')
+    const text = t.getAttribute('data-perf') || t.getAttribute('aria-label') || (t instanceof HTMLElement ? t.innerText : '').trim().replace(/\s+/g, ' ')
     return (text || t.getAttribute('href') || t.tagName.toLowerCase()).slice(0, 60)
   }
   // Dropped without a record (what it measured wasn't Nocha).
@@ -167,6 +173,7 @@ export function startPerfLog(router: AnyRouter) {
   type Link = { t0: number; what: string; path: string; held: number; click?: number; nav?: number; cap: ReturnType<typeof setTimeout> }
   let link: Link | null = null
   let downAt = 0
+  let writingIn: Element | null = null // the text that had the cursor before the tap
   const finishLink = () => {
     const l = link
     if (!l) return
@@ -182,7 +189,11 @@ export function startPerfLog(router: AnyRouter) {
     if (!(a instanceof HTMLAnchorElement) || a.target === '_blank' || a.origin !== location.origin) return null
     return pagePath(a.pathname) === here() ? null : a.pathname
   }
-  const onDown = (e: PointerEvent) => (downAt = e.timeStamp)
+  const onDown = (e: PointerEvent) => {
+    downAt = e.timeStamp
+    const a = document.activeElement
+    writingIn = a instanceof HTMLElement && (a.isContentEditable || a.matches('textarea, input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=file], [type=range])')) ? a : null
+  }
   // On window, on the way down: before anything on the page can stop it.
   const onClick = (e: MouseEvent) => {
     if (link && link.click === undefined) link.click = Math.max(0, e.timeStamp - link.t0)
@@ -207,7 +218,8 @@ export function startPerfLog(router: AnyRouter) {
       const t0 = e.timeStamp || performance.now()
       link = { t0, what: lastWhat, path: here(), held: Math.max(0, t0 - downAt), cap: setTimeout(finishLink, LINK_MS) }
     }
-    if (!tappable(e.target instanceof Element ? e.target : null)) return
+    const on = tappable(e.target instanceof Element ? e.target : null)
+    if (!on || on === writingIn) return
     tap = { t0: e.timeStamp || performance.now(), what: lastWhat, path: here() }
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
     tap.cap = setTimeout(finish, MAX_MS)
@@ -246,6 +258,8 @@ export function startPerfLog(router: AnyRouter) {
     )
   }
 
+  timeMic = (what, t0) => push({ kind: 'mic', ms: performance.now() - t0, at: wall(t0), path: here(), what })
+
   const onHide = () => {
     lastVisibility = performance.now()
     if (document.visibilityState !== 'hidden') return
@@ -265,6 +279,7 @@ export function startPerfLog(router: AnyRouter) {
     requests.stop()
     clearInterval(timer)
     timeLive = null
+    timeMic = null
     document.removeEventListener('pointerup', onUp, { capture: true })
     document.removeEventListener('pointerdown', onDown, { capture: true })
     window.removeEventListener('click', onClick, { capture: true })
