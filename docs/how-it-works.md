@@ -109,8 +109,8 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
   when long (Read more), except the latest. Oldest first; a channel opens with the first new post, else the latest,
   at the top of the screen. DMs and threads are chats, a DM starting with who the agent is, its jobs and a link to it on Agents; the Journal is your daily notes, on top of the side panel. Under it: Notes, your own sections (`web/src/server/sections.server.ts`: channels, folders and notes under a name you give; a channel is in one at most, and shows only there; with a mouse, drag it onto one, or back onto Channels), Starred, Channels and DM agents.
 - A new install gets one channel, **Getting started** (`web/src/server/getting-started.md`, a post per heading), at its
-  first start if the install asked for the notes folder (`bin/nocha setup` leaves `state/new-install`), else when it's settled how its notes are kept, never before. With it, **Look around** in Finish setting up asks to try a channel, All notes
-  and a section: each part ticks where it's done (`web/src/server/look-around.server.ts`), and each step can be skipped.
+  first start if the install asked for the notes folder (`bin/nocha setup` leaves `state/new-install`), else when it's settled how its notes are kept, never before. With it, Finish setting up asks for a first line in today's note and, under **When you want**, to try a channel, All notes
+  and a section: each part ticks where it's done (`web/src/server/look-around.server.ts`), and each step under When you want can be skipped, the optional ones too.
 - Pages update live (server-sent events). ⚡ Catch up shows each channel with updates in turn, then each
   folder of notes someone else (a job, a reply, Claude, an edit outside Nocha) changed since you last
   saw them, with the lines they added. A note’s page shows the same at the top, and its Changes at the end.

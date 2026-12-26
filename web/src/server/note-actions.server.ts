@@ -1,6 +1,7 @@
 // What I do to notes from their pages: make, save, move, quote, see them (functions/notes.ts). The files
 // themselves: notes.server.ts. Server only.
 import { syncFeeds } from './feeds.server'
+import { didLook } from './look-around.server'
 import { readStamp } from './hash.server'
 import { recordConflict } from './note-conflicts.server'
 import { nameNow } from './note-moves.server'
@@ -94,6 +95,7 @@ export function saveBody(data: { id: string; body: string; baseHash: string; bas
     const saved = saveNote(id, data.body, data.baseHash, data.baseBody)
     markSent(data.key)
     noteOpened(id)
+    if (parseDaily(id) && data.body.trim()) didLook('write')
     return { ok: true, id, ...saved, at: readStamp() }
   } catch (e) {
     if (!(e instanceof Error)) throw e

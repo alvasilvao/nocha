@@ -36,7 +36,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Getting started</b> is a channel with five short posts, each with something to try: reactions, to-dos, replies,
-          your notes and the Journal. A new Nocha has it, with <b>Look around</b> in Finish setting up, where each step can be
+          your notes and the Journal. A new Nocha has it, with steps that go through it under <b>When you want</b> in Finish setting up, where each can be
           skipped. To remove it, hold it in the side panel (right-click on a computer). To have it (again), as a folder in your notes:
           <span className="mt-1.5 block"><OpenGettingStarted /></span>
         </li>
@@ -496,9 +496,9 @@ const SECTIONS: Section[] = [
           signing in from the page (a link to open, then a code or key).
         </li>
         <li>
-          <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your notes folder, your name, the AI’s sign-in and your first jobs, then
-          a DM, your phone and dictation. It goes away once everything is done; <b>I’ll do these later</b> puts
-          off the optional ones on this device (they’re all here in <Link to="/settings/{-$section}">Settings</Link>). Until then, a tap on its heading folds it or opens it, on this device.
+          <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your notes folder, your name, the AI’s sign-in, your first jobs and a first note, then, <b>When you want</b>,
+          things to try and to add: a channel, a DM, your calendar, your phone, dictation. It goes away once everything is done or skipped: <b>✕</b> skips one of those,
+          <b>Skip all</b> the lot (what you add is also here in <Link to="/settings/{-$section}">Settings</Link>). Until then, a tap on its heading folds it or opens it, on this device.
         </li>
         <li>
           <b>About</b> says whether there’s a new version of Nocha, with a button (or the command) that installs it. When there is one, the

@@ -8,8 +8,9 @@ import type { ChannelSummary } from '#/functions/channels'
 vi.doMock('#/components/NavRail', () => ({ BandIcons: () => null }))
 vi.doMock('#/lib/unsent-notes', () => ({ useStuckDrafts: () => [] }))
 vi.doMock('#/lib/outbox', () => ({ enqueue, unreadNow: (_id: string, n: number) => n, useOutbox: () => [] }))
+const skipHere = vi.fn()
 vi.doMock('#/hooks/use-device-steps', () => ({
-  useDeviceSteps: () => ({ steps: ['home', 'push'], folded: false, later: false, putOff: () => {}, busy: false, showing: false, setShowing: () => {}, home: () => {}, push: () => {}, toggle: () => {} }),
+  useDeviceSteps: () => ({ steps: ['home', 'push'], folded: false, later: false, skip: skipHere, busy: false, showing: false, setShowing: () => {}, home: () => {}, push: () => {}, toggle: () => {} }),
 }))
 const loaded = (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select(root) : root)
 vi.doMock('@tanstack/react-router', () => ({
@@ -89,4 +90,21 @@ it('New in notes: all seen, each in the version it has, with Undo', async () => 
   fireEvent.contextMenu(screen.getByText('New in notes'))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark all seen' }))
   await waitFor(() => expect(enqueue).toHaveBeenCalledWith({ kind: 'notes-seen', notes: [{ id: 'a', hash: '1' }, { id: 'b', hash: '2' }], undoKey: expect.any(String) }))
+})
+
+it('Finish setting up: what it needs first, then one group where each step has an ✕, this device’s too', async () => {
+  server.skipWantSteps.mockResolvedValue(undefined)
+  list()
+  expect(screen.getByLabelText('1 left')).toBeTruthy() // only what it needs is counted
+  expect(screen.getAllByRole('button', { name: /^Skip / }).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+    'Skip all', 'Skip Try a channel', 'Skip Explore your notes', 'Skip Make a section', 'Skip Add to your home screen', 'Skip Turn on notifications',
+  ])
+  fireEvent.click(screen.getByRole('button', { name: 'Skip Try a channel' }))
+  await waitFor(() => expect(server.skipWantSteps).toHaveBeenLastCalledWith({ data: { steps: ['channel'], skip: true } }))
+  expect(skipHere).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Skip Turn on notifications' }))
+  await waitFor(() => expect(skipHere).toHaveBeenLastCalledWith(['push'], true))
+  fireEvent.click(screen.getByRole('button', { name: 'Skip all' }))
+  await waitFor(() => expect(skipHere).toHaveBeenLastCalledWith(['home', 'push'], true))
+  expect(server.skipWantSteps).toHaveBeenLastCalledWith({ data: { steps: ['channel', 'explore', 'section'], skip: true } })
 })

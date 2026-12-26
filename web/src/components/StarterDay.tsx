@@ -177,7 +177,7 @@ function Made({ made }: { made: Started[] }) {
           <p className="text-xs text-muted-foreground">If this computer is off or asleep then, a job runs when it’s back.</p>
         </div>
       )}
-      {signedIn !== false && <SetupNext after="job" />}
+      {signedIn !== false && <SetupNext after="job" but="write" />}
       {started && (
         <p className="text-muted-foreground">
           How it all works is in a channel,{' '}

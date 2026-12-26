@@ -1,10 +1,10 @@
 // Setting up a new install (server/welcome.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
 import { listRuns } from '#/server/runs.server'
-import { isLookStep } from '#/lib/look-around'
-import type { LookStep } from '#/lib/look-around'
+import { isWantStep } from '#/lib/look-around'
+import type { WantStep } from '#/lib/look-around'
 import { gettingStarted, writeGettingStarted } from '#/server/getting-started.server'
-import { didLook, skipLook } from '#/server/look-around.server'
+import { didLook, skipWant } from '#/server/look-around.server'
 import { addIdea, chooseNotesHistory, markWelcomeOpened, runFirst, setupState, welcomeNeeded } from '#/server/welcome.server'
 
 export type { NotesHistory, SetupState, Template } from '#/server/welcome.server'
@@ -24,13 +24,13 @@ export const didExplore = createServerFn({ method: 'POST' })
   .validator((part: 'open' | 'find') => (part === 'find' ? 'find' : 'open'))
   .handler(({ data }) => didLook(data))
 
-/** Skips steps of Look around, or (Undo) takes that back. */
-export const skipLookSteps = createServerFn({ method: 'POST' })
-  .validator((d: { steps: LookStep[]; skip: boolean }) => {
-    if (!Array.isArray(d.steps) || !d.steps.every(isLookStep)) throw new Error('Not a step')
+/** Skips steps of When you want, or (Undo) takes that back. */
+export const skipWantSteps = createServerFn({ method: 'POST' })
+  .validator((d: { steps: WantStep[]; skip: boolean }) => {
+    if (!Array.isArray(d.steps) || !d.steps.every(isWantStep)) throw new Error('Not a step')
     return { steps: d.steps, skip: Boolean(d.skip) }
   })
-  .handler(({ data }) => skipLook(data.steps, data.skip))
+  .handler(({ data }) => skipWant(data.steps, data.skip))
 
 export const needsWelcome = createServerFn({ method: 'GET' }).handler(() => welcomeNeeded())
 

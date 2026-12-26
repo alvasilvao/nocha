@@ -67,7 +67,7 @@ Then open http://127.0.0.1:8787.
 ![A new install: what's left to set up on the left, what you can do with Nocha beside it](docs/images/setup.png)
 
 **Finish setting up**, on the left, has the rest, a click each. The install has asked for your notes, so what's left is your name and emoji, signing
-in to your AI and **Superpower your notes**: a check-in, a daily review, your morning, picks, a city brief and a tutor, built on your notes. Then **Look around** shows you Nocha by having you try it, in a **Getting started** channel you can remove after. A DM to an agent, your phone, notifications and dictation are optional: do them, or say you’ll do them later.
+in to your AI, **Superpower your notes**: a check-in, a daily review, your morning, picks, a city brief and a tutor, built on your notes. And a first line in today's note, for them to work from. **When you want** has the rest: a **Getting started** channel to try Nocha in (you can remove it after), a DM to an agent, your calendar, your phone, notifications, dictation. Each has an ✕ that skips it.
 
 Step by step, with what you should see: [From zero to your first job](docs/install.md#from-zero-to-your-first-job).
 

@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { DM_PREFIX } from '#/lib/dm'
+import { isWantStep } from '#/lib/look-around'
 import type { LookPart, LookStep } from '#/lib/look-around'
 import { address } from './access.server'
 import { notify } from './bus.server'
@@ -11,13 +12,13 @@ import { aiStatus } from './claude-login.server'
 import { startQueued } from './first-runs.server'
 import { stmt } from './db.server'
 import { gettingStarted } from './getting-started.server'
-import { lookAround } from './look-around.server'
+import { isSkipped, lookAround, wroteToday } from './look-around.server'
 import { ROOT, replyCommand } from './paths.server'
 import { givenName, storeOnce, stored } from './settings.server'
 import { listCalendars } from '#/server/outside-calendars.server'
 import { voiceProvider } from '#/server/voice-providers.server'
 
-export type SetupStep = 'notes' | 'profile' | 'claude' | 'dm' | 'job' | 'phone' | 'voice' | 'calendar' | LookStep
+export type SetupStep = 'notes' | 'profile' | 'claude' | 'dm' | 'job' | 'write' | 'phone' | 'voice' | 'calendar' | LookStep
 
 export type Setup = {
   left: SetupStep[]
@@ -90,12 +91,14 @@ const anyJob = () => {
 /** The device's own dictation will do: no key asked for any more. */
 export const ownDictation = () => mark('setup_voice')
 
-/** Every step this Nocha has, in order, and whether it's done: ticked in the list until all are. */
+/** Every step this Nocha has, but for the skipped, and whether it's done: ticked in the list until all are. */
 export function setupSteps(request: Request): Setup {
   seeDevice(request)
   const left: SetupStep[] = []
   const done: SetupStep[] = []
-  const step = (name: SetupStep, isDone: boolean) => void (isDone ? done : left).push(name)
+  const step = (name: SetupStep, isDone: boolean) => {
+    if (!isWantStep(name) || !isSkipped(name)) (isDone ? done : left).push(name)
+  }
   const history = fs.existsSync(path.join(ROOT, 'state', 'notes-history'))
   // The install asked which folder (bin/nocha setup, mounted by compose.yml); else it's done once saved there.
   step('notes', !!process.env.NOCHA_NOTES_ON_HOST || history)
@@ -106,6 +109,8 @@ export function setupSteps(request: Request): Setup {
     step('claude', claudeSignedIn())
     step('job', anyJob())
   }
+  const wrote = wroteToday()
+  if (wrote !== null) step('write', wrote)
   if (runs) step('dm', messagedAgent())
   step('phone', deviceSeen())
   step('voice', !!voiceProvider() || has('setup_voice'))

@@ -1,6 +1,7 @@
 // Voice → text with the provider chosen in Settings → Voice (server/voice-providers.server.ts). Server only:
 // its API key (from the data folder's .env via docker/start) never reaches the browser.
 // The browser sends a WAV (mono, 16-bit, 24 kHz), we forward it and log how much audio it was.
+import { didLook } from './look-around.server'
 import { stmt } from '#/server/db.server'
 import { HttpError } from '#/server/http.server'
 import { ensureDaily, formatDate } from '#/server/periodic.server'
@@ -243,6 +244,7 @@ type CaptureTo = 'today' | 'task'
 /** Where a capture goes: `today` turns into a to-do when it starts with the cue word. */
 export function saveCaptureText(text: string, to: CaptureTo, d = new Date()) {
   if (to === 'task' || taskCue(text)) return captureAsTask(text, d)
+  didLook('write')
   return captureToToday(text, d)
 }
 

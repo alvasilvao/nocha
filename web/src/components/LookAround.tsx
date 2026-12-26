@@ -5,19 +5,23 @@ import { Circle, CircleCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { SetupNext } from '#/components/SetupNext'
 import { Button } from '#/components/ui/button'
-import { skipLookSteps } from '#/functions/welcome'
+import { skipWantSteps } from '#/functions/welcome'
 import { LOOK_PARTS } from '#/lib/look-around'
-import type { LookStep } from '#/lib/look-around'
+import type { LookStep, WantStep } from '#/lib/look-around'
 import { failed } from '#/lib/notice'
 import { STEPS } from '#/lib/setup-steps'
 import { cn } from '#/lib/utils'
 
-/** Skips steps, with Undo. (Open pages follow by themselves.) */
-export async function skipSteps(steps: LookStep[]) {
-  const set = (skip: boolean) => skipLookSteps({ data: { steps, skip } })
+/** Skips steps, with Undo. (Open pages follow by themselves.) `here`: this device's own, skipped along (hooks/use-device-steps.ts). */
+export async function skipSteps(steps: WantStep[], here?: { names: string[]; set: (skip: boolean) => void }) {
+  const names = [...steps.map((s) => STEPS[s].name), ...(here?.names ?? [])]
+  const set = async (skip: boolean) => {
+    if (steps.length) await skipWantSteps({ data: { steps, skip } })
+    here?.set(skip)
+  }
   try {
     await set(true)
-    toast(steps.length > 1 ? 'Skipped' : `Skipped “${STEPS[steps[0]].name}”`, { action: { label: 'Undo', onClick: () => void set(false).catch(failed) } })
+    toast(names.length > 1 ? 'Skipped' : `Skipped “${names[0]}”`, { action: { label: 'Undo', onClick: () => void set(false).catch(failed) } })
   } catch (e) {
     failed(e)
   }

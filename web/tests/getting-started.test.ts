@@ -6,9 +6,11 @@ import { channelPage } from '#/server/channels.server'
 import { db } from '#/server/db.server'
 import { gettingStarted, gettingStartedPosts, writeGettingStarted } from '#/server/getting-started.server'
 import { clearJobsCache } from '#/server/jobs.server'
-import { didLook, skipLook } from '#/server/look-around.server'
+import { didLook, skipWant } from '#/server/look-around.server'
 import { putMessageOnTodo } from '#/server/message-actions.server'
-import { NOTES_DIR, trashFolder } from '#/server/notes.server'
+import { saveBody } from '#/server/note-actions.server'
+import { NOTES_DIR, createNote, hashOf, readNoteFile, trashFolder } from '#/server/notes.server'
+import { ensureDaily } from '#/server/periodic.server'
 import { ROOT } from '#/server/paths.server'
 import { setupSteps } from '#/server/setup.server'
 import { sendReply } from '#/server/thread-actions.server'
@@ -128,10 +130,26 @@ describe('Look around', () => {
 
   it('skips a step, and asks again with Undo', async () => {
     await chooseNotesHistory(false)
-    skipLook(['explore', 'section'], true)
+    skipWant(['explore', 'section'], true)
     expect(look(steps().left)).toEqual(['channel'])
-    skipLook(['explore'], false)
+    skipWant(['explore'], false)
     expect(look(steps().left)).toEqual(['channel', 'explore'])
+    skipWant(['voice', 'calendar'], true) // the optional ones too
+    expect([...steps().left, ...steps().done]).not.toContain('voice')
+    expect(steps().left).not.toContain('calendar')
+  })
+
+  it('asks for a first line in a day’s note, ticked once one is written', async () => {
+    expect(steps().left).not.toContain('write') // not on an install that already runs
+    await chooseNotesHistory(false)
+    expect(steps().left).toContain('write')
+    const save = (id: string, body: string) => saveBody({ id, body, baseHash: hashOf(readNoteFile(id)!), key: undefined })
+    const other = createNote('Not a day', '')
+    expect(save(other, 'Hello')).toMatchObject({ ok: true })
+    expect(steps().left).toContain('write')
+    expect(save(ensureDaily(), 'A first line')).toMatchObject({ ok: true })
+    expect(steps().done).toContain('write')
+    fs.rmSync(path.join(NOTES_DIR, 'Not a day.md'))
   })
 
   it('isn’t there, nor recorded, on an install that already runs', () => {

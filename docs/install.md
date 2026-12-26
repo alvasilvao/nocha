@@ -14,15 +14,16 @@ You need curl, about 3 GB free, and a Claude subscription or
    To read the script first, open that address in a browser. It says what's missing, if anything is, and offers to install or start Docker (on a Mac: opens its download page, or Docker Desktop). It asks which notes to use, then
    downloads Nocha, which takes a few minutes, and ends with **Nocha is running**, its address and what's next.
 2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
-   from yours first.) **Finish setting up** is on the left, with the next step marked under **To get started**. Then **Look around** has you try a channel, your notes and a section of your own; each can be skipped.
+   from yours first.) **Finish setting up** is on the left, with the next step marked under **To get started**. **When you want**, below, has things to try and to add; ✕ skips one, **Skip all** the lot.
 3. **Your name and emoji** sign what you post. Your notes folder is ticked already, as the install asked for it;
    Settings → Notes has another folder.
 4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code or a key to paste. On pi, pick a model too.
 5. **Superpower your notes.** One button makes the jobs Nocha comes with: an evening check-in, a review of each day's note, recaps, your
    morning, and picks from what you write. Add your city for a brief, and what you're learning for a tutor, if you like. Their posts appear
    on the left as they run; write under a post, and the job answers. Any other job is in **New job**.
+6. **Write today's note.** A few rough lines are enough: it's what those jobs work from.
 
-That's all Nocha needs. **When you want**, below those, has the rest: a DM to an agent,
+That's all Nocha needs. **When you want** has the rest: a channel to try, a DM to an agent, your calendar,
 [your phone](#reach-it-from-your-phone) and dictation.
 
 Something didn't work? [When something's wrong](#when-somethings-wrong). The rest of this page is the

@@ -1,8 +1,10 @@
 // Finish setting up: what a new install still needs, on top of the home list until it's done, folded to its
-// heading if you like (server/setup.server.ts), then what this device needs (hooks/use-device-steps.ts). Each row opens the place that
+// heading if you like: what it needs to get started (server/setup.server.ts), then, when you want, what's worth trying or
+// adding, this device's own too (hooks/use-device-steps.ts), each with an ✕ that skips it. Each row opens the place that
 // does it, or does it. What's done stays, ticked, until its part of the list is.
 import { Link } from '@tanstack/react-router'
-import { Bell, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, Lightbulb, SkipForward, SquarePlus } from 'lucide-react'
+import { Bell, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Lightbulb, SkipForward, SquarePlus, X } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { skipSteps } from '#/components/LookAround'
 import type { MenuAction } from '#/components/MessageMenu'
 import { newSectionAction, useNewSection } from '#/components/PanelSections'
@@ -14,69 +16,89 @@ import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import type { Setup, SetupStep } from '#/functions/welcome'
 import { useDeviceSteps } from '#/hooks/use-device-steps'
-import { LOOK, LOOK_PARTS, isLookStep } from '#/lib/look-around'
-import type { LookStep } from '#/lib/look-around'
-import { FIRST, LATER, STEPS, nextStep } from '#/lib/setup-steps'
+import type { DeviceStep } from '#/hooks/use-device-steps'
+import { LOOK_PARTS, WANT, isLookStep, isWantStep } from '#/lib/look-around'
+import { FIRST, STEPS } from '#/lib/setup-steps'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
+
+const DEVICE: Record<DeviceStep, { name: string; icon: LucideIcon }> = {
+  home: { name: 'Add to your home screen', icon: SquarePlus },
+  push: { name: 'Turn on notifications', icon: Bell },
+}
 
 export function SetupList({ left, done, did = [] }: Setup) {
   const device = useDeviceSteps()
   const ui = useParts()
   const newSection = newSectionAction(useNewSection())
   // Lit while its page is open, as the panel's other rows.
-  const row = cn(sidebarRow, ui.panelLink, rowMenuLook, 'mx-1.5 px-2')
-  const deviceRow = cn(row, 'w-[calc(100%-0.75rem)] text-left')
-  // The optional steps hold the list too, until they're done or I say they'll wait.
-  const musts = FIRST.filter((s) => left.includes(s)).length
-  const optional = device.later ? 0 : LATER.filter((s) => left.includes(s)).length + device.steps.length
-  const look = LOOK.filter((s) => left.includes(s))
-  const count = musts + look.length + optional
-  if (count === 0) return null
+  const row = cn(sidebarRow, ui.panelLink, rowMenuLook, 'mx-1.5 min-w-0 flex-1 px-2 text-left')
+  const first = FIRST.filter((s) => left.includes(s))
+  // These hold the list too, until each is done or skipped.
+  const want = WANT.filter((s) => left.includes(s) && (isLookStep(s) || !device.later))
+  const wants = want.length + device.steps.length
+  if (first.length + wants === 0) return null
+  // What Nocha needs comes first, so only that is counted until it's done.
+  const count = first.length || wants
 
-  // The menus' lines (a right-click or a long-press on a row).
-  const skip = (steps: LookStep[], label: string): MenuAction => ({ label, icon: <SkipForward />, onSelect: () => void skipSteps(steps) })
-  const putOff: MenuAction = { label: 'I’ll do the optional ones later', icon: <Clock />, onSelect: device.putOff }
-  const next = nextStep(left)
-  const show = (names: SetupStep[]) =>
-    names
-      .filter((s) => left.includes(s) || done.includes(s))
-      .map((s) => {
-        const { name, icon: Icon } = STEPS[s]
-        const isDone = done.includes(s)
-        const isNext = s === next
-        const step = (ref: React.RefObject<HTMLAnchorElement | null>, menuOpen: boolean) => (
-          <SetupStepLink ref={ref} data-menu={menuOpen ? '' : undefined} step={s} aria-current={isNext ? 'step' : undefined} className={cn(row, 'min-w-0 flex-1 text-left', isDone && 'opacity-60 data-[status=active]:opacity-100', isNext && 'font-semibold text-sidebar-foreground')}>
-            {isDone ? <Check className={sidebarIcon} /> : <Icon className={sidebarIcon} />}
-            <span className="flex-1 truncate">
-              {name}
-              {isDone && <span className="sr-only"> (done)</span>}
-            </span>
-            {/* How far it is, once begun. */}
-            {isLookStep(s) && !isDone && LOOK_PARTS[s].some((p) => did.includes(p.id)) ? (
-              <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
-                {LOOK_PARTS[s].filter((p) => did.includes(p.id)).length}/{LOOK_PARTS[s].length}
+  const skipHere = (steps: DeviceStep[]) => ({ names: steps.map((s) => DEVICE[s].name), set: (skip: boolean) => device.skip(steps, skip) })
+  const skipAll = () => void skipSteps(want, device.steps.length ? skipHere(device.steps) : undefined)
+  // The menus' line (a right-click or a long-press on a row), and the ✕ at the row's end.
+  const skipAction = (onSelect: () => void, label = 'Skip'): MenuAction => ({ label, icon: <SkipForward />, onSelect })
+  const skipButton = (name: string, onClick: () => void) => (
+    <Button size="icon-sm" variant="ghost" className="mr-1.5 -ml-1 shrink-0 text-muted-foreground max-md:size-10" title="Skip" aria-label={`Skip ${name}`} onClick={onClick}>
+      <X />
+    </Button>
+  )
+  const stepRow = (s: SetupStep) => {
+    const { name, icon: Icon } = STEPS[s]
+    const isDone = done.includes(s)
+    const isNext = s === first[0]
+    const skip = isWantStep(s) && !isDone ? () => void skipSteps([s]) : null
+    const parts = isLookStep(s) && !isDone ? LOOK_PARTS[s] : []
+    const ticked = parts.filter((p) => did.includes(p.id)).length
+    return (
+      <div key={s} className="flex items-center">
+        <PageMenu title={name} actions={[...(s === 'section' ? [newSection] : []), ...(skip ? [skipAction(skip)] : [])]}>
+          {(ref, menuOpen) => (
+            <SetupStepLink ref={ref} data-menu={menuOpen ? '' : undefined} step={s} aria-current={isNext ? 'step' : undefined} className={cn(row, isDone && 'opacity-60 data-[status=active]:opacity-100', isNext && 'font-semibold text-sidebar-foreground')}>
+              {isDone ? <Check className={sidebarIcon} /> : <Icon className={sidebarIcon} />}
+              <span className="flex-1 truncate">
+                {name}
+                {isDone && <span className="sr-only"> (done)</span>}
               </span>
-            ) : (
-              isNext && <span className="rounded-full bg-sidebar-foreground/15 px-2 text-xs font-medium">Next</span>
-            )}
-          </SetupStepLink>
-        )
-        const actions = [...(s === 'section' ? [newSection] : []), ...(isLookStep(s) && !isDone ? [skip([s], 'Skip')] : [])]
-        return (
-          <div key={s} className="flex items-center">
-            <PageMenu title={name} actions={actions}>
-              {step}
-            </PageMenu>
-            {isLookStep(s) && !isDone && (
-              <Button size="sm" variant="ghost" className={cn(quiet, 'mr-1.5 shrink-0')} aria-label={`Skip ${name}`} onClick={() => void skipSteps([s])}>
-                Skip
-              </Button>
-            )}
-          </div>
-        )
-      })
-  const quiet = 'h-7 px-2 text-xs text-muted-foreground max-md:h-9'
+              {/* How far it is, once begun. */}
+              {ticked > 0 && (
+                <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+                  {ticked}/{parts.length}
+                </span>
+              )}
+              {isNext && <span className="rounded-full bg-sidebar-foreground/15 px-2 text-xs font-medium">Next</span>}
+            </SetupStepLink>
+          )}
+        </PageMenu>
+        {skip && skipButton(name, skip)}
+      </div>
+    )
+  }
+  // What this device still needs: a tap does it, or says how.
+  const deviceRow = (s: DeviceStep) => {
+    const { name, icon: Icon } = DEVICE[s]
+    const skip = () => void skipSteps([], skipHere([s]))
+    return (
+      <div key={s} className="flex items-center">
+        <RowMenu<HTMLButtonElement> model={{ title: name, actions: [{ label: name, icon: <Icon />, onSelect: device[s] }, skipAction(skip)], remind: null }}>
+          {(ref, menuOpen) => (
+            <button ref={ref} type="button" data-menu={menuOpen ? '' : undefined} className={row} disabled={device.busy} onClick={device[s]}>
+              <Icon className={sidebarIcon} />
+              <span className="flex-1 truncate">{name}</span>
+            </button>
+          )}
+        </RowMenu>
+        {skipButton(name, skip)}
+      </div>
+    )
+  }
   const label = 'px-3.5 pt-1.5 pb-0.5 text-xs font-medium text-muted-foreground max-md:text-sm'
 
   return (
@@ -89,8 +111,7 @@ export function SetupList({ left, done, did = [] }: Setup) {
             title: 'Finish setting up',
             actions: [
               { label: device.folded ? 'Show the list' : 'Fold the list', icon: device.folded ? <ChevronsUpDown /> : <ChevronsDownUp />, onSelect: device.toggle },
-              ...(look.length > 0 ? [skip(look, 'Skip Look around')] : []),
-              ...(optional > 0 ? [putOff] : []),
+              ...(wants > 0 ? [skipAction(skipAll, 'Skip all of “When you want”')] : []),
             ],
             remind: null,
           }}
@@ -117,58 +138,25 @@ export function SetupList({ left, done, did = [] }: Setup) {
               </Link>
             )}
           </PageMenu>
-          {musts > 0 && (
+          {first.length > 0 && (
             <>
               <h3 className={label}>To get started</h3>
-              {show(FIRST)}
+              {FIRST.filter((s) => left.includes(s) || done.includes(s)).map(stepRow)}
             </>
           )}
-          {look.length > 0 && (
+          {wants > 0 && (
             <>
               <div className="flex items-center justify-between pr-1.5">
-                <h3 className={label}>Look around</h3>
-                {look.length > 1 && (
-                  <Button size="sm" variant="ghost" className={quiet} onClick={() => void skipSteps(look)}>
+                <h3 className={label}>When you want</h3>
+                {wants > 1 && (
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground max-md:h-9" onClick={skipAll}>
                     Skip all
                   </Button>
                 )}
               </div>
-              {show(LOOK)}
+              {WANT.filter((s) => want.includes(s) || done.includes(s)).map(stepRow)}
+              {device.steps.map(deviceRow)}
             </>
-          )}
-          {optional > 0 && (
-            <>
-              <h3 className={label}>Optional</h3>
-              {show(LATER)}
-            </>
-          )}
-          {/* What this device still needs: a tap does it, or says how. */}
-          {!device.later && device.steps.includes('home') && (
-            <RowMenu<HTMLButtonElement> model={{ title: 'Add to your home screen', actions: [{ label: 'Add to your home screen', icon: <SquarePlus />, onSelect: device.home }, putOff], remind: null }}>
-              {(ref, menuOpen) => (
-                <button ref={ref} type="button" data-menu={menuOpen ? '' : undefined} className={deviceRow} disabled={device.busy} onClick={device.home}>
-                  <SquarePlus className={sidebarIcon} />
-                  <span className="flex-1 truncate">Add to your home screen</span>
-                </button>
-              )}
-            </RowMenu>
-          )}
-          {!device.later && device.steps.includes('push') && (
-            <RowMenu<HTMLButtonElement> model={{ title: 'Turn on notifications', actions: [{ label: 'Turn on notifications', icon: <Bell />, onSelect: device.push }, putOff], remind: null }}>
-              {(ref, menuOpen) => (
-                <button ref={ref} type="button" data-menu={menuOpen ? '' : undefined} className={deviceRow} disabled={device.busy} onClick={device.push}>
-                  <Bell className={sidebarIcon} />
-                  <span className="flex-1 truncate">Turn on notifications</span>
-                </button>
-              )}
-            </RowMenu>
-          )}
-          {optional > 0 && (
-            <div className="px-3.5 pt-1">
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" onClick={device.putOff}>
-                I’ll do these later
-              </Button>
-            </div>
           )}
           <div className="h-1.5" />
         </>

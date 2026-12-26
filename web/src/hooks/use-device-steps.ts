@@ -33,21 +33,32 @@ const fold = (folded: boolean) => {
   for (const f of listeners) f()
 }
 
-// The optional steps put off ("I'll do these later"): on this device only, so a phone added afterwards is still
-// asked for its own (notifications, say).
-const LATER_KEY = 'nocha-setup-later'
-let laterNow: boolean | null = null
+// "I'll do these later", which put off all the optional steps on this device when they weren't skipped one by one:
+// still so where it was pressed.
 const isLater = () => {
   try {
-    return laterNow ?? localStorage.getItem(LATER_KEY) === '1'
+    return localStorage.getItem('nocha-setup-later') === '1'
   } catch {
-    return laterNow ?? false
+    return false
   }
 }
-const putOff = () => {
-  laterNow = true
+
+// The device's own steps skipped: on this device only, so a phone added afterwards is still asked.
+export type DeviceStep = 'home' | 'push'
+const SKIP_KEY = 'nocha-setup-skipped'
+let skippedNow: string | null = null // as foldedNow
+const skippedSteps = () => {
   try {
-    localStorage.setItem(LATER_KEY, '1')
+    return skippedNow ?? localStorage.getItem(SKIP_KEY) ?? ''
+  } catch {
+    return skippedNow ?? ''
+  }
+}
+const skipHere = (steps: DeviceStep[], skip: boolean) => {
+  const rest = skippedSteps().split(' ').filter((s) => s && !steps.includes(s as DeviceStep))
+  skippedNow = [...rest, ...(skip ? steps : [])].join(' ')
+  try {
+    localStorage.setItem(SKIP_KEY, skippedNow)
   } catch {}
   for (const f of listeners) f()
 }
@@ -65,6 +76,7 @@ export function useDeviceSteps() {
   const folded = useSyncExternalStore(onFolded, isFolded, () => false)
   // On the server, as if put off: the optional rows then appear once the device says, rather than vanish.
   const later = useSyncExternalStore(onFolded, isLater, () => true)
+  const skipped = useSyncExternalStore(onFolded, skippedSteps, () => '').split(' ')
   const [busy, setBusy] = useState(false)
   const [showing, setShowing] = useState(false)
 
@@ -81,7 +93,7 @@ export function useDeviceSteps() {
     }
   }, [])
 
-  const steps: ('home' | 'push')[] = []
+  const steps: DeviceStep[] = []
   if (state !== null) {
     if (signedIn && (state === 'install' || (installable && isCoarsePointer() && !isStandalone()))) steps.push('home')
     if (state === 'off') steps.push('push')
@@ -100,10 +112,10 @@ export function useDeviceSteps() {
   }
 
   return {
-    steps,
+    steps: later ? [] : steps.filter((s) => !skipped.includes(s)),
     folded,
     later,
-    putOff,
+    skip: skipHere,
     busy,
     showing,
     setShowing,
