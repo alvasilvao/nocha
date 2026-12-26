@@ -122,6 +122,15 @@ export async function chooseNotesHistory(on: boolean) {
   return notesHistory()
 }
 
+/** At the first start after the install, which asked for the notes folder (bin/nocha setup leaves the mark): the Getting
+ * started channel at once. Elsewhere it waits for the history's choice, above. An install from before the mark never has it. */
+export function newInstall() {
+  const mark = path.join(ROOT, 'state', 'new-install')
+  if (!fs.existsSync(mark)) return
+  fs.rmSync(mark)
+  if (!fs.existsSync(HISTORY())) welcomeWithChannel()
+}
+
 /** Before a job is made: jobs change notes, so a history is kept unless you chose not to (Settings → Notes). Off
  * when the vault is a git repo that's pushed somewhere: Nocha's commits would go along, so that's only if asked. */
 export async function settleNotesHistory() {

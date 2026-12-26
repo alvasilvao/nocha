@@ -385,6 +385,8 @@ setup() {
   local before=""
   [[ ! -f "$data/nocha.toml" ]] || before=1
   mkdir -p "$notes" "$data/jobs"
+  # A new Nocha, its notes chosen: its first start writes Getting started in them (welcome.server.ts, newInstall).
+  if [[ -z $before && -z "$(get NOCHA_IMAGE)" ]]; then mkdir -p "$data/state" && : >"$data/state/new-install"; fi
   if [[ -n $FIRST ]]; then
     ok "Your notes: $(short "$notes")"
     if [[ -n $before ]]; then
@@ -596,7 +598,7 @@ env_safe() { printf '%s' "$1" | tr -d '$"`#\\\r\n' | sed "s/^[[:space:]']*//; s/
 # A new folder for the notes, or the one you choose. It must be there: a mistyped path isn't a new one.
 ask_notes() {
   local a dir
-  printf '  Nocha works on a folder of notes, right where it is. Which one?\n    1) a new folder, ~/nocha-notes\n    2) notes I already have, an Obsidian vault say (choose the folder)\n  You can change this later with: bin/nocha notes\n' >&2
+  printf '  Nocha works on a folder of notes, right where it is. Which one?\n    1) a new folder, ~/nocha-notes\n    2) notes I already have, an Obsidian vault say (choose the folder)\n  A new Nocha adds one folder to it, Getting started, on how it works. Delete it any time.\n  You can change this later with: bin/nocha notes\n' >&2
   while true; do
     read -r -p "  1 or 2 [1]: " a || return 1
     case "$a" in

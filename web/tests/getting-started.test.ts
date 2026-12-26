@@ -13,7 +13,7 @@ import { ROOT } from '#/server/paths.server'
 import { setupSteps } from '#/server/setup.server'
 import { sendReply } from '#/server/thread-actions.server'
 import { restoreTrashed } from '#/server/trash.server'
-import { chooseNotesHistory, setupState } from '#/server/welcome.server'
+import { chooseNotesHistory, newInstall, setupState } from '#/server/welcome.server'
 
 const steps = () => setupSteps(new Request('http://127.0.0.1:8787/'))
 const look = (names: string[]) => names.filter((s) => ['channel', 'explore', 'section'].includes(s))
@@ -25,7 +25,7 @@ const page = () => {
 
 beforeEach(() => {
   for (const n of fs.readdirSync(NOTES_DIR)) if (/^(Getting started|Start here|\.trash)/i.test(n)) fs.rmSync(path.join(NOTES_DIR, n), { recursive: true })
-  for (const f of ['state/notes-history', 'state/start-here', 'jobs']) fs.rmSync(path.join(ROOT, f), { recursive: true, force: true })
+  for (const f of ['state/notes-history', 'state/start-here', 'state/new-install', 'jobs']) fs.rmSync(path.join(ROOT, f), { recursive: true, force: true })
   fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
   clearJobsCache()
   db.exec("DELETE FROM settings WHERE key LIKE 'setup_%' OR key LIKE 'getting_%'; DELETE FROM trash")
@@ -52,6 +52,24 @@ describe('the Getting started channel', () => {
     expect(messages[4].html).toContain('<a href="/notes/today"')
     // Its link to another of its posts finds it.
     expect(messages[3].html).toMatch(/<a [^>]*>Welcome to Nocha<\/a>/)
+  })
+
+  it('comes at the first start when the install asked for the folder, once, the history still to choose', async () => {
+    const mark = path.join(ROOT, 'state', 'new-install')
+    newInstall() // no mark: an install from before, or one that wasn't asked
+    expect(gettingStarted()).toBeNull()
+    fs.mkdirSync(path.dirname(mark), { recursive: true })
+    fs.writeFileSync(mark, '')
+    newInstall()
+    expect(fs.existsSync(mark)).toBe(false)
+    expect(page().messages).toHaveLength(5)
+    expect(look(steps().left)).toEqual(['channel', 'explore', 'section'])
+    expect((await setupState()).history.choice).toBeNull()
+    // Removed, neither a restart nor the history's choice brings it back.
+    trashFolder('Getting started')
+    newInstall()
+    await chooseNotesHistory(false)
+    expect(gettingStarted()).toBeNull()
   })
 
   it('doesn’t come to an install that had its history, a job, or the Start here note', async () => {

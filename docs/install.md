@@ -116,8 +116,8 @@ An existing vault works as it is. A new empty folder fills in as you write (a da
 
 **A history of your notes.** Jobs and Claude write in your notes, so Nocha can keep a history of
 them: every 15 minutes it commits what changed (`bin/notes-commit`), in a git repo inside the folder,
-on this computer only, and any change can be undone. It starts with your first job; until then Nocha leaves
-the folder alone. Settings → Notes turns it on or off. If your notes are a git repo with a remote, it stays off unless you turn it
+on this computer only, and any change can be undone. It starts with your first job; until then all Nocha
+adds by itself is the **Getting started** folder of a new install, which you can delete. Settings → Notes turns it on or off. If your notes are a git repo with a remote, it stays off unless you turn it
 on there: whatever pushes (you, or a plugin like Obsidian Git) would push Nocha's commits too. The choice
 is kept in the data folder's `state/notes-history` (`on` or `off`). Settings → Notes also lists links in your
 notes that point outside the folder: Nocha sees only the folder, so it can't follow them.

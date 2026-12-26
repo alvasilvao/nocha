@@ -14,6 +14,7 @@ import { ensureAgentChannel, moveOldDmFolder } from '#/server/agent.server'
 import { replyCommand } from '#/server/paths.server'
 import { pruneChanges } from '#/server/note-changes.server'
 import { syncAgentAuthors } from '#/server/agents.server'
+import { newInstall } from '#/server/welcome.server'
 
 const g = globalThis as { __nochaReminderTimer?: ReturnType<typeof setInterval>; __nochaPruneTimer?: ReturnType<typeof setInterval>; __nochaAgentsTimer?: ReturnType<typeof setInterval> }
 
@@ -47,6 +48,11 @@ export default definePlugin(() => {
     moveOldDmFolder()
   } catch (e) {
     console.error('Couldn’t move Claude/ to the DMs:', e)
+  }
+  try {
+    newInstall()
+  } catch (e) {
+    console.error('Couldn’t write Getting started:', e)
   }
   startChecks()
   startOutboxDrain()

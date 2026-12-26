@@ -1,6 +1,6 @@
 // The Getting started channel: a folder of a few posts (getting-started.md, one per heading), each about one thing in Nocha
-// and asking to try it. A new install gets it once, when it's settled how its notes are kept (welcome.server.ts):
-// nothing is written in someone's vault before. Removed, it stays away, unless asked for in Help. Server only.
+// and asking to try it. A new install gets it once: at its first start when the install asked for the notes folder,
+// else when it's settled how its notes are kept (welcome.server.ts). Nothing is written in someone's vault before. Removed, it stays away, unless asked for in Help. Server only.
 import fs from 'node:fs'
 import path from 'node:path'
 import { ymd } from '#/lib/dates'

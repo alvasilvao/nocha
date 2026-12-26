@@ -103,7 +103,7 @@ function Folder({ s, onDone }: { s: SetupState; onDone: () => Promise<void> }) {
       </Group>
       <Group title="History">
         <SwitchRow
-          label="Keep a history, so changes can be undone"
+          label="Keep a history of your notes (git)"
           hint={h.git ? 'Commits to the folder’s git repo every 15 minutes. Never pushes.' : 'In a git repo in the folder, on this computer.'}
           checked={keep}
           disabled={busy}
