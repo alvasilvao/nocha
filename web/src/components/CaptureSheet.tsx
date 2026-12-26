@@ -43,7 +43,8 @@ export function CaptureSheet({
   onStop,
   onCancel,
   primary = 'today',
-  intoTitle = '',
+  intoName = '',
+  intoWhere = '',
   intoToday = false,
   canAsk = false,
 }: {
@@ -66,8 +67,10 @@ export function CaptureSheet({
   /** Stop recording, the words into the box. */
   onStop: () => void
   primary?: Primary
-  /** The editor's note, for "Insert in …" (empty: no editor to insert into). */
-  intoTitle?: string
+  /** The editor, for "Write in …": "this note", "this thread" (empty: no editor to insert into). */
+  intoName?: string
+  /** Which note it is, under that: its folder and name. */
+  intoWhere?: string
   /** The editor is today's daily note: Insert already goes in today, so no "Today" button. */
   intoToday?: boolean
   /** Something answers questions (nocha.toml's reply): the Ask button shows. */
@@ -226,12 +229,16 @@ export function CaptureSheet({
                 data-primary
                 onClick={() => onSave(primary)}
                 disabled={!canSave}
-                aria-label={primary === 'here' ? `Add note to “${intoTitle}”` : 'Add to today'}
-                title={primary === 'here' ? `Add note to “${intoTitle}”, at the cursor` : 'Add to today’s note'}
+                aria-label={primary === 'here' ? `Write in ${intoName}` : 'Add to today'}
+                title={primary === 'here' ? `Write in ${intoName}${intoWhere ? ` (${intoWhere})` : ''}, at the cursor` : 'Add to today’s note'}
               >
                 {primary === 'here' ? (
                   <>
-                    <TextCursorInput /> <span className="truncate">Add note to “{intoTitle}”</span>
+                    <TextCursorInput />
+                    <span className="flex min-w-0 flex-col items-start leading-tight">
+                      <span className="max-w-full truncate">Write in {intoName}</span>
+                      {intoWhere && <span className="max-w-full truncate text-xs font-normal opacity-80">{intoWhere}</span>}
+                    </span>
                   </>
                 ) : (
                   <>

@@ -64,7 +64,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const tidied = root.useLoaderData({ select: (d) => (d.settings ?? DEFAULT_SETTINGS).tidyTodos === 'on' }) && DAY_NAME.test(note.id)
   const editor = useRef<NoteEditorHandle>(null)
   const openNote = useOpenNote()
-  const { target: voiceTarget, claim: claimVoice } = useVoiceTarget(note.id, note.title, editor, voice)
+  const { target: voiceTarget, claim: claimVoice } = useVoiceTarget(note.id, note.title, editor, voice, true)
 
   // What the file holds (as far as we know) and what's in the editor.
   const text = useRef(note.body)

@@ -39,7 +39,7 @@ import { useKeptText } from '#/lib/kept-text'
 import { LiveStream, NO_LIVE } from '#/lib/live'
 import { savedOffline } from '#/lib/notice'
 import { holdRecording } from '#/lib/voice-queue'
-import { useCurrentTarget } from '#/lib/voice-target'
+import { targetName, targetWhere, useCurrentTarget } from '#/lib/voice-target'
 import type { VoiceTarget } from '#/lib/voice-target'
 
 type MicState = 'idle' | 'recording' | 'busy'
@@ -74,7 +74,7 @@ export function CaptureButton({
   primaryRef.current = primary
   // The editor this capture may go into, fixed when the sheet opens (its cursor is marked then).
   const into = useRef<VoiceTarget | null>(null)
-  const [intoTitle, setIntoTitle] = useState('')
+  const [intoName, setIntoName] = useState({ name: '', where: '' })
   // The editor is today's daily note: "Insert" already puts the words in today, so no "Today" button.
   const [intoToday, setIntoToday] = useState(false)
   // The sheet when not recording (while recording it follows the recorder).
@@ -119,7 +119,7 @@ export function CaptureButton({
   /** The sheet opens for a new capture: the editor on screen (if any) is marked, for Insert. */
   const begin = () => {
     into.current = here
-    setIntoTitle(here?.title ?? '')
+    setIntoName(here ? { name: targetName(here), where: targetWhere(here) } : { name: '', where: '' })
     setIntoToday(here?.id === dailyNoteId(dailyFolder))
     here?.editor.current?.markInsert()
     const p: Primary = here ? 'here' : 'today'
@@ -248,12 +248,13 @@ export function CaptureButton({
   }
 
   const say = voice ? 'Write or speak' : 'Write'
+  const hereName = here && (here.note ? `this note (${targetWhere(here)})` : here.title)
   const label = compose
     ? here
-      ? `${say}: add note to “${here.title}”, to today, a task${canAsk ? `, or ask ${assistant}` : ''}`
+      ? `${say}: in ${hereName}, to today, a task${canAsk ? `, or ask ${assistant}` : ''}`
       : `${say}: to today, a task${canAsk ? `, or ask ${assistant}` : ''}`
     : here
-      ? `Voice: add note to “${here.title}”, or to today`
+      ? `Voice: in ${hereName}, or to today`
       : 'Voice note to today, or a task'
   const state: MicState = rec.phase === 'recording' ? 'recording' : rec.phase === 'starting' ? 'busy' : 'idle'
   const fullLabel = `${label}${pending ? ` (${pending} waiting to send)` : sending ? ' (sending…)' : ''}`
@@ -335,7 +336,8 @@ export function CaptureButton({
           else close()
         }}
         primary={primary}
-        intoTitle={intoTitle}
+        intoName={intoName.name}
+        intoWhere={intoName.where}
         intoToday={intoToday}
         canAsk={canAsk}
       />
