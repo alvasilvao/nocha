@@ -209,7 +209,7 @@ const SECTIONS: Section[] = [
         <li>
           <C>[[Another note]]</C> links to a note (type <C>[[</C> for suggestions). On a computer the note opens
           beside the page, as one picked in <b>All notes</b>, <b>Recent</b>, <b>Starred</b> or a tag's page does, so the list stays.
-          <b> Open full</b> there, or a double-click in the list, gives it the whole page, and <b>‹</b> with the list's name goes back; <K>Esc</K> closes it. A link to a note that doesn't exist yet is dashed, and clicking it makes the note.{' '}
+          <b> Open full</b> there, or a double-click in the list, gives it the whole page, and <b>Exit full</b> puts it back beside the list; <K>Esc</K> closes it. A link to a note that doesn't exist yet is dashed, and clicking it makes the note.{' '}
           <C>#tags</C> have their own pages.
         </li>
         <li>

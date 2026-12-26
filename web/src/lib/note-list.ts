@@ -3,7 +3,7 @@
 // still beside it (components/NoteListBack.tsx). The name is kept in the page's history entry.
 import type { AnyRouter } from '@tanstack/react-router'
 import { noteSlug } from '#/lib/note-links'
-import { closeOverlay } from '#/lib/overlay'
+import { closeOverlay, overlayDepth } from '#/lib/overlay'
 
 const decode = (s: string) => {
   try {
@@ -29,7 +29,15 @@ export function listName(pathname: string, folders: readonly string[]): string |
 export function openFull(router: AnyRouter, slug: string, line?: string) {
   const root = router.state.matches[0]?.loaderData as { notesTree?: { folders: string[] } } | undefined
   const list = listName(router.history.location.pathname, root?.notesTree?.folders ?? [])
-  return router.navigate({ to: '/notes/$', params: { _splat: slug }, search: {}, hash: line, state: list ? { list } : {} })
+  return router.navigate({ to: '/notes/$', params: { _splat: slug }, search: {}, hash: line, state: { beside: true, ...(list ? { list } : {}) } })
+}
+
+/** Leaves a note's page for the note beside a list: the page it was opened in full from, else its folder. */
+export function exitFull(router: AnyRouter, note: { id: string; folder: string }) {
+  const { beside } = router.history.location.state as { beside?: true }
+  // Over a note opened beside this one too.
+  if (beside) return router.history.go(-(overlayDepth(router) + 1))
+  void router.navigate({ to: '/folders/$', params: { _splat: noteSlug(note.folder) }, search: { side: noteSlug(note.id) } })
 }
 
 /** This address with ?side changed, or (null) without it. */

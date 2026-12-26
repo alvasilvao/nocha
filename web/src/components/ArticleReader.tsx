@@ -3,6 +3,7 @@
 import { Link } from '@tanstack/react-router'
 import { ExternalLink, Pencil } from 'lucide-react'
 import { useEffect } from 'react'
+import { ExitFull } from '#/components/ExitFull'
 import { NoteListBack } from '#/components/NoteListBack'
 import { Button } from '#/components/ui/button'
 import { markNotesSeen } from '#/functions/notes'
@@ -18,6 +19,7 @@ export function ArticleReader({ note, article }: { note: NoteView; article: NonN
         <div className="mx-auto flex max-w-2xl items-center gap-1 px-2 md:px-8">
           <NoteListBack />
           <span className="min-w-0 flex-1 truncate pl-1 text-sm text-muted-foreground">{article.site}</span>
+          <ExitFull note={note} />
           <Button size="icon-sm" variant="ghost" asChild>
             <Link to="/notes/$" params={{ _splat: noteSlug(note.id) }} search={{ edit: true }} aria-label="Edit the note" title="Edit the note">
               <Pencil />

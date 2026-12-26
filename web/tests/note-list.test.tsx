@@ -17,13 +17,25 @@ vi.doMock('@tanstack/react-router', () => ({
 vi.doMock('#/hooks/use-open-note', () => ({ useOpenNote: () => openNote }))
 vi.doMock('#/lib/viewport', () => ({ isWide: () => wide }))
 const { NoteListLink } = await import('#/components/NoteListLink')
-const { listName } = await import('#/lib/note-list')
+const { exitFull, listName } = await import('#/lib/note-list')
 
 describe('the list a note was opened from', () => {
   it('has its name, a folder’s as written; other pages have none', () => {
     const folders = ['Trips', 'Trips/Road Bike']
     const names = ['/recent', '/starred', '/folders', '/folders/', '/folders/trips/road-bike', '/tags/sport/cycling', '/tags', '/channels/football'].map((p) => listName(p, folders))
     expect(names).toEqual(['Recent', 'Starred', 'All notes', 'All notes', 'Road Bike', '#sport/cycling', undefined, undefined])
+  })
+})
+
+describe('Exit full', () => {
+  it('goes back to the page the note was beside, else opens it beside its folder’s list', () => {
+    const go = vi.fn()
+    const at = (state: object) => ({ ...router, history: { go, location: { ...router.history.location, state } } }) as never
+    exitFull(at({ beside: true, overlay: 1 }), { id: 'Trips/Rail Trip', folder: 'Trips' })
+    expect(go).toHaveBeenCalledExactlyOnceWith(-2)
+    router.navigate.mockClear()
+    exitFull(at({}), { id: 'Trips/Rail Trip', folder: 'Trips' })
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith({ to: '/folders/$', params: { _splat: 'trips' }, search: { side: 'trips/rail-trip' } })
   })
 })
 
@@ -41,7 +53,7 @@ describe('a note in a list', () => {
     expect(openNote.mock.calls[0][0]).toBe('trips/rail-trip')
     expect(router.navigate).not.toHaveBeenCalled()
     fireEvent.click(document.body, { detail: 2 })
-    expect(router.navigate).toHaveBeenCalledExactlyOnceWith({ to: '/notes/$', params: { _splat: 'trips/rail-trip' }, search: {}, hash: undefined, state: { list: 'Starred' } })
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith({ to: '/notes/$', params: { _splat: 'trips/rail-trip' }, search: {}, hash: undefined, state: { beside: true, list: 'Starred' } })
   })
 
   it('is a plain link on a phone, and for a new tab', () => {
