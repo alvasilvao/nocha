@@ -15,12 +15,15 @@ export function ReplyBox({
   draft,
   agents,
   onSent,
+  inline,
 }: {
   postId: number
   noteId: string
   draft: string | null
   agents: Mentionable[]
   onSent: () => void
+  /** On a card (CardReply.tsx), not along the bottom of the thread: opened to write in, so it has the cursor. */
+  inline?: boolean
 }) {
   const router = useRouter()
   const ta = useRef<HTMLTextAreaElement>(null)
@@ -72,6 +75,7 @@ export function ReplyBox({
       voice={{ id: noteId, label: 'this thread' }}
       postId={postId}
       agents={agents}
+      inline={inline}
     />
   )
 }

@@ -21,6 +21,7 @@ import { retryAnswer, setThreadRead, stopAnswer, threadShown } from '#/functions
 import { useAssistant, useDmWith } from '#/hooks/use-assistant'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
+import { threadNoteOf } from '#/lib/thread-note'
 import { cn } from '#/lib/utils'
 
 /** "✎ Post updated 08:20" between replies, where the post got a new version (the job ran again). */
@@ -107,7 +108,6 @@ export function ThreadView({
   // Where the post's new version goes among the replies (it's newer than some of them).
   const updatedBefore = replies.findIndex((r) => r.createdAt > post.createdAt)
   const showUpdated = replies.length > 0 && updatedBefore > 0
-  const threadNote = post.noteId ? post.noteId.replace(/\/([^/]+)$/, '/Threads/$1') : `Inbox/Thread ${post.id}`
 
   // The post, then its replies, as in a channel: days, and one byline for posts close together.
   const days = byDay([post, ...replies])
@@ -239,7 +239,7 @@ export function ThreadView({
       </div>
 
       {data.canReply && (
-        <ReplyBox postId={post.id} noteId={threadNote} draft={data.draft} agents={data.mentionable} onSent={() => setTimeout(() => end.current?.scrollIntoView({ block: 'end' }), 100)} />
+        <ReplyBox postId={post.id} noteId={threadNoteOf(post)} draft={data.draft} agents={data.mentionable} onSent={() => setTimeout(() => end.current?.scrollIntoView({ block: 'end' }), 100)} />
       )}
     </div>
   )

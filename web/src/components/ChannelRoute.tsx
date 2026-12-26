@@ -84,7 +84,7 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
       )}
     >
       <div ref={channelBox} className={cn(open && 'max-lg:hidden lg:row-span-2 lg:h-full lg:overflow-y-auto')}>
-        <ChannelView key={`${data.channel.id}#${open ? '' : hash}`} {...data} />
+        <ChannelView key={`${data.channel.id}#${open ? '' : hash}`} {...data} threadOpen={open} />
       </div>
       {open && (
         <>
@@ -118,11 +118,14 @@ export const NoChannel = () => (
   </Empty>
 )
 
-type ChannelData = ChannelPage
+type ChannelData = ChannelPage & { threadOpen: boolean }
 
-function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
+function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: ChannelData) {
   const ui = useParts()
   const router = useRouter()
+  // Only behind a thread opened from Catch up: not read by that, its card there says when it is. In effects
+  // only (the history's state isn't on the server).
+  const onlyBehind = () => threadOpen && router.history.location.state.from === 'catch-up'
   // Where the "New" line goes: fixed for this visit, even after the cursor moves.
   const [newAfter, setNewAfter] = useState(lastReadId)
   const firstNew = messages.find((m) => m.id > newAfter)
@@ -191,7 +194,10 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
     }
   }, [topId])
   // Seen here: this channel's notifications go from this device (their tag is the channel).
-  useEffect(() => void clearNotifications(channel.id), [channel.id, lastId])
+  useEffect(() => {
+    if (!onlyBehind()) void clearNotifications(channel.id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onlyBehind changes with threadOpen
+  }, [channel.id, lastId, threadOpen])
   useEffect(() => {
     if (isDaily && window.location.hash === '#today') writeToday()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
@@ -258,14 +264,15 @@ function ChannelView({ channel, messages, pinned, lastReadId }: ChannelData) {
   const dueShown = [...pinned, ...messages].filter((m) => m.reminder?.due).map((m) => m.id)
   const dueKey = dueShown.join(',')
   useEffect(() => {
+    if (onlyBehind()) return
     const upTo = marked.current.channel === channel.id ? marked.current.upTo : 0
     if ((lastId > lastReadId && lastId > upTo) || dueShown.length) {
       marked.current = { channel: channel.id, upTo: Math.max(lastId, upTo) }
       // Through the outbox (lib/outbox.ts): read here offline, it's read on Nocha once it's back.
       void enqueue({ kind: 'read-cursor', channelId: channel.id, lastReadId: lastId, reminders: dueShown.length ? dueShown : undefined }).catch(() => {})
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- dueKey stands for dueShown
-  }, [channel.id, lastId, lastReadId, dueKey, router])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dueKey stands for dueShown; onlyBehind changes with threadOpen
+  }, [channel.id, lastId, lastReadId, dueKey, router, threadOpen])
 
   const markUnreadFrom = async (m: Message) => {
     // What's here now counts as seen by this view, so staying on it doesn't mark it read again.

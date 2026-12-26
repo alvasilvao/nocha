@@ -80,7 +80,8 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Catch up</b> shows one channel with new posts at a time: <b>Mark read</b> or <b>Keep unread</b>.
-          <b> Undo</b> ↩ goes back a card and makes it unread again.
+          <b> Undo</b> ↩ goes back a card and makes it unread again. <b>Reply</b> under a post
+          answers it right there; the answer comes in Threads. A tap on the post opens its thread, and leaves the channel unread.
         </li>
         <li>
           <b>New in notes</b> shows notes someone else changed (a job, an agent, Obsidian), one run at a time: who, when, and

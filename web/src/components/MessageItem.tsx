@@ -51,12 +51,15 @@ export function MessageItem({
   primary = false,
   inThread = false,
   onOpenThread,
+  reply,
   feed,
 }: {
   m: Message
   actions?: MessageAction[]
   /** Opens this post's thread (with `item`: that item quoted). Given on channel pages. */
   onOpenThread?: (item?: string) => void
+  /** Under the post, in place of its thread's footer (Catch up: threads/CardReply.tsx). */
+  reply?: React.ReactNode
   compact?: boolean
   startEditing?: boolean // a post that's a note opens in its editor, focused (e.g. today's note in the Journal)
   primary?: boolean // the channel's active post to start with (the latest of mine): it has the mic
@@ -303,7 +306,7 @@ export function MessageItem({
             )}
           </div>
         )}
-        {onOpenThread && m.thread && <ThreadFooter m={m} t={m.thread} onOpen={() => onOpenThread()} />}
+        {reply ?? (onOpenThread && m.thread && <ThreadFooter m={m} t={m.thread} onOpen={() => onOpenThread()} />)}
       </div>
 
       {/* Phone: my own posts that are notes are editors (a long-press there selects text), so they

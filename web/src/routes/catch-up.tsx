@@ -6,6 +6,7 @@ import { CardsPage } from '#/components/CardsPage'
 import { IconTile } from '#/components/IconTile'
 import { MessageItem } from '#/components/MessageItem'
 import { byDay, continues } from '#/components/messages/days'
+import { CardReply } from '#/components/threads/CardReply'
 import { useOpenThread } from '#/components/threads/open-thread'
 import { DayDivider } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
@@ -143,7 +144,7 @@ function ChannelCard({ card, onLeave }: { card: CatchUpChannel; onLeave: () => v
             {card.reminders.length > 0 && (
               <section className="border-b pb-2">
                 {card.reminders.map((m) => (
-                  <MessageItem key={m.id} m={m} onOpenThread={(item) => openThread(m.id, item)} />
+                  <MessageItem key={m.id} m={m} onOpenThread={(item) => openThread(m.id, item)} reply={<CardReply postId={m.id} onOpenThread={() => openThread(m.id)} />} />
                 ))}
               </section>
             )}
@@ -156,6 +157,7 @@ function ChannelCard({ card, onLeave }: { card: CatchUpChannel; onLeave: () => v
                     m={m}
                     compact={continues(ms[j - 1], m)}
                     onOpenThread={(item) => openThread(m.id, item)}
+                    reply={<CardReply postId={m.id} onOpenThread={() => openThread(m.id)} />}
                   />
                 ))}
               </section>
