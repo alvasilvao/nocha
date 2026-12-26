@@ -283,7 +283,8 @@ Both move to a new version of the post. Code: `web/src/components/MessageMenu.ts
 `web/src/server/reactions.server.ts`, `reminders.server.ts`.
 
 Saving a link, from a post, shared from another app or typed on the Read later page, also adds `- HH:MM 📖 [title](url)` under the daily note's
-Log (`server/later.server.ts`). The list itself stays in the database.
+Log (`server/later.server.ts`). The other way round, a link on a Journal line tagged `#later` goes on the list
+(`server/later-tags.server.ts`), when you wrote it, in Nocha or another app: not a job or an agent, since Nocha fetches the page. The list itself stays in the database.
 The article's text is kept too, as `Reading/<title>.md` (`server/article.server.ts`; `[folders] reading` in
 `nocha.toml`). It is a stranger's text, so markdown in it is escaped and Claude's and pi's file tools are denied
 that folder in every run. That is a permission rule, not a sandbox: a job with a full shell can still read it.

@@ -94,12 +94,14 @@ export function saveMessageLink(messageId: number, url: string, on: boolean) {
   notify(m.channel_id)
 }
 
-/** A link from outside Nocha (shared from another app, or typed on the page) on Read later; one already there comes back to read. Its id. */
+/** A link from outside Nocha (shared from another app, or typed on the page) on Read later; one already there comes back to read. Its id.
+ *  `inNote`: it's in a note already (later-tags.server.ts), so today's gets no line for it. */
 export function saveLink(
   url: string,
   title: string,
   fetcher?: Parameters<typeof refreshTitle>[1],
   pages?: Parameters<typeof saveArticle>[1],
+  { inNote = false } = {},
 ) {
   if (!/^https?:\/\/\S+$/.test(url) || url.length > 4000) throw new Error('Not a web address')
   const waiting = isToRead(url)
@@ -115,7 +117,7 @@ export function saveLink(
   // The page's own title, in the background.
   const titled = refreshTitle(url, fetcher).catch(() => {})
   const fetched = titled.then(() => saveArticle(url, pages))
-  if (!waiting) void noteSaved(url, fetched)
+  if (!waiting && !inNote) void noteSaved(url, fetched)
   return id
 }
 

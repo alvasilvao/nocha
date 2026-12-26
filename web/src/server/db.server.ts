@@ -480,6 +480,13 @@ export const MIGRATIONS: string[] = [
      position   INTEGER NOT NULL,
      PRIMARY KEY (section_id, kind, ref)
    );`,
+  // Links tagged #later in the Journal (server/later-tags.server.ts); added: the tag put it on Read later.
+  `CREATE TABLE later_tags (
+     note_id TEXT NOT NULL,
+     url     TEXT NOT NULL,
+     added   INTEGER NOT NULL,
+     PRIMARY KEY (note_id, url)
+   );`,
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */

@@ -1,6 +1,7 @@
 // Read later (server/later.server.ts).
 import { createServerFn } from '@tanstack/react-start'
 import { keepText, saveLink, saveMessageLink, savedLists, setArchived, setDone, setSavedReminder as setSavedReminderRow } from '#/server/later.server'
+import { syncLaterTags } from '#/server/later-tags.server'
 import { readLaterNotifications } from '#/server/notifications.server'
 
 export type { SavedItem } from '#/server/later.server'
@@ -43,7 +44,11 @@ export const readLaterSeen = createServerFn({ method: 'POST' }).handler(async ()
  */
 export const getSaved = createServerFn({ method: 'GET' })
   .validator((_kind: 'read') => 'read' as const)
-  .handler(async () => savedLists())
+  .handler(async () => {
+    // One just tagged #later in the Journal is there.
+    syncLaterTags(Date.now(), 2000)
+    return savedLists()
+  })
 
 /** Fetches a saved link's text into the notes (one saved before that was done, or whose fetch failed). */
 export const keepSavedText = createServerFn({ method: 'POST' })

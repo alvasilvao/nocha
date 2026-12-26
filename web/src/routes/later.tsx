@@ -55,7 +55,7 @@ function LaterPage() {
       </PaneHeader>
       <div className="pb-[30vh]">
         <AddBox />
-        {open.length === 0 && <Empty>Nothing saved. Add a link above, or long-press one in a message.</Empty>}
+        {open.length === 0 && <Empty>Nothing saved. Add a link above, long-press one in a message, or write #later beside one in your Journal.</Empty>}
         <div className="mt-2 divide-y">
           {open.map((item) => (
             <LinkRow key={item.id} item={item} onDone={() => setDone(item, true)} />

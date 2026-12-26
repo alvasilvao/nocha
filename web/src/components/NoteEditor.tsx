@@ -342,7 +342,10 @@ function linkCompletion(getNotes: () => NoteRef[]) {
   }
 }
 
-/** Typing # and a letter (at a line's start or after a space) suggests the tags already in use. */
+/** #later does something (server/later-tags.server.ts), so it's offered before it's ever used. */
+const withLater = (tags: TagCount[]) => (tags.some((t) => tagKey(t.tag) === 'later') ? tags : [...tags, { tag: 'later', count: 0 }])
+
+/** Typing # and a letter (at a line's start or after a space) suggests the tags already in use, and #later (Read later). */
 function tagCompletion(getTags: () => TagCount[]) {
   return (ctx: CompletionContext) => {
     const m = ctx.matchBefore(/(?:^|[\s(])#[\p{L}\p{N}_/-]*$/u)
@@ -357,9 +360,9 @@ function tagCompletion(getTags: () => TagCount[]) {
     return {
       from: hash + 1,
       // The tag typed so far isn't offered as itself.
-      options: getTags()
+      options: withLater(getTags())
         .filter((t) => tagKey(t.tag) !== typed)
-        .map((t) => ({ label: t.tag, detail: String(t.count), apply: t.tag + ' ' })),
+        .map((t) => ({ label: t.tag, detail: tagKey(t.tag) === 'later' ? 'Read later' : String(t.count), apply: t.tag + ' ' })),
       validFor: /^[\p{L}\p{N}_/-]*$/u,
       filter: true,
     }

@@ -14,6 +14,7 @@ import { ensureAgentChannel, moveOldDmFolder } from '#/server/agent.server'
 import { replyCommand } from '#/server/paths.server'
 import { pruneChanges } from '#/server/note-changes.server'
 import { syncAgentAuthors } from '#/server/agents.server'
+import { syncLaterTags } from '#/server/later-tags.server'
 import { newInstall } from '#/server/welcome.server'
 
 const g = globalThis as { __nochaReminderTimer?: ReturnType<typeof setInterval>; __nochaPruneTimer?: ReturnType<typeof setInterval>; __nochaAgentsTimer?: ReturnType<typeof setInterval> }
@@ -21,7 +22,7 @@ const g = globalThis as { __nochaReminderTimer?: ReturnType<typeof setInterval>;
 /** How often what's due is looked for. */
 const CHECK_MS = 30_000
 
-/** Due reminders (on posts, notes and saved links), timed to-dos about to start, a new version of Nocha (a few times a day), and
+/** Due reminders (on posts, notes and saved links), links tagged #later in the Journal, timed to-dos about to start, a new version of Nocha (a few times a day), and
  * daily notes left alone, to tidy their to-dos. */
 function startChecks() {
   // unref: a timer mustn't keep the process alive when the server stops.
@@ -31,6 +32,7 @@ function startChecks() {
     void fireSavedReminders()
     void watchUpdates()
     tidyIdle()
+    syncLaterTags()
   }, CHECK_MS).unref()
 }
 
