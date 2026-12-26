@@ -2,7 +2,8 @@
 // - ⌘/Ctrl+K: the quick switcher, any channel, note or place by a few letters (lib/switcher.ts).
 // - Alt+↑/↓: the channel above or below in the side panel; with Shift, the next one with unread posts.
 // - Shift+Esc: mark everything read (asks first, in a toast).
-// - ⌘/Ctrl+G then a letter: straight to a place (lib/go-keys.ts).
+// - ⌘/Ctrl+G then a letter: straight to a place (hooks/use-go-keys.ts).
+// - ⌘/Ctrl held: the keys, shown on the page (KeyHints).
 // - + : the + box, to add a note or a task or ask Claude (CaptureButton listens), outside a text box.
 // - ⌘/Ctrl+/: these shortcuts.
 // On a phone without a keyboard none of this shows; the Search tab is the way there.
@@ -11,13 +12,15 @@ import { FileText } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
+import { KeyHints } from '#/components/KeyHints'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
+import { useGoKeys } from '#/hooks/use-go-keys'
 import type { PanelSection } from '#/functions/sections'
 import type { ChannelSummary } from '#/functions/channels'
 import type { Star } from '#/functions/sidebar'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
-import { GO_KEYS, GO_WINDOW_MS, goTarget } from '#/lib/go-keys'
+import { GO_KEYS } from '#/lib/go-keys'
 import type { NoteRef } from '#/lib/note-links'
 import { PLACES, noteHref, panelOrder, rank, stepChannel, switchItems } from '#/lib/switcher'
 import type { SwitchItem } from '#/lib/switcher'
@@ -42,6 +45,7 @@ export const SHORTCUTS: [keys: string, what: string][] = [
   ['⌘/Ctrl Enter', 'Send a reply or question'],
   ['/', 'In a reply box: commands (/todo, /remind, /run…)'],
   ['⌘/Ctrl /', 'These shortcuts'],
+  ['⌘/Ctrl held', 'Shows the keys on the page'],
 ]
 
 /** The "⌘/Ctrl+G then a letter" ones, for the list and Help (Agents only with a runner). */
@@ -73,35 +77,16 @@ export function QuickSwitcher({
     [order, notes, runner],
   )
   // The latest of these for the one key listener.
-  const latest = useRef({ order, runner })
-  latest.current = { order, runner }
+  const latest = useRef({ order })
+  latest.current = { order }
 
   // ⌘/Ctrl+G, then a letter. Before anything else hears it (capture), so the letter only goes there:
   // it isn't typed, nor one of Calendar's.
-  useEffect(() => {
-    let gAt = 0
-    const onKey = (e: KeyboardEvent) => {
-      if (/^(Shift|Control|Meta|Alt)$/.test(e.key)) return
-      const armed = Date.now() - gAt < GO_WINDOW_MS
-      const mod = e.metaKey || e.ctrlKey
-      if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'g') {
-        e.preventDefault()
-        e.stopImmediatePropagation()
-        gAt = Date.now()
-        return
-      }
-      gAt = 0
-      const to = armed && !mod && !e.altKey && !e.repeat ? goTarget(e.key, latest.current.runner) : null
-      if (!to) return
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      setOpen(false)
-      setHelp(false)
-      void router.navigate({ to })
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [router])
+  const hints = useGoKeys(runner, (to) => {
+    setOpen(false)
+    setHelp(false)
+    void router.navigate({ to })
+  })
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -153,6 +138,7 @@ export function QuickSwitcher({
 
   return (
     <>
+      <KeyHints phase={hints} runner={runner} />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent variant="top" showCloseButton={false} className="gap-0 overflow-hidden p-0 sm:max-w-xl">
           <DialogTitle className="sr-only">Jump to</DialogTitle>

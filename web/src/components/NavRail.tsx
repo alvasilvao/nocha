@@ -20,6 +20,7 @@ import { TAB_AGAIN } from '#/lib/tab-again'
 import { prefersReducedMotion } from '#/lib/viewport'
 import { cn } from '#/lib/utils'
 import { pagePath } from '#/lib/calendar-link'
+import { goKey } from '#/lib/go-keys'
 import { useParts } from '#/styles'
 
 export type Section = 'home' | 'settings'
@@ -125,6 +126,7 @@ function PlaceLinks({
         ref={ref}
         data-menu={menuOpen ? '' : undefined}
         {...tabLink(p.to)}
+        data-go={goKey(p.to)}
         title={rail ? label(p, n) : undefined}
         aria-label={label(p, n)}
         aria-current={p.on(pagePath(pathname)) ? 'page' : undefined}
@@ -177,6 +179,7 @@ function RailIcon({ to, name, icon, dot = false, actions }: { to: '/notification
           ref={ref}
           data-menu={menuOpen ? '' : undefined}
           to={to}
+          data-go={goKey(to)}
           // Already there: back to the top, as a place tapped again.
           onClick={(e) => {
             if (pathname !== to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return

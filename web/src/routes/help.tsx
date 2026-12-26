@@ -1,10 +1,11 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { Fragment, useEffect } from 'react'
 import { OpenGettingStarted } from '#/components/GettingStarted'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { SHORTCUTS, goShortcuts } from '#/components/QuickSwitcher'
 import { COMMANDS } from '#/lib/commands'
+import { CALENDAR_KEYS } from '#/lib/go-keys'
 import { SEARCH_TIPS } from '#/lib/search-query'
 
 // Help: what Nocha does and where to find it, one section per part. Opened from the logo's menu, the rail's ? (computer), Settings, the
@@ -308,8 +309,14 @@ const SECTIONS: Section[] = [
           <Link to="/settings/{-$section}" params={{ section: 'calendar' }}>Settings → Calendar</Link>. Jobs don't see it.
         </li>
         <li>
-          Calendar keys: <K>d</K> day, <K>x</K> 4 days, <K>w</K> week, <K>m</K> month, <K>a</K> agenda, <K>t</K> today,{' '}
-          <K>c</K> new, <K>g</K> go to a date, <K>j</K>/<K>k</K> next and previous.
+          Calendar keys:{' '}
+          {CALENDAR_KEYS.map(([k, what], i) => (
+            <Fragment key={k}>
+              {i > 0 && ', '}
+              <K>{k}</K> {what}
+            </Fragment>
+          ))}
+          .
         </li>
       </ul>
     ),
@@ -473,7 +480,7 @@ const SECTIONS: Section[] = [
       <>
         <p className="mb-2">
           On a computer. <K>⌘/Ctrl G</K>, let go, then a letter goes straight to a place, even while you're typing in a box.
-          Agents' needs a runner.
+          Agents' needs a runner. Hold <K>⌘/Ctrl</K> a moment to see the keys, then <K>G</K> and let go for each place's letter.
         </p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
           {[...SHORTCUTS, ...goShortcuts(true)].map(([keys, what]) => (

@@ -5,6 +5,7 @@ import type { MenuAction } from '#/components/MessageMenu'
 import { PageMenu } from '#/components/RowMenu'
 import { SectionHead } from '#/components/SectionHead'
 import { useNotes } from '#/components/note-actions'
+import { goKey } from '#/lib/go-keys'
 import type { Tree } from '#/components/note-actions'
 import { rowMenuLook, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Collapsible, CollapsibleContent } from '#/components/ui/collapsible'
@@ -27,7 +28,7 @@ export function PanelNotes({ tree, stars, onPost }: { tree: Tree; stars: StarRef
       <CollapsibleContent>
         <PageMenu title="Recent" actions={[newNote]}>
           {(ref, menuOpen) => (
-            <Link ref={ref} to="/recent" data-menu={menuOpen ? '' : undefined} className={row}>
+            <Link ref={ref} to="/recent" data-go={goKey('/recent')} data-menu={menuOpen ? '' : undefined} className={row}>
               <History className={sidebarIcon} />
               <span className="flex-1 truncate">Recent</span>
             </Link>
@@ -44,7 +45,7 @@ export function PanelNotes({ tree, stars, onPost }: { tree: Tree; stars: StarRef
         {/* The explorer. Lit by hand: on a note's page too, unless it's a channel's post. */}
         <PageMenu title="All notes" actions={making}>
           {(ref, menuOpen) => (
-            <Link ref={ref} to="/folders/$" params={{ _splat: '' }} search={{}} activeProps={{ 'data-status': undefined }} data-menu={menuOpen ? '' : undefined} className={cn(row, inNotes && !onPost && ui.panelLinkOn)}>
+            <Link ref={ref} to="/folders/$" data-go={goKey('/folders')} params={{ _splat: '' }} search={{}} activeProps={{ 'data-status': undefined }} data-menu={menuOpen ? '' : undefined} className={cn(row, inNotes && !onPost && ui.panelLinkOn)}>
               <Folder className={sidebarIcon} />
               <span className="flex-1 truncate">All notes</span>
             </Link>

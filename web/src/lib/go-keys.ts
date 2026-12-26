@@ -17,11 +17,27 @@ export const GO_KEYS: GoKey[] = [
   { key: '?', name: 'Help', to: '/help' },
 ]
 
-/** How long after ⌘/Ctrl+G the second key still counts. */
-export const GO_WINDOW_MS = 1500
+/** How long the second key still counts, from ⌘/Ctrl+G and again from letting go of it. */
+export const GO_WINDOW_MS = 3000
 
 /** Where ⌘/Ctrl+G then `key` goes; null for a key that isn't one (or Agents with no runner). */
 export function goTarget(key: string, runner: boolean): string | null {
   const hit = GO_KEYS.find((g) => g.key === key.toLowerCase() && (runner || !g.runner))
   return hit?.to ?? null
 }
+
+/** A place's letter, for its link's `data-go`: where components/KeyHints.tsx shows it. */
+export const goKey = (to: string) => GO_KEYS.find((g) => g.to === to)?.key
+
+/** Calendar's own keys (routes/calendar listens), for the hints and Help. */
+export const CALENDAR_KEYS: [key: string, what: string][] = [
+  ['D', 'day'],
+  ['X', '4 days'],
+  ['W', 'week'],
+  ['M', 'month'],
+  ['A', 'agenda'],
+  ['T', 'today'],
+  ['C', 'new'],
+  ['G', 'go to a date'],
+  ['J / K', 'next and previous'],
+]
