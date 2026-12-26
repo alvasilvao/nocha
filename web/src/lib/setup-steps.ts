@@ -17,7 +17,7 @@ const settings = (section: string): LinkProps => ({ to: '/settings/{-$section}',
 /** Where each is done, but for Try a channel (components/SetupStepLink.tsx). */
 export const STEPS: Record<SetupStep, { name: string; icon: LucideIcon; link?: LinkProps }> = {
   notes: { name: 'Choose your notes folder', icon: NotebookText, link: settings('notes') },
-  profile: { name: 'Your name and emoji', icon: UserRound, link: settings('profile') },
+  profile: { name: 'Your name', icon: UserRound, link: settings('profile') },
   claude: { name: 'Sign in to your AI', icon: Sparkles, link: settings('ai') },
   job: { name: 'Superpower your notes', icon: BriefcaseBusiness, link: { to: '/superpower' } },
   channel: { name: 'Try a channel', icon: Hash },
