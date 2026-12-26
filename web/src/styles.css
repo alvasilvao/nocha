@@ -28,6 +28,14 @@
   }
 }
 
+/* The device's colour emoji, ahead of its text font: on Linux that one has faces of its own, plain outlines. Only for
+   the picture characters (and what joins them into one, a cyclist and ♀), so ✓ or → stay text. */
+@font-face {
+  font-family: 'Nocha Emoji';
+  src: local('Noto Color Emoji'), local('Apple Color Emoji'), local('Segoe UI Emoji');
+  unicode-range: U+200D, U+20E3, U+2640, U+2642, U+FE0F, U+1F000-1FAFF, U+E0020-E007F;
+}
+
 @theme {
   /* Wide layout (sidebar + pane side by side) from 900px. */
   --breakpoint-md: 56.25rem;

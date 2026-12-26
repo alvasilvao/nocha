@@ -9,7 +9,7 @@
 @import '@fontsource-variable/noto-sans/wght-italic.css';
 
 [data-style='default'] {
-  --font-body: 'Noto Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Noto Sans Variable', 'Nocha Emoji', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --radius: 0.625rem;
   /* Body text, one size for every post, note, to-do and reply (text-(length:--body-size); the note
      editor uses the variable). 16px on a phone (smaller makes iOS zoom in on the editor when it takes

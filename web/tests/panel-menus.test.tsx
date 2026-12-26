@@ -80,7 +80,7 @@ it('a section of mine: its name has what its ⋯ has', async () => {
   list()
   fireEvent.contextMenu(screen.getByRole('button', { name: 'Mine' }))
   const names = (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
-  expect(names).toEqual(['Add…', 'Edit order', 'Rename…', 'Move sections', 'Delete section'])
+  expect(names).toEqual(['Add…', 'Edit order', 'Name and icon…', 'Move sections', 'Delete section'])
 })
 
 it('New in notes: all seen, each in the version it has, with Undo', async () => {

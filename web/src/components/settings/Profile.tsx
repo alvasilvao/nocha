@@ -3,11 +3,11 @@ import { Body, Group, Row, Section } from '#/components/settings/parts'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '#/components/ui/button'
+import { IconPick } from '#/components/IconPick'
 import { IconTile } from '#/components/IconTile'
 import type { SettingsProps } from '#/components/settings/props'
 import { MAX_NAME, firstGrapheme } from '#/lib/settings'
 import type { Settings } from '#/lib/settings'
-import { cn } from '#/lib/utils'
 
 const QUICK_EMOJI = ['🙂', '😎', '🧗', '🦊', '🐻', '🌵', '🔥', '⭐️', '🚀', '🎧']
 
@@ -27,11 +27,7 @@ export function Profile({ settings, change, className, unchosen = false, next }:
     setName(n)
     if (n !== settings.name) void save({ name: n })
   }
-  const pickEmoji = (raw: string) => {
-    // Typing after the emoji that's there replaces it: keep the newest one.
-    const segs = [...new Intl.Segmenter().segment(raw.trim())].map((x) => x.segment)
-    const e = segs.at(-1) ?? ''
-    if (!e || !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(e)) return setEmoji(raw.trim() ? emoji : settings.emoji)
+  const pickEmoji = (e: string) => {
     setEmoji(e)
     if (e !== settings.emoji) void save({ emoji: firstGrapheme(e), ...(unchosen && { name: name.trim() || settings.name }) })
   }
@@ -51,24 +47,9 @@ export function Profile({ settings, change, className, unchosen = false, next }:
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
         </Row>
-        <Row label="Emoji" hint="Type one, or pick one below">
-          <input className="field h-9 w-16 px-3 text-center text-lg" value={emoji} aria-label="Emoji" onChange={(e) => pickEmoji(e.target.value)} />
-        </Row>
-        <Body className="flex flex-wrap gap-1.5 space-y-0">
-          {QUICK_EMOJI.map((e) => (
-            <button
-              key={e}
-              type="button"
-              aria-pressed={emoji === e}
-              onClick={() => pickEmoji(e)}
-              className={cn(
-                'grid size-9 place-items-center rounded-md border text-lg transition-colors hover:bg-accent',
-                emoji === e && 'border-primary ring-1 ring-primary',
-              )}
-            >
-              {e}
-            </button>
-          ))}
+        <Row label="Emoji" />
+        <Body>
+          <IconPick icon={emoji} onPick={pickEmoji} quick={QUICK_EMOJI} required />
         </Body>
       </Group>
       {unchosen && (

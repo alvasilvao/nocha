@@ -5,12 +5,14 @@ import { useLoaderData, useRouter } from '@tanstack/react-router'
 import { Check, FileText, Folder, Hash, ListPlus, ListX, Plus } from 'lucide-react'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import type { MenuAction } from '#/components/MessageMenu'
+import { IconPick } from '#/components/IconPick'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { newSection, putInSection } from '#/functions/sections'
 import type { PanelSection, SectionItem } from '#/functions/sections'
 import { namesUnder } from '#/lib/find-names'
 import { failed } from '#/lib/notice'
+import { joinIcon, splitIcon } from '#/lib/section-icon'
 import { fold } from '#/lib/switcher'
 
 type Open = { item: SectionItem; name: string } | { section: number }
@@ -79,6 +81,7 @@ const line = 'flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 text-lef
 function PickSection({ item, name }: { item: SectionItem; name: string }) {
   const { sections, save } = useSections()
   const [typed, setTyped] = useState('')
+  const [icon, setIcon] = useState('')
   const close = () => set(null)
   return (
     <>
@@ -90,14 +93,14 @@ function PickSection({ item, name }: { item: SectionItem; name: string }) {
         className="flex items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault()
-          if (typed.trim()) void save(() => newSection({ data: { name: typed, item } })).then((ok) => ok && close())
+          if (typed.trim()) void save(() => newSection({ data: { name: joinIcon(icon, typed), item } })).then((ok) => ok && close())
         }}
       >
         <input
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
           maxLength={60}
-          placeholder="New section, like 🚴 Cycling"
+          placeholder="New section"
           aria-label="New section"
           className="field h-10 min-w-0 flex-1 px-3 text-base"
         />
@@ -107,6 +110,15 @@ function PickSection({ item, name }: { item: SectionItem; name: string }) {
           </Button>
         )}
       </form>
+      {typed.trim() && (
+        <IconPick
+          icon={icon}
+          onPick={(e) => {
+            setIcon(e)
+            setTyped(splitIcon(typed).name)
+          }}
+        />
+      )}
       <ul className="-mx-2 min-h-0 overflow-y-auto overscroll-contain">
         {sections.map((s) => {
           const on = s.items.some((i) => sameItem(i, item))

@@ -1,8 +1,10 @@
 // Nocha's own "are you sure" and "what name" boxes, in place of the browser's confirm() and prompt().
 // askConfirm() and askText() open them from anywhere; AskHost, mounted once (__root.tsx), shows them.
 import { useState, useSyncExternalStore } from 'react'
+import { IconPick } from '#/components/IconPick'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
+import { joinIcon, splitIcon } from '#/lib/section-icon'
 
 type Ask = {
   title: string
@@ -12,6 +14,8 @@ type Ask = {
   destructive?: boolean
   /** Set for askText: the box's first words. */
   value?: string
+  /** Also asks its icon, the emoji the answer then starts with (lib/section-icon.ts). */
+  icon?: boolean
   done: (answer: string | null) => void
 }
 
@@ -35,7 +39,7 @@ export const askConfirm = async (a: { title: string; body?: string; action: stri
   (await open(a)) !== null
 
 /** The words typed, trimmed; null if closed or left empty. */
-export const askText = async (a: { title: string; body?: string; action: string; value?: string }) =>
+export const askText = async (a: { title: string; body?: string; action: string; value?: string; icon?: boolean }) =>
   (await open({ ...a, value: a.value ?? '' }))?.trim() || null
 
 export function AskHost() {
@@ -68,13 +72,15 @@ export function AskHost() {
 
 function Box({ ask: a, onClose }: { ask: Ask; onClose: (answer: string | null) => void }) {
   const typing = a.value !== undefined
-  const [value, setValue] = useState(a.value ?? '')
+  const had = a.icon ? splitIcon(a.value ?? '') : { icon: '', name: a.value ?? '' }
+  const [value, setValue] = useState(had.name)
+  const [icon, setIcon] = useState(had.icon)
   return (
     <form
       className="contents"
       onSubmit={(e) => {
         e.preventDefault()
-        if (!typing || value.trim()) onClose(value)
+        if (!typing || value.trim()) onClose(a.icon ? joinIcon(icon, value) : value)
       }}
     >
       <DialogTitle className="text-[15px] leading-normal font-bold [overflow-wrap:anywhere]">{a.title}</DialogTitle>
@@ -86,7 +92,18 @@ function Box({ ask: a, onClose }: { ask: Ask; onClose: (answer: string | null) =
           value={value}
           onChange={(e) => setValue(e.target.value)}
           aria-label={a.title}
+          placeholder={a.icon ? 'Name' : undefined}
           className="field h-11 w-full px-3 text-base"
+        />
+      )}
+      {a.icon && (
+        <IconPick
+          icon={icon}
+          onPick={(e) => {
+            setIcon(e)
+            // Instead of one typed in front of the name.
+            setValue(splitIcon(value).name)
+          }}
         />
       )}
       <div className="mt-1 flex justify-end gap-2">

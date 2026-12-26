@@ -121,7 +121,7 @@ function OneSection({
   })
 
   const rename = async () => {
-    const to = await askText({ title: 'Rename section', value: name, action: 'Rename' })
+    const to = await askText({ title: 'Name and icon', value: name, action: 'Save', icon: true })
     if (to && to !== name) await save(() => nameSection({ data: { id, name: to } }))
   }
   const remove = async () => {
@@ -132,7 +132,7 @@ function OneSection({
   const actions: MenuAction[] = [
     { label: 'Add…', icon: <ListPlus />, onSelect: () => fillSection(id) },
     ...(items.length > 1 ? [{ label: 'Edit order', icon: <ArrowUpDown />, onSelect: () => setEditing(true) }] : []),
-    { label: 'Rename…', icon: <Pencil />, onSelect: () => void rename() },
+    { label: 'Name and icon…', icon: <Pencil />, onSelect: () => void rename() },
     ...(onSort ? [{ label: 'Move sections', icon: <ListOrdered />, onSelect: onSort }] : []),
   ]
   const deleting: MenuAction = { label: 'Delete section', icon: <Trash2 />, destructive: true, onSelect: () => void remove() }
@@ -229,7 +229,7 @@ function NotesItem({ item, notes, section }: { item: Exclude<Found, { kind: 'cha
 export function useNewSection() {
   const save = useSave()
   return async () => {
-    const name = await askText({ title: 'New section', body: 'For the channels, folders and notes you want together. An emoji in front works too: 🚴 Cycling', action: 'Create' })
+    const name = await askText({ title: 'New section', body: 'For the channels, folders and notes you want together. Pick an icon for it, if you like.', action: 'Create', icon: true })
     if (!name) return
     const r = await save(() => newSection({ data: { name } }))
     if (r) fillSection(r.id)
