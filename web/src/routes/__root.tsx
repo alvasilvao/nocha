@@ -1,6 +1,7 @@
 import { HeadContent, Outlet, Scripts, createRootRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Rail, TabBar, isTabPage, sectionOf } from '#/components/NavRail'
+import { didExplore } from '#/functions/welcome'
 import { ChannelList } from '#/components/ChannelList'
 import { HuesContext } from '#/components/IconTile'
 import { Toaster } from '#/components/ui/sonner'
@@ -163,6 +164,10 @@ function Layout() {
   useEffect(() => void (heldRoot = data), [data])
   // `sections`: none in a copy kept offline from before there were any.
   const { channels, stars, sections = [], totalUnread, threads, drafts, todo, readLater, settings, notesTree, side, newNotes, runner, setup, update, recent } = data
+  // Learn the shortcuts, in Finish setting up, ticks each as it's used (components/LookAround.tsx).
+  const usedKey = (what: 'jump' | 'letters') => {
+    if (setup.left.includes('keys') && !setup.did.includes(what)) void didExplore({ data: what }).catch(() => {})
+  }
   // The line the side note opens at (?side=<slug>#<line>), if any.
   const sideRef = Route.useSearch({ select: (q) => (q.side?.includes('#') ? q.side.slice(q.side.indexOf('#') + 1) : undefined) })
   const ui = PARTS[settings.style]
@@ -434,7 +439,7 @@ function Layout() {
         {/* Select text in a post or note: a Quote button by it. */}
         <QuoteSelection />
         {/* ⌘/Ctrl+K and the other keys (components/QuickSwitcher.tsx). */}
-        <QuickSwitcher channels={channels} stars={stars} sections={sections} notes={notesTree.notes} opened={recent?.opened} runner={runner} />
+        <QuickSwitcher channels={channels} stars={stars} sections={sections} notes={notesTree.notes} opened={recent?.opened} runner={runner} onUsed={usedKey} />
         <FolderPickerHost />
         <SectionDialogs />
         <AskHost />

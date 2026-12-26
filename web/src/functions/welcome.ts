@@ -19,9 +19,12 @@ export const getGettingStarted = createServerFn({ method: 'GET' }).handler(() =>
 /** Writes the Getting started channel if it isn't there (Help's button). Its name. */
 export const openGettingStarted = createServerFn({ method: 'POST' }).handler(() => writeGettingStarted().name)
 
-/** All notes opened, or a note found in it: parts of Look around that only the page sees. */
+/** All notes opened, a note found in it, or a shortcut used: parts of Look around that only the page sees. */
 export const didExplore = createServerFn({ method: 'POST' })
-  .validator((part: 'open' | 'find') => (part === 'find' ? 'find' : 'open'))
+  .validator((part: 'open' | 'find' | 'jump' | 'letters') => {
+    if (!['open', 'find', 'jump', 'letters'].includes(part)) throw new Error('Not a part')
+    return part
+  })
   .handler(({ data }) => didLook(data))
 
 /** Skips steps of When you want, or (Undo) takes that back. */

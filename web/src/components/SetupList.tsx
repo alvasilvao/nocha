@@ -15,7 +15,7 @@ import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import type { Setup, SetupStep } from '#/functions/welcome'
-import { useDeviceSteps } from '#/hooks/use-device-steps'
+import { useDeviceSteps, useStepHere } from '#/hooks/use-device-steps'
 import type { DeviceStep } from '#/hooks/use-device-steps'
 import { LOOK_PARTS, WANT, isLookStep, isWantStep } from '#/lib/look-around'
 import { FIRST, STEPS } from '#/lib/setup-steps'
@@ -29,13 +29,14 @@ const DEVICE: Record<DeviceStep, { name: string; icon: LucideIcon }> = {
 
 export function SetupList({ left, done, did = [] }: Setup) {
   const device = useDeviceSteps()
+  const here = useStepHere()
   const ui = useParts()
   const newSection = newSectionAction(useNewSection())
   // Lit while its page is open, as the panel's other rows.
   const row = cn(sidebarRow, ui.panelLink, rowMenuLook, 'mx-1.5 min-w-0 flex-1 px-2 text-left')
   const first = FIRST.filter((s) => left.includes(s))
   // These hold the list too, until each is done or skipped.
-  const want = WANT.filter((s) => left.includes(s) && (isLookStep(s) || !device.later))
+  const want = WANT.filter((s) => left.includes(s) && here(s) && (isLookStep(s) || !device.later))
   const wants = want.length + device.steps.length
   if (first.length + wants === 0) return null
   // What Nocha needs comes first, so only that is counted until it's done.
@@ -154,7 +155,7 @@ export function SetupList({ left, done, did = [] }: Setup) {
                   </Button>
                 )}
               </div>
-              {WANT.filter((s) => want.includes(s) || done.includes(s)).map(stepRow)}
+              {WANT.filter((s) => want.includes(s) || (done.includes(s) && here(s))).map(stepRow)}
               {device.steps.map(deviceRow)}
             </>
           )}

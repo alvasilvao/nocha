@@ -14,16 +14,20 @@ const shown = () => !!document.querySelector('[data-key-hints]')
 const MAC = { ctrlKey: true, metaKey: true }
 const PC = { ctrlKey: true, altKey: true }
 
+const used = vi.fn()
 const on = (platform: string) => {
   vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform)
   render(
     <>
       <input aria-label="box" />
-      <QuickSwitcher channels={[]} stars={[]} sections={[]} notes={[]} runner />
+      <QuickSwitcher channels={[]} stars={[]} sections={[]} notes={[]} runner onUsed={used} />
     </>,
   )
 }
-beforeEach(() => void vi.useFakeTimers())
+beforeEach(() => {
+  vi.useFakeTimers()
+  used.mockClear()
+})
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -65,6 +69,15 @@ describe.each([
   it('by the key itself where the two make it another character', () => {
     down('©', { ...both, code: 'KeyC' })
     expect(router.navigate).toHaveBeenLastCalledWith({ to: '/calendar' })
+  })
+  it('says which were used, for Learn the shortcuts in Finish setting up', () => {
+    down('Control', { ctrlKey: true })
+    expect(used).not.toHaveBeenCalled()
+    hold()
+    expect(used.mock.calls).toEqual([['letters']])
+    up(second)
+    down('k', { ctrlKey: true })
+    expect(used).toHaveBeenLastCalledWith('jump')
   })
   it('typed fast, no letters shown', () => {
     down(second, both)

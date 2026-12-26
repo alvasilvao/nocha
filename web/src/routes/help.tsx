@@ -2,6 +2,7 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { Fragment, useEffect } from 'react'
 import { OpenGettingStarted } from '#/components/GettingStarted'
 import { IconTile } from '#/components/IconTile'
+import { LookAround } from '#/components/LookAround'
 import { PaneHeader } from '#/components/PaneHeader'
 import { SHORTCUTS, goShortcuts } from '#/components/QuickSwitcher'
 import { COMMANDS } from '#/lib/commands'
@@ -478,6 +479,7 @@ const SECTIONS: Section[] = [
     icon: '⌨️',
     body: (
       <>
+        <LookAround step="keys" className="mb-3 [&_ul]:list-none [&_ul]:pl-0" />
         <p className="mb-2">
           On a computer. <K>⌃⌘</K> (Mac) or <K>Ctrl Alt</K> (Windows, Linux) with a letter goes straight to a place, even
           while you're typing in a box. With <K>1</K> to <K>9</K>, to one of the first

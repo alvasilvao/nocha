@@ -4,6 +4,7 @@ import { AiSettings } from '#/components/AiSettings'
 import { CalendarSettings } from '#/components/CalendarSettings'
 import { Housekeeping } from '#/components/Housekeeping'
 import { Confinement, NotesSetup } from '#/components/NotesSetup'
+import { WantEnd } from '#/components/LookAround'
 import { PaneHeader } from '#/components/PaneHeader'
 import { SetupNext } from '#/components/SetupNext'
 import { PushSettings } from '#/components/PushSettings'
@@ -89,7 +90,12 @@ function SettingsPage() {
           about="See your Google Calendar, or any other with an iCal address, on Nocha’s Calendar. Read-only: you change events where they are now."
           className={shows('calendar')}
         >
-          {section === 'calendar' && <CalendarSettings />}
+          {section === 'calendar' && (
+            <>
+              <CalendarSettings />
+              <WantEnd step="calendar" />
+            </>
+          )}
         </Section>
 
         <PhoneSettings open={section === 'phone'} className={shows('phone')} />
@@ -127,6 +133,7 @@ function SettingsPage() {
               />
             </Group>
           )}
+          {section === 'voice' && <WantEnd step="voice" />}
         </Section>
 
         <Section

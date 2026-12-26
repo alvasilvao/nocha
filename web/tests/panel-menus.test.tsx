@@ -10,6 +10,7 @@ vi.doMock('#/lib/unsent-notes', () => ({ useStuckDrafts: () => [] }))
 vi.doMock('#/lib/outbox', () => ({ enqueue, unreadNow: (_id: string, n: number) => n, useOutbox: () => [] }))
 const skipHere = vi.fn()
 vi.doMock('#/hooks/use-device-steps', () => ({
+  useStepHere: () => () => true,
   useDeviceSteps: () => ({ steps: ['home', 'push'], folded: false, later: false, skip: skipHere, busy: false, showing: false, setShowing: () => {}, home: () => {}, push: () => {}, toggle: () => {} }),
 }))
 const loaded = (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select(root) : root)

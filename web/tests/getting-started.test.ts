@@ -188,6 +188,14 @@ describe('Look around', () => {
     expect(look(steps().done)).toEqual(['channel'])
   })
 
+  it('has the shortcuts, ticked once both kinds are used', async () => {
+    await chooseNotesHistory(false)
+    didLook('jump')
+    expect(steps().left).toContain('keys')
+    didLook('letters')
+    expect(steps().done).toContain('keys')
+  })
+
   it('skips a step, and asks again with Undo', async () => {
     await chooseNotesHistory(false)
     skipWant(['explore', 'section'], true)

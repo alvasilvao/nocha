@@ -16,6 +16,7 @@ import { ChannelReplyBar } from '#/components/threads/CardReply'
 import { useOpenThread } from '#/components/threads/open-thread'
 import { FirstLine } from '#/components/FirstLine'
 import { GettingStartedEnd } from '#/components/GettingStarted'
+import { WantEnd } from '#/components/LookAround'
 import { AgentIntro } from '#/components/AgentIntro'
 import { AskBox, suggestQuestion } from '#/components/AskBox'
 import { ChannelAboutButton } from '#/components/ChannelAbout'
@@ -400,6 +401,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
         {/* A box per day, so its pill sticks under the header only while that day scrolls by. */}
         {days(upToNow)}
         {channel.gettingStarted && <GettingStartedEnd />}
+        {channel.dm && <WantEnd step="dm" className="px-4 pt-3 md:px-5" />}
         {/* Not with a thread open: it has its own box, maybe for the same post. */}
         {isFeed && !threadOpen && messages.length > 0 && <ChannelReplyBar lastId={messages[messages.length - 1].id} onOpenThread={(id) => openThread(id)} />}
         {isDaily && !hasToday && (

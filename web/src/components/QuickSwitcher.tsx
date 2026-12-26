@@ -59,6 +59,7 @@ export function QuickSwitcher({
   notes,
   opened = [],
   runner,
+  onUsed,
 }: {
   channels: ChannelSummary[]
   stars: Star[]
@@ -67,6 +68,8 @@ export function QuickSwitcher({
   /** The notes opened last, by id, newest first. */
   opened?: string[]
   runner: boolean
+  /** Jump to opened by its key, or the places' letters shown or used. */
+  onUsed?: (what: 'jump' | 'letters') => void
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -79,12 +82,13 @@ export function QuickSwitcher({
     [order, notes, runner],
   )
   // The latest of these for the one key listener.
-  const latest = useRef({ order })
-  latest.current = { order }
+  const latest = useRef({ order, onUsed })
+  latest.current = { order, onUsed }
 
   const hints = useGoKeys(runner, (to) => {
     setOpen(false)
     setHelp(false)
+    onUsed?.('letters')
     void router.navigate({ to })
   }, (n) => {
     const c = numbers[n - 1]
@@ -94,6 +98,9 @@ export function QuickSwitcher({
     void router.navigate(channelLink(c.name))
     return true
   })
+  useEffect(() => {
+    if (hints) latest.current.onUsed?.('letters')
+  }, [hints])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -102,6 +109,7 @@ export function QuickSwitcher({
         e.preventDefault()
         setHelp(false)
         setOpen((o) => !o)
+        latest.current.onUsed?.('jump')
         return
       }
       if (mod && !e.altKey && e.key === '/') {

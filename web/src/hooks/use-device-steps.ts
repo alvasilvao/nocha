@@ -2,7 +2,9 @@ import { useLoaderData } from '@tanstack/react-router'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { getPushConfig } from '#/functions/push'
+import type { SetupStep } from '#/functions/welcome'
 import { canInstall, install, onInstallable } from '#/lib/install'
+import { isLookStep, isWantStep } from '#/lib/look-around'
 import { failed } from '#/lib/notice'
 import { pushState, turnOn } from '#/lib/push'
 import type { PushState } from '#/lib/push'
@@ -41,6 +43,14 @@ const isLater = () => {
   } catch {
     return false
   }
+}
+
+/** Whether this device's list has a step: the shortcuts only on a computer (once the device says so), and not the
+ * optional ones where they were put off. */
+export function useStepHere() {
+  const later = useSyncExternalStore(onFolded, isLater, () => false)
+  const computer = useSyncExternalStore(onFolded, () => !isCoarsePointer(), () => false)
+  return (s: SetupStep) => (s === 'keys' ? computer : !later || !isWantStep(s) || isLookStep(s))
 }
 
 // The device's own steps skipped: on this device only, so a phone added afterwards is still asked.

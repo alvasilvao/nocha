@@ -1,10 +1,9 @@
 // Make a section, a step of Finish setting up: what a section is, an example, and the button that starts one.
 import { createFileRoute, useLoaderData } from '@tanstack/react-router'
 import { Check, ChevronDown, FileText, Folder, Hash, LayoutList, Plus } from 'lucide-react'
-import { skipSteps } from '#/components/LookAround'
+import { WantEnd } from '#/components/LookAround'
 import { PaneHeader } from '#/components/PaneHeader'
 import { useNewSection } from '#/components/PanelSections'
-import { SetupNext } from '#/components/SetupNext'
 import { Button } from '#/components/ui/button'
 
 export const Route = createFileRoute('/new-section')({
@@ -20,8 +19,7 @@ const EXAMPLE = [
 
 export function NewSection() {
   const add = useNewSection()
-  const setup = useLoaderData({ from: '__root__', select: (d) => d.setup })
-  const done = setup.done.includes('section')
+  const done = useLoaderData({ from: '__root__', select: (d) => d.setup.done.includes('section') })
   return (
     <div>
       <PaneHeader title="Make a section" icon={<LayoutList className="size-5" />} />
@@ -61,16 +59,11 @@ export function NewSection() {
           </p>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          {done && <SetupNext after="section" />}
           <Button variant={done ? 'outline' : 'default'} onClick={() => void add()}>
             <Plus className="size-4" /> {done ? 'Another section' : 'New section'}
           </Button>
-          {setup.left.includes('section') && (
-            <Button variant="ghost" className="text-muted-foreground" onClick={() => void skipSteps(['section'])}>
-              Skip
-            </Button>
-          )}
         </div>
+        <WantEnd step="section" />
       </div>
     </div>
   )

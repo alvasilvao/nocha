@@ -2,6 +2,7 @@
 import { Group, Section } from '#/components/settings/parts'
 import { Bookmarklet } from '#/components/Bookmarklet'
 import { HowTo } from '#/components/HowTo'
+import { WantEnd } from '#/components/LookAround'
 import { PhoneAccess } from '#/components/PhoneAccess'
 import { ShareShortcut } from '#/components/ShareShortcut'
 
@@ -23,6 +24,7 @@ export function PhoneSettings({ open, className }: { open: boolean; className?: 
           </HowTo>
         </Group>
       )}
+      {open && <WantEnd step="phone" />}
     </Section>
   )
 }
