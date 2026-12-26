@@ -91,7 +91,7 @@ function SettingsPage() {
           {section === 'calendar' && <CalendarSettings />}
         </Section>
 
-        <PhoneSettings settings={settings} change={change} open={section === 'phone'} className={shows('phone')} />
+        <PhoneSettings open={section === 'phone'} className={shows('phone')} />
 
         <Section
           id="notifications"

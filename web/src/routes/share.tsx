@@ -1,6 +1,6 @@
 // What another app shared to Nocha (Android's share sheet, the manifest's share_target): shown to fix,
-// then saved with a tap, in a card like the capture sheet's (components/CaptureSheet.tsx). Where it goes is preselected (Settings → Phone & devices). Opening it saves
-// nothing: any site can link here.
+// then saved with a tap, in a card like the capture sheet's (components/CaptureSheet.tsx). A link goes to Read later, which adds it to today's
+// note too; anything else to today's note. Either can be a to-do instead. Opening it saves nothing: any site can link here.
 import { createFileRoute, Link, useRouter, useRouterState } from '@tanstack/react-router'
 import { BookOpen, CalendarPlus, CircleCheck, ListTodo, X } from 'lucide-react'
 import { useState } from 'react'
@@ -8,14 +8,12 @@ import { Small } from '#/components/CaptureSheet'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { saveSharedLink } from '#/functions/saved'
-import { getSettings } from '#/functions/settings'
 import { saveCapture } from '#/functions/voice'
 import { errorText } from '#/lib/errors'
 import { readShared } from '#/lib/share'
 import { channelLink } from '#/lib/channel-link'
 
 export const Route = createFileRoute('/share')({
-  loader: () => getSettings(),
   head: () => ({ meta: [{ title: 'Save to Nocha' }] }),
   component: SharePage,
 })
@@ -29,15 +27,14 @@ const PLACES = {
 } as const
 
 function SharePage() {
-  const settings = Route.useLoaderData()
   const search = useRouterState({ select: (s) => s.location.searchStr })
   const q = new URLSearchParams(search)
   const shared = readShared({ title: q.get('title'), text: q.get('text'), url: q.get('url') })
   // A second share while this page is open starts over.
-  return <ShareForm key={search} shared={shared} first={shared.link ? settings.shareLink : settings.shareText} />
+  return <ShareForm key={search} shared={shared} />
 }
 
-function ShareForm({ shared, first }: { shared: ReturnType<typeof readShared>; first: To }) {
+function ShareForm({ shared }: { shared: ReturnType<typeof readShared> }) {
   const router = useRouter()
   const [text, setText] = useState(shared.text)
   const [busy, setBusy] = useState(false)
@@ -45,8 +42,8 @@ function ShareForm({ shared, first }: { shared: ReturnType<typeof readShared>; f
   const [error, setError] = useState('')
   // Read later takes the link, not the words: only while they're as shared.
   const link = shared.link && text === shared.text ? shared.link : null
-  const places: To[] = link ? ['later', 'today', 'task'] : ['today', 'task']
-  const primary = places.includes(first) ? first : 'today'
+  const primary: To = link ? 'later' : 'today'
+  const places: To[] = [primary, 'task']
 
   const save = async (to: To) => {
     setBusy(true)
@@ -96,7 +93,7 @@ function ShareForm({ shared, first }: { shared: ReturnType<typeof readShared>; f
         {saved ? (
           <div className="mt-4 flex flex-col items-center text-center">
             <CircleCheck className="size-7 text-success" />
-            <p className="mt-3 font-medium">Saved to {PLACES[saved].name}</p>
+            <p className="mt-3 font-medium">Saved to {PLACES[saved].name}{saved === 'later' && ' and today’s note'}</p>
             <p className="mt-1 text-sm text-muted-foreground">Go back to return to the app you were in.</p>
             <Button asChild size="lg" className="mt-6 h-12 w-full" data-primary>
               <Link {...PLACES[saved].link}>Open {PLACES[saved].name}</Link>

@@ -263,15 +263,14 @@ any of them. In **Settings → Phone & devices**:
    sign-in, apart from Safari's: sign in there once with the same passkey.
 
 **Share to Nocha (iPhone).** **Settings → Phone & devices → From an iPhone** has the steps for a
-Shortcut that's in the share sheet. It opens what you share in Safari, where a tap saves it to Read later,
-today's note or To-do. Safari signs in with your passkey, apart from the home screen app.
+Shortcut that's in the share sheet. It opens what you share in Safari, where a tap saves it: a link
+to Read later and today's note, text to today's note, or either as a to-do. Safari signs in with your passkey, apart from the home screen app.
 
 **Save from a computer.** The same page has a bookmarklet: a bookmark that opens the page you're reading in
 Nocha, where a click saves it.
 
 **Share to Nocha (Android).** Installed from Chrome, Nocha is in the share sheet: a link or text from any
-app opens in Nocha, where a tap saves it to Read later, today's note or To-do. **Settings → Phone &
-devices** says which is picked for links and for text. It needs Nocha reachable at that moment.
+app opens in Nocha, where a tap saves it the same way. It needs Nocha reachable at that moment.
 
 Apple and Google share passkeys between your devices. One that already has yours isn't given another: the
 same link signs it in with the one it has.

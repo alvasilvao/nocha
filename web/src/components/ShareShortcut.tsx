@@ -53,7 +53,7 @@ export function ShareShortcut() {
       <Step title="6. Try it">
         <li>In Safari, open any page and tap <b>Share</b>. Scroll down and tap <b>Nocha</b>, and allow what iOS asks.</li>
         <li>Nocha opens in Safari. The first time, sign in with your passkey, even if you already did in the home screen app.</li>
-        <li>Tap where to save it: <b>Read later</b>, <b>Today</b> or <b>To-do</b>.</li>
+        <li>Tap <b>Read later</b>, which also adds it to today’s note, or <b>Task</b>.</li>
       </Step>
       <Step title="7. Make it a favorite, so it’s at the top">
         <li>Tap <b>Share</b> again and scroll to the end (tap <b>View More</b> first if you see it).</li>

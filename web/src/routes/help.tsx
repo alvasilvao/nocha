@@ -253,7 +253,7 @@ const SECTIONS: Section[] = [
       <ul>
         <li>
           Paste a link into a note, a to-do or a reply box and it gets its page's title a moment later (undo brings the
-          address back). So does one you capture or share to Today or To-do.
+          address back). So does one you capture, or share as a to-do.
         </li>
         <li>
           Paste or drop a picture or a file into a note or a reply box. On a phone, tap 📎 to pick from Photos, the camera
