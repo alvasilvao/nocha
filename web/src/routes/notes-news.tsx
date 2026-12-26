@@ -9,6 +9,7 @@ import { getNotesNews } from '#/functions/catch-up'
 import type { NewRun } from '#/functions/catch-up'
 import { noteSlug } from '#/lib/note-links'
 import { fromNow } from '#/lib/dates'
+import { useCardsPass } from '#/hooks/use-cards-pass'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 import { goBack } from '#/lib/page-transition'
@@ -16,7 +17,7 @@ import { goBack } from '#/lib/page-transition'
 // New in notes: notes someone else changed since I saw them (server/notes-new.server.ts), a card per
 // run: a job's run or its after, a reply, Claude, a stretch of edits outside Nocha. What a channel's
 // post already says isn't here, nor Archive/. "Mark seen" or "Keep unseen" moves on to the next, as
-// Catch up does for posts; "Mark all seen", every note on every card.
+// Catch up does for posts, and Undo goes back one; "Mark all seen", every note on every card.
 export const Route = createFileRoute('/notes-news')({
   loader: () => getNotesNews(),
   head: () => ({ meta: [{ title: 'New in notes · Nocha' }] }),
@@ -25,54 +26,48 @@ export const Route = createFileRoute('/notes-news')({
 
 function NotesNews() {
   const router = useRouter()
-  // A snapshot for this pass: live updates mustn't reshuffle the cards under your thumb.
   const loaded: NewRun[] = Route.useLoaderData()
-  const [cards] = useState(loaded)
-  const [i, setI] = useState(0)
-  const [seen, setSeen] = useState(0)
-  const card = cards[i]
+  const pass = useCardsPass('/notes-news', loaded)
+  const { cards, card, i } = pass
 
   useEffect(() => {
     if (card) return
     if (cards.length === 0) toast('Nothing new in notes')
-    else toast("You're all caught up on notes", { description: `${seen} of ${cards.length} marked seen` })
+    else
+      toast("You're all caught up on notes", {
+        description: `${pass.marked} of ${cards.length} marked seen`,
+        action: pass.undoInToast(),
+      })
     goBack(router, 'arrow')
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the cards run out
   }, [card])
 
   // Each in the version on its card: one changed since stays new.
-  const markSeen = async (notes: { id: string; hash: string }[]) => {
-    const r = await enqueue({ kind: 'notes-seen', notes })
-    if (r === 'queued') savedOffline('Marked seen on this device')
-  }
-
-  const next = async (mark: boolean) => {
-    if (mark && card) {
-      try {
-        await markSeen(card.notes.map((n) => ({ id: n.id, hash: n.hash })))
-      } catch (e) {
-        return failed(e, "Couldn't mark it seen")
-      }
-      setSeen((n) => n + 1)
-    }
-    setI((n) => n + 1)
-  }
-
-  const markAll = async () => {
+  const markSeen = (runs: NewRun[], couldnt: string) => async (undoKey: string) => {
     try {
-      await markSeen(cards.slice(i).flatMap((c) => c.notes.map((n) => ({ id: n.id, hash: n.hash }))))
+      const r = await enqueue({ kind: 'notes-seen', notes: runs.flatMap((c) => c.notes.map((n) => ({ id: n.id, hash: n.hash }))), undoKey })
+      if (r === 'queued') savedOffline('Marked seen on this device')
+      return true
     } catch (e) {
-      return failed(e, "Couldn't mark all seen")
+      failed(e, couldnt)
+      return false
     }
-    toast('All marked seen')
-    goBack(router, 'arrow')
   }
+
+  const markAll = () =>
+    pass.all(async (undoKey) => {
+      if (!(await markSeen(cards.slice(i), "Couldn't mark all seen")(undoKey))) return
+      toast('All marked seen', { action: pass.undoInToast(undoKey) })
+      goBack(router, 'arrow')
+    })
 
   if (!card) return null
   return (
     <CardsPage
       title="New in notes"
       at={i}
+      startAt={pass.startAt}
+      onUndo={pass.undo}
       extra={
         <>
           <span className="text-sm text-muted-foreground tabular-nums">
@@ -85,10 +80,10 @@ function NotesNews() {
       }
       actions={
         <>
-          <Button variant="outline" size="lg" className="flex-1" onClick={() => next(false)}>
+          <Button variant="outline" size="lg" className="flex-1" onClick={() => pass.next()}>
             Keep unseen
           </Button>
-          <Button size="lg" className="flex-1" onClick={() => next(true)}>
+          <Button size="lg" className="flex-1" onClick={() => pass.next(markSeen([card], "Couldn't mark it seen"))}>
             Mark seen <Check />
           </Button>
         </>

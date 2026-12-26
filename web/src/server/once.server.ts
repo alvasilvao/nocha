@@ -12,6 +12,12 @@ export const keyFrom = (v: unknown) => (typeof v === 'string' && /^[\w-]{8,64}$/
 
 const known = (key: string) => stmt('SELECT result FROM sent_changes WHERE key = ?', true).get(key) as string | undefined
 
+/** What was kept with this key (markSent), or undefined. */
+export const sentResult = (key: string): unknown => {
+  const had = known(key)
+  return had === undefined ? undefined : JSON.parse(had)
+}
+
 export const wasSent = (key: string | undefined) => !!key && known(key) !== undefined
 
 export function markSent(key: string | undefined, result: unknown = null) {

@@ -7,7 +7,7 @@
 // Everything goes through here, online too: queued, then sent at once. A change stays queued only
 // if sending fails; the page shows it from the queue meanwhile (useOutbox), so it never looks lost.
 import { useEffect, useState } from 'react'
-import { markAllRead, markChannel, setReadCursor } from '#/functions/channels'
+import { markAllRead, markChannel, setReadCursor, undoMarkedRead } from '#/functions/channels'
 import { clearReminders } from '#/functions/messages'
 import { saveSharedLink, setReadLater, setSavedDone } from '#/functions/saved'
 import { markNotesSeen, markQuoted, saveQuote } from '#/functions/notes'
@@ -35,11 +35,13 @@ export type Op = { id?: number; at: number; key?: string; failed?: string } & (
   | { kind: 'channel-read'; channelId: string; read: boolean }
   // back: Mark unread from here (otherwise the cursor only moves forward).
   // reminders: the due reminders shown, by post id, are done (true: all the channel's, an older page's).
-  | { kind: 'read-cursor'; channelId: string; lastReadId: number; reminders?: number[] | boolean; back?: boolean }
+  | { kind: 'read-cursor'; channelId: string; lastReadId: number; reminders?: number[] | boolean; back?: boolean; undoKey?: string }
   // notes: each with the version shown (its hash). ids: an older page's, queued before that.
-  | { kind: 'notes-seen'; notes?: { id: string; hash: string }[]; ids?: string[] }
+  | { kind: 'notes-seen'; notes?: { id: string; hash: string }[]; ids?: string[]; undoKey?: string }
   // notes: false: not New in notes (Catch up's Mark all read: posts only).
-  | { kind: 'all-read'; notes?: boolean }
+  | { kind: 'all-read'; notes?: boolean; undoKey?: string }
+  // Undo of one of the three above, by the undoKey it was made with.
+  | { kind: 'reads-undo'; undoKey: string }
   | { kind: 'threads-read' }
   // One thread read, or unread again: its latest answer, or from a reply on (from).
   | { kind: 'thread-read'; postId: number; read: boolean; from?: number }
@@ -55,13 +57,19 @@ type OpInput = Op extends infer T ? (T extends Op ? Omit<T, 'id' | 'at' | 'key' 
 /** What sending one returned: the to-do as written (todo-add: where it went, for Undo). */
 export type Sent = { op: Op; result: { noteId?: string; raw: string } }
 
+/** What waits, less the marks undone while they waited. */
+const notUndone = (queued: Op[]) => {
+  const undone = new Set(queued.flatMap((o) => (o.kind === 'reads-undo' && !o.failed ? [o.undoKey] : [])))
+  return undone.size ? queued.filter((o) => !('undoKey' in o && o.undoKey && undone.has(o.undoKey))) : queued
+}
+
 /**
  * A channel's unread count as it'll be once what waits is sent: marked read (alone, or with
  * everything) is 0, marked unread is at least 1.
  */
 export function unreadNow(channelId: string, unread: number, queued: Op[]) {
   let n = unread
-  for (const o of queued) {
+  for (const o of notUndone(queued)) {
     if (o.failed) continue
     if (o.kind === 'all-read') n = 0
     else if (o.kind === 'channel-read' && o.channelId === channelId) n = o.read ? 0 : Math.max(n, 1)
@@ -72,7 +80,7 @@ export function unreadNow(channelId: string, unread: number, queued: Op[]) {
 /** A thread's unread answers as they'll be once what waits is sent, as unreadNow for a channel. */
 export function threadUnreadNow(postId: number, unread: number, queued: Op[]) {
   let n = unread
-  for (const o of queued) {
+  for (const o of notUndone(queued)) {
     if (o.failed) continue
     if (o.kind === 'all-read' || o.kind === 'threads-read') n = 0
     else if (o.kind === 'thread-read' && o.postId === postId) n = o.read ? 0 : Math.max(n, 1)
@@ -178,15 +186,18 @@ async function send(op: Op): Promise<Result> {
       await markChannel({ data: { channelId: op.channelId, read: op.read, at: op.at } })
       return done
     case 'read-cursor':
-      await setReadCursor({ data: { channelId: op.channelId, lastReadId: op.lastReadId, back: op.back } })
+      await setReadCursor({ data: { channelId: op.channelId, lastReadId: op.lastReadId, back: op.back, undoKey: op.undoKey } })
       if (op.reminders)
-        await clearReminders({ data: { channelId: op.channelId, at: op.at, ids: Array.isArray(op.reminders) ? op.reminders : undefined } })
+        await clearReminders({ data: { channelId: op.channelId, at: op.at, ids: Array.isArray(op.reminders) ? op.reminders : undefined, undoKey: op.undoKey } })
       return done
     case 'notes-seen':
-      await markNotesSeen({ data: { notes: op.notes ?? op.ids ?? [] } })
+      await markNotesSeen({ data: { notes: op.notes ?? op.ids ?? [], undoKey: op.undoKey } })
       return done
     case 'all-read':
-      await markAllRead({ data: { notes: op.notes, at: op.at } })
+      await markAllRead({ data: { notes: op.notes, at: op.at, undoKey: op.undoKey } })
+      return done
+    case 'reads-undo':
+      if (!(await undoMarkedRead({ data: { undoKey: op.undoKey, key: op.key } })).ok) return { ok: false, error: 'It can’t be undone any more' }
       return done
     case 'threads-read':
       await markAllThreadsRead({ data: { at: op.at } })

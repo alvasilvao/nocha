@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { CardsPage } from '#/components/CardsPage'
@@ -11,13 +11,14 @@ import { DayDivider } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
 import { getCatchUp } from '#/functions/catch-up'
 import type { CatchUpCard, CatchUpChannel } from '#/functions/catch-up'
+import { useCardsPass } from '#/hooks/use-cards-pass'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 import { goBack } from '#/lib/page-transition'
 import { channelLink } from '#/lib/channel-link'
 
 // Catch up: one channel with new posts at a time (thread answers are on Threads; notes others changed,
-// on New in notes). "Mark read" or "Keep unread" moves on to the next, until you're through. "Mark all
+// on New in notes). "Mark read" or "Keep unread" moves on to the next, until you're through; Undo goes back one. "Mark all
 // read" skips the rest: every channel and thread read at once (New in notes keeps its own).
 export const Route = createFileRoute('/catch-up')({
   loader: () => getCatchUp(),
@@ -25,23 +26,11 @@ export const Route = createFileRoute('/catch-up')({
   component: CatchUp,
 })
 
-/** The pass as it was when a thread was opened from it, for that history entry: Back returns to it. */
-let left: { key: string | undefined; cards: CatchUpCard[]; i: number; read: number; y: number } | null = null
-
 function CatchUp() {
   const router = useRouter()
-  // A snapshot for this pass: live updates mustn't reshuffle the cards under your thumb.
   const loaded: CatchUpCard[] = Route.useLoaderData()
-  const entry = router.history.location.state.__TSR_key
-  const [resumed] = useState(() => (left && left.key === entry ? left : null))
-  const [cards] = useState(resumed?.cards ?? loaded)
-  const [i, setI] = useState(resumed?.i ?? 0)
-  const [read, setRead] = useState(resumed?.read ?? 0)
-  const card = cards[i]
-  const leave = () => {
-    const y = document.querySelector('[data-cards-scroll]')?.scrollTop ?? 0
-    left = { key: entry, cards, i, read, y }
-  }
+  const pass = useCardsPass('/catch-up', loaded)
+  const { cards, card, i } = pass
 
   // Nothing (left) to catch up on: no empty page, go back home and say so in a toast.
   useEffect(() => {
@@ -49,54 +38,52 @@ function CatchUp() {
     if (cards.length === 0) toast("Nothing to catch up on")
     else
       toast("You're all caught up", {
-        description: `${read} of ${cards.length} marked read`,
+        description: `${pass.marked} of ${cards.length} marked read`,
+        action: pass.undoInToast(),
       })
     goBack(router, 'arrow')
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the cards run out (read and the count are final then)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the cards run out (the count is final then)
   }, [card])
 
   // Marking read goes through the outbox (lib/outbox.ts): offline, it's kept here and sent when the
   // Nocha is back, and Catch up moves on all the same.
-  const next = async (markRead: boolean) => {
-    if (markRead && card) {
-      let r: 'sent' | 'queued' | null
-      try {
-        if (card.upToId || card.reminders.length)
-          r = await enqueue({
-            kind: 'read-cursor',
-            channelId: card.channel.id,
-            lastReadId: card.upToId,
-            reminders: card.reminders.length ? card.reminders.map((m) => m.id) : undefined,
-          })
-        else r = null
-      } catch (e) {
-        return failed(e, "Couldn't mark it read")
-      }
+  const markRead = (c: CatchUpCard) => async (undoKey: string) => {
+    try {
+      const r = await enqueue({
+        kind: 'read-cursor',
+        channelId: c.channel.id,
+        lastReadId: c.upToId,
+        reminders: c.reminders.length ? c.reminders.map((m) => m.id) : undefined,
+        undoKey,
+      })
       if (r === 'queued') savedOffline('Marked read on this device')
-      setRead((n) => n + 1)
+      return true
+    } catch (e) {
+      failed(e, "Couldn't mark it read")
+      return false
     }
-    setI((n) => n + 1)
   }
 
-  const markAll = async () => {
-    let r: 'sent' | 'queued'
-    try {
-      r = await enqueue({ kind: 'all-read', notes: false })
-    } catch (e) {
-      failed(e, "Couldn't mark all read")
-      return
-    }
-    if (r === 'queued') savedOffline('All marked read on this device')
-    else toast('All marked read')
-    goBack(router, 'arrow')
-  }
+  const markAll = () =>
+    pass.all(async (undoKey) => {
+      let r: 'sent' | 'queued'
+      try {
+        r = await enqueue({ kind: 'all-read', notes: false, undoKey })
+      } catch (e) {
+        return failed(e, "Couldn't mark all read")
+      }
+      if (r === 'queued') savedOffline('All marked read on this device')
+      else toast('All marked read', { action: pass.undoInToast(undoKey) })
+      goBack(router, 'arrow')
+    })
 
   if (!card) return null
   return (
     <CardsPage
       title="Catch up"
       at={i}
-      startAt={resumed?.i === i ? resumed.y : 0}
+      startAt={pass.startAt}
+      onUndo={pass.undo}
       extra={
         <>
           <span className="text-sm text-muted-foreground tabular-nums">
@@ -109,16 +96,16 @@ function CatchUp() {
       }
       actions={
         <>
-          <Button variant="outline" size="lg" className="flex-1" onClick={() => next(false)}>
+          <Button variant="outline" size="lg" className="flex-1" onClick={() => pass.next()}>
             Keep unread
           </Button>
-          <Button size="lg" className="flex-1" onClick={() => next(true)}>
+          <Button size="lg" className="flex-1" onClick={() => pass.next(markRead(card))}>
             Mark read <Check />
           </Button>
         </>
       }
     >
-      <ChannelCard card={card} onLeave={leave} />
+      <ChannelCard card={card} onLeave={pass.leave} />
     </CardsPage>
   )
 }

@@ -6,6 +6,8 @@ import { setPreviewHidden } from '#/server/link-previews.server'
 import { hideMessage, whereIs } from '#/server/message-actions.server'
 import { setReaction as setReactionRow } from '#/server/reactions.server'
 import { clearDueReminders, setReminder as setReminderRow } from '#/server/reminders.server'
+import { keyFrom } from '#/server/once.server'
+import { undoable } from '#/server/undo-reads.server'
 import { searchPosts } from '#/server/search.server'
 
 export type { LinkPreview } from '#/server/link-previews.server'
@@ -65,16 +67,19 @@ export const setReminder = createServerFn({ method: 'POST' })
 
 /** A channel's due reminders seen: those `ids` (the posts the page showed), or all (an older page's). */
 export const clearReminders = createServerFn({ method: 'POST' })
-  .validator((d: string | { channelId: string; at?: number; ids?: number[] }) =>
+  .validator((d: string | { channelId: string; at?: number; ids?: number[]; undoKey?: string }) =>
     typeof d === 'string'
-      ? { channelId: d, before: undefined, ids: undefined }
+      ? { channelId: d, before: undefined, ids: undefined, undoKey: undefined }
       : {
           channelId: String(d.channelId),
           before: lateCutoff(d.at),
           ids: Array.isArray(d.ids) ? d.ids.map(Number).filter(Number.isSafeInteger).slice(0, 500) : undefined,
+          undoKey: keyFrom(d.undoKey),
         },
   )
   .handler(async ({ data }) => {
-    if (clearDueReminders(data.channelId, data.before, data.ids)) notify(data.channelId)
+    undoable(data.undoKey, () => {
+      if (clearDueReminders(data.channelId, data.before, data.ids)) notify(data.channelId)
+    })
     return { ok: true }
   })

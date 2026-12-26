@@ -80,11 +80,12 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Catch up</b> shows one channel with new posts at a time: <b>Mark read</b> or <b>Keep unread</b>.
+          <b> Undo</b> ↩ goes back a card and makes it unread again.
         </li>
         <li>
           <b>New in notes</b> shows notes someone else changed (a job, an agent, Obsidian), one run at a time: who, when, and
           the lines added. What a post already told you isn't repeated there (a lesson's topic note updated with it), nor
-          the copies in Archive/.
+          the copies in Archive/. It has the same <b>Undo</b>.
         </li>
         <li>A note in a channel's folder that isn't named by a date (“Training plan”) is pinned at the top of the channel.</li>
         <li>

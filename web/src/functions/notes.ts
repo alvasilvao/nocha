@@ -12,6 +12,7 @@ import type { SeenNote } from '#/server/notes-new.server'
 import { cachedTree } from '#/server/notes-tree.server'
 import type { NotesTree } from '#/server/notes-tree.server'
 import { keyFrom, once } from '#/server/once.server'
+import { undoable } from '#/server/undo-reads.server'
 import { ensureDaily, startToday } from '#/server/periodic.server'
 import { setNoteReminder } from '#/server/reminders.server'
 import { saveAsNote } from '#/server/save-note.server'
@@ -227,14 +228,16 @@ const seenNote = (n: unknown): SeenNote =>
  * I've seen these notes, each in the version shown (its hash): the note page on arrival and on
  * leaving (opened: true), New in notes' Mark seen. A plain list of ids is an older page's (New in
  * notes, queued offline). Only a note opened reads its to-do alerts: a card seen isn't the to-do read.
+ * undoKey: kept, so undoMarkedRead (functions/channels.ts) can put it back.
  */
 export const markNotesSeen = createServerFn({ method: 'POST' })
-  .validator((d: { notes: SeenNote[]; opened?: boolean } | string[]) => {
+  .validator((d: { notes: SeenNote[]; opened?: boolean; undoKey?: string } | string[]) => {
     const list = Array.isArray(d) ? d : Array.isArray(d?.notes) ? d.notes : []
-    return { notes: list.slice(0, 500).map(seenNote), opened: !Array.isArray(d) && d?.opened === true }
+    return { notes: list.slice(0, 500).map(seenNote), opened: !Array.isArray(d) && d?.opened === true, undoKey: Array.isArray(d) ? undefined : keyFrom(d?.undoKey) }
   })
   .handler(async ({ data }) => {
-    sawNotes(data.notes, data.opened)
+    const ids = data.notes.map((n) => (typeof n === 'string' ? n : n.id))
+    undoable(data.undoKey, () => sawNotes(data.notes, data.opened), ids)
     return { ok: true }
   })
 
