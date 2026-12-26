@@ -15,13 +15,13 @@ You need curl, about 3 GB free, and a Claude subscription or
    whether to open Nocha in your browser when it's done, then downloads Nocha, which takes a few minutes, and ends with **Nocha is running**, its address and what's next.
 2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
    from yours first.) **Finish setting up** is on the left, with the next step marked under **To get started**. **When you want**, below, has things to try and to add; ✕ skips one, **Skip all** the lot.
-3. **Your name and emoji** sign what you post. Your notes folder is ticked already, as the install asked for it;
-   Settings → Notes has another folder.
+3. **Your name and emoji** sign what you post. The install asked for your notes folder already;
+   to use another, Settings → Notes.
 4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code or a key to paste. On pi, pick a model too.
 5. **Superpower your notes.** One button makes the jobs Nocha comes with: an evening check-in, a review of each day's note, recaps, your
    morning, and picks from what you write. Add your city for a brief, and what you're learning for a tutor, if you like. Their posts appear
    on the left as they run; write under a post, and the job answers. Any other job is in **New job**.
-6. **Write today's note.** A few rough lines are enough: it's what those jobs work from.
+6. **Write today's note.** A few rough lines are enough: it's what those jobs work from. Nothing comes to mind? A button there adds a first line.
 
 That's all Nocha needs. **When you want** has the rest: a channel to try, a DM to an agent, your calendar,
 [your phone](#reach-it-from-your-phone) and dictation.

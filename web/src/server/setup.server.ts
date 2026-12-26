@@ -100,8 +100,8 @@ export function setupSteps(request: Request): Setup {
     if (!isWantStep(name) || !isSkipped(name)) (isDone ? done : left).push(name)
   }
   const history = fs.existsSync(path.join(ROOT, 'state', 'notes-history'))
-  // The install asked which folder (bin/nocha setup, mounted by compose.yml); else it's done once saved there.
-  step('notes', !!process.env.NOCHA_NOTES_ON_HOST || history)
+  // The install asked which folder (bin/nocha setup, mounted by compose.yml): not a step then. Else it's done once saved there.
+  if (!process.env.NOCHA_NOTES_ON_HOST) step('notes', history)
   step('profile', has('name') || !!givenName()) // Settings → Profile saved one, or it's in the install's .env
   // A plain inbox (nocha.toml's reply = "") runs no jobs.
   const runs = replyCommand() !== null

@@ -55,11 +55,13 @@ describe('what’s left to set up', () => {
     expect(setupLeft(here).slice(0, 4)).toEqual(['notes', 'profile', 'claude', 'job'])
   })
 
-  it('has the notes folder done when the install chose it', () => {
+  it('doesn’t have the notes folder when the install chose it', () => {
     process.env.NOCHA_NOTES_ON_HOST = '/home/ana/notes'
     try {
-      expect(setupSteps(here).done).toContain('notes')
       expect(setupLeft(here)[0]).toBe('profile')
+      expect(setupSteps(here).done).not.toContain('notes')
+      fs.writeFileSync(history, 'off\n') // nor once saved in Settings
+      expect(setupSteps(here).done).not.toContain('notes')
     } finally {
       delete process.env.NOCHA_NOTES_ON_HOST
     }

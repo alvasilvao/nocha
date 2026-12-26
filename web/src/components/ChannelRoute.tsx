@@ -14,6 +14,7 @@ import { DayDivider, Empty, NewDivider, PaneHeader } from '#/components/PaneHead
 import { ThreadView } from '#/components/Thread'
 import { ChannelReplyBar } from '#/components/threads/CardReply'
 import { useOpenThread } from '#/components/threads/open-thread'
+import { FirstLine } from '#/components/FirstLine'
 import { GettingStartedEnd } from '#/components/GettingStarted'
 import { AgentIntro } from '#/components/AgentIntro'
 import { AskBox, suggestQuestion } from '#/components/AskBox'
@@ -408,6 +409,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
             </Button>
           </div>
         )}
+        {isDaily && <FirstLine onOpen={writeToday} />}
         {/* In a DM, landing here stops above the ask box, not behind it. */}
         <div ref={now} className={cn(isAgent && 'scroll-mb-[calc(env(safe-area-inset-bottom)+4.75rem)]')} />
         {days(ahead)}
