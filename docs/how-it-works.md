@@ -107,7 +107,7 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
   runs `bin/post-results --all` every 2 min to pick up anything else (e.g. results edited by hand); only new or changed files are sent.
 - A channel reads as a feed: each post led by its heading, then who wrote it and when. Posts you've read fold
   when long (Read more), except the latest. Oldest first; a channel opens with the first new post, else the latest,
-  at the top of the screen. DMs and threads are chats, a DM starting with who the agent is, its jobs and a link to it on Agents; the Journal is your daily notes, on top of the side panel. Under it: Notes, your own sections (`web/src/server/sections.server.ts`: channels, folders and notes under a name you give; a channel is in one at most, and shows only there), Starred, Channels and DM agents.
+  at the top of the screen. DMs and threads are chats, a DM starting with who the agent is, its jobs and a link to it on Agents; the Journal is your daily notes, on top of the side panel. Under it: Notes, your own sections (`web/src/server/sections.server.ts`: channels, folders and notes under a name you give; a channel is in one at most, and shows only there; with a mouse, drag it onto one, or back onto Channels), Starred, Channels and DM agents.
 - A new install gets one channel, **Getting started** (`web/src/server/getting-started.md`, a post per heading), when it's
   settled how its notes are kept, never before. With it, **Look around** in Finish setting up asks to try a channel, All notes
   and a section: each part ticks where it's done (`web/src/server/look-around.server.ts`), and each step can be skipped.

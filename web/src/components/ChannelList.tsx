@@ -19,6 +19,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { dragChannel, dropLook, useChannelDrop } from '#/components/channel-drag'
 import { BandIcons } from '#/components/NavRail'
 import { NochaMenu, SECTION_ICONS } from '#/components/NochaMenu'
 import type { Section } from '#/components/NavRail'
@@ -198,6 +199,7 @@ export function ChannelList({
   // A note opened that's a channel's post (Jobs/Cycling/…): its channel is marked too, where it lives.
   const noteChannel = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.loaderData?.post?.channel })
   const newSection = newSectionAction(useNewSection())
+  const { over, drop } = useChannelDrop(null)
   return (
     // On a phone the tab bar (NavRail) is fixed along the bottom: the list leaves room for it.
     <nav className="flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+1rem)] md:pb-[env(safe-area-inset-bottom)]">
@@ -319,7 +321,7 @@ export function ChannelList({
           )}
 
           {/* Channels: oldest first, until you drag them or move one to the top. */}
-          <Collapsible defaultOpen>
+          <Collapsible defaultOpen {...drop} className={cn(over && dropLook)}>
             <SectionHead
               name="Channels"
               editing={editing === 'channels'}
@@ -509,6 +511,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
       <Link
         ref={ref}
         {...channelLink(c.name)}
+        {...(journal ? {} : dragChannel({ id: c.id, name: named, from: inSection }))}
         // Unread: likely the next tap, so its messages load while the list is on screen.
         preload={unread && !c.muted ? 'viewport' : undefined}
         data-status={holdsNote ? 'active' : undefined}

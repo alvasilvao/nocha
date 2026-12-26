@@ -85,7 +85,7 @@ function PickSection({ item, name }: { item: SectionItem; name: string }) {
   const close = () => set(null)
   return (
     <>
-      <DialogTitle className="truncate pr-8 text-[15px] leading-normal font-bold">Add “{name}” to…</DialogTitle>
+      <DialogTitle className="shrink-0 truncate pr-8 text-[15px] leading-normal font-bold">Add “{name}” to…</DialogTitle>
       <DialogDescription className={item.kind === 'channel' ? 'text-xs text-muted-foreground' : 'sr-only'}>
         {item.kind === 'channel' ? 'It moves there from where it is in the side panel.' : 'Pick a section, or name a new one'}
       </DialogDescription>
@@ -164,7 +164,7 @@ function Fill({ id }: { id: number }) {
   if (!section) return <DialogTitle className="text-[15px] font-bold">That section is gone</DialogTitle>
   return (
     <>
-      <DialogTitle className="truncate pr-8 text-[15px] leading-normal font-bold">Add to {section.name}</DialogTitle>
+      <DialogTitle className="shrink-0 truncate pr-8 text-[15px] leading-normal font-bold">Add to {section.name}</DialogTitle>
       <DialogDescription className="sr-only">Find channels, folders and notes, and tap the ones to put in it</DialogDescription>
       <input
         type="search"

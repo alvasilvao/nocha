@@ -77,7 +77,7 @@ function Folders({ title, current, onPick }: { title: string; current: string; o
   const added = name.trim().replace(/^\/+|\/+$/g, '')
   return (
     <>
-      <DialogTitle className="truncate pr-8 text-[15px] leading-normal font-bold">Move “{title}” to…</DialogTitle>
+      <DialogTitle className="shrink-0 truncate pr-8 text-[15px] leading-normal font-bold">Move “{title}” to…</DialogTitle>
       <DialogDescription className="sr-only">Pick a folder, or name a new one</DialogDescription>
       <form
         className="flex items-center gap-2"

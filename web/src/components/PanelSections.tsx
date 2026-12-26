@@ -6,6 +6,7 @@ import { ArrowUpDown, ChevronRight, Ellipsis, FileText, Folder, Hash, ListOrdere
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { askText } from '#/components/Ask'
+import { dropLook, useChannelDrop } from '#/components/channel-drag'
 import { ReorderList } from '#/components/ReorderList'
 import type { ReorderItem } from '#/components/ReorderList'
 import { MenuItems } from '#/components/MessageMenu'
@@ -107,6 +108,7 @@ function OneSection({
 }) {
   const save = useSave()
   const [editing, setEditing] = useState(false)
+  const { over, drop } = useChannelDrop(section)
   const { id, name } = section
   // Leaving out what's gone since (a note deleted outside Nocha, say).
   const items = section.items.flatMap((i): Found[] => {
@@ -140,7 +142,7 @@ function OneSection({
 
   return (
     <Collapsible defaultOpen asChild>
-      <section aria-label={name}>
+      <section aria-label={name} {...drop} className={cn(over && dropLook)}>
         <div className="flex items-center pr-2">
           <RowMenu<HTMLButtonElement> model={model}>
             {(ref, menuOpen) => (
