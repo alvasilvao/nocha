@@ -469,6 +469,21 @@ Nocha keeps your notes, posts and conversations here, and its backups too. What 
 
 Nothing else: no analytics, no accounts, no hosted service.
 
+### OpenRouter with zero data retention
+
+With zero data retention (ZDR), OpenRouter sends what you write only to providers whose policy is not to keep it.
+You set it in your OpenRouter account, and it holds for everything Nocha sends there:
+1. In OpenRouter's [privacy settings](https://openrouter.ai/settings/privacy), turn on ZDR for every group of models.
+2. There too, choose **ZDR only** over Safety Retention. Otherwise some providers may keep prompts to look for abuse.
+   Most of Google's models are then unavailable.
+3. In Nocha, sign in to OpenRouter in Settings → AI, and pick a model that
+   [has ZDR](https://openrouter.ai/api/v1/endpoints/zdr). With one that hasn't, runs fail.
+4. Check that every job and agent uses it: one set to another provider's model, or to Claude, still sends its text there.
+
+It's a policy, not a lock: your text still goes through OpenRouter and the provider. It doesn't cover the web (searches,
+and the pages a job opens), and OpenRouter makes an exception for text flagged as child sexual abuse material. The details:
+[OpenRouter's ZDR page](https://openrouter.ai/docs/guides/features/zdr).
+
 ## When something's wrong
 
 `bin/nocha status` and `bin/nocha logs` first. What Nocha says, and what to do:
