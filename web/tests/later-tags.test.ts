@@ -99,6 +99,35 @@ describe('#later in the Journal', () => {
     expect(isToRead(A)).toBe(false)
   })
 
+  it('one read stays read when its line moves to another day', () => {
+    write(today, line)
+    sync()
+    setDone(db.prepare('SELECT id FROM saved').pluck().get() as number, true)
+    write(day(1), line)
+    write(today, 'nothing')
+    sync()
+    expect(added).toEqual([A])
+    expect(isToRead(A)).toBe(false)
+  })
+
+  it('takes mine, and not the job’s, when a job changes the same note before it’s looked at', () => {
+    const theirs = '- https://example.com/theirs #later'
+    write(today, line)
+    refresh({ force: true })
+    asAuthor('some-job', 'run', () => write(today, `${line}\n${theirs}`))
+    sync()
+    expect(added).toEqual([A])
+    write(today, `${line}\n${theirs}\nmine`)
+    sync()
+    expect(added).toEqual([A])
+    // Taken out by the job, then something else by me: it wasn't me who took it off.
+    asAuthor('some-job', 'run', () => write(today, 'tidied'))
+    refresh({ force: true })
+    write(today, 'tidied\nmine')
+    sync()
+    expect(isToRead(A)).toBe(true)
+  })
+
   it('isn’t for a job to use, nor to undo', () => {
     asAuthor('some-job', 'run', () => write(today, line))
     sync()

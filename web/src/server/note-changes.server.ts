@@ -15,6 +15,7 @@
 // history goes with it.
 import path from 'node:path'
 import { db, stmt } from './db.server'
+import { laterLines } from './later-lines.server'
 import { storeOnce, stored } from './settings.server'
 import { hashOf } from './hash.server'
 import { renameOpened } from './opened-notes.server'
@@ -152,7 +153,7 @@ export function recordChanges(seen: Seen[], gone: { id: string; file: string }[]
   const now = Date.now()
   const put = stmt(`INSERT INTO note_state (note_id, hash) VALUES (?, ?) ON CONFLICT (note_id) DO UPDATE SET hash = excluded.hash`)
   const drop = stmt(`DELETE FROM note_state WHERE note_id = ?`)
-  const add = stmt(`INSERT INTO note_changes (note_id, author, via, at, summary) VALUES (?, ?, ?, ?, ?)`)
+  const add = stmt(`INSERT INTO note_changes (note_id, author, via, at, summary, later) VALUES (?, ?, ?, ?, ?, ?)`)
   const move = stmt(`UPDATE note_changes SET note_id = ? WHERE note_id = ?`)
   // What I've seen (notes-new.server.ts): a move takes it along; my own writes I've seen.
   const moveSeen = stmt(`UPDATE OR REPLACE note_seen SET note_id = ? WHERE note_id = ?`)
@@ -190,11 +191,11 @@ export function recordChanges(seen: Seen[], gone: { id: string; file: string }[]
         drop.run(was.id)
         known.delete(was.id)
         const who = claimFor(s.file, hash) ?? claimFor(was.file, null) ?? sessionFor(s.file, s.mtime)
-        add.run(s.id, who?.author ?? 'outside', who?.via ?? 'nocha', now, `moved from ${was.id}`)
+        add.run(s.id, who?.author ?? 'outside', who?.via ?? 'nocha', now, `moved from ${was.id}`, JSON.stringify(laterLines(s.body)))
       } else {
         const who = claimFor(s.file, hash) ?? sessionFor(s.file, s.mtime)
         const before = known.has(s.id) ? (s.before ?? undefined) : null
-        add.run(s.id, who?.author ?? 'outside', who?.via ?? 'nocha', now, summarize(before, s.body))
+        add.run(s.id, who?.author ?? 'outside', who?.via ?? 'nocha', now, summarize(before, s.body), JSON.stringify(laterLines(s.body)))
         if (who?.author === 'me') seenMine.run(s.id, hash, s.body, now)
       }
       put.run(s.id, hash)
@@ -203,7 +204,7 @@ export function recordChanges(seen: Seen[], gone: { id: string; file: string }[]
     for (const x of gone) {
       if (moved.has(x.id) || !known.has(x.id)) continue
       const who = claimFor(x.file, null) ?? sessionFor(x.file, now)
-      add.run(x.id, who?.author ?? 'outside', who?.via ?? 'nocha', now, 'deleted')
+      add.run(x.id, who?.author ?? 'outside', who?.via ?? 'nocha', now, 'deleted', null)
       drop.run(x.id)
       known.delete(x.id)
     }

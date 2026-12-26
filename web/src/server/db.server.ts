@@ -487,6 +487,8 @@ export const MIGRATIONS: string[] = [
      added   INTEGER NOT NULL,
      PRIMARY KEY (note_id, url)
    );`,
+  // The lines with a link tagged #later as a change left the note (JSON), so each is put down to who wrote it. Null: from before.
+  `ALTER TABLE note_changes ADD COLUMN later TEXT;`,
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */
