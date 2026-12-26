@@ -1,10 +1,11 @@
-// A saved article (Read later), to read: its title, site and text. The note itself, properties and
+// A saved article (Read later), to read: its title, properties and text. The note itself, in
 // markdown, is behind Edit (?edit on the same address).
 import { Link } from '@tanstack/react-router'
 import { ExternalLink, Pencil } from 'lucide-react'
 import { useEffect } from 'react'
 import { ExitFull } from '#/components/ExitFull'
 import { NoteListBack } from '#/components/NoteListBack'
+import { Properties } from '#/components/Properties'
 import { Button } from '#/components/ui/button'
 import { markNotesSeen } from '#/functions/notes'
 import type { NoteView } from '#/functions/notes'
@@ -46,7 +47,8 @@ export function ArticleText({ note, article }: { note: NoteView; article: NonNul
 
   return (
     <article className="mx-auto max-w-2xl px-5 pt-5 pb-28 md:px-8">
-      <h1 className="mb-4 text-2xl leading-snug font-title [overflow-wrap:anywhere]">{note.title}</h1>
+      <h1 className="mb-3 text-2xl leading-snug font-title [overflow-wrap:anywhere]">{note.title}</h1>
+      <Properties body={note.body} />
       <div className="md text-[17px] leading-relaxed" {...quoteAttr({ note: note.id, label: note.title })} dangerouslySetInnerHTML={{ __html: article.html }} />
     </article>
   )

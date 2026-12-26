@@ -5,6 +5,7 @@ import { StateField } from '@codemirror/state'
 import type { EditorState, Range, Text } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
+import { properties } from '#/lib/properties'
 import { cleanTag } from '#/lib/tags'
 
 /** Where the frontmatter's closing `---` ends, or 0 if the note has none. */
@@ -12,28 +13,6 @@ export function frontmatterEnd(doc: Text) {
   if (doc.lines < 2 || doc.line(1).text !== '---') return 0
   for (let n = 2; n <= doc.lines; n++) if (doc.line(n).text === '---') return doc.line(n).to
   return 0
-}
-
-type Property = { key: string; values: string[] }
-
-/** `key: value`, `key: [a, b]` and `key:` with `- a` lines under it. Anything else stays with its key. */
-export function properties(lines: string[]) {
-  const out: Property[] = []
-  const unquote = (s: string) => s.trim().replace(/^(["'])(.*)\1$/, '$2')
-  for (const line of lines) {
-    const m = /^([^\s#:-][^:]*):(?:\s+(.*))?$/.exec(line)
-    if (m) {
-      let value = (m[2] ?? '').trim()
-      const list = /^\[(?!\[)(.*)\]$/.exec(value)
-      if (list) value = list[1]
-      const isTags = /^tags?$/i.test(m[1])
-      const values = isTags ? value.split(/[,\s]+/) : list ? value.split(',') : [value]
-      out.push({ key: m[1], values: values.map(unquote).filter(Boolean) })
-    } else if (line.trim() && !line.startsWith('#')) {
-      out.at(-1)?.values.push(unquote(line.trim().replace(/^-\s+/, '')))
-    }
-  }
-  return out
 }
 
 class PropertiesWidget extends WidgetType {
