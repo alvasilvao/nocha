@@ -1,6 +1,7 @@
-# Nocha
+# Nocha Notes
 
-**Your notes and ideas, superpowered with AI, on your own computer.** Writing notes and keeping track of your
+**[Nocha Notes](https://nochanotes.com) is an open source notes app with AI agents, on your own computer.**
+Nocha, for short. Writing notes and keeping track of your
 ideas is a good habit, and AI can help you get more out of it: write things down as they come, rough is fine,
 and agents tidy them, ask about your day and follow up on your ideas. The more
 you write, the more they have to work with. Nocha is an inbox and a notes app
