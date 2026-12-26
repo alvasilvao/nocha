@@ -26,6 +26,7 @@ import { BandIcons } from '#/components/NavRail'
 import { NochaMenu, SECTION_ICONS } from '#/components/NochaMenu'
 import type { Section } from '#/components/NavRail'
 import { FolderContents, NotesSection, useNotes } from '#/components/NotesSection'
+import { RecentSection } from '#/components/RecentNotes'
 import { TagsSection } from '#/components/TagsSection'
 import type { Node, Notes, Tree } from '#/components/NotesSection'
 import { SetupList } from '#/components/SetupList'
@@ -41,7 +42,7 @@ import { loadChannelWorkers, useChannelWorkers } from '#/hooks/use-channel-worke
 import { useLongPress } from '#/hooks/use-long-press'
 import type { SetupStep } from '#/functions/welcome'
 import type { ChannelSummary } from '#/functions/channels'
-import type { Star as StarRef } from '#/functions/sidebar'
+import type { RecentNotes, Star as StarRef } from '#/functions/sidebar'
 import { setChannelFlag } from '#/functions/channels'
 import { orderChannels, orderStars, setStarred } from '#/functions/sidebar'
 import { failed, savedOffline } from '#/lib/notice'
@@ -184,6 +185,7 @@ export function ChannelList({
   threads,
   drafts,
   notesTree,
+  recent,
   newNotes = 0,
   setup = { left: [], done: [] },
   update = null,
@@ -195,6 +197,8 @@ export function ChannelList({
   threads: { unread: number; any: boolean }
   drafts: number
   notesTree: Tree
+  /** Notes opened, and notes others changed: Recent, under the Journal. */
+  recent?: RecentNotes
   /** Runs that changed notes I haven't seen since: New in notes has a card for each. */
   newNotes?: number
   /** What's left to set up, and what's done: Finish setting up shows it, first. */
@@ -328,6 +332,7 @@ export function ChannelList({
               <ChannelRow c={journal} holdsNote={journal.name === noteChannel} first />
             </div>
           )}
+          {recent && <RecentSection recent={recent} notes={notes} />}
           {/* Starred: channels, folders and notes, in the order you drag them (stars.server.ts). */}
           {starred.length > 0 && (
             <Collapsible defaultOpen>

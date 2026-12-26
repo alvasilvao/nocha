@@ -34,7 +34,7 @@ const SECTIONS: Section[] = [
           New here? <Link to="/settings/{-$section}" params={{ section: 'welcome' }}>What you can do with Nocha</Link>, with examples (in Settings and the logo's menu, and on top of <b>Finish setting up</b>).
         </li>
         <li>
-          <b>Home</b> is the side panel: Catch up, Threads, Drafts, your <b>Starred</b> channels, notes and folders, then{' '}
+          <b>Home</b> is the side panel: Catch up, Threads, Drafts, the Journal, <b>Recent</b> notes, your <b>Starred</b> channels, notes and folders, then{' '}
           <b>Channels</b> and the <b>Notes</b> tree. On a phone it's the first tab; on a computer it's always on the left.
         </li>
         <li>
@@ -203,6 +203,11 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           A note's page lists the notes linking to it, and who changed it (you, a job, an agent, or outside Nocha).
+        </li>
+        <li>
+          <b>Recent</b>, under the Journal, is the way back to a note: <b>Opened</b> has the ones you opened last, on any
+          device, and <b>Updated</b> the ones a job, an agent or another app changed last, with who and when. Search has both
+          too, and <C>⌘/Ctrl K</C> the ones you opened.
         </li>
         <li>
           The notes tree: long-press or right-click a note or folder to rename, move, star, delete, or make a new note or

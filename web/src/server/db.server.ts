@@ -8,7 +8,7 @@ import { ROOT, folders } from './paths.server'
 export { ROOT }
 const DB_PATH = path.join(ROOT, 'state', 'nocha.db')
 
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE channels (
     id         TEXT PRIMARY KEY,           -- job name or a fixed id like 'alerts'
@@ -458,6 +458,15 @@ const MIGRATIONS: string[] = [
    DELETE FROM channels WHERE id = 'general'
      AND NOT EXISTS (SELECT 1 FROM messages WHERE channel_id = 'general')
      AND NOT EXISTS (SELECT 1 FROM saved WHERE channel_id = 'general');`,
+  // Notes I opened, for Recent (server/recent-notes.server.ts); to start with, those I last wrote in. And who
+  // changed what lately, without reading every change.
+  `CREATE TABLE note_opened (
+     note_id   TEXT PRIMARY KEY,
+     opened_at INTEGER NOT NULL
+   );
+   INSERT INTO note_opened (note_id, opened_at)
+     SELECT note_id, MAX(at) FROM note_changes WHERE author = 'me' AND note_id NOT LIKE '%/Threads/%' GROUP BY note_id ORDER BY MAX(at) DESC LIMIT 200;
+   CREATE INDEX note_changes_at ON note_changes (at);`,
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */

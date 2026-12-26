@@ -2,13 +2,15 @@
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { notify } from '#/server/bus.server'
+import { recentNotes } from '#/server/recent-notes.server'
 import { sidebar } from '#/server/sidebar.server'
 import { STAR_KINDS, orderChannels as orderChannelRows, orderStars as orderStarRows, setStar } from '#/server/stars.server'
 import type { Star } from '#/server/stars.server'
 
+export type { RecentNotes } from '#/server/recent-notes.server'
 export type { Star, StarKind } from '#/server/stars.server'
 
-export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => sidebar(getRequest()))
+export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => ({ ...sidebar(getRequest()), recent: await recentNotes() }))
 
 const checkStar = (d: Star): Star => {
   if (!STAR_KINDS.includes(d?.kind)) throw new Error('Unknown kind')

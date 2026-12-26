@@ -24,6 +24,7 @@ import { draftKey, renaming } from '#/lib/note-sessions'
 import { deleteNote, getNote, markNotesSeen, moveNote } from '#/functions/notes'
 import type { NoteView } from '#/functions/notes'
 import { setStarred } from '#/functions/sidebar'
+import { useNoteOpened } from '#/hooks/use-note-opened'
 import { cn } from '#/lib/utils'
 import { fromNow } from '#/lib/dates'
 import { NoteWhere } from '#/components/NoteWhere'
@@ -78,6 +79,7 @@ function Note({ note }: { note: Existing }) {
   const { new: isNew } = Route.useSearch()
   // Everything about editing is shared with a post edited in its channel (components/NoteSession.tsx).
   const s = useNoteSession(note)
+  useNoteOpened(note.id)
   const reveal = useLocation({ select: (l) => safeDecode(l.hash) || undefined })
 
   // Esc goes back to the note in the panel, where the arrows move between notes.

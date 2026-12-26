@@ -1,6 +1,7 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, useLoaderData, useNavigate } from '@tanstack/react-router'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
+import { RecentOnSearch } from '#/components/RecentNotes'
 import { SearchBox, SearchResults } from '#/components/SidebarSearch'
 import { SEARCH_TIPS } from '#/lib/search-query'
 
@@ -15,6 +16,7 @@ export const Route = createFileRoute('/search')({
 function SearchPage() {
   const { q = '' } = Route.useSearch()
   const navigate = useNavigate({ from: '/search' })
+  const { recent, notesTree } = useLoaderData({ from: '__root__' })
   // Each key replaces the entry, so history keeps one search, not a step per letter.
   const setQuery = (query: string) => navigate({ search: query ? { q: query } : {}, replace: true })
   return (
@@ -26,7 +28,11 @@ function SearchPage() {
         {q.trim() ? (
           <SearchResults query={q} />
         ) : (
-          <SearchTips onPick={(f) => setQuery(f)} />
+          <>
+            {/* Missing in a page's data kept from before there was one (offline). */}
+            {recent && <RecentOnSearch recent={recent} tree={notesTree} />}
+            <SearchTips onPick={(f) => setQuery(f)} />
+          </>
         )}
       </div>
     </div>

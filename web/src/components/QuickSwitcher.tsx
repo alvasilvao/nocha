@@ -8,7 +8,7 @@
 // On a phone without a keyboard none of this shows; the Search tab is the way there.
 import { useRouter } from '@tanstack/react-router'
 import { FileText } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
@@ -18,7 +18,7 @@ import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 import { GO_KEYS, GO_WINDOW_MS, goTarget } from '#/lib/go-keys'
 import type { NoteRef } from '#/lib/note-links'
-import { PLACES, panelOrder, rank, stepChannel, switchItems } from '#/lib/switcher'
+import { PLACES, noteHref, panelOrder, rank, stepChannel, switchItems } from '#/lib/switcher'
 import type { SwitchItem } from '#/lib/switcher'
 import { cn } from '#/lib/utils'
 import { channelAt, channelLink } from '#/lib/channel-link'
@@ -50,11 +50,14 @@ export function QuickSwitcher({
   channels,
   stars,
   notes,
+  opened = [],
   runner,
 }: {
   channels: ChannelSummary[]
   stars: Star[]
   notes: NoteRef[]
+  /** The notes opened last, by id, newest first. */
+  opened?: string[]
   runner: boolean
 }) {
   const router = useRouter()
@@ -142,7 +145,7 @@ export function QuickSwitcher({
         <DialogContent variant="top" showCloseButton={false} className="gap-0 overflow-hidden p-0 sm:max-w-xl">
           <DialogTitle className="sr-only">Jump to</DialogTitle>
           <DialogDescription className="sr-only">A channel, note or place by name</DialogDescription>
-          {open && <SwitcherBody items={items} onPick={go} />}
+          {open && <SwitcherBody items={items} opened={opened} onPick={go} />}
         </DialogContent>
       </Dialog>
       <Dialog open={help} onOpenChange={setHelp}>
@@ -174,10 +177,18 @@ export function QuickSwitcher({
   )
 }
 
-function SwitcherBody({ items, onPick }: { items: SwitchItem[]; onPick: (i: SwitchItem) => void }) {
+/** What each kind is under, before anything's typed. */
+const GROUP = { channel: 'Unread', note: 'Recently opened', place: 'Places' }
+
+function SwitcherBody({ items, opened, onPick }: { items: SwitchItem[]; opened: string[]; onPick: (i: SwitchItem) => void }) {
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(0)
-  const hits = useMemo(() => rank(items, query), [items, query])
+  // Not the note on screen: ⌘K then Enter goes to the one before it.
+  const [here] = useState(() => decodeURIComponent(location.pathname))
+  const hits = useMemo(
+    () => rank(items, query, undefined, opened.filter((id) => decodeURIComponent(noteHref(id)) !== here)),
+    [items, query, opened, here],
+  )
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => setAt(0), [query])
   useEffect(() => {
@@ -207,32 +218,31 @@ function SwitcherBody({ items, onPick }: { items: SwitchItem[]; onPick: (i: Swit
         className="w-full border-b bg-transparent px-4 py-3 text-base outline-none placeholder:text-muted-foreground"
       />
       <div ref={list} role="listbox" className="max-h-[50vh] overflow-y-auto py-1">
-        {!query.trim() && hits.length > 0 && (
-          <div className="px-4 pt-2 pb-1 text-xs font-medium text-muted-foreground">
-            {hits[0].kind === 'channel' ? 'Unread, then places' : 'Places'}
-          </div>
-        )}
         {hits.map((item, i) => (
-          <button
-            key={item.key}
-            data-at={i}
-            role="option"
-            aria-selected={i === at}
-            onMouseMove={() => setAt(i)}
-            onClick={() => onPick(item)}
-            className={cn('flex w-full items-center gap-2.5 px-4 py-1.5 text-left text-sm', i === at && 'bg-accent')}
-          >
-            {item.kind === 'note' ? (
-              <FileText className="size-5 shrink-0 text-muted-foreground" />
-            ) : (
-              <IconTile icon={item.icon ?? '#'} size="sm" seed={item.seed} />
+          <Fragment key={item.key}>
+            {!query.trim() && hits[i - 1]?.kind !== item.kind && (
+              <div className="px-4 pt-2 pb-1 text-xs font-medium text-muted-foreground">{GROUP[item.kind]}</div>
             )}
-            <span className={cn('truncate', (item.unread ?? 0) > 0 && 'font-semibold')}>
-              {item.kind === 'channel' && !item.dm ? `# ${item.label}` : item.label}
-            </span>
-            {item.detail && <span className="truncate text-xs text-muted-foreground">{item.detail}</span>}
-            {(item.unread ?? 0) > 0 && <span className="ml-auto text-xs text-muted-foreground tabular-nums">{item.unread}</span>}
-          </button>
+            <button
+              data-at={i}
+              role="option"
+              aria-selected={i === at}
+              onMouseMove={() => setAt(i)}
+              onClick={() => onPick(item)}
+              className={cn('flex w-full items-center gap-2.5 px-4 py-1.5 text-left text-sm', i === at && 'bg-accent')}
+            >
+              {item.kind === 'note' ? (
+                <FileText className="size-5 shrink-0 text-muted-foreground" />
+              ) : (
+                <IconTile icon={item.icon ?? '#'} size="sm" seed={item.seed} />
+              )}
+              <span className={cn('truncate', (item.unread ?? 0) > 0 && 'font-semibold')}>
+                {item.kind === 'channel' && !item.dm ? `# ${item.label}` : item.label}
+              </span>
+              {item.detail && <span className="truncate text-xs text-muted-foreground">{item.detail}</span>}
+              {(item.unread ?? 0) > 0 && <span className="ml-auto text-xs text-muted-foreground tabular-nums">{item.unread}</span>}
+            </button>
+          </Fragment>
         ))}
         {hits.length === 0 && <p className="px-4 py-4 text-sm text-muted-foreground">Nothing called “{query}”.</p>}
       </div>

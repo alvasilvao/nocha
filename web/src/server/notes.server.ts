@@ -18,6 +18,7 @@ import type { Entry } from '#/server/notes-index.server'
 import { retargetLinks } from '#/server/notes-text.server'
 import { forgetMove, recordMoves } from '#/server/note-moves.server'
 import { dropNoteReminder, renameFolderReminders, renameNoteReminder } from '#/server/note-reminders.server'
+import { renameFolderOpened, renameOpened } from '#/server/opened-notes.server'
 import { dropFolderStars, dropNoteStar, renameFolderStars, renameNoteStar } from '#/server/stars.server'
 import { noteTrashed, trashName } from '#/server/trash.server'
 import type { TrashedPost } from '#/server/trash.server'
@@ -187,6 +188,7 @@ export function renameNote(id: string, newId: string) {
   claimMove(to)
   fs.renameSync(from, to)
   renameNoteStar(id, newId)
+  renameOpened(id, newId)
   renameNoteReminder(id, newId)
   recordMoves([{ from: id, to: newId }])
   movePost(id, newId)
@@ -265,6 +267,7 @@ export function renameFolder(from: string, to: string) {
     }
   fs.renameSync(src, dest)
   renameFolderStars(a, b)
+  renameFolderOpened(a, b)
   renameFolderReminders(a, b)
   recordMoves(moves)
   markChanged()

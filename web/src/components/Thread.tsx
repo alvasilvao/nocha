@@ -19,6 +19,7 @@ import { Button } from '#/components/ui/button'
 import type { ThreadPage } from '#/functions/threads'
 import { retryAnswer, setThreadRead, stopAnswer, threadShown } from '#/functions/threads'
 import { useAssistant, useDmWith } from '#/hooks/use-assistant'
+import { useNoteOpened } from '#/hooks/use-note-opened'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 import { threadNoteOf } from '#/lib/thread-note'
@@ -64,6 +65,7 @@ export function ThreadView({
     return q ? q.trim() : null
   })
 
+  useNoteOpened(post.id)
   // On screen: a reminder about the post is read (not in its loader: that runs for preloads too).
   useEffect(() => void threadShown({ data: post.id }).catch(() => {}), [post.id])
 

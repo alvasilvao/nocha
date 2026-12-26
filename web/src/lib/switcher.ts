@@ -87,17 +87,22 @@ export function score(query: string, text: string): number | null {
   return s
 }
 
+/** How many of the notes opened last show before anything's typed. */
+const OPENED_SHOWN = 5
+
 /** Kinds in a tie: a channel before a place before a note (the switcher is mostly for channels). */
 const KIND_ORDER = { channel: 0, place: 1, note: 2 }
 
 /**
- * The best `limit` items for `query`. Nothing typed: channels with unread posts, then the places
- * (what you'd jump to without typing).
+ * The best `limit` items for `query`. Nothing typed: channels with unread posts, the notes opened last
+ * (`opened`, by id), then the places (what you'd jump to without typing).
  */
-export function rank(items: SwitchItem[], query: string, limit = 12): SwitchItem[] {
+export function rank(items: SwitchItem[], query: string, limit = 12, opened: string[] = []): SwitchItem[] {
   if (!query.trim()) {
     const unread = items.filter((i) => i.kind === 'channel' && (i.unread ?? 0) > 0)
-    return [...unread, ...items.filter((i) => i.kind === 'place')].slice(0, limit)
+    const byKey = new Map(items.map((i) => [i.key, i]))
+    const notes = opened.flatMap((id) => byKey.get('n:' + id) ?? []).slice(0, OPENED_SHOWN)
+    return [...unread.slice(0, limit), ...notes, ...items.filter((i) => i.kind === 'place').slice(0, Math.max(0, limit - unread.length))]
   }
   const scored: { item: SwitchItem; s: number }[] = []
   for (const item of items) {

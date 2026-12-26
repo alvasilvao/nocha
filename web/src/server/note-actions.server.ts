@@ -19,6 +19,7 @@ import {
   saveNote,
 } from './notes.server'
 import { markSeen } from './notes-new.server'
+import { noteOpened } from './recent-notes.server'
 import type { SeenNote } from './notes-new.server'
 import { noteTarget, readNotificationsAbout } from './notifications.server'
 import { markSent, wasSent } from './once.server'
@@ -92,6 +93,7 @@ export function saveBody(data: { id: string; body: string; baseHash: string; bas
   try {
     const saved = saveNote(id, data.body, data.baseHash, data.baseBody)
     markSent(data.key)
+    noteOpened(id)
     return { ok: true, id, ...saved, at: readStamp() }
   } catch (e) {
     if (!(e instanceof Error)) throw e

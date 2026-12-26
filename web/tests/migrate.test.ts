@@ -1,7 +1,7 @@
 // A database from a newer Nocha is opened only if its tables are ones this code knows (server/db.server.ts).
 import Database from 'better-sqlite3'
 import { describe, expect, it } from 'vitest'
-import { migrate } from '#/server/db.server'
+import { MIGRATIONS, migrate } from '#/server/db.server'
 
 const first = ['CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)']
 
@@ -25,8 +25,7 @@ describe('#general, gone', () => {
   // A database just before the migration (51 of them had run), with #general and another channel.
   const before = () => {
     const db = new Database(':memory:')
-    migrate(db)
-    db.pragma('user_version = 51')
+    migrate(db, MIGRATIONS.slice(0, 51))
     const channel = db.prepare('INSERT INTO channels (id, name, icon, label, created_at) VALUES (?, ?, ?, ?, 0)')
     for (const id of ['general', 'picks']) channel.run(id, id, '💬', id)
     db.exec(`INSERT INTO reads (channel_id, last_read_id) VALUES ('general', 1);
@@ -51,4 +50,13 @@ describe('#general, gone', () => {
     migrate(db)
     expect(has(db)).toEqual([1, 1, 1])
   })
+})
+
+it('Recent starts with the notes I last wrote in', () => {
+  const db = new Database(':memory:')
+  migrate(db, MIGRATIONS.slice(0, 52))
+  const change = db.prepare("INSERT INTO note_changes (note_id, author, via, at, summary) VALUES (?, ?, 'nocha', ?, '')")
+  for (const [id, who, at] of [['A', 'me', 1], ['B', 'me', 2], ['A', 'me', 3], ['C', 'scout', 4], ['X/Threads/D', 'me', 5]] as const) change.run(id, who, at)
+  migrate(db)
+  expect(db.prepare('SELECT note_id, opened_at FROM note_opened ORDER BY opened_at DESC').raw().all()).toEqual([['A', 3], ['B', 2]])
 })

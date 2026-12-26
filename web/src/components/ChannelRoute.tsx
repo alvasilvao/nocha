@@ -19,6 +19,7 @@ import { AskBox, suggestQuestion } from '#/components/AskBox'
 import { ChannelAboutButton } from '#/components/ChannelAbout'
 import type { getThread } from '#/functions/threads'
 import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
+import { useNoteOpened } from '#/hooks/use-note-opened'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { reset } from '#/lib/swipe'
 import { channelLink } from '#/lib/channel-link'
@@ -40,6 +41,9 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
   const opener = useLocation({ select: (l) => l.state.from })
   const from = hydrated ? opener : undefined
   const hash = useLocation({ select: (l) => l.hash })
+  // Opened at a post (from the notes tree, search…): that's its note opened. A thread says so itself (Thread.tsx).
+  const at = useLocation({ select: (l) => Number((l.search as { at?: unknown }).at) || undefined })
+  useNoteOpened(thread ? undefined : at)
   const router = useRouter()
   const back =
     from === 'drafts'

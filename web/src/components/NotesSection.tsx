@@ -508,6 +508,7 @@ export function FolderContents({
   posts,
   inChannel,
   flat = false,
+  details,
 }: {
   node: Node
   depth: number
@@ -520,7 +521,8 @@ export function FolderContents({
   channels: Map<string, Channel>
   posts: Record<string, PostPlace>
   inChannel: boolean // node is a channel's folder or inside one
-  flat?: boolean // Starred: its notes line up with the channels (no folder to sit under)
+  flat?: boolean // Starred, Recent: its notes line up with the channels (no folder to sit under)
+  details?: Map<string, string> // Recent: what to say after a note's name, by its id
 }) {
   // The first SHOWN notes, plus the open note wherever it is in the list.
   const capped = !full.has(node.path) && node.notes.length > SHOWN
@@ -618,7 +620,8 @@ export function FolderContents({
         const inside = (
           <>
             <FileText className={cn(sidebarIcon, 'opacity-80')} />
-            <span className="truncate">{n.title}</span>
+            <span className={cn('truncate', details && 'max-w-[58%] shrink-0')}>{n.title}</span>
+            {details?.get(n.id) && <span className="ml-auto truncate pr-2 text-xs opacity-70">{details.get(n.id)}</span>}
           </>
         )
         return (
@@ -653,7 +656,7 @@ export function FolderContents({
           data-parent={node.path}
           onClick={() => showAll(node.path)}
           className={cn(rowBase, 'w-[calc(100%-1rem)] text-left text-sm')}
-          style={{ paddingLeft: `${0.5 + depth * 0.9 + 1.25}rem` }}
+          style={{ paddingLeft: flat ? '0.75rem' : `${0.5 + depth * 0.9 + 1.25}rem` }}
         >
           {hidden} more…
         </button>

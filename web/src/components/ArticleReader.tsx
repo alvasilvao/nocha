@@ -7,10 +7,12 @@ import { BackLink } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
 import { markNotesSeen } from '#/functions/notes'
 import type { NoteView } from '#/functions/notes'
+import { useNoteOpened } from '#/hooks/use-note-opened'
 import { noteSlug } from '#/lib/note-links'
 import { quoteAttr } from '#/lib/quote'
 
 export function ArticleReader({ note, article }: { note: NoteView; article: NonNullable<NoteView['article']> }) {
+  useNoteOpened(note.id)
   useEffect(() => {
     void markNotesSeen({ data: { notes: [{ id: note.id, hash: note.hash }], opened: true } }).catch(() => {})
   }, [note.id, note.hash])

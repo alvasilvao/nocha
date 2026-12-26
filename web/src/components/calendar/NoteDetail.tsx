@@ -7,6 +7,7 @@ import { OpenLink } from '#/components/calendar/item-parts'
 import type { CalItem } from '#/functions/calendar'
 import { getNote } from '#/functions/notes'
 import type { NoteView } from '#/functions/notes'
+import { useNoteOpened } from '#/hooks/use-note-opened'
 import { longDay } from '#/lib/calendar'
 import { plainLinks } from '#/lib/note-links'
 
@@ -40,6 +41,7 @@ export function NoteDetail({ item, onClose }: { item: CalItem; onClose: () => vo
 
 function FullNote({ item, note, onClose }: { item: CalItem; note: NoteView; onClose: () => void }) {
   const s = useNoteSession(note)
+  useNoteOpened(note.id)
   const router = useRouter()
   // Closed: the calendar's summary and to-do counts catch up with what was written.
   useEffect(

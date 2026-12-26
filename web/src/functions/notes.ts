@@ -14,6 +14,7 @@ import type { NotesTree } from '#/server/notes-tree.server'
 import { keyFrom, once } from '#/server/once.server'
 import { undoable } from '#/server/undo-reads.server'
 import { ensureDaily, startToday } from '#/server/periodic.server'
+import { noteOpened, postOpened } from '#/server/recent-notes.server'
 import { setNoteReminder } from '#/server/reminders.server'
 import { saveAsNote } from '#/server/save-note.server'
 import { touchNote } from '#/server/tidy-todos.server'
@@ -238,6 +239,15 @@ export const markNotesSeen = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const ids = data.notes.map((n) => (typeof n === 'string' ? n : n.id))
     undoable(data.undoKey, () => sawNotes(data.notes, data.opened), ids)
+    return { ok: true }
+  })
+
+/** I opened this note (its id) or post (its message's id): on top of Recent (hooks/use-note-opened.ts). */
+export const markOpened = createServerFn({ method: 'POST' })
+  .validator((d: string | number) => (typeof d === 'number' ? d : String(d ?? '').slice(0, 300)))
+  .handler(async ({ data }) => {
+    if (typeof data === 'number') postOpened(data)
+    else noteOpened(data)
     return { ok: true }
   })
 

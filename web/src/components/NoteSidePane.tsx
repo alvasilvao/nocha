@@ -7,6 +7,7 @@ import { ChevronLeft, Maximize2, X } from 'lucide-react'
 import { NoteBody, STATUS_TEXT, useNoteSession } from '#/components/NoteSession'
 import { Button } from '#/components/ui/button'
 import { SIDE_PANE_ATTR } from '#/hooks/use-open-note'
+import { useNoteOpened } from '#/hooks/use-note-opened'
 import { closeOverlay, overlayDepth } from '#/lib/overlay'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteView } from '#/functions/notes'
@@ -49,6 +50,7 @@ export function NoteSidePane({ note, away, slug, reveal }: { note: NoteView | nu
 
 function SideNote({ note, onClose, reveal }: { note: NoteView; onClose: () => void; reveal?: string }) {
   const s = useNoteSession(note)
+  useNoteOpened(note.id)
   return (
     <>
       <SideHeader title={note.title} slug={noteSlug(note.id)} reveal={reveal} onClose={onClose} status={STATUS_TEXT[s.status]} flush={s.flush}>

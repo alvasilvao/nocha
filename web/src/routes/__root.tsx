@@ -154,7 +154,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 function Layout() {
   const data = Route.useLoaderData()
   useEffect(() => void (heldRoot = data), [data])
-  const { channels, stars, totalUnread, threads, drafts, todo, readLater, settings, notesTree, side, newNotes, runner, setup, update } = data
+  const { channels, stars, totalUnread, threads, drafts, todo, readLater, settings, notesTree, side, newNotes, runner, setup, update, recent } = data
   // The line the side note opens at (?side=<slug>#<line>), if any.
   const sideRef = Route.useSearch({ select: (q) => (q.side?.includes('#') ? q.side.slice(q.side.indexOf('#') + 1) : undefined) })
   const ui = PARTS[settings.style]
@@ -384,7 +384,7 @@ function Layout() {
             !atHome && 'hidden',
           )}
         >
-          <ChannelList section={sectionOf(pathname)} channels={channels} stars={stars} threads={threads} drafts={drafts} notesTree={notesTree} newNotes={newNotes} setup={setup} update={update} />
+          <ChannelList section={sectionOf(pathname)} channels={channels} stars={stars} threads={threads} drafts={drafts} notesTree={notesTree} recent={recent} newNotes={newNotes} setup={setup} update={update} />
         </aside>
         <section
           ref={pageRef}
@@ -424,7 +424,7 @@ function Layout() {
         {/* Select text in a post or note: a Quote button by it. */}
         <QuoteSelection />
         {/* ⌘/Ctrl+K and the other keys (components/QuickSwitcher.tsx). */}
-        <QuickSwitcher channels={channels} stars={stars} notes={notesTree.notes} runner={runner} />
+        <QuickSwitcher channels={channels} stars={stars} notes={notesTree.notes} opened={recent?.opened} runner={runner} />
         <FolderPickerHost />
         <AskHost />
         <Tooltips />

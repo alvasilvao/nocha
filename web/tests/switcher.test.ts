@@ -41,6 +41,12 @@ describe('rank', () => {
     expect(r).toHaveLength(1 + Math.min(PLACES.length, 11))
   })
 
+  it('with nothing typed: the notes opened last come between them, without taking the places’ room', () => {
+    const r = rank(items, '', 12, ['Gone', 'Jobs/Football/Training plan'])
+    expect(r.slice(0, 3).map((i) => i.kind)).toEqual(['channel', 'note', 'place'])
+    expect(r.filter((i) => i.kind === 'place')).toHaveLength(Math.min(PLACES.length, 11))
+  })
+
   it('finds channels, places and notes, a note also by its folder', () => {
     expect(rank(items, 'cyc')[0].href).toBe('/channels/cycling')
     expect(rank(items, 'read l')[0].href).toBe('/later')
