@@ -29,6 +29,8 @@ export type ChannelSummary = {
   push: boolean // 🔔: new messages send a push notification (if not muted)
   /** A direct message with an agent (under DM agents on Home, not Channels; lib/dm.ts): who it's with. */
   dm: { label: string; icon: string } | null
+  /** Its folder, when it's the Getting started channel: its menu removes it. */
+  gettingStarted?: string
 }
 
 /** Who a channel is a DM with (lib/dm.ts), or null for a channel. */

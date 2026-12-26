@@ -36,4 +36,4 @@ The **Journal** has a note for each day. Write in it as things happen; rough is 
 
 **Try it:** write one line in [today's note](/notes/today).
 
-Done with these? **Remove Getting started**, below, takes this channel and its folder away. You can undo it.
+Done with these? Hold **getting-started** in the side panel (right-click on a computer) and pick **Remove Getting started**. You can undo it.

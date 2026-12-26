@@ -50,3 +50,17 @@ it('right-clicked: the same; a channel nobody works in has no such part', async 
   expect(await screen.findByText('Agents and jobs')).toBeTruthy()
   expect(screen.getByRole('menuitem', { name: /Football.*Job/ })).toBeTruthy()
 })
+
+it('Getting started has its removal there, and no other channel does', async () => {
+  server.getChannelWorkers.mockResolvedValue({})
+  server.deleteFolder.mockResolvedValue({ ok: true, undo: 'x' })
+  const started = { ...channel('getting-started'), gettingStarted: 'Getting started' }
+  render(<ChannelList section="home" channels={[started, channel('trips')]} stars={[]} sections={[]} notesTree={{} as never} threads={{ unread: 0, any: false }} drafts={0} />)
+  fireEvent.contextMenu(screen.getByText('trips'))
+  await screen.findByRole('menuitem', { name: /Mute/ })
+  expect(screen.queryByText('Remove Getting started')).toBeNull()
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  fireEvent.contextMenu(screen.getByText('getting-started'))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove Getting started' }))
+  await waitFor(() => expect(server.deleteFolder).toHaveBeenCalledExactlyOnceWith({ data: 'Getting started' }))
+})

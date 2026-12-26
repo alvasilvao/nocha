@@ -399,7 +399,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
         {channel.dm && <AgentIntro id={agentOfDm(channel.id)!} who={channel.dm} empty={messages.length === 0} onSuggest={(q) => (suggestQuestion(channel.id, q), setSuggested((n) => n + 1))} />}
         {/* A box per day, so its pill sticks under the header only while that day scrolls by. */}
         {days(upToNow)}
-        {channel.gettingStarted && <GettingStartedEnd folder={channel.gettingStarted} />}
+        {channel.gettingStarted && <GettingStartedEnd />}
         {/* Not with a thread open: it has its own box, maybe for the same post. */}
         {isFeed && !threadOpen && messages.length > 0 && <ChannelReplyBar lastId={messages[messages.length - 1].id} onOpenThread={(id) => openThread(id)} />}
         {isDaily && !hasToday && (

@@ -12,6 +12,7 @@ import {
   SquarePen,
   Star,
   StarOff,
+  Trash2,
   Volume2,
   VolumeX,
   Zap,
@@ -24,6 +25,7 @@ import { BandIcons } from '#/components/NavRail'
 import { NochaMenu, SECTION_ICONS } from '#/components/NochaMenu'
 import type { Section } from '#/components/NavRail'
 import { SetupList } from '#/components/SetupList'
+import { removeGettingStarted } from '#/components/GettingStarted'
 import { UpdateRow } from '#/components/UpdateRow'
 import { PanelNotes } from '#/components/PanelNotes'
 import { PageMenu } from '#/components/RowMenu'
@@ -466,6 +468,9 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
       group: 'Agents and jobs',
       onSelect: () => onAgents(`job-${j.name}`),
     })),
+    ...(c.gettingStarted
+      ? [{ label: 'Remove Getting started', icon: <Trash2 />, destructive: true, onSelect: () => void removeGettingStarted(router, { name: c.name, folder: c.gettingStarted! }) }]
+      : []),
   ]
   const model: MenuModel = {
     title: c.dm ? `${c.dm.icon} ${c.dm.label}` : journal ? 'Journal' : `# ${c.name}`,

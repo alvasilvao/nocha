@@ -37,7 +37,7 @@ const SECTIONS: Section[] = [
         <li>
           <b>Getting started</b> is a channel with five short posts, each with something to try: reactions, to-dos, replies,
           your notes and the Journal. A new Nocha has it, with <b>Look around</b> in Finish setting up, where each step can be
-          skipped. The button under its last post removes it. To have it (again), as a folder in your notes:
+          skipped. To remove it, hold it in the side panel (right-click on a computer). To have it (again), as a folder in your notes:
           <span className="mt-1.5 block"><OpenGettingStarted /></span>
         </li>
         <li>

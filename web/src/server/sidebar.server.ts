@@ -6,6 +6,7 @@ import { stmt } from './db.server'
 import { draftCount } from './drafts.server'
 import { DUE_REMINDER } from './due-reminder.server'
 import { syncFeeds } from './feeds.server'
+import { gettingStarted } from './getting-started.server'
 import { fillHues } from './hues.server'
 import { toReadSummary } from './later.server'
 import { preview } from './markdown.server'
@@ -69,8 +70,10 @@ export function sidebar(request: Request) {
   // In your order (stars.server.ts): an unread channel stays in its place, marked by its count.
   const starred = stars()
   const starredChannels = new Set(starred.filter((s) => s.kind === 'channel').map((s) => s.ref))
+  const started = gettingStarted()
   const channels: ChannelSummary[] = rows.map(({ lastBody, bot_label, bot_icon, ...c }) => ({
     ...c,
+    ...(started?.id === c.id ? { gettingStarted: started.folder } : {}),
     dm: dmOf(c.id, bot_label, bot_icon),
     starred: starredChannels.has(c.id),
     muted: c.muted === 1,
