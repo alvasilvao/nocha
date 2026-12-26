@@ -185,6 +185,18 @@ class Install(unittest.TestCase):
         self.assertEqual(self.did(), ["nocha old stop"])
         self.untouched()
 
+    def test_fresh_never_copies_and_deletes(self):
+        # The data folder is a disk of its own: mv would copy it, then delete it.
+        self.install()
+        self.write("stubs/df", f"""#!/bin/sh
+echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
+[ "$2" = "{self.data}" ] && echo "/dev/b 9 1 8 11% $2" || echo "/dev/a 9 1 8 11% /"
+""", 0o755)
+        said, code = self.run_it(["2", "y"])
+        self.assertIn("nothing changed", said)
+        self.assertEqual((code, self.did()), (1, []))
+        self.untouched()
+
     def test_fresh_waits_for_no_update(self):
         self.install()
         self.write(".local/share/nocha/.env.lock.d/pid", str(os.getpid()))

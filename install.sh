@@ -11,6 +11,8 @@ short() { if [[ "$1" == "$HOME"/* ]]; then printf '~%s' "${1#"$HOME"}"; else pri
 get() { [[ -f "$APP/.env" ]] && sed -n "s/^$1=//p" "$APP/.env" | tail -1 | sed 's/^"\(.*\)"$/\1/' || true; }
 running() { [[ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null || true)" == true ]]; }
 
+disk() { df -P "$1" | awk 'NR == 2 { sub(/^.*% +/, ""); print }'; } # where the disk a folder is on is mounted
+
 launcher() { # the newest release's, as bin/nocha.new
   mkdir -p "$APP/bin"
   curl -fsSL "${NOCHA_LAUNCHER_URL:-https://raw.githubusercontent.com/alvasilvao/nocha/release/bin/nocha}" -o "$APP/bin/nocha.new" ||
@@ -100,6 +102,10 @@ END
   read -r -p "Start fresh? [y/N] " a || a=""
   [[ "$a" =~ ^[Yy] ]] || { echo "Nothing changed."; exit 0; }
   docker info >/dev/null 2>&1 || fail "Docker isn't running, or you can't use it: nothing changed"
+  # Only ever renamed: a folder that's a disk of its own can't be, and mv would copy it, then delete it.
+  if [[ -d "$data" && ! -L "$data" && "$(disk "$data")" != "$(disk "$(dirname "$data")")" ]]; then
+    fail "$data is on a disk of its own, so it can't be renamed: nothing changed. Setup with another data folder starts fresh too, once Nocha is removed (docs/install.md, Remove)"
+  fi
   # An update going on (bin/nocha's lock: its pid, or the updater's container).
   lock="$APP/.env.lock.d" pid="$(cat "$APP/.env.lock.d/pid" 2>/dev/null || true)"
   if [[ -d "$lock" ]] && { [[ "$pid" == updater:* ]] && running "$NAME-updating" || kill -0 "$pid" 2>/dev/null; }; then
