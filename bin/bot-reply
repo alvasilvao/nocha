@@ -463,20 +463,25 @@ You're in a job's folder, not in it: use full paths (`{NOTES}/{jobs.FOLDERS['dai
   the note, as small as it can be, and touch nothing else. Otherwise don't rewrite or restructure a note I
   have: say what you'd change, and edit only after I say yes.
 - Something worth keeping goes in as added lines, or as a new note. Keep a note's frontmatter as it is.
-- Never delete notes: if I ask, move them to `.trash/` in the vault, or say you can't.
-- Links are `[[Note]]` or `[[Note|shown text]]`; `- [ ]` lines are to-dos."""
+- Never delete notes: if I ask, move them to `.trash/` in the vault, or say you can't."""
 
 
 def vault_instructions():
     """For an answer in a job's thread: the vault's AGENTS.md, as the notes' rules (where
-    things go, the format, what may change). Without one, DEFAULT_VAULT_RULES; the vault's deny rules hold either way."""
+    things go, what may change). Without one, DEFAULT_VAULT_RULES; the vault's deny rules hold either way."""
     files = jobs.instructions_files(NOTES)
     if not files:
-        return ["--append-system-prompt", DEFAULT_VAULT_RULES]
+        return DEFAULT_VAULT_RULES
     head = (f"My notes vault is {NOTES}. You're in a job's folder, not in it: paths in its instructions "
             f"below are relative to {NOTES}, so use the full path (`{NOTES}/{jobs.FOLDERS['daily']}/…`). When you read or "
             "change notes, follow them.\n\n")
-    return ["--append-system-prompt", head + "\n\n".join(f.read_text() for f in files)]
+    return head + "\n\n".join(f.read_text() for f in files)
+
+
+def notes_instructions(vault):
+    """For every answer: how notes work (lib/how-notes-work.md), also where it sees none, as it may still
+    write text for one. vault: with the vault's own rules, which a run in the vault reads by itself. One flag: Claude keeps only the last."""
+    return ["--append-system-prompt", "\n\n".join([jobs.how_notes_work(), *([vault_instructions()] if vault else [])])]
 
 
 def assistant_context():
@@ -824,8 +829,9 @@ def main():
         rules = claude_run.strict_args(job_dir, writable=editable + extra + work + (may.write if may.web else []), vault=NOTES)
         args = ["-p", prompt_for(spec, fresh, editable, scripts, commands=commands_text(rules),
                                  notes=own_notes_text(may.read, may.write) if may.web else NOTES_TEXT),
-                *rules, *([] if may.web else vault_instructions())]
+                *rules]
         run_state.update(editable=editable, work=work, scripts=scripts, before=snapshot(job_dir, work))
+    args += notes_instructions(vault=not agent and not may.web)
     if model and not pi:
         args += ["--model", model]
     if not fresh:

@@ -257,6 +257,10 @@ const SECTIONS: Section[] = [
           The badge counts those due today or earlier, plus those with no day.
         </li>
         <li>
+          <C>- ( ) milk</C> is a checklist item: you tick it in its note, and it stays off To-do and the Calendar. Good
+          for groceries, packing or the steps of one note.
+        </li>
+        <li>
           Give one a day and time: <C>📅 2026-12-20 14:00-15:00</C>. It shows on the Calendar and sends a notification
           before it starts (<C>🔔 30m</C>, <C>🔕</C> for none, or the default in <Link to="/settings/{-$section}" params={{ section: 'notifications' }}>Settings → Notifications</Link>). Ticking it adds <C>✅</C> and
           the day.

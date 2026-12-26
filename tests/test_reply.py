@@ -41,14 +41,20 @@ class PromptSaysNotesCanBeCorrected(unittest.TestCase):
         self.assertIn("nothing else in that folder can be written. My notes are apart from it", said)
 
     def test_a_vault_without_instructions_gets_default_ones(self):
-        flag, text = bot.vault_instructions()
-        self.assertEqual(flag, "--append-system-prompt")
+        text = bot.vault_instructions()
         self.assertIn("is my yes for that change only", text)
         (NOTES / "AGENTS.md").write_text("VAULT-RULES\n")
         self.addCleanup((NOTES / "AGENTS.md").unlink)
-        text = bot.vault_instructions()[1]
+        text = bot.vault_instructions()
         self.assertIn("VAULT-RULES", text)
         self.assertNotIn("is my yes", text)
+
+    def test_every_answer_is_told_how_notes_work(self):
+        for vault in (True, False):
+            flag, text = bot.notes_instructions(vault)
+            self.assertEqual(flag, "--append-system-prompt")
+            self.assertIn("- ( ) milk", text)
+            self.assertEqual("My notes vault is" in text, vault)
 
 
 @unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
@@ -71,6 +77,7 @@ class NotesInAThread(unittest.TestCase):
         fake.write_text(f"""#!/bin/bash
 prompt="$(cat)"; case "$prompt $*" in *VAULT-RULES*) r=agents;; *) r=no-agents;; esac
 case "$prompt" in *"so here you see only these"*"{NOTES}/Study/"*) r="$r told";; esac
+case "$*" in *"How notes work in Nocha"*) ;; *) r="$r untold";; esac
 case "$prompt" in *"{{{{"*) r="$r placeholder";; esac
 s="$(cat {NOTES}/Private/n.md {NOTES}/Study/n.md 2>/dev/null | tr '\\n' ' ')"
 echo x 2>/dev/null >{NOTES}/Private/new.md && s="$s wrote"

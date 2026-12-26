@@ -74,6 +74,7 @@ Step by step, with what you should see: [From zero to your first job](docs/insta
 ## More
 
 - [Install](docs/install.md): updates, backups, the phone, moving to a new computer, removing it, troubleshooting.
+- [How notes work](lib/how-notes-work.md): links, to-dos and checklists, as your agents are told.
 - [Write a job](docs/writing-a-job.md): your own jobs, beyond the ones New job offers.
 - [What a job can do](docs/what-a-job-can-do.md): the rules, and what enforces them.
 - [How it works](docs/how-it-works.md): the code, for contributors.

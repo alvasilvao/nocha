@@ -1001,6 +1001,17 @@ def notes_places(job):
     return [p for p in writable(job) if p.resolve() == NOTES or p.resolve().is_relative_to(NOTES)]
 
 
+def sees_notes(job):
+    """Whether its run may read or write any of the notes: then it's told how they work (how_notes_work)."""
+    vault = NOTES.resolve()
+    return any(p.resolve() == vault or p.resolve().is_relative_to(vault) for p in [*readable(job), *writable(job)])
+
+
+def how_notes_work():
+    """lib/how-notes-work.md: links, to-dos, checklists. For every conversation, and runs that see notes."""
+    return (CODE / "lib" / "how-notes-work.md").read_text()
+
+
 def work_places(job):
     """The job's own write places inside its folder other than data/ (its results) and the folder as a
     whole: its work space, e.g. study-rust's scratch/ to build examples in. A conversation in its
