@@ -5,6 +5,7 @@
 // dark side panel's.
 import { CalendarPlus, CircleAlert, Keyboard, ListTodo, Loader2, Mic, Sparkles, TextCursorInput, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { RecordingMeter } from '#/components/Voice'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
@@ -97,6 +98,15 @@ export function CaptureSheet({
     ta.scrollTo({ top: ta.scrollHeight })
   }, [stage])
 
+  // iOS only raises the keyboard for a focus made in the tap itself, on a box that can be typed in: so
+  // it's made one first (flushSync), not once the words are written out.
+  const typeInstead = () => {
+    flushSync(onStop)
+    // Focused already (tapped while recording): a second focus alone would do nothing.
+    area.current?.blur()
+    area.current?.focus()
+  }
+
   return (
     <Dialog open={!!state} onOpenChange={(o) => !o && !live && onClose()}>
       <DialogContent
@@ -150,8 +160,9 @@ export function CaptureSheet({
               ref={area}
               aria-live={live ? 'polite' : undefined}
               value={composing ? text : joinWords(text, partial)}
-              readOnly={!composing}
-              onChange={(e) => onText(e.target.value)}
+              // Not while writing out, or the phone's keyboard would go: what's typed then is ignored.
+              readOnly={live}
+              onChange={(e) => composing && onText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                   e.preventDefault()
@@ -187,7 +198,7 @@ export function CaptureSheet({
                   name="Type instead"
                   // Wide enough for its two words.
                   className="w-19"
-                  onClick={onStop}
+                  onClick={typeInstead}
                   disabled={!recording}
                   label="Type instead"
                   title="Stop recording: what you said is in the box, to fix or go on typing"

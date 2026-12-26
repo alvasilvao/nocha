@@ -349,6 +349,21 @@ describe('spoken', () => {
     await waitFor(() => expect(waiting()).toEqual([]))
   })
 
+  it('Type instead focuses the box in the tap itself, or iOS keeps the keyboard down', async () => {
+    show()
+    await speak()
+    const [d, ta] = [await dialog(), await box()]
+    expect(ta.readOnly).toBe(true)
+    let editable = false
+    ta.addEventListener('focus', () => (editable = !ta.readOnly))
+    fireEvent.click(d.getByRole('button', { name: 'Type instead' }))
+    // Straight after the tap, before the words are written out.
+    expect(document.activeElement).toBe(ta)
+    expect(editable).toBe(true)
+    await waitFor(() => expect(ta.value).toBe('spoken words'))
+    expect(document.activeElement).toBe(ta)
+  })
+
   it('Type instead with nothing to write it out: the recording is kept, for today', async () => {
     live.endFails = true
     mic.postWav.mockRejectedValue(offlineWav())
