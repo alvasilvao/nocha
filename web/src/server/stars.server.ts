@@ -1,5 +1,6 @@
 // The side panel's order: Starred on top (channels, folders and notes, in the order dragged), then
-// the channels, oldest first until you drag them or move one to the top. Server only.
+// the channels, oldest first until you drag them or move one to the top. What's done here to the stars of a note
+// or folder that's renamed or deleted is done to its places in my own sections too (sections.server.ts). Server only.
 import { db, stmt } from '#/server/db.server'
 
 export type StarKind = 'channel' | 'folder' | 'note'
@@ -37,14 +38,15 @@ export const orderChannels = db.transaction((ids: string[]) => {
   ;[...known, ...all.filter((id) => !known.includes(id))].forEach((id, i) => set.run(i + 1, id))
 })
 
-/** A note renamed or moved: its star follows it. */
+/** A note renamed or moved: its star and its places in sections follow it. */
 export function renameNoteStar(from: string, to: string) {
   if (from === to) return
   stmt("DELETE FROM stars WHERE kind = 'note' AND ref = ?").run(to)
   stmt("UPDATE stars SET ref = ? WHERE kind = 'note' AND ref = ?").run(to, from)
+  stmt("UPDATE OR REPLACE section_items SET ref = ? WHERE kind = 'note' AND ref = ?").run(to, from)
 }
 
-/** A folder renamed or moved: its star, and the stars of the folders and notes inside, follow it. */
+/** A folder renamed or moved: its star, and the stars of the folders and notes inside, follow it; their places in sections too. */
 export const renameFolderStars = db.transaction((from: string, to: string) => {
   if (from === to) return
   const inside = stmt("SELECT kind, ref FROM stars WHERE kind IN ('folder', 'note') AND (ref = ? OR substr(ref, 1, ?) = ?)")
@@ -54,24 +56,40 @@ export const renameFolderStars = db.transaction((from: string, to: string) => {
     stmt('DELETE FROM stars WHERE kind = ? AND ref = ?').run(s.kind, ref)
     stmt('UPDATE stars SET ref = ? WHERE kind = ? AND ref = ?').run(ref, s.kind, s.ref)
   }
+  stmt(
+    `UPDATE OR REPLACE section_items SET ref = ? || substr(ref, ?)
+     WHERE kind IN ('folder', 'note') AND (ref = ? OR substr(ref, 1, ?) = ?)`,
+  ).run(to, from.length + 1, from, from.length + 1, from + '/')
 })
 
-/** A star as it was, to put back when a delete is undone. */
-export type DroppedStar = Star & { position: number }
+/** A star as it was, or a place in a section (`section`), to put back when a delete is undone. */
+export type DroppedStar = Star & { position: number; section?: number }
 
-/** A note deleted: unstarred. Returns what was dropped. */
-export const dropNoteStar = (id: string) =>
-  stmt("DELETE FROM stars WHERE kind = 'note' AND ref = ? RETURNING kind, ref, position").all(id) as DroppedStar[]
+/** A note deleted: unstarred, and out of its sections. Returns what was dropped. */
+export const dropNoteStar = (id: string) => [
+  ...(stmt("DELETE FROM stars WHERE kind = 'note' AND ref = ? RETURNING kind, ref, position").all(id) as DroppedStar[]),
+  ...(stmt("DELETE FROM section_items WHERE kind = 'note' AND ref = ? RETURNING kind, ref, position, section_id AS section").all(id) as DroppedStar[]),
+]
 
-/** A folder deleted: it and everything inside unstarred. Returns what was dropped. */
-export const dropFolderStars = (folder: string) =>
-  stmt("DELETE FROM stars WHERE kind IN ('folder', 'note') AND (ref = ? OR substr(ref, 1, ?) = ?) RETURNING kind, ref, position").all(
-    folder,
-    folder.length + 1,
-    folder + '/',
-  ) as DroppedStar[]
+/** A folder deleted: it and everything inside unstarred, and out of their sections. Returns what was dropped. */
+export function dropFolderStars(folder: string) {
+  const inside = [folder, folder.length + 1, folder + '/']
+  const where = "WHERE kind IN ('folder', 'note') AND (ref = ? OR substr(ref, 1, ?) = ?)"
+  return [
+    ...(stmt(`DELETE FROM stars ${where} RETURNING kind, ref, position`).all(...inside) as DroppedStar[]),
+    ...(stmt(`DELETE FROM section_items ${where} RETURNING kind, ref, position, section_id AS section`).all(...inside) as DroppedStar[]),
+  ]
+}
 
 export function restoreStars(dropped: DroppedStar[]) {
   for (const s of dropped)
-    stmt('INSERT INTO stars (kind, ref, position) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').run(s.kind, s.ref, s.position)
+    if (s.section === undefined) stmt('INSERT INTO stars (kind, ref, position) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').run(s.kind, s.ref, s.position)
+    // Its section may be gone by now.
+    else
+      stmt('INSERT INTO section_items (section_id, kind, ref, position) SELECT id, ?, ?, ? FROM sections WHERE id = ? ON CONFLICT DO NOTHING').run(
+        s.kind,
+        s.ref,
+        s.position,
+        s.section,
+      )
 }

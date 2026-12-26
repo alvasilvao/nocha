@@ -1,6 +1,6 @@
 // What can be done to a note or a folder (rename, move, star, remind, delete, show as a channel), and the menu
 // that offers it: a long-press or a right-click on its row, or the row's ⋯ button. Used by a folder's page
-// (routes/folders.$.tsx, the notes explorer), Recent (routes/recent.tsx) and Starred (routes/starred.tsx).
+// (routes/folders.$.tsx, the notes explorer), Recent (routes/recent.tsx), Starred (routes/starred.tsx) and my own sections (PanelSections.tsx).
 import { useMatch, useNavigate, useRouter, useLoaderData } from '@tanstack/react-router'
 import {
   AlarmClock,
@@ -30,6 +30,9 @@ import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { renaming } from '#/lib/note-sessions'
 import { deleteFolder, deleteNote, moveFolder, moveNote, newFolder, newUntitled, setChannel } from '#/functions/notes'
+import { sectionActions } from '#/components/SectionDialogs'
+import { putInSection } from '#/functions/sections'
+import type { PanelSection, SectionItem } from '#/functions/sections'
 import { setStarred } from '#/functions/sidebar'
 import { useRemindNote } from '#/components/note-reminder'
 import type { Star as StarRef, StarKind } from '#/functions/sidebar'
@@ -122,11 +125,20 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
       await router.invalidate()
     },
     countIn,
+    async leaveSection(section, item) {
+      try {
+        await putInSection({ data: { id: section.id, item, on: false } })
+      } catch {
+        return void toast.error('Couldn’t remove it from the section')
+      }
+      await router.invalidate()
+    },
     newNote: createNote,
     newFolder: createFolder,
     showAsChannel,
     openChannel,
     openAsNote: (n) => go(n.id),
+    showFolder: (path) => void navigate({ to: '/folders/$', params: { _splat: noteSlug(path) }, search: {} }),
     async renameNote(n) {
       const title = await askText({ title: 'Rename note', value: n.title, action: 'Rename' })
       if (!title || title === n.title) return
@@ -194,7 +206,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     },
   }
 
-  return { tree, channels, actions }
+  return { tree, channels, active, activeFolder, actions }
 }
 
 export type Notes = ReturnType<typeof useNotes>
@@ -206,11 +218,14 @@ type Actions = {
   star: (kind: StarKind, ref: string, on: boolean) => void
   /** How many notes are in a folder, and the folders in it. */
   countIn: (path: string) => number
+  leaveSection: (section: PanelSection, item: SectionItem) => void
   newNote: (folder: string) => void
   newFolder: (inside: string) => void
   showAsChannel: (folder: string, on: boolean) => void
   openChannel: (name: string) => void
   openAsNote: (n: NoteRef) => void
+  /** Opens a folder's page ('' is All notes). */
+  showFolder: (path: string) => void
   renameNote: (n: NoteRef) => void
   moveNote: (n: NoteRef) => void
   copyLink: (n: NoteRef) => void
@@ -302,7 +317,7 @@ export const remindAction = (dueAt: number | null): MenuAction => ({
   onSelect: () => {},
 })
 
-const folderMenu = (f: FolderRef, channel: Channel | undefined, canBeChannel: boolean, actions: Actions): MenuModel => {
+const folderMenu = (f: FolderRef, channel: Channel | undefined, canBeChannel: boolean, actions: Actions, inSection?: PanelSection): MenuModel => {
   const list: MenuAction[] = []
   if (channel) list.push({ label: `Open #${channel.name}`, icon: <Hash />, onSelect: () => actions.openChannel(channel.name) })
   list.push(
@@ -317,6 +332,7 @@ const folderMenu = (f: FolderRef, channel: Channel | undefined, canBeChannel: bo
     })
   list.push(
     starAction('folder', f.path, actions),
+    ...sectionActions({ kind: 'folder', ref: f.path }, f.name, inSection, (s) => actions.leaveSection(s, { kind: 'folder', ref: f.path })),
     { label: 'Rename or move…', icon: <Pencil />, onSelect: () => actions.renameFolder(f) },
     { label: 'Delete folder', icon: <Trash2 />, destructive: true, onSelect: () => actions.deleteFolder(f) },
   )
@@ -329,12 +345,19 @@ const folderMenu = (f: FolderRef, channel: Channel | undefined, canBeChannel: bo
   }
 }
 
-const noteMenu = (n: NoteRef, isPost: boolean, actions: Actions): MenuModel => ({
+/** A folder's path, its last two names when it's deeper: "…/Boat/Costs". */
+const shortPath = (path: string) => {
+  const parts = path.split('/')
+  return parts.length > 2 ? `…/${parts.slice(-2).join('/')}` : path
+}
+
+const noteMenu = (n: NoteRef, isPost: boolean, actions: Actions, inSection?: PanelSection): MenuModel => ({
   title: n.title,
-  subtitle: n.folder || undefined,
   actions: [
+    { label: shortPath(n.folder) || 'All notes', icon: <Folder />, group: 'In folder', onSelect: () => actions.showFolder(n.folder) },
     ...(isPost ? [{ label: 'Open as note', icon: <NotebookPen />, onSelect: () => actions.openAsNote(n) }] : []),
     starAction('note', n.id, actions),
+    ...sectionActions({ kind: 'note', ref: n.id }, n.title, inSection, (s) => actions.leaveSection(s, { kind: 'note', ref: n.id })),
     remindAction(actions.reminderOf(n.id)),
     { label: 'Rename…', icon: <Pencil />, onSelect: () => actions.renameNote(n) },
     { label: 'Move to folder…', icon: <FolderInput />, onSelect: () => actions.moveNote(n) },
@@ -344,20 +367,21 @@ const noteMenu = (n: NoteRef, isPost: boolean, actions: Actions): MenuModel => (
   remind: { dueAt: actions.reminderOf(n.id), set: (dueAt) => actions.remind(n.id, dueAt) },
 })
 
-type RowProps<T> = { notes: Notes; children: (ref: React.RefObject<T | null>, menuOpen: boolean, more: React.ReactNode) => React.ReactNode }
+/** `inSection`: the row is in that section of the side panel. */
+type RowProps<T> = { notes: Notes; inSection?: PanelSection; children: (ref: React.RefObject<T | null>, menuOpen: boolean, more: React.ReactNode) => React.ReactNode }
 
 /** A note's row, with its menu. */
-export function NoteMenu<T extends HTMLElement>({ note, notes, children }: RowProps<T> & { note: NoteRef }) {
+export function NoteMenu<T extends HTMLElement>({ note, notes, inSection, children }: RowProps<T> & { note: NoteRef }) {
   return (
-    <RowMenu<T> model={noteMenu(note, !!notes.tree.posts[note.id], notes.actions)}>{children}</RowMenu>
+    <RowMenu<T> model={noteMenu(note, !!notes.tree.posts[note.id], notes.actions, inSection)}>{children}</RowMenu>
   )
 }
 
 /** A folder's row, with its menu. A channel can't hold another: in one, or around one, there's no "Show as channel". */
-export function FolderMenu<T extends HTMLElement>({ folder, notes, children }: RowProps<T> & { folder: FolderRef }) {
+export function FolderMenu<T extends HTMLElement>({ folder, notes, inSection, children }: RowProps<T> & { folder: FolderRef }) {
   const { channels, actions } = notes
   const nearChannel = [...channels.keys()].some((c) => within(c, folder.path) || within(folder.path, c))
   return (
-    <RowMenu<T> model={folderMenu(folder, channels.get(folder.path), !nearChannel, actions)}>{children}</RowMenu>
+    <RowMenu<T> model={folderMenu(folder, channels.get(folder.path), !nearChannel, actions, inSection)}>{children}</RowMenu>
   )
 }

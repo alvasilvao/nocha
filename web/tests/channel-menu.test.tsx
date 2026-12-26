@@ -7,6 +7,7 @@ import type { ChannelSummary } from '#/functions/channels'
 
 vi.doMock('#/components/NavRail', () => ({ BandIcons: () => null }))
 vi.doMock('#/components/NochaMenu', () => ({ NochaMenu: () => null, SECTION_ICONS: {} }))
+vi.doMock('#/components/PanelSections', () => ({ PanelSections: () => null, NewSectionRow: () => null }))
 vi.doMock('#/components/SetupList', () => ({ SetupList: () => null }))
 vi.doMock('#/lib/unsent-notes', () => ({ useStuckDrafts: () => [] }))
 vi.doMock('#/lib/outbox', () => ({ enqueue: vi.fn(), unreadNow: (_id: string, n: number) => n, useOutbox: () => [] }))
@@ -23,7 +24,7 @@ const channel = (id: string): ChannelSummary => ({
   id, name: id, icon: '#', hue: 0, unread: 0, lastAt: 1, lastWhen: '', lastPreview: '', starred: false, muted: false, push: true, dm: null,
 })
 const list = () =>
-  render(<ChannelList section="home" channels={[channel('football'), channel('trips')]} stars={[]} threads={{ unread: 0, any: false }} drafts={0} />)
+  render(<ChannelList section="home" channels={[channel('football'), channel('trips')]} stars={[]} sections={[]} notesTree={{} as never} threads={{ unread: 0, any: false }} drafts={0} />)
 const works = { football: { agents: [{ id: 'scout', label: 'Football', icon: '🔭' }], jobs: [{ name: 'football', label: 'Football', icon: '⚽' }] } }
 
 it('held: its agent and its job, by the same name, each go to their own place', async () => {

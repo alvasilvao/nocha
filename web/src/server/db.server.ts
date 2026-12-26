@@ -467,6 +467,19 @@ export const MIGRATIONS: string[] = [
    INSERT INTO note_opened (note_id, opened_at)
      SELECT note_id, MAX(at) FROM note_changes WHERE author = 'me' AND note_id NOT LIKE '%/Threads/%' GROUP BY note_id ORDER BY MAX(at) DESC LIMIT 200;
    CREATE INDEX note_changes_at ON note_changes (at);`,
+  // My own sections in the side panel, and what's in each (server/sections.server.ts).
+  `CREATE TABLE sections (
+     id       INTEGER PRIMARY KEY AUTOINCREMENT,
+     name     TEXT NOT NULL,
+     position INTEGER NOT NULL
+   );
+   CREATE TABLE section_items (
+     section_id INTEGER NOT NULL REFERENCES sections(id) ON DELETE CASCADE,
+     kind       TEXT NOT NULL CHECK (kind IN ('channel', 'folder', 'note')),
+     ref        TEXT NOT NULL,
+     position   INTEGER NOT NULL,
+     PRIMARY KEY (section_id, kind, ref)
+   );`,
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */

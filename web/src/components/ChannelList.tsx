@@ -28,6 +28,9 @@ import { NochaMenu, SECTION_ICONS } from '#/components/NochaMenu'
 import type { Section } from '#/components/NavRail'
 import { SetupList } from '#/components/SetupList'
 import { UpdateRow } from '#/components/UpdateRow'
+import { NewSectionRow, PanelSections } from '#/components/PanelSections'
+import { sectionActions } from '#/components/SectionDialogs'
+import type { Tree } from '#/components/note-actions'
 import { ReorderList } from '#/components/ReorderList'
 import { Button } from '#/components/ui/button'
 import { sectionArrow, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
@@ -38,6 +41,8 @@ import { loadChannelWorkers, useChannelWorkers } from '#/hooks/use-channel-worke
 import { useLongPress } from '#/hooks/use-long-press'
 import type { SetupStep } from '#/functions/welcome'
 import type { ChannelSummary } from '#/functions/channels'
+import { putInSection } from '#/functions/sections'
+import type { PanelSection } from '#/functions/sections'
 import type { Star as StarRef } from '#/functions/sidebar'
 import { setChannelFlag } from '#/functions/channels'
 import { orderChannels, orderStars, setStarred } from '#/functions/sidebar'
@@ -165,16 +170,21 @@ export function ChannelList({
   section,
   channels,
   stars,
+  sections,
+  notesTree,
   threads,
   drafts,
   newNotes = 0,
   setup = { left: [], done: [] },
   update = null,
 }: {
-  /** What the panel shows: Home (the Journal, the notes' pages, Starred, then channels), or Settings' sections on a computer. */
+  /** What the panel shows: Home (the Journal, the notes' pages, my own sections, Starred, then channels), or Settings' sections on a computer. */
   section: Section
   channels: ChannelSummary[]
   stars: StarRef[]
+  /** My own, above Starred. */
+  sections: PanelSection[]
+  notesTree: Tree
   threads: { unread: number; any: boolean }
   drafts: number
   /** Runs that changed notes I haven't seen since: New in notes has a card for each. */
@@ -193,17 +203,19 @@ export function ChannelList({
   // For the channels' menus: their agents and jobs.
   useEffect(() => whenQuiet(loadChannelWorkers), [])
   const withUpdates = channels.filter((c) => c.unread > 0 && !c.muted).length
-  // Starred channels and DMs; the Journal has its own row on top, and starred notes and folders a page (routes/starred.tsx).
+  // A channel in a section of mine shows only there.
+  // Starred: channels and DMs; the Journal has its own row on top, and starred notes and folders a page (routes/starred.tsx).
+  const inMine = useMemo(() => new Set(sections.flatMap((s) => s.items.flatMap((i) => (i.kind === 'channel' ? [i.ref] : [])))), [sections])
   const starred = useMemo(() => {
-    const byId = new Map(channels.map((c) => [c.id, c]))
+    const byId = new Map(channels.filter((c) => !inMine.has(c.id)).map((c) => [c.id, c]))
     return stars.flatMap((s) => (s.kind === 'channel' && s.ref !== 'daily' ? (byId.get(s.ref) ?? []) : []))
-  }, [stars, channels])
+  }, [stars, channels, inMine])
   // A starred channel is in Starred instead; a DM is under DM agents.
-  const listed = channels.filter((c) => !c.starred && !c.dm && c.id !== 'daily')
+  const listed = channels.filter((c) => !c.starred && !c.dm && c.id !== 'daily' && !inMine.has(c.id))
   const journal = channels.find((c) => c.id === 'daily')
   // The default agent's first (lib/dm.ts), then by name.
   const dms = channels
-    .filter((c) => c.dm && !c.starred)
+    .filter((c) => c.dm && !c.starred && !inMine.has(c.id))
     .sort((a, b) => Number(b.id === DM_CHANNEL) - Number(a.id === DM_CHANNEL) || a.dm!.label.localeCompare(b.dm!.label))
   const [editing, setEditing] = useState<'starred' | 'channels' | null>(null)
   // A note opened that's a channel's post (Jobs/Cycling/…): its channel is marked too, where it lives.
@@ -321,6 +333,13 @@ export function ChannelList({
               </Link>
             </CollapsibleContent>
           </Collapsible>
+          <PanelSections
+            sections={sections}
+            channels={channels}
+            stars={stars}
+            tree={notesTree}
+            channelRow={(c, s) => <ChannelRow key={c.id} c={c} holdsNote={c.name === noteChannel} inSection={s} />}
+          />
           {/* Starred: channels and DMs, in the order you drag them (stars.server.ts). */}
           {starred.length > 0 && (
             <Collapsible defaultOpen>
@@ -375,7 +394,7 @@ export function ChannelList({
               </CollapsibleContent>
             </Collapsible>
           )}
-
+          <NewSectionRow />
           </div>
       </>
 
@@ -389,9 +408,9 @@ export function ChannelList({
  * read or unread, star, move to the top, mute, notifications, and the agents and jobs that work in it
  * (each opens on the Agents page). A sideways swipe on a phone is the tab swipe
  * (hooks/use-tab-swipe.ts).
- * `tile`: a DM in the phone's row of agents, its emoji over its name, with the same menu.
+ * `inSection`: its row is in that section of mine. `tile`: a DM in the phone's row of agents, its emoji over its name, with the same menu.
  */
-function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; holdsNote?: boolean; first?: boolean; tile?: boolean }) {
+function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: ChannelSummary; holdsNote?: boolean; first?: boolean; tile?: boolean; inSection?: PanelSection }) {
   const router = useRouter()
   const ui = useParts()
   // Marked read or unread offline: shown as it'll be once sent (lib/outbox.ts).
@@ -436,7 +455,8 @@ function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; h
       : hasPosts
         ? [{ label: 'Mark unread', icon: <CircleDot />, onSelect: () => mark(false) }]
         : []),
-    ...(journal ? [] : [c.starred
+    // In a section of mine it isn't in Starred, nor in Channels.
+    ...(journal || inSection ? [] : [c.starred
       ? {
           label: 'Unstar',
           icon: <StarOff />,
@@ -448,8 +468,13 @@ function ChannelRow({ c: given, holdsNote, first, tile }: { c: ChannelSummary; h
           hint: 'Shown on top, in Starred',
           onSelect: () => run(() => setStarred({ data: { kind: 'channel', ref: c.id, on: true } })),
         }]),
+    ...(journal
+      ? []
+      : sectionActions({ kind: 'channel', ref: c.id }, c.dm ? c.dm.label : c.name, inSection, (s) =>
+          void run(() => putInSection({ data: { id: s.id, item: { kind: 'channel', ref: c.id }, on: false } })),
+        )),
     // In Channels (not Starred, which you drag): straight to the top of the list.
-    ...(c.starred || first || tile
+    ...(c.starred || first || tile || inSection
       ? []
       : [{ label: 'Move to top', icon: <ArrowUpToLine />, onSelect: () => run(() => orderChannels({ data: [c.id] })) }]),
     {

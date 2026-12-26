@@ -146,9 +146,11 @@ export function stepChannel<C extends ChannelLike>(order: C[], current: string |
   return null
 }
 
-/** The side panel's channel order: starred ones in their star order, then the rest. */
-export function panelOrder<C extends { id: string; starred: boolean }>(channels: C[], stars: { kind: string; ref: string }[]): C[] {
+type Refs = { kind: string; ref: string }[]
+
+/** The side panel's channel order: the ones in my own sections, the starred ones in their star order, then the rest. */
+export function panelOrder<C extends { id: string; starred: boolean }>(channels: C[], stars: Refs, sections: { items: Refs }[] = []): C[] {
   const byId = new Map(channels.map((c) => [c.id, c]))
-  const starred = stars.flatMap((s) => (s.kind === 'channel' && byId.has(s.ref) ? [byId.get(s.ref)!] : []))
-  return [...starred, ...channels.filter((c) => !c.starred)]
+  const first = [...sections.flatMap((s) => s.items), ...stars].flatMap((s) => (s.kind === 'channel' ? (byId.get(s.ref) ?? []) : []))
+  return [...new Set([...first, ...channels])]
 }

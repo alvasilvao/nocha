@@ -12,6 +12,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
+import type { PanelSection } from '#/functions/sections'
 import type { ChannelSummary } from '#/functions/channels'
 import type { Star } from '#/functions/sidebar'
 import { failed, savedOffline } from '#/lib/notice'
@@ -49,12 +50,14 @@ export const goShortcuts = (runner: boolean): [keys: string, what: string][] =>
 export function QuickSwitcher({
   channels,
   stars,
+  sections,
   notes,
   opened = [],
   runner,
 }: {
   channels: ChannelSummary[]
   stars: Star[]
+  sections: PanelSection[]
   notes: NoteRef[]
   /** The notes opened last, by id, newest first. */
   opened?: string[]
@@ -63,7 +66,7 @@ export function QuickSwitcher({
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [help, setHelp] = useState(false)
-  const order = useMemo(() => panelOrder(channels, stars), [channels, stars])
+  const order = useMemo(() => panelOrder(channels, stars, sections), [channels, stars, sections])
   const items = useMemo(
     () => switchItems(order, notes, runner ? PLACES : PLACES.filter((p) => p.href !== '/agents')),
     [order, notes, runner],

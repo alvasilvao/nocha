@@ -34,8 +34,14 @@ const SECTIONS: Section[] = [
           New here? <Link to="/settings/{-$section}" params={{ section: 'welcome' }}>What you can do with Nocha</Link>, with examples (in Settings and the logo's menu, and on top of <b>Finish setting up</b>).
         </li>
         <li>
-          <b>Home</b> is the side panel: Catch up, Threads, Drafts, the Journal, <b>Notes</b> (Recent, Starred, All notes, Tags), your <b>Starred</b> channels, then{' '}
+          <b>Home</b> is the side panel: Catch up, Threads, Drafts, the Journal, <b>Notes</b> (Recent, Starred, All notes, Tags), sections of your own, your <b>Starred</b> channels, then{' '}
           <b>Channels</b>. On a phone it's the first tab; on a computer it's always on the left.
+        </li>
+        <li>
+          <b>Sections of your own:</b> <b>New section</b>, at the end of the side panel, puts the channels, folders and notes
+          you want together under a name you choose. <b>Add to section…</b>, in the menu of any of them, does it from there.
+          A channel shows only in its section; a note or folder can be in several. The section's <b>⋯</b> adds to it, orders
+          it, renames it or deletes it, never what's in it.
         </li>
         <li>
           The tabs (Home, Calendar, To-do, Read later, Search) can be put in any order in <Link to="/settings/{-$section}" params={{ section: 'appearance' }}>Settings → Appearance</Link>.

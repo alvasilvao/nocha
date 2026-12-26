@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The Starred page (routes/starred.tsx): starred folders, then notes, in their order; not channels, nor what's gone. And a row's star.
-import { root, router, server } from './ui'
+import { longPress, root, router, server } from './ui'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
@@ -52,4 +52,12 @@ it('takes a star off from its row, and says so when there’s none', async () =>
   unmount()
   show([])
   screen.getByText(/Nothing starred yet/)
+})
+
+it('says in a note’s menu which folder it’s in, and opens it', async () => {
+  show([{ kind: 'note', ref: 'Trips/Rail' }])
+  longPress(screen.getByText('Rail'))
+  await screen.findByText('In folder')
+  fireEvent.click(screen.getByRole('button', { name: 'Trips' }))
+  await waitFor(() => expect(router.navigate).toHaveBeenCalledExactlyOnceWith({ to: '/folders/$', params: { _splat: 'trips' }, search: {} }))
 })
