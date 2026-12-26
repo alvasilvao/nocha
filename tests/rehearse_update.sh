@@ -22,6 +22,12 @@ clean() {
   rm -rf "$T"
 }
 trap clean EXIT
+# A Docker config of its own: yours may name a sign-in helper that isn't there, and then every push fails. It needs no
+# sign-ins, only the Docker you use and the commands you added to it.
+export DOCKER_HOST="${DOCKER_HOST:-$(docker context inspect -f '{{.Endpoints.docker.Host}}')}"
+mkdir -p "$T/docker"
+if [[ -d "${DOCKER_CONFIG:-$HOME/.docker}/cli-plugins" ]]; then ln -s "$(cd "${DOCKER_CONFIG:-$HOME/.docker}/cli-plugins" && pwd)" "$T/docker/cli-plugins"; fi
+export DOCKER_CONFIG="$T/docker"
 say() { printf '== %s\n' "$*"; }
 publish() { # tag: the work folder's commit, as a release
   local t
