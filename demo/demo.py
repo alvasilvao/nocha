@@ -73,7 +73,7 @@ X = "https://example.com"
 
 # (job, days back, time, body)
 POSTS = [
-    ("morning-brief", 2, "07:00", f"""# Monday: clear and cool, 16°
+    ("morning-brief", 2, "07:00", f"""# {day(2):%A}: clear and cool, 16°
 ## Today
 ### 1 · Tram 28 runs a shorter route until Friday
 Works near Graça; a bus covers the missing stops. [Details — city transport]({X}/tram)
@@ -137,7 +137,7 @@ From 09:00, free. [Details — market]({X}/flea)
 ## Sunday
 ### 3 · Guided walk: the aqueduct
 10:30, 6 €. [Details — museum]({X}/walk)"""),
-    ("daily-review", 1, "22:00", """# Monday in short
+    ("daily-review", 1, "22:00", f"""# {day(1):%A} in short
 ## Done
 ### 1 · Portfolio: the About page is written
 ## Slipped
@@ -273,6 +273,7 @@ class Demo:
         if self.fresh:
             vault.mkdir()
             write(root / "nocha.toml", f'notes = "{vault}"\n')
+            (root / "state" / "new-install").touch()  # as bin/nocha setup leaves it
         else:
             notes(vault)
             data_folder(root, vault)
@@ -287,8 +288,8 @@ class Demo:
                "NITRO_PORT": str(PORT), "NITRO_HOST": "127.0.0.1", "LANG": "C.UTF-8",
                # Python before 3.11 reads TOML with tomli, which may be installed for this user only.
                "PYTHONUSERBASE": site.getuserbase()}
-        if self.fresh:  # as in Docker, where the page shows the folder's place on the computer
-            env |= {"NOCHA_BROWSE_ROOTS": str(vault), "NOCHA_NOTES_ON_HOST": "/home/you/nocha-notes"}
+        if self.fresh:  # as in Docker, where the page shows the folder's place on the computer; the install asked the name
+            env |= {"NOCHA_BROWSE_ROOTS": str(vault), "NOCHA_NOTES_ON_HOST": "/home/you/nocha-notes", "NOCHA_NAME": "Maya"}
         try:
             urllib.request.urlopen(URL, timeout=2)
             sys.exit(f"demo: port {PORT} is taken (DEMO_PORT=… picks another)")
@@ -357,7 +358,7 @@ def shoot(demo, out):
                 # Opening a page marks things read: each picture starts from the same unread posts.
                 unread(demo.root, demo.ids)
                 context = browser.new_context(**options, color_scheme="light", service_workers="block")
-                context.add_init_script("localStorage.setItem('nocha-device-setup', 'hidden')")
+                context.add_init_script("localStorage.setItem('nocha-setup-later', '1')")
                 page = context.new_page()
                 problems = []
                 page.on("pageerror", lambda e: problems.append(str(e)))
