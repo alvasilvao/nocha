@@ -5,12 +5,16 @@ import { canUntag } from './channel-folders.server'
 import { NOTES_DIR, allTags, channelAround, channelMarks, folders, hashOf, refresh, treeVersion } from './notes.server'
 import { postNoteOfThreadNote } from './thread-notes.server'
 import type { PostPlace } from './note-view.server'
+import { notesChange } from '#/lib/tree-changes'
+import type { NotesChange } from '#/lib/tree-changes'
 
 export type NotesTree = ReturnType<typeof buildTree>
 
 // The last tree built, and what it was built from: rebuilt only when what it shows changed (treeVersion),
 // or a post or a channel.
-const g = globalThis as { __treeCache?: { key: string; tree: NotesTree; hash: string } }
+// `before`: the notes of the few before it, by their hash, for the pages that hold one of those (treeSince).
+const g = globalThis as { __treeCache?: { key: string; tree: NotesTree; hash: string }; __treesBefore?: Map<string, string[]> }
+const BEFORE = 8
 
 function treeKey() {
   const m = stmt(
@@ -26,9 +30,24 @@ export function cachedTree() {
   let c = g.__treeCache
   if (!c || c.key !== key) {
     const tree = buildTree()
-    c = g.__treeCache = { key, tree, hash: hashOf(JSON.stringify(tree)) }
+    const hash = hashOf(JSON.stringify(tree))
+    if (c && c.hash !== hash) {
+      const before = (g.__treesBefore ??= new Map())
+      before.delete(c.hash)
+      before.set(c.hash, c.tree.notes.map((n) => n.id))
+      if (before.size > BEFORE) before.delete(before.keys().next().value!)
+    }
+    c = g.__treeCache = { key, tree, hash }
   }
   return c
+}
+
+/** The tree for a page that holds the one with this hash: its notes only as what changed. Null if that one isn't known any more. */
+export function treeSince(have: string): (Omit<NotesTree, 'notes'> & { change: NotesChange }) | null {
+  const { notes, ...rest } = cachedTree().tree
+  const was = g.__treesBefore?.get(have)
+  const change = was && notesChange(was, notes)
+  return change ? { ...rest, change } : null
 }
 
 /**

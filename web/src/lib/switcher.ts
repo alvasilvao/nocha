@@ -61,15 +61,21 @@ export function switchItems(channels: ChannelLike[], notes: NoteRef[], places: S
   ]
 }
 
-export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+// Most names are plain ASCII, with no accents to take off.
+// eslint-disable-next-line no-control-regex -- the whole ASCII range, control characters too
+const PLAIN = /^[\x00-\x7f]*$/
+export const fold = (s: string) => (PLAIN.test(s) ? s.toLowerCase() : s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''))
 
 /**
  * How well `query` matches `text`, higher is better, or null for no match: the whole of it, its
  * start, a word's start, anywhere, then the letters in order ("fbh" → "football-highlights").
  */
-export function score(query: string, text: string): number | null {
-  const q = fold(query.trim().replace(/^#/, ''))
-  const t = fold(text)
+export const score = (query: string, text: string) => scoreFolded(foldQuery(query), fold(text))
+
+export const foldQuery = (query: string) => fold(query.trim().replace(/^#/, ''))
+
+/** score, of a query and a text already folded (foldQuery, fold): for a list of thousands of names. */
+export function scoreFolded(q: string, t: string): number | null {
   if (!q) return 0
   if (t === q) return 1000
   if (t.startsWith(q)) return 800 - t.length
@@ -121,9 +127,11 @@ export function rank(items: SwitchItem[], query: string, limit = 12, opened: str
     const notes = opened.flatMap((id) => byKey.get('n:' + id) ?? []).slice(0, OPENED_SHOWN)
     return [...unread.slice(0, limit), ...notes, ...items.filter((i) => i.kind === 'place').slice(0, Math.max(0, limit - unread.length))]
   }
+  const q = foldQuery(query)
   const scored: { item: SwitchItem; s: number }[] = []
   for (const item of items) {
-    const s = Math.max(score(query, item.label) ?? -1, item.kind === 'note' && item.detail ? (score(query, `${item.detail}/${item.label}`) ?? -1) - 50 : -1)
+    const label = fold(item.label)
+    const s = Math.max(scoreFolded(q, label) ?? -1, item.kind === 'note' && item.detail ? (scoreFolded(q, `${fold(item.detail)}/${label}`) ?? -1) - 50 : -1)
     if (s >= 0) scored.push({ item, s })
   }
   scored.sort((a, b) => b.s - a.s || KIND_ORDER[a.item.kind] - KIND_ORDER[b.item.kind] || a.item.label.localeCompare(b.item.label))

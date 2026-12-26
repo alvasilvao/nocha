@@ -3,7 +3,7 @@
 import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { hasFilters, parseSearch } from '#/lib/search-query'
-import { fold, score } from '#/lib/switcher'
+import { fold, foldQuery, score, scoreFolded } from '#/lib/switcher'
 
 const wordsOf = (s: string) => fold(s).match(/[\p{L}\p{N}]+/gu) ?? []
 
@@ -38,12 +38,17 @@ export function folderHits(folders: string[], q: string, limit = 5): string[] {
 export function namesUnder(path: string, q: string, all: { notes: NoteRef[]; folders: string[] }): { folders: string[]; notes: NoteRef[] } {
   const words = wordsOf(q)
   if (!words.length) return { folders: [], notes: [] }
-  const query = words.join(' ')
+  const query = foldQuery(words.join(' '))
   const under = path ? `${path}/` : ''
   const best = <T,>(list: T[], name: (x: T) => string) =>
     list
-      .filter((x) => words.every((w) => fold(name(x)).includes(w)))
-      .sort((a, b) => (score(query, name(b)) ?? 0) - (score(query, name(a)) ?? 0) || name(a).localeCompare(name(b)))
+      // Each name's score worked out once, not at every comparison of the sort.
+      .flatMap((x) => {
+        const folded = fold(name(x))
+        return words.every((w) => folded.includes(w)) ? [{ x, name: name(x), s: scoreFolded(query, folded) ?? 0 }] : []
+      })
+      .sort((a, b) => b.s - a.s || a.name.localeCompare(b.name))
+      .map((f) => f.x)
   return {
     folders: best(all.folders.filter((f) => f.startsWith(under)), nameOf),
     notes: best(all.notes.filter((n) => n.id.startsWith(under)), (n) => n.title),

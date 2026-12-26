@@ -9,8 +9,9 @@ import { nameNow } from '#/server/note-moves.server'
 import { findNotes, folderView, noteView, tagView } from '#/server/note-view.server'
 import { checkFolder, createFolder, createNote, freeName, notesVersion, refresh, trashFolder, trashNote } from '#/server/notes.server'
 import type { SeenNote } from '#/server/notes-new.server'
-import { cachedTree } from '#/server/notes-tree.server'
+import { cachedTree, treeSince } from '#/server/notes-tree.server'
 import type { NotesTree } from '#/server/notes-tree.server'
+import type { NotesChange } from '#/lib/tree-changes'
 import { keyFrom, once } from '#/server/once.server'
 import { undoable } from '#/server/undo-reads.server'
 import { ensureDaily, startToday } from '#/server/periodic.server'
@@ -42,23 +43,28 @@ export const TREE_WITH_PAGE = 3000
 // version: notesVersion, which goes up when any note changes, so open editors refresh their quotes
 // (getEmbeds); sent even when the tree is the same.
 export type TreeAnswer = NotesTree & { hash: string; version: number; partial?: boolean }
+/** The tree again, its notes as what changed in the one the page holds. */
+export type TreeChange = Omit<NotesTree, 'notes'> & { change: NotesChange; hash: string; version: number }
 
 /**
  * The panel's tree (buildTree). `have`: the hash of the tree the page already holds; if it's still
  * the same, only `{ same: true }` comes back, not megabytes again on every page change. `first`: for
  * the page as first sent; a big vault's tree then comes after (TREE_WITH_PAGE).
+ * `changes`: the page can take what changed in the notes it holds (a page from before this can't).
  */
 export const getNotesTree = createServerFn({ method: 'GET' })
   .validator((d: unknown) => {
-    const o = (d && typeof d === 'object' ? d : {}) as { have?: unknown; first?: unknown }
-    return { have: typeof o.have === 'string' ? o.have.slice(0, 64) : undefined, first: o.first === true }
+    const o = (d && typeof d === 'object' ? d : {}) as { have?: unknown; first?: unknown; changes?: unknown }
+    return { have: typeof o.have === 'string' ? o.have.slice(0, 64) : undefined, first: o.first === true, changes: o.changes === true }
   })
-  .handler(async ({ data }): Promise<TreeAnswer | { same: true; hash: string; version: number }> => {
+  .handler(async ({ data }): Promise<TreeAnswer | TreeChange | { same: true; hash: string; version: number }> => {
     syncFeeds()
     refresh()
     const c = cachedTree()
     const version = notesVersion()
     if (data.have && data.have === c.hash) return { same: true, hash: c.hash, version }
+    const since = data.have && data.changes ? treeSince(data.have) : null
+    if (since) return { ...since, hash: c.hash, version }
     if (data.first && c.tree.notes.length > TREE_WITH_PAGE)
       return { ...c.tree, notes: [], posts: {}, hash: '', version, partial: true }
     return { ...c.tree, hash: c.hash, version }

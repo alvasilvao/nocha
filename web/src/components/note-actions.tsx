@@ -64,7 +64,10 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
   // The note, or the folder's page, that's open: it follows a rename, and is left when it's deleted.
   const noteSlugOpen = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.params._splat })
   const folderSlugOpen = useMatch({ from: '/folders/$', shouldThrow: false, select: (m) => m.params._splat })
-  const active = noteSlugOpen ? tree.notes.find((n) => noteSlug(n.id) === noteSlug(noteSlugOpen)) : undefined
+  const active = useMemo(() => {
+    const slug = noteSlugOpen && noteSlug(noteSlugOpen)
+    return slug ? tree.notes.find((n) => noteSlug(n.id) === slug) : undefined
+  }, [noteSlugOpen, tree.notes])
   const activeFolder = folderSlugOpen ? tree.folders.find((f) => noteSlug(f) === noteSlug(folderSlugOpen)) : undefined
   const channels = useMemo(() => new Map(tree.channels.map((c) => [c.folder, c])), [tree.channels])
   const starred = useMemo(() => new Set(stars.map((s) => `${s.kind}:${s.ref}`)), [stars])

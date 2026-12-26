@@ -78,6 +78,7 @@ type IndexState = {
   dirty: boolean // something changed since the last walk
   lastWalk: number
   version: number // goes up when the index changes (for the cached link lookup)
+  namesVersion?: number // goes up when a note is added or gone (for the lookups by name)
   treeVersion?: number // what the notes tree shows changed (treeVersion); missing in a state from before
 }
 const g = globalThis as unknown as {
@@ -87,9 +88,28 @@ const g = globalThis as unknown as {
   __channelMarks?: Map<string, string>
   __recentBodies?: Map<string, { hash: string; body: string }>
   __searchHashes?: Map<string, string>
+  __linking?: Map<string, Set<string>>
   __notesUnread?: { files: Set<string>; dirs: Set<string> }
 }
 export const index: Map<string, Entry> = (g.__notes ??= new Map<string, Entry>())
+/** A name as links are kept under: the last part of a path, lower case, without .md. */
+const linkKey = (target: string) => target.slice(target.lastIndexOf('/') + 1).replace(/(\.md)+$/i, '').toLowerCase()
+/** The notes with a link to each name (linkKey), kept as notes change: a note's backlinks without going through every link there is. */
+const linking = (g.__linking ??= new Map())
+function setLinks(id: string, was: readonly string[], now: readonly string[]) {
+  for (const t of was) {
+    const from = linking.get(linkKey(t))
+    if (from?.delete(id) && !from.size) linking.delete(linkKey(t))
+  }
+  for (const t of now) {
+    const from = linking.get(linkKey(t))
+    if (from) from.add(id)
+    else linking.set(linkKey(t), new Set([id]))
+  }
+}
+/** The notes that may link to this one: they link to its name, which another note can have too (resolve says which is meant). */
+export const linkingTo = (id: string): Entry[] => [...(linking.get(linkKey(id)) ?? [])].flatMap((from) => index.get(from) ?? [])
+
 /**
  * A note's text, from its file: the index keeps none (a vault of 200,000 notes doesn't fit in
  * memory). '' if the file is gone.
@@ -147,6 +167,9 @@ export const notesVersion = () => state.version
  * the tree (megabytes in a big vault) is built and sent again only on this (notes-tree.server.ts).
  */
 export const treeVersion = () => state.treeVersion ?? 0
+const namesChanged = () => {
+  state.namesVersion = (state.namesVersion ?? 0) + 1
+}
 const treeChanged = () => {
   state.treeVersion = (state.treeVersion ?? 0) + 1
 }
@@ -263,7 +286,9 @@ function walkAll() {
   flushSearch(ctx.toSearch, searchGone)
   for (const id of index.keys())
     if (isMissing(id)) {
+      setLinks(id, index.get(id)!.targets, [])
       index.delete(id)
+      namesChanged()
       state.version++
       treeChanged()
     }
@@ -322,6 +347,9 @@ function indexFile(id: string, file: string, ctx: Indexing): 'read' | 'gone' | '
   const slash = id.lastIndexOf('/')
   const title = id.slice(slash + 1)
   const folder = slash < 0 ? '' : id.slice(0, slash)
+  const targets = targetsOf(body).map(own)
+  setLinks(id, old?.targets ?? [], targets)
+  if (!old) namesChanged()
   index.set(id, {
     id,
     title,
@@ -333,7 +361,7 @@ function indexFile(id: string, file: string, ctx: Indexing): 'read' | 'gone' | '
     excerpt: own(excerpt(body)),
     link: /https?:\/\//.test(body),
     image: IMAGE_IN_NOTE.test(body),
-    targets: targetsOf(body).map(own),
+    targets,
     tags,
   })
   if (searched.get(id) !== hash) {
@@ -479,55 +507,57 @@ export function resolve(target: string, notes = index): Entry | undefined {
   if (!t) return undefined
   const exact = notes.get(target)
   if (exact) return exact
-  if (notes === index) return byPathEnd().get(t)
+  if (notes === index) return index.get(byPathEnd().get(t) ?? '')
   // Another index (a copy from before a rename): its own map, made once. Not a scan per link: a
   // rename resolves every link of every note against it.
   let ends = otherEnds.get(notes)
   if (!ends) otherEnds.set(notes, (ends = pathEndsOf(notes)))
-  return ends.get(t)
+  return notes.get(ends.get(t) ?? '')
 }
 
-const otherEnds = new WeakMap<Map<string, Entry>, Map<string, Entry>>()
+const otherEnds = new WeakMap<Map<string, Entry>, Map<string, string>>()
 
 /**
  * The note a page URL names (/notes/<slug>: noteSlug of its id), from the live index. Two notes can
- * share a URL ("To do" and "to-do"): the first by name wins. One map per index version, not a sort
- * of every note on each open.
+ * share a URL ("To do" and "to-do"): the first by name wins. One map, made again when a note is added
+ * or gone, not a sort of every note on each open.
  */
-let slugs: { version: number; map: Map<string, Entry> } | null = null
+let slugs: { version: number; map: Map<string, string> } | null = null
 export function bySlug(slug: string): Entry | undefined {
-  if (slugs?.version !== state.version) {
-    const map = new Map<string, Entry>()
+  const version = state.namesVersion ?? 0
+  if (slugs?.version !== version) {
+    const map = new Map<string, string>()
     for (const e of index.values()) {
       const k = noteSlug(e.id)
       const had = map.get(k)
-      if (!had || e.id.localeCompare(had.id) < 0) map.set(k, e)
+      if (had === undefined || e.id.localeCompare(had) < 0) map.set(k, e.id)
     }
-    slugs = { version: state.version, map }
+    slugs = { version, map }
   }
-  return slugs.map.get(noteSlug(slug))
+  return index.get(slugs.map.get(noteSlug(slug)) ?? '')
 }
 
 /**
- * For the live index: every end of every note's path ('plan', 'work/plan'), lower case, to the note
- * resolve() picks for it (the shortest path; the first found if equal). Rebuilt when the index changes.
+ * For the live index: every end of every note's path ('plan', 'work/plan'), lower case, to the id of
+ * the note resolve() picks for it (the shortest path; the first found if equal). Rebuilt when a note is added or gone.
  */
-let pathEnds: { version: number; map: Map<string, Entry> } | null = null
+let pathEnds: { version: number; map: Map<string, string> } | null = null
 function byPathEnd() {
-  if (pathEnds?.version === state.version) return pathEnds.map
+  const version = state.namesVersion ?? 0
+  if (pathEnds?.version === version) return pathEnds.map
   const map = pathEndsOf(index)
-  pathEnds = { version: state.version, map }
+  pathEnds = { version, map }
   return map
 }
 
 function pathEndsOf(notes: Map<string, Entry>) {
-  const map = new Map<string, Entry>()
+  const map = new Map<string, string>()
   for (const e of notes.values()) {
     const segs = e.id.toLowerCase().split('/')
     for (let i = 0; i < segs.length; i++) {
       const key = segs.slice(i).join('/')
       const had = map.get(key)
-      if (!had || e.id.length < had.id.length) map.set(key, e)
+      if (had === undefined || e.id.length < had.length) map.set(key, e.id)
     }
   }
   return map

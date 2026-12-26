@@ -13,6 +13,7 @@ import { FolderPickerHost } from '#/components/FolderPicker'
 import { getSettings } from '#/functions/settings'
 import { getSidebar } from '#/functions/sidebar'
 import { getNote, getNotesTree, makeToday } from '#/functions/notes'
+import { changeNotes } from '#/lib/tree-changes'
 import type { TreeAnswer } from '#/functions/notes'
 import { NoteSidePane } from '#/components/NoteSidePane'
 import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
@@ -82,7 +83,7 @@ export const Route = createRootRoute({
       or<Awaited<ReturnType<typeof getSidebar>>>(getSidebar(), was),
       or(getSettings(), was?.settings),
       // Its address has the hash in it, so after a change there may be no copy of it offline.
-      or(getNotesTree({ data: { have: held?.hash || undefined, first: typeof window === 'undefined' } }), was?.notesTree),
+      or(getNotesTree({ data: { have: held?.hash || undefined, first: typeof window === 'undefined', changes: true } }), was?.notesTree),
       deps.side
         ? or<RootData['side']>(
             getNote({ data: deps.side }).then((note) => ({ slug: deps.side!, note })),
@@ -92,8 +93,13 @@ export const Route = createRootRoute({
     ])
     // The same tree: the one held (the same object, so nothing showing it draws again), with the
     // notes' version as it is now.
-    const notesTree: TreeAnswer =
-      'same' in answer && held ? (held.version === answer.version ? held : { ...held, version: answer.version }) : (answer as TreeAnswer)
+    let notesTree = answer as TreeAnswer
+    if ('same' in answer && held) notesTree = held.version === answer.version ? held : { ...held, version: answer.version }
+    // Changed: only the notes added or gone came, and go into the ones held.
+    else if ('change' in answer && held) {
+      const { change, ...rest } = answer
+      notesTree = { ...rest, notes: changeNotes(held.notes, change) }
+    }
     if (typeof window !== 'undefined') heldTree = notesTree
     return { ...sidebar, settings, notesTree, side }
   },

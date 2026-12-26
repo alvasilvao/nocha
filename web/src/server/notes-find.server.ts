@@ -2,7 +2,7 @@
 import { blockIdOf, stripBlockId } from '#/lib/blocks'
 import { escapeHtml } from '#/lib/html'
 import { isUnder, tagKey } from '#/lib/tags'
-import { bodyOf, index, isChannelFolder, refresh, resolve, state } from '#/server/notes-index.server'
+import { bodyOf, index, isChannelFolder, linkingTo, refresh, resolve, state } from '#/server/notes-index.server'
 import type { Entry } from '#/server/notes-index.server'
 import { fold, matchNotes } from '#/server/notes-search.server'
 import { openedOrder } from '#/server/opened-notes.server'
@@ -123,7 +123,7 @@ export function embedSource(target: string): EmbedSource {
 
 export function backlinksOf(id: string) {
   const out: Entry[] = []
-  for (const e of index.values()) {
+  for (const e of linkingTo(id)) {
     if (e.id === id || inArchive(e.id)) continue
     if (e.targets.some((t: string) => resolve(t)?.id === id)) out.push(e)
   }
