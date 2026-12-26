@@ -1,1 +1,1 @@
-Its own script sends your AI, without the web, the daily notes you changed since its last run
+Its own script sends your AI, without the web, the daily notes you changed and what you wrote in channels (not DMs) since its last run, and your goals and questions in study notes

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Context for the picks-topics job (bin/claude-job puts this in place of {{CONTEXT}}).
 
-What I've been into lately comes only from my daily notes: those changed since the last run. Plus the topics
-already given to Picks (this job's own data/<date>.md). This job has no web; Picks, which has, never sees
-the notes.
+What I've been into lately comes only from my own words: the daily notes changed since the last run, what I
+wrote in channels since then (never DMs, nor what a job posted: that isn't my interest), and my goal and
+questions in each study topic's note. Plus the topics already given to Picks (this job's own
+data/<date>.md). This job has no web; Picks, which has, never sees the notes.
 
 Exits 10 (bin/claude-job: skip the run) if no daily note with something in it changed since the last
 run. The last run is the newest of data/<date>.md and data/skipped.txt; before any, the last 2 days.
@@ -12,6 +13,7 @@ import datetime as dt
 import os
 import pathlib
 import re
+import sqlite3
 import sys
 
 # The job this runs for: JOB_DIR (bin/claude-job sets it), else the folder it's run from.
@@ -20,8 +22,11 @@ sys.path.insert(0, os.path.join(os.environ.get("NOCHA_CODE") or pathlib.Path(__f
 import jobs  # noqa: E402
 
 DAILY = jobs.FOLDERS["daily"]
+DB = pathlib.Path(os.environ.get("NOCHA_DB", jobs.ROOT / "state" / "nocha.db"))
 TOPICS_SHOWN = 14  # earlier days of topics listed
 NOTE_CHARS = 6000  # per note
+MESSAGES_SHOWN = 40  # my newest messages
+MESSAGE_CHARS = 500  # per message, and per study section
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -43,6 +48,43 @@ def daily_notes(since):
     return out
 
 
+def messages(since):
+    """What I wrote in channels and their threads since then, oldest first, with the first line of the post I
+    answered. Not DMs, and not posts that are notes (the daily notes are above)."""
+    if not DB.exists():
+        return []
+    db = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=10)
+    try:
+        rows = db.execute(
+            """SELECT c.name, m.body, p.body FROM messages m JOIN channels c ON c.id = m.channel_id
+               LEFT JOIN messages p ON p.id = m.thread_id
+               WHERE m.author = 'me' AND m.note_id IS NULL AND m.hidden_at IS NULL AND m.created_at >= ?
+               AND m.channel_id NOT LIKE 'dm-%' ORDER BY m.id DESC LIMIT ?""",
+            (int(since.timestamp() * 1000), MESSAGES_SHOWN)).fetchall()
+    finally:
+        db.close()
+    out = []
+    for channel, body, post in reversed(rows):
+        first = next((l.strip("#> 🗒") for l in (post or "").splitlines() if l.strip("#> 🗒")), "")
+        out.append(f"- #{channel}{f', under “{first[:80]}”' if first else ''}: {' '.join(body.split())[:MESSAGE_CHARS]}")
+    return out
+
+
+def studying():
+    """My goal and my questions in each study topic's note: the parts of it I write."""
+    out = []
+    for p in sorted((jobs.NOTES / "Study").glob("*.md")):
+        if p.is_symlink():
+            continue
+        text = p.read_text(errors="replace")
+        for title in ("My goal", "My questions"):
+            m = re.search(rf"(?ms)^## {title}[ \t]*\n(.*?)(?=^## |\Z)", text)
+            words = " ".join(m[1].split())[:MESSAGE_CHARS] if m else ""
+            if re.search(r"\w", words) and not words.startswith("(not set"):  # the tutor's placeholder
+                out.append(f"- {p.stem}, {title.lower()}: {words}")
+    return out
+
+
 def earlier():
     files = sorted(p for p in (JOB_DIR / "data").glob("*.md") if DAY.match(p.stem))[-TOPICS_SHOWN:]
     return [f"{p.stem}:\n{p.read_text(errors='replace').strip()[:600]}" for p in files]
@@ -61,6 +103,10 @@ def main():
         sys.exit(10)
     section(f"My daily notes changed since {since:%Y-%m-%d %H:%M}",
             [f"#### {day}\n````markdown\n{text}\n````\n" for day, text in notes])
+    if wrote := messages(since):
+        section("What I wrote in channels since then", wrote)
+    if study := studying():
+        section("What I'm studying (my goals and questions)", study)
     section("Topics already given", earlier() or ["None yet."])
 
 

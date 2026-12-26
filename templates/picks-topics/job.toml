@@ -8,7 +8,7 @@ post = "none"
 # Its prompt and script: templates/picks-topics/ (shared; my additions in instructions.md).
 template = "picks-topics"
 
-# What a run may do. No web: `prepare` hands it the recent daily notes.
+# What a run may do. No web: `prepare` hands it the recent daily notes, my channel messages and study goals.
 [rules]
 web = false
 agents = false
