@@ -112,6 +112,15 @@ describe('#later in the Journal', () => {
     expect(isToRead('https://example.com/b')).toBe(true)
   })
 
+  it('takes one written in this same millisecond: a file’s time has fractions of one', () => {
+    write(today, line)
+    const now = Date.now()
+    fs.utimesSync(fileOf(today), now / 1000, (now + 0.7) / 1000)
+    expect(fs.statSync(fileOf(today)).mtimeMs).toBeGreaterThan(now)
+    syncLaterTags(now, 0, add)
+    expect(added).toEqual([A])
+  })
+
   it('takes one written in another app, but not an old vault’s, and a deleted note takes nothing off', () => {
     fs.mkdirSync(path.join(NOTES_DIR, 'Daily'), { recursive: true })
     fs.writeFileSync(fileOf(today), line)

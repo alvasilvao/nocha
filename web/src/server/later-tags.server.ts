@@ -72,7 +72,8 @@ function sync(now: number, quiet: number, add: Save) {
   for (const [id, made] of byNote) {
     const body = readNoteFile(id)
     if (body === null) continue // deleted, or its folder is away: nothing is taken off for that
-    if (now - fs.statSync(fileOf(id)).mtimeMs < quiet) return // all of it, next time
+    // In whole milliseconds, as now is: one written in this same one is not from later.
+    if (now - Math.floor(fs.statSync(fileOf(id)).mtimeMs) < quiet) return // all of it, next time
     const mine = made.every((c) => MINE.has(c.author))
     const came = made.some((c) => c.summary === 'new note') && now - parseDaily(id)!.getTime() > OLD_MS
     const tagged = taggedLinks(body)
