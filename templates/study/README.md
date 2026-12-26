@@ -2,9 +2,9 @@
 
 A nightly lesson on one topic, only once you've read the last one; a channel per topic (`bin/study-add`).
 
-One worker, any number of topics. Each topic is a job, `jobs/study-<topic>/`, that is only a
-`job.toml` (label, icon, schedule, the study rules, `template = "study"`): it uses the files here, so a change to the
-worker reaches every topic.
+One template, any number of topics. Each topic is a job, `jobs/study-<topic>/`, with its own copy of the files
+here and a `job.toml` (label, icon, schedule, the study rules, `template = "study"`): a change here reaches only
+topics added after it.
 
 - `prepare`: **the gate**. If the topic's last lesson is still unread in Nocha (its channel's
   read cursor, `reads.last_read_id`, is behind the newest post), it exits 10 and `bin/claude-job` skips
@@ -14,8 +14,8 @@ worker reaches every topic.
 - `prompt.md`: the tutor. Picks one idea (your replies first, then the topic note's `## Next`, with a
   review lesson now and then), researches it, writes `data/<date>.md` (posted to the channel and kept in
   the vault as `Study/<Topic>/<date>.md`), then updates the topic note.
-- The rules, in each topic's `job.toml` (`bin/study-add` writes them): web, read the whole vault, write
-  `data/` and the vault's `Study/` only (the OS enforces the writes). A topic about code adds its commands
+- The rules, in each topic's `job.toml` (`bin/study-add` writes them): web, read the job's
+  folder and the vault's `Study/`, write `data/` and `Study/` (the OS enforces both). A topic about code adds its commands
   and `job:scratch` to run its examples there (`jobs/study-rust/`: cargo, rustc).
 
 Lessons are notes in the vault's `Study/<Topic>/`, a folder tagged as the topic's channel (`study-add` makes
@@ -36,4 +36,4 @@ Pause a topic: `schedule = []` in `jobs/study-<topic>/job.toml` (or ask in one o
 
 Per-topic instructions: `jobs/study-<topic>/instructions.md` (lesson style, format, what to stress or skip),
 added to the prompt after the context when it says anything (`bin/claude-job`, `{{INSTRUCTIONS}}`). The
-topic's threads can change it and the schedule, never the shared `prompt.md` (`bin/bot-reply`).
+topic's threads can change it, the topic's own `prompt.md` and the schedule (`bin/bot-reply`).

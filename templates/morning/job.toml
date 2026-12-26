@@ -7,7 +7,7 @@ post = "channel"
 template = "morning"
 
 # What a run may do. It writes only to `write` (the OS enforces it). calendar = true: it's given today's
-# events, titles and times; never together with web = true.
+# events, titles and times. With web = true too, a page could send them out.
 [rules]
 web = false
 agents = false

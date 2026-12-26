@@ -7,7 +7,7 @@ schedule = ["05:00"]
 # "channel": its results are posts in its channel; "none": not posted;
 # { thread = "<channel>", under = "<note>" }: its last words go in the thread under that note.
 post = "channel"
-# Its prompt and scripts: templates/study/ (shared; my additions in instructions.md).
+# Its prompt and scripts: templates/study/ (copied into the job, its own from then on; my additions in instructions.md).
 template = "study"
 
 # What a run may do. Places: job, job:<folder>, notes, notes:<folder>. It writes only to `write`

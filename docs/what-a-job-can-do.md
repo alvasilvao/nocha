@@ -5,8 +5,8 @@ anyone could have written, so it has to be assumed that one day a page will tell
 else. This page says what a job is allowed to do, what actually enforces each part, and what isn't
 covered yet. A job's rules are only worth what enforces them.
 
-Nocha supports **Claude Code only**, for now. Other agents (Codex, OpenCode…)
-may come later, each with its own rules; nothing below is promised for them.
+A job can also run on pi, held to the same rules: what differs is in [Runs on pi](#runs-on-pi). The rest
+of this page describes Claude Code. Nocha runs no other agents (Codex, OpenCode…).
 
 ## A job's rules
 
@@ -20,7 +20,7 @@ shell = false              # any shell command (true), or only these:
 commands = []              # e.g. ["bin/fetch-results"]
 read = ["job", "notes:Study"]          # where it may read
 write = ["job:data", "notes:Study"]    # where it may write
-calendar = false                       # today's events (titles and times); never with web = true
+calendar = false                       # today's events (titles and times); with web = true, a risk (below)
 ```
 
 - `job` is the job's own folder, `job:data` its results, `notes:<folder>` a folder of the vault,
@@ -198,7 +198,7 @@ These run as the user, without confinement, so they have to be code you trust:
 - a job's `prepare` and `after` (yours, or copied from its template), except that the `prepare` of a job with
   the web can't open your notes, their history or their search index, but in the folders the job names
   (`lib/prepare.py`): what it prints goes to a run that has the web. It can still read Nocha's database and
-  what other jobs wrote, which is how Scout and Picks get their topics from a job without the web,
+  what other jobs wrote, which is how Picks gets its topics from a job without the web,
 - Nocha itself, the scheduler and the housekeeping (`nocha-sync`, `notes-commit`, `nocha-backup`).
 
 Only Claude runs are confined: what the model decides is what needs holding.

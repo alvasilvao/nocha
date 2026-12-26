@@ -5,7 +5,7 @@ icon = "🧭"
 schedule = ["05:30"]
 # Not posted: it's for Picks.
 post = "none"
-# Its prompt and script: templates/picks-topics/ (shared; my additions in instructions.md).
+# Its prompt and script: templates/picks-topics/ (copied into the job, its own from then on; my additions in instructions.md).
 template = "picks-topics"
 
 # What a run may do. No web: `prepare` hands it the recent daily notes, my channel messages and study goals.

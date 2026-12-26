@@ -51,10 +51,10 @@ Two or three lines connecting it to what I already know or to my goal.
 ```
 
 - `<lessons folder>`: the folder the context above says lessons are kept in (e.g. `Study/Rust`).
-- Code: if this topic lets you run code (Bash rules in `.claude/settings.local.json`), run every
+- Code: if this topic lets you run code (`commands` in `job.toml`), run every
   example before it goes in the lesson: write it under `scratch/` in this folder and run it there,
   and show the real output or compiler error. Show only code you ran. Otherwise don't try to run anything.
-- `<icon>`: the icon of the topic's label (the first thing in the job's `label` file).
+- `<icon>`: the topic's icon (`icon` in `job.toml`).
 - One idea, taught well, beats a survey. No filler intro, no closing line.
 - Links are markdown, never bare URLs, and only to pages you actually opened.
 

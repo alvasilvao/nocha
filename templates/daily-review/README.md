@@ -11,4 +11,4 @@ Organizes yesterday's daily note at night: a short summary, Log, Ideas, To do, D
   mention to each page (`pages.py`). Runs outside the run's confinement: it's the job's own code.
 - Posts no result of its own: its last words go in the thread under that day's post in the Journal
   (`post = { thread = "daily", under = "{daily}/{date}" }`; `{daily}` is the daily notes' folder,
-  `Daily` unless `nocha.toml`'s `[folders]` says otherwise).
+  `Journal` unless `nocha.toml`'s `[folders]` says otherwise, or the vault had one already).

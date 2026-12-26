@@ -48,7 +48,7 @@ SITUATIONS = [
 
 # What the rule doesn't stop, for the page: said plainly, so it promises no more than it does.
 GAPS = [
-    "A job with the web can be given what a job without it wrote: Scout and Picks get their topics that way. "
+    "A job with the web can be given what a job without it wrote: Picks gets its topics that way. "
     "The first is told to leave private things out, but that's a request, not a lock.",
     "Notes written by jobs with the web may hold text from a page, and agents that see all your notes read them.",
     "Every run can read the sign-in to your AI, so one with the web could send it out.",

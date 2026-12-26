@@ -8,8 +8,8 @@
 #
 # Creates:
 #   jobs/study-<topic>/   from the study template (bin/job-new): job.toml (label, icon, nightly at --at,
-#                         default 05:00, run by the scheduler; the study rules: web, read the
-#                         vault, write data/ and Study/), instructions.md (standing instructions, empty)
+#                         default 05:00, run by the scheduler; the study rules: web, read and
+#                         write Study/, write data/), instructions.md (standing instructions, empty)
 #   ~/notes/Study/<Topic>.md   the topic note: my goal (mine to edit any time) and the map the tutor keeps
 #   ~/notes/Study/<Topic>/     the lessons, one note a day: the topic's Nocha channel
 # For a topic about code, let the tutor run its examples: add them to commands in its job.toml, and

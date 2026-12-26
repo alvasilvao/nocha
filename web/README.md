@@ -5,7 +5,7 @@ How to install and run it: [docs/install.md](../docs/install.md).
 - `src/server/*.server.ts`: database, posting + outbox, markdown (server only)
 - `src/functions/*.ts`: server functions the pages call, a file per feature (`channels.ts`, `notes.ts`, `threads.ts`, ...). They
   check what they're given and call `src/server/`, which has the logic and the database (lint keeps it there, and `tests/import-loops.test.ts` its modules from importing each other in a circle). `src/lib/`: code that runs in the page or anywhere (no server functions)
-- `src/routes/`: `__root.tsx` (layout + channel list), `index.tsx`, `channels.$channel.tsx`, `dms.$agent.tsx`, `notes.$.tsx`, `api/post.ts`, `api/upload.ts` and `api/file.$.ts` (pictures and files in the vault), `help.tsx` (every feature, explained: keep it up to date) (search, SQLite FTS5: `components/SidebarSearch.tsx`, `server/search.server.ts`)
+- `src/routes/`: `__root.tsx` (layout + channel list), `index.tsx`, `channels.$channel.{-$thread}.tsx`, `dms.$agent.{-$thread}.tsx`, `notes.$.tsx`, `api/post.ts`, `api/upload.ts` and `api/file.$.ts` (pictures and files in the vault), `help.tsx` (every feature, explained: keep it up to date) (search, SQLite FTS5: `components/SidebarSearch.tsx`, `server/search.server.ts`)
 
 ## Message format (Nocha's only input)
 
@@ -52,8 +52,9 @@ work as for any message. Plain folders are notes only.
   the Journal can't be untagged.
 - A note in a channel's folder not named by a date (`Training plan`, not `2026-12-14`) is a standing
   note: pinned at the top of the channel, out of the timeline.
-- In the notes tree every folder shows; a channel's folder has a `#`, and its notes open as posts in
-  the channel ("Open as note" for the note page, which links back: "Post in #football").
+- All notes shows every folder; a channel's folder has a `#`, and its notes open beside
+  the list on a computer, as posts in the channel on a phone ("Open as note" for the note page, which links
+  back: "Post in #football").
 - A new version of a post whose note you edited rewrites it, with your text kept folded at the end
   (`> [!quote]- Earlier version …`, newest first, at most 3) and `> [!info] Rewritten by …` on
   top. If you didn't edit it, it's simply replaced. Callouts show as in Obsidian.
@@ -83,7 +84,7 @@ in the note editor. One rule for all of them (`hooks/use-open-note.ts`):
 Tailwind v4 + shadcn/ui (`src/components/ui`, add more with `npx shadcn@latest add <name>`).
 Colours live only in `src/styles.css`: one block of variables per palette (`data-palette` on `<html>`),
 with light and dark values via `light-dark()`. Components use the tokens (`bg-primary`,
-`text-muted-foreground`, ...), never raw colours. Palette and mode are chosen on `/settings` and stored
+`text-muted-foreground`, ...), never raw colours. Palette and mode are chosen in Settings → Appearance and stored
 in the `settings` table, so the server renders them with the page. To add a palette: copy a block in
 `styles.css`, add it to `PALETTES` in `src/lib/settings.ts` (and `THEME_COLOR`) and to `COLOURS` in
 `scripts/make-icons.mjs`, and run that: each palette has its own icon.

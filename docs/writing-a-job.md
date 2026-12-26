@@ -174,6 +174,7 @@ Plain instructions for Claude. These are filled in before each run:
 | `{{DATE}}`, `{{WEEKDAY}}`, `{{TIME}}` | today (`2026-12-18`, `Friday`, `07:00`) |
 | `{{YESTERDAY}}`, `{{TOMORROW}}` (and `_WEEKDAY`), `{{WEEK_START}}`, `{{WEEK_END}}` | other days |
 | `{{CONTEXT}}` (own line) | what `prepare` printed |
+| `{{CALENDAR}}` (own line) | today's events, for a job with `calendar = true` (if the prompt has no such line, they go at the end) |
 | `{{INSTRUCTIONS}}` (own line) | `instructions.md` (if the prompt has no such line, they go at the end) |
 | `{{FORMAT}}` (own line) | the shared result format (`lib/job-format.md`): headings, items, links |
 | `{{BIN}}` | the code's `bin/`, for a tool: `{{BIN}}/note --today --section Log "- …"` |

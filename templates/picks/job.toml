@@ -5,7 +5,7 @@ icon = "📚"
 # an hour apart. After Picks topics (templates/picks-topics/), which chooses what it looks for.
 schedule = ["06:00"]
 post = "channel"
-# Its prompt and script: templates/picks/ (shared; my additions in instructions.md).
+# Its prompt and script: templates/picks/ (copied into the job, its own from then on; my additions in instructions.md).
 template = "picks"
 
 # What a run may do. It has the web, so it never sees the notes: only the topics.

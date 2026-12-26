@@ -53,8 +53,8 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
 ## Requirements
 
 - **Docker** with Compose (`docker compose version`). On Linux, Docker Engine 28 or later: before 28,
-  other computers on your network could reach a port published on 127.0.0.1, and Nocha has no
-  login (`bin/nocha setup` warns). Rootful Docker only: rootless Docker and Podman map users
+  other computers on your network could reach a port published on 127.0.0.1, and Nocha lets in whoever
+  reaches it there without signing in (`bin/nocha setup` warns). Rootful Docker only: rootless Docker and Podman map users
   differently, and Nocha's files in your folders wouldn't be yours. Docker Desktop on a
   Mac: an up-to-date one (an older one has no Landlock, below; the install says so), with
   [gRPC FUSE](#docker-desktop-on-a-mac). On Linux, Docker Engine rather than Docker Desktop, whose file sharing
@@ -113,7 +113,7 @@ start Nocha makes its data folder (`bin/nocha-init`): `jobs/`, `state/`, `logs/`
 `.gitignore`, push keys in `.env`, and its own git repo with a first commit.
 
 An existing vault works as it is. A new empty folder fills in as you write (a daily note a day in
-`Daily/`, from `Templates/Daily.md` if you write one).
+`Journal/`, from `Templates/Daily.md` if you write one).
 
 **A history of your notes.** Jobs and Claude write in your notes, so Nocha can keep a history of
 them: every 15 minutes it commits what changed (`bin/notes-commit`), in a git repo inside the folder,
@@ -168,8 +168,8 @@ for this and Tailscale: it never updates the clone.
 as it was:
 1. It downloads the newest release's image (`ghcr.io/alvasilvao/nocha`), takes the install folder's files from it,
    and adds Claude Code to it, from npm. If the download fails, it stops there: it never builds from code.
-2. It tries it on a copy of your data (the database, the notes without their history, the jobs
-   read-only), without the scheduler: every page, live updates, the
+2. It tries it on a copy of your data (the database, the notes without their history, the
+   jobs), without the scheduler: every page, live updates, the
    request checks, Landlock, a clean stop. The copy is thrown away after.
 3. It waits for a run that's going (up to 25 minutes), and backs up the database
    (`state/nocha.db.before-update`).
@@ -237,7 +237,7 @@ clone can be deleted afterwards.
 **New job** in Nocha makes one, from a ready idea, a template or your own words. From the terminal:
 
 ```sh
-bin/nocha exec bin/job-new --list                       # the templates: brief, check-in, daily-review, lesson, picks, study, watch
+bin/nocha exec bin/job-new --list                       # the templates: brief, check-in, daily-review, morning, study, watch, …
 bin/nocha exec bin/job-new daily-review daily-review    # a job from a template (it runs at its job.toml's times)
 bin/nocha exec bin/job-new --blank football --label Football --icon ⚽ --at 07:30   # your own
 ```
@@ -352,7 +352,7 @@ Anyone with that address can read the calendar, so treat it like a password; Goo
 page. Nocha keeps it in the data folder's `.env`, reads the calendar again about every 15 minutes while you
 look at it, and keeps the last copy in `state/calendars/` (neither is in the backups' git history). A job sees
 your events only if it has `calendar = true` (the Morning job does): today's titles and times, nothing
-else, and never together with the web. A new event shows once Google has put it in the feed.
+else. Nocha warns you before a job gets both that and the web. A new event shows once Google has put it in the feed.
 
 ## Back up
 
@@ -432,6 +432,7 @@ and deletes nothing:
   In the same one, the new Nocha uses the **Getting started** folder that's there if nothing in it is yours, else makes
   **Getting started 2** beside it.
 - **Nocha's data** is moved to `~/nocha-before-<date>`, and the settings to `.env.before-<date>` in the install folder.
+  A data folder that's a disk of its own can't be moved like that: Nocha says so, and changes nothing.
 - **The sign-ins** to your AI stay in their Docker volumes; the new Nocha gets its own, so you sign in again. Your phone
   and other devices are added again too.
 
@@ -483,13 +484,17 @@ Nocha keeps your notes, posts and conversations here, and its backups too. What 
   OpenRouter, which passes it on to the model's maker): the same, for what you set to run on pi. With a local
   model, it goes to the server you gave instead.
 - **Web pages**: a job with `web = true` searches and reads the web. Nocha itself fetches the
-  pages you link in posts and notes, for their titles and previews (and YouTube's oEmbed for videos).
+  pages you link in posts and notes, for their titles and previews (and YouTube's oEmbed for videos), and
+  the articles you save to Read later.
+- **Web searches on pi**: with a model that has no web search of its own, what a run searches for goes to
+  [Exa](https://exa.ai) ([which models](writing-a-job.md#running-a-job-on-pi)).
 - **Calendars**, if you add one: Nocha fetches its iCal address (from Google, say).
-- **Voice**, only with a voice key: your recordings, to Meta, to be written out.
+- **Voice**, only once it's set up: your recordings, to the provider you chose in Settings → Voice, to be written out.
 - **Push notifications**: through your phone's push service (Apple's, Google's or Mozilla's),
   encrypted so they can't read them.
 - **To GitHub**, every 6 hours: the question which release of Nocha is the newest, with nothing about you or your
-  notes (GitHub sees your address, as any site does). Settings → About turns it off.
+  notes (GitHub sees your address, as any site does). Settings → About turns it off. An update downloads Nocha
+  from GitHub and Claude Code from npm.
 - **Tailscale**, if you use it: its coordination server knows your devices; the traffic between them
   is encrypted end to end.
 
@@ -546,5 +551,6 @@ and the pages a job opens), and OpenRouter makes an exception for text flagged a
 
 ## What's still specific to one person
 
-Nocha is single-user, without a login (the tailnet is the lock). The vault's folders are settings
+Nocha is single-user: whoever gets in sees everything. This computer gets in without signing in, any other
+device with a passkey ([above](#reach-it-from-your-phone)). The vault's folders are settings
 (`[folders]` above); the Journal and the DM with Assistant (`dm-assistant`) are Nocha's own and keep those names.

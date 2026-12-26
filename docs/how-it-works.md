@@ -72,7 +72,8 @@ shows it):
   from one gets a copy of everything, its own from then on: a change to the template reaches only jobs
   made after it. `template = "<name>"` in `job.toml` says which it was.
   `bin/job-new --list` shows them; `bin/job-new <template> <job>` makes one (`--blank` for an empty job).
-  The templates: brief, check-in, daily-review, lesson, picks, study and watch.
+  The templates: brief, check-in, daily-review, lesson, monthly-recap, morning, picks (with picks-topics), study, watch
+  and weekly-recap.
 
 A folder in `jobs/` without a `job.toml` isn't a job. How to write one: [docs/writing-a-job.md](writing-a-job.md).
 
@@ -135,10 +136,10 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
   prompt, Pause, Change times, move to another agent and Run now (`web/src/server/agents.server.ts`, through `bin/agent` and
   `bin/nocha-runs`). The housekeeping is in Settings → Housekeeping. `/schedule` redirects here.
 - **Agents** (`agents/<id>/` in the data folder: `agent.toml` with `label`, `icon` and `about`, and
-  optionally `instructions.md`): every job belongs to one (`agent = "<id>"` in its `job.toml`; none:
+  optionally `soul.md`, who it is, and `limits.toml`, the most its jobs may do): every job belongs to one (`agent = "<id>"` in its `job.toml`; none:
   `assistant`, the default agent, which needs no folder). A job's posts and answers are shown as its
-  agent (the post's `channelInfo.bot`, and the channel remembers it); the agent's instructions go into
-  every run of its jobs, before the job's own. A thread never changes them: they're outside the job's
+  agent (the post's `channelInfo.bot`, and the channel remembers it); the agent's soul goes into
+  every run of its jobs, before the job's own. A thread never changes these files: they're outside the job's
   folder, so a reply can't write them. `bin/agent` changes agents and moves, pauses and reschedules jobs,
   each change checked by `lib/jobs.py` and committed in the data folder.
 - Search is in the side panel: typing there shows matching messages and notes in place of the channel list.
@@ -212,8 +213,8 @@ Code: `web/src/server/threads.server.ts` (and `thread-notes`, `answers`), `web/s
 How a note is written (links, tags, to-dos, checklists) is in [How notes work](../lib/how-notes-work.md). Every answer and every
 run gets that page: change it when the format changes.
 Markdown files in your notes folder (`NOCHA_NOTES`, `/notes` in the container), laid out as an Obsidian vault: the files are the truth,
-Nocha keeps only an in-memory index (links, backlinks, search). The Notes tile opens today's note
-(`/notes/today` → `Daily/YYYY-MM-DD`, from `Templates/Daily.md`); Under Notes in the
+Nocha keeps only an in-memory index (links, backlinks, search). `/notes/today` opens today's note
+in the Journal (a new one starts from `Templates/Daily.md`, if it's there). Under Notes in the
 side panel: Recent, Starred (`/starred`, the notes and folders starred; channels starred are in the panel itself), All notes and Tags. On a computer a note picked in any of these lists opens beside it (`?side=`, `web/src/components/NoteListLink.tsx`); in full, its ‹ goes back to the list. All notes is the explorer, `/folders` (`web/src/routes/folders.$.tsx`): a folder at a time, with new note and
 new folder, and a box that finds names anywhere inside. A note's menu (on its page, or its row there or in Recent)
 stars it or sets "Remind me": a push, a notification and a calendar entry, done once the note is opened (a note
@@ -235,7 +236,7 @@ note (or message). On a phone a job's post is selected through its long-press me
 the vault's `.trash/`. With a history of your notes (on from your first job; Settings → Notes), the vault is a git repo
 committed every 15 min by the scheduler's `notes-commit` (`bin/notes-commit`), on this computer only.
 Code: `web/src/server/notes.server.ts` (and `notes-index`, `notes-find`, `notes-text`), `periodic.server.ts`, `web/src/functions/notes.ts`,
-`web/src/components/NotesPanel.tsx`, `NoteEditor.tsx`, `web/src/routes/notes*.tsx`.
+`web/src/components/PanelNotes.tsx`, `NoteEditor.tsx`, `web/src/routes/notes*.tsx`.
 
 A bare link pasted in a note, a to-do or a reply box, or captured or shared to today's note, becomes `[title](url)`: the page's own title,
 or the words of its address when the site turns Nocha away. Links that sign in, reset or invite are never fetched
@@ -266,12 +267,13 @@ pressed), Remind me…, Copy text or link, Open as note, Mark unread, Hide. Your
 (the Journal) are editors, so on the phone they keep a ⋯ for it. On a wide screen a toolbar shows on hover
 too (react, reply, To-do, copy, ⋯).
 - **Replies**: any post takes replies; on a post from a Claude run the job's Claude answers, on
-  others the thread is just your notes on it. The rule for what an answer may write is the same for
+  others the thread is just your notes on it, unless you name an agent with `@`: it answers that reply
+  (`lib/mention-prompt.md`). The rule for what an answer may write is the same for
   every job: in the job, only its setup files (prompt, topic, schedule) when you ask; in the notes
   (for a job with the web, only the job's own: [what a job can do](what-a-job-can-do.md#thread-replies-and-conversations)),
   what the vault's own rules allow (the vault's `.claude/settings.json` and `AGENTS.md`; a DM with an
   agent also stays within that agent's limits: it writes only where they let its jobs write, and in its
-  own DM folder), so a correction in a the Journal thread fixes the note. A scheduled run follows only its
+  own DM folder), so a correction in a Journal thread fixes the note. A scheduled run follows only its
   job's rules. `bin/note` refuses what the vault's deny rules refuse.
 - **Reactions** are chips under the message (tap one to take it away); only a mark for now (maybe tags
   later). Table `reactions`.
@@ -295,11 +297,12 @@ The article's text is kept too, as `Reading/<title>.md` (`server/article.server.
 that folder in every run. That is a permission rule, not a sandbox: a job with a full shell can still read it.
 
 ### Voice
-🎤 in a note's header (and round at the bottom right on the phone) dictates at the cursor: what you say
-streams to Muse and shows in grey as you speak (other providers: the text comes when you stop); Insert puts the final text in (~0.3 s), autosaved like
-typing. If streaming fails, the recording is sent as a file instead (slower). 🎤 next to Today in the Notes panel
-records a thought into today's note (`- HH:MM text`, under `## Log` if there is one; Undo in the toast) or,
-with Task, as a to-do there. Captures wait in the browser until saved, so they survive no connection.
+The round + (bottom right on a phone, in the rail on a computer) opens a box to type or speak in
+(`CaptureButton.tsx`), and on a phone a note being edited has a round 🎤 there instead. What you say
+streams to Muse and shows in grey as you speak (other providers: the text comes when you stop); Insert puts the final text at the cursor of the note
+or box being edited (~0.3 s), autosaved like typing. If streaming fails, the recording is sent as a file instead (slower).
+Today adds it to today's note (`- HH:MM text`, under `## Log` if there is one; Undo in the toast), Task as a to-do
+there, and Ask sends it to the default agent. Captures wait in the browser until saved, so they survive no connection.
 Speech → text is done by the provider chosen in Settings → Voice: Meta's Muse, OpenAI, Groq, ElevenLabs, Mistral,
 Deepgram or your own
 OpenAI-compatible server, called by Nocha's server with that provider's key from the data folder's `.env`
@@ -308,4 +311,4 @@ OpenAI-compatible server, called by Nocha's server with that provider's key from
 to-do words (`task_words`, default `["task"]`; add your own language's too), the price (`price_per_hour`) and
 the note whose lines help spell names (`keywords`, default `Voice/Keywords`).
 Code: `web/src/server/voice.server.ts`, `voice-providers.server.ts`, `voice-live.server.ts`, `web/src/routes/api/voice/`, `web/src/lib/recorder.ts`, `live.ts`,
-`web/src/components/NoteDictation.tsx`, `CaptureButton.tsx`, `capture/`.
+`web/src/components/CaptureButton.tsx`, `CaptureSheet.tsx`, `FloatingMic.tsx`, `capture/`.
