@@ -1,7 +1,7 @@
 // Settings → Instructions: what Nocha's answers follow in my notes. Nocha's default until I change it.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Body, Group, Row } from '#/components/settings/parts'
+import { Body, Group } from '#/components/settings/parts'
 import { Button } from '#/components/ui/button'
 import { bringBackInstructions, changeInstructions, dropMyInstructions, getInstructions, keepMyInstructions } from '#/functions/instructions'
 import type { Instructions as Loaded } from '#/functions/instructions'
@@ -109,15 +109,6 @@ export function Instructions() {
           </div>
         </Body>
       </Group>
-      {now.canRestore && (
-        <Group>
-          <Row label="Your earlier instructions" hint="Kept from before you went back to the default.">
-            <Button size="sm" variant="outline" disabled={busy || changed} onClick={() => void bringBack()}>
-              Use them again
-            </Button>
-          </Row>
-        </Group>
-      )}
     </>
   )
 }

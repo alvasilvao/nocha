@@ -16,7 +16,7 @@ beforeEach(() => {
 describe('instructions for the notes', () => {
   it('starts on the default, with this vault’s folders and no file made', () => {
     const now = instructions()
-    expect(now).toMatchObject({ file: null, also: null, newDefault: null, canRestore: false })
+    expect(now).toMatchObject({ file: null, also: null, newDefault: null })
     expect(now.text).toContain('`Daily/YYYY-MM-DD.md`')
     expect(fs.existsSync(OURS)).toBe(false)
   })
@@ -25,7 +25,7 @@ describe('instructions for the notes', () => {
     const mine = saveInstructions('Be brief.', instructions().hash)
     expect(mine).toMatchObject({ text: 'Be brief.\n', file: path.join('.claude', 'AGENTS.md'), newDefault: null })
     const reset = resetInstructions(mine.hash)
-    expect(reset).toMatchObject({ file: null, canRestore: true })
+    expect(reset.file).toBeNull()
     expect(fs.existsSync(OURS)).toBe(false)
     expect(restoreInstructions().text).toBe('Be brief.\n')
     expect(() => restoreInstructions()).toThrow(/already/)

@@ -2,7 +2,7 @@
 // .claude/AGENTS.md (or its AGENTS.md, if that's the one there), which only I may write. Else Nocha's default
 // (lib/default-instructions.md), with no file made, so an update's better ones reach whoever never changed them.
 // In the data folder's state/instructions/: base.md, the default as it was when I changed it (to say when Nocha has
-// a new one), and last.md, my text from before a reset (to bring it back). Server only.
+// a new one), and last.md, my text from before a reset (for its Undo). Server only.
 import fs from 'node:fs'
 import path from 'node:path'
 import { hashOf } from '#/server/hash.server'
@@ -25,8 +25,6 @@ export type Instructions = {
   also: string | null
   /** Mine, and Nocha's default is another one than when I changed it: the new one. */
   newDefault: string | null
-  /** On the default, with my earlier text kept. */
-  canRestore: boolean
 }
 
 const read = (file: string) => {
@@ -60,7 +58,6 @@ export function instructions(): Instructions {
     file: mine?.file ?? null,
     also: there.at(1)?.file ?? null,
     newDefault: base !== null && base !== standard ? standard : null,
-    canRestore: !mine && fs.existsSync(LAST),
   }
 }
 
@@ -80,7 +77,7 @@ export function saveInstructions(text: string, hash: string): Instructions {
   return instructions()
 }
 
-/** Back to Nocha's default: my file goes, its text kept to bring back. */
+/** Back to Nocha's default: my file goes, its text kept for Undo. */
 export function resetInstructions(hash: string): Instructions {
   const now = unchanged(hash)
   if (now.file) {
