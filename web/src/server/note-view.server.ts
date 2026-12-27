@@ -1,16 +1,19 @@
 // Notes as pages show them: one with its links and changes, a tag's, and search's (functions/notes.ts). Server only.
+import fs from 'node:fs'
 import { readingView } from './article.server'
+import { fileUrl, servableFile } from './attachments.server'
 import { stmt } from './db.server'
 import { readStamp } from './hash.server'
 import { changesOf } from './note-changes.server'
 import { movedFrom } from './note-moves.server'
-import { allTags, backlinksOf, bodyOf, bySlug, channelMarks, folders, hashOf, linkLines, notesTagged, refresh, searchNotes, tagLines } from './notes.server'
+import { allTags, backlinksOf, bodyOf, bySlug, channelMarks, folders, hashOf, linkLines, notesTagged, refresh, searchNotes, tagLines, vaultFiles } from './notes.server'
 import type { NoteEntry, NoteHit } from './notes.server'
 import { changeLines, newSince } from './notes-new.server'
 import type { ChangeLine, NewNote } from './notes-new.server'
 import { noteReminders } from './reminders.server'
 import { postNoteOfThreadNote } from './thread-notes.server'
 import { shortWhen } from '#/lib/dates'
+import { nameHas } from '#/lib/find-names'
 import { hasFilters, notesApply, parseSearch } from '#/lib/search-query'
 import { noteSlug } from '#/lib/note-links'
 import { cleanTag, isUnder, tagKey } from '#/lib/tags'
@@ -70,17 +73,22 @@ export function tagView(asked: string, sort: FolderSort = 'changed'): TagView | 
 }
 
 export type FolderSort = 'changed' | 'name'
+/** A picture, a PDF or any other file kept with the notes. `url`: where it opens. */
+export type FileRef = { path: string; name: string; folder: string; url: string; size: number; when: string }
 export type FolderView = {
   /** '' at the top. */
   path: string
   name: string
   /** The channel it is, if it's one. */
   channel?: string
-  /** The folders in it, with how many notes are anywhere inside. */
-  folders: { path: string; count: number; channel: boolean }[]
+  /** The folders in it, with how many notes are anywhere inside, and other files if there are any. */
+  folders: { path: string; count: number; files?: number; channel: boolean }[]
   notes: (NoteSummary & { post?: PostPlace })[]
   /** How many notes it has itself: the page gets the first FOLDER_NOTES. */
   total: number
+  /** Its files that aren't notes, the first FOLDER_NOTES of `totalFiles`. */
+  files: FileRef[]
+  totalFiles: number
 }
 
 const FOLDER_NOTES = 300
@@ -88,6 +96,32 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'bas
 const isDated = (s: string) => /^\d{4}-/.test(s)
 /** A–Z; two named by a date, the newest first (as in the notes tree). */
 const byName = (a: string, b: string) => (isDated(a) && isDated(b) ? collator.compare(b, a) : collator.compare(a, b))
+
+const baseOf = (p: string) => p.slice(p.lastIndexOf('/') + 1)
+
+/** These files as the page lists them; one that's gone, or that isn't served, is left out. */
+function fileRefs(paths: string[]): (FileRef & { mtime: number })[] {
+  return paths.flatMap((p) => {
+    try {
+      const real = servableFile(p)
+      if (!real) return []
+      const st = fs.statSync(real)
+      return [{ path: p, name: baseOf(p), folder: p.slice(0, Math.max(0, p.lastIndexOf('/'))), url: fileUrl(p), size: st.size, when: when(st.mtimeMs), mtime: st.mtimeMs }]
+    } catch {
+      return []
+    }
+  })
+}
+const sent = ({ mtime: _, ...f }: FileRef & { mtime: number }): FileRef => f
+
+/** The files anywhere under a folder ('' is the top) with every word typed in their name, by name: up to 100. */
+export function findFiles(path: string, q: string): FileRef[] {
+  if (!q.trim()) return []
+  refresh()
+  const has = nameHas(q)
+  const hits = vaultFiles().filter((f) => (!path || f.startsWith(`${path}/`)) && has(baseOf(f)))
+  return fileRefs(hits.sort((a, b) => byName(baseOf(a), baseOf(b))).slice(0, 100)).map(sent)
+}
 
 /** A folder's page, by its address (noteSlug of its path; '' is the top); null if there's none. */
 export function folderView(slug: string, sort: FolderSort): FolderView | null {
@@ -107,6 +141,19 @@ export function folderView(slug: string, sort: FolderSort): FolderView | null {
       counts.set(child, (counts.get(child) ?? 0) + 1)
     }
   }
+  const own: string[] = []
+  const filesIn = new Map<string, number>()
+  for (const f of vaultFiles()) {
+    if (!f.startsWith(under)) continue
+    const rest = f.slice(under.length)
+    const slash = rest.indexOf('/')
+    if (slash < 0) own.push(f)
+    else {
+      const child = under + rest.slice(0, slash)
+      filesIn.set(child, (filesIn.get(child) ?? 0) + 1)
+    }
+  }
+  const files = fileRefs(own).sort((a, b) => (sort === 'name' ? 0 : b.mtime - a.mtime) || byName(a.name, b.name))
   notes.sort((a, b) => (sort === 'name' ? 0 : b.mtime - a.mtime) || byName(a.title, b.title))
   const marks = channelMarks()
   const channel = marks.has(path) ? (stmt('SELECT name FROM channels WHERE folder = ? COLLATE NOCASE', true).get(path) as string | undefined) : undefined
@@ -114,9 +161,11 @@ export function folderView(slug: string, sort: FolderSort): FolderView | null {
     path,
     name: path.split('/').pop() || 'Notes',
     channel,
-    folders: [...counts].sort((a, b) => byName(a[0], b[0])).map(([p, count]) => ({ path: p, count, channel: marks.has(p) })),
+    folders: [...counts].sort((a, b) => byName(a[0], b[0])).map(([p, count]) => ({ path: p, count, ...(filesIn.has(p) ? { files: filesIn.get(p) } : {}), channel: marks.has(p) })),
     notes: notes.slice(0, FOLDER_NOTES).map((e) => ({ ...summary(e), post: postOf(e.id) })),
     total: notes.length,
+    files: files.slice(0, FOLDER_NOTES).map(sent),
+    totalFiles: files.length,
   }
 }
 

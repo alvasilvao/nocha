@@ -9,6 +9,7 @@ import { clearJobsCache } from '#/server/jobs.server'
 import { didLook, skipWant } from '#/server/look-around.server'
 import { putMessageOnTodo } from '#/server/message-actions.server'
 import { saveBody } from '#/server/note-actions.server'
+import { folderView } from '#/server/note-view.server'
 import { NOTES_DIR, createNote, hashOf, readNoteFile, trashFolder } from '#/server/notes.server'
 import { ensureDaily } from '#/server/periodic.server'
 import { ROOT } from '#/server/paths.server'
@@ -54,6 +55,10 @@ describe('the Getting started channel', () => {
     expect(messages).toHaveLength(5)
     expect(messages.every((m) => m.authorName === 'Nocha' && m.id > lastReadId)).toBe(true)
     expect(messages[4].html).toContain('<a href="/notes/today"')
+    // Its example picture shows, and its PDF opens.
+    expect(messages[3].html).toContain('<img src="/api/file/Getting%20started/Nocha%20example.svg"')
+    expect(messages[3].html).toContain('href="/api/file/Getting%20started/Nocha%20example.pdf"')
+    expect(folderView('getting-started', 'name')!.files.map((f) => f.name)).toEqual(['Nocha example.pdf', 'Nocha example.svg'])
     // Its link to another of its posts finds it.
     expect(messages[3].html).toMatch(/<a [^>]*>Welcome to Nocha<\/a>/)
   })

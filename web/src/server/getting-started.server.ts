@@ -8,6 +8,9 @@ import { ymd } from '#/lib/dates'
 import { setChannel } from './channel-folders.server'
 import { stmt } from './db.server'
 import { syncFeeds } from './feeds.server'
+import { filesChanged } from './attachments.server'
+import PDF from './getting-started-example.pdf?raw'
+import PICTURE from './getting-started-example.svg?raw'
 import POSTS from './getting-started.md?raw'
 import { beginLook } from './look-around.server'
 import { postMessage } from './messages.server'
@@ -19,6 +22,17 @@ const FOLDER = 'Getting started'
 const CHANNEL = 'getting_started_channel'
 // Written once. The name is from when it was a single note, Start here: an install that got that isn't new.
 const WRITTEN = () => path.join(ROOT, 'state', 'start-here')
+
+/** The files one of the posts shows, beside it in its folder, so they go when it's removed. Both are plain text. */
+const EXAMPLES: Record<string, string> = { 'Nocha example.svg': PICTURE, 'Nocha example.pdf': PDF }
+
+function writeExamples(folder: string) {
+  for (const [name, text] of Object.entries(EXAMPLES)) {
+    const file = path.join(NOTES_DIR, folder, name)
+    if (!fs.existsSync(file)) fs.writeFileSync(file, text)
+  }
+  filesChanged()
+}
 
 /** The posts, in order; their notes are named by day and title, which puts them in the channel's timeline. */
 export function gettingStartedPosts(day = ymd(new Date())) {
@@ -53,10 +67,15 @@ const WORDINGS = new Set<string>([
   '80b880f33071cbc9',
   '3e770db218c58c4b',
   '0db612c715874192',
+  'ecc700ac4eab8b91',
 ])
 /** A post's text whatever its day, which its links have. */
 export const wordingOf = (text: string, day: string) => hashOf(text.trim().replaceAll(day, 'DAY'))
 export const isOurs = (text: string, day: string) => WORDINGS.has(wordingOf(text, day))
+
+/** One of the example files, as Nocha wrote it. */
+const isExample = (dir: string, name: string) =>
+  Object.hasOwn(EXAMPLES, name) && fs.lstatSync(path.join(dir, name)).isFile() && fs.readFileSync(path.join(dir, name), 'utf8') === EXAMPLES[name]
 
 /** The day of the posts in this folder, when it's a Getting started of a Nocha before this one with nothing of yours in it: its
  * posts, all of them, as Nocha wrote them, and no other file. Null: leave it alone. */
@@ -64,7 +83,7 @@ function untouched(folder: string) {
   const dir = path.join(NOTES_DIR, folder)
   try {
     if (!fs.lstatSync(dir).isDirectory()) return null
-    const files = fs.readdirSync(dir).filter((n) => n !== '.channel' && n !== '.DS_Store')
+    const files = fs.readdirSync(dir).filter((n) => n !== '.channel' && n !== '.DS_Store' && !isExample(dir, n))
     const day = /^\d{4}-\d{2}-\d{2}(?= )/.exec(files[0] ?? '')?.[0]
     if (!day) return null
     const ours = gettingStartedPosts(day).map((p) => `${p.note}.md`)
@@ -111,6 +130,7 @@ export function writeGettingStarted(): Channel {
       const note = `${folder}/${p.note}`
       stmt('UPDATE messages SET job_hash = ? WHERE note_id = ?').run(hashOf(fs.readFileSync(fileOf(note), 'utf8').trim()), note)
     }
+  writeExamples(folder)
   const now = Date.now()
   posts.forEach((p, i) =>
     postMessage({ channel: id, author: 'nocha', authorName: 'Nocha', authorIcon: NOCHA_ICON, note: p.note, body: p.body, createdAt: now - (posts.length - i) * 1000 }),

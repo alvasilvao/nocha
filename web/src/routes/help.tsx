@@ -266,6 +266,9 @@ const SECTIONS: Section[] = [
           the text, as in Obsidian. Add <C>|300</C> to make a picture 300 pixels wide. Other files show as a 📎 link that
           opens or downloads them. 25 MB at most.
         </li>
+        <li>
+          <b>All notes</b> lists each folder's files under its notes, and its box finds them by name. Click one to open it.
+        </li>
       </ul>
     ),
   },

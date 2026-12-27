@@ -1,13 +1,14 @@
 // The rows of the pages under Notes (NotesPage.tsx): a folder's, a note's and a tag's, alike. An icon, the name, how many
 // notes or when at the end, its star, and its menu (⋯, a long-press or a right-click). Under a note's name, where it is and what it says.
 import { Link } from '@tanstack/react-router'
-import { FileText, Folder, Hash } from 'lucide-react'
+import { File, FileText, Film, Folder, Hash, Image, Music } from 'lucide-react'
 import { NoteListLink } from '#/components/NoteListLink'
 import { PageMenu } from '#/components/RowMenu'
 import { FolderMenu, NoteMenu, StarButton } from '#/components/note-actions'
 import type { Notes } from '#/components/note-actions'
 import { useTagActions } from '#/components/tag-menu'
-import type { FolderSort } from '#/functions/notes'
+import type { FileRef, FolderSort } from '#/functions/notes'
+import { sizeText } from '#/lib/bytes'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { cn } from '#/lib/utils'
@@ -34,17 +35,18 @@ function Words({ icon, name, aside, children }: { icon: React.ReactNode; name: s
 }
 
 const under = 'text-xs text-muted-foreground'
-const howMany = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`
+const howMany = (n: number, files = 0) =>
+  [(n || !files) && `${n} ${n === 1 ? 'note' : 'notes'}`, files && `${files} ${files === 1 ? 'file' : 'files'}`].filter(Boolean).join(', ')
 
 /** `where`: the folder it's in, where the page doesn't say. */
-export function FolderRow({ path, where, count, sort, menus }: { path: string; where?: string; count: number; sort?: FolderSort; menus: Notes }) {
+export function FolderRow({ path, where, count, files, sort, menus }: { path: string; where?: string; count: number; files?: number; sort?: FolderSort; menus: Notes }) {
   const name = path.split('/').pop()!
   return (
     <FolderMenu<HTMLDivElement> folder={{ name, path }} notes={menus}>
       {(ref, menuOpen, more) => (
         <div ref={ref} data-menu={menuOpen ? '' : undefined} className={box}>
           <Link to="/folders/$" params={{ _splat: noteSlug(path) }} search={(s) => ({ side: s.side, sort })} data-row className={link}>
-            <Words icon={menus.channels.has(path) ? <Hash aria-label="Channel" /> : <Folder />} name={name} aside={howMany(count)}>
+            <Words icon={menus.channels.has(path) ? <Hash aria-label="Channel" /> : <Folder />} name={name} aside={howMany(count, files)}>
               {where && <span className={cn(under, 'truncate')}>{where}</span>}
             </Words>
           </Link>
@@ -81,6 +83,30 @@ export function NoteRow({ note, when, where, by, lines = [], wrap = false, menus
         </div>
       )}
     </NoteMenu>
+  )
+}
+
+const KINDS: [RegExp, React.ReactNode][] = [
+  [/^(png|jpe?g|gif|webp|avif|svg|heic)$/, <Image />],
+  [/^(mp4|mov)$/, <Film />],
+  [/^(mp3|m4a|wav)$/, <Music />],
+]
+
+/** A picture, a PDF or another file: opens in a new tab, or downloads if the browser can't show it (routes/api/file.$.ts). */
+export function FileRow({ file, where }: { file: FileRef; where?: string }) {
+  const ext = /\.([^.]+)$/.exec(file.name)?.[1] ?? ''
+  const icon = KINDS.find(([of]) => of.test(ext.toLowerCase()))?.[1] ?? <File />
+  return (
+    <div className={box}>
+      <a href={file.url} target="_blank" rel="noopener" data-row className={link}>
+        <Words icon={icon} name={file.name} aside={file.when}>
+          <span className={cn(under, 'truncate')}>{[where, ext.toUpperCase(), sizeText(file.size)].filter(Boolean).join(' · ')}</span>
+        </Words>
+      </a>
+      {/* No star and no menu: their places are kept, so the times line up. */}
+      <span aria-hidden className="size-8 shrink-0" />
+      <span aria-hidden className="size-8 shrink-0" />
+    </div>
   )
 }
 

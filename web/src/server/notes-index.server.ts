@@ -85,6 +85,7 @@ const g = globalThis as unknown as {
   __notes?: Map<string, Entry>
   __notesState?: IndexState
   __noteFolders?: string[]
+  __vaultFiles?: string[]
   __channelMarks?: Map<string, string>
   __recentBodies?: Map<string, { hash: string; body: string }>
   __searchHashes?: Map<string, string>
@@ -203,7 +204,7 @@ function couldntRead(id: string, e: unknown) {
   unread().files.add(id)
 }
 
-function walk(dir: string, rel: string, out: { id: string; file: string }[], dirs: string[], marks: string[], closed: Set<string>) {
+function walk(dir: string, rel: string, out: { id: string; file: string }[], dirs: string[], marks: string[], closed: Set<string>, others: string[]) {
   let items: fs.Dirent[]
   try {
     items = fs.readdirSync(dir, { withFileTypes: true })
@@ -219,9 +220,10 @@ function walk(dir: string, rel: string, out: { id: string; file: string }[], dir
     const relPath = rel ? `${rel}/${d.name}` : d.name
     if (d.isDirectory()) {
       dirs.push(relPath)
-      walk(path.join(dir, d.name), relPath, out, dirs, marks, closed)
+      walk(path.join(dir, d.name), relPath, out, dirs, marks, closed, others)
     }
     else if (d.isFile() && d.name.endsWith('.md')) out.push({ id: relPath.slice(0, -3), file: path.join(dir, d.name) })
+    else if (d.isFile()) others.push(relPath)
   }
 }
 
@@ -251,7 +253,9 @@ function walkAll() {
   const dirs: string[] = []
   const marks: string[] = []
   const closed = new Set<string>()
-  walk(NOTES_DIR, '', found, dirs, marks, closed)
+  const others: string[] = []
+  walk(NOTES_DIR, '', found, dirs, marks, closed, others)
+  g.__vaultFiles = others
   const couldnt = () => [...unread().dirs, '', ...unread().files].sort().join('\n')
   const before = couldnt()
   unread().dirs = closed
@@ -610,3 +614,6 @@ export const channelAround = (folder: string) => {
 
 /** Every folder in the notes folder, empty ones too (as of the last refresh). */
 export const folders = () => g.__noteFolders ?? []
+
+/** Every file in the notes folder that isn't a note (pictures, PDFs), by its path there (as of the last refresh). */
+export const vaultFiles = () => g.__vaultFiles ?? []

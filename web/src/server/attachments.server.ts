@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { HttpError } from './http.server'
-import { NOTES_DIR } from './notes.server'
+import { NOTES_DIR, markChanged } from './notes.server'
 import { folders } from './paths.server'
 
 /** The biggest file taken. */
@@ -135,9 +135,10 @@ function walkFiles(dir: string, rel: string, out: Map<string, string[]>) {
   }
 }
 
-/** Forget the file list (a file was just added). */
+/** Forget the file lists (a file was just added): this one, and the folders' pages'. */
 export const filesChanged = () => {
   files = null
+  markChanged()
 }
 
 /**

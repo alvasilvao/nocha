@@ -4,7 +4,7 @@ import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
-import { folderView, noteLines, tagView } from '#/server/note-view.server'
+import { findFiles, folderView, noteLines, tagView } from '#/server/note-view.server'
 import { NOTES_DIR, refresh, searchNotes } from '#/server/notes.server'
 import { noteOpened } from '#/server/recent-notes.server'
 import { vault } from './helpers'
@@ -96,4 +96,20 @@ it('a tag’s page is by name when asked, with a note’s first three lines that
   expect(tagView('x', 'name')!.notes.map((n) => [n.title, n.lines])).toEqual([['Apple', ['Red #x']], ['Zebra', ['One #x', 'Two #x', 'Three #x']]])
   const [apple] = folderView('', 'name')!.notes
   expect(noteLines(['Apple', 'Gone'])).toEqual({ Apple: { when: apple.when, excerpt: apple.excerpt } })
+})
+
+it('a folder’s page has its files that aren’t notes, counts those further in, and finds them by name', () => {
+  vault({ 'Trip/Plan': 'x', 'Trip/Papers/Read me': 'x' })
+  const put = (rel: string, text: string) => fs.writeFileSync(path.join(NOTES_DIR, rel), text)
+  put('Trip/Map of Rome.png', 'png')
+  put('Trip/Papers/Ticket #1.pdf', 'ticket')
+  put('Trip/.hidden.pdf', 'no')
+  refresh({ force: true })
+  const v = folderView('trip', 'name')!
+  expect(v.files).toMatchObject([{ path: 'Trip/Map of Rome.png', name: 'Map of Rome.png', folder: 'Trip', size: 3, url: '/api/file/Trip/Map%20of%20Rome.png' }])
+  expect(v).toMatchObject({ total: 1, totalFiles: 1 })
+  expect(v.folders).toEqual([{ path: 'Trip/Papers', count: 1, files: 1, channel: false }])
+  expect(findFiles('', 'TICKET').map((f) => f.url)).toEqual(['/api/file/Trip/Papers/Ticket%20%231.pdf'])
+  expect(findFiles('Trip/Papers', 'map')).toEqual([])
+  expect(findFiles('', ' ')).toEqual([])
 })

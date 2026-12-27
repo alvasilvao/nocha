@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320" role="img" aria-label="Hills at sunrise">
+  <rect width="640" height="320" fill="#fde7c8"/>
+  <circle cx="440" cy="150" r="52" fill="#f59e5b"/>
+  <path d="M0 210 Q140 110 300 200 T640 170 V320 H0Z" fill="#8fb8a5"/>
+  <path d="M0 260 Q180 180 360 250 T640 230 V320 H0Z" fill="#4f8a77"/>
+  <path d="M0 300 Q220 240 420 290 T640 280 V320 H0Z" fill="#2c5f54"/>
+</svg>

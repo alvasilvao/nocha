@@ -6,7 +6,7 @@ import { renderMarkdown } from '#/server/markdown.server'
 import { addQuote, makeNote, markQuote, moveFolderTo, moveNoteTo, saveBody, sawNotes } from '#/server/note-actions.server'
 import { checkClash, recordConflict } from '#/server/note-conflicts.server'
 import { nameNow } from '#/server/note-moves.server'
-import { findNotes, folderView, noteView, tagView } from '#/server/note-view.server'
+import { findFiles, findNotes, folderView, noteView, tagView } from '#/server/note-view.server'
 import { checkFolder, createFolder, createNote, freeName, notesVersion, refresh, trashFolder, trashNote } from '#/server/notes.server'
 import type { SeenNote } from '#/server/notes-new.server'
 import { cachedTree, treeSince } from '#/server/notes-tree.server'
@@ -22,7 +22,7 @@ import { touchNote } from '#/server/tidy-todos.server'
 import { emptyTrash, listTrash, restoreTrashed } from '#/server/trash.server'
 
 export type { NoteHit } from '#/server/notes.server'
-export type { FolderSort, FolderView, NoteView, PostPlace, TagView } from '#/server/note-view.server'
+export type { FileRef, FolderSort, FolderView, NoteView, PostPlace, TagView } from '#/server/note-view.server'
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string }
 
@@ -90,6 +90,11 @@ export const getTagged = createServerFn({ method: 'GET' })
 export const getFolder = createServerFn({ method: 'GET' })
   .validator((d: { slug: string; sort?: string }) => ({ slug: String(d?.slug ?? '').slice(0, 1000), sort: d?.sort === 'name' ? ('name' as const) : ('changed' as const) }))
   .handler(async ({ data }) => folderView(data.slug, data.sort))
+
+/** Files (not notes) by name, anywhere under a folder: its page's box. */
+export const getFilesNamed = createServerFn({ method: 'GET' })
+  .validator((d: { path: string; q: string }) => ({ path: String(d?.path ?? '').slice(0, 1000), q: String(d?.q ?? '').slice(0, 200) }))
+  .handler(async ({ data }) => findFiles(data.path, data.q))
 
 /** Shows a folder as a channel (on: tags it), or as a plain folder again (off). */
 export const setChannel = createServerFn({ method: 'POST' })

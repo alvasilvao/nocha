@@ -34,6 +34,10 @@ Type `[[` in a note to link to another, like [[Welcome to Nocha]], and `#` to ta
 
 **Try it:** open All notes, find this one by name, and tap its star. It's in **Starred** from then on.
 
+Files go in too: paste or drop one in a note, or tap 📎. Open [[Nocha example.pdf]] or this picture:
+
+![[Nocha example.svg|240]]
+
 # Start with today
 
 The **Journal** has a note for each day. Write in it as things happen; rough is fine. The more you write, the more your agents have to work with.
