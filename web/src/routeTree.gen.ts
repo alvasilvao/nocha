@@ -32,6 +32,7 @@ import { Route as StarredRouteImport } from './routes/starred'
 import { Route as SuperpowerRouteImport } from './routes/superpower'
 import { Route as TodoRouteImport } from './routes/todo'
 import { Route as TrashRouteImport } from './routes/trash'
+import { Route as AgentsThreadRouteImport } from './routes/agents.$thread'
 import { Route as ApiCalendarTodayRouteImport } from './routes/api/calendar-today'
 import { Route as ApiEventsRouteImport } from './routes/api/events'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
@@ -176,6 +177,11 @@ const TrashRoute = TrashRouteImport.update({
   id: '/trash',
   path: '/trash',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AgentsThreadRoute = AgentsThreadRouteImport.update({
+  id: '/$thread',
+  path: '/$thread',
+  getParentRoute: () => AgentsRoute,
 } as any)
 const ApiCalendarTodayRoute = ApiCalendarTodayRouteImport.update({
   id: '/api/calendar-today',
@@ -330,7 +336,7 @@ const DmsAgentChar123ThreadChar125Route =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/agents': typeof AgentsRoute
+  '/agents': typeof AgentsRouteWithChildren
   '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
@@ -352,6 +358,7 @@ export interface FileRoutesByFullPath {
   '/superpower': typeof SuperpowerRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
+  '/agents/$thread': typeof AgentsThreadRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
@@ -384,7 +391,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/agents': typeof AgentsRoute
+  '/agents': typeof AgentsRouteWithChildren
   '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
@@ -405,6 +412,7 @@ export interface FileRoutesByTo {
   '/superpower': typeof SuperpowerRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
+  '/agents/$thread': typeof AgentsThreadRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
@@ -438,7 +446,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/agents': typeof AgentsRoute
+  '/agents': typeof AgentsRouteWithChildren
   '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
@@ -460,6 +468,7 @@ export interface FileRoutesById {
   '/superpower': typeof SuperpowerRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
+  '/agents/$thread': typeof AgentsThreadRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
@@ -516,6 +525,7 @@ export interface FileRouteTypes {
     | '/superpower'
     | '/todo'
     | '/trash'
+    | '/agents/$thread'
     | '/api/calendar-today'
     | '/api/events'
     | '/api/health'
@@ -569,6 +579,7 @@ export interface FileRouteTypes {
     | '/superpower'
     | '/todo'
     | '/trash'
+    | '/agents/$thread'
     | '/api/calendar-today'
     | '/api/events'
     | '/api/health'
@@ -623,6 +634,7 @@ export interface FileRouteTypes {
     | '/superpower'
     | '/todo'
     | '/trash'
+    | '/agents/$thread'
     | '/api/calendar-today'
     | '/api/events'
     | '/api/health'
@@ -656,7 +668,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AgentsRoute: typeof AgentsRoute
+  AgentsRoute: typeof AgentsRouteWithChildren
   CatchUpRoute: typeof CatchUpRoute
   DraftsRoute: typeof DraftsRoute
   HelpRoute: typeof HelpRoute
@@ -869,6 +881,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TrashRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/agents/$thread': {
+      id: '/agents/$thread'
+      path: '/$thread'
+      fullPath: '/agents/$thread'
+      preLoaderRoute: typeof AgentsThreadRouteImport
+      parentRoute: typeof AgentsRoute
+    }
     '/api/calendar-today': {
       id: '/api/calendar-today'
       path: '/api/calendar-today'
@@ -1075,6 +1094,17 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AgentsRouteChildren {
+  AgentsThreadRoute: typeof AgentsThreadRoute
+}
+
+const AgentsRouteChildren: AgentsRouteChildren = {
+  AgentsThreadRoute: AgentsThreadRoute,
+}
+
+const AgentsRouteWithChildren =
+  AgentsRoute._addFileChildren(AgentsRouteChildren)
+
 interface NotesRouteChildren {
   NotesSplatRoute: typeof NotesSplatRoute
   NotesTodayRoute: typeof NotesTodayRoute
@@ -1091,7 +1121,7 @@ const NotesRouteWithChildren = NotesRoute._addFileChildren(NotesRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AgentsRoute: AgentsRoute,
+  AgentsRoute: AgentsRouteWithChildren,
   CatchUpRoute: CatchUpRoute,
   DraftsRoute: DraftsRoute,
   HelpRoute: HelpRoute,

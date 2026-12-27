@@ -453,9 +453,9 @@ const SECTIONS: Section[] = [
           A new job goes to <b>Nocha</b>, the default agent, unless you pick another.
         </li>
         <li>
-          <Link to="/agents">Agents</Link> lists your agents, each with <b>DM</b>, and more in its ⋯ menu. Open one (or{' '}
+          <Link to="/agents">Agents</Link> lists your agents, each with <b>DM</b>, and more in its ⋯ menu. Click one (or{' '}
           <b>Show all jobs</b>) for its jobs: when each runs next, how the last run went, its log and prompt. Pause a job, change its times, move it to another agent, or <b>Run now</b> (or type{' '}
-          <C>/run &lt;job&gt;</C>{' '}in any box). For something new, <b>Ask Nocha</b>, above the list.
+          <C>/run &lt;job&gt;</C>{' '}in any box). For something new, <b>Ask Nocha</b>, above the list: it opens a thread beside it.
          
           What Nocha runs on its own (posting results, committing notes, the backup) is in <Link to="/settings/{-$section}" params={{ section: 'housekeeping' }}>Settings → Housekeeping</Link>.
           What each agent and job uses, how many notes you have and the space everything takes: <Link to="/settings/{-$section}" params={{ section: 'stats' }}>Settings → Stats</Link>.

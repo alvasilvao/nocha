@@ -1,21 +1,26 @@
-import { Link, createFileRoute, useRouter, useRouterState } from '@tanstack/react-router'
+import { Link, Outlet, createFileRoute, useRouter, useRouterState } from '@tanstack/react-router'
 import { ChevronRight, MessageCircle, RotateCw, ShieldCheck } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AgentsGuide } from '#/components/AgentsGuide'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
 import { AgentForm } from '#/components/agents/AgentForm'
 import { AgentSection } from '#/components/agents/AgentSection'
-import { newThreadLink, startMessage } from '#/components/threads/NewThread'
+import { ASK_NOCHA, askNocha } from '#/components/threads/NewThread'
 import { Button } from '#/components/ui/button'
 import { getAgents } from '#/functions/agents'
 import type { AgentCard } from '#/functions/agents'
+import { hasThreadAt } from '#/lib/channel-link'
 import { whenAt } from '#/lib/dates'
+import { useShownPathname } from '#/lib/page-transition'
+import { reset } from '#/lib/swipe'
+import { cn } from '#/lib/utils'
 
-// The agents (server/agents.server.ts). At first only the agents, each with DM and New job. Opened, an
-// agent shows who it is, its limits and its jobs: every job with its times, its next and last run, and
+// The agents (server/agents.server.ts). At first only the agents, each a row with DM. Clicked, an
+// agent opens and shows who it is, its limits and its jobs: every job with its times, its next and last run, and
 // what can be changed here (on or paused, its times, its agent, Run now, Edit, Delete); its log and
-// prompt when opened. Show all jobs opens every agent, with today's runs first. On top, Ask Nocha: a new thread with it,
+// prompt when opened. Show all jobs opens every agent, with today's runs first. On top, Ask Nocha: a new thread with it, beside the list (agents.$thread.tsx),
 // where it works out whether what I want takes an agent, a job or several (lib/dm_actions.py).
 export const Route = createFileRoute('/agents')({
   loader: () => getAgents(),
@@ -27,6 +32,19 @@ function AgentsPage() {
   const { page, now: loadedAt } = Route.useLoaderData()
   const router = useRouter()
   const [now, setNow] = useState(loadedAt)
+  // A thread with Nocha open beside the list, or on a phone over it.
+  const threadOpen = hasThreadAt(useShownPathname())
+  const list = useRef<HTMLDivElement>(null)
+  // The pane scrolls the list; with a thread beside it, the list does itself, from where it was.
+  const place = useRef(0)
+  useLayoutEffect(() => {
+    reset(list.current)
+    if (threadOpen) return void list.current?.scrollTo(0, place.current)
+    const pane = document.getElementById('pane')
+    const keep = () => void (place.current = pane?.scrollTop ?? 0)
+    pane?.addEventListener('scroll', keep, { passive: true })
+    return () => pane?.removeEventListener('scroll', keep)
+  }, [threadOpen])
   // A new agent, its fields filled in by hand.
   const [adding, setAdding] = useState(false)
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
@@ -60,7 +78,14 @@ function AgentsPage() {
   }, [router])
 
   return (
-    <div>
+    // Wide: the thread starts under the page's header, which runs across both (components/PaneTop.tsx).
+    <div
+      className={cn(
+        threadOpen &&
+          'relative lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)] lg:grid-rows-[var(--pane-header)_minmax(0,1fr)]',
+      )}
+    >
+      <div id="agents-list" ref={list} className={cn(threadOpen && 'max-lg:hidden lg:row-span-2 lg:h-full lg:overflow-y-auto')}>
       <PaneHeader title="Agents" icon={<IconTile icon="🤖" size="sm" />}>
         {agents.some((a) => a.jobs.length > 0) && (
           <Button size="sm" variant="outline" className="h-7" onClick={() => setOpened(new Set(allOpen ? [] : agents.map((a) => a.id)))}>
@@ -89,9 +114,17 @@ function AgentsPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button asChild size="sm">
-                    <Link {...newThreadLink} onClick={() => startMessage()}>
+                    <a
+                      href={ASK_NOCHA}
+                      onClick={(e) => {
+                        // A new tab or window is the browser's.
+                        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                        e.preventDefault()
+                        askNocha(router)
+                      }}
+                    >
                       <MessageCircle /> Ask Nocha
-                    </Link>
+                    </a>
                   </Button>
                   <Button asChild size="sm" variant="outline">
                     <Link to="/new-job">Ideas and templates</Link>
@@ -127,6 +160,14 @@ function AgentsPage() {
           </>
         )}
       </div>
+      </div>
+      {threadOpen && (
+        <>
+          <PaneTopFill />
+          <PaneTopLine top="var(--pane-header)" />
+        </>
+      )}
+      <Outlet />
     </div>
   )
 }

@@ -14,6 +14,7 @@ import { PageMenu } from '#/components/RowMenu'
 import { markAll } from '#/lib/mark-all'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
+import { withoutThread } from '#/lib/channel-link'
 import { isTabPage, useShownPathname, tabLink } from '#/lib/page-transition'
 import type { TabPath } from '#/lib/settings'
 import { TAB_AGAIN } from '#/lib/tab-again'
@@ -48,9 +49,9 @@ const PLACES: Record<TabPath, Place> = {
     name: 'Home',
     icon: <House />,
     count: (c) => c.unread,
-    on: (p) => sectionOf(p) === 'home' && !['/todo', '/later', '/agents', '/calendar', '/search', '/notifications', '/help'].includes(p),
+    on: (p) => sectionOf(p) === 'home' && !['/todo', '/later', '/agents', '/calendar', '/search', '/notifications', '/help'].includes(withoutThread(p)),
   },
-  '/agents': { to: '/agents', name: 'Agents', icon: <Bot />, count: () => 0, on: (p) => p === '/agents' },
+  '/agents': { to: '/agents', name: 'Agents', icon: <Bot />, count: () => 0, on: (p) => withoutThread(p) === '/agents' },
   '/calendar': { to: '/calendar', name: 'Calendar', icon: <CalendarDays />, count: () => 0, on: (p) => p === '/calendar' },
   '/todo': { to: '/todo', name: 'To-do', icon: <ListTodo />, count: (c) => c.todo, on: (p) => p === '/todo' },
   '/later': { to: '/later', name: 'Read later', icon: <BookOpen />, count: (c) => c.later, on: (p) => p === '/later' },
