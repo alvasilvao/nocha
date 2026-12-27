@@ -206,7 +206,7 @@ clone can be deleted afterwards.
   daily = "Journal"                       # a note a day, shown as the Journal (see below)
   daily_template = "Templates/Daily"      # a new daily note starts from this note, if it's there
   jobs = "Jobs"                           # a job's channel gets its folder here: Jobs/<label>
-  dms = "DMs"                             # your DMs with your agents, a folder each (DMs/Assistant)
+  dms = "DMs"                             # your DMs with your agents, a folder each (DMs/Nocha)
   attachments = "Attachments"             # pictures and files you paste or drop in Nocha
   reading = "Reading"                     # the articles saved to Read later; jobs' file tools can't read it,
                                           # nor a folder it was before
@@ -555,4 +555,4 @@ and the pages a job opens), and OpenRouter makes an exception for text flagged a
 
 Nocha is single-user: whoever gets in sees everything. This computer gets in without signing in, any other
 device with a passkey ([above](#reach-it-from-your-phone)). The vault's folders are settings
-(`[folders]` above); the Journal and the DM with Assistant (`dm-assistant`) are Nocha's own and keep those names.
+(`[folders]` above); the Journal and the DM with Nocha (`dm-assistant`) are built in and keep those names.

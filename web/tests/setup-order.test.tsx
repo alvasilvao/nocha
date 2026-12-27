@@ -37,10 +37,10 @@ it('begun in the middle: on to the one below, what it needs first, and at the en
   expect(nextStep([], 'section')).toBeNull()
 })
 
-it('Try a channel leads to DM an agent', () => {
+it('Try a channel leads to Message Nocha', () => {
   setup(['dm', 'explore'], ['channel'])
   render(<LookAround step="channel" />)
-  expect(next()).toBe('Next: DM an agent')
+  expect(next()).toBe('Next: Message Nocha')
 })
 
 it('a skipped step leads on too', () => {

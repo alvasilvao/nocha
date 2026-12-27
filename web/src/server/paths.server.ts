@@ -67,7 +67,7 @@ export type Folders = {
   dailyTemplate: string
   /** A job's channel gets its folder here ('Jobs' → Jobs/<label>). */
   jobs: string
-  /** The DMs with my agents, a folder each ('DMs' → DMs/Assistant, DMs/Tutor; lib/dm.ts). */
+  /** The DMs with my agents, a folder each ('DMs' → DMs/Nocha, DMs/Tutor; lib/dm.ts). */
   dms: string
   /** Pictures and files pasted or dropped in Nocha, shown with ![[name.png]] ('Attachments'). */
   attachments: string

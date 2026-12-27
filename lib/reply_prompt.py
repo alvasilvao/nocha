@@ -111,10 +111,10 @@ def dm_place_text(may):
     if may.all_notes:
         return ("You're in my notes vault; its instructions (AGENTS.md) say how it's laid out and what you may change."
                 + ("" if may.web else " You have no web here: if the answer needs it, say so in a line, and that I can "
-                   "ask Assistant in its DM."))
+                   "ask Nocha in its DM."))
     seen = ", ".join(f"`{p}/`" for p in may.read)
     return ("You have the web, so you don't see all my notes, only " + (f"these: {seen} (use full paths)" if seen else "none of them")
-            + ". If I ask about others, say in a line that you can't see them here, and that I can mention `@Assistant` in "
+            + ". If I ask about others, say in a line that you can't see them here, and that I can mention `@Nocha` in "
             "this thread, which can.")
 
 
@@ -240,7 +240,7 @@ def assistant_context():
     except (jobs.JobError, OSError, ValueError):
         return ""
     about = a.about.strip().rstrip(".")
-    lines = [f"You're {a.label} {a.icon}, my default agent in Nocha" + (f" ({about})" if about else "") + "."]
+    lines = [f"You're {a.label} {a.icon}, my default agent in the Nocha app" + (f" ({about})" if about else "") + "."]
     shared = agents.agent_instructions(a)
     if shared:
         lines += ["", "My standing instructions for you:", "", shared]
@@ -260,7 +260,7 @@ def own_notes_text(read, write):
     """For {{NOTES}} in lib/reply-prompt.md, in the thread of a job with the web (access.thread)."""
     names = lambda places: ", ".join(f"`{p}/`" for p in places)  # noqa: E731
     lines = ["- My notes: you use the web, so here you see " + (f"only these: {names(read)}." if read else "none of them.")
-             + " If I ask for something in the others, say in a line that this thread can't see them, and that I can mention `@Assistant` here, which can."]
+             + " If I ask for something in the others, say in a line that this thread can't see them, and that I can mention `@Nocha` here, which can."]
     lines.append(f"  You may change notes in {names(write)}, when I ask or when something is worth keeping. End with `Changed: [[…]]` "
                  "listing them." if write else "  You can't change notes from here: if I ask you to save something, give me the text.")
     return "\n".join(lines)

@@ -18,7 +18,7 @@ export type AgentInfo = {
   icon: string
   about: string
   model: string
-  /** The default agent (Assistant): new jobs go to it; it can't be deleted. */
+  /** The default agent (Nocha): new jobs go to it; it can't be deleted. */
   default: boolean
   /** Who it is (agents/<id>/soul.md): every run of its jobs reads it first. Words, not permissions. */
   soul: string

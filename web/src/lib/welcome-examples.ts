@@ -33,11 +33,11 @@ export const EXAMPLES: Example[] = [
     tab: 'Ask your notes',
     icon: '💬',
     why: 'What you write today is something you can ask about months from now. Your agent reads your notes, so you don’t have to remember where you put it.',
-    where: 'DM with Assistant',
+    where: 'DM with Nocha',
     entries: [
       { who: 'You', icon: '🙂', when: '18:02', html: '<p>What did Sam and I decide about the garden?</p>' },
       {
-        who: 'Assistant',
+        who: 'Nocha',
         icon: '🤖',
         when: '18:02',
         reply: true,
@@ -53,13 +53,13 @@ export const EXAMPLES: Example[] = [
     where: '#berlin',
     entries: [
       {
-        who: 'Assistant',
+        who: 'Nocha',
         icon: '📰',
         when: '07:00',
         html: '<h3>Trams back on the M10</h3><p>Full service resumes today after two weeks of track work. <a>Source</a></p><h3>Rain from 16:00</h3><p>Dry and 14° until then: cycle in, take a jacket.</p><h3>Flea market at the canal, Saturday</h3><p>10:00–18:00, free. <a>Source</a></p>',
       },
       { who: 'You', icon: '🙂', when: '07:41', reply: true, html: '<p>From tomorrow, add anything about bike lanes.</p>' },
-      { who: 'Assistant', icon: '📰', when: '07:41', reply: true, html: '<p>Done: bike lanes are in from tomorrow’s brief.</p>' },
+      { who: 'Nocha', icon: '📰', when: '07:41', reply: true, html: '<p>Done: bike lanes are in from tomorrow’s brief.</p>' },
     ],
   },
   {
@@ -70,13 +70,13 @@ export const EXAMPLES: Example[] = [
     where: '#italian',
     entries: [
       {
-        who: 'Assistant',
+        who: 'Nocha',
         icon: '🎓',
         when: '07:30',
         html: '<h3>Ordering a coffee</h3><p><b>Vorrei</b> means “I would like”, and is politer than <i>voglio</i>: <i>Vorrei un caffè, per favore.</i></p><p>Try it: how would you ask for two croissants?</p>',
       },
       { who: 'You', icon: '🙂', when: '08:15', reply: true, html: '<p>Vorrei due cornetti?</p>' },
-      { who: 'Assistant', icon: '🎓', when: '08:15', reply: true, html: '<p>Exactly. Add <i>per favore</i> and you’re set.</p>' },
+      { who: 'Nocha', icon: '🎓', when: '08:15', reply: true, html: '<p>Exactly. Add <i>per favore</i> and you’re set.</p>' },
     ],
   },
 ]

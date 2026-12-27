@@ -143,7 +143,7 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
 | A DM, agent without the web | all | no | where its limits allow, and its DM folder |
 | A DM, agent with the web | the folders in its limits, and its DM folder | yes | the same |
 | An `@mention` in a thread | as in the agent's DM | as in its DM | where its limits allow |
-| Assistant's DM, or an agent's you gave both | all | yes | where the vault's rules allow |
+| Nocha's DM, or an agent's you gave both | all | yes | where the vault's rules allow |
 
 - An agent whose limits have the web and all the notes keeps the notes in its DM, unless you choose the
   web (`dm = "web"` in its `agent.toml`) or both (`dm = "both"`): Edit on the Agents page.
@@ -165,7 +165,7 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
 - **In a thread of a job with `web = true`**, the answer sees only the notes the job itself may read, and
   changes only the job's own, where the vault's rules don't refuse it (`thread` in
   `lib/access.py`): what pages said is in that conversation, and one could tell it to send your notes out.
-- **Assistant's DM** reads your notes and may use the web, so of its web jobs' latest posts it's given only the
+- **Nocha's DM** reads your notes and may use the web, so of its web jobs' latest posts it's given only the
   heading and a link (`latestPosts` in `web/src/server/dm.server.ts`). A page it opens itself, or a post you ask it
   to read, could still try to steer it.
 - **An agent you name with `@` in a thread** (`@Tutor what do you think?`) answers that reply with its own limits,
@@ -230,7 +230,7 @@ Agents show with the rules.
 ## An agent's limits
 
 Every job belongs to an agent (`agents/<id>/` in the data folder), and the agent sets the most its
-jobs may do: `agents/<id>/limits.toml`, the same keys as a job's `[rules]`. Without one, Assistant,
+jobs may do: `agents/<id>/limits.toml`, the same keys as a job's `[rules]`. Without one, Nocha,
 the default agent, gets `ASSISTANT_LIMITS` in `lib/agents.py`, so any template, gallery idea or job of
 your own fits it: the web, helper agents, all notes to read and write, and Nocha's own tools (`note`,
 `page`, `video-search`), never any command. Any other agent without one gets `DEFAULT_LIMITS`: the

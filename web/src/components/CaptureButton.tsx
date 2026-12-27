@@ -2,7 +2,7 @@
 // words, a mic that streams what you say into it, and where it goes: "Insert" (into the note, post or
 // reply being edited, at its cursor: lib/voice-target.ts), "Today" (a `- HH:MM text` line in today's
 // note), "Task" (a to-do; also when the words start with a to-do word, "task" unless nocha.toml says), "Ask" (a
-// question for the default agent in its DM, as its "Ask Assistant…" box does; its thread opens; only when something
+// question for the default agent in its DM, as its "Ask Nocha…" box does; its thread opens; only when something
 // answers, nocha.toml's reply). With an editor on screen, Insert is the big button; without one, Add to today.
 //
 // Two ways in: the mic (starts recording at once) and the + (`compose`: opens the box to type; on

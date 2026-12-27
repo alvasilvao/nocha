@@ -140,7 +140,7 @@ describe('asking an agent in a thread', () => {
 
   it('two at once are refused, and nothing is sent', async () => {
     const p = jobPost('m-two')
-    await expect(sendReply(p, '@Tutor @Assistant?')).rejects.toThrow(/one agent/)
+    await expect(sendReply(p, '@Tutor @Nocha?')).rejects.toThrow(/one agent/)
     expect(threadPage(p)!.replies).toHaveLength(0)
   })
 })

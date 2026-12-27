@@ -24,7 +24,7 @@ notes = "$NOTES"
 # Names Nocha answers to besides this machine (127.0.0.1, localhost) and its own address (Settings → Phone
 # & devices): only for a proxy of your own, e.g. ["me.tailnet-name.ts.net"] for tailscale serve. Nocha reads it on start (bin/nocha restart).
 hosts = []
-# What answers my replies in threads and my questions to Assistant (Direct messages): a command with start, stop and
+# What answers my replies in threads and my questions to Nocha (Direct messages): a command with start, stop and
 # running (bin/nocha-reply, the default, runs bin/bot-reply as a process of its own). "" for a plain inbox.
 # reply = "bin/nocha-reply"
 
@@ -34,7 +34,7 @@ hosts = []
 # daily = "Journal"                   # a note a day: the Journal (unset: Obsidian's, else Daily/ if it has them)
 # daily_template = "Templates/Daily"  # a new daily note starts from this note, if it's there
 # jobs = "Jobs"                       # a job's channel gets its folder here: Jobs/<label>
-# dms = "DMs"                         # direct messages with your agents, a folder each: DMs/Assistant
+# dms = "DMs"                         # direct messages with your agents, a folder each: DMs/Nocha
 
 # Voice capture (needs MODEL_API_KEY in .env; these are the defaults).
 # [voice]

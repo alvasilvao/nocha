@@ -50,7 +50,7 @@ describe('the DM channels', () => {
 
   it('are made for every agent, shown as it, and an empty one goes with its agent', async () => {
     await syncAgentAuthors()
-    expect(channel('dm-assistant')).toMatchObject({ bot_label: 'Assistant', bot_icon: '🤖' })
+    expect(channel('dm-assistant')).toMatchObject({ bot_label: 'Nocha', bot_icon: '🤖' })
     expect(channel('dm-tutor')).toMatchObject({ name: 'dm-tutor', bot_label: 'Tutor', bot_icon: '🎓' })
     await newAgent({ label: 'Coach', icon: '🏃' })
     expect(channel('dm-coach')).toMatchObject({ bot_label: 'Coach' })
@@ -97,7 +97,7 @@ describe('asking in a DM', () => {
   it('keeps the question in the agent’s folder and answers it as the agent, knowing its jobs', async () => {
     vault({})
     await syncAgentAuthors()
-    // The default agent's DM has its folder (DMs/Assistant/) first: another's is beside it.
+    // The default agent's DM has its folder (DMs/Nocha/) first: another's is beside it.
     await askClaude('First, the default agent')
     postMessage({ channel: 'italian', author: 'italian', body: 'Oggi: i verbi in -are.' })
     const { id, error } = await askClaude('How am I doing?', 'dm-tutor')
@@ -152,7 +152,7 @@ describe('asking in a DM', () => {
   it('answers in the default agent’s DM as the default agent', async () => {
     vault({})
     const { id } = await askClaude('Hello')
-    expect(spec(id).dmContext).toContain("You're Assistant 🤖, my default agent in Nocha")
+    expect(spec(id).dmContext).toContain("You're Nocha 🤖, my default agent in the Nocha app")
     expect(spec(id).dmContext).not.toContain('Italian')
   })
 

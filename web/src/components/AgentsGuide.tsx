@@ -34,8 +34,8 @@ export function AgentsGuide() {
             they all sound like the same coworker. A soul is words it follows, not permissions.
           </p>
           <p>
-            Every job belongs to one agent. <b>Assistant</b> is the default: a new job goes to it unless you pick another, and
-            deleting an agent gives its jobs to Assistant. Assistant itself can't be deleted.
+            Every job belongs to one agent. <b>Nocha</b> is the default: a new job goes to it unless you pick another, and
+            deleting an agent gives its jobs to Nocha, which can't be deleted.
           </p>
         </Part>
 
@@ -63,7 +63,7 @@ export function AgentsGuide() {
         <Part title="An agent's limits">
           <p>
             Each agent has <b>limits</b>: the most any of its jobs may do. A job's rules must fit inside them, or it doesn't
-            run, and #alerts says why. Assistant starts capable, so anything you make fits it: the web, helper agents, all your
+            run, and #alerts says why. Nocha starts capable, so anything you make fits it: the web, helper agents, all your
             notes, and Nocha's own tools, but never any command. A new agent starts narrow: the web and each job's own
             folder, no notes, no commands.
           </p>
@@ -106,7 +106,7 @@ export function AgentsGuide() {
         <Part title="Talking to an agent">
           <p>
             <b>DM</b> on an agent, or <b>DM agents</b> on Home: each message you send is a post, and the agent answers in its thread. Without the web it reads
-            all your notes; with it, the folders its limits name, or all of them if you chose both (Assistant has both). It writes only where its limits let its jobs write (and in its own
+            all your notes; with it, the folders its limits name, or all of them if you chose both (Nocha has both). It writes only where its limits let its jobs write (and in its own
             DM folder), with the web and commands only as far as its limits go. It knows its jobs and their latest posts, and changes a job's prompt,
             instructions or times when you ask, as a thread under its post would.
           </p>

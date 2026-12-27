@@ -54,7 +54,7 @@ a change made from a thread is committed there.
 ```toml
 label = "Weather"                 # its name in Nocha (the channel is the label in lower case: #weather)
 icon = "🌦"
-# agent = "tutor"                 # the agent it belongs to (agents/tutor/); left out: Assistant, the default
+# agent = "tutor"                 # the agent it belongs to (agents/tutor/); left out: Nocha, the default
 # paused = true                   # keeps its times, but doesn't run on them
 schedule = ["07:00"]              # times: "22:00", "Mon,Thu 07:30", "Mon..Fri 06:00", "Sat 09:00", "1st 08:00" (monthly)
                                   # [] = off. At most 24 a day, at least an hour apart.

@@ -16,7 +16,7 @@ Conventions:
   - `nocha.toml`: this install's settings: `notes`, the notes vault (`/notes` in the container), `hosts`, the
     names of your own Nocha answers to, `reply`, what answers replies in threads (default
     `bin/nocha-reply`; `""` for a plain inbox), and `[folders]`, the vault's folders with a meaning
-    (daily notes, their template, jobs' channels, your DM with Assistant; [install](install.md#how-the-folders-connect)). The vault's own rules for Claude stay in its `.claude/`
+    (daily notes, their template, jobs' channels, your DM with Nocha; [install](install.md#how-the-folders-connect)). The vault's own rules for Claude stay in its `.claude/`
     (Claude Code reads them there).
   - `.env`: secrets (push keys, voice).
 
@@ -196,7 +196,7 @@ change to another file of the job, puts back a schedule `bin/job-schedule` refus
 one, commits just the changed files (`<job>: prompt.md changed from a Nocha thread (#<id>)`; other
 uncommitted work stays out), and adds the diff or the old → new schedule under the answer. Undo:
 `git revert <commit>` (then `bin/job-schedule <job>` for a schedule). In a DM, an agent changes its own
-jobs this way; the default agent (Assistant) can also change when any job runs, and nothing else of
+jobs this way; the default agent (Nocha) can also change when any job runs, and nothing else of
 another agent's: it asks in its answer, and `bot-reply` has `bin/agent schedule` check and commit it. One answer at a time per job and per thread, **at most 3 Claude runs at once** (lock files in the data folder's
 `state/claude-slots/`). Live progress and Stop in the thread; "✗ Couldn't answer" or "Not answered" get
 Try again. A conversation Claude no longer has (~30 days) starts fresh with the post and thread as

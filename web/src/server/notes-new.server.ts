@@ -95,7 +95,7 @@ export const plainLine = (l: string) =>
 
 const HOW: Record<string, string> = { run: 'a run', after: 'after its run', reply: 'a reply in a thread', agent: 'a conversation' }
 
-/** Who changed it, in words: "You", "🗒 Daily review", "🤖 Assistant" (the DM), "Outside Nocha"; and how. */
+/** Who changed it, in words: "You", "🗒 Daily review", "🤖 Nocha" (the DM), "Outside Nocha"; and how. */
 export async function changeLines(rows: NoteChange[]): Promise<ChangeLine[]> {
   if (!rows.length) return []
   const jobs = await jobsByName()

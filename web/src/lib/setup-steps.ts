@@ -23,7 +23,7 @@ export const STEPS: Record<SetupStep, { name: string; icon: LucideIcon; link?: L
   explore: { name: 'Explore your notes', icon: FolderOpen, link: { to: '/folders/$', params: { _splat: '' }, search: {} } },
   keys: { name: 'Learn the shortcuts', icon: Keyboard, link: { to: '/help', hash: 'keys' } },
   section: { name: 'Make a section', icon: LayoutList, link: { to: '/new-section' } },
-  dm: { name: 'DM an agent', icon: MessageCircle, link: channelLink(DM_CHANNEL) },
+  dm: { name: 'Message Nocha', icon: MessageCircle, link: channelLink(DM_CHANNEL) },
   phone: { name: 'Add a phone or laptop', icon: Smartphone, link: settings('phone') },
   voice: { name: 'Choose how to dictate', icon: Mic, link: settings('voice') },
   calendar: { name: 'Show your calendar', icon: CalendarDays, link: settings('calendar') },

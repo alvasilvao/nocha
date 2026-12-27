@@ -158,7 +158,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           Under <b>DM agents</b> on Home, each agent answers anything you ask in the box at the bottom (who it is and its jobs are at the top, or tap its name):{' '}
-          <b>Assistant</b> (your default agent) and every one you make. It can read your notes, writes only where its limits
+          <b>Nocha</b> (your default agent) and every one you make. It can read your notes, writes only where its limits
           on the Agents page allow, and knows its jobs and their latest posts; its answer comes in the thread. Ask it to change one of its jobs (what it does, its instructions,
           when it runs) and it does, as a thread under the job's post would. Its own name, icon and instructions are on the
           Agents page.
@@ -176,7 +176,7 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>
-          In a reply box or the Ask Assistant box, start with <C>/</C> to pick a command (↑↓, Tab or ↵). Sending it runs
+          In a reply box or the Ask Nocha box, start with <C>/</C> to pick a command (↑↓, Tab or ↵). Sending it runs
           the command instead of sending the text.
         </p>
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
@@ -388,7 +388,7 @@ const SECTIONS: Section[] = [
           word (“task”, set in <C>nocha.toml</C>) become a to-do.
         </li>
         <li>
-          In the + box, <b>Ask</b> sends what you typed or said to Assistant, as a question in your direct messages,
+          In the + box, <b>Ask</b> sends what you typed or said to Nocha, as a question in your direct messages,
           and opens its thread for the answer.
         </li>
         <li>
@@ -438,7 +438,7 @@ const SECTIONS: Section[] = [
         <li>
           Every job belongs to an <b>agent</b>: a Tutor for your lessons, a Journal for your daily notes. Its posts and
           answers are the agent's, and the agent's standing instructions go to every job of it, before the job's own.
-          A new job goes to <b>Assistant</b>, the default agent, unless you pick another.
+          A new job goes to <b>Nocha</b>, the default agent, unless you pick another.
         </li>
         <li>
           <Link to="/agents">Agents</Link> lists your agents, each with <b>DM</b> and <b>New job</b>. Open one (or{' '}

@@ -1,4 +1,4 @@
-// The DM with the default agent: a question in it is a note post of mine in DMs/Assistant/, answered in
+// The DM with the default agent: a question in it is a note post of mine in DMs/Nocha/, answered in
 // its thread (the question is its own first "reply"), follow-ups continue it. The reply command is
 // never started: setLauncher replaces it.
 import fs from 'node:fs'
@@ -31,25 +31,25 @@ const S1 = '11111111-2222-4333-8444-555555555555'
 const spec = (id: number) => JSON.parse(fs.readFileSync(path.join(REPLIES_DIR(), `${id}.json`), 'utf8'))
 
 describe('the DM with the default agent', () => {
-  it('is made with its folder DMs/Assistant/, tagged, when asked for it', () => {
+  it('is made with its folder DMs/Nocha/, tagged, when asked for it', () => {
     vault({})
     db.prepare('DELETE FROM channels WHERE id = ?').run(DM_CHANNEL)
-    expect(ensureAgentChannel()).toBe('DMs/Assistant')
-    expect(fs.readFileSync(path.join(NOTES_DIR, 'DMs', 'Assistant', '.channel'), 'utf8')).toContain(DM_CHANNEL)
+    expect(ensureAgentChannel()).toBe('DMs/Nocha')
+    expect(fs.readFileSync(path.join(NOTES_DIR, 'DMs', 'Nocha', '.channel'), 'utf8')).toContain(DM_CHANNEL)
     const ch = db.prepare('SELECT name, icon, label, folder FROM channels WHERE id = ?').get(DM_CHANNEL)
-    // The default agent's DM (lib/dm.ts): shown as Assistant until the agents' sync names it.
-    expect(ch).toEqual({ name: DM_CHANNEL, icon: '🤖', label: 'Assistant', folder: 'DMs/Assistant' })
-    expect(ensureAgentChannel()).toBe('DMs/Assistant') // again: nothing changes
+    // The default agent's DM (lib/dm.ts): shown as Nocha until the agents' sync names it.
+    expect(ch).toEqual({ name: DM_CHANNEL, icon: '🤖', label: 'Nocha', folder: 'DMs/Nocha' })
+    expect(ensureAgentChannel()).toBe('DMs/Nocha') // again: nothing changes
   })
 
   it('is there without a folder until the first question: nothing written in the vault on start', () => {
     vault({})
     db.prepare('DELETE FROM channels WHERE id = ?').run(DM_CHANNEL)
     expect(ensureAgentChannel({ folder: false })).toBeNull()
-    expect(fs.existsSync(path.join(NOTES_DIR, 'DMs', 'Assistant'))).toBe(false)
+    expect(fs.existsSync(path.join(NOTES_DIR, 'DMs', 'Nocha'))).toBe(false)
     expect(db.prepare('SELECT id FROM channels WHERE id = ?').get(DM_CHANNEL)).toEqual({ id: DM_CHANNEL })
-    expect(ensureAgentChannel()).toBe('DMs/Assistant')
-    expect(fs.existsSync(path.join(NOTES_DIR, 'DMs', 'Assistant', '.channel'))).toBe(true)
+    expect(ensureAgentChannel()).toBe('DMs/Nocha')
+    expect(fs.existsSync(path.join(NOTES_DIR, 'DMs', 'Nocha', '.channel'))).toBe(true)
   })
 
   it('names a question’s note after when and its first words', () => {
@@ -61,7 +61,7 @@ describe('the DM with the default agent', () => {
 })
 
 describe('its folder from when it was #claude', () => {
-  it('moves to DMs/Assistant/ with its posts, threads and links, and #claude never comes back', async () => {
+  it('moves to DMs/Nocha/ with its posts, threads and links, and #claude never comes back', async () => {
     vault({
       'Claude/2026-12-15 1629 Hello': 'Hello?\n',
       'Claude/Threads/2026-12-15 1629 Hello': 'Thread on [[Claude/2026-12-15 1629 Hello]]\n',
@@ -79,18 +79,18 @@ describe('its folder from when it was #claude', () => {
 
     moveOldDmFolder()
     expect(fs.existsSync(path.join(NOTES_DIR, 'Claude'))).toBe(false)
-    expect(post().get('DMs/Assistant/2026-12-15 1629 Hello')).toEqual({ id: before.id, channel_id: DM_CHANNEL, hidden_at: null })
-    expect(read('DMs/Assistant/Threads/2026-12-15 1629 Hello')).toContain('[[DMs/Assistant/2026-12-15 1629 Hello]]')
-    expect(read('Topics/Links')).toContain('[[DMs/Assistant/2026-12-15 1629 Hello]]')
-    expect(fs.readFileSync(path.join(NOTES_DIR, 'DMs', 'Assistant', '.channel'), 'utf8')).toContain(`channel: ${DM_CHANNEL}`)
+    expect(post().get('DMs/Nocha/2026-12-15 1629 Hello')).toEqual({ id: before.id, channel_id: DM_CHANNEL, hidden_at: null })
+    expect(read('DMs/Nocha/Threads/2026-12-15 1629 Hello')).toContain('[[DMs/Nocha/2026-12-15 1629 Hello]]')
+    expect(read('Topics/Links')).toContain('[[DMs/Nocha/2026-12-15 1629 Hello]]')
+    expect(fs.readFileSync(path.join(NOTES_DIR, 'DMs', 'Nocha', '.channel'), 'utf8')).toContain(`channel: ${DM_CHANNEL}`)
     expect(db.prepare("SELECT 1 FROM channels WHERE id = 'claude'").get()).toBeUndefined()
     moveOldDmFolder() // again: nothing to move
-    expect(ensureAgentChannel()).toBe('DMs/Assistant')
+    expect(ensureAgentChannel()).toBe('DMs/Nocha')
   })
 })
 
 describe('asking', () => {
-  it('posts my question as a note in DMs/Assistant/ and starts an answer on it, in the notes vault', async () => {
+  it('posts my question as a note in DMs/Nocha/ and starts an answer on it, in the notes vault', async () => {
     vault({})
     const { id, error } = await askClaude('  What about sourdough starter?  ')
     expect(error).toBeNull()
@@ -105,7 +105,7 @@ describe('asking', () => {
     expect(m.channel_id).toBe(DM_CHANNEL)
     expect(m.author).toBe('me')
     expect(m.thread_id).toBeNull()
-    expect(m.note_id).toMatch(/^DMs\/Assistant\/\d{4}-\d{2}-\d{2} \d{4} What about sourdough starter$/)
+    expect(m.note_id).toMatch(/^DMs\/Nocha\/\d{4}-\d{2}-\d{2} \d{4} What about sourdough starter$/)
     expect(read(m.note_id)).toContain('What about sourdough starter?')
     expect(JSON.parse(m.meta)).toEqual({ agent: AGENT })
 

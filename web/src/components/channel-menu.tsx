@@ -14,7 +14,7 @@ import { useChannelWorkers } from '#/hooks/use-channel-workers'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, unreadNow, useOutbox } from '#/lib/outbox'
 
-/** How it's named in words: #italian, or for a DM the agent ("Assistant"). */
+/** How it's named in words: #italian, or for a DM the agent ("Nocha"). */
 export const channelNamed = (c: ChannelSummary) => (c.dm ? c.dm.label : c.id === 'daily' ? 'Journal' : `#${c.name}`)
 
 /** The channel as it'll be once what was marked read or unread offline is sent (lib/outbox.ts). */

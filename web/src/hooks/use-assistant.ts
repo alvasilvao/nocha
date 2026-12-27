@@ -5,7 +5,7 @@ import { DEFAULT_AGENT, DM_CHANNEL } from '#/lib/dm'
 
 type Who = { label: string; icon: string }
 
-/** The DM with the default agent (Assistant): the + sheet's Ask, /ask, a voice question. */
+/** The DM with the default agent (Nocha): the + sheet's Ask, /ask, a voice question. */
 export function useAssistant(): Who {
   return useDmWith(DM_CHANNEL) ?? DEFAULT_AGENT
 }

@@ -21,7 +21,7 @@ function Elapsed({ since }: { since: number }) {
 /** Who answers on a post: its bot, or for a question of mine in a DM (lib/dm.ts) that DM's agent. */
 export const answererOf = (m: { author: string; authorName: string }, assistant: string) => (m.author === 'me' ? assistant : m.authorName)
 
-/** "⟳ Assistant is answering… 1:23", and with `lastStep` what it's doing now ("· 🌐 1177.se"). */
+/** "⟳ Nocha is answering… 1:23", and with `lastStep` what it's doing now ("· 🌐 1177.se"). */
 export function Answering({ run, who, lastStep = false }: { run: RunView; who: string; lastStep?: boolean }) {
   const step = lastStep ? run.steps.at(-1) : undefined
   return (

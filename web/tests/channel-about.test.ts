@@ -21,7 +21,7 @@ function job(name: string, files: Record<string, string>) {
 const settings = (allow: string[], deny: string[] = []) => JSON.stringify({ permissions: { allow, deny } })
 
 beforeAll(() => {
-  // Assistant, these jobs' agent, may let them do all of this (lib/jobs.py: a job past its agent's limits isn't read).
+  // Nocha, these jobs' agent, may let them do all of this (lib/jobs.py: a job past its agent's limits isn't read).
   fs.mkdirSync(path.join(ROOT, 'agents', 'assistant'), { recursive: true })
   fs.writeFileSync(
     path.join(ROOT, 'agents', 'assistant', 'limits.toml'),
@@ -31,7 +31,7 @@ beforeAll(() => {
   for (const [id, folder] of [
     ['football', 'Jobs/Football'],
     ['daily', 'Daily'],
-    ['dm-assistant', 'DMs/Assistant'],
+    ['dm-assistant', 'DMs/Nocha'],
     ['folder:Trips', 'Trips'],
   ])
     stmt(`INSERT OR IGNORE INTO channels (id, name, icon, label, folder, created_at) VALUES (?, ?, '#', ?, ?, ?)`).run(id, id, id, folder, now)

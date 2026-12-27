@@ -36,6 +36,6 @@ describe('folders from nocha.toml', () => {
   it("gives a job's channel a folder in the jobs folder, and the default agent's DM one in the DMs' folder", () => {
     stmt("INSERT INTO channels (id, name, icon, label, created_at) VALUES ('weather', 'weather', '🌦', 'Weather', 0)").run()
     expect(channelFolder('weather')).toBe('Bots/Weather')
-    expect(ensureAgentChannel()).toBe('Talk/Assistant')
+    expect(ensureAgentChannel()).toBe('Talk/Nocha')
   })
 })

@@ -23,13 +23,13 @@ class NewJob(unittest.TestCase):
             shutil.rmtree(NOCHA / "jobs" / n, ignore_errors=True)
 
     def test_a_job_of_my_own_gets_its_rules_and_prompt(self):
-        (NOCHA / "agents" / "assistant").mkdir(parents=True, exist_ok=True)  # Assistant narrowed: no notes
+        (NOCHA / "agents" / "assistant").mkdir(parents=True, exist_ok=True)  # Nocha narrowed: no notes
         (NOCHA / "agents" / "assistant" / "limits.toml").write_text('web = true\nread = ["job"]\nwrite = ["job"]\n')
         label = 'Flats\nmax_minutes = 55'
         r = sh(CODE / "bin/job-new", "--blank", "brief-a", "--label", label, "--no-timer", "--rules",
                '{"web": true, "read": ["notes:Housing"], "write": ["job"]}', "--prompt", "Check flat prices.")
-        self.assertNotEqual(r.returncode, 0)  # past Assistant's limits: notes
-        self.assertIn("needs more than Assistant allows: reading your notes in Housing/", r.stderr)
+        self.assertNotEqual(r.returncode, 0)  # past Nocha's limits: notes
+        self.assertIn("needs more than Nocha allows: reading your notes in Housing/", r.stderr)
         self.assertFalse((NOCHA / "jobs" / "brief-a").exists())
         r = sh(CODE / "bin/job-new", "--blank", "brief-a", "--label", label, "--no-timer", "--rules", '{"web": true}',
                "--prompt", "Check flat prices.")

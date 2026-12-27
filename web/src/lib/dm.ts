@@ -1,13 +1,13 @@
 // Direct messages with agents (Home's DM agents section, under Channels): a channel per
 // agent, each message of mine a post answered in its thread by that agent, in the notes vault with
-// its rules: dm-<agent id>, the default agent's (Assistant's) too. Their label and icon are the agent's
+// its rules: dm-<agent id>, the default agent's (Nocha's) too. Their label and icon are the agent's
 // (agents.server.ts syncAgentAuthors makes the channels and writes them as bot_label and bot_icon).
 
 /** A DM's channel: this, then the agent's id ('dm-tutor'). No job may be named so (bin/job-new). */
 export const DM_PREFIX = 'dm-'
 
 /** The default agent as lib/agents.py has it with no agents/assistant/agent.toml. */
-export const DEFAULT_AGENT = { id: 'assistant', label: 'Assistant', icon: '🤖' } as const
+export const DEFAULT_AGENT = { id: 'assistant', label: 'Nocha', icon: '🤖' } as const
 
 /** The DM channel with an agent. */
 export const dmChannelOf = (agent: string) => DM_PREFIX + agent

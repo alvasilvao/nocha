@@ -152,7 +152,7 @@ DEFAULT_FOLDERS = {
     "daily": "Journal",                    # a note a day: the Journal (or what daily_folder finds)
     "daily_template": "Templates/Daily",   # a new daily note starts from this note, if it's there
     "jobs": "Jobs",                        # a job's channel gets its folder here: Jobs/<label>
-    "dms": "DMs",                          # direct messages with my agents, a folder each: DMs/Assistant
+    "dms": "DMs",                          # direct messages with my agents, a folder each: DMs/Nocha
     "attachments": "Attachments",          # pictures and files pasted or dropped in Nocha: ![[name.png]]
     "reading": "Reading",                  # the text of links saved to Read later; jobs may not read it
 }

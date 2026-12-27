@@ -101,7 +101,7 @@ export async function dmContext(channel: string): Promise<string> {
   const about = agent.about.trim().replace(/\.$/, '')
   const hides = !!agent.dm && agent.dm.web && !agent.dm.all_notes
   const lines = [
-    `You're ${agent.label} ${agent.icon}, ${agent.default ? 'my default agent' : 'one of my agents'} in Nocha${about ? ` (${about})` : ''}.`,
+    `You're ${agent.label} ${agent.icon}, ${agent.default ? 'my default agent in the Nocha app' : 'one of my agents in Nocha'}${about ? ` (${about})` : ''}.`,
   ]
   if (agent.soul.trim()) lines.push('', 'Who you are (your soul: how you talk, what you care about):', '', agent.soul.trim())
   const mine = jobs.filter((j) => j.agent === id)

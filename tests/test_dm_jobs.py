@@ -114,7 +114,7 @@ class DmJobs(unittest.TestCase):
     def test_the_default_agent_sees_every_jobs_times(self):
         text = reply_prompt.prompt_for({"agent": "claude", "channel": "dm-assistant", "text": "hi"}, False)
         self.assertIn('Rust (`rust`, Tutor\'s): ["07:30"]', text)
-        self.assertIn('News (`news`, Assistant\'s): ["07:30"]', text)
+        self.assertIn('News (`news`, Nocha\'s): ["07:30"]', text)
         self.assertEqual(reply_prompt.all_times_text({"channel": "dm-tutor"}), "")
 
     def test_the_times_it_asks_for_are_taken_out_of_its_answer(self):
@@ -225,8 +225,8 @@ class DmLimits(unittest.TestCase):
         self.assertIn("WebSearch", allow)
 
     def test_assistant_writes_the_notes_the_vault_allows(self):
-        # Assistant without limits.toml (ASSISTANT_LIMITS: all the notes), its DM in DMs/Assistant/.
-        may, allow, _d = self.rules({"channel": "dm-assistant", "dmFolder": "DMs/Assistant"})
+        # Nocha without limits.toml (ASSISTANT_LIMITS: all the notes), its DM in DMs/Nocha/.
+        may, allow, _d = self.rules({"channel": "dm-assistant", "dmFolder": "DMs/Nocha"})
         self.assertTrue(may.web and may.all_notes)  # the one exception (lib/access.py)
         self.assertEqual(may.limits.write, ["job", "notes"])
         self.assertTrue(any(r.startswith("Edit") for r in allow))
@@ -245,7 +245,7 @@ class DmLimits(unittest.TestCase):
         self.assertIn("only in: `Daily/`, `DMs/Tutor/`", text)
 
     def test_the_prompt_says_how_to_run_its_commands(self):
-        # Assistant's limits allow the vault's `note`: the prompt names it as the rule matches it
+        # Nocha's limits allow the vault's `note`: the prompt names it as the rule matches it
         # (a call through a variable, or behind cd or &&, is refused).
         rules = bot.claude_run.strict_args(bot.NOTES, may=bot.dm_access({"channel": "dm-assistant"}))
         note = bot.claude_run.allowed_commands(rules)

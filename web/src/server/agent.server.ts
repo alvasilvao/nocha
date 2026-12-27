@@ -1,6 +1,6 @@
 // Direct messages with agents (lib/dm.ts). Server only.
 //
-// A question I ask is a post of mine in a DM, kept as a note in DMs/<Agent>/ (DMs/Assistant/ for the
+// A question I ask is a post of mine in a DM, kept as a note in DMs/<Agent>/ (DMs/Nocha/ for the
 // default agent), a folder tagged as the channel, not under Jobs/: these aren't job results. The agent answers in its thread:
 // the question is its own "reply" for bin/bot-reply (answers.server.ts startReply), which runs in
 // the notes vault with its rules (~/notes/.claude/). Follow-ups are replies, as in any bot thread.
@@ -21,7 +21,7 @@ import { DEFAULT_AGENT, DM_CHANNEL, agentOfDm } from '#/lib/dm'
  *  bin/bot-reply's AGENT): answered by Claude in the notes vault. Not a channel. */
 export const AGENT = 'claude'
 
-/** Where DMs are kept, a folder each (DMs/Assistant, DMs/Tutor; nocha.toml's [folders] dms). Not itself a channel. */
+/** Where DMs are kept, a folder each (DMs/Nocha, DMs/Tutor; nocha.toml's [folders] dms). Not itself a channel. */
 export const DMS_FOLDER = folders().dms
 
 /** Where a DM's questions are kept: DMs/<its agent's name> (a number after it if that folder is taken). */
@@ -34,7 +34,7 @@ function folderOf(agent: string, label: string) {
 }
 export const MAX_QUESTION = 20_000
 
-/** The default agent's DM, and with `folder` its folder (DMs/Assistant/,
+/** The default agent's DM, and with `folder` its folder (DMs/Nocha/,
  *  tagged): the folder is made with the first question, not before, so a new install writes nothing
  *  in the vault until it's asked to. Returns the folder, or null while there's none. Another agent's
  *  DM channel is made by agents.server.ts syncAgentAuthors; its folder, here, with its first question. */
@@ -51,7 +51,7 @@ export function ensureAgentChannel({ folder: make = true }: { folder?: boolean }
 const OLD_FOLDER = 'Claude'
 
 /**
- * Once, on start: the default agent's DM from Claude/ to DMs/Assistant/, with its posts, threads and
+ * Once, on start: the default agent's DM from Claude/ to DMs/Nocha/, with its posts, threads and
  * the links to them (the channel itself was renamed in db.server.ts). Left where it is if it can't
  * be moved: it works there too (notes-index.server.ts reads its old tag as this DM's).
  */

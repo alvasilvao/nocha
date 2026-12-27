@@ -16,14 +16,14 @@ DM_KEEPS = ("", "notes", "web", "both")
 # A new agent's limits when it has no limits.toml: the web and the job's own folder; no notes, no
 # commands, no helper agents.
 DEFAULT_LIMITS = {"web": True, "agents": False, "shell": False, "read": ["job"], "write": ["job"], "commands": []}
-# Assistant's, the default agent, when it has none: capable from the start, so any template, gallery
+# Nocha's, the default agent, when it has none: capable from the start, so any template, gallery
 # idea or job of your own fits it. The web, helper agents, all notes to read and write, and Nocha's
 # own tools; never any command.
 ASSISTANT_LIMITS = {"web": True, "agents": True, "shell": False, "read": ["job", "notes"],
                     "write": ["job", "notes"], "commands": ["note", "page", "video-search"], "calendar": True}
 DEFAULT_AGENT = "assistant"
 # The default agent, when agents/assistant/ has no agent.toml: it takes any job given no other.
-DEFAULT_AGENT_INFO = {"label": "Assistant", "icon": "🤖", "about": "Takes any job you don't give to another agent."}
+DEFAULT_AGENT_INFO = {"label": "Nocha", "icon": "🤖", "about": "Takes any job you don't give to another agent."}
 
 
 @dataclasses.dataclass

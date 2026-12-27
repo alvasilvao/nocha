@@ -33,7 +33,7 @@ it('offers the closest names when nothing is found', async () => {
 
 it('asks the agent once, only on a tap, and opens the thread', async () => {
   show('what did I decide about the boat')
-  const button = await screen.findByText('Ask Assistant to look in your notes')
+  const button = await screen.findByText('Ask Nocha to look in your notes')
   expect(server.ask).not.toHaveBeenCalled()
   server.ask.mockResolvedValue({ id: 41, error: null })
   fireEvent.click(button)

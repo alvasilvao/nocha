@@ -18,7 +18,7 @@ In any note, a line that starts with `- [ ]` is a to-do as well.
 
 Tap a post to open its thread. Under a job's post, its agent answers. You can ask for more, or change the job: "shorter from now on", "run it at 8".
 
-**Try it:** reply here with "@Assistant what can you do with my notes?" Anywhere else, `@` brings in an agent too.
+**Try it:** reply here with "@Nocha what can you do with my notes?" Anywhere else, `@` brings in an agent too.
 
 *No answer yet? Sign in to your AI first: it's in Finish setting up.*
 

@@ -68,7 +68,7 @@ export async function startReply(replyId: number) {
   // anyone else's post (any poster sets meta) doesn't choose the runner.
   const asked = isQuestion(post.post)
   const byAgent = asked || mention !== null
-  // Not started when who the agent is can't be read: it would answer as Assistant (bin/bot-reply), with this one's access.
+  // Not started when who the agent is can't be read: it would answer as Nocha (bin/bot-reply), with this one's access.
   const context = byAgent
     ? await import('./dm.server').then((m) => m.dmContext(mention ? dmChannelOf(mention) : post.post.channel_id))
     : undefined

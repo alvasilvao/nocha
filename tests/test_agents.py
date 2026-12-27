@@ -128,7 +128,7 @@ class Limits(unittest.TestCase):
 
     def test_moving_a_job_to_an_agent_it_doesnt_fit_is_refused(self):
         make_agent("tutor")
-        make_job("diary", '[rules]\nread = ["job", "notes:Daily"]\n')  # fits Assistant (widened)
+        make_job("diary", '[rules]\nread = ["job", "notes:Daily"]\n')  # fits Nocha (widened)
         r = agent("move", "diary", "tutor")
         self.assertEqual(r.returncode, 1)
         self.assertIn("needs more than Tutor allows", r.stderr)
@@ -184,7 +184,7 @@ class Reading(unittest.TestCase):
         j = make_job("lone", "")
         self.assertEqual((j.agent, j.paused), ("assistant", False))
         a = agents.agent_of(j)
-        self.assertEqual((a.id, a.label, a.default), ("assistant", "Assistant", True))
+        self.assertEqual((a.id, a.label, a.default), ("assistant", "Nocha", True))
 
     def test_a_job_of_an_agent(self):
         make_agent("tutor")
@@ -303,7 +303,7 @@ class Tool(unittest.TestCase):
         make_agent("tutor")
         make_job("a", 'agent = "tutor"\n')
         first = (NOCHA / "jobs" / "a" / "job.toml").read_text()
-        for toml, says in (('agent = "tutor"\n[rules]\nshell = true\n', "needs more than"),  # than Assistant allows
+        for toml, says in (('agent = "tutor"\n[rules]\nshell = true\n', "needs more than"),  # than Nocha allows
                            ('agent = "tutor"\nnonsense = 1\n', "unknown key"),
                            ('agent = "tutor"\nlabel = \n', "job.toml")):
             with self.subTest(toml=toml):

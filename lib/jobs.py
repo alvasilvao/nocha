@@ -19,10 +19,10 @@ added to the prompt; a thread may change them), prepare and after. `template = "
 which template it was made from: its prompt and scripts were copied from templates/<name>/ then
 (copy_template) and are the job's own, so a change to the template doesn't reach it. A folder in jobs/ without a job.toml isn't a job.
 
-Every job belongs to an agent (`agent = "tutor"`; none: the default agent, Assistant). In the data
+Every job belongs to an agent (`agent = "tutor"`; none: the default agent, Nocha). In the data
 folder, agents/<id>/ has agent.toml (its name, icon and what it's for), soul.md (who it is: every run
 of its jobs reads it first) and limits.toml (the most its jobs may do, the same keys as [rules]; none:
-ASSISTANT_LIMITS for Assistant, DEFAULT_LIMITS for any other). A job outside its agent's limits
+ASSISTANT_LIMITS for Nocha, DEFAULT_LIMITS for any other). A job outside its agent's limits
 isn't run (load refuses it), and what I should think about before giving a job its rules is said (risk), not refused. `paused = true` keeps a job's times but doesn't run it.
 
 Every run of a job with a job.toml follows its rules (claude_run.strict_args) and writes only to its

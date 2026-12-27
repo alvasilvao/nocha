@@ -33,7 +33,7 @@ const list = (section: 'home' | 'settings' = 'home') =>
   render(
     <ChannelList
       section={section}
-      channels={[channel('daily'), channel('football', { unread: 2 }), channel('trips'), channel('cycling', { starred: true }), channel('dm', { dm: { label: 'Assistant', icon: '🤖' } as never })]}
+      channels={[channel('daily'), channel('football', { unread: 2 }), channel('trips'), channel('cycling', { starred: true }), channel('dm', { dm: { label: 'Nocha', icon: '🤖' } as never })]}
       stars={[{ kind: 'channel', ref: 'cycling' }]}
       sections={[
         { id: 1, name: 'Mine', items: [{ kind: 'folder', ref: 'Trips' }, { kind: 'note', ref: 'Trips/Boat' }] },

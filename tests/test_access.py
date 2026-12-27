@@ -173,8 +173,8 @@ echo '{{"type":"result","subtype":"success","is_error":false,"session_id":"{SID}
         replies.mkdir(parents=True, exist_ok=True)
         for f in replies.glob("thread-6.*"):
             f.unlink()
-        history = [{"who": "me", "text": "@Assistant?", "mention": "Assistant"},
-                   {"who": "bot", "text": "QUOTED", "name": "Assistant", "mention": "Assistant"}]
+        history = [{"who": "me", "text": "@Nocha?", "mention": "Nocha"},
+                   {"who": "bot", "text": "QUOTED", "name": "Nocha", "mention": "Nocha"}]
         (replies / "8.json").write_text(json.dumps({
             "replyId": 8, "threadId": 6, "channel": "dm-tutor", "job": "claude", "agent": "claude", "text": "hi",
             "dmFolder": "DMs/Tutor", "dmContext": "You're Tutor.\n", "session": None, "post": {"body": "P"}, "history": history, **more}))
