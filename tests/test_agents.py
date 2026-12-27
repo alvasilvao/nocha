@@ -211,6 +211,17 @@ class Reading(unittest.TestCase):
         self.assertNotIn("odd", [a.id for a in agents.all_agents()])
         self.assertIn("odd", agents.agent_errors())
 
+    def test_the_default_agent_has_a_soul_until_i_write_or_empty_it(self):
+        soul = lambda: agents.soul(agents.load_agent("assistant"))  # noqa: E731
+        f = NOCHA / "agents/assistant/soul.md"
+        self.assertEqual(soul(), agents.DEFAULT_SOUL)
+        agent("edit", "assistant", "--label", "Nocha", "--soul", agents.DEFAULT_SOUL)  # the form, with only its name changed
+        self.assertFalse(f.exists())
+        agent("edit", "assistant", "--soul", "Mine.")
+        self.assertEqual(soul(), "Mine.")
+        agent("edit", "assistant", "--soul", "")
+        self.assertEqual(soul(), "")
+
     def test_the_agents_soul_comes_first(self):
         make_agent("tutor", instructions="<!-- note -->\nSpeak plainly.\n")  # an older agent's: its soul
         j = make_job("rust", 'agent = "tutor"\n', {"instructions.md": "Use Rust 2024.\n"})

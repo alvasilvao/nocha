@@ -68,7 +68,18 @@ export function StarterDay({ starter }: { starter: Starter }) {
       {given.length > 0 && (
         <section className="space-y-3">
           <p>
-            Write in today’s note, however rough. Your agent, <AgentIcon icon={DEFAULT_AGENT.icon} /> <b className="font-medium">{DEFAULT_AGENT.label}</b>, works from it with these jobs:
+            Write in today’s note, however rough, and these jobs work from it.
+            {given.some((p) => p.agent) && (
+              <>
+                {' '}You get <b className="font-medium">📓 Journal</b>, an agent that looks after your days
+                {given.some((p) => !p.agent) && (
+                  <>
+                    , and <AgentIcon icon={DEFAULT_AGENT.icon} /> <b className="font-medium">{DEFAULT_AGENT.label}</b> does the rest
+                  </>
+                )}
+                .
+              </>
+            )}
           </p>
           <div className="rounded-xl border bg-card p-4">
             <StarterJobs parts={given} />
@@ -80,7 +91,7 @@ export function StarterDay({ starter }: { starter: Starter }) {
         <section className="space-y-3">
           <div>
             <h2 className="font-medium">Optional</h2>
-            <p className="text-muted-foreground">Fill one in and you get its job too.</p>
+            <p className="text-muted-foreground">Fill one in and you get its job too.{asked.some((p) => p.part === 'tutor') && ' Lessons come from an agent of their own, 🎓 Tutor.'}</p>
           </div>
           {asked.map((p) => (
             <div key={p.part} className="space-y-3 rounded-xl border bg-card p-4">

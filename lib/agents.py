@@ -26,6 +26,11 @@ DEFAULT_AGENT = "assistant"
 # Its icon: the app draws Nocha's own in its place (web/src/lib/dm.ts NOCHA_ICON).
 DEFAULT_AGENT_INFO = {"label": "Nocha", "icon": "🟧", "about": "Takes any job you don't give to another agent."}
 
+# Its soul when it has no soul.md: one saved on the Agents page takes its place, an empty one too.
+DEFAULT_SOUL = """Who I am: your right hand in Nocha.
+How I talk: direct and warm, the answer first.
+What I care about: keeping things simple: the fewest agents and jobs that do the work, and only the access they need."""
+
 
 @dataclasses.dataclass
 class Agent:
@@ -103,7 +108,8 @@ def agent_of(job):
 
 
 def soul(agent):
-    """Who the agent is (agents/<id>/soul.md, comments aside; an older agent's instructions.md), or ''."""
+    """Who the agent is (agents/<id>/soul.md, comments aside; an older agent's instructions.md), or ''.
+    The default agent without either has DEFAULT_SOUL."""
     for name in (SOUL_FILE, "instructions.md"):
         f = agent.dir / name
         try:
@@ -111,7 +117,7 @@ def soul(agent):
                 return re.sub(r"(?s)<!--.*?-->", "", f.read_text()).strip()
         except OSError:
             pass
-    return ""
+    return DEFAULT_SOUL if agent.default else ""
 
 
 agent_instructions = soul  # its older name

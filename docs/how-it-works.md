@@ -137,7 +137,8 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
   `bin/nocha-runs`). The housekeeping is in Settings → Housekeeping. `/schedule` redirects here.
 - **Agents** (`agents/<id>/` in the data folder: `agent.toml` with `label`, `icon` and `about`, and
   optionally `soul.md`, who it is, and `limits.toml`, the most its jobs may do): every job belongs to one (`agent = "<id>"` in its `job.toml`; none:
-  `assistant`, the default agent, which needs no folder). A job's posts and answers are shown as its
+  `assistant`, the default agent, which needs no folder, and has a soul of its own in `lib/agents.py` until you write one).
+  Superpower your notes makes two more, Journal and Tutor (`web/src/server/starter.server.ts`). A job's posts and answers are shown as its
   agent (the post's `channelInfo.bot`, and the channel remembers it); the agent's soul goes into
   every run of its jobs, before the job's own. A thread never changes these files: they're outside the job's
   folder, so a reply can't write them. `bin/agent` changes agents and moves, pauses and reschedules jobs,
@@ -301,8 +302,8 @@ that folder in every run. That is a permission rule, not a sandbox: a job with a
 The round + (bottom right on a phone, in the rail on a computer) opens a box to type or speak in
 (`CaptureButton.tsx`), and on a phone a note being edited has a round 🎤 there instead. What you say
 streams to Muse and shows in grey as you speak (other providers: the text comes when you stop); Insert puts the final text at the cursor of the note
-or box being edited (~0.3 s), autosaved like typing (in today's note with its time, `- HH:MM text`). If streaming fails, the recording is sent as a file instead (slower).
-Today adds it to today's note (`- HH:MM text`, under `## Log` if there is one; Undo in the toast), Task as a to-do
+or box being edited (~0.3 s), autosaved like typing (in today's note as Today writes it: `- HH:MM text`, or a to-do). If streaming fails, the recording is sent as a file instead (slower).
+Today adds it to today's note (`- HH:MM text`, under `## Log` if there is one, else above the to-dos at the bottom; Undo in the toast), Task as a to-do
 there, and Ask sends it to the default agent. Captures wait in the browser until saved, so they survive no connection.
 Speech → text is done by the provider chosen in Settings → Voice: Meta's Muse, OpenAI, Groq, ElevenLabs, Mistral,
 Deepgram or your own

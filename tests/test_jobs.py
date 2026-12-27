@@ -127,7 +127,9 @@ class Templates(unittest.TestCase):
         j = make_job("ins", "", {"instructions.md": "<!-- how to write these -->\nBe brief.\n"})
         self.assertEqual(jobs.instructions(j), "Be brief.")
         self.assertIn("Be brief.", jobs.instructions_block(j))
-        self.assertEqual(jobs.instructions_block(make_job("none", "")), "")
+        block = jobs.instructions_block(make_job("none", ""))
+        self.assertNotIn("standing instructions", block)
+        self.assertIn(jobs.soul(jobs.load_agent(jobs.DEFAULT_AGENT)), block)  # Nocha's own soul, with nothing of mine
 
 
 class Gallery(unittest.TestCase):

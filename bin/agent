@@ -206,7 +206,9 @@ def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None, dm=No
         + (f"model = {jobs.models_toml(models)}\n" if models else "")
         + (f"dm = {toml_str(dm)}\n" if dm else ""))
     files = [d / agents.AGENT_FILE]
-    if soul is not None:
+    # Nocha's own default, sent back as it was: not written down, so a later default still reaches it.
+    if soul is not None and not (agent_id == agents.DEFAULT_AGENT and soul.strip() == agents.DEFAULT_SOUL
+                                 and not (d / agents.SOUL_FILE).exists() and not (d / "instructions.md").exists()):
         text = soul.strip()
         if len(text) > MAX_SOUL:
             raise Refused(f"A soul is at most {MAX_SOUL} characters")

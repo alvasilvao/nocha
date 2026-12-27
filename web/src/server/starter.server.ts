@@ -1,11 +1,14 @@
 // Superpower your notes (components/StarterDay.tsx): the jobs a new Nocha is built around, made in one go. They
 // work on your notes: an evening check-in that asks when you've written little, a review of each day's note
-// overnight, your day each morning, picks from what you wrote, a city brief and a tutor. Server only.
+// overnight, your day each morning, picks from what you wrote, a city brief and a tutor. The jobs on your days are a
+// Journal agent's, and the lessons a Tutor's, each with its soul; the rest are Nocha's. Server only.
 import { listJobs, clearJobsCache } from '#/server/jobs.server'
 import { runBin } from '#/server/bin.server'
 import { aiStatus } from '#/server/claude-login.server'
 import { queueFirstRuns } from '#/server/first-runs.server'
-import { makeFromIdea, makeJob } from '#/server/new-job.server'
+import { jobNeeds, makeFromIdea, makeJob } from '#/server/new-job.server'
+import { listAgentInfo, moveJob, newAgent } from '#/server/agents.server'
+import type { AgentFields } from '#/server/agents.server'
 import { notesHistory, settleNotesHistory } from '#/server/welcome.server'
 
 export type StarterPart = 'checkin' | 'review' | 'recaps' | 'morning' | 'picks' | 'brief' | 'tutor'
@@ -46,6 +49,38 @@ export async function starter(): Promise<Starter> {
   return { missing, startsHistory: history.choice === null && history.remotes.length === 0 }
 }
 
+/** The two agents that come with these jobs (the others are Nocha's). Journal sees all the notes, so no web. */
+const AGENTS: Record<'journal' | 'tutor', AgentFields> = {
+  journal: {
+    label: 'Journal',
+    icon: '📓',
+    about: 'Looks after my daily notes',
+    soul: `Who I am: the one who looks after your daily notes.
+How I talk: calm and brief, and I keep your own words.
+What I care about: what you said you would do. I ask about it once, and never nag. I never invent what you felt or did.`,
+    limits: { web: false, agents: false, shell: false, calendar: true, read: ['job', 'notes'], write: ['job', 'notes:{daily}'], commands: ['note --day'] },
+  },
+  tutor: {
+    label: 'Tutor',
+    icon: '🎓',
+    about: 'Teaches me a little every day',
+    soul: `Who I am: a patient tutor who teaches in small steps.
+How I talk: plain words, short, an example before the rule.
+What I care about: that you try first, and that each lesson builds on the last. I say so when I am not sure.`,
+    limits: { web: true, agents: false, shell: false, read: ['job', 'notes:Study'], write: ['job', 'notes:Study'], commands: [] },
+  },
+}
+
+/** The agent for a job from `template`, made if it isn't there. One of yours by that name whose limits the job doesn't
+ *  fit stays as it is: undefined then, and the job is the default agent's. */
+async function agentFor(id: keyof typeof AGENTS, template: string) {
+  if (!(await listAgentInfo()).agents.some((a) => a.id === id)) {
+    const made = await newAgent(AGENTS[id])
+    if (made.id !== id) return made.id
+  }
+  return (await jobNeeds(template, true, id)).beyond.length ? undefined : id
+}
+
 /** Makes the chosen parts that aren't there yet, so trying again after a failure makes no second copy. */
 export async function startDay(s: StartSpec): Promise<Started[]> {
   const missing = await missingParts()
@@ -64,6 +99,10 @@ export async function startDay(s: StartSpec): Promise<Started[]> {
     if (!name) throw new Error('The tutor wasn’t made')
     clearJobsCache()
     void import('#/server/agents.server').then((m) => m.syncAgentAuthors()).catch(() => {})
+    // Its own agent once it's made: a topic that's refused leaves no agent without a job.
+    const tutor = await agentFor('tutor', 'study')
+    if (tutor) await moveJob(name, tutor)
+    clearJobsCache()
     made.push({ part: 'tutor', name, label: `🎓 ${topic}`, now: true })
   }
   if (parts.includes('brief')) {
@@ -71,23 +110,23 @@ export async function startDay(s: StartSpec): Promise<Started[]> {
     made.push({ part: 'brief', name, label: `📰 ${city}`, now: true })
   }
   if (parts.includes('checkin')) {
-    const { name } = await makeJob({ template: 'check-in', label: 'Check-in', icon: '🌙', schedule: ['21:00'], instructions: '' })
+    const { name } = await makeJob({ template: 'check-in', label: 'Check-in', icon: '🌙', schedule: ['21:00'], instructions: '', agent: await agentFor('journal', 'check-in') })
     made.push({ part: 'checkin', name, label: '🌙 Check-in', now: false })
   }
   if (parts.includes('review')) {
-    const { name } = await makeJob({ template: 'daily-review', label: 'Daily review', icon: '🗒', schedule: ['02:00'], instructions: '' })
+    const { name } = await makeJob({ template: 'daily-review', label: 'Daily review', icon: '🗒', schedule: ['02:00'], instructions: '', agent: await agentFor('journal', 'daily-review') })
     made.push({ part: 'review', name, label: '🗒 Daily review', now: false })
   }
   if (parts.includes('recaps')) {
     const have = await haveTemplates()
     for (const r of RECAPS.filter((x) => !have.has(x.template))) {
-      const { name } = await makeJob({ ...r, instructions: '' })
+      const { name } = await makeJob({ ...r, instructions: '', agent: await agentFor('journal', r.template) })
       made.push({ part: 'recaps', name, label: `${r.icon} ${r.label}`, now: false })
     }
   }
   if (parts.includes('morning')) {
     // widen: the page says it works from your calendar.
-    const { name } = await makeJob({ template: 'morning', label: 'Morning', icon: '☀️', schedule: ['07:00'], instructions: '', widen: true })
+    const { name } = await makeJob({ template: 'morning', label: 'Morning', icon: '☀️', schedule: ['07:00'], instructions: '', agent: await agentFor('journal', 'morning'), widen: true })
     made.push({ part: 'morning', name, label: '☀️ Morning', now: false })
   }
   if (parts.includes('picks')) {

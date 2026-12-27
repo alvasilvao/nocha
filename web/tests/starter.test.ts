@@ -7,6 +7,7 @@ import { NOTES_DIR } from '#/server/notes.server'
 import { startQueued } from '#/server/first-runs.server'
 import { ROOT } from '#/server/paths.server'
 import { firstRuns } from '#/lib/starter-parts'
+import { listAgentInfo } from '#/server/agents.server'
 import { startDay, starter } from '#/server/starter.server'
 
 // bin/study-add opens Nocha's home page: never the one running on this computer.
@@ -52,6 +53,13 @@ describe('superpower your notes', () => {
     expect(job('brief-berlin', 'instructions.md')).toContain('Berlin: the weather today')
     expect(job('check-in')).toContain('schedule = ["21:00"]')
     expect(job('morning')).toContain('calendar = true')
+    // The days are Journal's, the lessons Tutor's, the rest Nocha's.
+    for (const name of ['check-in', 'daily-review', 'weekly-recap', 'monthly-recap', 'morning']) expect(job(name)).toContain('agent = "journal"')
+    expect(job('study-italian')).toContain('agent = "tutor"')
+    for (const name of ['picks', 'picks-topics', 'brief-berlin']) expect(job(name)).not.toMatch(/^agent =/m)
+    const { agents, errors } = await listAgentInfo()
+    expect(errors).toEqual({})
+    expect(agents.map((a) => [a.id, a.limits?.web, /^Who I am: /.test(a.soul)])).toEqual([['assistant', true, true], ['journal', false, true], ['tutor', true, true]])
     // Picks is two jobs: the one that reads the notes has no web.
     expect(job('picks')).toContain('web = true')
     expect(job('picks-topics')).toContain('web = false')
@@ -68,6 +76,19 @@ describe('superpower your notes', () => {
     await startQueued()
     await startQueued()
     expect(fs.readFileSync(started, 'utf8')).toBe('study-italian\nbrief-berlin\n')
+  })
+
+  it('an agent of yours called Journal keeps its limits: a job past them is Nocha’s', async () => {
+    fs.rmSync(path.join(ROOT, 'jobs', 'check-in'), { recursive: true })
+    fs.rmSync(path.join(ROOT, 'jobs', 'weekly-recap'), { recursive: true })
+    const limits = path.join(ROOT, 'agents', 'journal', 'limits.toml')
+    for (const name of ['daily-review', 'monthly-recap', 'morning']) fs.rmSync(path.join(ROOT, 'jobs', name), { recursive: true })
+    const narrow = 'web = true\nread = ["job"]\nwrite = ["job"]\n'
+    fs.writeFileSync(limits, narrow)
+    await startDay({ parts: ['checkin', 'recaps'], city: '', topic: '' })
+    expect(job('check-in')).not.toMatch(/^agent =/m)
+    expect(job('weekly-recap')).toContain('agent = "journal"')
+    expect(fs.readFileSync(limits, 'utf8')).toBe(narrow)
   })
 
   it('says when the first posts come, soonest first', () => {
