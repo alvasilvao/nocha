@@ -231,7 +231,8 @@ clone can be deleted afterwards.
   Nocha applies them to replies in job threads. A folder without any gets default ones at the first
   reply (all the notes may be read and written, except `Jobs/`, threads and config folders; the web as
   the agent or job allows): change them as you like. How the notes are laid out and what an answer may change
-  is built in; an `AGENTS.md` in the vault, if you want your own, replaces that.
+  is in Settings → Instructions: change it there and your text is kept in the vault as `.claude/AGENTS.md`,
+  in place of Nocha's default.
 - Each job is a folder in the data folder's `jobs/<name>/` with a `job.toml` ([Write a job](writing-a-job.md)).
   A job made from a template has its own copy of the prompt and scripts: an update never changes
   your jobs, only what new ones start with.

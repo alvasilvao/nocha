@@ -526,6 +526,10 @@ const SECTIONS: Section[] = [
           <b>Skip all</b> the lot (what you add is also here in <Link to="/settings/{-$section}">Settings</Link>). Until then, a tap on its heading folds it or opens it, on this device.
         </li>
         <li>
+          <Link to="/settings/{-$section}" params={{ section: 'instructions' }}>Instructions</Link> is what Nocha follows when it answers about your notes: where
+          things go, and what it may change. Change it and yours is used instead of the default; <b>Reset to default</b> goes back. Jobs have their own.
+        </li>
+        <li>
           <b>About</b> says whether there’s a new version of Nocha, with a button (or the command) that installs it. When there is one, the
           home list has <b>Update available</b> on top, and #nocha-updates a post.
         </li>

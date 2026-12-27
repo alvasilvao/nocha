@@ -297,3 +297,9 @@ def how_notes_work():
     """lib/how-notes-work.md: links, to-dos, checklists. For every answer and every run
     (daily-review sees no notes itself: its scripts hand it one to rewrite)."""
     return (CODE / "lib" / "how-notes-work.md").read_text()
+
+
+def default_instructions():
+    """lib/default-instructions.md with this vault's folder names: where things go in the notes and what an
+    answer may change, for a vault without an AGENTS.md. Settings → Instructions shows it."""
+    return with_folders((CODE / "lib" / "default-instructions.md").read_text())

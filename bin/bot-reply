@@ -398,7 +398,7 @@ def main():
                                  notes=own_notes_text(may.read, may.write) if may.web else NOTES_TEXT),
                 *rules]
         run_state.update(editable=editable, work=work, scripts=scripts, before=snapshot(job_dir, work))
-    args += notes_instructions(vault=not agent and not may.web, dm=agent)
+    args += notes_instructions(vault=not agent and not may.web, dm=may if agent else None)
     if model and not pi:
         args += ["--model", model]
     if not fresh:

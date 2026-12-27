@@ -11,6 +11,7 @@ import { PushSettings } from '#/components/PushSettings'
 import { VoiceSetup } from '#/components/VoiceSetup'
 import { About } from '#/components/settings/About'
 import { Appearance } from '#/components/settings/Appearance'
+import { Instructions } from '#/components/settings/Instructions'
 import { SilencedChannels, WhenToNotify } from '#/components/settings/Notifications'
 import { PhoneSettings } from '#/components/settings/PhoneSettings'
 import { Profile } from '#/components/settings/Profile'
@@ -83,6 +84,24 @@ function SettingsPage() {
           {section === 'notes' && <NotesSetup />}
           <TidyTodosChoice settings={settings} change={change} />
           {section === 'notes' && <SetupNext after="notes" />}
+        </Section>
+
+        <Section
+          id="instructions"
+          title="Instructions"
+          about={
+            <>
+              What Nocha follows when it answers you, in a DM or a thread, about your notes: where things go, and what it may change. Scheduled jobs don’t read
+              this: each has its own instructions, on the{' '}
+              <Link to="/agents" className="text-primary underline">
+                Agents
+              </Link>{' '}
+              page.
+            </>
+          }
+          className={shows('instructions')}
+        >
+          {section === 'instructions' && <Instructions />}
         </Section>
 
         <Section

@@ -204,51 +204,26 @@ def commands_text(args):
             "another path, use the one here. To read files, use Read, Grep and Glob.\n")
 
 
-def default_vault_rules():
-    """How a vault is laid out and what an answer may change, for one without an AGENTS.md (a new install
-    has none): in a job's thread and in a DM."""
-    f = jobs.FOLDERS
-    return f"""My notes vault is {NOTES}. It has no instructions of its own, so follow these when you read or change notes.
-If you're not in that folder, use full paths (`{NOTES}/{f['daily']}/…`). What you're told you may read and write comes first.
-
-Where things are (a folder may not be there yet; any others are my own):
-- `{f['daily']}/YYYY-MM-DD.md`: my daily notes. Add to today's under the heading that fits.
-- `People/`, `Places/` (companies too), `Topics/` (what goes on over weeks: a trip, a job search): a page each, linked
-  as `[[People/Name|Name]]`. Use the page that's there before you make one, and leave its `## Mentions` to the daily review.
-- `Research/`: research you write for me, a note each: the answer in a line or two, then the details, then the sources
-  as links. Answer with the gist and its link.
-- `{f['jobs']}/`: my jobs' posts. `{f['dms']}/`: our direct messages. `Archive/`: originals my jobs keep. `Study/`: my tutor's
-  lessons. Read them when they help; don't edit them.
-
-What you may change:
-- A correction or change I ask for ("it's called Ellery, not Hilary") is my yes for that change only: make it in
-  the note, as small as it can be, and touch nothing else. Otherwise don't rewrite or restructure a note I
-  have: say what you'd change, and edit only after I say yes.
-- Something worth keeping goes in as added lines, or as a new note. Keep a note's frontmatter as it is.
-- Asked to tidy a note's to-dos: open ones together under `## To do`, ticked ones under `## Done`, in their order, each
-  moved whole with the lines indented under it. Never reword, merge or drop one; the rest stays as it was.
-- Never delete notes: if I ask, move them to `.trash/` in the vault, or say you can't."""
-
-
 def vault_instructions():
-    """For an answer in a job's thread: the vault's AGENTS.md, as the notes' rules (where
-    things go, what may change). Without one, default_vault_rules; the vault's deny rules hold either way."""
+    """The notes' own rules (where things go, what an answer may change): the vault's AGENTS.md, which
+    Settings → Instructions writes, else the default ones (lib/default-instructions.md). The vault's
+    deny rules hold either way."""
     files = jobs.instructions_files(NOTES)
-    if not files:
-        return default_vault_rules()
-    head = (f"My notes vault is {NOTES}. You're in a job's folder, not in it: paths in its instructions "
-            f"below are relative to {NOTES}, so use the full path (`{NOTES}/{jobs.FOLDERS['daily']}/…`). When you read or "
-            "change notes, follow them.\n\n")
-    return head + "\n\n".join(f.read_text() for f in files)
+    head = (f"My notes vault is {NOTES}. When you read or change notes, follow its instructions below. Their paths are "
+            f"relative to {NOTES}: if you're not in that folder, use the full path (`{NOTES}/{jobs.FOLDERS['daily']}/…`). "
+            "What you're told you may read and write comes first.\n\n")
+    return head + ("\n\n".join(f.read_text() for f in files) if files else jobs.default_instructions())
 
 
-def notes_instructions(vault, dm=False):
+def notes_instructions(vault, dm=None):
     """For every answer: how notes work (lib/how-notes-work.md), also where it sees none, as it may still
-    write text for one. vault: with the vault's own rules. dm: a DM or one named with @, which reads the vault's
-    AGENTS.md by itself where it may, so it's only given the default rules, when there's none.
-    One flag: Claude keeps only the last."""
-    rules = [vault_instructions()] if vault else [default_vault_rules()] if dm and not jobs.instructions_files(NOTES) else []
-    return ["--append-system-prompt", "\n\n".join([jobs.how_notes_work(), *rules])]
+    write text for one. vault: with the vault's own rules. dm: the access of a DM or of one named with @,
+    which gets the default rules, but reads an AGENTS.md by itself where it sees the whole vault (unless a
+    CLAUDE.md there wins over it). One flag: Claude keeps only the last."""
+    if dm is not None:
+        hidden = any((NOTES / d / "CLAUDE.md").is_file() for d in ("", ".claude"))
+        vault = not jobs.instructions_files(NOTES) or (dm.all_notes and hidden)
+    return ["--append-system-prompt", "\n\n".join([jobs.how_notes_work(), *([vault_instructions()] if vault else [])])]
 
 
 def assistant_context():

@@ -7,6 +7,7 @@ import unittest
 from unittest import mock
 
 from support import NOCHA, NOTES, git, make_job, script, vault_rules  # first: it sets where things are
+import jobs  # noqa: E402
 import permissions  # noqa: E402
 import reply_changes  # noqa: E402
 import reply_prompt  # noqa: E402
@@ -61,16 +62,23 @@ class PromptSaysNotesCanBeCorrected(unittest.TestCase):
 
     def test_a_dm_in_a_vault_without_instructions_gets_the_default_ones(self):
         may = mock.Mock(all_notes=True, web=True)
-        text = reply_prompt.notes_instructions(False, dm=True)[1]
+        text = reply_prompt.notes_instructions(False, dm=may)[1]
+        self.assertIn("`Daily/YYYY-MM-DD.md`", text)  # this vault's own folder names
+        self.assertNotIn("{", jobs.default_instructions())
         self.assertIn("is my yes for that change only", text)
         self.assertIn("`Research/`", text)
         self.assertNotIn("AGENTS.md", reply_prompt.dm_place_text(may))
         (NOTES / "AGENTS.md").write_text("VAULT-RULES\n")
         self.addCleanup((NOTES / "AGENTS.md").unlink)
-        text = reply_prompt.notes_instructions(False, dm=True)[1]  # it reads the file by itself
+        text = reply_prompt.notes_instructions(False, dm=may)[1]  # it reads the file by itself
         self.assertNotIn("is my yes", text)
         self.assertNotIn("VAULT-RULES", text)
         self.assertIn("AGENTS.md", reply_prompt.dm_place_text(may))
+        (NOTES / "CLAUDE.md").write_text("Mine\n")  # Claude reads that one instead: it's given the AGENTS.md
+        self.addCleanup((NOTES / "CLAUDE.md").unlink)
+        self.assertIn("VAULT-RULES", reply_prompt.notes_instructions(False, dm=may)[1])
+        may.all_notes = False  # one that doesn't see all my notes isn't told what's in the file
+        self.assertNotIn("VAULT-RULES", reply_prompt.notes_instructions(False, dm=may)[1])
 
 
 @unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")

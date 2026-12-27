@@ -48,6 +48,9 @@ function askConfig(...args: string[]): string {
     }
 }
 
+/** Nocha's default instructions for answers about the notes (lib/default-instructions.md), with this vault's folder names. */
+export const defaultInstructions = () => askConfig('instructions')
+
 /** The notes vault, as the scripts see it (one reader of nocha.toml: bin/nocha-config); set in our environment
  * too, so what Nocha starts (bot-reply, the agent) uses the same one. */
 export function notesDir(): string {
