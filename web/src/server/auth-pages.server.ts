@@ -230,7 +230,7 @@ export const CLIENT_JS = `(() => {
   // What the service worker kept of Nocha to read offline (public/sw.js) goes; changes not sent yet stay.
   if (login && window.caches) for (const k of ['nocha-data-v1', 'nocha-pages-v1', 'nocha-pictures-v1', 'nocha-files-v1']) caches.delete(k).catch(() => {})
   // And the page's own copies (lib/saved-pages.ts).
-  if (login && window.indexedDB) for (const k of ['nocha-saved-pages', 'nocha-saved-times']) indexedDB.deleteDatabase(k)
+  if (login && window.indexedDB) for (const k of ['nocha-saved-pages', 'nocha-saved-times', 'nocha-saved-cards']) indexedDB.deleteDatabase(k)
   if (login) login.addEventListener('click', async () => {
     say(''); login.disabled = true
     try {

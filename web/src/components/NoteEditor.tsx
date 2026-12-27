@@ -25,8 +25,8 @@ import type { NoteRef } from '#/lib/note-links'
 import { tagKey, tagPath } from '#/lib/tags'
 import { blockIdOf, findRefLine, lineEmbed, newBlockId } from '#/lib/blocks'
 import { embedCards, embedTargets, setEmbeds } from '#/components/embeds'
-import { getEmbeds } from '#/functions/notes'
-import { aside } from '#/lib/server-fetch'
+import { loadCards } from '#/lib/note-cards'
+import { onReachable } from '#/lib/offline'
 import { editorViews } from '#/lib/note-editor'
 import { filesOf, uploadFiles } from '#/lib/upload'
 import { pastedLink } from '#/lib/paste-link'
@@ -459,12 +459,14 @@ export const NoteEditor = forwardRef<
     const wanted = force ? targets : targets.filter((t) => !embedHtml.current.has(t))
     if (wanted.length === 0) return
     const ask = ++embedAsk.current
-    const got = await getEmbeds({ data: wanted, fetch: aside }).catch(() => null)
-    if (!got || ask !== embedAsk.current || !view.current) return
-    const next = new Map(embedHtml.current)
-    for (const [t, h] of Object.entries(got)) next.set(t, h)
-    embedHtml.current = next
-    view.current.dispatch({ effects: setEmbeds.of(next) })
+    await loadCards(wanted, (got, copy) => {
+      if (ask !== embedAsk.current || !view.current) return
+      const next = new Map(embedHtml.current)
+      // A kept copy is no newer than what's drawn.
+      for (const [t, h] of Object.entries(got)) if (!copy || !next.has(t)) next.set(t, h)
+      embedHtml.current = next
+      view.current.dispatch({ effects: setEmbeds.of(next) })
+    })
   }
   const loadEmbedsSoon = () => {
     clearTimeout(embedTimer.current)
@@ -602,6 +604,9 @@ export const NoteEditor = forwardRef<
     if (i < 0) return void toast('That line isn’t in the note any more', { icon: '❝' })
     return flashAt(v, i, 'center')
   }, [reveal])
+
+  // Nocha answers again: its cards in place of the kept ones, and any there was no copy of.
+  useEffect(() => onReachable(() => void loadEmbeds(true)), [])
 
   // A note changed somewhere: the quotes show it.
   const firstVersion = useRef(version)
