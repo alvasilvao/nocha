@@ -41,6 +41,7 @@ import { reset } from '#/lib/swipe'
 import { useTabSwipe } from '#/hooks/use-tab-swipe'
 import { useInAppLinks } from '#/hooks/use-in-app-links'
 import { usePageHead } from '#/hooks/use-page-head'
+import { usePaneKey } from '#/lib/page-top'
 import { useWikilinkClicks } from '#/hooks/use-open-note'
 import { setTabOrder, trackHistory, useShownPathname } from '#/lib/page-transition'
 import { DEFAULT_SETTINGS, tabsOf, themeColorMeta } from '#/lib/settings'
@@ -209,7 +210,8 @@ function Layout() {
   useLayoutEffect(() => reset(homeRef.current, pageRef.current), [pathname])
   // A note beside the page starts under the page's header (components/PaneTop.tsx).
   const paneRef = useRef<HTMLDivElement>(null)
-  const pageHead = usePageHead(paneRef, !!side)
+  const paneKey = usePaneKey()
+  const pageHead = usePageHead(paneRef, !!side, paneKey)
   // In the Home Screen app, other sites open in the in-app browser sheet, not in Safari.
   useInAppLinks()
   // [[Links]] in posts and threads open their note (and make it, if it isn't there yet).
@@ -423,7 +425,8 @@ function Layout() {
               side && 'relative lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)]',
             )}
           >
-            <div id="pane" data-scroll-restoration-id="pane" ref={paneRef} className={cn('h-full overflow-y-auto md:[container-type:size] pane-scroll', side && 'lg:row-span-2', steady && 'md:[scrollbar-gutter:stable]')}>
+            {/* Keyed: another page is another pane, so no scroll carries over (lib/page-top.ts). */}
+            <div key={paneKey} id="pane" data-scroll-restoration-id="pane" ref={paneRef} className={cn('h-full overflow-y-auto md:[container-type:size] pane-scroll', side && 'lg:row-span-2', steady && 'md:[scrollbar-gutter:stable]')}>
               <Outlet />
             </div>
             {side && (

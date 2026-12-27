@@ -5,8 +5,8 @@
 import { useLayoutEffect, useState } from 'react'
 import type { RefObject } from 'react'
 
-/** The height as CSS: a channel's header (--pane-header) until it's been measured, as when rendered on the server. */
-export function usePageHead(page: RefObject<HTMLElement | null>, on: boolean) {
+/** `pane`: which element `page` is now (lib/page-top.ts paneKey). The height as CSS: a channel's header (--pane-header) until it's been measured, as when rendered on the server. */
+export function usePageHead(page: RefObject<HTMLElement | null>, on: boolean, pane: string) {
   const [height, setHeight] = useState<number | null>(null)
   useLayoutEffect(() => {
     const el = page.current
@@ -29,6 +29,6 @@ export function usePageHead(page: RefObject<HTMLElement | null>, on: boolean) {
       resize.disconnect()
       changes.disconnect()
     }
-  }, [page, on])
+  }, [page, on, pane])
   return height === null ? 'var(--pane-header)' : `${height}px`
 }
