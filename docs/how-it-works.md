@@ -196,8 +196,9 @@ change to another file of the job, puts back a schedule `bin/job-schedule` refus
 one, commits just the changed files (`<job>: prompt.md changed from a Nocha thread (#<id>)`; other
 uncommitted work stays out), and adds the diff or the old → new schedule under the answer. Undo:
 `git revert <commit>` (then `bin/job-schedule <job>` for a schedule). In a DM, an agent changes its own
-jobs this way; the default agent (Nocha) can also change when any job runs, and nothing else of
-another agent's: it asks in its answer, and `bot-reply` has `bin/agent schedule` check and commit it. One answer at a time per job and per thread, **at most 3 Claude runs at once** (lock files in the data folder's
+jobs this way; the default agent (Nocha) also makes, changes, moves, pauses and deletes any agent or job, and
+changes when any job runs: it asks in its answer, and `bot-reply` has `bin/agent` and `bin/job-new` check and commit it
+(`lib/dm_actions.py`). One answer at a time per job and per thread, **at most 3 Claude runs at once** (lock files in the data folder's
 `state/claude-slots/`). Live progress and Stop in the thread; "✗ Couldn't answer" or "Not answered" get
 Try again. A conversation Claude no longer has (~30 days) starts fresh with the post and thread as
 context. Answers count as unread (per-thread read marker) on the **Threads** page and its sidebar

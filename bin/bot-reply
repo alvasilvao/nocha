@@ -52,8 +52,11 @@ no jobs there. Its answer
 isn't the thread's conversation (no session kept), and who answers there anyway is told of it on my next
 reply, but not what it said if that one has the web and not all my notes (seen_history).
 
-The default agent may also change when any job runs, whichever agent has it, and nothing else of it.
-It gets no file for this: its prompt lists the jobs' times (all_times_text), it asks with a line in its
+The default agent also does what the Agents and New job pages do, for any agent and job: makes, changes, moves,
+pauses and deletes them. It gets no files for this but the jobs' prompts, to read: it asks with a ```nocha block in its
+answer, and lib/dm_actions.py has bin/agent and bin/job-new do it, with their checks and commits. A shell, or
+commands past Nocha's own tools, it can't give: those are for the Agents page.
+It may change when any job runs the same way. It gets no file for this: its prompt lists the jobs' times (all_times_text), it asks with a line in its
 answer (`⏰ picks = ["06:10"]`), and set_times has `bin/agent schedule` do it, with its checks and commit.
 So no other agent's job is locked or writable while it answers.
 """
@@ -78,6 +81,7 @@ import pi_run  # noqa: E402
 import jobs  # noqa: E402
 import agents  # noqa: E402
 import permissions  # noqa: E402
+from dm_actions import do_actions, take_actions  # noqa: E402
 from reply_changes import set_times, settle, snapshot, take_times  # noqa: E402
 from reply_prompt import (  # noqa: E402
     AGENT, commands_text, dm_agent, mention_prompt, NOTES, notes_instructions, NOTES_TEXT, own_notes_text,
@@ -95,12 +99,14 @@ WAIT_MAX = 8 * 60
 STARTED = time.monotonic()
 
 
-def status(reply_id, state, text=None, ack=False):
+def status(reply_id, state, text=None, ack=False, agents_changed=False):
     """Tell Nocha how it's going (best effort: the answer matters, not the status). ack: done, with
     nothing to say (✅ on my message). Returns whether Nocha got it."""
     body = {"replyId": reply_id, "state": state}
     if ack:
         body["ack"] = True
+    if agents_changed:  # Nocha reads the agents and jobs again
+        body["agentsChanged"] = True
     if text:
         body["text"] = text[:200]
     unit = os.environ.get("NOCHA_REPLY_UNIT")
@@ -191,6 +197,13 @@ def lock_jobs(agent_id, deadline):
     locks = {name: lock_by(open(STATE / "replies" / f"job-{name}.lock", "a"), deadline)
              for name, *_ in agent_jobs(agent_id)}
     return locks, [j for j in agent_jobs(agent_id) if j[0] in locks]
+
+
+def other_jobs_files(own):
+    """For the default agent's DM: every other job's prompt and instructions, only to read (it changes them by
+    asking: dm_actions)."""
+    return [f for d in sorted(jobs.JOBS.iterdir()) if jobs.is_job(d) and d.name not in own
+            for f in (d / "prompt.md", d / "instructions.md") if f.is_file() and not f.is_symlink()] if jobs.JOBS.is_dir() else []
 
 
 def dm_access(spec):
@@ -359,13 +372,16 @@ def main():
     fresh = not (pi.session_exists(session, job_dir) if pi else claude_run.session_exists(session, job_dir))
     # A DM may change its agent's jobs' editable files, and only those (the OS enforces it: confine
     # below). Their locks are held since before this (lock_jobs).
+    seen_files = []
     if mention:  # its own limits, as in its DM; its jobs aren't changed from here
         dm_files = []
         rules = claude_run.strict_args(job_dir, may=may)
         args = ["-p", mention_prompt(spec, may, commands_text(rules)), *rules]
     elif agent:  # Claude in Nocha writes notes, within the vault's rules
         dm_files = [f for *_, editable, _w in dm_jobs for f in editable]
-        rules = claude_run.strict_args(job_dir, also=dm_files, may=may)
+        if dm_agent(spec) == agents.DEFAULT_AGENT:
+            seen_files = other_jobs_files({name for name, *_ in dm_jobs})
+        rules = claude_run.strict_args(job_dir, also=dm_files, may=may, seen=seen_files)
         args = ["-p", prompt_for(spec, fresh, dm_jobs=dm_jobs, may=may, commands=commands_text(rules)),
                 *rules]
         run_state["dm"] = [(name, d, editable, w, snapshot(d, w, editable)) for name, d, editable, w in dm_jobs]
@@ -400,7 +416,7 @@ def main():
     with nocha_client.writer_session(dm if agent else job, "agent" if agent else "reply", may.write):
         # It reads what `may` says of the vault and, in a job's thread, what the job may read. The web as
         # public addresses only (lib/netproxy.py), never Nocha.
-        read = [*may.read, *dm_files] if agent else [*may.read, job_dir, *permissions.readable(this)]
+        read = [*may.read, *dm_files, *seen_files] if agent else [*may.read, job_dir, *permissions.readable(this)]
         sid, ok, answer = claude_run.run(args, job_dir, transcript,
                                          on_step=lambda text: status(reply_id, "step", text), timeout=max(60, left),
                                          confine=confine, keep=may.keep, read=read, web=may.web, pi=pi,
@@ -409,15 +425,20 @@ def main():
     answer = (answer or "").strip()
     report = settle_once()
     if ok and answer:
+        changed = False
         if claude_run.is_session_id(sid) and not mention:
             latest.write_text(sid)
         else:
             sid = None
         if agent and not mention and dm_agent(spec) == agents.DEFAULT_AGENT:
+            answer, actions = take_actions(answer)
             answer, asked = take_times(answer)
             for f in dm_locks.values():  # its own jobs' changes are checked: bin/agent takes the lock itself
                 f.close()
-            report += set_times(asked, thread_id)
+            done = do_actions(actions, thread_id)
+            changed = bool(done)
+            report += done + set_times(asked, thread_id)
+            answer = answer or "✅"  # only its requests: the report is the answer
         answer, sign = signal_of(answer)
         # Done, with nothing to say: ✅ on my message is the answer (no post, no push). With a change to
         # show, or if Nocha didn't get it, it's posted as any answer.
@@ -430,7 +451,7 @@ def main():
             if may.web:  # its pictures and links load by themselves
                 meta["web"] = True
             post(spec, with_report(answer, report), meta)
-            status(reply_id, "done")
+            status(reply_id, "done", agents_changed=changed)
         spec_file.unlink(missing_ok=True)
         print(f"answered: {len(answer)} chars", flush=True)
         return 0

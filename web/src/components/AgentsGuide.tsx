@@ -72,14 +72,14 @@ export function AgentsGuide() {
             out. You decide whether it's worth it. <Link to="/permissions" className="text-primary underline">What agents can reach</Link>
           </p>
           <p>
-            Only you widen limits: here, in <b>Edit</b>, or when a new job needs more and you allow it. Nocha says in plain
-            words what it would add and asks first. A thread, a draft or a run never widens them.
+            Only you widen limits: here, in <b>Edit</b>, when a new job needs more and you allow it, or by asking Nocha in its
+            DM, which says under its answer what it gave. A thread, a draft or a run never widens them.
           </p>
         </Part>
 
         <Part title="Making a job">
           <p>
-            <b>New job</b> on an agent: start from the gallery or a template, or describe it in a sentence. It’s drafted
+            Ask Nocha in its DM, for a job or a whole agent, and it makes it. Or <b>New job</b> on an agent: start from the gallery or a template, or describe it in a sentence. It’s drafted
             with no tools at all: it can only pick a template, and only narrow its rules (take the web away), never widen
             them.
           </p>

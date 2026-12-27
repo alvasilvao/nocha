@@ -168,7 +168,7 @@ def anchored(rule, folder):
     return f"{m.group(1)}(/{pathlib.Path(folder).resolve()}/{m.group(2)})" if m else rule
 
 
-def strict_args(job_dir, writable=None, vault=None, also=(), may=None):
+def strict_args(job_dir, writable=None, vault=None, also=(), may=None, seen=()):
     """Flags for a job that may do only what its own rules say: dontAsk (refuse everything else
     instead of falling back to the default mode in ~/.claude/settings.json), no MCP servers, and the
     allow and deny lists, merged from .claude/settings.json and settings.local.json and passed with
@@ -186,6 +186,7 @@ def strict_args(job_dir, writable=None, vault=None, also=(), may=None):
     vault refuses, not what it allows: it keeps to the job's own notes (access.thread).
     also (files; bin/bot-reply, for a DM with an agent): files outside the folder it may also read and
     write, on top of its own rules (the agent's jobs' editable files).
+    seen (files; the default agent's DM): files outside the folder it may only read (other jobs' prompts).
     may (access.dm or access.mention; bin/bot-reply): the vault's rules narrowed to it, whatever folder it
     runs in. It reads as the vault allows, or only its places; writes only in its places (the vault's
     deny rules still hold); and has the web and the vault's commands only as far as it says."""
@@ -221,6 +222,7 @@ def strict_args(job_dir, writable=None, vault=None, also=(), may=None):
     for p in also:
         p = pathlib.Path(p).resolve()
         allow += [f"Read(/{p})", f"Edit(/{p})"]
+    allow += [f"Read(/{pathlib.Path(p).resolve()})" for p in seen]
     # Read later's articles are strangers' text, which could tell an agent what to do: no run reads them.
     deny += [f"Read(/{pathlib.Path(jobs.NOTES).resolve() / f}/**)" for f in jobs.article_folders()]
     return ["--permission-mode", "dontAsk", "--strict-mcp-config",

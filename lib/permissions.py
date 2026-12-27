@@ -122,7 +122,7 @@ def limits_toml(lim):
     """limits.toml's text for `lim`."""
     lst = lambda xs: "[" + ", ".join(toml_text(x) for x in xs) + "]"  # noqa: E731
     return ("# The most this agent's jobs may do (lib/jobs.py checks every job against it). Widened only by\n"
-            "# you, on the Agents page or by hand; a thread, a draft or a run never changes it.\n"
+            "# you: on the Agents page, by asking Nocha in its DM, or by hand. A thread, a draft or a run never changes it.\n"
             f"web = {str(lim.web).lower()}\nagents = {str(lim.agents).lower()}\nshell = {str(lim.shell).lower()}\n"
             f"read = {lst(lim.read)}\nwrite = {lst(lim.write)}\ncommands = {lst(lim.commands)}\n"
             + ("calendar = true\n" if lim.calendar else ""))
@@ -300,6 +300,26 @@ def make_home_notes(job):
     if not _channel_of(folder):
         (folder / ".channel").write_text("# This folder is a channel: Nocha shows its notes as posts in a channel.\n"
                                          f"channel: {job.name}\n")
+
+
+def make_places(d, places):
+    """Makes the notes folders among a job's write `places` that aren't there yet: Landlock grants only what
+    exists, and a run can't make a folder at the top of the notes. Refuses one a link takes elsewhere, or
+    hidden (.git, .obsidian)."""
+    for place in places:
+        base, sub = _sub(place)
+        if base != "notes" or not sub:
+            continue
+        path, at = place_path(d, place), NOTES
+        if path.exists() or path.suffix == ".md":  # there, or a note's name, not a folder's
+            continue
+        if any(s.startswith(".") for s in sub.split("/")):
+            raise JobError(f"`{place}` is a hidden folder: not one for notes")
+        for part in path.relative_to(NOTES).parts:
+            at = at / part
+            if at.is_symlink() or (at.exists() and not at.is_dir()):
+                raise JobError(f"`{place}`: {at.relative_to(NOTES)} isn't a folder of its own")
+        path.mkdir(parents=True, exist_ok=True)
 
 
 def writable(job):

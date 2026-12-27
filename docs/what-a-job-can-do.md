@@ -178,10 +178,14 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
   (`<vault>/.claude/settings.json`), but **the web only as its job says**: under a job with `web = false` (a check-in, a daily review) the vault's `WebSearch` and
   `WebFetch` are dropped and there's no network (`strict_args` and `bin/bot-reply`). Claude in
   Nocha, on no job, has the vault's.
-- **The default agent's DM can change when any job runs**, not only its own jobs: at most 24 times a
-  day, an hour apart, committed and shown under its answer. It can't write the job's files: it asks
-  with a line in its answer, and `bin/bot-reply` carries it out. It reads the web, so a page could
-  try to talk it into this; the times are all it could change.
+- **The default agent's DM can do what the Agents and New job pages do**: make, change, move, pause and delete
+  any agent or job, its access too, with no second question. It writes none of their files: it asks in its answer, and
+  `bin/bot-reply` carries it out (`lib/dm_actions.py`) with the pages' checks. Everything done is committed and said
+  under the answer, with the access given and the warning when that's the web with private notes. It's told to act
+  only on my own messages, but it reads the web and all my notes, so a page could try to talk it into making a job
+  that sends notes out: that's the risk of it, and nothing but that report would show it. What it can't give is a shell, or
+  commands other than Nocha's own tools or what the agent already has: those are only given on the Agents page.
+  A deleted job is kept in `state/deleted-jobs/`, a deleted agent in the data folder's git history.
 
 ## A job's own notes
 
@@ -239,7 +243,8 @@ web and the job's own folder, no notes, no commands, no helper agents. `jobs.loa
 agents it doesn't allow), so the scheduler doesn't run it and posts why to #alerts; moving a job to
 an agent it doesn't fit is refused, and so are limits narrower than a job of the agent.
 
-Only I widen limits: on the Agents page (Edit), or when a new job needs more and I allow it. Both say
+Only I widen limits: on the Agents page (Edit), when a new job needs more and I allow it, or by asking
+Nocha in its DM, which does it and says so under its answer. The first two say
 in plain words what they'd add and ask first (`bin/agent needs`, then `bin/agent widen` or `edit
 --limits`), and the change is committed in the data folder. A thread, a draft or a run never changes
 `limits.toml` (it's outside every job's folder, and bin/bot-reply writes only a job's own files).
@@ -249,7 +254,7 @@ talks. It's words, not permissions.
 
 ## Making a job
 
-Nocha's **New job** (`/new-job`, an agent's New job, `/new`). `bin/job-draft` asks Claude, with **no
+Ask Nocha in its DM (above), or use its **New job** (`/new-job`, an agent's New job, `/new`). `bin/job-draft` asks Claude, with **no
 tools** (`--tools ""`), to pick a template and fill in its name, times and instructions; from a
 template it may only narrow the rules (no web when it needs none: `bin/job-new --no-web`). When no
 template fits, it drafts a job of its own: a prompt and only the access it needs: the web or not,

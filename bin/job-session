@@ -182,6 +182,7 @@ def main():
     # The notes it changes are put down to it (Nocha's note Changes): its run where its rules let it
     # write, its `after` anywhere in the vault (it's the job's own code, not confined).
     permissions.make_home_notes(spec)
+    permissions.make_places(spec.dir, spec.rules.write)
     home = permissions.home_notes(spec)
     prompt += "\n\n" + jobs.how_notes_work()
     if home:

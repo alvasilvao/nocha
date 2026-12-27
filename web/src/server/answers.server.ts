@@ -172,7 +172,7 @@ export function stopReply(replyId: number) {
   return true
 }
 
-type StatusUpdate = { replyId: number; state: 'queued' | 'running' | 'step' | 'done' | 'failed'; text?: string; unit?: string; ack?: boolean }
+type StatusUpdate = { replyId: number; state: 'queued' | 'running' | 'step' | 'done' | 'failed'; text?: string; unit?: string; ack?: boolean; agentsChanged?: boolean }
 
 /** A reply's run name, as startReply names it (bin/nocha-reply's <unit>). */
 const UNIT = /^nocha-reply-[a-z0-9-]{1,80}$/
@@ -192,6 +192,7 @@ export function checkStatus(raw: unknown): StatusUpdate {
     unit: typeof r.unit === 'string' && UNIT.test(r.unit) ? r.unit : undefined,
     // Done with nothing to say: ✅ on my message is the answer.
     ack: state === 'done' && r.ack === true ? true : undefined,
+    agentsChanged: state === 'done' && r.agentsChanged === true ? true : undefined,
   }
 }
 
@@ -207,6 +208,9 @@ export function applyStatus(u: StatusUpdate) {
     if (u.ack) stmt(`UPDATE messages SET meta = json_set(COALESCE(meta, '{}'), '$.ack', json('true')) WHERE id = ?`).run(u.replyId)
     runs.delete(u.replyId)
     notify(reply.channel_id)
+    // It made or changed agents or jobs: their DMs, names and icons now, not at the next sync.
+    if (u.agentsChanged)
+      void import('#/server/agents.server').then((m) => m.syncAgentAuthors()).then(() => notify(reply.channel_id)).catch((e) => console.error('Agents after a DM:', e))
     return true
   }
   if (!run) {
