@@ -8,7 +8,7 @@ job reader (lib/jobs.py) and committed in the data folder, as a thread's change 
                                         [--dm notes|web]
                                         makes agents/<id>/ (the id from the label); prints {"id": …}
     agent edit <id> [--label TEXT] [--icon EMOJI] [--about TEXT] [--soul TEXT] [--limits JSON] [--model NAME]
-                                        --model "": the default model
+                                        --model: for its provider; those chosen for others are kept. "": the default
                                         --dm: what its DM keeps when its limits have the web and all the
                                         notes (lib/access.py), or both
                                         the default agent (assistant) too: its agent.toml is made then.
@@ -141,6 +141,14 @@ def parse_rules(text, where):
     return permissions.rules_from(m, where, jobs.AGENTS)
 
 
+def new_models(models, model):
+    """The models with this one chosen for its provider ("": the default, for the one in use)."""
+    model = model.strip()
+    if model and not jobs.any_model(model):
+        raise Refused("That isn't a model's name")
+    return jobs.with_model(models, model, jobs.in_use())
+
+
 def write_limits(agent_id, lim):
     """agents/<id>/limits.toml, refused (and put back) if one of its jobs would no longer fit."""
     f = jobs.AGENTS / agent_id / agents.LIMITS_FILE
@@ -184,9 +192,9 @@ def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None, dm=No
         raise Refused("An agent needs a name")
     icon = "".join(list((icon or "").strip())[:4]) if icon is not None else (cur.icon if cur else "🤖")
     about = clean_line(about, MAX_ABOUT, "What it's for") if about is not None else (cur.about if cur else "")
-    model = model.strip() if model is not None else (cur.model if cur else "")
-    if model and not jobs.any_model(model):
-        raise Refused("That isn't a model's name")
+    models = cur.models if cur else ()
+    if model is not None:
+        models = new_models(models, model)
     dm = dm if dm is not None else (cur.dm if cur else "")
     if dm not in agents.DM_KEEPS:
         raise Refused("A DM keeps `notes`, `web` or `both`")
@@ -194,7 +202,7 @@ def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None, dm=No
     (d / agents.AGENT_FILE).write_text(
         f"# The agent {agent_id}: who its jobs post as (lib/jobs.py reads it; bin/agent changes it).\n"
         f"label = {toml_str(label)}\nicon = {toml_str(icon or '🤖')}\nabout = {toml_str(about)}\n"
-        + (f"model = {toml_str(model)}\n" if model else "")
+        + (f"model = {jobs.models_toml(models)}\n" if models else "")
         + (f"dm = {toml_str(dm)}\n" if dm else ""))
     files = [d / agents.AGENT_FILE]
     if soul is not None:

@@ -1,7 +1,7 @@
 """Claude's usage limit: a run refused at it isn't a failure. It waits, with the jobs due meanwhile, and
 they run when it resets (bin/nocha-scheduler).
 
-    state/scheduler/limit.json    {"until": epoch seconds, "jobs": [names waiting], "told": in #alerts yet}
+    state/scheduler/limit.json    (another provider's: limit-<provider>.json) {"until": epoch seconds, "jobs": [names waiting], "told": in #alerts yet}
 
 Written by the run that hit it (bin/job-session, bin/bot-reply) and the scheduler, under a lock.
 """
@@ -71,38 +71,48 @@ def pi_reached(transcript, now=None):
     return int(now + (int(m.group(1)) * 60 if m else RETRY))
 
 
-def path(engine="claude"):
-    """Each engine's limit is its own."""
-    return jobs.STATE / "scheduler" / ("limit.json" if engine == "claude" else f"limit-{engine}.json")
+def path(provider="claude"):
+    """Each provider's limit is its own."""
+    return jobs.STATE / "scheduler" / ("limit.json" if provider == "claude" else f"limit-{provider}.json")
 
 
-def load(engine="claude"):
+def known():
+    """The providers with a limit written down."""
+    return sorted("claude" if f.stem == "limit" else f.stem.removeprefix("limit-")
+                  for f in (jobs.STATE / "scheduler").glob("limit*.json"))
+
+
+def whose(provider):
+    return f"{jobs.PI_PROVIDERS.get(provider, 'Claude' if provider == 'claude' else provider)}'s"
+
+
+def load(provider="claude"):
     try:
-        m = json.loads(path(engine).read_text())
+        m = json.loads(path(provider).read_text())
         return {"until": int(m["until"]), "jobs": [str(j) for j in m["jobs"]], "told": bool(m.get("told"))}
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
 
 @contextlib.contextmanager
-def changing(engine="claude"):
+def changing(provider="claude"):
     """The limit as it is (or an empty one), written back after; None in it (`clear`) removes it."""
-    path(engine).parent.mkdir(parents=True, exist_ok=True)
-    with open(path(engine).with_suffix(".lock"), "a") as lock:
+    path(provider).parent.mkdir(parents=True, exist_ok=True)
+    with open(path(provider).with_suffix(".lock"), "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        box = {"limit": load(engine) or {"until": 0, "jobs": [], "told": False}}
+        box = {"limit": load(provider) or {"until": 0, "jobs": [], "told": False}}
         yield box
         if box["limit"] is None:
-            path(engine).unlink(missing_ok=True)
+            path(provider).unlink(missing_ok=True)
             return
-        tmp = path(engine).with_suffix(".tmp")
+        tmp = path(provider).with_suffix(".tmp")
         tmp.write_text(json.dumps(box["limit"]))
-        tmp.replace(path(engine))
+        tmp.replace(path(provider))
 
 
-def hold(until=0, job=None, engine="claude"):
+def hold(until=0, job=None, provider="claude"):
     """The limit is reached until `until` (or what's known already, if later); `job` waits for it."""
-    with changing(engine) as box:
+    with changing(provider) as box:
         lim = box["limit"]
         lim["until"] = max(lim["until"], until)
         if job and job not in lim["jobs"]:

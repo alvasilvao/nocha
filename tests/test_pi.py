@@ -34,15 +34,51 @@ class Manifest(unittest.TestCase):
                     self.assertRegex(login, rf'(?m)^(const PROVIDERS = .*"{p}"|  "?{p}"?: "https)')
                 self.assertRegex(page, rf"(?m)^  '?{p}'?: \['")
 
+    def use(self, engine, model=""):
+        """What Settings → AI says."""
+        before = jobs.SETTINGS.read_text()
+        self.addCleanup(jobs.SETTINGS.write_text, before)
+        text = jobs.with_key(before, "engine", json.dumps(engine))
+        jobs.SETTINGS.write_text(jobs.with_key(text, "model", json.dumps(model) if model else None))
+
     def test_the_job_over_its_agent_over_the_default(self):
-        self.assertEqual(jobs.model_for("claude", "", "opus", "sonnet"), "opus")
-        self.assertEqual(jobs.model_for("claude", "haiku", "opus"), "haiku")
-        # One for the other engine is passed over, not refused.
-        self.assertEqual(jobs.model_for("pi", "opus", "", "openai/x"), "openai/x")
-        self.assertEqual(job('model = "openai/x"').model, "")
+        self.use("claude", "sonnet")
+        self.assertEqual(jobs.runs_on("", (), ("opus",)), ("claude", "opus"))
+        self.assertEqual(jobs.runs_on("", ("haiku",), ("opus",)), ("claude", "haiku"))
+        self.assertEqual(jobs.runs_on("", (), ()), ("claude", "sonnet"))
+        # Another provider's is passed over, not refused.
+        self.assertEqual(jobs.runs_on("", ("openai/x",), ()), ("claude", "sonnet"))
+        self.assertEqual(job('model = "openai/x"').model, "sonnet")
+
+    def test_only_a_model_of_the_provider_in_use_counts(self):
+        self.use("pi", "openrouter/d")
+        self.assertEqual(jobs.runs_on("", ("openai/x",), ("opus",)), ("pi", "openrouter/d"))
+        # One for each provider: the choice for this one, and the other's again after a switch back.
+        both = ("opus", "openai/x", "openrouter/y")
+        self.assertEqual(jobs.runs_on("", both, ()), ("pi", "openrouter/y"))
+        self.assertEqual(job('model = ["opus", "openrouter/y"]').model, "openrouter/y")
+        self.use("claude")
+        self.assertEqual(jobs.runs_on("", both, ()), ("claude", "opus"))
+
+    def test_a_model_of_your_own_server_never_gives_way_by_itself(self):
+        for engine, default in (("claude", ""), ("pi", "openai/x")):
+            self.use(engine, default)
+            with self.subTest(engine):
+                self.assertEqual(jobs.runs_on("", ("local/q",), ("opus", "openai/y")), ("pi", "local/q"))
+                self.assertEqual(jobs.runs_on("", (), ("local/q",)), ("pi", "local/q"))
+        self.assertEqual(jobs.runs_on("", ("local/q", "openai/y"), ()), ("pi", "openai/y"))  # chosen for it too
+
+    def test_a_job_that_says_its_engine_keeps_to_it(self):
+        for engine, default in (("claude", "opus"), ("pi", "openrouter/d")):
+            self.use(engine, default)
+            with self.subTest(engine):
+                self.assertEqual(jobs.runs_on("pi", ("openai/x",), ()), ("pi", "openai/x"))
+                self.assertEqual(jobs.runs_on("claude", ("haiku",), ("local/q",)), ("claude", "haiku"))
+        self.assertEqual(jobs.runs_on("claude", (), ("local/q",)), ("claude", ""))
 
     def test_refused(self):
-        for text in ('engine = "other"', 'engine = "pi"', 'model = "Not A Model"', 'engine = "pi"\nmodel = "anthropic/x"'):
+        for text in ('engine = "other"', 'engine = "pi"', 'model = "Not A Model"', 'engine = "pi"\nmodel = "anthropic/x"', 'engine = ""', 'model = 3',
+                     'model = ["opus", "Not A Model"]'):
             with self.subTest(text), self.assertRaises(jobs.JobError):
                 job(text)
 

@@ -39,8 +39,7 @@ def engine_of(job=None, agent=None):
     if job:
         engine, model = job.engine, job.model
     else:
-        engine, default = jobs.default_engine()
-        model = jobs.model_for(engine, agent.model if agent else "", default)
+        engine, model = jobs.runs_on("", (), agent.models if agent else ())
     return Pi(model) if engine == "pi" else None
 
 
@@ -135,6 +134,9 @@ class Pi:
 
     def hosts(self):
         return HOSTS[self.model.partition("/")[0]]
+
+    def provider(self):
+        return self.model.partition("/")[0]
 
     def local(self):
         """The name of the model on a server of your own, or ""."""

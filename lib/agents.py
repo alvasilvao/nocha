@@ -3,7 +3,7 @@ import dataclasses
 import pathlib
 import re
 
-from nocha_home import AGENTS, JobError, NAME, tomllib
+from nocha_home import AGENTS, in_use, JobError, model_that_counts, models_from, NAME, tomllib
 from permissions import access_of, Rules, rules_from
 
 AGENT_FILE = "agent.toml"
@@ -11,7 +11,7 @@ SOUL_FILE = "soul.md"
 LIMITS_FILE = "limits.toml"
 # dm: what its DM keeps when its limits have both the web and all the notes, "notes" (if not said) or "web"
 # or "both" (lib/access.py; the default agent always has both).
-AGENT_KEYS = {"label": str, "icon": str, "about": str, "model": str, "dm": str}
+AGENT_KEYS = {"label": str, "icon": str, "about": str, "model": (str, list), "dm": str}
 DM_KEEPS = ("", "notes", "web", "both")
 # A new agent's limits when it has no limits.toml: the web and the job's own folder; no notes, no
 # commands, no helper agents.
@@ -34,7 +34,7 @@ class Agent:
     label: str
     icon: str
     about: str
-    model: str = ""             # its jobs' and DM's model, unless a job has its own
+    models: tuple = ()          # its jobs' and DM's, unless a job has its own; at most one counts (nocha_home.runs_on)
     dm: str = ""                # AGENT_KEYS' dm
 
     @property
@@ -66,7 +66,7 @@ def load_agent(agent_id):
         raise JobError(f"{where}: dm is \"notes\" or \"web\"")
     base = DEFAULT_AGENT_INFO if agent_id == DEFAULT_AGENT else {"label": agent_id, "icon": "🤖", "about": ""}
     return Agent(agent_id, d, m.get("label") or base["label"], m.get("icon") or base["icon"],
-                 m.get("about", base["about"]).strip(), m.get("model", ""), m.get("dm", ""))
+                 m.get("about", base["about"]).strip(), models_from(m.get("model", ""), where), m.get("dm", ""))
 
 
 def all_agents():
@@ -139,5 +139,5 @@ def describe_agent(agent):
         lim, lim_d, lim_err = Rules(), None, str(e)
     text = soul(agent)
     return {"id": agent.id, "label": agent.label, "icon": agent.icon, "about": agent.about,
-            "model": agent.model, "default": agent.default, "soul": text, "instructions": text,
+            "model": model_that_counts(agent.models, in_use()), "models": agent.models, "default": agent.default, "soul": text, "instructions": text,
             "limits": lim_d, "limitsError": lim_err, "limitsAccess": access_of(lim) if lim_d else []}

@@ -83,8 +83,9 @@ def settings():
 # What runs a job or a conversation: Claude Code (the default) or pi (lib/pi_run.py), with these
 # subscriptions. job.toml says for a job; nocha.toml for the rest.
 ENGINES = ("claude", "pi")
-PI_PROVIDERS = ("openai-codex", "github-copilot", "kimi-coding", "xai", "opencode-go", "zai", "openai", "openrouter",
-                "local")  # a server of your own (lib/local_model.py)
+PI_PROVIDERS = {"openai-codex": "ChatGPT", "github-copilot": "GitHub Copilot", "kimi-coding": "Kimi Code", "xai": "Grok",
+                "opencode-go": "OpenCode Go", "zai": "Z.AI", "openai": "OpenAI", "openrouter": "OpenRouter",
+                "local": "your own server"}  # local: lib/local_model.py
 
 
 def env_value(name):
@@ -103,7 +104,8 @@ def default_engine():
     """(engine, pi's model) for whatever doesn't say, read fresh: Settings → AI changes it while the
     scheduler runs."""
     s = settings()
-    return s.get("engine", "claude"), s.get("model", "")
+    engine, model = s.get("engine", "claude"), s.get("model", "")
+    return engine, model if (pi_model if engine == "pi" else claude_model)(model) else ""
 
 
 def engine_chosen():
@@ -132,11 +134,61 @@ def any_model(model):
     return claude_model(model) or pi_model(model)
 
 
-def model_for(engine, *choices):
-    """The first of the choices (a job's, its agent's, the default) this engine has; "" if none. One
-    for the other engine is passed over, and counts again when the engine is switched back."""
-    fits = pi_model if engine == "pi" else claude_model
-    return next((m for m in choices if m and fits(m)), "")
+def provider_of(model):
+    """Whose a model is: "claude", or pi's provider."""
+    return model.partition("/")[0] if pi_model(model) else "claude"
+
+
+def models_from(value, where):
+    """The `model` of a job.toml or agent.toml: one name, or a list with one for each provider it was
+    chosen for (["opus", "openai/x"]). As a tuple."""
+    names = [value] if isinstance(value, str) else value
+    if not isinstance(names, list) or not all(isinstance(m, str) for m in names):
+        raise JobError(f'{where}: model is a name ("sonnet", or pi\'s "<provider>/<model>"), or a list of them')
+    return tuple(m for m in names if m)
+
+
+def in_use():
+    """The provider chosen in Settings → AI: "claude", or one of pi's."""
+    engine, model = default_engine()
+    return provider_of(model) if engine == "pi" else "claude"
+
+
+def model_that_counts(models, using):
+    """Of the models chosen for a job or an agent, the one for the provider in use; else one on a server of
+    your own, which stays: chosen so its notes don't leave, it never gives way to a provider by itself.
+    "" if neither."""
+    return next((m for m in models if provider_of(m) == using), "") or next((m for m in models if provider_of(m) == "local"), "")
+
+
+def with_model(models, new, using):
+    """The models with `new` chosen, the other providers' kept (the last is the last chosen); new "": the
+    default while on `using`, so the one that counted goes."""
+    if new and new == model_that_counts(models, using):
+        return tuple(models)
+    gone = (provider_of(new),) if new else (using, "local")
+    return (*(m for m in models if provider_of(m) not in gone), *([new] if new else []))
+
+
+def models_toml(models):
+    """models_from's opposite: the TOML text, or None for no models."""
+    return json.dumps(models[0] if len(models) == 1 else list(models), ensure_ascii=False) if models else None
+
+
+def runs_on(engine, own, agents):
+    """(engine, model) for a job's own models and its agent's: the first that counts, else the default.
+    `engine`: the job's own, if it says one: it keeps to its model whatever is in use."""
+    default, default_model = default_engine()
+    using = in_use()
+    if engine:
+        fits = pi_model if engine == "pi" else claude_model
+        own, agents = [m for m in own if fits(m)], [m for m in agents if fits(m)]
+        if own:
+            return engine, next((m for m in own if provider_of(m) == using), own[0])
+        if engine != default:
+            return engine, next(iter(agents), "")
+    model = model_that_counts(own, using) or model_that_counts(agents, using)
+    return ("pi" if pi_model(model) else "claude", model) if model else (default, default_model)
 
 
 # Voice capture in Nocha (nocha.toml's [voice]; these are the defaults).

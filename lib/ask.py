@@ -75,7 +75,7 @@ def draft(prompt, schema, timeout=180):
     else:
         cmd = [claude_run.CLAUDE, "-p", "--tools", "", "--strict-mcp-config", "--permission-mode", "dontAsk",
                "--output-format", "json", "--json-schema", json.dumps(schema),
-               "--model", os.environ.get("JOB_DRAFT_MODEL") or jobs.model_for("claude", jobs.default_engine()[1]) or "sonnet"]
+               "--model", os.environ.get("JOB_DRAFT_MODEL") or jobs.default_engine()[1] or "sonnet"]
         asked = prompt
     try:
         with tempfile.TemporaryDirectory(prefix="draft-") as cwd:

@@ -116,8 +116,13 @@ Sign in and pick a model in Settings → AI, or in a terminal: `bin/nocha exec p
 lists the model names.
 
 **Models.** A run uses the job's `model`, else its agent's (Agents page, or `model` in `agent.toml`),
-else the default in Settings → AI. A DM uses its agent's. One that belongs to the other engine (`opus`
-while on pi) is passed over, and counts again when you switch back.
+else the default in Settings → AI. A DM uses its agent's. A model only counts while its provider is the one in
+use: `opus` is passed over while you're on ChatGPT, and counts again when you switch back. `model` may be a list,
+one for each provider: `["opus", "openai/<model>"]`. Two exceptions:
+
+- **One on your own server (`local/…`) always counts**, unless the list has one for the provider in use too. A job
+  that keeps your notes on your computer never moves to a provider by itself.
+- **A job with its own `engine`** keeps to its `engine` and `model`, whatever is in use.
 
 **Local models.** Ollama, LM Studio, llama.cpp, vLLM: any server with OpenAI's chat API. Give its address in
 Settings → AI (`http://localhost:11434` for Ollama on this computer), then pick a model there, or for one job

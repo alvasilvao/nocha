@@ -343,8 +343,7 @@ def main():
     who = None
     if agent and dm_agent(spec):  # a DM: its agent's model
         with_agent = agents.load_agent(dm_agent(spec))
-        engine, default = jobs.default_engine()
-        who, model = with_agent, jobs.model_for(engine, with_agent.model, default)
+        who, model = with_agent, jobs.runs_on("", (), with_agent.models)[1]
     else:
         model = "" if agent else jobs.load(job_dir).model
     # What it may reach of my notes, and the web: lib/access.py, for all.
@@ -437,8 +436,8 @@ def main():
         return 0
     until = None if ok else (limits.pi_reached if pi else limits.reached)(transcript)
     if until:
-        limits.hold(until, engine="pi" if pi else "claude")
-        whose = "pi's" if pi else "Claude's"
+        limits.hold(until, provider=pi.provider() if pi else "claude")
+        whose = limits.whose(pi.provider() if pi else "claude")
         fail(spec, reply_id, f"{whose} usage limit is reached: ask again after {limits.when(until)}", report=report)
         return 1
     fail(spec, reply_id, "the run failed" if not ok else "the answer was empty", transcript, report)

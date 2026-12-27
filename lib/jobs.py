@@ -38,8 +38,8 @@ import re
 from nocha_home import (  # noqa: F401
     AGENTS, any_model, article_folders, BIN, claude_model, CODE, daily_folder, default_engine, DEFAULT_FOLDERS,
     DEFAULT_VOICE, engine_chosen, ENGINES, ensure_vault_rules, env_value, folder_rules, FOLDERS, how_notes_work,
-    instructions_files, JobError, JOBS, LOGS, model_for, NAME, NOTES, pi_model, PI_PROVIDERS, REPLY, ROOT,
-    SETTINGS, settings, STATE, TEMPLATES, toml_text, tomllib, VOICE, with_folders,
+    instructions_files, JobError, JOBS, in_use, LOGS, model_that_counts, models_from, models_toml, NAME, NOTES, pi_model, PI_PROVIDERS, provider_of, REPLY, ROOT, runs_on,
+    SETTINGS, settings, STATE, TEMPLATES, toml_text, tomllib, VOICE, with_folders, with_model,
 )
 from permissions import access, beyond, claude_rules, RULE_KEYS, Rules, rules_from, writable
 from agents import agent_exists, agent_of, all_agents, DEFAULT_AGENT, limits, load_agent, soul
@@ -83,6 +83,8 @@ class Job:
     paused: bool = False             # its times are kept, but it doesn't run on them
     engine: str = "claude"           # what runs it (ENGINES)
     model: str = ""                  # its own, else its agent's, else the default ("": the engine's)
+    models: tuple = ()               # those chosen for it, at most one that counts (nocha_home.runs_on)
+    pinned: bool = False             # job.toml says its engine: it keeps to it whatever is in use
 
     @property
     def channel_name(self):
@@ -177,18 +179,17 @@ def from_manifest(d, text):
         if base == "job" and is_setup(sub.strip("/").split("/")[0]):
             raise JobError(f"{where}: `{p}` is the job's own setup: a run can't write it (a reply in its "
                            "thread changes it, when you ask)")
-    default, default_model = default_engine()
-    engine, own = m.get("engine", default), m.get("model", "")
-    if engine not in ENGINES:
+    own_engine, own = m.get("engine", ""), models_from(m.get("model", ""), where)
+    if "engine" in m and own_engine not in ENGINES:
         raise JobError(f'{where}: engine is "claude" or "pi"')
-    if own and not any_model(own):
+    if not all(map(any_model, own)):
         raise JobError(f'{where}: model is a Claude model ("sonnet") or pi\'s "<provider>/<model>", the provider '
                        f'one of {", ".join(PI_PROVIDERS)}')
-    model = model_for(engine, own, load_agent(agent).model, default_model)
+    engine, model = runs_on(own_engine, own, load_agent(agent).models)
     if engine == "pi" and not model:
         raise JobError(f'{where}: engine = "pi" needs a model (here, its agent\'s, or Settings → AI)')
     return Job(d.name, d, label, icon, [s.strip() for s in schedule], post, template, rules, max_minutes, agent, paused,
-               engine, model)
+               engine, model, own, bool(own_engine))
 
 
 def check_limits(job):

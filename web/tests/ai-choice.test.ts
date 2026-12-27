@@ -47,6 +47,8 @@ describe('the AI in use', () => {
   it('is the one picked', async () => {
     await chooseEngine({ engine: 'pi', model: 'openai-codex/m' })
     expect((await aiState()).choice).toEqual({ engine: 'pi', model: 'openai-codex/m' })
+    await chooseEngine({ engine: 'claude', model: 'opus' })
+    expect((await aiState()).choice).toEqual({ engine: 'claude', model: 'opus' })
     await chooseEngine({ engine: 'claude', model: '' })
     expect((await aiState()).choice).toEqual({ engine: 'claude', model: '' })
   })

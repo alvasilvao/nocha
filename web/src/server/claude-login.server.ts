@@ -48,7 +48,7 @@ export async function aiState(): Promise<Ai> {
 }
 
 export async function chooseEngine(c: Engine) {
-  await run(aiConfig(), c.engine === 'pi' ? ['set', 'pi', c.model] : ['set', 'claude'], { timeout: 30_000 })
+  await run(aiConfig(), ['set', c.engine, ...(c.model ? [c.model] : [])], { timeout: 30_000 })
   return engineChoice()
 }
 

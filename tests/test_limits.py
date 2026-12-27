@@ -45,17 +45,19 @@ class Reached(unittest.TestCase):
         self.assertIsNone(self.reached({"type": "result", "is_error": False, "result": "You've hit your limit"}))
 
 
-class Engines(unittest.TestCase):
-    def test_each_engines_limit_is_its_own(self):
-        for e in ("claude", "pi"):
+class Providers(unittest.TestCase):
+    def test_each_providers_limit_is_its_own(self):
+        for e in ("claude", "openai"):
             self.addCleanup(limits.path(e).unlink, missing_ok=True)
         limits.hold(100, "brief")
-        limits.hold(200, "picks", "pi")
+        limits.hold(200, "picks", "openai")
+        self.assertEqual(limits.known(), ["claude", "openai"])
+        self.assertIsNone(limits.load("openrouter"))
         self.assertEqual(limits.load(), {"until": 100, "jobs": ["brief"], "told": False})
-        self.assertEqual(limits.load("pi"), {"until": 200, "jobs": ["picks"], "told": False})
-        with limits.changing("pi") as box:
+        self.assertEqual(limits.load("openai"), {"until": 200, "jobs": ["picks"], "told": False})
+        with limits.changing("openai") as box:
             box["limit"] = None
-        self.assertIsNone(limits.load("pi"))
+        self.assertIsNone(limits.load("openai"))
         self.assertEqual(limits.load()["jobs"], ["brief"])
 
 
@@ -86,6 +88,16 @@ class Waits(unittest.TestCase):
         after = dt.datetime.fromtimestamp(RESETS + 60).isoformat(timespec="seconds")
         out = self.run_it(scheduler, "--run", "--once", after)
         self.assertIn("started weather (Claude's usage limit has reset)", out.stdout)
+
+    def test_a_waiting_job_that_changed_provider_runs_at_once(self):
+        self.addCleanup(limits.path("openai").unlink, missing_ok=True)
+        make_job("forecast", 'label = "Forecast"\n', {"prompt.md": "Do.\n"})
+        limits.hold(RESETS, "forecast", "openai")
+        limits.hold(RESETS, "gone", "openai")
+        now = dt.datetime.fromtimestamp(RESETS - 60).isoformat(timespec="seconds")
+        out = self.run_it(CODE / "bin/nocha-scheduler", "--run", "--once", now)  # the default is Claude
+        self.assertIn("started forecast (no longer on OpenAI", out.stdout)
+        self.assertEqual(limits.load("openai")["jobs"], [])
 
 
 if __name__ == "__main__":
