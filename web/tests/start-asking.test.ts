@@ -26,7 +26,7 @@ it('what I wrote and didn’t send stays', () => {
 })
 
 it('a new thread is open over its DM, or the agents', () => {
-  expect([hasThreadAt('/dms/assistant/new'), withoutThread('/dms/assistant/new'), channelAt('/dms/assistant/new')]).toEqual([true, '/dms/assistant', 'dm-assistant'])
+  expect([hasThreadAt('/dms/nocha/new'), withoutThread('/dms/nocha/new'), channelAt('/dms/nocha/new')]).toEqual([true, '/dms/nocha', 'dm-assistant'])
   expect([hasThreadAt('/agents/new'), hasThreadAt('/agents/7'), hasThreadAt('/agents'), withoutThread('/agents/7'), channelAt('/agents/7')]).toEqual([true, true, false, '/agents', null])
   // The list stays as it is beside it, though the thread is a route of its own.
   expect(paneKey('/agents/7', '/agents/$thread')).toBe(paneKey('/agents', '/agents'))

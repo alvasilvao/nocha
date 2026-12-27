@@ -38,7 +38,7 @@ it('asks the agent once, only on a tap, and opens the thread', async () => {
   server.ask.mockResolvedValue({ id: 41, error: null })
   fireEvent.click(button)
   fireEvent.click(button)
-  await waitFor(() => expect(router.navigate).toHaveBeenCalledWith({ to: '/dms/$agent/{-$thread}', params: { agent: 'assistant', thread: '41' } }))
+  await waitFor(() => expect(router.navigate).toHaveBeenCalledWith({ to: '/dms/$agent/{-$thread}', params: { agent: 'nocha', thread: '41' } }))
   expect(server.ask.mock.calls).toEqual([[{ data: { text: 'Look in my notes: what did I decide about the boat' } }]])
 })
 

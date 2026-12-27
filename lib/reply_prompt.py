@@ -152,7 +152,7 @@ def no_new_text(spec):
         return ""
     name = agents.load_agent(agents.DEFAULT_AGENT).label
     return (f"You can't make a new job or agent: only {name} can. If I ask for one, say so in a line, with this link: "
-            f"[Ask {name}](/dms/{agents.DEFAULT_AGENT}/new), and give me the message to send it, naming you as its agent.\n")
+            f"[Ask {name}](/dms/nocha/new), and give me the message to send it, naming you as its agent.\n")
 
 
 def all_times_text(spec):

@@ -6,8 +6,8 @@ describe('a channel’s address', () => {
   it('is /channels/<name>, a DM’s /dms/<agent>, with the thread after it', () => {
     expect(channelHref('football')).toBe('/channels/football')
     expect(channelHref('football', 12)).toBe('/channels/football/12')
-    expect(channelHref('dm-assistant')).toBe('/dms/assistant')
-    expect(channelHref('dm-assistant', 12)).toBe('/dms/assistant/12')
+    expect(channelHref('dm-assistant')).toBe('/dms/nocha')
+    expect(channelHref('dm-assistant', 12)).toBe('/dms/nocha/12')
     expect(channelLink('dm-tutor', 3)).toEqual({ to: '/dms/$agent/{-$thread}', params: { agent: 'tutor', thread: '3' } })
     expect(channelLink('football')).toEqual({ to: '/channels/$channel/{-$thread}', params: { channel: 'football', thread: undefined } })
   })
@@ -19,10 +19,16 @@ describe('a channel’s address', () => {
     expect(channelAt('/')).toBeNull()
   })
 
+  it('has the default agent as nocha, never its id; an agent with that id keeps an address of its own', () => {
+    expect(channelLink('dm-assistant').params).toEqual({ agent: 'nocha', thread: undefined })
+    expect(channelAt('/dms/nocha')).toBe('dm-assistant')
+    expect(channelAt(channelHref('dm-nocha'))).toBe('dm-nocha')
+  })
+
   it('knows a thread from its channel', () => {
-    expect(hasThreadAt('/dms/assistant/7')).toBe(true)
+    expect(hasThreadAt('/dms/nocha/7')).toBe(true)
     expect(hasThreadAt('/channels/football')).toBe(false)
-    expect(withoutThread('/dms/assistant/7')).toBe('/dms/assistant')
+    expect(withoutThread('/dms/nocha/7')).toBe('/dms/nocha')
     expect(withoutThread('/channels/football/7')).toBe('/channels/football')
     expect(withoutThread('/notes/a/7')).toBe('/notes/a/7')
   })

@@ -47,7 +47,7 @@ describe('the keys', () => {
     expect(down('2')).toBe(false)
     expect(router.navigate).toHaveBeenLastCalledWith({ to: '/channels/$channel/{-$thread}', params: { channel: 'trips', thread: undefined } })
     expect(down('¢', { code: 'Digit4' })).toBe(false)
-    expect(router.navigate).toHaveBeenLastCalledWith({ to: '/dms/$agent/{-$thread}', params: { agent: 'assistant', thread: undefined } })
+    expect(router.navigate).toHaveBeenLastCalledWith({ to: '/dms/$agent/{-$thread}', params: { agent: 'nocha', thread: undefined } })
   })
   it('leaves a number no channel has, 0, and one with Shift', () => {
     expect(down('9')).toBe(true)

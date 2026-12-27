@@ -103,8 +103,8 @@ class DmActions(unittest.TestCase):
         told = lambda c: reply_prompt.prompt_for({"agent": "claude", "channel": c, "text": "hi", "dmContext": "x\n"}, False)  # noqa: E731
         self.assertIn("```nocha", told("dm-assistant"))
         self.assertNotIn("```nocha", told("dm-tutor"))
-        self.assertIn("(/dms/assistant/new)", told("dm-tutor"))
-        self.assertNotIn("(/dms/assistant/new)", told("dm-assistant"))
+        self.assertIn("(/dms/nocha/new)", told("dm-tutor"))
+        self.assertNotIn("(/dms/nocha/new)", told("dm-assistant"))
         self.assertIn("Propose first, with no block: a new agent", told("dm-assistant"))
 
     def test_it_may_read_other_jobs_prompts_but_not_write_them(self):
