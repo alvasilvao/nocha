@@ -58,6 +58,8 @@ export type NoteEditorHandle = {
   addFiles?: (files: File[]) => void
   /** Goes to a line (counted from 0), highlighted for a moment. The note editor's only. */
   showLine?: (line: number) => void
+  /** Takes out the line whose card (![[photo.png]]) this element is in; what puts it back, or null if it isn't there. The note editor's only. */
+  removeCard?: (el: Element) => (() => void) | null
 }
 
 /** Scrolls to a line (counted from 0) and highlights it for a moment. Returns what stops it, before the editor goes. */
@@ -623,6 +625,26 @@ export const NoteEditor = forwardRef<
       if (!v || line >= v.state.doc.lines) return
       flashing.current?.()
       flashing.current = flashAt(v, line, 'start')
+    },
+    removeCard(el) {
+      const v = view.current
+      if (!v || !v.contentDOM.contains(el)) return null
+      const doc = v.state.doc
+      const line = doc.lineAt(v.posAtDOM(el.closest('.cm-embed') ?? el))
+      if (!lineEmbed(line.text)) return null
+      // With its line break; the last line, with the one before.
+      const from = line.number === doc.lines && line.from > 0 ? line.from - 1 : line.from
+      const to = Math.min(line.to + 1, doc.length)
+      const cut = doc.sliceString(from, to)
+      v.dispatch({ changes: { from, to }, annotations: isolateHistory.of('full'), userEvent: 'delete.card' })
+      return () => {
+        const now = view.current
+        if (!now) return
+        // The text may have changed since: back at the same line, or the end.
+        const d = now.state.doc
+        const last = cut.startsWith('\n') || line.number > d.lines
+        now.dispatch({ changes: last ? { from: d.length, insert: '\n' + line.text } : { from: d.line(line.number).from, insert: line.text + (cut.endsWith('\n') ? '\n' : '') }, userEvent: 'input.card' })
+      }
     },
     addFiles(files) {
       const v = view.current

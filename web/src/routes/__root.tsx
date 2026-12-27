@@ -26,6 +26,7 @@ import { toast } from 'sonner'
 import { sendNoteDrafts } from '#/lib/unsent-notes'
 import { onReachable, startOfflineWatch } from '#/lib/offline'
 import { fetchNewBuild } from '#/lib/new-build'
+import { isFileSide } from '#/lib/note-files'
 import { aside } from '#/lib/server-fetch'
 import { liveEvents } from '#/lib/live-events'
 import { liveRefresh, notAgents, trackReloads } from '#/lib/live-refresh'
@@ -67,6 +68,7 @@ type RootData = Awaited<ReturnType<typeof getSidebar>> & {
 
 export const Route = createRootRoute({
   // ?side=<note slug>, on any page: that note in the pane beside it (components/NoteSidePane.tsx).
+  // ?side=file:<path>: a picture, a PDF or another file there instead (lib/note-files.ts).
   // ?side=<slug>#<line>: at that line (a heading, or ^ and a block id), as a [[Note#^k3f9a]] link says.
   validateSearch: (s: Record<string, unknown>): { side?: string } =>
     typeof s.side === 'string' && s.side ? { side: s.side } : {},
@@ -89,7 +91,9 @@ export const Route = createRootRoute({
       or(getSettings(), was?.settings),
       // Its address has the hash in it, so after a change there may be no copy of it offline.
       or(getNotesTree({ data: { have: held?.hash || undefined, first: typeof window === 'undefined', changes: true } }), was?.notesTree),
-      deps.side
+      deps.side && isFileSide(deps.side)
+        ? { slug: deps.side, note: null }
+        : deps.side
         ? or<RootData['side']>(
             getNote({ data: deps.side }).then((note) => ({ slug: deps.side!, note })),
             was && (was.side?.slug === deps.side ? was.side : { slug: deps.side, note: null, away: true }),

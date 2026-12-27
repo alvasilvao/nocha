@@ -104,7 +104,7 @@ it('a post on the calendar can be a to-do or a reminder; a run can start now', a
 })
 
 it('in a note’s text only links and tags have a menu; the rest keeps the browser’s', async () => {
-  const s = { openLink: vi.fn(), flush: vi.fn(async () => {}) }
+  const s = { openLink: vi.fn(), flush: vi.fn(async () => {}), editor: { current: null } }
   render(
     <NoteLinkMenu s={s}>
       <div contentEditable suppressContentEditableWarning>
@@ -127,6 +127,38 @@ it('in a note’s text only links and tags have a menu; the rest keeps the brows
   fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
   rightClick(screen.getByText('#sea'))
   expect(await names()).toEqual(['Open the tag', 'Search for it', 'Copy tag'])
+})
+
+it('a file in a note has its menu: taken out with Undo, but not from a quote; a file’s [[link]] too', async () => {
+  const putBack = vi.fn()
+  const removeCard = vi.fn(() => putBack)
+  const s = { openLink: vi.fn(), flush: vi.fn(async () => {}), editor: { current: { removeCard } as never } }
+  const link = '<a class="file-link" href="/api/file/Attachments/My%20plan.pdf">📎 plan</a>'
+  server.getEmbeds.mockResolvedValue({ 'My plan.pdf': `<p>${link}</p>`, 'v0.2': '<p><span class="file-missing">v0.2</span></p>' })
+  render(
+    <NoteLinkMenu s={s}>
+      <div className="cm-embed"><a className="file-image" href="/api/file/Attachments/boat.png">boat</a></div>
+      <div className="cm-embed"><div className="embed"><a className="file-link" href="/api/file/Attachments/quoted.pdf">quoted</a></div></div>
+      <span className="cm-wikilink" data-target="My plan.pdf">plan</span> <span className="cm-wikilink" data-target="v0.2">v0.2</span>
+    </NoteLinkMenu>,
+  )
+  const close = () => fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  expect(rightClick(screen.getByText('boat'))).toBe(false)
+  expect(await names()).toEqual(expect.arrayContaining(['Attachments', 'Download', 'Copy ![[link]]']))
+  fireEvent.click(screen.getByRole('menuitem', { name: /Remove from the note/ }))
+  expect(removeCard).toHaveBeenCalledExactlyOnceWith(screen.getByText('boat'))
+  await pressToast()
+  expect(putBack).toHaveBeenCalledOnce()
+
+  rightClick(screen.getByText('quoted'))
+  expect(await names()).not.toContain('Remove from the note')
+  close()
+  rightClick(screen.getByText('plan'))
+  await waitFor(async () => expect(await names()).toContain('Download'))
+  expect(await names()).not.toContain('Create the note')
+  close()
+  rightClick(screen.getByText('v0.2'))
+  await waitFor(async () => expect(await names()).toContain('Create the note'))
 })
 
 it('an agent and its job have their menus, and Edit opens the job’s form', async () => {

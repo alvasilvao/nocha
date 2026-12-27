@@ -1,39 +1,55 @@
-// The menu of a [[link]] or a #tag in a note's text (a right-click, or a long-press on a phone): the note's own,
-// after ways to open it. Anywhere else in the text the browser's menu stays (paste, spelling), and holding selects.
+// The menu of a [[link]], a #tag or a file (a picture, a 📎) in a note's text (a right-click, or a long-press on a
+// phone): the note's own, after ways to open it; a file's is file-menu.tsx. Anywhere else in the text the browser's menu stays (paste, spelling), and holding selects.
 import { useRouter } from '@tanstack/react-router'
 import { FilePlus, Hash, Link2, Maximize2, PanelRight } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import type { MenuModel } from '#/components/MessageMenu'
 import type { NoteSession } from '#/components/NoteSession'
 import { OpenMenu, menuAt } from '#/components/RowMenu'
 import type { MenuAt } from '#/components/RowMenu'
 import { noteMenu, useAllNotes } from '#/components/note-actions'
+import { fileMenu } from '#/components/file-menu'
 import { useTagActions } from '#/components/tag-menu'
 import { useLongPress } from '#/hooks/use-long-press'
+import { useOpenFile } from '#/hooks/use-open-note'
 import { copy } from '#/lib/copy'
+import { findShownFile } from '#/lib/find-file'
+import { FILE_LINK, fileAt, mayBeFile } from '#/lib/note-files'
+import type { ShownFile } from '#/lib/note-files'
 import { linkLabel, noteSlug, parseLink, resolveNote } from '#/lib/note-links'
 import { tagPath } from '#/lib/tags'
 import { isWide } from '#/lib/viewport'
 
-type Pressed = { kind: 'note' | 'tag'; target: string; el: Element }
+type Pressed = { kind: 'note' | 'tag'; target: string; el: Element } | { kind: 'file'; file: ShownFile; el: Element }
 
 function pressedAt(target: Element): Pressed | null {
+  const link = target.closest<HTMLAnchorElement>(FILE_LINK)
+  const file = link && fileAt(link.pathname)
+  if (file) return { kind: 'file', file, el: link }
   const el = target.closest<HTMLElement>('.cm-wikilink, .cm-tag')
   if (el?.dataset.tag) return { kind: 'tag', target: el.dataset.tag, el }
   // [[#Heading]] is a place in this note, not another one.
   return el?.dataset.target && parseLink(el.dataset.target).note ? { kind: 'note', target: el.dataset.target, el } : null
 }
 
-type Session = Pick<NoteSession, 'openLink' | 'flush'>
+type Session = Pick<NoteSession, 'openLink' | 'flush' | 'editor'>
 
 export function NoteLinkMenu({ s, children }: { s: Session; children: React.ReactNode }) {
   // The one pressed stays while its menu closes.
   const [pressed, setPressed] = useState<Pressed | null>(null)
   const [at, setAt] = useState<MenuAt>(null)
+  const notes = useAllNotes().tree.notes
   const ref: React.RefObject<HTMLDivElement | null> = useLongPress<HTMLDivElement>(
-    (_link, target, point) => {
-      const p = target && pressedAt(target)
+    async (_link, target, point) => {
+      let p = target && pressedAt(target)
       if (!p) return
+      // [[report.pdf]], in a sentence or on the cursor's line: a file, not a note to write.
+      if (p.kind === 'note') {
+        const name = parseLink(p.target).note
+        const file = mayBeFile(name) && !resolveNote(name, notes) ? await findShownFile(p.target) : null
+        if (file) p = { kind: 'file', file, el: p.el }
+      }
       // What's typed is saved first: renaming the note rewrites the link in this one's file.
       void s.flush()
       setPressed(p)
@@ -56,8 +72,23 @@ function PressedMenu({ pressed, s, at, onClose }: { pressed: Pressed; s: Session
   const router = useRouter()
   const notes = useAllNotes()
   const tagActions = useTagActions()
-  const { target } = pressed
+  const openFile = useOpenFile()
   const modelOf = (): MenuModel => {
+    if (pressed.kind === 'file') {
+      const { file, el } = pressed
+      const remove = () => {
+        const undo = s.editor.current?.removeCard?.(el)
+        if (!undo) return void toast.error('It isn’t in the note any more')
+        toast(`Removed “${file.name}” from the note`, { duration: 10_000, action: { label: 'Undo', onClick: undo } })
+      }
+      return fileMenu(file, {
+        beside: () => openFile(file, { target: el, metaKey: false, ctrlKey: false }),
+        showFolder: notes.actions.showFolder,
+        // One on a line of its own: not in a sentence, nor in a quote of another note.
+        remove: el.matches(FILE_LINK) && !el.closest('.embed') ? remove : undefined,
+      })
+    }
+    const { target } = pressed
     if (pressed.kind === 'tag')
       return {
         title: `#${target}`,

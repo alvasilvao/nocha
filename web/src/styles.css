@@ -439,9 +439,10 @@ input[type='checkbox'] { accent-color: var(--primary); }
   }
 }
 
-/* A [[link]] or #tag held in a note's text (components/NoteLinkMenu.tsx): its menu, not the phone's selection. */
-.note-links :is(.cm-wikilink, .cm-tag) { -webkit-touch-callout: none; }
-.note-links[data-pressing] :is(.cm-wikilink, .cm-tag) { -webkit-user-select: none; user-select: none; }
+/* A [[link]], #tag or file held in a note's text (components/NoteLinkMenu.tsx): its menu, not the phone's selection. */
+.note-links :is(.cm-wikilink, .cm-tag, .file-image, .file-link) { -webkit-touch-callout: none; }
+@media (pointer: coarse) { .note-links .file-image, .note-links .file-image img { -webkit-user-drag: none; } }
+.note-links[data-pressing] :is(.cm-wikilink, .cm-tag, .file-image, .file-link) { -webkit-user-select: none; user-select: none; }
 
 /* Scrollbars: slim and rounded, no arrow buttons, everywhere (the floating pane's corners stay
    round). The side panel's is lighter (its style's file). Firefox has its own two properties;

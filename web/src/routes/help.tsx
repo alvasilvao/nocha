@@ -267,6 +267,10 @@ const SECTIONS: Section[] = [
           opens or downloads them. 25 MB at most.
         </li>
         <li>
+          On a computer, clicking a picture or a PDF in a note opens it beside the page. Right-click one (long-press on a
+          phone) to copy, download or share it, or take it out of the note; the file itself stays.
+        </li>
+        <li>
           <b>All notes</b> lists each folder's files under its notes, and its box finds them by name. Click one to open it.
         </li>
       </ul>

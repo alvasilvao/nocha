@@ -13,14 +13,16 @@ import { quoteAttr } from '#/lib/quote'
 import type { NoteEditorHandle } from '#/components/NoteEditor'
 import { NoteLinkMenu } from '#/components/NoteLinkMenu'
 import { Button } from '#/components/ui/button'
-import { useCreateAndOpen, useOpenNote } from '#/hooks/use-open-note'
+import { useCreateAndOpen, useOpenFile, useOpenNote } from '#/hooks/use-open-note'
 import type { Click } from '#/hooks/use-open-note'
+import { fileKind, mayBeFile } from '#/lib/note-files'
+import { findShownFile } from '#/lib/find-file'
 import { noteSlug, parseLink, resolveNote } from '#/lib/note-links'
 import { noteInUse, reportNoteConflict, saveNoteBody } from '#/functions/notes'
 import { DEFAULT_SETTINGS } from '#/lib/settings'
 import { mergeEdit } from '#/lib/tidy-todos'
 import { useVoiceTarget } from '#/lib/voice-target'
-import { isCoarsePointer } from '#/lib/viewport'
+import { isCoarsePointer, isWide } from '#/lib/viewport'
 import { aside } from '#/lib/server-fetch'
 import { isUnavailable } from '#/lib/errors'
 import { useNoteEditor } from '#/lib/note-editor'
@@ -286,14 +288,20 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   }
 
   // A [[link]] opens its note (beside the page on a computer: hooks/use-open-note.ts); a link to a
-  // note that doesn't exist yet creates it (as in Obsidian).
+  // note that doesn't exist yet creates it (as in Obsidian), unless it's a file's ([[report.pdf]]).
   const createAndOpen = useCreateAndOpen()
-  const openLink = (target: string, click?: Click) => {
+  const openFile = useOpenFile()
+  const openLink = async (target: string, click?: Click) => {
     const { note: name, heading } = parseLink(target)
     if (!name) return
     const id = resolveNote(name, notes)?.id
     if (id) openNote(noteSlug(id), click, heading || undefined)
-    else void createAndOpen(name, click)
+    else {
+      const file = mayBeFile(name) ? await findShownFile(target) : null
+      if (!file) return void createAndOpen(name, click)
+      if (fileKind(file.name) && isWide() && !click?.metaKey && !click?.ctrlKey) openFile(file, click)
+      else window.open(file.url, '_blank', 'noopener')
+    }
   }
 
   return { note, notes, tags, version, editor, voiceTarget, claimVoice, current, status, flush, onChange, conflict, resolveConflict, openLink, tidied, inUse }

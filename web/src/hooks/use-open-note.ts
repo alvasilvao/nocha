@@ -10,6 +10,8 @@
 // - A link to a note that isn't there yet makes it first, as in Obsidian.
 // - A link to a line ([[Note#^k3f9a]], [[Note#Heading]]: a quote's) opens the note at that line
 //   (#<line> on the note's page, ?side=<slug>#<line> in the pane), shown briefly highlighted.
+// - A file (a picture, a PDF) opens in the pane too, on a computer, if the browser can show it
+//   (?side=file:<path>, lib/note-files.ts); on a phone, or if not, it's the plain link.
 import { useRouter } from '@tanstack/react-router'
 import type { AnyRouter } from '@tanstack/react-router'
 import { useCallback, useEffect } from 'react'
@@ -17,6 +19,8 @@ import { toast } from 'sonner'
 import { newNote } from '#/functions/notes'
 import { noteSlug } from '#/lib/note-links'
 import { hasThreadAt } from '#/lib/channel-link'
+import { FILE_LINK, fileAt, fileKind, fileSide } from '#/lib/note-files'
+import type { ShownFile } from '#/lib/note-files'
 import { listName } from '#/lib/note-list'
 import { openOverlay } from '#/lib/overlay'
 import { isWide } from '#/lib/viewport'
@@ -43,12 +47,18 @@ function open(router: AnyRouter, slug: string, click?: Click, line?: string) {
     if (line) router.history.push(`${here.pathname}${here.search}#${encodeURIComponent(line)}`)
     return
   }
+  openBeside(router, line ? `${slug}#${line}` : slug, fromPane)
+}
+
+/** Opens a note or a file (`side`: as ?side has it) in the pane. */
+function openBeside(router: AnyRouter, side: string, fromPane: boolean) {
+  const here = router.history.location
   // The page stays as it is (and where it was scrolled); only the pane changes. Opened from the
   // page, it replaces whatever was beside it (a thread); from the pane, it stacks (lib/overlay.ts).
   const open = new URLSearchParams(here.search).has('side') || hasThreadAt(here.pathname)
   // A list keeps its own (its order, what's typed in its box).
   const search = new URLSearchParams(listName(here.pathname, []) ? here.search : '')
-  search.set('side', line ? `${slug}#${line}` : slug)
+  search.set('side', side)
   const hash = fromPane ? '' : here.hash ? `#${here.hash.replace(/^#/, '')}` : ''
   openOverlay(router, `${here.pathname}?${search}${hash}`, { open, stack: fromPane })
 }
@@ -57,6 +67,12 @@ function open(router: AnyRouter, slug: string, click?: Click, line?: string) {
 export function useOpenNote() {
   const router = useRouter()
   return useCallback((slug: string, click?: Click, line?: string) => open(router, slug, click, line), [router])
+}
+
+/** Opens a file beside the page. */
+export function useOpenFile() {
+  const router = useRouter()
+  return useCallback((file: ShownFile, click?: Click) => openBeside(router, fileSide(file), inPane(click)), [router])
 }
 
 /** Makes the note a link names (folder/title, as written) and opens it. */
@@ -72,7 +88,7 @@ export function useCreateAndOpen() {
   return useCallback((name: string, click?: Click) => createAndOpen(router, name, click), [router])
 }
 
-/** Catches clicks on a.wikilink (and a.tag) anywhere in the page. Mount once (the root layout). */
+/** Catches clicks on a.wikilink (and a.tag, and a file's) anywhere in the page. Mount once (the root layout). */
 export function useWikilinkClicks() {
   const router = useRouter()
   useEffect(() => {
@@ -93,6 +109,13 @@ export function useWikilinkClicks() {
       if (tag) {
         e.preventDefault()
         return void router.history.push(tag.pathname + tag.search)
+      }
+      const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>(FILE_LINK)
+      if (link) {
+        const file = fileAt(link.pathname)
+        if (!file || !fileKind(file.name) || !isWide()) return
+        e.preventDefault()
+        return openBeside(router, fileSide(file), inPane(e))
       }
       const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a.wikilink')
       if (!a) return
