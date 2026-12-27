@@ -21,6 +21,19 @@ export function suggestQuestion(channel: string, question: string) {
   keepLocal(draftKey(channel), typed ? `${typed}\n${question}` : question)
 }
 
+/** What New job on an agent starts the message to Nocha with. */
+const STARTER = /^A new job for [^\n]*: ?$/
+let focusNext = false
+
+/** Before going to Nocha's DM to have an agent or a job made: its box gets the focus when it opens, and starts with
+ *  `agent`'s name if one is given. What's typed there and not sent stays; an unused start is replaced. */
+export function startAsking(agent?: string) {
+  focusNext = true
+  const typed = localStorage.getItem(draftKey(DM_CHANNEL)) ?? ''
+  if (agent && (!typed.trim() || STARTER.test(typed))) keepLocal(draftKey(DM_CHANNEL), `A new job for ${agent}: `)
+  else if (!agent && STARTER.test(typed)) localStorage.removeItem(draftKey(DM_CHANNEL))
+}
+
 /** channel: the DM; who: its agent's name; threadOpen: over the DM, so letters typed on the page are its reply box's. */
 export function AskBox({ channel, who, threadOpen, onAsked }: { channel: string; who: string; threadOpen: boolean; onAsked: (postId: number) => void }) {
   const router = useRouter()
@@ -34,6 +47,13 @@ export function AskBox({ channel, who, threadOpen, onAsked }: { channel: string;
     if (text) keepLocal(DRAFT_KEY, text)
     else localStorage.removeItem(DRAFT_KEY)
   }, [text, DRAFT_KEY])
+
+  useEffect(() => {
+    if (!focusNext || channel !== DM_CHANNEL) return
+    focusNext = false
+    ta.current?.focus()
+    ta.current?.setSelectionRange(ta.current.value.length, ta.current.value.length)
+  }, [channel])
 
   const send = async () => {
     const body = text.trim()

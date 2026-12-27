@@ -1,10 +1,10 @@
 // New job (routes/new-job.tsx): the templates with their access in plain words
-// (bin/job-info), a draft from a sentence (bin/job-draft: Claude with no tools picks a template and
-// fills it in) and making the job (bin/job-new). Nothing is made until makeJob. Server only.
+// (bin/job-info) and making the job (bin/job-new). Saying what you want is for Nocha's DM
+// (lib/dm_actions.py). Nothing is made until makeJob. Server only.
 import { MAX_TIMES } from '#/lib/schedule-words'
 import fs from 'node:fs'
 import path from 'node:path'
-import { DRAFT_TIMEOUT, runBin } from '#/server/bin.server'
+import { runBin } from '#/server/bin.server'
 import { clearJobsCache, listJobs } from '#/server/jobs.server'
 import { ROOT } from '#/server/paths.server'
 import type { Limits } from '#/server/agents.server'
@@ -45,22 +45,7 @@ export type Idea = {
   access: Access[]
   wide: boolean
 }
-/** web: false when the job needs no web (bin/job-draft; never true for a template without it). */
-export type Draft = {
-  template: string | null
-  label: string
-  icon: string
-  schedule: string[]
-  instructions: string
-  web: boolean
-  /** When no template fits: a job of its own, its prompt and the rules it asks for (bin/job-draft). */
-  custom: { prompt: string; rules: Limits; access: Access[] } | null
-  /** What to say back: what was drafted or changed, and maybe a question. */
-  why: string
-}
-/** What was said so far, and the job as it stands on the page (with what I changed by hand). */
-export type DraftChat = { messages: { role: 'user' | 'assistant'; text: string }[]; draft: object | null }
-/** A job of my own (New job's "write it", or a custom draft): its prompt and rules; no prepare or after. */
+/** A job of my own (New job's "write it"): its prompt and rules; no prepare or after. */
 export type CustomSpec = { label: string; icon: string; schedule: string[]; prompt: string; instructions: string; rules: Limits; agent?: string; widen?: boolean }
 /** web: false makes it without the web, even if its template has it (bin/job-new --no-web); there's no
  * way to add it. Left out: as the template says. */
@@ -88,11 +73,6 @@ export async function galleryIdeas(): Promise<Idea[]> {
 export async function makeFromIdea(id: string, answer: string, agent?: string): Promise<{ name: string }> {
   const made = JSON.parse(await runBin('job-info', ['--idea', id, answer.slice(0, 200)], 20_000)) as Omit<JobSpec, 'icon'> & { icon: string }
   return makeJob({ ...made, agent })
-}
-
-export async function draftJob(chat: DraftChat, agent?: string): Promise<Draft> {
-  if (!chat.messages.at(-1)?.text.trim()) throw new Error('Say what it should do')
-  return JSON.parse(await runBin('job-draft', ['--agent', agentOf(agent), '--chat', JSON.stringify(chat)], DRAFT_TIMEOUT)) as Draft
 }
 
 const slug = (s: string) =>

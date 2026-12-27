@@ -1,8 +1,9 @@
 // An agent on the Agents page: who it is, its limits and, opened, its jobs.
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ChevronRight, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, LayoutTemplate, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { askConfirm } from '#/components/Ask'
+import { startAsking } from '#/components/AskBox'
 import { IconTile } from '#/components/IconTile'
 import type { MenuModel } from '#/components/MessageMenu'
 import { RowMenu, heldRow } from '#/components/RowMenu'
@@ -12,7 +13,7 @@ import { useChange } from '#/components/agents/use-change'
 import { Button } from '#/components/ui/button'
 import { removeAgent } from '#/functions/agents'
 import type { AgentCard } from '#/functions/agents'
-import { dmChannelOf } from '#/lib/dm'
+import { DM_CHANNEL, dmChannelOf } from '#/lib/dm'
 import { cn } from '#/lib/utils'
 import { channelLink } from '#/lib/channel-link'
 
@@ -29,7 +30,8 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
     title: `${a.icon} ${a.label}`,
     actions: [
       { label: 'DM', icon: <MessageCircle />, onSelect: () => void navigate(channelLink(dmChannelOf(a.id))) },
-      { label: 'New job', icon: <Plus />, onSelect: () => void navigate({ to: '/new-job', search: { what: undefined, agent: a.id } }) },
+      { label: 'New job', icon: <Plus />, onSelect: () => (startAsking(a.default ? undefined : a.label), void navigate(channelLink(DM_CHANNEL))) },
+      { label: 'Ideas and templates', icon: <LayoutTemplate />, onSelect: () => void navigate({ to: '/new-job', search: { agent: a.id } }) },
       { label: 'Edit…', icon: <Pencil />, onSelect: () => setEditing(true) },
       ...(a.default ? [] : [{ label: 'Delete', icon: <Trash2 />, destructive: true, onSelect: () => void remove() }]),
     ],
@@ -62,7 +64,7 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
               </Link>
             </Button>
             <Button asChild size="sm" variant="outline" className="h-7">
-              <Link to="/new-job" search={{ what: undefined, agent: a.id }} aria-label={`New job for ${a.label}`}>
+              <Link {...channelLink(DM_CHANNEL)} onClick={() => startAsking(a.default ? undefined : a.label)} aria-label={`New job for ${a.label}`}>
                 <Plus /> New job
               </Link>
             </Button>

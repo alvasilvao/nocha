@@ -3,7 +3,6 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, it } from 'vitest'
-import { draftAgent } from '#/server/agents.server'
 import { runBin } from '#/server/bin.server'
 
 const tool = (script: string) => {
@@ -25,8 +24,4 @@ it('fails with what it said, without the mark in front', async () => {
 
 it('finds a tool by its name in bin/', async () => {
   expect(JSON.parse(await runBin('job-info', ['--templates'], 20_000))).not.toHaveLength(0)
-})
-
-it('an agent’s draft needs words', async () => {
-  await expect(draftAgent({ messages: [{ role: 'user', text: '  ' }], draft: null })).rejects.toThrow(/Say who/)
 })

@@ -1,32 +1,18 @@
 // New job (server/new-job.server.ts). Bodies run on the server only.
 import { MAX_TIMES } from '#/lib/schedule-words'
 import { createServerFn } from '@tanstack/react-start'
-import { customNeeds, draftJob, galleryIdeas, jobNeeds, jobTemplates, makeCustomJob, makeJob } from '#/server/new-job.server'
+import { customNeeds, galleryIdeas, jobNeeds, jobTemplates, makeCustomJob, makeJob } from '#/server/new-job.server'
 import { settleNotesHistory } from '#/server/welcome.server'
-import type { CustomSpec, DraftChat, JobSpec } from '#/server/new-job.server'
+import type { CustomSpec, JobSpec } from '#/server/new-job.server'
 import { limitsOf } from '#/functions/agents'
 
-export type { Access, CustomSpec, Draft, JobSpec, JobTemplate } from '#/server/new-job.server'
+export type { Access, CustomSpec, JobSpec, JobTemplate } from '#/server/new-job.server'
 
 /** New job's page: the templates and the gallery's ideas. */
 export const getNewJobPage = createServerFn({ method: 'GET' }).handler(async () => {
   const [templates, ideas] = await Promise.all([jobTemplates(), galleryIdeas().catch(() => [])])
   return { templates, ideas }
 })
-
-/** New job by conversation: the next draft and reply, nothing made. */
-export const draftNewJob = createServerFn({ method: 'POST' })
-  .validator((x: DraftChat & { agent?: string }) => ({
-    chat: {
-      messages: (Array.isArray(x?.messages) ? x.messages : []).slice(-20).map((m) => ({
-        role: m?.role === 'assistant' ? ('assistant' as const) : ('user' as const),
-        text: String(m?.text ?? '').slice(0, 2000),
-      })),
-      draft: x?.draft && JSON.stringify(x.draft).length < 20_000 ? x.draft : null,
-    },
-    agent: x?.agent ? String(x.agent) : undefined,
-  }))
-  .handler(({ data }) => draftJob(data.chat, data.agent))
 
 /** A job of my own: what it needs past its agent's limits, then making it. */
 export const customJobNeeds = createServerFn({ method: 'POST' })

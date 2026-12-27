@@ -1,21 +1,24 @@
 import { Link, createFileRoute, useRouter, useRouterState } from '@tanstack/react-router'
-import { ChevronRight, Plus, RotateCw, ShieldCheck } from 'lucide-react'
+import { ChevronRight, MessageCircle, RotateCw, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AgentsGuide } from '#/components/AgentsGuide'
+import { startAsking } from '#/components/AskBox'
 import { IconTile } from '#/components/IconTile'
-import { NewAgentDialog } from '#/components/NewAgentDialog'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { AgentForm } from '#/components/agents/AgentForm'
 import { AgentSection } from '#/components/agents/AgentSection'
 import { Button } from '#/components/ui/button'
 import { getAgents } from '#/functions/agents'
 import type { AgentCard } from '#/functions/agents'
+import { channelLink } from '#/lib/channel-link'
 import { whenAt } from '#/lib/dates'
+import { DM_CHANNEL } from '#/lib/dm'
 
 // The agents (server/agents.server.ts). At first only the agents, each with DM and New job. Opened, an
 // agent shows who it is, its limits and its jobs: every job with its times, its next and last run, and
 // what can be changed here (on or paused, its times, its agent, Run now, Edit, Delete); its log and
-// prompt when opened. Show all jobs opens every agent, with today's runs first. New agent on top.
+// prompt when opened. Show all jobs opens every agent, with today's runs first. On top, Ask Nocha: its DM,
+// where it works out whether what I want takes an agent, a job or several (lib/dm_actions.py).
 export const Route = createFileRoute('/agents')({
   loader: () => getAgents(),
   head: () => ({ meta: [{ title: 'Agents · Nocha' }] }),
@@ -26,8 +29,8 @@ function AgentsPage() {
   const { page, now: loadedAt } = Route.useLoaderData()
   const router = useRouter()
   const [now, setNow] = useState(loadedAt)
-  // New agent: a conversation in a dialog; 'form' is the same fields, filled in by hand.
-  const [adding, setAdding] = useState<'chat' | 'form' | null>(null)
+  // A new agent, its fields filled in by hand.
+  const [adding, setAdding] = useState(false)
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const agents = 'error' in page ? [] : page.agents
   const allOpen = agents.length > 0 && agents.every((a) => opened.has(a.id))
@@ -75,18 +78,33 @@ function AgentsPage() {
           <Empty>Couldn't read the agents: {page.error}</Empty>
         ) : (
           <>
-            {adding === 'form' ? (
-              <AgentForm onDone={() => setAdding(null)} />
+            {adding ? (
+              <AgentForm onDone={() => setAdding(false)} />
             ) : (
-              <Button variant="outline" className="w-full border-dashed text-muted-foreground" onClick={() => setAdding('chat')}>
-                <Plus /> New agent
-              </Button>
+              <section className="space-y-2.5 rounded-xl border bg-card p-3">
+                <div>
+                  <h2 className="font-semibold">Something new?</h2>
+                  <p className="text-sm text-muted-foreground">Tell Nocha what you want done. It works out which agent should do it, and in how many jobs.</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button asChild size="sm">
+                    <Link {...channelLink(DM_CHANNEL)} onClick={() => startAsking()}>
+                      <MessageCircle /> Ask Nocha
+                    </Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link to="/new-job">Ideas and templates</Link>
+                  </Button>
+                  <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => setAdding(true)}>
+                    Make an agent by hand
+                  </Button>
+                </div>
+              </section>
             )}
             {allOpen && <NextRuns agents={page.agents} now={now} />}
             {page.agents.map((a) => (
               <AgentSection key={a.id} a={a} agents={page.agents} now={now} open={opened.has(a.id)} onToggle={() => toggle(a.id)} />
             ))}
-            <NewAgentDialog open={adding === 'chat'} onClose={() => setAdding(null)} onByHand={() => setAdding('form')} />
             {Object.keys(page.errors).length > 0 && (
               <section className="rounded-xl border border-destructive/40 bg-card p-3 text-xs">
                 <h2 className="pb-1 font-medium text-destructive">These don't read</h2>

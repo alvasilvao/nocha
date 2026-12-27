@@ -20,7 +20,7 @@ export const COMMANDS: Command[] = [
   { name: 'save', args: '', what: 'Save this post as a note, in Saved/', thread: true },
   { name: 'remind', args: '<when>', what: 'Bring this post back: 30m, 2h, tonight, tomorrow 9, mon, 18:00', thread: true },
   { name: 'run', args: '<job>', what: 'Run a job now', runner: true },
-  { name: 'new', args: '<what it should do>', what: 'Make a new job: it’s drafted, you check it', runner: true },
+  { name: 'new', args: '<what it should do>', what: 'Have Nocha set up a job, in your direct messages', runner: true },
   { name: 'ask', args: '<question>', what: 'Ask Nocha, in your direct messages', runner: true },
   { name: 'help', args: '', what: 'Every command' },
 ]

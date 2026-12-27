@@ -7,16 +7,15 @@ lesson or a review of yesterday's note. Each job is a folder in your data folder
 
 ## The quickest way
 
-In Nocha: **New job** (on Agents, or `/new <what it should do>` in any box). Say what you want and
-when; Claude drafts it from a template, you check its days, times, instructions and access, then
-Create. From the terminal, in the install folder (the tools run inside Nocha's container, through
+In Nocha: **Ask Nocha** (on Agents, or `/new <what it should do>` in any box). Say what you want and
+when; it picks the agent, and makes the job or says first what it would make. Or fill one in yourself, under
+**Ideas and templates**. From the terminal, in the install folder (the tools run inside Nocha's container, through
 `bin/nocha exec`: there the paths in `nocha.toml` are right):
 
 ```sh
 bin/nocha exec bin/job-new --list                      # kinds of job shipped with the code
 bin/nocha exec bin/job-new check-in check-in           # one from a template
 bin/nocha exec bin/job-new brief brief-berlin --when "Mon..Fri 07:00" --when "Sat,Sun 09:30"   # days, several times
-bin/nocha exec bin/job-draft "every weekday at 7, a brief on Berlin"   # a draft only (JSON): template, name, times
 bin/nocha exec bin/study-add "🧘 Yoga" "A daily practice I understand"   # a study topic (also makes its topic note)
 bin/nocha exec bin/job-new --blank weather --label Weather --icon 🌦 --at 07:00   # your own
 ```

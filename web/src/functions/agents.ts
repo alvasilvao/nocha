@@ -1,11 +1,11 @@
 // The Agents page (server/agents.server.ts) and Settings → Housekeeping. Bodies run on the server only.
 import { MAX_TIMES } from '#/lib/schedule-words'
 import { createServerFn } from '@tanstack/react-start'
-import { agentsPage, deleteAgent, deleteJob, draftAgent, editAgent, editJob, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, permissions, scheduleJob } from '#/server/agents.server'
+import { agentsPage, deleteAgent, deleteJob, editAgent, editJob, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, permissions, scheduleJob } from '#/server/agents.server'
 import { agentIntro } from '#/server/dm.server'
-import type { AgentFields, DraftChat, JobFields, Limits } from '#/server/agents.server'
+import type { AgentFields, JobFields, Limits } from '#/server/agents.server'
 
-export type { AgentCard, AgentDraft, AgentJob, DraftMessage, Housekeeping, Limits } from '#/server/agents.server'
+export type { AgentCard, AgentJob, Housekeeping, Limits } from '#/server/agents.server'
 
 export type { AgentIntro } from '#/server/dm.server'
 
@@ -97,15 +97,3 @@ export const changeJob = createServerFn({ method: 'POST' })
 export const removeJob = createServerFn({ method: 'POST' })
   .validator((x: string) => id(x, 'a job'))
   .handler(({ data }) => deleteJob(data))
-
-/** New agent by conversation: the next draft and reply, nothing made. */
-export const draftNewAgent = createServerFn({ method: 'POST' })
-  .validator((c: DraftChat): DraftChat => ({
-    messages: (Array.isArray(c?.messages) ? c.messages : []).slice(-20).map((m) => ({
-      role: m?.role === 'assistant' ? 'assistant' : 'user',
-      text: String(m?.text ?? '').slice(0, 2000),
-    })),
-    // Only shown back to the draft, which checks its own answer again; cut if it's absurdly long.
-    draft: c?.draft && JSON.stringify(c.draft).length < 20_000 ? c.draft : null,
-  }))
-  .handler(({ data }) => draftAgent(data))

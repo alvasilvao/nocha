@@ -82,9 +82,6 @@ export async function runSlash(command: Command, arg: string, ctx: SlashContext)
         })
         return true
       }
-      case 'new':
-        ctx.go(arg ? `/new-job?what=${encodeURIComponent(arg)}` : '/new-job')
-        return true
       case 'run': {
         const job = await runJobNow({ data: arg })
         toast(`${job.label} is running`, {
@@ -94,9 +91,14 @@ export async function runSlash(command: Command, arg: string, ctx: SlashContext)
         })
         return true
       }
+      case 'new':
       case 'ask': {
+        if (!arg && command.name === 'new') {
+          ctx.go('/new-job')
+          return true
+        }
         if (!arg) return need('What to ask? /ask <question>')
-        const r = await ask({ data: arg })
+        const r = await ask({ data: command.name === 'new' ? `Set this up as a job: ${arg}` : arg })
         if (r.error) toast.error(r.error)
         ctx.go(`${channelHref(DM_CHANNEL, r.id)}#m${r.id}`)
         return true

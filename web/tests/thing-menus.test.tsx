@@ -167,7 +167,7 @@ it('an agent and its job have their menus, and Edit opens the job’s form', asy
   server.getTimerDetail.mockResolvedValue({ prompt: [], log: '' })
   render(<AgentSection a={agent as never} agents={[agent as never]} now={0} open onToggle={() => {}} />)
   rightClick(screen.getByText('Scout'))
-  expect(await names()).toEqual(['DM', 'New job', 'Edit…', 'Delete'])
+  expect(await names()).toEqual(['DM', 'New job', 'Ideas and templates', 'Edit…', 'Delete'])
   fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
   rightClick(screen.getByText(/⚽ Football/))
   expect(await names()).toEqual(['Run now', 'Pause', 'Open its channel', 'Change times…', 'Edit…', 'Delete'])

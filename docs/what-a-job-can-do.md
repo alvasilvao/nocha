@@ -125,8 +125,8 @@ a run sees only those of its own folder.
 
 ## Notes and the web
 
-**Each job and agent can do only what you gave it.** You say what you want; New job drafts the access that needs,
-shows it, and makes the job when you press Create. `lib/access.py` decides what each run and conversation reaches
+**Each job and agent can do only what you gave it.** You say what you want; Nocha drafts the access that needs,
+and says it before giving an agent any it doesn't have. `lib/access.py` decides what each run and conversation reaches
 from there; the runs' rules, the OS confinement and the page in Nocha (**Agents → What agents can reach**) follow it.
 
 **The web together with private notes is a risk you choose.** A web page can hold text that tells an agent what to
@@ -179,7 +179,8 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
   `WebFetch` are dropped and there's no network (`strict_args` and `bin/bot-reply`). Claude in
   Nocha, on no job, has the vault's.
 - **The default agent's DM can do what the Agents and New job pages do**: make, change, move, pause and delete
-  any agent or job, its access too, with no second question. It writes none of their files: it asks in its answer, and
+  any agent or job, its access too. It's told to say what it would make and wait for a yes before a new agent, several
+  jobs or new access (a rule in its prompt, not a lock). It writes none of their files: it asks in its answer, and
   `bin/bot-reply` carries it out (`lib/dm_actions.py`) with the pages' checks. Everything done is committed and said
   under the answer, with the access given and the warning when that's the web with private notes. It's told to act
   only on my own messages, but it reads the web and all my notes, so a page could try to talk it into making a job
@@ -254,13 +255,11 @@ talks. It's words, not permissions.
 
 ## Making a job
 
-Ask Nocha in its DM (above), or use its **New job** (`/new-job`, an agent's New job, `/new`). `bin/job-draft` asks Claude, with **no
-tools** (`--tools ""`), to pick a template and fill in its name, times and instructions; from a
-template it may only narrow the rules (no web when it needs none: `bin/job-new --no-web`). When no
-template fits, it drafts a job of its own: a prompt and only the access it needs: the web or not,
-notes folders by name (only the vault's real top folders) or all of them, the calendar, commands only from its agent's limits.
-**Write it yourself** starts one empty. A job of its own is `bin/job-new --blank --rules --prompt`: no
-`prepare` or `after` (those run unconfined), and it always reads its own folder and writes its results.
+Ask Nocha in its DM (above): **Ask Nocha** or an agent's **New job** on the Agents page, or `/new`. Or make one yourself on
+**New job** (`/new-job`, Ideas and templates): from an idea or a template, without the web if it needs none
+(`bin/job-new --no-web`), or **Write it yourself**, which starts one empty. A job of its own is
+`bin/job-new --blank --rules --prompt`: no `prepare` or `after` (those run unconfined), and it always reads its own folder
+and writes its results.
 
 The screen shows its access in plain words (`bin/job-info`, lib/permissions.py `access`), wider access in red.
 If the job needs more than its agent allows, Create says what, in plain words, and widens the agent

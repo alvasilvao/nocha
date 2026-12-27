@@ -1,5 +1,4 @@
-"""One question, one answer of a given shape, with no tools: the drafts of a new job or agent
-(bin/job-draft, bin/agent-draft), on whichever engine is the default."""
+"""One question, one answer of a given shape, with no tools (bin/ai-models), on whichever engine is the default."""
 import json
 import os
 import subprocess
@@ -14,34 +13,6 @@ import usage
 
 class Failed(Exception):
     pass
-
-
-def conversation(argv, max_len=2000, max_turns=20):
-    """A draft's arguments, as (messages, last draft): one sentence, or --chat JSON ({"messages":
-    [{"role", "text"}], "draft"}). None when the last message isn't the person's, or says nothing."""
-    try:
-        if len(argv) == 2 and argv[0] == "--chat":
-            d = json.loads(argv[1])
-            messages, draft = d.get("messages") or [], d.get("draft")
-        elif len(argv) == 1:
-            messages, draft = [{"role": "user", "text": argv[0]}], None
-        else:
-            return None
-        messages = [{"role": m["role"], "text": str(m["text"]).strip()[:max_len]} for m in messages][-max_turns:]
-    except (ValueError, KeyError, TypeError, AttributeError):
-        return None
-    if not messages or messages[-1]["role"] != "user" or not messages[-1]["text"]:
-        return None
-    return messages, draft
-
-
-def transcript(messages, draft):
-    """The conversation and the draft so far, to end a draft's prompt with."""
-    before = ""
-    if draft:
-        before = f"# Your draft so far\n\nKeep what they didn't ask to change.\n\n{json.dumps(draft, ensure_ascii=False)}\n\n"
-    said = "\n".join(f"{'Them' if m['role'] == 'user' else 'You'}: {m['text']}" for m in messages)
-    return f"{before}# The conversation\n\n{said}"
 
 
 def as_object(text):

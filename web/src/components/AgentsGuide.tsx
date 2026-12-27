@@ -1,6 +1,6 @@
 // "How agents work", at the foot of the Agents page: what an agent and a job are, what a job may do
 // and what holds it to that, how jobs are made and changed, DMs and runs. It says what Nocha does
-// today: keep it in step with lib/agents.py (souls, limits), bin/agent, bin/job-draft, bin/bot-reply and
+// today: keep it in step with lib/agents.py (souls, limits), bin/agent, lib/dm_actions.py, bin/bot-reply and
 // docs/what-a-job-can-do.md.
 import { Link } from '@tanstack/react-router'
 import { BookOpen, ChevronRight } from 'lucide-react'
@@ -79,13 +79,14 @@ export function AgentsGuide() {
 
         <Part title="Making a job">
           <p>
-            Ask Nocha in its DM, for a job or a whole agent, and it makes it. Or <b>New job</b> on an agent: start from the gallery or a template, or describe it in a sentence. It’s drafted
-            with no tools at all: it can only pick a template, and only narrow its rules (take the web away), never widen
-            them.
+            <b>Ask Nocha</b> in its DM: say what you want done, and it works out whether an agent you have can do it, or it takes a
+            new one, and in how many jobs. One job that needs no new access it makes at once. For a new agent, several jobs or
+            more access, it says what it would make, with the access, and waits for your yes.
           </p>
           <p>
-            You see it all in plain words first, rules included. If it needs more than its agent allows, Nocha says what and
-            asks before widening the agent. Nothing is made until you press Create.
+            Or make one yourself, from an idea, a template or from nothing: <Link to="/new-job" className="text-primary underline">Ideas and templates</Link>.
+            You see its rules in plain words first, and if it needs more than its agent allows, Nocha asks before widening the
+            agent. Nothing is made until you press Create.
           </p>
         </Part>
 

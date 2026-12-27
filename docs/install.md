@@ -239,7 +239,7 @@ clone can be deleted afterwards.
 
 ## Your first job
 
-**New job** in Nocha makes one, from a ready idea, a template or your own words. From the terminal:
+Tell Nocha in its DM what you want done, or pick a ready idea or a template on **New job**. From the terminal:
 
 ```sh
 bin/nocha exec bin/job-new --list                       # the templates: brief, check-in, daily-review, morning, study, watch, …
