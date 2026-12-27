@@ -1,7 +1,7 @@
 # How notes work in Nocha
 
 Every agent gets this page with what it's asked, so write notes, and answer about them, by it. Rules of the
-notes folder itself (its `AGENTS.md`) and of a job win over it.
+notes folder itself (its `AGENTS.md`, if it has one) and of a job win over it.
 
 - **A note is a markdown file**, in Obsidian's format. Its name is its title (`Garden project.md`) and can't hold
   `\ / : * ? " < > | # ^ [ ]`. The files are the truth: Nocha shows a change by itself.

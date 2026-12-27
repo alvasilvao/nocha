@@ -59,6 +59,19 @@ class PromptSaysNotesCanBeCorrected(unittest.TestCase):
             self.assertIn("- ( ) milk", text)
             self.assertEqual("My notes vault is" in text, vault)
 
+    def test_a_dm_in_a_vault_without_instructions_gets_the_default_ones(self):
+        may = mock.Mock(all_notes=True, web=True)
+        text = reply_prompt.notes_instructions(False, dm=True)[1]
+        self.assertIn("is my yes for that change only", text)
+        self.assertIn("`Research/`", text)
+        self.assertNotIn("AGENTS.md", reply_prompt.dm_place_text(may))
+        (NOTES / "AGENTS.md").write_text("VAULT-RULES\n")
+        self.addCleanup((NOTES / "AGENTS.md").unlink)
+        text = reply_prompt.notes_instructions(False, dm=True)[1]  # it reads the file by itself
+        self.assertNotIn("is my yes", text)
+        self.assertNotIn("VAULT-RULES", text)
+        self.assertIn("AGENTS.md", reply_prompt.dm_place_text(may))
+
 
 @unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
 class NotesInAThread(unittest.TestCase):
