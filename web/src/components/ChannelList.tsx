@@ -12,7 +12,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { AgentIcon } from '#/components/AgentIcon'
-import { dragChannel, dropLook, useChannelDrop } from '#/components/channel-drag'
+import { DropLine, dragRow, dropLook, useRowDrop } from '#/components/panel-drag'
 import { BandIcons } from '#/components/NavRail'
 import { NochaMenu, SECTION_ICONS } from '#/components/NochaMenu'
 import type { Section } from '#/components/NavRail'
@@ -127,6 +127,8 @@ function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, act
   )
 }
 
+const asItem = (c: ChannelSummary) => ({ kind: 'channel' as const, ref: c.id })
+
 /** Saves an order, then reloads the panel (or says it failed). */
 const saveOrder = async (save: () => Promise<unknown>, router: ReturnType<typeof useRouter>) => {
   try {
@@ -194,7 +196,8 @@ export function ChannelList({
   // A note opened that's a channel's post (Jobs/Cycling/…): its channel is marked too, where it lives.
   const noteChannel = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.loaderData?.post?.channel })
   const newSection = newSectionAction(useNewSection())
-  const { over, drop } = useChannelDrop(null)
+  const starDrop = useRowDrop('starred', starred.map(asItem))
+  const channelDrop = useRowDrop('channels', listed.map(asItem))
   return (
     // On a phone the tab bar (NavRail) is fixed along the bottom: the list leaves room for it.
     <nav className="group/panel flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+1rem)] md:pb-[env(safe-area-inset-bottom)]">
@@ -295,7 +298,8 @@ export function ChannelList({
           />
           {/* Starred: channels and DMs, in the order you drag them (stars.server.ts). */}
           {starred.length > 0 && (
-            <Collapsible defaultOpen>
+            <Collapsible defaultOpen {...starDrop.drop} className="relative">
+              <DropLine at={starDrop.line} />
               <SectionHead
                 name="Starred"
                 editing={editing === 'starred'}
@@ -316,7 +320,8 @@ export function ChannelList({
           )}
 
           {/* Channels: oldest first, until you drag them or move one to the top. */}
-          <Collapsible defaultOpen {...drop} className={cn(over && dropLook)}>
+          <Collapsible defaultOpen {...channelDrop.drop} className={cn('relative', channelDrop.over && channelDrop.line === null && dropLook)}>
+            <DropLine at={channelDrop.line} />
             <SectionHead
               name="Channels"
               editing={editing === 'channels'}
@@ -414,7 +419,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
       <Link
         ref={ref}
         {...channelLink(c.name)}
-        {...(journal ? {} : dragChannel({ id: c.id, name: named, from: inSection }))}
+        {...(journal ? {} : dragRow({ item: asItem(c), name: named, from: inSection ?? (c.starred ? 'starred' : c.dm ? 'dms' : 'channels'), elsewhere: c.starred || !!c.dm }))}
         // Unread: likely the next tap, so its messages load while the list is on screen.
         preload={unread && !c.muted ? 'viewport' : undefined}
         data-status={holdsNote ? 'active' : undefined}

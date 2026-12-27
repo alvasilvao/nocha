@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { AgentIcon } from '#/components/AgentIcon'
 import { askText } from '#/components/Ask'
-import { dropLook, useChannelDrop } from '#/components/channel-drag'
+import { DropLine, dragRow, dragSection, dropLook, itemKey, useRowDrop, useSectionDrop } from '#/components/panel-drag'
 import { ReorderList } from '#/components/ReorderList'
 import type { ReorderItem } from '#/components/ReorderList'
 import { MenuItems } from '#/components/MessageMenu'
@@ -27,6 +27,7 @@ import type { Star } from '#/functions/sidebar'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { noteLink } from '#/lib/note-place'
+import { useTouch } from '#/hooks/use-touch'
 import { failed } from '#/lib/notice'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
@@ -37,7 +38,6 @@ type Found =
   | { key: string; kind: 'folder'; path: string; name: string }
   | { key: string; kind: 'note'; note: NoteRef }
 
-const keyOf = (i: SectionItem) => `${i.kind}:${i.ref}`
 const fromKey = (key: string): SectionItem => {
   const at = key.indexOf(':')
   return { kind: key.slice(0, at) as SectionItem['kind'], ref: key.slice(at + 1) }
@@ -73,6 +73,7 @@ export function PanelSections({
   const save = useSave()
   const notes = useNotes(tree, stars)
   const [sorting, setSorting] = useState(false)
+  const { line, drop } = useSectionDrop(sections.map((s) => s.id))
   if (sorting)
     return (
       <section aria-label="Order of sections">
@@ -83,9 +84,14 @@ export function PanelSections({
         <ReorderList items={sections.map((s) => ({ id: String(s.id), label: s.name, icon: <ListOrdered /> }))} onMove={(ids) => void save(() => sortSections({ data: ids.map(Number) }))} />
       </section>
     )
-  return sections.map((s) => (
-    <OneSection key={s.id} section={s} channels={channels} notes={notes} channelRow={channelRow} onSort={sections.length > 1 ? () => setSorting(true) : undefined} />
-  ))
+  return (
+    <div {...drop} className="relative">
+      <DropLine at={line} />
+      {sections.map((s) => (
+        <OneSection key={s.id} section={s} channels={channels} notes={notes} channelRow={channelRow} onSort={sections.length > 1 ? () => setSorting(true) : undefined} />
+      ))}
+    </div>
+  )
 }
 
 const Done = ({ onClick }: { onClick: () => void }) => (
@@ -109,11 +115,12 @@ function OneSection({
 }) {
   const save = useSave()
   const [editing, setEditing] = useState(false)
-  const { over, drop } = useChannelDrop(section)
+  const { over, line, drop } = useRowDrop(section, section.items)
+  const touch = useTouch()
   const { id, name } = section
   // Leaving out what's gone since (a note deleted outside Nocha, say).
   const items = section.items.flatMap((i): Found[] => {
-    const key = keyOf(i)
+    const key = itemKey(i)
     if (i.kind === 'channel') {
       const channel = channels.find((c) => c.id === i.ref)
       return channel ? [{ key, kind: 'channel', channel }] : []
@@ -143,11 +150,12 @@ function OneSection({
 
   return (
     <Collapsible defaultOpen asChild>
-      <section aria-label={name} {...drop} className={cn(over && dropLook)}>
+      <section aria-label={name} data-panel-section={id} {...drop} className={cn('relative', over && line === null && dropLook)}>
+        <DropLine at={line} />
         <div className="flex items-center pr-2">
           <RowMenu<HTMLButtonElement> model={model}>
             {(ref, menuOpen) => (
-              <CollapsibleTrigger ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(sectionTrigger, rowMenuLook, 'min-w-0 flex-1')}>
+              <CollapsibleTrigger ref={ref} {...(onSort && !touch ? { draggable: true, ...dragSection(id) } : {})} data-menu={menuOpen ? '' : undefined} className={cn(sectionTrigger, rowMenuLook, 'min-w-0 flex-1')}>
                 <ChevronRight className={sectionArrow} />
                 <span className="truncate">{name}</span>
               </CollapsibleTrigger>
@@ -209,7 +217,7 @@ function NotesItem({ item, notes, section }: { item: Exclude<Found, { kind: 'cha
     return (
       <NoteMenu<HTMLAnchorElement> note={item.note} notes={notes} inSection={section}>
         {(ref, menuOpen) => (
-          <Link {...noteLink(item.note.id, notes.tree.posts[item.note.id])} {...byHand} ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(row, item.note.id === notes.active?.id && ui.panelLinkOn)}>
+          <Link {...noteLink(item.note.id, notes.tree.posts[item.note.id])} {...dragRow({ item: fromKey(item.key), name: item.note.title, from: section })} {...byHand} ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(row, item.note.id === notes.active?.id && ui.panelLinkOn)}>
             <FileText className={sidebarIcon} />
             <span className="truncate">{item.note.title}</span>
           </Link>
@@ -219,7 +227,7 @@ function NotesItem({ item, notes, section }: { item: Exclude<Found, { kind: 'cha
   return (
     <FolderMenu<HTMLAnchorElement> folder={item} notes={notes} inSection={section}>
       {(ref, menuOpen) => (
-        <Link to="/folders/$" params={{ _splat: noteSlug(item.path) }} search={{}} {...byHand} ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(row, item.path === notes.activeFolder && ui.panelLinkOn)}>
+        <Link to="/folders/$" params={{ _splat: noteSlug(item.path) }} search={{}} {...dragRow({ item: fromKey(item.key), name: item.name, from: section })} {...byHand} ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(row, item.path === notes.activeFolder && ui.panelLinkOn)}>
           <Folder className={sidebarIcon} />
           <span className="truncate">{item.name}</span>
         </Link>

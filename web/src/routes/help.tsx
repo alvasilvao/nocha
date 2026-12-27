@@ -53,6 +53,10 @@ const SECTIONS: Section[] = [
           it, renames it or deletes it, never what's in it.
         </li>
         <li>
+          <b>Your own order:</b> on a computer, drag a row of Channels, Starred or a section to where you want it, also into another section, and a
+          section by its name. On a phone, use <b>Edit order</b>, beside the list's name or in the section's <b>⋯</b>.
+        </li>
+        <li>
           The tabs (Home, Calendar, To-do, Read later, Search) can be put in any order in <Link to="/settings/{-$section}" params={{ section: 'appearance' }}>Settings → Appearance</Link>.
           On a phone, swipe sideways to go to the tab beside this one, and swipe in from the left edge to go back.
           Tapping the tab you're already on scrolls back to the top.
