@@ -158,7 +158,7 @@ function ChannelCard({ card, openThread, onLeave, replies }: { card: CatchUpChan
             {card.reminders.length > 0 && (
               <section className="border-b pb-2">
                 {card.reminders.map((m) => (
-                  <MessageItem key={m.id} m={m} onOpenThread={(item) => openThread(m.id, item)} reply={reply(m.id)} />
+                  <MessageItem key={m.id} m={m} onOpenThread={(item) => openThread(m.id, item)} reply={reply(m.id)} replyBoxed={!replies} />
                 ))}
               </section>
             )}
@@ -172,6 +172,7 @@ function ChannelCard({ card, openThread, onLeave, replies }: { card: CatchUpChan
                     compact={continues(ms[j - 1], m)}
                     onOpenThread={(item) => openThread(m.id, item)}
                     reply={reply(m.id)}
+                    replyBoxed={!replies}
                   />
                 ))}
               </section>

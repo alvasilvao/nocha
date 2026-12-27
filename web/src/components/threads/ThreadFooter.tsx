@@ -44,10 +44,11 @@ export function Answering({ run, who, lastStep = false }: { run: RunView; who: s
 /**
  * Under a post: 💬 Reply on one the bot answers about, how many replies and how many new, or
  * answering. Any other post takes replies too (long-press → Reply), without the invitation.
+ * `boxed`: its reply box is on the page already (CardReplyBar), so no 💬 Reply beside it.
  */
-export function ThreadFooter({ m, t, onOpen }: { m: Message; t: ThreadInfo; onOpen: () => void }) {
+export function ThreadFooter({ m, t, boxed = false, onOpen }: { m: Message; t: ThreadInfo; boxed?: boolean; onOpen: () => void }) {
   const assistant = useOpenDm().label
-  if (t.replies === 0 && !t.answering && !t.botAnswers) return null
+  if (t.replies === 0 && !t.answering && (boxed || !t.botAnswers)) return null
   return (
     <button
       type="button"

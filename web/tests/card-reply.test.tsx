@@ -80,3 +80,16 @@ it('a channel: names its last post, and stays with it while I write though a new
   await screen.findByText('Reply to “Lesson 9”')
   expect(server.postReply).toHaveBeenCalledWith({ data: { postId: 8, text: 'About 8' } })
 })
+
+it('a post with its reply box on the page doesn’t offer Reply again, but still says how many replies', () => {
+  const info = { replies: 0, unread: 0, lastAt: null, answering: null, botAnswers: true }
+  const post = (replies: number, replyBoxed: boolean) => (
+    <MessageItem m={message({ thread: { ...info, replies } as never })} onOpenThread={vi.fn()} replyBoxed={replyBoxed} />
+  )
+  const { rerender } = render(post(0, false))
+  expect(screen.getByRole('button', { name: 'Reply' })).toBeTruthy()
+  rerender(post(0, true))
+  expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull()
+  rerender(post(2, true))
+  expect(screen.getByRole('button', { name: '2 replies' })).toBeTruthy()
+})
