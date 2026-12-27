@@ -3,10 +3,11 @@ import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { notify } from '#/server/bus.server'
 import { didLook } from '#/server/look-around.server'
+import { noteLines } from '#/server/note-view.server'
 import { recentNotes, recentPage } from '#/server/recent-notes.server'
 import { sidebar } from '#/server/sidebar.server'
 import { ymd } from '#/lib/dates'
-import { STAR_KINDS, orderChannels as orderChannelRows, orderStars as orderStarRows, setStar } from '#/server/stars.server'
+import { STAR_KINDS, orderChannels as orderChannelRows, orderStars as orderStarRows, setStar, stars } from '#/server/stars.server'
 import type { Star } from '#/server/stars.server'
 
 export type { RecentItem, RecentNotes } from '#/server/recent-notes.server'
@@ -18,6 +19,9 @@ export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => 
 export const getRecent = createServerFn({ method: 'GET' })
   .validator((list: string) => (list === 'updated' ? ('updated' as const) : ('opened' as const)))
   .handler(async ({ data }) => ({ items: await recentPage(data), today: ymd(new Date()) }))
+
+/** The Starred page: what its notes' rows say. Which ones, and their order, come with the root. */
+export const getStarredLines = createServerFn({ method: 'GET' }).handler(async () => noteLines(stars().flatMap((s) => (s.kind === 'note' ? [s.ref] : []))))
 
 const checkStar = (d: Star): Star => {
   if (!STAR_KINDS.includes(d?.kind)) throw new Error('Unknown kind')

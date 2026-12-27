@@ -43,7 +43,7 @@ const SECTIONS: Section[] = [
           <span className="mt-1.5 block"><OpenGettingStarted /></span>
         </li>
         <li>
-          <b>Home</b> is the side panel: Catch up, Threads, Drafts, the Journal, <b>Notes</b> (Recent, Starred, All notes, Tags), sections of your own, your <b>Starred</b> channels, then{' '}
+          <b>Home</b> is the side panel: Catch up, Threads, Drafts, the Journal, <b>Notes</b> (Recent, Starred, All notes), sections of your own, your <b>Starred</b> channels, then{' '}
           <b>Channels</b>. On a phone it's the first tab; on a computer it's always on the left.
         </li>
         <li>
@@ -212,7 +212,7 @@ const SECTIONS: Section[] = [
           <C>[[Another note]]</C> links to a note (type <C>[[</C> for suggestions). On a computer the note opens
           beside the page, as one picked in <b>All notes</b>, <b>Recent</b>, <b>Starred</b> or a tag's page does, so the list stays.
           <b> Open full</b> there, or a double-click in the list, gives it the whole page, and <b>Exit full</b> puts it back beside the list; <K>Esc</K> closes it. A link to a note that doesn't exist yet is dashed, and clicking it makes the note.{' '}
-          <C>#tags</C> have their own pages.
+          <C>#tags</C> have their own pages: in <b>All notes</b>, pick <b>Tags</b>.
         </li>
         <li>
           <C>![[Note#Heading]]</C> on its own line shows that part of another note, as it is now.
@@ -229,15 +229,15 @@ const SECTIONS: Section[] = [
           too, and <C>⌘/Ctrl K</C> the ones you opened.
         </li>
         <li>
-          <b>All notes</b> is every note, a folder at a time, with their first lines and when they changed,
-          by last changed or by name. The box on top finds a note or folder by name, anywhere inside. The folders above a
+          <b>All notes</b> is every note, a folder or a tag at a time, with their first lines and when they changed; in a folder or
+          a tag, by last changed or by name. The box on top finds a note or folder by name, anywhere inside. The folders above a
           note's title are links to the same pages.
         </li>
         <li>
-          The star on a note or folder keeps it in <b>Starred</b>, under Notes, where you can drag them into order.
+          The star on a note or folder keeps it in <b>Starred</b>, under Notes, where <b>Edit order</b> lets you drag them, or pick <b>Name</b>.
         </li>
         <li>
-          In All notes, <b>⋯</b> (or a long-press or right-click) on a note or folder renames, moves or deletes it, or makes a
+          In these lists, <b>⋯</b> (or a long-press or right-click) on a note or folder renames, moves or deletes it, or makes a
           new note or folder in it. On a computer, ↑ and ↓ move through the rows.
         </li>
         <li>

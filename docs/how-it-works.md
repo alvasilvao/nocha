@@ -215,7 +215,7 @@ run gets that page: change it when the format changes.
 Markdown files in your notes folder (`NOCHA_NOTES`, `/notes` in the container), laid out as an Obsidian vault: the files are the truth,
 Nocha keeps only an in-memory index (links, backlinks, search). `/notes/today` opens today's note
 in the Journal (a new one starts from `Templates/Daily.md`, if it's there). Under Notes in the
-side panel: Recent, Starred (`/starred`, the notes and folders starred; channels starred are in the panel itself), All notes and Tags. On a computer a note picked in any of these lists opens beside it (`?side=`, `web/src/components/NoteListLink.tsx`); in full, its ‹ goes back to the list. All notes is the explorer, `/folders` (`web/src/routes/folders.$.tsx`): a folder at a time, with new note and
+side panel: Recent, Starred (`/starred`, the notes and folders starred; channels starred are in the panel itself) and All notes. They are one page with different rows (`web/src/components/NotesPage.tsx`, `note-rows.tsx`): a box that finds by name (`?q=`), one choice beside it, and rows under small headings. On a computer a note picked in any of these lists opens beside it (`?side=`, `web/src/components/NoteListLink.tsx`); in full, its ‹ goes back to the list. All notes, by folder, is the explorer, `/folders` (`web/src/routes/folders.$.tsx`): a folder at a time, with new note and
 new folder, and a box that finds names anywhere inside. A note's menu (on its page, or its row there or in Recent)
 stars it or sets "Remind me": a push, a notification and a calendar entry, done once the note is opened (a note
 that is a post shares the post's reminder). The side panel's search covers notes too: the note with that name first, then by how well names fit, those opened lately before the others; channels and folders by name; the closest names when nothing is found (`web/src/lib/find-names.ts`); and a button that asks the default agent instead. A note with three headings or more has an outline (`web/src/lib/outline.ts`). `/folders/<path>` is a folder's page (its folders, then its notes, by last change or `?sort=name`), linked from the path above each note's title. Recent (`/recent`) lists by day the notes you opened and, with `?show=updated`, those someone else changed (`web/src/server/recent-notes.server.ts`). `/notes/<path>` (lower case, dashes for spaces: `/notes/lists/shopping-list`) is the note itself, always editable (CodeMirror on the markdown) and saved by itself
@@ -223,8 +223,8 @@ a moment after typing stops; the title renames it, and renaming updates `[[links
 `[[links]]` follow Obsidian's rules and typing `[[` suggests notes. Tags follow Obsidian's too
 (`web/src/lib/tags.ts`): `#idea` or `#sport/cycling` in the text, or `tags:` in the frontmatter; not in
 code or inside links, never all digits, case ignored. They show as pills in notes and posts, and typing `#`
-and a letter suggests the tags in use. `/tags` lists them all and `/tags/<tag>` its notes, newest first (a parent tag holds its
-nested tags' notes). A note's "Linked from" shows, under each note linking to it, the lines that do. Notes in `Archive/` (daily-review's originals) count for neither tags nor backlinks.
+and a letter suggests the tags in use. `/tags` is All notes by tag, and `/tags/<tag>` one's page, like a folder's: the tags inside it, then its notes, each with up to three
+lines that carry it, by last change or `?sort=name` (a parent tag holds its nested tags' notes). A note's "Linked from" shows, under each note linking to it, the lines that do. Notes in `Archive/` (daily-review's originals) count for neither tags nor backlinks.
 Quotes, as in Obsidian (`web/src/lib/blocks.ts`): a note's menu has "Copy quote of this line", which
 ends the cursor's line with a block id (` ^k3f9a`, hidden off the cursor's line) and copies
 `![[Note#^k3f9a]]`. Alone on a line, that shows the quoted line (with the items under it) as it is now,

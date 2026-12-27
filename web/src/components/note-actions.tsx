@@ -217,7 +217,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     },
   }
 
-  return { tree, channels, active, activeFolder, beside, actions }
+  return { tree, stars, channels, active, activeFolder, beside, actions }
 }
 
 export type Notes = ReturnType<typeof useNotes>

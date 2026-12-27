@@ -8,8 +8,6 @@ import { nameNow } from './note-moves.server'
 import { changeLines } from './notes-new.server'
 import type { NoteChange } from './note-changes.server'
 import { refresh } from './notes.server'
-import { postOf } from './note-view.server'
-import type { PostPlace } from './note-view.server'
 import { postNoteOfThreadNote } from './thread-notes.server'
 import { hm, shortWhen, ymd } from '#/lib/dates'
 
@@ -89,8 +87,7 @@ export type RecentItem = {
   folder: string
   day: string // YYYY-MM-DD it was opened or changed
   time: string // HH:MM
-  /** Where it opens, if it's a channel's post. */
-  post?: PostPlace
+  excerpt: string
   /** Updated: who changed it ("🔭 Scout"), and what. */
   who?: string
   summary?: string
@@ -100,9 +97,9 @@ export type RecentItem = {
 export async function recentPage(list: 'opened' | 'updated'): Promise<RecentItem[]> {
   const notes = refresh()
   const item = (id: string, at: number): RecentItem => {
-    const { title, folder } = notes.get(id)!
+    const { title, folder, excerpt } = notes.get(id)!
     const d = new Date(at)
-    return { id, title, folder, day: ymd(d), time: hm(d), post: postOf(id) }
+    return { id, title, folder, excerpt, day: ymd(d), time: hm(d) }
   }
   if (list === 'opened') return opened(KEPT).map((r) => item(r.id, r.at))
   const changes = updated(KEPT)

@@ -1,53 +1,34 @@
-import { Link, createFileRoute, getRouteApi } from '@tanstack/react-router'
-import { Hash } from 'lucide-react'
-import { Empty, PaneHeader } from '#/components/PaneHeader'
-import { PageMenu, heldRow } from '#/components/RowMenu'
-import { useTagActions } from '#/components/tag-menu'
-import { cn } from '#/lib/utils'
+import { createFileRoute } from '@tanstack/react-router'
+import { FolderOpen } from 'lucide-react'
+import { AllNotesTabs, FindBar, NotesBody, NotesHeader, PathTitle, RowGroup, askedIn, useFindBox } from '#/components/NotesPage'
+import { Empty } from '#/components/PaneHeader'
+import { useAllNotes } from '#/components/note-actions'
+import { TagRow } from '#/components/note-rows'
+import { nameHas } from '#/lib/find-names'
 
-const root = getRouteApi('__root__')
-
-// Every tag in the notes, A–Z with how many notes have it; nested tags (#sport/cycling) under their
-// parent. The list comes with the root's notes tree (functions/notes.ts getNotesTree).
+// All notes, by tag: every tag, A–Z, with how many notes have it. A nested one (#sport/cycling) is inside its parent, as
+// a folder is; the box finds them all. The list comes with the root's notes tree (functions/notes.ts getNotesTree).
 export const Route = createFileRoute('/tags/')({
+  validateSearch: askedIn,
   head: () => ({ meta: [{ title: 'Tags · Nocha' }] }),
   component: TagsPage,
 })
 
 function TagsPage() {
-  const tags = root.useLoaderData({ select: (d) => d.notesTree.tags })
-  const actions = useTagActions()
+  const menus = useAllNotes()
+  const [q, setQ] = useFindBox('tags', Route.useSearch().q)
+  const { tags } = menus.tree
+  const shown = tags.filter((t) => (q.trim() ? nameHas(q)(t.tag) : !t.tag.includes('/')))
   return (
     <div>
-      <PaneHeader title="Tags" icon={<Hash className="size-5 text-muted-foreground" />} />
-      {tags.length === 0 ? (
-        <Empty>No tags yet. Write #idea (or any word after a #) in a note to tag it.</Empty>
-      ) : (
-        <ul className="mx-auto max-w-3xl px-2 py-3 md:px-6">
-          {tags.map((t) => {
-            const depth = t.tag.split('/').length - 1
-            return (
-              <li key={t.tag}>
-                <PageMenu title={`#${t.tag}`} actions={actions(t.tag)}>
-                {(ref, menuOpen) => (
-                <Link
-                  ref={ref}
-                  data-menu={menuOpen ? '' : undefined}
-                  to="/tags/$"
-                  params={{ _splat: t.tag }}
-                  className={cn(heldRow, 'flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-muted/50')}
-                  style={{ paddingLeft: `${0.5 + depth * 1.25}rem` }}
-                >
-                  <span className="truncate text-sm font-medium">#{depth ? t.tag.slice(t.tag.lastIndexOf('/') + 1) : t.tag}</span>
-                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">{t.count}</span>
-                </Link>
-                )}
-                </PageMenu>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      <NotesHeader title={<PathTitle of="tag" path="" />} icon={<FolderOpen />} menus={menus} />
+      <NotesBody>
+        <FindBar q={q} setQ={setQ} placeholder="Find a tag">
+          <AllNotesTabs value="tags" />
+        </FindBar>
+        <RowGroup name="Tags" items={shown} row={(t) => <TagRow key={t.tag} tag={t.tag} count={t.count} />} />
+        {!shown.length && <Empty>{tags.length ? 'No tag by that name.' : 'No tags yet. Write #idea (or any word after a #) in a note to tag it.'}</Empty>}
+      </NotesBody>
     </div>
   )
 }

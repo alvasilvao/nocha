@@ -1,26 +1,39 @@
-import { createFileRoute, useLoaderData, useRouter } from '@tanstack/react-router'
+import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { ArrowUpDown, FileText, Folder, Star } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { FindBar, NotesBody, NotesHeader, RowGroup, askedIn, useFindBox } from '#/components/NotesPage'
+import { Empty } from '#/components/PaneHeader'
 import { ReorderList } from '#/components/ReorderList'
-import { useNotes } from '#/components/note-actions'
+import { SmallTabs } from '#/components/SmallTabs'
+import { parentOf, useAllNotes } from '#/components/note-actions'
 import { FolderRow, NoteRow } from '#/components/note-rows'
 import { Button } from '#/components/ui/button'
-import { orderStars } from '#/functions/sidebar'
+import { getStarredLines, orderStars } from '#/functions/sidebar'
 import type { StarKind } from '#/functions/sidebar'
+import { nameHas } from '#/lib/find-names'
 import { failed } from '#/lib/notice'
 
-// The notes and folders I starred: folders first, each in the order dragged (Edit order). Starred channels
-// are in the side panel. All of it comes with the root (its stars and the notes tree): nothing to load.
+// The notes and folders I starred: folders first, each in the order dragged (Edit order), or
+// by name (?sort=name). Starred channels are in the side panel. Which ones comes with the root (its stars and the notes
+// tree); what's loaded is when each note changed, and its first line.
 export const Route = createFileRoute('/starred')({
+  validateSearch: (s: Record<string, unknown>): { sort?: 'name'; q?: string } => ({ ...(s.sort === 'name' ? { sort: 'name' as const } : {}), ...askedIn(s) }),
+  loader: () => getStarredLines(),
   head: () => ({ meta: [{ title: 'Starred · Nocha' }] }),
   component: StarredPage,
 })
 
+const ORDERS = { mine: 'My order', name: 'Name' }
+const nameOf = (path: string) => path.split('/').pop()!
+
 function StarredPage() {
-  const { notesTree, stars } = useLoaderData({ from: '__root__' })
+  const lines = Route.useLoaderData()
+  const { sort, q: asked } = Route.useSearch()
+  const [q, setQ] = useFindBox('starred', asked)
+  const navigate = useNavigate()
   const router = useRouter()
-  const menus = useNotes(notesTree, stars)
+  const menus = useAllNotes()
+  const { tree: notesTree, stars } = menus
   const [editing, setEditing] = useState(false)
   // Leaving out what's gone since (a note deleted outside Nocha, say).
   const { folders, notes } = useMemo(() => {
@@ -31,8 +44,12 @@ function StarredPage() {
       notes: stars.flatMap((s) => (s.kind === 'note' ? (byId.get(s.ref) ?? []) : [])),
     }
   }, [stars, notesTree])
-  const canEdit = folders.length > 1 || notes.length > 1
-  const nameOf = (path: string) => path.split('/').pop()!
+  const none = !folders.length && !notes.length
+  const canEdit = sort !== 'name' && (folders.length > 1 || notes.length > 1)
+  const shown = <T,>(list: T[], name: (x: T) => string) => {
+    const found = list.filter((x) => nameHas(q)(name(x)))
+    return sort === 'name' ? found.sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true, sensitivity: 'base' })) : found
+  }
   const folderItems = useMemo(() => folders.map((f) => ({ id: f, label: nameOf(f), icon: <Folder /> })), [folders])
   const noteItems = useMemo(() => notes.map((n) => ({ id: n.id, label: n.title, icon: <FileText /> })), [notes])
 
@@ -47,7 +64,7 @@ function StarredPage() {
 
   return (
     <div>
-      <PaneHeader title="Starred" icon={<Star className="size-5 shrink-0 text-muted-foreground" />}>
+      <NotesHeader title="Starred" icon={<Star />} menus={menus}>
         {editing && canEdit ? (
           <Button size="sm" variant="ghost" className="font-semibold" onClick={() => setEditing(false)}>
             Done
@@ -59,9 +76,8 @@ function StarredPage() {
             </Button>
           )
         )}
-      </PaneHeader>
-      <div className="max-w-4xl px-2 pt-3 pb-28 md:px-6">
-        {!folders.length && !notes.length && <Empty>Nothing starred yet. Tap the star on a note or folder to keep it here.</Empty>}
+      </NotesHeader>
+      <NotesBody>
         {editing && canEdit ? (
           <div className="flex flex-col gap-4 px-2">
             {folders.length > 0 && <ReorderList look="card" items={folderItems} onMove={(refs) => void save('folder', refs)} />}
@@ -69,16 +85,33 @@ function StarredPage() {
           </div>
         ) : (
           <>
-            {folders.map((f) => (
-              <FolderRow key={f} path={f} where={f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : undefined} count={menus.actions.countIn(f)} menus={menus} />
-            ))}
-            {folders.length > 0 && notes.length > 0 && <hr className="mx-2 my-2" />}
-            {notes.map((n) => (
-              <NoteRow key={n.id} note={n} aside={n.folder} menus={menus} />
-            ))}
+            <FindBar q={q} setQ={setQ} placeholder="Find in Starred">
+              <SmallTabs
+                label="Order"
+                tabs={ORDERS}
+                value={sort ?? 'mine'}
+                onPick={(t) => void navigate({ to: '/starred', search: (s) => ({ ...s, sort: t === 'name' ? t : undefined }), state: true, replace: true })}
+                className="shrink-0"
+              />
+            </FindBar>
+            <RowGroup
+              name="Folders"
+              items={shown(folders, nameOf)}
+              row={(f) => <FolderRow key={f} path={f} where={parentOf(f)} count={menus.actions.countIn(f)} menus={menus} />}
+            />
+            <RowGroup
+              name="Notes"
+              items={shown(notes, (n) => n.title)}
+              row={(n) => <NoteRow key={n.id} note={n} when={lines[n.id]?.when} where={n.folder} lines={[lines[n.id]?.excerpt ?? '']} menus={menus} />}
+            />
+            {none ? (
+              <Empty>Nothing starred yet. Tap the star on a note or folder to keep it here.</Empty>
+            ) : (
+              !shown(folders, nameOf).length && !shown(notes, (n) => n.title).length && <Empty>Nothing here by that name.</Empty>
+            )}
           </>
         )}
-      </div>
+      </NotesBody>
     </div>
   )
 }

@@ -4,7 +4,7 @@ import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
-import { folderView, tagView } from '#/server/note-view.server'
+import { folderView, noteLines, tagView } from '#/server/note-view.server'
 import { NOTES_DIR, refresh, searchNotes } from '#/server/notes.server'
 import { noteOpened } from '#/server/recent-notes.server'
 import { vault } from './helpers'
@@ -89,4 +89,11 @@ it('a tag’s page has the 300 notes changed last, and says how many there are',
   expect(v.total).toBe(302)
   expect(v.notes).toHaveLength(300)
   expect(v.notes[0]).toMatchObject({ id: 'Ideas/301', lines: ['Number 301 #many'] })
+})
+
+it('a tag’s page is by name when asked, with a note’s first three lines that carry it; Starred’s rows say the same as a folder’s', () => {
+  vault({ 'Zebra': 'One #x\nTwo #x\nThree #x\nFour #x', 'Apple': 'Red #x' })
+  expect(tagView('x', 'name')!.notes.map((n) => [n.title, n.lines])).toEqual([['Apple', ['Red #x']], ['Zebra', ['One #x', 'Two #x', 'Three #x']]])
+  const [apple] = folderView('', 'name')!.notes
+  expect(noteLines(['Apple', 'Gone'])).toEqual({ Apple: { when: apple.when, excerpt: apple.excerpt } })
 })

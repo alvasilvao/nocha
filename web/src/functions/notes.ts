@@ -81,10 +81,10 @@ export const getEmbeds = createServerFn({ method: 'POST' })
     return Object.fromEntries(data.map((t) => [t, renderMarkdown(`![[${t}]]`)]))
   })
 
-/** A tag's page: its notes (with the nested tags'), newest first. Null if it isn't a tag's name. */
+/** A tag's page: its notes (with the nested tags'), newest first or by name. Null if it isn't a tag's name. */
 export const getTagged = createServerFn({ method: 'GET' })
-  .validator((tag: string) => String(tag ?? '').slice(0, 200))
-  .handler(async ({ data }) => tagView(data))
+  .validator((d: { tag: string; sort?: string }) => ({ tag: String(d?.tag ?? '').slice(0, 200), sort: d?.sort === 'name' ? ('name' as const) : ('changed' as const) }))
+  .handler(async ({ data }) => tagView(data.tag, data.sort))
 
 /** A folder's page: the folders and notes in it. Null if there's no folder at that address. */
 export const getFolder = createServerFn({ method: 'GET' })

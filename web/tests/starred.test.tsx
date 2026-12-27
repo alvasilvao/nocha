@@ -4,8 +4,10 @@ import { longPress, root, router, server } from './ui'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
+let search: { sort?: 'name'; q?: string } = {}
+const lines = { 'Work/Goals': { when: '09:42', excerpt: 'Run more' } }
 vi.doMock('@tanstack/react-router', () => ({
-  createFileRoute: () => (o: object) => o,
+  createFileRoute: () => (o: object) => ({ ...o, useLoaderData: () => lines, useSearch: () => search }),
   useRouter: () => router,
   useNavigate: () => router.navigate,
   useMatch: () => undefined,
@@ -40,7 +42,21 @@ it('has the starred folders, then the notes, in their order; not channels, nor w
     { kind: 'folder', ref: 'Trips' },
     { kind: 'note', ref: 'Trips/Rail' },
   ])
-  expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Work1 note', 'Trips1 note', 'GoalsWork', 'RailTrips'])
+  expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Work1 note', 'Trips1 note', 'Goals09:42Work · Run more', 'RailTrips'])
+})
+
+it('by name, or the ones found, when asked', () => {
+  const stars = [{ kind: 'folder', ref: 'Work' }, { kind: 'folder', ref: 'Trips' }, { kind: 'note', ref: 'Trips/Rail' }, { kind: 'note', ref: 'Work/Goals' }]
+  const names = () => screen.getAllByRole('link').map((a) => a.textContent)
+  search = { sort: 'name' }
+  const { unmount } = show(stars)
+  expect(names()).toEqual(['Trips1 note', 'Work1 note', 'Goals09:42Work · Run more', 'RailTrips'])
+  expect(screen.queryByRole('button', { name: 'Edit order' })).toBeNull()
+  unmount()
+  search = { q: 'rail' }
+  show(stars)
+  expect(names()).toEqual(['RailTrips'])
+  search = {}
 })
 
 it('takes a star off from its row, and says so when there’s none', async () => {

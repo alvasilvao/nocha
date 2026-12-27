@@ -43,8 +43,8 @@ export type TagView = {
   tag: string
   /** Tags nested in it (#sport/cycling in #sport), with their counts. */
   nested: { tag: string; count: number }[]
-  /** Each note, its other tags, and its lines that carry the tag (none if it's in the frontmatter). */
-  notes: (NoteSummary & { tags: string[]; lines: string[] })[]
+  /** Each note, and its first lines that carry the tag (none if it's in the frontmatter). */
+  notes: (NoteSummary & { lines: string[] })[]
   /** How many notes have it: the page gets the first TAG_NOTES. */
   total: number
 }
@@ -52,18 +52,19 @@ export type TagView = {
 /** Each one listed is read, for its lines. */
 const TAG_NOTES = 300
 
-/** A tag's page: its notes (with the nested tags'), newest first. Null if it isn't a tag's name. */
-export function tagView(asked: string): TagView | null {
+/** A tag's page: its notes (with the nested tags'), newest first or by name. Null if it isn't a tag's name. */
+export function tagView(asked: string, sort: FolderSort = 'changed'): TagView | null {
   const want = cleanTag(asked)
   if (!want) return null
   const all = allTags()
   const tag = all.find((t) => tagKey(t.tag) === tagKey(want))?.tag ?? want
   const nested = all.filter((t) => tagKey(t.tag) !== tagKey(tag) && isUnder(t.tag, tag))
   const tagged = notesTagged(tag)
+  if (sort === 'name') tagged.sort((a, b) => byName(a.title, b.title))
   return {
     tag,
     nested,
-    notes: tagged.slice(0, TAG_NOTES).map((e) => ({ ...summary(e), tags: e.tags, lines: tagLines(bodyOf(e), tag) })),
+    notes: tagged.slice(0, TAG_NOTES).map((e) => ({ ...summary(e), lines: tagLines(bodyOf(e), tag, 3) })),
     total: tagged.length,
   }
 }
@@ -117,6 +118,17 @@ export function folderView(slug: string, sort: FolderSort): FolderView | null {
     notes: notes.slice(0, FOLDER_NOTES).map((e) => ({ ...summary(e), post: postOf(e.id) })),
     total: notes.length,
   }
+}
+
+/** When these notes changed and their first lines, by id (Starred); one that's gone is left out. */
+export function noteLines(ids: string[]): Record<string, { when: string; excerpt: string }> {
+  const all = refresh()
+  return Object.fromEntries(
+    ids.flatMap((id) => {
+      const e = all.get(id)
+      return e ? [[id, { when: when(e.mtime), excerpt: e.excerpt }]] : []
+    }),
+  )
 }
 
 /** Search's words and filters (lib/search-query.ts), on notes: from: and has:reaction/thread/reminder leave notes out. */

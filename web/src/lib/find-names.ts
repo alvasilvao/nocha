@@ -34,6 +34,12 @@ export function folderHits(folders: string[], q: string, limit = 5): string[] {
     .slice(0, limit)
 }
 
+/** Whether a name has every word typed, for a list that's on the page already; anything does with none typed. */
+export function nameHas(q: string): (name: string) => boolean {
+  const words = wordsOf(q)
+  return (name) => words.every((w) => fold(name).includes(w))
+}
+
 /** A folder's page, its box: the folders and notes anywhere under `path` with every word typed in their name, best first. */
 export function namesUnder(path: string, q: string, all: { notes: NoteRef[]; folders: string[] }): { folders: string[]; notes: NoteRef[] } {
   const words = wordsOf(q)
