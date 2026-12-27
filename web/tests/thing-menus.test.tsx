@@ -165,7 +165,10 @@ it('an agent and its job have their menus, and Edit opens the job’s form', asy
   const job = { name: 'football', label: 'Football', icon: '⚽', paused: false, schedule: [], next: null, last: null, result: 'success', post: { kind: 'channel' }, access: [], instructions: '', ownPrompt: false }
   const agent = { id: 'scout', label: 'Scout', icon: '🔭', about: '', default: false, soul: '', limits: null, limitsAccess: [], jobs: [job] }
   server.getTimerDetail.mockResolvedValue({ prompt: [], log: '' })
-  render(<AgentSection a={agent as never} agents={[agent as never]} now={0} open onToggle={() => {}} />)
+  const toggle = vi.fn()
+  render(<AgentSection a={agent as never} agents={[agent as never]} now={0} open onToggle={toggle} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Scout' }))
+  expect(toggle).toHaveBeenCalledOnce()
   rightClick(screen.getByText('Scout'))
   expect(await names()).toEqual(['DM', 'New job', 'Ideas and templates', 'Edit…', 'Delete'])
   fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })

@@ -26,6 +26,7 @@ const renamed = new Map<string, string>()
  */
 export function paneKey(pathname: string, routeId: string) {
   if (isNote(pathname)) return renamed.get(pathname) ?? pathname
+  if (withoutThread(pathname) === '/agents') return '/agents' // a thread there is a route of its own
   return channelAt(pathname) === null ? routeId : withoutThread(pathname)
 }
 

@@ -310,7 +310,12 @@ export function TodoEditor({ fields, done: saved, source, onSave, onToggleDone, 
           {sure ? 'Delete it?' : 'Delete'}
         </Button>
         {source && (
-          <a href={source.href} data-nocha className="min-w-0 truncate text-xs text-muted-foreground hover:text-foreground hover:underline">
+          // Opens as any link to a note (hooks/use-open-note.ts); the sheet makes way for it.
+          <a
+            href={source.href}
+            onClick={(e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && onDone?.()}
+            className="wikilink min-w-0 truncate text-xs text-muted-foreground hover:text-foreground hover:underline"
+          >
             In {source.label}
           </a>
         )}

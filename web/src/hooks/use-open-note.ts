@@ -56,8 +56,8 @@ function openBeside(router: AnyRouter, side: string, fromPane: boolean) {
   // The page stays as it is (and where it was scrolled); only the pane changes. Opened from the
   // page, it replaces whatever was beside it (a thread); from the pane, it stacks (lib/overlay.ts).
   const open = new URLSearchParams(here.search).has('side') || hasThreadAt(here.pathname)
-  // A list keeps its own (its order, what's typed in its box).
-  const search = new URLSearchParams(listName(here.pathname, []) ? here.search : '')
+  // A list keeps its own (its order, what's typed in its box), and To-do how many it shows.
+  const search = new URLSearchParams(listName(here.pathname, []) || here.pathname === '/todo' ? here.search : '')
   // A channel opened at a message still loads back to it.
   const at = new URLSearchParams(here.search).get('at')
   if (at) search.set('at', at)

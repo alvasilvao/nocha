@@ -7,9 +7,9 @@
 // that day comes. Server only.
 import { Marked } from 'marked'
 import { stmt } from '#/server/db.server'
-import { Conflict, bodyOf, hashOf, notesVersion, readNoteFile, refresh, resolve, saveNote, splitFrontmatter } from '#/server/notes.server'
+import { Conflict, bodyOf, hashOf, notesVersion, readNoteFile, refresh, saveNote, splitFrontmatter } from '#/server/notes.server'
 import { ensureDaily, parseDaily } from '#/server/periodic.server'
-import { linkLabel, noteSlug } from '#/lib/note-links'
+import { wikilink } from '#/server/markdown.server'
 import { escapeHtml } from '#/lib/html'
 import { blockIdOf, stripBlockId } from '#/lib/blocks'
 import { ymd } from '#/lib/dates'
@@ -284,6 +284,7 @@ export function openTodosFor(messageId: number, todos = allTodos()) {
 // open in place, web links in a new tab, raw HTML is shown as text.
 const inline = new Marked({
   gfm: true,
+  extensions: [wikilink],
   renderer: {
     html({ text }) {
       return escapeHtml(text)
@@ -301,14 +302,11 @@ const inline = new Marked({
   },
 })
 
-/** A to-do's text as HTML, with [[links]] going to their notes. */
+/**
+ * A to-do's text as HTML. Its [[links]] are the ones of a post (a.wikilink), so they open by the same
+ * rule: beside the page on a computer (hooks/use-open-note.ts). A picture is a link too, not shown.
+ */
 export function todoHtml(text: string) {
   // A block id (lib/blocks.ts) isn't shown.
-  const md = stripBlockId(text).replace(/\[\[([^\]\n]+?)\]\]/g, (_all, inner: string) => {
-    const note = inner.split('|')[0].split('#')[0].trim()
-    const hit = resolve(note)
-    const shown = linkLabel(inner).replace(/[[\]]/g, '')
-    return `[${shown}](/notes/${noteSlug(hit?.id ?? note).split('/').map(encodeURIComponent).join('/')})`
-  })
-  return inline.parseInline(md, { async: false }) as string
+  return inline.parseInline(stripBlockId(text).replace(/!(?=\[\[)/g, ''), { async: false }) as string
 }

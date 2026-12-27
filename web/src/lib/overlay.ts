@@ -1,4 +1,4 @@
-// Something opened over a page, in its address: a thread over its channel or Threads (/channels/<name>/<id>, /threads/<id>), a note in the
+// Something opened over a page, in its address: a thread over its channel or Threads (/channels/<name>/<id>, /threads/<id>, /agents/<id>), a note in the
 // side pane (?side), a Calendar item (?open). One rule for all of them, so Back (lib/page-transition.ts)
 // and closing agree:
 // - Opening adds a history entry, so Back (the ‹ arrow, the swipe, the browser's) closes it.
@@ -11,12 +11,12 @@ import type { AnyRouter } from '@tanstack/react-router'
 import { channelLink, hasThreadAt, withoutThread } from '#/lib/channel-link'
 
 /** History state on an entry with something open over the page: how many entries opening added. */
-type OverlayState = { overlay?: number; from?: 'drafts' | 'catch-up' | 'todo' | 'agents'; list?: string; beside?: true }
+type OverlayState = { overlay?: number; from?: 'drafts' | 'catch-up' | 'todo'; list?: string; beside?: true }
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
     /** The page a thread was opened from, which its ‹ names. */
-    from?: 'drafts' | 'catch-up' | 'todo' | 'agents'
+    from?: 'drafts' | 'catch-up' | 'todo'
     /** A note's page: the list it was opened in full from, which its ‹ names (lib/note-list.ts). */
     list?: string
     /** It was beside the page before this one (Open full), so Exit full goes back there. */

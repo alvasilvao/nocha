@@ -56,6 +56,7 @@ export function ThreadView({
   const dm = useDmWith(channel.id)
   const fallback = useAssistant()
   const assistant = (dm ?? fallback).label
+  const where = dm?.label ?? `#${channel.name}` // a DM by its agent's name
   const [newAfter] = useState(data.lastReadId)
   const end = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)
@@ -135,7 +136,7 @@ export function ThreadView({
           <button
             type="button"
             onClick={onClose}
-            aria-label={`Back to #${channel.name}`}
+            aria-label={`Back to ${where}`}
             className="-ml-1 grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
           >
             <ChevronLeft className="size-5" />
@@ -147,10 +148,10 @@ export function ThreadView({
           <button
             type="button"
             onClick={onChannel}
-            title={`Show #${channel.name}`}
+            title={`Show ${where}`}
             className="truncate text-sm font-normal text-muted-foreground hover:text-foreground hover:underline"
           >
-            #{channel.name}
+            {where}
           </button>
         </h2>
         <button

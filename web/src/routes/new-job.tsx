@@ -1,7 +1,7 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { Check, ChevronRight, Loader2, MessageCircle, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { newThreadLink, startMessage } from '#/components/threads/NewThread'
+import { askNocha } from '#/components/threads/NewThread'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { RunWatch } from '#/components/RunWatch'
@@ -52,6 +52,7 @@ const slotsOf = (schedule: string[]) => {
 function NewJob() {
   const { templates, ideas, starter } = Route.useLoaderData()
   const { agent, idea, template } = Route.useSearch()
+  const router = useRouter()
   const [card, setCard] = useState<Card | null>(null)
   const [made, setMade] = useState<{ name: string; label: string; fromIdea: boolean } | null>(null)
   const top = useRef<HTMLDivElement>(null)
@@ -101,10 +102,8 @@ function NewJob() {
                     <h2 className="text-base font-semibold">Something of your own?</h2>
                     <p className="text-muted-foreground">Tell Nocha what you want done and when. It sets it up, or asks you first.</p>
                   </div>
-                  <Button asChild size="sm">
-                    <Link {...newThreadLink} state={undefined} onClick={() => startMessage(agent === 'assistant' ? undefined : agent)}>
-                      <MessageCircle /> Ask Nocha
-                    </Link>
+                  <Button size="sm" onClick={() => askNocha(router, agent === 'assistant' ? undefined : agent)}>
+                    <MessageCircle /> Ask Nocha
                   </Button>
                 </div>
               )}

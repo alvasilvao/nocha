@@ -1,9 +1,9 @@
 // An agent on the Agents page: who it is, its limits and, opened, its jobs.
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { ChevronRight, LayoutTemplate, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { askConfirm } from '#/components/Ask'
-import { newThreadLink, startMessage } from '#/components/threads/NewThread'
+import { askNocha } from '#/components/threads/NewThread'
 import { IconTile } from '#/components/IconTile'
 import type { MenuModel } from '#/components/MessageMenu'
 import { RowMenu, heldRow } from '#/components/RowMenu'
@@ -21,6 +21,7 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
   const [editing, setEditing] = useState(false)
   const { change } = useChange()
   const navigate = useNavigate()
+  const router = useRouter()
   const remove = async () => {
     const what = a.jobs.length ? `Its ${a.jobs.length === 1 ? 'job goes' : `${a.jobs.length} jobs go`} to ${agents.find((x) => x.default)?.label ?? 'the default agent'}.` : undefined
     if (!(await askConfirm({ title: `Delete ${a.label}?`, body: what, action: 'Delete', destructive: true }))) return
@@ -30,7 +31,7 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
     title: `${a.icon} ${a.label}`,
     actions: [
       { label: 'DM', icon: <MessageCircle />, onSelect: () => void navigate(channelLink(dmChannelOf(a.id))) },
-      { label: 'New job', icon: <Plus />, onSelect: () => (startMessage(a.default ? undefined : a.label), void navigate(newThreadLink)) },
+      { label: 'New job', icon: <Plus />, onSelect: () => askNocha(router, a.default ? undefined : a.label) },
       { label: 'Ideas and templates', icon: <LayoutTemplate />, onSelect: () => void navigate({ to: '/new-job', search: { agent: a.id } }) },
       { label: 'Edit…', icon: <Pencil />, onSelect: () => setEditing(true) },
       ...(a.default ? [] : [{ label: 'Delete', icon: <Trash2 />, destructive: true, onSelect: () => void remove() }]),
@@ -45,36 +46,43 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
       ) : (
         <RowMenu<HTMLDivElement> model={model}>
         {(ref, menuOpen, more) => (
-        <div ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'space-y-2.5 rounded-xl p-3')}>
-          <div className="flex items-start gap-3">
-            <IconTile icon={a.icon} seed={a.id} />
-            <div className="min-w-0 flex-1">
-              <h2 className="flex items-baseline gap-2">
-                <span className="truncate font-semibold">{a.label}</span>
-                {a.default && <span className="shrink-0 rounded bg-muted px-1.5 text-xs text-muted-foreground">default</span>}
-              </h2>
-              {a.about && <p className="text-sm text-muted-foreground">{a.about}</p>}
-            </div>
-            {more}
+        // The whole row opens it: the name's button reaches over it all, under the DM and ⋯ buttons.
+        <div ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'relative flex items-center gap-3 rounded-xl p-3 transition-colors hover:bg-accent/50')}>
+          <IconTile icon={a.icon} seed={a.id} />
+          <div className="min-w-0 flex-1">
+            <h2 className="flex items-baseline gap-2">
+              <button
+                type="button"
+                data-whole-row
+                aria-expanded={open}
+                onClick={onToggle}
+                className="min-w-0 truncate text-left font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              >
+                {a.label}
+              </button>
+              {a.default && <span className="shrink-0 rounded bg-muted px-1.5 text-xs text-muted-foreground">default</span>}
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {a.jobs.length === 0 ? 'No jobs' : a.jobs.length === 1 ? '1 job' : `${a.jobs.length} jobs`}
+                {failed > 0 && <span className="text-destructive"> · {failed} failed</span>}
+              </span>
+            </h2>
+            {a.about && <p className="text-sm text-muted-foreground">{a.about}</p>}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button asChild size="sm" variant="outline" className="h-7">
-              <Link {...channelLink(dmChannelOf(a.id))} aria-label={`DM ${a.label}`}>
-                <MessageCircle /> DM
+          <div className="relative z-10 flex shrink-0 items-center gap-1">
+            <Button asChild size="sm" variant="outline" className="h-8 max-sm:w-8 max-sm:px-0">
+              <Link {...channelLink(dmChannelOf(a.id))} aria-label={`DM ${a.label}`} title={`DM ${a.label}`}>
+                <MessageCircle /> <span className="max-sm:hidden">DM</span>
               </Link>
             </Button>
-            <Button variant="ghost" size="sm" className="ml-auto h-7 text-muted-foreground" aria-expanded={open} onClick={onToggle}>
-              {a.jobs.length === 0 ? 'No jobs' : a.jobs.length === 1 ? '1 job' : `${a.jobs.length} jobs`}
-              {failed > 0 && <span className="text-destructive">· {failed} failed</span>}
-              <ChevronRight className={cn('transition-transform', open && 'rotate-90')} />
-            </Button>
+            {more}
           </div>
+          <ChevronRight aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
         </div>
         )}
         </RowMenu>
       )}
       {open && !editing && (
-        <div className="px-3 pb-3">
+        <div className="px-3 pt-1.5 pb-3">
           <AgentFacts a={a} />
         </div>
       )}

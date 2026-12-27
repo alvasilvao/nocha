@@ -1,6 +1,7 @@
-// A new thread with an agent, in the pane beside its DM (/dms/<agent>/new), or the whole screen on a phone: a box to say
-// it in, and once sent, the thread. Nocha's is where agents and jobs are made (lib/dm_actions.py): it says what each is.
+// A new thread with an agent, in the pane beside its DM (/dms/<agent>/new) or, Nocha's, beside the agents (/agents/new);
+// the whole screen on a phone: a box to say it in, and once sent, the thread. Nocha's is where agents and jobs are made (lib/dm_actions.py): it says what each is.
 import { useRouter } from '@tanstack/react-router'
+import type { AnyRouter } from '@tanstack/react-router'
 import { ChevronLeft, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -9,10 +10,11 @@ import { Composer } from '#/components/Composer'
 import { Button } from '#/components/ui/button'
 import { ask } from '#/functions/agent'
 import { afterSend } from '#/lib/after-send'
-import { channelLink, NEW_THREAD } from '#/lib/channel-link'
+import { hasThreadAt, NEW_THREAD } from '#/lib/channel-link'
 import { DM_CHANNEL } from '#/lib/dm'
 import { keptText, setKeptText, useKeptText } from '#/lib/kept-text'
 import { failed } from '#/lib/notice'
+import { openOverlay } from '#/lib/overlay'
 
 const boxOf = (channel: string) => `new-thread:${channel}`
 const START = 'Nocha, help me create an agent or a job that can '
@@ -24,9 +26,14 @@ const EXAMPLES = [
   'Every Sunday, read my notes of the week and suggest what to focus on next',
 ]
 
-/** Goes to a new thread with Nocha to have something made; its message is started, for `agent` if one is named. What was
- *  written there and not sent stays. */
-export const newThreadLink = { ...channelLink(DM_CHANNEL, NEW_THREAD), state: { from: 'agents' as const } }
+/** Opens a new thread with Nocha beside the agents, to have something made; its message is started, for `agent` if one is named. */
+export function askNocha(router: AnyRouter, agent?: string) {
+  startMessage(agent)
+  openOverlay(router, ASK_NOCHA, { open: hasThreadAt(router.history.location.pathname) })
+}
+export const ASK_NOCHA = `/agents/${NEW_THREAD}`
+
+/** What was written there and not sent stays. */
 export function startMessage(agent?: string) {
   const kept = keptText(boxOf(DM_CHANNEL))
   if (!kept.trim() || ONLY_START.test(kept)) setKeptText(boxOf(DM_CHANNEL), agent ? `Nocha, give ${agent} a new job: ` : START)
