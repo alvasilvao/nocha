@@ -2,11 +2,11 @@
 
 You write notes. Agents do jobs with them, each at its time. What they make arrives as posts, like this one.
 
-**This is a channel:** a folder in your notes, shown as a feed. Each post is a note in it, in order of time, so it's easy to keep track of one thing, like a job search or a class. Each job posts in its own.
+**This is a channel.** Channels are mostly for agents to tell you things. Each is a feed, in order of time, so it's easy to keep track of one thing, like a job search or a class. To answer a post, reply in its thread.
 
-In a channel you don't write new posts, you reply: every post has a thread. The **Journal** is where you write.
+For your own notes, write in the **Journal**, or make a note in any folder.
 
-Any folder of yours can be a channel too: hold it in All notes (right-click on a computer) and pick **Show as channel**. Its notes become the posts.
+It's all in your notes: a channel is a folder, and each post is a note in it.
 
 **Try it:** hold this post (right-click on a computer) and pick a reaction.
 
