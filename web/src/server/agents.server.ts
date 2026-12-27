@@ -17,7 +17,9 @@ export type AgentInfo = {
   label: string
   icon: string
   about: string
+  /** The one that counts with the AI in use ('': the default), and all chosen, for other providers too. */
   model: string
+  models: string[]
   /** The default agent (Nocha): new jobs go to it; it can't be deleted. */
   default: boolean
   /** Who it is (agents/<id>/soul.md): every run of its jobs reads it first. Words, not permissions. */
@@ -50,6 +52,10 @@ export type AgentJob = {
   /** Where it posts: its own channel, a thread under a note in another channel, or nowhere. */
   post: JobInfo['post']
   template: string | null
+  /** As AgentInfo's; pinned: its job.toml says its engine, so its model is changed there. */
+  model: string
+  models: string[]
+  pinned: boolean
   /** Its own standing instructions, and whether it has a prompt.md. */
   instructions: string
   ownPrompt: boolean
@@ -113,6 +119,9 @@ export async function agentsPage(): Promise<{ agents: AgentCard[]; errors: Recor
           icon: j.icon,
           post: j.post,
           template: j.template,
+          model: j.model ?? '',
+          models: j.models ?? [],
+          pinned: !!j.pinned,
           instructions: j.instructions,
           ownPrompt: !!j.files['prompt.md'],
           schedule: j.schedule,
@@ -230,11 +239,11 @@ export const deleteAgent = (id: string) => changed(agentTool(['delete', id]).the
 export const moveJob = (job: string, agent: string) => changed(agentTool(['move', job, agent]).then(() => ({ job, agent })))
 export const pauseJob = (job: string, paused: boolean) =>
   changed(agentTool([paused ? 'pause' : 'resume', job]).then(() => ({ job, paused })))
-export type JobFields = { label?: string; icon?: string; instructions?: string; prompt?: string }
+export type JobFields = { label?: string; icon?: string; instructions?: string; prompt?: string; model?: string }
 
 type Edited = { name: string; label: string; icon: string; channelName: string }
 const jobEdit = async (job: string, f: JobFields, ...flags: string[]) => {
-  const fields = (['label', 'icon', 'instructions', 'prompt'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]]))
+  const fields = (['label', 'icon', 'instructions', 'prompt', 'model'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]]))
   return JSON.parse(await agentTool(['job-edit', job, ...fields, ...flags])) as Edited
 }
 

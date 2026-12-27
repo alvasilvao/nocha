@@ -89,7 +89,7 @@ export const setJobSchedule = createServerFn({ method: 'POST' })
 export const changeJob = createServerFn({ method: 'POST' })
   .validator((x: { job: string; fields: JobFields }) => {
     const out: JobFields = {}
-    for (const k of ['label', 'icon', 'instructions', 'prompt'] as const) if (x?.fields?.[k] !== undefined) out[k] = String(x.fields[k]).slice(0, 30_000)
+    for (const k of ['label', 'icon', 'instructions', 'prompt', 'model'] as const) if (x?.fields?.[k] !== undefined) out[k] = String(x.fields[k]).slice(0, 30_000)
     return { job: id(x?.job, 'a job'), fields: out }
   })
   .handler(({ data }) => editJob(data.job, data.fields))

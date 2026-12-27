@@ -118,7 +118,10 @@ lists the model names.
 **Models.** A run uses the job's `model`, else its agent's (Agents page, or `model` in `agent.toml`),
 else the default in Settings → AI. A DM uses its agent's. A model only counts while its provider is the one in
 use: `opus` is passed over while you're on ChatGPT, and counts again when you switch back. `model` may be a list,
-one for each provider: `["opus", "openai/<model>"]`. Two exceptions:
+one for each provider: `["opus", "openai/<model>"]`. When you
+change AI, Settings → AI lists the agents and jobs whose model isn't one of the new one's, with the closest it has
+instead, for you to approve; until then they run on the default. It lists the models a provider no longer offers too.
+Two exceptions:
 
 - **One on your own server (`local/…`) always counts**, unless the list has one for the provider in use too. A job
   that keeps your notes on your computer never moves to a provider by itself.

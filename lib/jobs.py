@@ -273,6 +273,8 @@ def describe(job):
     return {
         "name": job.name, "label": job.label, "icon": job.icon, "channelName": job.channel_name,
         "agent": agent_of(job).id, "paused": job.paused, "schedule": job.schedule, "post": job.post, "template": job.template, "maxMinutes": job.max_minutes,
+        # Its own model that counts now ("": its agent's or the default), all chosen for it, and whether its engine is its own.
+        "model": job.model if job.model in job.models else "", "models": job.models, "pinned": job.pinned,
         "rules": dataclasses.asdict(job.rules),
         "editable": [p.name for p in job.editable()],
         "files": {n: ({"path": str(f)} if (f := job.file(n)) else None) for n in JOB_FILES},

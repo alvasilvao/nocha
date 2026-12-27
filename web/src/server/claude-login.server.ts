@@ -16,7 +16,12 @@ const piTool = () => process.env.PI_LOGIN || path.join(CODE, 'bin', 'pi-login')
 const aiConfig = () => path.join(CODE, 'bin', 'ai-config')
 
 export type Engine = { engine: 'claude' | 'pi'; model: string }
-export type PiStatus = { loggedIn: string[]; models: Record<string, string[]> }
+export type PiStatus = {
+  loggedIn: string[]
+  models: Record<string, string[]>
+  /** Dollars per million tokens, [in, out], by provider and model. */
+  prices?: Record<string, Record<string, [number, number]>>
+}
 export type Link = { url: string; say?: string; code?: boolean }
 
 /** Which AI runs what doesn't say otherwise (nocha.toml); `chosen`: false while that's only the default. */
@@ -43,7 +48,7 @@ export type Ai = {
 
 export async function aiState(): Promise<Ai> {
   const [{ chosen, ...c }, claude, signedIn, local] = await Promise.all([engineChoice(), claudeStatus(), piStatus(), localServer()])
-  const pi: PiStatus = local.url ? { loggedIn: [...signedIn.loggedIn, 'local'], models: { ...signedIn.models, local: local.models } } : signedIn
+  const pi: PiStatus = local.url ? { ...signedIn, loggedIn: [...signedIn.loggedIn, 'local'], models: { ...signedIn.models, local: local.models } } : signedIn
   return { choice: chosen || claude.loggedIn ? c : null, claude: claude.loggedIn, pi, local, searchKey: !!process.env.EXA_API_KEY }
 }
 
@@ -56,7 +61,7 @@ export async function piStatus(): Promise<PiStatus> {
   try {
     const s = JSON.parse((await run(piTool(), ['status'], { timeout: 30_000, maxBuffer: 5_000_000 })).stdout) as Partial<PiStatus>
     // Where pi can't load, pi-login says why instead: nobody signed in, no models.
-    return { loggedIn: s.loggedIn ?? [], models: s.models ?? {} }
+    return { loggedIn: s.loggedIn ?? [], models: s.models ?? {}, prices: s.prices ?? {} }
   } catch {
     return { loggedIn: [], models: {} }
   }

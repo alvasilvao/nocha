@@ -26,6 +26,10 @@ export type JobInfo = {
   schedule: string[]
   post: { kind: 'channel' | 'none' } | { kind: 'thread'; channel: string; under: string }
   template: string | null
+  /** Its own model that counts now, all chosen for it, and whether its engine is its own (lib/jobs.py describe). */
+  model?: string
+  models?: string[]
+  pinned?: boolean
   /** What its runs may do (job.toml's [rules]). */
   rules: JobRules
   /** What a reply may change: its own prompt.md and instructions.md, and job.toml (only its schedule). */

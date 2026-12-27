@@ -22,8 +22,8 @@ job reader (lib/jobs.py) and committed in the data folder, as a thread's change 
     agent schedule <job> [TIME...]      its times (job.toml's schedule; none: off), checked as bin/job-schedule does
                                         (--from TEXT: who asked, for the commit; else the Agents page)
 
-    agent job-edit <job> [--label TEXT] [--icon EMOJI] [--instructions TEXT] [--prompt TEXT]
-                                        the job's name, icon, instructions.md and prompt.md. A study topic keeps its name: its topic note has it
+    agent job-edit <job> [--label TEXT] [--icon EMOJI] [--instructions TEXT] [--prompt TEXT] [--model NAME]
+                                        the job's name, icon, model (as an agent's), instructions.md and prompt.md. A study topic keeps its name: its topic note has it
     agent job-delete <job>              off the list; its folder and run history to state/deleted-jobs/,
                                         its posts stay. Refused while it runs or a reply is changing it
 
@@ -141,12 +141,12 @@ def parse_rules(text, where):
     return permissions.rules_from(m, where, jobs.AGENTS)
 
 
-def new_models(models, model):
-    """The models with this one chosen for its provider ("": the default, for the one in use)."""
+def new_models(models, model, using):
+    """The models with this one chosen for its provider ("": the default, on `using`)."""
     model = model.strip()
     if model and not jobs.any_model(model):
         raise Refused("That isn't a model's name")
-    return jobs.with_model(models, model, jobs.in_use())
+    return jobs.with_model(models, model, using)
 
 
 def write_limits(agent_id, lim):
@@ -194,7 +194,7 @@ def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None, dm=No
     about = clean_line(about, MAX_ABOUT, "What it's for") if about is not None else (cur.about if cur else "")
     models = cur.models if cur else ()
     if model is not None:
-        models = new_models(models, model)
+        models = new_models(models, model, jobs.in_use())
     dm = dm if dm is not None else (cur.dm if cur else "")
     if dm not in agents.DM_KEEPS:
         raise Refused("A DM keeps `notes`, `web` or `both`")
@@ -296,8 +296,8 @@ def check_topic_name(job, label):
             raise Refused(f"Study/ already has notes called {name}")
 
 
-def edit_job(name, label=None, icon=None, instructions=None, prompt=None, check=False, moves_notes=False):
-    """The job's name, icon, instructions and own prompt: all checked first, then written and committed.
+def edit_job(name, label=None, icon=None, instructions=None, prompt=None, model=None, check=False, moves_notes=False):
+    """The job's name, icon, model, instructions and own prompt: all checked first, then written and committed.
     None of them changes what it may do (its rules are job.toml's [rules], which this leaves alone)."""
     d = jobs.job_dir(name)
     with job_lock(name):
@@ -320,6 +320,14 @@ def edit_job(name, label=None, icon=None, instructions=None, prompt=None, check=
             icon = "".join(list(icon.strip())[:4])
             if icon and icon != job.icon:
                 after = jobs.with_key(after, "icon", toml_str(icon))
+        if model is not None:
+            # A job with its own engine keeps to it: its model gives way only to another.
+            using = jobs.provider_of(job.model) if job.pinned else jobs.in_use()
+            models = new_models(job.models, model, using)
+            if job.pinned and jobs.runs_on(job.engine, models, ()) != (job.engine, model.strip()):
+                raise Refused(f"Its job.toml says engine = \"{job.engine}\": change its model there")
+            if models != job.models:
+                after = jobs.with_key(after, "model", jobs.models_toml(models))
         writes = {}
         for what, text in (("instructions.md", instructions), ("prompt.md", prompt)):
             if text is None:
@@ -468,9 +476,9 @@ def main(argv):
         return 0
     if cmd == "job-edit":
         flags = {a for a in args if a in ("--check", "--moves-notes")}
-        opts, rest = options([a for a in args if a not in flags], ("--label", "--icon", "--instructions", "--prompt"))
+        opts, rest = options([a for a in args if a not in flags], ("--label", "--icon", "--instructions", "--prompt", "--model"))
         if len(rest) != 1:
-            raise Refused("agent job-edit <job> [--label TEXT] [--icon EMOJI] [--instructions TEXT] [--prompt TEXT]")
+            raise Refused("agent job-edit <job> [--label TEXT] [--icon EMOJI] [--instructions TEXT] [--prompt TEXT] [--model NAME]")
         job = edit_job(rest[0], **opts, check="--check" in flags, moves_notes="--moves-notes" in flags)
         print(json.dumps({"name": job.name, "label": job.label, "icon": job.icon, "channelName": job.channel_name},
                          ensure_ascii=False))

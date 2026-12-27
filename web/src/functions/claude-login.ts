@@ -11,9 +11,12 @@ import {
   startClaudeLogin,
 } from '#/server/claude-login.server'
 import type { Engine } from '#/server/claude-login.server'
+import { modelReview, modelSuggestions, setModels } from '#/server/ai-models.server'
+import type { ModelPick } from '#/server/ai-models.server'
 import { localServer, removeLocalServer, setLocalServer } from '#/server/local-model.server'
 import { setSearchKey } from '#/server/voice-key.server'
 
+export type { ModelRow } from '#/server/ai-models.server'
 export type { LocalServer } from '#/server/local-model.server'
 export type { Ai, ClaudeStatus, Engine, Link, PiStatus } from '#/server/claude-login.server'
 
@@ -29,6 +32,17 @@ export const getAi = createServerFn({ method: 'GET' }).handler(() => aiState())
 export const setAi = createServerFn({ method: 'POST' })
   .validator((c: Engine): Engine => ({ engine: c.engine === 'pi' ? 'pi' : 'claude', model: String(c.model).slice(0, 200) }))
   .handler(({ data }) => chooseEngine(data))
+
+/** The models chosen for agents and jobs that don't work with the AI in use. */
+export const getModelReview = createServerFn({ method: 'GET' }).handler(() => modelReview())
+
+/** What to use instead of each, by its key; the AI in use is asked. */
+export const suggestModels = createServerFn({ method: 'POST' }).handler(() => modelSuggestions())
+
+/** Sets the approved ones, and says what's left to choose. */
+export const saveModels = createServerFn({ method: 'POST' })
+  .validator((picks: ModelPick[]) => (Array.isArray(picks) ? picks : []).slice(0, 500).map((p) => ({ key: String(p?.key).slice(0, 100), model: String(p?.model ?? '').slice(0, 200) })))
+  .handler(({ data }) => setModels(data))
 
 /** The web search key pasted in Settings → AI; '' removes it. */
 export const saveSearchKey = createServerFn({ method: 'POST' })

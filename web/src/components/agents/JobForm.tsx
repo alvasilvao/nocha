@@ -1,7 +1,8 @@
-// What can be changed in a job: its name and instructions (JobForm), its times (TimesForm).
+// What can be changed in a job: its name, model and instructions (JobForm), its times (TimesForm).
 import { Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { ModelSelect } from '#/components/ModelSelect'
 import { useChange } from '#/components/agents/use-change'
 import { Button } from '#/components/ui/button'
 import { changeJob, setJobSchedule } from '#/functions/agents'
@@ -11,12 +12,13 @@ import { errorText } from '#/lib/errors'
 import { MAX_TIMES, entryWords } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
 
-/** A job's name, icon, standing instructions and, when it's its own, its prompt. What it may do isn't
+/** A job's name, icon, model, standing instructions and, when it's its own, its prompt. What it may do isn't
  *  changed here. */
 export function JobForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
   const [label, setLabel] = useState(j.label)
   const [icon, setIcon] = useState(j.icon)
   const [instructions, setInstructions] = useState(j.instructions)
+  const [model, setModel] = useState(j.model)
   // Its own prompt.md, loaded with the form; null until then.
   const [prompt, setPrompt] = useState<string | null>(null)
   const { busy, change } = useChange()
@@ -28,7 +30,7 @@ export function JobForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
     )
   }, [j.name, j.ownPrompt])
   const save = async () => {
-    const fields = { label, icon, instructions, ...(prompt === null ? {} : { prompt }) }
+    const fields = { label, icon, instructions, ...(model === j.model ? {} : { model }), ...(prompt === null ? {} : { prompt }) }
     if (await change(() => changeJob({ data: { job: j.name, fields } }), `Saved ${label.trim()}`)) onDone()
   }
   const input = 'field mt-1 w-full px-3 py-1.5'
@@ -47,6 +49,14 @@ export function JobForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
       <label className="block">
         <span className="text-xs text-muted-foreground">Your instructions: what to stress or skip, how long, in what style. Read in every run.</span>
         <textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={5} className={cn(input, 'py-2')} />
+      </label>
+      <label className="block">
+        <span className="text-xs text-muted-foreground">Model</span>
+        {j.pinned ? (
+          <span className="block">{j.model || 'The default'}, set in its job.toml</span>
+        ) : (
+          <ModelSelect value={model} onChange={setModel} none="Its agent’s, or the default" chosen={j.models} className="mt-1 px-3" />
+        )}
       </label>
       {j.ownPrompt && (
         <label className="block">

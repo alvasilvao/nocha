@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Choice, ChoiceList } from '#/components/ChoiceList'
 import { ClaudeSignIn } from '#/components/ClaudeSignIn'
 import { LocalServer } from '#/components/LocalServer'
+import { ModelReview } from '#/components/ModelReview'
 import { ModelSelect } from '#/components/ModelSelect'
 import { SearchKey } from '#/components/SearchKey'
 import { Button } from '#/components/ui/button'
@@ -138,6 +139,17 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
 
   return (
     <div className="space-y-7">
+      {inUse && (
+        <ModelReview
+          inUse={inUse}
+          name={{ ...SUBSCRIPTIONS, ...API_KEYS, ...OWN }[inUse]?.[0] ?? inUse}
+          pi={pi}
+          onSaved={() => {
+            onChanged()
+            getAi().then(setAiState, fail) // the default may have been one of them
+          }}
+        />
+      )}
       {list('Your subscription', SUBSCRIPTIONS)}
       {list('Or an API key, paid per use', API_KEYS)}
       {list('Or your own computer', OWN)}
