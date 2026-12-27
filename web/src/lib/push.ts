@@ -114,6 +114,23 @@ export async function clearNotifications(tag: string) {
   } catch {}
 }
 
+/**
+ * The app started at a notification's address: that one is read. An iPhone opens a tapped notification
+ * itself, without telling the worker (server/push.server.ts, declarative). Not on a reload.
+ */
+export function readStartedAt() {
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+  if (nav?.type !== 'navigate') return
+  // Its address as it was asked for: the router may have written it another way since.
+  const u = new URL(nav.name, location.origin)
+  if (u.pathname === '/') return
+  void fetch('/api/notifications', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ opened: u.pathname + u.search }),
+  }).catch(() => {})
+}
+
 // A tapped notification's link, saved by public/sw.js before it opens the app (an iPhone can drop
 // the message it sends, or open the app at / instead of the link).
 const PENDING_CACHE = 'nocha-pending-open'

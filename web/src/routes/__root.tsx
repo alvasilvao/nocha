@@ -41,7 +41,7 @@ import { redirectWhenSignedOut } from '#/lib/signed-out'
 import { measureLive, startPerfLog } from '#/lib/perf'
 import { loadNoteEditor } from '#/lib/note-editor'
 import { whenQuiet } from '#/lib/when-quiet'
-import { registerWorker, setBadge, syncPush, takePendingOpen } from '#/lib/push'
+import { readStartedAt, registerWorker, setBadge, syncPush, takePendingOpen } from '#/lib/push'
 import { useKeyboardSettle } from '#/hooks/use-keyboard-settle'
 import { useEdgeSwipeBack } from '#/hooks/use-edge-swipe-back'
 import { reset } from '#/lib/swipe'
@@ -151,6 +151,8 @@ export const Route = createRootRoute({
   errorComponent: (props) => <RouteError {...props} full />,
 })
 
+/** A tapped notification may be opening its page as the app comes into view: a reload for a new build waits this long. */
+const RELOAD_WAIT_MS = 1500
 /** After the app comes into view, when to look again for a tapped notification's link. */
 const PENDING_RETRY_MS = [300, 800, 1500, 3000, 5000]
 
@@ -252,6 +254,8 @@ function Layout() {
     return () => document.removeEventListener('visibilitychange', look)
   }, [router])
 
+  // Opened by a tapped notification: it's read.
+  useEffect(readStartedAt, [])
   // Push notifications (lib/push.ts): the service worker that shows them, and a tapped one
   // opening its message here, without reloading the app.
   // On an iPhone the worker's message can be lost (the page was frozen) or the app opens at /, so
@@ -394,18 +398,23 @@ function Layout() {
       caughtUp = Date.now()
       live.changed()
     })
+    let reloading: ReturnType<typeof setTimeout> | undefined
     const offNav = router.subscribe('onBeforeNavigate', (e) => {
-      if (stale && e.pathChanged && !hasUnsavedDraft()) location.assign(e.toLocation.href)
+      if (!stale || !e.pathChanged || hasUnsavedDraft()) return
+      clearTimeout(reloading) // it would call this off, and stay at the old page
+      location.assign(e.toLocation.href)
     })
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
       events.retry()
-      if (stale) location.reload()
+      clearTimeout(reloading)
+      if (stale) reloading = setTimeout(() => location.reload(), RELOAD_WAIT_MS)
       else live.refresh()
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => {
       events.stop()
+      clearTimeout(reloading)
       offReachable()
       offNav()
       live.stop()

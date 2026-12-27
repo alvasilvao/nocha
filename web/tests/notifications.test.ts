@@ -8,6 +8,7 @@ import {
   noteTarget,
   postTarget,
   readNotificationsAbout,
+  readNotificationsAt,
   recordNotification,
   setNotificationsRead,
   unreadNotifications,
@@ -23,6 +24,15 @@ const NOTE = 'Daily/2026-12-20'
 beforeEach(() => {
   db.prepare('DELETE FROM notifications').run()
   db.prepare('DELETE FROM todo_alerts').run()
+})
+
+it('one whose address the app started at is read, and only that one', () => {
+  const add = (url: string) => recordNotification({ kind: 'test', title: 'T', body: '', url })
+  const url = '/calendar/day/2026-12-20?open=t%3ADaily%2F2026-12-20%3A2'
+  add(url)
+  const other = add('/calendar/day/2026-12-20?open=t%3ADaily%2F2026-12-20%3A3')
+  expect(readNotificationsAt(url)).toBe(1)
+  expect(listNotifications().filter((n) => !n.read).map((n) => n.id)).toEqual([other])
 })
 
 /** The to-do alert for "dentist" at 14:00, sent at 13:50 (the default 10 min lead). */

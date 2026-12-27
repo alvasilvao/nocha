@@ -1,5 +1,6 @@
 // Reaching Nocha from the phone: the Tailscale shipped with it (tailscale.server.ts), Funnel, and the
 // devices with a passkey (auth.server.ts), for Settings → Phone & devices. Server only.
+import { address } from './address.server'
 import { listPasskeys, listSessions, newPairCode, removePasskey, removeSession, sessionHash, sessionOf } from './auth.server'
 import type { Passkey, SignedIn } from './auth.server'
 import { postMessage } from './messages.server'
@@ -9,12 +10,6 @@ import { bundled, requestLogin, requestServing } from './tailscale.server'
 import type { Bundled } from './tailscale.server'
 import { tailscaleStart } from './update.server'
 import type { TailscaleStart } from './update.server'
-
-/** nocha.toml's hosts: names of your own for Nocha (the computer's own Tailscale serving it, say). */
-const HOSTS = (process.env.NOCHA_HOSTS ?? '')
-  .split(',')
-  .map((h) => h.trim().toLowerCase())
-  .filter((h) => h.endsWith('.ts.net'))
 
 export type Access = {
   bundled: Bundled
@@ -28,12 +23,6 @@ export type Access = {
   code: string | null
   /** Starting its Tailscale from the page, when it isn't running. */
   start: TailscaleStart
-}
-
-/** The address devices use: the shipped Tailscale's name, else one of your own (nocha.toml's hosts). */
-export function address(b = bundled()) {
-  if (b.dnsName) return `https://${b.dnsName}`
-  return HOSTS[0] ? `https://${HOSTS[0]}` : null
 }
 
 /** Signed in as a machine Nocha hasn't served yet (the first time, a sign-in lost and made again, a

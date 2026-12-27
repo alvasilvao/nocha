@@ -106,6 +106,13 @@ export function setNotificationsRead(ids: number[] | 'all', read = true, now = D
   return changed
 }
 
+/** The app started at a notification's own address: tapped, by a system that opens it without telling the worker. */
+export function readNotificationsAt(url: string, now = Date.now()) {
+  const changed = stmt('UPDATE notifications SET read_at = ? WHERE url = ? AND read_at IS NULL').run(now, url).changes
+  if (changed > 0) notify(NOTIFICATIONS)
+  return changed
+}
+
 /** What these were about has been read (`postTarget`, `laterTarget`, `noteTarget`): so are they. Never throws. */
 export function readNotificationsAbout(targets: string[], now = Date.now()) {
   if (targets.length === 0) return 0

@@ -5,6 +5,7 @@
 // Nocha encrypts a small payload for each device and POSTs it there; the device's service worker
 // (public/sw.js) shows it. The phone never talks to Nocha for this, so it works off the tailnet.
 //
+import { address } from './address.server'
 import { noteSlug } from '../lib/note-links'
 import { createHash } from 'node:crypto'
 import webpush from 'web-push'
@@ -338,20 +339,40 @@ async function flush(ids: number[], channel: string) {
   }
 }
 
-type SubRow = { endpoint: string; p256dh: string; auth: string }
+type SubRow = { endpoint: string; p256dh: string; auth: string; session_hash: string | null }
+
+/**
+ * The same notification as Declarative Web Push (iOS 18.4+, Safari): the system shows it and opens `navigate`
+ * itself. Through the worker (public/sw.js), an iPhone with Nocha in the background only brings it forward, and
+ * the worker never hears of the tap (WebKit bugs 268797, 282935). WebKit's parser drops the whole of it, back to the
+ * worker, if a URL in it isn't absolute: so no icon (the system uses the app's). The usual fields go along
+ * for a system without it. Not `mutable`: that would bring the worker back in. Its cost: a newer one with
+ * the same tag doesn't take the earlier one's place (WebKit bug 319860).
+ */
+const declarative = (p: Payload, origin: string) => ({
+  ...p,
+  web_push: 8030,
+  app_badge: p.unread,
+  notification: { title: p.title, body: p.body, tag: p.tag, navigate: new URL(p.url, origin).href },
+})
+
+/** Apple's devices get it, but this computer (no sign-in): it may have Nocha open at localhost, not at its address. */
+const takesDeclarative = (s: SubRow) => s.session_hash !== null && new URL(s.endpoint).hostname === 'web.push.apple.com'
 
 async function sendToAll(payload: Payload, urgency: webpush.Urgency, only?: string, ttl = TTL_S) {
   const subs = (
     only
-      ? stmt(`SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE endpoint = ? AND ${LET_IN}`).all(only, Date.now())
-      : stmt(`SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE ${LET_IN}`).all(Date.now())
+      ? stmt(`SELECT endpoint, p256dh, auth, session_hash FROM push_subscriptions WHERE endpoint = ? AND ${LET_IN}`).all(only, Date.now())
+      : stmt(`SELECT endpoint, p256dh, auth, session_hash FROM push_subscriptions WHERE ${LET_IN}`).all(Date.now())
   ) as SubRow[]
-  const body = JSON.stringify(payload)
+  const plain = JSON.stringify(payload)
+  const origin = subs.some(takesDeclarative) ? address() : null
+  const apple = origin ? JSON.stringify(declarative(payload, origin)) : plain
   // A topic (≤ 32 URL-safe chars) lets the push service drop an undelivered older one for the
   // channel. It travels in clear (the payload doesn't), so it's a hash, not the channel's name.
   const topic = createHash('sha256').update(payload.tag).digest('base64url').slice(0, 16)
   const results = await Promise.allSettled(
-    subs.map((s) => sendWithRetries({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: ttl, urgency, topic })),
+    subs.map((s) => sendWithRetries({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, takesDeclarative(s) ? apple : plain, { TTL: ttl, urgency, topic })),
   )
   let sent = 0
   results.forEach((r, i) => {

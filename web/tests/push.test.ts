@@ -11,6 +11,8 @@ import { markThreadRead, markThreadsRead } from '#/server/threads.server'
 
 process.env.VAPID_PUBLIC_KEY = 'test-public'
 process.env.VAPID_PRIVATE_KEY = 'test-private'
+const at = vi.hoisted(() => ({ address: 'https://nocha.test.ts.net' as string | null }))
+vi.mock('#/server/address.server', () => ({ address: () => at.address }))
 
 type Sent = { endpoint: string; payload: Payload; urgency?: string }
 let sent: Sent[] = []
@@ -168,6 +170,48 @@ describe('quiet hours', () => {
     postMessage({ channel: 'p-quiet', body: '# Morning' })
     await flushAll()
     expect(sent.map((s) => s.payload.tag)).toEqual(['alerts', 'p-quiet'])
+  })
+})
+
+describe('a signed-in iPhone', () => {
+  // As it reaches the push service, with the fields WebKit's parser looks at.
+  type Wire = Payload & { web_push?: number; app_badge?: number; mutable?: boolean; notification?: Record<string, unknown> }
+  const wire = (name: string) => sent.find((s) => s.endpoint.endsWith(`/${name}`))!.payload as Wire
+  const signedIn = (name: string, endpoint?: string) => {
+    db.pragma('foreign_keys = OFF') // a sign-in without the passkey it came from
+    db.prepare("INSERT OR REPLACE INTO sessions (token_hash, passkey_id, created_at, last_seen_at, expires_at) VALUES ('in', 'none', 0, 0, ?)").run(Date.now() + 1e9)
+    db.pragma('foreign_keys = ON')
+    saveSubscription({ ...device(name), ...(endpoint && { endpoint }) }, 'in')
+  }
+  beforeEach(() => {
+    setSender(async (sub, body) => {
+      sent.push({ endpoint: sub.endpoint, payload: JSON.parse(body) })
+      return { statusCode: 201 }
+    })
+  })
+  afterEach(() => void (at.address = 'https://nocha.test.ts.net'))
+
+  it('is told where a tap goes, in full, for the system to open', async () => {
+    signedIn('iphone')
+    signedIn('android', 'https://fcm.googleapis.com/fcm/send/android')
+    const id = postMessage({ channel: 'p-apple', body: '# Hi' })
+    await flushAll()
+    const p = wire('iphone')
+    expect(p).toMatchObject({ web_push: 8030, app_badge: p.unread, url: `/messages/${id}` })
+    // Nothing else in it: one bad field, such as a relative icon, and iOS ignores the lot.
+    expect(p.notification).toEqual({ title: p.title, body: 'Hi', tag: 'p-apple', navigate: `https://nocha.test.ts.net/messages/${id}` })
+    expect(p.mutable).toBeUndefined()
+    // Not other browsers, nor this computer (at localhost, maybe).
+    expect(wire('android').web_push).toBeUndefined()
+    expect(wire('phone').web_push).toBeUndefined()
+  })
+
+  it('gets it the old way while Nocha has no address', async () => {
+    at.address = null
+    signedIn('iphone')
+    postMessage({ channel: 'p-apple-2', body: '# Hi' })
+    await flushAll()
+    expect(wire('iphone').web_push).toBeUndefined()
   })
 })
 
