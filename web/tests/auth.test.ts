@@ -28,7 +28,7 @@ import {
 import { bus } from '#/server/bus.server'
 import { db } from '#/server/db.server'
 import { Route as Events } from '#/routes/api/events'
-import { isOpen, isStatic } from '#/server/request-checks.server'
+import { goesToLogin, isOpen, isStatic } from '#/server/request-checks.server'
 import { CLIENT_JS, safeNext } from '#/server/auth-pages.server'
 
 // ---- a tiny authenticator: CBOR, a P-256 key, authenticator data ---------------------------------
@@ -292,6 +292,21 @@ describe('who signs in', () => {
       for (const m of ['HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) expect(isOpen(m, p), `${m} ${p}`).toBe(false)
     for (const m of ['GET', 'HEAD', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) expect(isOpen(m, '/api/auth/login'), m).toBe(false)
     expect(isStatic('/todo')).toBe(false)
+  })
+
+  it('sends a page, or a file opened by its link, to the sign-in page; anything else is refused', () => {
+    const goes = (path: string, headers: Record<string, string>, method = 'GET') => goesToLogin(new Request(`https://nocha.test${path}`, { method, headers }), path)
+    const opened = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' }
+    const file = '/api/file/Attachments/Screenshot%202026.png'
+    expect(goes('/todo', opened)).toBe(true)
+    expect(goes(file, opened)).toBe(true)
+    expect(goes(file, { accept: 'text/html,*/*' })).toBe(true) // a browser without Sec-Fetch-*
+    expect(goes(file, { 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image', accept: 'image/*' })).toBe(false)
+    expect(goes(file, { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' })).toBe(false)
+    expect(goes(file, opened, 'POST')).toBe(false)
+    expect(goes('/api/events', opened)).toBe(false)
+    expect(goes('/_serverFn/abc', opened)).toBe(false)
+    expect(safeNext(file)).toBe(file)
   })
 
   it('takes what was kept to read offline off a device on the sign-in page, not on the pairing page', () => {

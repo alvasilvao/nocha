@@ -55,6 +55,15 @@ const STATIC = new Set(['/sw.js', '/offline-assets.json', '/favicon.ico'])
 const STATIC_UNDER = ['/assets/', '/icons/', '/brand/']
 export const isStatic = (pathname: string) => STATIC.has(pathname) || STATIC_UNDER.some((p) => pathname.startsWith(p))
 
+/** Whether someone not signed in is sent to /login, then back to what they asked for: a page, or a file from
+ * the notes opened by its own link (not one inside a page: a picture, a framed PDF). Anything else gets a 401. */
+export function goesToLogin(request: Request, pathname: string) {
+  if (request.method !== 'GET') return false
+  if (request.headers.get('sec-fetch-mode') !== 'navigate' && !(request.headers.get('accept') ?? '').includes('text/html')) return false
+  if (pathname.startsWith('/api/file/')) return (request.headers.get('sec-fetch-dest') ?? 'document') === 'document'
+  return !pathname.startsWith('/_serverFn/') && !pathname.startsWith('/api/')
+}
+
 /** Whether a request a browser sent came from another site (Sec-Fetch-Site, else Origin). */
 export function isCrossSite(request: Request) {
   const site = request.headers.get('sec-fetch-site')
