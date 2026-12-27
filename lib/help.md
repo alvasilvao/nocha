@@ -1,0 +1,214 @@
+# Help
+
+Nocha is an inbox for your jobs and notes. This page explains each part of it.
+
+## Getting around
+
+- New here? [Welcome](/settings/welcome) says what Nocha is, in a few lines (in Settings and the logo's menu, and on top of **Finish setting up**).
+- **Getting started** is a channel with five short posts, each with something to try: reactions, to-dos, replies, your notes and the Journal. A new Nocha has it, with steps that go through it under **When you want** in Finish setting up, where each can be skipped. To remove it, hold it in the side panel (right-click on a computer). To have it (again), as a folder in your notes:
+- **Home** is the side panel: Catch up, Threads, Drafts, the Journal, **Notes** (Recent, Starred, All notes), sections of your own, your **Starred** channels, then **Channels**. On a phone it's the first tab; on a computer it's always on the left.
+- **Sections of your own:** **New section**, at the end of the side panel, puts the channels, folders and notes you want together under a name you choose. **Add to section…**, in the menu of any of them, does it from there. A channel shows only in its section; a note or folder can be in several. The section's **⋯** adds to it, orders it, renames it or deletes it, never what's in it.
+- **Your own order:** on a computer, drag a row of Channels, Starred or a section to where you want it, also into another section, and a section by its name. On a phone, use **Edit order**, beside the list's name or in the section's **⋯**.
+- The tabs (Home, Calendar, To-do, Read later, Search) can be put in any order in [Settings → Appearance](/settings/appearance). On a phone, swipe sideways to go to the tab beside this one, and swipe in from the left edge to go back. Tapping the tab you're already on scrolls back to the top.
+- Two menus: **Nocha's logo** is how this Nocha runs (phone and devices, AI, voice, housekeeping, Help), and **your emoji** is you (profile, appearance, notifications).
+- **Jump to anything:** ⌘/Ctrl K opens the quick switcher. Type a few letters of a channel, note or place (letters in order work too: `fbh` finds football-highlights), then ↑↓ and ↵.
+- The round **+** (bottom right on a phone, in the rail on a computer) adds a note or a to-do, typed or spoken.
+
+## Channels and posts
+
+- Every job posts in its own channel, and the **Journal** holds your daily notes. A channel is a folder in your notes and each post is a note in it. Any folder can become a channel from its menu (“Show as channel”).
+- Make a channel for things that **arrive over time** and that you want to catch up on or answer: a job’s results, meeting notes, a journal, clippings. What you keep coming back to and rewriting (a person, a project plan, a list) works better as a plain note, linked with `[[…]]`. A job keeps its own such notes in`Notes/` inside its channel’s folder.
+- Unread channels are bold, with a count when there's more than one new post. A line marks where the new posts start. Opening a channel marks it read. Long-press a channel (right-click on a computer) for **Mark read / Mark unread**, **Star**, **Move to top**, mute 🔕 (counted apart, left out of Catch up and the app badge) and its 🔔 push notifications. Its agents and jobs are there too: each opens on the Agents page. The panel’s other rows and headings have a menu the same way, and so do the places down the left on a computer.
+- **Catch up** shows one channel with new posts at a time: **Mark read** or **Keep unread**. **Undo** ↩ goes back a card and makes it unread again. With one new post, the reply box is right there; with several, **Reply** under each opens it; the answer comes in Threads. A tap on the post opens its thread, and leaves the channel unread.
+- **New in notes** shows notes someone else changed (a job, an agent, Obsidian), one run at a time: who, when, and the lines added. What a post already told you isn't repeated there (a lesson's topic note updated with it), nor the copies in Archive/. It has the same **Undo**.
+- The box under a channel’s last post replies to that post, in its thread. For an older one, tap it to open its thread.
+- A note in a channel's folder that isn't named by a date (“Training plan”) is pinned at the top of the channel.
+- Your own days in the Journal can be edited right there, like a note. Posts by jobs can't be edited. When a job writes a new version of a post you edited, your text is kept, folded, at the end.
+- **Link previews:** a post with one or two links shows a card for each (the page's title, a line about it, its picture); ✕ takes one off. A post with more links is left as it is.
+
+## The message menu
+
+- Long-press a message (right-click on a computer) for its menu: reactions on top, then **Reply in thread**, **Remind me**, **Add to To-do**, **Copy link to message**, **Copy text**, **Select text** and more. What you press on changes the menu: a link gives **Save to Read later** and **Copy link address**, and an item in a job's post (a `###` heading) gives **To-do for this item** and **Ask about this item**.
+- **Remind me** snoozes a post: in 1 or 3 hours, this evening, tomorrow morning, next week, or a time you pick. When it's due you get a push, and the post counts as unread until you see it.
+- Select some text in a post or a note and a **Quote** button appears, to quote it in another note.
+
+## Threads and talking to bots
+
+- Any post takes replies. On a post from a job's run, the bot answers your reply: it picks up the same conversation the post came from. You can stop or retry an answer. Your message shows how it's going: ⏳ waiting, 👀 working on it, ✅ done (nothing to add), ✋ it needs your answer, ⚠️ it failed (tap to try again).
+- **Threads** lists the threads with new answers, and **Drafts** lists replies you started and didn't send. Opening a thread marks it read. Long-press it in the list (right-click on a computer) for **Mark read / Mark unread**, or a reply in it for **Mark unread from here**. A draft follows you between devices.
+- Under **DM agents** on Home, each agent answers anything you ask in the box at the bottom (who it is and its jobs are at the top, or tap its name): **Nocha** (your default agent) and every one you make. It can read your notes, writes only where its limits on the Agents page allow, and knows its jobs and their latest posts; its answer comes in the thread. Ask it to change one of its jobs (what it does, its instructions, when it runs) and it does, as a thread under the job's post would. Its own name, icon and instructions are on the Agents page.
+- ⌘/Ctrl Enter sends. On a phone, return starts a new line and ➤ sends.
+
+## Slash commands
+
+In a reply box or the Ask Nocha box, start with `/` to pick a command (↑↓, Tab or ↵). Sending it runs the command instead of sending the text.
+
+- `/todo <what>`: Add a to-do (a day and time inside, 📅 2026-12-20 14:00, as on To-do)
+
+- `/note <text>`: Add a line to today’s Log
+
+- `/save`: Save this post as a note, in Saved/ (in a thread)
+
+- `/remind <when>`: Bring this post back: 30m, 2h, tonight, tomorrow 9, mon, 18:00 (in a thread)
+
+- `/run <job>`: Run a job now
+
+- `/new <what it should do>`: Have Nocha set up a job, in your direct messages
+
+- `/ask <question>`: Ask Nocha, in your direct messages
+
+- `/help`: Every command
+
+## Notes
+
+- Your notes are plain Markdown files, the same vault Obsidian opens, and the files are the truth. They save as you type. If a note changed somewhere else while you were writing, you choose which version to keep.
+- `[[Another note]]` links to a note (type `[[` for suggestions). On a computer the note opens beside the page, as one picked in **All notes**, **Recent**, **Starred** or a tag's page does, so the list stays. **Open full** there, or a double-click in the list, gives it the whole page, and **Exit full** puts it back beside the list; Esc closes it. A link to a note that doesn't exist yet is dashed, and clicking it makes the note. `#tags` have their own pages: in **All notes**, pick **Tags**.
+- `![[Note#Heading]]` on its own line shows that part of another note, as it is now.
+- A note with three headings or more has an **outline** button on top: its headings, each a tap away.
+- A note's page lists the notes linking to it, and who changed it (you, a job, an agent, or outside Nocha).
+- **Recent**, under Notes, is the way back to a note, day by day: **Opened** has the ones you opened last, on any device, and **Updated** the ones a job, an agent or another app changed last, with who and what. Search has both too, and `⌘/Ctrl K` the ones you opened.
+- **All notes** is every note, a folder or a tag at a time, with their first lines and when they changed; in a folder or a tag, by last changed or by name. The box on top finds a note or folder by name, anywhere inside. The folders above a note's title are links to the same pages.
+- The star on a note or folder keeps it in **Starred**, under Notes, where **Edit order** lets you drag them, or pick **Name**.
+- In these lists, **⋯** (or a long-press or right-click) on a note or folder renames, moves or deletes it, or makes a new note or folder in it. On a computer, ↑ and ↓ move through the rows.
+- Deleting is at once, with Undo. Later, **Trash**, at the end of All notes, restores a note or folder; nothing leaves it until you empty it.
+
+## Pictures and files
+
+- Paste a link into a note, a to-do or a reply box and it gets its page's title a moment later (undo brings the address back). So does one you capture, or share as a to-do.
+- Paste or drop a picture or a file into a note or a reply box. On a phone, tap 📎 to pick from Photos, the camera or Files.
+- It's saved in your notes' **Attachments** folder (set in `nocha.toml`), and `![[name.png]]` goes in the text, as in Obsidian. Add `|300` to make a picture 300 pixels wide. Other files show as a 📎 link that opens or downloads them. 25 MB at most.
+- On a computer, clicking a picture or a PDF in a note opens it beside the page. Right-click one (long-press on a phone) to copy, download or share it, or take it out of the note; the file itself stays.
+- **All notes** lists each folder's files under its notes, and its box finds them by name. Click one to open it.
+
+## To-do and Calendar
+
+- A to-do is a checkbox line in your notes (`- [ ] call the dentist`). To-do collects them from every note: Overdue and Today first, then those without a date by note, then the days to come. The badge counts those due today or earlier, plus those with no day.
+- `- ( ) milk` is a checklist item: you tick it in its note, and it stays off To-do and the Calendar. Good for groceries, packing or the steps of one note.
+- Give one a day and time: `📅 2026-12-20 14:00-15:00`. It shows on the Calendar and sends a notification before it starts (`🔔 30m`, `🔕` for none, or the default in [Settings → Notifications](/settings/notifications)). Ticking it adds `✅` and the day.
+- In a note, tap the arrow beside **To do** or **Done** to fold that section away or open it. Done starts folded, with how many there are. Your choice holds in every note on that device; the file isn't changed.
+- To repeat one, pick **Repeat** in its editor or write `🔁 every week` (or `every 3 days`, `every month`, `every Monday`). Ticking it adds the next one above, counted from its 📅 day; end the rule with `when done` to count from the day you tick it.
+- Type a to-do on To-do, use `/todo` in a reply, say “task …” to the mic, or long-press a post and pick **Add to To-do**. Changes made offline go through when Nocha is back.
+- Long-press a to-do (right-click on a computer) to move it to today, tomorrow or next week, edit it, open its note or delete it. On the calendar's hours a held finger drags it; right-click there for its menu.
+- **Your own calendar** (Google's, Outlook's, iCloud's) shows there too, read-only: add its iCal address in [Settings → Calendar](/settings/calendar). Jobs don't see it.
+- Calendar keys: D day, X 4 days, W week, M month, A agenda, T today, C new, G go to a date, J / K next and previous.
+
+## Read later
+
+- Long-press a link in a post and pick **Save to Read later**, or paste any link in **Add a link** at the top of the list. The list shows the page's own title and picture.
+- The article’s text is kept as a note in **Reading** and opens in Nocha; ↗ opens the original page. Jobs can’t read that folder. For a link saved earlier, ⋯ → **Save the text**.
+- In your Journal, `#later` on a link’s line puts it here too, in under a minute. Take the tag out and it leaves the list, unless you’ve read it.
+- Saving a link also adds it to that day’s note. Taking it off from the post’s menu removes that line.
+- ✓ marks a link read. ⋯ sets a reminder (it comes back to the top with a push) or archives it (put away without reading). Archived and Read each fold away under the list.
+
+## Search
+
+Search finds posts in every channel and your notes. A word also finds longer words that start with it. The note with that name comes first, then names that start with it, the ones you opened lately before the others. Channels and folders are found by name. When nothing is found, it shows the closest names, for a typo or a word remembered wrong. Under the results, **Ask** sends what you typed to your default agent, which looks in your notes and answers in a thread (only when you tap it). Narrow it down with:
+
+- `in:#journal`: in a channel, or a notes folder
+
+- `from:me`: by me, or by a bot (its id or name)
+
+- `after:2026-12-01`: after a day (also today, yesterday)
+
+- `before:2026-12`: before a day or a month
+
+- `on:yesterday`: on one day, or in one month
+
+- `has:link`: with a link (also image, reaction, thread, reminder)
+
+Filters work without words too: `in:#football has:link` lists the newest posts there with a link.
+
+## Voice
+
+- The 🎤 dictates into the note or box you're in, or into today's note from the +. Words starting with a to-do word (“task”, set in `nocha.toml`) become a to-do.
+- In the + box, **Ask** sends what you typed or said to Nocha, as a question in your direct messages, and opens its thread for the answer.
+- A recording made offline waits and is sent later. Voice needs a speech-to-text provider (Meta, OpenAI, Groq, ElevenLabs, Mistral, Deepgram or your own server; your recordings go there to be written out): add its key in [Settings → Voice](/settings/voice), which also shows what it cost this month.
+
+## Notifications
+
+- On an iPhone, add Nocha to the Home Screen first, then turn on notifications in [Settings → Notifications](/settings/notifications). Each channel's 🔔 decides whether its posts notify you.
+- Quiet hours keep posts silent at night. Reminders and timed to-dos still come, since you asked for those.
+- The bell lists to-do alerts, reminders and thread replies, so you can find one you swiped away. New posts aren't there: they stay unread in their channel.
+- Each stays unread (bold, with a dot) until you open it, or read what it was about: the post, its channel, the thread to its last reply, the to-do's note, Read later. A to-do you ticked or moved counts as read. The button on each marks it read or unread; Mark all read is at the top.
+
+## Agents and jobs
+
+- A job is a folder with a `job.toml` and a prompt. It runs on its schedule, confined to what its rules allow, and posts its result in its channel. A channel's ⓘ shows its job, its schedule and its rules.
+- Every job belongs to an **agent**: a Tutor for your lessons, a Journal for your daily notes. Its posts and answers are the agent's, and the agent's standing instructions go to every job of it, before the job's own. A new job goes to **Nocha**, the default agent, unless you pick another.
+- Agents lists your agents, each with **DM** and **New job**. Open one (or **Show all jobs**) for its jobs: when each runs next, how the last run went, its log and prompt. Pause a job, change its times, move it to another agent, or **Run now** (or type `/run <job>` in any box). For something new, **Ask Nocha**, above the list. What Nocha runs on its own (posting results, committing notes, the backup) is in [Settings → Housekeeping](/settings/housekeeping). What each agent and job uses, how many notes you have and the space everything takes: [Settings → Stats](/settings/stats).
+- **Something new**: tell Nocha in its DM what you want done and when (**Ask Nocha** or **New job** on Agents, or `/new <what it should do>`). It works out whether an agent you have can do it, and in how many jobs. One job that needs no new access it makes at once; for a new agent, several jobs or more access, it says what it would make and waits for your yes. Or pick from ideas and templates, or write one yourself there.
+
+## Offline
+
+- The app keeps what you've opened on this device. With no connection it shows that copy, and a pill says you're offline. That goes for pictures and files too (up to 25 MB each). Signing out clears the copies.
+- To-dos you add or tick meanwhile are sent when Nocha is back. After an update the app reloads by itself, and unsaved note text is kept.
+
+## Keyboard shortcuts
+
+On a computer. ⌃⌘ (Mac) or Ctrl Alt (Windows, Linux) with a letter goes straight to a place, even while you're typing in a box. With 1 to 9, to one of the first nine channels and DMs of the side panel. Hold the two to see them all. Agents' needs a runner.
+
+- ⌘/Ctrl K: Jump to a channel, note or place
+
+- +: Add a note or a task, or ask your agent
+
+- Any letter: On To-do, a DM, a thread, All notes or Search: starts typing in its box
+
+- Alt ↑ / ↓: Channel above or below
+
+- Alt Shift ↑ / ↓: Next channel with unread posts
+
+- Shift Esc: Mark everything read
+
+- ⌘/Ctrl Enter: Send a reply or question
+
+- /: In a reply box: commands (/todo, /remind, /run…)
+
+- ⌘/Ctrl /: These shortcuts
+
+- ⌃⌘ or Ctrl Alt: Held: shows the letter of each place below
+
+- ⌃⌘ or Ctrl Alt 1 … 9: The first nine channels and DMs of the side panel
+
+- ⌃⌘ or Ctrl Alt H: Home
+
+- ⌃⌘ or Ctrl Alt C: Calendar
+
+- ⌃⌘ or Ctrl Alt O: To-do
+
+- ⌃⌘ or Ctrl Alt B: Read later
+
+- ⌃⌘ or Ctrl Alt S: Search
+
+- ⌃⌘ or Ctrl Alt J: Journal
+
+- ⌃⌘ or Ctrl Alt U: Catch up
+
+- ⌃⌘ or Ctrl Alt W: New in notes
+
+- ⌃⌘ or Ctrl Alt M: Threads
+
+- ⌃⌘ or Ctrl Alt P: Drafts
+
+- ⌃⌘ or Ctrl Alt N: Notifications
+
+- ⌃⌘ or Ctrl Alt R: Recent notes
+
+- ⌃⌘ or Ctrl Alt V: Starred
+
+- ⌃⌘ or Ctrl Alt E: All notes
+
+- ⌃⌘ or Ctrl Alt G: Tags
+
+- ⌃⌘ or Ctrl Alt A: Agents
+
+- ⌃⌘ or Ctrl Alt ,: Settings
+
+- ⌃⌘ or Ctrl Alt ?: Help
+
+## Settings
+
+- [Settings](/settings) holds your name and avatar, the look (style, palette, light or dark), the tab bar's order, notifications and quiet hours, voice, and **AI**: whose subscription or API key Nocha uses, and signing in from the page (a link to open, then a code or key).
+- **Finish setting up**, on top of the home list, has what a new install still needs: your notes folder, your name, the AI’s sign-in, your first jobs and a first note, then, **When you want**, things to try and to add: a channel, a DM, your calendar, your phone, dictation. It goes away once everything is done or skipped: **✕** skips one of those,**Skip all** the lot (what you add is also here in [Settings](/settings)). Until then, a tap on its heading folds it or opens it, on this device.
+- [Instructions](/settings/instructions) is what Nocha follows when it answers about your notes: where things go, and what it may change. Change it and yours is used instead of the default; **Reset to default** goes back. Jobs have their own.
+- **About** says whether there’s a new version of Nocha, with a button (or the command) that installs it. When there is one, the home list has **Update available** on top, and #nocha-updates a post.
+- Where your notes are, the folders with a meaning (daily notes, jobs, Claude, attachments) and what answers replies are set in `nocha.toml` in the data folder.

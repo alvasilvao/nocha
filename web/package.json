@@ -11,7 +11,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "help": "vitest run tests/help-text.test.tsx -u"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans": "^5.3.1",

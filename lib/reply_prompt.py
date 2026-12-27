@@ -216,14 +216,14 @@ def vault_instructions():
 
 
 def notes_instructions(vault, dm=None):
-    """For every answer: how notes work (lib/how-notes-work.md), also where it sees none, as it may still
+    """For every answer: how Nocha works (lib/how-nocha-works.md), and how notes do (lib/how-notes-work.md), also where it sees none, as it may still
     write text for one. vault: with the vault's own rules. dm: the access of a DM or of one named with @,
     which gets the default rules, but reads an AGENTS.md by itself where it sees the whole vault (unless a
     CLAUDE.md there wins over it). One flag: Claude keeps only the last."""
     if dm is not None:
         hidden = any((NOTES / d / "CLAUDE.md").is_file() for d in ("", ".claude"))
         vault = not jobs.instructions_files(NOTES) or (dm.all_notes and hidden)
-    return ["--append-system-prompt", "\n\n".join([jobs.how_notes_work(), *([vault_instructions()] if vault else [])])]
+    return ["--append-system-prompt", "\n\n".join([jobs.how_nocha_works(), jobs.how_notes_work(), *([vault_instructions()] if vault else [])])]
 
 
 def assistant_context():

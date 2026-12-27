@@ -79,7 +79,7 @@ export function Instructions() {
                 <code>{now.also}</code> there is followed too.{' '}
               </>
             ) : null}
-            Agents read this but can’t change it.
+            Nocha already knows how the app and its notes work: this is for how you want yours handled. Agents read it but can’t change it.
           </>
         }
       >

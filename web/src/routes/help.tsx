@@ -11,7 +11,8 @@ import { SEARCH_TIPS } from '#/lib/search-query'
 
 // Help: what Nocha does and where to find it, one section per part. Opened from the logo's menu, the rail's ? (computer), Settings, the
 // quick switcher ("Help"), ⌘/Ctrl+/ and /help. Keep it in step with what's built: a new feature
-// gets its lines here (the shortcuts, commands and search filters come from their own lists).
+// gets its lines here (the shortcuts, commands and search filters come from their own lists). Agents read it as
+// lib/help.md: after a change, `npm run help` writes that again (tests/help-text.test.tsx checks it).
 export const Route = createFileRoute('/help')({
   head: () => ({ meta: [{ title: 'Help · Nocha' }] }),
   component: HelpPage,

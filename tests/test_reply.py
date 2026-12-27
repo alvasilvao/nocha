@@ -7,6 +7,7 @@ import unittest
 from unittest import mock
 
 from support import NOCHA, NOTES, git, make_job, script, vault_rules  # first: it sets where things are
+import claude_run  # noqa: E402
 import jobs  # noqa: E402
 import permissions  # noqa: E402
 import reply_changes  # noqa: E402
@@ -58,7 +59,15 @@ class PromptSaysNotesCanBeCorrected(unittest.TestCase):
             flag, text = reply_prompt.notes_instructions(vault)
             self.assertEqual(flag, "--append-system-prompt")
             self.assertIn("- ( ) milk", text)
+            self.assertIn("# How Nocha works", text)
+            self.assertIn(str(jobs.HELP), text)
+            self.assertIn("`Archive/Daily/`", text)
             self.assertEqual("My notes vault is" in text, vault)
+
+    def test_an_answer_may_read_the_help(self):
+        self.assertIn("# Help", jobs.HELP.read_text())
+        rules = " ".join(claude_run.strict_args(NOTES, writable=[], seen=[jobs.HELP]))
+        self.assertIn(f"Read(/{jobs.HELP.resolve()})", rules)
 
     def test_a_dm_in_a_vault_without_instructions_gets_the_default_ones(self):
         may = mock.Mock(all_notes=True, web=True)

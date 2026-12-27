@@ -303,3 +303,12 @@ def default_instructions():
     """lib/default-instructions.md with this vault's folder names: where things go in the notes and what an
     answer may change, for a vault without an AGENTS.md. Settings → Instructions shows it."""
     return with_folders((CODE / "lib" / "default-instructions.md").read_text())
+
+
+# Nocha's Help page as text, for answers to read (written by web/tests/help-text.test.tsx).
+HELP = CODE / "lib" / "help.md"
+
+
+def how_nocha_works():
+    """lib/how-nocha-works.md, with this vault's folder names: the app itself. For every answer, not a scheduled run."""
+    return with_folders((CODE / "lib" / "how-nocha-works.md").read_text()).replace("{help}", str(HELP))
