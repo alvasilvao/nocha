@@ -29,9 +29,9 @@ export const STEPS: Record<SetupStep, { name: string; icon: LucideIcon; link?: L
   calendar: { name: 'Show your calendar', icon: CalendarDays, link: settings('calendar') },
 }
 
-/** The one to do after `after`, in the list's own order: the first left of those to get started, then the one below it
+/** The one to do after `after` (none: the first of all), in the list's own order: the first left of those to get started, then the one below it
  * under When you want, and past the last, any left above. */
-export function nextStep(left: SetupStep[], after: SetupStep) {
+export function nextStep(left: SetupStep[], after?: SetupStep) {
   const below = WANT.slice(WANT.findIndex((s) => s === after) + 1)
   return [...FIRST, ...below, ...WANT].find((s) => s !== after && left.includes(s)) ?? null
 }

@@ -1,5 +1,5 @@
-// The jobs Nocha comes with, in words: Welcome tells of them (components/settings/Welcome.tsx), Superpower your notes makes
-// them (routes/superpower.tsx, server/starter.server.ts). `next`: what its first run brings, and when
+// The jobs Nocha comes with, in words: Superpower your notes tells of them and makes them (components/StarterDay.tsx,
+// routes/superpower.tsx, server/starter.server.ts). `next`: what its first run brings, and when
 // (for those that don't run at once). `ask`: made only if you give it an answer.
 import type { StarterPart } from '#/server/starter.server'
 

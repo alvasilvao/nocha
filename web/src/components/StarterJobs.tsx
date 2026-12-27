@@ -1,6 +1,6 @@
 import type { StarterWords } from '#/lib/starter-parts'
 
-/** Jobs Nocha comes with, told, not chosen: on Welcome and Superpower your notes. */
+/** Jobs Nocha comes with, told, not chosen: on Superpower your notes. */
 export function StarterJobs({ parts }: { parts: StarterWords[] }) {
   return (
     <ul className="space-y-3">

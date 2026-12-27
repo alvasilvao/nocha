@@ -25,7 +25,6 @@ import { getPushConfig } from '#/functions/push'
 import { getSettings } from '#/functions/settings'
 import { getNochaVersion } from '#/functions/version'
 import { getVoiceUsage } from '#/functions/voice'
-import { getGettingStarted } from '#/functions/welcome'
 import { isSettingsSection } from '#/lib/settings'
 import type { SettingsSection } from '#/lib/settings'
 
@@ -37,15 +36,14 @@ export const Route = createFileRoute('/settings/{-$section}')({
   beforeLoad: ({ params }) => {
     if (params.section !== undefined && !isSettingsSection(params.section)) throw notFound()
   },
-  loader: async ({ params }) => {
-    const [settings, voice, push, version, started] = await Promise.all([
+  loader: async () => {
+    const [settings, voice, push, version] = await Promise.all([
       getSettings(),
       getVoiceUsage(),
       getPushConfig(),
       getNochaVersion(),
-      params.section === 'welcome' ? getGettingStarted() : null,
     ])
-    return { settings, voice, push, version, started }
+    return { settings, voice, push, version }
   },
   head: () => ({ meta: [{ title: 'Settings · Nocha' }] }),
   component: SettingsPage,
@@ -53,7 +51,7 @@ export const Route = createFileRoute('/settings/{-$section}')({
 
 function SettingsPage() {
   const router = useRouter()
-  const { settings: initial, voice, push, version, started } = Route.useLoaderData()
+  const { settings: initial, voice, push, version } = Route.useLoaderData()
   // beforeLoad has let only a section's name through.
   const section = Route.useParams().section as SettingsSection | undefined
   const { settings, change } = useSettings(initial)
@@ -115,6 +113,10 @@ function SettingsPage() {
           {section === 'ai' && (
             <>
               <Confinement />
+              <p className="text-sm text-muted-foreground">
+                Your notes are kept on the computer Nocha runs on. What a job or a reply works on, with the notes it reads, goes to your AI’s provider, or to
+                your own model’s server. A job that uses the web also visits pages.
+              </p>
               <AiSettings onChanged={() => void router.invalidate()} />
               <SetupNext after="claude" />
             </>
@@ -162,7 +164,7 @@ function SettingsPage() {
           )}
         </Section>
 
-        {section === 'welcome' && <Welcome started={started} />}
+        {section === 'welcome' && <Welcome />}
 
         <About version={version} open={section === 'about'} className={shows('about')} />
       </div>

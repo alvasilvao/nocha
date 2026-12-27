@@ -7,6 +7,7 @@ import { AgentIcon } from '#/components/AgentIcon'
 import { ClaudeSignIn } from '#/components/ClaudeSignIn'
 import { RunWatch } from '#/components/RunWatch'
 import { SetupNext } from '#/components/SetupNext'
+import { JobExample } from '#/components/JobExample'
 import { StarterJobs } from '#/components/StarterJobs'
 import { Button } from '#/components/ui/button'
 import { getAiStatus } from '#/functions/claude-login'
@@ -72,6 +73,7 @@ export function StarterDay({ starter }: { starter: Starter }) {
           <div className="rounded-xl border bg-card p-4">
             <StarterJobs parts={given} />
           </div>
+          {given.some((p) => p.part === 'review') && <JobExample part="review" label="See a day’s note before and after its review" />}
         </section>
       )}
       {asked.length > 0 && (
@@ -83,6 +85,7 @@ export function StarterDay({ starter }: { starter: Starter }) {
           {asked.map((p) => (
             <div key={p.part} className="space-y-3 rounded-xl border bg-card p-4">
               <StarterJobs parts={[p]} />
+              <JobExample part={p.part} label="See an example" />
               <label className="block">
                 <span className="text-xs text-muted-foreground">{p.ask!.label}</span>
                 <input
