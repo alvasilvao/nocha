@@ -5,7 +5,7 @@ import { IconTile } from '#/components/IconTile'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuModel } from '#/components/MessageMenu'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
-import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
+import { PaneTopLine } from '#/components/PaneTop'
 import { ThreadView } from '#/components/Thread'
 import { Button } from '#/components/ui/button'
 import { getThread, getThreads } from '#/functions/threads'
@@ -64,14 +64,14 @@ function ThreadsPage() {
   }
 
   return (
-    // Wide: the thread starts under the page's header, which runs across both (components/PaneTop.tsx).
+    // Wide: the thread is a column of its own, its header level with the page's (components/PaneTop.tsx).
     <div
       className={cn(
         open &&
-          'relative lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)] lg:grid-rows-[var(--pane-header)_minmax(0,1fr)]',
+          'relative lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)] lg:grid-rows-[minmax(0,1fr)]',
       )}
     >
-      <div ref={listBox} className={cn(open && 'max-lg:hidden lg:row-span-2 lg:h-full lg:overflow-y-auto')}>
+      <div ref={listBox} className={cn(open && 'max-lg:hidden split-scroll lg:h-full lg:overflow-y-auto')}>
         <PaneHeader title="Threads">
           {unread > 0 && (
             <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={markAll}>
@@ -88,15 +88,10 @@ function ThreadsPage() {
           </div>
         </div>
       </div>
-      {open && (
-        <>
-          <PaneTopFill />
-          <PaneTopLine top="var(--pane-header)" />
-        </>
-      )}
+      {open && <PaneTopLine top="var(--pane-header)" />}
       {open &&
         (thread ? (
-          <div ref={threadBox} data-swipe-close className="lg:col-start-2 lg:row-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
+          <div ref={threadBox} data-swipe-close className="split-scroll lg:col-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
             <ThreadView
               key={thread.post.id}
               data={thread}

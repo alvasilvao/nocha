@@ -35,7 +35,7 @@ export function NoteSidePane({ note, away, slug, reveal }: { note: NoteView | nu
     <aside
       {...{ [SIDE_PANE_ATTR]: '' }}
       aria-label="Note beside the page"
-      className="hidden min-h-0 flex-col border-l lg:col-start-2 lg:row-start-2 lg:flex lg:h-full lg:overflow-y-auto"
+      className="split-scroll hidden min-h-0 flex-col border-l [--pane-header:var(--page-head)] lg:col-start-2 lg:flex lg:h-full lg:overflow-y-auto"
     >
       {file ? (
         <SideFile key={file.url} file={file} onClose={close} />

@@ -34,7 +34,7 @@ export function ThreadSidePane({ isNew, thread, away }: { isNew: boolean; thread
       {...{ [SIDE_PANE_ATTR]: '' }}
       data-swipe-close
       aria-label="Thread beside the page"
-      className="overflow-y-auto bg-background max-lg:absolute max-lg:inset-0 max-lg:z-50 lg:col-start-2 lg:row-start-2 lg:h-full lg:border-l"
+      className="split-scroll overflow-y-auto bg-background max-lg:absolute max-lg:inset-0 max-lg:z-50 lg:col-start-2 lg:h-full lg:[--pane-header:var(--page-head)] lg:border-l"
     >
       {isNew ? (
         <NewThread

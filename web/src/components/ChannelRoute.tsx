@@ -23,7 +23,7 @@ import { AgentIntro } from '#/components/AgentIntro'
 import { AskBox, suggestQuestion } from '#/components/AskBox'
 import { ChannelAboutButton } from '#/components/ChannelAbout'
 import type { getThread } from '#/functions/threads'
-import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
+import { PaneTopLine } from '#/components/PaneTop'
 import { useNoteOpened } from '#/hooks/use-note-opened'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { reset } from '#/lib/swipe'
@@ -90,29 +90,24 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
   // Remount per channel (and per message jumped to) so the "New" divider and the scroll
   // position are worked out fresh. A thread opening or closing keeps the channel as it is.
   return (
-    // Wide: the thread starts under the channel's header, which runs across both (components/PaneTop.tsx).
+    // Wide: the thread is a column of its own, its header level with the channel's (components/PaneTop.tsx).
     <div
       className={cn(
         open &&
-          'relative lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)] lg:grid-rows-[var(--pane-header)_minmax(0,1fr)]',
+          'relative lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)] lg:grid-rows-[minmax(0,1fr)]',
       )}
     >
-      <div ref={channelBox} className={cn(open && 'max-lg:hidden lg:row-span-2 lg:h-full lg:overflow-y-auto')}>
+      <div ref={channelBox} className={cn(open && 'max-lg:hidden split-scroll lg:h-full lg:overflow-y-auto')}>
         <ChannelView key={`${data.channel.id}#${open ? '' : hash}`} {...data} threadOpen={open} />
       </div>
-      {open && (
-        <>
-          <PaneTopFill />
-          <PaneTopLine top="var(--pane-header)" />
-        </>
-      )}
+      {open && <PaneTopLine top="var(--pane-header)" />}
       {open &&
         (dm ? (
-          <div ref={threadBox} data-swipe-close className="lg:col-start-2 lg:row-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
+          <div ref={threadBox} data-swipe-close className="split-scroll lg:col-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
             <NewThread channel={data.channel.id} who={dm} onClose={() => close()} onAsked={(id) => openThread(id)} back={back} />
           </div>
         ) : thread ? (
-          <div ref={threadBox} data-swipe-close className="lg:col-start-2 lg:row-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
+          <div ref={threadBox} data-swipe-close className="split-scroll lg:col-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
             <ThreadView key={thread.post.id} data={thread} onClose={() => close()} back={back} />
           </div>
         ) : (

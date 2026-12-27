@@ -22,7 +22,7 @@ import { getNote, getNotesTree, makeToday } from '#/functions/notes'
 import { changeNotes } from '#/lib/tree-changes'
 import type { TreeAnswer } from '#/functions/notes'
 import { NoteSidePane } from '#/components/NoteSidePane'
-import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
+import { PaneTopLine } from '#/components/PaneTop'
 import { NavProgress } from '#/components/NavProgress'
 import { OfflineBar } from '#/components/OfflineBar'
 import { RouteError } from '#/components/RouteError'
@@ -226,7 +226,7 @@ function Layout() {
   // A swipe (back, or between tabs) leaves the page moved; put it back in the frame the page
   // changes (To-do to Read later swaps no panel, so not only when atHome does).
   useLayoutEffect(() => reset(homeRef.current, pageRef.current), [pathname])
-  // A note beside the page starts under the page's header (components/PaneTop.tsx).
+  // A note beside the page has its header level with the page's, and as high (components/PaneTop.tsx).
   const paneRef = useRef<HTMLDivElement>(null)
   const paneKey = usePaneKey()
   const pageHead = usePageHead(paneRef, !!side, paneKey)
@@ -445,22 +445,21 @@ function Layout() {
           {/* The outer box rounds and clips (scrollbar included); the inner one scrolls, and is the size
               container a page can fit itself to on a computer (100cqh: the calendar's hours). */}
           <div
-            style={side ? { gridTemplateRows: `${pageHead} minmax(0, 1fr)` } : undefined}
+            style={side ? ({ '--page-head': pageHead ?? 'var(--pane-header)' } as React.CSSProperties) : undefined}
             className={cn(
               ui.paneCard,
               // A note beside the page (a [[link]] opened on a computer): the thread pane's size,
-              // under the page's header, which runs across both (components/PaneTop.tsx).
-              side && 'relative lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)]',
+              // its header level with the page's (components/PaneTop.tsx).
+              side && 'relative lg:grid lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)]',
             )}
           >
             {/* Keyed: another page is another pane, so no scroll carries over (lib/page-top.ts). */}
-            <div key={paneKey} id="pane" data-scroll-restoration-id="pane" ref={paneRef} className={cn('h-full overflow-y-auto md:[container-type:size] pane-scroll', side && 'lg:row-span-2', steady && 'md:[scrollbar-gutter:stable]')}>
+            <div key={paneKey} id="pane" data-scroll-restoration-id="pane" ref={paneRef} className={cn('h-full overflow-y-auto md:[container-type:size] pane-scroll', side && pageHead && 'split-scroll lg:[--split-head:var(--page-head)]', steady && 'md:[scrollbar-gutter:stable]')}>
               <Outlet />
             </div>
             {side && (
               <>
-                <PaneTopFill />
-                <PaneTopLine top={pageHead} />
+                {pageHead && <PaneTopLine top={pageHead} />}
                 {sideThread(side.slug) !== null ? (
                   <ThreadSidePane key={side.slug} isNew={sideThread(side.slug) === NEW_THREAD} thread={side.thread ?? null} away={side.away} />
                 ) : (

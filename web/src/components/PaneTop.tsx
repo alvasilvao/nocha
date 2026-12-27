@@ -1,16 +1,10 @@
-// A pane beside the page (a thread, or a note opened from a [[link]]) starts under the page's
-// header, so the header reads as one bar across the whole width. The page column stays full
-// height; these fill the corner above the pane. The box they go in is a grid with two rows (the
-// header's height, then the rest) and `relative`; the page column spans both rows.
-
-/** The corner above the pane: the header's background, carrying it across. */
-export function PaneTopFill() {
-  return <div aria-hidden className="hidden bg-background lg:col-start-2 lg:row-start-1 lg:block" />
-}
+// A pane beside the page (a thread, or a note opened from a [[link]]) is a column of its own, as tall as the
+// page's: its header level with the page's and as high, each column scrolling under its own header (the
+// scrollbar too: .split-scroll, styles.css). The box they go in is a grid of two columns, and `relative`.
 
 /**
- * The header's bottom line, drawn across the whole box: the page's own stops at its column (before
- * its scrollbar), the corner has none. `top` is the header's height.
+ * The headers' bottom line, drawn across the whole box: each header's own stops at its column's
+ * scrollbar. `top` is the headers' height.
  */
 export function PaneTopLine({ top }: { top: string }) {
   return (

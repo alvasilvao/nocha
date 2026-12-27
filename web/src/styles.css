@@ -461,6 +461,8 @@ input[type='checkbox'] { accent-color: var(--primary); }
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklch, var(--foreground) 32%, transparent); }
+/* A page and a pane beside it (components/PaneTop.tsx): each one's scrollbar starts under its header, which sticks inside what scrolls. */
+@media (width >= 64rem) { .split-scroll::-webkit-scrollbar-track { margin-top: var(--split-head, var(--pane-header)); } }
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: color-mix(in oklch, var(--foreground) 24%, transparent) transparent; }
 }

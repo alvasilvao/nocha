@@ -48,7 +48,7 @@ function AgentsThread() {
   }, [answers, router])
 
   return (
-    <div ref={box} data-swipe-close className="lg:col-start-2 lg:row-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
+    <div ref={box} data-swipe-close className="split-scroll lg:col-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
       {isNew ? (
         <NewThread
           channel={DM_CHANNEL}

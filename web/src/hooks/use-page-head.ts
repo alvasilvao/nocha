@@ -1,11 +1,11 @@
-// How tall the page's header is: a note opened beside the page starts under it (components/PaneTop.tsx).
+// How tall the page's header is: a note opened beside the page has its own as high (components/PaneTop.tsx).
 // Pages draw their own headers, of different heights (a channel's is --pane-header, a note's is
 // taller), so it's measured: the first sticky <header> in the page, followed as it resizes and as
 // the page changes under it.
 import { useLayoutEffect, useState } from 'react'
 import type { RefObject } from 'react'
 
-/** `pane`: which element `page` is now (lib/page-top.ts paneKey). The height as CSS: a channel's header (--pane-header) until it's been measured, as when rendered on the server. */
+/** `pane`: which element `page` is now (lib/page-top.ts paneKey). The height as CSS: a channel's header (--pane-header) until it's been measured, as when rendered on the server. Null: the page has none. */
 export function usePageHead(page: RefObject<HTMLElement | null>, on: boolean, pane: string) {
   const [height, setHeight] = useState<number | null>(null)
   useLayoutEffect(() => {
@@ -30,5 +30,6 @@ export function usePageHead(page: RefObject<HTMLElement | null>, on: boolean, pa
       changes.disconnect()
     }
   }, [page, on, pane])
+  if (height === 0) return null
   return height === null ? 'var(--pane-header)' : `${height}px`
 }

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AgentsGuide } from '#/components/AgentsGuide'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
-import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
+import { PaneTopLine } from '#/components/PaneTop'
 import { AgentForm } from '#/components/agents/AgentForm'
 import { AgentSection } from '#/components/agents/AgentSection'
 import { ASK_NOCHA, askNocha } from '#/components/threads/NewThread'
@@ -78,14 +78,14 @@ function AgentsPage() {
   }, [router])
 
   return (
-    // Wide: the thread starts under the page's header, which runs across both (components/PaneTop.tsx).
+    // Wide: the thread is a column of its own, its header level with the page's (components/PaneTop.tsx).
     <div
       className={cn(
         threadOpen &&
-          'relative lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)] lg:grid-rows-[var(--pane-header)_minmax(0,1fr)]',
+          'relative lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)] lg:grid-rows-[minmax(0,1fr)]',
       )}
     >
-      <div id="agents-list" ref={list} className={cn(threadOpen && 'max-lg:hidden lg:row-span-2 lg:h-full lg:overflow-y-auto')}>
+      <div id="agents-list" ref={list} className={cn(threadOpen && 'max-lg:hidden split-scroll lg:h-full lg:overflow-y-auto')}>
       <PaneHeader title="Agents" icon={<IconTile icon="🤖" size="sm" />}>
         {agents.some((a) => a.jobs.length > 0) && (
           <Button size="sm" variant="outline" className="h-7" onClick={() => setOpened(new Set(allOpen ? [] : agents.map((a) => a.id)))}>
@@ -161,12 +161,7 @@ function AgentsPage() {
         )}
       </div>
       </div>
-      {threadOpen && (
-        <>
-          <PaneTopFill />
-          <PaneTopLine top="var(--pane-header)" />
-        </>
-      )}
+      {threadOpen && <PaneTopLine top="var(--pane-header)" />}
       <Outlet />
     </div>
   )
