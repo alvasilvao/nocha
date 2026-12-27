@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // A thread (components/Thread.tsx): read as it's seen, the reply box and its draft, and the answer on its way.
+import { aside } from '#/lib/server-fetch'
 import { enqueue, longPress, message, root, router, server, toast } from './ui'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
@@ -36,12 +37,12 @@ describe('reading it', () => {
   it('is read up to its last reply, once', async () => {
     server.setThreadRead.mockResolvedValue(undefined)
     const { rerender } = show({ replies: [reply(8), reply(9)] })
-    await waitFor(() => expect(server.setThreadRead).toHaveBeenCalledWith({ data: { postId: 7, lastReadId: 9 } }))
-    expect(server.threadShown).toHaveBeenCalledWith({ data: 7 })
+    await waitFor(() => expect(server.setThreadRead).toHaveBeenCalledWith({ data: { postId: 7, lastReadId: 9 }, fetch: aside }))
+    expect(server.threadShown).toHaveBeenCalledWith({ data: 7, fetch: aside })
     rerender(<ThreadView data={page({ replies: [reply(8), reply(9)] })} onClose={vi.fn()} />)
     expect(server.setThreadRead).toHaveBeenCalledOnce()
     rerender(<ThreadView data={page({ replies: [reply(8), reply(9), reply(10)] })} onClose={vi.fn()} />)
-    await waitFor(() => expect(server.setThreadRead).toHaveBeenLastCalledWith({ data: { postId: 7, lastReadId: 10 } }))
+    await waitFor(() => expect(server.setThreadRead).toHaveBeenLastCalledWith({ data: { postId: 7, lastReadId: 10 }, fetch: aside }))
   })
 
   it('nothing new: nothing to mark', () => {

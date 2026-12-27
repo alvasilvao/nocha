@@ -3,6 +3,7 @@
 // functions /settings calls are in functions/push.ts; the server side in server/push.server.ts.
 //
 import { claimPushDevice, removePushDevice, savePushSubscription } from '#/functions/push'
+import { aside } from '#/lib/server-fetch'
 import { isStandalone } from '#/lib/viewport'
 
 /**
@@ -83,7 +84,7 @@ export async function syncPush() {
   try {
     const sub = await currentSubscription()
     if (!sub) return
-    if ((await claimPushDevice({ data: { endpoint: sub.endpoint } })).known) return
+    if ((await claimPushDevice({ data: { endpoint: sub.endpoint }, fetch: aside })).known) return
     await sub.unsubscribe()
     changed()
   } catch {} // offline: next time

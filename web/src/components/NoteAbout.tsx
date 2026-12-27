@@ -3,6 +3,7 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { markNotesSeen } from '#/functions/notes'
+import { aside } from '#/lib/server-fetch'
 import type { NoteView } from '#/functions/notes'
 import { heldRow } from '#/components/RowMenu'
 import { NoteMenu, useAllNotes } from '#/components/note-actions'
@@ -23,7 +24,7 @@ export function useNews(note: Existing) {
   shown.current = note.hash
   useEffect(() => {
     setNews(note.news)
-    const seen = () => void markNotesSeen({ data: { notes: [{ id: note.id, hash: shown.current }], opened: true } }).catch(() => {})
+    const seen = () => void markNotesSeen({ data: { notes: [{ id: note.id, hash: shown.current }], opened: true }, fetch: aside }).catch(() => {})
     seen()
     return seen
     // eslint-disable-next-line react-hooks/exhaustive-deps -- per note, not per reload of the same one

@@ -25,6 +25,8 @@ import { RouteError } from '#/components/RouteError'
 import { toast } from 'sonner'
 import { sendNoteDrafts } from '#/lib/unsent-notes'
 import { onReachable, startOfflineWatch } from '#/lib/offline'
+import { fetchNewBuild } from '#/lib/new-build'
+import { aside } from '#/lib/server-fetch'
 import { liveEvents } from '#/lib/live-events'
 import { liveRefresh, notAgents, trackReloads } from '#/lib/live-refresh'
 import { flush as flushOutbox, setOutboxRefresh } from '#/lib/outbox'
@@ -168,7 +170,7 @@ function Layout() {
   const { channels, stars, sections = [], totalUnread, threads, drafts, todo, readLater, settings, notesTree, side, newNotes, runner, setup, update, recent } = data
   // Learn the shortcuts, in Finish setting up, ticks each as it's used (components/LookAround.tsx).
   const usedKey = (what: 'jump' | 'letters') => {
-    if (setup.left.includes('keys') && !setup.did.includes(what)) void didExplore({ data: what }).catch(() => {})
+    if (setup.left.includes('keys') && !setup.did.includes(what)) void didExplore({ data: what, fetch: aside }).catch(() => {})
   }
   // The line the side note opens at (?side=<slug>#<line>), if any.
   const sideRef = Route.useSearch({ select: (q) => (q.side?.includes('#') ? q.side.slice(q.side.indexOf('#') + 1) : undefined) })
@@ -224,7 +226,7 @@ function Layout() {
       const now = new Date().toDateString()
       if (document.visibilityState !== 'visible' || day === now) return
       day = now
-      void makeToday().then(
+      void makeToday({ fetch: aside }).then(
         ({ id }) => id && void router.invalidate(),
         () => (day = ''), // offline: next time
       )
@@ -348,12 +350,22 @@ function Layout() {
     })
     // A deploy since this page loaded: its server functions and scripts are gone, so saves would fail.
     // Reload when the app comes back into view (unsaved note text is kept as a draft and restored), or
-    // at the next page change if no note has unsaved text.
+    // at the next page change if no note has unsaved text. Once the new build's files are here: until then this
+    // page goes on, so that reload is short.
     let stale = false
+    let newBuild = ''
     const events = liveEvents('/api/events', {
       message: live.changed,
       build: (server) => {
-        stale = server !== BUILD && server !== 'dev' && BUILD !== 'dev'
+        if (server === BUILD || server === 'dev' || BUILD === 'dev') {
+          stale = false
+          newBuild = ''
+        } else if (server !== newBuild) {
+          newBuild = server
+          void fetchNewBuild().then(() => {
+            if (newBuild === server) stale = true
+          })
+        }
       },
       back: live.changed,
     })

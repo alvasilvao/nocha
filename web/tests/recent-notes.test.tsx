@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // Recent notes on Search (components/RecentNotes.tsx): its two tabs, and what each row says; and when a note counts as opened (hooks/use-note-opened.ts).
+import { aside } from '#/lib/server-fetch'
 import { root, router, server } from './ui'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
@@ -46,5 +47,5 @@ it('a note counts as opened once it’s been on screen a moment, not in passing'
   rerender(<Page id="B" />)
   vi.advanceTimersByTime(2500)
   vi.useRealTimers()
-  expect(server.markOpened.mock.calls).toEqual([[{ data: 'B' }]])
+  expect(server.markOpened.mock.calls).toEqual([[{ data: 'B', fetch: aside }]])
 })

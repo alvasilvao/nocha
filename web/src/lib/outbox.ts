@@ -17,6 +17,7 @@ import { addTodoText, setTodoDone } from '#/functions/todos'
 import { changeKey } from '#/lib/change-key'
 import { errorText, isUnavailable } from '#/lib/errors'
 import { idbStore } from '#/lib/idb'
+import { aside } from '#/lib/server-fetch'
 import { onReachable } from '#/lib/offline'
 import { quoteMarkdown } from '#/lib/quote'
 import type { QuoteSource } from '#/lib/quote'
@@ -200,9 +201,9 @@ async function send(op: Op): Promise<Result> {
       await markChannel({ data: { channelId: op.channelId, read: op.read, at: op.at } })
       return done
     case 'read-cursor':
-      await setReadCursor({ data: { channelId: op.channelId, lastReadId: op.lastReadId, back: op.back, undoKey: op.undoKey } })
+      await setReadCursor({ data: { channelId: op.channelId, lastReadId: op.lastReadId, back: op.back, undoKey: op.undoKey }, fetch: op.back ? undefined : aside })
       if (op.reminders)
-        await clearReminders({ data: { channelId: op.channelId, at: op.at, ids: Array.isArray(op.reminders) ? op.reminders : undefined, undoKey: op.undoKey } })
+        await clearReminders({ data: { channelId: op.channelId, at: op.at, ids: Array.isArray(op.reminders) ? op.reminders : undefined, undoKey: op.undoKey }, fetch: aside })
       return done
     case 'notes-seen':
       await markNotesSeen({ data: { notes: op.notes ?? op.ids ?? [], undoKey: op.undoKey } })

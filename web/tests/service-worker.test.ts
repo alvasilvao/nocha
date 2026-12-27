@@ -44,6 +44,11 @@ function worker() {
     net,
     caches,
     precache: () => wait('message', { data: { type: 'precache' } }),
+    newBuild: async () => {
+      const said: unknown[] = []
+      await wait('message', { data: { type: 'new-build' }, ports: [{ postMessage: (m: unknown) => said.push(m) }] })
+      return said
+    },
     open: (p: string) => wait('fetch', { request: { method: 'GET', mode: 'navigate', url: ORIGIN + p, headers: new Headers() } }) as Promise<Response>,
   }
 }
@@ -91,4 +96,20 @@ it('never drops Home for being old', async () => {
   const pages = await kept(w, 'nocha-pages-v1')
   expect(pages).toContain('/')
   expect(pages.length).toBeLessThan(65)
+})
+
+it('fetches a new build’s files for a page still open, dropping nothing it may still need', async () => {
+  const w = worker()
+  w.net.answer = build('one', () => new Response('home one'))
+  await w.precache()
+  w.net.answer = build('two', () => new Response('home two'))
+  expect(await w.newBuild()).toEqual(['done'])
+  expect((await kept(w, 'nocha-assets')).sort()).toEqual(['/assets/one.js', '/assets/two.js'])
+  w.net.answer = offline
+  expect(await (await w.open('/')).text()).toBe('home one')
+  // Said also when it couldn't: the page isn't left waiting.
+  expect(await w.newBuild()).toEqual(['done'])
+  w.net.answer = build('two', () => new Response('home two'))
+  await w.precache()
+  expect(await kept(w, 'nocha-assets')).toEqual(['/assets/two.js'])
 })

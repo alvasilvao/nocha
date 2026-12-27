@@ -4,6 +4,7 @@ import { routeTree } from './routeTree.gen'
 import { pageTransition } from './lib/page-transition'
 import { openAtTop, scrollToTop } from './lib/page-top'
 import { keepLoaded } from './lib/keep-loaded'
+import { startSavedPages } from './lib/saved-pages'
 import { RouteError } from './components/RouteError'
 
 export function getRouter() {
@@ -33,6 +34,9 @@ export function getRouter() {
 
   if (typeof window !== 'undefined') {
     openAtTop(router)
+    // A channel or note opened before shows at once, from this device's copy. Before keepLoaded, which
+    // gives what it held as if Nocha had answered.
+    startSavedPages(router)
     // Loading a page again with Nocha not answering leaves it as it was.
     keepLoaded(router)
   }

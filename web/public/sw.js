@@ -6,6 +6,7 @@
 //   (offline-assets.json, written by the build: vite.config.ts), so every page works offline.
 // - Data (GET /_serverFn/…: a channel, a thread, To-do, the sidebar…): the latest copy of each, by URL.
 //   The URL is the same each time for the same view, so a channel opened before opens again offline.
+//   Channels and notes also have a copy the page keeps itself, shown before Nocha answers (src/lib/saved-pages.ts).
 // - Pages (a full load: the app starting): the latest copy of each, by URL; offline, / for any other.
 //   Nocha down with no copy (restarting after a deploy, say): a page that waits for it (waitPage).
 // - Pictures from the web (GET /api/img, through Nocha): kept when first shown and used from then
@@ -43,8 +44,10 @@ self.addEventListener('activate', (event) =>
  * Fetches this build's scripts, styles and fonts that aren't kept yet, and drops other builds'.
  * When the build changed, the kept pages go too (they point at the old build's files), once the new
  * build's / is here: until then the old ones stay, so the app opens offline at any moment.
+ * filesOnly: a page of the old build is still open (lib/new-build.ts): only the fetching, nothing dropped, as
+ * that page may still load a file of its own.
  */
-async function precache() {
+async function precache({ filesOnly = false } = {}) {
   const res = await fetch('/offline-assets.json', { cache: 'no-store' })
   if (!res.ok) return
   const { build, files } = await res.json()
@@ -52,15 +55,19 @@ async function precache() {
   const was = await meta.match('/build')
   const assets = await caches.open(ASSETS)
   const have = new Set((await assets.keys()).map((r) => new URL(r.url).pathname))
-  for (const f of files) {
-    if (have.has(f)) continue
-    try {
-      const r = await fetch(f)
-      if (r.ok) await assets.put(f, r)
-    } catch {
-      return // offline again: the rest next time
-    }
+  try {
+    await Promise.all(
+      files
+        .filter((f) => !have.has(f))
+        .map(async (f) => {
+          const r = await fetch(f)
+          if (r.ok) await assets.put(f, r)
+        }),
+    )
+  } catch {
+    return // offline again: the rest next time
   }
+  if (filesOnly) return
   const same = was && (await was.text()) === build
   // / is what the app opens at: kept from the start (the page that installed the worker loaded
   // before it, so wasn't kept), and fetched again with each new build.
@@ -86,6 +93,12 @@ async function precache() {
 // It also asks whether Nocha answered last time: a page that started from a kept copy can't tell.
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'precache') event.waitUntil(precache().catch(() => {}))
+  if (event.data?.type === 'new-build')
+    event.waitUntil(
+      precache({ filesOnly: true })
+        .catch(() => {})
+        .then(() => event.ports[0]?.postMessage('done')),
+    )
   if (event.data?.type === 'status' && offline !== null) event.source?.postMessage({ type: 'net', offline })
   // The palette's colours, for waitPage.
   if (event.data?.type === 'theme' && event.data.theme)

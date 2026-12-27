@@ -26,6 +26,7 @@ import { tagKey, tagPath } from '#/lib/tags'
 import { blockIdOf, findRefLine, lineEmbed, newBlockId } from '#/lib/blocks'
 import { embedCards, embedTargets, setEmbeds } from '#/components/embeds'
 import { getEmbeds } from '#/functions/notes'
+import { aside } from '#/lib/server-fetch'
 import { editorViews } from '#/lib/note-editor'
 import { filesOf, uploadFiles } from '#/lib/upload'
 import { pastedLink } from '#/lib/paste-link'
@@ -459,7 +460,7 @@ export const NoteEditor = forwardRef<
     const wanted = force ? targets : targets.filter((t) => !embedHtml.current.has(t))
     if (wanted.length === 0) return
     const ask = ++embedAsk.current
-    const got = await getEmbeds({ data: wanted }).catch(() => null)
+    const got = await getEmbeds({ data: wanted, fetch: aside }).catch(() => null)
     if (!got || ask !== embedAsk.current || !view.current) return
     const next = new Map(embedHtml.current)
     for (const [t, h] of Object.entries(got)) next.set(t, h)

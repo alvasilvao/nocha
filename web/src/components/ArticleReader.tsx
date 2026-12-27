@@ -8,6 +8,7 @@ import { NoteListBack } from '#/components/NoteListBack'
 import { Properties } from '#/components/Properties'
 import { Button } from '#/components/ui/button'
 import { markNotesSeen } from '#/functions/notes'
+import { aside } from '#/lib/server-fetch'
 import type { NoteView } from '#/functions/notes'
 import { useNoteOpened } from '#/hooks/use-note-opened'
 import { noteSlug } from '#/lib/note-links'
@@ -42,7 +43,7 @@ export function ArticleReader({ note, article }: { note: NoteView; article: NonN
 export function ArticleText({ note, article }: { note: NoteView; article: NonNullable<NoteView['article']> }) {
   useNoteOpened(note.id)
   useEffect(() => {
-    void markNotesSeen({ data: { notes: [{ id: note.id, hash: note.hash }], opened: true } }).catch(() => {})
+    void markNotesSeen({ data: { notes: [{ id: note.id, hash: note.hash }], opened: true }, fetch: aside }).catch(() => {})
   }, [note.id, note.hash])
 
   return (

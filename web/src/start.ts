@@ -19,6 +19,7 @@ import { compressed, timed } from '#/server/compress.server'
 import { sessionCookie, sessionOf } from '#/server/auth.server'
 import { isAllowedHost, isCrossSite, isOpen, isStatic, isThisComputer, newNonce, securityHeadersFor } from '#/server/request-checks.server'
 import { SIGNED_OUT } from '#/lib/signed-out'
+import { serverFetch } from '#/lib/server-fetch'
 import { watchAccess } from '#/server/access.server'
 
 const hostCheck = createMiddleware().server(({ request, pathname, next }) => {
@@ -70,4 +71,6 @@ const csrf = createCsrfMiddleware({ filter: (ctx) => ctx.handlerType === 'server
 
 export const startInstance = createStart(() => ({
   requestMiddleware: [compress, securityHeaders, hostCheck, crossSiteWrites, csrf],
+  // In the browser: how the page calls Nocha.
+  serverFns: { fetch: serverFetch },
 }))

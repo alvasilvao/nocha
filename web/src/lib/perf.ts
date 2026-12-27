@@ -25,6 +25,7 @@ import { pagePath } from '#/lib/calendar-link'
 import type { AnyRouter } from '@tanstack/react-router'
 import { BUILD } from '#/lib/build'
 import { bootTiming, dataTiming, watchData } from '#/lib/data-timing'
+import { savedShownAt } from '#/lib/saved-pages'
 import { isNarrow, isStandalone } from '#/lib/viewport'
 
 type Entry = {
@@ -243,7 +244,10 @@ export function startPerfLog(router: AnyRouter) {
       if (!n || pagePath(e.toLocation.pathname) !== n.to) return
       navStart = null
       const now = performance.now()
-      push({ kind: 'nav', ms: now - n.t, at: wall(n.t), path: n.to, what: e.fromLocation && pagePath(e.fromLocation.pathname), ...dataTiming(requests.recent(), n.t, now) })
+      // Shown from this device's copy, Nocha's answer still on its way (lib/saved-pages.ts): that isn't in the wait.
+      const saved = savedShownAt()
+      const timing = saved > n.t ? { data: saved - n.t, copy: true } : dataTiming(requests.recent(), n.t, now)
+      push({ kind: 'nav', ms: now - n.t, at: wall(n.t), path: n.to, what: e.fromLocation && pagePath(e.fromLocation.pathname), ...timing })
     }),
   ]
 

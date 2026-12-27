@@ -17,6 +17,7 @@ import { quoteKey } from '#/components/threads/open-thread'
 import { useArrival } from '#/components/threads/use-arrival'
 import { Button } from '#/components/ui/button'
 import type { ThreadPage } from '#/functions/threads'
+import { aside } from '#/lib/server-fetch'
 import { retryAnswer, setThreadRead, stopAnswer, threadShown } from '#/functions/threads'
 import { useAssistant, useDmWith } from '#/hooks/use-assistant'
 import { useNoteOpened } from '#/hooks/use-note-opened'
@@ -67,14 +68,14 @@ export function ThreadView({
 
   useNoteOpened(post.id)
   // On screen: a reminder about the post is read (not in its loader: that runs for preloads too).
-  useEffect(() => void threadShown({ data: post.id }).catch(() => {}), [post.id])
+  useEffect(() => void threadShown({ data: post.id, fetch: aside }).catch(() => {}), [post.id])
 
   // Read as it's seen: on arrival and as answers come in.
   const marked = useRef(0)
   useEffect(() => {
     if (lastId > data.lastReadId && lastId > marked.current) {
       marked.current = lastId
-      setThreadRead({ data: { postId: post.id, lastReadId: lastId } }).then(() => router.invalidate())
+      setThreadRead({ data: { postId: post.id, lastReadId: lastId }, fetch: aside }).then(() => router.invalidate())
     }
   }, [lastId, data.lastReadId, post.id, router])
 

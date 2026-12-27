@@ -21,6 +21,7 @@ import { DEFAULT_SETTINGS } from '#/lib/settings'
 import { mergeEdit } from '#/lib/tidy-todos'
 import { useVoiceTarget } from '#/lib/voice-target'
 import { isCoarsePointer } from '#/lib/viewport'
+import { aside } from '#/lib/server-fetch'
 import { isUnavailable } from '#/lib/errors'
 import { useNoteEditor } from '#/lib/note-editor'
 import { onReachable } from '#/lib/offline'
@@ -265,7 +266,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const inUse = useCallback(() => {
     if (!tidied || Date.now() - told.current < IN_USE_MS) return
     told.current = Date.now()
-    void noteInUse({ data: { id: me.id } }).catch(() => {})
+    void noteInUse({ data: { id: me.id }, fetch: aside }).catch(() => {})
   }, [tidied, me])
 
   const resolveConflict = (keep: 'mine' | 'file') => {
