@@ -4,10 +4,13 @@
 import { didLook } from './look-around.server'
 import { stmt } from '#/server/db.server'
 import { HttpError } from '#/server/http.server'
-import { ensureDaily, formatDate } from '#/server/periodic.server'
+import { dailyId, ensureDaily } from '#/server/periodic.server'
 import { Conflict, hashOf, insertUnderHeading, readNoteFile, refresh, resolve, saveNote, appendNote } from '#/server/notes.server'
 import { addTodo } from '#/server/todos.server'
+import { logLine } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
+import { afterTaskCue, taskCuePattern } from '#/lib/task-cue'
+import { textEnd } from '#/lib/tidy-todos'
 import { folders, voiceSettings } from '#/server/paths.server'
 import { PROVIDERS, chosen, customServer, isProvider, isSetUp, keyOf, voiceProvider } from '#/server/voice-providers.server'
 import type { ProviderId } from '#/server/voice-providers.server'
@@ -198,14 +201,23 @@ export async function transcribe(wav: Buffer, mode: VoiceMode): Promise<string> 
 
 // ── Into notes ───────────────────────────────────────────────────────────────────────────
 
-/** Adds a captured thought to its day's note as `- HH:MM text`, under `## Log` if it has one. */
+/** A line where a day's writing goes on: under its `## Log` if it has one, else above the to-dos at its bottom. */
+export function addToDay(body: string, line: string) {
+  if (/^##\s+log\s*$/im.test(body)) return insertUnderHeading(body, 'Log', line)
+  const end = textEnd(body)
+  const [text, todos] = [body.slice(0, end), body.slice(end)]
+  const gap = !todos ? '\n' : todos.startsWith('\n\n') ? '' : todos.startsWith('\n') ? '\n' : '\n\n'
+  return text + (text && !text.endsWith('\n') ? '\n' : '') + line + gap + todos
+}
+
+/** Adds a captured thought to its day's note as `- HH:MM text` (addToDay). */
 export function captureToToday(text: string, d = new Date()) {
   const id = ensureDaily(d)
-  const line = `- ${formatDate(d, 'HH:mm')} ${text.replace(/\s*\n\s*/g, ' ').trim()}`
+  const line = logLine(text, d)
   for (let attempt = 0; attempt < 3; attempt++) {
     const current = readNoteFile(id) ?? ''
     try {
-      saveNote(id, insertUnderHeading(current, 'Log', line), hashOf(current))
+      saveNote(id, addToDay(current, line), hashOf(current))
       return { id, line }
     } catch (e) {
       // Changed between the read and the write (an autosave): read again. Anything else is real.
@@ -215,23 +227,8 @@ export function captureToToday(text: string, d = new Date()) {
   throw new VoiceError("Couldn't add to today's note", 409)
 }
 
-/** A to-do word at the start of a capture ("task", "tasks"…): nocha.toml's [voice] task_words. */
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-export const taskCuePattern = (words: string[]) =>
-  new RegExp(`^\\s*(?:${words.map((w) => escapeRe(w.trim()) + 's?').join('|')})(?![\\p{L}\\p{N}])[\\s,.:;!¡-]*(.*)$`, 'isu')
-const TASK_CUE = VOICE.taskWords.length ? taskCuePattern(VOICE.taskWords) : null // [] = no cue
-
-/**
- * A capture that starts with a to-do word ("task" by default; nocha.toml's [voice]) is a to-do: the
- * rest, without the word. Muse may write "Task:", "Task," or "Tasks"; null when there's no cue (or
- * nothing after it).
- */
-export function taskCue(text: string, cue: RegExp | null = TASK_CUE) {
-  const m = cue?.exec(text)
-  if (!m || !m[1].trim()) return null
-  const rest = m[1].trim()
-  return rest[0].toUpperCase() + rest.slice(1)
-}
+const TASK_CUE = taskCuePattern(VOICE.taskWords)
+export const taskCue = (text: string, cue = TASK_CUE) => afterTaskCue(text, cue)
 
 /** A capture as a to-do (`- [ ] text` at the end of that day's note), the cue word dropped. */
 function captureAsTask(text: string, d = new Date()) {
@@ -260,9 +257,11 @@ export function undoCapture(id: string, line: string) {
   return true
 }
 
-/** Dictation that finished after its note was closed: added to the end of that note. */
-export function appendDictation(id: string, text: string) {
+/** Dictation that finished after its note was closed: added to the end of that note. In the note of the day it
+ * was said it's saved as Today does (`line`: what was written). */
+export function appendDictation(id: string, text: string, d = new Date()): { id: string; line?: string; task?: boolean } {
   if (readNoteFile(id) === null) throw new VoiceError('That note is gone', 404)
+  if (id === dailyId(d)) return saveCaptureText(text, 'today', d)
   appendNote(id, text)
   return { id }
 }

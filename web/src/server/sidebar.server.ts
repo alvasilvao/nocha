@@ -13,7 +13,7 @@ import { preview } from './markdown.server'
 import { drainOutbox } from './messages.server'
 import { newRunCount } from './notes-new.server'
 import { unreadNotifications } from './notifications.server'
-import { folders, replyCommand } from './paths.server'
+import { folders, voiceSettings, replyCommand } from './paths.server'
 import { noteReminders } from './reminders.server'
 import { sections } from './sections.server'
 import { setupSteps } from './setup.server'
@@ -96,6 +96,8 @@ export function sidebar(request: Request) {
     channels,
     // The daily notes' folder (nocha.toml's [folders]): the page names today's note with it (lib/dates.ts).
     dailyFolder: folders().daily,
+    // The words that make what's jotted down a to-do (nocha.toml's [voice]; lib/task-cue.ts).
+    taskWords: voiceSettings().taskWords,
     // Whether something answers replies and runs jobs (nocha.toml's `reply`): Schedule shows only then.
     runner: replyCommand() !== null,
     // Whether voice works (a provider set up and chosen, Settings → Voice): the mic shows only then.

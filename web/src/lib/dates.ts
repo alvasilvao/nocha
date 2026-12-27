@@ -22,6 +22,9 @@ export const clock = (ms: number) => {
  * dailyFolder): 'Daily/2026-12-15' (server/periodic.server.ts writes them). */
 export const dailyNoteId = (folder: string, d = new Date()) => `${folder}/${ymd(d)}`
 
+/** Something jotted down, as its line in the day's note: '- 15:32 text'. */
+export const logLine = (text: string, d: Date) => `- ${hm(d)} ${text.replace(/\s*\n\s*/g, ' ').trim()}`
+
 /** The ISO week number: weeks start on Monday, and week 1 holds the year's first Thursday. */
 export function weekOf(d: Date) {
   const thu = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7) + 3)

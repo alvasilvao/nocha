@@ -81,7 +81,8 @@ export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string)
         return toast(`Asked ${assistant}`, { icon: '✨', description: preview(r.text), action: { label: 'Open', onClick: openThread } })
       }
       if (r.notAsked) toast('Nothing answers questions here, so it went in today', { icon: '✨' })
-      if (p.to === 'append') {
+      // In the day's own note it's a line as any capture's: its toast, with Undo.
+      if (p.to === 'append' && !(r.appended && r.line)) {
         // Words for a note's cursor, sent late: at the end of that note (or in today's, if it's gone).
         return toast(r.appended ? `Added to the end of “${p.title ?? 'the note'}”` : 'The note was gone: added to today', {
           icon,

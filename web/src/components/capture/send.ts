@@ -58,7 +58,7 @@ export async function send(p: Pending): Promise<Saved> {
   if (p.to === 'claude') return askNow(text, p.key)
   if (p.to === 'append' && p.noteId) {
     try {
-      return { ...(await appendDictation({ data: { id: p.noteId, text, key: p.key } })), text, appended: true }
+      return { ...(await appendDictation({ data: { id: p.noteId, text, at: p.at, key: p.key } })), text, appended: true }
     } catch (e) {
       if (isUnavailable(e)) throw e
     }

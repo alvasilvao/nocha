@@ -1,7 +1,7 @@
 // Nocha's one way to jot something down, spoken or typed. One sheet (CaptureSheet): a box for the
 // words, a mic that streams what you say into it, and where it goes: "Insert" (into the note, post or
 // reply being edited, at its cursor: lib/voice-target.ts), "Today" (a `- HH:MM text` line in today's
-// note), "Task" (a to-do; also when the words start with a to-do word, "task" unless nocha.toml says), "Ask" (a
+// note; Insert writes the same line there), "Task" (a to-do; also when words for today start with a to-do word, "task" unless nocha.toml says), "Ask" (a
 // question for the default agent in its DM, as its "Ask Nocha…" box does; its thread opens; only when something
 // answers, nocha.toml's reply). With an editor on screen, Insert is the big button; without one, Add to today.
 //
@@ -42,6 +42,8 @@ import { holdRecording } from '#/lib/voice-queue'
 import { targetName, targetWhere, useCurrentTarget } from '#/lib/voice-target'
 import type { VoiceTarget } from '#/lib/voice-target'
 
+const NO_WORDS: string[] = []
+
 type MicState = 'idle' | 'recording' | 'busy'
 
 /**
@@ -62,6 +64,7 @@ export function CaptureButton({
 }) {
   const current = useCurrentTarget()
   const dailyFolder = useLoaderData({ from: '__root__', select: (d) => d.dailyFolder ?? 'Daily' }) // ?? an offline copy from before [folders]
+  const taskWords = useLoaderData({ from: '__root__', select: (d) => d.taskWords ?? NO_WORDS }) // ?? an offline copy from before this
   // No voice key: no mic. The + still opens the box to type (?? an offline copy from before this).
   const voice = useLoaderData({ from: '__root__', select: (d) => d.voice ?? true })
   // Something answers questions: the sheet's Ask (?? an offline copy from before this).
@@ -96,7 +99,7 @@ export function CaptureButton({
     into.current = null
   }
 
-  const { saveText, finish } = captureSaver({ queue, into, unmark })
+  const { saveText, finish } = captureSaver({ queue, into, unmark, dailyFolder, taskWords })
 
   const endLive = () => {
     const stream = live.current

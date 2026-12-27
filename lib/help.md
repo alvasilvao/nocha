@@ -120,7 +120,7 @@ Filters work without words too: `in:#football has:link` lists the newest posts t
 
 ## Voice
 
-- The 🎤 dictates into the note or box you're in, or into today's note from the +. In today's note it gets its time (`- 15:32 …`). Words starting with a to-do word (“task”, set in `nocha.toml`) become a to-do.
+- The 🎤 dictates into the note or box you're in, or into today's note from the +. In today's note it gets its time (`- 15:32 …`), and words starting with a to-do word (“task”, set in `nocha.toml`) become a to-do.
 - In the + box, **Ask** sends what you typed or said to Nocha, as a question in your direct messages, and opens its thread for the answer.
 - A recording made offline waits and is sent later. Voice needs a speech-to-text provider (Meta, OpenAI, Groq, ElevenLabs, Mistral, Deepgram or your own server; your recordings go there to be written out): add its key in [Settings → Voice](/settings/voice), which also shows what it cost this month.
 

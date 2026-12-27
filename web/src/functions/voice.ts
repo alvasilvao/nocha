@@ -7,21 +7,23 @@ import { removeVoiceKey, setCustomVoice, setVoiceKey, switchVoice } from '#/serv
 import { isProvider } from '#/server/voice-providers.server'
 import { appendDictation as append, saveCaptureText, undoCapture as undo, usageThisMonth, voiceSetup } from '#/server/voice.server'
 
+/** When it was said; anything odd (future, over a month old) means now, as the WAV route does. */
+const saidAt = (raw: unknown) => {
+  const at = Number(raw)
+  return at && at <= Date.now() + 60_000 && at > Date.now() - 31 * 86_400_000 ? at : Date.now()
+}
+
 /**
  * A capture whose text came live (streamed while speaking): saved like /api/voice/capture saves a
  * transcribed WAV. today → { id, line }, note → { id }, task (or today with the cue word) → { id, line, task }. `at`: when it was recorded.
  */
 export const saveCapture = createServerFn({ method: 'POST' })
-  .validator((d: { to: 'today' | 'task'; text: string; at: number; key?: string }) => {
-    const at = Number(d.at)
-    return {
-      to: d.to === 'task' ? ('task' as const) : ('today' as const),
-      text: String(d.text).trim().slice(0, 100_000),
-      key: keyFrom(d.key),
-      // Anything odd (future, over a month old) means now, as the WAV route does.
-      at: at && at <= Date.now() + 60_000 && at > Date.now() - 31 * 86_400_000 ? at : Date.now(),
-    }
-  })
+  .validator((d: { to: 'today' | 'task'; text: string; at: number; key?: string }) => ({
+    to: d.to === 'task' ? ('task' as const) : ('today' as const),
+    text: String(d.text).trim().slice(0, 100_000),
+    key: keyFrom(d.key),
+    at: saidAt(d.at),
+  }))
   .handler(async ({ data }) => {
     if (!data.text) throw new Error('No text to save')
     return once(data.key, async () => saveCaptureText(await titleLinks(data.text), data.to, new Date(data.at)))
@@ -34,8 +36,13 @@ export const undoCapture = createServerFn({ method: 'POST' })
 
 /** Dictation that finished after its note was closed goes at the end of that note. */
 export const appendDictation = createServerFn({ method: 'POST' })
-  .validator((d: { id: string; text: string; key?: string }) => ({ id: String(d.id), text: String(d.text).slice(0, 100_000), key: keyFrom(d.key) }))
-  .handler(async ({ data }) => once(data.key, () => append(data.id, data.text)))
+  .validator((d: { id: string; text: string; at?: number; key?: string }) => ({
+    id: String(d.id),
+    text: String(d.text).slice(0, 100_000),
+    at: saidAt(d.at),
+    key: keyFrom(d.key),
+  }))
+  .handler(async ({ data }) => once(data.key, () => append(data.id, data.text, new Date(data.at))))
 
 const provider = (id: unknown) => {
   if (!isProvider(id)) throw new Error('Unknown provider')

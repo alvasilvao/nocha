@@ -7,34 +7,49 @@ import { MIN_BYTES, askNow, nothingHeard, send, writeOut } from '#/components/ca
 import type { CaptureQueue } from '#/components/capture/use-capture-queue'
 import { appendDictation, saveCapture } from '#/functions/voice'
 import { changeKey } from '#/lib/change-key'
+import { dailyNoteId, logLine } from '#/lib/dates'
 import { errorText, isUnavailable } from '#/lib/errors'
 import type { LiveStream } from '#/lib/live'
 import { savedOffline } from '#/lib/notice'
+import { afterTaskCue, taskCuePattern } from '#/lib/task-cue'
 import { addPending, holdRecording } from '#/lib/voice-queue'
 import type { Pending } from '#/lib/voice-queue'
 import type { VoiceTarget } from '#/lib/voice-target'
 
-/** `into`: the editor this capture may go into; `unmark` lets it go. */
+/** `into`: the editor this capture may go into; `unmark` lets it go. `dailyFolder`: where the days' notes are.
+ * `taskWords`: those that make it a to-do. */
 export function captureSaver({
   queue: { putBack, saved, flush, keep, setSending },
   into,
   unmark,
+  dailyFolder,
+  taskWords,
 }: {
   queue: CaptureQueue
   into: React.RefObject<VoiceTarget | null>
   unmark: () => void
+  dailyFolder: string
+  taskWords: string[]
 }) {
-  /** The words, into the editor at its mark; its note's end if the editor is gone by now. */
-  const place = async (t: VoiceTarget, words: string, key = changeKey()) => {
+  /** Its line in the day's note: with its time, or a to-do when it starts with a to-do word. */
+  const dayLine = (words: string, said: Date) => {
+    const todo = afterTaskCue(words, taskCuePattern(taskWords))
+    return todo ? `- [ ] ${todo.replace(/\s*\n\s*/g, ' ')}` : logLine(words, said)
+  }
+
+  /** The words, into the editor at its mark; its note's end if the editor is gone by now. In today's note
+   * they're written as Today writes them (`at`: when they were said; the server does it when the editor is gone). */
+  const place = async (t: VoiceTarget, words: string, at = Date.now(), key = changeKey()) => {
     const editor = t.editor.current
-    if (editor) return editor.insertAtMark(words)
+    const said = new Date(at)
+    if (editor) return editor.insertAtMark(t.id === dailyNoteId(dailyFolder, said) ? dayLine(words, said) : words)
     try {
-      await appendDictation({ data: { id: t.id, text: words, key } })
-      toast(`Added to the end of “${t.title}”`, { icon: '✏️' })
+      const r = await appendDictation({ data: { id: t.id, text: words, at, key } })
+      saved({ text: words, to: 'append', noteId: t.id, title: t.title, at }, { ...r, text: words, appended: true })
     } catch (e) {
       // Offline: kept here, and sent to the end of the note once Nocha is back.
       if (isUnavailable(e)) {
-        const kept = await addPending({ text: words, key, to: 'append', noteId: t.id, title: t.title, at: Date.now() }).then(
+        const kept = await addPending({ text: words, key, to: 'append', noteId: t.id, title: t.title, at }).then(
           () => true,
           () => false,
         )
@@ -79,13 +94,14 @@ export function captureSaver({
       return void nothingHeard()
     }
     // Kept before anything else: writing it out can take a while, and the app may be closed meanwhile.
-    const held = holdRecording({ wav, to: 'append', noteId: t.id, title: t.title, at: Date.now(), typed })
+    const at = Date.now()
+    const held = holdRecording({ wav, to: 'append', noteId: t.id, title: t.title, at, typed })
     let words: string
     try {
       words = await writeOut(wav, stream, setSending)
     } catch (e) {
       console.warn('transcribing failed, keeping the recording:', errorText(e))
-      if (typed) await place(t, typed)
+      if (typed) await place(t, typed, at)
       else t.editor.current?.clearMark()
       return keep(wav, 'append', t, held)
     }
@@ -95,7 +111,7 @@ export function captureSaver({
       t.editor.current?.clearMark()
       return void nothingHeard()
     }
-    await place(t, all, held.key)
+    await place(t, all, at, held.key)
     await held.drop()
   }
 

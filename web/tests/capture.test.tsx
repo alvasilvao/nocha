@@ -196,6 +196,32 @@ describe('into the editor on screen', () => {
     expect(server.saveCapture).not.toHaveBeenCalled()
   })
 
+  it('today’s own note: with its time, typed or spoken, as Today writes it', async () => {
+    const e = editor()
+    const id = `Daily/${ymd(new Date())}`
+    show({ compose: true, target: { ...target(e), id } as unknown as Target })
+    await write('milk\nand bread')
+    await press('Write in this note')
+    await waitFor(() => expect(e.insertAtMark).toHaveBeenLastCalledWith(expect.stringMatching(/^- \d\d:\d\d milk and bread$/)))
+    show({ target: { ...target(e), id } as unknown as Target })
+    await speak()
+    await press('Write in this note')
+    await waitFor(() => expect(e.insertAtMark).toHaveBeenLastCalledWith(expect.stringMatching(/^- \d\d:\d\d spoken words$/)))
+  })
+
+  it('a to-do word makes it a to-do in today’s own note only', async () => {
+    const e = editor()
+    const { unmount } = show({ compose: true, target: { ...target(e), id: `Daily/${ymd(new Date())}` } as unknown as Target })
+    await write('Task: buy milk')
+    await press('Write in this note')
+    await waitFor(() => expect(e.insertAtMark).toHaveBeenLastCalledWith('- [ ] Buy milk'))
+    unmount()
+    show({ compose: true, target: target(e) as unknown as Target })
+    await write('Task: buy milk')
+    await press('Write in this note')
+    await waitFor(() => expect(e.insertAtMark).toHaveBeenLastCalledWith('Task: buy milk'))
+  })
+
   it('sent to today instead, its mark goes', async () => {
     const e = editor()
     show({ compose: true, target: target(e) as unknown as Target })

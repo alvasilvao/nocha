@@ -4,7 +4,7 @@
 // → { id, line, text } (to=note, from captures queued before the Note button went, is today too). task, or today starting with a to-do word (nocha.toml's [voice]):
 // `- [ ] text` at the end of the day's note → { id, line, text, task: true }.
 // append&id=<note id>: words meant for a note's cursor that couldn't go in then: added to the end of
-// that note → { id, text, appended: true } (or, the note gone, in today's note like today → { id, line, text }).
+// that note (in the day's own, saved as today does, with its line) → { id, text, appended: true } (or, the note gone, in today's note like today → { id, line, text }).
 // claude: the words asked in the default agent's DM (server/agent.server.ts) → { id: its channel, postId, error, text, asked: true };
 // with nothing to answer (nocha.toml's reply empty) they go in today's note instead, so they aren't lost → { …today, notAsked: true }.
 import { createFileRoute } from '@tanstack/react-router'
@@ -41,7 +41,7 @@ export const Route = createFileRoute('/api/voice/capture')({
             if (to === 'append') {
               // The note was deleted meanwhile: the words go in today's note.
               try {
-                return { ...appendDictation(id, text), text, appended: true }
+                return { ...appendDictation(id, text, when), text, appended: true }
               } catch (e) {
                 if ((e as { status?: number }).status !== 404) throw e
                 return { ...saveCaptureText(text, 'today', when), text }

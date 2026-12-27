@@ -397,7 +397,7 @@ const SECTIONS: Section[] = [
       <ul>
         <li>
           The 🎤 dictates into the note or box you're in, or into today's note from the +. In today's note it
-          gets its time (<C>- 15:32 …</C>). Words starting with a to-do word (“task”, set in <C>nocha.toml</C>) become a to-do.
+          gets its time (<C>- 15:32 …</C>), and words starting with a to-do word (“task”, set in <C>nocha.toml</C>) become a to-do.
         </li>
         <li>
           In the + box, <b>Ask</b> sends what you typed or said to Nocha, as a question in your direct messages,
