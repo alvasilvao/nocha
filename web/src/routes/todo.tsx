@@ -3,6 +3,7 @@ import { Plus, RotateCcw, RotateCw, X } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
+import { NoteListLink } from '#/components/NoteListLink'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { RowMenu, heldRow } from '#/components/RowMenu'
 import { DoneSection } from '#/components/SavedList'
@@ -98,7 +99,7 @@ function useTodoToasts() {
   useOutboxEvents(onSent, onFailed)
 }
 
-/** Links in a to-do to Nocha pages (/messages/…, /notes/…) open in place, without reloading the app. */
+/** Links in a to-do to Nocha pages (/messages/…) open in place, without reloading the app. Its [[links]] to notes: hooks/use-open-note.ts. */
 function useInternalLinks() {
   const router = useRouter()
   return (e: React.MouseEvent) => {
@@ -138,9 +139,9 @@ function TodoPage() {
               {!g.slug && i > 0 && open[i - 1].slug && <p className="px-1 pb-3 font-semibold">Coming up</p>}
               <h2 className="px-1 pb-1.5 text-sm font-medium text-muted-foreground">
                 {g.slug ? (
-                  <Link to="/notes/$" params={{ _splat: g.slug }} className="hover:text-foreground hover:underline underline-offset-4">
+                  <NoteListLink id={g.slug} className="hover:text-foreground hover:underline underline-offset-4">
                     {g.title}
-                  </Link>
+                  </NoteListLink>
                 ) : (
                   g.title
                 )}
@@ -384,9 +385,9 @@ function TodoChips({ item, showSource }: { item: TodoItem; showSource: boolean }
       {f.repeat && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">🔁 {f.repeat}</span>}
       {f.start !== null && f.remind !== null && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{remindChip(f.remind)}</span>}
       {showSource && item.source && (
-        <Link to="/notes/$" params={{ _splat: noteSlug(item.noteId) }} onClick={(e) => e.stopPropagation()} className="py-0.5 text-muted-foreground hover:underline">
+        <NoteListLink id={item.noteId} className="py-0.5 text-muted-foreground hover:underline">
           {item.source}
-        </Link>
+        </NoteListLink>
       )}
     </div>
   )

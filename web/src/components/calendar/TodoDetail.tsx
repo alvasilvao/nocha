@@ -87,7 +87,7 @@ export function TodoDetail({ item, onShowDay, onGone }: { item: CalItem; onShowD
           </button>
         )}
         {source && (
-          <a href={source.href} data-nocha className={row}>
+          <a href={source.href} className={cn('wikilink', row)}>
             <FileText className="size-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1 truncate">In {source.label}</span>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" />

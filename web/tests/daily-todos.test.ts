@@ -144,6 +144,12 @@ describe('a to-do’s links', () => {
     expect(todoHtml('[it](https://example.com/)')).toContain('target="_blank"')
   })
 
+  it('gives a [[link]] the mark that opens it beside the page', () => {
+    vault({ 'People/Ana López': 'x\n' })
+    expect(todoHtml('Call [[People/Ana López|Ana]]')).toBe('Call <a href="/notes/people/ana-l%C3%B3pez" class="wikilink" data-note="People/Ana López">Ana</a>')
+    expect(todoHtml('Call [[Nobody]]')).toContain('wikilink-missing')
+  })
+
   it('doesn’t take //host or /\\host for a Nocha path', () => {
     for (const href of ['//evil.example/x', '/\\evil.example/x']) {
       const html = todoHtml(`[it](${href})`)

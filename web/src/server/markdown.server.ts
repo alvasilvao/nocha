@@ -20,7 +20,7 @@ export const notePath = (id: string) => '/notes/' + noteSlug(id).split('/').map(
  * missing; clicking it makes the note (hooks/use-open-note.ts, which catches clicks on a.wikilink).
  * Not inside code: code spans and blocks are lexed before this sees their text.
  */
-const wikilink: TokenizerAndRendererExtension = {
+export const wikilink: TokenizerAndRendererExtension = {
   name: 'wikilink',
   level: 'inline',
   start: startOf('wikilink', (src) => src.match(/!?\[\[/)?.index),
