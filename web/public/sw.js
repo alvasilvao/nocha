@@ -11,7 +11,8 @@
 //   Nocha down with no copy (restarting after a deploy, say): a page that waits for it (waitPage).
 // - Pictures from the web (GET /api/img, through Nocha): kept when first shown and used from then
 //   on, so a phone doesn't fetch them again (iOS drops its own cache when it likes).
-// Online, the network always comes first for data and pages; a copy is used only if Nocha doesn't answer within
+// - Files of the notes (GET /api/file: a picture, a PDF): kept when opened, and used only when Nocha can't be reached.
+// Online, the network always comes first for data, pages and files; a copy is used only if Nocha doesn't answer within
 // WAIT_MS (or at all). Pages are told (message 'net') whether what they see is live or a copy.
 // Never touched: anything not GET (writes go straight to Nocha; offline they wait in the outbox,
 // src/lib/outbox.ts), the rest of /api/… (live updates, voice, events), other sites.
@@ -21,11 +22,14 @@ const DATA = 'nocha-data-v1'
 const PAGES = 'nocha-pages-v1'
 const META = 'nocha-offline-meta'
 const PICTURES = 'nocha-pictures-v1'
-const KEEP = new Set([ASSETS, DATA, PAGES, META, PICTURES, 'nocha-pending-open'])
+const FILES = 'nocha-files-v1' // signing out drops it, with DATA, PAGES and PICTURES (server/auth-pages.server.ts)
+const KEEP = new Set([ASSETS, DATA, PAGES, META, PICTURES, FILES, 'nocha-pending-open'])
 const WAIT_MS = 6000
 const MAX_DATA = 400 // copies of data kept, the least recently fetched dropped first
 const MAX_PAGES = 40
 const MAX_PICTURES = 200 // the oldest dropped first
+const MAX_FILE = 25 * 1024 * 1024 // a bigger one isn't kept
+const MAX_FILES = 300 * 1024 * 1024 // all of them together, the oldest dropped first
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -112,6 +116,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
   const path = url.pathname
   if (path === '/api/img') return event.respondWith(picture(event))
+  // Asked in parts (a video): only from somewhere to the end, as Chrome does. Others go straight to Nocha.
+  if (path.startsWith('/api/file/')) return /^(bytes=\d+-)?$/.test(req.headers.get('range') || '') ? event.respondWith(file(event)) : undefined
   if (path.startsWith('/api/') || path === '/sw.js' || path === '/offline-assets.json') return
   if ((req.headers.get('accept') || '').includes('text/event-stream')) return
   if (path.startsWith('/assets/')) return event.respondWith(fromAssets(req))
@@ -148,6 +154,58 @@ async function picture(event) {
     )
   }
   return res
+}
+
+/** A file of the notes: Nocha's answer, whatever it is (signed out, gone), and the kept copy only if there's none. */
+async function file(event) {
+  const key = event.request.url.replace(/[?#].*$/, '')
+  const net = fetch(event.request).then((res) => {
+    if (res.ok) event.waitUntil(keepFile(key, res).catch(() => {}))
+    // Opened by its link while signed out: to sign in, then back. Nocha can't tell from here that it's a page's.
+    if (res.status === 401 && event.request.destination === 'document') return Response.redirect(`${self.location.origin}/login?next=${encodeURIComponent(new URL(key).pathname)}`, 302)
+    return res
+  })
+  const cache = await caches.open(FILES)
+  const kept = await cache.match(key)
+  if (!kept) return net
+  event.waitUntil(net.catch(() => {}))
+  let timer
+  const late = new Promise((resolve) => (timer = setTimeout(resolve, WAIT_MS, null)))
+  const first = await Promise.race([net.catch(() => null), late])
+  clearTimeout(timer)
+  if (first && !isDown(first)) return first
+  const from = /^bytes=(\d+)-$/.exec(event.request.headers.get('range') || '')
+  if (!from) return kept
+  const body = await kept.blob()
+  const start = Number(from[1])
+  if (start >= body.size) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${body.size}` } })
+  const headers = new Headers(kept.headers)
+  headers.set('content-range', `bytes ${start}-${body.size - 1}/${body.size}`)
+  headers.set('content-length', String(body.size - start))
+  return new Response(body.slice(start), { status: 206, headers })
+}
+
+/** Keeps a whole file (also one sent as the part from its start to its end), unless this version is kept already. */
+async function keepFile(key, res) {
+  const size = Number(res.headers.get('content-length'))
+  if (!size || size > MAX_FILE) return
+  if (res.status === 206 && res.headers.get('content-range') !== `bytes 0-${size - 1}/${size}`) return
+  // At once, before the page reads it.
+  const copy = res.clone()
+  const cache = await caches.open(FILES)
+  const was = await cache.match(key)
+  if (was && was.headers.get('etag') === res.headers.get('etag')) return void copy.body?.cancel()
+  const headers = new Headers(copy.headers)
+  headers.delete('content-range')
+  await cache.delete(key)
+  await cache.put(key, new Response(copy.body, { headers }))
+  const sizes = await Promise.all((await cache.keys()).map(async (k) => [k, Number((await cache.match(k))?.headers.get('content-length'))]))
+  let total = sizes.reduce((sum, [, n]) => sum + n, 0)
+  for (const [k, n] of sizes) {
+    if (total <= MAX_FILES) break
+    await cache.delete(k)
+    total -= n
+  }
 }
 
 /**

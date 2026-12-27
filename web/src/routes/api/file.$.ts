@@ -68,7 +68,8 @@ export const Route = createFileRoute('/api/file/$')({
           'content-type': typeOf(file),
           'content-length': String(stat.size),
           etag,
-          'cache-control': 'private, max-age=86400',
+          // Asked each time (a 304 if it's the same), so signing out closes it. Offline: public/sw.js keeps a copy.
+          'cache-control': 'private, no-cache',
           'x-content-type-options': 'nosniff',
           'content-security-policy': cspOf(typeOf(file)),
           'accept-ranges': 'bytes',

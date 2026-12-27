@@ -228,7 +228,7 @@ export const CLIENT_JS = `(() => {
   const login = document.getElementById('login')
   // Only a device that isn't signed in gets this page: it signed out, was removed, or its sign-in ran out.
   // What the service worker kept of Nocha to read offline (public/sw.js) goes; changes not sent yet stay.
-  if (login && window.caches) for (const k of ['nocha-data-v1', 'nocha-pages-v1', 'nocha-pictures-v1']) caches.delete(k).catch(() => {})
+  if (login && window.caches) for (const k of ['nocha-data-v1', 'nocha-pages-v1', 'nocha-pictures-v1', 'nocha-files-v1']) caches.delete(k).catch(() => {})
   // And the page's own copies (lib/saved-pages.ts).
   if (login && window.indexedDB) for (const k of ['nocha-saved-pages', 'nocha-saved-times']) indexedDB.deleteDatabase(k)
   if (login) login.addEventListener('click', async () => {

@@ -49,6 +49,7 @@ function worker() {
       await wait('message', { data: { type: 'new-build' }, ports: [{ postMessage: (m: unknown) => said.push(m) }] })
       return said
     },
+    file: (p: string, range?: string, destination = 'image') => wait('fetch', { request: { method: 'GET', mode: 'no-cors', destination, url: ORIGIN + p, headers: new Headers(range ? { range } : {}) } }) as Promise<Response | undefined>,
     open: (p: string) => wait('fetch', { request: { method: 'GET', mode: 'navigate', url: ORIGIN + p, headers: new Headers() } }) as Promise<Response>,
   }
 }
@@ -112,4 +113,35 @@ it('fetches a new build’s files for a page still open, dropping nothing it may
   w.net.answer = build('two', () => new Response('home two'))
   await w.precache()
   expect(await kept(w, 'nocha-assets')).toEqual(['/assets/two.js'])
+})
+
+it('keeps the files opened for offline, but Nocha’s no (signed out) is a no', async () => {
+  const w = worker()
+  const send = (text: string, etag: string, more: ResponseInit = {}) => () => new Response(text, { ...more, headers: { etag, 'content-length': String(text.length), 'content-security-policy': 'sandbox', ...more.headers } })
+  const url = '/api/file/Attachments/a.png'
+  w.net.answer = send('one', '1')
+  expect(await (await w.file(url))!.text()).toBe('one')
+  w.net.answer = send('three', '2')
+  await w.file(url)
+  for (const down of [offline, () => new Response('', { status: 502 })]) {
+    w.net.answer = down
+    const copy = (await w.file(url))!
+    expect(copy.headers.get('content-security-policy')).toBe('sandbox')
+    expect(await copy.text()).toBe('three')
+  }
+  w.net.answer = () => new Response('NOCHA_SIGNED_OUT', { status: 401 })
+  expect((await w.file(url))!.status).toBe(401)
+  // Opened by its link: to the sign-in page, which drops the copies.
+  expect((await w.file(url, undefined, 'document'))!.headers.get('location')).toMatch(/\/login\?next=%2Fapi%2Ffile%2FAttachments%2Fa.png$/)
+  // A video, asked from its start: kept whole, and offline from anywhere on. A part of one isn't kept.
+  w.net.answer = send('movie', '3', { status: 206, headers: { 'content-range': 'bytes 0-4/5' } })
+  await w.file('/api/file/v.mp4', 'bytes=0-')
+  w.net.answer = send('vie', '3', { status: 206, headers: { 'content-range': 'bytes 2-4/5' } })
+  await w.file('/api/file/part.mp4', 'bytes=2-')
+  w.net.answer = offline
+  const part = (await w.file('/api/file/v.mp4', 'bytes=2-'))!
+  expect([part.status, part.headers.get('content-range'), await part.text()]).toEqual([206, 'bytes 2-4/5', 'vie'])
+  await expect(w.file('/api/file/part.mp4')).rejects.toThrow()
+  // As an iPhone asks: left to the browser.
+  expect(await w.file('/api/file/v.mp4', 'bytes=0-1')).toBeUndefined()
 })
