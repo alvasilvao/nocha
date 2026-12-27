@@ -1,9 +1,9 @@
 // What can be added to a note, from the "/" menu (typing) and the button bar (phone): one list.
-import { startCompletion } from '@codemirror/autocomplete'
+import { completionStatus, startCompletion } from '@codemirror/autocomplete'
 import type { CompletionContext } from '@codemirror/autocomplete'
 import { indentLess, indentMore } from '@codemirror/commands'
 import { syntaxTree } from '@codemirror/language'
-import type { EditorView } from '@codemirror/view'
+import { EditorView } from '@codemirror/view'
 import { frontmatterEnd } from '#/components/frontmatter'
 import { ymd } from '#/lib/dates'
 import { nextCheckItem, setBlock } from '#/lib/editor-blocks'
@@ -81,6 +81,7 @@ export function slashCompletion(ctx: CompletionContext) {
     options: EDITOR_ACTIONS.filter((a) => a.id !== 'indent' && a.id !== 'outdent').map((a, i) => ({
       label: '/' + a.id,
       displayLabel: a.label,
+      type: a.id,
       detail: a.hint,
       // In the list's order until something is typed.
       boost: -i,
@@ -92,6 +93,18 @@ export function slashCompletion(ctx: CompletionContext) {
     validFor: /^\/[\w-]*$/,
   }
 }
+
+/** What the lists open on: "/…", "[[…", or # and a letter. */
+const SUGGESTS = /(?:(?:^|\s)\/[\w-]*|\[\[[^\]\n|#]*|(?:^|[\s(])#[\p{L}\p{N}_/-]+)$/u
+
+/** A list that closed because nothing matched comes back when the wrong letters are deleted (by itself only typing opens it). */
+export const reopenOnDelete = EditorView.updateListener.of((u) => {
+  if (!u.docChanged || !u.transactions.some((tr) => tr.isUserEvent('delete.backward')) || completionStatus(u.state)) return
+  const { main } = u.state.selection
+  if (!main.empty) return
+  const line = u.state.doc.lineAt(main.head)
+  if (SUGGESTS.test(line.text.slice(0, main.head - line.from))) startCompletion(u.view)
+})
 
 /** Enter in a checklist: the next item, or out of the list from an empty one. */
 export function enterCheck(view: EditorView) {

@@ -2,7 +2,6 @@
 // headings, bold, round checkboxes, marks hidden off the cursor's line: live-preview.ts) while
 // staying the exact text of the file. [[Links]] and #tags are clickable; typing [[ suggests note names,
 // and # and a letter the tags in use.
-import { autocompletion } from '@codemirror/autocomplete'
 import type { CompletionContext } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
@@ -14,8 +13,9 @@ import { useRouter } from '@tanstack/react-router'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { frontmatter, frontmatterEnd } from '#/components/frontmatter'
-import { enterCheck, slashCompletion } from '#/components/editor-actions'
+import { enterCheck, reopenOnDelete, slashCompletion } from '#/components/editor-actions'
 import { EditorBar } from '#/components/EditorBar'
+import { suggestMenu } from '#/components/suggest-menu'
 import { useTouch } from '#/hooks/use-touch'
 import { livePreview, toggleTask } from '#/components/live-preview'
 import { TodoSheet } from '#/components/TodoEditor'
@@ -311,10 +311,6 @@ const theme = EditorView.theme({
   '.cm-voice-partial': { color: 'var(--muted-foreground)', fontStyle: 'italic' },
   '@keyframes cm-voice-pulse': { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.25' } },
   '.cm-tooltip': { border: '1px solid var(--border)', backgroundColor: 'var(--popover)', borderRadius: '8px', overflow: 'hidden' },
-  '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'inherit' },
-  '.cm-tooltip-autocomplete > ul > li': { padding: '4px 10px !important' },
-  '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' },
-  '.cm-completionDetail': { color: 'var(--muted-foreground)', fontStyle: 'normal', marginLeft: '8px' },
 })
 
 /** Typing [[ suggests notes by name; picking one writes 'Name]]'. */
@@ -333,6 +329,7 @@ function linkCompletion(getNotes: () => NoteRef[]) {
         const name = (count.get(n.title.toLowerCase()) ?? 0) > 1 ? n.id : n.title
         return {
           label: name,
+          type: 'note',
           detail: n.folder || undefined,
           apply: after === ']]' ? name : name + ']]',
         }
@@ -363,7 +360,7 @@ function tagCompletion(getTags: () => TagCount[]) {
       // The tag typed so far isn't offered as itself.
       options: withLater(getTags())
         .filter((t) => tagKey(t.tag) !== typed)
-        .map((t) => ({ label: t.tag, detail: tagKey(t.tag) === 'later' ? 'Read later' : String(t.count), apply: t.tag + ' ' })),
+        .map((t) => ({ label: t.tag, type: 'tag', detail: tagKey(t.tag) === 'later' ? 'Read later' : String(t.count), apply: t.tag + ' ' })),
       validFor: /^[\p{L}\p{N}_/-]*$/u,
       filter: true,
     }
@@ -495,7 +492,8 @@ export const NoteEditor = forwardRef<
           placeholder('Start writing…'),
           theme,
           links.current.of(livePreview(latest.current.notes, (v, pos) => latest.current.editTodo(v, pos))),
-          autocompletion({ override: [linkCompletion(() => latest.current.notes), tagCompletion(() => latest.current.tags), slashCompletion], icons: false }),
+          suggestMenu([linkCompletion(() => latest.current.notes), tagCompletion(() => latest.current.tags), slashCompletion]),
+          reopenOnDelete,
           EditorView.updateListener.of((u) => {
             if (u.docChanged && !u.transactions.some((tr) => tr.annotation(external)))
               latest.current.onChange(u.state.doc.toString())
