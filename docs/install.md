@@ -1,5 +1,8 @@
 # Install Nocha and its jobs
 
+> **Nocha is in beta.** It's young and changes often, and its agents can edit your notes, so keep a copy of them
+> on another disk ([how](#back-up)). It's free and comes as is, without warranty (see the [license](../LICENSE)).
+
 ## From zero to your first job
 
 On the computer Nocha will run on: Linux on amd64, or a Mac with Docker Desktop (with its file sharing set to gRPC FUSE:

@@ -9,6 +9,9 @@ on top of a folder of markdown notes (an Obsidian vault, or a new one). Claude C
 schedule, such as a morning brief, a daily lesson or a review of yesterday's note, and each posts to
 its own channel. You answer in their threads, and the job's Claude answers back.
 
+> **Nocha is in beta.** It's young and changes often, and its agents can edit your notes, so keep a copy of them
+> on another disk ([how](docs/install.md#back-up)). It's free and comes as is, without warranty (see the [license](LICENSE)).
+
 ![A morning in Nocha: a channel per job on the left, today's brief open](docs/images/inbox.png)
 
 - **Local first.** Your notes stay where they are, as plain markdown. Nocha's data and backups stay on

@@ -526,6 +526,9 @@ With it you can:
   • reply under a post, or ask about your notes, and get an answer
   • read and answer from your phone
 
+Nocha is in beta: it's young and changes often, and its agents can edit your notes, so keep a copy of
+them on another disk. It comes as is, without warranty (its license, Apache-2.0, has the details).
+
 This sets it up in $STEPS steps. You sign in to your AI afterwards, in the browser.
 END
 }
