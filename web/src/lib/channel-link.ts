@@ -21,7 +21,7 @@ export function channelHref(name: string, thread?: number | string) {
 /** The Threads page, and the list with a thread open: /threads/<post id>. */
 export const threadsLink = (thread?: number) => ({ to: '/threads/{-$thread}' as const, params: { thread: thread === undefined ? undefined : String(thread) } })
 
-const AT = /^(\/(?:(channels|dms)\/([^/]+)|threads))(?:\/(\d+))?\/?$/
+const AT = /^(\/(?:(channels|dms)\/([^/]+)|threads))(?:\/(\d+|new))?\/?$/
 
 /** The name of the channel (or DM) open at this path, or null on another page. */
 export function channelAt(pathname: string): string | null {
@@ -30,6 +30,9 @@ export function channelAt(pathname: string): string | null {
   const name = decodeURIComponent(m[3])
   return m[2] === 'dms' ? dmChannelOf(name) : name
 }
+
+/** A DM's new thread, not asked yet (components/threads/NewThread.tsx): /dms/<agent>/new. */
+export const NEW_THREAD = 'new'
 
 /** Whether this path has a thread open, over its channel or on Threads. */
 export const hasThreadAt = (pathname: string) => AT.exec(pathname)?.[4] !== undefined

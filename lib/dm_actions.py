@@ -292,7 +292,8 @@ def actions_text():
         '  "prompt": "What it does every run, written to the job.", "access": {"web": true, "write": ["Garden/Plants"]}}]',
         "```",
         "What each takes (? is optional):",
-        "- `new-agent`: label, icon?, about?, soul?, access? (the most its jobs may do).",
+        "- `new-agent`: label, icon?, about?, soul?, access? (the most its jobs may do). Always write its soul: in a few lines, who it is, "
+        "how it talks and what it cares about.",
         "- `edit-agent`: agent, and label?, icon?, about?, soul?, access? (it replaces all of its access).",
         "- `delete-agent`: agent. Its jobs come to you.",
         "- `new-job`: label, schedule, agent? (none: you), icon?, instructions?, and either prompt and access?, or template and web? "

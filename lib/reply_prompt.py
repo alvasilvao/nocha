@@ -146,6 +146,15 @@ def dm_editable_text(dm_jobs):
     return "\n".join(lines) + "\n"
 
 
+def no_new_text(spec):
+    """For {{EDITABLE}} in lib/claude-prompt.md, in the DM of any agent but the default one: it makes no jobs or agents."""
+    if dm_agent(spec) in (None, agents.DEFAULT_AGENT):
+        return ""
+    name = agents.load_agent(agents.DEFAULT_AGENT).label
+    return (f"You can't make a new job or agent: only {name} can. If I ask for one, say so in a line, with this link: "
+            f"[Ask {name}](/dms/{agents.DEFAULT_AGENT}/new), and give me the message to send it, naming you as its agent.\n")
+
+
 def all_times_text(spec):
     """For {{EDITABLE}} in lib/claude-prompt.md, in the default agent's DM: every job's times, and how
     to ask for new ones. Empty for another agent (it changes its own jobs' job.toml)."""
@@ -272,7 +281,7 @@ def prompt_for(spec, fresh, editable=(), scripts=None, dm_jobs=(), may=None, com
         where = dm_write_text(may.write) if may is not None else ""
         template = template.replace("{{PLACE}}", dm_place_text(may) if may is not None else "You're in my notes vault.")
         template = template.replace("{{EDITABLE}}\n", where + commands + dm_editable_text(dm_jobs)
-                                    + (dm_actions.actions_text() if dm_agent(spec) == agents.DEFAULT_AGENT else "") + all_times_text(spec))
+                                    + (dm_actions.actions_text() if dm_agent(spec) == agents.DEFAULT_AGENT else "") + no_new_text(spec) + all_times_text(spec))
     context = fresh_context(spec) if fresh else meanwhile(spec)
     context = context + "\n" if context else ""
     return (template.replace("{{NOTES}}", notes).replace("{{CONTEXT}}\n", context).replace("{{EDITABLE}}", editable_text(editable, scripts) + (f"\n- {commands.strip()}" if commands else ""))

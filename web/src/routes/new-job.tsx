@@ -1,7 +1,7 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { Check, ChevronRight, Loader2, MessageCircle, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { startAsking } from '#/components/AskBox'
+import { newThreadLink, startMessage } from '#/components/threads/NewThread'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { RunWatch } from '#/components/RunWatch'
@@ -13,7 +13,6 @@ import { getStarter } from '#/functions/starter'
 import { createCustomJob, createNewJob, customJobNeeds, getNewJobPage, newJobNeeds } from '#/functions/new-job'
 import type { JobTemplate } from '#/functions/new-job'
 import type { Limits } from '#/functions/agents'
-import { DM_CHANNEL } from '#/lib/dm'
 import { DAYS, MAX_TIMES, entryWords, formatEntry, ordinal, parseEntry } from '#/lib/schedule-words'
 import type { Day, Slot } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
@@ -103,7 +102,7 @@ function NewJob() {
                     <p className="text-muted-foreground">Tell Nocha what you want done and when. It sets it up, or asks you first.</p>
                   </div>
                   <Button asChild size="sm">
-                    <Link {...channelLink(DM_CHANNEL)} onClick={() => startAsking(agent === 'assistant' ? undefined : agent)}>
+                    <Link {...newThreadLink} state={undefined} onClick={() => startMessage(agent === 'assistant' ? undefined : agent)}>
                       <MessageCircle /> Ask Nocha
                     </Link>
                   </Button>

@@ -1,4 +1,5 @@
 // An agent's fields, filled in by hand: a new one's, or one being edited.
+import { X } from 'lucide-react'
 import { useState } from 'react'
 import { askConfirm } from '#/components/Ask'
 import { ModelSelect } from '#/components/ModelSelect'
@@ -110,8 +111,21 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
     </div>
   )
   return (
-    <div className={cn('space-y-3 p-3 text-sm', !agent && 'rounded-xl border bg-card')}>
-      <h2 className="font-medium">{agent ? `Edit ${agent.label}` : 'New agent'}</h2>
+    <div
+      className={cn('space-y-3 p-3 text-sm', !agent && 'rounded-xl border bg-card')}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing || busy) return
+        e.preventDefault()
+        onDone()
+      }}
+    >
+      {/* Stays in sight: the form is longer than a phone's screen. */}
+      <div className="sticky top-(--pane-header) z-10 -mx-3 -mt-3 flex items-center justify-between rounded-t-xl border-b bg-card py-1.5 pr-1.5 pl-3">
+        <h2 className="font-medium">{agent ? `Edit ${agent.label}` : 'New agent'}</h2>
+        <Button size="sm" variant="ghost" onClick={onDone} disabled={busy}>
+          <X /> Cancel
+        </Button>
+      </div>
       <div className="flex gap-2">
         <label className="w-16">
           <span className="text-xs text-muted-foreground">Icon</span>
@@ -180,9 +194,6 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
       <div className="flex gap-2">
         <Button size="sm" onClick={save} disabled={busy || !label.trim()}>
           {agent ? 'Save' : 'Make it'}
-        </Button>
-        <Button size="sm" variant="ghost" onClick={onDone} disabled={busy}>
-          Cancel
         </Button>
       </div>
     </div>

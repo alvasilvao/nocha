@@ -1,0 +1,152 @@
+// A new thread with an agent, in the pane beside its DM (/dms/<agent>/new), or the whole screen on a phone: a box to say
+// it in, and once sent, the thread. Nocha's is where agents and jobs are made (lib/dm_actions.py): it says what each is.
+import { useRouter } from '@tanstack/react-router'
+import { ChevronLeft, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { AgentIcon } from '#/components/AgentIcon'
+import { Composer } from '#/components/Composer'
+import { Button } from '#/components/ui/button'
+import { ask } from '#/functions/agent'
+import { afterSend } from '#/lib/after-send'
+import { channelLink, NEW_THREAD } from '#/lib/channel-link'
+import { DM_CHANNEL } from '#/lib/dm'
+import { keptText, setKeptText, useKeptText } from '#/lib/kept-text'
+import { failed } from '#/lib/notice'
+
+const boxOf = (channel: string) => `new-thread:${channel}`
+const START = 'Nocha, help me create an agent or a job that can '
+/** A start with nothing after it: not something to send, or to keep. */
+const ONLY_START = /^Nocha, (help me create an agent or a job that can|give [^\n]+ a new job:)\s*$/
+const EXAMPLES = [
+  'Every Friday morning, tell me what’s on near me this weekend',
+  'Quiz me every morning on what I’m learning',
+  'Every Sunday, read my notes of the week and suggest what to focus on next',
+]
+
+/** Goes to a new thread with Nocha to have something made; its message is started, for `agent` if one is named. What was
+ *  written there and not sent stays. */
+export const newThreadLink = { ...channelLink(DM_CHANNEL, NEW_THREAD), state: { from: 'agents' as const } }
+export function startMessage(agent?: string) {
+  const kept = keptText(boxOf(DM_CHANNEL))
+  if (!kept.trim() || ONLY_START.test(kept)) setKeptText(boxOf(DM_CHANNEL), agent ? `Nocha, give ${agent} a new job: ` : START)
+}
+
+export function NewThread({
+  channel,
+  who,
+  onClose,
+  onAsked,
+  back,
+}: {
+  channel: string
+  who: { label: string; icon: string }
+  onClose: () => void
+  onAsked: (postId: number) => void
+  back?: { label: string; go: (by: 'arrow') => void }
+}) {
+  const router = useRouter()
+  const ta = useRef<HTMLTextAreaElement>(null)
+  const [text, setText] = useKeptText(boxOf(channel))
+  const [sending, setSending] = useState(false)
+  const only = ONLY_START.test(text)
+  const makes = channel === DM_CHANNEL
+  const focusEnd = () => {
+    ta.current?.focus()
+    ta.current?.setSelectionRange(ta.current.value.length, ta.current.value.length)
+  }
+  useEffect(focusEnd, [])
+
+  const send = async () => {
+    const body = text.trim()
+    if (!body || sending) return
+    if (only) return void toast('Say what it should do first')
+    setSending(true)
+    try {
+      const r = await ask({ data: { text: body, channel } })
+      setText((t) => afterSend(t, body))
+      if (r.error) toast.error(r.error)
+      await router.invalidate()
+      onAsked(r.id)
+    } catch (e) {
+      failed(e)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <div className="flex min-h-dvh flex-col lg:min-h-full">
+      <header className="sticky top-0 z-20 flex h-(--pane-header) items-center gap-2 border-b bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md md:px-5">
+        <button
+          type="button"
+          onClick={() => (back ? back.go('arrow') : onClose())}
+          aria-label={`Back to ${back?.label ?? who.label}`}
+          className="-ml-1.5 flex h-8 shrink-0 items-center rounded-md pr-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
+        >
+          <ChevronLeft className="size-5" />
+          {back?.label}
+        </button>
+        <h2 className="flex min-w-0 items-baseline gap-2 truncate text-lg font-title">
+          New thread <span className="truncate text-sm font-normal text-muted-foreground">{who.label}</span>
+        </h2>
+        <button
+          type="button"
+          onClick={() => (back ? back.go('arrow') : onClose())}
+          aria-label="Close new thread"
+          className="ml-auto hidden size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground lg:grid"
+        >
+          <X className="size-4" />
+        </button>
+      </header>
+      <div className="flex-1 space-y-4 px-4 py-5 text-sm md:px-5">
+        <div className="text-3xl" aria-hidden>
+          <AgentIcon icon={who.icon} />
+        </div>
+        {makes ? (
+          <>
+            <p>What do you want done? Say it in your own words, and I’ll work out whether it takes an agent, a job, or both.</p>
+            <ul className="space-y-1.5 text-muted-foreground">
+              <li>
+                <b className="font-medium text-foreground">An agent</b> is a coworker: who it is, how it talks and what it may reach. A Tutor, say.
+              </li>
+              <li>
+                <b className="font-medium text-foreground">A job</b> is something an agent does on its own, at set times: a lesson every
+                morning. One agent can have many.
+              </li>
+            </ul>
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">For example:</p>
+              {EXAMPLES.map((x) => (
+                <Button
+                  key={x}
+                  size="sm"
+                  variant="outline"
+                  className="flex h-auto min-h-8 whitespace-normal text-left"
+                  onClick={() => {
+                    setText((t) => (!t.trim() || ONLY_START.test(t) || EXAMPLES.includes(t) ? x : `${t.trimEnd()}\n${x}`))
+                    requestAnimationFrame(focusEnd)
+                  }}
+                >
+                  {x}
+                </Button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="text-muted-foreground">Ask {who.label} anything: it answers here.</p>
+        )}
+      </div>
+      <Composer
+        ta={ta}
+        text={text}
+        setText={setText as React.Dispatch<React.SetStateAction<string>>}
+        placeholder={`Ask ${who.label}…`}
+        send="Ask"
+        sending={sending}
+        onSend={send}
+        voice={{ id: 'new-thread', label: 'your message' }}
+      />
+    </div>
+  )
+}

@@ -120,7 +120,7 @@ Filters work without words too: `in:#football has:link` lists the newest posts t
 
 ## Voice
 
-- The 🎤 dictates into the note or box you're in, or into today's note from the +. Words starting with a to-do word (“task”, set in `nocha.toml`) become a to-do.
+- The 🎤 dictates into the note or box you're in, or into today's note from the +. In today's note it gets its time (`- 15:32 …`). Words starting with a to-do word (“task”, set in `nocha.toml`) become a to-do.
 - In the + box, **Ask** sends what you typed or said to Nocha, as a question in your direct messages, and opens its thread for the answer.
 - A recording made offline waits and is sent later. Voice needs a speech-to-text provider (Meta, OpenAI, Groq, ElevenLabs, Mistral, Deepgram or your own server; your recordings go there to be written out): add its key in [Settings → Voice](/settings/voice), which also shows what it cost this month.
 
@@ -135,8 +135,8 @@ Filters work without words too: `in:#football has:link` lists the newest posts t
 
 - A job is a folder with a `job.toml` and a prompt. It runs on its schedule, confined to what its rules allow, and posts its result in its channel. A channel's ⓘ shows its job, its schedule and its rules.
 - Every job belongs to an **agent**: a Tutor for your lessons, a Journal for your daily notes. Its posts and answers are the agent's, and the agent's standing instructions go to every job of it, before the job's own. A new job goes to **Nocha**, the default agent, unless you pick another.
-- Agents lists your agents, each with **DM** and **New job**. Open one (or **Show all jobs**) for its jobs: when each runs next, how the last run went, its log and prompt. Pause a job, change its times, move it to another agent, or **Run now** (or type `/run <job>` in any box). For something new, **Ask Nocha**, above the list. What Nocha runs on its own (posting results, committing notes, the backup) is in [Settings → Housekeeping](/settings/housekeeping). What each agent and job uses, how many notes you have and the space everything takes: [Settings → Stats](/settings/stats).
-- **Something new**: tell Nocha in its DM what you want done and when (**Ask Nocha** or **New job** on Agents, or `/new <what it should do>`). It works out whether an agent you have can do it, and in how many jobs. One job that needs no new access it makes at once; for a new agent, several jobs or more access, it says what it would make and waits for your yes. Or pick from ideas and templates, or write one yourself there.
+- Agents lists your agents, each with **DM**, and more in its ⋯ menu. Open one (or **Show all jobs**) for its jobs: when each runs next, how the last run went, its log and prompt. Pause a job, change its times, move it to another agent, or **Run now** (or type `/run <job>` in any box). For something new, **Ask Nocha**, above the list. What Nocha runs on its own (posting results, committing notes, the backup) is in [Settings → Housekeeping](/settings/housekeeping). What each agent and job uses, how many notes you have and the space everything takes: [Settings → Stats](/settings/stats).
+- **Something new**: tell Nocha in its DM what you want done and when (**Ask Nocha** on Agents, **New job** in an agent’s ⋯ menu, or `/new <what it should do>`). It works out whether an agent you have can do it, and in how many jobs. One job that needs no new access it makes at once; for a new agent, several jobs or more access, it says what it would make and waits for your yes. Or pick from ideas and templates, or write one yourself there.
 
 ## Offline
 

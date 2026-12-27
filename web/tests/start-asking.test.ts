@@ -1,23 +1,29 @@
-// Ask Nocha and New job (the Agents page): what Nocha's box starts with (components/AskBox.tsx).
+// Ask Nocha, and New job in an agent's menu (the Agents page): what the new thread's box starts with (components/threads/NewThread.tsx).
 // @vitest-environment happy-dom
 import { beforeEach, expect, it } from 'vitest'
-import { startAsking } from '#/components/AskBox'
+import { startMessage } from '#/components/threads/NewThread'
+import { channelAt, hasThreadAt, withoutThread } from '#/lib/channel-link'
+import { keptText, setKeptText } from '#/lib/kept-text'
 
-const KEY = 'nocha:ask-claude-draft'
-beforeEach(() => localStorage.clear())
+const box = () => keptText('new-thread:dm-assistant')
+beforeEach(() => setKeptText('new-thread:dm-assistant', ''))
 
-it('New job on an agent starts the message with its name; another agent, or Ask Nocha, takes its place', () => {
-  startAsking('Tutor')
-  expect(localStorage.getItem(KEY)).toBe('A new job for Tutor: ')
-  startAsking('Sports')
-  expect(localStorage.getItem(KEY)).toBe('A new job for Sports: ')
-  startAsking()
-  expect(localStorage.getItem(KEY)).toBeNull()
+it('a start for the message; one nothing was added to is replaced', () => {
+  startMessage()
+  expect(box()).toBe('Nocha, help me create an agent or a job that can ')
+  startMessage('Tutor')
+  expect(box()).toBe('Nocha, give Tutor a new job: ')
+  startMessage('Sports')
+  expect(box()).toBe('Nocha, give Sports a new job: ')
 })
 
-it('what I typed and didn’t send stays', () => {
-  localStorage.setItem(KEY, 'A new job for Tutor: verbs')
-  startAsking('Sports')
-  startAsking()
-  expect(localStorage.getItem(KEY)).toBe('A new job for Tutor: verbs')
+it('what I wrote and didn’t send stays', () => {
+  setKeptText('new-thread:dm-assistant', 'Nocha, give Tutor a new job: verbs')
+  startMessage('Sports')
+  startMessage()
+  expect(box()).toBe('Nocha, give Tutor a new job: verbs')
+})
+
+it('a new thread is open over its DM', () => {
+  expect([hasThreadAt('/dms/assistant/new'), withoutThread('/dms/assistant/new'), channelAt('/dms/assistant/new')]).toEqual([true, '/dms/assistant', 'dm-assistant'])
 })

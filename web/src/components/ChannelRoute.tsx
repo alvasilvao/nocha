@@ -14,6 +14,7 @@ import { byDay, continues } from '#/components/messages/days'
 import { DayDivider, Empty, NewDivider, PaneHeader } from '#/components/PaneHeader'
 import { ThreadView } from '#/components/Thread'
 import { ChannelReplyBar } from '#/components/threads/CardReply'
+import { NewThread } from '#/components/threads/NewThread'
 import { useOpenThread } from '#/components/threads/open-thread'
 import { FirstLine } from '#/components/FirstLine'
 import { GettingStartedEnd } from '#/components/GettingStarted'
@@ -26,7 +27,7 @@ import { PaneTopFill, PaneTopLine } from '#/components/PaneTop'
 import { useNoteOpened } from '#/hooks/use-note-opened'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { reset } from '#/lib/swipe'
-import { channelLink } from '#/lib/channel-link'
+import { channelLink, NEW_THREAD } from '#/lib/channel-link'
 import { closeOverlay } from '#/lib/overlay'
 import { goBack, leavingBy } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
@@ -56,7 +57,9 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
           ? { label: 'Catch up', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
           : from === 'todo'
             ? { label: 'To-do', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
-            : undefined
+            : from === 'agents'
+              ? { label: 'Agents', go: (by: 'arrow' | 'swipe') => goBack(router, by) }
+              : undefined
   // Closing the thread (lib/overlay.ts): back to the channel as it was, or else the channel at its post.
   // by: the ‹ arrow (the channel slides back in), or a swipe, which has already moved the page.
   const close = (by: 'arrow' | 'swipe' = 'arrow') => {
@@ -71,6 +74,8 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
     )
   }
   const open = !!threadId
+  const dm = threadId === NEW_THREAD ? data.channel.dm : null // a new thread in it, nothing asked yet
+  const openThread = useOpenThread(data.channel.name)
   // Phone: a swipe right closes the thread, the channel showing under it, at the post (or back
   // to the page it was opened from).
   const threadBox = useRef<HTMLDivElement>(null)
@@ -81,7 +86,7 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
       const post = thread && under.querySelector<HTMLElement>(`#m${thread.post.id}`)
       if (post) under.scrollTop = post.getBoundingClientRect().top - under.getBoundingClientRect().top - under.clientHeight / 3
     },
-    key: thread?.post.id,
+    key: dm ? NEW_THREAD : thread?.post.id,
   })
   useLayoutEffect(() => reset(channelBox.current), [open])
   // Remount per channel (and per message jumped to) so the "New" divider and the scroll
@@ -104,7 +109,11 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
         </>
       )}
       {open &&
-        (thread ? (
+        (dm ? (
+          <div ref={threadBox} data-swipe-close className="lg:col-start-2 lg:row-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
+            <NewThread channel={data.channel.id} who={dm} onClose={() => close()} onAsked={(id) => openThread(id)} back={back} />
+          </div>
+        ) : thread ? (
           <div ref={threadBox} data-swipe-close className="lg:col-start-2 lg:row-start-2 lg:h-full lg:overflow-y-auto lg:border-l">
             <ThreadView key={thread.post.id} data={thread} onClose={() => close()} back={back} />
           </div>

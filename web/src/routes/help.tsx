@@ -396,8 +396,8 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
-          The 🎤 dictates into the note or box you're in, or into today's note from the +. Words starting with a to-do
-          word (“task”, set in <C>nocha.toml</C>) become a to-do.
+          The 🎤 dictates into the note or box you're in, or into today's note from the +. In today's note it
+          gets its time (<C>- 15:32 …</C>). Words starting with a to-do word (“task”, set in <C>nocha.toml</C>) become a to-do.
         </li>
         <li>
           In the + box, <b>Ask</b> sends what you typed or said to Nocha, as a question in your direct messages,
@@ -453,7 +453,7 @@ const SECTIONS: Section[] = [
           A new job goes to <b>Nocha</b>, the default agent, unless you pick another.
         </li>
         <li>
-          <Link to="/agents">Agents</Link> lists your agents, each with <b>DM</b> and <b>New job</b>. Open one (or{' '}
+          <Link to="/agents">Agents</Link> lists your agents, each with <b>DM</b>, and more in its ⋯ menu. Open one (or{' '}
           <b>Show all jobs</b>) for its jobs: when each runs next, how the last run went, its log and prompt. Pause a job, change its times, move it to another agent, or <b>Run now</b> (or type{' '}
           <C>/run &lt;job&gt;</C>{' '}in any box). For something new, <b>Ask Nocha</b>, above the list.
          
@@ -461,7 +461,7 @@ const SECTIONS: Section[] = [
           What each agent and job uses, how many notes you have and the space everything takes: <Link to="/settings/{-$section}" params={{ section: 'stats' }}>Settings → Stats</Link>.
         </li>
         <li>
-          <b>Something new</b>: tell Nocha in its DM what you want done and when (<b>Ask Nocha</b> or <b>New job</b> on Agents, or{' '}
+          <b>Something new</b>: tell Nocha in its DM what you want done and when (<b>Ask Nocha</b> on Agents, <b>New job</b> in an agent’s ⋯ menu, or{' '}
           <C>/new &lt;what it should do&gt;</C>). It works out whether an agent you have can do it, and in how many jobs. One job that
           needs no new access it makes at once; for a new agent, several jobs or more access, it says what it would make and waits
           for your yes. Or pick from <Link to="/new-job">ideas and templates</Link>, or write one yourself there.

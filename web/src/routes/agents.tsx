@@ -2,22 +2,20 @@ import { Link, createFileRoute, useRouter, useRouterState } from '@tanstack/reac
 import { ChevronRight, MessageCircle, RotateCw, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AgentsGuide } from '#/components/AgentsGuide'
-import { startAsking } from '#/components/AskBox'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { AgentForm } from '#/components/agents/AgentForm'
 import { AgentSection } from '#/components/agents/AgentSection'
+import { newThreadLink, startMessage } from '#/components/threads/NewThread'
 import { Button } from '#/components/ui/button'
 import { getAgents } from '#/functions/agents'
 import type { AgentCard } from '#/functions/agents'
-import { channelLink } from '#/lib/channel-link'
 import { whenAt } from '#/lib/dates'
-import { DM_CHANNEL } from '#/lib/dm'
 
 // The agents (server/agents.server.ts). At first only the agents, each with DM and New job. Opened, an
 // agent shows who it is, its limits and its jobs: every job with its times, its next and last run, and
 // what can be changed here (on or paused, its times, its agent, Run now, Edit, Delete); its log and
-// prompt when opened. Show all jobs opens every agent, with today's runs first. On top, Ask Nocha: its DM,
+// prompt when opened. Show all jobs opens every agent, with today's runs first. On top, Ask Nocha: a new thread with it,
 // where it works out whether what I want takes an agent, a job or several (lib/dm_actions.py).
 export const Route = createFileRoute('/agents')({
   loader: () => getAgents(),
@@ -83,12 +81,15 @@ function AgentsPage() {
             ) : (
               <section className="space-y-2.5 rounded-xl border bg-card p-3">
                 <div>
-                  <h2 className="font-semibold">Something new?</h2>
-                  <p className="text-sm text-muted-foreground">Tell Nocha what you want done. It works out which agent should do it, and in how many jobs.</p>
+                  <h2 className="font-semibold">New agent or job</h2>
+                  <p className="text-sm text-muted-foreground">
+                    An <b className="font-medium text-foreground">agent</b> is a coworker, like a Tutor. A <b className="font-medium text-foreground">job</b> is
+                    something it does at set times, like a lesson every morning. Tell Nocha what you want done, and it works out which you need.
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button asChild size="sm">
-                    <Link {...channelLink(DM_CHANNEL)} onClick={() => startAsking()}>
+                    <Link {...newThreadLink} onClick={() => startMessage()}>
                       <MessageCircle /> Ask Nocha
                     </Link>
                   </Button>

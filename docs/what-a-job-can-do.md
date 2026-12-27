@@ -255,7 +255,7 @@ talks. It's words, not permissions.
 
 ## Making a job
 
-Ask Nocha in its DM (above): **Ask Nocha** or an agent's **New job** on the Agents page, or `/new`. Or make one yourself on
+Ask Nocha in its DM (above): **Ask Nocha** on the Agents page, **New job** in an agent's ⋯ menu, or `/new`. Or make one yourself on
 **New job** (`/new-job`, Ideas and templates): from an idea or a template, without the web if it needs none
 (`bin/job-new --no-web`), or **Write it yourself**, which starts one empty. A job of its own is
 `bin/job-new --blank --rules --prompt`: no `prepare` or `after` (those run unconfined), and it always reads its own folder
