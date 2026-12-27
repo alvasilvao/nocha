@@ -5,6 +5,7 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { ArrowUpDown, ChevronRight, Ellipsis, FileText, Folder, Hash, ListOrdered, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { AgentIcon } from '#/components/AgentIcon'
 import { askText } from '#/components/Ask'
 import { dropLook, useChannelDrop } from '#/components/channel-drag'
 import { ReorderList } from '#/components/ReorderList'
@@ -193,7 +194,7 @@ function OneSection({
 
 const asReorder = (i: Found): ReorderItem =>
   i.kind === 'channel'
-    ? { id: i.key, label: i.channel.dm?.label ?? i.channel.name, icon: i.channel.dm ? <span>{i.channel.dm.icon}</span> : <Hash strokeWidth={2.25} /> }
+    ? { id: i.key, label: i.channel.dm?.label ?? i.channel.name, icon: i.channel.dm ? <span><AgentIcon icon={i.channel.dm.icon} /></span> : <Hash strokeWidth={2.25} /> }
     : i.kind === 'folder'
       ? { id: i.key, label: i.name, icon: <Folder /> }
       : { id: i.key, label: i.note.title, icon: <FileText /> }

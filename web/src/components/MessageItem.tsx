@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router'
 import { MoreHorizontal, SmilePlus } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { AgentIcon } from '#/components/AgentIcon'
 import { AgentMark } from '#/components/AgentMark'
 import { IconTile } from '#/components/IconTile'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
@@ -248,7 +249,7 @@ export function MessageItem({
         )}
         {feed ? (
           <div className="mb-1 flex items-center gap-1.5">
-            <span aria-hidden className="text-sm leading-none">{m.authorIcon ?? '🙂'}</span>
+            <span aria-hidden className="text-sm leading-none"><AgentIcon icon={m.authorIcon ?? '🙂'} /></span>
             <span className={ui.messageTime}>{m.authorName} · {m.time}</span>
             {marks}
           </div>

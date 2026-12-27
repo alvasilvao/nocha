@@ -5,6 +5,7 @@ import type { LinkProps } from '@tanstack/react-router'
 import { FileText, Folder, Hash, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { AgentIcon } from '#/components/AgentIcon'
 import { IconTile } from '#/components/IconTile'
 import { PageMenu, RowMenu, heldRow } from '#/components/RowMenu'
 import { useChannelMenu, useChannelNow } from '#/components/channel-menu'
@@ -300,7 +301,7 @@ function AskNotes({ query }: { query: string }) {
       disabled={asking}
       className="mx-4 mt-4 flex w-[calc(100%-2rem)] items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors hover:bg-accent disabled:opacity-60"
     >
-      <span className="text-lg">{who.icon}</span>
+      <span className="text-lg"><AgentIcon icon={who.icon} /></span>
       <span className="min-w-0">
         <span className="block font-medium">{asking ? `Asking ${who.label}…` : `Ask ${who.label} to look in your notes`}</span>
         <span className="block truncate text-xs text-muted-foreground">“{query.trim()}”. It answers in a thread, with links.</span>

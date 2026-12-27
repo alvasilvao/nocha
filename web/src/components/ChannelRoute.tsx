@@ -2,6 +2,7 @@ import { Link, useHydrated, useLoaderData, useLocation, useRouter } from '@tanst
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, BellOff, EyeOff, Hash, MailOpen, NotebookPen, Pin } from 'lucide-react'
 import { toast } from 'sonner'
+import { AgentIcon } from '#/components/AgentIcon'
 import { setMessageHidden } from '#/functions/messages'
 import { openToday } from '#/functions/notes'
 import { clearNotifications } from '#/lib/push'
@@ -351,7 +352,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
           >
             {channel.dm ? (
               <span className="shrink-0 text-[1.05rem] leading-none" aria-hidden>
-                {channel.dm.icon}
+                <AgentIcon icon={channel.dm.icon} />
               </span>
             ) : isDaily ? (
               <NotebookPen className="size-[1.1rem] shrink-0" strokeWidth={2.5} />

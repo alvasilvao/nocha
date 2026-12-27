@@ -2,6 +2,7 @@
 // worth saying about it (lib/usage.ts). Loaded when the section is opened.
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AgentIcon } from '#/components/AgentIcon'
 import { SmallTabs } from '#/components/SmallTabs'
 import { Body, Group } from '#/components/settings/parts'
 import { getUsage } from '#/functions/usage'
@@ -119,7 +120,7 @@ function Line({ of, hint, inner, children }: { of: AgentUsage | JobUsage; hint: 
         onClick={() => setOpen(!open)}
         className={cn('flex w-full items-center gap-3 py-2.5 pr-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50', inner ? 'pl-9' : 'pl-3')}
       >
-        <span aria-hidden className="w-5 shrink-0 text-center">{of.icon}</span>
+        <span aria-hidden className="w-5 shrink-0 text-center"><AgentIcon icon={of.icon} /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{of.label}</span>
           <span className="block text-xs text-muted-foreground tabular-nums">{hint}</span>

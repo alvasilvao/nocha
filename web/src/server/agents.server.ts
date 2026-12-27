@@ -156,12 +156,15 @@ export async function syncAgentAuthors() {
     const makeDm = db.prepare(
       `INSERT INTO channels (id, name, icon, label, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
     )
+    // The channel's own too, which notifications, Catch up and Threads say.
+    const setDm = db.prepare('UPDATE channels SET label = ?, icon = ? WHERE id = ?')
     const dms = new Set<string>()
     for (const a of agents) {
       const id = dmChannelOf(a.id)
       dms.add(id)
       makeDm.run(id, id, a.icon, a.label, Date.now())
       setBot.run(a.label, a.icon, id)
+      setDm.run(a.label, a.icon, id)
       showBotAs(id, a.label, a.icon)
     }
     const gone = db

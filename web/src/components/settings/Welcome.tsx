@@ -3,6 +3,7 @@
 // what comes of them. Setting up is Finish setting up's (components/SetupList.tsx).
 import { Link, useLoaderData } from '@tanstack/react-router'
 import { useState } from 'react'
+import { AgentIcon } from '#/components/AgentIcon'
 import { IconTile } from '#/components/IconTile'
 import { StarterJobs } from '#/components/StarterJobs'
 import { DEFAULT_AGENT } from '#/lib/dm'
@@ -54,7 +55,7 @@ export function Welcome({ started }: { started: string | null }) {
         <div>
           <h2 className="text-base font-semibold">What you get</h2>
           <p className="text-muted-foreground">
-            Your agent, {DEFAULT_AGENT.icon} {DEFAULT_AGENT.label}, does these jobs for you, each at its time.
+            Your agent, <AgentIcon icon={DEFAULT_AGENT.icon} /> {DEFAULT_AGENT.label}, does these jobs for you, each at its time.
           </p>
         </div>
         <div className="rounded-xl border bg-card p-4">

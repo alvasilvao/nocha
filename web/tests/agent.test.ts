@@ -38,7 +38,7 @@ describe('the DM with the default agent', () => {
     expect(fs.readFileSync(path.join(NOTES_DIR, 'DMs', 'Nocha', '.channel'), 'utf8')).toContain(DM_CHANNEL)
     const ch = db.prepare('SELECT name, icon, label, folder FROM channels WHERE id = ?').get(DM_CHANNEL)
     // The default agent's DM (lib/dm.ts): shown as Nocha until the agents' sync names it.
-    expect(ch).toEqual({ name: DM_CHANNEL, icon: '🤖', label: 'Nocha', folder: 'DMs/Nocha' })
+    expect(ch).toEqual({ name: DM_CHANNEL, icon: '🟧', label: 'Nocha', folder: 'DMs/Nocha' })
     expect(ensureAgentChannel()).toBe('DMs/Nocha') // again: nothing changes
   })
 

@@ -4,6 +4,7 @@
 import { useLoaderData, useRouter } from '@tanstack/react-router'
 import { Check, FileText, Folder, Hash, ListPlus, ListX, Plus } from 'lucide-react'
 import { useMemo, useState, useSyncExternalStore } from 'react'
+import { AgentIcon } from '#/components/AgentIcon'
 import type { MenuAction } from '#/components/MessageMenu'
 import { IconPick } from '#/components/IconPick'
 import { Button } from '#/components/ui/button'
@@ -148,7 +149,7 @@ function Fill({ id }: { id: number }) {
   const [first] = useState(() => section?.items ?? [])
   const found = useMemo(() => {
     const row = (kind: SectionItem['kind'], ref: string, name: string, icon: React.ReactNode, where = '') => ({ kind, ref, name, icon, where })
-    const chats = channels.filter((c) => c.id !== 'daily').map((c) => row('channel', c.id, c.dm?.label ?? c.name, c.dm ? <span className="w-4 text-center">{c.dm.icon}</span> : <Hash />))
+    const chats = channels.filter((c) => c.id !== 'daily').map((c) => row('channel', c.id, c.dm?.label ?? c.name, c.dm ? <span className="w-4 text-center"><AgentIcon icon={c.dm.icon} /></span> : <Hash />))
     const dir = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
     const folderRow = (f: string) => row('folder', f, f.split('/').pop()!, <Folder />, dir(f))
     const noteRow = (n: { id: string; title: string; folder: string }) => row('note', n.id, n.title, <FileText />, n.folder)

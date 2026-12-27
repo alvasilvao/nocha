@@ -1,5 +1,6 @@
 import { HeadContent, Outlet, Scripts, createRootRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { PaletteContext } from '#/components/AgentIcon'
 import { Rail, TabBar, isTabPage, sectionOf } from '#/components/NavRail'
 import { didExplore } from '#/functions/welcome'
 import { ChannelList } from '#/components/ChannelList'
@@ -387,6 +388,7 @@ function Layout() {
     // Phone: the channel list is home, and a channel replaces it. Wide: the rail, the side panel
     // and the pane side by side, the pane scrolling on its own (a card floating in the side
     // panel's colour). Phone: the rail is a tab bar along the bottom.
+    <PaletteContext value={settings.palette}>
     <HuesContext value={hues}>
       <div className={ui.shell}>
         <Rail pathname={pathname} counts={counts} order={tabOrder} />
@@ -455,5 +457,6 @@ function Layout() {
         />
       </div>
     </HuesContext>
+    </PaletteContext>
   )
 }

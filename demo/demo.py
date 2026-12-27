@@ -208,7 +208,7 @@ def post(msg):
 
 def author(job):
     label, icon, agent = JOBS[job][:3]
-    bot = AGENTS[agent][:2] if agent else ("Nocha", "🤖")
+    bot = AGENTS[agent][:2] if agent else ("Nocha", "🟧")
     return {"name": job if job != "weekend" else "this-weekend", "icon": icon, "label": label,
             "bot": {"label": bot[0], "icon": bot[1]}}
 

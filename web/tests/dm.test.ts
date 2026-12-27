@@ -22,7 +22,7 @@ beforeEach(() => clearRuns())
 
 const spec = (id: number) => JSON.parse(fs.readFileSync(path.join(REPLIES_DIR(), `${id}.json`), 'utf8'))
 const channel = (id: string) =>
-  db.prepare('SELECT name, bot_label, bot_icon, folder FROM channels WHERE id = ?').get(id) as
+  db.prepare('SELECT name, label, icon, bot_label, bot_icon, folder FROM channels WHERE id = ?').get(id) as
     | { name: string; bot_label: string; bot_icon: string; folder: string | null }
     | undefined
 
@@ -50,7 +50,7 @@ describe('the DM channels', () => {
 
   it('are made for every agent, shown as it, and an empty one goes with its agent', async () => {
     await syncAgentAuthors()
-    expect(channel('dm-assistant')).toMatchObject({ bot_label: 'Nocha', bot_icon: '🤖' })
+    expect(channel('dm-assistant')).toMatchObject({ label: 'Nocha', icon: '🟧', bot_label: 'Nocha', bot_icon: '🟧' })
     expect(channel('dm-tutor')).toMatchObject({ name: 'dm-tutor', bot_label: 'Tutor', bot_icon: '🎓' })
     await newAgent({ label: 'Coach', icon: '🏃' })
     expect(channel('dm-coach')).toMatchObject({ bot_label: 'Coach' })
@@ -152,7 +152,7 @@ describe('asking in a DM', () => {
   it('answers in the default agent’s DM as the default agent', async () => {
     vault({})
     const { id } = await askClaude('Hello')
-    expect(spec(id).dmContext).toContain("You're Nocha 🤖, my default agent in the Nocha app")
+    expect(spec(id).dmContext).toContain("You're Nocha 🟧, my default agent in the Nocha app")
     expect(spec(id).dmContext).not.toContain('Italian')
   })
 

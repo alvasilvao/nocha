@@ -2,6 +2,7 @@
 import { useRouter } from '@tanstack/react-router'
 import { ArrowUpToLine, Bell, BellOff, CheckCheck, CircleDot, Star, StarOff, Trash2, Volume2, VolumeX } from 'lucide-react'
 import { toast } from 'sonner'
+import { AgentIcon } from '#/components/AgentIcon'
 import { removeGettingStarted } from '#/components/GettingStarted'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { sectionActions } from '#/components/SectionDialogs'
@@ -99,7 +100,7 @@ export function useChannelMenu(c: ChannelSummary, { first, inSection }: { first?
     // Last, so the others keep their place.
     ...(workers?.agents ?? []).map((a) => ({
       label: a.label,
-      icon: <span aria-hidden>{a.icon}</span>,
+      icon: <span aria-hidden><AgentIcon icon={a.icon} /></span>,
       hint: 'Agent',
       group: 'Agents and jobs',
       onSelect: () => onAgents(`agent-${a.id}`),

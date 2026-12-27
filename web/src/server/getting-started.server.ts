@@ -3,6 +3,7 @@
 // else when it's settled how its notes are kept (welcome.server.ts). Nothing is written in someone's vault before. Removed, it stays away, unless asked for in Help. Server only.
 import fs from 'node:fs'
 import path from 'node:path'
+import { NOCHA_ICON } from '#/lib/dm'
 import { ymd } from '#/lib/dates'
 import { setChannel } from './channel-folders.server'
 import { stmt } from './db.server'
@@ -111,7 +112,7 @@ export function writeGettingStarted(): Channel {
     }
   const now = Date.now()
   posts.forEach((p, i) =>
-    postMessage({ channel: id, author: 'nocha', authorName: 'Nocha', authorIcon: '👋', note: p.note, body: p.body, createdAt: now - (posts.length - i) * 1000 }),
+    postMessage({ channel: id, author: 'nocha', authorName: 'Nocha', authorIcon: NOCHA_ICON, note: p.note, body: p.body, createdAt: now - (posts.length - i) * 1000 }),
   )
   return gettingStarted()!
 }

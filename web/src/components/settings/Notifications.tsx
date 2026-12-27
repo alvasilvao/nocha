@@ -1,4 +1,5 @@
 // Settings → Notifications, after the devices (components/PushSettings.tsx): timed to-dos, quiet hours, silenced channels.
+import { AgentIcon } from '#/components/AgentIcon'
 import { Group, Row, SwitchRow } from '#/components/settings/parts'
 import { getRouteApi, useRouter } from '@tanstack/react-router'
 import { BellOff, VolumeX } from 'lucide-react'
@@ -82,7 +83,7 @@ export function SilencedChannels() {
           <Row
             before={
               <span className="shrink-0" aria-hidden>
-                {c.icon}
+                <AgentIcon icon={c.icon} />
               </span>
             }
             label={c.name}

@@ -5,6 +5,7 @@
 // "Remind me" and "more reactions" are views of the sheet; the desktop menu opens the sheet for them.
 import { Check, ChevronLeft, ChevronRight, SmilePlus } from 'lucide-react'
 import { Fragment, useEffect, useState } from 'react'
+import { WithIcon } from '#/components/AgentIcon'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { DateField, TimeField } from '#/components/ui/date-time'
 import { useTouch } from '#/hooks/use-touch'
@@ -134,7 +135,7 @@ export function MessageSheet({
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <div className="px-4 pt-1 pb-2 md:pt-2">
-          <DialogTitle className="truncate text-sm font-semibold">{model.title}</DialogTitle>
+          <DialogTitle className="truncate text-sm font-semibold"><WithIcon text={model.title} /></DialogTitle>
           <DialogDescription className={cn('truncate text-xs text-muted-foreground', !model.subtitle && 'sr-only')}>
             {model.subtitle || 'Message actions'}
           </DialogDescription>

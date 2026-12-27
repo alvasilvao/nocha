@@ -23,7 +23,8 @@ ASSISTANT_LIMITS = {"web": True, "agents": True, "shell": False, "read": ["job",
                     "write": ["job", "notes"], "commands": ["note", "page", "video-search"], "calendar": True}
 DEFAULT_AGENT = "assistant"
 # The default agent, when agents/assistant/ has no agent.toml: it takes any job given no other.
-DEFAULT_AGENT_INFO = {"label": "Nocha", "icon": "🤖", "about": "Takes any job you don't give to another agent."}
+# Its icon: the app draws Nocha's own in its place (web/src/lib/dm.ts NOCHA_ICON).
+DEFAULT_AGENT_INFO = {"label": "Nocha", "icon": "🟧", "about": "Takes any job you don't give to another agent."}
 
 
 @dataclasses.dataclass

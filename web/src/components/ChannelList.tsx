@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { AgentIcon } from '#/components/AgentIcon'
 import { dragChannel, dropLook, useChannelDrop } from '#/components/channel-drag'
 import { BandIcons } from '#/components/NavRail'
 import { NochaMenu, SECTION_ICONS } from '#/components/NochaMenu'
@@ -299,7 +300,7 @@ export function ChannelList({
               <CollapsibleContent>
                 {editing === 'starred' ? (
                   <ReorderList
-                    items={starred.map((c) => ({ id: c.id, label: c.dm?.label ?? c.name, icon: c.dm ? <span>{c.dm.icon}</span> : <Hash strokeWidth={2.25} /> }))}
+                    items={starred.map((c) => ({ id: c.id, label: c.dm?.label ?? c.name, icon: c.dm ? <span><AgentIcon icon={c.dm.icon} /></span> : <Hash strokeWidth={2.25} /> }))}
                     onMove={(ids) => saveOrder(() => orderStars({ data: ids.map((ref) => ({ kind: 'channel' as const, ref })) }), router)}
                   />
                 ) : (
@@ -390,7 +391,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
           aria-label={unread && !c.muted ? `${named}, ${c.unread} new` : undefined}
         >
           <span className="relative grid size-14 place-items-center rounded-2xl bg-accent text-[28px] leading-none group-active/tile:bg-foreground/20 group-data-[pressed]/tile:bg-foreground/20">
-            <span aria-hidden>{c.dm.icon}</span>
+            <span aria-hidden><AgentIcon icon={c.dm.icon} /></span>
             {unread && !c.muted && (
               <span className={cn(ui.count, ui.countUnread, '-top-1 -right-1')}>{c.unread > 99 ? '99+' : c.unread}</span>
             )}
@@ -431,7 +432,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
         >
           {c.dm ? (
             <span className={cn(sidebarIcon, 'flex items-center justify-center text-[0.95em] leading-none max-md:text-[20px]')} aria-hidden>
-              {c.dm.icon}
+              <AgentIcon icon={c.dm.icon} />
             </span>
           ) : journal ? (
             <NotebookPen className={cn(sidebarIcon, 'opacity-80')} strokeWidth={2.25} />

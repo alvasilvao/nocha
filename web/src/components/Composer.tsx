@@ -4,6 +4,7 @@
 import { useLoaderData, useRouter } from '@tanstack/react-router'
 import { Loader2, SendHorizontal } from 'lucide-react'
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { WithIcon } from '#/components/AgentIcon'
 import { CaptureButton } from '#/components/CaptureButton'
 import type { NoteEditorHandle } from '#/components/NoteEditor'
 import { Button } from '#/components/ui/button'
@@ -177,7 +178,7 @@ export function Composer({
                 onClick={() => pick(m)}
                 className={cn('flex w-full items-baseline gap-2 px-3 py-1.5 text-left', i === at && 'bg-accent')}
               >
-                <span className="font-medium whitespace-nowrap">{m.label}</span>
+                <span className="font-medium whitespace-nowrap"><WithIcon text={m.label} /></span>
                 <span className="truncate text-xs text-muted-foreground">{m.what}</span>
               </button>
             ))}

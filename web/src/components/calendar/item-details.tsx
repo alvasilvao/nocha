@@ -2,6 +2,7 @@
 // A to-do: TodoDetail.tsx. A daily note: NoteDetail.tsx.
 import { ExternalLink, Loader2, MessageSquare } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AgentIcon } from '#/components/AgentIcon'
 import { OpenLink, When } from '#/components/calendar/item-parts'
 import { getCalendarPost } from '#/functions/calendar'
 import type { CalItem } from '#/functions/calendar'
@@ -27,7 +28,7 @@ export function PostDetail({ item }: { item: CalItem }) {
     <>
       <div>
         <h3 className="text-lg leading-snug font-semibold">
-          {item.icon && <span className="mr-1.5">{item.icon}</span>}
+          {item.icon && <span className="mr-1.5"><AgentIcon icon={item.icon} /></span>}
           {item.title}
         </h3>
         <p className="text-sm text-muted-foreground">
@@ -87,7 +88,7 @@ export function JobDetail({ item, items }: { item: CalItem; items: CalItem[] }) 
     <>
       <div>
         <h3 className="text-lg font-semibold">
-          {item.icon && <span className="mr-1.5">{item.icon}</span>}
+          {item.icon && <span className="mr-1.5"><AgentIcon icon={item.icon} /></span>}
           {item.title}
         </h3>
         <When item={item} />

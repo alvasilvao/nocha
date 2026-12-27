@@ -6,8 +6,11 @@
 /** A DM's channel: this, then the agent's id ('dm-tutor'). No job may be named so (bin/job-new). */
 export const DM_PREFIX = 'dm-'
 
+/** The default agent's icon: the app draws Nocha's own in its place (components/AgentIcon.tsx); a notification or a note has this. */
+export const NOCHA_ICON = '🟧'
+
 /** The default agent as lib/agents.py has it with no agents/assistant/agent.toml. */
-export const DEFAULT_AGENT = { id: 'assistant', label: 'Nocha', icon: '🤖' } as const
+export const DEFAULT_AGENT = { id: 'assistant', label: 'Nocha', icon: NOCHA_ICON } as const
 
 /** The DM channel with an agent. */
 export const dmChannelOf = (agent: string) => DM_PREFIX + agent

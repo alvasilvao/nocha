@@ -1,5 +1,6 @@
 // The calendar’s day, 3 days, 4 days and week: the hours down the side (routes/calendar.{-$view}.{-$date}.tsx).
 import { useLayoutEffect, useRef } from 'react'
+import { AgentIcon } from '#/components/AgentIcon'
 import { useGridGestures, useHold } from '#/components/calendar/gestures'
 import type { Draft } from '#/components/calendar/gestures'
 import { BLOCK, ItemChip, TodoTick, useNow } from '#/components/calendar/items'
@@ -251,7 +252,7 @@ function TimedBlock({ p, lifted }: { p: Placed; lifted: boolean }) {
       )}
       style={{ ...eventStyle(item), top: p.top + 1, height: p.height - 2, left: `calc(${p.col * w}% + 1px)`, width: `calc(${w}% - 2px)` }}
     >
-      {item.kind === 'todo' ? <TodoTick item={item} /> : <span className="shrink-0">{item.icon}</span>}
+      {item.kind === 'todo' ? <TodoTick item={item} /> : <span className="shrink-0"><AgentIcon icon={item.icon} /></span>}
       {/* No time: its place on the grid says when. Room for more, the title wraps. */}
       <span className={cn('min-w-0', p.height > 36 ? 'break-words' : 'truncate')}>{item.title}</span>
       {/* Its bottom edge: drag (hold, on a phone) to change when it ends. Only on a block tall

@@ -3,6 +3,7 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { Check, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AgentIcon } from '#/components/AgentIcon'
 import { ClaudeSignIn } from '#/components/ClaudeSignIn'
 import { RunWatch } from '#/components/RunWatch'
 import { SetupNext } from '#/components/SetupNext'
@@ -66,7 +67,7 @@ export function StarterDay({ starter }: { starter: Starter }) {
       {given.length > 0 && (
         <section className="space-y-3">
           <p>
-            Write in today’s note, however rough. Your agent, {DEFAULT_AGENT.icon} <b className="font-medium">{DEFAULT_AGENT.label}</b>, works from it with these jobs:
+            Write in today’s note, however rough. Your agent, <AgentIcon icon={DEFAULT_AGENT.icon} /> <b className="font-medium">{DEFAULT_AGENT.label}</b>, works from it with these jobs:
           </p>
           <div className="rounded-xl border bg-card p-4">
             <StarterJobs parts={given} />

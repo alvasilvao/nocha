@@ -57,7 +57,7 @@ describe('the Agents page', () => {
     await deleteAgent('tutor')
     ;({ agents } = await agentsPage())
     expect(agents.map((a) => a.id)).toEqual(['assistant'])
-    expect(authorOf(post)).toEqual({ author_name: 'Nocha', author_icon: '🤖' })
+    expect(authorOf(post)).toEqual({ author_name: 'Nocha', author_icon: '🟧' })
   })
 
   it('pauses a job and changes its times', async () => {

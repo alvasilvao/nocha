@@ -2,6 +2,7 @@
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { AgentIcon } from '#/components/AgentIcon'
 import { heldRow } from '#/components/RowMenu'
 import type { CalItem, CalKind } from '#/functions/calendar'
 import { setTodoDone } from '#/functions/todos'
@@ -210,7 +211,7 @@ function Row({ item }: { item: CalItem }) {
           <span className={cn('md block', item.done && 'text-muted-foreground line-through')} dangerouslySetInnerHTML={{ __html: item.html ?? '' }} />
         ) : (
           <span className={cn('block truncate', item.kind === 'reminder' && 'font-medium')}>
-            {item.icon && item.kind !== 'reminder' && <span className="mr-1">{item.icon}</span>}
+            {item.icon && item.kind !== 'reminder' && <span className="mr-1"><AgentIcon icon={item.icon} /></span>}
             {item.title}
           </span>
         )}
