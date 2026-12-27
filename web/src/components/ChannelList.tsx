@@ -62,7 +62,8 @@ function SettingsNav() {
   return (
     <div className="hidden md:block">
       {SETTINGS_GROUPS.map((g) => (
-        <div key={g.id}>
+        // Welcome is there once: not here while Finish setting up shows it (components/SetupList.tsx).
+        <div key={g.id} className={g.id === 'start' ? 'group-has-data-setup-welcome/panel:hidden' : undefined}>
           {g.name ? <div className={cn(sectionTrigger, 'pointer-events-none')}>{g.name}</div> : <div className="mt-4" />}
           {SETTINGS_SECTIONS.filter((x) => x.group === g.id).map((x) => {
             const Icon = SECTION_ICONS[x.id]
@@ -196,7 +197,7 @@ export function ChannelList({
   const { over, drop } = useChannelDrop(null)
   return (
     // On a phone the tab bar (NavRail) is fixed along the bottom: the list leaves room for it.
-    <nav className="flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+1rem)] md:pb-[env(safe-area-inset-bottom)]">
+    <nav className="group/panel flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+1rem)] md:pb-[env(safe-area-inset-bottom)]">
       <header className={cn('sidebar-band', ui.bandHeader)}>
         <h1 className={ui.bandTitle}>
           {/* The app's menu: this Nocha's settings, Help (components/NochaMenu.tsx). */}

@@ -28,6 +28,9 @@ import { getVoiceUsage } from '#/functions/voice'
 import { isSettingsSection } from '#/lib/settings'
 import type { SettingsSection } from '#/lib/settings'
 
+/** Welcome is a page of its own, though it's kept here. */
+const titleOf = (section?: string) => (section === 'welcome' ? 'Welcome' : 'Settings')
+
 // The parts: components/settings/, and a component of its own for each that has much to set up.
 // All of the same parts (components/settings/parts.tsx).
 // One section at a time (/settings/voice). None named: on a phone the list of sections, on a
@@ -45,7 +48,7 @@ export const Route = createFileRoute('/settings/{-$section}')({
     ])
     return { settings, voice, push, version }
   },
-  head: () => ({ meta: [{ title: 'Settings · Nocha' }] }),
+  head: ({ params }) => ({ meta: [{ title: `${titleOf(params.section)} · Nocha` }] }),
   component: SettingsPage,
 })
 
@@ -69,7 +72,7 @@ function SettingsPage() {
 
   return (
     <div>
-      <PaneHeader title="Settings" />
+      <PaneHeader title={titleOf(section)} />
       <div className="px-4 py-6 md:px-8">
         {!section && <SectionList />}
         <Profile settings={settings} change={change} className={shows('profile')} unchosen={unchosen} next={<SetupNext after="profile" />} />

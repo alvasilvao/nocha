@@ -131,11 +131,11 @@ export function SetupList({ left, done, did = [] }: Setup) {
       {!device.folded && (
         <>
           {/* What it's all for. Not a step, so never counted or ticked: it's there while the list is. */}
-          <PageMenu title="What Nocha is">
+          <PageMenu title="Welcome">
             {(ref, menuOpen) => (
-              <Link ref={ref} to="/settings/{-$section}" params={{ section: 'welcome' }} data-menu={menuOpen ? '' : undefined} className={row}>
+              <Link ref={ref} to="/settings/{-$section}" params={{ section: 'welcome' }} data-setup-welcome data-menu={menuOpen ? '' : undefined} className={row}>
                 <Lightbulb className={sidebarIcon} />
-                <span className="flex-1 truncate">What Nocha is</span>
+                <span className="flex-1 truncate">Welcome</span>
               </Link>
             )}
           </PageMenu>

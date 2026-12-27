@@ -34,7 +34,7 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
-          New here? <Link to="/settings/{-$section}" params={{ section: 'welcome' }}>What Nocha is</Link>, in a few lines (in Settings and the logo's menu, and on top of <b>Finish setting up</b>).
+          New here? <Link to="/settings/{-$section}" params={{ section: 'welcome' }}>Welcome</Link> says what Nocha is, in a few lines (in Settings and the logo's menu, and on top of <b>Finish setting up</b>).
         </li>
         <li>
           <b>Getting started</b> is a channel with five short posts, each with something to try: reactions, to-dos, replies,
