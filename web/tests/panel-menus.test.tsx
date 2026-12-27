@@ -7,7 +7,7 @@ import type { ChannelSummary } from '#/functions/channels'
 
 vi.doMock('#/components/NavRail', () => ({ BandIcons: () => null }))
 vi.doMock('#/lib/unsent-notes', () => ({ useStuckDrafts: () => [] }))
-vi.doMock('#/lib/outbox', () => ({ enqueue, unreadNow: (_id: string, n: number) => n, useOutbox: () => [] }))
+vi.doMock('#/lib/outbox', () => ({ enqueue, unreadNow: (_id: string, n: number) => n, newNotesNow: (n: number) => n, useOutbox: () => [] }))
 const skipHere = vi.fn()
 vi.doMock('#/hooks/use-device-steps', () => ({
   useStepHere: () => () => true,
@@ -90,7 +90,7 @@ it('New in notes: all seen, each in the version it has, with Undo', async () => 
   list()
   fireEvent.contextMenu(screen.getByText('New in notes'))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark all seen' }))
-  await waitFor(() => expect(enqueue).toHaveBeenCalledWith({ kind: 'notes-seen', notes: [{ id: 'a', hash: '1' }, { id: 'b', hash: '2' }], undoKey: expect.any(String) }))
+  await waitFor(() => expect(enqueue).toHaveBeenCalledWith({ kind: 'notes-seen', notes: [{ id: 'a', hash: '1' }, { id: 'b', hash: '2' }], left: 0, undoKey: expect.any(String) }))
 })
 
 it('Finish setting up: what it needs first, then one group where each step has an ✕, this device’s too', async () => {

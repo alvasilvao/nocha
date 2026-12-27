@@ -35,9 +35,11 @@ export type Op = { id?: number; at: number; key?: string; failed?: string } & (
   | { kind: 'channel-read'; channelId: string; read: boolean }
   // back: Mark unread from here (otherwise the cursor only moves forward).
   // reminders: the due reminders shown, by post id, are done (true: all the channel's, an older page's).
-  | { kind: 'read-cursor'; channelId: string; lastReadId: number; reminders?: number[] | boolean; back?: boolean; undoKey?: string }
+  // left: how many unread it leaves (Catch up shows the first 50), for the badge until it's sent.
+  | { kind: 'read-cursor'; channelId: string; lastReadId: number; reminders?: number[] | boolean; back?: boolean; left?: number; undoKey?: string }
   // notes: each with the version shown (its hash). ids: an older page's, queued before that.
-  | { kind: 'notes-seen'; notes?: { id: string; hash: string }[]; ids?: string[]; undoKey?: string }
+  // left: how many cards New in notes has after it, for Home's count until it's sent.
+  | { kind: 'notes-seen'; notes?: { id: string; hash: string }[]; ids?: string[]; left?: number; undoKey?: string }
   // notes: false: not New in notes (Catch up's Mark all read: posts only).
   | { kind: 'all-read'; notes?: boolean; undoKey?: string }
   // Undo of one of the three above, by the undoKey it was made with.
@@ -73,6 +75,18 @@ export function unreadNow(channelId: string, unread: number, queued: Op[]) {
     if (o.failed) continue
     if (o.kind === 'all-read') n = 0
     else if (o.kind === 'channel-read' && o.channelId === channelId) n = o.read ? 0 : Math.max(n, 1)
+    else if (o.kind === 'read-cursor' && o.channelId === channelId && o.left !== undefined) n = Math.min(n, o.left)
+  }
+  return n
+}
+
+/** How many cards New in notes will have once what waits is sent, as unreadNow for a channel. */
+export function newNotesNow(count: number, queued: Op[]) {
+  let n = count
+  for (const o of notUndone(queued)) {
+    if (o.failed) continue
+    if (o.kind === 'all-read' && o.notes !== false) n = 0
+    else if (o.kind === 'notes-seen' && o.left !== undefined) n = Math.min(n, o.left)
   }
   return n
 }

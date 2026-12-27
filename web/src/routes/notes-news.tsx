@@ -47,7 +47,7 @@ function NotesNews() {
   // Each in the version on its card: one changed since stays new.
   const markSeen = (runs: NewRun[], couldnt: string) => async (undoKey: string) => {
     try {
-      const r = await enqueue({ kind: 'notes-seen', notes: runs.flatMap((c) => c.notes.map((n) => ({ id: n.id, hash: n.hash }))), undoKey })
+      const r = await enqueue({ kind: 'notes-seen', notes: runs.flatMap((c) => c.notes.map((n) => ({ id: n.id, hash: n.hash }))), left: cards.length - pass.marked - runs.length, undoKey })
       if (r === 'queued') savedOffline('Marked seen on this device')
       return true
     } catch (e) {
@@ -58,9 +58,9 @@ function NotesNews() {
 
   const markAll = () =>
     pass.all(async (undoKey) => {
+      goBack(router, 'arrow') // at once: it's sent meanwhile
       if (!(await markSeen(cards.slice(i), "Couldn't mark all seen")(undoKey))) return
       toast('All marked seen', { action: pass.undoInToast(undoKey) })
-      goBack(router, 'arrow')
     })
 
   if (!card) return null
@@ -112,7 +112,8 @@ function RunCard({ card, onLeave }: { card: NewRun; onLeave: () => void }) {
         <IconTile icon={icon} seed={`run:${name}`} />
         <div>
           <div className="text-lg font-title">{name}</div>
-          <div className="text-sm text-muted-foreground">
+          {/* "5m ago" may have moved on since Nocha made the page: no hydration error for that. */}
+          <div suppressHydrationWarning className="text-sm text-muted-foreground">
             {[card.how, fromNow(card.at, now), `${card.notes.length} ${card.notes.length === 1 ? 'note' : 'notes'} in ${folders.join(', ')}`]
               .filter(Boolean)
               .join(' · ')}
@@ -134,7 +135,7 @@ function RunCard({ card, onLeave }: { card: NewRun; onLeave: () => void }) {
             </NoteMenu>
             <ul className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground">
               {n.changes.slice(0, 3).map((c) => (
-                <li key={c.id}>
+                <li key={c.id} suppressHydrationWarning>
                   {c.who !== card.who && <span className="font-medium text-foreground">{c.who} · </span>}
                   {c.summary} · {fromNow(c.at, now)}
                 </li>

@@ -16,7 +16,7 @@ export async function markAll(what: 'posts' | 'notes' | 'threads') {
         : what === 'threads'
           ? await enqueue({ kind: 'threads-read' })
           : // Each in the version it has now: one changed since stays new.
-            await enqueue({ kind: 'notes-seen', notes: (await getNotesNews()).flatMap((c) => c.notes.map((n) => ({ id: n.id, hash: n.hash }))), undoKey })
+            await enqueue({ kind: 'notes-seen', notes: (await getNotesNews()).flatMap((c) => c.notes.map((n) => ({ id: n.id, hash: n.hash }))), left: 0, undoKey })
     if (r === 'queued') return savedOffline(`${done} on this device`)
   } catch (e) {
     return failed(e, what === 'notes' ? "Couldn't mark all seen" : "Couldn't mark all read")

@@ -56,6 +56,7 @@ function CatchUp() {
         channelId: c.channel.id,
         lastReadId: c.upToId,
         reminders: c.reminders.length ? c.reminders.map((m) => m.id) : undefined,
+        left: c.unread - c.messages.length,
         undoKey,
       })
       if (r === 'queued') savedOffline('Marked read on this device')
@@ -68,6 +69,7 @@ function CatchUp() {
 
   const markAll = () =>
     pass.all(async (undoKey) => {
+      goBack(router, 'arrow') // at once: it's sent meanwhile
       let r: 'sent' | 'queued'
       try {
         r = await enqueue({ kind: 'all-read', notes: false, undoKey })
@@ -76,7 +78,6 @@ function CatchUp() {
       }
       if (r === 'queued') savedOffline('All marked read on this device')
       else toast('All marked read', { action: pass.undoInToast(undoKey) })
-      goBack(router, 'arrow')
     })
 
   if (!card) return null

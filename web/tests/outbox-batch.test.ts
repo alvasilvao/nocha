@@ -48,3 +48,15 @@ it('sends all that waits, then refreshes once; what was sent never goes twice', 
   expect(await enqueue({ kind: 'todo-add', text: 'four' })).toBe('sent')
   expect(refresh).toHaveBeenCalledTimes(2)
 }, 10_000)
+
+it('Home counts what was just marked, until it’s undone', async () => {
+  const { newNotesNow, unreadNow } = await import('#/lib/outbox')
+  const seen = (left: number, undoKey: string) => ({ at: 1, kind: 'notes-seen' as const, left, undoKey })
+  expect(newNotesNow(3, [seen(2, 'a'), seen(1, 'b')])).toBe(1)
+  expect(newNotesNow(1, [seen(2, 'a'), seen(1, 'b')])).toBe(1) // loaded again since: not counted twice
+  expect(newNotesNow(3, [seen(2, 'a'), { at: 2, kind: 'reads-undo', undoKey: 'a' }])).toBe(3)
+  expect(newNotesNow(3, [{ at: 1, kind: 'all-read', notes: false }])).toBe(3)
+  const read = { at: 1, kind: 'read-cursor' as const, channelId: 'c', lastReadId: 9, left: 10 }
+  expect(unreadNow('c', 60, [read])).toBe(10)
+  expect(unreadNow('other', 60, [read])).toBe(60)
+})

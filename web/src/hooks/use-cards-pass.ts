@@ -1,6 +1,7 @@
 // One pass through the cards of Catch up or New in notes: which card it's at, what was marked on the
 // way, and Undo: back a card, unread again if it was marked. Undo in the closing toast opens the page
-// again where the pass was.
+// again where the pass was. The page moves on at once: marks and undos are sent behind it, in order
+// (lib/outbox.ts), and one that fails says so.
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { changeKey } from '#/lib/change-key'
@@ -16,14 +17,14 @@ type Done = (string | null)[]
  */
 type Left = { cards: unknown[]; done: Done; y: number; key?: string; again?: boolean }
 const left = new Map<Page, Left>()
+/** A second tap this soon is a double tap: it would act on a card not seen yet. */
+const DOUBLE_TAP_MS = 250
 
 async function undoMark(undoKey: string) {
   try {
     if ((await enqueue({ kind: 'reads-undo', undoKey })) === 'queued') savedOffline('Undone on this device')
-    return true
   } catch (e) {
     failed(e, "Couldn't undo")
-    return false
   }
 }
 
@@ -42,7 +43,15 @@ export function useCardsPass<C>(page: Page, loaded: C[]) {
   const [done, setDone] = useState<Done>(resumed?.done ?? [])
   const i = done.length
 
-  // One at a time: a second tap while the first is being sent would act on a card not shown yet.
+  const moved = useRef(-Infinity)
+  const move = (fn: () => void) => {
+    const now = Date.now()
+    if (now - moved.current < DOUBLE_TAP_MS) return
+    moved.current = now
+    fn()
+  }
+
+  // Marking everything, one at a time.
   const working = useRef(false)
   const alone = async (fn: () => Promise<void>) => {
     if (working.current) return
@@ -61,12 +70,15 @@ export function useCardsPass<C>(page: Page, loaded: C[]) {
     marked: done.filter((k) => k !== null).length,
     /** How far down the card starts: where it was left, coming back to it. */
     startAt: resumed?.done.length === i ? resumed.y : 0,
-    /** On to the next card; `mark` marks this one first (it says so itself if it can't: false). */
+    /** On to the next card; `mark` marks this one meanwhile (false: it couldn't, and said so; it counts as kept unread). */
     next: (mark?: (undoKey: string) => Promise<boolean>) =>
-      alone(async () => {
+      move(() => {
         const undoKey = mark ? changeKey() : null
-        if (mark && undoKey && !(await mark(undoKey))) return
         setDone((d) => [...d, undoKey])
+        if (mark && undoKey)
+          void mark(undoKey).then((ok) => {
+            if (!ok) setDone((d) => d.map((k) => (k === undoKey ? null : k)))
+          })
       }),
     /** Marks everything left, with a key to undo it. */
     all: (mark: (undoKey: string) => Promise<void>) => alone(() => mark(changeKey())),
@@ -75,10 +87,10 @@ export function useCardsPass<C>(page: Page, loaded: C[]) {
       i === 0
         ? undefined
         : () =>
-            alone(async () => {
+            move(() => {
               const last = done[i - 1]
-              if (last !== null && !(await undoMark(last))) return
               setDone((d) => d.slice(0, -1))
+              if (last !== null) void undoMark(last)
             }),
     /** The closing toast's Undo: of the last card's mark, or of Mark all (its key). */
     undoInToast: (allKey?: string) => {
@@ -86,8 +98,8 @@ export function useCardsPass<C>(page: Page, loaded: C[]) {
       if (!undoKey) return undefined
       return {
         label: 'Undo',
-        onClick: async () => {
-          if (!(await undoMark(undoKey))) return
+        onClick: () => {
+          void undoMark(undoKey)
           if (router.state.location.pathname === page) return // open again already
           left.set(page, { cards, done: allKey ? done : done.slice(0, -1), y: 0, again: true })
           void router.navigate({ to: page })

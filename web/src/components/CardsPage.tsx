@@ -28,22 +28,26 @@ export function CardsPage({ title, extra, at, startAt = 0, onUndo, bar, actions,
 }) {
   const router = useRouter()
   const scroller = useRef<HTMLDivElement>(null)
-  // The router's scroll restoration runs on 'onRendered', after this effect: after "Mark read"
-  // (router.invalidate) it puts back how far down I'd read the last card. So scroll again then.
+  // The router's scroll restoration runs on 'onRendered', also when the page's data is loaded again
+  // (a mark sent, a live update): it puts back how far down I'd read the last card. This runs after it,
+  // and puts back where this one is.
   useEffect(() => {
-    const top = () => {
-      window.scrollTo(0, 0)
-      scroller.current?.scrollTo(0, startAt)
+    const el = scroller.current
+    if (!el) return
+    window.scrollTo(0, 0)
+    el.scrollTop = startAt
+    let y = el.scrollTop
+    const onScroll = () => {
+      y = el.scrollTop
     }
-    top()
+    el.addEventListener('scroll', onScroll, { passive: true })
     const unsub = router.subscribe('onRendered', () => {
-      top()
-      unsub()
+      window.scrollTo(0, 0)
+      if (el.scrollTop !== y) el.scrollTop = y
     })
-    const timer = setTimeout(unsub, 3000)
     return () => {
       unsub()
-      clearTimeout(timer)
+      el.removeEventListener('scroll', onScroll)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- startAt is where this card starts, read as it's shown
   }, [at, router])

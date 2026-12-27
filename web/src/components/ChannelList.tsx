@@ -38,6 +38,7 @@ import type { Star as StarRef } from '#/functions/sidebar'
 import { markAll } from '#/lib/mark-all'
 import { orderChannels, orderStars } from '#/functions/sidebar'
 import { failed } from '#/lib/notice'
+import { newNotesNow, unreadNow, useOutbox } from '#/lib/outbox'
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '#/lib/settings'
 import { useStuckDrafts } from '#/lib/unsent-notes'
 import { goKey } from '#/lib/go-keys'
@@ -143,7 +144,7 @@ export function ChannelList({
   notesTree,
   threads,
   drafts,
-  newNotes = 0,
+  newNotes: newNotesLoaded = 0,
   setup = { left: [], done: [], did: [], channel: null },
   update = null,
 }: {
@@ -171,7 +172,10 @@ export function ChannelList({
   const unsent = drafts + stuck
   // For the channels' menus: their agents and jobs.
   useEffect(() => whenQuiet(loadChannelWorkers), [])
-  const withUpdates = channels.filter((c) => c.unread > 0 && !c.muted).length
+  // Counting what was just marked, before it's sent (lib/outbox.ts).
+  const queued = useOutbox()
+  const withUpdates = channels.filter((c) => !c.muted && unreadNow(c.id, c.unread, queued) > 0).length
+  const newNotes = newNotesNow(newNotesLoaded, queued)
   // A channel in a section of mine shows only there.
   // Starred: channels and DMs; the Journal has its own row on top, and starred notes and folders a page (routes/starred.tsx).
   const inMine = useMemo(() => new Set(sections.flatMap((s) => s.items.flatMap((i) => (i.kind === 'channel' ? [i.ref] : [])))), [sections])
