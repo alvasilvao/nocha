@@ -3,6 +3,7 @@ import { getGlobalStartContext } from '@tanstack/react-start'
 import { routeTree } from './routeTree.gen'
 import { pageTransition } from './lib/page-transition'
 import { openAtTop, scrollToTop } from './lib/page-top'
+import { keepPlace } from './lib/keep-place'
 import { keepLoaded } from './lib/keep-loaded'
 import { startSavedPages } from './lib/saved-pages'
 import { RouteError } from './components/RouteError'
@@ -34,6 +35,8 @@ export function getRouter() {
 
   if (typeof window !== 'undefined') {
     openAtTop(router)
+    // The page stays where it is when something opens or closes beside it.
+    keepPlace(router)
     // A channel or note opened before shows at once, from this device's copy. Before keepLoaded, which
     // gives what it held as if Nocha had answered.
     startSavedPages(router)

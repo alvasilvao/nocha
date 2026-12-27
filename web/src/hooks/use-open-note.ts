@@ -58,6 +58,9 @@ function openBeside(router: AnyRouter, side: string, fromPane: boolean) {
   const open = new URLSearchParams(here.search).has('side') || hasThreadAt(here.pathname)
   // A list keeps its own (its order, what's typed in its box).
   const search = new URLSearchParams(listName(here.pathname, []) ? here.search : '')
+  // A channel opened at a message still loads back to it.
+  const at = new URLSearchParams(here.search).get('at')
+  if (at) search.set('at', at)
   search.set('side', side)
   const hash = fromPane ? '' : here.hash ? `#${here.hash.replace(/^#/, '')}` : ''
   openOverlay(router, `${here.pathname}?${search}${hash}`, { open, stack: fromPane })
