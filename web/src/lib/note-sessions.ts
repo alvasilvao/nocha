@@ -62,6 +62,13 @@ export function openSession(s: Session) {
   }
 }
 
+/** Saves what's typed in a note here, before someone else reads it. False: it isn't in the file yet (offline, or two versions to choose from). */
+export async function saveTyped(id: string) {
+  const open = [...sessions].filter((s) => s.id === id)
+  await Promise.all(open.map((s) => s.flush()))
+  return !open.some((s) => s.blocked()) && (!open.length || readDraft(id) === null)
+}
+
 /** Whether this editor may save now. Not one gone from the page by a rename, once another took over: that one has its draft. */
 export const maySave = (s: Session) => !s.held && (s.live || !s.renamed || ![...sessions].some((o) => o !== s && o.id === s.id))
 

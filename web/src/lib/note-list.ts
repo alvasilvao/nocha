@@ -41,7 +41,7 @@ export function exitFull(router: AnyRouter, note: { id: string; folder: string }
 }
 
 /** This address with ?side changed, or (null) without it. */
-function withSide(router: AnyRouter, side: string | null) {
+export function sideHref(router: AnyRouter, side: string | null) {
   const { pathname, search, hash } = router.history.location
   const params = new URLSearchParams(search)
   if (side === null) params.delete('side')
@@ -51,10 +51,10 @@ function withSide(router: AnyRouter, side: string | null) {
 }
 
 /** Closes the note beside the page (lib/overlay.ts). */
-export const closeSide = (router: AnyRouter) => closeOverlay(router, withSide(router, null))
+export const closeSide = (router: AnyRouter) => closeOverlay(router, sideHref(router, null))
 
 /** The note beside the page has another address now (renamed, moved). */
-export const moveSide = (router: AnyRouter, slug: string) => router.history.replace(withSide(router, slug), router.history.location.state)
+export const moveSide = (router: AnyRouter, slug: string) => router.history.replace(sideHref(router, slug), router.history.location.state)
 
 /** The slug of the note beside the page, if there's one. */
 export const sideSlug = (router: AnyRouter) => new URLSearchParams(router.history.location.search).get('side')?.split('#')[0]

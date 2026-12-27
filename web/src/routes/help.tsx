@@ -220,6 +220,10 @@ const SECTIONS: Section[] = [
           <C>#tags</C> have their own pages: in <b>All notes</b>, pick <b>Tags</b>.
         </li>
         <li>
+          <b>Ask Nocha</b>, on top of a note, opens a thread about it beside the note (over it on a phone): talk about it, or say
+          what to add or change. You can pick another agent there. The thread is in your DMs with that agent, with a link to the note.
+        </li>
+        <li>
           <C>![[Note#Heading]]</C> on its own line shows that part of another note, as it is now.
         </li>
         <li>

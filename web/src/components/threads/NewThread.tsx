@@ -1,6 +1,7 @@
 // A new thread with an agent, in the pane beside its DM (/dms/<agent>/new) or, Nocha's, beside the agents (/agents/new);
+// or with any agent about a note, beside the note (components/ThreadSidePane.tsx);
 // the whole screen on a phone: a box to say it in, and once sent, the thread. Nocha's is where agents and jobs are made (lib/dm_actions.py): it says what each is.
-import { useRouter } from '@tanstack/react-router'
+import { useLoaderData, useRouter } from '@tanstack/react-router'
 import type { AnyRouter } from '@tanstack/react-router'
 import { ChevronLeft, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -8,11 +9,14 @@ import { toast } from 'sonner'
 import { AgentIcon } from '#/components/AgentIcon'
 import { Composer } from '#/components/Composer'
 import { Button } from '#/components/ui/button'
+import { Select } from '#/components/ui/select'
 import { ask } from '#/functions/agent'
+import { getNoteReach } from '#/functions/agents'
 import { afterSend } from '#/lib/after-send'
 import { hasThreadAt, NEW_THREAD } from '#/lib/channel-link'
 import { DM_CHANNEL } from '#/lib/dm'
 import { keptText, setKeptText, useKeptText } from '#/lib/kept-text'
+import { saveTyped } from '#/lib/note-sessions'
 import { failed } from '#/lib/notice'
 import { openOverlay } from '#/lib/overlay'
 
@@ -40,24 +44,45 @@ export function startMessage(agent?: string) {
 }
 
 export function NewThread({
-  channel,
-  who,
+  channel: first,
+  who: firstWho,
+  about,
   onClose,
   onAsked,
   back,
 }: {
   channel: string
   who: { label: string; icon: string }
+  /** The note it's about: then another agent can be picked. */
+  about?: { id: string; title: string }
   onClose: () => void
   onAsked: (postId: number) => void
   back?: { label: string; go: (by: 'arrow') => void }
 }) {
   const router = useRouter()
   const ta = useRef<HTMLTextAreaElement>(null)
-  const [text, setText] = useKeptText(boxOf(channel))
+  const dms = useLoaderData({ from: '__root__', select: (d) => d.channels }).filter((c) => c.dm)
+  const [picked, setPicked] = useState(first)
+  const channel = about ? picked : first
+  const who = dms.find((c) => c.id === channel)?.dm ?? firstWho
+  // What each agent may do with the note; unknown until it's answered, and then only the agent itself says.
+  const [reach, setReach] = useState<Awaited<ReturnType<typeof getNoteReach>>>({})
+  const aboutId = about?.id
+  useEffect(() => {
+    if (!aboutId) return
+    let gone = false
+    getNoteReach({ data: aboutId }).then(
+      (r) => !gone && setReach(r ?? {}),
+      () => {},
+    )
+    return () => void (gone = true)
+  }, [aboutId])
+  const can = reach[channel]
+  // By the note, not the agent: picking another keeps what's typed.
+  const [text, setText] = useKeptText(about ? `ask-note:${about.id}` : boxOf(channel))
   const [sending, setSending] = useState(false)
   const only = ONLY_START.test(text)
-  const makes = channel === DM_CHANNEL
+  const makes = !about && channel === DM_CHANNEL
   const focusEnd = () => {
     ta.current?.focus()
     ta.current?.setSelectionRange(ta.current.value.length, ta.current.value.length)
@@ -68,9 +93,11 @@ export function NewThread({
     const body = text.trim()
     if (!body || sending) return
     if (only) return void toast('Say what it should do first')
+    if (about && can && !can.reads) return void toast(`${who.label} can’t see this note`)
     setSending(true)
     try {
-      const r = await ask({ data: { text: body, channel } })
+      if (about && !(await saveTyped(about.id))) return void toast.error('The note isn’t saved yet, so it would be read without your last changes. Try again once it is.')
+      const r = await ask({ data: { text: body, channel, about: about?.id } })
       setText((t) => afterSend(t, body))
       if (r.error) toast.error(r.error)
       await router.invalidate()
@@ -110,7 +137,32 @@ export function NewThread({
         <div className="text-3xl" aria-hidden>
           <AgentIcon icon={who.icon} />
         </div>
-        {makes ? (
+        {about ? (
+          <>
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              Ask
+              {dms.length > 1 ? (
+                <Select
+                  label="Agent"
+                  value={channel}
+                  onChange={setPicked}
+                  options={dms.map((c) => ({ value: c.id, label: c.dm!.label, hint: reach[c.id] && !reach[c.id].reads ? 'can’t see this note' : undefined }))}
+                  className="border"
+                />
+              ) : (
+                <b className="font-medium">{who.label}</b>
+              )}
+              about <b className="font-medium [overflow-wrap:anywhere]">{about.title}</b>
+            </p>
+            <p className="text-muted-foreground">
+              {!can || can.writes
+                ? 'Talk about it, or say what to add or change in it. The thread stays in your DMs.'
+                : can.reads
+                  ? `${who.label} can read this note but not change it. The thread stays in your DMs.`
+                  : `${who.label} can’t see this note. What it may read is in its limits, on the Agents page.`}
+            </p>
+          </>
+        ) : makes ? (
           <>
             <p>What do you want done? Say it in your own words, and I’ll work out whether it takes an agent, a job, or both.</p>
             <ul className="space-y-1.5 text-muted-foreground">

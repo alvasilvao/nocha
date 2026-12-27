@@ -13,6 +13,10 @@ import { Tooltips } from '#/components/Tooltips'
 import { SectionDialogs } from '#/components/SectionDialogs'
 import { FolderPickerHost } from '#/components/FolderPicker'
 import { getSettings } from '#/functions/settings'
+import { ThreadSidePane } from '#/components/ThreadSidePane'
+import { getThread } from '#/functions/threads'
+import { sideThread } from '#/lib/ask-note'
+import { NEW_THREAD } from '#/lib/channel-link'
 import { getSidebar } from '#/functions/sidebar'
 import { getNote, getNotesTree, makeToday } from '#/functions/notes'
 import { changeNotes } from '#/lib/tree-changes'
@@ -63,12 +67,13 @@ type RootData = Awaited<ReturnType<typeof getSidebar>> & {
   settings: Awaited<ReturnType<typeof getSettings>>
   notesTree: TreeAnswer
   /** away: Nocha didn't answer, and the note isn't kept on this device. */
-  side: { slug: string; note: Awaited<ReturnType<typeof getNote>>; away?: true } | null
+  side: { slug: string; note: Awaited<ReturnType<typeof getNote>>; away?: true; thread?: Awaited<ReturnType<typeof getThread>> } | null
 }
 
 export const Route = createRootRoute({
   // ?side=<note slug>, on any page: that note in the pane beside it (components/NoteSidePane.tsx).
   // ?side=file:<path>: a picture, a PDF or another file there instead (lib/note-files.ts).
+  // ?side=thread:<post id>, or thread:new: a thread there, about the page's note (components/ThreadSidePane.tsx).
   // ?side=<slug>#<line>: at that line (a heading, or ^ and a block id), as a [[Note#^k3f9a]] link says.
   validateSearch: (s: Record<string, unknown>): { side?: string } =>
     typeof s.side === 'string' && s.side ? { side: s.side } : {},
@@ -92,6 +97,13 @@ export const Route = createRootRoute({
       // Its address has the hash in it, so after a change there may be no copy of it offline.
       or(getNotesTree({ data: { have: held?.hash || undefined, first: typeof window === 'undefined', changes: true } }), was?.notesTree),
       deps.side && isFileSide(deps.side)
+        ? { slug: deps.side, note: null }
+        : deps.side && typeof sideThread(deps.side) === 'number'
+        ? or<RootData['side']>(
+            getThread({ data: sideThread(deps.side) as number }).then((thread) => ({ slug: deps.side!, note: null, thread })),
+            was && (was.side?.slug === deps.side ? was.side : { slug: deps.side, note: null, away: true }),
+          )
+        : deps.side && sideThread(deps.side)
         ? { slug: deps.side, note: null }
         : deps.side
         ? or<RootData['side']>(
@@ -449,7 +461,11 @@ function Layout() {
               <>
                 <PaneTopFill />
                 <PaneTopLine top={pageHead} />
-                <NoteSidePane key={side.slug} note={side.note} away={side.away} slug={side.slug} reveal={sideRef} />
+                {sideThread(side.slug) !== null ? (
+                  <ThreadSidePane key={side.slug} isNew={sideThread(side.slug) === NEW_THREAD} thread={side.thread ?? null} away={side.away} />
+                ) : (
+                  <NoteSidePane key={side.slug} note={side.note} away={side.away} slug={side.slug} reveal={sideRef} />
+                )}
               </>
             )}
           </div>

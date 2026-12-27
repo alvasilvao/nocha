@@ -3,17 +3,19 @@
 import { createServerFn } from '@tanstack/react-start'
 import { MAX_QUESTION, askClaude } from '#/server/agent.server'
 import { keyFrom, once } from '#/server/once.server'
+import { linkable } from '#/lib/ask-note'
 import { DM_CHANNEL, agentOfDm } from '#/lib/dm'
 
-/** Asks an agent: my question as a post in our DM (the default agent's, or `channel`'s), answered in its thread. */
+/** Asks an agent: my question as a post in our DM (the default agent's, or `channel`'s), answered in its thread. `about`: the id of the note it's about. */
 export const ask = createServerFn({ method: 'POST' })
-  .validator((d: string | { text: string; channel?: string; key?: string }) => {
-    const { text, channel, key } = typeof d === 'string' ? { text: d, channel: undefined, key: undefined } : d
+  .validator((d: string | { text: string; channel?: string; key?: string; about?: string }) => {
+    const { text, channel, key, about } = typeof d === 'string' ? { text: d, channel: undefined, key: undefined, about: undefined } : d
     const t = String(text ?? '').trim()
     if (!t) throw new Error('Nothing to ask')
     if (t.length > MAX_QUESTION) throw new Error('Too long')
     const c = channel === undefined ? DM_CHANNEL : String(channel)
     if (agentOfDm(c) === null) throw new Error('Not a direct message')
-    return { text: t, channel: c, key: keyFrom(key) }
+    if (about !== undefined && !linkable(String(about))) throw new Error('This note’s name can’t be linked: rename it without [ ] | #')
+    return { text: t, channel: c, key: keyFrom(key), about: about === undefined ? undefined : String(about) }
   })
-  .handler(async ({ data }) => once(data.key, () => askClaude(data.text, data.channel)))
+  .handler(async ({ data }) => once(data.key, () => askClaude(data.text, data.channel, data.about)))

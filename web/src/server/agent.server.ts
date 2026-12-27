@@ -15,6 +15,7 @@ import { startReply } from './answers.server'
 import { hm, ymd } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
 import { folders, replyCommand } from './paths.server'
+import { aboutNote } from '#/lib/ask-note'
 import { DEFAULT_AGENT, DM_CHANNEL, agentOfDm } from '#/lib/dm'
 
 /** What marks a question of mine as one for an agent (its post's meta.agent, its spec's agent and job;
@@ -110,9 +111,9 @@ function freeNoteName(base: string, folder: string) {
 /**
  * Asks an agent: posts my question in our DM (the default agent's unless `channel` names another's)
  * and starts its answer. Returns the question's id (the thread) and, if the answer couldn't start,
- * why (the thread shows "Not answered · Try again").
+ * why (the thread shows "Not answered · Try again"). `about`: the note I ask about (lib/ask-note.ts).
  */
-export async function askClaude(text: string, channel: string = DM_CHANNEL): Promise<{ id: number; error: string | null }> {
+export async function askClaude(text: string, channel: string = DM_CHANNEL, about?: string): Promise<{ id: number; error: string | null }> {
   const t = text.trim()
   if (!t) throw new Error('Nothing to ask')
   if (t.length > MAX_QUESTION) throw new Error('Too long')
@@ -122,7 +123,7 @@ export async function askClaude(text: string, channel: string = DM_CHANNEL): Pro
   const id = postMessage({
     channel,
     author: 'me',
-    body: t,
+    body: about ? aboutNote(about, t) : t,
     note: freeNoteName(questionNoteName(t), folder),
     meta: { agent: AGENT },
   })

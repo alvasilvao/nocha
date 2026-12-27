@@ -121,6 +121,15 @@ describe('asking', () => {
     expect(info.answering?.state).toBe('queued')
   })
 
+  it('asked about a note: it starts with a link to it, and is still named by my words', async () => {
+    vault({ 'People/Sofia': 'A friend\n' })
+    const { id } = await askClaude('Where do they live?', DM_CHANNEL, 'People/Sofia')
+    const noteId = db.prepare('SELECT note_id FROM messages WHERE id = ?').pluck().get(id) as string
+    expect(noteId).toMatch(/ Where do they live$/)
+    expect(read(noteId)).toContain('About [[People/Sofia]]\n\nWhere do they live?')
+    expect(spec(id).text).toContain('About [[People/Sofia]]')
+  })
+
   it('two questions with the same words in the same minute get two notes', async () => {
     vault({})
     const a = await askClaude('Same words')

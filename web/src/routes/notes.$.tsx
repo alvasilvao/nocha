@@ -29,6 +29,7 @@ import { useNoteOpened } from '#/hooks/use-note-opened'
 import { cn } from '#/lib/utils'
 import { OutlineButton } from '#/components/OutlineButton'
 import { Backlinks, Changes, News, useNews } from '#/components/NoteAbout'
+import { AskAboutNote } from '#/components/AskButton'
 import { ExitFull } from '#/components/ExitFull'
 import { NoteListBack } from '#/components/NoteListBack'
 import { closeSide, sideSlug } from '#/lib/note-list'
@@ -260,6 +261,7 @@ function NoteHeader({
           {STATUS_TEXT[status]}
         </span>
         {outline}
+        <AskAboutNote noteId={note.id} />
         <ExitFull note={note} flush={flush} />
         <AttachButton onFiles={addFiles} />
         {mic}

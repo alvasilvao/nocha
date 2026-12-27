@@ -17,11 +17,12 @@ import type { AnyRouter } from '@tanstack/react-router'
 import { useCallback, useEffect } from 'react'
 import { toast } from 'sonner'
 import { newNote } from '#/functions/notes'
+import { sideThread } from '#/lib/ask-note'
 import { noteSlug } from '#/lib/note-links'
 import { hasThreadAt } from '#/lib/channel-link'
 import { FILE_LINK, fileAt, fileKind, fileSide } from '#/lib/note-files'
 import type { ShownFile } from '#/lib/note-files'
-import { listName } from '#/lib/note-list'
+import { closeSide, listName, sideSlug } from '#/lib/note-list'
 import { openOverlay } from '#/lib/overlay'
 import { isWide } from '#/lib/viewport'
 
@@ -38,12 +39,14 @@ const notePath = (slug: string) => '/notes/' + slug.split('/').map(encodeURIComp
 function open(router: AnyRouter, slug: string, click?: Click, line?: string) {
   const here = router.history.location
   const fromPane = inPane(click)
+  // On a phone a thread about the note is over it.
+  if (!isWide() && !line && sideThread(sideSlug(router) ?? '') !== null && decodeURIComponent(here.pathname) === decodeURIComponent(notePath(slug))) return closeSide(router)
   if (!isWide() || click?.metaKey || click?.ctrlKey) {
     router.navigate({ to: '/notes/$', params: { _splat: slug }, search: {}, hash: line })
     return
   }
-  // The page's own note: it's already in front of you (at the line, if one is named).
-  if (!fromPane && decodeURIComponent(here.pathname) === decodeURIComponent(notePath(slug))) {
+  // The page's own note: it's already in front of you (at the line, if one is named), also from a thread beside it.
+  if ((!fromPane || sideThread(sideSlug(router) ?? '') !== null) && decodeURIComponent(here.pathname) === decodeURIComponent(notePath(slug))) {
     if (line) router.history.push(`${here.pathname}${here.search}#${encodeURIComponent(line)}`)
     return
   }

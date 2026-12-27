@@ -1,7 +1,9 @@
 // The Agents page (server/agents.server.ts) and Settings → Housekeeping. Bodies run on the server only.
 import { MAX_TIMES } from '#/lib/schedule-words'
 import { createServerFn } from '@tanstack/react-start'
-import { agentsPage, deleteAgent, deleteJob, editAgent, editJob, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, permissions, scheduleJob } from '#/server/agents.server'
+import { agentsPage, deleteAgent, deleteJob, editAgent, editJob, housekeeping, limitsNeeded, listAgentInfo, moveJob, newAgent, pauseJob, permissions, scheduleJob } from '#/server/agents.server'
+import { reachOf } from '#/lib/ask-note'
+import { dmChannelOf } from '#/lib/dm'
 import { agentIntro } from '#/server/dm.server'
 import type { AgentFields, JobFields, Limits } from '#/server/agents.server'
 
@@ -52,6 +54,14 @@ const fields = (f: AgentFields): AgentFields => {
 export const getAgentIntro = createServerFn({ method: 'GET' })
   .validator((x: string) => id(x, 'an agent'))
   .handler(({ data }) => agentIntro(data))
+
+/** What each agent's DM may do with a note, by the DM's channel: for asking one about it (components/threads/NewThread.tsx). */
+export const getNoteReach = createServerFn({ method: 'GET' })
+  .validator((noteId: string) => String(noteId))
+  .handler(async ({ data }): Promise<Record<string, { reads: boolean; writes: boolean }>> => {
+    const { agents } = await listAgentInfo()
+    return Object.fromEntries(agents.map((a) => [dmChannelOf(a.id), reachOf(a.dm, data)]))
+  })
 
 /** What new limits for an agent (null: a new one) add to what it has now, in plain words: the page
  *  asks before saving them. */
