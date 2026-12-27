@@ -32,6 +32,7 @@ import { filesOf, uploadFiles } from '#/lib/upload'
 import { pastedLink } from '#/lib/paste-link'
 import { titleEdit } from '#/lib/link-title'
 import { isFolded, outsideFolds, sectionFolds } from '#/components/section-folds'
+import { inFoldedQuote, quoteFolds } from '#/components/quote-folds'
 import { textChanges } from '#/lib/merge3'
 import { textEnd } from '#/lib/tidy-todos'
 
@@ -64,10 +65,10 @@ export type NoteEditorHandle = {
 
 /** Scrolls to a line (counted from 0) and highlights it for a moment. Returns what stops it, before the editor goes. */
 function flashAt(v: EditorView, line: number, y: 'center' | 'start') {
-  const from = v.state.doc.line(line + 1).from
+  const { from, to } = v.state.doc.line(line + 1)
   // At the top: clear of the page's header.
   const scroll = () => EditorView.scrollIntoView(from, { y, yMargin: y === 'start' ? 90 : 5 })
-  v.dispatch({ selection: isFolded(v.state, from) ? { anchor: from } : undefined, effects: [setFlash.of(from), scroll()] })
+  v.dispatch({ selection: isFolded(v.state, from) ? { anchor: from } : inFoldedQuote(v.state, to) ? { anchor: to } : undefined, effects: [setFlash.of(from), scroll()] })
   const again = setTimeout(() => v.dispatch({ effects: scroll() }), 250)
   const off = setTimeout(() => v.dispatch({ effects: setFlash.of(null) }), 2400)
   return () => {
@@ -144,10 +145,8 @@ const voiceMark = StateField.define<Mark | null>({
 })
 
 const highlight = HighlightStyle.define([
-  { tag: t.heading1, fontSize: '1.6em', fontWeight: '700', lineHeight: '1.3' },
-  { tag: t.heading2, fontSize: '1.3em', fontWeight: '650' },
-  { tag: t.heading3, fontSize: '1.12em', fontWeight: '600' },
-  { tag: [t.heading4, t.heading5, t.heading6], fontWeight: '600' },
+  // Their sizes and room are the line's (.cm-h1… in styles.css), the same as in a post.
+  { tag: [t.heading1, t.heading2, t.heading3, t.heading4, t.heading5, t.heading6], fontWeight: '700' },
   { tag: t.strong, fontWeight: '700' },
   { tag: t.emphasis, fontStyle: 'italic' },
   { tag: t.strikethrough, textDecoration: 'line-through' },
@@ -240,7 +239,7 @@ const theme = EditorView.theme({
   '.cm-bullet': { display: 'inline-block', textIndent: '0', width: '26px', paddingLeft: '5px', boxSizing: 'border-box', color: 'var(--muted-foreground)' },
   '.cm-line.cm-item-line': { paddingLeft: '26px', textIndent: '-26px' },
   // A list right under a paragraph: the gap a blank line would give (live-preview.ts).
-  '.cm-line.cm-list-start': { paddingTop: '1lh' },
+  '.cm-line.cm-list-start': { paddingTop: 'var(--text-gap)' },
   '.cm-time': { fontSize: '0.8em', color: 'var(--muted-foreground)', fontVariantNumeric: 'tabular-nums', marginRight: '0.15em' },
   // A to-do's details as chips (live-preview.ts); a tap opens its editor.
   '.cm-todo-chip': {
@@ -387,8 +386,12 @@ export const NoteEditor = forwardRef<
     reveal?: string
     /** Its to-dos are kept at the bottom (lib/tidy-todos.ts): writing goes on above them, not at the very end. */
     todosBelow?: boolean
+    /** The name shown over it: a first `# Title` that says the same isn't shown again. */
+    title?: string
+    /** Long quotes show their start (components/quote-folds.ts). */
+    shortQuotes?: boolean
   }
->(function NoteEditor({ initial, notes, tags = [], version, onChange, onOpenLink, onEscape, autoFocus, reveal, todosBelow }, ref) {
+>(function NoteEditor({ initial, notes, tags = [], version, onChange, onOpenLink, onEscape, autoFocus, reveal, todosBelow, title, shortQuotes }, ref) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const links = useRef(new Compartment())
@@ -495,7 +498,7 @@ export const NoteEditor = forwardRef<
           EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences', writingsuggestions: 'true', 'aria-label': 'Note text' }),
           placeholder('Start writing…'),
           theme,
-          links.current.of(livePreview(latest.current.notes, (v, pos) => latest.current.editTodo(v, pos))),
+          links.current.of(livePreview(latest.current.notes, (v, pos) => latest.current.editTodo(v, pos), title)),
           suggestMenu([linkCompletion(() => latest.current.notes), tagCompletion(() => latest.current.tags), slashCompletion]),
           reopenOnDelete,
           EditorView.updateListener.of((u) => {
@@ -506,6 +509,7 @@ export const NoteEditor = forwardRef<
           flashLine,
           embedCards,
           sectionFolds,
+          shortQuotes ? quoteFolds : [],
           EditorView.updateListener.of((u) => {
             if (u.docChanged) loadEmbedsSoon()
           }),
@@ -618,8 +622,8 @@ export const NoteEditor = forwardRef<
 
   // New or removed notes change which links show as missing.
   useEffect(() => {
-    view.current?.dispatch({ effects: links.current.reconfigure(livePreview(notes, (v, pos) => latest.current.editTodo(v, pos))) })
-  }, [notes])
+    view.current?.dispatch({ effects: links.current.reconfigure(livePreview(notes, (v, pos) => latest.current.editTodo(v, pos), title)) })
+  }, [notes, title])
 
   const flashing = useRef<() => void>(undefined)
   useEffect(() => () => flashing.current?.(), [])

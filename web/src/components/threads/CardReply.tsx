@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { ReplyBox } from '#/components/threads/ReplyBox'
 import { Button } from '#/components/ui/button'
 import { getThread } from '#/functions/threads'
+import { postDay, withoutDay } from '#/lib/post-title'
 import type { ThreadPage } from '#/functions/threads'
 import { failed } from '#/lib/notice'
 import { threadNoteOf } from '#/lib/thread-note'
@@ -52,7 +53,7 @@ export function CardReplyBar({
   if (thread === null) return <CardReply postId={postId} onOpenThread={onOpenThread} />
   // Its place is kept while it loads, so the post doesn't move.
   if (!thread) return <div className={named ? 'h-[4.125rem]' : 'h-10'} />
-  const title = thread.title ?? 'this post' // ?? an offline copy from before it was sent
+  const title = withoutDay(thread.title ?? 'this post', postDay(thread.post)) // ?? an offline copy from before it was sent
   return (
     <>
       {(sent || named) && (

@@ -21,7 +21,9 @@ import { Button } from '#/components/ui/button'
 import type { Message } from '#/functions/messages'
 import { useLongPress } from '#/hooks/use-long-press'
 import { copy } from '#/lib/copy'
+import { longDay } from '#/lib/dates'
 import { noteSlug } from '#/lib/note-links'
+import { postDay, withoutDay } from '#/lib/post-title'
 import { quoteAttr, shortDate } from '#/lib/quote'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
@@ -54,6 +56,7 @@ export function MessageItem({
   onOpenThread,
   reply,
   feed,
+  page,
 }: {
   m: Message
   actions?: MessageAction[]
@@ -70,10 +73,13 @@ export function MessageItem({
   // In a channel's feed: an entry led by its heading, with who and when under it, the full width.
   // `fold`: it's been read, so a long one shows its start, with Read more. `rule`: a line above it.
   feed?: { fold: boolean; rule: boolean }
+  // A day's note in the Journal: a page of my own, the full width, led by its day (`title`: Today, unless
+  // something else is that day's first post) with no avatar or name. `date`: the day, '2026-12-27'.
+  page?: { title?: string; date: string }
 }) {
   const router = useRouter()
   const ui = useParts()
-  const compact = !feed && continued && ui.groupPosts
+  const compact = !feed && !page && continued && ui.groupPosts
   // My own posts that are notes (the Journal) are edited where they are, always: the editor is the post,
   // as on a note page (PostEditor). Posts by jobs are read-only in channels.
   // Also one a job replied under (daily-review on a daily note). Not a question to an agent (in its
@@ -193,12 +199,13 @@ export function MessageItem({
     onOpenThread()
   }
 
-  // A post that starts with a heading is led by it, above the byline.
+  // A post that starts with a heading is led by it, above the byline; without the day, which is on the line over it.
   const heading = feed && !editable ? /^\s*<h([1-4])\b[^>]*>[\s\S]*?<\/h\1>/.exec(m.html)?.[0] : undefined
+  const fullDate = page && longDay(page.date)
   const text = (html: string) => (
     <div className="md" data-selecting={selecting ? '' : undefined} {...quoteAttr(quoteFrom)} dangerouslySetInnerHTML={{ __html: html }} />
   )
-  const marks = (
+  const marks = (reminder || todo) && (
     <>
       {reminder && <ReminderBadge reminder={reminder} onOpen={() => openMenuAt('remind')} />}
       {todo && (
@@ -219,7 +226,7 @@ export function MessageItem({
         'message group relative flex scroll-mt-[calc(var(--pane-header)+0.5rem)]',
         ui.message,
         compact ? ui.messageCompact : ui.messageFull,
-        feed && 'flex-col py-3',
+        (feed || page) && 'flex-col py-3',
         feed?.rule && 'border-t',
         'data-[pressed]:bg-muted/80 has-[[data-state=open]]:bg-muted/50',
         todo && 'bg-success/5 hover:bg-success/10',
@@ -227,7 +234,7 @@ export function MessageItem({
         menu && 'bg-muted/60',
       )}
     >
-      {!feed && (
+      {!feed && !page && (
         <div className={ui.messageGutter}>
           {compact ? (
             <time className={ui.messageHoverTime}>
@@ -240,14 +247,22 @@ export function MessageItem({
           )}
         </div>
       )}
-      <div className={cn('min-w-0 flex-1', editable && 'max-md:pr-6')}>
+      <div className={cn('min-w-0 flex-1', editable && !page?.title && 'max-md:pr-6')}>
         {/* As the entry's title, not the section label a heading is inside a post. */}
         {heading && (
-          <div className="mb-0.5 [&_.md>*]:!m-0 [&_.md>*]:!text-lg [&_.md>*]:!leading-snug [&_.md>*]:!font-bold [&_.md>*]:!tracking-normal [&_.md>*]:!text-foreground [&_.md>*]:!normal-case">
-            {text(heading)}
+          <div className="mb-0.5 [&_.md>*]:!m-0 [&_.md>*]:!text-xl [&_.md>*]:!leading-snug [&_.md>*]:!font-bold [&_.md>*]:!tracking-normal [&_.md>*]:!text-foreground [&_.md>*]:!normal-case">
+            {text(withoutDay(heading, postDay(m)))}
           </div>
         )}
-        {feed ? (
+        {page ? (
+          (page.title || marks) && (
+            <div className="mb-1 flex min-h-8 items-baseline gap-2 pr-8">
+              {page.title && <h3 className="text-xl leading-snug font-bold">{page.title}</h3>}
+              {page.title && page.title !== fullDate && <span className={ui.messageTime}>{fullDate}</span>}
+              {marks}
+            </div>
+          )
+        ) : feed ? (
           <div className="mb-1 flex items-center gap-1.5">
             <span aria-hidden className="text-sm leading-none"><AgentIcon icon={m.authorIcon ?? '🙂'} /></span>
             <span className={ui.messageTime}>{m.authorName} · {m.time}</span>
@@ -267,7 +282,7 @@ export function MessageItem({
         {editable && m.noteId && m.noteBody !== null && m.noteHash ? (
           <PostEditor noteId={m.noteId} body={m.noteBody} hash={m.noteHash} at={m.noteAt} active={active} autoFocus={startEditing} />
         ) : (
-          <div ref={body} className={cn(folded && 'max-h-48 overflow-hidden [mask-image:linear-gradient(black_60%,transparent)]')}>
+          <div ref={body} className={cn(heading && 'mt-2.5', folded && 'max-h-48 overflow-hidden [mask-image:linear-gradient(black_60%,transparent)]')}>
             {text(heading ? m.html.slice(heading.length) : m.html)}
           </div>
         )}
@@ -320,7 +335,7 @@ export function MessageItem({
           variant="ghost"
           size="icon"
           aria-label="More"
-          className="absolute top-1.5 right-1.5 size-7 text-muted-foreground md:hidden"
+          className={cn('absolute right-1.5 size-7 text-muted-foreground md:hidden', page ? 'top-3' : 'top-1.5')}
           onClick={() => openMenuAt('main')}
         >
           <MoreHorizontal />

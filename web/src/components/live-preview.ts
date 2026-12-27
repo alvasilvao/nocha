@@ -3,7 +3,8 @@
 // tap to tick; bullets (`-`) are dots. On lines the cursor isn't on, `## `, `**`, `~~`, backticks,
 // the brackets of [[links]] (and a link's target when it has a name: [[Feeds/…|#cycling]] reads
 // "#cycling") and of [links](…) are hidden too. The cursor's line shows them, to edit them.
-// A time at the start of an item ("20:27 …") is a small grey stamp. Ticking a to-do moves it to the
+// A bullet that starts with a time ("- 20:27 …", what's jotted down in a day's note) is an entry: the time, small
+// and grey, in the dot's place. A `# Title` that only says the note's name again isn't shown. Ticking a to-do moves it to the
 // end of its list, where the ticked ones fold into one "✓ 3 done" line (tap to show them), and
 // items with nothing in them (a left-over `- `) are hidden unless the cursor is on them.
 // A to-do's details (`📅 2026-12-20 14:00`, `🔔 30m`, `✅ 2026-12-19`: lib/todo-fields.ts) are small
@@ -11,7 +12,7 @@
 // is on, opens the to-do's editor (onEditTodo: NoteEditor shows TodoSheet).
 import { syntaxTree } from '@codemirror/language'
 import { StateField } from '@codemirror/state'
-import type { EditorState, Range } from '@codemirror/state'
+import type { EditorState, Range, Text } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { frontmatterEnd } from '#/components/frontmatter'
@@ -120,6 +121,10 @@ const quoteLine = Decoration.line({ class: 'cm-quote-line' })
 // Headings and blank lines are marked for posts, which space them as a rendered post (styles.css).
 const headingLines = [1, 2, 3, 4, 5, 6].map((level) => Decoration.line({ class: `cm-h${level}` }))
 const blankLine = Decoration.line({ class: 'cm-blank' })
+// Right under a heading, which has its own room.
+const blankUnderHeading = Decoration.line({ class: 'cm-blank cm-blank-tight' })
+const entryLine = Decoration.line({ class: 'cm-entry' })
+const titleLine = Decoration.line({ class: 'cm-title-line' })
 
 // Hidden empty items cover whole lines (line breaks included), so they live in a state
 // field rather than the view plugin. They go by the selection, not focus: the line you were on
@@ -159,16 +164,30 @@ function activeLines(view: EditorView) {
   return lines
 }
 
-function build(view: EditorView, notes: NoteRef[]) {
+/** The lines of a `# Title` at the top that says `title`, the name already over the note, and the blank ones under it. */
+export function titleLines(doc: Text, after: number, title: string | undefined): number[] {
+  if (!title) return []
+  let n = after ? doc.lineAt(after).number + 1 : 1
+  while (n <= doc.lines && !doc.line(n).text.trim()) n++
+  const m = n <= doc.lines ? /^#\s+(.*?)\s*$/.exec(doc.line(n).text) : null
+  if (m?.[1].toLowerCase() !== title.trim().toLowerCase()) return []
+  const lines = [n]
+  while (++n <= doc.lines && !doc.line(n).text.trim()) lines.push(n)
+  // Nothing under it: it stays, to have something to write under.
+  return n > doc.lines ? [] : lines
+}
+
+function build(view: EditorView, notes: NoteRef[], title?: string) {
   const { state } = view
   const active = activeLines(view)
   const shown = (pos: number) => active.has(state.doc.lineAt(pos).number)
   const decos: Range<Decoration>[] = []
   const atomic: Range<Decoration>[] = []
   // "20:27 we're packing": the time an item starts with.
+  const timeAt = (pos: number) => /^\d{1,2}:\d{2}(?= )/.exec(state.sliceDoc(pos, pos + 6))?.[0].length ?? 0
   const stamp = (pos: number) => {
-    const m = /^\d{1,2}:\d{2}(?= )/.exec(state.sliceDoc(pos, pos + 6))
-    if (m) decos.push(timeMark.range(pos, pos + m[0].length))
+    const n = timeAt(pos)
+    if (n) decos.push(timeMark.range(pos, pos + n))
   }
 
   const today = ymd(new Date())
@@ -194,12 +213,15 @@ function build(view: EditorView, notes: NoteRef[]) {
 
   // The frontmatter isn't markdown: frontmatter.ts draws it.
   const body = frontmatterEnd(state.doc)
+  const named = titleLines(state.doc, body, title)
+  const unnamed = named.some((n) => active.has(n)) ? [] : named
   for (const { from: visibleFrom, to } of view.visibleRanges) {
     const from = Math.max(visibleFrom, body)
     if (from > to) continue
     for (let n = state.doc.lineAt(from).number; n <= state.doc.lineAt(to).number; n++) {
       const line = state.doc.line(n)
-      if (!line.text.trim() && !active.has(n)) decos.push(blankLine.range(line.from))
+      if (unnamed.includes(n)) decos.push(titleLine.range(line.from))
+      else if (!line.text.trim() && !active.has(n)) decos.push((n > 1 && HEADING.test(state.doc.line(n - 1).text) ? blankUnderHeading : blankLine).range(line.from))
     }
     syntaxTree(state).iterate({
       from,
@@ -248,12 +270,17 @@ function build(view: EditorView, notes: NoteRef[]) {
               stamp(end)
               todoFields(end, line.to, checked)
             } else if (/^[-*+]$/.test(state.sliceDoc(n.from, n.to))) {
-              // `- ` (with its space) is one dot.
-              const r = bullet.range(n.from, state.sliceDoc(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to)
+              // `- ` (with its space) is one dot, or nothing before an entry's time.
+              const end = state.sliceDoc(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to
+              const time = top ? timeAt(end) : 0
+              const r = (time ? hide : bullet).range(n.from, end)
               decos.push(r)
               atomic.push(r)
-              if (top) decos.push(itemLine.range(line.from))
-              stamp(r.to)
+              if (time) decos.push(entryLine.range(line.from), timeMark.range(end, end + time + 1))
+              else {
+                if (top) decos.push(itemLine.range(line.from))
+                stamp(end)
+              }
             }
             return
           }
@@ -271,6 +298,10 @@ function build(view: EditorView, notes: NoteRef[]) {
             if (!shown(n.from)) decos.push(hide.range(n.from, state.sliceDoc(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to))
             return
           }
+          case 'Escape':
+            // `\|`: the character, without its backslash.
+            if (!shown(n.from)) decos.push(hide.range(n.from, n.from + 1))
+            return
           case 'EmphasisMark':
           case 'StrikethroughMark':
             if (!shown(n.from)) decos.push(hide.range(n.from, n.to))
@@ -289,6 +320,7 @@ function build(view: EditorView, notes: NoteRef[]) {
             if (!shown(n.from)) {
               decos.push(hide.range(open.from, open.to))
               decos.push(hide.range(close.from, n.to))
+              for (const e of n.node.getChildren('Escape')) if (e.to <= close.from) decos.push(hide.range(e.from, e.from + 1))
             }
             return false
           }
@@ -397,17 +429,18 @@ function moveDone(view: EditorView, near: number, text: string) {
   })
 }
 
-export function livePreview(notes: NoteRef[], onEditTodo?: (view: EditorView, pos: number) => void) {
+/** `title`: the name shown over the note. */
+export function livePreview(notes: NoteRef[], onEditTodo?: (view: EditorView, pos: number) => void, title?: string) {
   const plugin = ViewPlugin.fromClass(
     class {
       decorations: DecorationSet
       atomic: DecorationSet
       constructor(view: EditorView) {
-        ;({ decorations: this.decorations, atomic: this.atomic } = build(view, notes))
+        ;({ decorations: this.decorations, atomic: this.atomic } = build(view, notes, title))
       }
       update(u: ViewUpdate) {
         if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged || syntaxTree(u.startState) !== syntaxTree(u.state))
-          ({ decorations: this.decorations, atomic: this.atomic } = build(u.view, notes))
+          ({ decorations: this.decorations, atomic: this.atomic } = build(u.view, notes, title))
       }
     },
     {

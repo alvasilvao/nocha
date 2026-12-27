@@ -54,7 +54,7 @@ export type Parts = {
   // ── The pane's header and dividers (components/PaneHeader.tsx) ────────────────────────
   paneHeader: string
   paneTitle: string
-  /** The day's line across the pane, and its pill that sticks under the header. */
+  /** The day's line across the pane, and its pill. */
   dayLine: string
   dayPillBox: string
   dayPill: string

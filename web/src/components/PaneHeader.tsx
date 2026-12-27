@@ -1,5 +1,6 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { ChevronLeft } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useCanStepBack } from '#/hooks/use-can-step-back'
 import { goBack, isTabPage, useShownPathname } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
@@ -62,9 +63,8 @@ export function Empty({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * "Today", "Yesterday", ...: a pill on a line. Put it first in a day's own box
- * (position: relative): the pill sticks under the header while that day scrolls by, and leaves with
- * it; the line stays where the day starts.
+ * "Today", "Yesterday", ...: a pill on a line, where the day starts. Put it first in a day's own box
+ * (position: relative). It scrolls away with it, covering nothing: the header says the day then (HeaderDay).
  */
 export function DayDivider({ day }: { day: string }) {
   const ui = useParts()
@@ -77,6 +77,52 @@ export function DayDivider({ day }: { day: string }) {
     </>
   )
 }
+
+/**
+ * In a page's header: the day being read, once its start has gone under the header. The days are the
+ * page's boxes with a data-day.
+ */
+export function HeaderDay() {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [day, setDay] = useState('')
+  useEffect(() => {
+    const header = ref.current?.closest('header')
+    const page = header?.parentElement
+    if (!header || !page) return
+    let frame = 0
+    const look = () => {
+      frame = 0
+      const under = header.getBoundingClientRect().bottom
+      let now = ''
+      for (const el of page.querySelectorAll<HTMLElement>('[data-day]')) {
+        const { top } = el.getBoundingClientRect()
+        if (top + DAY_START_PX > under) {
+          // The next day starts right here, and says so itself.
+          if (top < under + DAY_START_PX) now = ''
+          break
+        }
+        now = el.dataset.day ?? ''
+      }
+      setDay(now)
+    }
+    const soon = () => (frame ||= requestAnimationFrame(look))
+    soon()
+    // Whatever scrolls the page (the window, the pane, a column in it): caught on its way down.
+    window.addEventListener('scroll', soon, { capture: true, passive: true })
+    return () => {
+      window.removeEventListener('scroll', soon, true)
+      cancelAnimationFrame(frame)
+    }
+  }, [])
+  return (
+    <span ref={ref} aria-hidden className="ml-1.5 min-w-0 truncate text-[13px] font-normal text-muted-foreground">
+      {day}
+    </span>
+  )
+}
+
+/** A day's own line or title: under the header by this much, it can't be read any more. */
+const DAY_START_PX = 36
 
 /** Where unread messages start: a line with "New" at its end (in red). */
 export function NewDivider() {

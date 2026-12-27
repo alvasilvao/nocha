@@ -11,7 +11,7 @@ import type { ChannelPage } from '#/functions/channels'
 import type { Message } from '#/functions/messages'
 import { MessageItem } from '#/components/MessageItem'
 import { byDay, continues } from '#/components/messages/days'
-import { DayDivider, Empty, NewDivider, PaneHeader } from '#/components/PaneHeader'
+import { DayDivider, Empty, HeaderDay, NewDivider, PaneHeader } from '#/components/PaneHeader'
 import { ThreadView } from '#/components/Thread'
 import { ChannelReplyBar } from '#/components/threads/CardReply'
 import { NewThread } from '#/components/threads/NewThread'
@@ -33,7 +33,7 @@ import { goBack, leavingBy } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 import { agentOfDm } from '#/lib/dm'
-import { dailyNoteId } from '#/lib/dates'
+import { dailyNoteId, isDay } from '#/lib/dates'
 import { headingSlug } from '#/lib/blocks'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
@@ -318,10 +318,18 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
     if (undoable && hidden) toast('Message hidden', { icon: '🙈', action: { label: 'Undo', onClick: () => hide(m, false, false) } })
   }
 
+  /** The day a post is the Journal's note of. */
+  const dailyDate = (m: Message) => {
+    if (!isDaily || !m.noteId?.startsWith(dailyFolder + '/')) return null
+    const name = m.noteId.slice(dailyFolder.length + 1)
+    return isDay(name) ? name : null
+  }
+
   const days = (list: Message[]) =>
     byDay(list).map(({ day, messages: ms }) => (
-      <section key={day + ms[0].id} className="relative">
-        <DayDivider day={day} />
+      <section key={day + ms[0].id} data-day={day} className={cn('relative', isDaily && 'not-first:mt-5 not-first:border-t not-first:pt-2')}>
+        {/* In the Journal the day's note starts with the day, as its title. */}
+        {!dailyDate(ms[0]) && <DayDivider day={day} />}
         {ms.map((m, i) => (
           <Fragment key={m.id}>
             <div ref={m.id === (topId ?? firstNew?.id) ? anchor : undefined} className="scroll-mt-[calc(var(--pane-header)+3rem)]" />
@@ -331,6 +339,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
               compact={m.id !== firstNew?.id && continues(ms[i - 1], m)}
               startEditing={!!editId && m.noteId === editId}
               primary={m.id === latestMine}
+              page={dailyDate(m) ? { title: i === 0 ? day : undefined, date: dailyDate(m)! } : undefined}
               // Read ones fold, but not the latest: it's what the channel was opened for.
               feed={isFeed ? { fold: m.id <= newAfter && m.id !== lastId, rule: i > 0 && m.id !== firstNew?.id } : undefined}
               onOpenThread={(item) => openThread(m.id, item)}
@@ -351,13 +360,14 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
     <div className={cn(isAgent && 'flex min-h-dvh flex-col md:min-h-[100cqh]')}>
       <PaneHeader
         title={
-          // Opens About, as the ⓘ does: a DM's card on top scrolls away, its name never does.
+          <>
+          {/* Opens About, as the ⓘ does: a DM's card on top scrolls away, its name never does. */}
           <button
             type="button"
             aria-haspopup="dialog"
             title={`About ${name}`}
             onClick={() => setAbout(true)}
-            className="flex h-11 min-w-0 items-center gap-1 hover:opacity-70 focus-visible:underline"
+            className="flex h-11 min-w-0 shrink-0 items-center gap-1 max-w-full hover:opacity-70 focus-visible:underline"
           >
             {channel.dm ? (
               <span className="shrink-0 text-[1.05rem] leading-none" aria-hidden>
@@ -373,6 +383,8 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
               <BellOff aria-label="No notifications" className="ml-1 size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.25} />
             )}
           </button>
+          <HeaderDay />
+          </>
         }
       >
         <ChannelAboutButton
@@ -427,7 +439,8 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
         {days(ahead)}
         {topId && <div ref={space} aria-hidden />}
         {/* Scrolled away: an arrow to the latest message (#daily: to today, up from the days ahead).
-            Centred, clear of the phone's floating mic (bottom right); in a DM, above the ask box. */}
+            At the right, beside the text where there's room; in the Journal, above the phone's floating mic;
+            in a DM, above the ask box. */}
         {messages.length > 0 && <JumpToNow now={now} isDaily={isDaily} isAgent={isAgent} />}
       </div>
       {channel.dm && <AskBox key={`${channel.id}:${suggested}`} channel={channel.id} who={channel.dm.label} threadOpen={threadOpen} onAsked={(id) => openThread(id)} />}
@@ -442,15 +455,17 @@ function JumpToNow({ now, isDaily, isAgent }: { now: React.RefObject<HTMLDivElem
   return (
     <div
       className={cn(
-        'pointer-events-none sticky z-20 flex h-0 items-end justify-center',
+        'pointer-events-none sticky z-20 flex h-0 items-end justify-end pr-5',
         isAgent ? 'bottom-24' : 'bottom-[calc(env(safe-area-inset-bottom)+1rem)]',
+        isDaily && 'max-md:bottom-[calc(env(safe-area-inset-bottom)+4.75rem)]',
       )}
     >
       <button
         type="button"
         aria-label={isDaily ? 'Jump to today' : 'Jump to the latest message'}
-        onClick={() => now.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })}
-        className="pointer-events-auto flex size-10 items-center justify-center rounded-full border bg-background/95 text-foreground shadow-lg shadow-black/20 backdrop-blur-md transition-colors hover:bg-accent animate-in fade-in zoom-in-90"
+        // At once in the Journal: its editors settle as they're passed, which would stop a smooth scroll halfway.
+        onClick={() => now.current?.scrollIntoView({ block: 'end', behavior: isDaily ? 'instant' : 'smooth' })}
+        className="pointer-events-auto flex size-10 @min-[58rem]:translate-x-16 items-center justify-center rounded-full border bg-background/95 text-foreground shadow-lg shadow-black/20 backdrop-blur-md transition-colors hover:bg-accent animate-in fade-in zoom-in-90"
       >
         {nowAt === 'above' ? <ArrowUp className="size-5" strokeWidth={2.25} /> : <ArrowDown className="size-5" strokeWidth={2.25} />}
       </button>

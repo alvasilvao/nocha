@@ -9,6 +9,15 @@ export const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${p
 /** Whether it's a day written that way (not whether the calendar has it). */
 export const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s)
 
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTH_NAME = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+/** '2026-12-27' as 'Sunday 27 December', as the days over posts are written (server/message-view.server.ts). */
+export function longDay(day: string) {
+  const [y, m, d] = day.split('-').map(Number)
+  return `${WEEKDAY[new Date(y, m - 1, d).getDay()]} ${d} ${MONTH_NAME[m - 1]}`
+}
+
 /** '15:32' ('1532' with sep ''). */
 export const hm = (d: Date, sep = ':') => `${pad(d.getHours())}${sep}${pad(d.getMinutes())}`
 

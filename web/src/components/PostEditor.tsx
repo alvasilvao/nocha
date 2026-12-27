@@ -42,9 +42,10 @@ export function PostEditor({
   return (
     <div ref={box} className="mt-1" onFocusCapture={() => !active && activatePost(noteId)}>
       {active && <FloatingMic />}
-      <NoteBody s={s} onEscape={() => (document.activeElement as HTMLElement | null)?.blur()} autoFocus={autoFocus && canAutoFocus()} plain={!shown && !wanted} />
+      <NoteBody s={s} onEscape={() => (document.activeElement as HTMLElement | null)?.blur()} autoFocus={autoFocus && canAutoFocus()} plain={!shown && !wanted} shortQuotes />
       {active && (
-        <div className="mt-1.5 flex items-center justify-end gap-2">
+        // On a phone at the left: the floating mic is at the right.
+        <div className="mt-1.5 flex items-center justify-end gap-2 max-md:flex-row-reverse">
           <AttachButton onFiles={(files) => s.editor.current?.addFiles?.(files)} />
           <CaptureButton target={s.voiceTarget} className="max-md:hidden" />
           <span className={cn('text-xs text-muted-foreground tabular-nums', s.status === 'error' && 'text-destructive')} aria-live="polite">

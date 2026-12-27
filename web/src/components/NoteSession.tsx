@@ -315,7 +315,7 @@ export const canAutoFocus = () => typeof matchMedia !== 'undefined' && !isCoarse
 /** The note's text in its editor, with the two versions to choose from after a conflict. */
 /** `reveal`: a line to show, briefly highlighted (what follows `#` in a link to it: a heading, or ^ and a block id). */
 /** `plain`: only its text for now, laid out the same (PostEditor.tsx: a post far from the screen). */
-export function NoteBody({ s, autoFocus, onEscape, reveal, plain }: { s: NoteSession; autoFocus: boolean; onEscape?: () => void; reveal?: string; plain?: boolean }) {
+export function NoteBody({ s, autoFocus, onEscape, reveal, plain, shortQuotes }: { s: NoteSession; autoFocus: boolean; onEscape?: () => void; reveal?: string; plain?: boolean; shortQuotes?: boolean }) {
   const NoteEditor = useNoteEditor()
   return (
     <>
@@ -350,6 +350,8 @@ export function NoteBody({ s, autoFocus, onEscape, reveal, plain }: { s: NoteSes
           autoFocus={autoFocus}
           reveal={reveal}
           todosBelow={s.tidied}
+          title={s.note.title}
+          shortQuotes={shortQuotes}
         />
       ) : (
         <>

@@ -38,7 +38,7 @@ export const defaultStyle: Parts = {
     'sticky top-0 z-20 flex h-(--pane-header) items-center gap-2 border-b bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md md:px-5',
   paneTitle: 'flex min-w-0 items-center gap-1 truncate text-lg font-black',
   dayLine: 'absolute inset-x-0 top-[1.05rem] h-px bg-border',
-  dayPillBox: 'sticky top-[calc(var(--pane-header)+0.25rem)] z-10 pt-1 flex justify-center',
+  dayPillBox: 'relative pt-1 flex justify-center',
   dayPill: 'rounded-full border bg-background px-3 py-0.5 text-[13px] font-bold shadow-xs',
   newLine: 'h-px flex-1 bg-destructive',
   newLabel: 'rounded-sm bg-background pl-1.5 text-xs font-bold text-destructive',

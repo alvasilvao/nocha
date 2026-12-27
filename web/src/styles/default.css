@@ -15,6 +15,10 @@
      editor uses the variable). 16px on a phone (smaller makes iOS zoom in on the editor when it takes
      the focus), 15px on a computer. */
   --body-size: 16px;
+  /* Headings and the gap between paragraphs, in posts and notes alike (styles.css). */
+  --h1-size: 1.35em;
+  --h2-size: 1.15em;
+  --text-gap: 0.625rem;
   /* The side panel's rows (channels, notes tree, section headings): sidebar-styles.ts. */
   --sidebar-size: 17px;
   --sidebar-row: 2.75rem;

@@ -339,3 +339,19 @@ it('posts close together by one author read as one; days split', () => {
   expect(continues(undefined, at(1, 0))).toBe(false)
   expect(byDay([at(1, 0), at(2, 1), at(3, 2, { day: 'Tuesday' })]).map((d) => d.messages.length)).toEqual([2, 1])
 })
+
+describe('a day’s note in the Journal', () => {
+  const mine = { author: 'me', authorName: 'Sam', noteId: 'Daily/2026-01-05', noteBody: '- 09:00 up', noteHash: 'h' }
+
+  it('is led by its day, with no name', () => {
+    show(mine, { page: { title: 'Today', date: '2026-01-05' } })
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy()
+    expect(screen.getByText('Monday 5 January')).toBeTruthy()
+    expect(screen.queryByText('Sam')).toBeNull()
+  })
+
+  it('says an older day once', () => {
+    show(mine, { page: { title: 'Monday 5 January', date: '2026-01-05' } })
+    expect(screen.getAllByText('Monday 5 January')).toHaveLength(1)
+  })
+})
