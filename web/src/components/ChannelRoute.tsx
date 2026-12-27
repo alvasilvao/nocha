@@ -316,6 +316,9 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
     if (undoable && hidden) toast('Message hidden', { icon: '🙈', action: { label: 'Undo', onClick: () => hide(m, false, false) } })
   }
 
+  // The post with the reply box under it. Not with a thread open: it has its own box, maybe for the same post.
+  const barId = isFeed && !threadOpen ? messages.at(-1)?.id : undefined
+
   const days = (list: Message[]) =>
     byDay(list).map(({ day, messages: ms }) => (
       <section key={day + ms[0].id} className="relative">
@@ -331,6 +334,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
               primary={m.id === latestMine}
               // Read ones fold, but not the latest: it's what the channel was opened for.
               feed={isFeed ? { fold: m.id <= newAfter && m.id !== lastId, rule: i > 0 && m.id !== firstNew?.id } : undefined}
+              replyBoxed={m.id === barId}
               onOpenThread={(item) => openThread(m.id, item)}
               actions={[
                 { label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => markUnreadFrom(m) },
@@ -410,8 +414,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
         {days(upToNow)}
         {channel.gettingStarted && <GettingStartedEnd />}
         {channel.dm && <WantEnd step="dm" className="px-4 pt-3 md:px-5" />}
-        {/* Not with a thread open: it has its own box, maybe for the same post. */}
-        {isFeed && !threadOpen && messages.length > 0 && <ChannelReplyBar lastId={messages[messages.length - 1].id} onOpenThread={(id) => openThread(id)} />}
+        {barId !== undefined && <ChannelReplyBar lastId={barId} onOpenThread={(id) => openThread(id)} />}
         {isDaily && !hasToday && (
           <div className="px-4 pt-3 md:px-5">
             <Button variant="outline" size="sm" onClick={writeToday}>

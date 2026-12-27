@@ -53,6 +53,7 @@ export function MessageItem({
   inThread = false,
   onOpenThread,
   reply,
+  replyBoxed,
   feed,
 }: {
   m: Message
@@ -61,6 +62,8 @@ export function MessageItem({
   onOpenThread?: (item?: string) => void
   /** Under the post, in place of its thread's footer (Catch up: threads/CardReply.tsx). */
   reply?: React.ReactNode
+  /** Its reply box is on the page already (CardReplyBar): the footer doesn't offer Reply again. */
+  replyBoxed?: boolean
   compact?: boolean
   startEditing?: boolean // a post that's a note opens in its editor, focused (e.g. today's note in the Journal)
   primary?: boolean // the channel's active post to start with (the latest of mine): it has the mic
@@ -310,7 +313,7 @@ export function MessageItem({
             )}
           </div>
         )}
-        {reply ?? (onOpenThread && m.thread && <ThreadFooter m={m} t={m.thread} onOpen={() => onOpenThread()} />)}
+        {reply ?? (onOpenThread && m.thread && <ThreadFooter m={m} t={m.thread} boxed={replyBoxed} onOpen={() => onOpenThread()} />)}
       </div>
 
       {/* Phone: my own posts that are notes are editors (a long-press there selects text), so they
