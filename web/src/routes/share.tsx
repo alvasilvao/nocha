@@ -1,10 +1,12 @@
 // What another app shared to Nocha (Android's share sheet, the manifest's share_target): shown to fix,
 // then saved with a tap, in a card like the capture sheet's (components/CaptureSheet.tsx). A link goes to Read later, which adds it to today's
-// note too; anything else to today's note. Either can be a to-do instead. Opening it saves nothing: any site can link here.
-import { createFileRoute, Link, useRouter, useRouterState } from '@tanstack/react-router'
-import { BookOpen, CalendarPlus, CircleCheck, ListTodo, X } from 'lucide-react'
+// note too; anything else to today's note. Either can be a to-do instead. Once saved it closes, with a toast. Opening it saves nothing: any site can link here.
+import { createFileRoute, useRouter, useRouterState } from '@tanstack/react-router'
+import { BookOpen, CalendarPlus, ListTodo, X } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { Small } from '#/components/CaptureSheet'
+import { preview, toastCaptured } from '#/components/capture-toast'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { saveSharedLink } from '#/functions/saved'
@@ -21,9 +23,9 @@ export const Route = createFileRoute('/share')({
 type To = 'later' | 'today' | 'task'
 
 const PLACES = {
-  later: { name: 'Read later', short: 'Later', icon: <BookOpen />, link: { to: '/later' } },
-  today: { name: 'Today', short: 'Today', icon: <CalendarPlus />, link: channelLink('journal') },
-  task: { name: 'To-do', short: 'Task', icon: <ListTodo />, link: { to: '/todo' } },
+  later: { name: 'Read later', short: 'Later', icon: <BookOpen /> },
+  today: { name: 'Today', short: 'Today', icon: <CalendarPlus /> },
+  task: { name: 'To-do', short: 'Task', icon: <ListTodo /> },
 } as const
 
 function SharePage() {
@@ -38,32 +40,43 @@ function ShareForm({ shared }: { shared: ReturnType<typeof readShared> }) {
   const router = useRouter()
   const [text, setText] = useState(shared.text)
   const [busy, setBusy] = useState(false)
-  const [saved, setSaved] = useState<To | null>(null)
   const [error, setError] = useState('')
   // Read later takes the link, not the words: only while they're as shared.
   const link = shared.link && text === shared.text ? shared.link : null
   const primary: To = link ? 'later' : 'today'
   const places: To[] = [primary, 'task']
 
+  // In place of this page: Back goes to the app or page it was shared from, not to the form again.
+  const close = () => router.navigate({ to: '/', replace: true })
+
   const save = async (to: To) => {
     setBusy(true)
     setError('')
     try {
-      if (to === 'later') await saveSharedLink({ data: link! })
-      else await saveCapture({ data: { to, text, at: Date.now() } })
-      setSaved(to)
-      void router.invalidate()
+      if (to === 'later') {
+        await saveSharedLink({ data: link! })
+        toast('Saved to Read later and today’s note', {
+          icon: '🔖',
+          description: preview(link!.title || link!.url),
+          action: { label: 'Open', onClick: () => void router.navigate({ to: '/later' }) },
+        })
+      } else {
+        const r = await saveCapture({ data: { to, text, at: Date.now() } })
+        toastCaptured(r, text, {
+          icon: '📝',
+          open: () => void router.navigate(channelLink('journal')),
+          refresh: () => void router.invalidate(),
+        })
+      }
+      void close().then(() => router.invalidate())
     } catch (e) {
       setError(errorText(e))
-    } finally {
       setBusy(false)
     }
   }
 
-  const close = () => void router.navigate({ to: '/' })
-
   return (
-    <Dialog open onOpenChange={(o) => !o && close()}>
+    <Dialog open onOpenChange={(o) => !o && void close()}>
       <DialogContent
         showCloseButton={false}
         // A stray tap beside the card mustn't lose what was shared.
@@ -83,23 +96,14 @@ function ShareForm({ shared }: { shared: ReturnType<typeof readShared> }) {
             className="-my-2 -mr-2 ml-auto size-11 text-muted-foreground [&_svg:not([class*=size-])]:size-5"
             aria-label="Close"
             title="Close"
-            onClick={close}
+            onClick={() => void close()}
           >
             <X />
           </Button>
         </div>
         <DialogDescription className="sr-only">What another app shared, and where to save it</DialogDescription>
 
-        {saved ? (
-          <div className="mt-4 flex flex-col items-center text-center">
-            <CircleCheck className="size-7 text-success" />
-            <p className="mt-3 font-medium">Saved to {PLACES[saved].name}{saved === 'later' && ' and today’s note'}</p>
-            <p className="mt-1 text-sm text-muted-foreground">Go back to return to the app you were in.</p>
-            <Button asChild size="lg" className="mt-6 h-12 w-full" data-primary>
-              <Link {...PLACES[saved].link}>Open {PLACES[saved].name}</Link>
-            </Button>
-          </div>
-        ) : !shared.text ? (
+        {!shared.text ? (
           <p className="mt-4 text-sm text-muted-foreground">Nothing to save: share text or a link to Nocha from another app.</p>
         ) : (
           <>
