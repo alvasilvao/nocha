@@ -85,11 +85,3 @@
   background-clip: padding-box;
   border-radius: 9999px;
 }
-
-@layer components {
-  /* A line of nothing but links in a post (markdown.server.ts marks it): shown as buttons,
-     small, square-ish, bold. */
-  :where([data-style='default']) .md p.links a {
-    @apply inline-flex h-7 items-center rounded-md border border-foreground/20 px-2.5 text-[13px] font-bold text-foreground no-underline transition-colors hover:bg-accent;
-  }
-}

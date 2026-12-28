@@ -188,14 +188,6 @@ const marked = new Marked({
     html({ text }) {
       return escapeHtml(text)
     },
-    // A paragraph of nothing but links (an item's "▶ Watch · Backup" line) is marked, so
-    // styles.css can show those links as buttons. Links inside a sentence stay plain links.
-    paragraph({ tokens }) {
-      const onlyLinks =
-        tokens.some((t) => t.type === 'link') &&
-        tokens.every((t) => t.type === 'link' || t.type === 'br' || (t.type === 'text' && !t.raw.trim()))
-      return `<p${onlyLinks ? ' class="links"' : ''}>${this.parser.parseInline(tokens)}</p>\n`
-    },
     link({ href, title, tokens }) {
       let text = this.parser.parseInline(tokens)
       // A bare URL as link text is shown short: youtube.com/watch
