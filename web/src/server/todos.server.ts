@@ -270,8 +270,8 @@ export function messagesWithOpenTodos(todos = allTodos()) {
   return ids
 }
 
-export const messageTodoLine = (text: string, channelName: string, messageId: number, noteId?: string | null) =>
-  `${text.replace(/\s+/g, ' ').trim()} (${noteId ? `[[${noteId}|#${channelName}]]` : `[#${channelName}](/messages/${messageId})`})`
+export const messageTodoLine = (text: string, channel: string, messageId: number, noteId?: string | null) =>
+  `${text.replace(/\s+/g, ' ').trim()} (${noteId ? `[[${noteId}|${channel}]]` : `[${channel}](/messages/${messageId})`})`
 
 /** Open to-dos linking to a message (any version of it). */
 export function openTodosFor(messageId: number, todos = allTodos()) {

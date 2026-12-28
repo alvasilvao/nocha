@@ -20,6 +20,7 @@ import { reset } from '#/lib/swipe'
 import { cn } from '#/lib/utils'
 import { postId } from '#/lib/channel-route'
 import { channelLink, threadsLink } from '#/lib/channel-link'
+import { useChannelNamed } from '#/hooks/use-channel-named'
 
 // Threads: every conversation with a bot, those with new answers first. New answers
 // count here (the sidebar's Threads row), not in their channel or Catch up, which are for posts.
@@ -119,6 +120,7 @@ function ThreadsPage() {
 }
 
 function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean; open: boolean }) {
+  const named = useChannelNamed()
   const router = useRouter()
   const isNew = t.unread > 0
   // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
@@ -139,7 +141,7 @@ function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean;
   }
   const model: MenuModel = {
     title: t.title,
-    subtitle: `#${t.channel.name} · ${t.when}`,
+    subtitle: `${named(t.channel.name)} · ${t.when}`,
     actions: [
       ...(isNew
         ? [{ label: 'Mark read', icon: <CheckCheck />, onSelect: () => void mark(true) }]
@@ -176,7 +178,7 @@ function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean;
             <span className="font-semibold">{t.last.who}:</span> {t.last.text}
           </span>
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            #{t.channel.name} · {t.replies} {t.replies === 1 ? 'reply' : 'replies'}
+            {named(t.channel.name)} · {t.replies} {t.replies === 1 ? 'reply' : 'replies'}
             {t.hasDraft && (
               <span className="inline-flex items-center gap-1">
                 · <SquarePen className="size-3" /> Draft

@@ -12,6 +12,7 @@ import type { FileRef, FolderSort, FolderView } from '#/functions/notes'
 import { didExplore } from '#/functions/welcome'
 import { channelLink } from '#/lib/channel-link'
 import { namesUnder } from '#/lib/find-names'
+import { useChannelNamed } from '#/hooks/use-channel-named'
 
 // The notes explorer, a folder at a time: /folders/projects/nocha (as a note's address: lower case, dashes
 // for spaces); /folders is the top, which All notes in the side panel opens. Its path on top, then the folders in it, its notes and its files (pictures, PDFs),
@@ -70,6 +71,7 @@ function useFilesNamed(path: string, q: string) {
 }
 
 function Explorer({ view }: { view: FolderView }) {
+  const channelNamed = useChannelNamed()
   const { sort, q: asked } = Route.useSearch()
   const { notesTree, stars } = useLoaderData({ from: '__root__' })
   const menus = useNotes(notesTree, stars)
@@ -101,7 +103,7 @@ function Explorer({ view }: { view: FolderView }) {
       <NotesHeader title={<PathTitle of="folder" path={path} sort={sort} />} icon={<FolderOpen />} menus={menus} folder={path}>
         {channel && (
           <Link {...channelLink(channel)} className="max-w-32 truncate text-sm text-muted-foreground hover:text-foreground">
-            #{channel}
+            {channelNamed(channel)}
           </Link>
         )}
         {path && <StarButton kind="folder" id={path} name={name} actions={menus.actions} />}

@@ -42,6 +42,7 @@ import type { Star as StarRef, StarKind } from '#/functions/sidebar'
 import type { PostPlace } from '#/functions/notes'
 import { cn } from '#/lib/utils'
 import { channelLink } from '#/lib/channel-link'
+import { useChannelNamed } from '#/hooks/use-channel-named'
 
 type Channel = { folder: string; name: string; fixed: boolean }
 export type Tree = {
@@ -63,6 +64,7 @@ const within = (folder: string, path: string) => folder === path || folder.start
 export function useNotes(tree: Tree, stars: StarRef[]) {
   const navigate = useNavigate()
   const router = useRouter()
+  const named = useChannelNamed()
   // The note, or the folder's page, that's open: it follows a rename, and is left when it's deleted.
   const noteSlugOpen = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.params._splat })
   const folderSlugOpen = useMatch({ from: '/folders/$', shouldThrow: false, select: (m) => m.params._splat })
@@ -121,6 +123,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
   const remind = useRemindNote()
 
   const actions: Actions = {
+    named,
     reminderOf: (id) => reminders[id] ?? null,
     remind,
     isStarred: (kind, ref) => starred.has(`${kind}:${ref}`),
@@ -229,6 +232,8 @@ export function useAllNotes() {
 }
 
 type Actions = {
+  /** A channel in words: #football, or a DM's agent. */
+  named: (channel: string) => string
   isStarred: (kind: StarKind, ref: string) => boolean
   reminderOf: (noteId: string) => number | null
   remind: (noteId: string, dueAt: number | null) => void
@@ -288,7 +293,7 @@ export const remindAction = (dueAt: number | null): MenuAction => ({
 
 const folderMenu = (f: FolderRef, channel: Channel | undefined, canBeChannel: boolean, actions: Actions, inSection?: PanelSection): MenuModel => {
   const list: MenuAction[] = []
-  if (channel) list.push({ label: `Open #${channel.name}`, icon: <Hash />, onSelect: () => actions.openChannel(channel.name) })
+  if (channel) list.push({ label: `Open ${actions.named(channel.name)}`, icon: <Hash />, onSelect: () => actions.openChannel(channel.name) })
   list.push(
     { label: 'New note here', icon: <FilePlus />, onSelect: () => actions.newNote(f.path) },
     { label: 'New folder inside…', icon: <FolderPlus />, onSelect: () => actions.newFolder(f.path) },
@@ -307,7 +312,7 @@ const folderMenu = (f: FolderRef, channel: Channel | undefined, canBeChannel: bo
   )
   const n = actions.countIn(f.path)
   return {
-    title: channel ? `# ${channel.name}` : f.path,
+    title: channel ? actions.named(channel.name) : f.path,
     subtitle: [channel && f.path, `${n} ${n === 1 ? 'note' : 'notes'}`].filter(Boolean).join(' · '),
     actions: list,
     remind: null,

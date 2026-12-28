@@ -17,6 +17,7 @@ import { failed } from '#/lib/notice'
 import { dropDraft, useStuckDrafts } from '#/lib/unsent-notes'
 import type { StuckDraft } from '#/lib/unsent-notes'
 import { channelLink } from '#/lib/channel-link'
+import { useChannelNamed } from '#/hooks/use-channel-named'
 
 // Drafts: every reply typed in a thread and not sent, from any device, the latest
 // first; above them, text written in a note on this device that couldn't be saved by itself (lib/unsent-notes.ts). A row opens the thread with the draft in its reply box; its menu (⋯, a long-press, a
@@ -146,6 +147,7 @@ function StuckRow({ d }: { d: StuckDraft }) {
 }
 
 function DraftRow({ d, onDelete }: { d: DraftSummary; onDelete: () => void }) {
+  const named = useChannelNamed()
   const router = useRouter()
   const navigate = useNavigate()
   // The menu: a sheet from the bottom on a phone (long-press, ⋯), at the pointer with a mouse.
@@ -162,7 +164,7 @@ function DraftRow({ d, onDelete }: { d: DraftSummary; onDelete: () => void }) {
     try {
       const r = await sendDraft({ data: d.postId })
       if (r.error) toast.error(r.error)
-      else toast(`Sent in #${d.channel.name}`, { icon: '➤', action: { label: 'Open', onClick: open } })
+      else toast(`Sent in ${named(d.channel.name)}`, { icon: '➤', action: { label: 'Open', onClick: open } })
     } catch (e) {
       failed(e)
     }
@@ -174,7 +176,7 @@ function DraftRow({ d, onDelete }: { d: DraftSummary; onDelete: () => void }) {
     subtitle: d.text,
     actions: [
       { label: 'Open thread', icon: <MessageSquare />, onSelect: open },
-      { label: 'Send now', icon: <SendHorizontal />, hint: `As your reply in #${d.channel.name}`, onSelect: send },
+      { label: 'Send now', icon: <SendHorizontal />, hint: `As your reply in ${named(d.channel.name)}`, onSelect: send },
       { label: 'Delete draft', icon: <Trash2 />, onSelect: onDelete, destructive: true },
     ],
     remind: null,
@@ -195,7 +197,7 @@ function DraftRow({ d, onDelete }: { d: DraftSummary; onDelete: () => void }) {
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{d.when}</span>
           </span>
           <span className="line-clamp-2 text-sm leading-snug text-foreground">{d.text}</span>
-          <span className="text-xs text-muted-foreground">#{d.channel.name}</span>
+          <span className="text-xs text-muted-foreground">{named(d.channel.name)}</span>
         </span>
       </Link>
       <Button

@@ -17,6 +17,7 @@ import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 import { goBack } from '#/lib/page-transition'
 import { channelLink } from '#/lib/channel-link'
+import { useChannelNamed } from '#/hooks/use-channel-named'
 
 // Catch up: one channel with new posts at a time (thread answers are on Threads; notes others changed,
 // on New in notes). "Mark read" or "Keep unread" moves on to the next, until you're through; Undo goes back one. "Mark all
@@ -129,6 +130,7 @@ type OpenThread = (postId: number, item?: string) => void
 
 /** `onLeave`: the channel is opened. `replies`: Reply under each post (several; a card with one has the box along its bottom). */
 function ChannelCard({ card, openThread, onLeave, replies }: { card: CatchUpChannel; openThread: OpenThread; onLeave: () => void; replies: boolean }) {
+  const named = useChannelNamed()
   const reply = (id: number) => (replies ? <CardReply postId={id} onOpenThread={() => openThread(id)} /> : undefined)
   return (
         <>
@@ -140,7 +142,7 @@ function ChannelCard({ card, openThread, onLeave, replies }: { card: CatchUpChan
                 onClick={onLeave}
                 className="text-lg font-title hover:underline underline-offset-4"
               >
-                # {card.channel.name}
+                {named(card.channel.name)}
               </Link>
               <div className="text-sm text-muted-foreground">
                 {[

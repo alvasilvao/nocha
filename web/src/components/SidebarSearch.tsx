@@ -30,6 +30,7 @@ import { noteLink } from '#/lib/note-place'
 import { onReachable } from '#/lib/offline'
 import { channelHits } from '#/lib/switcher'
 import { cn } from '#/lib/utils'
+import { useChannelNamed } from '#/hooks/use-channel-named'
 
 const markCls = '[&_mark]:rounded-sm [&_mark]:bg-warning/30 [&_mark]:px-0.5 [&_mark]:text-foreground'
 
@@ -61,6 +62,7 @@ export function SearchBox({ query, setQuery, autoFocus }: { query: string; setQu
 }
 
 export function SearchResults({ query, channels: all, tree, canAsk }: { query: string; channels: ChannelSummary[]; tree: Tree; canAsk: boolean }) {
+  const named = useChannelNamed()
   const [results, setResults] = useState<{ query: string; messages: SearchHit[]; notes: (NoteHit & { thread?: { channel: string; postId: number } })[] } | null>(null)
 
   const menus = useAllNotes()
@@ -192,7 +194,7 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
             Messages {messages.length === 50 ? '(first 50)' : `(${messages.length})`}
           </Heading>
           {messages.map((h) => (
-            <PageMenu key={h.id} title={`${h.authorName} in #${h.channel.name}`}>
+            <PageMenu key={h.id} title={`${h.authorName} in ${named(h.channel.name)}`}>
             {(ref, menuOpen) => (
             <Link
               ref={ref}
@@ -206,7 +208,7 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
                   <span className="truncate">
-                    <span className="font-medium text-foreground"># {h.channel.name}</span> · {h.authorName}
+                    <span className="font-medium text-foreground">{named(h.channel.name)}</span> · {h.authorName}
                   </span>
                   <span className="shrink-0 tabular-nums">{h.when}</span>
                 </span>

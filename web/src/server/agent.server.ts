@@ -48,11 +48,13 @@ export function ensureAgentChannel({ folder: make = true }: { folder?: boolean }
   return make ? dmFolder(DM_CHANNEL) : (stmt('SELECT folder FROM channels WHERE id = ?', true).get(DM_CHANNEL) as string | null)
 }
 
-/** The folder the default agent's DM had when it was #claude. */
-const OLD_FOLDER = 'Claude'
+/** What the default agent was called before it was Nocha. */
+const OLD_LABEL = 'Assistant'
+/** The folders the default agent's DM had when it was #claude, and when the agent was Assistant. */
+const OLD_FOLDERS = ['Claude', `${DMS_FOLDER}/${OLD_LABEL}`]
 
 /**
- * Once, on start: the default agent's DM from Claude/ to DMs/Nocha/, with its posts, threads and
+ * Once, on start: the default agent's DM from Claude/ or DMs/Assistant/ to DMs/Nocha/, with its posts, threads and
  * the links to them (the channel itself was renamed in db.server.ts). Left where it is if it can't
  * be moved: it works there too (notes-index.server.ts reads its old tag as this DM's).
  */
@@ -60,9 +62,11 @@ export function moveOldDmFolder() {
   const row = stmt('SELECT folder, COALESCE(bot_label, label) AS label FROM channels WHERE id = ?').get(DM_CHANNEL) as
     | { folder: string | null; label: string }
     | undefined
-  if (row?.folder !== OLD_FOLDER || !fs.existsSync(path.join(NOTES_DIR, OLD_FOLDER, CHANNEL_MARK))) return
+  const old = row?.folder
+  if (!old || !OLD_FOLDERS.includes(old) || !fs.existsSync(path.join(NOTES_DIR, ...old.split('/'), CHANNEL_MARK))) return
+  if (old !== 'Claude' && row.label === OLD_LABEL) return // I call it Assistant: that's its folder
   const folder = folderOf(DEFAULT_AGENT.id, row.label)
-  renameFolder(OLD_FOLDER, folder)
+  renameFolder(old, folder)
   writeChannelMark(folder, DM_CHANNEL)
   refresh({ force: true })
   syncFeeds({ force: true })

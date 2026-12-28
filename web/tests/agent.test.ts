@@ -87,6 +87,26 @@ describe('its folder from when it was #claude', () => {
     moveOldDmFolder() // again: nothing to move
     expect(ensureAgentChannel()).toBe('DMs/Nocha')
   })
+
+  it('moves from DMs/Assistant/ too, from when the agent was called that, unless I call it so', () => {
+    vault({ 'DMs/Assistant/2026-12-16 1000 Hey': 'Hey?\n', 'Topics/Links': 'See [[DMs/Assistant/2026-12-16 1000 Hey]].\n' })
+    fs.writeFileSync(path.join(NOTES_DIR, 'DMs', 'Assistant', '.channel'), `channel: ${DM_CHANNEL}\n`)
+    ensureAgentChannel({ folder: false })
+    db.prepare('UPDATE channels SET folder = ?, bot_label = ? WHERE id = ?').run('DMs/Assistant', 'Assistant', DM_CHANNEL)
+    refresh({ force: true })
+    syncFeeds({ force: true })
+    moveOldDmFolder()
+    expect(fs.existsSync(path.join(NOTES_DIR, 'DMs', 'Assistant'))).toBe(true)
+
+    db.prepare('UPDATE channels SET bot_label = NULL WHERE id = ?').run(DM_CHANNEL)
+    const id = db.prepare('SELECT id FROM messages WHERE note_id = ?').pluck().get('DMs/Assistant/2026-12-16 1000 Hey')
+    expect(id).toBeTruthy()
+    moveOldDmFolder()
+    expect(fs.existsSync(path.join(NOTES_DIR, 'DMs', 'Assistant'))).toBe(false)
+    expect(db.prepare('SELECT id FROM messages WHERE note_id = ? AND hidden_at IS NULL').pluck().get('DMs/Nocha/2026-12-16 1000 Hey')).toBe(id)
+    expect(read('Topics/Links')).toContain('[[DMs/Nocha/2026-12-16 1000 Hey]]')
+    expect(ensureAgentChannel()).toBe('DMs/Nocha')
+  })
 })
 
 describe('asking', () => {

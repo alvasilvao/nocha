@@ -1,4 +1,5 @@
 // One message: finding it, hiding it (functions/messages.ts), and putting it on To-do (functions/todos.ts). Server only.
+import { channelWords } from '#/lib/channel-named'
 import { notify } from './bus.server'
 import { stmt } from './db.server'
 import { preview } from './markdown.server'
@@ -36,11 +37,12 @@ export function hideMessage(messageId: number, hidden: boolean) {
  */
 export function putMessageOnTodo(messageId: number, item: string | null, want?: boolean) {
   const m = stmt(
-    'SELECT m.id, m.body, m.note_id, c.id AS channel_id, c.name FROM messages m JOIN channels c ON c.id = m.channel_id WHERE m.id = ?',
-  ).get(messageId) as { id: number; body: string; note_id: string | null; channel_id: string; name: string } | undefined
+    'SELECT m.id, m.body, m.note_id, c.id AS channel_id, c.name, c.bot_label FROM messages m JOIN channels c ON c.id = m.channel_id WHERE m.id = ?',
+  ).get(messageId) as { id: number; body: string; note_id: string | null; channel_id: string; name: string; bot_label: string | null } | undefined
   if (!m) throw new Error('No such message')
-  const text = item || preview(m.body) || `Message in #${m.name}`
-  const line = messageTodoLine(text, m.name, m.id, m.note_id)
+  const channel = channelWords(m.name, m.bot_label).replace(/[[\]|]/g, '') // a link's text
+  const text = item || preview(m.body) || `Message in ${channel}`
+  const line = messageTodoLine(text, channel, m.id, m.note_id)
   const all = openTodosFor(m.id)
   // The one for this item: same text before the link (the link may point at an older version).
   const mine = item ? all.filter((t) => t.text.startsWith(`${text} ([`)) : all

@@ -21,6 +21,7 @@ import { useOffline } from '#/lib/offline'
 import { discard, enqueue, useOutbox, useOutboxEvents } from '#/lib/outbox'
 import type { Op } from '#/lib/outbox'
 import { readTyped } from '#/lib/share'
+import { useChannelNamed } from '#/hooks/use-channel-named'
 
 // Links you long-pressed in a channel, shared from another app or added here: to read, archived (put away without reading)
 // and read. Only the ✓ marks one read (and ↺ puts it back); opening a link doesn't change it. ⋯ (or a
@@ -196,6 +197,7 @@ function LinkRow({
   onDone?: () => void
   onReopen?: () => void
 }) {
+  const named = useChannelNamed()
   const [broken, setBroken] = useState(false)
   const remind = item.remind && !read ? item.remind : null
   const model = useLinkMenu(item, read, () => (read ? onReopen : onDone)?.())
@@ -225,7 +227,7 @@ function LinkRow({
                 ⏰ {remind.fired ? 'Reminded' : whenLabel(remind.at)} ·
               </span>
             )}
-            {item.domain} · {item.channel && `#${item.channel.name} · `}{item.savedWhen}
+            {item.domain} · {item.channel && `${named(item.channel.name)} · `}{item.savedWhen}
           </span>
         </span>
       </Opens>

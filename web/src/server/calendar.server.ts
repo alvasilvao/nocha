@@ -25,6 +25,7 @@ import { stripBlockId } from '#/lib/blocks'
 import { ymd } from '#/lib/dates'
 import { formatTodo, parseTodo } from '#/lib/todo-fields'
 import type { TodoFields } from '#/lib/todo-fields'
+import { channelWords } from '#/lib/channel-named'
 
 export type CalKind = 'note' | 'todo' | 'reminder' | 'post' | 'job' | 'event'
 
@@ -100,7 +101,7 @@ const inRange = (day: string, from: string, to: string) => day >= from && day <=
 const dayOf = (ms: number) => ymd(new Date(ms))
 
 function channelIcons() {
-  const rows = stmt('SELECT id, name, icon FROM channels').all() as { id: string; name: string; icon: string | null }[]
+  const rows = stmt('SELECT id, name, icon, bot_label FROM channels').all() as { id: string; name: string; icon: string | null; bot_label: string | null }[]
   return new Map(rows.map((r) => [r.id, r]))
 }
 
@@ -188,7 +189,7 @@ function reminders(fromMs: number, toMs: number, icons: ReturnType<typeof channe
     kind: 'reminder' as const,
     time: r.due_at,
     title: withoutIcon(postTitle(r.body), icons.get(r.channel_id)?.icon),
-    sub: `#${icons.get(r.channel_id)?.name ?? r.channel_id}`,
+    sub: channelWords(icons.get(r.channel_id)?.name ?? r.channel_id, icons.get(r.channel_id)?.bot_label),
     icon: '⏰',
     href: `/messages/${r.id}`,
   })))
@@ -208,7 +209,7 @@ function posts(fromMs: number, toMs: number, icons: ReturnType<typeof channelIco
       kind: 'post' as const,
       time: r.created_at,
       title: withoutIcon(postTitle(r.body), ch?.icon),
-      sub: `#${ch?.name ?? r.channel_id}`,
+      sub: channelWords(ch?.name ?? r.channel_id, ch?.bot_label),
       icon: ch?.icon ?? undefined,
       href: `/messages/${r.id}`,
     }

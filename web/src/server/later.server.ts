@@ -13,6 +13,7 @@ import { dailyId } from './periodic.server'
 import { refreshTitle } from './link-titles.server'
 import { pushSavedReminder } from './push.server'
 import { shortWhen } from '#/lib/dates'
+import { channelWords } from '#/lib/channel-named'
 
 const MAX_AHEAD_MS = 366 * 86_400_000
 
@@ -39,14 +40,14 @@ export async function noteSaved(url: string, fetched: Promise<unknown>, d = new 
   await fetched.catch(() => {})
   try {
     const r = stmt(
-      `SELECT COALESCE(s.page_title, s.title) AS title, c.name AS channel, s.article FROM saved s
+      `SELECT COALESCE(s.page_title, s.title) AS title, c.name AS channel, c.bot_label, s.article FROM saved s
        LEFT JOIN channels c ON c.id = s.channel_id WHERE s.kind = 'read' AND s.url = ?`,
-    ).get(url) as { title: string; channel: string | null; article: string | null } | undefined
+    ).get(url) as { title: string; channel: string | null; bot_label: string | null; article: string | null } | undefined
     if (!r) return // taken off while the title was looked up
     if (readNoteFile(dailyId(d))?.split('\n').some((l) => isLineOf(l, url))) return
     const title = r.title === url ? url.replace(/^https?:\/\/(www\.)?/, '') : r.title
     const article = articleOf(r.article)
-    captureToToday(`📖 [${plain(title)}]${target(url)}${r.channel ? ` (from #${r.channel})` : ''}${article ? ` · [[${article}|text]]` : ''}`, d)
+    captureToToday(`📖 [${plain(title)}]${target(url)}${r.channel ? ` (from ${channelWords(r.channel, r.bot_label)})` : ''}${article ? ` · [[${article}|text]]` : ''}`, d)
   } catch (e) {
     console.error('read later daily note:', e)
   }
