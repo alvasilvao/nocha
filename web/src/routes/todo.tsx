@@ -128,7 +128,7 @@ function TodoPage() {
       <PaneHeader title="To-do" icon={<ListTodo />}>
         {count > 0 && <span className="text-sm text-muted-foreground tabular-nums">{count} open</span>}
       </PaneHeader>
-      <div className="pb-[30vh]" onClick={onClick}>
+      <div className="page-column pb-[30vh]" onClick={onClick}>
         <AddBox />
         {open.length === 0 && <Empty>Nothing to do.</Empty>}
         <div className="space-y-5 px-3 pt-3">

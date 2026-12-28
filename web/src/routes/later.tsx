@@ -52,7 +52,7 @@ function LaterPage() {
       <PaneHeader title="Read later" icon={<BookOpen />}>
         {open.length > 0 && <span className="text-sm text-muted-foreground tabular-nums">{open.length} to read</span>}
       </PaneHeader>
-      <div className="pb-[30vh]">
+      <div className="page-column pb-[30vh]">
         <AddBox />
         {open.length === 0 && <Empty>Nothing saved. Add a link above, long-press one in a message, or write #later beside one in your Journal.</Empty>}
         <div className="mt-2 divide-y">

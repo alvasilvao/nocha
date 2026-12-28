@@ -15,7 +15,6 @@ import { useParts } from '#/styles'
 export function BackLink({ label, className, tab = false, steady = false }: { label: string; className?: string; tab?: boolean; steady?: boolean }) {
   const router = useRouter()
   const canStepBack = useCanStepBack()
-  if (tab && !canStepBack) return null
   return (
     <Link
       to="/"
@@ -28,7 +27,7 @@ export function BackLink({ label, className, tab = false, steady = false }: { la
       }}
       className={cn(
         'size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
-        tab ? 'hidden md:grid' : canStepBack ? 'grid' : steady ? 'grid md:invisible' : 'grid md:hidden',
+        tab ? cn('hidden md:grid', !canStepBack && 'md:invisible') : canStepBack ? 'grid' : steady ? 'grid md:invisible' : 'grid md:hidden',
         className,
       )}
     >
@@ -42,15 +41,15 @@ export function BackLink({ label, className, tab = false, steady = false }: { la
  * The ‹ arrow is Back (BackLink).
  * `icon`: a line icon, the one the side panel, the rail or the menu has for the page.
  * Its height is --pane-header (styles.css), so the day pills below can stick right under it.
- * `steady`: the arrow's place is kept while there's nothing to go back to, so the title doesn't move once there is.
+ * On a computer the arrow's place is kept while there's nothing to go back to, so every page's title starts at the same place.
  */
-export function PaneHeader({ title, icon, children, steady = false }: { title: React.ReactNode; icon?: React.ReactNode; children?: React.ReactNode; steady?: boolean }) {
+export function PaneHeader({ title, icon, children }: { title: React.ReactNode; icon?: React.ReactNode; children?: React.ReactNode }) {
   // A tab page (To-do, Read later) is reached from the tab bar on a phone: no way back, it's a top level.
   const tab = isTabPage(useShownPathname())
   const ui = useParts()
   return (
     <header className={ui.paneHeader}>
-      <BackLink label="Back" tab={tab} className="-ml-1" steady={steady} />
+      <BackLink label="Back" tab={tab} className="-ml-1" steady />
       {icon && <span className="shrink-0 text-muted-foreground [&_svg]:size-5">{icon}</span>}
       <h2 className={ui.paneTitle}>{title}</h2>
       {children && <div className="ml-auto flex items-center gap-2">{children}</div>}

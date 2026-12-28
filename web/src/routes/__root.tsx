@@ -220,8 +220,6 @@ function Layout() {
   const pathname = useShownPathname()
   // On a phone the side panel (channels and notes) is the page at Home.
   const atHome = pathname === '/'
-  // The scrollbar's place is kept in the notes explorer: a long folder is as wide as a short one.
-  const steady = pathname.startsWith('/folders')
   const counts = { unread: totalUnread, todo: todo.open, later: readLater.open }
   // The tabs' order (Settings → Appearance): the rail and the tab bar show it, a sideways swipe follows it.
   // Agents only with something to run jobs (nocha.toml's `reply`).
@@ -496,7 +494,7 @@ function Layout() {
             )}
           >
             {/* Keyed: another page is another pane, so no scroll carries over (lib/page-top.ts). */}
-            <div key={paneKey} id="pane" data-scroll-restoration-id="pane" ref={paneRef} className={cn('h-full overflow-y-auto md:[container-type:size] pane-scroll', side && pageHead && 'split-scroll lg:[--split-head:var(--page-head)]', steady && 'md:[scrollbar-gutter:stable]')}>
+            <div key={paneKey} id="pane" data-scroll-restoration-id="pane" ref={paneRef} className={cn('h-full overflow-y-auto md:[container-type:size] pane-scroll', side && pageHead && 'split-scroll lg:[--split-head:var(--page-head)]')}>
               <Outlet />
             </div>
             {side && (

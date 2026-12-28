@@ -22,7 +22,7 @@ function SearchPage() {
   return (
     <div>
       <PaneHeader title="Search" icon={<Search />} />
-      <div className="pt-3 pb-[30vh]">
+      <div className="page-column pt-3 pb-[30vh]">
         {/* Opened from the bar, ready to type; not when coming back to results (the keyboard would cover them). */}
         <SearchBox query={q} setQuery={setQuery} autoFocus={!q} />
         {q.trim() ? (

@@ -47,9 +47,9 @@ export function ActivityGrid({ days, today, day, show }: { days: DayCounts[]; to
   return (
     <div>
       <div ref={box} onKeyDown={onKeyDown} role="group" aria-label="The last year, a square a day" className="relative overflow-x-auto overscroll-x-contain px-1 pb-1.5">
-        <div className="flex w-max gap-1 md:gap-[3px]">
+        <div className="flex w-max gap-1 md:gap-[2px]">
           {weeks.map((w, i) => (
-            <div key={w[0]} className="flex flex-col gap-1 md:gap-[3px]">
+            <div key={w[0]} className="flex flex-col gap-1 md:gap-[2px]">
               <span aria-hidden className="relative mb-0.5 block h-4 text-xs text-muted-foreground">
                 <span className="absolute left-0">{months[i]}</span>
               </span>

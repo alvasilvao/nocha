@@ -306,6 +306,13 @@
   }
 }
 
+/* What a page of rows is in, under its header (Catch up, To-do, All notes...): one width for all, centred as a channel's posts
+   are. The scrollbar's place is kept, so a long list and a short one start at the same place (not with a thread beside: each side scrolls). */
+@layer components {
+  .page-column { max-width: 50rem; margin-inline: auto; }
+  @media (width >= 48rem) { #pane:has(.page-column):not(:has(.split-scroll)) { scrollbar-gutter: stable; } }
+}
+
 /* A text field: every input, textarea and box like one. Its size and padding are set where it is. */
 @layer components {
   .field {

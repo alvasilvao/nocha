@@ -63,7 +63,7 @@ function CatchUpPage() {
       <PaneHeader title="Catch up" icon={<Zap />}>
         {news > 0 && <InboxMarkAll onClick={() => void markAll('posts')} />}
       </PaneHeader>
-      <div className="pb-[30vh]">
+      <div className="page-column pb-[30vh]">
         {news > 0 && (
           <div className="flex px-4 pt-3">
             <Button asChild variant="outline" size="sm">

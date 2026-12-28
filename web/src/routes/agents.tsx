@@ -87,7 +87,7 @@ function AgentsPage() {
           <RotateCw />
         </Button>
       </PaneHeader>
-      <div className="space-y-4 px-3 pt-3 pb-[30vh]">
+      <div className="page-column space-y-4 px-3 pt-3 pb-[30vh]">
         {'error' in page ? (
           <Empty>Couldn't read the agents: {page.error}</Empty>
         ) : (

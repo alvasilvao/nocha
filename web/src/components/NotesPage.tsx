@@ -16,7 +16,7 @@ import { cn } from '#/lib/utils'
 export function NotesHeader({ title, icon, menus, folder = '', children }: { title: React.ReactNode; icon: React.ReactNode; menus: Notes; folder?: string; children?: React.ReactNode }) {
   const label = folder ? 'New note here' : 'New note'
   return (
-    <PaneHeader steady title={title} icon={icon}>
+    <PaneHeader title={title} icon={icon}>
       {children}
       <Button size="icon-sm" variant="ghost" title={label} aria-label={label} onClick={() => menus.actions.newNote(folder)}>
         <FilePlus />
@@ -38,7 +38,7 @@ function onArrows(e: React.KeyboardEvent<HTMLElement>) {
 /** Under the header: the box, the rows. */
 export function NotesBody({ children }: { children: React.ReactNode }) {
   return (
-    <div onKeyDown={onArrows} className="max-w-4xl px-2 pt-3 pb-28 md:px-6">
+    <div onKeyDown={onArrows} className="page-column px-2 pt-3 pb-28 md:px-6">
       {children}
     </div>
   )

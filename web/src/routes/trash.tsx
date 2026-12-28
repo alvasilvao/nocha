@@ -65,7 +65,7 @@ function TrashPage() {
           </Button>
         )}
       </PaneHeader>
-      <div className="pb-[30vh]">
+      <div className="page-column pb-[30vh]">
         {items.length === 0 && <Empty>The Trash is empty. Deleted notes and folders wait here.</Empty>}
         <ul className="divide-y">
           {items.map((i) => {

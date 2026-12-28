@@ -74,7 +74,7 @@ function ThreadsPage() {
           <InboxMarkAll onClick={markAll} />
         )}
       </PaneHeader>
-      <div className="pb-[30vh]">
+      <div className="page-column pb-[30vh]">
         {every.length > 0 && (
           <div className="flex px-4 pt-3">
             <SmallTabs

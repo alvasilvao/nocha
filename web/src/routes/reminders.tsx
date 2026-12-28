@@ -66,7 +66,7 @@ function RemindersPage() {
           <InboxMarkAll onClick={() => void mark('all')} />
         )}
       </PaneHeader>
-      <div className="pb-[30vh]">
+      <div className="page-column pb-[30vh]">
         {items.length === 0 && <Empty>Nothing came due in the last 30 days. To-dos with a time and what you asked to be reminded of show up here.</Empty>}
         <DayList items={items} today={today} row={(i) => <Row key={i.id} item={i} mark={mark} />} />
       </div>

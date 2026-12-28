@@ -68,7 +68,7 @@ function SettingsPage() {
   return (
     <div>
       <PaneHeader title={titleOf(section)} icon={section === 'welcome' ? <Lightbulb /> : <Settings />} />
-      <div className="px-4 py-6 md:px-8">
+      <div className="page-column px-4 py-6 md:px-8">
         {!section && <SectionList />}
         <Profile settings={settings} change={change} className={shows('profile')} unchosen={unchosen} next={<SetupNext after="profile" />} />
 

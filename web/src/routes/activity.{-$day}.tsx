@@ -33,7 +33,7 @@ function ActivityPage() {
   const go = (day: string) => void navigate({ to: '/activity/{-$day}', params: { day: day === today ? undefined : day }, search: (s) => ({ side: s.side, show: show === 'all' ? undefined : show }), replace: true, resetScroll: false })
   return (
     <div>
-      <PaneHeader steady title="Activity" icon={<ChartNoAxesColumn />}>
+      <PaneHeader title="Activity" icon={<ChartNoAxesColumn />}>
         <SmallTabs
           label="Show"
           tabs={SHOWS}

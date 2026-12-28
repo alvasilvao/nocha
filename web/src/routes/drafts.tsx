@@ -74,7 +74,7 @@ function DraftsPage() {
           </Button>
         )}
       </PaneHeader>
-      <div className="pb-[30vh]">
+      <div className="page-column pb-[30vh]">
         {stuck.length > 0 && (
           <section className="divide-y border-b" aria-label="Not saved in its note">
             {stuck.map((d) => (

@@ -24,7 +24,7 @@ function PermissionsPage() {
   return (
     <div>
       <PaneHeader title="What agents can reach" icon={<ShieldCheck />} />
-      <div className="space-y-6 px-3 pt-3 pb-[30vh]">
+      <div className="page-column space-y-6 px-3 pt-3 pb-[30vh]">
         <Link to="/agents" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ChevronLeft className="size-4" /> Agents
         </Link>
