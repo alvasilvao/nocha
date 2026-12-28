@@ -1,11 +1,13 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { CheckCheck, CircleDot, ExternalLink, Loader2, SquarePen } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
+import { DayList } from '#/components/DayList'
 import { IconTile } from '#/components/IconTile'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuModel } from '#/components/MessageMenu'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { PaneTopLine } from '#/components/PaneTop'
+import { SmallTabs } from '#/components/SmallTabs'
 import { ThreadView } from '#/components/Thread'
 import { Button } from '#/components/ui/button'
 import { getThread, getThreads } from '#/functions/threads'
@@ -23,44 +25,56 @@ import { agentOfDm } from '#/lib/dm'
 import { channelLink, threadsLink } from '#/lib/channel-link'
 import { useChannelNamed } from '#/hooks/use-channel-named'
 
-// Threads & DMs: every conversation with an agent, those with new answers first. A DM's reads as a
+// Threads & DMs: every conversation with an agent, by day as Reminders, new answers bold with a dot. A DM's reads as a
 // chat: who it's with, then the latest words; a thread's by its channel and post. New answers count
 // here (the sidebar's row; a DM's agent has a dot too), not in their channel or Catch up, which are for posts.
 // A row opens the thread (/threads/<post id>: the whole screen on a phone, a pane on the right when
-// wide), which marks it read. Without opening it: the ✓✓ on a new one marks it read, and a
+// wide), which marks it read. Without opening it: its button marks it read or unread, and a
 // long-press (or a right-click) marks it read or unread.
+// The tabs on top (?show=dms, ?show=threads) leave one kind; Mark all read then marks only those.
 export const Route = createFileRoute('/threads/{-$thread}')({
+  validateSearch: (s: Record<string, unknown>): { show?: Show } => (s.show === 'dms' || s.show === 'threads' ? { show: s.show } : {}),
   loader: async ({ params }) => {
     const id = postId(params.thread)
-    const [threads, thread] = await Promise.all([getThreads(), id ? getThread({ data: id }) : Promise.resolve(null)])
-    return { threads, thread }
+    const [list, thread] = await Promise.all([getThreads(), id ? getThread({ data: id }) : Promise.resolve(null)])
+    return { ...list, thread }
   },
   head: () => ({ meta: [{ title: 'Threads & DMs · Nocha' }] }),
   component: ThreadsPage,
 })
 
+type Show = 'dms' | 'threads'
+const SHOWN = { all: 'All', dms: 'DMs', threads: 'Threads' }
+const NONE = { all: 'Nothing yet. Write to an agent, or reply to a post, to start one.', dms: 'No DMs yet. Write to an agent, under DM agents on Home.', threads: 'No threads yet. Reply to a post to start one.' }
+const isDm = (t: ThreadSummary) => agentOfDm(t.channel.id) !== null
+
 function ThreadsPage() {
   const queued = useOutbox()
   const router = useRouter()
-  const { thread } = Route.useLoaderData()
+  const { thread, today } = Route.useLoaderData()
+  const { show } = Route.useSearch()
   const selected = postId(Route.useParams().thread)
   const open = !!selected
   // Back to the list as it was (lib/overlay.ts). by: the ‹ arrow, or a swipe, which has moved the page.
   const close = (by: 'arrow' | 'swipe' = 'arrow') => {
     leavingBy(by)
-    closeOverlay(router, router.buildLocation(threadsLink()).href)
+    closeOverlay(router, router.buildLocation({ ...threadsLink(), search: { show } }).href)
   }
   const threadBox = useRef<HTMLDivElement>(null)
   const listBox = useRef<HTMLDivElement>(null)
   useSwipeToClose(threadBox, () => close('swipe'), { under: () => listBox.current, key: thread?.post.id })
   useLayoutEffect(() => reset(listBox.current), [open])
-  const threads = Route.useLoaderData().threads.map((t) => ({ ...t, unread: threadUnreadNow(t.postId, t.unread, queued) }))
-  const unread = threads.filter((t) => t.unread > 0).length
+  const every = Route.useLoaderData().threads.map((t) => ({ ...t, unread: threadUnreadNow(t.postId, t.unread, queued) }))
+  const threads = show ? every.filter((t) => isDm(t) === (show === 'dms')) : every
+  const unread = threads.filter((t) => t.unread > 0)
 
   // Through the outbox (lib/outbox.ts): offline, it's kept here and sent when Nocha is back.
   const markAll = async () => {
     try {
-      if ((await enqueue({ kind: 'threads-read' })) === 'queued') savedOffline('Threads marked read on this device')
+      const sent = show
+        ? await Promise.all(unread.map((t) => enqueue({ kind: 'thread-read', postId: t.postId, read: true })))
+        : [await enqueue({ kind: 'threads-read' })]
+      if (sent.includes('queued')) savedOffline('Threads marked read on this device')
     } catch (e) {
       failed(e, "Couldn't mark the threads read")
     }
@@ -75,20 +89,26 @@ function ThreadsPage() {
       )}
     >
       <div ref={listBox} className={cn(open && 'max-lg:hidden split-scroll lg:h-full lg:overflow-y-auto')}>
-        <PaneHeader title="Threads & DMs">
-          {unread > 0 && (
+        <PaneHeader title="Threads & DMs" icon={<IconTile icon="💬" size="sm" />}>
+          {unread.length > 0 && (
             <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={markAll}>
               Mark all read
             </Button>
           )}
         </PaneHeader>
         <div className="pb-[30vh]">
-          {threads.length === 0 && <Empty>Nothing yet. Write to an agent, or reply to a post, to start one.</Empty>}
-          <div className="divide-y">
-            {threads.map((t) => (
-              <ThreadRow key={t.postId} t={t} selected={t.postId === selected} open={open} />
-            ))}
-          </div>
+          {every.length > 0 && (
+            <div className="flex px-4 pt-3">
+              <SmallTabs
+                label="Show"
+                tabs={SHOWN}
+                value={show ?? 'all'}
+                onPick={(t) => void router.navigate({ to: '.', search: (s) => ({ ...s, show: t === 'all' ? undefined : t }), state: true, replace: true })}
+              />
+            </div>
+          )}
+          {threads.length === 0 && <Empty>{NONE[show ?? 'all']}</Empty>}
+          <DayList items={threads} today={today} row={(t) => <ThreadRow key={t.postId} t={t} selected={t.postId === selected} open={open} />} />
         </div>
       </div>
       {open && <PaneTopLine top="var(--pane-header)" />}
@@ -125,11 +145,12 @@ function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean;
   const named = useChannelNamed()
   const router = useRouter()
   const isNew = t.unread > 0
-  const dm = agentOfDm(t.channel.id) !== null
+  const dm = isDm(t)
+  const { show: tab } = Route.useSearch()
   // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
   const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
   const ref = useLongPress<HTMLAnchorElement>((_link, _target, at) => setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet'))
-  const to = threadsLink(t.postId)
+  const to = { ...threadsLink(t.postId), search: { show: tab } }
   // Over this page, in place of a thread already open, so one Back closes it (lib/overlay.ts).
   const show = () => openOverlay(router, router.buildLocation(to).href, { open })
 
@@ -169,52 +190,48 @@ function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean;
         }}
         aria-current={selected ? 'true' : undefined}
         data-menu={menu ? '' : undefined}
-        className="flex items-start gap-3 px-4 py-3 transition-colors select-none [-webkit-touch-callout:none] hover:bg-muted/50 data-[menu]:bg-muted/50 data-[pressed]:bg-muted/80 aria-[current]:bg-muted md:px-5"
+        className="flex min-h-[4.25rem] items-start gap-3 px-4 py-3 transition-colors select-none [-webkit-touch-callout:none] hover:bg-accent/50 data-[menu]:bg-accent/50 data-[pressed]:bg-muted/80 aria-[current]:bg-muted"
       >
-        <IconTile icon={t.channel.icon} size="sm" seed={t.channel.id} className={dm ? 'rounded-full' : undefined} />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-baseline gap-2">
-            <span className={cn('min-w-0 flex-1 truncate leading-snug', isNew ? 'font-bold' : 'font-medium')}>
-              {dm ? named(t.channel.name) : <>{named(t.channel.name)} <span className="font-normal text-muted-foreground">·</span> {t.title}</>}
-            </span>
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{t.when}</span>
+        <IconTile icon={t.channel.icon} size="sm" seed={t.channel.id} className={cn('mt-0.5 size-8', dm && 'rounded-full')} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className={cn('line-clamp-2 leading-snug', isNew ? 'font-semibold' : 'text-muted-foreground')}>
+            {dm ? named(t.channel.name) : <>{named(t.channel.name)} <span className="font-normal text-muted-foreground">·</span> {t.title}</>}
           </span>
-          <span className={cn('line-clamp-2 text-sm leading-snug', isNew ? 'text-foreground' : 'text-muted-foreground')}>
+          <span className="truncate text-sm text-muted-foreground">
             {/* In a DM it's the agent, unless it's me. */}
-            {(!dm || t.last.mine) && <span className="font-semibold">{t.last.mine ? 'You' : t.last.who}:</span>} {t.last.text}
+            {(!dm || t.last.mine) && `${t.last.mine ? 'You' : t.last.who}: `}
+            {t.last.text}
           </span>
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
             <span className="truncate">{dm ? t.title : `${t.replies} ${t.replies === 1 ? 'reply' : 'replies'}`}</span>
             {t.hasDraft && (
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex shrink-0 items-center gap-1">
                 · <SquarePen className="size-3" /> Draft
               </span>
             )}
-            {t.answering ? (
-              <span className="inline-flex items-center gap-1">
+            {t.answering && (
+              <span className="inline-flex shrink-0 items-center gap-1">
                 · <Loader2 className="size-3 animate-spin" /> {t.answering.state === 'queued' ? 'waiting…' : 'answering…'}
               </span>
-            ) : (
-              isNew && (
-                <span className="inline-flex items-center gap-1 font-semibold text-primary">
-                  · <span className="size-1.5 rounded-full bg-unread" /> {t.unread} new
-                </span>
-              )
             )}
           </span>
         </span>
+        <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-xs text-muted-foreground tabular-nums">
+          {isNew && <span aria-label="New" className="size-2 rounded-full bg-unread" />}
+          {t.time}
+        </span>
       </Link>
-      {isNew && (
-        // Beside the link, not in it: it doesn't open the thread.
+      {/* Beside the link, not in it: it doesn't open the thread. One with only my replies is never unread. */}
+      {(isNew || t.answered) && (
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Mark read"
-          title="Mark read"
-          className="absolute right-2 bottom-1.5 text-muted-foreground md:right-3"
-          onClick={() => void mark(true)}
+          aria-label={isNew ? 'Mark read' : 'Mark unread'}
+          title={isNew ? 'Mark read' : 'Mark unread'}
+          className="absolute right-2 bottom-1 text-muted-foreground"
+          onClick={() => void mark(isNew)}
         >
-          <CheckCheck />
+          {isNew ? <CheckCheck /> : <CircleDot />}
         </Button>
       )}
       <MessageSheet model={model} open={menu === 'sheet'} onClose={() => setMenu(null)} />

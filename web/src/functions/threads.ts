@@ -10,14 +10,15 @@ import { draftList, threadList, threadPage } from '#/server/thread-view.server'
 import { stopReply } from '#/server/answers.server'
 import { markThreadRead, markThreadsRead } from '#/server/threads.server'
 import { currentMessageId } from '#/server/todos.server'
+import { ymd } from '#/lib/dates'
 
 export type { DraftSummary, ThreadPage, ThreadSummary } from '#/server/thread-view.server'
 
 /** The longest reply I can send (a quote and a few paragraphs is ~1 KB). */
 const MAX_REPLY = 20_000
 
-/** The Threads page: every thread, those with new answers first, then by latest reply. */
-export const getThreads = createServerFn({ method: 'GET' }).handler(async () => threadList())
+/** The Threads & DMs page: every thread, by latest reply. */
+export const getThreads = createServerFn({ method: 'GET' }).handler(async () => ({ threads: threadList(), today: ymd(new Date()) }))
 
 /** The Drafts page: every reply typed and not sent, the latest first. */
 export const getDrafts = createServerFn({ method: 'GET' }).handler(async () => draftList())

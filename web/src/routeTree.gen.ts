@@ -44,6 +44,7 @@ import { Route as ApiPostRouteImport } from './routes/api/post'
 import { Route as ApiThreadStatusRouteImport } from './routes/api/thread-status'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as ApiWritersRouteImport } from './routes/api/writers'
+import { Route as CatchUpEarlierRouteImport } from './routes/catch-up_.earlier'
 import { Route as FoldersSplatRouteImport } from './routes/folders.$'
 import { Route as MIdRouteImport } from './routes/m.$id'
 import { Route as MessagesIdRouteImport } from './routes/messages.$id'
@@ -238,6 +239,11 @@ const ApiWritersRoute = ApiWritersRouteImport.update({
   path: '/api/writers',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CatchUpEarlierRoute = CatchUpEarlierRouteImport.update({
+  id: '/catch-up_/earlier',
+  path: '/catch-up/earlier',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FoldersSplatRoute = FoldersSplatRouteImport.update({
   id: '/folders/$',
   path: '/folders/$',
@@ -370,6 +376,7 @@ export interface FileRoutesByFullPath {
   '/api/thread-status': typeof ApiThreadStatusRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
+  '/catch-up/earlier': typeof CatchUpEarlierRoute
   '/folders/$': typeof FoldersSplatRoute
   '/m/$id': typeof MIdRoute
   '/messages/$id': typeof MessagesIdRoute
@@ -424,6 +431,7 @@ export interface FileRoutesByTo {
   '/api/thread-status': typeof ApiThreadStatusRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
+  '/catch-up/earlier': typeof CatchUpEarlierRoute
   '/folders/$': typeof FoldersSplatRoute
   '/m/$id': typeof MIdRoute
   '/messages/$id': typeof MessagesIdRoute
@@ -480,6 +488,7 @@ export interface FileRoutesById {
   '/api/thread-status': typeof ApiThreadStatusRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
+  '/catch-up_/earlier': typeof CatchUpEarlierRoute
   '/folders/$': typeof FoldersSplatRoute
   '/m/$id': typeof MIdRoute
   '/messages/$id': typeof MessagesIdRoute
@@ -537,6 +546,7 @@ export interface FileRouteTypes {
     | '/api/thread-status'
     | '/api/upload'
     | '/api/writers'
+    | '/catch-up/earlier'
     | '/folders/$'
     | '/m/$id'
     | '/messages/$id'
@@ -591,6 +601,7 @@ export interface FileRouteTypes {
     | '/api/thread-status'
     | '/api/upload'
     | '/api/writers'
+    | '/catch-up/earlier'
     | '/folders/$'
     | '/m/$id'
     | '/messages/$id'
@@ -646,6 +657,7 @@ export interface FileRouteTypes {
     | '/api/thread-status'
     | '/api/upload'
     | '/api/writers'
+    | '/catch-up_/earlier'
     | '/folders/$'
     | '/m/$id'
     | '/messages/$id'
@@ -701,6 +713,7 @@ export interface RootRouteChildren {
   ApiThreadStatusRoute: typeof ApiThreadStatusRoute
   ApiUploadRoute: typeof ApiUploadRoute
   ApiWritersRoute: typeof ApiWritersRoute
+  CatchUpEarlierRoute: typeof CatchUpEarlierRoute
   FoldersSplatRoute: typeof FoldersSplatRoute
   MIdRoute: typeof MIdRoute
   MessagesIdRoute: typeof MessagesIdRoute
@@ -965,6 +978,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWritersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/catch-up_/earlier': {
+      id: '/catch-up_/earlier'
+      path: '/catch-up/earlier'
+      fullPath: '/catch-up/earlier'
+      preLoaderRoute: typeof CatchUpEarlierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/folders/$': {
       id: '/folders/$'
       path: '/folders/$'
@@ -1154,6 +1174,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiThreadStatusRoute: ApiThreadStatusRoute,
   ApiUploadRoute: ApiUploadRoute,
   ApiWritersRoute: ApiWritersRoute,
+  CatchUpEarlierRoute: CatchUpEarlierRoute,
   FoldersSplatRoute: FoldersSplatRoute,
   MIdRoute: MIdRoute,
   MessagesIdRoute: MessagesIdRoute,

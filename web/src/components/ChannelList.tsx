@@ -42,12 +42,13 @@ import type { Star as StarRef } from '#/functions/sidebar'
 import { markAll } from '#/lib/mark-all'
 import { orderChannels, orderStars } from '#/functions/sidebar'
 import { failed } from '#/lib/notice'
-import { newNotesNow, remindersNow, unreadNow, useOutbox } from '#/lib/outbox'
+import { newNotesNow, remindersNow, useOutbox } from '#/lib/outbox'
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '#/lib/settings'
 import { useStuckDrafts } from '#/lib/unsent-notes'
 import { goKey } from '#/lib/go-keys'
 import { CHANNELS, DMS, STARRED } from '#/lib/section-order'
 import { byDm } from '#/lib/switcher'
+import { withNews } from '#/lib/channel-news'
 import { cn } from '#/lib/utils'
 import { whenQuiet } from '#/lib/when-quiet'
 import { useParts } from '#/styles'
@@ -102,7 +103,7 @@ function SettingsNav() {
  * list; on a computer the panel is narrow, so rows like the others. Lit: something new in it.
  */
 function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, actions }: {
-  to: '/reminders' | '/catch-up' | '/notes-news' | '/threads/{-$thread}' | '/drafts'
+  to: '/reminders' | '/catch-up' | '/catch-up/earlier' | '/notes-news' | '/threads/{-$thread}' | '/drafts'
   icon: LucideIcon
   name: string
   /** The card's name, where the whole one doesn't fit. */
@@ -120,7 +121,7 @@ function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, act
     <PageMenu title={name} actions={actions}>
       {(ref, menuOpen) => (
         // No thread open: a link keeps the address's own otherwise.
-        <Link ref={ref} data-menu={menuOpen ? '' : undefined} to={to} data-go={goKey(to.replace('/{-$thread}', ''))} params={{ thread: undefined }} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, rowMenuLook, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
+        <Link ref={ref} data-menu={menuOpen ? '' : undefined} to={to} data-go={goKey(to.replace(/\/(\{-\$thread\}|earlier)$/, ''))} params={{ thread: undefined }} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, rowMenuLook, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
           <Icon className={sidebarIcon} />
           <span className="max-w-full truncate max-md:mt-1.5 md:hidden">{short}</span>
           <span className="hidden flex-1 truncate md:block">{name}</span>
@@ -188,7 +189,9 @@ export function ChannelList({
   useEffect(() => whenQuiet(loadChannelWorkers), [])
   // Counting what was just marked, before it's sent (lib/outbox.ts).
   const queued = useOutbox()
-  const withUpdates = channels.filter((c) => !c.muted && unreadNow(c.id, c.unread, queued) > 0).length
+  const withUpdates = withNews(channels, queued)
+  // Catch up stays with nothing new in it, for what was read earlier.
+  const anyPost = channels.some((c) => !c.muted && c.lastAt !== null)
   const newNotes = newNotesNow(newNotesLoaded, queued)
   const due = remindersNow(reminders.unread, queued)
   // A channel in a section of mine shows only there.
@@ -308,7 +311,7 @@ export function ChannelList({
           {update && <UpdateRow update={update} className={cn(row, 'mt-1 font-bold text-foreground')} />}
           {section === 'settings' && <SettingsNav />}
           <div className={cn('contents', section === 'settings' && 'md:hidden')}>
-          {(reminders.any || withUpdates > 0 || newNotes > 0 || threads.any || unsent > 0) && (
+          {(reminders.any || anyPost || newNotes > 0 || threads.any || unsent > 0) && (
             <div className={ui.shortcuts}>
               {/* First: the only one that can be too late. */}
               {reminders.any && (
@@ -323,16 +326,16 @@ export function ChannelList({
                   actions={due > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('reminders') }] : []}
                 />
               )}
-              {withUpdates > 0 && (
+              {anyPost && (
                 <Shortcut
-                  to="/catch-up"
+                  to={withUpdates > 0 ? '/catch-up' : '/catch-up/earlier'}
                   icon={Zap}
                   name="Catch up"
                   n={withUpdates}
-                  what={withUpdates === 1 ? 'channel' : 'channels'}
-                  title={`${withUpdates} ${withUpdates === 1 ? 'channel' : 'channels'} with new posts`}
-                  lit
-                  actions={[{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('posts') }]}
+                  what={withUpdates === 0 ? 'None new' : withUpdates === 1 ? 'channel' : 'channels'}
+                  title={withUpdates ? `${withUpdates} ${withUpdates === 1 ? 'channel' : 'channels'} with new posts` : 'No new posts'}
+                  lit={withUpdates > 0}
+                  actions={withUpdates > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('posts') }] : []}
                 />
               )}
               {/* Notes others changed (jobs, Claude, Obsidian), a card a run; not what a post already says. */}

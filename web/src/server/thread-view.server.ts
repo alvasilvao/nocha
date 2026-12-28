@@ -10,7 +10,7 @@ import { agentMarks } from './answers.server'
 import { mentionOf, mentionable } from './mentions.server'
 import { listThreads, metaOf, threadInfo, threadRows } from './threads.server'
 import type { RunView } from './answer-runs.server'
-import { shortWhen } from '#/lib/dates'
+import { hm, shortWhen, ymd } from '#/lib/dates'
 import type { Mentionable } from '#/lib/mentions'
 
 type ThreadMessage = Message & {
@@ -44,6 +44,8 @@ export type ThreadSummary = {
   title: string // the post's title (its first heading or line)
   replies: number
   when: string // the latest reply's
+  day: string // its day, YYYY-MM-DD, and time, HH:MM
+  time: string
   last: { who: string; mine: boolean; text: string } // the latest reply, one line
   unread: number
   /** Whether anyone but me replied: only those can be marked unread. */
@@ -53,15 +55,18 @@ export type ThreadSummary = {
   hasDraft: boolean
 }
 
-/** The Threads page: every thread, those with new answers first, then by latest reply. */
+/** The Threads & DMs page: every thread, by latest reply, so it reads by day as Reminders does. */
 export function threadList(): ThreadSummary[] {
   const drafts = allDrafts()
-  return listThreads().map((t) => ({
+  const threads = listThreads().sort((a, b) => b.lastAt - a.lastAt)
+  return threads.map((t) => ({
     postId: t.postId,
     channel: t.channel,
     title: preview(t.postBody) || 'A post',
     replies: t.replies,
     when: shortWhen(t.lastAt),
+    day: ymd(new Date(t.lastAt)),
+    time: hm(new Date(t.lastAt)),
     last: {
       who: t.last.authorName,
       mine: t.last.mine,

@@ -101,7 +101,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Catch up</b> shows one channel with new posts at a time: <b>Mark read</b> or <b>Keep unread</b>.
-          <b> Undo</b> ↩ goes back a card and makes it unread again. With one new post, the reply box is right
+          <b> Undo</b> ↩ goes back a card and makes it unread again. After the last one comes <b>Earlier</b> (⟲ at the top gets there sooner): the posts you’ve read in the last 30 days, from every channel that isn’t muted. With one new post, the reply box is right
           there; with several, <b>Reply</b> under each opens it; the answer comes in Threads &amp; DMs. A tap on the post opens its thread, and leaves the channel unread.
         </li>
         <li>
@@ -160,7 +160,7 @@ const SECTIONS: Section[] = [
           answer, ⚠️ it failed (tap to try again).
         </li>
         <li>
-          <b>Threads &amp; DMs</b> lists your conversations, those with new answers first (an agent with one has a dot too), and <b>Drafts</b> lists replies you started and didn't send.
+          <b>Threads &amp; DMs</b> lists your conversations by day, new answers bold with a dot (the agent has one too); the tabs on top show only one kind, and <b>Drafts</b> lists replies you started and didn't send.
           Opening a thread marks it read. Long-press it in the list (right-click on a computer) for{' '}
           <b>Mark read / Mark unread</b>, or a reply in it for <b>Mark unread from here</b>.
           A draft follows you between devices.

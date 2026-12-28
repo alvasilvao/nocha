@@ -102,7 +102,8 @@ export function useCardsPass<C>(page: Page, loaded: C[]) {
           void undoMark(undoKey)
           if (router.state.location.pathname === page) return // open again already
           left.set(page, { cards, done: allKey ? done : done.slice(0, -1), y: 0, again: true })
-          void router.navigate({ to: page })
+          // In Earlier's place, which took this page's as it ended (routes/catch-up.tsx): Back goes where it would have.
+          void router.navigate({ to: page, ...(router.state.location.pathname === `${page}/earlier` && { replace: true }) })
         },
       }
     },
