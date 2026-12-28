@@ -7,7 +7,7 @@ import { draftCount } from './drafts.server'
 import { syncFeeds } from './feeds.server'
 import { gettingStarted } from './getting-started.server'
 import { fillHues } from './hues.server'
-import { toReadSummary } from './later.server'
+import { savedUrls, toReadSummary } from './later.server'
 import { preview } from './markdown.server'
 import { drainOutbox } from './messages.server'
 import { anyNotesNews, newRunCount } from './notes-new.server'
@@ -127,7 +127,7 @@ export function sidebar(request: Request) {
     // Replies typed and not sent: the Drafts row.
     drafts: draftCount(),
     todo: { open: openTodos.length, latest: openTodos.at(-1)?.text ?? null },
-    readLater: { open: read.n, latest: read.latest },
+    readLater: { open: read.n, latest: read.latest, urls: savedUrls() },
     // What's left to set up, and what's done: Finish setting up, on top of the list.
     setup: setupSteps(request),
     // A new version of Nocha to install, or one going in: a row on top of the list.

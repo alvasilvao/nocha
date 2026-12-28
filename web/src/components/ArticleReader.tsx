@@ -5,14 +5,17 @@ import { Check, ExternalLink, Pencil, RotateCcw } from 'lucide-react'
 import { useEffect } from 'react'
 import { AskAboutNote } from '#/components/AskButton'
 import { ExitFull } from '#/components/ExitFull'
+import { NoteLinkMenu } from '#/components/NoteLinkMenu'
 import { NoteListBack } from '#/components/NoteListBack'
 import { Properties } from '#/components/Properties'
+import { useAllNotes } from '#/components/note-actions'
 import { useDoneNow, useSetDone } from '#/components/SavedList'
 import { Button } from '#/components/ui/button'
 import { markNotesSeen } from '#/functions/notes'
 import { aside } from '#/lib/server-fetch'
 import type { NoteView } from '#/functions/notes'
 import { useNoteOpened } from '#/hooks/use-note-opened'
+import { useOpenLink } from '#/hooks/use-open-note'
 import { noteSlug } from '#/lib/note-links'
 import { quoteAttr } from '#/lib/quote'
 
@@ -64,6 +67,7 @@ function MarkRead({ saved, full = false }: { saved: NonNullable<NonNullable<Note
 /** Its title and text, and Mark read at the end. */
 export function ArticleText({ note, article }: { note: NoteView; article: NonNullable<NoteView['article']> }) {
   useNoteOpened(note.id)
+  const openLink = useOpenLink(useAllNotes().tree.notes)
   useEffect(() => {
     void markNotesSeen({ data: { notes: [{ id: note.id, hash: note.hash }], opened: true }, fetch: aside }).catch(() => {})
   }, [note.id, note.hash])
@@ -71,8 +75,10 @@ export function ArticleText({ note, article }: { note: NoteView; article: NonNul
   return (
     <article className="mx-auto max-w-2xl px-5 pt-5 pb-28 md:px-8">
       <h1 className="mb-3 text-2xl leading-snug font-title [overflow-wrap:anywhere]">{note.title}</h1>
+      <NoteLinkMenu s={{ openLink }}>
       <Properties body={note.body} />
       <div data-article className="md text-[17px] leading-relaxed" {...quoteAttr({ note: note.id, label: note.title })} dangerouslySetInnerHTML={{ __html: article.html }} />
+      </NoteLinkMenu>
       {article.saved && (
         <div className="mt-10 flex justify-center border-t pt-6">
           <MarkRead saved={article.saved} full />

@@ -1,7 +1,7 @@
-// The menu of a [[link]], a web link (or a mail one, or one to a page of Nocha), a #tag, a ~channel or ~folder, or a file (a picture, a 📎) in a note's text (a right-click, or a long-press on a
-// phone): the note's own, after ways to open it; a file's is file-menu.tsx. Anywhere else in the text the browser's menu stays (paste, spelling), and holding selects.
+// The menu of a [[link]], a web link (or a mail one, or one to a page of Nocha), a #tag, a ~channel or ~folder, or a file (a picture, a 📎) in a note's text, edited or only read (a right-click, or a long-press on a
+// phone; a post's are in its own menu, messages/message-actions.tsx): the note's own, after ways to open it; a file's is file-menu.tsx. Anywhere else in the text the browser's menu stays (paste, spelling), and holding selects.
 import { useRouter } from '@tanstack/react-router'
-import { BookOpen, Copy, ExternalLink, FilePlus, Folder, Hash, Link2, Maximize2, PanelRight } from 'lucide-react'
+import { Copy, FilePlus, Folder, Hash, Link2, Maximize2, PanelRight } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
@@ -11,7 +11,7 @@ import { OpenMenu, menuAt } from '#/components/RowMenu'
 import type { MenuAt } from '#/components/RowMenu'
 import { folderMenuOf, noteMenu, useAllNotes } from '#/components/note-actions'
 import { fileMenu } from '#/components/file-menu'
-import { domain } from '#/components/messages/message-actions'
+import { linkMenu } from '#/components/link-actions'
 import { useTagActions } from '#/components/tag-menu'
 import { useLongPress } from '#/hooks/use-long-press'
 import { openNochaLink, useOpenFile } from '#/hooks/use-open-note'
@@ -22,38 +22,31 @@ import { FILE_LINK, fileAt, mayBeFile } from '#/lib/note-files'
 import type { ShownFile } from '#/lib/note-files'
 import { linkLabel, noteSlug, parseLink, resolveNote } from '#/lib/note-links'
 import { tagPath } from '#/lib/tags'
-import { failed, savedOffline } from '#/lib/notice'
-import { enqueue } from '#/lib/outbox'
+import { linkKind } from '#/lib/nocha-links'
 import { isWide } from '#/lib/viewport'
 
 type Pressed = { kind: 'note' | 'tag' | 'place' | 'link'; target: string; el: Element } | { kind: 'file'; file: ShownFile; el: Element }
-
-/** What a click on a link opens (NoteEditor.tsx): the web, mail, or a page of Nocha. Nothing else (javascript:) gets a menu. */
-const OPENS = /^(https?:|mailto:|\/(?![/\\]))/i
 
 function pressedAt(target: Element): Pressed | null {
   const link = target.closest<HTMLAnchorElement>(FILE_LINK)
   const file = link && fileAt(link.pathname)
   if (file) return { kind: 'file', file, el: link }
-  const el = target.closest<HTMLElement>('.cm-wikilink, .cm-mdlink, .cm-tag, .cm-place')
-  if (el?.dataset.href) return OPENS.test(el.dataset.href) ? { kind: 'link', target: el.dataset.href, el } : null
+  // In the editor, or rendered (a saved article, its properties, a quote of another note).
+  const el = target.closest<HTMLElement>('.cm-wikilink, .cm-mdlink, .cm-tag, .cm-place, .md a[href], .text-link')
+  if (el?.dataset.note !== undefined) {
+    const line = decodeURIComponent((el as HTMLAnchorElement).hash)
+    return { kind: 'note', target: el.dataset.note + line, el }
+  }
+  const href = el?.dataset.href ?? (el?.dataset.tag || el?.dataset.place ? null : el?.getAttribute('href'))
+  if (el && href) return linkKind(href) ? { kind: 'link', target: href, el } : null
   if (el?.dataset.tag) return { kind: 'tag', target: el.dataset.tag, el }
   if (el?.dataset.place) return { kind: 'place', target: el.dataset.place, el }
   // [[#Heading]] is a place in this note, not another one.
   return el?.dataset.target && parseLink(el.dataset.target).note ? { kind: 'note', target: el.dataset.target, el } : null
 }
 
-async function readLater(url: string) {
-  // Through the outbox (lib/outbox.ts): offline, it's kept here and sent when Nocha is back.
-  try {
-    if ((await enqueue({ kind: 'later-add', url })) === 'queued') return savedOffline('Saved to Read later on this device')
-  } catch (e) {
-    return failed(e, "Couldn't update Read later")
-  }
-  toast('Saved to Read later', { icon: '📖' })
-}
-
-type Session = Pick<NoteSession, 'openLink' | 'flush' | 'editor'>
+/** `flush`, `editor`: a note being edited, not one only read. */
+type Session = Pick<NoteSession, 'openLink'> & Partial<Pick<NoteSession, 'flush' | 'editor'>>
 
 export function NoteLinkMenu({ s, children }: { s: Session; children: React.ReactNode }) {
   // The one pressed stays while its menu closes.
@@ -71,7 +64,7 @@ export function NoteLinkMenu({ s, children }: { s: Session; children: React.Reac
         if (file) p = { kind: 'file', file, el: p.el }
       }
       // What's typed is saved first: renaming the note rewrites the link in this one's file.
-      void s.flush()
+      void s.flush?.()
       setPressed(p)
       setAt(menuAt(point))
     },
@@ -98,7 +91,7 @@ function PressedMenu({ pressed, s, at, onClose }: { pressed: Pressed; s: Session
     if (pressed.kind === 'file') {
       const { file, el } = pressed
       const remove = () => {
-        const undo = s.editor.current?.removeCard?.(el)
+        const undo = s.editor?.current?.removeCard?.(el)
         if (!undo) return void toast.error('It isn’t in the note any more')
         toast(`Removed “${file.name}” from the note`, { duration: 10_000, action: { label: 'Undo', onClick: undo } })
       }
@@ -106,7 +99,7 @@ function PressedMenu({ pressed, s, at, onClose }: { pressed: Pressed; s: Session
         beside: () => openFile(file, { target: el, metaKey: false, ctrlKey: false }),
         showFolder: notes.actions.showFolder,
         // One on a line of its own: not in a sentence, nor in a quote of another note.
-        remove: el.matches(FILE_LINK) && !el.closest('.embed') ? remove : undefined,
+        remove: s.editor && el.matches(FILE_LINK) && !el.closest('.embed') ? remove : undefined,
       })
     }
     const { target } = pressed
@@ -117,21 +110,11 @@ function PressedMenu({ pressed, s, at, onClose }: { pressed: Pressed; s: Session
         remind: null,
       }
     if (pressed.kind === 'link') {
-      const page = target.startsWith('/')
-      const mail = /^mailto:/i.test(target)
-      const address = mail ? target.slice('mailto:'.length).split('?')[0] : target
-      const group = page || mail ? address : domain(target)
-      const open = () => (page ? void openNochaLink(router, target, { target: pressed.el, metaKey: false, ctrlKey: false }) : void window.open(target, '_blank', 'noopener,noreferrer'))
-      return {
-        title: group,
-        subtitle: page || mail ? undefined : target,
-        actions: [
-          { label: mail ? 'Write an email' : 'Open link', icon: page ? <Maximize2 /> : <ExternalLink />, group, onSelect: open },
-          ...(page || mail ? [] : [{ label: 'Save to Read later', icon: <BookOpen />, group, onSelect: () => void readLater(target) }]),
-          { label: mail ? 'Copy email address' : 'Copy link address', icon: <Link2 />, group, onSelect: () => void copy(page ? location.origin + target : address, mail ? 'Address' : 'Link') },
-        ],
-        remind: null,
-      }
+      const m = linkMenu(target, {
+        openPage: (href) => void openNochaLink(router, href, { target: pressed.el, metaKey: false, ctrlKey: false }),
+        section: pressed.el.matches('.section-link') ? pressed.el : undefined,
+      })
+      return { title: m?.group ?? target, subtitle: m?.subtitle, actions: m?.actions ?? [], remind: null }
     }
     if (pressed.kind === 'place') {
       const place = find(target)

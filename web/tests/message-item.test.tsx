@@ -3,10 +3,11 @@
 // once, and what's taken back when Nocha says no.
 import { enqueue, longPress, message, pressToast, router, server, toast } from './ui'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MessageItem } from '#/components/MessageItem'
 import { byDay, continues } from '#/components/messages/days'
 import type { Message } from '#/functions/messages'
+import { isSaved, setSavedUrls } from '#/lib/read-later'
 
 type Props = Omit<React.ComponentProps<typeof MessageItem>, 'm'>
 const show = (over: Partial<Message> = {}, props: Props = {}) => render(<MessageItem m={message(over)} {...props} />)
@@ -41,7 +42,7 @@ describe('the menu', () => {
     expect(menu.getAllByText('example.com').length).toBeGreaterThan(0)
     expect(menu.getByText('“Greetings”')).toBeTruthy()
     expect(menu.getByText('Message')).toBeTruthy()
-    expect(lines(menu).slice(0, 6)).toEqual(['Save to Read later', 'Open link', 'Copy link address', 'To-do for this item', 'Ask about this item', 'Reply in thread'])
+    expect(lines(menu).slice(0, 6)).toEqual(['Open link', 'Save to Read later', 'Copy link address', 'To-do for this item', 'Ask about this item', 'Reply in thread'])
     expect(lines(menu)).not.toContain('Add to To-do')
     expect(lines(menu)).not.toContain('Copy link to message')
   })
@@ -191,17 +192,18 @@ describe('Remind me', () => {
 })
 
 describe('Read later', () => {
+  beforeEach(() => setSavedUrls([]))
   const url = 'https://www.example.com/ciao'
   const link = () => screen.getByText('ciao')
 
   it('marks the link, and Undo takes it off', async () => {
     show({ html: ITEMS })
     fireEvent.click((await sheet(link())).getByText('Save to Read later'))
-    await waitFor(() => expect(link().hasAttribute('data-saved')).toBe(true))
+    await waitFor(() => expect(isSaved(url)).toBe(true))
     expect(enqueue).toHaveBeenCalledWith({ kind: 'later-save', messageId: 7, url, on: true })
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Saved to Read later', expect.anything()))
     pressToast()
-    await waitFor(() => expect(link().hasAttribute('data-saved')).toBe(false))
+    await waitFor(() => expect(isSaved(url)).toBe(false))
   })
 
   it('offline, it’s kept on this device and says so', async () => {
@@ -209,16 +211,17 @@ describe('Read later', () => {
     show({ html: ITEMS })
     fireEvent.click((await sheet(link())).getByText('Save to Read later'))
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('Saved to Read later on this device'), expect.anything()))
-    expect(link().hasAttribute('data-saved')).toBe(true)
+    expect(isSaved(url)).toBe(true)
   })
 
   it('goes back when it fails', async () => {
     enqueue.mockRejectedValue(new Error('no'))
-    show({ html: ITEMS, savedUrls: [url] })
-    expect(link().hasAttribute('data-saved')).toBe(true)
+    setSavedUrls([url])
+    show({ html: ITEMS })
+    expect(isSaved(url)).toBe(true)
     fireEvent.click((await sheet(link())).getByText('Remove from Read later'))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't update Read later: no"))
-    expect(link().hasAttribute('data-saved')).toBe(true)
+    expect(isSaved(url)).toBe(true)
   })
 })
 

@@ -24,5 +24,14 @@ export function linkedNote(href: string) {
   }
 }
 
+/** What a link opens, so how it looks and what its menu has: a website (underlined, ↗, a new tab), a mail, another page of Nocha
+ *  (a pill) or something beside this one (underlined). Null: nothing (javascript:, //host): notes can hold text from the web. */
+export function linkKind(href: string): 'website' | 'mail' | 'page' | 'beside' | null {
+  if (/^https?:/i.test(href)) return 'website'
+  if (/^mailto:/i.test(href)) return 'mail'
+  if (!/^\/(?![/\\])/.test(href)) return null
+  return goesToPage(href) ? 'page' : 'beside'
+}
+
 /** Whether a link to a Nocha address goes to another page: all but a message and a note, which open beside. */
 export const goesToPage = (href: string) => /^\/(?![/\\])/.test(href) && !/^\/(?:messages|m)\/\d/.test(href) && !linkedNote(href)

@@ -67,6 +67,16 @@ export function unnoteSaved(url: string, savedAt: number) {
   }
 }
 
+/** Takes a link off the list (one already read stays among those read), and its line out of its day's note. */
+export function removeLink(url: string) {
+  const gone = stmt(`DELETE FROM saved WHERE kind = 'read' AND url = ? AND done_at IS NULL RETURNING created_at, channel_id`).get(url) as
+    | { created_at: number; channel_id: string | null }
+    | undefined
+  if (!gone) return
+  unnoteSaved(url, gone.created_at)
+  notify(gone.channel_id ?? 'sidebar')
+}
+
 /** Saves a link from a message (on: true) or takes it off. Only links that are in the message. */
 export function saveMessageLink(messageId: number, url: string, on: boolean) {
   const m = messageById(messageId)
@@ -74,10 +84,7 @@ export function saveMessageLink(messageId: number, url: string, on: boolean) {
   const link = links(m.body).find((l) => l.url === url)
   if (!link) throw new Error('That link is not in the message')
   if (!on) {
-    const gone = stmt(`DELETE FROM saved WHERE kind = 'read' AND url = ? AND done_at IS NULL RETURNING created_at`).get(link.url) as
-      | { created_at: number }
-      | undefined
-    if (gone) unnoteSaved(link.url, gone.created_at)
+    removeLink(link.url)
   } else {
     const waiting = isToRead(link.url)
     stmt(
@@ -219,6 +226,9 @@ type SavedRow = {
   reminded_at: number | null
   article: string | null
 }
+
+/** The links on the list, archived ones too: each one's 📖, and Remove in its menu (lib/read-later.ts). */
+export const savedUrls = () => stmt("SELECT url FROM saved WHERE kind = 'read' AND done_at IS NULL ORDER BY id DESC LIMIT 1000", true).all() as string[]
 
 /** How many links are to read, and the one on top (the side panel). */
 export function toReadSummary() {

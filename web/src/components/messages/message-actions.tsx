@@ -1,5 +1,6 @@
 // The lines of a message's menu (MessageMenu.tsx), and what was pressed to open it.
-import { AlarmClock, BookOpen, Copy, ExternalLink, FileDown, Link2, ListChecks, ListTodo, MessageSquare, NotebookText, Quote, TextSelect } from 'lucide-react'
+import { AlarmClock, Copy, FileDown, Link2, ListChecks, ListTodo, MessageSquare, NotebookText, Quote, TextSelect } from 'lucide-react'
+import { linkMenu } from '#/components/link-actions'
 import { whenLabel } from '#/components/MessageMenu'
 import type { MenuAction } from '#/components/MessageMenu'
 import { askQuote } from '#/components/QuoteSelection'
@@ -14,14 +15,6 @@ export type MessageAction = { label: string; onSelect: () => void; destructive?:
 /** What was pressed: a link, an item (its title), selected text (`quote`: a right-click on a selection), and
  *  where, with a mouse (null: a finger). */
 export type Pressed = { link: string | null; item: string | null; at: { x: number; y: number } | null; quote: string | null }
-
-export const domain = (url: string) => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return url
-  }
-}
 
 /**
  * The item a pressed element belongs to: the text of the `###` heading it is under (or is),
@@ -45,7 +38,7 @@ export function itemTitle(target: Element | null) {
 export function messageMenu({
   m,
   menu,
-  changes: { todo, changeTodo, savedUrls, changeReadLater, reminder, saveNote },
+  changes: { todo, changeTodo, reminder, saveNote },
   actions,
   editable,
   quoteFrom,
@@ -53,6 +46,7 @@ export function messageMenu({
   copyText,
   selectText,
   openAsNote,
+  openPage,
 }: {
   m: Message
   menu: Pressed | null
@@ -65,6 +59,8 @@ export function messageMenu({
   copyText: () => void
   selectText: () => void
   openAsNote: (noteId: string) => void
+  /** Opens a page of Nocha, as a click on its link would. */
+  openPage: (href: string) => void
 }): { actions: MenuAction[]; pressedName: string | undefined } {
   const pressedItem = menu?.item ?? null
   const pressedLink = menu?.link ?? null
@@ -72,22 +68,12 @@ export function messageMenu({
   // First, what was pressed: its own lines, under its name (a link inside an item: the link's,
   // then the item's). Then the message's, always in the same order, so they stay where the thumb
   // knows them; a line that went up to the pressed thing's group leaves this list.
-  const linkGroup = pressedLink ? domain(pressedLink) : undefined
+  const link = pressedLink ? linkMenu(pressedLink, { openPage, messageId: m.id }) : null
+  const linkGroup = link?.group
   const itemGroup = pressedItem ? `“${pressedItem}”` : undefined
   const quoteGroup = quote ? 'Selected text' : undefined
   const pressedActions: MenuAction[] = [
-    ...(pressedLink
-      ? [
-          {
-            label: savedUrls.has(pressedLink) ? 'Remove from Read later' : 'Save to Read later',
-            icon: <BookOpen />,
-            onSelect: () => changeReadLater(pressedLink, !savedUrls.has(pressedLink)),
-            group: linkGroup,
-          },
-          { label: 'Open link', icon: <ExternalLink />, onSelect: () => window.open(pressedLink, '_blank', 'noopener,noreferrer'), group: linkGroup },
-          { label: 'Copy link address', icon: <Link2 />, onSelect: () => copy(pressedLink, 'Link'), group: linkGroup },
-        ]
-      : []),
+    ...(link?.actions ?? []),
     ...(pressedItem
       ? [
           // Toggles that item's to-do (the toast says which way, with Undo).

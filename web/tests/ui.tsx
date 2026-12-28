@@ -78,7 +78,6 @@ export const message = (over: Partial<Message> = {}): Message => ({
   time: '07:30',
   day: 'Monday 5 January',
   todo: false,
-  savedUrls: [],
   noteId: null,
   noteBody: null,
   noteHash: null,

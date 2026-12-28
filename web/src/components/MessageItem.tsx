@@ -24,7 +24,8 @@ import { copy } from '#/lib/copy'
 import { longDay } from '#/lib/dates'
 import { noteSlug } from '#/lib/note-links'
 import { postDay, withoutDay } from '#/lib/post-title'
-import { QUOTE_FROM } from '#/hooks/use-open-note'
+import { linkKind } from '#/lib/nocha-links'
+import { QUOTE_FROM, openNochaLink } from '#/hooks/use-open-note'
 import { quoteAttr, shortDate } from '#/lib/quote'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
@@ -111,7 +112,7 @@ export function MessageItem({
     return () => window.removeEventListener(POST_EDITOR_OPEN, onActive)
   }, [m.noteId])
   const changes = useMessageChanges(m)
-  const { todo, changeTodo, savedUrls, reactions, react, reminder } = changes
+  const { todo, changeTodo, reactions, react, reminder } = changes
 
   // The message menu: what was pressed (a link, an item) decides some of its lines.
   const [menu, setMenu] = useState<Pressed | null>(null)
@@ -120,7 +121,7 @@ export function MessageItem({
     const href = link?.getAttribute('href') ?? null
     const sel = quotableSelection()
     const quote = sel && ref.current?.contains(document.getSelection()?.anchorNode ?? null) ? sel.text : null
-    setMenu({ link: href && /^https?:/i.test(href) ? href : null, item: itemTitle(target), at: at.mouse ? at : null, quote })
+    setMenu({ link: href && !link!.matches('.tag, .place-link, .wikilink, .file-link, .file-image') && linkKind(href) ? href : null, item: itemTitle(target), at: at.mouse ? at : null, quote })
     if (!at.mouse) setSheet('main')
   })
   // Where its words come from when quoted (QuoteSelection): the post (the link goes to it in its
@@ -146,13 +147,6 @@ export function MessageItem({
   // 💬 on each item of a post the bot answers about: ask about that item in its thread.
   useItemReplyButtons(ref, m.html, onOpenThread && m.thread?.botAnswers ? (item) => onOpenThread(item) : null)
 
-  // Mark saved links in the server-rendered HTML (styles.css draws the 📖).
-  useEffect(() => {
-    ref.current?.querySelectorAll<HTMLAnchorElement>('.md a[href]').forEach((a) => {
-      a.toggleAttribute('data-saved', savedUrls.has(a.getAttribute('href') ?? ''))
-    })
-  }, [ref, savedUrls, m.html])
-
   const allText = () => [...(ref.current?.querySelectorAll<HTMLElement>('.md') ?? [])].map((el) => el.innerText.trim()).join('\n\n')
   const copyText = () => copy(allText(), 'Text')
 
@@ -169,6 +163,7 @@ export function MessageItem({
       setSelecting(true)
       toast('Long-press the text to select it, then tap Quote', { icon: '❝' })
     },
+    openPage: (href) => void openNochaLink(router, href, { target: ref.current, metaKey: false, ctrlKey: false }),
     openAsNote: (id) => router.navigate({ to: '/notes/$', params: { _splat: noteSlug(id) }, search: {} }),
   })
   // On top of the sheet: what was pressed, when it's a link or an item, over whose message it is.

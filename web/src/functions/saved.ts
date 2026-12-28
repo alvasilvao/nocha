@@ -1,6 +1,6 @@
 // Read later (server/later.server.ts).
 import { createServerFn } from '@tanstack/react-start'
-import { keepText, saveLink, saveMessageLink, savedLists, setArchived, setDone, setSavedReminder as setSavedReminderRow } from '#/server/later.server'
+import { keepText, removeLink, saveLink, saveMessageLink, savedLists, setArchived, setDone, setSavedReminder as setSavedReminderRow } from '#/server/later.server'
 import { syncLaterTags } from '#/server/later-tags.server'
 import { readLaterNotifications } from '#/server/notifications.server'
 
@@ -22,6 +22,14 @@ export const setReadLater = createServerFn({ method: 'POST' })
 export const saveSharedLink = createServerFn({ method: 'POST' })
   .validator((d: { url: string; title: string }) => ({ url: String(d.url), title: String(d.title).trim() }))
   .handler(async ({ data }) => ({ id: saveLink(data.url, data.title) }))
+
+/** Takes a link off Read later, wherever it was saved from. */
+export const removeSavedLink = createServerFn({ method: 'POST' })
+  .validator((d: { url: string }) => ({ url: String(d.url) }))
+  .handler(async ({ data }) => {
+    removeLink(data.url)
+    return { ok: true }
+  })
 
 /** Marks a link read (done: true), or puts it back (done: false). */
 export const setSavedDone = createServerFn({ method: 'POST' })

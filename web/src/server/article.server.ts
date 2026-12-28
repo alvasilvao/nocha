@@ -12,6 +12,7 @@ import { fetchPage } from './link-titles.server'
 import { renderMarkdown } from './markdown.server'
 import { createNote, readNoteFile } from './notes.server'
 import { CODE, ROOT, folders } from './paths.server'
+import { linkSections } from '#/lib/article-sections'
 
 const httpUrl = (raw: string | null, base: string) => {
   if (!raw) return null
@@ -76,7 +77,7 @@ export function readingView(id: string, body: string) {
   const url = httpUrl(said.replace(/^"|"$/g, ''), 'http://invalid/')
   if (!url) return null
   const text = body.slice(head[0].length).replace(/^\s*\[Original\]\([^)\n]*\)\n/, '')
-  return { url, site: new URL(url).hostname.replace(/^www\./, ''), html: renderMarkdown(text, { pictures: true }) }
+  return { url, site: new URL(url).hostname.replace(/^www\./, ''), html: linkSections(renderMarkdown(text, { pictures: true }), url) }
 }
 
 const g = globalThis as unknown as { __nochaArticles?: Map<string, Promise<string | null>> }

@@ -228,7 +228,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           In a note or a post, an underlined link opens beside the page on a computer; one with a small ↗ is a website, in a
-          new tab. A pill (a channel, a folder, or another page of Nocha, as a day of the Calendar) goes to its page. A{' '}
+          new tab (📖 after it: it’s on Read later). Long-press any of them (right-click on a computer) for its menu. In a saved article, a link to one of its sections goes there. A pill (a channel, a folder, or another page of Nocha, as a day of the Calendar) goes to its page. A{' '}
           <C>#tag</C> is a pill too, but its notes open beside the page.
         </li>
         <li>
@@ -365,7 +365,7 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
-          Long-press a link in a post and pick <b>Save to Read later</b>, or paste any link in <b>Add a link</b> at the top of the list. The list shows the page's own title and
+          Long-press a link in a post, a note or a saved article (right-click on a computer) and pick <b>Save to Read later</b>, or paste any link in <b>Add a link</b> at the top of the list. The list shows the page's own title and
           picture.
         </li>
         <li>
@@ -376,7 +376,7 @@ const SECTIONS: Section[] = [
           In your Journal, <C>#later</C> on a link’s line puts it here too, in under a minute. Take the tag out and it leaves the list,
           unless you’ve read it.
         </li>
-        <li>Saving a link also adds it to that day’s note. Taking it off from the post’s menu removes that line.</li>
+        <li>Saving a link also adds it to that day’s note. Taking it off from the link’s menu removes that line.</li>
         <li>
           ✓ marks a link read, in the list or in the article itself: at the top, or <b>Mark read</b> at its end. ⋯ sets a reminder (it comes back to the top with a push) or archives it (put away without
           reading). Archived and Read each fold away under the list.

@@ -1,4 +1,4 @@
-// What I change on a message: its to-do, Read later links, reactions and reminder, and saving it as a note.
+// What I change on a message: its to-do, reactions and reminder, and saving it as a note.
 // Each shows at once, is taken back if Nocha refuses it, and most can be undone from their toast.
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
@@ -10,16 +10,13 @@ import { saveMessageNote } from '#/functions/notes'
 import { setMessageTodo } from '#/functions/todos'
 import { useOpenNote } from '#/hooks/use-open-note'
 import { noteSlug } from '#/lib/note-links'
-import { failed, savedOffline } from '#/lib/notice'
-import { enqueue } from '#/lib/outbox'
+import { failed } from '#/lib/notice'
 
 export function useMessageChanges(m: Message) {
   const router = useRouter()
   // Shown at once; the server's answer (and the refresh after it) catches up.
   const [todo, setTodo] = useState(m.todo)
-  const [savedUrls, setSavedUrls] = useState(() => new Set(m.savedUrls))
   useEffect(() => setTodo(m.todo), [m.todo])
-  useEffect(() => setSavedUrls(new Set(m.savedUrls)), [m.savedUrls])
 
   const openNote = useOpenNote()
   const saveNote = async () => {
@@ -48,32 +45,6 @@ export function useMessageChanges(m: Message) {
       toast(now ? `Added to today's to-dos${item ? `: ${item}` : ''}` : 'Removed from To-do', {
         icon: '✅',
         action: { label: 'Undo', onClick: () => changeTodo(item, !now, false) },
-      })
-  }
-
-  const changeReadLater = async (url: string, on: boolean, undoable = true) => {
-    const mark = (saved: boolean) =>
-      setSavedUrls((s) => {
-        const n = new Set(s)
-        if (saved) n.add(url)
-        else n.delete(url)
-        return n
-      })
-    mark(on)
-    // Through the outbox (lib/outbox.ts): offline, it's kept here and sent when Nocha is back.
-    let r: 'sent' | 'queued'
-    try {
-      r = await enqueue({ kind: 'later-save', messageId: m.id, url, on })
-    } catch (e) {
-      mark(!on)
-      failed(e, "Couldn't update Read later")
-      return
-    }
-    if (r === 'queued') return savedOffline(on ? 'Saved to Read later on this device' : 'Taken off Read later on this device')
-    if (undoable)
-      toast(on ? 'Saved to Read later' : 'Removed from Read later', {
-        icon: '📖',
-        action: { label: 'Undo', onClick: () => changeReadLater(url, !on, false) },
       })
   }
 
@@ -113,7 +84,7 @@ export function useMessageChanges(m: Message) {
       })
   }
 
-  return { todo, changeTodo, savedUrls, changeReadLater, reactions, react, reminder, remind, saveNote }
+  return { todo, changeTodo, reactions, react, reminder, remind, saveNote }
 }
 
 export type MessageChanges = ReturnType<typeof useMessageChanges>

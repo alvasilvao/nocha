@@ -48,6 +48,7 @@ import { readStartedAt, registerWorker, setBadge, syncPush, takePendingOpen } fr
 import { useKeyboardSettle } from '#/hooks/use-keyboard-settle'
 import { useEdgeSwipeBack } from '#/hooks/use-edge-swipe-back'
 import { useEscClearsToasts } from '#/hooks/use-esc-clears-toasts'
+import { setSavedUrls } from '#/lib/read-later'
 import { reset } from '#/lib/swipe'
 import { useTabSwipe } from '#/hooks/use-tab-swipe'
 import { useInAppLinks } from '#/hooks/use-in-app-links'
@@ -255,6 +256,8 @@ function Layout() {
   const pageHead = usePageHead(paneRef, !!side, paneKey)
   // In the Home Screen app, other sites open in the in-app browser sheet, not in Safari.
   useInAppLinks()
+  // Links on Read later have their 📖 wherever they are.
+  useEffect(() => setSavedUrls(readLater.urls ?? []), [readLater.urls])
   // [[Links]] in posts and threads open their note (and make it, if it isn't there yet).
   useWikilinkClicks()
 

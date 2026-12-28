@@ -28,13 +28,13 @@ function Value({ value, tag }: { value: string; tag: string | null }) {
   const notes = useLoaderData({ from: '__root__', select: (d) => d.notesTree.notes })
   if (tag)
     return (
-      <a href={tagPath(tag)} className="tag rounded-full bg-primary/10 px-2 text-primary">
+      <a href={tagPath(tag)} data-tag={tag} className="tag text-link">
         #{tag}
       </a>
     )
   if (/^https?:\/\/\S+$/i.test(value))
     return (
-      <a href={value} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate text-primary hover:underline" title={value}>
+      <a href={value} target="_blank" rel="noopener noreferrer" className="text-link min-w-0" title={value}>
         {value}
       </a>
     )
@@ -47,7 +47,7 @@ function Value({ value, tag }: { value: string; tag: string | null }) {
         const note = notes.find((n) => n.id === name) ?? notes.find((n) => n.title === name)
         const shown = link[2] ?? name
         return note ? (
-          <a key={i} href={`/notes/${noteSlug(note.id)}`} className="wikilink text-primary hover:underline">
+          <a key={i} href={`/notes/${noteSlug(note.id)}`} data-note={note.id} className="wikilink text-link">
             {shown}
           </a>
         ) : (

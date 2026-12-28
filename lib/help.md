@@ -64,7 +64,7 @@ In a reply box or the Ask Nocha box, start with `/` to pick a command (↑↓, T
 
 - Your notes are plain Markdown files, the same vault Obsidian opens, and the files are the truth. They save as you type. If a note changed somewhere else while you were writing, you choose which version to keep.
 - `[[Another note]]` links to a note (type `[[` for suggestions). On a computer the note opens beside the page, as one picked in **All notes**, **Recent**, **Starred**, **Search** or a tag's page does, so the list stays. **Open full** there, or a double-click in the list, gives it the whole page, and **Exit full** puts it back beside the list; Esc closes it. A link to a note that doesn't exist yet is dashed, and clicking it makes the note. `#tags` have their own pages: in **All notes**, pick **Tags**.
-- In a note or a post, an underlined link opens beside the page on a computer; one with a small ↗ is a website, in a new tab. A pill (a channel, a folder, or another page of Nocha, as a day of the Calendar) goes to its page. A `#tag` is a pill too, but its notes open beside the page.
+- In a note or a post, an underlined link opens beside the page on a computer; one with a small ↗ is a website, in a new tab (📖 after it: it’s on Read later). Long-press any of them (right-click on a computer) for its menu. In a saved article, a link to one of its sections goes there. A pill (a channel, a folder, or another page of Nocha, as a day of the Calendar) goes to its page. A `#tag` is a pill too, but its notes open beside the page.
 - `~football` links to a channel, and `~projects/balcony-garden` to a folder, by its path with dashes for spaces. Type `~` and a letter for suggestions (`[[` has them too). Moving a folder updates the links to it. Renaming a channel doesn’t: its old name becomes plain text.
 - **Ask Nocha**, on top of a note, opens a thread about it beside the note (over it on a phone): talk about it, or say what to add or change. You can pick another agent there. The thread is in your DMs with that agent, with a link to the note.
 - `![[Note#Heading]]` on its own line shows that part of another note, as it is now.
@@ -99,10 +99,10 @@ In a reply box or the Ask Nocha box, start with `/` to pick a command (↑↓, T
 
 ## Read later
 
-- Long-press a link in a post and pick **Save to Read later**, or paste any link in **Add a link** at the top of the list. The list shows the page's own title and picture.
+- Long-press a link in a post, a note or a saved article (right-click on a computer) and pick **Save to Read later**, or paste any link in **Add a link** at the top of the list. The list shows the page's own title and picture.
 - The article’s text is kept as a note in **Reading** and opens in Nocha; ↗ opens the original page. Jobs can’t read that folder. For a link saved earlier, ⋯ → **Save the text**.
 - In your Journal, `#later` on a link’s line puts it here too, in under a minute. Take the tag out and it leaves the list, unless you’ve read it.
-- Saving a link also adds it to that day’s note. Taking it off from the post’s menu removes that line.
+- Saving a link also adds it to that day’s note. Taking it off from the link’s menu removes that line.
 - ✓ marks a link read, in the list or in the article itself: at the top, or **Mark read** at its end. ⋯ sets a reminder (it comes back to the top with a push) or archives it (put away without reading). Archived and Read each fold away under the list.
 
 ## Search

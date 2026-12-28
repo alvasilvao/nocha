@@ -23,11 +23,13 @@ import { useCallback, useEffect } from 'react'
 import { toast } from 'sonner'
 import { findMessage } from '#/functions/messages'
 import { newNote } from '#/functions/notes'
+import { placed } from '#/hooks/use-near'
+import { findShownFile } from '#/lib/find-file'
 import { sideThread, threadSide } from '#/lib/ask-note'
 import { linkedNote } from '#/lib/nocha-links'
-import { noteSlug } from '#/lib/note-links'
+import { noteSlug, parseLink, resolveNote } from '#/lib/note-links'
 import { hasThreadAt } from '#/lib/channel-link'
-import { FILE_LINK, fileAt, fileKind, fileSide } from '#/lib/note-files'
+import { FILE_LINK, fileAt, fileKind, fileSide, mayBeFile } from '#/lib/note-files'
 import type { ShownFile } from '#/lib/note-files'
 import { closeSide, listName, sideSlug } from '#/lib/note-list'
 import { openOverlay } from '#/lib/overlay'
@@ -146,6 +148,31 @@ export function useCreateAndOpen() {
   return useCallback((name: string, click?: Click) => createAndOpen(router, name, click), [router])
 }
 
+/** Scrolls to the section a link names, in the article it's in (the page and the pane beside it can show the same one). */
+export function goToSection(link: Element) {
+  const heading = link.closest('[data-article]')?.querySelector(`[data-heading="${link.getAttribute('data-section')}"]`)
+  if (!heading) return false
+  heading.scrollIntoView({ block: 'start' })
+  placed()
+  return true
+}
+
+/** Opens a [[link]] by what it says: its note (beside the page on a computer), or a file's ([[report.pdf]]). One to a note
+ *  that isn't there yet makes it, as in Obsidian. */
+export function useOpenLink(notes: Parameters<typeof resolveNote>[1]) {
+  const router = useRouter()
+  return async (target: string, click?: Click) => {
+    const { note: name, heading } = parseLink(target)
+    if (!name) return
+    const id = resolveNote(name, notes)?.id
+    if (id) return open(router, noteSlug(id), click, heading || undefined)
+    const file = mayBeFile(name) ? await findShownFile(target) : null
+    if (!file) return void createAndOpen(router, name, click)
+    if (fileKind(file.name) && isWide() && !click?.metaKey && !click?.ctrlKey) openBeside(router, fileSide(file), inPane(click))
+    else window.open(file.url, '_blank', 'noopener')
+  }
+}
+
 /** Catches clicks on a.wikilink (and a.tag, and a file's) anywhere in the page. Mount once (the root layout). */
 export function useWikilinkClicks() {
   const router = useRouter()
@@ -170,6 +197,12 @@ export function useWikilinkClicks() {
         img.alt = picture.dataset.alt ?? ''
         img.src = picture.dataset.src ?? ''
         return picture.replaceWith(img)
+      }
+      // A saved article's link to a section of its own.
+      const section = (e.target as Element | null)?.closest?.('a.section-link')
+      if (section) {
+        if (goToSection(section)) e.preventDefault()
+        return
       }
       // A ~channel or a ~folder: its page, in place. A #tag: its notes, beside. A [link](/address) to a page of Nocha: openNochaLink.
       const tag = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a.tag, a.place-link, a.nocha-link')

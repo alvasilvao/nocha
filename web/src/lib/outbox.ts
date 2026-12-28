@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import { markAllRead, markChannel, setPostRead, setReadCursor, undoMarkedRead } from '#/functions/channels'
 import { clearReminders } from '#/functions/messages'
-import { saveSharedLink, setReadLater, setSavedDone } from '#/functions/saved'
+import { removeSavedLink, saveSharedLink, setReadLater, setSavedDone } from '#/functions/saved'
 import { markNotesSeen, markQuoted, saveQuote } from '#/functions/notes'
 import { markNotificationsRead } from '#/functions/push'
 import { markAllThreadsRead, markThread } from '#/functions/threads'
@@ -56,6 +56,8 @@ export type Op = { id?: number; at: number; key?: string; failed?: string } & (
   | { kind: 'later-save'; messageId: number; url: string; on: boolean }
   // A link typed on the Read later page.
   | { kind: 'later-add'; url: string }
+  // A link taken off, from anywhere but the post it's in.
+  | { kind: 'later-remove'; url: string }
 )
 type OpInput = Op extends infer T ? (T extends Op ? Omit<T, 'id' | 'at' | 'key' | 'failed'> : never) : never
 
@@ -282,6 +284,9 @@ async function send(op: Op): Promise<Result> {
       return done
     case 'later-add':
       await saveSharedLink({ data: { url: op.url, title: '' } })
+      return done
+    case 'later-remove':
+      await removeSavedLink({ data: { url: op.url } })
       return done
   }
 }

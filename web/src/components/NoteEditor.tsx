@@ -173,24 +173,8 @@ const theme = EditorView.theme({
     backgroundColor: 'color-mix(in oklch, var(--primary) 25%, transparent) !important',
   },
   '.cm-placeholder': { color: 'var(--muted-foreground)' },
-  '.cm-wikilink': {
-    color: 'var(--primary)',
-    textDecoration: 'underline',
-    textDecorationColor: 'color-mix(in oklch, var(--primary) 35%, transparent)',
-    textUnderlineOffset: '4px',
-    cursor: 'pointer',
-  },
-  '.cm-wikilink-missing': { color: 'var(--muted-foreground)', textDecorationStyle: 'dashed' },
+  // Links look as in posts and saved articles: styles.css, under Links in a text.
   '.cm-wikilink-mark': { color: 'var(--muted-foreground)', opacity: '0.6' },
-  '.cm-mdlink': {
-    color: 'var(--primary)',
-    textDecoration: 'underline',
-    textDecorationColor: 'color-mix(in oklch, var(--primary) 35%, transparent)',
-    textUnderlineOffset: '4px',
-    cursor: 'pointer',
-  },
-  // A website's: it opens a new tab (styles.css .md a[href^='http']).
-  '.cm-mdlink[data-href^="http"]::after': { content: "'\\2060\\2197\\FE0E'", marginLeft: '1px', fontSize: '0.75em', color: 'var(--muted-foreground)' },
   // A quote (`> …`, live-preview.ts): a bar along it, as in posts.
   '.cm-line.cm-quote-line': { borderLeft: '3px solid color-mix(in oklch, var(--primary) 35%, transparent)', paddingLeft: '0.75em' },
   // A block id on the cursor's line (live-preview.ts; hidden on the others).
@@ -199,19 +183,6 @@ const theme = EditorView.theme({
   // The editor keeps line breaks as they are (pre-wrap); the card is HTML, laid out as in a post.
   '.cm-embed': { padding: '1px 0', cursor: 'text', whiteSpace: 'normal' },
   '.cm-embed .embed': { margin: '0.25rem 0' },
-  // A #tag, a ~channel or ~folder, a link to a page of Nocha's (live-preview.ts): a small pill, as in posts (styles.css .md a.tag): it goes to another
-  // page, while an underlined link opens beside; a tag opens beside too, but stays a pill.
-  '.cm-tag, .cm-place, .cm-page-link': {
-    color: 'var(--primary)',
-    backgroundColor: 'color-mix(in oklch, var(--primary) 10%, transparent)',
-    borderRadius: '9999px',
-    boxDecorationBreak: 'clone',
-    WebkitBoxDecorationBreak: 'clone',
-    textDecoration: 'none',
-    padding: '1px 0.4em',
-    fontSize: '0.9em',
-    cursor: 'pointer',
-  },
   // The frontmatter (frontmatter.ts): quiet properties, or its own lines while the cursor is in it.
   '.cm-properties': {
     display: 'flex',

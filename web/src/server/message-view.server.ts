@@ -1,7 +1,6 @@
 // Messages as pages show them (functions/channels.ts, functions/catch-up.ts, functions/threads.ts): rendered,
-// with their day and time and what's on To-do and Read later. Server only.
-import { stmt } from './db.server'
-import { links, renderMarkdown } from './markdown.server'
+// with their day and time and what's on To-do. Server only.
+import { renderMarkdown } from './markdown.server'
 import { fetchPreview } from './link-titles.server'
 import { previewsOf } from './link-previews.server'
 import type { MessageRow } from './messages.server'
@@ -25,7 +24,6 @@ export type Message = {
   time: string
   day: string
   todo: boolean // an open to-do in the notes links to it
-  savedUrls: string[] // its links that are on the Read later list (open)
   noteId: string | null // the note it is (a post in a channel's folder), to edit it in place
   noteBody: string | null // the note's text and its hash (what an edit is saved over)
   noteHash: string | null
@@ -50,13 +48,11 @@ function dayLabel(t: number) {
 }
 
 /**
- * What's open on the To-do and Read later lists, to mark messages and links, and every message's
- * reactions and reminder. Read once per request.
+ * What's open on To-do, to mark messages, and every message's reactions and reminder. Read once per request.
  */
 export function savedState() {
   const todo = messagesWithOpenTodos()
-  const read = new Set(stmt(`SELECT url FROM saved WHERE kind = 'read' AND done_at IS NULL`, true).all() as string[])
-  return { todo, read, reactions: allReactions(), reminders: allReminders() }
+  return { todo, reactions: allReactions(), reminders: allReminders() }
 }
 
 /**
@@ -86,7 +82,6 @@ export const toMessage =
     time: hm(new Date(m.created_at)),
     day: dayLabel(m.created_at),
     todo: saved.todo.has(m.id),
-    savedUrls: saved.read.size ? links(m.body).map((l) => l.url).filter((u) => saved.read.has(u)) : [],
     noteId: m.note_id,
     noteBody: m.note_id ? m.body : null,
     noteHash: m.note_id ? hashOf(m.body) : null,

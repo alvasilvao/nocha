@@ -1,7 +1,7 @@
 // Read later's states (server/later.server.ts): archived, and a reminder that brings a link back once.
 import { describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
-import { fireSavedReminders, setArchived, setSavedReminder } from '#/server/later.server'
+import { fireSavedReminders, removeLink, savedUrls, setArchived, setDone, setSavedReminder } from '#/server/later.server'
 import { postMessage } from '#/server/messages.server'
 
 const save = (url: string) => {
@@ -32,6 +32,19 @@ describe('Read later states', () => {
     expect(row(id)).toMatchObject({ archived_at: null, done_at: null, remind_at: at })
     expect(row(id).reminded_at).not.toBeNull()
     expect(await fireSavedReminders(at + 2)).toBe(0)
+  })
+
+  it('takes a link off by its address, wherever it was saved from; one read stays', () => {
+    const url = 'https://example.com/off'
+    const id = save(url)
+    expect(savedUrls()).toContain(url)
+    removeLink(url)
+    expect(row(id)).toBeUndefined()
+    expect(savedUrls()).not.toContain(url)
+    const read = save('https://example.com/read')
+    setDone(read, true)
+    removeLink('https://example.com/read')
+    expect(row(read)).toBeDefined()
   })
 
   it('refuses times out of range', () => {

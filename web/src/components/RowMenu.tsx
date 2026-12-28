@@ -3,6 +3,7 @@
 import { Ellipsis, ExternalLink, Link2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { linkMenu } from '#/components/link-actions'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { Button } from '#/components/ui/button'
@@ -82,9 +83,17 @@ function Menu<T extends HTMLElement>({ title, modelOf, onOpen, children }: { tit
     setMenuAt(at)
     if (at) onOpen?.()
   }
-  const ref = useLongPress<T>((_link, _target, at) => setMenu(menuAt(at)))
+  // A web link in the row's text (a to-do's: no other row has one) has its own lines first, as anywhere (link-actions.tsx).
+  const [link, setLink] = useState<string | null>(null)
+  const ref = useLongPress<T>((a, _target, at) => {
+    const href = a?.closest('.md') ? a.getAttribute('href') : null
+    setLink(href && /^(https?|mailto):/i.test(href) ? href : null)
+    setMenu(menuAt(at))
+  })
   const [remind, setRemind] = useState(false)
-  const model = modelOf(ref.current)
+  const row = modelOf(ref.current)
+  const own = link ? linkMenu(link, { openPage: () => {} }) : null
+  const model = own ? { ...row, actions: [...own.actions, ...row.actions.map((a) => ({ ...a, group: a.group ?? 'To-do' }))] } : row
   return (
     <>
       {children(
@@ -98,6 +107,7 @@ function Menu<T extends HTMLElement>({ title, modelOf, onOpen, children }: { tit
           className="shrink-0 text-muted-foreground"
           onClick={(e) => {
             const at = e.currentTarget.getBoundingClientRect()
+            setLink(null)
             setMenu(matchMedia('(pointer: coarse)').matches ? 'sheet' : { x: at.left, y: at.bottom })
           }}
         >
