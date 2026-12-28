@@ -23,7 +23,7 @@ import { ymd } from '#/lib/dates'
 import { daysBetween, remindChip, whenLabel } from '#/lib/todo-fields'
 import { noteSlug } from '#/lib/note-links'
 
-// Every open checkbox (`- [ ]`) in the notes: dated (📅) ones by deadline, the rest by note after Today's
+// Every open checkbox (`- [ ]`) in the notes: dated (📅) ones by deadline, the rest under No date after Today's
 // (getTodos in functions/todos.ts). Ticking one writes `- [x]` into its note. New ones come from the
 // daily review (into today's note), long-pressing a message, typing `- [ ]` in any note, the box at
 // the top here, or a voice capture (the mic's Task button, or start with "task"/"todo"). A long-press or a
@@ -132,27 +132,14 @@ function TodoPage() {
         <AddBox />
         {open.length === 0 && <Empty>Nothing to do.</Empty>}
         <div className="space-y-5 px-3 pt-3">
-          {open.map((g, i) => (
+          {open.map((g) => (
             <section key={g.id}>
-              {/* Around the notes' own lists, so the days after them don't read as more notes. */}
-              {g.slug && !open[i - 1]?.slug && open.some((o) => !o.slug) && <p className="px-1 pb-3 font-semibold">No date</p>}
-              {!g.slug && i > 0 && open[i - 1].slug && <p className="px-1 pb-3 font-semibold">Coming up</p>}
-              <h2 className="px-1 pb-1.5 text-sm font-medium text-muted-foreground">
-                {g.slug ? (
-                  <NoteListLink id={g.slug} className="hover:text-foreground hover:underline underline-offset-4">
-                    {g.title}
-                  </NoteListLink>
-                ) : (
-                  g.title
-                )}
-              </h2>
+              <h2 className="px-1 pb-1.5 text-sm font-medium text-muted-foreground">{g.title}</h2>
               <ul className="divide-y rounded-xl border bg-card">
                 {g.items.map((item) => (
                   <Row
                     key={`${item.noteId}:${item.line}:${item.raw}`}
                     item={item}
-                    // Under a deadline, which note it's from; under a note, the heading says it.
-                    showSource={!g.slug}
                     ticked={waiting(item, true)}
                     onTick={() => tick(item, true)}
                   />
@@ -302,7 +289,7 @@ function AddBox() {
   )
 }
 
-function Row({ item, showSource, ticked: waiting, onTick }: { item: TodoItem; showSource: boolean; ticked: boolean; onTick: () => void }) {
+function Row({ item, ticked: waiting, onTick }: { item: TodoItem; ticked: boolean; onTick: () => void }) {
   // Ticked at once; the list catches up when the note is saved. Refused (the line changed since):
   // unticked again, the error toast saying why.
   const [clicked, setClicked] = useState(false)
@@ -345,7 +332,7 @@ function Row({ item, showSource, ticked: waiting, onTick }: { item: TodoItem; sh
         onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && setEditing(true)}
       >
         <div className={cn('md', ticked && 'text-muted-foreground line-through')} dangerouslySetInnerHTML={{ __html: item.html }} />
-        <TodoChips item={item} showSource={showSource} />
+        <TodoChips item={item} />
       </div>
       {item.fields && (
         <TodoSheet
@@ -366,25 +353,27 @@ function Row({ item, showSource, ticked: waiting, onTick }: { item: TodoItem; sh
   )
 }
 
-/** Its day and time, and its own notification, as small chips under its words: overdue ones in red. */
-function TodoChips({ item, showSource }: { item: TodoItem; showSource: boolean }) {
+/** Its day and time, its own notification, and the note it's from, small under its words: overdue ones in red. */
+function TodoChips({ item }: { item: TodoItem }) {
   const f = item.fields
-  if (!f?.day) return null
+  if (!f) return null
   const today = ymd(new Date())
-  const late = !item.done && daysBetween(today, f.day) < 0
+  const late = !item.done && f.day !== null && daysBetween(today, f.day) < 0
   return (
     <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
-      <span
-        className={cn(
-          'rounded-full px-2 py-0.5 tabular-nums',
-          late ? 'bg-destructive/10 text-destructive' : f.day === today ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
-        )}
-      >
-        📅 {whenLabel(f, today)}
-      </span>
+      {f.day && (
+        <span
+          className={cn(
+            'rounded-full px-2 py-0.5 tabular-nums',
+            late ? 'bg-destructive/10 text-destructive' : f.day === today ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+          )}
+        >
+          📅 {whenLabel(f, today)}
+        </span>
+      )}
       {f.repeat && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">🔁 {f.repeat}</span>}
       {f.start !== null && f.remind !== null && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{remindChip(f.remind)}</span>}
-      {showSource && item.source && (
+      {item.source && (
         <NoteListLink id={item.noteId} className="py-0.5 text-muted-foreground hover:underline">
           {item.source}
         </NoteListLink>

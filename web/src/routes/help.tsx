@@ -301,7 +301,7 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
-          A to-do is a checkbox line in your notes (<C>- [ ] call the dentist</C>). To-do collects them from every note: Overdue and Today first, then those without a date by note, then the days to come.
+          A to-do is a checkbox line in your notes (<C>- [ ] call the dentist</C>). To-do collects them from every note: Overdue and Today first, then those without a date, then the days to come.
           The badge counts those due today or earlier, plus those with no day.
         </li>
         <li>
