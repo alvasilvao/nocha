@@ -3,13 +3,15 @@
  * Rules are scoped with :where(), which adds no specificity: they weigh what they did unscoped.
  */
 
-/* Noto Sans: plain and very readable. Served with the app (no font CDN). A variable font, 100 to 900,
-   so the black names (font-black) are true weights. */
+/* Figtree: friendly, and plain enough for long notes. Noto Sans behind it, for the alphabets it doesn't
+   have (Greek, Cyrillic...). Served with the app (no font CDN). Variable fonts, so every weight is a true one. */
+@import '@fontsource-variable/figtree/wght.css';
+@import '@fontsource-variable/figtree/wght-italic.css';
 @import '@fontsource-variable/noto-sans/wght.css';
 @import '@fontsource-variable/noto-sans/wght-italic.css';
 
 [data-style='default'] {
-  --font-body: 'Noto Sans Variable', 'Nocha Emoji', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Figtree Variable', 'Noto Sans Variable', 'Nocha Emoji', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --radius: 0.625rem;
   /* Body text, one size for every post, note, to-do and reply (text-(length:--body-size); the note
      editor uses the variable). 16px on a phone (smaller makes iOS zoom in on the editor when it takes
@@ -26,8 +28,10 @@
   --pane-header: calc(env(safe-area-inset-top) + 3.25rem);
   /* The phone's tab bar (components/NavRail.tsx), safe area not included: pages under it leave this room. */
   --tab-bar: 3.75rem;
-  /* Names and titles outside the recipes (font-title). */
-  --title-weight: 900;
+  /* Titles (font-title) weigh what bold text does: their size and place set them apart. Names and the side
+     panel's headings (font-name) are a step over it, to stand out from bold words beside them. */
+  --title-weight: 700;
+  --name-weight: 800;
 }
 @media (min-width: 56.25rem) {
   [data-style='default'] {

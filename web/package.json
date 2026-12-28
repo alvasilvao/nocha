@@ -15,6 +15,7 @@
     "help": "vitest run tests/help-text.test.tsx -u"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.0",
     "@fontsource-variable/noto-sans": "^5.3.1",
     "@mozilla/readability": "^0.6.0",
     "better-sqlite3": "^13.2.0",

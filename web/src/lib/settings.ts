@@ -6,7 +6,7 @@
  */
 // Only one, so Settings shows no Style choice (it appears when there are two or more).
 export const STYLES = [
-  { id: 'default', name: 'Default', description: 'Dark side panel, dense list, bold names, Noto Sans' },
+  { id: 'default', name: 'Default', description: 'Dark side panel, dense list, bold names, Figtree' },
 ] as const
 
 export const PALETTES = [

@@ -10,7 +10,7 @@
  *   data-mode    = light | dark | system
  * A style is a recipe of classes for its parts (src/styles/<style>.ts, used through useParts()) and
  * the values they read (src/styles/<style>.css): --font-body, --radius, --body-size, --sidebar-size,
- * --sidebar-row, --pane-header, --tab-bar, --title-weight. This file holds what every style shares.
+ * --sidebar-row, --pane-header, --tab-bar, --title-weight, --name-weight. This file holds what every style shares.
  * Each palette sets its colours with light-dark(), so the mode only has to set color-scheme:
  * no script, no flash of the wrong theme. Components use the shadcn tokens (bg-primary,
  * text-muted-foreground, ...) and never a raw colour, so a palette repaints everything.
@@ -207,6 +207,10 @@
    title): as heavy as the style's --title-weight. */
 @utility font-title {
   font-weight: var(--title-weight, 700);
+}
+/* Who posted, and the side panel's section headings. */
+@utility font-name {
+  font-weight: var(--name-weight, 700);
 }
 
 @theme inline {

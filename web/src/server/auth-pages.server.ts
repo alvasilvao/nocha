@@ -55,7 +55,7 @@ function page(title: string, body: string) {
 </head>
 <body class="bg-sidebar">
 <div class="flex min-h-dvh flex-col items-center justify-center gap-5 px-4 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
-<div class="sidebar-scope flex items-center gap-2.5 text-2xl font-black tracking-tight">
+<div class="sidebar-scope flex items-center gap-2.5 text-2xl font-title tracking-tight">
 <img src="${icon}" alt="" class="size-10 rounded-lg">
 Nocha
 </div>

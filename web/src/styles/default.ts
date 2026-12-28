@@ -22,7 +22,7 @@ export const defaultStyle: Parts = {
   messageAvatar: 'pt-0.5',
   messageHoverTime: 'invisible block text-right text-[11px] leading-[22px] text-muted-foreground tabular-nums group-hover:visible',
   messageByline: 'flex items-baseline gap-2 leading-[22px]',
-  messageAuthor: 'text-(length:--body-size) font-black',
+  messageAuthor: 'text-(length:--body-size) font-name',
   messageTime: 'text-xs text-muted-foreground tabular-nums',
   reaction: 'flex h-7 items-center rounded-full border border-primary/40 bg-primary/10 px-2 text-[15px] leading-none',
   reactionAdd: 'grid h-7 w-8 place-items-center rounded-full border text-muted-foreground hover:text-foreground',
@@ -36,7 +36,7 @@ export const defaultStyle: Parts = {
 
   paneHeader:
     'sticky top-0 z-20 flex h-(--pane-header) items-center gap-2 border-b bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md md:px-5',
-  paneTitle: 'flex min-w-0 items-center gap-1 truncate text-lg font-black',
+  paneTitle: 'flex min-w-0 items-center gap-1 truncate text-lg font-title',
   dayLine: 'absolute inset-x-0 top-[1.05rem] h-px bg-border',
   dayPillBox: 'relative pt-1 flex justify-center',
   dayPill: 'rounded-full border bg-background px-3 py-0.5 text-[13px] font-bold shadow-xs',
@@ -62,7 +62,7 @@ export const defaultStyle: Parts = {
   countQuiet: 'bg-muted-foreground/25 text-foreground',
 
   bandHeader: 'mb-1 flex h-14 items-center justify-between px-4 md:mb-0',
-  bandTitle: 'text-lg font-black tracking-tight',
+  bandTitle: 'text-lg font-title tracking-tight',
   shortcuts: 'flex gap-2 overflow-x-auto px-4 pt-1 [scrollbar-width:none] md:block md:overflow-visible md:px-0',
   shortcut: [
     'group/short flex text-muted-foreground transition-colors data-[lit]:font-bold data-[lit]:text-foreground data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground',
