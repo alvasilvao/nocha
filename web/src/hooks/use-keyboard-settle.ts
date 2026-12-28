@@ -15,21 +15,42 @@ function typing() {
   return el.isContentEditable || el.matches('input, textarea, select')
 }
 
+/**
+ * The keyboard covers the home bar's strip, so what sits on it needs no room for that: `data-keyboard` on
+ * <html> makes --safe-bottom 0 (styles.css). By the screen's height, not only the focus: a focus with no
+ * keyboard on screen (a computer, an iPad's own) keeps the room.
+ */
+function markKeyboard() {
+  const covered = window.innerHeight - (window.visualViewport?.height ?? window.innerHeight)
+  document.documentElement.toggleAttribute('data-keyboard', typing() && covered > 150)
+}
+
 export function useKeyboardSettle() {
   useEffect(() => {
     let timers: ReturnType<typeof setTimeout>[] = []
     const stop = () => timers.forEach(clearTimeout)
     const settle = () => {
       stop()
-      timers = SETTLE_MS.map((ms) => setTimeout(() => !typing() && window.scrollTo(0, 0), ms))
+      timers = SETTLE_MS.map((ms) =>
+        setTimeout(() => {
+          if (!typing()) window.scrollTo(0, 0)
+          // Not at once: a tap on Send that takes the focus must still find the button where it was.
+          if (ms >= 400) markKeyboard()
+        }, ms),
+      )
+    }
+    const resized = () => {
+      markKeyboard()
+      settle()
     }
     const vv = window.visualViewport
-    vv?.addEventListener('resize', settle)
+    vv?.addEventListener('resize', resized)
     document.addEventListener('focusout', settle)
     document.addEventListener('visibilitychange', settle)
     return () => {
       stop()
-      vv?.removeEventListener('resize', settle)
+      document.documentElement.removeAttribute('data-keyboard')
+      vv?.removeEventListener('resize', resized)
       document.removeEventListener('focusout', settle)
       document.removeEventListener('visibilitychange', settle)
     }

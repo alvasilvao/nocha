@@ -20,21 +20,22 @@ export const shownPath = (router: AnyRouter) => router.state.matches.at(-1)?.pat
  * them to it alone: when a live refresh replaces it mid-swipe, nothing reaches document any more, so
  * a swipe listens on it directly.
  */
-export function followTouch(onMove: (e: TouchEvent) => void, onEnd: () => void) {
+export function followTouch(onMove: (e: TouchEvent) => void, onEnd: (e: TouchEvent) => void) {
   let target: EventTarget | null = null
   const move = onMove as EventListener
+  const end = onEnd as EventListener
   const unlisten = () => {
     target?.removeEventListener('touchmove', move)
-    target?.removeEventListener('touchend', onEnd)
-    target?.removeEventListener('touchcancel', onEnd)
+    target?.removeEventListener('touchend', end)
+    target?.removeEventListener('touchcancel', end)
     target = null
   }
   const listen = (el: EventTarget | null) => {
     unlisten()
     target = el
     el?.addEventListener('touchmove', move, { passive: false })
-    el?.addEventListener('touchend', onEnd)
-    el?.addEventListener('touchcancel', onEnd)
+    el?.addEventListener('touchend', end)
+    el?.addEventListener('touchcancel', end)
   }
   return { listen, unlisten }
 }

@@ -43,6 +43,10 @@
   --font-sans: var(--font-body, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif);
 }
 
+/* The room a bar along the bottom leaves for the phone's home bar: none with the keyboard up, which covers it (use-keyboard-settle.ts). */
+:root { --safe-bottom: env(safe-area-inset-bottom, 0px); }
+:root[data-keyboard] { --safe-bottom: 0px; }
+
 :root {
   color-scheme: light dark;
 

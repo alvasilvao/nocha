@@ -62,7 +62,7 @@ export function CardsPage({ title, extra, at, startAt = 0, onUndo, bar, actions,
         {children}
       </div>
       {bar && <div className="relative z-10 shrink-0 border-t bg-background px-4 pt-3">{bar}</div>}
-      <div className={cn('flex shrink-0 gap-2.5 bg-background px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]', !bar && 'border-t')}>
+      <div className={cn('flex shrink-0 gap-2.5 bg-background px-4 pt-3 pb-[calc(var(--safe-bottom)+0.75rem)]', !bar && 'border-t')}>
         <Button variant="outline" size="icon-lg" aria-label="Undo" title="Undo" disabled={!onUndo} onClick={onUndo}>
           <Undo2 />
         </Button>

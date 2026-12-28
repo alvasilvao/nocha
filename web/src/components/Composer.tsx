@@ -8,6 +8,7 @@ import { WithIcon } from '#/components/AgentIcon'
 import { CaptureButton } from '#/components/CaptureButton'
 import type { NoteEditorHandle } from '#/components/NoteEditor'
 import { Button } from '#/components/ui/button'
+import { useKeyboardClose } from '#/hooks/use-keyboard-close'
 import { useVoiceTarget } from '#/lib/voice-target'
 import { runSlash } from '#/components/slash'
 import { getJobNames } from '#/functions/commands'
@@ -153,6 +154,9 @@ export function Composer({
     el.style.height = `${Math.min(el.scrollHeight, window.innerHeight / 3)}px`
   }, [ta, text])
 
+  const box = useRef<HTMLDivElement>(null)
+  useKeyboardClose(box, ta)
+
   const handle = useTextareaHandle(ta, setText)
   // A box that's just there (inline, not opened to write in) takes the page's mic once it's written in, not before.
   const [used, setUsed] = useState(!inline || autoFocus)
@@ -160,8 +164,9 @@ export function Composer({
 
   return (
     <div
+      ref={box}
       className={cn(
-        !inline && 'sticky bottom-0 z-10 border-t bg-background/95 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur-md md:px-4',
+        !inline && 'sticky bottom-0 z-10 border-t bg-background/95 px-3 pt-2 pb-[calc(var(--safe-bottom)+0.5rem)] backdrop-blur-md md:px-4',
       )}
     >
       <div className={cn('relative', ui.composerColumn)}>
