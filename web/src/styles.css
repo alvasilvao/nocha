@@ -411,7 +411,7 @@ input[type='checkbox'] { accent-color: var(--primary); }
   .md .embed-head a { @apply text-muted-foreground no-underline hover:text-foreground; }
   .md .embed-missing p:not(.embed-head) { @apply text-sm text-muted-foreground italic; }
   .md .embed > :last-child { @apply mb-0; }
-  /* A pill goes to another page (a #tag, a ~channel or ~folder: lib/place-links.ts; a link to one of Nocha's: lib/nocha-links.ts); an underlined link opens beside. */
+  /* A pill goes to another page (a #tag, a ~channel or ~folder: lib/place-links.ts; a link to one of Nocha's: lib/nocha-links.ts); an underlined link opens beside, as a #tag does. */
   .md a:is(.tag, .place-link, .page-link) { @apply box-decoration-clone rounded-full bg-primary/10 px-1.5 py-px text-[0.9em] no-underline hover:bg-primary/20; }
   .md ul { @apply my-[var(--text-gap)] list-disc pl-5; }
   .md ol { @apply my-[var(--text-gap)] list-decimal pl-5; }

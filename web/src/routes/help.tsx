@@ -228,7 +228,8 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           In a note or a post, an underlined link opens beside the page on a computer; one with a small ↗ is a website, in a
-          new tab. A pill (a channel, a folder, a tag, or another page of Nocha, as a day of the Calendar) goes to its page.
+          new tab. A pill (a channel, a folder, or another page of Nocha, as a day of the Calendar) goes to its page. A{' '}
+          <C>#tag</C> is a pill too, but its notes open beside the page.
         </li>
         <li>
           <C>~football</C> links to a channel, and <C>~projects/balcony-garden</C> to a folder, by its path with dashes for

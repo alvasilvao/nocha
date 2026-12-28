@@ -4,6 +4,7 @@ import { router, server } from './ui'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { openNochaLink } from '#/hooks/use-open-note'
 import { messageAt } from '#/lib/post-line'
+import { sideTag } from '#/lib/tags'
 import type { AnyRouter } from '@tanstack/react-router'
 
 let wide = true
@@ -42,6 +43,31 @@ it('on a phone, with ⌘, or gone: the message’s own page', async () => {
   server.findMessage.mockResolvedValue(null)
   await open('/messages/50')
   expect(router.history.push.mock.lastCall![0]).toBe('/messages/50')
+})
+
+it('a tag opens beside the page; from the pane, on what was there', async () => {
+  await open('/tags/sport/cycling')
+  expect(router.history.push.mock.lastCall![0]).toMatch(/^\/channels\/journal\?/)
+  expect(side()).toBe('tag:sport/cycling')
+  expect(sideTag(side()!)).toBe('sport/cycling')
+  Object.assign(at, { search: '?side=tag:sport', state: { overlay: 1 } })
+  const pane = document.createElement('aside')
+  pane.setAttribute('data-side-pane', '')
+  await open('/tags/art', { target: pane, metaKey: false, ctrlKey: false })
+  expect(side()).toBe('tag:art')
+  expect(router.history.push.mock.lastCall![1]).toMatchObject({ overlay: 2 })
+})
+
+it('a tag on a phone or with ⌘ is its page, and on its own page nothing', async () => {
+  await open('/tags/art', { target: null, metaKey: true, ctrlKey: false })
+  expect(router.history.push.mock.lastCall![0]).toBe('/tags/art')
+  Object.assign(at, { pathname: '/tags/Sport' })
+  router.history.push.mockClear()
+  await open('/tags/sport')
+  expect(router.history.push).not.toHaveBeenCalled()
+  wide = false
+  await open('/tags/music')
+  expect(router.history.push.mock.lastCall![0]).toBe('/tags/music')
 })
 
 it('any other page of Nocha opens in place', async () => {

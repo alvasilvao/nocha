@@ -233,7 +233,7 @@ a moment after typing stops. Ask Nocha there opens a new thread about it with an
 (`web/src/lib/tags.ts`): `#idea` or `#sport/cycling` in the text, or `tags:` in the frontmatter; not in
 code or inside links, never all digits, case ignored. They show as pills in notes and posts, and typing `#`
 and a letter suggests the tags in use. `/tags` is All notes by tag, and `/tags/<tag>` one's page, like a folder's: the tags inside it, then its notes, each with up to three
-lines that carry it, by last change or `?sort=name` (a parent tag holds its nested tags' notes). A note's "Linked from" shows, under each note linking to it, the lines that do. Notes in `Archive/` (daily-review's originals) count for neither tags nor backlinks.
+lines that carry it, by last change or `?sort=name` (a parent tag holds its nested tags' notes). On a computer, a #tag clicked in a text opens its notes beside the page (`?side=tag:<tag>`). A note's "Linked from" shows, under each note linking to it, the lines that do. Notes in `Archive/` (daily-review's originals) count for neither tags nor backlinks.
 Quotes, as in Obsidian (`web/src/lib/blocks.ts`): a note's menu has "Copy quote of this line", which
 ends the cursor's line with a block id (` ^k3f9a`, hidden off the cursor's line) and copies
 `![[Note#^k3f9a]]`. Alone on a line, that shows the quoted line (with the items under it) as it is now,

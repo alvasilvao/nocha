@@ -113,7 +113,7 @@ function PressedMenu({ pressed, s, at, onClose }: { pressed: Pressed; s: Session
     if (pressed.kind === 'tag')
       return {
         title: `#${target}`,
-        actions: [{ label: 'Open the tag', icon: <Hash />, onSelect: () => router.history.push(tagPath(target)) }, ...tagActions(target)],
+        actions: [{ label: 'Open the tag', icon: <Hash />, onSelect: () => void openNochaLink(router, tagPath(target), { target: pressed.el, metaKey: false, ctrlKey: false }) }, ...tagActions(target)],
         remind: null,
       }
     if (pressed.kind === 'link') {

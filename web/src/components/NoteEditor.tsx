@@ -200,7 +200,7 @@ const theme = EditorView.theme({
   '.cm-embed': { padding: '1px 0', cursor: 'text', whiteSpace: 'normal' },
   '.cm-embed .embed': { margin: '0.25rem 0' },
   // A #tag, a ~channel or ~folder, a link to a page of Nocha's (live-preview.ts): a small pill, as in posts (styles.css .md a.tag): it goes to another
-  // page, while an underlined link opens beside.
+  // page, while an underlined link opens beside; a tag opens beside too, but stays a pill.
   '.cm-tag, .cm-place, .cm-page-link': {
     color: 'var(--primary)',
     backgroundColor: 'color-mix(in oklch, var(--primary) 10%, transparent)',
@@ -616,11 +616,11 @@ export const NoteEditor = forwardRef<
                 latest.current.onOpenLink(el.dataset.target, e)
                 return true
               }
-              // A #tag: its page.
+              // A #tag: its notes, beside.
               const tag = (e.target as HTMLElement).closest<HTMLElement>('.cm-tag')?.dataset.tag
               if (tag) {
                 e.preventDefault()
-                latest.current.router.history.push(tagPath(tag))
+                void openNochaLink(latest.current.router, tagPath(tag), e)
                 return true
               }
               // A ~channel or ~folder.
@@ -631,7 +631,7 @@ export const NoteEditor = forwardRef<
                 openPlace(latest.current.router, found)
                 return true
               }
-              // [name](url): a message (/messages/…) or a note opens beside, another Nocha page in place, another site in a new tab.
+              // [name](url): a message (/messages/…), a note or a tag opens beside, another Nocha page in place, another site in a new tab.
               const href = (e.target as HTMLElement).closest<HTMLElement>('.cm-mdlink')?.dataset.href
               if (!href) {
                 const source = e.shiftKey ? null : quotePressed(e.target as Element)

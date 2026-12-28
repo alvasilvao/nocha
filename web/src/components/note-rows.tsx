@@ -1,6 +1,6 @@
 // The rows of the pages under Notes (NotesPage.tsx): a folder's, a note's and a tag's, alike. An icon, the name, how many
 // notes or when at the end, its star, and its menu (⋯, a long-press or a right-click). Under a note's name, where it is and what it says.
-import { Link } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { File, FileText, Film, Folder, Hash, Image, Music } from 'lucide-react'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { NoteListLink } from '#/components/NoteListLink'
@@ -10,10 +10,11 @@ import { FolderMenu, NoteMenu, StarButton } from '#/components/note-actions'
 import type { Notes } from '#/components/note-actions'
 import { useTagActions } from '#/components/tag-menu'
 import type { FileRef, FolderSort } from '#/functions/notes'
-import { useOpenFile } from '#/hooks/use-open-note'
+import { inPane, openNochaLink, useOpenFile } from '#/hooks/use-open-note'
 import { sizeText } from '#/lib/bytes'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
+import { tagPath } from '#/lib/tags'
 import { cn } from '#/lib/utils'
 
 export const noteRow =
@@ -118,14 +119,20 @@ export function FileRow({ file, where, menus }: { file: FileRef; where?: string;
   )
 }
 
-/** `name`: as it shows, without its #: a nested tag's last part, in its parent. */
+/** `name`: as it shows, without its #: a nested tag's last part, in its parent. Beside a page, it opens there too. */
 export function TagRow({ tag, name = tag, count, sort }: { tag: string; name?: string; count: number; sort?: FolderSort }) {
+  const router = useRouter()
   const actions = useTagActions()
+  const onClick = (e: React.MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !inPane(e)) return
+    e.preventDefault()
+    void openNochaLink(router, tagPath(tag), e)
+  }
   return (
     <PageMenu title={`#${tag}`} actions={actions(tag)}>
       {(ref, menuOpen, more) => (
         <div data-menu={menuOpen ? '' : undefined} className={box}>
-          <Link ref={ref} to="/tags/$" params={{ _splat: tag }} search={(s) => ({ side: s.side, sort })} data-row className={link}>
+          <Link ref={ref} to="/tags/$" params={{ _splat: tag }} search={(s) => ({ side: s.side, sort })} onClick={onClick} data-row className={link}>
             <Words icon={<Hash />} name={name} aside={howMany(count)} />
           </Link>
           {/* A tag has no star: its place is kept, so the counts and times line up. */}

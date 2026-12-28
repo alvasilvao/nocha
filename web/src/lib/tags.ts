@@ -90,3 +90,18 @@ export const isUnder = (tag: string, want: string) => {
 
 /** A tag's page: /tags/sport/cycling (each part URL-encoded, the case as written). */
 export const tagPath = (tag: string) => '/tags/' + tag.split('/').map(encodeURIComponent).join('/')
+
+/** The tag whose page is at an address, or null if it isn't one's. */
+export function tagAt(pathname: string): string | null {
+  if (!pathname.startsWith('/tags/')) return null
+  try {
+    return cleanTag(decodeURIComponent(pathname.slice('/tags/'.length)))
+  } catch {
+    return null
+  }
+}
+
+const SIDE = 'tag:'
+/** ?side for a tag, and back: '' if what's named isn't a tag; null: it's something else's. */
+export const tagSide = (tag: string) => SIDE + tag
+export const sideTag = (side: string) => (side.startsWith(SIDE) ? (cleanTag(side.slice(SIDE.length)) ?? '') : null)

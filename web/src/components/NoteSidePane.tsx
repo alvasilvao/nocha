@@ -125,7 +125,7 @@ function SideNote({ note, onClose, reveal }: { note: NoteView; onClose: () => vo
   )
 }
 
-function SideHeader({
+export function SideHeader({
   title,
   slug,
   reveal,

@@ -14,6 +14,7 @@
 //   (?side=file:<path>, lib/note-files.ts); on a phone, or if not, it's the plain link.
 // - A link to a message (/messages/48: a quote's link back) opens its thread in the pane, at the message or the
 //   line in it (?side=thread:<post id>#m<id>/<line>); on a phone, the message in its channel.
+// - A #tag opens its notes in the pane (?side=tag:<tag>, components/TagSide.tsx); on a phone, the tag's page.
 // - A quote opens as the link that says where it's from does, wherever it's clicked: a `> …` that ends with one
 //   (lib/quote.ts), or a ![[Note#^id]]'s card. In a note's editor: components/link-press.ts.
 import { useRouter } from '@tanstack/react-router'
@@ -30,6 +31,7 @@ import { FILE_LINK, fileAt, fileKind, fileSide } from '#/lib/note-files'
 import type { ShownFile } from '#/lib/note-files'
 import { closeSide, listName, sideSlug } from '#/lib/note-list'
 import { openOverlay } from '#/lib/overlay'
+import { sideTag, tagAt, tagKey, tagSide } from '#/lib/tags'
 import { isWide } from '#/lib/viewport'
 
 
@@ -51,8 +53,9 @@ function open(router: AnyRouter, slug: string, click?: Click, line?: string) {
     router.navigate({ to: '/notes/$', params: { _splat: slug }, search: {}, hash: line })
     return
   }
-  // The page's own note: it's already in front of you (at the line, if one is named), also from a thread beside it.
-  if ((!fromPane || sideThread(sideSlug(router) ?? '') !== null) && decodeURIComponent(here.pathname) === decodeURIComponent(notePath(slug))) {
+  // The page's own note: it's already in front of you (at the line, if one is named), also from a thread or a tag beside it.
+  const side = sideSlug(router) ?? ''
+  if ((!fromPane || sideThread(side) !== null || sideTag(side) !== null) && decodeURIComponent(here.pathname) === decodeURIComponent(notePath(slug))) {
     if (line) router.history.push(`${here.pathname}${here.search}#${encodeURIComponent(line)}`)
     return
   }
@@ -89,7 +92,7 @@ function quoteLink(target: Element | null) {
 const MESSAGE = /^\/(?:messages|m)\/(\d+)$/
 
 /**
- * Opens a link in a text to a page of Nocha: a message or a note beside the page, by the rule above; any other page in place.
+ * Opens a link in a text to a page of Nocha: a message, a note or a tag beside the page, by the rule above; any other page in place.
  * `from`: the page a thread's ‹ names, when it takes the whole screen.
  */
 export async function openNochaLink(router: AnyRouter, href: string, click?: Click, from?: 'todo') {
@@ -99,8 +102,15 @@ export async function openNochaLink(router: AnyRouter, href: string, click?: Cli
   if (!isWide() || click?.metaKey || click?.ctrlKey) return inPlace()
   const note = linkedNote(href)
   if (note) return open(router, note.slug, click, note.line)
-  if (!id) return inPlace()
+  const tag = tagAt(url.pathname)
+  if (!id && !tag) return inPlace()
   const fromPane = inPane(click)
+  if (tag) {
+    // The page's own tag is already in front of you.
+    const own = tagAt(router.history.location.pathname)
+    if (!fromPane && own && tagKey(own) === tagKey(tag)) return
+    return openBeside(router, tagSide(tag), fromPane)
+  }
   const here = router.history.location.href
   const hit = await findMessage({ data: Number(id) }).catch(() => null)
   // Gone somewhere else meanwhile.
@@ -161,7 +171,7 @@ export function useWikilinkClicks() {
         img.src = picture.dataset.src ?? ''
         return picture.replaceWith(img)
       }
-      // A #tag, a ~channel or a ~folder: its page, in place. A [link](/address) to a page of Nocha: openNochaLink.
+      // A ~channel or a ~folder: its page, in place. A #tag: its notes, beside. A [link](/address) to a page of Nocha: openNochaLink.
       const tag = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a.tag, a.place-link, a.nocha-link')
       if (tag) {
         e.preventDefault()
