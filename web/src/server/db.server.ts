@@ -491,6 +491,23 @@ export const MIGRATIONS: string[] = [
   `ALTER TABLE note_changes ADD COLUMN later TEXT;`,
   // Notifications kept are what came due (the Reminders page): thread replies are on Threads & DMs only, and a test says nothing.
   `DELETE FROM notifications WHERE kind IN ('reply', 'test');`,
+  // What I wrote in each note, by day, for Activity (server/activity.server.ts); kept for good. words: added less
+  // taken away; null: from before they were counted, when only which notes I changed is known (not my questions to
+  // an agent, which are messages).
+  `CREATE TABLE written (
+     day     TEXT NOT NULL,
+     note_id TEXT NOT NULL,
+     words   INTEGER,
+     pasted  INTEGER NOT NULL DEFAULT 0,
+     at      INTEGER NOT NULL,
+     PRIMARY KEY (day, note_id)
+   );
+   INSERT INTO written (day, note_id, at)
+     SELECT date(at / 1000, 'unixepoch', 'localtime') AS day, note_id, MAX(at) FROM note_changes
+     WHERE author = 'me' AND via != 'tidy' AND note_id NOT LIKE '%/Threads/%'
+       AND summary NOT IN ('deleted', 'changed spacing') AND summary NOT LIKE 'moved from %'
+       AND note_id NOT IN (SELECT note_id FROM messages WHERE note_id IS NOT NULL AND author = 'me' AND json_extract(meta, '$.agent') IS NOT NULL)
+     GROUP BY day, note_id;`,
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */

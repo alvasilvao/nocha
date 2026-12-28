@@ -31,6 +31,7 @@ import { sendNoteDrafts } from '#/lib/unsent-notes'
 import { onReachable, startOfflineWatch } from '#/lib/offline'
 import { fetchNewBuild } from '#/lib/new-build'
 import { isFileSide } from '#/lib/note-files'
+import { watchPastes } from '#/lib/pasted'
 import { aside } from '#/lib/server-fetch'
 import { liveEvents } from '#/lib/live-events'
 import { liveRefresh, notAgents, trackReloads } from '#/lib/live-refresh'
@@ -217,6 +218,8 @@ function Layout() {
   useEffect(() => trackHistory(router), [router])
   // A device signed in with a passkey whose session ended: to /login rather than errors (lib/signed-out.ts).
   useEffect(() => redirectWhenSignedOut(), [])
+  // What's pasted isn't what's written: the Activity page tells them apart.
+  useEffect(watchPastes, [])
   // iOS can leave the page shifted once the keyboard is gone.
   useKeyboardSettle()
   // The Home Screen app's swipe back, from the left edge of a page.

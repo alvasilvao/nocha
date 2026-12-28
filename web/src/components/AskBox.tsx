@@ -11,6 +11,7 @@ import { afterSend } from '#/lib/after-send'
 import { keepLocal } from '#/lib/keep-local'
 import { failed } from '#/lib/notice'
 import { DM_CHANNEL } from '#/lib/dm'
+import { pastedWords } from '#/lib/pasted'
 
 // The default agent's DM keeps the key it had before other agents had DMs, so a draft there isn't lost.
 const draftKey = (channel: string) => (channel === DM_CHANNEL ? 'nocha:ask-claude-draft' : `nocha:ask-draft:${channel}`)
@@ -40,7 +41,7 @@ export function AskBox({ channel, who, threadOpen, onAsked }: { channel: string;
     if (!body || sending) return
     setSending(true)
     try {
-      const r = await ask({ data: { text: body, channel } })
+      const r = await ask({ data: { text: body, channel, pasted: pastedWords('', body) || undefined } })
       setTextState((t) => afterSend(t, body))
       // The kept copy too: this box may be gone by now.
       const rest = afterSend(localStorage.getItem(DRAFT_KEY) ?? '', body)

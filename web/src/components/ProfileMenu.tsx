@@ -2,7 +2,7 @@
 // a device that signed in with a passkey). The right of the phone's header band; the foot of the rail on
 // a computer. The logo's menu (NochaMenu) is this Nocha's: its devices, Claude, voice, Help.
 import { Link, useLoaderData } from '@tanstack/react-router'
-import { LogOut } from 'lucide-react'
+import { ChartNoAxesColumn, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { IconTile } from '#/components/IconTile'
 import { SectionItem } from '#/components/NochaMenu'
@@ -56,6 +56,12 @@ export function ProfileMenu({ rail = false, className }: { rail?: boolean; class
               <div className="truncate font-semibold">{me.name}</div>
               <div className="text-xs text-muted-foreground">Profile</div>
             </div>
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className="py-2.5 md:py-1.5">
+          <Link to="/activity/{-$day}">
+            <ChartNoAxesColumn />
+            Activity
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

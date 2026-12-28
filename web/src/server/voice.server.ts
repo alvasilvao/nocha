@@ -6,7 +6,8 @@ import { stmt } from '#/server/db.server'
 import { HttpError } from '#/server/http.server'
 import { dailyId, ensureDaily } from '#/server/periodic.server'
 import { Conflict, hashOf, insertUnderHeading, readNoteFile, refresh, resolve, saveNote, appendNote } from '#/server/notes.server'
-import { addTodo } from '#/server/todos.server'
+import { addMyTodo } from '#/server/todos.server'
+import { wroteIn } from '#/server/written.server'
 import { logLine } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
 import { afterTaskCue, taskCuePattern } from '#/lib/task-cue'
@@ -218,6 +219,7 @@ export function captureToToday(text: string, d = new Date()) {
     const current = readNoteFile(id) ?? ''
     try {
       saveNote(id, addToDay(current, line), hashOf(current))
+      wroteIn(id, '', line, 0, d.getTime())
       return { id, line }
     } catch (e) {
       // Changed between the read and the write (an autosave): read again. Anything else is real.
@@ -232,7 +234,7 @@ export const taskCue = (text: string, cue = TASK_CUE) => afterTaskCue(text, cue)
 
 /** A capture as a to-do (`- [ ] text` at the end of that day's note), the cue word dropped. */
 function captureAsTask(text: string, d = new Date()) {
-  const { noteId, raw } = addTodo(taskCue(text) ?? text.trim(), d)
+  const { noteId, raw } = addMyTodo(taskCue(text) ?? text.trim(), d)
   return { id: noteId, line: raw, task: true as const }
 }
 
@@ -254,6 +256,7 @@ export function undoCapture(id: string, line: string) {
   if (i < 0) return false
   lines.splice(i, 1)
   saveNote(id, lines.join('\n'), hashOf(current))
+  wroteIn(id, line, '')
   return true
 }
 
@@ -263,6 +266,7 @@ export function appendDictation(id: string, text: string, d = new Date()): { id:
   if (readNoteFile(id) === null) throw new VoiceError('That note is gone', 404)
   if (id === dailyId(d)) return saveCaptureText(text, 'today', d)
   appendNote(id, text)
+  wroteIn(id, '', text, 0, d.getTime())
   return { id }
 }
 

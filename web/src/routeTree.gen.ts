@@ -32,6 +32,7 @@ import { Route as StarredRouteImport } from './routes/starred'
 import { Route as SuperpowerRouteImport } from './routes/superpower'
 import { Route as TodoRouteImport } from './routes/todo'
 import { Route as TrashRouteImport } from './routes/trash'
+import { Route as ActivityChar123DayChar125RouteImport } from './routes/activity.{-$day}'
 import { Route as AgentsThreadRouteImport } from './routes/agents.$thread'
 import { Route as ApiCalendarTodayRouteImport } from './routes/api/calendar-today'
 import { Route as ApiEventsRouteImport } from './routes/api/events'
@@ -179,6 +180,12 @@ const TrashRoute = TrashRouteImport.update({
   path: '/trash',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ActivityChar123DayChar125Route =
+  ActivityChar123DayChar125RouteImport.update({
+    id: '/activity/{-$day}',
+    path: '/activity/{-$day}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AgentsThreadRoute = AgentsThreadRouteImport.update({
   id: '/$thread',
   path: '/$thread',
@@ -364,6 +371,7 @@ export interface FileRoutesByFullPath {
   '/superpower': typeof SuperpowerRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
+  '/activity/{-$day}': typeof ActivityChar123DayChar125Route
   '/agents/$thread': typeof AgentsThreadRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
   '/api/events': typeof ApiEventsRoute
@@ -419,6 +427,7 @@ export interface FileRoutesByTo {
   '/superpower': typeof SuperpowerRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
+  '/activity/{-$day}': typeof ActivityChar123DayChar125Route
   '/agents/$thread': typeof AgentsThreadRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
   '/api/events': typeof ApiEventsRoute
@@ -476,6 +485,7 @@ export interface FileRoutesById {
   '/superpower': typeof SuperpowerRoute
   '/todo': typeof TodoRoute
   '/trash': typeof TrashRoute
+  '/activity/{-$day}': typeof ActivityChar123DayChar125Route
   '/agents/$thread': typeof AgentsThreadRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
   '/api/events': typeof ApiEventsRoute
@@ -534,6 +544,7 @@ export interface FileRouteTypes {
     | '/superpower'
     | '/todo'
     | '/trash'
+    | '/activity/{-$day}'
     | '/agents/$thread'
     | '/api/calendar-today'
     | '/api/events'
@@ -589,6 +600,7 @@ export interface FileRouteTypes {
     | '/superpower'
     | '/todo'
     | '/trash'
+    | '/activity/{-$day}'
     | '/agents/$thread'
     | '/api/calendar-today'
     | '/api/events'
@@ -645,6 +657,7 @@ export interface FileRouteTypes {
     | '/superpower'
     | '/todo'
     | '/trash'
+    | '/activity/{-$day}'
     | '/agents/$thread'
     | '/api/calendar-today'
     | '/api/events'
@@ -702,6 +715,7 @@ export interface RootRouteChildren {
   SuperpowerRoute: typeof SuperpowerRoute
   TodoRoute: typeof TodoRoute
   TrashRoute: typeof TrashRoute
+  ActivityChar123DayChar125Route: typeof ActivityChar123DayChar125Route
   ApiCalendarTodayRoute: typeof ApiCalendarTodayRoute
   ApiEventsRoute: typeof ApiEventsRoute
   ApiHealthRoute: typeof ApiHealthRoute
@@ -892,6 +906,13 @@ declare module '@tanstack/react-router' {
       path: '/trash'
       fullPath: '/trash'
       preLoaderRoute: typeof TrashRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/activity/{-$day}': {
+      id: '/activity/{-$day}'
+      path: '/activity/{-$day}'
+      fullPath: '/activity/{-$day}'
+      preLoaderRoute: typeof ActivityChar123DayChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/agents/$thread': {
@@ -1163,6 +1184,7 @@ const rootRouteChildren: RootRouteChildren = {
   SuperpowerRoute: SuperpowerRoute,
   TodoRoute: TodoRoute,
   TrashRoute: TrashRoute,
+  ActivityChar123DayChar125Route: ActivityChar123DayChar125Route,
   ApiCalendarTodayRoute: ApiCalendarTodayRoute,
   ApiEventsRoute: ApiEventsRoute,
   ApiHealthRoute: ApiHealthRoute,

@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { formatDate } from '#/server/periodic.server'
 import { keyFrom, once } from '#/server/once.server'
 import {
-  addTodo,
+  addMyTodo,
   allTodos,
   fieldsOf,
   rewriteTodo,
@@ -119,7 +119,7 @@ export const addTodoText = createServerFn({ method: 'POST' })
   .validator((d: { text: string; key?: string }) => ({ text: String(d.text).replace(/\s+/g, ' ').trim().slice(0, 2000), key: keyFrom(d.key) }))
   .handler(async ({ data }) => {
     if (!data.text) throw new Error('Nothing to add')
-    return once(data.key, () => addTodo(data.text))
+    return once(data.key, () => addMyTodo(data.text))
   })
 
 /** Ticks a to-do in its note (done: true) or unticks it. `raw` is the line as the page saw it. */

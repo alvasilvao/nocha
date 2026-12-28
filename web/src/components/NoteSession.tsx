@@ -30,6 +30,7 @@ import { onReachable } from '#/lib/offline'
 import { mergeOrClash, type Clash } from '#/lib/merge3'
 import { BUILD } from '#/lib/build'
 import { trackVersion } from '#/lib/note-version'
+import { pastedWords } from '#/lib/pasted'
 import { keepLocal } from '#/lib/keep-local'
 import { retryWhileOffline } from '#/lib/save-retry'
 import { changeKey } from '#/lib/change-key'
@@ -138,7 +139,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     setStatus('saving')
     const run = (async () => {
       let away = false
-      const r = await saveNoteBody({ data: { id, body, baseHash: base.hash, baseBody: saved.current, key, dev: device(), build: BUILD } }).catch((e: unknown) => {
+      const r = await saveNoteBody({ data: { id, body, baseHash: base.hash, baseBody: saved.current, pasted: pastedWords(saved.current, body), key, dev: device(), build: BUILD } }).catch((e: unknown) => {
         away = isUnavailable(e)
         return null
       })

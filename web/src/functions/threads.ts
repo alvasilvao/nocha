@@ -5,6 +5,7 @@ import type { RemovedDraft } from '#/server/drafts.server'
 import { draftOf, removeDrafts, restoreDrafts, saveDraft } from '#/server/drafts.server'
 import { lateCutoff } from '#/server/late.server'
 import { postTarget, readNotificationsAbout } from '#/server/notifications.server'
+import { checkPasted } from '#/server/written.server'
 import { askAgain, sendReply, setThreadState } from '#/server/thread-actions.server'
 import { draftList, threadList, threadPage } from '#/server/thread-view.server'
 import { stopReply } from '#/server/answers.server'
@@ -76,8 +77,8 @@ const replyText = (text: unknown) => {
 
 /** My reply in a thread; on a post from a Claude run the bot starts answering it. Returns its id (and an error if it couldn't start). */
 export const postReply = createServerFn({ method: 'POST' })
-  .validator((d: { postId: number; text: string }) => ({ postId: Number(d.postId), text: replyText(d.text) }))
-  .handler(async ({ data }) => sendReply(data.postId, data.text))
+  .validator((d: { postId: number; text: string; pasted?: number }) => ({ postId: Number(d.postId), text: replyText(d.text), pasted: checkPasted(d.pasted) }))
+  .handler(async ({ data }) => sendReply(data.postId, data.text, data.pasted))
 
 /** The Drafts page's "Send now": the thread's draft sent as my reply, as the reply box would. */
 export const sendDraft = createServerFn({ method: 'POST' })

@@ -38,6 +38,7 @@ export const PLACES: SwitchItem[] = [
   { key: 'p:/calendar', kind: 'place', label: 'Calendar', icon: '🗓️', href: '/calendar' },
   { key: 'p:/search', kind: 'place', label: 'Search', icon: '🔍', href: '/search' },
   { key: 'p:/reminders', kind: 'place', label: 'Reminders', icon: '⏰', href: '/reminders' },
+  { key: 'p:/activity', kind: 'place', label: 'Activity', detail: 'What you wrote and did, day by day', icon: '📊', href: '/activity' },
   { key: 'p:/agents', kind: 'place', label: 'Agents', detail: 'Who runs your jobs, and when', icon: '🤖', href: '/agents' },
   { key: 'p:/settings', kind: 'place', label: 'Settings', icon: '⚙️', href: '/settings' },
   { key: 'p:/help', kind: 'place', label: 'Help', detail: 'Every feature, explained', icon: '❓', href: '/help' },

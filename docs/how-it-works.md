@@ -211,6 +211,13 @@ Code: `web/src/server/threads.server.ts` (and `thread-notes`, `answers`), `web/s
 `web/src/routes/api/thread-status.ts`, `bin/bot-reply`, `lib/claude_run.py` (shared with `bin/job-session`).
 
 
+### Activity
+`/activity/<day>`, from the menu under your emoji: a year of squares and one day's facts (`web/src/server/activity.server.ts`).
+Words in notes are counted as you write them, where your words come in: the editor's saves, quick capture and dictation, to-dos
+(`web/src/server/written.server.ts`), into the table `written`, a row a day and note, kept for good. Not from `note_changes`, which has every
+autosave and is dropped after a year. Words in messages are worked out from the messages. The page tells the server how many words were
+pasted, never what (`web/src/lib/pasted.ts`). Changes made outside Nocha, by jobs or by agents don't count.
+
 ### Notes
 How a note is written (links, tags, to-dos, checklists) is in [How notes work](../lib/how-notes-work.md). Every answer and every
 run gets that page: change it when the format changes.

@@ -21,6 +21,7 @@ import {
 } from './notes.server'
 import { markSeen } from './notes-new.server'
 import { noteOpened } from './recent-notes.server'
+import { wroteIn } from './written.server'
 import type { SeenNote } from './notes-new.server'
 import { noteTarget, readNotificationsAbout } from './notifications.server'
 import { markSent, wasSent } from './once.server'
@@ -83,7 +84,7 @@ type Version = { body: string; hash: string; at: number }
  * Saves a note's text over the version it was edited from. ok, `body`: what the file holds now; not the
  * text sent when it was merged with a change made elsewhere.
  */
-export function saveBody(data: { id: string; body: string; baseHash: string; baseBody?: string; key: string | undefined; dev?: string; build?: string }):
+export function saveBody(data: { id: string; body: string; baseHash: string; baseBody?: string; pasted?: number; key: string | undefined; dev?: string; build?: string }):
   | ({ ok: true; id: string } & Version)
   | { ok: false; id: string; error: string; current: Version | null } {
   // Renamed since, on another device: into the note by its new name (`id`).
@@ -92,8 +93,11 @@ export function saveBody(data: { id: string; body: string; baseHash: string; bas
   const there = wasSent(data.key) ? readNoteFile(id) : null
   if (there !== null) return { ok: true, id, hash: hashOf(there), body: there, at: readStamp() }
   try {
+    const before = readNoteFile(id)
     const saved = saveNote(id, data.body, data.baseHash, data.baseBody)
     markSent(data.key)
+    // My change alone, not what it was merged with. Already in the file (sent by another tab): counted then.
+    if (before !== data.body) wroteIn(id, data.baseBody ?? before ?? '', data.body, data.pasted)
     noteOpened(id)
     if (parseDaily(id) && data.body.trim()) didLook('write')
     return { ok: true, id, ...saved, at: readStamp() }

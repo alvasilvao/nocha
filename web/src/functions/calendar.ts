@@ -2,7 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { calendarItems, calendarPost, retime } from '#/server/calendar.server'
 import { listCalendars } from '#/server/outside-calendars.server'
-import { addTodo, removeTodo, restoreTodo, rewriteTodo } from '#/server/todos.server'
+import { addMyTodo, removeTodo, restoreTodo, rewriteTodo } from '#/server/todos.server'
 import { isDay } from '#/lib/dates'
 import { formatTodo, minutesIn, parseTodo } from '#/lib/todo-fields'
 
@@ -42,7 +42,7 @@ export const addTodoOn = createServerFn({ method: 'POST' })
   })
   .handler(async ({ data }) => {
     const typed = parseTodo(data.text)
-    return addTodo(typed.day ? formatTodo(typed) : formatTodo({ ...typed, day: data.day, start: data.start, end: data.end }))
+    return addMyTodo(typed.day ? formatTodo(typed) : formatTodo({ ...typed, day: data.day, start: data.start, end: data.end }))
   })
 
 /**

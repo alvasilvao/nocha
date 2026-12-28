@@ -14,9 +14,9 @@ import { errorText } from '#/lib/errors'
 
 /**
  * Posts my reply in a post's thread, removes its draft and starts its answer: the agent's it names with
- * @, else, on a post from a Claude run, the bot's.
+ * @, else, on a post from a Claude run, the bot's. `pasted`: how many of its words were (Activity).
  */
-export async function sendReply(postId: number, text: string) {
+export async function sendReply(postId: number, text: string, pasted = 0) {
   // The post may have a newer version since the page showed it, which has the thread now.
   const t = threadRows(currentMessageId(postId))
   if (!t) throw new Error('That post is gone')
@@ -27,7 +27,7 @@ export async function sendReply(postId: number, text: string) {
     body: text,
     author: 'me',
     threadId: t.post.id,
-    ...(mention ? { meta: { mention } } : {}),
+    ...(mention || pasted ? { meta: { ...(mention ? { mention } : {}), ...(pasted ? { pasted } : {}) } } : {}),
   })
   didLook('reply')
   clearDraft(t.post.id)

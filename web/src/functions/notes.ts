@@ -15,6 +15,7 @@ import type { NotesChange } from '#/lib/tree-changes'
 import { keyFrom, once } from '#/server/once.server'
 import { undoable } from '#/server/undo-reads.server'
 import { ensureDaily, startToday } from '#/server/periodic.server'
+import { checkPasted } from '#/server/written.server'
 import { noteOpened, postOpened } from '#/server/recent-notes.server'
 import { setNoteReminder } from '#/server/reminders.server'
 import { saveAsNote } from '#/server/save-note.server'
@@ -173,12 +174,13 @@ export const noteInUse = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => touchNote(nameNow(data.id)))
 
 export const saveNoteBody = createServerFn({ method: 'POST' })
-  .validator((d: { id: string; body: string; baseHash: string; baseBody?: string; key?: string; dev?: string; build?: string }) => ({
+  .validator((d: { id: string; body: string; baseHash: string; baseBody?: string; pasted?: number; key?: string; dev?: string; build?: string }) => ({
     id: String(d.id),
     key: keyFrom(d.key),
     body: String(d.body),
     baseHash: String(d.baseHash),
     baseBody: typeof d.baseBody === 'string' ? d.baseBody : undefined,
+    pasted: checkPasted(d.pasted),
     dev: typeof d.dev === 'string' ? d.dev : undefined,
     build: typeof d.build === 'string' ? d.build : undefined,
   }))

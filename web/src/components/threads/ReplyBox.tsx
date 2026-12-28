@@ -9,6 +9,7 @@ import { useTypeToStart } from '#/hooks/use-type-to-start'
 import { postReply } from '#/functions/threads'
 import type { Mentionable } from '#/lib/mentions'
 import { failed } from '#/lib/notice'
+import { pastedWords } from '#/lib/pasted'
 
 export function ReplyBox({
   postId,
@@ -63,7 +64,7 @@ export function ReplyBox({
     try {
       let error: string | null = null
       await sendWith(body, async () => {
-        error = (await postReply({ data: { postId, text: body } })).error
+        error = (await postReply({ data: { postId, text: body, pasted: pastedWords('', body) || undefined } })).error
       })
       if (error) toast.error(error)
       onSent()

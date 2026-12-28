@@ -21,6 +21,7 @@ import { dropNoteReminder, renameFolderReminders, renameNoteReminder } from '#/s
 import { renameFolderOpened, renameOpened } from '#/server/opened-notes.server'
 import { dropFolderStars, dropNoteStar, renameFolderStars, renameNoteStar } from '#/server/stars.server'
 import { noteTrashed, trashName } from '#/server/trash.server'
+import { renameFolderWritten, renameWritten } from '#/server/written.server'
 import type { TrashedPost } from '#/server/trash.server'
 
 export { CHANNEL_MARK, NOTES_DIR, bodyOf, bySlug, channelAround, channelMarks, checkFolder, checkNew, checkTitle, fileOf, folders, isChannelFolder, isUnread, markChanged, notesVersion, refresh, resolve, treeVersion, vaultFiles } from '#/server/notes-index.server'
@@ -189,6 +190,7 @@ export function renameNote(id: string, newId: string) {
   fs.renameSync(from, to)
   renameNoteStar(id, newId)
   renameOpened(id, newId)
+  renameWritten(id, newId)
   renameNoteReminder(id, newId)
   recordMoves([{ from: id, to: newId }])
   movePost(id, newId)
@@ -268,6 +270,7 @@ export function renameFolder(from: string, to: string) {
   fs.renameSync(src, dest)
   renameFolderStars(a, b)
   renameFolderOpened(a, b)
+  renameFolderWritten(a, b)
   renameFolderReminders(a, b)
   recordMoves(moves)
   markChanged()

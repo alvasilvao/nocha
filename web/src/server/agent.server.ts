@@ -125,7 +125,7 @@ const unreadIn = (channel: string) =>
  * and starts its answer. Returns the question's id (the thread) and, if the answer couldn't start,
  * why (the thread shows "Not answered · Try again"). `about`: the note I ask about (lib/ask-note.ts).
  */
-export async function askClaude(text: string, channel: string = DM_CHANNEL, about?: string): Promise<{ id: number; error: string | null }> {
+export async function askClaude(text: string, channel: string = DM_CHANNEL, about?: string, pasted = 0): Promise<{ id: number; error: string | null }> {
   const t = text.trim()
   if (!t) throw new Error('Nothing to ask')
   if (t.length > MAX_QUESTION) throw new Error('Too long')
@@ -138,7 +138,7 @@ export async function askClaude(text: string, channel: string = DM_CHANNEL, abou
     author: 'me',
     body: about ? aboutNote(about, t) : t,
     note: freeNoteName(questionNoteName(t), folder),
-    meta: { agent: AGENT },
+    meta: { agent: AGENT, ...(pasted ? { pasted } : {}) },
   })
   // My own question isn't news: a DM that was all read stays so (asked from Agents or a note, it isn't on screen).
   if (!news)

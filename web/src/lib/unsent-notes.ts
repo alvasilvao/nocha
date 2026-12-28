@@ -10,6 +10,7 @@ import { isUnavailable } from '#/lib/errors'
 import { mergeOrClash } from '#/lib/merge3'
 import { DRAFT, draftKey, moveDraft, openNotes, readDraft } from '#/lib/note-sessions'
 import type { Draft } from '#/lib/note-sessions'
+import { pastedWords } from '#/lib/pasted'
 import { device } from '#/lib/perf'
 
 export type StuckDraft = { id: string; body: string; why: string }
@@ -67,7 +68,7 @@ async function sendOne(id: string, first: Draft): Promise<{ id: string } | 'stuc
     localStorage.setItem(draftKey(id), kept)
     let away = false
     const r = await saveNoteBody({
-      data: { id, body: sent.body, baseHash: d.base, baseBody: d.baseBody, key: sent.key, dev: device(), build: BUILD },
+      data: { id, body: sent.body, baseHash: d.base, baseBody: d.baseBody, pasted: pastedWords(d.baseBody ?? sent.body, sent.body), key: sent.key, dev: device(), build: BUILD },
     }).catch((e: unknown) => {
       away = isUnavailable(e)
       return null

@@ -19,6 +19,7 @@ import { laterLines } from './later-lines.server'
 import { storeOnce, stored } from './settings.server'
 import { hashOf } from './hash.server'
 import { renameOpened } from './opened-notes.server'
+import { renameWritten } from './written.server'
 import { notesDir } from './paths.server'
 
 /** Who changed it: `me`, `nocha` (its own upkeep: aliases, links), a job's name, a DM (dm-<agent>), or `outside`. */
@@ -188,6 +189,7 @@ export function recordChanges(seen: Seen[], gone: { id: string; file: string }[]
         move.run(s.id, was.id)
         moveSeen.run(s.id, was.id)
         renameOpened(was.id, s.id)
+        renameWritten(was.id, s.id)
         drop.run(was.id)
         known.delete(was.id)
         const who = claimFor(s.file, hash) ?? claimFor(was.file, null) ?? sessionFor(s.file, s.mtime)

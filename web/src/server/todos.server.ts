@@ -10,6 +10,7 @@ import { stmt } from '#/server/db.server'
 import { Conflict, bodyOf, hashOf, notesVersion, readNoteFile, refresh, saveNote, splitFrontmatter } from '#/server/notes.server'
 import { ensureDaily, parseDaily } from '#/server/periodic.server'
 import { wikilink } from '#/server/markdown.server'
+import { wroteIn } from '#/server/written.server'
 import { escapeHtml } from '#/lib/html'
 import { blockIdOf, stripBlockId } from '#/lib/blocks'
 import { ymd } from '#/lib/dates'
@@ -178,12 +179,14 @@ export function setTodoDone(noteId: string, line: number, raw: string, done: boo
 
 /** Changes a to-do's text (after its checkbox) in its note, as `change` makes it. Returns the line as written. */
 export function rewriteTodo(noteId: string, line: number, raw: string, change: (text: string) => string) {
-  return editTodo(noteId, line, raw, (m) => {
+  const edited = editTodo(noteId, line, raw, (m) => {
     const next = change(m[4])
     // Its block id stays: quotes and links find the line by it (the editor doesn't show it).
     const block = blockIdOf(m[4])
     return `${m[1]}${m[2]}${m[3]}${next}${block && !blockIdOf(next) ? ` ^${block}` : ''}`
   })
+  wroteIn(noteId, raw, edited.raw)
+  return edited
 }
 
 /**
@@ -198,6 +201,13 @@ export function addTodo(text: string, d = new Date()) {
   const id = ensureDaily(due && due > ymd(d) ? new Date(y, m - 1, day) : d)
   editNote(id, (body) => body + (!body || body.endsWith('\n') ? '' : '\n') + raw + '\n')
   return { noteId: id, raw }
+}
+
+/** addTodo with words I typed or said, which count as writing (Activity); not one made from a post. */
+export function addMyTodo(text: string, d = new Date()) {
+  const added = addTodo(text, d)
+  wroteIn(added.noteId, '', added.raw, 0, d.getTime())
+  return added
 }
 
 /** Takes one to-do's line out of its note: the one at `line`, not others that say the same. Returns where it was (Undo: restoreTodo). */

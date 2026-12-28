@@ -19,6 +19,7 @@ import { keptText, setKeptText, useKeptText } from '#/lib/kept-text'
 import { saveTyped } from '#/lib/note-sessions'
 import { failed } from '#/lib/notice'
 import { openOverlay } from '#/lib/overlay'
+import { pastedWords } from '#/lib/pasted'
 
 const boxOf = (channel: string) => `new-thread:${channel}`
 const START = 'Nocha, help me create an agent or a job that can '
@@ -97,7 +98,7 @@ export function NewThread({
     setSending(true)
     try {
       if (about && !(await saveTyped(about.id))) return void toast.error('The note isn’t saved yet, so it would be read without your last changes. Try again once it is.')
-      const r = await ask({ data: { text: body, channel, about: about?.id } })
+      const r = await ask({ data: { text: body, channel, about: about?.id, pasted: pastedWords('', body) || undefined } })
       setText((t) => afterSend(t, body))
       if (r.error) toast.error(r.error)
       await router.invalidate()
