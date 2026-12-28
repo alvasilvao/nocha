@@ -6,7 +6,7 @@
 /*
  * Theme. Three attributes on <html>, set from the Settings page:
  *   data-style   = default              (the design: type, shapes, density, where the panel colour goes; one for now)
- *   data-palette = cobalt | graphite | ocean | ember | forest | rose
+ *   data-palette = cobalt | white | ink | coral | bright | pine
  *   data-mode    = light | dark | system
  * A style is a recipe of classes for its parts (src/styles/<style>.ts, used through useParts()) and
  * the values they read (src/styles/<style>.css): --font-body, --radius, --body-size, --sidebar-size,
@@ -80,6 +80,8 @@
      sets a colour for them. initial, so a preview doesn't take the page's palette's. */
   --unread: initial;
   --unread-foreground: initial;
+  /* A to-do due today: the accent, unless the palette sets a colour for it. */
+  --today: initial;
 }
 
 /* A bot's or channel's avatar square (components/IconTile.tsx with a seed): its own hue, half
@@ -92,20 +94,20 @@
 [data-mode='light'] { color-scheme: light; }
 [data-mode='dark'] { color-scheme: dark; }
 
-/* Cream & cobalt: warm cream paper, cobalt accent and panel (Nocha's own colours, as its icon).
+/* Cream & cobalt: pale cream paper, cobalt accent and panel (Nocha's own colours, as its icon).
    The default. */
 :root,
 [data-palette='cobalt'] {
-  --background: light-dark(#f6f1e7, #13141c);
+  --background: light-dark(#fbf9f4, #13141c);
   --foreground: light-dark(#1a1c2b, #f3ede1);
-  --surface: light-dark(#fffdf8, #1c1e2a);
-  --subtle: light-dark(#ece5d6, #272a3a);
-  --muted-foreground: light-dark(#5f5a4f, #a8a395);
-  --border: light-dark(#ded4c0, #30334a);
+  --surface: light-dark(#ffffff, #1c1e2a);
+  --subtle: light-dark(#f1ece1, #272a3a);
+  --muted-foreground: light-dark(#625d53, #a8a395);
+  --border: light-dark(#e6dfd0, #30334a);
   --primary: light-dark(#2a3fd1, #8c9bff);
-  --primary-foreground: light-dark(#fffdf8, #13141c);
+  --primary-foreground: light-dark(#ffffff, #13141c);
   --ring: light-dark(#8c9bff, #2a3fd1);
-  /* The side panel: deep cobalt in both modes. Its accent marks the open channel. */
+  /* The side panel, dark in both modes. Its accent marks the open channel. */
   --hue: 268;
   --sidebar: light-dark(#1a2366, #0f1440);
   --sidebar-accent: #2a3fd1;
@@ -116,91 +118,102 @@
   --unread-foreground: #1a1c2b;
 }
 
-/* Graphite: neutral greys, violet accent. */
-[data-palette='graphite'] {
-  --background: light-dark(oklch(1 0 0), oklch(0.145 0 0));
-  --foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
-  --surface: light-dark(oklch(1 0 0), oklch(0.205 0 0));
-  --subtle: light-dark(oklch(0.96 0 0), oklch(0.269 0 0));
-  --muted-foreground: light-dark(oklch(0.556 0 0), oklch(0.708 0 0));
-  --border: light-dark(oklch(0.912 0 0), oklch(1 0 0 / 10%));
-  --primary: light-dark(oklch(0.541 0.247 293), oklch(0.702 0.183 293.5));
-  --primary-foreground: light-dark(oklch(0.985 0 0), oklch(0.17 0.04 293));
-  --ring: light-dark(oklch(0.702 0.183 293.5), oklch(0.606 0.25 292.7));
-  /* The side panel: strong and dark in both modes. Its accent marks the open channel. */
-  --hue: 305;
-  --sidebar: light-dark(oklch(0.29 0.085 318), oklch(0.2 0.035 310));
-  --sidebar-accent: oklch(0.5 0.17 293);
+/* White & cobalt: white paper, neutral greys in the dark. */
+[data-palette='white'] {
+  --background: light-dark(#ffffff, #121213);
+  --foreground: light-dark(#171a2b, #ededee);
+  --surface: light-dark(#ffffff, #1b1b1d);
+  --subtle: light-dark(#f1f2f8, #28282b);
+  --muted-foreground: light-dark(#5b6075, #a4a4a9);
+  --border: light-dark(#dfe1ec, #333337);
+  --primary: light-dark(#2a3fd1, #8c9bff);
+  --primary-foreground: light-dark(#ffffff, #111218);
+  --ring: light-dark(#8c9bff, #2a3fd1);
+  /* The side panel, dark in both modes. Its accent marks the open channel. */
+  --hue: 268;
+  --sidebar: light-dark(#1a2366, #0f1440);
+  --sidebar-accent: #2a3fd1;
+  --unread: #ff5a36;
+  --unread-foreground: #1a1c2b;
 }
 
-/* Ocean: neutral cool greys, slate panel, blue accent. The blue lives only in the panel and the
-   accent; the page stays near-grey so the accent stands out (an all-blue page read as flat). */
-[data-palette='ocean'] {
-  --background: light-dark(oklch(1 0 0), oklch(0.16 0.006 260));
-  --foreground: light-dark(oklch(0.15 0.01 260), oklch(0.985 0.002 250));
-  --surface: light-dark(oklch(1 0 0), oklch(0.215 0.008 260));
-  --subtle: light-dark(oklch(0.96 0.004 255), oklch(0.275 0.01 260));
-  --muted-foreground: light-dark(oklch(0.53 0.012 257), oklch(0.71 0.012 257));
-  --border: light-dark(oklch(0.915 0.006 255), oklch(1 0 0 / 10%));
-  --primary: light-dark(oklch(0.55 0.23 262), oklch(0.72 0.19 255));
-  --primary-foreground: light-dark(oklch(0.985 0 0), oklch(0.15 0.05 264));
-  --ring: light-dark(oklch(0.707 0.165 254.624), oklch(0.546 0.245 262.881));
-  /* The side panel: strong and dark in both modes. Its accent marks the open channel. */
-  --hue: 258;
-  /* Slate, not navy: a hint of blue, so the blue badges and accent stand out on it. */
-  --sidebar: light-dark(oklch(0.26 0.025 258), oklch(0.2 0.018 260));
-  --sidebar-accent: oklch(0.55 0.19 258);
+/* Cream & ink: near-black panel, cobalt only as the accent. */
+[data-palette='ink'] {
+  --background: light-dark(#f8f4ec, #121319);
+  --foreground: light-dark(#1a1c2b, #f3ede1);
+  --surface: light-dark(#fffdf9, #1b1d26);
+  --subtle: light-dark(#ede7da, #262934);
+  --muted-foreground: light-dark(#5f5a4f, #a8a395);
+  --border: light-dark(#e0d8c7, #2f323f);
+  --primary: light-dark(#2a3fd1, #8c9bff);
+  --primary-foreground: light-dark(#fffdf8, #121319);
+  --ring: light-dark(#8c9bff, #2a3fd1);
+  /* The side panel, dark in both modes. Its accent marks the open channel. */
+  --hue: 268;
+  --sidebar: light-dark(#191b2a, #20222f);
+  --sidebar-accent: #2a3fd1;
+  --unread: #ff5a36;
+  --unread-foreground: #1a1c2b;
 }
 
-/* Ember: warm stone browns, orange accent. */
-[data-palette='ember'] {
-  --background: light-dark(oklch(0.985 0.002 75), oklch(0.147 0.004 49.25));
-  --foreground: light-dark(oklch(0.147 0.004 49.25), oklch(0.97 0.002 75));
-  --surface: light-dark(oklch(1 0 0), oklch(0.216 0.012 50));
-  --subtle: light-dark(oklch(0.945 0.014 70), oklch(0.27 0.018 45));
-  --muted-foreground: light-dark(oklch(0.53 0.025 58), oklch(0.709 0.02 56));
-  --border: light-dark(oklch(0.9 0.018 60), oklch(0.85 0.06 55 / 12%));
-  --primary: light-dark(oklch(0.646 0.222 41.116), oklch(0.705 0.213 47.604));
-  --primary-foreground: light-dark(oklch(0.985 0.002 75), oklch(0.147 0.004 49.25));
-  --ring: light-dark(oklch(0.75 0.15 55), oklch(0.553 0.15 45));
-  /* The side panel: strong and dark in both modes. Its accent marks the open channel. */
-  --hue: 45;
-  --sidebar: light-dark(oklch(0.3 0.06 40), oklch(0.2 0.025 45));
-  --sidebar-accent: oklch(0.55 0.16 42);
+/* Ink & coral: near-black panel, coral accent. What's due today is in the text's colour, and red leans to
+   crimson: coral would read as overdue. */
+[data-palette='coral'] {
+  --background: light-dark(#f8f4ec, #121319);
+  --foreground: light-dark(#1a1c2b, #f3ede1);
+  --surface: light-dark(#fffdf9, #1b1d26);
+  --subtle: light-dark(#ede7da, #262934);
+  --muted-foreground: light-dark(#5f5a4f, #a8a395);
+  --border: light-dark(#e0d8c7, #2f323f);
+  --primary: light-dark(#bd3718, #ff8566);
+  --primary-foreground: light-dark(#fffdf8, #1a1c2b);
+  --ring: light-dark(#ff8566, #bd3718);
+  --today: var(--foreground);
+  --destructive: light-dark(#b3123f, #ff6b8b);
+  /* The side panel, dark in both modes. Its accent marks the open channel. */
+  --hue: 35;
+  --sidebar: light-dark(#191b2a, #20222f);
+  --sidebar-accent: #c23a1b;
+  --unread: #ff5a36;
+  --unread-foreground: #1a1c2b;
 }
 
-/* Forest: sage greys, green accent. */
-[data-palette='forest'] {
-  --background: light-dark(oklch(0.985 0.004 150), oklch(0.15 0.015 160));
-  --foreground: light-dark(oklch(0.16 0.015 160), oklch(0.975 0.005 150));
-  --surface: light-dark(oklch(1 0 0), oklch(0.21 0.02 160));
-  --subtle: light-dark(oklch(0.95 0.015 150), oklch(0.27 0.025 160));
-  --muted-foreground: light-dark(oklch(0.52 0.03 155), oklch(0.71 0.03 155));
-  --border: light-dark(oklch(0.9 0.02 150), oklch(0.85 0.06 155 / 12%));
-  --primary: light-dark(oklch(0.527 0.137 150), oklch(0.723 0.16 150));
-  --primary-foreground: light-dark(oklch(0.985 0 0), oklch(0.16 0.03 160));
-  --ring: light-dark(oklch(0.72 0.14 150), oklch(0.55 0.13 150));
-  /* The side panel: strong and dark in both modes. Its accent marks the open channel. */
-  --hue: 155;
-  --sidebar: light-dark(oklch(0.3 0.055 165), oklch(0.2 0.03 162));
-  --sidebar-accent: oklch(0.5 0.12 152);
+/* Bright cobalt: the panel in full cobalt, the open channel dark on it (lighter in the dark). */
+[data-palette='bright'] {
+  --background: light-dark(#fbf9f4, #13141c);
+  --foreground: light-dark(#1a1c2b, #f3ede1);
+  --surface: light-dark(#ffffff, #1c1e2a);
+  --subtle: light-dark(#f1ece1, #272a3a);
+  --muted-foreground: light-dark(#625d53, #a8a395);
+  --border: light-dark(#e6dfd0, #30334a);
+  --primary: light-dark(#2a3fd1, #8c9bff);
+  --primary-foreground: light-dark(#ffffff, #13141c);
+  --ring: light-dark(#8c9bff, #2a3fd1);
+  /* The side panel, dark in both modes. Its accent marks the open channel. */
+  --hue: 268;
+  --sidebar: light-dark(#2839ba, #1c2a94);
+  --sidebar-accent: light-dark(#141c5c, #4257e8);
+  --unread: #ffb199;
+  --unread-foreground: #1a1c2b;
 }
 
-/* Rose: warm blush greys, rose accent. */
-[data-palette='rose'] {
-  --background: light-dark(oklch(0.985 0.004 10), oklch(0.15 0.015 10));
-  --foreground: light-dark(oklch(0.16 0.015 10), oklch(0.975 0.005 10));
-  --surface: light-dark(oklch(1 0 0), oklch(0.21 0.02 10));
-  --subtle: light-dark(oklch(0.95 0.015 10), oklch(0.27 0.025 10));
-  --muted-foreground: light-dark(oklch(0.53 0.03 10), oklch(0.71 0.03 10));
-  --border: light-dark(oklch(0.9 0.02 10), oklch(0.85 0.06 10 / 12%));
-  --primary: light-dark(oklch(0.586 0.222 17.585), oklch(0.712 0.194 13.428));
-  --primary-foreground: light-dark(oklch(0.985 0 0), oklch(0.16 0.03 10));
-  --ring: light-dark(oklch(0.72 0.16 15), oklch(0.55 0.18 15));
-  /* The side panel: strong and dark in both modes. Its accent marks the open channel. */
-  --hue: 12;
-  --sidebar: light-dark(oklch(0.3 0.075 5), oklch(0.2 0.035 8));
-  --sidebar-accent: oklch(0.52 0.17 15);
+/* Cream & pine: deep green panel, green accent. */
+[data-palette='pine'] {
+  --background: light-dark(#f8f4ec, #121614);
+  --foreground: light-dark(#17231f, #f0ede2);
+  --surface: light-dark(#fffdf9, #1a201d);
+  --subtle: light-dark(#ebe7d9, #252d29);
+  --muted-foreground: light-dark(#585b51, #a3a898);
+  --border: light-dark(#ddd8c6, #2f3833);
+  --primary: light-dark(#0f6b56, #5cc9ab);
+  --primary-foreground: light-dark(#fffdf8, #121614);
+  --ring: light-dark(#5cc9ab, #0f6b56);
+  /* The side panel, dark in both modes. Its accent marks the open channel. */
+  --hue: 170;
+  --sidebar: light-dark(#12372f, #0b211c);
+  --sidebar-accent: #157a62;
+  --unread: #ff7a55;
+  --unread-foreground: #17231f;
 }
 
 /* Names and titles outside the recipes (a thread's author and title, Catch up's channels, a note's
@@ -228,6 +241,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-unread: var(--unread, var(--primary));
   --color-unread-foreground: var(--unread-foreground, var(--primary-foreground));
+  --color-today: var(--today, var(--primary));
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);

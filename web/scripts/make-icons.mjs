@@ -18,21 +18,22 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 
 // Each palette's icon, in its light-mode colours (styles.css) as hex: the tile (--subtle), the card behind
-// (--primary) and the one in front (--sidebar, the panel). Cream & cobalt is Nocha's own: cream, cobalt, orange.
+// (--primary) and the one in front (--sidebar, the panel). Cream & cobalt is Nocha's own: cream, cobalt, orange;
+// Bright cobalt is the same on a cobalt tile.
 const CREAM = '#f3ede1'
 const INK = '#1a1c2b'
 const COBALT = '#2a3fd1'
 const ORANGE = '#ff5a36'
 const COLOURS = {
   cobalt: { tile: CREAM, back: COBALT, front: ORANGE },
-  graphite: { tile: '#f2f2f2', back: '#7c3aed', front: '#3c1b46' },
-  ocean: { tile: '#f0f2f4', back: '#2563eb', front: '#1c2430' },
-  ember: { tile: '#f3ebe3', back: '#ea580c', front: '#472215' },
-  forest: { tile: '#e8f1e9', back: '#15803d', front: '#0b3627' },
-  rose: { tile: '#f8ebec', back: '#e11d48', front: '#4b1b29' },
+  white: { tile: '#f1f2f8', back: COBALT, front: '#1a2366' },
+  ink: { tile: '#ede7da', back: COBALT, front: '#191b2a' },
+  coral: { tile: '#f3ede1', back: ORANGE, front: '#191b2a' },
+  bright: { tile: '#2839ba', back: CREAM, front: ORANGE },
+  pine: { tile: '#ebe7d9', back: '#157a62', front: '#12372f' },
 }
-// Unread dot: red, except on rose, where red would not stand out.
-const DOT = { rose: '#f59e0b' }
+// Unread dot: red, except on coral, where red would not stand out.
+const DOT = { coral: COBALT }
 
 const OUT = 'public/icons'
 const BRAND = 'public/brand'

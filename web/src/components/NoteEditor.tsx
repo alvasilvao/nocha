@@ -259,7 +259,7 @@ const theme = EditorView.theme({
     color: 'var(--muted-foreground)',
     cursor: 'pointer',
   },
-  '.cm-todo-chip-when': { backgroundColor: 'color-mix(in oklch, var(--primary) 12%, transparent)', color: 'var(--primary)' },
+  '.cm-todo-chip-when': { backgroundColor: 'color-mix(in oklch, var(--today, var(--primary)) 12%, transparent)', color: 'var(--today, var(--primary))' },
   '.cm-todo-chip-late': { backgroundColor: 'color-mix(in oklch, var(--destructive) 12%, transparent)', color: 'var(--destructive)' },
   '.cm-task-line-done .cm-todo-chip': { backgroundColor: 'var(--muted)', color: 'var(--muted-foreground)' },
   '.cm-todo-edit': {

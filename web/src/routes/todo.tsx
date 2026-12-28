@@ -365,7 +365,7 @@ function TodoChips({ item }: { item: TodoItem }) {
         <span
           className={cn(
             'rounded-full px-2 py-0.5 tabular-nums',
-            late ? 'bg-destructive/10 text-destructive' : f.day === today ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+            late ? 'bg-destructive/10 text-destructive' : f.day === today ? 'bg-today/10 text-today' : 'bg-muted text-muted-foreground',
           )}
         >
           📅 {whenLabel(f, today)}

@@ -23,7 +23,15 @@ describe('palette setting', () => {
     expect(PALETTES[0].id).toBe('cobalt')
     expect(cleanSettings({}).palette).toBe('cobalt')
     expect(cleanSettings({ palette: 'nope' }).palette).toBe('cobalt')
-    expect(cleanSettings({ palette: 'graphite' }).palette).toBe('graphite')
+    expect(cleanSettings({ palette: 'ink' }).palette).toBe('ink')
+  })
+  it('takes a palette that is gone as the nearest of the ones offered', () => {
+    const old = { graphite: 'ink', ocean: 'white', ember: 'coral', rose: 'coral', forest: 'pine' }
+    for (const [was, now] of Object.entries(old)) {
+      expect(cleanSettings({ palette: was }).palette).toBe(now)
+      expect(checkUpdate({ palette: was })).toEqual({ palette: now })
+    }
+    expect(cleanSettings({ palette: 'toString' }).palette).toBe('cobalt')
   })
 })
 

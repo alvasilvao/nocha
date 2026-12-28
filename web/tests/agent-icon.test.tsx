@@ -8,12 +8,12 @@ import { DEFAULT_AGENT } from '#/lib/dm'
 
 it('draws Nocha’s own icon for the default agent, alone or before its name', () => {
   const { container } = render(
-    <PaletteContext value="forest">
+    <PaletteContext value="pine">
       <AgentIcon icon={DEFAULT_AGENT.icon} />
       <WithIcon text={`${DEFAULT_AGENT.icon} Nocha`} />
     </PaletteContext>,
   )
-  expect([...container.querySelectorAll('img')].map((i) => i.getAttribute('src')!.split('?')[0])).toEqual(['/icons/icon-forest.svg', '/icons/icon-forest.svg'])
+  expect([...container.querySelectorAll('img')].map((i) => i.getAttribute('src')!.split('?')[0])).toEqual(['/icons/icon-pine.svg', '/icons/icon-pine.svg'])
   expect(container.textContent).toBe(' Nocha')
 })
 

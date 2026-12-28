@@ -10,13 +10,16 @@ export const STYLES = [
 ] as const
 
 export const PALETTES = [
-  { id: 'cobalt', name: 'Cream & cobalt', description: 'Cobalt panel, cream paper' },
-  { id: 'graphite', name: 'Graphite', description: 'Aubergine panel, violet accent' },
-  { id: 'ocean', name: 'Ocean', description: 'Slate panel, blue accent' },
-  { id: 'ember', name: 'Ember', description: 'Espresso panel, orange accent' },
-  { id: 'forest', name: 'Forest', description: 'Pine panel, green accent' },
-  { id: 'rose', name: 'Rose', description: 'Wine panel, rose accent' },
+  { id: 'cobalt', name: 'Cream & cobalt', description: 'Cobalt panel, pale cream paper' },
+  { id: 'white', name: 'White & cobalt', description: 'Cobalt panel, white paper' },
+  { id: 'ink', name: 'Cream & ink', description: 'Ink panel, cobalt accent' },
+  { id: 'coral', name: 'Ink & coral', description: 'Ink panel, coral accent' },
+  { id: 'bright', name: 'Bright cobalt', description: 'Bright cobalt panel, pale cream paper' },
+  { id: 'pine', name: 'Cream & pine', description: 'Pine panel, green accent' },
 ] as const
+
+/** Palettes offered until 2026-12-28: one still saved, or in a page left open, is the nearest of today's. */
+const OLD_PALETTES: Record<string, Palette | undefined> = { graphite: 'ink', ocean: 'white', ember: 'coral', rose: 'coral', forest: 'pine' }
 
 export const MODES = [
   { id: 'light', name: 'Light' },
@@ -150,6 +153,8 @@ export const isSettingsSection = (v: unknown): v is SettingsSection => SETTINGS_
 
 const isStyle = (v: unknown): v is Style => STYLES.some((x) => x.id === v)
 const isPalette = (v: unknown): v is Palette => PALETTES.some((p) => p.id === v)
+const paletteOf = (v: unknown): Palette | undefined =>
+  isPalette(v) ? v : typeof v === 'string' && Object.hasOwn(OLD_PALETTES, v) ? OLD_PALETTES[v] : undefined
 const isMode = (v: unknown): v is Mode => MODES.some((m) => m.id === v)
 /** A time "HH:MM" (24-hour), or '' for none. */
 const isTime = (v: unknown): v is string => v === '' || (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v))
@@ -169,7 +174,7 @@ export function inQuietHours({ quietFrom, quietTo }: Pick<Settings, 'quietFrom' 
 export function cleanSettings(raw: Record<string, unknown>): Settings {
   return {
     style: isStyle(raw.style) ? raw.style : DEFAULT_SETTINGS.style,
-    palette: isPalette(raw.palette) ? raw.palette : DEFAULT_SETTINGS.palette,
+    palette: paletteOf(raw.palette) ?? DEFAULT_SETTINGS.palette,
     mode: isMode(raw.mode) ? raw.mode : DEFAULT_SETTINGS.mode,
     quietFrom: isTime(raw.quietFrom) ? raw.quietFrom : DEFAULT_SETTINGS.quietFrom,
     quietTo: isTime(raw.quietTo) ? raw.quietTo : DEFAULT_SETTINGS.quietTo,
@@ -187,7 +192,7 @@ export function checkUpdate(raw: unknown): Partial<Settings> {
   const out: Partial<Settings> = {}
   for (const [k, v] of Object.entries(raw)) {
     if (k === 'style' && isStyle(v)) out.style = v
-    else if (k === 'palette' && isPalette(v)) out.palette = v
+    else if (k === 'palette' && paletteOf(v)) out.palette = paletteOf(v)
     else if (k === 'mode' && isMode(v)) out.mode = v
     else if ((k === 'quietFrom' || k === 'quietTo') && isTime(v)) out[k] = v
     else if (k === 'todoRemind' && isTodoRemind(v)) out.todoRemind = v
@@ -202,12 +207,12 @@ export function checkUpdate(raw: unknown): Partial<Settings> {
 
 /** Browser chrome colour (theme-color) per palette: its page background, light and dark. */
 export const THEME_COLOR: Record<Palette, { light: string; dark: string }> = {
-  cobalt: { light: '#f6f1e7', dark: '#13141c' },
-  graphite: { light: '#ffffff', dark: '#0a0a0a' },
-  ocean: { light: '#ffffff', dark: '#0c0d10' },
-  ember: { light: '#fbfaf8', dark: '#0c0a09' },
-  forest: { light: '#f8fbf9', dark: '#060d09' },
-  rose: { light: '#fdf9f9', dark: '#11090a' },
+  cobalt: { light: '#fbf9f4', dark: '#13141c' },
+  white: { light: '#ffffff', dark: '#121213' },
+  ink: { light: '#f8f4ec', dark: '#121319' },
+  coral: { light: '#f8f4ec', dark: '#121319' },
+  bright: { light: '#fbf9f4', dark: '#13141c' },
+  pine: { light: '#f8f4ec', dark: '#121614' },
 }
 
 /** theme-color meta tags for a palette and mode: one, or a light/dark pair when following the system. */
