@@ -4,6 +4,7 @@
 // scrolls by itself, from 0), though it's another width now, so its text wraps elsewhere. So what was clicked, or
 // else what's in the middle of the page, stays at the same height on the screen.
 import type { AnyRouter } from '@tanstack/react-router'
+import { placed } from '#/hooks/use-near'
 import { hasThreadAt, withoutThread } from '#/lib/channel-link'
 import { isWide } from '#/lib/viewport'
 
@@ -66,6 +67,8 @@ export function keepPlace(router: AnyRouter) {
     const kept = held.find((h) => h.el.isConnected)
     held = []
     const pane = document.getElementById('pane')
-    if (kept && pane) scrollerIn(pane, kept.el).scrollTop += kept.el.getBoundingClientRect().top - kept.top
+    if (!kept || !pane) return
+    scrollerIn(pane, kept.el).scrollTop += kept.el.getBoundingClientRect().top - kept.top
+    placed()
   })
 }
