@@ -65,6 +65,7 @@ In a reply box or the Ask Nocha box, start with `/` to pick a command (↑↓, T
 - `[[Another note]]` links to a note (type `[[` for suggestions). On a computer the note opens beside the page, as one picked in **All notes**, **Recent**, **Starred** or a tag's page does, so the list stays. **Open full** there, or a double-click in the list, gives it the whole page, and **Exit full** puts it back beside the list; Esc closes it. A link to a note that doesn't exist yet is dashed, and clicking it makes the note. `#tags` have their own pages: in **All notes**, pick **Tags**.
 - **Ask Nocha**, on top of a note, opens a thread about it beside the note (over it on a phone): talk about it, or say what to add or change. You can pick another agent there. The thread is in your DMs with that agent, with a link to the note.
 - `![[Note#Heading]]` on its own line shows that part of another note, as it is now.
+- A note's **⋯** menu has **Copy link**, its address, to open it from anywhere, and **Copy \[\[link\]\]**, to paste in another note.
 - A note with three headings or more has an **outline** button on top: its headings, each a tap away.
 - A note's page lists the notes linking to it, and who changed it (you, a job, an agent, or outside Nocha).
 - **Recent**, under Notes, is the way back to a note, day by day: **Opened** has the ones you opened last, on any device, and **Updated** the ones a job, an agent or another app changed last, with who and what. Search has both too, and `⌘/Ctrl K` the ones you opened.

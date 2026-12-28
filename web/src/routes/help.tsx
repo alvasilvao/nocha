@@ -228,6 +228,10 @@ const SECTIONS: Section[] = [
           <C>![[Note#Heading]]</C> on its own line shows that part of another note, as it is now.
         </li>
         <li>
+          A note's <b>⋯</b> menu has <b>Copy link</b>, its address, to open it from anywhere, and <b>Copy [[link]]</b>, to paste in
+          another note.
+        </li>
+        <li>
           A note with three headings or more has an <b>outline</b> button on top: its headings, each a tap away.
         </li>
         <li>

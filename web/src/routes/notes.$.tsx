@@ -20,7 +20,9 @@ import {
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
 import { loadNoteEditor } from '#/lib/note-editor'
+import { copy } from '#/lib/copy'
 import { noteSlug } from '#/lib/note-links'
+import { noteHref } from '#/lib/switcher'
 import { draftKey, renaming } from '#/lib/note-sessions'
 import { deleteNote, getNote, moveNote } from '#/functions/notes'
 import type { NoteView } from '#/functions/notes'
@@ -275,14 +277,8 @@ function NoteHeader({
             <DropdownMenuItem onSelect={toggleStar}>{starred ? 'Unstar' : 'Star'}</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setReminding(true)}>Remind me…</DropdownMenuItem>
             <DropdownMenuItem onSelect={moveToFolder}>Move to folder…</DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => {
-                navigator.clipboard?.writeText(`[[${note.title}]]`)
-                toast('Link copied')
-              }}
-            >
-              Copy [[link]]
-            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void copy(location.origin + noteHref(note.id), 'Link')}>Copy link</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void copy(`[[${note.title}]]`, '[[Link]]')}>Copy [[link]]</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => copyLine(true)}>Copy quote of this line</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => copyLine(false)}>Copy link to this line</DropdownMenuItem>
             <DropdownMenuSeparator />

@@ -26,7 +26,9 @@ import { whenLabel } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { RowMenu } from '#/components/RowMenu'
 import { notesIn } from '#/lib/folder-counts'
+import { copy } from '#/lib/copy'
 import { noteSlug } from '#/lib/note-links'
+import { noteHref } from '#/lib/switcher'
 import { closeSide, moveSide } from '#/lib/note-list'
 import type { NoteRef } from '#/lib/note-links'
 import { renaming } from '#/lib/note-sessions'
@@ -163,10 +165,8 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
       if (n.id === active?.id) go(r.id)
       if (n.id === beside) moveSide(router, noteSlug(r.id))
     },
-    copyLink(n) {
-      navigator.clipboard?.writeText(`[[${n.title}]]`)
-      toast('Link copied')
-    },
+    copyUrl: (n) => void copy(location.origin + noteHref(n.id), 'Link'),
+    copyLink: (n) => void copy(`[[${n.title}]]`, '[[Link]]'),
     async deleteNote(n) {
       const r = await deleteNote({ data: n.id })
       if (!(await done(r)) || !r.ok) return
@@ -245,6 +245,9 @@ type Actions = {
   showFolder: (path: string) => void
   renameNote: (n: NoteRef) => void
   moveNote: (n: NoteRef) => void
+  /** Its address, to open it from anywhere. */
+  copyUrl: (n: NoteRef) => void
+  /** `[[Its name]]`, to paste in another note. */
   copyLink: (n: NoteRef) => void
   deleteNote: (n: NoteRef) => void
   renameFolder: (f: FolderRef) => void
@@ -327,6 +330,7 @@ export const noteMenu = (n: NoteRef, isPost: boolean, actions: Actions, inSectio
     remindAction(actions.reminderOf(n.id)),
     { label: 'Rename…', icon: <Pencil />, onSelect: () => actions.renameNote(n) },
     { label: 'Move to folder…', icon: <FolderInput />, onSelect: () => actions.moveNote(n) },
+    { label: 'Copy link', icon: <Link2 />, onSelect: () => actions.copyUrl(n) },
     { label: 'Copy [[link]]', icon: <Link2 />, onSelect: () => actions.copyLink(n) },
     { label: 'Delete', icon: <Trash2 />, destructive: true, onSelect: () => actions.deleteNote(n) },
   ],

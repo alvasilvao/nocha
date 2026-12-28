@@ -206,6 +206,7 @@ const theme = EditorView.theme({
     cursor: 'text',
   },
   '.cm-property': { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 6px' },
+  '.cm-property .cm-mdlink': { minWidth: '0', overflowWrap: 'anywhere' },
   '.cm-property-key': { color: 'var(--muted-foreground)', minWidth: '6em' },
   '.cm-line.cm-frontmatter': { fontFamily: 'ui-monospace, monospace', fontSize: '0.85em', color: 'var(--muted-foreground)' },
   // Whatever markdown makes of those lines (a heading, a rule) is undone.

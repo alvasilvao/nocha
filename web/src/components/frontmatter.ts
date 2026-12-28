@@ -40,7 +40,14 @@ class PropertiesWidget extends WidgetType {
       values.forEach((value, i) => {
         const tag = isTags ? cleanTag(value) : null
         if (tag) span(row, 'cm-tag', `#${tag}`).dataset.tag = tag
-        else {
+        else if (/^https?:\/\/\S+$/i.test(value)) {
+          // An address: a real link, so the browser's own menu has it too; a click is the editor's.
+          const a = row.appendChild(document.createElement('a'))
+          a.className = 'cm-mdlink'
+          a.textContent = a.href = a.title = a.dataset.href = value
+          a.target = '_blank'
+          a.rel = 'noopener noreferrer'
+        } else {
           const v = span(row, '', '')
           // [[Links]] in a value stay links.
           value.split(/(\[\[[^\]]+\]\])/).forEach((part) => {
@@ -53,7 +60,7 @@ class PropertiesWidget extends WidgetType {
       })
     }
     el.addEventListener('mousedown', (e) => {
-      if ((e.target as HTMLElement).closest('.cm-tag, .cm-wikilink')) return e.preventDefault()
+      if ((e.target as HTMLElement).closest('.cm-tag, .cm-wikilink, .cm-mdlink')) return e.preventDefault()
       e.preventDefault()
       view.dispatch({ selection: { anchor: frontmatterEnd(view.state.doc) - 4 } })
       view.focus()
