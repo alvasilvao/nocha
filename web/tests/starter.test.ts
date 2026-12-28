@@ -35,7 +35,8 @@ describe('superpower your notes', () => {
     expect((await starter()).startsHistory).toBe(true)
   })
 
-  it('makes its jobs, and none twice', async () => {
+  // Longer than the usual 5 s: it makes nine jobs for real, which takes GitHub's computers about that.
+  it('makes its jobs, and none twice', { timeout: 30_000 }, async () => {
     const all = { parts: ['checkin', 'review', 'recaps', 'morning', 'picks', 'brief', 'tutor'] as const, city: 'Berlin', topic: 'Italian' }
     const made = await startDay({ ...all, parts: [...all.parts] })
     expect(made.map((m) => [m.name, m.now])).toEqual([
