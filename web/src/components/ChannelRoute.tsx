@@ -34,7 +34,7 @@ import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 import { agentOfDm } from '#/lib/dm'
 import { dailyNoteId, isDay } from '#/lib/dates'
-import { headingSlug } from '#/lib/blocks'
+import { flashLine, lineIn } from '#/lib/post-line'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 
@@ -232,8 +232,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
     const target = id ? document.getElementById(`m${id}`) : null
     const line = target && hash?.[2] ? lineIn(target, hash[2]) : null
     if (line) {
-      line.classList.add('quote-flash')
-      setTimeout(() => line.classList.remove('quote-flash'), 2400)
+      flashLine(line)
     } else if (target) {
       target.setAttribute('data-pressed', '')
       setTimeout(() => target.removeAttribute('data-pressed'), 1200)
@@ -516,14 +515,4 @@ const safeDecode = (h: string) => {
   } catch {
     return h
   }
-}
-
-/** The line a link points at in a post: ^ and a block id (marked data-block by markdown.server.ts), or a heading. */
-function lineIn(post: Element, ref: string): HTMLElement | null {
-  if (ref.startsWith('^')) {
-    const mark = post.querySelector(`[data-block="${CSS.escape(ref.slice(1))}"]`)
-    return mark?.closest<HTMLElement>('li, p, h1, h2, h3, h4, h5, h6, blockquote, td') ?? null
-  }
-  const want = headingSlug(ref)
-  return [...post.querySelectorAll<HTMLElement>('.md h1, .md h2, .md h3, .md h4, .md h5, .md h6')].find((h) => headingSlug(h.innerText) === want) ?? null
 }

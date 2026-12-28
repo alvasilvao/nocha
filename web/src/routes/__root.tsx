@@ -76,7 +76,7 @@ type RootData = Awaited<ReturnType<typeof getSidebar>> & {
 export const Route = createRootRoute({
   // ?side=<note slug>, on any page: that note in the pane beside it (components/NoteSidePane.tsx).
   // ?side=file:<path>: a picture, a PDF or another file there instead (lib/note-files.ts).
-  // ?side=thread:<post id>, or thread:new: a thread there, about the page's note (components/ThreadSidePane.tsx).
+  // ?side=thread:<post id>, or thread:new: a thread there, about the page's note, or a linked message's (components/ThreadSidePane.tsx).
   // ?side=<slug>#<line>: at that line (a heading, or ^ and a block id), as a [[Note#^k3f9a]] link says.
   validateSearch: (s: Record<string, unknown>): { side?: string } =>
     typeof s.side === 'string' && s.side ? { side: s.side } : {},
@@ -483,7 +483,7 @@ function Layout() {
               <>
                 {pageHead && <PaneTopLine top={pageHead} />}
                 {sideThread(side.slug) !== null ? (
-                  <ThreadSidePane key={side.slug} isNew={sideThread(side.slug) === NEW_THREAD} thread={side.thread ?? null} away={side.away} />
+                  <ThreadSidePane key={side.slug} isNew={sideThread(side.slug) === NEW_THREAD} thread={side.thread ?? null} away={side.away} reveal={sideRef} />
                 ) : (
                   <NoteSidePane key={side.slug} note={side.note} away={side.away} slug={side.slug} reveal={sideRef} />
                 )}

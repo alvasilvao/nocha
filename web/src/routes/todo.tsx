@@ -8,6 +8,7 @@ import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { RowMenu, heldRow } from '#/components/RowMenu'
 import { DoneSection } from '#/components/SavedList'
 import { useTodoMenu } from '#/components/todo-menu'
+import { openNochaLink } from '#/hooks/use-open-note'
 import { useTypeToStart } from '#/hooks/use-type-to-start'
 import { useKeptText } from '#/lib/kept-text'
 import { Button } from '#/components/ui/button'
@@ -99,7 +100,7 @@ function useTodoToasts() {
   useOutboxEvents(onSent, onFailed)
 }
 
-/** Links in a to-do to Nocha pages (/messages/…) open in place, without reloading the app. Its [[links]] to notes: hooks/use-open-note.ts. */
+/** Links in a to-do to Nocha pages open without reloading the app: a message (/messages/…) beside the list, another page in place. Its [[links]] to notes: hooks/use-open-note.ts. */
 function useInternalLinks() {
   const router = useRouter()
   return (e: React.MouseEvent) => {
@@ -107,7 +108,7 @@ function useInternalLinks() {
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return
     e.preventDefault()
     // A reply opens its thread: ‹ there comes back here, not to its channel.
-    router.history.push(a.getAttribute('href') ?? '/', { from: 'todo' })
+    void openNochaLink(router, a.getAttribute('href') ?? '/', e, 'todo')
   }
 }
 

@@ -75,6 +75,8 @@ in the note editor. One rule for all of them (`hooks/use-open-note.ts`):
   page, `components/NoteSidePane.tsx`), editable, so you keep your place. It's the thread pane's
   slot: it replaces an open thread, and a thread replaces it. Links in it open in it, and ‹ steps
   back. "Open full" makes it the page; ✕ or Esc closes it.
+- A link to a message (`/messages/<id>`, as a quote's last line has) opens its thread there too, at the line quoted
+  (`?side=thread:<post id>#m<id>/<line>`, `components/ThreadSidePane.tsx`). On a phone, the message in its channel.
 - On a phone, a link opens the note's page (‹ comes back). Cmd/Ctrl-click: the page (in a note's
   editor) or a new tab (a rendered link), as browsers do.
 - A link to a note not written yet is dashed; clicking it makes the note, then opens it.

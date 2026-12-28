@@ -17,6 +17,7 @@ import { Button } from '#/components/ui/button'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import { getCalendar, moveTodo } from '#/functions/calendar'
 import type { CalItem, CalKind } from '#/functions/calendar'
+import { openNochaLink } from '#/hooks/use-open-note'
 import { addDays, AGENDA_DAYS, DAY_NAMES, DAY_SHORT, DEFAULT_LENGTH, hhmm, isView, KINDS, LENGTHS, MON, mondayOf, monthOf, MONTHS, parseDay, rangeOf, readPrefs, stepOf, titleOf, VIEWS, WEEKDAYS, writePrefs, zoomOf } from '#/lib/calendar'
 import type { View } from '#/lib/calendar'
 import { calendarLink, calendarPlace } from '#/lib/calendar-link'
@@ -537,7 +538,7 @@ function useShortcuts({
 
 /**
  * A tap on a thing (data-open) opens it in place; ⌘/Ctrl-click still opens where it lives. Nocha
- * links (and links inside a to-do's text) open in place, without reloading the app.
+ * links (and links inside a to-do's text) open without reloading the app: a message in a text beside, the rest in place.
  */
 function useInApp(open: (id: string) => void) {
   const router = useRouter()
@@ -553,7 +554,9 @@ function useInApp(open: (id: string) => void) {
     const nocha = e.target.closest('a[data-internal], a[data-nocha]')
     if (!nocha) return
     e.preventDefault()
-    router.history.push(nocha.getAttribute('href') ?? '/')
+    const href = nocha.getAttribute('href') ?? '/'
+    if (nocha.hasAttribute('data-internal')) void openNochaLink(router, href, e)
+    else router.history.push(href)
   }
 }
 

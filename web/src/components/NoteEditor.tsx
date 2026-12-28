@@ -16,6 +16,7 @@ import { frontmatter, frontmatterEnd } from '#/components/frontmatter'
 import { enterCheck, reopenOnDelete, slashCompletion } from '#/components/editor-actions'
 import { EditorBar } from '#/components/EditorBar'
 import { suggestMenu } from '#/components/suggest-menu'
+import { openNochaLink } from '#/hooks/use-open-note'
 import { useTouch } from '#/hooks/use-touch'
 import { livePreview, toggleTask } from '#/components/live-preview'
 import { TodoSheet } from '#/components/TodoEditor'
@@ -567,13 +568,13 @@ export const NoteEditor = forwardRef<
                 latest.current.router.history.push(tagPath(tag))
                 return true
               }
-              // [name](url): a Nocha page (/messages/…) opens in place, another site in a new tab.
+              // [name](url): a message (/messages/…) opens beside, another Nocha page in place, another site in a new tab.
               const href = (e.target as HTMLElement).closest<HTMLElement>('.cm-mdlink')?.dataset.href
               if (!href) return false
               e.preventDefault()
               // Only Nocha paths (not //host or /\host, another site) and web or mail links: notes can hold
               // text from the web (jobs write them), and a javascript: link would run in Nocha.
-              if (/^\/(?![/\\])/.test(href)) latest.current.router.history.push(href)
+              if (/^\/(?![/\\])/.test(href)) void openNochaLink(latest.current.router, href, e)
               else if (/^(https?:|mailto:)/i.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
               return true
             },

@@ -45,11 +45,14 @@ export function ThreadView({
   onClose,
   onChannel = onClose,
   back,
+  reveal,
 }: {
   data: ThreadPage
   onClose: () => void
   onChannel?: () => void
   back?: { label: string; go: (by: 'arrow') => void; phoneOnly?: boolean }
+  /** The message to land on, and the line in it (threads/use-arrival.ts). */
+  reveal?: string
 }) {
   const router = useRouter()
   const { post, replies, channel } = data
@@ -95,7 +98,7 @@ export function ThreadView({
   // Only answers can be unread, not my own replies: offered up to the last one.
   const lastAnswer = Math.max(0, ...replies.filter((r) => r.author !== 'me').map((r) => r.id))
 
-  useArrival({ replies, newAfter, openItem, top, end })
+  useArrival({ replies, newAfter, openItem, reveal, top, end })
 
   const stop = async (replyId: number) => {
     await stopAnswer({ data: replyId })

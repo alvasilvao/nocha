@@ -12,12 +12,15 @@
 //   (#<line> on the note's page, ?side=<slug>#<line> in the pane), shown briefly highlighted.
 // - A file (a picture, a PDF) opens in the pane too, on a computer, if the browser can show it
 //   (?side=file:<path>, lib/note-files.ts); on a phone, or if not, it's the plain link.
+// - A link to a message (/messages/48: a quote's link back) opens its thread in the pane, at the message or the
+//   line in it (?side=thread:<post id>#m<id>/<line>); on a phone, the message in its channel.
 import { useRouter } from '@tanstack/react-router'
 import type { AnyRouter } from '@tanstack/react-router'
 import { useCallback, useEffect } from 'react'
 import { toast } from 'sonner'
+import { findMessage } from '#/functions/messages'
 import { newNote } from '#/functions/notes'
-import { sideThread } from '#/lib/ask-note'
+import { sideThread, threadSide } from '#/lib/ask-note'
 import { noteSlug } from '#/lib/note-links'
 import { hasThreadAt } from '#/lib/channel-link'
 import { FILE_LINK, fileAt, fileKind, fileSide } from '#/lib/note-files'
@@ -69,6 +72,28 @@ function openBeside(router: AnyRouter, side: string, fromPane: boolean) {
   openOverlay(router, `${here.pathname}?${search}${hash}`, { open, stack: fromPane })
 }
 
+const MESSAGE = /^\/(?:messages|m)\/(\d+)$/
+
+/**
+ * Opens a link in a text to a page of Nocha: a message beside the page, by the rule above; any other page in place.
+ * `from`: the page a thread's ‹ names, when it takes the whole screen.
+ */
+export async function openNochaLink(router: AnyRouter, href: string, click?: Click, from?: 'todo') {
+  const url = new URL(href, 'http://x')
+  const id = MESSAGE.exec(url.pathname)?.[1]
+  const inPlace = () => router.history.push(href, { from })
+  if (!id || !isWide() || click?.metaKey || click?.ctrlKey) return inPlace()
+  const fromPane = inPane(click)
+  const here = router.history.location.href
+  const hit = await findMessage({ data: Number(id) }).catch(() => null)
+  // Gone somewhere else meanwhile.
+  if (router.history.location.href !== here) return
+  // Gone, or no answer: its page says so.
+  if (!hit) return inPlace()
+  const line = url.searchParams.get('b')
+  openBeside(router, `${threadSide(hit.thread ?? hit.id)}#m${hit.id}${line ? `/${line}` : ''}`, fromPane)
+}
+
 /** Opens a note by its slug (noteSlug of its id), by the rule above; at `line` (what follows `#` in a link), if given. */
 export function useOpenNote() {
   const router = useRouter()
@@ -110,11 +135,11 @@ export function useWikilinkClicks() {
         img.src = picture.dataset.src ?? ''
         return picture.replaceWith(img)
       }
-      // A #tag, or a message (/messages/48: a quote's link back): its page, in place.
+      // A #tag: its page, in place. A message (/messages/48: a quote's link back): beside.
       const tag = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a.tag, a.nocha-link')
       if (tag) {
         e.preventDefault()
-        return void router.history.push(tag.pathname + tag.search)
+        return void openNochaLink(router, tag.pathname + tag.search, e)
       }
       const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>(FILE_LINK)
       if (link) {

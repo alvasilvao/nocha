@@ -1,5 +1,6 @@
-// A thread beside a note, in the note pane's place (?side=thread:<post id>, lib/ask-note.ts): one with an agent about the
-// note, new or going on. It's one of that agent's DM's, opened here. Over the note on a phone. The root layout loads it.
+// A thread beside a page, in the note pane's place (?side=thread:<post id>, lib/ask-note.ts): one with an agent about the
+// page's note, new or going on (one of that agent's DM's, opened here), or that of a message a link in a text goes to
+// (hooks/use-open-note.ts openNochaLink), at `reveal`. Over the note on a phone. The root layout loads it.
 import { useMatch, useRouter } from '@tanstack/react-router'
 import { useRef } from 'react'
 import { Empty } from '#/components/PaneHeader'
@@ -16,7 +17,7 @@ import { DM_CHANNEL } from '#/lib/dm'
 import { closeSide } from '#/lib/note-list'
 import { leavingBy } from '#/lib/page-transition'
 
-export function ThreadSidePane({ isNew, thread, away }: { isNew: boolean; thread: ThreadPage | null; away?: boolean }) {
+export function ThreadSidePane({ isNew, thread, away, reveal }: { isNew: boolean; thread: ThreadPage | null; away?: boolean; reveal?: string }) {
   const router = useRouter()
   const about = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => (m.loaderData ? { id: m.loaderData.id, title: m.loaderData.title } : undefined) })
   const assistant = useAssistant()
@@ -52,6 +53,7 @@ export function ThreadSidePane({ isNew, thread, away }: { isNew: boolean; thread
           onClose={() => close()}
           onChannel={() => void router.navigate({ ...channelLink(thread.channel.name), search: { at: thread.post.id }, hash: `m${thread.post.id}` })}
           back={back}
+          reveal={reveal}
         />
       ) : (
         <Empty>
