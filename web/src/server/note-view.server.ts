@@ -1,6 +1,6 @@
 // Notes as pages show them: one with its links and changes, a tag's, and search's (functions/notes.ts). Server only.
 import fs from 'node:fs'
-import { readingView } from './article.server'
+import { readingView, savedOfArticle } from './article.server'
 import { fileUrl, servableFile } from './attachments.server'
 import { stmt } from './db.server'
 import { readStamp } from './hash.server'
@@ -203,7 +203,7 @@ export const findNotes = (q: string): (NoteHit & { thread?: { channel: string; p
 
 export type NoteView = {
   /** A saved article (Read later): how the reading view shows it. */
-  article: { url: string; site: string; html: string } | null
+  article: { url: string; site: string; html: string; saved: ReturnType<typeof savedOfArticle> } | null
   id: string
   title: string
   folder: string
@@ -232,12 +232,13 @@ export async function noteView(slug: string): Promise<NoteView | null> {
   if (!e) return null
   // From the file as it is now, with its own hash: the base an edit is saved over.
   const body = bodyOf(e)
+  const article = readingView(e.id, body)
   return {
     id: e.id,
     title: e.title,
     folder: e.folder,
     body,
-    article: readingView(e.id, body),
+    article: article && { ...article, saved: savedOfArticle(e.id, article.url) },
     hash: hashOf(body),
     at: readStamp(),
     when: when(e.mtime),

@@ -1,12 +1,13 @@
 // A saved article (Read later), to read: its title, properties and text. The note itself, in
 // markdown, is behind Edit (?edit on the same address).
 import { Link } from '@tanstack/react-router'
-import { ExternalLink, Pencil } from 'lucide-react'
+import { Check, ExternalLink, Pencil, RotateCcw } from 'lucide-react'
 import { useEffect } from 'react'
 import { AskAboutNote } from '#/components/AskButton'
 import { ExitFull } from '#/components/ExitFull'
 import { NoteListBack } from '#/components/NoteListBack'
 import { Properties } from '#/components/Properties'
+import { useDoneNow, useSetDone } from '#/components/SavedList'
 import { Button } from '#/components/ui/button'
 import { markNotesSeen } from '#/functions/notes'
 import { aside } from '#/lib/server-fetch'
@@ -24,6 +25,7 @@ export function ArticleReader({ note, article }: { note: NoteView; article: NonN
           <span className="min-w-0 flex-1 truncate pl-1 text-sm text-muted-foreground">{article.site}</span>
           <AskAboutNote noteId={note.id} />
           <ExitFull note={note} />
+          {article.saved && <MarkRead saved={article.saved} />}
           <Button size="icon-sm" variant="ghost" asChild>
             <Link to="/notes/$" params={{ _splat: noteSlug(note.id) }} search={{ edit: true }} aria-label="Edit the note" title="Edit the note">
               <Pencil />
@@ -41,7 +43,25 @@ export function ArticleReader({ note, article }: { note: NoteView; article: NonN
   )
 }
 
-/** Its title and text. */
+/** Marks the article read on Read later, or puts it back: ✓ in the bar, or in words after the text (`full`). */
+function MarkRead({ saved, full = false }: { saved: NonNullable<NonNullable<NoteView['article']>['saved']>; full?: boolean }) {
+  const setDone = useSetDone()
+  const read = useDoneNow()(saved)
+  const label = read ? 'Back on Read later' : 'Mark read'
+  const icon = read ? <RotateCcw /> : <Check />
+  const onClick = () => void setDone(saved, !read)
+  return full ? (
+    <Button variant="outline" onClick={onClick}>
+      {icon} {label}
+    </Button>
+  ) : (
+    <Button size="icon-sm" variant="ghost" onClick={onClick} aria-label={label} title={label}>
+      {icon}
+    </Button>
+  )
+}
+
+/** Its title and text, and Mark read at the end. */
 export function ArticleText({ note, article }: { note: NoteView; article: NonNullable<NoteView['article']> }) {
   useNoteOpened(note.id)
   useEffect(() => {
@@ -53,6 +73,11 @@ export function ArticleText({ note, article }: { note: NoteView; article: NonNul
       <h1 className="mb-3 text-2xl leading-snug font-title [overflow-wrap:anywhere]">{note.title}</h1>
       <Properties body={note.body} />
       <div className="md text-[17px] leading-relaxed" {...quoteAttr({ note: note.id, label: note.title })} dangerouslySetInnerHTML={{ __html: article.html }} />
+      {article.saved && (
+        <div className="mt-10 flex justify-center border-t pt-6">
+          <MarkRead saved={article.saved} full />
+        </div>
+      )}
     </article>
   )
 }

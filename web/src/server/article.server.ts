@@ -87,6 +87,14 @@ export function articleOf(id: string | null) {
   return id && readNoteFile(id) !== null ? id : null
 }
 
+/** The Read later link whose text a note holds (by the note, else by its page's address), and whether it's read. Null: not on the list. */
+export function savedOfArticle(id: string, url: string) {
+  const r = stmt("SELECT id, done_at FROM saved WHERE kind = 'read' AND (article = ? OR url = ?) ORDER BY article IS ? DESC, id DESC LIMIT 1").get(id, url, id) as
+    | { id: number; done_at: number | null }
+    | undefined
+  return r ? { id: r.id, kind: 'read' as const, done: r.done_at !== null } : null
+}
+
 /** Fetches a saved link's article into the notes (once). The note's id, or null. Never throws. */
 export function saveArticle(url: string, fetcher = fetchPage): Promise<string | null> {
   const going = inFlight.get(url)

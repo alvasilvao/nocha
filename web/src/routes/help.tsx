@@ -367,7 +367,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>Saving a link also adds it to that day’s note. Taking it off from the post’s menu removes that line.</li>
         <li>
-          ✓ marks a link read. ⋯ sets a reminder (it comes back to the top with a push) or archives it (put away without
+          ✓ marks a link read, in the list or in the article itself: at the top, or <b>Mark read</b> at its end. ⋯ sets a reminder (it comes back to the top with a push) or archives it (put away without
           reading). Archived and Read each fold away under the list.
         </li>
       </ul>

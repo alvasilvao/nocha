@@ -101,7 +101,7 @@ In a reply box or the Ask Nocha box, start with `/` to pick a command (↑↓, T
 - The article’s text is kept as a note in **Reading** and opens in Nocha; ↗ opens the original page. Jobs can’t read that folder. For a link saved earlier, ⋯ → **Save the text**.
 - In your Journal, `#later` on a link’s line puts it here too, in under a minute. Take the tag out and it leaves the list, unless you’ve read it.
 - Saving a link also adds it to that day’s note. Taking it off from the post’s menu removes that line.
-- ✓ marks a link read. ⋯ sets a reminder (it comes back to the top with a push) or archives it (put away without reading). Archived and Read each fold away under the list.
+- ✓ marks a link read, in the list or in the article itself: at the top, or **Mark read** at its end. ⋯ sets a reminder (it comes back to the top with a push) or archives it (put away without reading). Archived and Read each fold away under the list.
 
 ## Search
 

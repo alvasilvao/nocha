@@ -304,6 +304,7 @@ Log (`server/later.server.ts`). The other way round, a link on a Journal line ta
 The article's text is kept too, as `Reading/<title>.md` (`server/article.server.ts`; `[folders] reading` in
 `nocha.toml`). It is a stranger's text, so markdown in it is escaped and Claude's and pi's file tools are denied
 that folder in every run. That is a permission rule, not a sandbox: a job with a full shell can still read it.
+It is marked read from the list or from the article itself (`ArticleReader.tsx`), which finds its link by the note, else by the address.
 
 ### Voice
 The round + (bottom right on a phone, in the rail on a computer) opens a box to type or speak in

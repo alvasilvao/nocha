@@ -2,8 +2,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { articleMarkdown, readingView, saveArticle } from '#/server/article.server'
+import { articleMarkdown, readingView, saveArticle, savedOfArticle } from '#/server/article.server'
 import { db } from '#/server/db.server'
+import { setDone } from '#/server/later.server'
 import { renderMarkdown } from '#/server/markdown.server'
 import { readNoteFile } from '#/server/notes.server'
 import { ROOT } from '#/server/paths.server'
@@ -59,6 +60,20 @@ describe('an article as a note', () => {
     expect(view.html).not.toMatch(/Original|saved:/)
     expect(readingView('Notes/X', body)).toBeNull()
     expect(readingView('Reading/Mine', 'No properties')).toBeNull()
+  })
+
+  it('knows its link on Read later, and whether it’s read', () => {
+    const url = 'https://example.com/known'
+    expect(savedOfArticle('Reading/Known', url)).toBeNull()
+    const id = Number(db.prepare("INSERT INTO saved (kind, url, title, created_at) VALUES ('read', ?, 'Known', ?)").run(url, Date.now()).lastInsertRowid)
+    // By the address, when the list doesn't know the note; by the note, whatever the address.
+    expect(savedOfArticle('Reading/Known', url)).toEqual({ id, kind: 'read', done: false })
+    db.prepare("UPDATE saved SET article = 'Reading/Known' WHERE id = ?").run(id)
+    expect(savedOfArticle('Reading/Known', 'https://example.com/other')?.id).toBe(id)
+    setDone(id, true)
+    expect(savedOfArticle('Reading/Known', url)?.done).toBe(true)
+    setDone(id, false)
+    expect(savedOfArticle('Reading/Known', url)?.done).toBe(false)
   })
 
   it('is written once to Reading', async () => {

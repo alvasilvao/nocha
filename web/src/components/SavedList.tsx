@@ -5,12 +5,15 @@ import type { SavedItem } from '#/functions/saved'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, useOutbox } from '#/lib/outbox'
 
+/** What ticking needs of an item: a row of the list, or the link of an article being read. */
+export type Tickable = Pick<SavedItem, 'id' | 'kind' | 'done'>
+
 /**
  * Ticks an item off (or back on), with Undo in a toast. Shared by To-do and Read later. Through the
  * outbox (lib/outbox.ts): offline, it's kept here and sent when Nocha is back (useDoneNow shows it).
  */
 export function useSetDone() {
-  const run = async (item: SavedItem, done: boolean, undoable = true) => {
+  const run = async (item: Tickable, done: boolean, undoable = true) => {
     let r: 'sent' | 'queued'
     try {
       r = await enqueue({ kind: 'later-done', savedId: item.id, done })
@@ -32,7 +35,7 @@ export function useSetDone() {
 /** Whether each item is done, counting changes still waiting to be sent (the last one for it wins). */
 export function useDoneNow() {
   const queued = useOutbox()
-  return (item: SavedItem) => {
+  return (item: Tickable) => {
     let d = item.done
     for (const o of queued) if (o.kind === 'later-done' && o.savedId === item.id && !o.failed) d = o.done
     return d
