@@ -111,6 +111,14 @@ export function newNotesNow(count: number, queued: Op[]) {
   return n
 }
 
+/** Whether a note in New in notes' list is unseen once what waits is sent, as postUnreadNow. */
+export function noteUnseenNow(note: { id: string; hash: string; unseen: boolean }, queued: Op[]) {
+  if (!note.unseen) return false
+  return !notUndone(queued).some(
+    (o) => !o.failed && ((o.kind === 'all-read' && o.notes !== false) || (o.kind === 'notes-seen' && !!o.notes?.some((n) => n.id === note.id && n.hash === note.hash))),
+  )
+}
+
 /** A thread's unread answers as they'll be once what waits is sent, as unreadNow for a channel. */
 export function threadUnreadNow(postId: number, unread: number, queued: Op[]) {
   let n = unread

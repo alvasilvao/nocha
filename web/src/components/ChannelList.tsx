@@ -103,7 +103,7 @@ function SettingsNav() {
  * list; on a computer the panel is narrow, so rows like the others. Lit: something new in it.
  */
 function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, preload, actions }: {
-  to: '/reminders' | '/catch-up' | '/catch-up/all/{-$thread}' | '/notes-news' | '/threads/{-$thread}' | '/drafts'
+  to: '/reminders' | '/catch-up' | '/catch-up/all/{-$thread}' | '/notes-news' | '/notes-news/all' | '/threads/{-$thread}' | '/drafts'
   icon: LucideIcon
   name: string
   /** The card's name, where the whole one doesn't fit. */
@@ -123,7 +123,7 @@ function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, pre
     <PageMenu title={name} actions={actions}>
       {(ref, menuOpen) => (
         // No thread open: a link keeps the address's own otherwise.
-        <Link ref={ref} data-menu={menuOpen ? '' : undefined} to={to} preload={preload} data-go={goKey(to.replace(/(\/all)?\/\{-\$thread\}$/, ''))} params={{ thread: undefined }} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, rowMenuLook, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
+        <Link ref={ref} data-menu={menuOpen ? '' : undefined} to={to} preload={preload} data-go={goKey(to.replace(/(\/all)?(\/\{-\$thread\})?$/, ''))} params={{ thread: undefined }} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, rowMenuLook, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
           <Icon className={sidebarIcon} />
           <span className="max-w-full truncate max-md:mt-1.5 md:hidden">{short}</span>
           <span className="hidden flex-1 truncate md:block">{name}</span>
@@ -158,6 +158,7 @@ export function ChannelList({
   reminders = { unread: 0, any: false },
   drafts,
   newNotes: newNotesLoaded = 0,
+  anyNotesNews = false,
   setup = { left: [], done: [], did: [], channel: null },
   update = null,
 }: {
@@ -176,6 +177,8 @@ export function ChannelList({
   drafts: number
   /** Runs that changed notes I haven't seen since: New in notes has a card for each. */
   newNotes?: number
+  /** Whether there ever were any: its row stays. None in a copy kept offline from before. */
+  anyNotesNews?: boolean
   /** What's left to set up, and what's done: Finish setting up shows it, first. */
   setup?: Setup
   /** A new version of Nocha, out or going in (Settings → About). */
@@ -195,6 +198,8 @@ export function ChannelList({
   // Catch up stays with nothing new in it, for what was read earlier.
   const anyPost = channels.some((c) => !c.muted && c.lastAt !== null)
   const newNotes = newNotesNow(newNotesLoaded, queued)
+  // So does New in notes, once it had something.
+  const showNotesNews = anyNotesNews || newNotes > 0
   const due = remindersNow(reminders.unread, queued)
   // A channel in a section of mine shows only there.
   // Starred: channels and DMs; the Journal has its own row on top, and starred notes and folders a page (routes/starred.tsx).
@@ -313,7 +318,7 @@ export function ChannelList({
           {update && <UpdateRow update={update} className={cn(row, 'mt-1 font-bold text-foreground')} />}
           {section === 'settings' && <SettingsNav />}
           <div className={cn('contents', section === 'settings' && 'md:hidden')}>
-          {(reminders.any || anyPost || newNotes > 0 || threads.any || unsent > 0) && (
+          {(reminders.any || anyPost || showNotesNews || threads.any || unsent > 0) && (
             <div className={ui.shortcuts}>
               {/* First: the only one that can be too late. */}
               {reminders.any && (
@@ -343,17 +348,19 @@ export function ChannelList({
                 />
               )}
               {/* Notes others changed (jobs, Claude, Obsidian), a card a run; not what a post already says. */}
-              {newNotes > 0 && (
+              {showNotesNews && (
                 <Shortcut
-                  to="/notes-news"
+                  // As Catch up: what's new a card at a time; nothing new: every run.
+                  to={newNotes > 0 ? '/notes-news' : '/notes-news/all'}
+                  preload={newNotes > 0 ? false : undefined}
                   icon={NotebookPen}
                   name="New in notes"
                   short="Notes"
                   n={newNotes}
-                  what={newNotes === 1 ? 'update' : 'updates'}
-                  title={`${newNotes} ${newNotes === 1 ? 'run' : 'runs'} changed notes`}
-                  lit
-                  actions={[{ label: 'Mark all seen', icon: <CheckCheck />, onSelect: () => void markAll('notes') }]}
+                  what={newNotes === 0 ? 'None new' : newNotes === 1 ? 'update' : 'updates'}
+                  title={newNotes ? `${newNotes} ${newNotes === 1 ? 'run' : 'runs'} changed notes` : 'Nothing new in notes'}
+                  lit={newNotes > 0}
+                  actions={newNotes > 0 ? [{ label: 'Mark all seen', icon: <CheckCheck />, onSelect: () => void markAll('notes') }] : []}
                 />
               )}
               {/* Your conversations with the agents, in DMs and under posts: new answers count here, not in channels. */}

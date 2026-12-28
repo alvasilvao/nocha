@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The rows of the pages that list things have Nocha's menu on a right-click or a long-press: Reminders, Catch up's list, Trash,
 // and a folder's files (the side panel's, notes', to-dos' and agents' have tests of their own).
-import { enqueue, longPress, router, server } from './ui'
+import { enqueue, longPress, pressToast, router, server, toast } from './ui'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 
@@ -15,7 +15,7 @@ vi.doMock('@tanstack/react-router', () => ({
   getRouteApi: () => ({ useLoaderData: (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select({}) : {}) }),
   Link: ({ ref, children, 'data-menu': menu }: { ref?: React.Ref<HTMLAnchorElement>; children: React.ReactNode; 'data-menu'?: string }) => <a ref={ref} href="/x" data-menu={menu}>{children}</a>,
 }))
-vi.doMock('#/lib/outbox', () => ({ enqueue, useOutbox: () => [], postUnreadNow: (p: { unread: boolean }) => p.unread, unreadNow: (_: string, n: number) => n, answersNow: (_: string, n: number) => n, newNotesNow: (n: number) => n, remindersNow: (n: number) => n, useOutboxEvents: () => {} }))
+vi.doMock('#/lib/outbox', () => ({ enqueue, useOutbox: () => [], postUnreadNow: (p: { unread: boolean }) => p.unread, unreadNow: (_: string, n: number) => n, answersNow: (_: string, n: number) => n, newNotesNow: (n: number) => n, noteUnseenNow: (n: { unseen: boolean }) => n.unseen, remindersNow: (n: number) => n, useOutboxEvents: () => {} }))
 vi.doMock('#/components/ListWithThread', () => ({ ListWithThread: ({ children }: { children: React.ReactNode }) => children }))
 vi.doMock('#/components/IconTile', () => ({ IconTile: () => null }))
 vi.doMock('#/components/PaneHeader', () => ({ PaneHeader: () => null, Empty: () => null }))
@@ -55,6 +55,23 @@ it('Catch up’s list: marks a post, and goes to its channel', async () => {
   expect(await names()).toEqual(['Mark read', 'Open its channel', 'Open in new tab', 'Copy link'])
   fireEvent.click(screen.getByRole('menuitem', { name: 'Mark read' }))
   await waitFor(() => expect(enqueue).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'post-read', postId: 7, read: true })))
+})
+
+it('New in notes’ list: a run of several notes unfolds; marks seen only what’s unseen, with Undo', async () => {
+  vi.doMock('#/components/note-actions', () => ({ useAllNotes: () => ({}), NoteMenu: ({ children }: { children: (ref: null, open: boolean) => React.ReactNode }) => children(null, false) }))
+  const { Route } = await import('#/routes/notes-news_.all')
+  const note = (id: string, unseen: boolean) => ({ id, hash: `h-${id}`, title: id, folder: '', summary: 'new note', unseen })
+  const run = { id: 1, who: '🗒 Daily review', how: 'after its run', day: '2026-01-05', time: '09:00', notes: [note('Olivia', true), note('Boat', false)] }
+  show(Route, { today: '2026-01-05', items: [run, { ...run, id: 2, who: 'Outside Nocha', notes: [note('Trip', false)] }] })
+  expect(screen.queryByText('Boat')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /Daily review/ }))
+  expect(screen.getByText('Boat')).toBeTruthy()
+  // The run already seen has no button.
+  fireEvent.click(screen.getByRole('button', { name: 'Mark seen' }))
+  await waitFor(() => expect(enqueue).toHaveBeenCalledExactlyOnceWith({ kind: 'notes-seen', notes: [{ id: 'Olivia', hash: 'h-Olivia' }], undoKey: expect.any(String) }))
+  await waitFor(() => expect(toast).toHaveBeenCalled())
+  pressToast()
+  expect(enqueue).toHaveBeenLastCalledWith({ kind: 'reads-undo', undoKey: enqueue.mock.calls[0][0].undoKey })
 })
 
 it('Trash: restores it', async () => {

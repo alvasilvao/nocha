@@ -10,7 +10,7 @@ import { fillHues } from './hues.server'
 import { toReadSummary } from './later.server'
 import { preview } from './markdown.server'
 import { drainOutbox } from './messages.server'
-import { newRunCount } from './notes-new.server'
+import { anyNotesNews, newRunCount } from './notes-new.server'
 import { anyNotification, unreadNotifications } from './notifications.server'
 import { folders, voiceSettings, replyCommand } from './paths.server'
 import { noteReminders } from './reminders.server'
@@ -120,6 +120,8 @@ export function sidebar(request: Request) {
     totalUnread: channels.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0) + unreadAnswers() + reminders.unread,
     // Runs (a job's, Claude's, a stretch outside Nocha) that changed notes I haven't seen: New in notes' count.
     newNotes: newRunCount(),
+    // Whether it ever had any: its row stays, for what was seen earlier.
+    anyNotesNews: anyNotesNews(),
     // Threads with new answers: the Threads & DMs row's count (a thread answer isn't channel unread).
     threads: { unread: unreadThreadCount(), any: anyThread() },
     // Replies typed and not sent: the Drafts row.

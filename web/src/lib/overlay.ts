@@ -51,7 +51,7 @@ export function openThread(router: AnyRouter, channelName: string, postId: numbe
   openOverlay(router, href, { open: hasThreadAt(here.pathname) || new URLSearchParams(here.search).has('side'), from })
 }
 
-/** Opens a page of its own that closes back to this one (closeOverlay): Catch up's cards, from its list. */
+/** Opens a page of its own that closes back to this one (closeOverlay): Catch up's or New in notes' cards, from their list. */
 export const openOver = (router: AnyRouter, href: string) => router.history.push(href, { overlay: 1 } satisfies OverlayState)
 
 /** Closes what's open over the page: back over the entries opening added, or else to `without` (the page alone). */

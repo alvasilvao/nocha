@@ -6,7 +6,7 @@ import path from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { NOTES_DIR, hashOf, refresh, saveNote } from '#/server/notes.server'
 import { closeSession, openSession } from '#/server/note-changes.server'
-import { lineDiff, markSeen, plainLine, newNotesSeen, newRunCount, newRuns, newSince } from '#/server/notes-new.server'
+import { lineDiff, markSeen, plainLine, newNotesSeen, anyNotesNews, listedRuns, newRunCount, newRuns, newSince } from '#/server/notes-new.server'
 import { stmt } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
 import { vault } from './helpers'
@@ -40,6 +40,8 @@ describe('new in my notes', () => {
   it('nothing is new to begin with', async () => {
     expect(await newRuns()).toEqual([])
     expect(newRunCount()).toBe(0)
+    expect(await listedRuns()).toEqual([])
+    expect(anyNotesNews()).toBe(false)
   })
 
   it('a job’s change is new, with who and the lines it added', async () => {
@@ -177,5 +179,41 @@ describe('line diff', () => {
   it('counts repeated lines, ignores blank ones', () => {
     expect(lineDiff('a\nb\n', 'a\nb\nb\n\nc\n')).toEqual({ added: ['b', 'c'], removed: 0 })
     expect(lineDiff('a\nb\n', 'a\n')).toEqual({ added: [], removed: 1 })
+  })
+})
+
+describe('the list: runs seen and not', () => {
+  it('a run stays once seen; one note’s later run is unseen by itself', async () => {
+    markSeen(newNotesSeen())
+    asJob('daily-review', '', () => {
+      write('List/One', 'a\n')
+      write('List/Two', 'b\n')
+    })
+    const mine = async () => (await listedRuns()).map((r) => ({ ...r, notes: r.notes.filter((n) => n.id.startsWith('List/')) })).filter((r) => r.notes.length)
+    const state = async () => (await mine()).map((r) => [r.who, Object.fromEntries(r.notes.map((n) => [n.id, n.unseen]))])
+    expect(await state()).toEqual([['daily-review', { 'List/One': true, 'List/Two': true }]])
+    markSeen(['List/One'])
+    expect(await state()).toEqual([['daily-review', { 'List/One': false, 'List/Two': true }]])
+    markSeen(['List/Two'])
+    writeLater('List/One', 'a\nc\n')
+    expect(await state()).toEqual([
+      ['Outside Nocha', { 'List/One': true }],
+      ['daily-review', { 'List/One': false, 'List/Two': false }],
+    ])
+    expect(anyNotesNews()).toBe(true)
+  })
+
+  it('leaves out what the cards do: posts, Archive/, what a post says', async () => {
+    const ids = (await listedRuns()).flatMap((r) => r.notes.map((n) => n.id))
+    expect(ids.filter((id) => id.startsWith('Archive/') || id.endsWith('/2026-12-20'))).toEqual([])
+  })
+
+  it('goes back 30 days, further for what’s unseen', async () => {
+    const later = Date.now() + 40 * 86_400_000
+    const left = (await listedRuns(later)).flatMap((r) => r.notes)
+    expect(left.map((n) => n.id)).toContain('List/One')
+    expect(left.every((n) => n.unseen)).toBe(true)
+    markSeen(newNotesSeen())
+    expect(await listedRuns(later)).toEqual([])
   })
 })

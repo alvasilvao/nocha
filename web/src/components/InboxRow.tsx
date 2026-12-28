@@ -1,5 +1,5 @@
-// A row of the pages that list what's waiting and what was: Reminders, Catch up, and Threads & DMs. The same
-// parts for all three, so they look the same: what's new has a dot before it and dark, bold text
+// A row of the pages that list what's waiting and what was: Reminders, Catch up, New in notes, and Threads & DMs. The same
+// parts for all, so they look the same: what's new has a dot before it and dark, bold text
 // (the style's unread parts, as everywhere), what's read is dimmed and stays.
 import { CheckCheck, CircleDot } from 'lucide-react'
 import type { MenuAction } from '#/components/MessageMenu'

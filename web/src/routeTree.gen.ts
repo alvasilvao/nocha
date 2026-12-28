@@ -48,6 +48,7 @@ import { Route as ApiWritersRouteImport } from './routes/api/writers'
 import { Route as FoldersSplatRouteImport } from './routes/folders.$'
 import { Route as MIdRouteImport } from './routes/m.$id'
 import { Route as MessagesIdRouteImport } from './routes/messages.$id'
+import { Route as NotesNewsAllRouteImport } from './routes/notes-news_.all'
 import { Route as NotesIndexRouteImport } from './routes/notes.index'
 import { Route as NotesSplatRouteImport } from './routes/notes.$'
 import { Route as NotesTodayRouteImport } from './routes/notes.today'
@@ -261,6 +262,11 @@ const MessagesIdRoute = MessagesIdRouteImport.update({
   path: '/messages/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NotesNewsAllRoute = NotesNewsAllRouteImport.update({
+  id: '/notes-news_/all',
+  path: '/notes-news/all',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NotesIndexRoute = NotesIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -388,6 +394,7 @@ export interface FileRoutesByFullPath {
   '/folders/$': typeof FoldersSplatRoute
   '/m/$id': typeof MIdRoute
   '/messages/$id': typeof MessagesIdRoute
+  '/notes-news/all': typeof NotesNewsAllRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
   '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
@@ -444,6 +451,7 @@ export interface FileRoutesByTo {
   '/folders/$': typeof FoldersSplatRoute
   '/m/$id': typeof MIdRoute
   '/messages/$id': typeof MessagesIdRoute
+  '/notes-news/all': typeof NotesNewsAllRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
   '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
@@ -502,6 +510,7 @@ export interface FileRoutesById {
   '/folders/$': typeof FoldersSplatRoute
   '/m/$id': typeof MIdRoute
   '/messages/$id': typeof MessagesIdRoute
+  '/notes-news_/all': typeof NotesNewsAllRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
   '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
@@ -561,6 +570,7 @@ export interface FileRouteTypes {
     | '/folders/$'
     | '/m/$id'
     | '/messages/$id'
+    | '/notes-news/all'
     | '/notes/$'
     | '/notes/today'
     | '/settings/{-$section}'
@@ -617,6 +627,7 @@ export interface FileRouteTypes {
     | '/folders/$'
     | '/m/$id'
     | '/messages/$id'
+    | '/notes-news/all'
     | '/notes/$'
     | '/notes/today'
     | '/settings/{-$section}'
@@ -674,6 +685,7 @@ export interface FileRouteTypes {
     | '/folders/$'
     | '/m/$id'
     | '/messages/$id'
+    | '/notes-news_/all'
     | '/notes/$'
     | '/notes/today'
     | '/settings/{-$section}'
@@ -731,6 +743,7 @@ export interface RootRouteChildren {
   FoldersSplatRoute: typeof FoldersSplatRoute
   MIdRoute: typeof MIdRoute
   MessagesIdRoute: typeof MessagesIdRoute
+  NotesNewsAllRoute: typeof NotesNewsAllRoute
   SettingsChar123SectionChar125Route: typeof SettingsChar123SectionChar125Route
   TagsSplatRoute: typeof TagsSplatRoute
   ThreadsChar123ThreadChar125Route: typeof ThreadsChar123ThreadChar125Route
@@ -1021,6 +1034,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MessagesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/notes-news_/all': {
+      id: '/notes-news_/all'
+      path: '/notes-news/all'
+      fullPath: '/notes-news/all'
+      preLoaderRoute: typeof NotesNewsAllRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/notes/': {
       id: '/notes/'
       path: '/'
@@ -1200,6 +1220,7 @@ const rootRouteChildren: RootRouteChildren = {
   FoldersSplatRoute: FoldersSplatRoute,
   MIdRoute: MIdRoute,
   MessagesIdRoute: MessagesIdRoute,
+  NotesNewsAllRoute: NotesNewsAllRoute,
   SettingsChar123SectionChar125Route: SettingsChar123SectionChar125Route,
   TagsSplatRoute: TagsSplatRoute,
   ThreadsChar123ThreadChar125Route: ThreadsChar123ThreadChar125Route,

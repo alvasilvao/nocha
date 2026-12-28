@@ -112,7 +112,8 @@ const SECTIONS: Section[] = [
         <li>
           <b>New in notes</b> shows notes someone else changed (a job, an agent, Obsidian), one run at a time: who, when, and
           the lines added. What a post already told you isn't repeated there (a lesson's topic note updated with it), nor
-          the copies in Archive/. It has the same <b>Undo</b>.
+          the copies in Archive/. It has the same <b>Undo</b>, and then its own list (<b>See all updates</b>): 30 days of runs, those
+          with something you haven’t seen bold with a dot. A run of several notes unfolds to them, and opening a note marks it seen.
         </li>
         <li>
           The box under a channel’s last post replies to that post, in its thread. For an older one, tap it to open its thread.

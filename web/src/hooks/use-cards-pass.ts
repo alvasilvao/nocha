@@ -52,18 +52,6 @@ export function useCardsPass<C>(page: Page, loaded: C[]) {
     fn()
   }
 
-  // Marking everything, one at a time.
-  const working = useRef(false)
-  const alone = async (fn: () => Promise<void>) => {
-    if (working.current) return
-    working.current = true
-    try {
-      await fn()
-    } finally {
-      working.current = false
-    }
-  }
-
   return {
     cards,
     card: cards[i] as C | undefined,
@@ -81,8 +69,6 @@ export function useCardsPass<C>(page: Page, loaded: C[]) {
             if (!ok) setDone((d) => d.map((k) => (k === undoKey ? null : k)))
           })
       }),
-    /** Marks everything left, with a key to undo it. */
-    all: (mark: (undoKey: string) => Promise<void>) => alone(() => mark(changeKey())),
     /** Back to the card before, as it was; undefined on the first. */
     undo:
       i === 0
@@ -93,18 +79,18 @@ export function useCardsPass<C>(page: Page, loaded: C[]) {
               setDone((d) => d.slice(0, -1))
               if (last !== null) void undoMark(last)
             }),
-    /** The closing toast's Undo: of the last card's mark, or of Mark all (its key). */
-    undoInToast: (allKey?: string) => {
-      const undoKey = allKey ?? done.at(-1)
+    /** The closing toast's Undo: of the last card's mark. */
+    undoInToast: () => {
+      const undoKey = done.at(-1)
       if (!undoKey) return undefined
       return {
         label: 'Undo',
         onClick: () => {
           void undoMark(undoKey)
           if (router.state.location.pathname === page) return // open again already
-          left.set(page, { cards, done: allKey ? done : done.slice(0, -1), y: 0, again: true })
-          // From Catch up's list, where it ended: it closes back to it again.
-          if (page === '/catch-up' && router.state.location.pathname === '/catch-up/all') openOver(router, page)
+          left.set(page, { cards, done: done.slice(0, -1), y: 0, again: true })
+          // From the page's list, where it ended: it closes back to it again.
+          if (router.state.location.pathname === `${page}/all`) openOver(router, page)
           else void router.navigate({ to: page })
         },
       }

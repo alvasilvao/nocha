@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Every row and heading of the side panel has Nocha's menu (components/RowMenu.tsx), on a right-click and a long-press.
 import { enqueue, longPress, root, router, server } from './ui'
-import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { ChannelSummary } from '#/functions/channels'
 
@@ -29,7 +29,7 @@ const channel = (id: string, over: Partial<ChannelSummary> = {}): ChannelSummary
   id, name: id, icon: '#', hue: 0, unread: 0, lastAt: 1, lastWhen: '', lastPreview: '', starred: false, muted: false, push: true, dm: null, ...over,
 })
 const tree = { folders: ['Trips'], notes: [{ id: 'Trips/Boat', title: 'Boat', folder: 'Trips' }], channels: [], posts: {}, tags: [], version: 1 }
-const list = (section: 'home' | 'settings' = 'home', left = ['write', 'channel', 'explore', 'section']) =>
+const list = (section: 'home' | 'settings' = 'home', left = ['write', 'channel', 'explore', 'section'], newNotes = 1, anyNotesNews = true) =>
   render(
     <ChannelList
       section={section}
@@ -43,7 +43,8 @@ const list = (section: 'home' | 'settings' = 'home', left = ['write', 'channel',
       threads={{ unread: 1, any: true }}
       reminders={{ unread: 1, any: true }}
       drafts={1}
-      newNotes={1}
+      newNotes={newNotes}
+      anyNotesNews={anyNotesNews}
       setup={{ left, done: [], did: [], channel: null } as never}
       update="available"
     />,
@@ -111,6 +112,19 @@ it('New in notes: all seen, each in the version it has, with Undo', async () => 
   fireEvent.contextMenu(screen.getByText('New in notes'))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark all seen' }))
   await waitFor(() => expect(enqueue).toHaveBeenCalledWith({ kind: 'notes-seen', notes: [{ id: 'a', hash: '1' }, { id: 'b', hash: '2' }], left: 0, undoKey: expect.any(String) }))
+})
+
+it('New in notes stays with nothing new, and opens its list; not before there ever was any', () => {
+  list('home', [], 0)
+  const row = screen.getByRole('link', { name: 'New in notes: Nothing new in notes' })
+  expect(row.getAttribute('href')).toBe('/notes-news/all')
+  expect(row.hasAttribute('data-lit')).toBe(false)
+  cleanup()
+  list('home', [], 1)
+  expect(screen.getByRole('link', { name: /^New in notes/ }).getAttribute('href')).toBe('/notes-news')
+  cleanup()
+  list('home', [], 0, false)
+  expect(screen.queryByText('New in notes')).toBeNull()
 })
 
 it('Finish setting up: When you want comes once Superpower your notes is done', () => {

@@ -1,5 +1,6 @@
 // New in my notes: notes someone else changed since I last saw them, a card per run (who changed
-// them and when) for the New in notes page (routes/notes-news.tsx); and on a note's page, what's new
+// them and when) for the New in notes page (routes/notes-news.tsx); its list of runs, seen ones too
+// (routes/notes-news_.all.tsx); and on a note's page, what's new
 // since my last visit. Server only.
 //
 // note_seen keeps the version of each note I last saw: when I open it (the note page tells), write it
@@ -18,6 +19,7 @@ import { jobsByName } from './jobs.server'
 import { changesOf, ownsNote, type NoteChange } from './note-changes.server'
 import { bodyOf, refresh } from './notes.server'
 import { postNoteOfThreadNote } from './thread-notes.server'
+import { hm, ymd } from '#/lib/dates'
 
 export type ChangeLine = { id: number; who: string; how: string; at: number; summary: string }
 export type NewNote = {
@@ -268,6 +270,88 @@ export async function newRuns(): Promise<NewRun[]> {
 
 /** How many runs have news (the New in notes row's count). Cheap: no diffs. */
 export const newRunCount = () => byRun(pending()).length
+
+/** A note in a run of New in notes' list. */
+export type ListedNote = {
+  id: string
+  /** The version now: marking it seen counts only if it's still the one there. */
+  hash: string
+  title: string
+  folder: string
+  /** What the run last did to it ("added 3 lines"): the lines themselves are known only until it's seen. */
+  summary: string
+  /** Changed in this run since I last saw it. */
+  unseen: boolean
+}
+/** A run as a row of New in notes' list, seen or not. */
+export type ListedRun = { id: number; who: string; how: string; day: string; time: string; notes: ListedNote[] }
+
+/** The list goes back this far, as Catch up's does; what's unseen, however old. */
+const LIST_MS = 30 * 86_400_000
+const LIST_MAX = 300
+
+/** Others' changes since `from`, newest first, to notes still there, less what New in notes leaves out. */
+function* listedChanges(from: number): Generator<NoteChange> {
+  const notes = refresh()
+  const inPosts = postNotes()
+  const rows = stmt(
+    `SELECT id, note_id AS noteId, author, via, at, summary FROM note_changes
+     WHERE author != 'me' AND via != 'tidy' AND at >= ? ORDER BY at DESC, id DESC`,
+  ).all(from) as NoteChange[]
+  for (const c of rows)
+    if (notes.has(c.noteId) && !inPosts.has(c.noteId) && postNoteOfThreadNote(c.noteId) === null && !isArchived(c.noteId) && !coveredByPost(c)) yield c
+}
+
+/** New in notes' list: the runs that changed notes, seen and not, newest first. */
+export async function listedRuns(now = Date.now()): Promise<ListedRun[]> {
+  const news = new Map(pending().map((p) => [p.e.id, p]))
+  const notes = refresh()
+  const cut = now - LIST_MS
+  const old = [...news.values()].flatMap((p) => p.rows.filter((c) => c.at < cut))
+  const changes = [...listedChanges(cut), ...old].sort((a, b) => b.at - a.at || b.id - a.id)
+  // As byRun, but every change counts, not only each note's last: a note may be in several runs.
+  const runs: NoteChange[][] = []
+  const open = new Map<string, NoteChange[]>()
+  for (const c of changes) {
+    const k = `${c.author}\u0000${c.via}`
+    const run = open.get(k)
+    if (run && run.at(-1)!.at - c.at <= RUN_GAP_MS) run.push(c)
+    else {
+      const next = [c]
+      open.set(k, next)
+      runs.push(next)
+    }
+  }
+  const unseen = (c: NoteChange) => {
+    const p = news.get(c.noteId)
+    return !!p && c.at >= (p.seen?.seen_at ?? 0)
+  }
+  const listed = runs.filter((run, i) => i < LIST_MAX || run.some(unseen))
+  const lines = await changeLines(listed.map((run) => run[0]))
+  return listed.map((run, i) => {
+    const byNote = new Map<string, ListedNote>()
+    for (const c of run) {
+      const n = byNote.get(c.noteId)
+      if (n) {
+        n.unseen ||= unseen(c)
+        continue
+      }
+      const e = notes.get(c.noteId)!
+      byNote.set(c.noteId, { id: e.id, hash: e.hash, title: e.title, folder: e.folder, summary: c.summary, unseen: unseen(c) })
+    }
+    const at = new Date(run[0].at)
+    // Its first change's id: the same while the run goes on.
+    return { id: run.at(-1)!.id, who: lines[i].who, how: lines[i].how, day: ymd(at), time: hm(at), notes: [...byNote.values()] }
+  })
+}
+
+/** Whether New in notes ever had anything: its row stays on Home from then on. Looked for until found, then kept. */
+export function anyNotesNews() {
+  if (stored('notes_news_any') !== undefined) return true
+  if (listedChanges(0).next().done) return false
+  storeOnce('notes_news_any', '1')
+  return true
+}
 
 /**
  * Every note with news, as New in notes would show them (Mark all read). `before`: only news from
