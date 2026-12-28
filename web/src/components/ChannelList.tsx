@@ -214,7 +214,7 @@ export function ChannelList({
   const noteChannel = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.loaderData?.post?.channel })
   const narrow = useNarrow()
   const newSection = newSectionAction(useNewSection())
-  const starDrop = useRowDrop('starred', starred.map(asItem))
+  const starDrop = useRowDrop('starred', starred.map(asItem), stars)
   const channelDrop = useRowDrop('channels', listed.map(asItem))
   // Nocha's own sections, among mine in the order dragged (PanelSections.tsx).
   const nochas: NochaSection[] = [
@@ -224,7 +224,7 @@ export function ChannelList({
       name: 'Starred',
       icon: <Star />,
       show: (move) => (
-        <Collapsible defaultOpen data-panel-section={STARRED} {...starDrop.drop} className="relative">
+        <Collapsible defaultOpen data-panel-section={STARRED} {...starDrop.drop} className={cn('relative', starDrop.over && starDrop.line === null && dropLook)}>
           <DropLine at={starDrop.line} />
           <SectionHead
             name="Starred"

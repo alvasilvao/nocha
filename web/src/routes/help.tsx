@@ -55,7 +55,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Your own order:</b> on a computer, drag a row of Channels, Starred or a section to where you want it, also into another section, and a
-          section, or Starred, Channels or DM agents, by its name. On a phone, use <b>Edit order</b>, beside the list's name or in the section's <b>⋯</b>, and{' '}
+          section, or Starred, Channels or DM agents, by its name. A channel, agent, folder or note dropped on <b>Starred</b> is starred. On a phone, use <b>Edit order</b>, beside the list's name or in the section's <b>⋯</b>, and{' '}
           <b>Move sections</b>, in the <b>⋯</b> or on holding the name of Starred or Channels.
         </li>
         <li>

@@ -12,10 +12,12 @@ const home: PanelSection = { id: 1, name: 'Home', items: [channel('trips'), chan
 const work: PanelSection = { id: 2, name: 'Work', items: [note('Plan'), note('Boat')] }
 const bare: PanelSection = { id: 3, name: 'Bare', items: [] }
 
+const stars = [channel('a'), note('Plan'), channel('yoga'), channel('b')]
+
 type To = Parameters<typeof useRowDrop>[0]
 /** A list whose rows are 10px tall, one under the other, from 0. */
-function List({ to, name, items, folded }: { to: To; name: string; items: SectionItem[]; folded?: boolean }) {
-  const { over, line, drop } = useRowDrop(to, items)
+function List({ to, name, items, folded, stars }: { to: To; name: string; items: SectionItem[]; folded?: boolean; stars?: SectionItem[] }) {
+  const { over, line, drop } = useRowDrop(to, items, stars)
   return (
     <div {...drop} data-testid={name} data-over={over} data-panel-section={typeof to === 'object' ? to.id : undefined}>
       <DropLine at={line} />
@@ -37,7 +39,8 @@ const show = (folded = false) => {
   const { container } = render(
     <>
       <Mine folded={folded} />
-      <List to="starred" name="Starred" items={[channel('a'), channel('b')]} />
+      <List to="starred" name="Starred" items={[channel('a'), channel('b')]} stars={stars} />
+      <List to="starred" name="Starred page" items={[]} stars={stars} />
       <List to="channels" name="Channels" items={[channel('football'), channel('cycling'), channel('news')]} folded={folded} />
     </>,
   )
@@ -136,10 +139,51 @@ it('out of a section onto Channels, a DM or a starred one: just out', async () =
   expect(server.orderChannels).not.toHaveBeenCalled()
 })
 
+it('a channel onto Starred: starred, at its place; Undo unstars it', async () => {
+  show()
+  expect(drag('Channels news', 'Starred', 12)).toEqual({ ok: true, line: '10px' })
+  await waitFor(() => expect(toast).toHaveBeenCalledOnce())
+  expect(server.setStarred).toHaveBeenCalledExactlyOnceWith({ data: { ...channel('news'), on: true } })
+  expect(server.orderStars).toHaveBeenCalledExactlyOnceWith({ data: [channel('a'), channel('news'), channel('b')] })
+  expect(server.putInSection).not.toHaveBeenCalled()
+  pressToast()
+  await waitFor(() => expect(server.setStarred).toHaveBeenLastCalledWith({ data: { ...channel('news'), on: false } }))
+})
+
+it('a starred channel out of a section onto Starred: Undo puts it back, still starred', async () => {
+  show()
+  drag('Home yoga', 'Starred', 0)
+  await waitFor(() => expect(toast).toHaveBeenCalledOnce())
+  expect(server.putInSection).toHaveBeenCalledExactlyOnceWith({ data: { id: 1, item: channel('yoga'), on: false } })
+  expect(server.orderStars).toHaveBeenLastCalledWith({ data: [channel('yoga'), channel('a'), channel('b')] })
+  pressToast()
+  await waitFor(() => expect(server.sortSection).toHaveBeenCalledExactlyOnceWith({ data: { id: 1, items: home.items } }))
+  expect(server.orderStars).toHaveBeenLastCalledWith({ data: stars })
+  expect(server.setStarred).not.toHaveBeenCalled()
+})
+
+it('a note onto Starred: starred, and still in its section; one starred already: nothing', async () => {
+  show()
+  expect(drag('Home Boat', 'Starred', 12)).toEqual({ ok: true, line: null })
+  await waitFor(() => expect(toast).toHaveBeenCalledOnce())
+  expect(server.setStarred).toHaveBeenCalledExactlyOnceWith({ data: { ...note('Boat'), on: true } })
+  expect(server.putInSection).not.toHaveBeenCalled()
+  expect(server.orderStars).not.toHaveBeenCalled()
+  expect(drag('Work Plan', 'Starred').ok).toBe(false)
+})
+
+it("onto the Starred page's row: starred, with no place", async () => {
+  show()
+  expect(drag('Channels news', 'Starred page')).toEqual({ ok: true, line: null })
+  await waitFor(() => expect(toast).toHaveBeenCalledOnce())
+  expect(server.setStarred).toHaveBeenCalledExactlyOnceWith({ data: { ...channel('news'), on: true } })
+  expect(server.orderStars).not.toHaveBeenCalled()
+  expect(drag('Starred a', 'Starred page').ok).toBe(false)
+})
+
 it('what has no place there: nothing', () => {
   show()
   expect(drag('Home Boat', 'Channels').ok).toBe(false) // a note
-  expect(drag('Channels news', 'Starred').ok).toBe(false)
   expect(drag('Starred a', 'Channels').ok).toBe(false)
   expect(drag('Home', 'Channels').ok).toBe(false) // a section
 })

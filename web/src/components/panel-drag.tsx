@@ -1,5 +1,5 @@
 // Dragging in the side panel with a mouse, with a line where it'd land: a row to another place in its list (Channels,
-// Starred, a section of mine), or into a section, or out of one onto Channels; a section, by its name, among the others.
+// Starred, a section of mine), or into a section, or out of one onto Channels, or onto Starred, which stars it; a section, by its name, among the others.
 // The browser's own drag, so the panel scrolls by itself near its edges and Esc cancels. On a phone a held row opens
 // its menu instead: Add to section…, and Edit order on the list (ReorderList.tsx).
 import { useRouter } from '@tanstack/react-router'
@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { putInSection, sortSection, sortSections } from '#/functions/sections'
 import type { PanelSection, SectionItem } from '#/functions/sections'
-import { orderChannels, orderStars } from '#/functions/sidebar'
+import { orderChannels, orderStars, setStarred } from '#/functions/sidebar'
 import { failed } from '#/lib/notice'
 
 /** The lists of the panel a row can be in: one of my sections, or one of Nocha's. */
@@ -108,10 +108,12 @@ const same = (a: PanelPlace, b: PanelPlace) => (typeof a === 'object' && typeof 
 /**
  * For a list rows can be dropped on: `to`, with what's in it now, in order. `over`: one that can go there is over it;
  * `line`: how far down it would land, or null when it's the list as a whole (it's empty or folded).
+ * `stars`: for Starred, all that's starred, in order; its section lists only the channels.
  */
-export function useRowDrop(to: PanelSection | 'channels' | 'starred', items: SectionItem[]) {
+export function useRowDrop(to: PanelSection | 'channels' | 'starred', items: SectionItem[], stars: SectionItem[] = items) {
   const change = useChange()
   const row = () => (dragged && 'row' in dragged ? dragged.row : null)
+  const isStarred = (item: SectionItem) => stars.some((s) => itemKey(s) === itemKey(item))
 
   const saveOrder = (keys: string[]) => {
     const byKey = new Map(items.map((i) => [itemKey(i), i]))
@@ -133,6 +135,25 @@ export function useRowDrop(to: PanelSection | 'channels' | 'starred', items: Sec
     const back = async (s: PanelSection) => {
       await put(s, true)
       await sortSection({ data: { id: s.id, items: s.items } })
+    }
+
+    if (to === 'starred') {
+      const was = isStarred(item)
+      // A channel in a section of mine shows only there, so it leaves it; a folder or a note stays in it too.
+      const leaves = item.kind === 'channel' ? left : null
+      const star = async () => {
+        if (!was) await setStarred({ data: { ...item, on: true } })
+        if (leaves) await put(leaves, false)
+        if (line !== null) await orderStars({ data: next.map((k) => (k === key ? item : items[keys.indexOf(k)])) })
+      }
+      const undo = async () => {
+        if (was) await orderStars({ data: stars })
+        else await setStarred({ data: { ...item, on: false } })
+        if (leaves) await back(leaves)
+      }
+      const done = item.kind === 'channel' ? `${name} starred` : `${name} starred: it's in Starred, under Notes`
+      if (await change(star, "Couldn't star it")) toast(done, { action: { label: 'Undo', onClick: () => void change(undo, "Couldn't undo it") } })
+      return
     }
 
     if (typeof to !== 'object') {
@@ -165,7 +186,11 @@ export function useRowDrop(to: PanelSection | 'channels' | 'starred', items: Sec
     if (!r) return null
     if (same(r.from, to)) return items.length > 1 ? spotAt(e, 'data-panel-row') : null
     if (typeof to === 'object') return spotAt(e, 'data-panel-row')
-    if (to === 'starred' || typeof r.from !== 'object' || r.item.kind !== 'channel') return null
+    if (to === 'starred') {
+      if (r.item.kind === 'channel') return spotAt(e, 'data-panel-row')
+      return isStarred(r.item) ? null : { before: null, line: null } // it'll be on the Starred page
+    }
+    if (typeof r.from !== 'object' || r.item.kind !== 'channel') return null
     return r.elsewhere ? { before: null, line: null } : spotAt(e, 'data-panel-row')
   }
   const { spot, drop } = useDrop(find, (at) => void move(row()!, at))

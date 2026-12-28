@@ -3,6 +3,7 @@ import { Link, useLocation } from '@tanstack/react-router'
 import { FilePlus, Folder, FolderPlus, History, Star } from 'lucide-react'
 import type { MenuAction } from '#/components/MessageMenu'
 import { PageMenu } from '#/components/RowMenu'
+import { dropLook, useRowDrop } from '#/components/panel-drag'
 import { SectionHead } from '#/components/SectionHead'
 import { useNotes } from '#/components/note-actions'
 import { goKey } from '#/lib/go-keys'
@@ -17,6 +18,8 @@ import { useParts } from '#/styles'
 export function PanelNotes({ tree, stars, onPost }: { tree: Tree; stars: StarRef[]; onPost: boolean }) {
   const ui = useParts()
   const { actions } = useNotes(tree, stars)
+  // Dropped on Starred: it's starred. The only place for the first channel, whose section isn't there yet.
+  const { over, drop } = useRowDrop('starred', [], stars)
   // The names in line with the Journal's and the channels'.
   const row = cn(sidebarRow, ui.panelLink, rowMenuLook, 'md:gap-1.5')
   const inNotes = useLocation({ select: (l) => /^\/(notes|folders|tags)(\/|$)/.test(l.pathname) })
@@ -36,7 +39,7 @@ export function PanelNotes({ tree, stars, onPost }: { tree: Tree; stars: StarRef
         </PageMenu>
         <PageMenu title="Starred">
           {(ref, menuOpen) => (
-            <Link ref={ref} to="/starred" data-go={goKey('/starred')} data-menu={menuOpen ? '' : undefined} className={row}>
+            <Link ref={ref} {...drop} to="/starred" data-go={goKey('/starred')} data-menu={menuOpen ? '' : undefined} className={cn(row, over && dropLook)}>
               <Star className={sidebarIcon} />
               <span className="flex-1 truncate">Starred</span>
             </Link>
