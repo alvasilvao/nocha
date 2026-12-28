@@ -176,7 +176,7 @@ function SideHeader({
       {slug && <AskButton onClick={() => void ask()} iconOnly />}
       {full}
       {slug && (
-        <Button size="sm" variant="ghost" onClick={toFull} title="Open as the page" className="text-muted-foreground">
+        <Button size="sm" variant="ghost" onClick={toFull} className="text-muted-foreground">
           <Maximize2 className="size-3.5" /> Open full
         </Button>
       )}

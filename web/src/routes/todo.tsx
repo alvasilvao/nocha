@@ -1,8 +1,7 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { Plus, RotateCcw, RotateCw, X } from 'lucide-react'
+import { ListTodo, Plus, RotateCcw, RotateCw, X } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { IconTile } from '#/components/IconTile'
 import { NoteListLink } from '#/components/NoteListLink'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { RowMenu, heldRow } from '#/components/RowMenu'
@@ -126,7 +125,7 @@ function TodoPage() {
 
   return (
     <div>
-      <PaneHeader title="To-do" icon={<IconTile icon="✅" size="sm" />}>
+      <PaneHeader title="To-do" icon={<ListTodo />}>
         {count > 0 && <span className="text-sm text-muted-foreground tabular-nums">{count} open</span>}
       </PaneHeader>
       <div className="pb-[30vh]" onClick={onClick}>

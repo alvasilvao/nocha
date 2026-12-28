@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { Check, ChevronRight, Loader2, MessageCircle, Plus, X } from 'lucide-react'
+import { Check, ChevronRight, Loader2, MessageCircle, Plus, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { askNocha } from '#/components/threads/NewThread'
 import { IconTile } from '#/components/IconTile'
@@ -81,7 +81,7 @@ function NewJob() {
 
   return (
     <div>
-      <PaneHeader title="New job" icon={<IconTile icon="✨" size="sm" />} />
+      <PaneHeader title="New job" icon={<Sparkles />} />
       <div className="mx-auto max-w-2xl space-y-8 px-4 py-6 pb-[30vh] text-sm">
         {made ? (
           <Made name={made.name} label={made.label} autoStart={made.fromIdea} />

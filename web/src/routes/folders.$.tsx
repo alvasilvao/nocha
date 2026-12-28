@@ -42,7 +42,7 @@ function FolderPage() {
   if (!view)
     return (
       <div>
-        <PaneHeader title="Folder" />
+        <PaneHeader title="Folder" icon={<FolderOpen />} />
         <Empty>There’s no folder at this address.</Empty>
       </div>
     )

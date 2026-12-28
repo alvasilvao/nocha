@@ -67,7 +67,7 @@ function DraftsPage() {
 
   return (
     <div>
-      <PaneHeader title="Drafts">
+      <PaneHeader title="Drafts" icon={<SquarePen />}>
         {drafts.length > 1 && (
           <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => remove()}>
             Delete all

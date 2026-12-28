@@ -1,4 +1,5 @@
 import { Link, createFileRoute, notFound, useRouter, useLoaderData } from '@tanstack/react-router'
+import { Lightbulb, Settings } from 'lucide-react'
 import { AiSettings } from '#/components/AiSettings'
 import { CalendarSettings } from '#/components/CalendarSettings'
 import { Housekeeping } from '#/components/Housekeeping'
@@ -66,7 +67,7 @@ function SettingsPage() {
 
   return (
     <div>
-      <PaneHeader title={titleOf(section)} />
+      <PaneHeader title={titleOf(section)} icon={section === 'welcome' ? <Lightbulb /> : <Settings />} />
       <div className="px-4 py-6 md:px-8">
         {!section && <SectionList />}
         <Profile settings={settings} change={change} className={shows('profile')} unchosen={unchosen} next={<SetupNext after="profile" />} />

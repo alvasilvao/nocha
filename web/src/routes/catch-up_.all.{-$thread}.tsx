@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useLoaderData, useRouter } from '@tanstack/react-router'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Zap } from 'lucide-react'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { DayList } from '#/components/DayList'
 import { IconTile } from '#/components/IconTile'
@@ -60,7 +60,7 @@ function CatchUpPage() {
 
   return (
     <ListWithThread open={!!selected} thread={thread} name="Catch up" listHref={router.buildLocation(catchUpLink()).href}>
-      <PaneHeader title="Catch up" icon={<IconTile icon="⚡" size="sm" />}>
+      <PaneHeader title="Catch up" icon={<Zap />}>
         {news > 0 && <InboxMarkAll onClick={() => void markAll('posts')} />}
       </PaneHeader>
       <div className="pb-[30vh]">

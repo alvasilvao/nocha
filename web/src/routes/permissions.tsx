@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Bot, ChevronLeft, Globe, MessageCircle, NotebookText, Pencil, Settings2 } from 'lucide-react'
+import { Bot, ChevronLeft, Globe, MessageCircle, NotebookText, Pencil, Settings2, ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
@@ -23,7 +23,7 @@ function PermissionsPage() {
   const page = Route.useLoaderData()
   return (
     <div>
-      <PaneHeader title="What agents can reach" icon={<IconTile icon="🔒" size="sm" />} />
+      <PaneHeader title="What agents can reach" icon={<ShieldCheck />} />
       <div className="space-y-6 px-3 pt-3 pb-[30vh]">
         <Link to="/agents" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ChevronLeft className="size-4" /> Agents

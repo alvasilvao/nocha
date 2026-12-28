@@ -1,6 +1,6 @@
 // A daily note opened on the calendar, whole: the same editor as its page, saving as it goes.
 import { useRouter } from '@tanstack/react-router'
-import { ExternalLink, Loader2 } from 'lucide-react'
+import { Loader2, Maximize2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NoteBody, STATUS_TEXT, useNoteSession } from '#/components/NoteSession'
 import { OpenLink } from '#/components/calendar/item-parts'
@@ -31,7 +31,7 @@ export function NoteDetail({ item, onClose }: { item: CalItem; onClose: () => vo
         <NoteHead item={item} />
         <p className="rounded-xl border bg-card p-3 text-[15px] leading-relaxed">{plainLinks(item.title)}</p>
         <OpenLink href={item.href!}>
-          <ExternalLink className="size-3.5" />
+          <Maximize2 className="size-3.5" />
           Open the note
         </OpenLink>
       </>
@@ -58,8 +58,8 @@ function FullNote({ item, note, onClose }: { item: CalItem; note: NoteView; onCl
         <NoteBody s={s} autoFocus={false} onEscape={onClose} />
       </div>
       <OpenLink href={item.href!}>
-        <ExternalLink className="size-3.5" />
-        Open as the page
+        <Maximize2 className="size-3.5" />
+        Open full
       </OpenLink>
     </>
   )

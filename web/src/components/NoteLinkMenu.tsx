@@ -168,7 +168,7 @@ function PressedMenu({ pressed, s, at, onClose }: { pressed: Pressed; s: Session
         ...(isWide()
           ? [
               { label: 'Open beside', icon: <PanelRight />, group, onSelect: open },
-              { label: 'Open as the page', icon: <Maximize2 />, group, onSelect: () => void router.navigate({ to: '/notes/$', params: { _splat: noteSlug(note.id) }, search: {} }) },
+              { label: 'Open full', icon: <Maximize2 />, group, onSelect: () => void router.navigate({ to: '/notes/$', params: { _splat: noteSlug(note.id) }, search: {} }) },
             ]
           : [{ label: 'Open', icon: <Maximize2 />, group, onSelect: open }]),
         ...m.actions.filter((a) => a.label !== 'Open as note'),

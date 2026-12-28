@@ -1,7 +1,6 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { AlarmClock, ListTodo } from 'lucide-react'
 import { DayList } from '#/components/DayList'
-import { IconTile } from '#/components/IconTile'
 import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxRow, markAction } from '#/components/InboxRow'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { PageMenu } from '#/components/RowMenu'
@@ -59,7 +58,7 @@ function RemindersPage() {
 
   return (
     <div>
-      <PaneHeader title="Reminders" icon={<IconTile icon="⏰" size="sm" />}>
+      <PaneHeader title="Reminders" icon={<AlarmClock />}>
         {unread > 0 && (
           <InboxMarkAll onClick={() => void mark('all')} />
         )}

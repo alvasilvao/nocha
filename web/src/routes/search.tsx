@@ -1,5 +1,5 @@
 import { createFileRoute, useLoaderData, useNavigate } from '@tanstack/react-router'
-import { IconTile } from '#/components/IconTile'
+import { Search } from 'lucide-react'
 import { PaneHeader } from '#/components/PaneHeader'
 import { RecentOnSearch } from '#/components/RecentNotes'
 import { SearchBox, SearchResults } from '#/components/SidebarSearch'
@@ -18,10 +18,10 @@ function SearchPage() {
   const navigate = useNavigate({ from: '/search' })
   const { channels, recent, notesTree, runner } = useLoaderData({ from: '__root__' })
   // Each key replaces the entry, so history keeps one search, not a step per letter.
-  const setQuery = (query: string) => navigate({ search: query ? { q: query } : {}, replace: true })
+  const setQuery = (query: string) => navigate({ search: (s) => ({ side: s.side, q: query || undefined }), replace: true })
   return (
     <div>
-      <PaneHeader title="Search" icon={<IconTile icon="🔍" size="sm" />} />
+      <PaneHeader title="Search" icon={<Search />} />
       <div className="pt-3 pb-[30vh]">
         {/* Opened from the bar, ready to type; not when coming back to results (the keyboard would cover them). */}
         <SearchBox query={q} setQuery={setQuery} autoFocus={!q} />

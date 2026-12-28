@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { Archive, ArchiveRestore, Check, ExternalLink, FileText, Link2, Plus, RotateCcw, X } from 'lucide-react'
+import { Archive, ArchiveRestore, BookOpen, Check, ExternalLink, FileText, Link2, Plus, RotateCcw, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
@@ -49,7 +49,7 @@ function LaterPage() {
 
   return (
     <div>
-      <PaneHeader title="Read later" icon={<IconTile icon="📖" size="sm" />}>
+      <PaneHeader title="Read later" icon={<BookOpen />}>
         {open.length > 0 && <span className="text-sm text-muted-foreground tabular-nums">{open.length} to read</span>}
       </PaneHeader>
       <div className="pb-[30vh]">

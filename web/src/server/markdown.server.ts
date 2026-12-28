@@ -11,6 +11,7 @@ import { linkLabel, noteSlug, parseLink } from '#/lib/note-links'
 import { escapeHtml } from '#/lib/html'
 import { PLACE_START, placeAtStart } from '#/lib/place-links'
 import type { Place } from '#/lib/place-links'
+import { goesToPage, isNochaLink } from '#/lib/nocha-links'
 import { placeHtml, places } from './places.server'
 import { cleanTag, tagPath } from '#/lib/tags'
 
@@ -50,7 +51,7 @@ export const wikilink: TokenizerAndRendererExtension = {
  * the start of the text or after a space or `(`, as `start` finds them; not in a link's text.
  */
 const TAG_START = /(^|[\s(])#[\p{L}\p{N}_/-]*[\p{L}_/-]/u
-const hashtag: TokenizerAndRendererExtension = {
+export const hashtag: TokenizerAndRendererExtension = {
   name: 'hashtag',
   level: 'inline',
   start: startOf('hashtag', (src) => {
@@ -220,10 +221,8 @@ const marked = new Marked({
       let text = this.parser.parseInline(tokens)
       // A bare URL as link text is shown short: youtube.com/watch
       if (text === escapeHtml(href) || text === href) text = escapeHtml(shortUrl(href))
-      // A message in Nocha (a quote's link back: /messages/48, at a line ?b=^k3f9a): in place, not a new tab.
-      // So is a calendar event or day: /calendar/2026-12-24?open=….
-      // And a Settings section, as the post about a new version has, and today's note, as Getting started has.
-      if (/^\/(?:messages|m)\/\d+(?:\?b=[^\s"'<>#]*)?$/.test(href) || /^\/calendar(?:\/[\w-]+){0,2}(?:\?[^\s"'<>#]*)?$/.test(href) || /^\/settings\/[a-z]+$/.test(href) || href === '/notes/today' || href === '/dms/nocha/new') return `<a href="${escapeHtml(href)}" class="nocha-link">${text}</a>`
+      // A page of Nocha (lib/nocha-links.ts), not a new tab: a message or a note opens beside, any other in place, as a pill.
+      if (isNochaLink(href)) return `<a href="${escapeHtml(href)}" class="nocha-link${goesToPage(href) ? ' page-link' : ''}">${text}</a>`
       if (!/^(https?:|mailto:)/i.test(href)) return text
       const t = title ? ` title="${escapeHtml(title)}"` : ''
       return `<a href="${escapeHtml(href)}"${t} target="_blank" rel="noopener noreferrer">${text}</a>`

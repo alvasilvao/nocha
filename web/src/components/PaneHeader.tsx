@@ -40,6 +40,7 @@ export function BackLink({ label, className, tab = false, steady = false }: { la
 /**
  * Sticky header of the right pane: one bar of fixed height, the title (the style's paneHeader, paneTitle).
  * The ‹ arrow is Back (BackLink).
+ * `icon`: a line icon, the one the side panel, the rail or the menu has for the page.
  * Its height is --pane-header (styles.css), so the day pills below can stick right under it.
  * `steady`: the arrow's place is kept while there's nothing to go back to, so the title doesn't move once there is.
  */
@@ -50,7 +51,7 @@ export function PaneHeader({ title, icon, children, steady = false }: { title: R
   return (
     <header className={ui.paneHeader}>
       <BackLink label="Back" tab={tab} className="-ml-1" steady={steady} />
-      {icon}
+      {icon && <span className="shrink-0 text-muted-foreground [&_svg]:size-5">{icon}</span>}
       <h2 className={ui.paneTitle}>{title}</h2>
       {children && <div className="ml-auto flex items-center gap-2">{children}</div>}
     </header>

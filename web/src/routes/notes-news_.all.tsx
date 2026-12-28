@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useLoaderData, useRouter } from '@tanstack/react-router'
-import { CheckCheck, ChevronRight } from 'lucide-react'
+import { CheckCheck, ChevronRight, NotebookPen } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { DayList } from '#/components/DayList'
@@ -58,7 +58,7 @@ function NotesNewsList() {
   const runs = items.map((r) => ({ ...r, notes: r.notes.map((n) => ({ ...n, unseen: noteUnseenNow(n, queued) })) }))
   return (
     <div>
-      <PaneHeader title="New in notes" icon={<IconTile icon="📝" size="sm" />}>
+      <PaneHeader title="New in notes" icon={<NotebookPen />}>
         {news > 0 && (
           <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => void markAll('notes')}>
             <CheckCheck /> Mark all seen

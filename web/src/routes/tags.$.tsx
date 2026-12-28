@@ -24,7 +24,7 @@ function TagPage() {
   if (!view)
     return (
       <div>
-        <PaneHeader title="Tag" />
+        <PaneHeader title="Tag" icon={<Hash />} />
         <Empty>That isn’t a tag.</Empty>
       </div>
     )

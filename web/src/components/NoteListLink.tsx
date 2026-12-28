@@ -10,7 +10,7 @@ import { isWide } from '#/lib/viewport'
 /** How long after a click the second one of a double-click still counts. */
 const DOUBLE_MS = 600
 
-export function NoteListLink({ id, post, className, children, ...rest }: { id: string; post?: Parameters<typeof noteLink>[1]; className?: string; children: React.ReactNode; 'data-row'?: boolean }) {
+export function NoteListLink({ ref, id, post, className, children, ...rest }: { ref?: React.Ref<HTMLAnchorElement>; id: string; post?: Parameters<typeof noteLink>[1]; className?: string; children: React.ReactNode; 'data-row'?: boolean; 'data-menu'?: string }) {
   const router = useRouter()
   const open = useOpenNote()
   const onClick = (e: React.MouseEvent) => {
@@ -40,7 +40,7 @@ export function NoteListLink({ id, post, className, children, ...rest }: { id: s
     setTimeout(stop, DOUBLE_MS)
   }
   return (
-    <Link {...noteLink(id, post)} onClick={onClick} className={className} {...rest}>
+    <Link ref={ref} {...noteLink(id, post)} onClick={onClick} className={className} {...rest}>
       {children}
     </Link>
   )

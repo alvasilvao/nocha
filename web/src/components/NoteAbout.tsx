@@ -1,5 +1,5 @@
 // What a note's page, and the pane beside a page, say about it around its text: what's new in it since my last visit, the notes
-// linking to it (in the pane they open in the pane), and who changed it.
+// linking to it (they open beside it, or in the pane they're in), and who changed it.
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { markNotesSeen } from '#/functions/notes'
@@ -11,6 +11,7 @@ import { inPane, useOpenNote } from '#/hooks/use-open-note'
 import { fromNow } from '#/lib/dates'
 import { noteSlug } from '#/lib/note-links'
 import { cn } from '#/lib/utils'
+import { isWide } from '#/lib/viewport'
 
 type Existing = NoteView
 
@@ -120,7 +121,7 @@ function LinkedFrom({ note }: { note: Existing }) {
             params={{ _splat: noteSlug(n.id) }}
             search={{}}
             onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !inPane(e)) return
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !(isWide() || inPane(e))) return
               e.preventDefault()
               open(noteSlug(n.id), e)
             }}

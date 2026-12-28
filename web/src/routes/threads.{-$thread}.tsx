@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { CheckCheck, CircleDot, ExternalLink, Loader2, SquarePen } from 'lucide-react'
+import { CheckCheck, CircleDot, Loader2, Maximize2, MessagesSquare, SquarePen } from 'lucide-react'
 import { useState } from 'react'
 import { DayList } from '#/components/DayList'
 import { IconTile } from '#/components/IconTile'
@@ -69,7 +69,7 @@ function ThreadsPage() {
 
   return (
     <ListWithThread open={open} thread={thread} name="Threads & DMs" listHref={router.buildLocation({ ...threadsLink(), search: { show } }).href}>
-      <PaneHeader title="Threads & DMs" icon={<IconTile icon="💬" size="sm" />}>
+      <PaneHeader title="Threads & DMs" icon={<MessagesSquare />}>
         {unread.length > 0 && (
           <InboxMarkAll onClick={markAll} />
         )}
@@ -123,7 +123,7 @@ function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean;
         : t.answered
           ? [{ label: 'Mark unread', icon: <CircleDot />, onSelect: () => void mark(false) }]
           : []),
-      { label: 'Open', icon: <ExternalLink />, onSelect: show },
+      { label: 'Open', icon: <Maximize2 />, onSelect: show },
     ],
     remind: null,
   }

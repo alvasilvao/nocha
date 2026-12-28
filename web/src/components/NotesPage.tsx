@@ -16,7 +16,7 @@ import { cn } from '#/lib/utils'
 export function NotesHeader({ title, icon, menus, folder = '', children }: { title: React.ReactNode; icon: React.ReactNode; menus: Notes; folder?: string; children?: React.ReactNode }) {
   const label = folder ? 'New note here' : 'New note'
   return (
-    <PaneHeader steady title={title} icon={<span className="shrink-0 text-muted-foreground [&_svg]:size-5">{icon}</span>}>
+    <PaneHeader steady title={title} icon={icon}>
       {children}
       <Button size="icon-sm" variant="ghost" title={label} aria-label={label} onClick={() => menus.actions.newNote(folder)}>
         <FilePlus />

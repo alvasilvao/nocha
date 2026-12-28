@@ -25,7 +25,7 @@ export const JOB_EXAMPLES: Partial<Record<StarterPart, JobExample>> = {
     ],
   },
   brief: {
-    where: '#berlin',
+    where: '~berlin',
     entries: [
       {
         who: 'Nocha',

@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { AddTodoDialog } from '#/components/calendar/AddTodoDialog'
@@ -11,7 +11,6 @@ import { enterZoom, usePeriodGestures } from '#/components/calendar/period-gestu
 import type { ZoomEntry } from '#/components/calendar/period-gestures'
 import { TimeGrid } from '#/components/calendar/TimeGrid'
 import { CalendarItem } from '#/components/CalendarItem'
-import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
@@ -240,7 +239,7 @@ function CalendarPage() {
         }
         icon={
           <span className="hidden md:contents">
-            <IconTile icon="📅" size="sm" />
+            <CalendarDays />
           </span>
         }
       >

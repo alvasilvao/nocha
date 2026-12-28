@@ -1,9 +1,8 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { ArchiveRestore, Copy, FileText, Folder, Paperclip } from 'lucide-react'
+import { ArchiveRestore, Copy, FileText, Folder, Paperclip, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { askConfirm } from '#/components/Ask'
-import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { RowMenu, heldRow } from '#/components/RowMenu'
 import { Button } from '#/components/ui/button'
@@ -59,7 +58,7 @@ function TrashPage() {
 
   return (
     <div>
-      <PaneHeader title="Trash" icon={<IconTile icon="🗑️" size="sm" />}>
+      <PaneHeader title="Trash" icon={<Trash2 />}>
         {items.length > 0 && (
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void empty()}>
             Empty Trash

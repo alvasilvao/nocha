@@ -16,6 +16,7 @@ import type { EditorState, Range, Text } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { frontmatterEnd } from '#/components/frontmatter'
+import { goesToPage } from '#/lib/nocha-links'
 import { parseLink, resolveNote } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { quoteAround } from '#/lib/quote'
@@ -117,6 +118,8 @@ const itemLine = Decoration.line({ class: 'cm-item-line' })
 const listStart = Decoration.line({ class: 'cm-list-start' })
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])(?:\s|$)/
 const HEADING = /^#{1,6}(?:\s|$)/
+/** [text](address): underlined, or a pill if it goes to another page of Nocha's. */
+const mdLink = (href: string) => Decoration.mark({ class: goesToPage(href) ? 'cm-mdlink cm-page-link' : 'cm-mdlink', attributes: { 'data-href': href } })
 const wikiMark = Decoration.mark({ class: 'cm-wikilink-mark' })
 const timeMark = Decoration.mark({ class: 'cm-time' })
 const blockIdMark = Decoration.mark({ class: 'cm-block-id' })
@@ -329,7 +332,7 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
             // An address on its own, as in posts; not a picture's or a [name]: url line's.
             const href = state.sliceDoc(n.from, n.to)
             if (/^https?:\/\//i.test(href) && !/^(Image|Link|LinkReference)$/.test(n.node.parent?.name ?? ''))
-              decos.push(Decoration.mark({ class: 'cm-mdlink', attributes: { 'data-href': href } }).range(n.from, n.to))
+              decos.push(mdLink(href).range(n.from, n.to))
             return
           }
           case 'Link': {
@@ -339,7 +342,7 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
             if (marks.length < 4 || !url) return false
             const [open, close] = marks
             if (close.from > open.to)
-              decos.push(Decoration.mark({ class: 'cm-mdlink', attributes: { 'data-href': state.sliceDoc(url.from, url.to) } }).range(open.to, close.from))
+              decos.push(mdLink(state.sliceDoc(url.from, url.to)).range(open.to, close.from))
             if (!shown(n.from)) {
               decos.push(hide.range(open.from, open.to))
               decos.push(hide.range(close.from, n.to))

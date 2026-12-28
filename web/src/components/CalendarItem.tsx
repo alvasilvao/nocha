@@ -8,7 +8,7 @@
 // run when it comes again.
 // Opening and closing: routes/calendar.{-$view}.{-$date}.tsx.
 // Its details: components/calendar/ (TodoDetail, NoteDetail, item-details).
-import { ChevronLeft, ExternalLink, X } from 'lucide-react'
+import { ChevronLeft, Maximize2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NoteDetail } from '#/components/calendar/NoteDetail'
 import { TodoDetail } from '#/components/calendar/TodoDetail'
@@ -150,7 +150,7 @@ export function CalendarItem({
                 ⏰ Reminder · {longDay(item.day)}, <span className="tabular-nums">{item.time !== null ? hm(new Date(item.time)) : ''}</span>
               </p>
               <OpenLink href={item.href!}>
-                <ExternalLink className="size-3.5" />
+                <Maximize2 className="size-3.5" />
                 Open the note
               </OpenLink>
             </>

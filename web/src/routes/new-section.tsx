@@ -23,7 +23,7 @@ export function NewSection() {
   const done = useLoaderData({ from: '__root__', select: (d) => d.setup.done.includes('section') })
   return (
     <div>
-      <PaneHeader title="Make a section" icon={<LayoutList className="size-5" />} />
+      <PaneHeader title="Make a section" icon={<LayoutList />} />
       <div className="mx-auto max-w-2xl space-y-5 px-4 py-6 pb-[20vh] text-sm">
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">Keep together what goes together</h2>

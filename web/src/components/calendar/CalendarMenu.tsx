@@ -1,7 +1,7 @@
 // The menu of a thing on the calendar, one for all of them: a right-click on it in any view (its data-open, or
 // data-item in a month's cells), a long-press in a day's list (data-held). On the hours a held finger drags.
 import { useRouter } from '@tanstack/react-router'
-import { Copy, ExternalLink, ListTodo, Maximize2, Zap } from 'lucide-react'
+import { Bot, Copy, ListTodo, Maximize2, Zap } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
@@ -130,7 +130,7 @@ function ItemMenu({ item, at, onClose, onOpen, onEdit }: { item: CalItem; at: Me
           open,
           { label: 'Run now', icon: <Zap />, onSelect: () => void run(job) },
           ...(toChannel ? [goTo('Open its channel', <ChannelIcon />)] : []),
-          { label: 'Open on Agents', icon: <ExternalLink />, onSelect: () => void router.navigate({ to: '/agents', hash: `job-${job}` }) },
+          { label: 'Open on Agents', icon: <Bot />, onSelect: () => void router.navigate({ to: '/agents', hash: `job-${job}` }) },
         ],
       }
     }

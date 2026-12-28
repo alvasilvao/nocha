@@ -1,7 +1,7 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
+import { CircleHelp } from 'lucide-react'
 import { Fragment, useEffect } from 'react'
 import { OpenGettingStarted } from '#/components/GettingStarted'
-import { IconTile } from '#/components/IconTile'
 import { LookAround } from '#/components/LookAround'
 import { PaneHeader } from '#/components/PaneHeader'
 import { SHORTCUTS, goShortcuts } from '#/components/QuickSwitcher'
@@ -81,7 +81,7 @@ const SECTIONS: Section[] = [
   {
     id: 'channels',
     title: 'Channels and posts',
-    icon: '#',
+    icon: '~',
     body: (
       <ul>
         <li>
@@ -222,12 +222,13 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <C>[[Another note]]</C> links to a note (type <C>[[</C> for suggestions). On a computer the note opens
-          beside the page, as one picked in <b>All notes</b>, <b>Recent</b>, <b>Starred</b> or a tag's page does, so the list stays.
+          beside the page, as one picked in <b>All notes</b>, <b>Recent</b>, <b>Starred</b>, <b>Search</b> or a tag's page does, so the list stays.
           <b> Open full</b> there, or a double-click in the list, gives it the whole page, and <b>Exit full</b> puts it back beside the list; <K>Esc</K> closes it. A link to a note that doesn't exist yet is dashed, and clicking it makes the note.{' '}
           <C>#tags</C> have their own pages: in <b>All notes</b>, pick <b>Tags</b>.
         </li>
         <li>
-          An underlined link opens beside the page on a computer; one with a small ↗ is a website, in a new tab. A pill (a channel, a folder or a tag) goes to its page.
+          In a note or a post, an underlined link opens beside the page on a computer; one with a small ↗ is a website, in a
+          new tab. A pill (a channel, a folder, a tag, or another page of Nocha, as a day of the Calendar) goes to its page.
         </li>
         <li>
           <C>~football</C> links to a channel, and <C>~projects/balcony-garden</C> to a folder, by its path with dashes for
@@ -599,7 +600,7 @@ function HelpPage() {
 
   return (
     <div>
-      <PaneHeader title="Help" icon={<IconTile icon="❓" size="sm" />} />
+      <PaneHeader title="Help" icon={<CircleHelp />} />
       <div className="mx-auto max-w-3xl px-4 pt-4 pb-[30vh] md:px-8">
         <p className="text-muted-foreground">
           Nocha is an inbox for your jobs and notes. This page explains each part of it.

@@ -9,11 +9,12 @@ import { Marked } from 'marked'
 import { stmt } from '#/server/db.server'
 import { Conflict, bodyOf, hashOf, notesVersion, readNoteFile, refresh, saveNote, splitFrontmatter } from '#/server/notes.server'
 import { ensureDaily, parseDaily } from '#/server/periodic.server'
-import { placeLink, wikilink } from '#/server/markdown.server'
+import { hashtag, placeLink, wikilink } from '#/server/markdown.server'
 import { wroteIn } from '#/server/written.server'
 import { escapeHtml } from '#/lib/html'
 import { blockIdOf, stripBlockId } from '#/lib/blocks'
 import { ymd } from '#/lib/dates'
+import { goesToPage } from '#/lib/nocha-links'
 import { markDoneOn, nextTodo, parseTodo, type TodoFields } from '#/lib/todo-fields'
 
 /** `- [ ] text` / `* [x] text` / `1. [ ] text`, indented or not. */
@@ -296,11 +297,11 @@ export function openTodosFor(messageId: number, todos = allTodos()) {
 
 // ── Showing a to-do ──────────────────────────────────────────────────────────────────────
 
-// A to-do's text is my own markdown (or a job's from my note): links to Nocha pages (/messages/…, /notes/…)
-// open in place, web links in a new tab, raw HTML is shown as text.
+// A to-do's text is my own markdown (or a job's from my note): links to Nocha pages open as a
+// post's do (lib/nocha-links.ts), web links in a new tab, raw HTML is shown as text.
 const inline = new Marked({
   gfm: true,
-  extensions: [wikilink, placeLink],
+  extensions: [wikilink, hashtag, placeLink],
   renderer: {
     html({ text }) {
       return escapeHtml(text)
@@ -308,7 +309,7 @@ const inline = new Marked({
     link({ href, tokens }) {
       const text = this.parser.parseInline(tokens)
       // A path on Nocha; not //host or /\host, which browsers read as another site.
-      if (/^\/(?![/\\])/.test(href)) return `<a href="${escapeHtml(href)}" data-internal>${text}</a>`
+      if (/^\/(?![/\\])/.test(href)) return `<a href="${escapeHtml(href)}"${goesToPage(href) ? ' class="page-link"' : ''} data-internal>${text}</a>`
       if (/^(https?:|mailto:)/i.test(href)) return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`
       return text
     },

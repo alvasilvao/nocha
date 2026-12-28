@@ -23,6 +23,7 @@ import { toast } from 'sonner'
 import { findMessage } from '#/functions/messages'
 import { newNote } from '#/functions/notes'
 import { sideThread, threadSide } from '#/lib/ask-note'
+import { linkedNote } from '#/lib/nocha-links'
 import { noteSlug } from '#/lib/note-links'
 import { hasThreadAt } from '#/lib/channel-link'
 import { FILE_LINK, fileAt, fileKind, fileSide } from '#/lib/note-files'
@@ -88,14 +89,17 @@ function quoteLink(target: Element | null) {
 const MESSAGE = /^\/(?:messages|m)\/(\d+)$/
 
 /**
- * Opens a link in a text to a page of Nocha: a message beside the page, by the rule above; any other page in place.
+ * Opens a link in a text to a page of Nocha: a message or a note beside the page, by the rule above; any other page in place.
  * `from`: the page a thread's ‹ names, when it takes the whole screen.
  */
 export async function openNochaLink(router: AnyRouter, href: string, click?: Click, from?: 'todo') {
   const url = new URL(href, 'http://x')
   const id = MESSAGE.exec(url.pathname)?.[1]
   const inPlace = () => router.history.push(href, { from })
-  if (!id || !isWide() || click?.metaKey || click?.ctrlKey) return inPlace()
+  if (!isWide() || click?.metaKey || click?.ctrlKey) return inPlace()
+  const note = linkedNote(href)
+  if (note) return open(router, note.slug, click, note.line)
+  if (!id) return inPlace()
   const fromPane = inPane(click)
   const here = router.history.location.href
   const hit = await findMessage({ data: Number(id) }).catch(() => null)
@@ -157,11 +161,11 @@ export function useWikilinkClicks() {
         img.src = picture.dataset.src ?? ''
         return picture.replaceWith(img)
       }
-      // A #tag, a ~channel or a ~folder: its page, in place. A message (/messages/48: a quote's link back): beside.
+      // A #tag, a ~channel or a ~folder: its page, in place. A [link](/address) to a page of Nocha: openNochaLink.
       const tag = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a.tag, a.place-link, a.nocha-link')
       if (tag) {
         e.preventDefault()
-        return void openNochaLink(router, tag.pathname + tag.search, e)
+        return void openNochaLink(router, tag.pathname + tag.search + tag.hash, e)
       }
       const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>(FILE_LINK)
       if (link) {

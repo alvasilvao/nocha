@@ -1,8 +1,7 @@
 import { Link, Outlet, createFileRoute, useRouter, useRouterState } from '@tanstack/react-router'
-import { ChevronRight, MessageCircle, RotateCw, ShieldCheck } from 'lucide-react'
+import { Bot, ChevronRight, MessageCircle, RotateCw, ShieldCheck } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AgentsGuide } from '#/components/AgentsGuide'
-import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { PaneTopLine } from '#/components/PaneTop'
 import { PageMenu, heldRow } from '#/components/RowMenu'
@@ -78,7 +77,7 @@ function AgentsPage() {
       )}
     >
       <div id="agents-list" ref={list} className={cn(threadOpen && 'max-lg:hidden split-scroll lg:h-full lg:overflow-y-auto')}>
-      <PaneHeader title="Agents" icon={<IconTile icon="🤖" size="sm" />}>
+      <PaneHeader title="Agents" icon={<Bot />}>
         {agents.some((a) => a.jobs.length > 0) && (
           <Button size="sm" variant="outline" className="h-7" onClick={() => setOpened(new Set(allOpen ? [] : agents.map((a) => a.id)))}>
             {allOpen ? 'Hide jobs' : 'Show all jobs'}

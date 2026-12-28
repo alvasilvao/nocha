@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { AgentIcon } from '#/components/AgentIcon'
 import { IconTile } from '#/components/IconTile'
+import { NoteListLink } from '#/components/NoteListLink'
 import { PageMenu, RowMenu, heldRow } from '#/components/RowMenu'
 import { useChannelMenu, useChannelNow } from '#/components/channel-menu'
 import { FolderMenu, NoteMenu, useAllNotes } from '#/components/note-actions'
@@ -155,31 +156,37 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
         <>
           <Heading>Notes</Heading>
           {notes.map((n) => {
-            const row = (ref: React.RefObject<HTMLAnchorElement | null>, menuOpen: boolean) => (
-            <Link
-              ref={ref}
-              data-menu={menuOpen ? '' : undefined}
-              // A thread's note: open the thread.
-              {...(n.thread
-                ? channelLink(n.thread.channel, n.thread.postId)
-                : { to: '/notes/$', params: { _splat: noteSlug(n.id) }, search: {} })}
-              className={cn(heldRow, 'mx-2 flex flex-col gap-0.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent')}
-            >
-              <span className="flex items-baseline justify-between gap-2 text-sm">
-                <span className="truncate font-medium">
-                  {n.thread ? '💬' : '📝'} {n.thread ? `Thread on ${n.title}` : n.title}
+            const look = cn(heldRow, 'mx-2 flex flex-col gap-0.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent')
+            const words = (
+              <>
+                <span className="flex items-baseline justify-between gap-2 text-sm">
+                  <span className="truncate font-medium">
+                    {n.thread ? '💬' : '📝'} {n.thread ? `Thread on ${n.title}` : n.title}
+                  </span>
+                  {n.folder && <span className="max-w-[50%] shrink-0 truncate text-xs text-muted-foreground">{n.folder}</span>}
                 </span>
-                {n.folder && <span className="max-w-[50%] shrink-0 truncate text-xs text-muted-foreground">{n.folder}</span>}
-              </span>
-              {n.snippet && (
-                <span
-                  className={`line-clamp-2 text-xs leading-snug text-muted-foreground ${markCls}`}
-                  // Escaped on the server; only <mark> is added.
-                  dangerouslySetInnerHTML={{ __html: n.snippet }}
-                />
-              )}
-            </Link>
+                {n.snippet && (
+                  <span
+                    className={`line-clamp-2 text-xs leading-snug text-muted-foreground ${markCls}`}
+                    // Escaped on the server; only <mark> is added.
+                    dangerouslySetInnerHTML={{ __html: n.snippet }}
+                  />
+                )}
+              </>
             )
+            const row = (ref: React.RefObject<HTMLAnchorElement | null>, menuOpen: boolean) => {
+              const menu = menuOpen ? '' : undefined
+              // A thread's note: open the thread.
+              return n.thread ? (
+                <Link ref={ref} data-menu={menu} {...channelLink(n.thread.channel, n.thread.postId)} className={look}>
+                  {words}
+                </Link>
+              ) : (
+                <NoteListLink ref={ref} data-menu={menu} id={n.id} className={look}>
+                  {words}
+                </NoteListLink>
+              )
+            }
             // A thread's note opens the thread: not a note to rename or move.
             return n.thread ? (
               <PageMenu key={n.id} title={`Thread on ${n.title}`}>{row}</PageMenu>
