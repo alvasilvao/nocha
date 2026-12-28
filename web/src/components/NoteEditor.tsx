@@ -17,6 +17,8 @@ import { enterCheck, reopenOnDelete, slashCompletion } from '#/components/editor
 import { EditorBar } from '#/components/EditorBar'
 import { suggestMenu } from '#/components/suggest-menu'
 import { openNochaLink } from '#/hooks/use-open-note'
+import { openPlace } from '#/hooks/use-places'
+import type { PlacesHere } from '#/hooks/use-places'
 import { useTouch } from '#/hooks/use-touch'
 import { linkPress } from '#/components/link-press'
 import { livePreview, toggleTask } from '#/components/live-preview'
@@ -179,7 +181,15 @@ const theme = EditorView.theme({
   },
   '.cm-wikilink-missing': { color: 'var(--muted-foreground)', textDecorationStyle: 'dashed' },
   '.cm-wikilink-mark': { color: 'var(--muted-foreground)', opacity: '0.6' },
-  '.cm-mdlink': { color: 'var(--primary)', cursor: 'pointer' },
+  '.cm-mdlink': {
+    color: 'var(--primary)',
+    textDecoration: 'underline',
+    textDecorationColor: 'color-mix(in oklch, var(--primary) 35%, transparent)',
+    textUnderlineOffset: '4px',
+    cursor: 'pointer',
+  },
+  // A website's: it opens a new tab (styles.css .md a[href^='http']).
+  '.cm-mdlink[data-href^="http"]::after': { content: "'\\2060\\2197\\FE0E'", marginLeft: '1px', fontSize: '0.75em', color: 'var(--muted-foreground)' },
   // A quote (`> …`, live-preview.ts): a bar along it, as in posts.
   '.cm-line.cm-quote-line': { borderLeft: '3px solid color-mix(in oklch, var(--primary) 35%, transparent)', paddingLeft: '0.75em' },
   // A block id on the cursor's line (live-preview.ts; hidden on the others).
@@ -188,8 +198,9 @@ const theme = EditorView.theme({
   // The editor keeps line breaks as they are (pre-wrap); the card is HTML, laid out as in a post.
   '.cm-embed': { padding: '1px 0', cursor: 'text', whiteSpace: 'normal' },
   '.cm-embed .embed': { margin: '0.25rem 0' },
-  // A #tag (live-preview.ts): a small pill, as in posts (styles.css .md a.tag).
-  '.cm-tag': {
+  // A #tag, a ~channel or ~folder (live-preview.ts): a small pill, as in posts (styles.css .md a.tag): it goes to another
+  // page, while an underlined link opens beside.
+  '.cm-tag, .cm-place': {
     color: 'var(--primary)',
     backgroundColor: 'color-mix(in oklch, var(--primary) 10%, transparent)',
     borderRadius: '9999px',
@@ -317,8 +328,8 @@ const theme = EditorView.theme({
   '.cm-tooltip': { border: '1px solid var(--border)', backgroundColor: 'var(--popover)', borderRadius: '8px', overflow: 'hidden' },
 })
 
-/** Typing [[ suggests notes by name; picking one writes 'Name]]'. */
-function linkCompletion(getNotes: () => NoteRef[]) {
+/** Typing [[ suggests notes by name; picking one writes 'Name]]'. Channels and folders too, which are written ~name instead. */
+function linkCompletion(getNotes: () => NoteRef[], getPlaces: () => PlacesHere) {
   return (ctx: CompletionContext) => {
     const m = ctx.matchBefore(/\[\[[^\]\n|#]*$/)
     if (!m) return null
@@ -329,7 +340,7 @@ function linkCompletion(getNotes: () => NoteRef[]) {
     const after = ctx.state.sliceDoc(ctx.pos, ctx.pos + 2)
     return {
       from: m.from + 2,
-      options: notes.map((n) => {
+      options: [...notes.map((n) => {
         const name = (count.get(n.title.toLowerCase()) ?? 0) > 1 ? n.id : n.title
         return {
           label: name,
@@ -337,8 +348,38 @@ function linkCompletion(getNotes: () => NoteRef[]) {
           detail: n.folder || undefined,
           apply: after === ']]' ? name : name + ']]',
         }
-      }),
+      }), ...getPlaces().names.map((p) => ({
+          ...placeOption(p),
+          boost: -1,
+          apply: (v: EditorView, _c: unknown, from: number, to: number) => {
+            const end = v.state.sliceDoc(to, to + 2) === ']]' ? to + 2 : to
+            const insert = `~${p.name} `
+            v.dispatch({ changes: { from: from - 2, to: end, insert }, selection: { anchor: from - 2 + insert.length }, userEvent: 'input.complete' })
+          },
+        }))],
       validFor: /^[^\]\n|#]*$/,
+      filter: true,
+    }
+  }
+}
+
+const placeOption = (p: PlacesHere['names'][number]) => ({ label: p.name, type: p.channel ? 'channel' : 'folder', detail: p.channel ? 'Channel' : 'Folder' })
+
+/** Typing ~ and a letter (at a line's start or after a space) suggests channels, then folders. */
+function placeCompletion(getPlaces: () => PlacesHere) {
+  return (ctx: CompletionContext) => {
+    const m = ctx.matchBefore(/(?:^|[\s(])~[^\s~()[\]]*$/u)
+    if (!m) return null
+    const at = m.from + m.text.indexOf('~')
+    // A bare ~ only on Ctrl-Space.
+    if (at + 1 === ctx.pos && !ctx.explicit) return null
+    for (let n: { name: string; parent: unknown } | null = syntaxTree(ctx.state).resolveInner(ctx.pos, -1); n; n = n.parent as typeof n)
+      if (/Code/.test(n.name)) return null
+    const typed = ctx.state.sliceDoc(at + 1, ctx.pos).toLowerCase()
+    return {
+      from: at + 1,
+      options: getPlaces().names.filter((p) => p.name.toLowerCase() !== typed).map((p) => ({ ...placeOption(p), boost: p.channel ? 1 : 0, apply: p.name + ' ' })),
+      validFor: /^[^\s~()[\]]*$/u,
       filter: true,
     }
   }
@@ -371,6 +412,8 @@ function tagCompletion(getTags: () => TagCount[]) {
   }
 }
 
+const NO_PLACES: PlacesHere = { find: () => null, names: [] }
+
 export const NoteEditor = forwardRef<
   NoteEditorHandle,
   {
@@ -379,6 +422,8 @@ export const NoteEditor = forwardRef<
     notes: NoteRef[]
     /** The tags in use, for suggestions as # is typed. */
     tags?: TagCount[]
+    /** The channels and folders a ~name can mean. */
+    places?: PlacesHere
     /** Goes up when any note changes (the notes tree's): quotes of other notes are fetched again. */
     version?: number
     onChange: (text: string) => void
@@ -394,7 +439,7 @@ export const NoteEditor = forwardRef<
     /** Long quotes show their start (components/quote-folds.ts). */
     shortQuotes?: boolean
   }
->(function NoteEditor({ initial, notes, tags = [], version, onChange, onOpenLink, onEscape, autoFocus, reveal, todosBelow, title, shortQuotes }, ref) {
+>(function NoteEditor({ initial, notes, tags = [], places = NO_PLACES, version, onChange, onOpenLink, onEscape, autoFocus, reveal, todosBelow, title, shortQuotes }, ref) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const links = useRef(new Compartment())
@@ -407,7 +452,7 @@ export const NoteEditor = forwardRef<
   const writeAt = (v: EditorView) => (latest.current.todosBelow ? textEnd(v.state.doc.toString()) : v.state.doc.length)
   // Latest props for callbacks created once with the editor.
   const router = useRouter()
-  const latest = useRef({ notes, tags, onChange, onOpenLink, onEscape, router, todosBelow, editTodo: (_v: EditorView, _pos: number) => {} })
+  const latest = useRef({ notes, tags, places, onChange, onOpenLink, onEscape, router, todosBelow, editTodo: (_v: EditorView, _pos: number) => {} })
   // The to-do open in its editor (TodoSheet): its line as it was then, and where.
   const [editing, setEditing] = useState<{ pos: number; raw: string; fields: TodoFields; done: boolean } | null>(null)
   const editTodo = (v: EditorView, pos: number) => {
@@ -427,7 +472,7 @@ export const NoteEditor = forwardRef<
     toast.error('That to-do changed meanwhile')
     return null
   }
-  latest.current = { notes, tags, onChange, onOpenLink, onEscape, router, todosBelow, editTodo }
+  latest.current = { notes, tags, places, onChange, onOpenLink, onEscape, router, todosBelow, editTodo }
   const todoHandlers = {
     onSave: async (f: TodoFields) => {
       const line = editingLine()
@@ -501,8 +546,8 @@ export const NoteEditor = forwardRef<
           EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences', writingsuggestions: 'true', 'aria-label': 'Note text' }),
           placeholder('Start writing…'),
           theme,
-          links.current.of(livePreview(latest.current.notes, (v, pos) => latest.current.editTodo(v, pos), title)),
-          suggestMenu([linkCompletion(() => latest.current.notes), tagCompletion(() => latest.current.tags), slashCompletion]),
+          links.current.of(livePreview(latest.current.notes, latest.current.places.find, (v, pos) => latest.current.editTodo(v, pos), title)),
+          suggestMenu([linkCompletion(() => latest.current.notes, () => latest.current.places), tagCompletion(() => latest.current.tags), placeCompletion(() => latest.current.places), slashCompletion]),
           reopenOnDelete,
           EditorView.updateListener.of((u) => {
             if (u.docChanged && !u.transactions.some((tr) => tr.annotation(external)))
@@ -570,6 +615,14 @@ export const NoteEditor = forwardRef<
                 latest.current.router.history.push(tagPath(tag))
                 return true
               }
+              // A ~channel or ~folder.
+              const place = (e.target as HTMLElement).closest<HTMLElement>('.cm-place')?.dataset.place
+              const found = place && latest.current.places.find(place)
+              if (found) {
+                e.preventDefault()
+                openPlace(latest.current.router, found)
+                return true
+              }
               // [name](url): a message (/messages/…) opens beside, another Nocha page in place, another site in a new tab.
               const href = (e.target as HTMLElement).closest<HTMLElement>('.cm-mdlink')?.dataset.href
               if (!href) return false
@@ -626,8 +679,8 @@ export const NoteEditor = forwardRef<
 
   // New or removed notes change which links show as missing.
   useEffect(() => {
-    view.current?.dispatch({ effects: links.current.reconfigure(livePreview(notes, (v, pos) => latest.current.editTodo(v, pos), title)) })
-  }, [notes, title])
+    view.current?.dispatch({ effects: links.current.reconfigure(livePreview(notes, places.find, (v, pos) => latest.current.editTodo(v, pos), title)) })
+  }, [notes, places, title])
 
   const flashing = useRef<() => void>(undefined)
   useEffect(() => () => flashing.current?.(), [])

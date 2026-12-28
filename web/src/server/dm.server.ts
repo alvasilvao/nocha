@@ -43,8 +43,8 @@ function promptStart(job: JobInfo) {
 
 function where(job: JobInfo) {
   if (job.post.kind === 'none') return 'posts nowhere'
-  if (job.post.kind === 'thread') return `posts in a thread under ${job.post.under} in #${job.post.channel}`
-  return `posts in #${job.channelName}`
+  if (job.post.kind === 'thread') return `posts in a thread under ${job.post.under} in ~${job.post.channel}`
+  return `posts in ~${job.channelName}`
 }
 
 /**
@@ -59,7 +59,7 @@ function latestPosts(job: JobInfo, hides: boolean): string[] {
       WHERE m.author = ? AND m.hidden_at IS NULL ORDER BY m.id DESC LIMIT ?`,
   ).all(job.name, POSTS_PER_JOB) as { id: number; note_id: string | null; body: string; created_at: number; channel: string }[]
   return rows.map((r) => {
-    const at = `  - ${ymd(new Date(r.created_at))}, #${r.channel}`
+    const at = `  - ${ymd(new Date(r.created_at))}, ~${r.channel}`
     if (job.rules.web === false && hides) return `${at}: ${r.note_id ? `[[${r.note_id}]]` : `[post](/messages/${r.id})`}`
     if (job.rules.web === false) return `${at}: ${cut(r.body, POST_CHARS).replace(/\n+/g, ' ')}`
     const title = /^# (.+)$/m.exec(r.body)?.[1] ?? ''

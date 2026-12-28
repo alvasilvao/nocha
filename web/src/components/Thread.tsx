@@ -36,7 +36,7 @@ function PostUpdated({ at }: { at: number }) {
 }
 
 /**
- * The thread. `onClose` closes it; `onChannel` (the #channel in the header) shows its channel, else
+ * The thread. `onClose` closes it; `onChannel` (the ~channel in the header) shows its channel, else
  * closing does. `back`, when it was opened from elsewhere, is a ‹ to there: on every screen, or
  * with `phoneOnly` where that page isn't beside it (the Threads page).
  */
@@ -59,7 +59,7 @@ export function ThreadView({
   const dm = useDmWith(channel.id)
   const fallback = useAssistant()
   const assistant = (dm ?? fallback).label
-  const where = dm?.label ?? `#${channel.name}` // a DM by its agent's name
+  const where = dm?.label ?? `~${channel.name}` // a DM by its agent's name
   const [newAfter] = useState(data.lastReadId)
   const end = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)

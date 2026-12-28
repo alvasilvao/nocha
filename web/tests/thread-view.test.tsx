@@ -65,7 +65,7 @@ describe('reading it', () => {
   it('closes, and shows its channel', () => {
     const { onClose } = show()
     fireEvent.click(screen.getByRole('button', { name: 'Close thread' }))
-    fireEvent.click(screen.getByRole('button', { name: '#italian' }))
+    fireEvent.click(screen.getByRole('button', { name: '~italian' }))
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 })

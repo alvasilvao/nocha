@@ -1,18 +1,20 @@
-// The menu of a [[link]], a #tag or a file (a picture, a 📎) in a note's text (a right-click, or a long-press on a
+// The menu of a [[link]], a #tag, a ~channel or ~folder, or a file (a picture, a 📎) in a note's text (a right-click, or a long-press on a
 // phone): the note's own, after ways to open it; a file's is file-menu.tsx. Anywhere else in the text the browser's menu stays (paste, spelling), and holding selects.
 import { useRouter } from '@tanstack/react-router'
-import { FilePlus, Hash, Link2, Maximize2, PanelRight } from 'lucide-react'
+import { Copy, FilePlus, Folder, Hash, Link2, Maximize2, PanelRight } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { ChannelIcon } from '#/components/ChannelIcon'
 import type { MenuModel } from '#/components/MessageMenu'
 import type { NoteSession } from '#/components/NoteSession'
 import { OpenMenu, menuAt } from '#/components/RowMenu'
 import type { MenuAt } from '#/components/RowMenu'
-import { noteMenu, useAllNotes } from '#/components/note-actions'
+import { folderMenuOf, noteMenu, useAllNotes } from '#/components/note-actions'
 import { fileMenu } from '#/components/file-menu'
 import { useTagActions } from '#/components/tag-menu'
 import { useLongPress } from '#/hooks/use-long-press'
 import { useOpenFile } from '#/hooks/use-open-note'
+import { openPlace, usePlaces } from '#/hooks/use-places'
 import { copy } from '#/lib/copy'
 import { findShownFile } from '#/lib/find-file'
 import { FILE_LINK, fileAt, mayBeFile } from '#/lib/note-files'
@@ -21,14 +23,15 @@ import { linkLabel, noteSlug, parseLink, resolveNote } from '#/lib/note-links'
 import { tagPath } from '#/lib/tags'
 import { isWide } from '#/lib/viewport'
 
-type Pressed = { kind: 'note' | 'tag'; target: string; el: Element } | { kind: 'file'; file: ShownFile; el: Element }
+type Pressed = { kind: 'note' | 'tag' | 'place'; target: string; el: Element } | { kind: 'file'; file: ShownFile; el: Element }
 
 function pressedAt(target: Element): Pressed | null {
   const link = target.closest<HTMLAnchorElement>(FILE_LINK)
   const file = link && fileAt(link.pathname)
   if (file) return { kind: 'file', file, el: link }
-  const el = target.closest<HTMLElement>('.cm-wikilink, .cm-tag')
+  const el = target.closest<HTMLElement>('.cm-wikilink, .cm-tag, .cm-place')
   if (el?.dataset.tag) return { kind: 'tag', target: el.dataset.tag, el }
+  if (el?.dataset.place) return { kind: 'place', target: el.dataset.place, el }
   // [[#Heading]] is a place in this note, not another one.
   return el?.dataset.target && parseLink(el.dataset.target).note ? { kind: 'note', target: el.dataset.target, el } : null
 }
@@ -73,6 +76,7 @@ function PressedMenu({ pressed, s, at, onClose }: { pressed: Pressed; s: Session
   const notes = useAllNotes()
   const tagActions = useTagActions()
   const openFile = useOpenFile()
+  const { find } = usePlaces()
   const modelOf = (): MenuModel => {
     if (pressed.kind === 'file') {
       const { file, el } = pressed
@@ -95,6 +99,18 @@ function PressedMenu({ pressed, s, at, onClose }: { pressed: Pressed; s: Session
         actions: [{ label: 'Open the tag', icon: <Hash />, onSelect: () => router.history.push(tagPath(target)) }, ...tagActions(target)],
         remind: null,
       }
+    if (pressed.kind === 'place') {
+      const place = find(target)
+      const group = place?.folder ?? 'Channel'
+      const own = [
+        ...(place ? [{ label: place.channel ? 'Open the channel' : 'Open the folder', icon: place.channel ? <ChannelIcon /> : <Folder />, group, onSelect: () => openPlace(router, place) }] : []),
+        // A channel's notes, as files.
+        ...(place?.channel && place.folder ? [{ label: 'Show in All notes', icon: <Folder />, group, onSelect: () => notes.actions.showFolder(place.folder!) }] : []),
+        { label: 'Copy ~link', icon: <Copy />, group, onSelect: () => void copy(`~${target}`, 'Link') },
+      ]
+      const m = place?.folder ? folderMenuOf(place.folder, notes) : null
+      return { title: `~${target}`, subtitle: place?.folder, actions: [...own, ...(m?.actions.filter((a) => !a.label.startsWith('Open ')) ?? [])], remind: null }
+    }
     const name = parseLink(target).note
     // As a click on it would (hooks/use-open-note.ts): beside the page, or in the pane it's in.
     const open = () => s.openLink(target, { target: pressed.el, metaKey: false, ctrlKey: false })

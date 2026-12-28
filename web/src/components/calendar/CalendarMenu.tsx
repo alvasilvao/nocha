@@ -1,9 +1,10 @@
 // The menu of a thing on the calendar, one for all of them: a right-click on it in any view (its data-open, or
 // data-item in a month's cells), a long-press in a day's list (data-held). On the hours a held finger drags.
 import { useRouter } from '@tanstack/react-router'
-import { Copy, ExternalLink, Hash, ListTodo, Maximize2, Zap } from 'lucide-react'
+import { Copy, ExternalLink, ListTodo, Maximize2, Zap } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { ChannelIcon } from '#/components/ChannelIcon'
 import { whenLabel } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { OpenMenu, hrefActions, menuAt } from '#/components/RowMenu'
@@ -112,7 +113,7 @@ function ItemMenu({ item, at, onClose, onOpen, onEdit }: { item: CalItem; at: Me
         ...base,
         actions: [
           open,
-          goTo(`Open in ${item.sub ?? 'its channel'}`, <Hash />),
+          goTo(`Open in ${item.sub ?? 'its channel'}`, <ChannelIcon />),
           { label: 'Add to To-do', icon: <ListTodo />, onSelect: () => void toTodo(id) },
           remindAction(dueAt),
           ...link,
@@ -128,7 +129,7 @@ function ItemMenu({ item, at, onClose, onOpen, onEdit }: { item: CalItem; at: Me
         actions: [
           open,
           { label: 'Run now', icon: <Zap />, onSelect: () => void run(job) },
-          ...(toChannel ? [goTo('Open its channel', <Hash />)] : []),
+          ...(toChannel ? [goTo('Open its channel', <ChannelIcon />)] : []),
           { label: 'Open on Agents', icon: <ExternalLink />, onSelect: () => void router.navigate({ to: '/agents', hash: `job-${job}` }) },
         ],
       }

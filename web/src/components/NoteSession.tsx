@@ -13,6 +13,7 @@ import { quoteAttr } from '#/lib/quote'
 import type { NoteEditorHandle } from '#/components/NoteEditor'
 import { NoteLinkMenu } from '#/components/NoteLinkMenu'
 import { Button } from '#/components/ui/button'
+import { usePlaces } from '#/hooks/use-places'
 import { useCreateAndOpen, useOpenFile, useOpenNote } from '#/hooks/use-open-note'
 import type { Click } from '#/hooks/use-open-note'
 import { fileKind, mayBeFile } from '#/lib/note-files'
@@ -64,6 +65,7 @@ const report = (id: string, where: 'draft' | 'typing', clash?: Clash) =>
 export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolean } = {}) {
   const notes = root.useLoaderData({ select: (d) => d.notesTree.notes })
   const tags = root.useLoaderData({ select: (d) => d.notesTree.tags })
+  const places = usePlaces()
   const version = root.useLoaderData({ select: (d) => d.notesTree.version })
   const tidied = root.useLoaderData({ select: (d) => (d.settings ?? DEFAULT_SETTINGS).tidyTodos === 'on' }) && DAY_NAME.test(note.id)
   const editor = useRef<NoteEditorHandle>(null)
@@ -305,7 +307,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     }
   }
 
-  return { note, notes, tags, version, editor, voiceTarget, claimVoice, current, status, flush, onChange, conflict, resolveConflict, openLink, tidied, inUse }
+  return { note, notes, tags, places, version, editor, voiceTarget, claimVoice, current, status, flush, onChange, conflict, resolveConflict, openLink, tidied, inUse }
 }
 
 export type NoteSession = ReturnType<typeof useNoteSession>
@@ -344,6 +346,7 @@ export function NoteBody({ s, autoFocus, onEscape, reveal, plain, shortQuotes }:
           initial={s.current}
           notes={s.notes}
           tags={s.tags}
+          places={s.places}
           version={s.version}
           onChange={s.onChange}
           onOpenLink={s.openLink}

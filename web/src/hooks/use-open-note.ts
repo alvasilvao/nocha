@@ -135,8 +135,8 @@ export function useWikilinkClicks() {
         img.src = picture.dataset.src ?? ''
         return picture.replaceWith(img)
       }
-      // A #tag: its page, in place. A message (/messages/48: a quote's link back): beside.
-      const tag = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a.tag, a.nocha-link')
+      // A #tag, a ~channel or a ~folder: its page, in place. A message (/messages/48: a quote's link back): beside.
+      const tag = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a.tag, a.place-link, a.nocha-link')
       if (tag) {
         e.preventDefault()
         return void openNochaLink(router, tag.pathname + tag.search, e)

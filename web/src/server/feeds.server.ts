@@ -2,7 +2,7 @@
 //
 // A folder of the notes vault tagged as a channel (a `.channel` file in it, notes.server.ts) is a
 // channel; every note directly in it is a post there. Jobs' channels are in Jobs/ (Jobs/Football →
-// #football), the Journal is Daily/, and any other folder can be tagged too (setChannel, in
+// ~football), the Journal is Daily/, and any other folder can be tagged too (setChannel, in
 // channel-folders.server.ts). The files are the truth: the message rows of those posts are their index
 // (note_id), so unread state, threads, Catch up and search work as for any message. The tag names its
 // channel, so a tagged folder moved or renamed keeps its channel, posts and read state.

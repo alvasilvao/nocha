@@ -1,13 +1,14 @@
-// The list under the cursor in a note ("/", [[ and #): the look of the app's other lists (Composer.tsx's
+// The list under the cursor in a note ("/", [[, # and ~): the look of the app's other lists (Composer.tsx's
 // commands), with the icons of the phone's button bar.
 import { autocompletion } from '@codemirror/autocomplete'
 import type { CompletionSource } from '@codemirror/autocomplete'
 import { EditorView } from '@codemirror/view'
-import { Calendar, CircleCheck, FileText, Hash, Heading, IndentDecrease, IndentIncrease, Link2, List, ListOrdered, Quote, Repeat, SquareCheck, Table } from 'lucide-react'
+import { Calendar, CircleCheck, FileText, Folder, Hash, Heading, IndentDecrease, IndentIncrease, Link2, List, ListOrdered, Quote, Repeat, SquareCheck, Table } from 'lucide-react'
+import { ChannelIcon } from '#/components/ChannelIcon'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
-/** By an action's id (editor-actions.ts), or `note` and `tag`: a suggestion's `type`. */
+/** By an action's id (editor-actions.ts), or `note`, `tag`, `channel` and `folder`: a suggestion's `type`. */
 export const ICONS: Record<string, typeof List> = {
   todo: CircleCheck,
   repeat: Repeat,
@@ -23,6 +24,8 @@ export const ICONS: Record<string, typeof List> = {
   table: Table,
   note: FileText,
   tag: Hash,
+  channel: ChannelIcon,
+  folder: Folder,
 }
 
 const drawn = new Map<string, HTMLElement>()

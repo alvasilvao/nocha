@@ -82,10 +82,10 @@ After changing `hosts` in `nocha.toml`: `bin/nocha restart`. A new job runs at i
 
 The jobs of one install are listed in its own data folder, not here.
 
-### Failures → #alerts
+### Failures → ~alerts
 Every run the scheduler or Run now starts (jobs, and the housekeeping: `nocha-sync`, `notes-commit`,
 `nocha-backup`) goes through `bin/run-record`: when one fails or is stopped after its time,
-`bin/job-alert` posts the end of its log to Nocha's **#alerts** channel, at most once a day per job.
+`bin/job-alert` posts the end of its log to Nocha's **~alerts** channel, at most once a day per job.
 
 ## Nocha (`web/`)
 An inbox for job results: a channel per job, unread counts, newest unread first.
@@ -157,7 +157,7 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
   (a clean copy of it, checked, then `update`), never uncommitted changes.
 
 ### Push notifications
-New posts and #alerts come to the phone (and any browser that turned them on) with Nocha closed, also
+New posts and ~alerts come to the phone (and any browser that turned them on) with Nocha closed, also
 off the tailnet: Nocha sends each one through the device's push service (Apple's for the iPhone), end-to-end
 encrypted; tapping it opens the message (that part needs Nocha's address). **Turn on per device in `/settings`
 › Notifications** (on the iPhone only from the Home Screen app: re-add it once if it was added before the

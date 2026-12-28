@@ -241,7 +241,7 @@ your own fits it: the web, helper agents, all notes to read and write, and Nocha
 `page`, `video-search`), never any command. Any other agent without one gets `DEFAULT_LIMITS`: the
 web and the job's own folder, no notes, no commands, no helper agents. `jobs.load` refuses a job whose rules ask for more
 (`check_limits`: a place outside the agent's, a command it doesn't list, the web, any command or helper
-agents it doesn't allow), so the scheduler doesn't run it and posts why to #alerts; moving a job to
+agents it doesn't allow), so the scheduler doesn't run it and posts why to ~alerts; moving a job to
 an agent it doesn't fit is refused, and so are limits narrower than a job of the agent.
 
 Only I widen limits: on the Agents page (Edit), when a new job needs more and I allow it, or by asking

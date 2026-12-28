@@ -85,7 +85,7 @@ export function activityDay(day: string): DayActivity {
   )
   const where = (id: string) => {
     const c = channels.get(id)
-    return dmOf(id, c?.bot_label ?? null, c?.bot_icon ?? null)?.label ?? `#${c?.name ?? id}`
+    return dmOf(id, c?.bot_label ?? null, c?.bot_icon ?? null)?.label ?? `~${c?.name ?? id}`
   }
   const notes = notesWritten(day, day).map((n) => ({
     id: n.noteId,

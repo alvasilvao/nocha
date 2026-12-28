@@ -4,8 +4,7 @@ import {
   BellOff,
   Bot,
   CheckCheck,
-  Hash,
-  MessagesSquare,
+    MessagesSquare,
   NotebookPen,
   SquarePen,
   Star,
@@ -13,6 +12,7 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { ChannelIcon } from '#/components/ChannelIcon'
 import { AgentIcon } from '#/components/AgentIcon'
 import { DropLine, dragRow, dropLook, useRowDrop } from '#/components/panel-drag'
 import { BandIcons } from '#/components/NavRail'
@@ -241,7 +241,7 @@ export function ChannelList({
           <CollapsibleContent>
             {editing === 'starred' ? (
               <ReorderList
-                items={starred.map((c) => ({ id: c.id, label: c.dm?.label ?? c.name, icon: c.dm ? <span><AgentIcon icon={c.dm.icon} /></span> : <Hash strokeWidth={2.25} /> }))}
+                items={starred.map((c) => ({ id: c.id, label: c.dm?.label ?? c.name, icon: c.dm ? <span><AgentIcon icon={c.dm.icon} /></span> : <ChannelIcon strokeWidth={2.25} /> }))}
                 onMove={(ids) => saveOrder(() => orderStars({ data: ids.map((ref) => ({ kind: 'channel' as const, ref })) }), router)}
               />
             ) : (
@@ -255,7 +255,7 @@ export function ChannelList({
     {
       id: CHANNELS,
       name: 'Channels',
-      icon: <Hash />,
+      icon: <ChannelIcon />,
       show: (move) => (
         <Collapsible defaultOpen data-panel-section={CHANNELS} {...channelDrop.drop} className={cn('relative', channelDrop.over && channelDrop.line === null && dropLook)}>
           <DropLine at={channelDrop.line} />
@@ -269,7 +269,7 @@ export function ChannelList({
           <CollapsibleContent>
             {editing === 'channels' ? (
               <ReorderList
-                items={listed.map((c) => ({ id: c.id, label: c.name, icon: <Hash strokeWidth={2.25} /> }))}
+                items={listed.map((c) => ({ id: c.id, label: c.name, icon: <ChannelIcon strokeWidth={2.25} /> }))}
                 onMove={(ids) => saveOrder(() => orderChannels({ data: ids }), router)}
               />
             ) : (
@@ -495,7 +495,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
         className={cn(sidebarRow, ui.channelRow)}
         aria-label={news}
       >
-        {/* # and the name, no preview. Unread channels stand out in bold white, read ones
+        {/* ~ and the name, no preview. Unread channels stand out in bold white, read ones
             are dimmed; the open one takes the accent (and white text, from the row). */}
         <span
           className={cn(
@@ -513,7 +513,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
           ) : journal ? (
             <NotebookPen className={cn(sidebarIcon, 'opacity-80')} strokeWidth={2.25} />
           ) : (
-            <Hash className={cn(sidebarIcon, 'opacity-80')} strokeWidth={2.25} />
+            <ChannelIcon className={cn(sidebarIcon, 'opacity-80')} strokeWidth={2.25} />
           )}
           <span className="truncate">{c.dm ? c.dm.label : journal ? 'Journal' : c.name}</span>
           {/* Silent: no notifications (turned off, or muted, which is also left out of the counts). */}

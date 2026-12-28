@@ -220,7 +220,7 @@ async function look(live: Live, get: Get, now: number) {
   notify('update')
 }
 
-/** Posts a new release to #nocha-updates (one post, replaced by the next), once each. */
+/** Posts a new release to ~nocha-updates (one post, replaced by the next), once each. */
 function tell(f: Found, live: Live) {
   const release = isNew(f, live)
   if (!release || stored('update_told') === release) return

@@ -83,7 +83,7 @@ export function RunWatch({
       )}
       {state === 'failed' && (
         <p className="text-destructive">
-          It failed: the log below says why (also in #alerts). Fix it, then run it again from its channel with /run {job}.
+          It failed: the log below says why (also in ~alerts). Fix it, then run it again from its channel with /run {job}.
         </p>
       )}
       {error && <p className="text-destructive">{error}</p>}

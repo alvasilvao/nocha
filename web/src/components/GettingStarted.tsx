@@ -1,8 +1,8 @@
 // The Getting started channel (server/getting-started.server.ts): what ends it, under its last post, its removal (in its
 // menu in the side panel), and the button in Help that brings it.
 import { useNavigate, useRouter } from '@tanstack/react-router'
-import { Hash } from 'lucide-react'
 import { useState } from 'react'
+import { ChannelIcon } from '#/components/ChannelIcon'
 import { LookAround } from '#/components/LookAround'
 import { toastDeleted } from '#/components/delete-toast'
 import { Button } from '#/components/ui/button'
@@ -45,7 +45,7 @@ export function OpenGettingStarted() {
   }
   return (
     <Button variant="outline" size="sm" disabled={busy} onClick={() => void open()}>
-      <Hash /> Open Getting started
+      <ChannelIcon /> Open Getting started
     </Button>
   )
 }

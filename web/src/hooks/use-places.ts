@@ -1,0 +1,40 @@
+// The channels and folders a ~name can mean (lib/place-links.ts), from what the root layout loaded; and opening one.
+import { useLoaderData } from '@tanstack/react-router'
+import type { AnyRouter } from '@tanstack/react-router'
+import { useMemo } from 'react'
+import { channelLink } from '#/lib/channel-link'
+import { agentOfDm } from '#/lib/dm'
+import { noteSlug } from '#/lib/note-links'
+import { folderName, placeFinder } from '#/lib/place-links'
+import type { FindPlace, Place } from '#/lib/place-links'
+
+/** `names`: what to write after the ~ for each, channels first; a folder that's a channel only as that. */
+export type PlacesHere = { find: FindPlace; names: { name: string; folder?: string; channel: boolean }[] }
+
+export function usePlaces(): PlacesHere {
+  // One string: the channels' list is a new one after every load, and the editor draws again when this changes.
+  const joined = useLoaderData({ from: '__root__', select: (d) => (d?.channels ?? []).map((c) => c.name).join('\n') })
+  const folders = useLoaderData({ from: '__root__', select: (d) => d?.notesTree?.folders })
+  const marked = useLoaderData({ from: '__root__', select: (d) => d?.notesTree?.channels })
+  return useMemo(() => {
+    const channels = joined.split('\n').filter((c) => c && agentOfDm(c) === null)
+    const folderOf = new Map((marked ?? []).map((m) => [m.name, m.folder]))
+    const isChannel = new Set((marked ?? []).map((m) => m.folder))
+    return {
+      find: placeFinder({ channels, folders: folders ?? [], marked: marked ?? [] }),
+      names: [
+        ...channels.map((name) => ({ name, folder: folderOf.get(name), channel: true })),
+        ...(folders ?? []).flatMap((folder) => {
+          const name = isChannel.has(folder) ? null : folderName(folder)
+          return name ? [{ name, folder, channel: false }] : []
+        }),
+      ],
+    }
+  }, [joined, folders, marked])
+}
+
+/** Opens a channel, or a folder's page. */
+export function openPlace(router: AnyRouter, p: Place) {
+  if (p.channel) void router.navigate({ ...channelLink(p.channel), search: {} })
+  else void router.navigate({ to: '/folders/$', params: { _splat: noteSlug(p.folder!) }, search: {} })
+}

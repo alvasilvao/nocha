@@ -63,7 +63,7 @@ export function AgentsGuide() {
         <Part title="An agent's limits">
           <p>
             Each agent has <b>limits</b>: the most any of its jobs may do. A job's rules must fit inside them, or it doesn't
-            run, and #alerts says why. Nocha starts capable, so anything you make fits it: the web, helper agents, all your
+            run, and ~alerts says why. Nocha starts capable, so anything you make fits it: the web, helper agents, all your
             notes, and Nocha's own tools, but never any command. A new agent starts narrow: the web and each job's own
             folder, no notes, no commands.
           </p>
@@ -116,7 +116,7 @@ export function AgentsGuide() {
         <Part title="Runs">
           <p>
             Each run's log and prompt are under <b>Last run</b> and <b>Prompt</b> on its job. A run that fails says so in
-            #alerts. A run is stopped after its time, or if it uses more than 3 GB of memory.
+            ~alerts. A run is stopped after its time, or if it uses more than 3 GB of memory.
           </p>
           <p>
             When a run ends, what it left in the AI's working folder goes. Its conversation stays, so a reply in its thread

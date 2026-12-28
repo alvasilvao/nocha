@@ -1,5 +1,6 @@
 import { Link, createFileRoute, useLoaderData, useRouter } from '@tanstack/react-router'
-import { ChevronRight, Hash } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
+import { ChannelIcon } from '#/components/ChannelIcon'
 import { DayList } from '#/components/DayList'
 import { IconTile } from '#/components/IconTile'
 import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxIcon, inboxRow, markAction } from '#/components/InboxRow'
@@ -96,7 +97,7 @@ function Row({ post, isNew, mark, selected, open }: { post: CatchUpPost; isNew: 
     subtitle: named(post.channel.name),
     actions: [
       markAction(isNew, (read) => void mark(post, read)),
-      { label: agentOfDm(post.channel.id) === null ? 'Open its channel' : 'Open the DM', icon: <Hash />, onSelect: () => void router.navigate(channelLink(post.channel.name)) },
+      { label: agentOfDm(post.channel.id) === null ? 'Open its channel' : 'Open the DM', icon: <ChannelIcon />, onSelect: () => void router.navigate(channelLink(post.channel.name)) },
       // The post's own address, not this list's.
       ...hrefActions(`/messages/${post.id}`),
     ],

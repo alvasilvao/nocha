@@ -1,8 +1,9 @@
 // A job in its agent's list: when it runs and how it went; opened, what can be changed here.
 import { Link, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
-import { ChevronRight, Clock, Hash, Pause, Pencil, Play, Trash2, Zap } from 'lucide-react'
+import { ChevronRight, Clock, Pause, Pencil, Play, Trash2, Zap } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { ChannelIcon } from '#/components/ChannelIcon'
 import { askConfirm } from '#/components/Ask'
 import type { MenuModel } from '#/components/MessageMenu'
 import { RowMenu, heldRow } from '#/components/RowMenu'
@@ -31,7 +32,7 @@ const RESULT: Record<AgentJob['result'], { dot: string; text: string }> = {
 /** Where a job posts, in words: its own channel, or a thread under a note. */
 const postsTo = (j: AgentJob) =>
   'under' in j.post
-    ? `posts in #${j.post.channel}, under ${j.post.under.includes('{date}') ? 'the day’s note' : j.post.under}`
+    ? `posts in ~${j.post.channel}, under ${j.post.under.includes('{date}') ? 'the day’s note' : j.post.under}`
     : j.post.kind === 'none'
       ? 'posts nothing'
       : null
@@ -71,7 +72,7 @@ export function JobRow({ j, agent, agents, now }: { j: AgentJob; agent: AgentCar
     actions: [
       ...(running ? [] : [{ label: 'Run now', icon: <Zap />, onSelect: () => void run(j.name) }]),
       { label: j.paused ? 'Resume' : 'Pause', icon: j.paused ? <Play /> : <Pause />, onSelect: pause },
-      ...(j.post.kind === 'channel' ? [{ label: 'Open its channel', icon: <Hash />, onSelect: () => void navigate(channelLink(j.name)) }] : []),
+      ...(j.post.kind === 'channel' ? [{ label: 'Open its channel', icon: <ChannelIcon />, onSelect: () => void navigate(channelLink(j.name)) }] : []),
       { label: 'Change times…', icon: <Clock />, onSelect: () => openAt({ times: true }) },
       { label: 'Edit…', icon: <Pencil />, onSelect: () => openAt({ edit: true }) },
       ...(running ? [] : [{ label: 'Delete', icon: <Trash2 />, destructive: true, onSelect: () => void remove() }]),

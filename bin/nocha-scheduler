@@ -5,7 +5,7 @@
     nocha-scheduler --run --once [T]  one look, at T (ISO local time; default now), then exit
     nocha-scheduler --list            what it schedules: tasks and jobs, and refused schedules
 
-A job due while Claude isn't signed in isn't run (it would only fail): it's held, #alerts says so once,
+A job due while Claude isn't signed in isn't run (it would only fail): it's held, ~alerts says so once,
 and it runs as soon as Claude is signed in again (Settings → AI), if that's within HELD_FOR.
 Likewise at a provider's usage limit, Claude's say (lib/limits.py): the run it refused and the jobs due meanwhile wait, and
 run when it resets.
@@ -87,11 +87,11 @@ def save_held(held):
 
 
 def tell(body, source):
-    """A message in #alerts; one that can't be posted never stops the scheduler."""
+    """A message in ~alerts; one that can't be posted never stops the scheduler."""
     try:
         nocha_client.alert(body, source)
     except Exception as e:  # noqa: BLE001: never stops the scheduler
-        say(f"couldn't post to #alerts: {e!r}")
+        say(f"couldn't post to ~alerts: {e!r}")
 
 
 def say(msg):
@@ -102,7 +102,7 @@ def say(msg):
 
 
 def alert_refused(job, why):
-    """A job that won't run (its job.toml doesn't read, or it's past its agent's limits), to #alerts:
+    """A job that won't run (its job.toml doesn't read, or it's past its agent's limits), to ~alerts:
     once a day per job and reason."""
     if os.environ.get("RUN_ALERT", "1") == "0":
         return

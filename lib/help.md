@@ -64,6 +64,8 @@ In a reply box or the Ask Nocha box, start with `/` to pick a command (↑↓, T
 
 - Your notes are plain Markdown files, the same vault Obsidian opens, and the files are the truth. They save as you type. If a note changed somewhere else while you were writing, you choose which version to keep.
 - `[[Another note]]` links to a note (type `[[` for suggestions). On a computer the note opens beside the page, as one picked in **All notes**, **Recent**, **Starred** or a tag's page does, so the list stays. **Open full** there, or a double-click in the list, gives it the whole page, and **Exit full** puts it back beside the list; Esc closes it. A link to a note that doesn't exist yet is dashed, and clicking it makes the note. `#tags` have their own pages: in **All notes**, pick **Tags**.
+- An underlined link opens beside the page on a computer; one with a small ↗ is a website, in a new tab. A pill (a channel, a folder or a tag) goes to its page.
+- `~football` links to a channel, and `~projects/balcony-garden` to a folder, by its path with dashes for spaces. Type `~` and a letter for suggestions (`[[` has them too). Moving a folder updates the links to it. Renaming a channel doesn’t: its old name becomes plain text.
 - **Ask Nocha**, on top of a note, opens a thread about it beside the note (over it on a phone): talk about it, or say what to add or change. You can pick another agent there. The thread is in your DMs with that agent, with a link to the note.
 - `![[Note#Heading]]` on its own line shows that part of another note, as it is now.
 - A note's **⋯** menu has **Copy link**, its address, to open it from anywhere, and **Copy \[\[link\]\]**, to paste in another note.
@@ -119,7 +121,7 @@ Search finds posts in every channel and your notes. A word also finds longer wor
 
 - `has:link`: with a link (also image, reaction, thread, reminder)
 
-Filters work without words too: `in:#football has:link` lists the newest posts there with a link.
+Filters work without words too: `in:~football has:link` lists the newest posts there with a link.
 
 ## Voice
 
@@ -219,5 +221,5 @@ On a computer. ⌃⌘ (Mac) or Ctrl Alt (Windows, Linux) with a letter goes stra
 - [Settings](/settings) holds your name and avatar, the look (style, palette, light or dark), the tab bar's order, notifications and quiet hours, voice, and **AI**: whose subscription or API key Nocha uses, and signing in from the page (a link to open, then a code or key).
 - **Finish setting up**, on top of the home list, has what a new install still needs: your notes folder, your name, the AI’s sign-in, your first jobs and a first note, and, once those jobs are made, **When you want**: things to try and to add: a channel, a DM, your calendar, your phone, dictation. It goes away once everything is done or skipped: **✕** skips one of those,**Skip all** the lot (what you add is also here in [Settings](/settings)). Until then, a tap on its heading folds it or opens it, on this device.
 - [Instructions](/settings/instructions) is what Nocha follows when it answers about your notes: where things go, and what it may change. Change it and yours is used instead of the default; **Reset to default** goes back. Jobs have their own.
-- **About** says whether there’s a new version of Nocha, with a button (or the command) that installs it. When there is one, the home list has **Update available** on top, and #nocha-updates a post.
+- **About** says whether there’s a new version of Nocha, with a button (or the command) that installs it. When there is one, the home list has **Update available** on top, and ~nocha-updates a post.
 - Where your notes are, the folders with a meaning (daily notes, jobs, Claude, attachments) and what answers replies are set in `nocha.toml` in the data folder.

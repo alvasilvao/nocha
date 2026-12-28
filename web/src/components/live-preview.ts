@@ -2,7 +2,7 @@
 // but its marks are drawn, not shown. Checkboxes (`- [ ]`) are round ticks like on the To-do page,
 // tap to tick; bullets (`-`) are dots. On lines the cursor isn't on, `## `, `**`, `~~`, backticks,
 // the brackets of [[links]] (and a link's target when it has a name: [[Feeds/…|#cycling]] reads
-// "#cycling") and of [links](…) are hidden too. The cursor's line shows them, to edit them.
+// "~cycling") and of [links](…) are hidden too. The cursor's line shows them, to edit them.
 // A bullet that starts with a time ("- 20:27 …", what's jotted down in a day's note) is an entry: the time, small
 // and grey, in the dot's place. A `# Title` that only says the note's name again isn't shown. Ticking a to-do moves it to the
 // end of its list, where the ticked ones fold into one "✓ 3 done" line (tap to show them), and
@@ -19,6 +19,8 @@ import { frontmatterEnd } from '#/components/frontmatter'
 import { parseLink, resolveNote } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { INLINE_TAG, cleanTag } from '#/lib/tags'
+import { placesIn } from '#/lib/place-links'
+import type { FindPlace } from '#/lib/place-links'
 import { CHECK_ITEM } from '#/lib/editor-blocks'
 import { doneTarget, isEmptyItem } from '#/lib/task-lines'
 import { ymd } from '#/lib/dates'
@@ -177,7 +179,7 @@ export function titleLines(doc: Text, after: number, title: string | undefined):
   return n > doc.lines ? [] : lines
 }
 
-function build(view: EditorView, notes: NoteRef[], title?: string) {
+function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: string) {
   const { state } = view
   const active = activeLines(view)
   const shown = (pos: number) => active.has(state.doc.lineAt(pos).number)
@@ -309,6 +311,13 @@ function build(view: EditorView, notes: NoteRef[], title?: string) {
           case 'CodeMark':
             if (n.node.parent?.name === 'InlineCode' && !shown(n.from)) decos.push(hide.range(n.from, n.to))
             return
+          case 'URL': {
+            // An address on its own, as in posts; not a picture's or a [name]: url line's.
+            const href = state.sliceDoc(n.from, n.to)
+            if (/^https?:\/\//i.test(href) && !/^(Image|Link|LinkReference)$/.test(n.node.parent?.name ?? ''))
+              decos.push(Decoration.mark({ class: 'cm-mdlink', attributes: { 'data-href': href } }).range(n.from, n.to))
+            return
+          }
           case 'Link': {
             // [name](url): the name, as a link; the rest hidden off the cursor's line.
             const marks = n.node.getChildren('LinkMark')
@@ -354,6 +363,12 @@ function build(view: EditorView, notes: NoteRef[], title?: string) {
       const start = from + m.index + m[1].length
       if (inCode(state, start)) continue
       decos.push(Decoration.mark({ class: 'cm-tag', attributes: { 'data-tag': tag } }).range(start, start + 1 + tag.length))
+    }
+    // ~channels and ~folders (lib/place-links.ts has the rule).
+    for (const { name, at } of placesIn(text, find)) {
+      const start = from + at
+      if (inCode(state, start)) continue
+      decos.push(Decoration.mark({ class: 'cm-place', attributes: { 'data-place': name } }).range(start, start + 1 + name.length))
     }
     // A block id at a line's end (` ^k3f9a`, lib/blocks.ts): hidden, dimmed on the cursor's line.
     for (const m of text.matchAll(/[ \t]\^[A-Za-z0-9-]+[ \t]*$/gm)) {
@@ -430,17 +445,17 @@ function moveDone(view: EditorView, near: number, text: string) {
 }
 
 /** `title`: the name shown over the note. */
-export function livePreview(notes: NoteRef[], onEditTodo?: (view: EditorView, pos: number) => void, title?: string) {
+export function livePreview(notes: NoteRef[], find: FindPlace, onEditTodo?: (view: EditorView, pos: number) => void, title?: string) {
   const plugin = ViewPlugin.fromClass(
     class {
       decorations: DecorationSet
       atomic: DecorationSet
       constructor(view: EditorView) {
-        ;({ decorations: this.decorations, atomic: this.atomic } = build(view, notes, title))
+        ;({ decorations: this.decorations, atomic: this.atomic } = build(view, notes, find, title))
       }
       update(u: ViewUpdate) {
         if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged || syntaxTree(u.startState) !== syntaxTree(u.state))
-          ({ decorations: this.decorations, atomic: this.atomic } = build(u.view, notes, title))
+          ({ decorations: this.decorations, atomic: this.atomic } = build(u.view, notes, find, title))
       }
     },
     {

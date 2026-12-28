@@ -1,7 +1,8 @@
 import { Link, useHydrated, useLoaderData, useLocation, useRouter } from '@tanstack/react-router'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, BellOff, EyeOff, Hash, MailOpen, NotebookPen, Pin } from 'lucide-react'
+import { ArrowDown, ArrowUp, BellOff, EyeOff, MailOpen, NotebookPen, Pin } from 'lucide-react'
 import { toast } from 'sonner'
+import { ChannelIcon } from '#/components/ChannelIcon'
 import { AgentIcon } from '#/components/AgentIcon'
 import { setMessageHidden } from '#/functions/messages'
 import { openToday } from '#/functions/notes'
@@ -367,7 +368,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
       </section>
     ))
 
-  const name = channel.dm?.label ?? (isDaily ? 'Journal' : `#${channel.name}`)
+  const name = channel.dm?.label ?? (isDaily ? 'Journal' : `~${channel.name}`)
   return (
     // A DM fills the screen (on a computer the pane, the size container in __root.tsx), so its ask
     // box is at the bottom even with little in it.
@@ -390,7 +391,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
             ) : isDaily ? (
               <NotebookPen className="size-[1.1rem] shrink-0" strokeWidth={2.5} />
             ) : (
-              <Hash className="size-[1.1rem] shrink-0" strokeWidth={2.5} />
+              <ChannelIcon className="size-[1.1rem] shrink-0" strokeWidth={2.5} />
             )}
             <span className="truncate">{channel.dm?.label ?? (isDaily ? 'Journal' : channel.name)}</span>
             {channel.silent && (

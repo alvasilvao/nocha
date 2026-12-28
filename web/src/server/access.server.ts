@@ -90,7 +90,7 @@ export function pairLink() {
   return { url: `${at}/pair?code=${code}`, expiresAt, private: !!b.dnsName && b.serving !== 'funnel' }
 }
 
-/** A device was added, or signed in again: said in #alerts, so the others notify it (one you didn't add shows). Never throws. */
+/** A device was added, or signed in again: said in ~alerts, so the others notify it (one you didn't add shows). Never throws. */
 export function sayAdded(name: string) {
   // Its name is what the device sent: plain text, one line.
   const plain = name.replace(/[^\p{L}\p{N} .,'’()-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'A device'

@@ -2,9 +2,10 @@
 // messages (every channel); names close to it when there's none; and a way to ask an agent instead.
 import { Link, useLoaderData, useRouter } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
-import { FileText, Folder, Hash, Search, X } from 'lucide-react'
+import { FileText, Folder, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { ChannelIcon } from '#/components/ChannelIcon'
 import { AgentIcon } from '#/components/AgentIcon'
 import { IconTile } from '#/components/IconTile'
 import { PageMenu, RowMenu, heldRow } from '#/components/RowMenu'
@@ -124,7 +125,7 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
             <FolderRow key={c.key} folder={c.folder!} menus={menus} />
           ) : (
             <PageMenu key={c.key} title={c.name}>
-              {(ref, menuOpen) => <NameRow ref={ref} menuOpen={menuOpen} to={channelLink(c.channel!)} icon={<Hash />} name={c.name} detail="Channel" />}
+              {(ref, menuOpen) => <NameRow ref={ref} menuOpen={menuOpen} to={channelLink(c.channel!)} icon={<ChannelIcon />} name={c.name} detail="Channel" />}
             </PageMenu>
           ),
         )}
@@ -268,7 +269,7 @@ function ChannelHit({ channel }: { channel: ChannelSummary }) {
       {(ref, menuOpen) => (
         <Link ref={ref} data-menu={menuOpen ? '' : undefined} {...channelLink(c.name)} className={cn(heldRow, 'mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-accent')}>
           <IconTile icon={c.dm?.icon ?? c.icon} size="sm" seed={c.id} />
-          <span className="truncate font-medium">{c.dm ? c.dm.label : `# ${c.name}`}</span>
+          <span className="truncate font-medium">{c.dm ? c.dm.label : `~${c.name}`}</span>
           {c.dm && <span className="shrink-0 text-xs text-muted-foreground">Direct message</span>}
         </Link>
       )}

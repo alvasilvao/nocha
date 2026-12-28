@@ -13,7 +13,7 @@ import { TODO_REMIND_CHOICES } from '#/lib/settings'
 import { remindLabel } from '#/lib/todo-fields'
 
 /** When Nocha notifies. Timed to-dos: how long before one starts (server/todo-alerts.server.ts); a to-do's own 🔔 wins.
- * Quiet hours: no pushes for new posts between two times (server/push.server.ts); #alerts and reminders still come. */
+ * Quiet hours: no pushes for new posts between two times (server/push.server.ts); ~alerts and reminders still come. */
 export function WhenToNotify({ settings, change }: SettingsProps) {
   const quiet = !!(settings.quietFrom && settings.quietTo)
   // Every half hour, and the time set when it's off that grid.
@@ -40,7 +40,7 @@ export function WhenToNotify({ settings, change }: SettingsProps) {
       </Row>
       <SwitchRow
         label="Quiet hours"
-        hint="New posts wait, unread, until morning. #alerts, reminders and timed to-dos still come through."
+        hint="New posts wait, unread, until morning. ~alerts, reminders and timed to-dos still come through."
         checked={quiet}
         onChange={(on) => change(on ? { quietFrom: '22:00', quietTo: '07:00' } : { quietFrom: '', quietTo: '' })}
       />

@@ -153,7 +153,7 @@ function NewJob() {
 
 /** Where a job's results go; a job of your own posts in its channel. */
 function postWords(post: JobTemplate['post'] | undefined) {
-  if (post?.kind === 'thread') return `It posts as a reply in #${post.channel}, under the day’s note.`
+  if (post?.kind === 'thread') return `It posts as a reply in ~${post.channel}, under the day’s note.`
   if (post?.kind === 'none') return 'It posts nothing.'
   return 'It posts its result in its own channel.'
 }

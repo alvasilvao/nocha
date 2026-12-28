@@ -1,0 +1,26 @@
+// The channels and folders a ~name in a text can mean (lib/place-links.ts), as they are now. Server only.
+import { stmt } from './db.server'
+import { channelMarks, folders, treeVersion } from './notes-index.server'
+import { channelHref } from '#/lib/channel-link'
+import { escapeHtml } from '#/lib/html'
+import { noteSlug } from '#/lib/note-links'
+import { placeFinder } from '#/lib/place-links'
+import type { FindPlace, Place } from '#/lib/place-links'
+
+let kept: { key: string; find: FindPlace } | undefined
+
+/** What finds them, made again only when a channel or a folder changed; `key` says which one it is. */
+export function places() {
+  const names = stmt(`SELECT ifnull(group_concat(name || ':' || ifnull(folder, ''), '|'), '') AS all_ FROM channels`).get() as { all_: string }
+  const key = `${treeVersion()} ${names.all_}`
+  if (kept?.key === key) return kept
+  const rows = stmt('SELECT name, folder FROM channels').all() as { name: string; folder: string | null }[]
+  const tagged = new Set([...channelMarks().keys()].map((f) => f.toLowerCase()))
+  const marked = rows.flatMap((r) => (r.folder && tagged.has(r.folder.toLowerCase()) ? [{ folder: r.folder, name: r.name }] : []))
+  return (kept = { key, find: placeFinder({ channels: rows.map((r) => r.name), folders: folders(), marked }) })
+}
+
+const hrefOf = (p: Place) => (p.channel ? channelHref(p.channel) : '/folders/' + noteSlug(p.folder!).split('/').map(encodeURIComponent).join('/'))
+
+export const placeHtml = (name: string, p: Place) =>
+  `<a href="${escapeHtml(hrefOf(p))}" class="place-link" data-place="${escapeHtml(name)}">~${escapeHtml(name)}</a>`

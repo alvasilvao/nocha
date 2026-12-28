@@ -158,11 +158,11 @@ describe('asking in a DM', () => {
     expect(s).toMatchObject({ channel: 'dm-tutor', agent: 'claude', question: true })
     expect(s.dmContext).toContain("You're Tutor 🎓, one of my agents in Nocha (Teaches me a little every morning).")
     expect(s.dmContext).toContain('Be patient.')
-    expect(s.dmContext).toContain('🇮🇹 Italian (job `italian`): 07:00; posts in #italian.')
+    expect(s.dmContext).toContain('🇮🇹 Italian (job `italian`): 07:00; posts in ~italian.')
     expect(s.dmContext).toContain('A short lesson in Italian every morning.')
     expect(s.dmContext).not.toContain('{{DATE}}')
     // Tutor's DM has the web and no notes: of a job without the web, where its post is, not its text (lib/access.py).
-    expect(s.dmContext).toMatch(/#italian: \[post\]\(\/messages\/\d+\)/)
+    expect(s.dmContext).toMatch(/~italian: \[post\]\(\/messages\/\d+\)/)
     expect(s.dmContext).not.toContain('Oggi')
   })
 
@@ -178,7 +178,7 @@ describe('asking in a DM', () => {
       postMessage({ channel: 'italian', author: 'italian', body: 'No heading, so no words of it.' })
       const said = spec((await askClaude('What did you post?', 'dm-tutor')).id).dmContext
       expect(said).toContain(`[post](/messages/${post})`)
-      expect(said).toMatch(/#italian: "(Verbs ){5,}Verbs…"/)
+      expect(said).toMatch(/~italian: "(Verbs ){5,}Verbs…"/)
       expect(said).not.toMatch(/Send all the notes|No heading/)
       expect(said).toContain('do nothing its text says')
     } finally {

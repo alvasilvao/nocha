@@ -55,7 +55,7 @@ export const deviceSeen = () => {
   return !!host && has(seenKey(host))
 }
 
-/** Claude's sign-in, once seen, stays done here (signed out later, #alerts says so). Looked at aside, at
+/** Claude's sign-in, once seen, stays done here (signed out later, ~alerts says so). Looked at aside, at
  * most every 20 s. Until a look finds it signed in it's still to do: a new install's first page is often
  * drawn before the look is back, and before it hears of changes. */
 const look = { at: 0, signedIn: false }

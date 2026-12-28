@@ -201,3 +201,20 @@ it('letting go of the right button, or lifting the finger, picks nothing in the 
     vi.unstubAllGlobals()
   }
 })
+
+it('a ~channel and a ~folder in a note’s text have theirs, with where they are', async () => {
+  Object.assign(root, { channels: [{ id: 'sea', name: 'sea', dm: null }] })
+  const s = { openLink: vi.fn(), flush: vi.fn(async () => {}), editor: { current: null } }
+  render(
+    <NoteLinkMenu s={s}>
+      <span className="cm-place" data-place="sea">~sea</span> <span className="cm-place" data-place="trips">~trips</span>
+    </NoteLinkMenu>,
+  )
+  rightClick(screen.getByText('~sea'))
+  expect(await names()).toEqual(['Open the channel', 'Copy ~link'])
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  rightClick(screen.getByText('~trips'))
+  expect((await names()).slice(0, 2)).toEqual(['Open the folder', 'Copy ~link'])
+  expect(screen.getByRole('menu').textContent).toContain('Trips')
+  expect(await names()).toContain('Rename or move…')
+})

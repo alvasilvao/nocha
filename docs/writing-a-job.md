@@ -31,7 +31,7 @@ tail -f ~/nocha/state/runs/weather/*.log             # its progress
 ls ~/nocha/logs/weather-*.jsonl                      # the full transcript of each run
 ```
 
-The result appears as a post in the job's channel (`#weather`). The channel is created with the first post.
+The result appears as a post in the job's channel (`~weather`). The channel is created with the first post.
 
 ## The folder
 
@@ -51,7 +51,7 @@ a change made from a thread is committed there.
 ## `job.toml`
 
 ```toml
-label = "Weather"                 # its name in Nocha (the channel is the label in lower case: #weather)
+label = "Weather"                 # its name in Nocha (the channel is the label in lower case: ~weather)
 icon = "🌦"
 # agent = "tutor"                 # the agent it belongs to (agents/tutor/); left out: Nocha, the default
 # paused = true                   # keeps its times, but doesn't run on them
@@ -189,7 +189,7 @@ Plain instructions for Claude. These are filled in before each run:
 **The result:** the run must write a markdown file into `data/` (e.g. `data/{{DATE}}.md`). The newest one
 written during the run is posted. With `post = "none"`, a `.json` file counts too. When there's nothing
 worth posting today, have it write `data/skipped.txt` (one line: why): nothing is posted, and the run
-doesn't count as failed. A run that ends with neither fails, and the failure is posted to `#alerts`.
+doesn't count as failed. A run that ends with neither fails, and the failure is posted to `~alerts`.
 
 ## `instructions.md`
 
@@ -248,5 +248,5 @@ It's then available to everyone who installs the code. See [templates/README.md]
 
 - `bin/nocha exec bin/job-config <name>`: it reads, and the rules are what you meant.
 - `bin/nocha exec bin/job-prepare <name>`: the context is right (if it has a `prepare`).
-- `bin/nocha exec bin/nocha-runs start <name>` (or `/run <name>`), then the post in Nocha, or `#alerts` if it failed.
+- `bin/nocha exec bin/nocha-runs start <name>` (or `/run <name>`), then the post in Nocha, or `~alerts` if it failed.
 - Ask for a change in a thread and check the reported diff.

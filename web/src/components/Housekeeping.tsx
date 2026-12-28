@@ -1,6 +1,6 @@
 // Settings → Housekeeping: what Nocha itself runs on a schedule (posting results, committing the notes,
 // the nightly backup: lib/scheduler.py's TASKS), with how each last went and its log. Loaded when
-// the section is opened. Failures also go to #alerts. Jobs are on the Agents page.
+// the section is opened. Failures also go to ~alerts. Jobs are on the Agents page.
 import { Group } from '#/components/settings/parts'
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'

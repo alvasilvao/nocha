@@ -9,6 +9,9 @@ import { fileUrl, findFile, isImageName } from './attachments.server'
 import { viaNocha } from './link-titles.server'
 import { linkLabel, noteSlug, parseLink } from '#/lib/note-links'
 import { escapeHtml } from '#/lib/html'
+import { PLACE_START, placeAtStart } from '#/lib/place-links'
+import type { Place } from '#/lib/place-links'
+import { placeHtml, places } from './places.server'
 import { cleanTag, tagPath } from '#/lib/tags'
 
 /** A note's page: /notes/<its slug>, each part URL-encoded. */
@@ -68,6 +71,27 @@ const hashtag: TokenizerAndRendererExtension = {
   renderer(token) {
     const { tag } = token as unknown as { tag: string }
     return `<a href="${escapeHtml(tagPath(tag))}" class="tag" data-tag="${escapeHtml(tag)}">#${escapeHtml(tag)}</a>`
+  },
+}
+
+/** ~astronomy, ~projects/portfolio: a link to a channel or a folder (lib/place-links.ts), if there's one; not in a link's text. */
+export const placeLink: TokenizerAndRendererExtension = {
+  name: 'placeLink',
+  level: 'inline',
+  start: startOf('placeLink', (src) => {
+    const m = PLACE_START.exec(src)
+    return m ? m.index + m[1].length : undefined
+  }),
+  tokenizer(src, tokens) {
+    if (!src.startsWith('~') || this.lexer.state.inLink) return undefined
+    const prev = tokens.at(-1)
+    if (prev && prev.type !== 'br' && !(prev.type === 'text' && /[\s(]$/.test(prev.raw))) return undefined
+    const hit = placeAtStart(src, places().find)
+    return hit ? { type: 'placeLink', raw: '~' + hit.name, name: hit.name, place: hit.place } : undefined
+  },
+  renderer(token) {
+    const { name, place } = token as unknown as { name: string; place: Place }
+    return placeHtml(name, place)
   },
 }
 
@@ -172,7 +196,7 @@ let webPictures = false
 
 const marked = new Marked({
   gfm: true,
-  extensions: [embed, wikilink, hashtag, blockId],
+  extensions: [embed, wikilink, hashtag, placeLink, blockId],
   // A line break in the markdown stays a line break, so "one line each" lists don't run together.
   breaks: true,
   renderer: {
@@ -246,7 +270,8 @@ const MAX_KEPT_CHARS = 1_000_000
 export function renderMarkdown(md: string, { pictures = false } = {}) {
   const version = notesVersion()
   if (rendered.version !== version) rendered = { version, html: new Map(), bytes: 0 }
-  const key = (pictures ? '+' : '-') + md
+  // A ~name is a link only while there's a channel or folder it names.
+  const key = (pictures ? '+' : '-') + md + (md.includes('~') ? '\0' + places().key : '')
   let html = rendered.html.get(key)
   if (html === undefined) {
     webPictures = pictures

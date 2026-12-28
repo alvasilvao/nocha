@@ -137,14 +137,14 @@ bin/nocha exec bin/nocha-runs list # a command in Nocha: here, what's scheduled
 
 It starts again by itself after a reboot (Docker's restart policy), as long as Docker itself starts
 then (`sudo systemctl enable docker`; Docker Desktop: "Start when you sign in"). Run logs are in the
-data folder's `state/runs/`; a run that fails, or is stopped after its time, is posted to `#alerts`.
+data folder's `state/runs/`; a run that fails, or is stopped after its time, is posted to `~alerts`.
 `bin/nocha status` shows Nocha's own check (`/api/health`: the database answers, the scheduler still
 looks every minute); `docker ps` shows it as healthy or unhealthy.
 
 ## Update
 
 **Settings → About** says when there's a new version: press **Update**. When there's one, the home list has
-**Update available** on top and `#nocha-updates` a post, which reaches your phone like any other. Nocha asks GitHub
+**Update available** on top and `~nocha-updates` a post, which reaches your phone like any other. Nocha asks GitHub
 for the newest release every 6 hours (untick **Look for new versions** to stop that).
 
 Or on the computer Nocha runs on:
@@ -288,7 +288,7 @@ A device that can't keep a passkey can use your phone's: on Nocha's sign-in page
 the code with it (Bluetooth on, on both). Its browser has to know passkeys, though: without that, only this
 computer gets in.
 
-Each sign-in is posted to `#alerts`, so your other devices tell you. Removing a device, or signing out on it,
+Each sign-in is posted to `~alerts`, so your other devices tell you. Removing a device, or signing out on it,
 stops its notifications too. **Lost one?** Choose **Remove its passkey too**, or whoever can unlock it could
 sign in again; the devices sharing that passkey are signed out with it.
 
@@ -361,7 +361,7 @@ else. Nocha warns you before a job gets both that and the web. A new event shows
 
 ## Back up
 
-`bin/nocha-backup` runs every night at 03:30 (the scheduler's `nocha-backup`; a failure goes to `#alerts`) and keeps a
+`bin/nocha-backup` runs every night at 03:30 (the scheduler's `nocha-backup`; a failure goes to `~alerts`) and keeps a
 history **on this computer only**. It never pushes anywhere: your notes and Nocha's database (your
 posts, threads and conversations) stay private.
 1. It dumps Nocha's database as SQL text into the data folder's `backup/nocha.sql`. That's a
@@ -547,11 +547,11 @@ and the pages a job opens), and OpenRouter makes an exception for text flagged a
 - **"Claude's folder isn't as the image made it"**: the `nocha-claude` volume is from an older image
   (`bin/nocha start` or `update` brings it up to date; if it still says so:)
   `docker volume rm nocha-claude`, `bin/nocha start`, and sign Claude in again.
-- **Jobs held, "Claude isn't signed in"** (in `#alerts`): Settings → AI. Jobs due meanwhile run
+- **Jobs held, "Claude isn't signed in"** (in `~alerts`): Settings → AI. Jobs due meanwhile run
   once it's signed in again, within a week.
-- **"Claude's usage limit is reached"** (in `#alerts`): nothing to do. The run it refused and the jobs due
+- **"Claude's usage limit is reached"** (in `~alerts`): nothing to do. The run it refused and the jobs due
   meanwhile wait, and run when the limit resets. A reply refused at the limit says when to ask again.
-- **A job failed**: its post in `#alerts` says why; the whole run is in the data folder's
+- **A job failed**: its post in `~alerts` says why; the whole run is in the data folder's
   `state/runs/<job>/`. `bin/nocha exec bin/nocha-runs start <job>` tries it again.
 - **unhealthy** in `docker ps`: `bin/nocha logs`, then `bin/nocha restart`.
 

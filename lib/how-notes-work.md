@@ -9,7 +9,9 @@ notes folder itself (its `AGENTS.md`, if it has one) and of a job win over it.
 - **Links**: `[[Note]]`, `[[Note|shown text]]`, `[[Note#Heading]]`, found by name in any folder;
   `[[Folder/Note]]` when two share a name. `![[Note#Heading]]` alone on a line shows that part of the note.
   The web is `[title](https://…)`.
-- **Tags**: `#idea`, `#sport/cycling`, or `tags:` in the frontmatter.
+- **Tags**: `#idea`, `#sport/cycling`, or `tags:` in the frontmatter. `#` is only ever a tag, never a channel.
+- **Channels and folders**: `~` and the name, as plain text: `~football` is a channel, `~projects/balcony-garden` a folder
+  by its whole path, in lower case with dashes for spaces. Nocha makes a link of it. `[[ ]]` is only for notes.
 - **Block ids**: ` ^k3f9a` at the end of a line is what a link or quote points at. Keep it, last on its line.
 
 ## Two kinds of checkbox

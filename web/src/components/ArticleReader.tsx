@@ -72,7 +72,7 @@ export function ArticleText({ note, article }: { note: NoteView; article: NonNul
     <article className="mx-auto max-w-2xl px-5 pt-5 pb-28 md:px-8">
       <h1 className="mb-3 text-2xl leading-snug font-title [overflow-wrap:anywhere]">{note.title}</h1>
       <Properties body={note.body} />
-      <div className="md text-[17px] leading-relaxed" {...quoteAttr({ note: note.id, label: note.title })} dangerouslySetInnerHTML={{ __html: article.html }} />
+      <div data-article className="md text-[17px] leading-relaxed" {...quoteAttr({ note: note.id, label: note.title })} dangerouslySetInnerHTML={{ __html: article.html }} />
       {article.saved && (
         <div className="mt-10 flex justify-center border-t pt-6">
           <MarkRead saved={article.saved} full />

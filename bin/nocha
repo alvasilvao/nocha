@@ -1083,7 +1083,7 @@ wait_runs() {
   running && busy || return 0
   say "A run is going: waiting for it to end (up to ${WAIT_RUNS}s)"
   for _ in $(seq $((WAIT_RUNS / 5))); do busy || return 0; sleep 5; done
-  say "Still going: switching anyway (it's stopped, recorded as failed and posted to #alerts)"
+  say "Still going: switching anyway (it's stopped, recorded as failed and posted to ~alerts)"
 }
 
 # Only the live image and the one before it stay (rollback); one a container still uses is refused.

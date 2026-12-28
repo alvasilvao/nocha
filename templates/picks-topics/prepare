@@ -66,7 +66,7 @@ def messages(since):
     out = []
     for channel, body, post in reversed(rows):
         first = next((l.strip("#> 🗒") for l in (post or "").splitlines() if l.strip("#> 🗒")), "")
-        out.append(f"- #{channel}{f', under “{first[:80]}”' if first else ''}: {' '.join(body.split())[:MESSAGE_CHARS]}")
+        out.append(f"- ~{channel}{f', under “{first[:80]}”' if first else ''}: {' '.join(body.split())[:MESSAGE_CHARS]}")
     return out
 
 

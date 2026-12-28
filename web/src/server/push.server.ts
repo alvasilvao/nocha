@@ -227,7 +227,7 @@ const textOf = (m: Row) => notificationText(m.body, m.icon, m.label) || 'New mes
 //   an alert           🚨 Football digest failed         why
 //   a to-do, reminder  ⏰ Call the dentist               14:00 · in 30 min (todo-alerts.server.ts, pushReminder)
 
-/** An alert (#alerts): what happened is the title, not the channel's name. */
+/** An alert (~alerts): what happened is the title, not the channel's name. */
 function alertPayload(m: Row): Pick<Payload, 'title' | 'body'> {
   const what = textOf(m)
   const why = summaryOf(m.body)
@@ -324,7 +324,7 @@ export async function flushAll() {
 }
 
 /**
- * Quiet hours (/settings): new posts don't notify; they stay unread for later. #alerts still does (something broke), and so do reminders
+ * Quiet hours (/settings): new posts don't notify; they stay unread for later. ~alerts still does (something broke), and so do reminders
  * (pushReminder: I asked for them).
  */
 const quietNow = (channel: string) => channel !== 'alerts' && inQuietHours(readSettings(), new Date())

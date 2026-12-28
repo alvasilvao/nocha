@@ -9,7 +9,7 @@ import { Marked } from 'marked'
 import { stmt } from '#/server/db.server'
 import { Conflict, bodyOf, hashOf, notesVersion, readNoteFile, refresh, saveNote, splitFrontmatter } from '#/server/notes.server'
 import { ensureDaily, parseDaily } from '#/server/periodic.server'
-import { wikilink } from '#/server/markdown.server'
+import { placeLink, wikilink } from '#/server/markdown.server'
 import { wroteIn } from '#/server/written.server'
 import { escapeHtml } from '#/lib/html'
 import { blockIdOf, stripBlockId } from '#/lib/blocks'
@@ -251,8 +251,8 @@ export function removeLines(noteId: string, raws: string[]) {
 
 // ── To-dos that point at a Nocha message ───────────────────────────────────────────────────
 // A to-do from a message ends in a link to it. A post that's a note (in a channel's folder) gets a
-// [[link]] to the note, which works in Obsidian too: `- [ ] Arsenal 3–2 Chelsea ([[Jobs/Football/2026-12-14|#football]])`;
-// any other message a link to Nocha: `- [ ] Arsenal 3–2 Chelsea ([#football](/messages/123))`.
+// [[link]] to the note, which works in Obsidian too: `- [ ] Arsenal 3–2 Chelsea ([[Jobs/Football/2026-12-14|~football]])`;
+// any other message a link to Nocha: `- [ ] Arsenal 3–2 Chelsea ([~football](/messages/123))`.
 
 // /m/123 is how it was written before.
 const MESSAGE_LINK = /\]\(\/(?:messages|m)\/(\d+)\)/g
@@ -300,7 +300,7 @@ export function openTodosFor(messageId: number, todos = allTodos()) {
 // open in place, web links in a new tab, raw HTML is shown as text.
 const inline = new Marked({
   gfm: true,
-  extensions: [wikilink],
+  extensions: [wikilink, placeLink],
   renderer: {
     html({ text }) {
       return escapeHtml(text)

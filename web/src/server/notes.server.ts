@@ -21,6 +21,8 @@ import { dropNoteReminder, renameFolderReminders, renameNoteReminder } from '#/s
 import { renameFolderOpened, renameOpened } from '#/server/opened-notes.server'
 import { dropFolderStars, dropNoteStar, renameFolderStars, renameNoteStar } from '#/server/stars.server'
 import { noteTrashed, trashName } from '#/server/trash.server'
+import { places } from '#/server/places.server'
+import { retargetPlaces } from '#/lib/place-links'
 import { renameFolderWritten, renameWritten } from '#/server/written.server'
 import type { TrashedPost } from '#/server/trash.server'
 
@@ -240,7 +242,8 @@ export function trashNote(id: string) {
 /**
  * Renames or moves a folder with everything in it. Links ([[Note]] or [text](Note.md)) written with a
  * path that no longer finds the note are updated: the folder's full path ([[Old/Note]]), or the end of a path through it
- * ([[Old/Note]] for Parent/Old/Note when Parent/Old moves). Links by name alone keep working anyway.
+ * ([[Old/Note]] for Parent/Old/Note when Parent/Old moves). Links by name alone keep working anyway. So are ~links to
+ * the folder, or one in it (lib/place-links.ts).
  * Returns how many notes changed.
  */
 export function renameFolder(from: string, to: string) {
@@ -255,6 +258,7 @@ export function renameFolder(from: string, to: string) {
   if (fs.existsSync(dest) && !sameFile(src, dest)) throw new Conflict(`There’s already a folder called “${b}”`)
   // Where links pointed before the move.
   refresh()
+  const { find } = places()
   const before = new Map(index)
   checkInVault(src)
   checkInVault(dest)
@@ -294,7 +298,7 @@ export function renameFolder(from: string, to: string) {
   for (const e of index.values()) {
     const file = fileOf(e.id)
     const body = bodyOf(e)
-    const next = retargetLinks(body, retarget)
+    const next = retargetPlaces(retargetLinks(body, retarget), find, a, b)
     if (next !== body) {
       writeAtomic(file, next)
       changed++

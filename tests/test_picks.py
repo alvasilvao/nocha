@@ -64,7 +64,7 @@ class Prepare(unittest.TestCase):
         db.close()
         r = self.run_prepare(job, db=file)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("- #cycling, under “Tonight's races”: how do cobbles change tactics?", r.stdout)
+        self.assertIn("- ~cycling, under “Tonight's races”: how do cobbles change tactics?", r.stdout)
         self.assertIn("- Rust, my goal: Write a parser", r.stdout)
         for no in ("the job's words", "a private thing", "an old reply", "a deleted reply", "a note's post", "my questions:", "tutor's map", "not set"):
             self.assertNotIn(no, r.stdout)

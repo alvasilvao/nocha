@@ -73,14 +73,14 @@ it('each result has its own menu: a channel’s, a folder’s, a note’s; a thr
     { id: 'T/1', title: 'Old boat', folder: 'T', snippet: '', thread: { channel: 'boat', postId: 3 } },
   ])
   render(<SearchResults query="boat" channels={[channel]} tree={boats} canAsk={false} />)
-  await screen.findByText('# boat', { selector: '.font-medium.truncate' })
+  await screen.findByText('~boat', { selector: '.font-medium.truncate' })
   const menu = async (el: Element) => {
     fireEvent.contextMenu(el, { clientX: 5, clientY: 5 })
     const names = (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     return names
   }
-  expect(await menu(screen.getByText('# boat', { selector: '.font-medium.truncate' }))).toContain('Mark read')
+  expect(await menu(screen.getByText('~boat', { selector: '.font-medium.truncate' }))).toContain('Mark read')
   expect(await menu(screen.getByText('Boat trips'))).toContain('New note here')
   expect(await menu(screen.getByText(/Boat engine/))).toContain('Rename…')
   expect(await menu(screen.getByText(/Thread on/))).toEqual(['Open in new tab', 'Copy link'])

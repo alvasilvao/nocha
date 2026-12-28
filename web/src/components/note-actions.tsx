@@ -8,8 +8,7 @@ import {
   Folder,
   FolderInput,
   FolderPlus,
-  Hash,
-  Link2,
+    Link2,
   NotebookPen,
   Pencil,
   Star,
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useMemo } from 'react'
 import { toast } from 'sonner'
+import { ChannelIcon } from '#/components/ChannelIcon'
 import { Button } from '#/components/ui/button'
 import { pickFolder } from '#/components/FolderPicker'
 import { askConfirm, askText } from '#/components/Ask'
@@ -100,7 +100,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     const r = await setChannel({ data: { folder, on } })
     if (!r.ok) return toast.error(r.error)
     await router.invalidate()
-    if (on && r.channel) toast(`${folder} is #${r.channel} now`, { action: { label: 'Open', onClick: () => openChannel(r.channel!) } })
+    if (on && r.channel) toast(`${folder} is ~${r.channel} now`, { action: { label: 'Open', onClick: () => openChannel(r.channel!) } })
     else if (!on) toast(`${folder} is a plain folder again`)
   }
   const openChannel = (name: string) => navigate(channelLink(name))
@@ -232,7 +232,7 @@ export function useAllNotes() {
 }
 
 type Actions = {
-  /** A channel in words: #football, or a DM's agent. */
+  /** A channel in words: ~football, or a DM's agent. */
   named: (channel: string) => string
   isStarred: (kind: StarKind, ref: string) => boolean
   reminderOf: (noteId: string) => number | null
@@ -293,7 +293,7 @@ export const remindAction = (dueAt: number | null): MenuAction => ({
 
 const folderMenu = (f: FolderRef, channel: Channel | undefined, canBeChannel: boolean, actions: Actions, inSection?: PanelSection): MenuModel => {
   const list: MenuAction[] = []
-  if (channel) list.push({ label: `Open ${actions.named(channel.name)}`, icon: <Hash />, onSelect: () => actions.openChannel(channel.name) })
+  if (channel) list.push({ label: `Open ${actions.named(channel.name)}`, icon: <ChannelIcon />, onSelect: () => actions.openChannel(channel.name) })
   list.push(
     { label: 'New note here', icon: <FilePlus />, onSelect: () => actions.newNote(f.path) },
     { label: 'New folder inside…', icon: <FolderPlus />, onSelect: () => actions.newFolder(f.path) },
@@ -301,7 +301,7 @@ const folderMenu = (f: FolderRef, channel: Channel | undefined, canBeChannel: bo
   if (channel ? !channel.fixed : canBeChannel)
     list.push({
       label: channel ? 'Show as folder' : 'Show as channel',
-      icon: channel ? <Folder /> : <Hash />,
+      icon: channel ? <Folder /> : <ChannelIcon />,
       onSelect: () => actions.showAsChannel(f.path, !channel),
     })
   list.push(
@@ -352,11 +352,15 @@ export function NoteMenu<T extends HTMLElement>({ note, notes, inSection, childr
   )
 }
 
-/** A folder's row, with its menu. A channel can't hold another: in one, or around one, there's no "Show as channel". */
+/** A folder's menu. A channel can't hold another: in one, or around one, there's no "Show as channel". */
+export function folderMenuOf(path: string, { channels, actions }: Notes, inSection?: PanelSection) {
+  const nearChannel = [...channels.keys()].some((c) => within(c, path) || within(path, c))
+  return folderMenu({ name: path.slice(path.lastIndexOf('/') + 1), path }, channels.get(path), !nearChannel, actions, inSection)
+}
+
+/** A folder's row, with its menu. */
 export function FolderMenu<T extends HTMLElement>({ folder, notes, inSection, children }: RowProps<T> & { folder: FolderRef }) {
-  const { channels, actions } = notes
-  const nearChannel = [...channels.keys()].some((c) => within(c, folder.path) || within(folder.path, c))
   return (
-    <RowMenu<T> model={folderMenu(folder, channels.get(folder.path), !nearChannel, actions, inSection)}>{children}</RowMenu>
+    <RowMenu<T> model={folderMenuOf(folder.path, notes, inSection)}>{children}</RowMenu>
   )
 }

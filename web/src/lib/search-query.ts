@@ -1,4 +1,4 @@
-// Search's filters: `in:#football`, `from:me`, `before:2026-12-01`, `after:yesterday`,
+// Search's filters: `in:~football`, `from:me`, `before:2026-12-01`, `after:yesterday`,
 // `on:today`, `has:link` (image, reaction, thread, reminder). The rest of what's typed are the words.
 // Read here so the page and the server agree (functions/messages.ts searchMessages, functions/notes.ts).
 
@@ -7,7 +7,7 @@ export type Has = (typeof HAS)[number]
 
 export type SearchQuery = {
   words: string // what's left to match as text
-  in?: string // a channel's name or id ('#' dropped), or a notes folder
+  in?: string // a channel's name or id ('~' dropped, or a '#'), or a notes folder
   from?: string // an author: 'me', a bot's id or its shown name
   after?: number // ms: from the start of the day after the one named (after: is exclusive)
   before?: number // ms: before the start of the day named
@@ -48,7 +48,7 @@ export function parseSearch(q: string, now = new Date()): SearchQuery {
     const v = (quoted ?? bare ?? '').trim()
     if (!v) return all
     const k = key.toLowerCase()
-    if (k === 'in') out.in = v.replace(/^#/, '')
+    if (k === 'in') out.in = v.replace(/^[~#]/, '')
     else if (k === 'from') out.from = v.replace(/^@/, '')
     else if (k === 'has') {
       const h = v.toLowerCase().replace(/s$/, '') as Has

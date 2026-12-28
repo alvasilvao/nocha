@@ -1,7 +1,7 @@
 """Claude's usage limit: a run refused at it isn't a failure. It waits, with the jobs due meanwhile, and
 they run when it resets (bin/nocha-scheduler).
 
-    state/scheduler/limit.json    (another provider's: limit-<provider>.json) {"until": epoch seconds, "jobs": [names waiting], "told": in #alerts yet}
+    state/scheduler/limit.json    (another provider's: limit-<provider>.json) {"until": epoch seconds, "jobs": [names waiting], "told": in ~alerts yet}
 
 Written by the run that hit it (bin/job-session, bin/bot-reply) and the scheduler, under a lock.
 """

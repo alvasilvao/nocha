@@ -4,7 +4,7 @@
 import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 
-const LINK = '.cm-wikilink, .cm-mdlink, .cm-tag'
+const LINK = '.cm-wikilink, .cm-mdlink, .cm-tag, .cm-place'
 /** Further than this from where it was pressed, it's a drag. */
 const DRAG_PX = 4
 

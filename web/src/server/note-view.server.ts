@@ -214,7 +214,7 @@ export type NoteView = {
   when: string
   /** Each note linking here, with its lines that do (none if the link is only in the frontmatter). */
   backlinks: (NoteSummary & { lines: string[] })[]
-  /** Where the note shows in Nocha when it's a channel's post (Jobs/Cycling/2026-12-13 → #cycling), or its thread's note. */
+  /** Where the note shows in Nocha when it's a channel's post (Jobs/Cycling/2026-12-13 → ~cycling), or its thread's note. */
   post?: PostPlace
   /** Who changed it, newest first (server/note-changes.server.ts). */
   changes: ChangeLine[]

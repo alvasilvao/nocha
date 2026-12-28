@@ -208,7 +208,7 @@ def main():
 
     if not md:
         # Claude's own words when it stopped short ("Not logged in · Please run /login"): the run's
-        # log and #alerts then say why, not only that it failed.
+        # log and ~alerts then say why, not only that it failed.
         said = f" {'Pi' if spec.engine == 'pi' else 'Claude'} said: {answer.strip()[:300]}" if not ok and (answer or "").strip() else ""
         # A provider no longer has its model: Settings → AI says which to use instead (bin/ai-models).
         if spec.engine == "pi" and MODEL_GONE.search(said):

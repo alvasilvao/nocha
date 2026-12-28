@@ -157,7 +157,7 @@ function SettingsPage() {
           title="Housekeeping"
           about={
             <>
-              What Nocha runs on its own: posting job results, committing your notes, the nightly backup. A failure also goes to #alerts. Jobs are on the{' '}
+              What Nocha runs on its own: posting job results, committing your notes, the nightly backup. A failure also goes to ~alerts. Jobs are on the{' '}
               <Link to="/agents" className="text-primary underline">
                 Agents
               </Link>{' '}

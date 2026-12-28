@@ -2,6 +2,7 @@
 // notes or when at the end, its star, and its menu (⋯, a long-press or a right-click). Under a note's name, where it is and what it says.
 import { Link } from '@tanstack/react-router'
 import { File, FileText, Film, Folder, Hash, Image, Music } from 'lucide-react'
+import { ChannelIcon } from '#/components/ChannelIcon'
 import { NoteListLink } from '#/components/NoteListLink'
 import { PageMenu, RowMenu } from '#/components/RowMenu'
 import { fileMenu } from '#/components/file-menu'
@@ -48,7 +49,7 @@ export function FolderRow({ path, where, count, files, sort, menus }: { path: st
       {(ref, menuOpen, more) => (
         <div ref={ref} data-menu={menuOpen ? '' : undefined} className={box}>
           <Link to="/folders/$" params={{ _splat: noteSlug(path) }} search={(s) => ({ side: s.side, sort })} data-row className={link}>
-            <Words icon={menus.channels.has(path) ? <Hash aria-label="Channel" /> : <Folder />} name={name} aside={howMany(count, files)}>
+            <Words icon={menus.channels.has(path) ? <ChannelIcon aria-label="Channel" /> : <Folder />} name={name} aside={howMany(count, files)}>
               {where && <span className={cn(under, 'truncate')}>{where}</span>}
             </Words>
           </Link>

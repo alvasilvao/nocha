@@ -292,7 +292,7 @@ function SwitcherBody({ items, opened, onPick }: { items: SwitchItem[]; opened: 
                 <IconTile icon={item.icon ?? '#'} size="sm" seed={item.seed} />
               )}
               <span className={cn('truncate', (item.unread ?? 0) > 0 && ui.unreadTitle)}>
-                {item.kind === 'channel' && !item.dm ? `# ${item.label}` : item.label}
+                {item.kind === 'channel' && !item.dm ? `~${item.label}` : item.label}
               </span>
               {item.detail && <span className="truncate text-xs text-muted-foreground">{item.detail}</span>}
               {(item.unread ?? 0) > 0 && <span className="ml-auto text-xs text-muted-foreground tabular-nums">{item.unread}</span>}

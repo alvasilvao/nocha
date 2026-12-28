@@ -36,5 +36,5 @@ export async function loadChannel(name: string, thread: string | undefined, at: 
 }
 
 export const channelHead = (data?: ChannelPage) => ({
-  meta: data ? [{ title: `${data.channel.dm?.label ?? (data.channel.id === 'daily' ? 'Journal' : `#${data.channel.name}`)} · Nocha` }] : [],
+  meta: data ? [{ title: `${data.channel.dm?.label ?? (data.channel.id === 'daily' ? 'Journal' : `~${data.channel.name}`)} · Nocha` }] : [],
 })

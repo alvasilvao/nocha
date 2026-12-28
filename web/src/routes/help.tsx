@@ -227,6 +227,13 @@ const SECTIONS: Section[] = [
           <C>#tags</C> have their own pages: in <b>All notes</b>, pick <b>Tags</b>.
         </li>
         <li>
+          An underlined link opens beside the page on a computer; one with a small ↗ is a website, in a new tab. A pill (a channel, a folder or a tag) goes to its page.
+        </li>
+        <li>
+          <C>~football</C> links to a channel, and <C>~projects/balcony-garden</C> to a folder, by its path with dashes for
+          spaces. Type <C>~</C> and a letter for suggestions (<C>[[</C> has them too). Moving a folder updates the links to it. Renaming a channel doesn’t: its old name becomes plain text.
+        </li>
+        <li>
           <b>Ask Nocha</b>, on top of a note, opens a thread about it beside the note (over it on a phone): talk about it, or say
           what to add or change. You can pick another agent there. The thread is in your DMs with that agent, with a link to the note.
         </li>
@@ -399,7 +406,7 @@ const SECTIONS: Section[] = [
           ))}
         </dl>
         <p className="mt-2">
-          Filters work without words too: <C>in:#football has:link</C> lists the newest posts there with a link.
+          Filters work without words too: <C>in:~football has:link</C> lists the newest posts there with a link.
         </p>
       </>
     ),
@@ -556,7 +563,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>About</b> says whether there’s a new version of Nocha, with a button (or the command) that installs it. When there is one, the
-          home list has <b>Update available</b> on top, and #nocha-updates a post.
+          home list has <b>Update available</b> on top, and ~nocha-updates a post.
         </li>
         <li>
           Where your notes are, the folders with a meaning (daily notes, jobs, Claude, attachments) and what answers

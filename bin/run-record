@@ -7,7 +7,7 @@ Its output goes through unchanged (to whoever started it: the scheduler's log) a
 state/runs/<job>/<start>.log; state/runs/<job>.current.json says it's going; when it ends a line goes
 to state/runs/<job>.jsonl. Recording is best-effort: if any of it fails, the command still runs and
 its output still goes through. Exits with the command's code (a signal: 128 + its number). A failed
-run is posted to #alerts (bin/job-alert; RUN_ALERT=0: not). A SIGTERM or SIGINT is passed to the command.
+run is posted to ~alerts (bin/job-alert; RUN_ALERT=0: not). A SIGTERM or SIGINT is passed to the command.
 It's stopped, with all it started, after its time (`limit`): a step that hangs (a prepare script, git
 on a synced vault) would otherwise hold the job, refused as "running already", until a restart. A run
 whose recorder was killed (an out-of-memory kill, a hard stop) is recorded as "killed" by the next one.
@@ -213,7 +213,7 @@ def main(argv):
             runlog.prune(job)
         except Exception as e:  # noqa: BLE001
             warn(f"couldn't record the end ({e})")
-    # A failed run is posted to #alerts (bin/job-alert).
+    # A failed run is posted to ~alerts (bin/job-alert).
     if code not in (0, LIMIT_EXIT) and log_name and os.environ.get("RUN_ALERT", "1") != "0":
         try:
             subprocess.run([str(pathlib.Path(__file__).resolve().parent / "job-alert"), job],

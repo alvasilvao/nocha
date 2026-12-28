@@ -34,7 +34,7 @@ type ButtonProps = { channelId: string; name: string; icon: string; open: boolea
  * `open` is the header's, whose name opens the panel too.
  */
 export function ChannelAboutButton({ channelId, name, icon, open, onOpenChange }: ButtonProps) {
-  // name: '#italian', or a DM's agent ('Nocha'), as the header shows it.
+  // name: '~italian', or a DM's agent ('Nocha'), as the header shows it.
   const agent = agentOfDm(channelId)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   // Another channel's, until this one's answer comes: not shown.
