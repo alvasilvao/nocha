@@ -1,5 +1,4 @@
 import { Link, createFileRoute, notFound, useRouter, useLoaderData } from '@tanstack/react-router'
-import { useEffect } from 'react'
 import { AiSettings } from '#/components/AiSettings'
 import { CalendarSettings } from '#/components/CalendarSettings'
 import { Housekeeping } from '#/components/Housekeeping'
@@ -60,12 +59,6 @@ function SettingsPage() {
   const section = Route.useParams().section as SettingsSection | undefined
   const { settings, change } = useSettings(initial)
   const unchosen = useLoaderData({ from: '__root__', select: (d) => d.setup.left.includes('profile') })
-
-  // Each section starts at its top: on a computer the router doesn't reset the pane.
-  useEffect(() => {
-    window.scrollTo(0, 0)
-    document.getElementById('pane')?.scrollTo(0, 0)
-  }, [section])
 
   // Shown: the section named, else Profile on a computer and the list on a phone.
   const shows = (id: SettingsSection) =>

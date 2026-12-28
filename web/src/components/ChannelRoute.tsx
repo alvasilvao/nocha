@@ -27,7 +27,7 @@ import { PaneTopLine } from '#/components/PaneTop'
 import { useNoteOpened } from '#/hooks/use-note-opened'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { reset } from '#/lib/swipe'
-import { channelLink, NEW_THREAD } from '#/lib/channel-link'
+import { channelAt, channelLink, hasThreadAt, NEW_THREAD } from '#/lib/channel-link'
 import { closeOverlay } from '#/lib/overlay'
 import { goBack, leavingBy } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
@@ -45,7 +45,11 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
   const hydrated = useHydrated()
   const opener = useLocation({ select: (l) => l.state.from })
   const from = hydrated ? opener : undefined
-  const hash = useLocation({ select: (l) => l.hash })
+  // The message the channel was opened at. It stays with a thread open since, whose address has none (or a reply's),
+  // and as another page loads: the channel isn't drawn anew for those.
+  const hash = useLocation({ select: (l) => (channelAt(l.pathname) === data.channel.name && !hasThreadAt(l.pathname) ? l.hash : null) })
+  const [landed, setLanded] = useState(hash ?? '')
+  if (hash !== null && hash !== landed) setLanded(hash)
   // Opened at a post (from the notes tree, search…): that's its note opened. A thread says so itself (Thread.tsx).
   const at = useLocation({ select: (l) => Number((l.search as { at?: unknown }).at) || undefined })
   useNoteOpened(thread ? undefined : at)
@@ -98,7 +102,7 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
       )}
     >
       <div ref={channelBox} className={cn(open && 'max-lg:hidden split-scroll lg:h-full lg:overflow-y-auto')}>
-        <ChannelView key={`${data.channel.id}#${open ? '' : hash}`} {...data} threadOpen={open} />
+        <ChannelView key={`${data.channel.id}#${landed}`} {...data} threadOpen={open} />
       </div>
       {open && <PaneTopLine top="var(--pane-header)" />}
       {open &&

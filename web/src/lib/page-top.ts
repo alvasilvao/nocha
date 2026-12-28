@@ -21,12 +21,13 @@ const renamed = new Map<string, string>()
 /**
  * The pane's React key: another page gets a new pane. Moving the old one to its top isn't enough: a scroll
  * still coasting (a trackpad's, a wheel's, a finger's flick) goes on in the element it began in, and would
- * take the next page down with it. The same pane stays where the page keeps its own state: a thread opened
- * over its channel or list, a renamed note, one folder or Settings section to the next.
+ * take the next page down with it. So does one folder, tag or Settings section to the next. The same pane
+ * stays for the same page: a thread opened over its channel or list, a renamed note, the calendar's days.
  */
 export function paneKey(pathname: string, routeId: string) {
   if (isNote(pathname)) return renamed.get(pathname) ?? pathname
   if (withoutThread(pathname) === '/agents') return '/agents' // a thread there is a route of its own
+  if (/^\/(folders|tags|settings)\//.test(pathname)) return pathname
   return channelAt(pathname) === null ? routeId : withoutThread(pathname)
 }
 
@@ -47,6 +48,19 @@ export const scrollToTop = [
   () => (isNarrow() || newPage ? scroller('pane') : null),
   () => (isNarrow() ? scroller('home') : null),
 ]
+
+/**
+ * Phone: Home's list, just hidden behind another page, goes to its top there. Safari gives a box that was
+ * hidden its old place back when it shows again, and then takes no scrollTo(0, 0): Home would open as far
+ * down as it was left. A hidden box can't be scrolled, so it's shown for the moment that takes (nothing is
+ * drawn meanwhile). Back to Home still finds its place: the router noted it as the page was left.
+ */
+export function homeToTop(home: HTMLElement | null) {
+  if (!home || !isNarrow()) return
+  home.style.display = 'block'
+  home.scrollTop = 0
+  home.style.removeProperty('display')
+}
 
 /** Call once with the router, in the browser: tells scrollToTop which navigations open another page. */
 export function openAtTop(router: AnyRouter) {

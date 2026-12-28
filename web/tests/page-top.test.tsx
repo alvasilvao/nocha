@@ -2,8 +2,8 @@
 // A page opens at its top, however far down the one before was left (lib/page-top.ts), on a computer.
 import { Outlet, RouterProvider, createBrowserHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
 import { act, cleanup, render } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it } from 'vitest'
-import { openAtTop, paneKey, scrollToTop, usePaneKey } from '#/lib/page-top'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { homeToTop, openAtTop, paneKey, scrollToTop, usePaneKey } from '#/lib/page-top'
 import { isNarrow, isWide } from '#/lib/viewport'
 
 const settle = (ms = 60) => act(() => new Promise<void>((r) => setTimeout(r, ms)))
@@ -126,4 +126,26 @@ it('keeps a channel its pane with a thread open, on any screen', () => {
   const key = (path: string) => paneKey(path, 'channels')
   expect(key('/channels/news/8')).toBe(key('/channels/news'))
   expect(key('/channels/news')).not.toBe(key('/channels/work'))
+})
+
+// Safari gives a hidden box its old place back as it shows again, so Home has to be at its top before that. Only
+// a box on screen can be scrolled: this one, like a real one, takes no scroll while hidden.
+it("puts a phone's Home at its top as it's hidden; a computer's panel stays put", () => {
+  const home = document.createElement('aside')
+  let y = 720
+  Object.defineProperty(home, 'scrollTop', { get: () => y, set: (v: number) => home.style.display === 'block' && (y = v) })
+  homeToTop(home)
+  expect(y).toBe(720)
+  const narrow = vi.spyOn(window, 'matchMedia').mockImplementation((q) => ({ matches: /max-width|width </.test(q) }) as MediaQueryList)
+  expect(isNarrow()).toBe(true)
+  homeToTop(home)
+  narrow.mockRestore()
+  expect(y).toBe(0)
+  expect(home.style.display).toBe('')
+})
+
+it('gives each folder, tag and Settings section a pane of its own, and the calendar one for all its days', () => {
+  for (const [a, b] of [['/folders/work', '/folders/home'], ['/tags/sport', '/tags/sport/cycling'], ['/settings/appearance', '/settings/voice']])
+    expect(paneKey(a, 'same')).not.toBe(paneKey(b, 'same'))
+  expect(paneKey('/calendar/week/2026-12-24', 'cal')).toBe(paneKey('/calendar', 'cal'))
 })

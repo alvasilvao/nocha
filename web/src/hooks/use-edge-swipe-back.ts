@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import type { RefObject } from 'react'
 import { backEntry, backIsHome, goBack, hasPhoneBack } from '#/lib/page-transition'
+import { homeToTop } from '#/lib/page-top'
 import { BACK_EDGE_PX, backCommits, backDrag, followTouch, keepsDrag, paintBack, reset, selectingText, shownPath, slideBack, trackSpeed } from '#/lib/swipe'
 import { isNarrow, isStandalone } from '#/lib/viewport'
 
@@ -103,7 +104,10 @@ export function useEdgeSwipeBack(page: RefObject<HTMLElement | null>, under: Ref
         // Going back: the layout swaps page for home panel and the effect in Layout clears these
         // styles in the same frame. Staying: clear them now.
         if (commit) goBack(router, 'swipe')
-        else reset(page.current, under.current)
+        else {
+          reset(page.current, under.current)
+          homeToTop(under.current) // it was scrolled to where Back would open it
+        }
       } finally {
         // Otherwise one failed swipe leaves every later one ignored until the app reloads.
         busy = false

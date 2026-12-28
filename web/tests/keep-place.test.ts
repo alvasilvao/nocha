@@ -2,7 +2,7 @@
 // The page stays where it was when something opens or closes beside it (lib/keep-place.ts).
 import { beforeEach, expect, it, vi } from 'vitest'
 vi.doMock('#/lib/viewport', () => ({ isWide: () => true }))
-const { keepPlace, onlySideChanged } = await import('#/lib/keep-place')
+const { keepPlace, onlySideChanged, onlyThreadChanged } = await import('#/lib/keep-place')
 
 type Loc = { href: string; pathname: string; hash: string; search: { side?: string }; state: Record<string, unknown> }
 const at = (side?: string, hash = 'm5'): Loc => ({ href: `/channels/x?${side ?? ''}#${hash}`, pathname: '/channels/x', hash, search: { side }, state: {} })
@@ -43,4 +43,25 @@ it('another page, or another #place in it, scrolls as ever', () => {
   on.onRendered({})
   expect(to.state).toEqual({})
   expect(pane.scrollTop).toBe(1000)
+})
+
+it('a list stays where it was with a thread opened beside it, where the list is what scrolls', () => {
+  pane.innerHTML = '<div id="list" style="overflow-y: auto"><p><img></p></div>'
+  const img = document.querySelector('img')!
+  img.getBoundingClientRect = () => box(top)
+  img.click()
+  on.onBeforeLoad({ fromLocation: at(), toLocation: { ...at(), href: '/channels/x/5', pathname: '/channels/x/5', hash: '' } })
+  top = 1100
+  on.onRendered({})
+  expect(document.getElementById('list')!.scrollTop).toBe(1000)
+  expect(pane.scrollTop).toBe(1000)
+})
+
+it('a thread closed by going Back leaves its list there; closed to its post, it goes to the post', () => {
+  const list = { ...at(), state: { __TSR_index: 1 } }
+  const thread = { ...at(), pathname: '/channels/x/5', state: { __TSR_index: 2 } }
+  expect(onlyThreadChanged(list, thread)).toBe(true)
+  expect(onlyThreadChanged(thread, list)).toBe(true)
+  expect(onlyThreadChanged(thread, { ...list, state: { __TSR_index: 3 } })).toBe(false)
+  expect(onlyThreadChanged(thread, { ...list, pathname: '/channels/y' })).toBe(false)
 })

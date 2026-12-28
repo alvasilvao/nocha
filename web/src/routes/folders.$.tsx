@@ -44,7 +44,6 @@ function FolderPage() {
         <Empty>There’s no folder at this address.</Empty>
       </div>
     )
-  // One explorer for every folder: going to another changes its path and its rows, nothing else moves.
   return <Explorer view={view} />
 }
 

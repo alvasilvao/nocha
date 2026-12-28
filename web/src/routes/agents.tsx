@@ -35,16 +35,7 @@ function AgentsPage() {
   // A thread with Nocha open beside the list, or on a phone over it.
   const threadOpen = hasThreadAt(useShownPathname())
   const list = useRef<HTMLDivElement>(null)
-  // The pane scrolls the list; with a thread beside it, the list does itself, from where it was.
-  const place = useRef(0)
-  useLayoutEffect(() => {
-    reset(list.current)
-    if (threadOpen) return void list.current?.scrollTo(0, place.current)
-    const pane = document.getElementById('pane')
-    const keep = () => void (place.current = pane?.scrollTop ?? 0)
-    pane?.addEventListener('scroll', keep, { passive: true })
-    return () => pane?.removeEventListener('scroll', keep)
-  }, [threadOpen])
+  useLayoutEffect(() => reset(list.current), [threadOpen])
   // A new agent, its fields filled in by hand.
   const [adding, setAdding] = useState(false)
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())

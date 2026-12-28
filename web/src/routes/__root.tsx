@@ -48,7 +48,7 @@ import { reset } from '#/lib/swipe'
 import { useTabSwipe } from '#/hooks/use-tab-swipe'
 import { useInAppLinks } from '#/hooks/use-in-app-links'
 import { usePageHead } from '#/hooks/use-page-head'
-import { usePaneKey } from '#/lib/page-top'
+import { homeToTop, usePaneKey } from '#/lib/page-top'
 import { useWikilinkClicks } from '#/hooks/use-open-note'
 import { setTabOrder, trackHistory, useShownPathname } from '#/lib/page-transition'
 import { DEFAULT_SETTINGS, tabsOf, themeColorMeta } from '#/lib/settings'
@@ -228,6 +228,10 @@ function Layout() {
   // A swipe (back, or between tabs) leaves the page moved; put it back in the frame the page
   // changes (To-do to Read later swaps no panel, so not only when atHome does).
   useLayoutEffect(() => reset(homeRef.current, pageRef.current), [pathname])
+  // Phone: Home opens at its top the next time, in Safari too.
+  useLayoutEffect(() => {
+    if (!atHome) homeToTop(homeRef.current)
+  }, [atHome])
   // A note beside the page has its header level with the page's, and as high (components/PaneTop.tsx).
   const paneRef = useRef<HTMLDivElement>(null)
   const paneKey = usePaneKey()
