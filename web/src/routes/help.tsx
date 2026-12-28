@@ -300,7 +300,7 @@ const SECTIONS: Section[] = [
           phone) to copy, download or share it, or take it out of the note; the file itself stays.
         </li>
         <li>
-          <b>All notes</b> lists each folder's files under its notes, and its box finds them by name. Click one to open it; <b>⋯</b> (or a long-press or right-click) copies, downloads or shares it.
+          <b>All notes</b> lists each folder's files under its notes, and its box finds them by name. Click one to open it, on a computer beside the list; <b>⋯</b> (or a long-press or right-click) copies, downloads or shares it.
         </li>
       </ul>
     ),

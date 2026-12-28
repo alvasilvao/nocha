@@ -83,7 +83,7 @@ In a reply box or the Ask Nocha box, start with `/` to pick a command (↑↓, T
 - Paste or drop a picture or a file into a note or a reply box. On a phone, tap 📎 to pick from Photos, the camera or Files.
 - It's saved in your notes' **Attachments** folder (set in `nocha.toml`), and `![[name.png]]` goes in the text, as in Obsidian. Add `|300` to make a picture 300 pixels wide. Other files show as a 📎 link that opens or downloads them. 25 MB at most.
 - On a computer, clicking a picture or a PDF in a note opens it beside the page. Right-click one (long-press on a phone) to copy, download or share it, or take it out of the note; the file itself stays.
-- **All notes** lists each folder's files under its notes, and its box finds them by name. Click one to open it; **⋯** (or a long-press or right-click) copies, downloads or shares it.
+- **All notes** lists each folder's files under its notes, and its box finds them by name. Click one to open it, on a computer beside the list; **⋯** (or a long-press or right-click) copies, downloads or shares it.
 
 ## To-do and Calendar
 

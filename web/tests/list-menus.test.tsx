@@ -93,3 +93,23 @@ it('a file in a folder: its menu, as in a note', async () => {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Trips' }))
   expect(showFolder).toHaveBeenCalledExactlyOnceWith('Trips')
 })
+
+it('a file in a folder: a click opens it beside the list on a computer; with ⌘, on a phone, or a kind only downloaded, it’s the link', async () => {
+  const { FileRow } = await import('#/components/note-rows')
+  const viewport = await import('#/lib/viewport')
+  const wide = vi.spyOn(viewport, 'isWide').mockReturnValue(true)
+  const row = (name: string) => ({ path: `Trips/${name}`, name, folder: 'Trips', url: `/api/file/Trips/${name}`, size: 10, when: '' })
+  const menus = { actions: {}, besideFile: 'Trips/map.png' } as never
+  render(<><FileRow file={row('map.png')} menus={menus} /><FileRow file={row('all.zip')} menus={menus} /></>)
+  const map = screen.getByText('map.png')
+  expect(map.closest('[data-open]')).toBeTruthy()
+  expect(screen.getByText('all.zip').closest('[data-open]')).toBeNull()
+  expect(fireEvent.click(map)).toBe(false)
+  expect(router.history.push).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('side=file%3ATrips%2Fmap.png'), expect.anything())
+  expect(fireEvent.click(map, { metaKey: true })).toBe(true)
+  expect(fireEvent.click(screen.getByText('all.zip'))).toBe(true)
+  wide.mockReturnValue(false)
+  expect(fireEvent.click(map)).toBe(true)
+  expect(router.history.push).toHaveBeenCalledOnce()
+  wide.mockRestore()
+})

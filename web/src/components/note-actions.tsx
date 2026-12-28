@@ -27,6 +27,7 @@ import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { RowMenu } from '#/components/RowMenu'
 import { notesIn } from '#/lib/folder-counts'
 import { copy } from '#/lib/copy'
+import { sideFile } from '#/lib/note-files'
 import { noteSlug } from '#/lib/note-links'
 import { noteHref } from '#/lib/switcher'
 import { closeSide, moveSide } from '#/lib/note-list'
@@ -77,6 +78,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
   const starred = useMemo(() => new Set(stars.map((s) => `${s.kind}:${s.ref}`)), [stars])
   // The one beside the page: it follows a rename and closes when it's deleted too.
   const beside = useLoaderData({ from: '__root__', select: (d) => d.side?.note?.id })
+  const besideFile = useLoaderData({ from: '__root__', select: (d) => sideFile(d.side?.slug ?? '')?.path })
   const go = (id: string, isNew = false) =>
     navigate({ to: '/notes/$', params: { _splat: noteSlug(id) }, search: isNew ? { new: true } : {} })
 
@@ -220,7 +222,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     },
   }
 
-  return { tree, stars, channels, active, activeFolder, beside, actions }
+  return { tree, stars, channels, active, activeFolder, beside, besideFile, actions }
 }
 
 export type Notes = ReturnType<typeof useNotes>

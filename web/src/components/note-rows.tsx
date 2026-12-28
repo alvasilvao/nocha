@@ -12,10 +12,12 @@ import { useTagActions } from '#/components/tag-menu'
 import type { FileRef, FolderSort } from '#/functions/notes'
 import { inPane, openNochaLink, useOpenFile } from '#/hooks/use-open-note'
 import { sizeText } from '#/lib/bytes'
+import { fileKind } from '#/lib/note-files'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { tagPath } from '#/lib/tags'
 import { cn } from '#/lib/utils'
+import { isWide } from '#/lib/viewport'
 
 export const noteRow =
   'flex rounded-md transition-colors outline-none select-none [-webkit-touch-callout:none] hover:bg-muted/50 focus-within:bg-muted/50 focus-visible:bg-muted/50 data-[menu]:bg-muted/50 data-[pressed]:bg-muted/50 has-[[data-pressed]]:bg-muted/50 data-[open]:bg-primary/10'
@@ -96,16 +98,22 @@ const KINDS: [RegExp, React.ReactNode][] = [
   [/^(mp3|m4a|wav)$/, <Music />],
 ]
 
-/** A picture, a PDF or another file: opens in a new tab, or downloads if the browser can't show it (routes/api/file.$.ts). */
+/** A picture, a PDF or another file: on a computer a click opens it beside the list, as a note. On a phone, or with ⌘/Ctrl, it's the
+ *  plain link: a new tab, or a download if the browser can't show it (routes/api/file.$.ts). */
 export function FileRow({ file, where, menus }: { file: FileRef; where?: string; menus: Notes }) {
   const openFile = useOpenFile()
   const ext = /\.([^.]+)$/.exec(file.name)?.[1] ?? ''
   const icon = KINDS.find(([of]) => of.test(ext.toLowerCase()))?.[1] ?? <File />
+  const onClick = (e: React.MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !fileKind(file.name) || !isWide()) return
+    e.preventDefault()
+    openFile(file, e)
+  }
   return (
     <RowMenu<HTMLDivElement> model={fileMenu(file, { beside: () => openFile(file), showFolder: menus.actions.showFolder })}>
     {(ref, menuOpen, more) => (
-    <div ref={ref} data-menu={menuOpen ? '' : undefined} className={box}>
-      <a href={file.url} target="_blank" rel="noopener" data-row className={link}>
+    <div ref={ref} data-menu={menuOpen ? '' : undefined} data-open={menus.besideFile === file.path ? '' : undefined} className={box}>
+      <a href={file.url} target="_blank" rel="noopener" onClick={onClick} data-row className={link}>
         <Words icon={icon} name={file.name} aside={file.when}>
           <span className={cn(under, 'truncate')}>{[where, ext.toUpperCase(), sizeText(file.size)].filter(Boolean).join(' · ')}</span>
         </Words>
