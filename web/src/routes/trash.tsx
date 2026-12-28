@@ -1,14 +1,17 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { ArchiveRestore, FileText, Folder, Paperclip } from 'lucide-react'
+import { ArchiveRestore, Copy, FileText, Folder, Paperclip } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { askConfirm } from '#/components/Ask'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { RowMenu, heldRow } from '#/components/RowMenu'
 import { Button } from '#/components/ui/button'
 import { emptyNotesTrash, getTrash, restoreFromTrash } from '#/functions/notes'
+import { copy } from '#/lib/copy'
 import { fromNow } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
+import { cn } from '#/lib/utils'
 
 // Deleted notes and folders (the notes folder's .trash/), newest first: Restore puts one back where
 // it was; Empty Trash deletes them for good, after asking. Nothing is deleted by itself.
@@ -69,11 +72,24 @@ function TrashPage() {
           {items.map((i) => {
             const Icon = ICONS[i.kind]
             const slash = i.from.lastIndexOf('/')
+            const name = i.from.slice(slash + 1)
             return (
-              <li key={i.name} className="flex items-center gap-3 px-4 py-2.5 md:px-5">
+              <RowMenu<HTMLLIElement>
+                key={i.name}
+                model={{
+                  title: name,
+                  actions: [
+                    { label: 'Restore', icon: <ArchiveRestore />, onSelect: () => void (busy || restore(i.name)) },
+                    { label: 'Copy name', icon: <Copy />, onSelect: () => void copy(name, 'Name') },
+                  ],
+                  remind: null,
+                }}
+              >
+              {(ref, menuOpen) => (
+              <li ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'flex items-center gap-3 px-4 py-2.5 md:px-5')}>
                 <Icon className="size-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[15px]">{i.from.slice(slash + 1)}</div>
+                  <div className="truncate text-[15px]">{name}</div>
                   <div className="truncate text-xs text-muted-foreground" suppressHydrationWarning>
                     {slash < 0 ? '' : `${i.from.slice(0, slash).split('/').join(' / ')} · `}
                     deleted {fromNow(i.deletedAt, Date.now())}
@@ -83,6 +99,8 @@ function TrashPage() {
                   <ArchiveRestore /> Restore
                 </Button>
               </li>
+              )}
+              </RowMenu>
             )
           })}
         </ul>

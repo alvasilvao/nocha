@@ -7,6 +7,7 @@ import { byDay, continues } from '#/components/messages/days'
 import { CardReply, CardReplyBar } from '#/components/threads/CardReply'
 import { useOpenThread } from '#/components/threads/open-thread'
 import { DayDivider } from '#/components/PaneHeader'
+import { PageMenu } from '#/components/RowMenu'
 import { getCatchUp } from '#/functions/catch-up'
 import type { CatchUpCard, CatchUpChannel } from '#/functions/catch-up'
 import { useCardsPass } from '#/hooks/use-cards-pass'
@@ -101,9 +102,13 @@ function ChannelHead({ card, onLeave }: { card: CatchUpChannel; onLeave?: () => 
       icon={card.channel.icon}
       name={
         onLeave ? (
-          <Link {...channelLink(card.channel.name)} onClick={onLeave} className="underline-offset-4 hover:underline">
-            {name}
-          </Link>
+          <PageMenu title={name}>
+            {(ref) => (
+              <Link ref={ref} {...channelLink(card.channel.name)} onClick={onLeave} className="underline-offset-4 select-none [-webkit-touch-callout:none] hover:underline">
+                {name}
+              </Link>
+            )}
+          </PageMenu>
         ) : (
           name
         )

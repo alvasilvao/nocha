@@ -2,12 +2,14 @@
 // parts for all three, so they look the same: what's new has a dot before it and dark, bold text
 // (the style's unread parts, as everywhere), what's read is dimmed and stays.
 import { CheckCheck, CircleDot } from 'lucide-react'
+import type { MenuAction } from '#/components/MessageMenu'
+import { heldRow } from '#/components/RowMenu'
 import { Button } from '#/components/ui/button'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 
 /** The row's link. */
-export const inboxRow = 'flex min-h-[4.25rem] items-start gap-3 px-4 py-3 transition-colors hover:bg-accent/50 aria-[current]:bg-muted'
+export const inboxRow = cn(heldRow, 'flex min-h-[4.25rem] items-start gap-3 px-4 py-3 transition-colors hover:bg-accent/50 aria-[current]:bg-muted')
 
 /** Its icon's size and place, for an IconTile of size sm. */
 export const inboxIcon = 'mt-0.5 size-8'
@@ -39,6 +41,10 @@ export function InboxRowMark({ isNew, onMark }: { isNew: boolean; onMark: (read:
     </Button>
   )
 }
+
+/** The same, in the row's menu. */
+export const markAction = (isNew: boolean, onMark: (read: boolean) => void): MenuAction =>
+  isNew ? { label: 'Mark read', icon: <CheckCheck />, onSelect: () => onMark(true) } : { label: 'Mark unread', icon: <CircleDot />, onSelect: () => onMark(false) }
 
 /** The page's Mark all read, in its header. */
 export const InboxMarkAll = ({ onClick }: { onClick: () => void }) => (

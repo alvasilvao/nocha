@@ -98,7 +98,7 @@ const SECTIONS: Section[] = [
           Unread channels are bold, with a count when there's more than one new post. A line marks where the new posts start. Opening a channel marks it
           read. Long-press a channel (right-click on a computer) for <b>Mark read / Mark unread</b>, <b>Star</b>,
           <b> Move to top</b>, mute 🔕 (counted apart, left out of Catch up and the app badge) and its 🔔 push notifications.
-          Its agents and jobs are there too: each opens on the Agents page. The panel’s other rows and headings have a menu the same way, and so do the places down the left on a computer.
+          Its agents and jobs are there too: each opens on the Agents page. The panel’s other rows and headings have a menu the same way, and so do the places down the left on a computer and the rows of every list: Catch up, Reminders, Drafts, Trash.
         </li>
         <li>
           <b>Catch up</b> shows what’s new a channel at a time, as cards: <b>Mark read</b> or <b>Keep unread</b>, or swipe the card right or left. <b>Undo</b> goes back a card and makes it
@@ -290,7 +290,7 @@ const SECTIONS: Section[] = [
           phone) to copy, download or share it, or take it out of the note; the file itself stays.
         </li>
         <li>
-          <b>All notes</b> lists each folder's files under its notes, and its box finds them by name. Click one to open it.
+          <b>All notes</b> lists each folder's files under its notes, and its box finds them by name. Click one to open it; <b>⋯</b> (or a long-press or right-click) copies, downloads or shares it.
         </li>
       </ul>
     ),

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { AllNotesTabs, FindBar, NotesBody, NotesHeader, PathLine, PathTitle, RowGroup, RowsNote, SortTabs, askedIn, useFindBox } from '#/components/NotesPage'
 import { LookAround } from '#/components/LookAround'
+import { PageMenu } from '#/components/RowMenu'
 import { StarButton, parentOf, useNotes } from '#/components/note-actions'
 import { FileRow, FolderRow, NoteRow, noteRow } from '#/components/note-rows'
 import { Button } from '#/components/ui/button'
@@ -127,7 +128,7 @@ function Explorer({ view }: { view: FolderView }) {
             {found.folders.length > FOUND_FOLDERS && <RowsNote>The first {FOUND_FOLDERS} of {found.folders.length} folders. Type more to narrow it down.</RowsNote>}
             <RowGroup name="Notes" items={found.notes.slice(0, FOUND)} row={(n) => <NoteRow key={n.id} note={n} where={from(n.folder)} menus={menus} />} />
             {found.notes.length > FOUND && <RowsNote>The first {FOUND} of {found.notes.length} notes. Type more to narrow it down.</RowsNote>}
-            <RowGroup name="Files" items={named.files} row={(f) => <FileRow key={f.path} file={f} where={from(f.folder)} />} />
+            <RowGroup name="Files" items={named.files} row={(f) => <FileRow key={f.path} file={f} where={from(f.folder)} menus={menus} />} />
             {!found.folders.length && !found.notes.length && !named.files.length && !named.asking && <Empty>Nothing here by that name.</Empty>}
             <RowsNote>
               By name only.{' '}
@@ -145,7 +146,7 @@ function Explorer({ view }: { view: FolderView }) {
                 The first {notes.length} of {total}. Find the others by name, above.
               </RowsNote>
             )}
-            <RowGroup name="Files" items={files} row={(f) => <FileRow key={f.path} file={f} />} />
+            <RowGroup name="Files" items={files} row={(f) => <FileRow key={f.path} file={f} menus={menus} />} />
             {totalFiles > files.length && (
               <RowsNote>
                 The first {files.length} of {totalFiles} files. Find the others by name, above.
@@ -153,10 +154,14 @@ function Explorer({ view }: { view: FolderView }) {
             )}
             {!folders.length && !notes.length && !files.length && <Empty>Nothing in this folder yet.</Empty>}
             {!path && (
-              <Link to="/trash" data-row className={`${noteRow} mt-4 items-center gap-2 px-2 py-2 text-sm text-muted-foreground`}>
-                <Trash2 className="size-4 shrink-0" />
-                Trash
-              </Link>
+              <PageMenu title="Trash">
+                {(ref, menuOpen) => (
+                  <Link ref={ref} data-menu={menuOpen ? '' : undefined} to="/trash" data-row className={`${noteRow} mt-4 items-center gap-2 px-2 py-2 text-sm text-muted-foreground`}>
+                    <Trash2 className="size-4 shrink-0" />
+                    Trash
+                  </Link>
+                )}
+              </PageMenu>
             )}
           </>
         )}

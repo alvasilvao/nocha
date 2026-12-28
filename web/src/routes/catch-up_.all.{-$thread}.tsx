@@ -1,16 +1,18 @@
 import { Link, createFileRoute, useLoaderData, useRouter } from '@tanstack/react-router'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Hash } from 'lucide-react'
 import { DayList } from '#/components/DayList'
 import { IconTile } from '#/components/IconTile'
-import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxIcon, inboxRow } from '#/components/InboxRow'
+import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxIcon, inboxRow, markAction } from '#/components/InboxRow'
 import { ListWithThread } from '#/components/ListWithThread'
+import type { MenuModel } from '#/components/MessageMenu'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { RowMenu, hrefActions } from '#/components/RowMenu'
 import { Button } from '#/components/ui/button'
 import { getCatchUpPosts } from '#/functions/catch-up'
 import type { CatchUpPost } from '#/functions/catch-up'
 import { getThread } from '#/functions/threads'
 import { useChannelNamed } from '#/hooks/use-channel-named'
-import { catchUpLink } from '#/lib/channel-link'
+import { catchUpLink, channelLink } from '#/lib/channel-link'
 import { withNews } from '#/lib/channel-news'
 import { postId } from '#/lib/channel-route'
 import { agentOfDm } from '#/lib/dm'
@@ -23,7 +25,7 @@ import { cn } from '#/lib/utils'
 // Catch up's list: the posts of every channel that isn't muted, by day, for 30 days, new ones bold with a dot
 // (thread answers are on Threads & DMs; what I snoozed, on Reminders; notes others changed, on New in
 // notes). A row opens the post with its thread, beside the list (the whole screen on a phone), and marks
-// that post read, no other; its button marks it read or unread without opening it. The button on top goes
+// that post read, no other; its button, or its menu, marks it read or unread without opening it. The button on top goes
 // through what's new a channel at a time (catch-up.tsx), which Catch up opens with first.
 export const Route = createFileRoute('/catch-up_/all/{-$thread}')({
   loader: async ({ params }) => {
@@ -89,9 +91,24 @@ function Row({ post, isNew, mark, selected, open }: { post: CatchUpPost; isNew: 
   const router = useRouter()
   const named = useChannelNamed()
   const to = catchUpLink(post.id)
+  const model: MenuModel = {
+    title: post.title,
+    subtitle: named(post.channel.name),
+    actions: [
+      markAction(isNew, (read) => void mark(post, read)),
+      { label: agentOfDm(post.channel.id) === null ? 'Open its channel' : 'Open the DM', icon: <Hash />, onSelect: () => void router.navigate(channelLink(post.channel.name)) },
+      // The post's own address, not this list's.
+      ...hrefActions(`/messages/${post.id}`),
+    ],
+    remind: null,
+  }
   return (
     <div className="relative">
+      <RowMenu<HTMLAnchorElement> model={model}>
+      {(ref, menuOpen) => (
       <Link
+        ref={ref}
+        data-menu={menuOpen ? '' : undefined}
         {...to}
         aria-current={selected ? 'true' : undefined}
         onClick={(e) => {
@@ -114,6 +131,8 @@ function Row({ post, isNew, mark, selected, open }: { post: CatchUpPost; isNew: 
           isNew={isNew}
         />
       </Link>
+      )}
+      </RowMenu>
       <InboxRowMark isNew={isNew} onMark={(read) => void mark(post, read)} />
     </div>
   )

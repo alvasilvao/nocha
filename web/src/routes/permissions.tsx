@@ -1,9 +1,13 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
-import { ChevronLeft, Globe, NotebookText, Pencil, Settings2 } from 'lucide-react'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Bot, ChevronLeft, Globe, MessageCircle, NotebookText, Pencil, Settings2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { RowMenu, heldRow } from '#/components/RowMenu'
 import { getPermissions } from '#/functions/agents'
+import { channelLink } from '#/lib/channel-link'
+import { dmChannelOf } from '#/lib/dm'
+import { cn } from '#/lib/utils'
 import type { DmAccess, Permissions } from '#/server/agents.server'
 
 // What agents can reach: the rule, what each kind of run and conversation may do, and what each
@@ -43,6 +47,7 @@ function Line({ icon, name, children }: { icon: ReactNode; name: string; childre
 }
 
 function Rules({ page }: { page: Permissions }) {
+  const navigate = useNavigate()
   return (
     <>
       <section className="rounded-xl border bg-card p-4">
@@ -72,13 +77,27 @@ function Rules({ page }: { page: Permissions }) {
         <h2 className="px-1 text-sm font-medium text-muted-foreground">Your agents, in direct messages and when you tag them</h2>
         <ul className="divide-y rounded-xl border bg-card">
           {page.agents.map((a) => (
-            <li key={a.id} className="flex items-start gap-3 p-3 text-sm">
+            <RowMenu<HTMLLIElement>
+              key={a.id}
+              model={{
+                title: `${a.icon} ${a.label}`,
+                actions: [
+                  { label: 'DM', icon: <MessageCircle />, onSelect: () => void navigate(channelLink(dmChannelOf(a.id))) },
+                  { label: 'Show on the Agents page', icon: <Bot />, onSelect: () => void navigate({ to: '/agents', hash: `agent-${a.id}` }) },
+                ],
+                remind: null,
+              }}
+            >
+            {(ref, menuOpen) => (
+            <li ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'flex items-start gap-3 p-3 text-sm')}>
               <IconTile icon={a.icon} seed={a.id} size="sm" />
               <div className="min-w-0">
                 <h3 className="font-medium">{a.label}</h3>
                 <p className="text-muted-foreground">{a.dm ? dmText(a.dm) : `It can't answer: ${a.limitsError}`}</p>
               </div>
             </li>
+            )}
+            </RowMenu>
           ))}
         </ul>
         <p className="px-1 text-sm text-muted-foreground">

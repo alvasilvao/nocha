@@ -5,6 +5,7 @@ import { AgentsGuide } from '#/components/AgentsGuide'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { PaneTopLine } from '#/components/PaneTop'
+import { PageMenu, heldRow } from '#/components/RowMenu'
 import { AgentForm } from '#/components/agents/AgentForm'
 import { AgentSection } from '#/components/agents/AgentSection'
 import { ASK_NOCHA, askNocha } from '#/components/threads/NewThread'
@@ -142,11 +143,15 @@ function AgentsPage() {
                 </ul>
               </section>
             )}
-            <Link to="/permissions" className="flex items-center gap-2 rounded-xl border bg-card p-3 text-sm font-medium hover:bg-accent">
-              <ShieldCheck className="size-4 text-muted-foreground" />
-              What agents can reach
-              <ChevronRight className="ml-auto size-4 text-muted-foreground" />
-            </Link>
+            <PageMenu title="What agents can reach">
+              {(ref, menuOpen) => (
+                <Link ref={ref} data-menu={menuOpen ? '' : undefined} to="/permissions" className={cn(heldRow, 'flex items-center gap-2 rounded-xl border bg-card p-3 text-sm font-medium hover:bg-accent')}>
+                  <ShieldCheck className="size-4 text-muted-foreground" />
+                  What agents can reach
+                  <ChevronRight className="ml-auto size-4 text-muted-foreground" />
+                </Link>
+              )}
+            </PageMenu>
             <AgentsGuide />
           </>
         )}
@@ -174,10 +179,13 @@ function NextRuns({ agents, now }: { agents: AgentCard[]; now: number }) {
       ) : (
         <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1">
           {runs.map(({ a, j }) => (
+            <PageMenu key={j.name} title={`${j.icon} ${j.label}`}>
+            {(ref, menuOpen) => (
             <a
-              key={j.name}
+              ref={ref}
+              data-menu={menuOpen ? '' : undefined}
               href={`#job-${j.name}`}
-              className="flex shrink-0 items-center gap-2 rounded-lg border bg-card px-2.5 py-1.5 text-sm hover:bg-accent"
+              className={cn(heldRow, 'flex shrink-0 items-center gap-2 rounded-lg border bg-card px-2.5 py-1.5 text-sm hover:bg-accent')}
               title={`${a.label}: ${j.label}`}
             >
               <span className="font-medium tabular-nums">{whenAt(j.next!, now)}</span>
@@ -185,6 +193,8 @@ function NextRuns({ agents, now }: { agents: AgentCard[]; now: number }) {
                 {j.icon} {j.label}
               </span>
             </a>
+            )}
+            </PageMenu>
           ))}
         </div>
       )}

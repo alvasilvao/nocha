@@ -2,8 +2,9 @@ import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { AlarmClock, ListTodo } from 'lucide-react'
 import { DayList } from '#/components/DayList'
 import { IconTile } from '#/components/IconTile'
-import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxRow } from '#/components/InboxRow'
+import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxRow, markAction } from '#/components/InboxRow'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { PageMenu } from '#/components/RowMenu'
 import { getNotifications } from '#/functions/push'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, useOutbox } from '#/lib/outbox'
@@ -11,7 +12,7 @@ import { enqueue, useOutbox } from '#/lib/outbox'
 // What came due (server/notifications.server.ts): to-do alerts, and reminders on posts, notes and
 // links, for 30 days. A tap goes where its push went (a to-do: where it is now) and marks it read. Unread ones are bold, with a
 // dot; they're also read once what they were about is read (the post, the to-do's note,
-// Read later). The button on a row marks it read or unread without opening it; Mark all
+// Read later). The button on a row, or its menu, marks it read or unread without opening it; Mark all
 // read, all of them. Not a sideways swipe: on a phone that's the tab swipe and the swipe back.
 export const Route = createFileRoute('/reminders')({
   loader: () => getNotifications(),
@@ -90,7 +91,11 @@ function Row({ item, mark }: { item: Item; mark: (ids: number[], read?: boolean)
   }
   return (
     <div className="relative">
+      <PageMenu title={item.title} actions={[markAction(unread, (read) => void mark([item.id], read))]}>
+      {(ref, menuOpen) => (
       <a
+        ref={ref}
+        data-menu={menuOpen ? '' : undefined}
         href={item.url}
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
@@ -112,6 +117,8 @@ function Row({ item, mark }: { item: Item; mark: (ids: number[], read?: boolean)
           dim={!!settled}
         />
       </a>
+      )}
+      </PageMenu>
       <InboxRowMark isNew={unread} onMark={(read) => void mark([item.id], read)} />
     </div>
   )

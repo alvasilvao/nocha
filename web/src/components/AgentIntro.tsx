@@ -4,10 +4,12 @@ import { Link, useLoaderData } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { IconTile } from '#/components/IconTile'
+import { PageMenu, heldRow } from '#/components/RowMenu'
 import { Button } from '#/components/ui/button'
 import { getAgentIntro } from '#/functions/agents'
 import type { AgentIntro as Intro } from '#/functions/agents'
 import { entryWords } from '#/lib/schedule-words'
+import { cn } from '#/lib/utils'
 import { DEFAULT_SETTINGS } from '#/lib/settings'
 import { STEPS } from '#/lib/setup-steps'
 
@@ -61,7 +63,9 @@ export function AgentIntro({ id, who, empty, onSuggest }: { id: string; who: { l
         <ul aria-label="Its jobs" className="divide-y rounded-xl border bg-card text-sm">
           {intro.jobs.slice(0, MAX_JOBS).map((j) => (
             <li key={j.name}>
-              <Link to="/agents" hash={`job-${j.name}`} className="flex items-center gap-2 px-3 py-2 hover:bg-accent">
+              <PageMenu title={`${j.icon} ${j.label}`}>
+              {(ref, menuOpen) => (
+              <Link ref={ref} data-menu={menuOpen ? '' : undefined} to="/agents" hash={`job-${j.name}`} className={cn(heldRow, 'flex items-center gap-2 px-3 py-2 hover:bg-accent')}>
                 <span aria-hidden>{j.icon}</span>
                 <span className="shrink-0 font-medium">{j.label}</span>
                 <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">
@@ -69,6 +73,8 @@ export function AgentIntro({ id, who, empty, onSuggest }: { id: string; who: { l
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
               </Link>
+              )}
+              </PageMenu>
             </li>
           ))}
           {more > 0 && (

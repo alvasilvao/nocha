@@ -1,11 +1,12 @@
 import { Link, createFileRoute, useLoaderData, useNavigate, useRouter } from '@tanstack/react-router'
-import { MessageSquare, MoreHorizontal, SendHorizontal, Trash2 } from 'lucide-react'
+import { Copy, FileText, MessageSquare, MoreHorizontal, SendHorizontal, SquarePen, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuModel, MenuView } from '#/components/MessageMenu'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { RowMenu, heldRow } from '#/components/RowMenu'
 import { Button } from '#/components/ui/button'
 import { useLongPress } from '#/hooks/use-long-press'
 import { deleteDrafts, getDrafts, sendDraft, undoDeleteDrafts } from '#/functions/threads'
@@ -16,6 +17,7 @@ import { noteSlug } from '#/lib/note-links'
 import { failed } from '#/lib/notice'
 import { dropDraft, useStuckDrafts } from '#/lib/unsent-notes'
 import type { StuckDraft } from '#/lib/unsent-notes'
+import { cn } from '#/lib/utils'
 import { channelLink } from '#/lib/channel-link'
 import { useChannelNamed } from '#/hooks/use-channel-named'
 
@@ -93,6 +95,7 @@ function DraftsPage() {
 
 /** Text for a note, waiting for me: the note is gone, or changed on the same lines. */
 function StuckRow({ d }: { d: StuckDraft }) {
+  const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const title = d.id.split('/').pop()!
   const there = useLoaderData({ from: '__root__', select: (r) => r.notesTree.notes.some((n) => n.id === d.id) })
@@ -118,8 +121,22 @@ function StuckRow({ d }: { d: StuckDraft }) {
       () => toast('Copied', { icon: '📋' }),
       (e: unknown) => failed(e, 'Couldn’t copy it'),
     )
+  // What its buttons do.
+  const model: MenuModel = {
+    title,
+    actions: [
+      there
+        ? { label: 'Open, to choose a version', icon: <FileText />, onSelect: () => void navigate({ to: '/notes/$', params: { _splat: noteSlug(d.id) }, search: {} }) }
+        : { label: 'Add to today’s note', icon: <SquarePen />, onSelect: () => void (busy || toToday()) },
+      { label: 'Copy', icon: <Copy />, onSelect: () => void copy() },
+      { label: 'Delete', icon: <Trash2 />, destructive: true, onSelect: () => drop('Text deleted') },
+    ],
+    remind: null,
+  }
   return (
-    <div className="space-y-2 px-4 py-3 md:px-5">
+    <RowMenu<HTMLDivElement> model={model}>
+    {(ref, menuOpen) => (
+    <div ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'space-y-2 px-4 py-3 md:px-5')}>
       <div className="leading-snug font-medium">{title}</div>
       <p className="text-xs text-muted-foreground">Written on this device, not saved. {d.why}.</p>
       <p className="line-clamp-4 text-sm leading-snug whitespace-pre-wrap">{d.body}</p>
@@ -143,6 +160,8 @@ function StuckRow({ d }: { d: StuckDraft }) {
         </Button>
       </div>
     </div>
+    )}
+    </RowMenu>
   )
 }
 

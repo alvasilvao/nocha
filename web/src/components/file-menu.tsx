@@ -1,4 +1,4 @@
-// The menu of a file shown in a note (NoteLinkMenu.tsx): it replaces the browser's own for a picture or a link,
+// The menu of a file shown in a note (NoteLinkMenu.tsx), or in a folder's list (note-rows.tsx): it replaces the browser's own for a picture or a link,
 // so it has what that one had (open, copy, save, share).
 import { Copy, Download, ExternalLink, Folder, Link2, PanelRight, Share, Unlink } from 'lucide-react'
 import { toast } from 'sonner'

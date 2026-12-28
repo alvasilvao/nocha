@@ -1,0 +1,78 @@
+// @vitest-environment happy-dom
+// The rows of the pages that list things have Nocha's menu on a right-click or a long-press: Reminders, Catch up's list, Trash,
+// and a folder's files (the side panel's, notes', to-dos' and agents' have tests of their own).
+import { enqueue, longPress, router, server } from './ui'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, expect, it, vi } from 'vitest'
+
+const page = { data: {} as unknown }
+vi.doMock('@tanstack/react-router', () => ({
+  createFileRoute: () => (o: object) => ({ ...o, useLoaderData: () => page.data, useParams: () => ({}), useSearch: () => ({}) }),
+  useRouter: () => router,
+  useNavigate: () => router.navigate,
+  useLoaderData: (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select({ channels: [] }) : { channels: [] }),
+  useMatch: () => undefined,
+  getRouteApi: () => ({ useLoaderData: (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select({}) : {}) }),
+  Link: ({ ref, children, 'data-menu': menu }: { ref?: React.Ref<HTMLAnchorElement>; children: React.ReactNode; 'data-menu'?: string }) => <a ref={ref} href="/x" data-menu={menu}>{children}</a>,
+}))
+vi.doMock('#/lib/outbox', () => ({ enqueue, useOutbox: () => [], postUnreadNow: (p: { unread: boolean }) => p.unread, unreadNow: (_: string, n: number) => n, answersNow: (_: string, n: number) => n, newNotesNow: (n: number) => n, remindersNow: (n: number) => n, useOutboxEvents: () => {} }))
+vi.doMock('#/components/ListWithThread', () => ({ ListWithThread: ({ children }: { children: React.ReactNode }) => children }))
+vi.doMock('#/components/IconTile', () => ({ IconTile: () => null }))
+vi.doMock('#/components/PaneHeader', () => ({ PaneHeader: () => null, Empty: () => null }))
+
+const show = (route: unknown, data: unknown) => {
+  page.data = data
+  const Page = (route as { component: () => React.ReactNode }).component
+  return render(<Page />)
+}
+const names = async () => (await screen.findAllByRole('menuitem')).map((i) => i.querySelector('span')?.textContent ?? i.textContent)
+const rightClick = (el: Element) => expect(fireEvent.contextMenu(el, { clientX: 5, clientY: 5 })).toBe(false)
+
+beforeEach(() => {
+  router.buildLocation = () => ({ href: '/x' })
+})
+
+it('Reminders: marks it read or unread, without opening it', async () => {
+  const { Route } = await import('#/routes/reminders')
+  const item = { id: 4, kind: 'reminder', title: 'Call Ana', body: '', url: '/messages/9', day: '2026-01-05', time: '09:00', read: false }
+  show(Route, { today: '2026-01-05', items: [item, { ...item, id: 5, title: 'Seen', read: true }] })
+  rightClick(screen.getByText('Seen'))
+  expect(await names()).toEqual(['Mark unread', 'Open in new tab', 'Copy link'])
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  longPress(screen.getByText('Call Ana'))
+  // The row's button has the same name: the sheet's is the one in the dialog.
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.click([...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Mark read')!)
+  await waitFor(() => expect(enqueue).toHaveBeenCalledExactlyOnceWith({ kind: 'notifications-read', ids: [4], read: true }))
+  expect(router.history.push).not.toHaveBeenCalled()
+})
+
+it('Catch up’s list: marks a post, and goes to its channel', async () => {
+  const { Route } = await import('#/routes/catch-up_.all.{-$thread}')
+  const post = { id: 7, channel: { id: 'trips', name: 'trips', icon: '⛵' }, title: 'Boat', text: '', replies: 0, unread: true, day: '2026-01-05', time: '09:00' }
+  show(Route, { items: [post], today: '2026-01-05', thread: null })
+  rightClick(screen.getByText(/Boat/))
+  expect(await names()).toEqual(['Mark read', 'Open its channel', 'Open in new tab', 'Copy link'])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Mark read' }))
+  await waitFor(() => expect(enqueue).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'post-read', postId: 7, read: true })))
+})
+
+it('Trash: restores it', async () => {
+  const { Route } = await import('#/routes/trash')
+  server.restoreFromTrash.mockResolvedValue({ ok: true, to: 'Trips/Boat' })
+  show(Route, [{ name: 'x1', from: 'Trips/Boat', kind: 'note', deletedAt: 1 }])
+  rightClick(screen.getByText('Boat'))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Restore' }))
+  await waitFor(() => expect(server.restoreFromTrash).toHaveBeenCalledExactlyOnceWith({ data: 'x1' }))
+})
+
+it('a file in a folder: its menu, as in a note', async () => {
+  const { FileRow } = await import('#/components/note-rows')
+  const showFolder = vi.fn()
+  const file = { path: 'Trips/map.pdf', name: 'map.pdf', folder: 'Trips', url: '/api/file/Trips/map.pdf', size: 10, when: '' }
+  render(<FileRow file={file} menus={{ actions: { showFolder } } as never} />)
+  rightClick(screen.getByText('map.pdf'))
+  expect(await names()).toEqual(expect.arrayContaining(['Download', 'Copy ![[link]]']))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Trips' }))
+  expect(showFolder).toHaveBeenCalledExactlyOnceWith('Trips')
+})

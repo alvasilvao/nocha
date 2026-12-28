@@ -3,11 +3,13 @@
 import { Link } from '@tanstack/react-router'
 import { File, FileText, Film, Folder, Hash, Image, Music } from 'lucide-react'
 import { NoteListLink } from '#/components/NoteListLink'
-import { PageMenu } from '#/components/RowMenu'
+import { PageMenu, RowMenu } from '#/components/RowMenu'
+import { fileMenu } from '#/components/file-menu'
 import { FolderMenu, NoteMenu, StarButton } from '#/components/note-actions'
 import type { Notes } from '#/components/note-actions'
 import { useTagActions } from '#/components/tag-menu'
 import type { FileRef, FolderSort } from '#/functions/notes'
+import { useOpenFile } from '#/hooks/use-open-note'
 import { sizeText } from '#/lib/bytes'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
@@ -93,20 +95,25 @@ const KINDS: [RegExp, React.ReactNode][] = [
 ]
 
 /** A picture, a PDF or another file: opens in a new tab, or downloads if the browser can't show it (routes/api/file.$.ts). */
-export function FileRow({ file, where }: { file: FileRef; where?: string }) {
+export function FileRow({ file, where, menus }: { file: FileRef; where?: string; menus: Notes }) {
+  const openFile = useOpenFile()
   const ext = /\.([^.]+)$/.exec(file.name)?.[1] ?? ''
   const icon = KINDS.find(([of]) => of.test(ext.toLowerCase()))?.[1] ?? <File />
   return (
-    <div className={box}>
+    <RowMenu<HTMLDivElement> model={fileMenu(file, { beside: () => openFile(file), showFolder: menus.actions.showFolder })}>
+    {(ref, menuOpen, more) => (
+    <div ref={ref} data-menu={menuOpen ? '' : undefined} className={box}>
       <a href={file.url} target="_blank" rel="noopener" data-row className={link}>
         <Words icon={icon} name={file.name} aside={file.when}>
           <span className={cn(under, 'truncate')}>{[where, ext.toUpperCase(), sizeText(file.size)].filter(Boolean).join(' · ')}</span>
         </Words>
       </a>
-      {/* No star and no menu: their places are kept, so the times line up. */}
+      {/* No star: its place is kept, so the times line up. */}
       <span aria-hidden className="size-8 shrink-0" />
-      <span aria-hidden className="size-8 shrink-0" />
+      {more}
     </div>
+    )}
+    </RowMenu>
   )
 }
 

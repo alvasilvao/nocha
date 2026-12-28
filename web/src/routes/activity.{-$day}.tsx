@@ -1,8 +1,9 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Calendar, ChartNoAxesColumn, ChevronLeft, ChevronRight, FileX, MessageSquare, SquareCheck } from 'lucide-react'
+import { Calendar, ChartNoAxesColumn, ChevronLeft, ChevronRight, Copy, FileX, MessageSquare, SquareCheck } from 'lucide-react'
 import { ActivityGrid } from '#/components/ActivityGrid'
 import { NotesBody, RowGroup, RowsNote } from '#/components/NotesPage'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { PageMenu, RowMenu } from '#/components/RowMenu'
 import { SmallTabs } from '#/components/SmallTabs'
 import { useAllNotes } from '#/components/note-actions'
 import { NoteRow, noteRow } from '#/components/note-rows'
@@ -10,6 +11,7 @@ import { Button } from '#/components/ui/button'
 import { getActivity } from '#/functions/activity'
 import { SHOWS, count, dayPlus, factsOf } from '#/lib/activity'
 import type { DayActivity, Show } from '#/lib/activity'
+import { copy } from '#/lib/copy'
 import { longDay } from '#/lib/dates'
 import { noteLink } from '#/lib/note-place'
 import { dayLabel } from '#/lib/todo-fields'
@@ -141,17 +143,34 @@ function Row({ icon, text, under, time, message, note }: { icon: React.ReactNode
       </span>
     </>
   )
+  const actions = [{ label: 'Copy text', icon: <Copy />, onSelect: () => void copy(text, 'Text') }]
   if (message !== undefined)
     return (
-      <Link to="/messages/$id" params={{ id: String(message) }} preload={false} data-row className={look}>
-        {says}
-      </Link>
+      <PageMenu title={text} actions={actions}>
+        {(ref, menuOpen) => (
+          <Link ref={ref} data-menu={menuOpen ? '' : undefined} to="/messages/$id" params={{ id: String(message) }} preload={false} data-row className={look}>
+            {says}
+          </Link>
+        )}
+      </PageMenu>
     )
   if (note !== undefined)
     return (
-      <Link {...noteLink(note, posts[note])} data-row className={look}>
-        {says}
-      </Link>
+      <PageMenu title={text} actions={actions}>
+        {(ref, menuOpen) => (
+          <Link ref={ref} data-menu={menuOpen ? '' : undefined} {...noteLink(note, posts[note])} data-row className={look}>
+            {says}
+          </Link>
+        )}
+      </PageMenu>
     )
-  return <div className={look}>{says}</div>
+  return (
+    <RowMenu<HTMLDivElement> model={{ title: text, actions, remind: null }}>
+      {(ref, menuOpen) => (
+        <div ref={ref} data-menu={menuOpen ? '' : undefined} className={look}>
+          {says}
+        </div>
+      )}
+    </RowMenu>
+  )
 }
