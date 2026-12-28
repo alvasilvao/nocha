@@ -30,10 +30,10 @@ export function channelHref(name: string, thread?: number | string) {
 /** The Threads page, and the list with a thread open: /threads/<post id>. */
 export const threadsLink = (thread?: number) => ({ to: '/threads/{-$thread}' as const, params: { thread: thread === undefined ? undefined : String(thread) } })
 
-/** Catch up, and its list with a post open: /catch-up/<post id>. */
-export const catchUpLink = (post?: number) => ({ to: '/catch-up/{-$thread}' as const, params: { thread: post === undefined ? undefined : String(post) } })
+/** Catch up's list, and with a post open: /catch-up/all/<post id>. */
+export const catchUpLink = (post?: number) => ({ to: '/catch-up/all/{-$thread}' as const, params: { thread: post === undefined ? undefined : String(post) } })
 
-const AT = /^(\/(?:(channels|dms)\/([^/]+)|threads|agents|catch-up))(?:\/(\d+|new))?\/?$/
+const AT = /^(\/(?:(channels|dms)\/([^/]+)|threads|agents|catch-up\/all))(?:\/(\d+|new))?\/?$/
 
 /** The name of the channel (or DM) open at this path, or null on another page. */
 export function channelAt(pathname: string): string | null {

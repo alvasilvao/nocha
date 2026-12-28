@@ -5,7 +5,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const { useCardsPass } = await import('#/hooks/use-cards-pass')
-const open = () => renderHook(() => useCardsPass('/catch-up/cards', ['a', 'b', 'c']))
+const open = () => renderHook(() => useCardsPass('/catch-up', ['a', 'b', 'c']))
 const yes = vi.fn(async (_key: string) => true)
 
 // Each look at the clock is a second later, so taps in a row aren't a double tap.
@@ -60,7 +60,7 @@ it('Undo in the closing toast opens the page at the last card, once', async () =
   toast('done', { action: first.result.current.undoInToast() })
   first.unmount()
   await pressToast()
-  expect(router.navigate).toHaveBeenCalledWith({ to: '/catch-up/cards' })
+  expect(router.navigate).toHaveBeenCalledWith({ to: '/catch-up' })
   const again = open()
   expect(again.result.current).toMatchObject({ card: 'c', marked: 2 })
   again.unmount()

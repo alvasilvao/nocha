@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgentsRouteImport } from './routes/agents'
+import { Route as CatchUpRouteImport } from './routes/catch-up'
 import { Route as DraftsRouteImport } from './routes/drafts'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as LaterRouteImport } from './routes/later'
@@ -44,8 +45,6 @@ import { Route as ApiPostRouteImport } from './routes/api/post'
 import { Route as ApiThreadStatusRouteImport } from './routes/api/thread-status'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as ApiWritersRouteImport } from './routes/api/writers'
-import { Route as CatchUpCardsRouteImport } from './routes/catch-up.cards'
-import { Route as CatchUpChar123ThreadChar125RouteImport } from './routes/catch-up.{-$thread}'
 import { Route as FoldersSplatRouteImport } from './routes/folders.$'
 import { Route as MIdRouteImport } from './routes/m.$id'
 import { Route as MessagesIdRouteImport } from './routes/messages.$id'
@@ -62,6 +61,7 @@ import { Route as ApiVoiceCaptureRouteImport } from './routes/api/voice/capture'
 import { Route as ApiVoiceLiveRouteImport } from './routes/api/voice/live'
 import { Route as ApiVoiceTranscribeRouteImport } from './routes/api/voice/transcribe'
 import { Route as CalendarChar123ViewChar125Char123DateChar125RouteImport } from './routes/calendar.{-$view}.{-$date}'
+import { Route as CatchUpAllChar123ThreadChar125RouteImport } from './routes/catch-up_.all.{-$thread}'
 import { Route as ChannelsChannelChar123ThreadChar125RouteImport } from './routes/channels.$channel.{-$thread}'
 import { Route as DmsAgentChar123ThreadChar125RouteImport } from './routes/dms.$agent.{-$thread}'
 
@@ -73,6 +73,11 @@ const IndexRoute = IndexRouteImport.update({
 const AgentsRoute = AgentsRouteImport.update({
   id: '/agents',
   path: '/agents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CatchUpRoute = CatchUpRouteImport.update({
+  id: '/catch-up',
+  path: '/catch-up',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DraftsRoute = DraftsRouteImport.update({
@@ -241,17 +246,6 @@ const ApiWritersRoute = ApiWritersRouteImport.update({
   path: '/api/writers',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CatchUpCardsRoute = CatchUpCardsRouteImport.update({
-  id: '/catch-up/cards',
-  path: '/catch-up/cards',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CatchUpChar123ThreadChar125Route =
-  CatchUpChar123ThreadChar125RouteImport.update({
-    id: '/catch-up/{-$thread}',
-    path: '/catch-up/{-$thread}',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const FoldersSplatRoute = FoldersSplatRouteImport.update({
   id: '/folders/$',
   path: '/folders/$',
@@ -335,6 +329,12 @@ const CalendarChar123ViewChar125Char123DateChar125Route =
     path: '/calendar/{-$view}/{-$date}',
     getParentRoute: () => rootRouteImport,
   } as any)
+const CatchUpAllChar123ThreadChar125Route =
+  CatchUpAllChar123ThreadChar125RouteImport.update({
+    id: '/catch-up_/all/{-$thread}',
+    path: '/catch-up/all/{-$thread}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ChannelsChannelChar123ThreadChar125Route =
   ChannelsChannelChar123ThreadChar125RouteImport.update({
     id: '/channels/$channel/{-$thread}',
@@ -351,6 +351,7 @@ const DmsAgentChar123ThreadChar125Route =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/agents': typeof AgentsRouteWithChildren
+  '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
   '/later': typeof LaterRoute
@@ -384,8 +385,6 @@ export interface FileRoutesByFullPath {
   '/api/thread-status': typeof ApiThreadStatusRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
-  '/catch-up/cards': typeof CatchUpCardsRoute
-  '/catch-up/{-$thread}': typeof CatchUpChar123ThreadChar125Route
   '/folders/$': typeof FoldersSplatRoute
   '/m/$id': typeof MIdRoute
   '/messages/$id': typeof MessagesIdRoute
@@ -402,12 +401,14 @@ export interface FileRoutesByFullPath {
   '/api/voice/live': typeof ApiVoiceLiveRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
   '/calendar/{-$view}/{-$date}': typeof CalendarChar123ViewChar125Char123DateChar125Route
+  '/catch-up/all/{-$thread}': typeof CatchUpAllChar123ThreadChar125Route
   '/channels/$channel/{-$thread}': typeof ChannelsChannelChar123ThreadChar125Route
   '/dms/$agent/{-$thread}': typeof DmsAgentChar123ThreadChar125Route
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agents': typeof AgentsRouteWithChildren
+  '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
   '/later': typeof LaterRoute
@@ -440,8 +441,6 @@ export interface FileRoutesByTo {
   '/api/thread-status': typeof ApiThreadStatusRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
-  '/catch-up/cards': typeof CatchUpCardsRoute
-  '/catch-up/{-$thread}': typeof CatchUpChar123ThreadChar125Route
   '/folders/$': typeof FoldersSplatRoute
   '/m/$id': typeof MIdRoute
   '/messages/$id': typeof MessagesIdRoute
@@ -458,6 +457,7 @@ export interface FileRoutesByTo {
   '/api/voice/live': typeof ApiVoiceLiveRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
   '/calendar/{-$view}/{-$date}': typeof CalendarChar123ViewChar125Char123DateChar125Route
+  '/catch-up/all/{-$thread}': typeof CatchUpAllChar123ThreadChar125Route
   '/channels/$channel/{-$thread}': typeof ChannelsChannelChar123ThreadChar125Route
   '/dms/$agent/{-$thread}': typeof DmsAgentChar123ThreadChar125Route
 }
@@ -465,6 +465,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/agents': typeof AgentsRouteWithChildren
+  '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
   '/later': typeof LaterRoute
@@ -498,8 +499,6 @@ export interface FileRoutesById {
   '/api/thread-status': typeof ApiThreadStatusRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
-  '/catch-up/cards': typeof CatchUpCardsRoute
-  '/catch-up/{-$thread}': typeof CatchUpChar123ThreadChar125Route
   '/folders/$': typeof FoldersSplatRoute
   '/m/$id': typeof MIdRoute
   '/messages/$id': typeof MessagesIdRoute
@@ -516,6 +515,7 @@ export interface FileRoutesById {
   '/api/voice/live': typeof ApiVoiceLiveRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
   '/calendar/{-$view}/{-$date}': typeof CalendarChar123ViewChar125Char123DateChar125Route
+  '/catch-up_/all/{-$thread}': typeof CatchUpAllChar123ThreadChar125Route
   '/channels/$channel/{-$thread}': typeof ChannelsChannelChar123ThreadChar125Route
   '/dms/$agent/{-$thread}': typeof DmsAgentChar123ThreadChar125Route
 }
@@ -524,6 +524,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/agents'
+    | '/catch-up'
     | '/drafts'
     | '/help'
     | '/later'
@@ -557,8 +558,6 @@ export interface FileRouteTypes {
     | '/api/thread-status'
     | '/api/upload'
     | '/api/writers'
-    | '/catch-up/cards'
-    | '/catch-up/{-$thread}'
     | '/folders/$'
     | '/m/$id'
     | '/messages/$id'
@@ -575,12 +574,14 @@ export interface FileRouteTypes {
     | '/api/voice/live'
     | '/api/voice/transcribe'
     | '/calendar/{-$view}/{-$date}'
+    | '/catch-up/all/{-$thread}'
     | '/channels/$channel/{-$thread}'
     | '/dms/$agent/{-$thread}'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/agents'
+    | '/catch-up'
     | '/drafts'
     | '/help'
     | '/later'
@@ -613,8 +614,6 @@ export interface FileRouteTypes {
     | '/api/thread-status'
     | '/api/upload'
     | '/api/writers'
-    | '/catch-up/cards'
-    | '/catch-up/{-$thread}'
     | '/folders/$'
     | '/m/$id'
     | '/messages/$id'
@@ -631,12 +630,14 @@ export interface FileRouteTypes {
     | '/api/voice/live'
     | '/api/voice/transcribe'
     | '/calendar/{-$view}/{-$date}'
+    | '/catch-up/all/{-$thread}'
     | '/channels/$channel/{-$thread}'
     | '/dms/$agent/{-$thread}'
   id:
     | '__root__'
     | '/'
     | '/agents'
+    | '/catch-up'
     | '/drafts'
     | '/help'
     | '/later'
@@ -670,8 +671,6 @@ export interface FileRouteTypes {
     | '/api/thread-status'
     | '/api/upload'
     | '/api/writers'
-    | '/catch-up/cards'
-    | '/catch-up/{-$thread}'
     | '/folders/$'
     | '/m/$id'
     | '/messages/$id'
@@ -688,6 +687,7 @@ export interface FileRouteTypes {
     | '/api/voice/live'
     | '/api/voice/transcribe'
     | '/calendar/{-$view}/{-$date}'
+    | '/catch-up_/all/{-$thread}'
     | '/channels/$channel/{-$thread}'
     | '/dms/$agent/{-$thread}'
   fileRoutesById: FileRoutesById
@@ -695,6 +695,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AgentsRoute: typeof AgentsRouteWithChildren
+  CatchUpRoute: typeof CatchUpRoute
   DraftsRoute: typeof DraftsRoute
   HelpRoute: typeof HelpRoute
   LaterRoute: typeof LaterRoute
@@ -727,8 +728,6 @@ export interface RootRouteChildren {
   ApiThreadStatusRoute: typeof ApiThreadStatusRoute
   ApiUploadRoute: typeof ApiUploadRoute
   ApiWritersRoute: typeof ApiWritersRoute
-  CatchUpCardsRoute: typeof CatchUpCardsRoute
-  CatchUpChar123ThreadChar125Route: typeof CatchUpChar123ThreadChar125Route
   FoldersSplatRoute: typeof FoldersSplatRoute
   MIdRoute: typeof MIdRoute
   MessagesIdRoute: typeof MessagesIdRoute
@@ -742,6 +741,7 @@ export interface RootRouteChildren {
   ApiVoiceLiveRoute: typeof ApiVoiceLiveRoute
   ApiVoiceTranscribeRoute: typeof ApiVoiceTranscribeRoute
   CalendarChar123ViewChar125Char123DateChar125Route: typeof CalendarChar123ViewChar125Char123DateChar125Route
+  CatchUpAllChar123ThreadChar125Route: typeof CatchUpAllChar123ThreadChar125Route
   ChannelsChannelChar123ThreadChar125Route: typeof ChannelsChannelChar123ThreadChar125Route
   DmsAgentChar123ThreadChar125Route: typeof DmsAgentChar123ThreadChar125Route
 }
@@ -760,6 +760,13 @@ declare module '@tanstack/react-router' {
       path: '/agents'
       fullPath: '/agents'
       preLoaderRoute: typeof AgentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/catch-up': {
+      id: '/catch-up'
+      path: '/catch-up'
+      fullPath: '/catch-up'
+      preLoaderRoute: typeof CatchUpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/drafts': {
@@ -993,20 +1000,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWritersRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/catch-up/cards': {
-      id: '/catch-up/cards'
-      path: '/catch-up/cards'
-      fullPath: '/catch-up/cards'
-      preLoaderRoute: typeof CatchUpCardsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/catch-up/{-$thread}': {
-      id: '/catch-up/{-$thread}'
-      path: '/catch-up/{-$thread}'
-      fullPath: '/catch-up/{-$thread}'
-      preLoaderRoute: typeof CatchUpChar123ThreadChar125RouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/folders/$': {
       id: '/folders/$'
       path: '/folders/$'
@@ -1119,6 +1112,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CalendarChar123ViewChar125Char123DateChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/catch-up_/all/{-$thread}': {
+      id: '/catch-up_/all/{-$thread}'
+      path: '/catch-up/all/{-$thread}'
+      fullPath: '/catch-up/all/{-$thread}'
+      preLoaderRoute: typeof CatchUpAllChar123ThreadChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/channels/$channel/{-$thread}': {
       id: '/channels/$channel/{-$thread}'
       path: '/channels/$channel/{-$thread}'
@@ -1164,6 +1164,7 @@ const NotesRouteWithChildren = NotesRoute._addFileChildren(NotesRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AgentsRoute: AgentsRouteWithChildren,
+  CatchUpRoute: CatchUpRoute,
   DraftsRoute: DraftsRoute,
   HelpRoute: HelpRoute,
   LaterRoute: LaterRoute,
@@ -1196,8 +1197,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiThreadStatusRoute: ApiThreadStatusRoute,
   ApiUploadRoute: ApiUploadRoute,
   ApiWritersRoute: ApiWritersRoute,
-  CatchUpCardsRoute: CatchUpCardsRoute,
-  CatchUpChar123ThreadChar125Route: CatchUpChar123ThreadChar125Route,
   FoldersSplatRoute: FoldersSplatRoute,
   MIdRoute: MIdRoute,
   MessagesIdRoute: MessagesIdRoute,
@@ -1212,6 +1211,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiVoiceTranscribeRoute: ApiVoiceTranscribeRoute,
   CalendarChar123ViewChar125Char123DateChar125Route:
     CalendarChar123ViewChar125Char123DateChar125Route,
+  CatchUpAllChar123ThreadChar125Route: CatchUpAllChar123ThreadChar125Route,
   ChannelsChannelChar123ThreadChar125Route:
     ChannelsChannelChar123ThreadChar125Route,
   DmsAgentChar123ThreadChar125Route: DmsAgentChar123ThreadChar125Route,

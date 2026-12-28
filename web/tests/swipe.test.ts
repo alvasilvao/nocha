@@ -1,6 +1,6 @@
 // The swipes' shared parts (lib/swipe.ts): following one touch, its speed, and when a drag right is a swipe back.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { backCommits, backDrag, followTouch, trackSpeed } from '#/lib/swipe'
+import { backCommits, backDrag, cardCommits, cardDrag, followTouch, trackSpeed } from '#/lib/swipe'
 
 describe('followTouch', () => {
   it('hears the touch on the element it came down on until unlisten, and only there', () => {
@@ -61,5 +61,16 @@ describe('backCommits', () => {
     expect(backCommits(100, 0)).toBe(false)
     expect(backCommits(30, 0.6)).toBe(true)
     expect(backCommits(15, 0.6)).toBe(false) // a flick has to move a little
+  })
+})
+
+describe('a card', () => {
+  it('goes to either side when the drag is clearly sideways; else the card scrolls', () => {
+    expect([cardDrag(12, 3), cardDrag(-12, 3), cardDrag(6, 1), cardDrag(3, 3), cardDrag(12, 9), cardDrag(2, 14)]).toEqual(['swipe', 'swipe', 'hold', 'wait', 'no', 'no'])
+  })
+
+  it('is off past a third of its width or flicked that way, not when pulled back', () => {
+    expect([cardCommits(130, 0, 366), cardCommits(-130, 0, 366), cardCommits(60, 0.8, 366), cardCommits(-60, -0.8, 366)]).toEqual([true, true, true, true])
+    expect([cardCommits(60, 0.1, 366), cardCommits(60, -0.8, 366), cardCommits(10, 2, 366)]).toEqual([false, false, false])
   })
 })

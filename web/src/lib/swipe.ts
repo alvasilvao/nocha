@@ -55,8 +55,12 @@ export function trackSpeed(s: Speed, x: number, t: number) {
  * the Journal every post is an editor, so the whole page would refuse it otherwise.
  */
 export function keepsDrag(target: EventTarget | null, bothWays = false) {
+  return target instanceof Element && (!!target.closest('[data-no-swipe-back]') || ownsSideways(target, bothWays))
+}
+
+/** The same, of what takes sideways drags itself (data-no-swipe-back): whether the thing touched in it wants this one. */
+export function ownsSideways(target: EventTarget | null, bothWays = false) {
   if (!(target instanceof Element)) return false
-  if (target.closest('[data-no-swipe-back]')) return true
   const field = target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')
   if (field && field.contains(document.activeElement)) return true
   for (let el: Element | null = target; el && el !== document.body; el = el.parentElement) {
@@ -105,6 +109,19 @@ export function backDrag(x0: number, dx: number, dy: number): 'no' | 'wait' | 'h
 
 /** Let go `dx` along at speed `v`: past a third of the screen, or flicked, it goes; otherwise it springs back. */
 export const backCommits = (dx: number, v: number) => dx > window.innerWidth * 0.35 || (v > 0.5 && dx > 20)
+
+/**
+ * What a drag on a card (hooks/use-card-swipe.ts) is, `dx` and `dy` along, as backDrag, to either side: it
+ * has to be twice as sideways as it is vertical, as the card scrolls.
+ */
+export function cardDrag(dx: number, dy: number): 'no' | 'wait' | 'hold' | 'swipe' {
+  const sideways = dx !== 0 && Math.abs(dx) >= 2 * Math.abs(dy)
+  if (sideways) return Math.abs(dx) >= LOCK_PX ? 'swipe' : 'hold'
+  return Math.abs(dy) > LOCK_PX || Math.abs(dx) > LOCK_PX ? 'no' : 'wait'
+}
+
+/** Let go of a card: past a third of its width, or flicked the way it was going, it's off; otherwise it springs back. */
+export const cardCommits = (dx: number, v: number, width: number) => Math.abs(dx) > width * 0.33 || (Math.abs(dx) > 20 && Math.sign(v) === Math.sign(dx) && Math.abs(v) > 0.5)
 
 /** What's underneath, while the page over it is `dx` along: a little to the left and dimmed, coming in. */
 function underLook(dx: number) {

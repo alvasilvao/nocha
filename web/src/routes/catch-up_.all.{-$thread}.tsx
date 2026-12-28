@@ -20,18 +20,18 @@ import { enqueue, postUnreadNow, unreadNow, useOutbox } from '#/lib/outbox'
 import { openOver, openOverlay } from '#/lib/overlay'
 import { cn } from '#/lib/utils'
 
-// Catch up: the posts of every channel that isn't muted, by day, for 30 days, new ones bold with a dot
+// Catch up's list: the posts of every channel that isn't muted, by day, for 30 days, new ones bold with a dot
 // (thread answers are on Threads & DMs; what I snoozed, on Reminders; notes others changed, on New in
 // notes). A row opens the post with its thread, beside the list (the whole screen on a phone), and marks
 // that post read, no other; its button marks it read or unread without opening it. The button on top goes
-// through what's new a channel at a time (catch-up.cards.tsx).
-export const Route = createFileRoute('/catch-up/{-$thread}')({
+// through what's new a channel at a time (catch-up.tsx), which Catch up opens with first.
+export const Route = createFileRoute('/catch-up_/all/{-$thread}')({
   loader: async ({ params }) => {
     const id = postId(params.thread)
     const [list, thread] = await Promise.all([getCatchUpPosts(), id ? getThread({ data: id }) : Promise.resolve(null)])
     return { ...list, thread }
   },
-  head: () => ({ meta: [{ title: 'Catch up · Nocha' }] }),
+  head: () => ({ meta: [{ title: 'Catch up: all posts · Nocha' }] }),
   component: CatchUpPage,
 })
 
@@ -65,12 +65,12 @@ function CatchUpPage() {
           <div className="flex px-4 pt-3">
             <Button asChild variant="outline" size="sm">
               <Link
-                to="/catch-up/cards"
+                to="/catch-up"
                 preload={false} // what's new as of the tap
                 onClick={(e) => {
                   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
                   e.preventDefault()
-                  openOver(router, '/catch-up/cards')
+                  openOver(router, '/catch-up')
                 }}
               >
                 Go through {news} {news === 1 ? 'channel' : 'channels'} <ChevronRight />

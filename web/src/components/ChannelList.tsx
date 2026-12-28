@@ -102,8 +102,8 @@ function SettingsNav() {
  * What's waiting (Reminders, Catch up, New in notes, Threads & DMs, Drafts). On a phone, cards side by side over the
  * list; on a computer the panel is narrow, so rows like the others. Lit: something new in it.
  */
-function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, actions }: {
-  to: '/reminders' | '/catch-up/{-$thread}' | '/notes-news' | '/threads/{-$thread}' | '/drafts'
+function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, preload, actions }: {
+  to: '/reminders' | '/catch-up' | '/catch-up/all/{-$thread}' | '/notes-news' | '/threads/{-$thread}' | '/drafts'
   icon: LucideIcon
   name: string
   /** The card's name, where the whole one doesn't fit. */
@@ -113,6 +113,8 @@ function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, act
   what: string
   title: string
   lit: boolean
+  /** false: loaded as it's opened, not before. */
+  preload?: false
   /** Its menu's own. */
   actions?: MenuAction[]
 }) {
@@ -121,7 +123,7 @@ function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, act
     <PageMenu title={name} actions={actions}>
       {(ref, menuOpen) => (
         // No thread open: a link keeps the address's own otherwise.
-        <Link ref={ref} data-menu={menuOpen ? '' : undefined} to={to} data-go={goKey(to.replace(/\/\{-\$thread\}$/, ''))} params={{ thread: undefined }} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, rowMenuLook, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
+        <Link ref={ref} data-menu={menuOpen ? '' : undefined} to={to} preload={preload} data-go={goKey(to.replace(/(\/all)?\/\{-\$thread\}$/, ''))} params={{ thread: undefined }} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, rowMenuLook, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
           <Icon className={sidebarIcon} />
           <span className="max-w-full truncate max-md:mt-1.5 md:hidden">{short}</span>
           <span className="hidden flex-1 truncate md:block">{name}</span>
@@ -328,7 +330,9 @@ export function ChannelList({
               )}
               {anyPost && (
                 <Shortcut
-                  to="/catch-up/{-$thread}"
+                  // What's new a card at a time, as of the tap; nothing new: every post.
+                  to={withUpdates > 0 ? '/catch-up' : '/catch-up/all/{-$thread}'}
+                  preload={withUpdates > 0 ? false : undefined}
                   icon={Zap}
                   name="Catch up"
                   n={withUpdates}

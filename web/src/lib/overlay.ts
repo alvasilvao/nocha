@@ -1,4 +1,4 @@
-// Something opened over a page, in its address: a thread over its channel or Threads (/channels/<name>/<id>, /threads/<id>, /catch-up/<id>, /agents/<id>), a note in the
+// Something opened over a page, in its address: a thread over its channel or Threads (/channels/<name>/<id>, /threads/<id>, /catch-up/all/<id>, /agents/<id>), a note in the
 // side pane (?side), a Calendar item (?open). One rule for all of them, so Back (lib/page-transition.ts)
 // and closing agree:
 // - Opening adds a history entry, so Back (the ‹ arrow, the swipe, the browser's) closes it.

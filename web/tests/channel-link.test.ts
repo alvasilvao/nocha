@@ -36,7 +36,7 @@ describe('a channel’s address', () => {
   it('knows one on the Threads page, which is no channel', () => {
     expect(hasThreadAt('/threads/7')).toBe(true)
     expect(hasThreadAt('/threads')).toBe(false)
-    expect([hasThreadAt('/catch-up/7'), hasThreadAt('/catch-up'), hasThreadAt('/catch-up/cards'), withoutThread('/catch-up/7'), channelAt('/catch-up/7')]).toEqual([true, false, false, '/catch-up', null])
+    expect([hasThreadAt('/catch-up/all/7'), hasThreadAt('/catch-up/all'), hasThreadAt('/catch-up'), withoutThread('/catch-up/all/7'), channelAt('/catch-up/all/7')]).toEqual([true, false, false, '/catch-up/all', null])
     expect(withoutThread('/threads/7')).toBe('/threads')
     expect(channelAt('/threads/7')).toBeNull()
   })

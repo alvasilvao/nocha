@@ -338,7 +338,7 @@ def shoot(demo, out):
     desktop = [
         ("inbox", "/channels/morning-brief", None),
         ("thread", f"/channels/italian/{italian}", None),
-        ("catch-up", "/catch-up/cards", None),
+        ("catch-up", "/catch-up", None),
         ("agents", "/agents", None),
         ("job", "/agents", open_job),
         ("job-edit", "/agents", edit_job),
@@ -348,7 +348,7 @@ def shoot(demo, out):
         ("todo", "/todo", None),
         ("calendar", "/calendar", None),
     ]
-    phone = [("phone-home", "/", None), ("phone-catch-up", "/catch-up/cards", None),
+    phone = [("phone-home", "/", None), ("phone-catch-up", "/catch-up", None),
              ("phone-thread", f"/channels/italian/{italian}", None), ("phone-todo", "/todo", None)]
     with sync_playwright() as p:
         browser = p.chromium.launch()
