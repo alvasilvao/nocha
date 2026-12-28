@@ -1,9 +1,10 @@
 // A long quote in a post being edited where it is (the Journal: PostEditor.tsx): its first three lines, then where
-// it's from with "Show more". Only on screen: the file has all of it. Open while the cursor is in it.
+// it's from with "Show more"; a click on them goes there (link-press.ts). Only on screen: the file has all of it. Open while the cursor is in it.
 import { StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
+import { quoteSource } from '#/lib/quote'
 import { longQuotes, quoteText } from '#/lib/long-quotes'
 
 type Quote = { from: number; to: number; end: number; source: boolean; open: boolean }
@@ -26,15 +27,17 @@ class Preview extends WidgetType {
     readonly text: string,
     /** No line of its own says where it's from: the button is here. */
     readonly button: boolean,
+    readonly from: string | null,
   ) {
     super()
   }
   eq(o: Preview) {
-    return o.text === this.text && o.button === this.button
+    return o.text === this.text && o.button === this.button && o.from === this.from
   }
   toDOM() {
     const box = document.createElement('div')
     box.className = 'cm-quote-fold'
+    if (this.from) box.dataset.quoteFrom = this.from
     const text = box.appendChild(document.createElement('div'))
     text.className = 'cm-quote-fold-text'
     text.textContent = this.text
@@ -75,7 +78,7 @@ function build(state: EditorState, opened: number[]): Folds {
     const end = doc.line(q.end).to
     const open = opened.includes(from) || cursorIn(state, from, to)
     const source = q.end > q.bodyEnd
-    if (!open) hidden.push(Decoration.replace({ widget: new Preview(quoteText(lines.slice(q.start, q.bodyEnd)), !source), block: true }).range(from, to))
+    if (!open) hidden.push(Decoration.replace({ widget: new Preview(quoteText(lines.slice(q.start, q.bodyEnd)), !source, source ? quoteSource(lines[q.end - 1]) : null), block: true }).range(from, to))
     if (open || source) marks.push(Decoration.widget({ widget: new More(open), side: 1 }).range(end))
     return { from, to, end, source, open }
   })

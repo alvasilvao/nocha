@@ -18,6 +18,7 @@ import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { frontmatterEnd } from '#/components/frontmatter'
 import { parseLink, resolveNote } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
+import { quoteAround } from '#/lib/quote'
 import { INLINE_TAG, cleanTag } from '#/lib/tags'
 import { placesIn } from '#/lib/place-links'
 import type { FindPlace } from '#/lib/place-links'
@@ -213,6 +214,16 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
     }
   }
 
+  // Where the quote on line `n` is from, for a click on it (link-press.ts). Not with the cursor in it, being edited, nor
+  // on its last line: its link is there, and beside it a click puts the cursor.
+  let quote: ReturnType<typeof quoteAround> = null
+  const quotedFrom = (n: number) => {
+    if (!quote || n < quote.start || n > quote.end) quote = quoteAround((i) => state.doc.line(i).text, state.doc.lines, n)
+    if (!quote || n === quote.end) return null
+    for (const a of active) if (a >= quote.start && a <= quote.end) return null
+    return quote.source
+  }
+
   // The frontmatter isn't markdown: frontmatter.ts draws it.
   const body = frontmatterEnd(state.doc)
   const named = titleLines(state.doc, body, title)
@@ -296,7 +307,10 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
           case 'QuoteMark': {
             // `> `: a bar along the quote (each of its lines); the mark itself hidden off the cursor's line.
             const line = state.doc.lineAt(n.from)
-            if (n.from === line.from + (line.text.length - line.text.trimStart().length)) decos.push(quoteLine.range(line.from))
+            if (n.from === line.from + (line.text.length - line.text.trimStart().length)) {
+              const source = quotedFrom(line.number)
+              decos.push((source ? Decoration.line({ class: 'cm-quote-line', attributes: { 'data-quote-from': source } }) : quoteLine).range(line.from))
+            }
             if (!shown(n.from)) decos.push(hide.range(n.from, state.sliceDoc(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to))
             return
           }

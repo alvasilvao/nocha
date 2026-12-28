@@ -53,3 +53,21 @@ export function quoteMarkdown(text: string, src: QuoteSource) {
   out.push(`> — ${link}`)
   return out.join('\n') + '\n'
 }
+
+const QUOTED = /^ {0,3}>/
+const SOURCE = /^ {0,3}>\s*—\s+(?:\[\[([^\]\n]+)\]\]|\[(?:\\.|[^\]\\\n])*\]\((\/(?:messages|m)\/\d+[^)\s]*)\))\s*$/
+
+/** What a quote's last line links back to: a [[link]]'s inside, or a message's address (/messages/48?b=^k3f9a). */
+export function quoteSource(line: string) {
+  const m = SOURCE.exec(line)
+  return m ? (m[1] ?? m[2]) : null
+}
+
+/** The quote around line `n` (from 1), its last line the one that says where it's from; null if there's none. */
+export function quoteAround(line: (n: number) => string, count: number, n: number) {
+  let end = n
+  while (!quoteSource(line(end))) if (++end > count || !QUOTED.test(line(end))) return null
+  let start = n
+  while (start > 1 && QUOTED.test(line(start - 1)) && !quoteSource(line(start - 1))) start--
+  return { start, end, source: quoteSource(line(end))! }
+}

@@ -241,7 +241,8 @@ in a card linking to it, in the editor and in posts; `![[Note#Heading]]` quotes 
 the note. "Copy link to this line" copies `[[Note#^k3f9a]]`.
 Selected text in any post or note shows a Quote button by it (`web/src/components/QuoteSelection.tsx`;
 right-click a selection too): it copies the words as a `> …` quote whose last line links back to their
-note (or message, whose thread opens beside the page on a computer). On a phone a job's post is selected through its long-press menu's "Select text". Deleting moves a note to
+note (or message, whose thread opens beside the page on a computer). A click anywhere on a quote, of either kind, goes
+where it's from; in the editor (`web/src/components/link-press.ts`) not while the cursor is in it. On a phone a job's post is selected through its long-press menu's "Select text". Deleting moves a note to
 the vault's `.trash/`. With a history of your notes (on from your first job; Settings → Notes), the vault is a git repo
 committed every 15 min by the scheduler's `notes-commit` (`bin/notes-commit`), on this computer only.
 Code: `web/src/server/notes.server.ts` (and `notes-index`, `notes-find`, `notes-text`), `periodic.server.ts`, `web/src/functions/notes.ts`,

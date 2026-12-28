@@ -14,6 +14,8 @@
 //   (?side=file:<path>, lib/note-files.ts); on a phone, or if not, it's the plain link.
 // - A link to a message (/messages/48: a quote's link back) opens its thread in the pane, at the message or the
 //   line in it (?side=thread:<post id>#m<id>/<line>); on a phone, the message in its channel.
+// - A quote opens as the link that says where it's from does, wherever it's clicked: a `> …` that ends with one
+//   (lib/quote.ts), or a ![[Note#^id]]'s card. In a note's editor: components/link-press.ts.
 import { useRouter } from '@tanstack/react-router'
 import type { AnyRouter } from '@tanstack/react-router'
 import { useCallback, useEffect } from 'react'
@@ -72,6 +74,17 @@ function openBeside(router: AnyRouter, side: string, fromPane: boolean) {
   openOverlay(router, `${here.pathname}?${search}${hash}`, { open, stack: fromPane })
 }
 
+/** A quote that opens where it's from (server/markdown.server.ts). */
+export const QUOTE_FROM = '.quote-from, .embed:not(.embed-missing)'
+const CONTROL = 'a, button, input, textarea, select, label, summary, audio, video, [data-selecting]'
+
+/** The link of the quote clicked, unless the click was on something in it that does its own thing. */
+function quoteLink(target: Element | null) {
+  if (!target?.closest || target.closest(CONTROL)) return null
+  const quote = target.closest(QUOTE_FROM)
+  return quote?.matches('.embed') ? quote.querySelector<HTMLAnchorElement>('.embed-head a') : ([...(quote?.querySelectorAll('a') ?? [])].at(-1) ?? null)
+}
+
 const MESSAGE = /^\/(?:messages|m)\/(\d+)$/
 
 /**
@@ -123,9 +136,18 @@ export function useCreateAndOpen() {
 export function useWikilinkClicks() {
   const router = useRouter()
   useEffect(() => {
+    // A click that only clears a selection, or ends one, isn't one on the quote.
+    let hadSelection = false
+    const selecting = () => document.getSelection()?.isCollapsed === false
+    const onDown = () => (hadSelection = selecting())
     const onClick = (e: MouseEvent) => {
       // Already handled (a long-press menu, a page's own handler), or meant for a new tab.
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const from = quoteLink(e.target as Element | null)
+      if (from) {
+        if (!hadSelection && !selecting()) from.click()
+        return
+      }
       // A picture from the web that waits to be asked for (server/markdown.server.ts webPictures).
       const picture = (e.target as Element | null)?.closest?.<HTMLElement>('button.web-picture')
       if (picture) {
@@ -155,7 +177,11 @@ export function useWikilinkClicks() {
       const slug = decodeURIComponent(a.pathname.replace(/^\/notes\//, ''))
       open(router, slug, e, a.hash ? decodeURIComponent(a.hash.slice(1)) : undefined)
     }
+    document.addEventListener('pointerdown', onDown, true)
     document.addEventListener('click', onClick)
-    return () => document.removeEventListener('click', onClick)
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true)
+      document.removeEventListener('click', onClick)
+    }
   }, [router])
 }

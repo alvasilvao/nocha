@@ -1,7 +1,7 @@
 // Quotes in the note editor: a line holding only `![[Note#^id]]` (or `![[Note#Heading]]`, `![[Note]]`:
 // lib/blocks.ts) is drawn as the card a post shows (markdown.server.ts embed): the quoted text as it is
 // now, under a link to its note. On the cursor's line it's the text, to edit it. Tapping the card
-// puts the cursor there; its links open as anywhere else (hooks/use-open-note.ts).
+// opens the note at what's quoted, its links as anywhere else (hooks/use-open-note.ts); the arrow keys go into it.
 // The cards' HTML comes from the server (getEmbeds), which NoteEditor fetches and passes in with
 // setEmbeds: when a quote is added, and again when any note changes (the notes tree's version).
 import { StateEffect, StateField } from '@codemirror/state'
@@ -30,7 +30,7 @@ class EmbedWidget extends WidgetType {
     el.innerHTML = this.html
     return el
   }
-  // A link inside opens (the page's click handler); anywhere else the editor puts the cursor on the line.
+  // A link inside opens (the page's click handler); a press anywhere else is link-press.ts's.
   ignoreEvent(e: Event) {
     return !!(e.target as Element | null)?.closest?.('a')
   }

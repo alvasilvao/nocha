@@ -146,6 +146,15 @@ describe('quotes (![[embeds]]) and block ids', () => {
     expect(html.replace(/data-embed="[^"]*"/g, "")).not.toMatch(/\^(abc123|lat|tid)/)
   })
 
+  it('go to what’s quoted, and a > quote is marked when it says where it’s from', () => {
+    vault({ A: 'a line ^a1' })
+    expect(renderMarkdown('![[A#^a1]]')).toContain('<p class="embed-head"><a href="/notes/a#%5Ea1"')
+    const from = '<blockquote class="quote-from">'
+    expect(renderMarkdown('> words\n> — [[A#^a1|A]]')).toContain(from)
+    expect(renderMarkdown('> words\n>\n> — [Tutor · 27 Dec](/messages/48?b=%5Ek3f9a)')).toContain(from)
+    for (const md of ['> words', '> words [[A]]', '> words\n> — [[Gone]]', '> words\n> — [Site](https://example.com)']) expect(renderMarkdown(md)).not.toContain(from)
+  })
+
   it('don’t nest: a quote inside a quote is a link', () => {
     vault({ A: 'a line ^a1\n![[B]]', B: 'b text' })
     const html = renderMarkdown('![[A]]')

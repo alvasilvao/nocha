@@ -146,7 +146,7 @@ const SECTIONS: Section[] = [
           <b>Remind me</b> snoozes a post: in 1 or 3 hours, this evening, tomorrow morning, next week, or a time you pick.
           When it's due you get a push, and the post counts as unread until you see it.
         </li>
-        <li>Select some text in a post or a note and a <b>Quote</b> button appears, to quote it in another note. The quote ends with a link to where it came from: on a computer it opens beside the page, at that line.</li>
+        <li>Select some text in a post or a note and a <b>Quote</b> button appears, to quote it in another note. The quote ends with a link to where it came from, and a click anywhere on the quote goes there: on a computer it opens beside the page, at that line.</li>
       </ul>
     ),
   },

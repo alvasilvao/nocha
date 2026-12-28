@@ -426,6 +426,8 @@ input[type='checkbox'] { accent-color: var(--primary); }
   .md pre { @apply my-2 overflow-x-auto rounded-lg bg-muted p-3 text-[13px]; }
   .md pre code { @apply bg-transparent p-0; }
   .md blockquote { @apply my-2 border-l-2 pl-3 text-muted-foreground; }
+  /* One that opens where it's from (hooks/use-open-note.ts). */
+  .md :is(.quote-from, .embed:not(.embed-missing)) { @apply cursor-pointer; }
   /* Obsidian callouts (markdown.server.ts): a note on top, or an earlier version folded away. */
   .md .callout { @apply my-2 rounded-lg border-l-2 border-primary/50 bg-muted/60 px-3 py-1.5 text-sm text-muted-foreground; }
   .md .callout-title { @apply my-0.5 font-medium; }
@@ -613,6 +615,7 @@ input[type='checkbox'] { accent-color: var(--primary); }
 /* A quote: a bar along it, in grey, as in a rendered post. */
 .cm-editor .cm-line.cm-quote-line { border-left: 2px solid var(--border); padding-left: 0.75rem; color: var(--muted-foreground); }
 .cm-editor .cm-quote-line span:not(.cm-wikilink, .cm-mdlink, .cm-tag, .cm-quote-more) { color: inherit; font-style: normal; }
+.cm-editor .cm-quote-line[data-quote-from] { cursor: pointer; }
 /* A long one's start (quote-folds.ts), and what shows the rest. */
 .cm-editor .cm-quote-fold { border-left: 2px solid var(--border); padding-left: 0.75rem; color: var(--muted-foreground); cursor: pointer; white-space: pre-line; }
 .cm-editor .cm-quote-fold-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }

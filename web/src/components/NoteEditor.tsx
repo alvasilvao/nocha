@@ -20,11 +20,12 @@ import { openNochaLink } from '#/hooks/use-open-note'
 import { openPlace } from '#/hooks/use-places'
 import type { PlacesHere } from '#/hooks/use-places'
 import { useTouch } from '#/hooks/use-touch'
-import { linkPress } from '#/components/link-press'
+import { linkPress, quotePressed } from '#/components/link-press'
 import { livePreview, toggleTask } from '#/components/live-preview'
 import { TodoSheet } from '#/components/TodoEditor'
 import { formatTodo, parseTodo } from '#/lib/todo-fields'
 import type { TodoFields } from '#/lib/todo-fields'
+import { parseLink, resolveNote } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { tagKey, tagPath } from '#/lib/tags'
 import { blockIdOf, findRefLine, lineEmbed, newBlockId } from '#/lib/blocks'
@@ -473,6 +474,9 @@ export const NoteEditor = forwardRef<
     return null
   }
   latest.current = { notes, tags, places, onChange, onOpenLink, onEscape, router, todosBelow, editTodo }
+  // A quote's source (lib/quote.ts): a message, or a note that's there (a link to one that's gone would make it).
+  const isMessage = (source: string) => /^\/(?:messages|m)\/\d/.test(source)
+  const quoteOpens = (source: string) => isMessage(source) || !!resolveNote(parseLink(source).note, latest.current.notes)
   const todoHandlers = {
     onSave: async (f: TodoFields) => {
       const line = editingLine()
@@ -557,6 +561,8 @@ export const NoteEditor = forwardRef<
           flashLine,
           embedCards,
           sectionFolds,
+          // Before the folds, whose own press opens one out.
+          linkPress(quoteOpens),
           shortQuotes ? quoteFolds : [],
           EditorView.updateListener.of((u) => {
             if (u.docChanged) loadEmbedsSoon()
@@ -564,7 +570,6 @@ export const NoteEditor = forwardRef<
           EditorView.updateListener.of((u) => {
             if (u.focusChanged) setFocused(u.view.hasFocus)
           }),
-          linkPress(),
           EditorView.domEventHandlers({
             focus: () => {
               touched.current = true
@@ -625,7 +630,14 @@ export const NoteEditor = forwardRef<
               }
               // [name](url): a message (/messages/…) opens beside, another Nocha page in place, another site in a new tab.
               const href = (e.target as HTMLElement).closest<HTMLElement>('.cm-mdlink')?.dataset.href
-              if (!href) return false
+              if (!href) {
+                const source = e.shiftKey ? null : quotePressed(e.target as Element)
+                if (!source || !quoteOpens(source)) return false
+                e.preventDefault()
+                if (isMessage(source)) void openNochaLink(latest.current.router, source, e)
+                else latest.current.onOpenLink(source, e)
+                return true
+              }
               e.preventDefault()
               // Only Nocha paths (not //host or /\host, another site) and web or mail links: notes can hold
               // text from the web (jobs write them), and a javascript: link would run in Nocha.

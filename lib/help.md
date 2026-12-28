@@ -31,7 +31,7 @@ Nocha is an inbox for your jobs and notes. This page explains each part of it.
 
 - Long-press a message (right-click on a computer) for its menu: reactions on top, then **Reply in thread**, **Remind me**, **Add to To-do**, **Copy link to message**, **Copy text**, **Select text** and more. What you press on changes the menu: a link gives **Save to Read later** and **Copy link address**, and an item in a job's post (a `###` heading) gives **To-do for this item** and **Ask about this item**.
 - **Remind me** snoozes a post: in 1 or 3 hours, this evening, tomorrow morning, next week, or a time you pick. When it's due you get a push, and the post counts as unread until you see it.
-- Select some text in a post or a note and a **Quote** button appears, to quote it in another note. The quote ends with a link to where it came from: on a computer it opens beside the page, at that line.
+- Select some text in a post or a note and a **Quote** button appears, to quote it in another note. The quote ends with a link to where it came from, and a click anywhere on the quote goes there: on a computer it opens beside the page, at that line.
 
 ## Threads and talking to bots
 

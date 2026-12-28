@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { quoteMarkdown } from '#/lib/quote'
+import { quoteAround, quoteMarkdown, quoteSource } from '#/lib/quote'
 import { anchorQuote, findQuotedLine, findRefLine, plainLine } from '#/lib/blocks'
 import { keepBlockIds } from '#/server/job-notes.server'
 import { renderMarkdown } from '#/server/markdown.server'
@@ -63,5 +63,22 @@ describe('linking a quote to its line', () => {
     expect(html).toContain('line<span data-block="k3f9a"></span>')
     expect(html).toContain('href="/notes/missing-note#%5Eabc123"')
     expect(renderMarkdown('[x](/settings)')).not.toContain('<a')
+  })
+})
+
+describe('where a quote is from', () => {
+  it('reads back what quoteMarkdown writes', () => {
+    const last = (src: Parameters<typeof quoteMarkdown>[1]) => quoteSource(quoteMarkdown('words', src).trimEnd().split('\n').at(-1)!)
+    expect(last({ note: 'Notes/Ideas', label: 'Ideas', ref: '^k3f9a' })).toBe('Notes/Ideas#^k3f9a|Ideas')
+    expect(last({ msg: 48, label: 'Tutor · 27 Dec', ref: '^k3f9a' })).toBe('/messages/48?b=%5Ek3f9a')
+    expect(last({ label: 'Someone' })).toBeNull()
+    expect(quoteSource('> — [Site](https://example.com)')).toBeNull()
+  })
+  it('finds the quote around a line, one by one', () => {
+    const lines = ['> a', '> b', '> — [[A]]', '> c', '> — [[B]]', 'text', '> no source', 'text']
+    const at = (n: number) => quoteAround((i) => lines[i - 1], lines.length, n)
+    expect(at(2)).toEqual({ start: 1, end: 3, source: 'A' })
+    expect(at(4)).toEqual({ start: 4, end: 5, source: 'B' })
+    expect(at(7)).toBeNull()
   })
 })

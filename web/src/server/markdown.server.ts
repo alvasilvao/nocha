@@ -158,7 +158,8 @@ const embed: TokenizerAndRendererExtension = {
     embedDepth++
     try {
       const body = marked.parse(src.md, { async: false }) as string
-      const head = `<a href="${escapeHtml(notePath(src.id))}" class="wikilink" data-note="${escapeHtml(src.id)}">${escapeHtml(bar >= 0 ? shown : [src.title, src.part].filter(Boolean).join(' › '))}</a>`
+      const hash = heading ? '#' + encodeURIComponent(heading) : ''
+      const head = `<a href="${escapeHtml(notePath(src.id) + hash)}" class="wikilink" data-note="${escapeHtml(src.id)}">${escapeHtml(bar >= 0 ? shown : [src.title, src.part].filter(Boolean).join(' › '))}</a>`
       // Its words can be quoted elsewhere (components/QuoteSelection.tsx), from the note quoted.
       const quote = escapeHtml(JSON.stringify({ note: src.id, label: [src.title, src.part].filter(Boolean).join(' › ') }))
       return `<div class="embed" data-embed="${escapeHtml(target)}" data-quote="${quote}"><p class="embed-head">${head}</p>${body}</div>\n`
@@ -193,6 +194,9 @@ const blockId: TokenizerAndRendererExtension = {
  * shows it (hooks/use-open-note.ts). Never in a quoted note, whoever quotes it.
  */
 let webPictures = false
+
+/** A quote's last line, `— ` and a link to a note that's there or to a message. */
+const QUOTE_SOURCE = /(?:<p>|<br>\n?)— <a href="[^"]*" class="(?:wikilink"[^>]*|nocha-link")>(?:(?!<\/a>).)*<\/a><\/p>\s*$/
 
 const marked = new Marked({
   gfm: true,
@@ -243,7 +247,8 @@ const marked = new Marked({
     blockquote({ tokens }) {
       const inner = this.parser.parse(tokens)
       const m = /^<p>\[!([a-z][\w-]*)\]([+-]?)[ \t]*(.*?)(<br>\n?|<\/p>\n?)/i.exec(inner)
-      if (!m) return `<blockquote>\n${inner}</blockquote>\n`
+      // One that says where it's from (lib/quote.ts): a click anywhere on it goes there (hooks/use-open-note.ts).
+      if (!m) return `<blockquote${QUOTE_SOURCE.test(inner) ? ' class="quote-from"' : ''}>\n${inner}</blockquote>\n`
       const [all, type, fold, title, end] = m
       const kind = type.toLowerCase()
       const head = title.trim() || kind[0].toUpperCase() + kind.slice(1)

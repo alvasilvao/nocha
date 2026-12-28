@@ -24,12 +24,13 @@ import { copy } from '#/lib/copy'
 import { longDay } from '#/lib/dates'
 import { noteSlug } from '#/lib/note-links'
 import { postDay, withoutDay } from '#/lib/post-title'
+import { QUOTE_FROM } from '#/hooks/use-open-note'
 import { quoteAttr, shortDate } from '#/lib/quote'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 
 /** What keeps its own click inside a post: links, controls, the post's editor, media. */
-const OWN_CLICK = 'a, button, input, textarea, select, label, summary, img, audio, video, [contenteditable="true"], .cm-editor, [data-selecting]'
+const OWN_CLICK = 'a, button, input, textarea, select, label, summary, img, audio, video, [contenteditable="true"], .cm-editor, [data-selecting], ' + QUOTE_FROM
 
 /** In a feed, a read post taller than this folds (to max-h-48: not for just a few lines more). */
 const LONG_PX = 320
