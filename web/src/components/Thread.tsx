@@ -71,8 +71,9 @@ export function ThreadView({
   // On screen: a reminder about the post is read (not in its loader: that runs for preloads too).
   useEffect(() => void threadShown({ data: post.id, fetch: aside }).catch(() => {}), [post.id])
 
-  // Read as it's seen: on arrival and as answers come in.
-  const marked = useRef(0)
+  // Read as it's seen: on arrival and as answers come in. What was read on arrival counts as seen, so
+  // marking it unread from beside it (its DM, the Threads list) isn't undone here.
+  const marked = useRef(data.lastReadId)
   useEffect(() => {
     if (lastId > data.lastReadId && lastId > marked.current) {
       marked.current = lastId

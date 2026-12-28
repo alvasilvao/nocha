@@ -11,7 +11,7 @@ import { markSeen, newNotesSeen } from './notes-new.server'
 import { setNotificationsRead } from './notifications.server'
 import { clearDueReminders } from './reminders.server'
 import { agentMarks } from './answers.server'
-import { markThreadsRead, threadInfo } from './threads.server'
+import { markThreadUnread, markThreadsRead, threadInfo } from './threads.server'
 import { currentMessageId } from './todos.server'
 import { UNREAD_POST } from './unread.server'
 import { timelineOrder } from '#/lib/dates'
@@ -163,7 +163,7 @@ export function markEverythingRead(notes: boolean, before?: number) {
   if (notes) markSeen(newNotesSeen(before))
 }
 
-/** Everything in the channel read (up to `before`: late.server.ts), or its latest message unread again. */
+/** Everything in the channel read (up to `before`: late.server.ts), or its latest message unread again (a DM's: the agent's latest, an answer in its thread). */
 export function markChannelRead(channelId: string, read: boolean, before?: number) {
   const latest =
     (stmt(`SELECT MAX(id) FROM messages WHERE channel_id = ? AND thread_id IS NULL AND hidden_at IS NULL`, true)
@@ -173,6 +173,15 @@ export function markChannelRead(channelId: string, read: boolean, before?: numbe
     // Posts only: its threads and reminders keep their own read state (their own rows). A DM is its threads.
     cursorForward(channelId, latestId(channelId, before))
     if (agentOfDm(channelId)) markThreadsRead(channelId, before)
+  } else if (agentOfDm(channelId)) {
+    const last = stmt(
+      `SELECT m.id, m.thread_id FROM messages m WHERE m.channel_id = ? AND m.author != 'me' AND m.hidden_at IS NULL
+         AND (m.thread_id IS NULL OR EXISTS (SELECT 1 FROM messages p WHERE p.id = m.thread_id AND p.hidden_at IS NULL))
+       ORDER BY m.id DESC LIMIT 1`,
+    ).get(channelId) as { id: number; thread_id: number | null } | undefined
+    if (!last) return // only mine: never unread
+    if (last.thread_id === null) setCursor(channelId, last.id - 1)
+    else markThreadUnread(last.thread_id)
   } else {
     setCursor(channelId, latest - 1)
   }

@@ -8,12 +8,15 @@ import { askClaude } from '#/server/agent.server'
 import { agentIntro } from '#/server/dm.server'
 import { deleteAgent, editAgent, moveJob, newAgent, permissions, syncAgentAuthors } from '#/server/agents.server'
 import { ROOT, db } from '#/server/db.server'
+import { catchUpPosts } from '#/server/catch-up.server'
+import { markChannelRead, moveCursor } from '#/server/channels.server'
 import { clearJobsCache, jobsByName } from '#/server/jobs.server'
 import { postMessage, unreadByChannel } from '#/server/messages.server'
 import { syncFeeds } from '#/server/feeds.server'
 import { NOTES_DIR } from '#/server/notes.server'
 import { clearRuns } from '#/server/answer-runs.server'
 import { REPLIES_DIR, setLauncher } from '#/server/answers.server'
+import { threadInfo } from '#/server/threads.server'
 import { DM_CHANNEL, agentOfDm, dmChannelOf } from '#/lib/dm'
 import { vault } from './helpers'
 
@@ -41,8 +44,33 @@ it('my own question isn’t news; a post not read yet still is', async () => {
   expect(unread()).toBe(0)
   const post = postMessage({ channel: 'dm-tutor', body: '# From the tutor' })
   await askClaude('And this?', 'dm-tutor')
-  expect(unread()).toBe(2)
+  expect(unread()).toBe(1) // the tutor's post, not my question
   db.prepare('DELETE FROM messages WHERE id >= ?').run(post)
+})
+
+it('marked unread, a DM’s answer is unread in its thread, and my question isn’t in Catch up', async () => {
+  const inCatchUp = () => unreadByChannel().some((c) => c.channel.id === 'dm-tutor')
+  const answersUnread = (id: number) => threadInfo([id]).get(id)!.unread
+  const { id } = await askClaude('Is this one right?', 'dm-tutor')
+  // Only my question: nothing to mark.
+  moveCursor('dm-tutor', id - 1, true)
+  expect(inCatchUp()).toBe(false)
+  expect(catchUpPosts().some((p) => p.id === id)).toBe(false)
+
+  postMessage({ channel: 'dm-tutor', body: 'Yes, it is.', threadId: id })
+  markChannelRead('dm-tutor', true)
+  expect(answersUnread(id)).toBe(0)
+  markChannelRead('dm-tutor', false)
+  expect(answersUnread(id)).toBe(1)
+  expect(inCatchUp()).toBe(false)
+
+  // A post of the agent's own, newer than any answer, is what's unread.
+  markChannelRead('dm-tutor', true)
+  const post = postMessage({ channel: 'dm-tutor', body: '# From the tutor' })
+  markChannelRead('dm-tutor', true)
+  markChannelRead('dm-tutor', false)
+  expect(unreadByChannel().find((c) => c.channel.id === 'dm-tutor')?.messages.map((m) => m.id)).toEqual([post])
+  db.prepare('DELETE FROM messages WHERE id >= ?').run(id)
 })
 
 describe('the DM channels', () => {

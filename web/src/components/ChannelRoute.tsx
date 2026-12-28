@@ -291,6 +291,17 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
   }, [channel.id, lastId, lastReadId, dueKey, router, threadOpen])
 
   const markUnreadFrom = async (m: Message) => {
+    // My question in a DM is never unread itself: its answers are, in its thread.
+    if (isAgent && m.author === 'me') {
+      try {
+        if ((await enqueue({ kind: 'thread-read', postId: m.id, read: false, from: m.id })) === 'queued')
+          savedOffline('Marked unread on this device')
+      } catch (e) {
+        return failed(e, "Couldn't mark it unread")
+      }
+      await router.invalidate()
+      return
+    }
     // What's here now counts as seen by this view, so staying on it doesn't mark it read again.
     marked.current = { channel: channel.id, upTo: Math.max(lastId, marked.current.upTo) }
     try {
@@ -345,7 +356,10 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
               replyBoxed={m.id === barId}
               onOpenThread={(item) => openThread(m.id, item)}
               actions={[
-                { label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => markUnreadFrom(m) },
+                // Not on a question with no answer yet: nothing in it can be unread.
+                ...(isAgent && m.author === 'me' && !m.thread?.replies
+                  ? []
+                  : [{ label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => markUnreadFrom(m) }]),
                 { label: 'Hide message', icon: <EyeOff />, onSelect: () => hide(m), destructive: true },
               ]}
             />
