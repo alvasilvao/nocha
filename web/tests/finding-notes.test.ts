@@ -32,6 +32,12 @@ describe('search’s order', () => {
     noteOpened('Garden')
     expect(ids('boat')).toEqual(['Projects/Boat', 'Boat trips', 'Boat costs', 'Notes on a boat', 'Garden'])
   })
+
+  it('has names with a word that starts with it before names with it inside one, opened or not', () => {
+    vault({ 'Thread notes': 're re re', 'Boat review': 'x', Redpine: 'x' })
+    noteOpened('Thread notes')
+    expect(ids('re')).toEqual(['Redpine', 'Boat review', 'Thread notes'])
+  })
 })
 
 describe('a folder’s page', () => {

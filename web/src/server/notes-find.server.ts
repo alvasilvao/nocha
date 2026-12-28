@@ -152,12 +152,13 @@ function passes(e: Entry, f: NoteFilter) {
   return true
 }
 
-/** How a note's name fits the words typed: it's them (4), starts with them (3), has them all (2), has some (1), or none (0). */
+/** How a note's name fits the words typed: it's them (5), starts with them (4), has a word starting with each (3), has them all, inside words too (2), has some (1), or none (0). */
 function nameFit(title: string, words: string[]) {
   const name = (fold(title).match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')
   const typed = words.join(' ')
-  if (name === typed) return 4
-  if (name.startsWith(typed)) return 3
+  if (name === typed) return 5
+  if (name.startsWith(typed)) return 4
+  if (words.every((w) => ` ${name}`.includes(` ${w}`))) return 3
   const has = words.filter((w) => name.includes(w)).length
   return has === words.length ? 2 : has > 0 ? 1 : 0
 }
