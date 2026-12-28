@@ -218,6 +218,7 @@ def unread(root, ids):
     db = sqlite3.connect(root / "state" / "nocha.db", timeout=30)
     with db:
         db.execute("DELETE FROM reads")
+        db.execute("DELETE FROM post_reads")
         db.execute("""INSERT INTO reads (channel_id, last_read_id)
                       SELECT channel_id, MAX(id) FROM messages WHERE thread_id IS NULL AND created_at < ? GROUP BY channel_id""",
                    (at(0, "00:00"),))
@@ -337,7 +338,7 @@ def shoot(demo, out):
     desktop = [
         ("inbox", "/channels/morning-brief", None),
         ("thread", f"/channels/italian/{italian}", None),
-        ("catch-up", "/catch-up", None),
+        ("catch-up", "/catch-up/cards", None),
         ("agents", "/agents", None),
         ("job", "/agents", open_job),
         ("job-edit", "/agents", edit_job),
@@ -347,7 +348,7 @@ def shoot(demo, out):
         ("todo", "/todo", None),
         ("calendar", "/calendar", None),
     ]
-    phone = [("phone-home", "/", None), ("phone-catch-up", "/catch-up", None),
+    phone = [("phone-home", "/", None), ("phone-catch-up", "/catch-up/cards", None),
              ("phone-thread", f"/channels/italian/{italian}", None), ("phone-todo", "/todo", None)]
     with sync_playwright() as p:
         browser = p.chromium.launch()

@@ -7,7 +7,7 @@
 // Everything goes through here, online too: queued, then sent at once. A change stays queued only
 // if sending fails; the page shows it from the queue meanwhile (useOutbox), so it never looks lost.
 import { useEffect, useState } from 'react'
-import { markAllRead, markChannel, setReadCursor, undoMarkedRead } from '#/functions/channels'
+import { markAllRead, markChannel, setPostRead, setReadCursor, undoMarkedRead } from '#/functions/channels'
 import { clearReminders } from '#/functions/messages'
 import { saveSharedLink, setReadLater, setSavedDone } from '#/functions/saved'
 import { markNotesSeen, markQuoted, saveQuote } from '#/functions/notes'
@@ -38,6 +38,8 @@ export type Op = { id?: number; at: number; key?: string; failed?: string } & (
   // reminders: the due reminders shown, by post id, are done (true: all the channel's, an older page's).
   // left: how many unread it leaves (Catch up shows the first 50), for the badge until it's sent.
   | { kind: 'read-cursor'; channelId: string; lastReadId: number; reminders?: number[] | boolean; back?: boolean; left?: number; undoKey?: string }
+  // One post read, or unread again. left: how many unread its channel has then.
+  | { kind: 'post-read'; postId: number; channelId: string; read: boolean; left: number }
   // notes: each with the version shown (its hash). ids: an older page's, queued before that.
   // left: how many cards New in notes has after it, for Home's count until it's sent.
   | { kind: 'notes-seen'; notes?: { id: string; hash: string }[]; ids?: string[]; left?: number; undoKey?: string }
@@ -77,8 +79,25 @@ export function unreadNow(channelId: string, unread: number, queued: Op[]) {
     if (o.kind === 'all-read') n = 0
     else if (o.kind === 'channel-read' && o.channelId === channelId) n = o.read ? 0 : Math.max(n, 1)
     else if (o.kind === 'read-cursor' && o.channelId === channelId && o.left !== undefined) n = Math.min(n, o.left)
+    else if (o.kind === 'post-read' && o.channelId === channelId) n = o.read ? Math.min(n, o.left) : Math.max(n, o.left)
   }
   return n
+}
+
+/** Whether a post is unread once what waits is sent, as unreadNow for its channel. */
+export function postUnreadNow(post: { id: number; unread: boolean; channel: { id: string } }, queued: Op[]) {
+  let unread = post.unread
+  for (const o of notUndone(queued)) {
+    if (o.failed) continue
+    if (o.kind === 'all-read') unread = false
+    else if (o.kind === 'post-read' && o.postId === post.id) unread = !o.read
+    else if (o.kind === 'channel-read' && o.channelId === post.channel.id && o.read) unread = false
+    else if (o.kind === 'read-cursor' && o.channelId === post.channel.id) {
+      if (post.id <= o.lastReadId) unread = o.back ? unread : false
+      else if (o.back) unread = true
+    }
+  }
+  return unread
 }
 
 /** How many cards New in notes will have once what waits is sent, as unreadNow for a channel. */
@@ -225,6 +244,9 @@ async function send(op: Op): Promise<Result> {
       await setReadCursor({ data: { channelId: op.channelId, lastReadId: op.lastReadId, back: op.back, undoKey: op.undoKey }, fetch: op.back ? undefined : aside })
       if (op.reminders)
         await clearReminders({ data: { channelId: op.channelId, at: op.at, ids: Array.isArray(op.reminders) ? op.reminders : undefined, undoKey: op.undoKey }, fetch: aside })
+      return done
+    case 'post-read':
+      await setPostRead({ data: { postId: op.postId, read: op.read } })
       return done
     case 'notes-seen':
       await markNotesSeen({ data: { notes: op.notes ?? op.ids ?? [], undoKey: op.undoKey } })

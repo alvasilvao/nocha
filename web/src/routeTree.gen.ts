@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgentsRouteImport } from './routes/agents'
-import { Route as CatchUpRouteImport } from './routes/catch-up'
 import { Route as DraftsRouteImport } from './routes/drafts'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as LaterRouteImport } from './routes/later'
@@ -45,7 +44,8 @@ import { Route as ApiPostRouteImport } from './routes/api/post'
 import { Route as ApiThreadStatusRouteImport } from './routes/api/thread-status'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as ApiWritersRouteImport } from './routes/api/writers'
-import { Route as CatchUpEarlierRouteImport } from './routes/catch-up_.earlier'
+import { Route as CatchUpCardsRouteImport } from './routes/catch-up.cards'
+import { Route as CatchUpChar123ThreadChar125RouteImport } from './routes/catch-up.{-$thread}'
 import { Route as FoldersSplatRouteImport } from './routes/folders.$'
 import { Route as MIdRouteImport } from './routes/m.$id'
 import { Route as MessagesIdRouteImport } from './routes/messages.$id'
@@ -73,11 +73,6 @@ const IndexRoute = IndexRouteImport.update({
 const AgentsRoute = AgentsRouteImport.update({
   id: '/agents',
   path: '/agents',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CatchUpRoute = CatchUpRouteImport.update({
-  id: '/catch-up',
-  path: '/catch-up',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DraftsRoute = DraftsRouteImport.update({
@@ -246,11 +241,17 @@ const ApiWritersRoute = ApiWritersRouteImport.update({
   path: '/api/writers',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CatchUpEarlierRoute = CatchUpEarlierRouteImport.update({
-  id: '/catch-up_/earlier',
-  path: '/catch-up/earlier',
+const CatchUpCardsRoute = CatchUpCardsRouteImport.update({
+  id: '/catch-up/cards',
+  path: '/catch-up/cards',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CatchUpChar123ThreadChar125Route =
+  CatchUpChar123ThreadChar125RouteImport.update({
+    id: '/catch-up/{-$thread}',
+    path: '/catch-up/{-$thread}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const FoldersSplatRoute = FoldersSplatRouteImport.update({
   id: '/folders/$',
   path: '/folders/$',
@@ -350,7 +351,6 @@ const DmsAgentChar123ThreadChar125Route =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/agents': typeof AgentsRouteWithChildren
-  '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
   '/later': typeof LaterRoute
@@ -384,7 +384,8 @@ export interface FileRoutesByFullPath {
   '/api/thread-status': typeof ApiThreadStatusRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
-  '/catch-up/earlier': typeof CatchUpEarlierRoute
+  '/catch-up/cards': typeof CatchUpCardsRoute
+  '/catch-up/{-$thread}': typeof CatchUpChar123ThreadChar125Route
   '/folders/$': typeof FoldersSplatRoute
   '/m/$id': typeof MIdRoute
   '/messages/$id': typeof MessagesIdRoute
@@ -407,7 +408,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agents': typeof AgentsRouteWithChildren
-  '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
   '/later': typeof LaterRoute
@@ -440,7 +440,8 @@ export interface FileRoutesByTo {
   '/api/thread-status': typeof ApiThreadStatusRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
-  '/catch-up/earlier': typeof CatchUpEarlierRoute
+  '/catch-up/cards': typeof CatchUpCardsRoute
+  '/catch-up/{-$thread}': typeof CatchUpChar123ThreadChar125Route
   '/folders/$': typeof FoldersSplatRoute
   '/m/$id': typeof MIdRoute
   '/messages/$id': typeof MessagesIdRoute
@@ -464,7 +465,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/agents': typeof AgentsRouteWithChildren
-  '/catch-up': typeof CatchUpRoute
   '/drafts': typeof DraftsRoute
   '/help': typeof HelpRoute
   '/later': typeof LaterRoute
@@ -498,7 +498,8 @@ export interface FileRoutesById {
   '/api/thread-status': typeof ApiThreadStatusRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writers': typeof ApiWritersRoute
-  '/catch-up_/earlier': typeof CatchUpEarlierRoute
+  '/catch-up/cards': typeof CatchUpCardsRoute
+  '/catch-up/{-$thread}': typeof CatchUpChar123ThreadChar125Route
   '/folders/$': typeof FoldersSplatRoute
   '/m/$id': typeof MIdRoute
   '/messages/$id': typeof MessagesIdRoute
@@ -523,7 +524,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/agents'
-    | '/catch-up'
     | '/drafts'
     | '/help'
     | '/later'
@@ -557,7 +557,8 @@ export interface FileRouteTypes {
     | '/api/thread-status'
     | '/api/upload'
     | '/api/writers'
-    | '/catch-up/earlier'
+    | '/catch-up/cards'
+    | '/catch-up/{-$thread}'
     | '/folders/$'
     | '/m/$id'
     | '/messages/$id'
@@ -580,7 +581,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/agents'
-    | '/catch-up'
     | '/drafts'
     | '/help'
     | '/later'
@@ -613,7 +613,8 @@ export interface FileRouteTypes {
     | '/api/thread-status'
     | '/api/upload'
     | '/api/writers'
-    | '/catch-up/earlier'
+    | '/catch-up/cards'
+    | '/catch-up/{-$thread}'
     | '/folders/$'
     | '/m/$id'
     | '/messages/$id'
@@ -636,7 +637,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/agents'
-    | '/catch-up'
     | '/drafts'
     | '/help'
     | '/later'
@@ -670,7 +670,8 @@ export interface FileRouteTypes {
     | '/api/thread-status'
     | '/api/upload'
     | '/api/writers'
-    | '/catch-up_/earlier'
+    | '/catch-up/cards'
+    | '/catch-up/{-$thread}'
     | '/folders/$'
     | '/m/$id'
     | '/messages/$id'
@@ -694,7 +695,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AgentsRoute: typeof AgentsRouteWithChildren
-  CatchUpRoute: typeof CatchUpRoute
   DraftsRoute: typeof DraftsRoute
   HelpRoute: typeof HelpRoute
   LaterRoute: typeof LaterRoute
@@ -727,7 +727,8 @@ export interface RootRouteChildren {
   ApiThreadStatusRoute: typeof ApiThreadStatusRoute
   ApiUploadRoute: typeof ApiUploadRoute
   ApiWritersRoute: typeof ApiWritersRoute
-  CatchUpEarlierRoute: typeof CatchUpEarlierRoute
+  CatchUpCardsRoute: typeof CatchUpCardsRoute
+  CatchUpChar123ThreadChar125Route: typeof CatchUpChar123ThreadChar125Route
   FoldersSplatRoute: typeof FoldersSplatRoute
   MIdRoute: typeof MIdRoute
   MessagesIdRoute: typeof MessagesIdRoute
@@ -759,13 +760,6 @@ declare module '@tanstack/react-router' {
       path: '/agents'
       fullPath: '/agents'
       preLoaderRoute: typeof AgentsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/catch-up': {
-      id: '/catch-up'
-      path: '/catch-up'
-      fullPath: '/catch-up'
-      preLoaderRoute: typeof CatchUpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/drafts': {
@@ -999,11 +993,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWritersRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/catch-up_/earlier': {
-      id: '/catch-up_/earlier'
-      path: '/catch-up/earlier'
-      fullPath: '/catch-up/earlier'
-      preLoaderRoute: typeof CatchUpEarlierRouteImport
+    '/catch-up/cards': {
+      id: '/catch-up/cards'
+      path: '/catch-up/cards'
+      fullPath: '/catch-up/cards'
+      preLoaderRoute: typeof CatchUpCardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/catch-up/{-$thread}': {
+      id: '/catch-up/{-$thread}'
+      path: '/catch-up/{-$thread}'
+      fullPath: '/catch-up/{-$thread}'
+      preLoaderRoute: typeof CatchUpChar123ThreadChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/folders/$': {
@@ -1163,7 +1164,6 @@ const NotesRouteWithChildren = NotesRoute._addFileChildren(NotesRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AgentsRoute: AgentsRouteWithChildren,
-  CatchUpRoute: CatchUpRoute,
   DraftsRoute: DraftsRoute,
   HelpRoute: HelpRoute,
   LaterRoute: LaterRoute,
@@ -1196,7 +1196,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiThreadStatusRoute: ApiThreadStatusRoute,
   ApiUploadRoute: ApiUploadRoute,
   ApiWritersRoute: ApiWritersRoute,
-  CatchUpEarlierRoute: CatchUpEarlierRoute,
+  CatchUpCardsRoute: CatchUpCardsRoute,
+  CatchUpChar123ThreadChar125Route: CatchUpChar123ThreadChar125Route,
   FoldersSplatRoute: FoldersSplatRoute,
   MIdRoute: MIdRoute,
   MessagesIdRoute: MessagesIdRoute,

@@ -18,6 +18,7 @@ import { db, stmt } from './db.server'
 import { NOTES_DIR, channelMarks, isChannelFolder, isUnread, markChanged, notesVersion, refresh } from './notes.server'
 import { parseDaily } from './periodic.server'
 import { myIdentity } from './settings.server'
+import { anyUnread } from './unread.server'
 import { slug } from '#/lib/names'
 
 /** The channel folder a note is a post in ('Jobs/Football' for 'Jobs/Football/2026-12-14'), or null. */
@@ -237,13 +238,12 @@ export function syncFeeds({ force = false, untagged }: { force?: boolean; untagg
       }
       // A note I put in the folder: a post from me. If the channel was all read, it stays so.
       const me = myIdentity()
-      const maxId = stmt('SELECT MAX(id) FROM messages WHERE channel_id = ?', true).get(channel) as number | null
-      const cursor = stmt('SELECT last_read_id FROM reads WHERE channel_id = ?', true).get(channel) as number | undefined
+      const news = anyUnread(channel)
       const { lastInsertRowid } = stmt(
         `INSERT INTO messages (channel_id, author, author_name, author_icon, body, created_at, note_id, stored_at)
          VALUES (?, 'me', ?, ?, ?, ?, ?, ?)`,
       ).run(channel, me.name, me.emoji, body, postTime(e), e.id, Date.now())
-      if (maxId === null || (cursor ?? 0) >= maxId)
+      if (!news)
         stmt(
           `INSERT INTO reads (channel_id, last_read_id) VALUES (?, ?)
            ON CONFLICT(channel_id) DO UPDATE SET last_read_id = excluded.last_read_id`,

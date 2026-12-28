@@ -1,6 +1,6 @@
 // A channel's page, its read state and its menu (server/channels.server.ts).
 import { createServerFn } from '@tanstack/react-start'
-import { channelPage, markChannelRead, markEverythingRead, markPostsRead, moveCursor, setFlag } from '#/server/channels.server'
+import { channelPage, markChannelRead, markEverythingRead, markPostRead, markPostsRead, moveCursor, setFlag } from '#/server/channels.server'
 import type { ChannelPage } from '#/server/channels.server'
 import { lateCutoff } from '#/server/late.server'
 import { keyFrom, once } from '#/server/once.server'
@@ -30,6 +30,18 @@ export const setReadCursor = createServerFn({ method: 'POST' })
   })
   .handler(async ({ data }) => {
     undoable(data.undoKey, () => moveCursor(data.channelId, data.lastReadId, data.back))
+    return { ok: true }
+  })
+
+/** One post read, or unread again, whatever the others in its channel are (Catch up's list). */
+export const setPostRead = createServerFn({ method: 'POST' })
+  .validator((d: { postId: number; read: boolean }) => {
+    const postId = Number(d.postId)
+    if (!Number.isSafeInteger(postId) || postId <= 0) throw new Error('postId must be a message id')
+    return { postId, read: Boolean(d.read) }
+  })
+  .handler(async ({ data }) => {
+    markPostRead(data.postId, data.read)
     return { ok: true }
   })
 

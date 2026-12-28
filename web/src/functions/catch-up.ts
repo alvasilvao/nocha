@@ -1,12 +1,12 @@
 // Catch up and New in notes (server/catch-up.server.ts, server/notes-new.server.ts).
 import { createServerFn } from '@tanstack/react-start'
-import { catchUp, earlierPosts } from '#/server/catch-up.server'
+import { catchUp, catchUpPosts } from '#/server/catch-up.server'
 import type { CatchUpCard } from '#/server/catch-up.server'
 import { newRuns } from '#/server/notes-new.server'
 import type { NewRun } from '#/server/notes-new.server'
 import { ymd } from '#/lib/dates'
 
-export type { CatchUpCard, CatchUpChannel, EarlierPost } from '#/server/catch-up.server'
+export type { CatchUpCard, CatchUpChannel, CatchUpPost } from '#/server/catch-up.server'
 export type { NewRun } from '#/server/notes-new.server'
 
 /**
@@ -16,8 +16,8 @@ export type { NewRun } from '#/server/notes-new.server'
  */
 export const getCatchUp = createServerFn({ method: 'GET' }).handler(async (): Promise<CatchUpCard[]> => catchUp())
 
-/** Catch up's Earlier: posts already read, newest first. */
-export const getEarlier = createServerFn({ method: 'GET' }).handler(async () => ({ items: earlierPosts(), today: ymd(new Date()) }))
+/** Catch up's list: posts new and read, newest first. */
+export const getCatchUpPosts = createServerFn({ method: 'GET' }).handler(async () => ({ items: catchUpPosts(), today: ymd(new Date()) }))
 
 /** New in notes: a card per run that changed notes I haven't seen since (server/notes-new.server.ts). */
 export const getNotesNews = createServerFn({ method: 'GET' }).handler(async (): Promise<NewRun[]> => newRuns())

@@ -14,6 +14,7 @@ import { laterTarget, noteTarget, postTarget, recordNotification, unreadNotifica
 import { preview } from './markdown.server'
 import { readSettings } from './settings.server'
 import { UNREAD_REPLY } from './threads.server'
+import { UNREAD_POST } from './unread.server'
 import { agentOfDm } from '#/lib/dm'
 import { inQuietHours } from '#/lib/settings'
 import { errorText } from '#/lib/errors'
@@ -167,10 +168,9 @@ export function unreadTotal() {
   return (
     ((stmt(
       `SELECT COALESCE(SUM(n), 0) FROM (
-         SELECT (SELECT COUNT(*) FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL
-                   AND m.hidden_at IS NULL AND m.id > COALESCE(r.last_read_id, 0))
+         SELECT (SELECT COUNT(*) FROM messages m WHERE m.channel_id = c.id AND ${UNREAD_POST})
               + (SELECT COUNT(*) FROM messages t WHERE t.channel_id = c.id AND ${UNREAD_REPLY}) AS n
-         FROM channels c LEFT JOIN reads r ON r.channel_id = c.id WHERE c.muted = 0)`,
+         FROM channels c WHERE c.muted = 0)`,
       true,
     ).get() as number) ?? 0) + unreadNotifications()
   )
@@ -204,7 +204,7 @@ export function notificationText(md: string, icon: string, label: string) {
 }
 
 /** A digest's summary: the first line after the heading that isn't a heading itself ('' if none). */
-function summaryOf(md: string) {
+export function summaryOf(md: string) {
   const lines = md.split('\n').map((l) => l.trim()).filter(Boolean)
   const after = lines.slice(lines.findIndex((l) => l.startsWith('# ')) + 1).find((l) => !l.startsWith('#'))
   return after ? preview(after) : ''

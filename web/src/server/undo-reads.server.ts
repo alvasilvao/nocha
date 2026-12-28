@@ -13,10 +13,13 @@ const PREFIX = 'undo-reads:'
 
 type Reminder = { message_id: number; due_at: number; fired_at: number | null; created_at: number }
 type Seen = { hash: string; body: string; seen_at: number }
+type PostRead = { message_id: number; read: number }
 /** A cursor's channel or thread, where it was (null: none yet) and where the mark put it. */
 type Moved<K> = [id: K, from: number | null, to: number]
 type Changed = {
   channels: Moved<string>[]
+  /** Posts marked by themselves (post_reads) that the mark took over; none: kept by an older version. */
+  posts?: PostRead[]
   threads: Moved<number>[]
   reminders: Reminder[]
   notifications: [id: number, readAt: number][]
@@ -24,6 +27,7 @@ type Changed = {
 }
 
 const channelCursors = () => new Map(stmt('SELECT channel_id, last_read_id FROM reads').raw().all() as [string, number][])
+const postReads = () => stmt('SELECT message_id, read FROM post_reads').all() as PostRead[]
 const threadCursors = () => new Map(stmt('SELECT thread_id, last_read_id FROM thread_reads').raw().all() as [number, number][])
 const reminders = () => stmt('SELECT message_id, due_at, fired_at, created_at FROM reminders').all() as Reminder[]
 const seenOf = (id: string) => stmt('SELECT hash, body, seen_at FROM note_seen WHERE note_id = ?').get(id) as Seen | undefined
@@ -41,6 +45,7 @@ export function undoable(key: string | undefined, change: () => void, noteIds: s
   db.transaction(() => {
     const was = {
       channels: channelCursors(),
+      posts: postReads(),
       threads: threadCursors(),
       reminders: reminders(),
       unread: stmt('SELECT id FROM notifications WHERE read_at IS NULL').raw().all() as [number][],
@@ -48,10 +53,12 @@ export function undoable(key: string | undefined, change: () => void, noteIds: s
     }
     change()
     const left = new Set(reminders().map((r) => r.message_id))
+    const own = new Set(postReads().map((p) => p.message_id))
     const readAt = stmt('SELECT read_at FROM notifications WHERE id = ?')
     const before = sentResult(PREFIX + key) as Changed | undefined
     const changed: Changed = {
       channels: [...(before?.channels ?? []), ...moved(was.channels, channelCursors())],
+      posts: [...(before?.posts ?? []), ...was.posts.filter((p) => !own.has(p.message_id))],
       threads: [...(before?.threads ?? []), ...moved(was.threads, threadCursors())],
       reminders: [...(before?.reminders ?? []), ...was.reminders.filter((r) => !left.has(r.message_id))],
       notifications: [
@@ -83,8 +90,15 @@ export function undoReads(key: string) {
       ? stmt(`DELETE FROM ${table} WHERE ${col} = ? AND last_read_id = ?`).run(id, to)
       : stmt(`UPDATE ${table} SET last_read_id = ? WHERE ${col} = ? AND last_read_id = ?`).run(from, id, to)
   const touched = new Set<string>()
+  const further = new Set<string>() // read further since: left alone
   db.transaction(() => {
-    for (const m of c.channels) if (back('reads', 'channel_id', m).changes) touched.add(m[0])
+    for (const m of c.channels) (back('reads', 'channel_id', m).changes ? touched : further).add(m[0])
+    for (const p of c.posts ?? []) {
+      const channel = stmt('SELECT channel_id FROM messages WHERE id = ?', true).get(p.message_id) as string | undefined
+      if (!channel || (further.has(channel) && !touched.has(channel))) continue
+      stmt('INSERT OR IGNORE INTO post_reads (message_id, read) VALUES (?, ?)').run(p.message_id, p.read)
+      touched.add(channel)
+    }
     for (const m of c.threads) back('thread_reads', 'thread_id', m)
     for (const r of c.reminders) {
       // On the post's new version, if it got one meanwhile. Its push went already (fired_at): not again.

@@ -508,6 +508,11 @@ export const MIGRATIONS: string[] = [
        AND summary NOT IN ('deleted', 'changed spacing') AND summary NOT LIKE 'moved from %'
        AND note_id NOT IN (SELECT note_id FROM messages WHERE note_id IS NOT NULL AND author = 'me' AND json_extract(meta, '$.agent') IS NOT NULL)
      GROUP BY day, note_id;`,
+  // Posts read, or unread again, one by one (Catch up's list), where that isn't what their channel's cursor (reads) says.
+  `CREATE TABLE post_reads (
+     message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+     read       INTEGER NOT NULL
+   );`,
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */

@@ -1,13 +1,12 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { AlarmClock, CheckCheck, CircleDot, ListTodo } from 'lucide-react'
+import { AlarmClock, ListTodo } from 'lucide-react'
 import { DayList } from '#/components/DayList'
 import { IconTile } from '#/components/IconTile'
+import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxRow } from '#/components/InboxRow'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
-import { Button } from '#/components/ui/button'
 import { getNotifications } from '#/functions/push'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, useOutbox } from '#/lib/outbox'
-import { cn } from '#/lib/utils'
 
 // What came due (server/notifications.server.ts): to-do alerts, and reminders on posts, notes and
 // links, for 30 days. A tap goes where its push went (a to-do: where it is now) and marks it read. Unread ones are bold, with a
@@ -61,9 +60,7 @@ function RemindersPage() {
     <div>
       <PaneHeader title="Reminders" icon={<IconTile icon="⏰" size="sm" />}>
         {unread > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => void mark('all')} className="text-muted-foreground">
-            <CheckCheck /> Mark all read
-          </Button>
+          <InboxMarkAll onClick={() => void mark('all')} />
         )}
       </PaneHeader>
       <div className="pb-[30vh]">
@@ -103,40 +100,19 @@ function Row({ item, mark }: { item: Item; mark: (ids: number[], read?: boolean)
           e.preventDefault()
           open()
         }}
-        className="flex min-h-[4.25rem] items-start gap-3 px-4 py-3 hover:bg-accent/50"
+        className={inboxRow}
       >
-        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground [&_svg]:size-4">
-          {KIND_ICON[item.kind]}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span
-            className={cn(
-              'line-clamp-2 leading-snug',
-              unread ? 'font-semibold' : 'font-normal',
-              (settled || !unread) && 'text-muted-foreground',
-            )}
-          >
-            {item.title}
-          </span>
-          <span className="truncate text-sm text-muted-foreground">{item.body}</span>
-          {note && <span className="mt-0.5 text-xs text-muted-foreground">{note}</span>}
-        </span>
-        <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-xs text-muted-foreground tabular-nums">
-          {unread && <span aria-label="Unread" className="size-2 rounded-full bg-unread" />}
-          {item.time}
-        </span>
+        <InboxRowBody
+          icon={<span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground [&_svg]:size-4">{KIND_ICON[item.kind]}</span>}
+          title={item.title}
+          text={item.body}
+          meta={note}
+          time={item.time}
+          isNew={unread}
+          dim={!!settled}
+        />
       </a>
-      {/* Beside the link, not in it: it doesn't open the notification. */}
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={unread ? 'Mark read' : 'Mark unread'}
-        title={unread ? 'Mark read' : 'Mark unread'}
-        className="absolute right-2 bottom-1 text-muted-foreground"
-        onClick={() => void mark([item.id], unread)}
-      >
-        {unread ? <CheckCheck /> : <CircleDot />}
-      </Button>
+      <InboxRowMark isNew={unread} onMark={(read) => void mark([item.id], read)} />
     </div>
   )
 }

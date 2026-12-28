@@ -12,6 +12,8 @@ import { setNotificationsRead } from './notifications.server'
 import { clearDueReminders } from './reminders.server'
 import { agentMarks } from './answers.server'
 import { markThreadsRead, threadInfo } from './threads.server'
+import { currentMessageId } from './todos.server'
+import { UNREAD_POST } from './unread.server'
 import { timelineOrder } from '#/lib/dates'
 import { DEFAULT_AGENT, DM_CHANNEL, OLD_DM_CHANNEL, agentOfDm } from '#/lib/dm'
 
@@ -69,8 +71,9 @@ export function channelPage(name: string, from?: number): ChannelPage | { redire
   const { id, muted, push, bot_label, bot_icon, ...rest } = row
   const started = gettingStarted()
   const channel = { id, ...rest, silent: muted === 1 || push !== 1, dm: dmOf(id, bot_label, bot_icon), gettingStarted: started?.id === id ? started.folder : null }
-  const lastReadId =
-    (stmt('SELECT last_read_id FROM reads WHERE channel_id = ?', true).get(id) as number | undefined) ?? 0
+  // Where "New" goes: before the first unread post; all read, after the latest message.
+  const firstUnread = stmt(`SELECT MIN(m.id) FROM messages m WHERE m.channel_id = ? AND ${UNREAD_POST}`, true).get(id) as number | null
+  const lastReadId = firstUnread !== null ? firstUnread - 1 : latestId(id)
   const saved = savedState()
   const all = timelineOrder(channelMessages(id, from)).map(toMessage(saved))
   const messages = all.filter((m) => onTimeline(m.noteId))
@@ -100,20 +103,35 @@ const latestId = (channelId: string, before?: number) =>
     ? stmt('SELECT MAX(id) FROM messages WHERE channel_id = ?', true).get(channelId)
     : stmt(`SELECT MAX(id) FROM messages m WHERE channel_id = ? AND ${storedAt()} <= ?`, true).get(channelId, before)) as number | null) ?? 0
 
-/** A channel's read cursor set to exactly this (back too: Mark unread). */
+/** A channel's read cursor set to exactly this (back too: Mark unread): all after it is unread. */
 function setCursor(channelId: string, lastReadId: number) {
   stmt(
     `INSERT INTO reads (channel_id, last_read_id) VALUES (?, ?)
      ON CONFLICT(channel_id) DO UPDATE SET last_read_id = excluded.last_read_id`,
   ).run(channelId, lastReadId)
+  stmt('DELETE FROM post_reads WHERE message_id > ? AND message_id IN (SELECT id FROM messages WHERE channel_id = ?)').run(lastReadId, channelId)
 }
 
-/** A channel's read cursor moved forward to this, never back. */
+/** A channel's read cursor moved forward to this, never back: all up to it is read, one marked unread too. */
 function cursorForward(channelId: string, lastReadId: number) {
   stmt(
     `INSERT INTO reads (channel_id, last_read_id) VALUES (?, ?)
      ON CONFLICT(channel_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)`,
   ).run(channelId, lastReadId)
+  stmt('DELETE FROM post_reads WHERE message_id <= ? AND message_id IN (SELECT id FROM messages WHERE channel_id = ?)').run(lastReadId, channelId)
+}
+
+/** One post read, or unread again, and no other in its channel (Catch up's list). */
+export function markPostRead(postId: number, read: boolean) {
+  const id = currentMessageId(postId)
+  const channelId = stmt('SELECT channel_id FROM messages WHERE id = ? AND thread_id IS NULL', true).get(id) as string | undefined
+  if (!channelId) return // gone since
+  db.transaction(() => {
+    stmt('DELETE FROM post_reads WHERE message_id = ?').run(id)
+    const cursor = (stmt('SELECT last_read_id FROM reads WHERE channel_id = ?', true).get(channelId) as number | undefined) ?? 0
+    if (id <= cursor !== read) stmt('INSERT INTO post_reads (message_id, read) VALUES (?, ?)').run(id, read ? 1 : 0)
+  })()
+  notify(channelId)
 }
 
 /**

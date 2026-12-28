@@ -1,4 +1,4 @@
-// Something opened over a page, in its address: a thread over its channel or Threads (/channels/<name>/<id>, /threads/<id>, /agents/<id>), a note in the
+// Something opened over a page, in its address: a thread over its channel or Threads (/channels/<name>/<id>, /threads/<id>, /catch-up/<id>, /agents/<id>), a note in the
 // side pane (?side), a Calendar item (?open). One rule for all of them, so Back (lib/page-transition.ts)
 // and closing agree:
 // - Opening adds a history entry, so Back (the ‹ arrow, the swipe, the browser's) closes it.
@@ -50,6 +50,9 @@ export function openThread(router: AnyRouter, channelName: string, postId: numbe
   const here = router.history.location
   openOverlay(router, href, { open: hasThreadAt(here.pathname) || new URLSearchParams(here.search).has('side'), from })
 }
+
+/** Opens a page of its own that closes back to this one (closeOverlay): Catch up's cards, from its list. */
+export const openOver = (router: AnyRouter, href: string) => router.history.push(href, { overlay: 1 } satisfies OverlayState)
 
 /** Closes what's open over the page: back over the entries opening added, or else to `without` (the page alone). */
 export function closeOverlay(router: AnyRouter, without: string) {

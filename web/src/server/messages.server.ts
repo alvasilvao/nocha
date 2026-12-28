@@ -18,6 +18,7 @@ import { queuePush } from './push.server'
 import { postTarget } from './notifications.server'
 import { moveRuns } from './answer-runs.server'
 import { appendToThreadNote } from './thread-notes.server'
+import { UNREAD_POST } from './unread.server'
 import { errorText } from '#/lib/errors'
 
 type ChannelInfo = {
@@ -435,31 +436,23 @@ export function channelMessages(channelId: string, from?: number, latest = CHANN
 /**
  * Every unmuted channel with unread messages, most recently updated first: its first `max` unread
  * messages, how many there are in all, and `upToId`, what "Mark read" marks read: the last message
- * shown (the channel's newest when they all fit), never one that wasn't shown.
+ * shown (the last unread one when they all fit), never one that wasn't shown.
  */
 export function unreadByChannel(max = CATCH_UP_MAX) {
-  const visible = 'thread_id IS NULL AND hidden_at IS NULL'
   const channels = stmt(
-      `SELECT c.id, c.name, c.icon, COALESCE(r.last_read_id, 0) AS lastReadId,
-         (SELECT MAX(id) FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL AND m.hidden_at IS NULL) AS maxId
-       FROM channels c LEFT JOIN reads r ON r.channel_id = c.id
-       WHERE c.muted = 0 AND maxId > COALESCE(r.last_read_id, 0)
-       ORDER BY maxId DESC`,
+      `SELECT c.id, c.name, c.icon, COUNT(*) AS unread
+       FROM messages m JOIN channels c ON c.id = m.channel_id
+       WHERE c.muted = 0 AND ${UNREAD_POST}
+       GROUP BY c.id ORDER BY MAX(m.id) DESC`,
     )
-    .all() as { id: string; name: string; icon: string; lastReadId: number; maxId: number }[]
+    .all() as { id: string; name: string; icon: string; unread: number }[]
   const first = stmt(
-    `SELECT id, author, author_name, author_icon, body, created_at, note_id, meta FROM messages
-     WHERE channel_id = ? AND ${visible} AND id > ? ORDER BY id LIMIT ?`,
+    `SELECT id, author, author_name, author_icon, body, created_at, note_id, meta FROM messages m
+     WHERE m.channel_id = ? AND ${UNREAD_POST} ORDER BY m.id LIMIT ?`,
   )
-  const count = stmt(`SELECT COUNT(*) FROM messages WHERE channel_id = ? AND ${visible} AND id > ?`, true)
-  return channels.map((c) => {
-    const messages = first.all(c.id, c.lastReadId, max) as MessageRow[]
-    return {
-      channel: { id: c.id, name: c.name, icon: c.icon },
-      messages,
-      unread: count.get(c.id, c.lastReadId) as number,
-      upToId: messages[messages.length - 1].id, // maxId > lastReadId: there's at least one
-    }
+  return channels.map(({ unread, ...channel }) => {
+    const messages = first.all(channel.id, max) as MessageRow[]
+    return { channel, messages, unread, upToId: messages[messages.length - 1].id }
   })
 }
 

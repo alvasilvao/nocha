@@ -21,6 +21,7 @@ import { UNREAD_REPLY, unreadThreadCount } from './threads.server'
 import { allTodos, fieldsOf } from './todos.server'
 import { updateRow } from './update.server'
 import { voiceProvider } from './voice-providers.server'
+import { UNREAD_POST } from './unread.server'
 import { shortWhen, ymd } from '#/lib/dates'
 import { DM_PREFIX } from '#/lib/dm'
 
@@ -40,14 +41,13 @@ export function sidebar(request: Request) {
   fillHues()
   const rows = stmt(
       `SELECT c.id, c.name, c.icon, c.hue, c.muted, c.push, c.bot_label, c.bot_icon,
-         (SELECT COUNT(*) FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL AND m.hidden_at IS NULL
-            AND m.id > COALESCE(r.last_read_id, 0))
+         (SELECT COUNT(*) FROM messages m WHERE m.channel_id = c.id AND ${UNREAD_POST})
          AS unread,
          (SELECT MAX(created_at) FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL
             AND m.hidden_at IS NULL) AS lastAt,
          (SELECT body FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL AND m.hidden_at IS NULL
             ORDER BY id DESC LIMIT 1) AS lastBody
-       FROM channels c LEFT JOIN reads r ON r.channel_id = c.id
+       FROM channels c
        WHERE c.id NOT IN (SELECT channel_id FROM gone_channels)
        ORDER BY ${CHANNEL_ORDER}`,
     )

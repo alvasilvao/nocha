@@ -100,8 +100,9 @@ const SECTIONS: Section[] = [
           Its agents and jobs are there too: each opens on the Agents page. The panel’s other rows and headings have a menu the same way, and so do the places down the left on a computer.
         </li>
         <li>
-          <b>Catch up</b> shows one channel with new posts at a time: <b>Mark read</b> or <b>Keep unread</b>.
-          <b> Undo</b> ↩ goes back a card and makes it unread again. After the last one comes <b>Earlier</b> (⟲ at the top gets there sooner): the posts you’ve read in the last 30 days, from every channel that isn’t muted. With one new post, the reply box is right
+          <b>Catch up</b> lists the posts of every channel that isn’t muted, by day, for 30 days: new ones bold with a dot. Open one to read it and its thread
+          beside the list, which marks just that one read; or use the button on its row. <b>Go through</b> shows what’s new one channel at a time: <b>Mark read</b> or <b>Keep unread</b>.
+          <b> Undo</b> ↩ goes back a card and makes it unread again. With one new post, the reply box is right
           there; with several, <b>Reply</b> under each opens it; the answer comes in Threads &amp; DMs. A tap on the post opens its thread, and leaves the channel unread.
         </li>
         <li>

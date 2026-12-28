@@ -1,6 +1,6 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
-import { Check, History } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { CardsPage } from '#/components/CardsPage'
 import { IconTile } from '#/components/IconTile'
@@ -15,14 +15,16 @@ import type { CatchUpCard, CatchUpChannel } from '#/functions/catch-up'
 import { useCardsPass } from '#/hooks/use-cards-pass'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
-import { channelLink } from '#/lib/channel-link'
+import { closeOverlay } from '#/lib/overlay'
+import { catchUpLink, channelLink } from '#/lib/channel-link'
 import { useChannelNamed } from '#/hooks/use-channel-named'
 
-// Catch up: one channel with new posts at a time (thread answers are on Threads & DMs; what I
-// snoozed, on Reminders; notes others changed, on New in notes). "Mark read" or "Keep unread" moves on to the next, until you're through; Undo goes back one. "Mark all
-// read" skips the rest: every channel read at once (the others keep their own). Then, or with nothing new, Earlier: posts already read (catch-up_.earlier.tsx).
-export const Route = createFileRoute('/catch-up')({
+// Going through Catch up: one channel with new posts at a time, from the button on its list. "Mark read" or "Keep unread" moves on to the next, until you're through; Undo goes back one. "Mark all
+// read" skips the rest: every channel read at once (the others keep their own). Then, or with nothing new, back to the list (catch-up.{-$thread}.tsx).
+export const Route = createFileRoute('/catch-up/cards')({
   loader: () => getCatchUp(),
+  // Never the cards of an earlier look: the pass keeps those it starts with (hooks/use-cards-pass.ts), and the list may have marked some since.
+  gcTime: 0,
   head: () => ({ meta: [{ title: 'Catch up · Nocha' }] }),
   component: CatchUp,
 })
@@ -30,12 +32,12 @@ export const Route = createFileRoute('/catch-up')({
 function CatchUp() {
   const router = useRouter()
   const loaded: CatchUpCard[] = Route.useLoaderData()
-  const pass = useCardsPass('/catch-up', loaded)
+  const pass = useCardsPass('/catch-up/cards', loaded)
   const { cards, card, i } = pass
   const open = useOpenThread(card?.channel.name ?? '', 'catch-up')
 
-  // Nothing (left) to catch up on: what I've read is next, in this page's place, so Back goes where Catch up was opened from.
-  const toEarlier = () => void router.navigate({ to: '/catch-up/earlier', replace: true })
+  // Nothing (left) to go through: back to the list this was opened from, or it in this page's place.
+  const toList = () => closeOverlay(router, router.buildLocation(catchUpLink()).href)
   useEffect(() => {
     if (card) return
     if (cards.length > 0)
@@ -43,7 +45,7 @@ function CatchUp() {
         description: `${pass.marked} of ${cards.length} marked read`,
         action: pass.undoInToast(),
       })
-    toEarlier()
+    toList()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the cards run out (the count is final then)
   }, [card])
 
@@ -68,7 +70,7 @@ function CatchUp() {
 
   const markAll = () =>
     pass.all(async (undoKey) => {
-      toEarlier() // at once: it's sent meanwhile
+      toList() // at once: it's sent meanwhile
       let r: 'sent' | 'queued'
       try {
         r = await enqueue({ kind: 'all-read', notes: false, undoKey })
@@ -96,11 +98,6 @@ function CatchUp() {
           <span className="text-sm text-muted-foreground tabular-nums">
             {i + 1} of {cards.length}
           </span>
-          <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">
-            <Link to="/catch-up/earlier" onClick={pass.leave} aria-label="Earlier" title="Earlier: what you’ve read">
-              <History />
-            </Link>
-          </Button>
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={markAll}>
             Mark all read
           </Button>

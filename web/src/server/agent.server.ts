@@ -15,6 +15,7 @@ import { startReply } from './answers.server'
 import { hm, ymd } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
 import { folders, replyCommand } from './paths.server'
+import { anyUnread } from './unread.server'
 import { aboutNote } from '#/lib/ask-note'
 import { DEFAULT_AGENT, DM_CHANNEL, agentOfDm } from '#/lib/dm'
 
@@ -112,14 +113,6 @@ function freeNoteName(base: string, folder: string) {
   return name
 }
 
-/** Whether a DM has a post not read yet. */
-const unreadIn = (channel: string) =>
-  !!stmt(
-    `SELECT 1 FROM messages WHERE channel_id = ? AND thread_id IS NULL AND hidden_at IS NULL
-       AND id > COALESCE((SELECT last_read_id FROM reads WHERE channel_id = ?), 0) LIMIT 1`,
-    true,
-  ).get(channel, channel)
-
 /**
  * Asks an agent: posts my question in our DM (the default agent's unless `channel` names another's)
  * and starts its answer. Returns the question's id (the thread) and, if the answer couldn't start,
@@ -132,7 +125,7 @@ export async function askClaude(text: string, channel: string = DM_CHANNEL, abou
   if (!replyCommand()) throw new Error('Nothing answers questions here (nocha.toml’s reply)')
   if (channel === DM_CHANNEL) ensureAgentChannel({ folder: false })
   const folder = dmFolder(channel)
-  const news = unreadIn(channel)
+  const news = anyUnread(channel)
   const id = postMessage({
     channel,
     author: 'me',

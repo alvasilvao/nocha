@@ -7,8 +7,9 @@ import { useEffect, useRef, useState } from 'react'
 import { changeKey } from '#/lib/change-key'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
+import { openOver } from '#/lib/overlay'
 
-type Page = '/catch-up' | '/notes-news'
+type Page = '/catch-up/cards' | '/notes-news'
 /** For each card gone past: the key its mark can be undone with, or null if it was kept unread. */
 type Done = (string | null)[]
 /**
@@ -102,8 +103,9 @@ export function useCardsPass<C>(page: Page, loaded: C[]) {
           void undoMark(undoKey)
           if (router.state.location.pathname === page) return // open again already
           left.set(page, { cards, done: allKey ? done : done.slice(0, -1), y: 0, again: true })
-          // In Earlier's place, which took this page's as it ended (routes/catch-up.tsx): Back goes where it would have.
-          void router.navigate({ to: page, ...(router.state.location.pathname === `${page}/earlier` && { replace: true }) })
+          // From Catch up's list, where it ended: it closes back to it again.
+          if (page === '/catch-up/cards' && router.state.location.pathname === '/catch-up') openOver(router, page)
+          else void router.navigate({ to: page })
         },
       }
     },
