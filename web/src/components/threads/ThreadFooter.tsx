@@ -5,6 +5,7 @@ import type { Message } from '#/functions/messages'
 import { useOpenDm } from '#/hooks/use-assistant'
 import { clock } from '#/lib/dates'
 import { cn } from '#/lib/utils'
+import { useParts } from '#/styles'
 import type { RunView } from '#/server/answer-runs.server'
 import type { ThreadInfo } from '#/server/threads.server'
 
@@ -48,6 +49,7 @@ export function Answering({ run, who, lastStep = false }: { run: RunView; who: s
  */
 export function ThreadFooter({ m, t, boxed = false, onOpen }: { m: Message; t: ThreadInfo; boxed?: boolean; onOpen: () => void }) {
   const assistant = useOpenDm().label
+  const ui = useParts()
   if (t.replies === 0 && !t.answering && (boxed || !t.botAnswers)) return null
   return (
     <button
@@ -55,7 +57,7 @@ export function ThreadFooter({ m, t, boxed = false, onOpen }: { m: Message; t: T
       onClick={onOpen}
       className={cn(
         'mt-1 inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-md px-1.5 -ml-1.5 text-[13px] hover:bg-muted',
-        t.unread ? 'font-semibold text-primary' : 'text-muted-foreground',
+        t.unread ? ui.unreadTitle : 'text-muted-foreground',
       )}
     >
       {t.answering ? (
@@ -71,7 +73,7 @@ export function ThreadFooter({ m, t, boxed = false, onOpen }: { m: Message; t: T
           {t.lastAt && <span className="font-normal text-muted-foreground">· {shortTime(t.lastAt)}</span>}
           {t.unread > 0 && (
             <span className="inline-flex items-center gap-1">
-              · <span className="size-1.5 rounded-full bg-unread" /> {t.unread} new
+              · <span className={cn(ui.unreadDot, 'size-2')} /> {t.unread} new
             </span>
           )}
         </>

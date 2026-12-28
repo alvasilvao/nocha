@@ -47,6 +47,13 @@ export type Parts = {
   messageToolbar: string
   messageTool: string
 
+  // ── Unread, the same on every page (InboxRow, ChannelList, QuickSwitcher, ThreadFooter) ──
+  /** The dot, in the palette's unread colour; its size and place are the component's. */
+  unreadDot: string
+  /** The name or title of what's unread, and a line of its text under it. */
+  unreadTitle: string
+  unreadText: string
+
   // ── Avatars and channel tiles (components/IconTile.tsx) ───────────────────────────────
   tileMd: string
   tileSm: string
@@ -93,8 +100,7 @@ export type Parts = {
   panelLinkOn: string
   /** A channel's row: at rest, then its states (hover, open, pressed). */
   channelRow: string
-  /** The name of an unread channel, of a read one. */
-  channelUnread: string
+  /** The name of a read channel (an unread one: unreadTitle). */
   channelRead: string
   /** How many unread posts, on a channel's row: plain text, the bold name does the calling. */
   rowCount: string

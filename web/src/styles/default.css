@@ -57,6 +57,7 @@
   --primary: oklch(0.82 0.11 var(--hue, 300));
   --primary-foreground: oklch(0.2 0.05 var(--hue, 300));
   --ring: oklch(1 0 0 / 45%);
+  --unread: var(--panel-unread);
   --card: var(--surface);
   --card-foreground: var(--foreground);
   --secondary: var(--subtle);

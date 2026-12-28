@@ -28,6 +28,7 @@ import type { CaptureWay } from '#/lib/open-capture'
 import { ACTIONS, PLACES, noteHref, numbered, panelOrder, rank, stepChannel, switchItems } from '#/lib/switcher'
 import type { SwitchItem } from '#/lib/switcher'
 import { cn } from '#/lib/utils'
+import { useParts } from '#/styles'
 import { channelAt, channelLink } from '#/lib/channel-link'
 
 /** Typing in a note's editor: Alt+↑/↓ there moves lines (CodeMirror), so it's left to the editor. */
@@ -232,6 +233,7 @@ export function QuickSwitcher({
 const GROUP = { channel: 'Unread', folder: 'Folders', note: 'Recently opened', place: 'Places', action: 'Add' }
 
 function SwitcherBody({ items, opened, onPick }: { items: SwitchItem[]; opened: string[]; onPick: (i: SwitchItem) => void }) {
+  const ui = useParts()
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(0)
   // Not the note on screen: ⌘K then Enter goes to the one before it.
@@ -289,7 +291,7 @@ function SwitcherBody({ items, opened, onPick }: { items: SwitchItem[]; opened: 
               ) : (
                 <IconTile icon={item.icon ?? '#'} size="sm" seed={item.seed} />
               )}
-              <span className={cn('truncate', (item.unread ?? 0) > 0 && 'font-semibold')}>
+              <span className={cn('truncate', (item.unread ?? 0) > 0 && ui.unreadTitle)}>
                 {item.kind === 'channel' && !item.dm ? `# ${item.label}` : item.label}
               </span>
               {item.detail && <span className="truncate text-xs text-muted-foreground">{item.detail}</span>}

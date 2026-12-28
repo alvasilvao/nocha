@@ -460,12 +460,12 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
         >
           <span className="relative grid size-14 place-items-center rounded-2xl bg-accent text-[28px] leading-none group-active/tile:bg-foreground/20 group-data-[pressed]/tile:bg-foreground/20">
             <span aria-hidden><AgentIcon icon={c.dm.icon} /></span>
-            {answered && !c.muted && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-unread ring-2 ring-sidebar" />}
+            {answered && !c.muted && <span aria-hidden className={cn(ui.unreadDot, 'absolute -top-0.5 -right-0.5 size-3 ring-2 ring-sidebar')} />}
             {c.unread > 0 && !c.muted && (
               <span className={cn(ui.count, ui.countUnread, '-top-1 -right-1')}>{c.unread > 99 ? '99+' : c.unread}</span>
             )}
           </span>
-          <span className={cn('max-w-full truncate text-[13px]', unread && !c.muted ? ui.channelUnread : ui.channelRead, c.muted && 'opacity-60')}>
+          <span className={cn('max-w-full truncate text-[13px]', unread && !c.muted ? ui.unreadTitle : ui.channelRead, c.muted && 'opacity-60')}>
             {c.dm.label}
           </span>
         </Link>
@@ -493,7 +493,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
         <span
           className={cn(
             'flex min-w-0 flex-1 items-center gap-1.5 max-md:gap-3',
-            unread && !c.muted ? ui.channelUnread : ui.channelRead,
+            unread && !c.muted ? ui.unreadTitle : ui.channelRead,
             c.muted && 'opacity-60',
             'group-data-[status=active]/row:text-inherit group-data-[status=active]/row:opacity-100',
           )}
@@ -516,7 +516,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
         </span>
         {/* Bold already says there's something new: a number only when it's more than one. */}
         {c.unread > 1 && !c.muted && <span className={ui.rowCount}>{c.unread}</span>}
-        {answered && !c.muted && <span aria-hidden className="mr-1 size-2 shrink-0 rounded-full bg-unread" />}
+        {answered && !c.muted && <span aria-hidden className={cn(ui.unreadDot, 'mr-1 size-2')} />}
       </Link>
       {menus}
     </div>

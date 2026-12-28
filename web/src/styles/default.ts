@@ -31,6 +31,10 @@ export const defaultStyle: Parts = {
     'absolute -top-4 right-5 z-10 hidden [article:first-of-type>&]:top-1 items-center rounded-lg border bg-background p-0.5 opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 md:flex',
   messageTool: 'size-8 rounded-md text-muted-foreground hover:text-foreground',
 
+  unreadDot: 'shrink-0 rounded-full bg-unread',
+  unreadTitle: 'font-bold text-foreground',
+  unreadText: 'text-foreground',
+
   tileMd: 'size-9 rounded-lg text-xl',
   tileSm: 'size-6 rounded-md text-sm',
 
@@ -82,7 +86,6 @@ export const defaultStyle: Parts = {
     // Pressed, and held (data-pressed, from useLongPress): lit at once (no fade), so the tap shows before the page does.
     'active:bg-[color-mix(in_oklch,var(--sidebar),white_14%)] active:duration-0 data-[pressed]:bg-[color-mix(in_oklch,var(--sidebar),white_14%)] data-[pressed]:duration-0',
   ].join(' '),
-  channelUnread: 'font-bold text-foreground',
   channelRead: 'text-muted-foreground max-md:text-foreground/80',
   rowCount: 'shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground group-data-[status=active]/row:text-inherit',
   headCount: 'h-5 min-w-5 shrink-0 justify-center rounded-full px-1.5 text-xs font-bold tabular-nums',

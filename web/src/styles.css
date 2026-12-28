@@ -80,6 +80,8 @@
      sets a colour for them. initial, so a preview doesn't take the page's palette's. */
   --unread: initial;
   --unread-foreground: initial;
+  /* The same on the dark panel (.sidebar-scope), unless the palette needs another there. */
+  --panel-unread: var(--unread);
   /* A to-do due today: the accent, unless the palette sets a colour for it. */
   --today: initial;
 }
@@ -193,7 +195,9 @@
   --hue: 268;
   --sidebar: light-dark(#2839ba, #1c2a94);
   --sidebar-accent: light-dark(#141c5c, #4257e8);
-  --unread: #ffb199;
+  --unread: #ff5a36;
+  /* Paler on the panel: the orange is hard to read on full cobalt. */
+  --panel-unread: #ffb199;
   --unread-foreground: #1a1c2b;
 }
 
