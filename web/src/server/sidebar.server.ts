@@ -15,7 +15,7 @@ import { newRunCount } from './notes-new.server'
 import { unreadNotifications } from './notifications.server'
 import { folders, voiceSettings, replyCommand } from './paths.server'
 import { noteReminders } from './reminders.server'
-import { sections } from './sections.server'
+import { panelSections, sections } from './sections.server'
 import { setupSteps } from './setup.server'
 import { CHANNEL_ORDER, stars } from './stars.server'
 import { UNREAD_REPLY, unreadThreadCount } from './threads.server'
@@ -106,6 +106,8 @@ export function sidebar(request: Request) {
     stars: starred,
     // My own sections, in order, with what's in each (as stars: by id or path).
     sections: sections(),
+    // Their order, with Starred, Channels and DM agents among them (ids: lib/section-order.ts).
+    sectionOrder: panelSections(),
     // Notes' reminders, by note: their menus show the time.
     noteReminders: noteReminders(),
     // The app badge: new posts and new thread answers (as push.server's unreadTotal).

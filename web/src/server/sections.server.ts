@@ -3,7 +3,9 @@
 // a folder or a note can be in several. What's in one follows its renames and deletes with the stars'
 // (stars.server.ts). Server only.
 import { db, stmt } from './db.server'
+import { stored, store } from './settings.server'
 import type { Star } from './stars.server'
+import { sectionOrder } from '#/lib/section-order'
 
 export type PanelSection = { id: number; name: string; items: Star[] }
 
@@ -51,10 +53,19 @@ export const restoreSection = db.transaction((s: DeletedSection) => {
   for (const i of s.items) if (i.kind !== 'channel' || !taken.get(i.ref)) setInSection(s.id, i, true)
 })
 
-/** The sections in this order; any left out keep their order after them. */
+const ORDER = 'section_order'
+
+/** Every section's id, mine and Nocha's (lib/section-order.ts), in the order dragged. */
+export const panelSections = () => sectionOrder(JSON.parse(stored(ORDER) ?? '[]') as number[], sections().map((s) => s.id))
+
+/** The sections in this order, Nocha's among them; any left out (not shown there) keep their places. */
 export const orderSections = db.transaction((ids: number[]) => {
-  const rest = sections().map((s) => s.id).filter((id) => !ids.includes(id))
-  ;[...ids, ...rest].forEach((id, i) => stmt('UPDATE sections SET position = ? WHERE id = ?').run(i + 1, id))
+  const now = panelSections()
+  const next = [...new Set(ids)].filter((id) => now.includes(id))
+  const moved = new Set(next)
+  const order = now.map((id) => (moved.has(id) ? next.shift()! : id))
+  store(ORDER, JSON.stringify(order))
+  order.filter((id) => id > 0).forEach((id, i) => stmt('UPDATE sections SET position = ? WHERE id = ?').run(i + 1, id))
 })
 
 /** A section's items in this order; any left out keep their order after them. */

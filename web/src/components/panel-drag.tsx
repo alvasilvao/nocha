@@ -172,7 +172,7 @@ export function useRowDrop(to: PanelSection | 'channels' | 'starred', items: Sec
   return { over: spot !== null, line: spot?.line ?? null, drop }
 }
 
-/** For what holds my sections, `ids` in order: one dropped among them goes there. */
+/** For what holds my sections, `ids` in order, Nocha's among them (lib/section-order.ts): one dropped there goes there. */
 export function useSectionDrop(ids: number[]) {
   const change = useChange()
   const find = (e: React.DragEvent) => (dragged && 'section' in dragged && ids.length > 1 ? spotAt(e, 'data-panel-section') : null)

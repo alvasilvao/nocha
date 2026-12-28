@@ -1,18 +1,25 @@
-// Whether this is a finger's device. There the phone's own date and time pickers are the better
-// ones; with a mouse, Nocha shows its own (components/ui/date-time.tsx).
+// What kind of screen this is, kept up to date; on the server, neither.
 import { useSyncExternalStore } from 'react'
 
-const QUERY = '(pointer: coarse)'
-
-const subscribe = (changed: () => void) => {
-  const m = window.matchMedia(QUERY)
-  m.addEventListener('change', changed)
-  return () => m.removeEventListener('change', changed)
+const media = (query: string) => {
+  const subscribe = (changed: () => void) => {
+    const m = window.matchMedia(query)
+    m.addEventListener('change', changed)
+    return () => m.removeEventListener('change', changed)
+  }
+  return () =>
+    useSyncExternalStore(
+      subscribe,
+      () => window.matchMedia(query).matches,
+      () => false,
+    )
 }
 
-export const useTouch = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(QUERY).matches,
-    () => false,
-  )
+/**
+ * Whether this is a finger's device. There the phone's own date and time pickers are the better
+ * ones; with a mouse, Nocha shows its own (components/ui/date-time.tsx).
+ */
+export const useTouch = media('(pointer: coarse)')
+
+/** The phone's layout, as lib/viewport.ts's isNarrow. */
+export const useNarrow = media('(max-width: 56.249rem)')

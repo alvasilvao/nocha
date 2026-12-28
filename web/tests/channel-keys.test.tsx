@@ -18,7 +18,10 @@ describe('numbered', () => {
     expect(ids(channels, [])).toEqual(['news', 'trips', 'work', 'dm-assistant', 'dm-ana', 'dm-zoe'])
   })
   it('my sections and the starred go first', () => {
-    expect(ids(channels, [star('daily'), star('dm-zoe')], [{ items: [star('work')] }]).slice(0, 3)).toEqual(['work', 'dm-zoe', 'news'])
+    expect(ids(channels, [star('daily'), star('dm-zoe')], [{ id: 1, items: [star('work')] }]).slice(0, 3)).toEqual(['work', 'dm-zoe', 'news'])
+  })
+  it('DM agents moved to the top go first', () => {
+    expect(ids(channels, [], [], [-2, 0, -1]).slice(0, 4)).toEqual(['dm-assistant', 'dm-ana', 'dm-zoe', 'news'])
   })
   it('stops at nine', () => {
     expect(ids(Array.from({ length: 12 }, (_, i) => ch(`c${i}`)), [])).toHaveLength(9)

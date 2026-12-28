@@ -1,9 +1,9 @@
-// My own sections in the side panel (server/sections.server.ts), above Starred. Each has a menu (its ⋯, or a right-click
+// My own sections in the side panel (server/sections.server.ts), among Nocha's (Starred, Channels, DM agents), in the order dragged. Each of mine has a menu (its ⋯, or a right-click
 // or a long-press on its name): add to it, put it in order, rename it, delete it. A channel's row is the panel's own (`channelRow`); a folder opens its
 // page, and a note opens itself.
 import { Link, useRouter } from '@tanstack/react-router'
 import { ArrowUpDown, ChevronRight, Ellipsis, FileText, Folder, Hash, ListOrdered, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
 import { AgentIcon } from '#/components/AgentIcon'
 import { askText } from '#/components/Ask'
@@ -29,6 +29,7 @@ import type { NoteRef } from '#/lib/note-links'
 import { noteLink } from '#/lib/note-place'
 import { useTouch } from '#/hooks/use-touch'
 import { failed } from '#/lib/notice'
+import { sectionOrder } from '#/lib/section-order'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 
@@ -63,36 +64,57 @@ export function PanelSections({
   stars,
   tree,
   channelRow,
+  order = [],
+  nochas,
 }: {
   sections: PanelSection[]
   channels: ChannelSummary[]
   stars: Star[]
   tree: Tree
   channelRow: (c: ChannelSummary, inSection: PanelSection) => React.ReactNode
+  /** Every section's id, in order (lib/section-order.ts). */
+  order?: number[]
+  /** Nocha's own that show. */
+  nochas: NochaSection[]
 }) {
   const save = useSave()
   const notes = useNotes(tree, stars)
   const [sorting, setSorting] = useState(false)
-  const { line, drop } = useSectionDrop(sections.map((s) => s.id))
+  const touch = useTouch()
+  // One of Nocha's that isn't shown (nothing's starred, say) keeps its place.
+  const all = sectionOrder(order, sections.map((s) => s.id))
+  const { line, drop } = useSectionDrop(all)
+  const shown = all.flatMap((id) => [...sections, ...nochas].find((s) => s.id === id) ?? [])
+  const onSort = shown.length > 1 ? () => setSorting(true) : undefined
   if (sorting)
     return (
       <section aria-label="Order of sections">
         <div className="flex items-center pr-2">
-          <span className={cn(sectionTrigger, 'pointer-events-none flex-1')}>Your sections</span>
+          <span className={cn(sectionTrigger, 'pointer-events-none flex-1')}>Sections</span>
           <Done onClick={() => setSorting(false)} />
         </div>
-        <ReorderList items={sections.map((s) => ({ id: String(s.id), label: s.name, icon: <ListOrdered /> }))} onMove={(ids) => void save(() => sortSections({ data: ids.map(Number) }))} />
+        <ReorderList items={shown.map((s) => ({ id: String(s.id), label: s.name, icon: 'show' in s ? s.icon : <ListOrdered /> }))} onMove={(ids) => void save(() => sortSections({ data: ids.map(Number) }))} />
       </section>
     )
   return (
     <div {...drop} className="relative">
       <DropLine at={line} />
-      {sections.map((s) => (
-        <OneSection key={s.id} section={s} channels={channels} notes={notes} channelRow={channelRow} onSort={sections.length > 1 ? () => setSorting(true) : undefined} />
-      ))}
+      {shown.map((s) =>
+        'show' in s ? (
+          <Fragment key={s.id}>{s.show(onSort ? { actions: [moveSections(onSort)], drag: touch ? undefined : { draggable: true, ...dragSection(s.id) } } : { actions: [] })}</Fragment>
+        ) : (
+          <OneSection key={s.id} section={s} channels={channels} notes={notes} channelRow={channelRow} onSort={onSort} />
+        ),
+      )}
     </div>
   )
 }
+
+/** One of Nocha's sections, by its id in lib/section-order.ts; its element has `data-panel-section`, that id. */
+export type NochaSection = { id: number; name: string; icon: React.ReactNode; show: (move: SectionMove) => React.ReactNode }
+/** For its heading: its menu's line (none when it's the only section), and its name's drag (none on a phone). */
+type SectionMove = { actions: MenuAction[]; drag?: { draggable: true } & ReturnType<typeof dragSection> }
+const moveSections = (onSelect: () => void): MenuAction => ({ label: 'Move sections', icon: <ListOrdered />, onSelect })
 
 const Done = ({ onClick }: { onClick: () => void }) => (
   <Button size="sm" variant="ghost" className="mt-4 mb-0.5 font-semibold" onClick={onClick}>
@@ -143,7 +165,7 @@ function OneSection({
     { label: 'Add…', icon: <ListPlus />, onSelect: () => fillSection(id) },
     ...(items.length > 1 ? [{ label: 'Edit order', icon: <ArrowUpDown />, onSelect: () => setEditing(true) }] : []),
     { label: 'Name and icon…', icon: <Pencil />, onSelect: () => void rename() },
-    ...(onSort ? [{ label: 'Move sections', icon: <ListOrdered />, onSelect: onSort }] : []),
+    ...(onSort ? [moveSections(onSort)] : []),
   ]
   const deleting: MenuAction = { label: 'Delete section', icon: <Trash2 />, destructive: true, onSelect: () => void remove() }
   const model: MenuModel = { title: name, actions: [...actions, deleting], remind: null }

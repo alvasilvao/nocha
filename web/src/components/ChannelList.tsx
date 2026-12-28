@@ -7,6 +7,7 @@ import {
   MessagesSquare,
   NotebookPen,
   SquarePen,
+  Star,
   Zap,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -22,6 +23,7 @@ import { PanelNotes } from '#/components/PanelNotes'
 import { PageMenu } from '#/components/RowMenu'
 import { SectionHead } from '#/components/SectionHead'
 import { NewSectionRow, PanelSections, newSectionAction, useNewSection } from '#/components/PanelSections'
+import type { NochaSection } from '#/components/PanelSections'
 import type { Tree } from '#/components/note-actions'
 import { channelNamed, useChannelMenu, useChannelNow } from '#/components/channel-menu'
 import { ReorderList } from '#/components/ReorderList'
@@ -30,6 +32,7 @@ import { Collapsible, CollapsibleContent } from '#/components/ui/collapsible'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuAction } from '#/components/MessageMenu'
 import { loadChannelWorkers } from '#/hooks/use-channel-workers'
+import { useNarrow } from '#/hooks/use-touch'
 import { useLongPress } from '#/hooks/use-long-press'
 import type { Setup } from '#/functions/welcome'
 import type { ChannelSummary } from '#/functions/channels'
@@ -42,6 +45,7 @@ import { newNotesNow, unreadNow, useOutbox } from '#/lib/outbox'
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '#/lib/settings'
 import { useStuckDrafts } from '#/lib/unsent-notes'
 import { goKey } from '#/lib/go-keys'
+import { CHANNELS, DMS, STARRED } from '#/lib/section-order'
 import { byDm } from '#/lib/switcher'
 import { cn } from '#/lib/utils'
 import { whenQuiet } from '#/lib/when-quiet'
@@ -144,6 +148,7 @@ export function ChannelList({
   channels,
   stars,
   sections,
+  sectionOrder,
   notesTree,
   threads,
   drafts,
@@ -151,12 +156,14 @@ export function ChannelList({
   setup = { left: [], done: [], did: [], channel: null },
   update = null,
 }: {
-  /** What the panel shows: Home (the Journal, the notes' pages, my own sections, Starred, then channels), or Settings' sections on a computer. */
+  /** What the panel shows: Home (the Journal, the notes' pages, then the sections: mine, Starred, Channels, DM agents), or Settings' sections on a computer. */
   section: Section
   channels: ChannelSummary[]
   stars: StarRef[]
-  /** My own, above Starred. */
+  /** My own. */
   sections: PanelSection[]
+  /** Their order, Nocha's among them (lib/section-order.ts). */
+  sectionOrder?: number[]
   notesTree: Tree
   threads: { unread: number; any: boolean }
   drafts: number
@@ -195,9 +202,86 @@ export function ChannelList({
   const [editing, setEditing] = useState<'starred' | 'channels' | null>(null)
   // A note opened that's a channel's post (Jobs/Cycling/…): its channel is marked too, where it lives.
   const noteChannel = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.loaderData?.post?.channel })
+  const narrow = useNarrow()
   const newSection = newSectionAction(useNewSection())
   const starDrop = useRowDrop('starred', starred.map(asItem))
   const channelDrop = useRowDrop('channels', listed.map(asItem))
+  // Nocha's own sections, among mine in the order dragged (PanelSections.tsx).
+  const nochas: NochaSection[] = [
+    // Starred: channels and DMs, in the order you drag them (stars.server.ts).
+    ...(starred.length === 0 ? [] : [{
+      id: STARRED,
+      name: 'Starred',
+      icon: <Star />,
+      show: (move) => (
+        <Collapsible defaultOpen data-panel-section={STARRED} {...starDrop.drop} className="relative">
+          <DropLine at={starDrop.line} />
+          <SectionHead
+            name="Starred"
+            editing={editing === 'starred'}
+            onEdit={starred.length > 1 ? (on) => setEditing(on ? 'starred' : null) : undefined}
+            actions={[...move.actions, newSection]}
+            drag={move.drag}
+          />
+          <CollapsibleContent>
+            {editing === 'starred' ? (
+              <ReorderList
+                items={starred.map((c) => ({ id: c.id, label: c.dm?.label ?? c.name, icon: c.dm ? <span><AgentIcon icon={c.dm.icon} /></span> : <Hash strokeWidth={2.25} /> }))}
+                onMove={(ids) => saveOrder(() => orderStars({ data: ids.map((ref) => ({ kind: 'channel' as const, ref })) }), router)}
+              />
+            ) : (
+              starred.map((c) => <ChannelRow key={c.id} c={c} holdsNote={c.name === noteChannel} />)
+            )}
+          </CollapsibleContent>
+        </Collapsible>
+      ),
+    } satisfies NochaSection]),
+    // Channels: oldest first, until you drag them or move one to the top.
+    {
+      id: CHANNELS,
+      name: 'Channels',
+      icon: <Hash />,
+      show: (move) => (
+        <Collapsible defaultOpen data-panel-section={CHANNELS} {...channelDrop.drop} className={cn('relative', channelDrop.over && channelDrop.line === null && dropLook)}>
+          <DropLine at={channelDrop.line} />
+          <SectionHead
+            name="Channels"
+            editing={editing === 'channels'}
+            onEdit={listed.length > 1 ? (on) => setEditing(on ? 'channels' : null) : undefined}
+            actions={[...move.actions, newSection]}
+            drag={move.drag}
+          />
+          <CollapsibleContent>
+            {editing === 'channels' ? (
+              <ReorderList
+                items={listed.map((c) => ({ id: c.id, label: c.name, icon: <Hash strokeWidth={2.25} /> }))}
+                onMove={(ids) => saveOrder(() => orderChannels({ data: ids }), router)}
+              />
+            ) : (
+              listed.map((c, i) => <ChannelRow key={c.id} c={c} holdsNote={c.name === noteChannel} first={i === 0} />)
+            )}
+          </CollapsibleContent>
+        </Collapsible>
+      ),
+    },
+    // DM agents (a computer; a phone has them in a row on top): a conversation with an agent, each message a post
+    // answered in its thread (lib/dm.ts): one per agent.
+    ...(dms.length === 0 || narrow ? [] : [{
+      id: DMS,
+      name: 'DM agents',
+      icon: <Bot />,
+      show: (move) => (
+        <Collapsible defaultOpen data-panel-section={DMS} className="max-md:hidden">
+          <SectionHead name="DM agents" actions={[{ label: 'Go to Agents', icon: <Bot />, onSelect: () => void router.navigate({ to: '/agents' }) }, ...move.actions, newSection]} drag={move.drag} />
+          <CollapsibleContent>
+            {dms.map((c) => (
+              <ChannelRow key={c.id} c={c} first />
+            ))}
+          </CollapsibleContent>
+        </Collapsible>
+      ),
+    } satisfies NochaSection]),
+  ]
   return (
     // On a phone the tab bar (NavRail) is fixed along the bottom: the list leaves room for it.
     <nav className="group/panel flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+1rem)] md:pb-[env(safe-area-inset-bottom)]">
@@ -275,7 +359,7 @@ export function ChannelList({
             </div>
           )}
           {/* Phone: the agents you DM, in a row that slides sideways, so they're on the first screen
-              however many channels there are. On a computer they're a section under Channels. */}
+              however many channels there are. On a computer they're a section. */}
           {dms.length > 0 && (
             <nav aria-label="DM agents" className="mt-3 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:hidden">
               {dms.map((c) => (
@@ -295,63 +379,9 @@ export function ChannelList({
             stars={stars}
             tree={notesTree}
             channelRow={(c, s) => <ChannelRow key={c.id} c={c} holdsNote={c.name === noteChannel} inSection={s} />}
+            order={sectionOrder}
+            nochas={nochas}
           />
-          {/* Starred: channels and DMs, in the order you drag them (stars.server.ts). */}
-          {starred.length > 0 && (
-            <Collapsible defaultOpen {...starDrop.drop} className="relative">
-              <DropLine at={starDrop.line} />
-              <SectionHead
-                name="Starred"
-                editing={editing === 'starred'}
-                onEdit={starred.length > 1 ? (on) => setEditing(on ? 'starred' : null) : undefined}
-                actions={[newSection]}
-              />
-              <CollapsibleContent>
-                {editing === 'starred' ? (
-                  <ReorderList
-                    items={starred.map((c) => ({ id: c.id, label: c.dm?.label ?? c.name, icon: c.dm ? <span><AgentIcon icon={c.dm.icon} /></span> : <Hash strokeWidth={2.25} /> }))}
-                    onMove={(ids) => saveOrder(() => orderStars({ data: ids.map((ref) => ({ kind: 'channel' as const, ref })) }), router)}
-                  />
-                ) : (
-                  starred.map((c) => <ChannelRow key={c.id} c={c} holdsNote={c.name === noteChannel} />)
-                )}
-              </CollapsibleContent>
-            </Collapsible>
-          )}
-
-          {/* Channels: oldest first, until you drag them or move one to the top. */}
-          <Collapsible defaultOpen {...channelDrop.drop} className={cn('relative', channelDrop.over && channelDrop.line === null && dropLook)}>
-            <DropLine at={channelDrop.line} />
-            <SectionHead
-              name="Channels"
-              editing={editing === 'channels'}
-              onEdit={listed.length > 1 ? (on) => setEditing(on ? 'channels' : null) : undefined}
-              actions={[newSection]}
-            />
-            <CollapsibleContent>
-              {editing === 'channels' ? (
-                <ReorderList
-                  items={listed.map((c) => ({ id: c.id, label: c.name, icon: <Hash strokeWidth={2.25} /> }))}
-                  onMove={(ids) => saveOrder(() => orderChannels({ data: ids }), router)}
-                />
-              ) : (
-                listed.map((c, i) => <ChannelRow key={c.id} c={c} holdsNote={c.name === noteChannel} first={i === 0} />)
-              )}
-            </CollapsibleContent>
-          </Collapsible>
-
-          {/* DM agents (a computer; a phone has the row above): a conversation with an agent, each message a post answered in its thread
-              (lib/dm.ts): one per agent. */}
-          {dms.length > 0 && (
-            <Collapsible defaultOpen className="max-md:hidden">
-              <SectionHead name="DM agents" actions={[{ label: 'Go to Agents', icon: <Bot />, onSelect: () => void router.navigate({ to: '/agents' }) }, newSection]} />
-              <CollapsibleContent>
-                {dms.map((c) => (
-                  <ChannelRow key={c.id} c={c} first />
-                ))}
-              </CollapsibleContent>
-            </Collapsible>
-          )}
           <NewSectionRow />
           </div>
       </>

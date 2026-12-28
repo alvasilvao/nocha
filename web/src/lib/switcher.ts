@@ -1,5 +1,6 @@
 // The quick switcher's list (components/QuickSwitcher.tsx, ⌘/Ctrl+K): channels, notes and Nocha's
 // places, ranked against what's typed. Runs in the page; no server call per key.
+import { CHANNELS, DMS, STARRED, sectionOrder } from '#/lib/section-order'
 import { channelHref } from '#/lib/channel-link'
 import { DM_CHANNEL } from '#/lib/dm'
 import { noteSlug } from '#/lib/note-links'
@@ -157,20 +158,28 @@ export function stepChannel<C extends ChannelLike>(order: C[], current: string |
 
 type Refs = { kind: string; ref: string }[]
 
-/** The side panel's channel order: the ones in my own sections, the starred ones in their star order, then the rest. */
-export function panelOrder<C extends { id: string; starred: boolean }>(channels: C[], stars: Refs, sections: { items: Refs }[] = []): C[] {
-  const byId = new Map(channels.map((c) => [c.id, c]))
-  const first = [...sections.flatMap((s) => s.items), ...stars].flatMap((s) => (s.kind === 'channel' ? (byId.get(s.ref) ?? []) : []))
-  return [...new Set([...first, ...channels])]
-}
-
 type Dm = { id: string; dm?: { label: string } | null }
 /** DM agents, as the side panel lists them: the default agent's first, then by name. */
 export const byDm = (a: Dm, b: Dm) =>
   Number(b.id === DM_CHANNEL) - Number(a.id === DM_CHANNEL) || (a.dm?.label ?? '').localeCompare(b.dm?.label ?? '')
 
-/** The channels with a number (⌃⌘ or Ctrl+Alt with 1 to 9): the side panel's first nine from the top, under the Journal, which has a letter. */
-export function numbered<C extends Dm & { starred: boolean }>(channels: C[], stars: Refs, sections: { items: Refs }[] = []): C[] {
-  const rows = [...channels.filter((c) => !c.dm), ...channels.filter((c) => c.dm).sort(byDm)]
-  return panelOrder(rows, stars, sections).filter((c) => c.id !== 'daily').slice(0, 9)
+/** The side panel's channels from the top: section by section, in `order` (lib/section-order.ts). */
+export function panelOrder<C extends Dm & { starred: boolean }>(channels: C[], stars: Refs, sections: { id: number; items: Refs }[] = [], order: number[] = []): C[] {
+  const byId = new Map(channels.map((c) => [c.id, c]))
+  const found = (refs: Refs) => refs.flatMap((s) => (s.kind === 'channel' ? (byId.get(s.ref) ?? []) : []))
+  // One is in one place only: a section of mine, or else Starred, or else Nocha's.
+  const mine = new Set(sections.flatMap((s) => found(s.items)))
+  const starred = found(stars).filter((c) => !mine.has(c))
+  const rest = channels.filter((c) => !mine.has(c) && !starred.includes(c))
+  const lists = new Map<number, C[]>([
+    ...sections.map((s) => [s.id, found(s.items)] as const),
+    [STARRED, starred],
+    [CHANNELS, rest.filter((c) => !c.dm)],
+    [DMS, rest.filter((c) => c.dm).sort(byDm)],
+  ])
+  return [...new Set(sectionOrder(order, sections.map((s) => s.id)).flatMap((id) => lists.get(id) ?? []))]
 }
+
+/** The channels with a number (⌃⌘ or Ctrl+Alt with 1 to 9): the side panel's first nine from the top, under the Journal, which has a letter. */
+export const numbered = <C extends Dm & { starred: boolean }>(...panel: Parameters<typeof panelOrder<C>>): C[] =>
+  panelOrder(...panel).filter((c) => c.id !== 'daily').slice(0, 9)

@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
 import { renameFolder, renameNote, trashFolder, trashNote } from '#/server/notes.server'
-import { createSection, deleteSection, orderSection, orderSections, renameSection, restoreSection, sections, setInSection } from '#/server/sections.server'
+import { createSection, deleteSection, orderSection, orderSections, panelSections, renameSection, restoreSection, sections, setInSection } from '#/server/sections.server'
 import { restoreTrashed } from '#/server/trash.server'
 import { vault } from './helpers'
 
@@ -14,7 +14,7 @@ const folder = (ref: string) => ({ kind: 'folder' as const, ref })
 const all = () => sections().map((s) => [s.name, ...s.items.map((i) => i.ref)])
 
 beforeEach(() => {
-  db.exec('DELETE FROM sections; DELETE FROM stars')
+  db.exec('DELETE FROM sections; DELETE FROM stars; DELETE FROM settings')
   vault({ 'Work/Plan': 'x', 'Work/Sub/Deep': 'y', 'Workshop/Other': 'z' })
 })
 
@@ -53,6 +53,25 @@ describe('sections', () => {
     restoreSection(was)
     expect(all()).toEqual([['A', 'Work/Plan'], ['B', 'x']])
     expect(deleteSection(9999)).toBeNull()
+  })
+
+  it('has Starred (0), Channels (-1) and DM agents (-2) under mine until they’re moved, then where they were put', () => {
+    const a = createSection('A')
+    const b = createSection('B')
+    expect(panelSections()).toEqual([a, b, 0, -1, -2])
+    orderSections([-2, a, -1, b, 0])
+    expect(panelSections()).toEqual([-2, a, -1, b, 0])
+    const c = createSection('C') // after the last of mine
+    expect(panelSections()).toEqual([-2, a, -1, b, c, 0])
+    orderSections([c, -1, b, a]) // without DM agents and Starred (not shown): they keep their places
+    expect(panelSections()).toEqual([-2, c, -1, b, a, 0])
+    expect(all()).toEqual([['C'], ['B'], ['A']])
+    const was = deleteSection(b)!
+    expect(panelSections()).toEqual([-2, c, -1, a, 0])
+    restoreSection(was)
+    expect(panelSections()).toEqual([-2, c, -1, b, a, 0])
+    orderSections([9999, a, a]) // gone, and twice
+    expect(panelSections()).toEqual([-2, c, -1, b, a, 0])
   })
 
   it('follows notes and folders renamed', () => {

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Every row and heading of the side panel has Nocha's menu (components/RowMenu.tsx), on a right-click and a long-press.
 import { enqueue, longPress, root, router, server } from './ui'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { ChannelSummary } from '#/functions/channels'
 
@@ -83,6 +83,25 @@ it('a section of mine: its name has what its ⋯ has', async () => {
   fireEvent.contextMenu(screen.getByRole('button', { name: 'Mine' }))
   const names = (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
   expect(names).toEqual(['Add…', 'Edit order', 'Name and icon…', 'Move sections', 'Delete section'])
+})
+
+it.each([
+  ['Starred', 0, [0, 1, 2, -1, -2]],
+  ['Channels', -1, [-1, 1, 2, 0, -2]],
+  ['DM agents', -2, [-2, 1, 2, 0, -1]],
+])('%s is among my sections: dragged by its name, and in Move sections', async (name, id, order) => {
+  list()
+  const heading = screen.getAllByRole('button', { name }).find((b) => b.closest(`[data-panel-section="${id}"]`))!
+  expect(heading.getAttribute('draggable')).toBe('true')
+  const dataTransfer = { types: ['application/x-nocha-panel'], setData: vi.fn() }
+  fireEvent.dragStart(heading, { dataTransfer })
+  const first = screen.getByRole('region', { name: 'Mine' })
+  first.getBoundingClientRect = () => new DOMRect(0, 10, 100, 10)
+  for (const what of ['dragOver', 'drop'] as const) fireEvent(first, Object.defineProperty(createEvent[what](first, { dataTransfer }), 'clientY', { value: 0 }))
+  await waitFor(() => expect(server.sortSections).toHaveBeenCalledExactlyOnceWith({ data: order }))
+  fireEvent.contextMenu(heading)
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Move sections' }))
+  expect(screen.getAllByRole('button', { name: /^Move / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Move Mine', 'Move Bare', 'Move Starred', 'Move Channels', 'Move DM agents'])
 })
 
 it('New in notes: all seen, each in the version it has, with Undo', async () => {

@@ -45,7 +45,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Home</b> is the side panel: Catch up, Threads, Drafts, the Journal, <b>Notes</b> (Recent, Starred, All notes), sections of your own, your <b>Starred</b> channels, then{' '}
-          <b>Channels</b>. On a phone it's the first tab; on a computer it's always on the left.
+          <b>Channels</b> and DM agents, until you put them in another order. On a phone it's the first tab; on a computer it's always on the left.
         </li>
         <li>
           <b>Sections of your own:</b> <b>New section</b>, at the end of the side panel, puts the channels, folders and notes
@@ -55,7 +55,8 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Your own order:</b> on a computer, drag a row of Channels, Starred or a section to where you want it, also into another section, and a
-          section by its name. On a phone, use <b>Edit order</b>, beside the list's name or in the section's <b>⋯</b>.
+          section, or Starred, Channels or DM agents, by its name. On a phone, use <b>Edit order</b>, beside the list's name or in the section's <b>⋯</b>, and{' '}
+          <b>Move sections</b>, in the <b>⋯</b> or on holding the name of Starred or Channels.
         </li>
         <li>
           The tabs (Home, Calendar, To-do, Read later, Search) can be put in any order in <Link to="/settings/{-$section}" params={{ section: 'appearance' }}>Settings → Appearance</Link>.

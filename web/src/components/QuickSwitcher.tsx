@@ -56,6 +56,7 @@ export function QuickSwitcher({
   channels,
   stars,
   sections,
+  sectionOrder,
   notes,
   opened = [],
   runner,
@@ -64,6 +65,8 @@ export function QuickSwitcher({
   channels: ChannelSummary[]
   stars: Star[]
   sections: PanelSection[]
+  /** Their order, Nocha's among them (lib/section-order.ts). */
+  sectionOrder?: number[]
   notes: NoteRef[]
   /** The notes opened last, by id, newest first. */
   opened?: string[]
@@ -74,8 +77,8 @@ export function QuickSwitcher({
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [help, setHelp] = useState(false)
-  const order = useMemo(() => panelOrder(channels, stars, sections), [channels, stars, sections])
-  const numbers = useMemo(() => numbered(channels, stars, sections), [channels, stars, sections])
+  const order = useMemo(() => panelOrder(channels, stars, sections, sectionOrder), [channels, stars, sections, sectionOrder])
+  const numbers = useMemo(() => numbered(channels, stars, sections, sectionOrder), [channels, stars, sections, sectionOrder])
   const numberIds = useMemo(() => numbers.map((c) => c.id), [numbers])
   const items = useMemo(
     () => switchItems(order, notes, runner ? PLACES : PLACES.filter((p) => p.href !== '/agents')),

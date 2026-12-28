@@ -3,11 +3,12 @@
 import { longPress, root, router, server } from './ui'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import type { NochaSection } from '#/components/PanelSections'
 import type { ChannelSummary } from '#/functions/channels'
 
 vi.doMock('#/components/NavRail', () => ({ BandIcons: () => null }))
 vi.doMock('#/components/NochaMenu', () => ({ NochaMenu: () => null, SECTION_ICONS: {} }))
-vi.doMock('#/components/PanelSections', () => ({ PanelSections: () => null, NewSectionRow: () => null, useNewSection: () => async () => {}, newSectionAction: () => ({ label: 'New section…', onSelect: () => {} }) }))
+vi.doMock('#/components/PanelSections', () => ({ PanelSections: ({ nochas }: { nochas: NochaSection[] }) => nochas.map((s) => <div key={s.id}>{s.show({ actions: [] })}</div>), NewSectionRow: () => null, useNewSection: () => async () => {}, newSectionAction: () => ({ label: 'New section…', onSelect: () => {} }) }))
 vi.doMock('#/components/PanelNotes', () => ({ PanelNotes: () => null }))
 vi.doMock('#/components/SetupList', () => ({ SetupList: () => null }))
 vi.doMock('#/lib/unsent-notes', () => ({ useStuckDrafts: () => [] }))

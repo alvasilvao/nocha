@@ -8,14 +8,14 @@ import { Button } from '#/components/ui/button'
 import { CollapsibleTrigger } from '#/components/ui/collapsible'
 import { cn } from '#/lib/utils'
 
-/** `onEdit`: only where there's an order to edit. `actions`: its menu's, after Edit order. */
-export function SectionHead({ name, editing = false, onEdit, actions }: { name: string; editing?: boolean; onEdit?: (on: boolean) => void; actions: MenuAction[] }) {
+/** `onEdit`: only where there's an order to edit. `actions`: its menu's, after Edit order. `drag`: its name drags the list (panel-drag.tsx). */
+export function SectionHead({ name, editing = false, onEdit, actions, drag }: { name: string; editing?: boolean; onEdit?: (on: boolean) => void; actions: MenuAction[]; drag?: React.HTMLAttributes<HTMLButtonElement> & { draggable: true } }) {
   const order: MenuAction[] = onEdit ? [{ label: editing ? 'Done editing order' : 'Edit order', icon: <ArrowUpDown />, onSelect: () => onEdit(!editing) }] : []
   return (
     <div className="flex items-center pr-2">
       <RowMenu<HTMLButtonElement> model={{ title: name, actions: [...order, ...actions], remind: null }}>
         {(ref, menuOpen) => (
-          <CollapsibleTrigger ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(sectionTrigger, rowMenuLook, 'flex-1')}>
+          <CollapsibleTrigger ref={ref} {...drag} data-menu={menuOpen ? '' : undefined} className={cn(sectionTrigger, rowMenuLook, 'flex-1')}>
             <ChevronRight className={sectionArrow} />
             {name}
           </CollapsibleTrigger>

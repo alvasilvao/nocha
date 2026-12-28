@@ -185,7 +185,7 @@ function Layout() {
   const data = Route.useLoaderData()
   useEffect(() => void (heldRoot = data), [data])
   // `sections`: none in a copy kept offline from before there were any.
-  const { channels, stars, sections = [], totalUnread, threads, drafts, todo, readLater, settings, notesTree, side, newNotes, runner, setup, update, recent } = data
+  const { channels, stars, sections = [], sectionOrder, totalUnread, threads, drafts, todo, readLater, settings, notesTree, side, newNotes, runner, setup, update, recent } = data
   // Learn the shortcuts, in Finish setting up, ticks each as it's used (components/LookAround.tsx).
   const usedKey = (what: 'jump' | 'letters') => {
     if (setup.left.includes('keys') && !setup.did.includes(what)) void didExplore({ data: what, fetch: aside }).catch(() => {})
@@ -440,7 +440,7 @@ function Layout() {
             !atHome && 'hidden',
           )}
         >
-          <ChannelList section={sectionOf(pathname)} channels={channels} stars={stars} sections={sections} notesTree={notesTree} threads={threads} drafts={drafts} newNotes={newNotes} setup={setup} update={update} />
+          <ChannelList section={sectionOf(pathname)} channels={channels} stars={stars} sections={sections} sectionOrder={sectionOrder} notesTree={notesTree} threads={threads} drafts={drafts} newNotes={newNotes} setup={setup} update={update} />
         </aside>
         <section
           ref={pageRef}
@@ -484,7 +484,7 @@ function Layout() {
         {/* Select text in a post or note: a Quote button by it. */}
         <QuoteSelection />
         {/* ⌘/Ctrl+K and the other keys (components/QuickSwitcher.tsx). */}
-        <QuickSwitcher channels={channels} stars={stars} sections={sections} notes={notesTree.notes} opened={recent?.opened} runner={runner} onUsed={usedKey} />
+        <QuickSwitcher channels={channels} stars={stars} sections={sections} sectionOrder={sectionOrder} notes={notesTree.notes} opened={recent?.opened} runner={runner} onUsed={usedKey} />
         <FolderPickerHost />
         <SectionDialogs />
         <AskHost />

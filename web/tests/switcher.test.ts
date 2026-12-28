@@ -83,7 +83,10 @@ describe('channel steps', () => {
     const stars = [{ kind: 'channel', ref: 'c' }, { kind: 'note', ref: 'x' }, { kind: 'channel', ref: 'b' }]
     expect(panelOrder(cs, stars).map((c) => c.id)).toEqual(['c', 'b', 'a'])
     // My own sections are above Starred; one in both is once, there.
-    expect(panelOrder(cs, stars, [{ items: [{ kind: 'channel', ref: 'b' }] }]).map((c) => c.id)).toEqual(['b', 'c', 'a'])
+    expect(panelOrder(cs, stars, [{ id: 1, items: [{ kind: 'channel', ref: 'b' }] }]).map((c) => c.id)).toEqual(['b', 'c', 'a'])
+    // In another order: Channels (-1) on top, then Starred (0), then mine.
+    const more = [...cs, ch('d')]
+    expect(panelOrder(more, stars, [{ id: 1, items: [{ kind: 'channel', ref: 'b' }] }], [-1, 0, 1]).map((c) => c.id)).toEqual(['a', 'd', 'c', 'b'])
   })
 })
 
