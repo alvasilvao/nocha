@@ -58,6 +58,7 @@ import { PARTS } from '#/styles'
 import { cn } from '#/lib/utils'
 import { BUILD, hasUnsavedDraft } from '#/lib/build'
 import appCss from '../styles.css?url'
+import textFont from '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?url'
 import { iconUrl } from '#/lib/icon-version'
 
 // The notes tree this page holds (the root loader): sent again only when it changed.
@@ -141,6 +142,9 @@ export const Route = createRootRoute({
       { title: loaderData?.totalUnread ? `Nocha (${loaderData.totalUnread})` : 'Nocha' },
     ],
     links: [
+      // The text's font, asked for with the page: found only through the stylesheet it came after the first paint,
+      // and a reload drew the text twice, in the device's font and then in this one.
+      { rel: 'preload', as: 'font', type: 'font/woff2', href: textFont, crossOrigin: 'anonymous' },
       { rel: 'stylesheet', href: appCss },
       // Makes it an installable app (needed for push notifications on an iPhone).
       { rel: 'manifest', href: '/manifest.webmanifest' },
