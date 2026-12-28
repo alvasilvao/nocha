@@ -1,4 +1,4 @@
-// The quick switcher's list (components/QuickSwitcher.tsx, ⌘/Ctrl+K): channels, notes and Nocha's
+// The quick switcher's list (components/QuickSwitcher.tsx, ⌘/Ctrl+K): channels, folders, notes and Nocha's
 // places, ranked against what's typed. Runs in the page; no server call per key.
 import { CHANNELS, DMS, STARRED, sectionOrder } from '#/lib/section-order'
 import { channelHref } from '#/lib/channel-link'
@@ -9,9 +9,9 @@ import { hasFilters, parseSearch } from '#/lib/search-query'
 
 export type SwitchItem = {
   key: string
-  kind: 'channel' | 'note' | 'place'
+  kind: 'channel' | 'folder' | 'note' | 'place'
   label: string
-  detail?: string // a note's folder; a place's hint
+  detail?: string // a note's folder, the one a folder is in; a place's hint
   icon?: string // emoji (a channel's, a place's)
   seed?: string // a channel's id, for its avatar tint
   unread?: number
@@ -46,8 +46,10 @@ export const PLACES: SwitchItem[] = [
 
 export const noteHref = (id: string) => '/notes/' + noteSlug(id).split('/').map(encodeURIComponent).join('/')
 
-/** Everything the switcher can open. `places`: without Agents when nothing runs jobs. */
-export function switchItems(channels: ChannelLike[], notes: NoteRef[], places: SwitchItem[] = PLACES): SwitchItem[] {
+const folderHref = (path: string) => '/folders/' + noteSlug(path).split('/').map(encodeURIComponent).join('/')
+
+/** Everything the switcher can open. `places`: without Agents when nothing runs jobs. `folders`: not the channels' (lib/find-names.ts plainFolders). */
+export function switchItems(channels: ChannelLike[], notes: NoteRef[], places: SwitchItem[] = PLACES, folders: string[] = []): SwitchItem[] {
   return [
     ...channels.map((c) => ({
       key: 'c:' + c.id,
@@ -60,6 +62,10 @@ export function switchItems(channels: ChannelLike[], notes: NoteRef[], places: S
       href: channelHref(c.name),
     })),
     ...places,
+    ...folders.map((f) => {
+      const cut = f.lastIndexOf('/')
+      return { key: 'f:' + f, kind: 'folder' as const, label: f.slice(cut + 1), ...(cut > 0 ? { detail: f.slice(0, cut) } : {}), href: folderHref(f) }
+    }),
     ...notes.map((n) => ({ key: 'n:' + n.id, kind: 'note' as const, label: n.title, detail: n.folder, href: noteHref(n.id) })),
   ]
 }
@@ -116,12 +122,24 @@ export function channelHits<C extends ChannelLike>(channels: C[], q: string, lim
     .slice(0, limit)
 }
 
-/** Kinds in a tie: a channel before a place before a note (the switcher is mostly for channels). */
-const KIND_ORDER = { channel: 0, place: 1, note: 2 }
+/** Among names that fit as well: channels first (the switcher is mostly for them), notes last. */
+const KIND_ORDER = { channel: 0, place: 1, folder: 2, note: 3 }
+
+/** How a name fits what's typed (both folded): it's it, starts with it, has a word that does, has it inside, or only its letters in order. */
+const FIT = { place: 6, whole: 5, start: 4, word: 3, inside: 2, folder: 1, letters: 0 }
+function fitOf(q: string, t: string): number {
+  if (t === q) return FIT.whole
+  if (t.startsWith(q)) return FIT.start
+  for (let at = t.indexOf(q); at > 0; at = t.indexOf(q, at + 1)) if (/[^\p{L}\p{N}]/u.test(t[at - 1])) return FIT.word
+  return t.includes(q) ? FIT.inside : FIT.letters
+}
 
 /**
  * The best `limit` items for `query`. Nothing typed: channels with unread posts, the notes opened last
  * (`opened`, by id), then the places (what you'd jump to without typing).
+ *
+ * Typed: Nocha's places with a word that starts with it; then everything by how its name fits (FIT); then
+ * notes only their folder matches. Those that fit as well: by kind, the notes opened last, the best score.
  */
 export function rank(items: SwitchItem[], query: string, limit = 12, opened: string[] = []): SwitchItem[] {
   if (!query.trim()) {
@@ -131,13 +149,34 @@ export function rank(items: SwitchItem[], query: string, limit = 12, opened: str
     return [...unread.slice(0, limit), ...notes, ...items.filter((i) => i.kind === 'place').slice(0, Math.max(0, limit - unread.length))]
   }
   const q = foldQuery(query)
-  const scored: { item: SwitchItem; s: number }[] = []
+  const place = new Map(opened.map((id, i) => ['n:' + id, i]))
+  const scored: { item: SwitchItem; fit: number; at: number; s: number }[] = []
   for (const item of items) {
     const label = fold(item.label)
-    const s = Math.max(scoreFolded(q, label) ?? -1, item.kind === 'note' && item.detail ? (scoreFolded(q, `${fold(item.detail)}/${label}`) ?? -1) - 50 : -1)
-    if (s >= 0) scored.push({ item, s })
+    const at = place.get(item.key) ?? opened.length
+    const s = scoreFolded(q, label) ?? -1
+    let fit = s < 0 ? -1 : fitOf(q, label)
+    if (item.kind === 'place' && fit >= FIT.word) fit = FIT.place
+    if (fit > FIT.letters) {
+      scored.push({ item, fit, at, s })
+      continue
+    }
+    // Not in its name: a note may be found by its folder ("football/train").
+    const path = item.kind === 'note' && item.detail ? `${fold(item.detail)}/${label}` : ''
+    const inPath = path ? (scoreFolded(q, path) ?? -1) : -1
+    if (inPath >= 0 && path.includes(q)) scored.push({ item, fit: FIT.folder, at, s: inPath })
+    else if (Math.max(s, inPath) >= 0) scored.push({ item, fit: FIT.letters, at, s: Math.max(s, inPath - 50) })
   }
-  scored.sort((a, b) => b.s - a.s || KIND_ORDER[a.item.kind] - KIND_ORDER[b.item.kind] || a.item.label.localeCompare(b.item.label))
+  scored.sort(
+    (a, b) =>
+      b.fit - a.fit ||
+      // Letters here and there: how close together they are says more than the kind.
+      (a.fit === FIT.letters ? b.s - a.s : 0) ||
+      KIND_ORDER[a.item.kind] - KIND_ORDER[b.item.kind] ||
+      a.at - b.at ||
+      b.s - a.s ||
+      a.item.label.localeCompare(b.item.label),
+  )
   return scored.slice(0, limit).map((x) => x.item)
 }
 

@@ -1,5 +1,5 @@
 // Keyboard ways round Nocha:
-// - ⌘/Ctrl+K: the quick switcher, any channel, note or place by a few letters (lib/switcher.ts).
+// - ⌘/Ctrl+K: the quick switcher, any channel, folder, note or place by a few letters (lib/switcher.ts).
 // - Alt+↑/↓: the channel above or below in the side panel; with Shift, the next one with unread posts.
 // - Shift+Esc: mark everything read (asks first, in a toast).
 // - ⌃⌘ or Ctrl+Alt with a letter or a number: straight to a place, or one of the first nine channels (hooks/use-go-keys.ts); the two held show the letters (KeyHints).
@@ -7,7 +7,7 @@
 // - ⌘/Ctrl+/: these shortcuts.
 // On a phone without a keyboard none of this shows; the Search tab is the way there.
 import { useRouter } from '@tanstack/react-router'
-import { FileText } from 'lucide-react'
+import { FileText, Folder } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
@@ -18,6 +18,7 @@ import type { PanelSection } from '#/functions/sections'
 import type { ChannelSummary } from '#/functions/channels'
 import type { Star } from '#/functions/sidebar'
 import { failed, savedOffline } from '#/lib/notice'
+import { plainFolders } from '#/lib/find-names'
 import { enqueue } from '#/lib/outbox'
 import { GO_KEYS } from '#/lib/go-keys'
 import type { NoteRef } from '#/lib/note-links'
@@ -35,7 +36,7 @@ const inField = (t: EventTarget | null) =>
 const currentChannel = () => channelAt(location.pathname)
 
 export const SHORTCUTS: [keys: string, what: string][] = [
-  ['⌘/Ctrl K', 'Jump to a channel, note or place'],
+  ['⌘/Ctrl K', 'Jump to a channel, folder, note or place'],
   ['+', 'Add a note or a task, or ask your agent'],
   ['Any letter', 'On To-do, a DM, a thread, All notes or Search: starts typing in its box'],
   ['Alt ↑ / ↓', 'Channel above or below'],
@@ -58,6 +59,8 @@ export function QuickSwitcher({
   sections,
   sectionOrder,
   notes,
+  folders,
+  folderChannels,
   opened = [],
   runner,
   onUsed,
@@ -68,6 +71,9 @@ export function QuickSwitcher({
   /** Their order, Nocha's among them (lib/section-order.ts). */
   sectionOrder?: number[]
   notes: NoteRef[]
+  /** Every folder, and the channels' own among them (not listed twice). */
+  folders?: string[]
+  folderChannels?: { folder: string }[]
   /** The notes opened last, by id, newest first. */
   opened?: string[]
   runner: boolean
@@ -81,8 +87,8 @@ export function QuickSwitcher({
   const numbers = useMemo(() => numbered(channels, stars, sections, sectionOrder), [channels, stars, sections, sectionOrder])
   const numberIds = useMemo(() => numbers.map((c) => c.id), [numbers])
   const items = useMemo(
-    () => switchItems(order, notes, runner ? PLACES : PLACES.filter((p) => p.href !== '/agents')),
-    [order, notes, runner],
+    () => switchItems(order, notes, runner ? PLACES : PLACES.filter((p) => p.href !== '/agents'), plainFolders(folders ?? [], folderChannels ?? [])),
+    [order, notes, runner, folders, folderChannels],
   )
   // The latest of these for the one key listener.
   const latest = useRef({ order, onUsed })
@@ -160,7 +166,7 @@ export function QuickSwitcher({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent variant="top" showCloseButton={false} className="gap-0 overflow-hidden p-0 sm:max-w-xl">
           <DialogTitle className="sr-only">Jump to</DialogTitle>
-          <DialogDescription className="sr-only">A channel, note or place by name</DialogDescription>
+          <DialogDescription className="sr-only">A channel, folder, note or place by name</DialogDescription>
           {open && <SwitcherBody items={items} opened={opened} onPick={go} />}
         </DialogContent>
       </Dialog>
@@ -194,7 +200,7 @@ export function QuickSwitcher({
 }
 
 /** What each kind is under, before anything's typed. */
-const GROUP = { channel: 'Unread', note: 'Recently opened', place: 'Places' }
+const GROUP = { channel: 'Unread', folder: 'Folders', note: 'Recently opened', place: 'Places' }
 
 function SwitcherBody({ items, opened, onPick }: { items: SwitchItem[]; opened: string[]; onPick: (i: SwitchItem) => void }) {
   const [query, setQuery] = useState('')
@@ -249,6 +255,8 @@ function SwitcherBody({ items, opened, onPick }: { items: SwitchItem[]; opened: 
             >
               {item.kind === 'note' ? (
                 <FileText className="size-5 shrink-0 text-muted-foreground" />
+              ) : item.kind === 'folder' ? (
+                <Folder className="size-5 shrink-0 text-muted-foreground" />
               ) : (
                 <IconTile icon={item.icon ?? '#'} size="sm" seed={item.seed} />
               )}

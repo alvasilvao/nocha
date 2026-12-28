@@ -11,7 +11,7 @@ Nocha is an inbox for your jobs and notes. This page explains each part of it.
 - **Your own order:** on a computer, drag a row of Channels, Starred or a section to where you want it, also into another section, and a section, or Starred, Channels or DM agents, by its name. On a phone, use **Edit order**, beside the list's name or in the section's **⋯**, and **Move sections**, in the **⋯** or on holding the name of Starred or Channels.
 - The tabs (Home, Calendar, To-do, Read later, Search) can be put in any order in [Settings → Appearance](/settings/appearance). On a phone, swipe sideways to go to the tab beside this one, and swipe in from the left edge to go back. Tapping the tab you're already on scrolls back to the top.
 - Two menus: **Nocha's logo** is how this Nocha runs (phone and devices, AI, voice, housekeeping, Help), and **your emoji** is you (profile, appearance, notifications).
-- **Jump to anything:** ⌘/Ctrl K opens the quick switcher. Type a few letters of a channel, note or place (letters in order work too: `fbh` finds football-highlights), then ↑↓ and ↵.
+- **Jump to anything:** ⌘/Ctrl K opens the quick switcher. Type a few letters of a channel, folder, note or place (letters in order work too: `fbh` finds football-highlights), then ↑↓ and ↵. Nocha’s own places, like Reminders and Read later, come first.
 - The round **+** (bottom right on a phone, in the rail on a computer) adds a note or a to-do, typed or spoken.
 
 ## Channels and posts
@@ -151,7 +151,7 @@ Filters work without words too: `in:#football has:link` lists the newest posts t
 
 On a computer. ⌃⌘ (Mac) or Ctrl Alt (Windows, Linux) with a letter goes straight to a place, even while you're typing in a box. With 1 to 9, to one of the first nine channels and DMs of the side panel. Hold the two to see them all. Agents' needs a runner.
 
-- ⌘/Ctrl K: Jump to a channel, note or place
+- ⌘/Ctrl K: Jump to a channel, folder, note or place
 
 - +: Add a note or a task, or ask your agent
 

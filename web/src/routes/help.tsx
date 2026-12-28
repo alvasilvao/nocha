@@ -68,8 +68,8 @@ const SECTIONS: Section[] = [
           <b>your emoji</b> is you (profile, appearance, notifications).
         </li>
         <li>
-          <b>Jump to anything:</b> <K>⌘/Ctrl K</K> opens the quick switcher. Type a few letters of a channel, note or
-          place (letters in order work too: <C>fbh</C> finds football-highlights), then ↑↓ and ↵.
+          <b>Jump to anything:</b> <K>⌘/Ctrl K</K> opens the quick switcher. Type a few letters of a channel, folder, note or
+          place (letters in order work too: <C>fbh</C> finds football-highlights), then ↑↓ and ↵. Nocha’s own places, like Reminders and Read later, come first.
         </li>
         <li>
           The round <b>+</b> (bottom right on a phone, in the rail on a computer) adds a note or a to-do, typed or spoken.

@@ -60,6 +60,38 @@ describe('rank', () => {
   })
 })
 
+describe('rank, typed', () => {
+  const note = (id: string) => ({ id, title: id.slice(id.lastIndexOf('/') + 1), folder: id.slice(0, Math.max(0, id.lastIndexOf('/'))) })
+  const items = switchItems(
+    [ch('weekly-recap'), ch('records')],
+    [note('Reading/llm-wiki'), note('Work/Redpine'), note('Work/Rest days'), note('Work/Thread notes')],
+    PLACES,
+    ['Reading', 'Work'],
+  )
+  const names = (q: string, opened?: string[]) => rank(items, q, 50, opened).map((i) => i.label)
+
+  it('Nocha’s places first, then by how the name fits, then notes only their folder matches', () => {
+    const r = names('re')
+    expect(r.slice(0, 3).sort()).toEqual(['Read later', 'Recent', 'Reminders'])
+    expect(r.slice(3, 8)).toEqual(['records', 'Reading', 'Redpine', 'Rest days', 'weekly-recap'])
+    expect(r.indexOf('Thread notes')).toBeGreaterThan(r.indexOf('weekly-recap'))
+    expect(r.indexOf('llm-wiki')).toBeGreaterThan(r.indexOf('Thread notes'))
+  })
+
+  it('a place with it only inside a word isn’t put first', () => {
+    expect(names('re').indexOf('Threads & DMs')).toBeGreaterThan(names('re').indexOf('weekly-recap'))
+  })
+
+  it('of notes that fit as well, the one opened last', () => {
+    const r = names('re', ['Work/Rest days'])
+    expect(r.indexOf('Rest days')).toBeLessThan(r.indexOf('Redpine'))
+  })
+
+  it('opens a folder', () => {
+    expect(rank(items, 'reading')[0].href).toBe('/folders/reading')
+  })
+})
+
 describe('channel steps', () => {
   const order = [ch('a'), ch('b', 3), ch('c'), ch('d', 1, { muted: true }), ch('e', 2)]
 
