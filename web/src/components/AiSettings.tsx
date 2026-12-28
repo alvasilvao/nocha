@@ -1,6 +1,7 @@
 // Settings → AI: what runs jobs and answers. You pick whose subscription or API key to use and sign in;
 // the program that runs it (Claude Code for Claude, pi for the rest) follows from that and is only named.
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Choice, ChoiceList } from '#/components/ChoiceList'
 import { ClaudeSignIn } from '#/components/ClaudeSignIn'
 import { LocalServer } from '#/components/LocalServer'
@@ -34,7 +35,8 @@ const OWN_SEARCH = ['openai', 'openai-codex']
 /** The one in use, or null while none is chosen. */
 const providerOf = (c: Engine | null) => (!c ? null : c.engine === 'pi' ? c.model.split('/')[0]! : 'claude')
 
-export function AiSettings({ onChanged }: { onChanged: () => void }) {
+/** `next`: the way on in Finish setting up, right under the sign-in of the AI in use. */
+export function AiSettings({ onChanged, next }: { onChanged: () => void; next?: ReactNode }) {
   const [ai, setAiState] = useState<Ai | null>(null)
   // The row open: the AI in use at first, none on a new install.
   const [provider, setProvider] = useState<string | null>(null)
@@ -102,6 +104,7 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
           onSignedIn={(_, fresh) => void onSignedIn(provider, fresh)}
         />
       )}
+      {inUse === provider && next}
       {!saved || inUse !== provider ? (
         isSignedIn(provider) && (
           <Button size="sm" variant="outline" disabled={provider !== 'claude' && !models.length} onClick={() => void choose()}>
@@ -156,6 +159,8 @@ export function AiSettings({ onChanged }: { onChanged: () => void }) {
       {pi.loggedIn.some((id) => !OWN_SEARCH.includes(id)) && (
         <SearchKey saved={ai.searchKey} onSaved={(searchKey) => setAiState((now) => now && { ...now, searchKey })} />
       )}
+      {/* That row is folded, or no AI is chosen. */}
+      {(!inUse || provider !== inUse) && next}
     </div>
   )
 }

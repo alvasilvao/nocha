@@ -540,7 +540,7 @@ const SECTIONS: Section[] = [
           signing in from the page (a link to open, then a code or key).
         </li>
         <li>
-          <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your notes folder, your name, the AI’s sign-in, your first jobs and a first note, then, <b>When you want</b>,
+          <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your notes folder, your name, the AI’s sign-in, your first jobs and a first note, and, once those jobs are made, <b>When you want</b>:
           things to try and to add: a channel, a DM, your calendar, your phone, dictation. It goes away once everything is done or skipped: <b>✕</b> skips one of those,
           <b>Skip all</b> the lot (what you add is also here in <Link to="/settings/{-$section}">Settings</Link>). Until then, a tap on its heading folds it or opens it, on this device.
         </li>

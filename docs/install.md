@@ -17,7 +17,7 @@ You need curl, about 3 GB free, and a Claude subscription or
    To read the script first, open that address in a browser. It says what's missing, if anything is, and offers to install or start Docker (on a Mac: opens its download page, or Docker Desktop). It asks which notes to use and
    whether to open Nocha in your browser when it's done, then downloads Nocha, which takes a few minutes, and ends with **Nocha is running**, its address and what's next.
 2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
-   from yours first.) **Finish setting up** is on the left, with the next step marked under **To get started**. **When you want**, below, has things to try and to add; ✕ skips one, **Skip all** the lot.
+   from yours first.) **Finish setting up** is on the left, with the next step marked under **To get started**. **When you want** comes below it after step 5: things to try and to add; ✕ skips one, **Skip all** the lot.
 3. **Your name and emoji** sign what you post. The install asked for your notes folder already;
    to use another, Settings → Notes.
 4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code or a key to paste. On pi, pick a model too.
@@ -259,7 +259,7 @@ A job's channel appears in Nocha with its first post. To run one now: **Run now*
 One rule: **this computer always gets in, and every other device is added once.** Nothing to install on
 any of them. In **Settings → Phone & devices**:
 
-1. **Give Nocha an address**, once: sign in to [Tailscale](https://tailscale.com) (or make a free account)
+1. **Give Nocha an address**, once. You need a [Tailscale](https://tailscale.com) account, free for personal use: sign in, or make one,
    from the link there. Nocha comes with its own Tailscale, a second container next to it
    (`compose.yml`), which starts with it and does nothing until then. If it isn't running, the page has a button
    that starts it (in a clone, the command: `bin/nocha tailscale`), and says why when it can't. The address is `https://nocha.<tailnet>.ts.net`.
@@ -434,8 +434,7 @@ Leave the old one stopped (it stays so after a reboot) until the new one has run
 For a new, empty Nocha on the same computer, run the install line again and choose **Start fresh**. It asks once more first,
 and deletes nothing:
 - **Your notes** aren't touched. You choose again which folder to use.
-  In the same one, the new Nocha uses the **Getting started** folder that's there if nothing in it is yours, else makes
-  **Getting started 2** beside it.
+  In the same one, the new Nocha uses the **Getting started** folder the one before made. What you wrote there stays.
 - **Nocha's data** is moved to `~/nocha-before-<date>`, and the settings to `.env.before-<date>` in the install folder.
   A data folder that's a disk of its own can't be moved like that: Nocha says so, and changes nothing.
 - **If the new one can't be set up** (no room, no network, no notes folder chosen, Ctrl-C), the one from before is put

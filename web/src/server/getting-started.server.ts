@@ -14,7 +14,7 @@ import PICTURE from './getting-started-example.svg?raw'
 import POSTS from './getting-started.md?raw'
 import { beginLook } from './look-around.server'
 import { postMessage } from './messages.server'
-import { NOTES_DIR, createFolder, fileOf, hashOf, writeChannelMark } from './notes.server'
+import { NOTES_DIR, createFolder, hashOf, readNoteFile, writeChannelMark } from './notes.server'
 import { ROOT } from './paths.server'
 import { store, stored } from './settings.server'
 
@@ -73,36 +73,32 @@ const WORDINGS = new Set<string>([
 export const wordingOf = (text: string, day: string) => hashOf(text.trim().replaceAll(day, 'DAY'))
 export const isOurs = (text: string, day: string) => WORDINGS.has(wordingOf(text, day))
 
-/** One of the example files, as Nocha wrote it. */
-const isExample = (dir: string, name: string) =>
-  Object.hasOwn(EXAMPLES, name) && fs.lstatSync(path.join(dir, name)).isFile() && fs.readFileSync(path.join(dir, name), 'utf8') === EXAMPLES[name]
-
-/** The day of the posts in this folder, when it's a Getting started of a Nocha before this one with nothing of yours in it: its
- * posts, all of them, as Nocha wrote them, and no other file. Null: leave it alone. */
-function untouched(folder: string) {
+/** The day of the posts in this folder, when it's the Getting started of a Nocha before this one: at least one of its posts is
+ * there, whatever else is (a reply's Threads/, notes of yours). Today for an empty folder. Null: a folder of yours, leave it alone. */
+function dayOfPosts(folder: string) {
   const dir = path.join(NOTES_DIR, folder)
   try {
     if (!fs.lstatSync(dir).isDirectory()) return null
-    const files = fs.readdirSync(dir).filter((n) => n !== '.channel' && n !== '.DS_Store' && !isExample(dir, n))
-    const day = /^\d{4}-\d{2}-\d{2}(?= )/.exec(files[0] ?? '')?.[0]
-    if (!day) return null
-    const ours = gettingStartedPosts(day).map((p) => `${p.note}.md`)
-    if (files.length !== ours.length || !ours.every((n) => files.includes(n))) return null
-    return files.every((n) => fs.lstatSync(path.join(dir, n)).isFile() && isOurs(fs.readFileSync(path.join(dir, n), 'utf8'), day)) ? day : null
+    const files = fs.readdirSync(dir).filter((n) => n !== '.channel' && n !== '.DS_Store')
+    if (!files.length) return ymd(new Date())
+    const days = files.flatMap((n) => /^\d{4}-\d{2}-\d{2}(?= )/.exec(n) ?? [])
+    const names = (d: string) => gettingStartedPosts(d).map((p) => `${p.note}.md`).filter((n) => files.includes(n))
+    const day = days.sort().reverse().find((d) => names(d).length > 0)
+    return day && names(day).every((n) => fs.lstatSync(path.join(dir, n)).isFile()) ? day : null
   } catch {
     return null // it can't be read: not ours to say
   }
 }
 
 /** The first of Getting started, Getting started 2, … that no folder at the top has, whatever its case, or, with `reuse`, that a
- * Nocha before this one left untouched (`day`: its posts'). */
+ * Nocha before this one made (`day`: its posts'). */
 function pickFolder(reuse: boolean): { folder: string; day: string | null } {
   const taken = new Map(fs.readdirSync(NOTES_DIR).map((n) => [n.toLowerCase(), n]))
   for (let n = 1; ; n++) {
     const folder = n === 1 ? FOLDER : `${FOLDER} ${n}`
     const there = taken.get(folder.toLowerCase())
     if (!there) return { folder, day: null }
-    const day = reuse ? untouched(there) : null
+    const day = reuse ? dayOfPosts(there) : null
     if (day) return { folder: there, day }
   }
 }
@@ -121,14 +117,20 @@ export function writeGettingStarted(): Channel {
     writeChannelMark(folder, old.id)
     syncFeeds()
   } else setChannel(folder, true)
+  // Reused, it was tagged already: its channel and posts are read in now, whatever was seen before.
+  if (day) syncFeeds({ force: true })
   const { id } = stmt('SELECT id FROM channels WHERE folder = ?').get(folder) as { id: string }
   store(CHANNEL, id)
   const posts = gettingStartedPosts(day ?? undefined)
-  // Reused, its notes are there as posts of yours (syncFeeds): Nocha's again, in the same notes, with today's wording.
+  // Reused, its notes are there as posts of yours (syncFeeds): Nocha's again, in the same notes, with today's wording, but for
+  // one you wrote in, which keeps its text.
   if (day)
     for (const p of posts) {
       const note = `${folder}/${p.note}`
-      stmt('UPDATE messages SET job_hash = ? WHERE note_id = ?').run(hashOf(fs.readFileSync(fileOf(note), 'utf8').trim()), note)
+      const text = readNoteFile(note)?.trim()
+      if (!text) continue
+      stmt('UPDATE messages SET job_hash = ? WHERE note_id = ?').run(hashOf(text), note)
+      if (!isOurs(text, day)) p.body = text
     }
   writeExamples(folder)
   const now = Date.now()

@@ -29,7 +29,7 @@ const channel = (id: string, over: Partial<ChannelSummary> = {}): ChannelSummary
   id, name: id, icon: '#', hue: 0, unread: 0, lastAt: 1, lastWhen: '', lastPreview: '', starred: false, muted: false, push: true, dm: null, ...over,
 })
 const tree = { folders: ['Trips'], notes: [{ id: 'Trips/Boat', title: 'Boat', folder: 'Trips' }], channels: [], posts: {}, tags: [], version: 1 }
-const list = (section: 'home' | 'settings' = 'home') =>
+const list = (section: 'home' | 'settings' = 'home', left = ['write', 'channel', 'explore', 'section']) =>
   render(
     <ChannelList
       section={section}
@@ -44,7 +44,7 @@ const list = (section: 'home' | 'settings' = 'home') =>
       reminders={{ unread: 1, any: true }}
       drafts={1}
       newNotes={1}
-      setup={{ left: ['job', 'channel', 'explore', 'section'], done: [], did: [], channel: null } as never}
+      setup={{ left, done: [], did: [], channel: null } as never}
       update="available"
     />,
   )
@@ -111,6 +111,13 @@ it('New in notes: all seen, each in the version it has, with Undo', async () => 
   fireEvent.contextMenu(screen.getByText('New in notes'))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark all seen' }))
   await waitFor(() => expect(enqueue).toHaveBeenCalledWith({ kind: 'notes-seen', notes: [{ id: 'a', hash: '1' }, { id: 'b', hash: '2' }], left: 0, undoKey: expect.any(String) }))
+})
+
+it('Finish setting up: When you want comes once Superpower your notes is done', () => {
+  list('home', ['job', 'write', 'channel', 'explore'])
+  expect(screen.getByLabelText('2 left')).toBeTruthy()
+  expect(screen.getByText('Superpower your notes')).toBeTruthy()
+  for (const name of ['When you want', 'Try a channel', 'Turn on notifications', 'Skip all']) expect(screen.queryByText(name)).toBeNull()
 })
 
 it('Finish setting up: what it needs first, then one group where each step has an ✕, this device’s too', async () => {

@@ -1,5 +1,5 @@
 // Finish setting up: what a new install still needs, on top of the home list until it's done, folded to its
-// heading if you like: what it needs to get started (server/setup.server.ts), then, when you want, what's worth trying or
+// heading if you like: what it needs to get started (server/setup.server.ts), then, once Superpower your notes is done, what's worth trying or
 // adding, this device's own too (hooks/use-device-steps.ts), each with an ✕ that skips it. Each row opens the place that
 // does it, or does it. What's done stays, ticked, until its part of the list is.
 import { Link } from '@tanstack/react-router'
@@ -35,9 +35,10 @@ export function SetupList({ left, done, did = [] }: Setup) {
   // Lit while its page is open, as the panel's other rows.
   const row = cn(sidebarRow, ui.panelLink, rowMenuLook, 'mx-1.5 min-w-0 flex-1 px-2 text-left')
   const first = FIRST.filter((s) => left.includes(s))
-  // These hold the list too, until each is done or skipped.
-  const want = WANT.filter((s) => left.includes(s) && here(s) && (isLookStep(s) || !device.later))
-  const wants = want.length + device.steps.length
+  // These hold the list too, until each is done or skipped. Not shown before Superpower your notes is done: one thing at a time.
+  const wantsYet = !left.includes('job')
+  const want = WANT.filter((s) => wantsYet && left.includes(s) && here(s) && (isLookStep(s) || !device.later))
+  const wants = want.length + (wantsYet ? device.steps.length : 0)
   if (first.length + wants === 0) return null
   // What Nocha needs comes first, so only that is counted until it's done.
   const count = first.length || wants

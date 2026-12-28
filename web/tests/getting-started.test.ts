@@ -161,20 +161,36 @@ describe('the Getting started channel', () => {
     expect(read(dir)[last].trim()).toBe(gettingStartedPosts(DAY)[4].body)
   })
 
-  it('is a new one beside it when I wrote in it, added a note or removed one', async () => {
-    const changes = [
-      (d: string) => fs.appendFileSync(path.join(d, last), 'mine\n'),
-      (d: string) => fs.writeFileSync(path.join(d, 'Mine.md'), 'mine\n'),
-      (d: string) => fs.rmSync(path.join(d, last)),
+  it('is still the one from before when I replied, wrote in it, added a note or removed one; what I wrote stays', () => {
+    const reply = path.join('Threads', `${DAY} Reply to a post.md`)
+    const changes: ((d: string) => void)[] = [
+      (d) => {
+        fs.mkdirSync(path.join(d, 'Threads'))
+        fs.writeFileSync(path.join(d, reply), 'my reply\n')
+      },
+      (d) => fs.appendFileSync(path.join(d, last), 'mine\n'),
+      (d) => fs.writeFileSync(path.join(d, 'Mine.md'), 'mine\n'),
+      (d) => fs.rmSync(path.join(d, last)),
     ]
     for (const [i, change] of changes.entries()) {
       const dir = before(change)
       const was = read(dir)
       writeGettingStarted()
-      expect(gettingStarted()?.folder, `change ${i}`).toBe('Getting started 2')
-      expect(read(dir)).toEqual(was)
+      expect(gettingStarted()?.folder, `change ${i}`).toBe('Getting started')
+      expect(fs.existsSync(path.join(NOTES_DIR, 'Getting started 2'))).toBe(false)
+      expect(read(dir)).toEqual({ [last]: gettingStartedPosts(DAY)[4].body + '\n', ...was })
+      if (i === 0) expect(fs.readFileSync(path.join(dir, reply), 'utf8')).toBe('my reply\n')
+      expect(page().messages.filter((m) => m.authorName === 'Nocha').map((m) => m.noteId)).toEqual(
+        gettingStartedPosts(DAY).map((p) => `Getting started/${p.note}`),
+      )
       empty()
     }
+  })
+
+  it('uses an empty folder by that name', () => {
+    fs.mkdirSync(path.join(NOTES_DIR, 'Getting started'))
+    expect(writeGettingStarted().name).toBe('getting-started')
+    expect(page().messages).toHaveLength(5)
   })
 })
 

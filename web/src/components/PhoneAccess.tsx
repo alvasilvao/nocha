@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { encode } from 'uqr'
 import { CopyButton } from '#/components/CopyButton'
+import { HowTo } from '#/components/HowTo'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import { changeFunnel, connectTailscale, getAccess, newPairLink, removeDevice, removePasskeyOf, retryTailscale, startTailscale } from '#/functions/access'
@@ -32,6 +33,25 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
   <a className="text-primary underline" href={href} target="_blank" rel="noreferrer">
     {children}
   </a>
+)
+
+/** What Tailscale does here, for who hasn't heard of it: Funnel, and who gets in. */
+const HowItWorks = () => (
+  <HowTo title="How it works">
+    <p>
+      Nocha runs on your computer, which other devices can’t reach by themselves. <Ext href="https://tailscale.com">Tailscale</Ext> is a service that connects
+      devices securely. Nocha comes with it, and uses its <Ext href="https://tailscale.com/kb/1223/funnel">Funnel</Ext> to get a web address of its own.
+    </p>
+    <ol className="list-decimal space-y-2 pl-5">
+      <li>A device opens Nocha’s address, from anywhere.</li>
+      <li>Tailscale passes the connection on to this computer. It’s encrypted all the way, so Tailscale can’t read your notes.</li>
+      <li>Nocha asks for a passkey. Only the devices you add have one; anyone else sees just a sign-in page.</li>
+    </ol>
+    <p>
+      Your notes stay on this computer, so it has to be on and online. Rather not be on the internet? Once Nocha has its address, turn on{' '}
+      <b className="font-medium">Only on my Tailscale network</b>: each device then needs the Tailscale app too.
+    </p>
+  </HowTo>
 )
 
 /** For a shell: in single quotes, whatever is in it. */
@@ -228,10 +248,12 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
         <Group title="First, give Nocha an address">
           <Body>
             <p className="text-muted-foreground">
-              Sign in to Tailscale once, here. Your devices don’t need it: they open Nocha’s address, and only the ones you add get in.
+              You need a Tailscale account, which is free for personal use. Sign in once, here. Your other devices don’t need the account or the app: they open
+              Nocha’s address, and only the ones you add get in.
             </p>
             {signIn}
           </Body>
+          <HowItWorks />
         </Group>
         {!compact && devices}
       </>
@@ -242,7 +264,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
     return (
       <Group title="Nocha’s address">
         <Body>
-          <p>Nocha’s Tailscale isn’t running. It’s what lets your other devices open Nocha.</p>
+          <p>Nocha’s Tailscale isn’t running. It’s what lets your other devices open Nocha. You need a Tailscale account, which is free for personal use.</p>
           {a.start.state === 'failed' && <p className="break-words text-destructive">It couldn’t start{a.start.problem ? `: ${a.start.problem}` : ''}</p>}
           {a.start.button ? (
             <Button disabled={busy || a.start.state === 'starting'} onClick={() => act(() => startTailscale())}>
@@ -258,6 +280,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
             </>
           )}
         </Body>
+        <HowItWorks />
       </Group>
     )
   }
@@ -339,6 +362,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
               onChange={(on) => void act(() => changeFunnel({ data: !on }))}
             />
           )}
+          {b.dnsName && <HowItWorks />}
         </Group>
       )}
     </>
