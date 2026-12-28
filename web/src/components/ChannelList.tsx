@@ -1,5 +1,6 @@
 import { Link, useLocation, useMatch, useRouter } from '@tanstack/react-router'
 import {
+  AlarmClock,
   BellOff,
   Bot,
   CheckCheck,
@@ -41,7 +42,7 @@ import type { Star as StarRef } from '#/functions/sidebar'
 import { markAll } from '#/lib/mark-all'
 import { orderChannels, orderStars } from '#/functions/sidebar'
 import { failed } from '#/lib/notice'
-import { newNotesNow, unreadNow, useOutbox } from '#/lib/outbox'
+import { newNotesNow, remindersNow, unreadNow, useOutbox } from '#/lib/outbox'
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '#/lib/settings'
 import { useStuckDrafts } from '#/lib/unsent-notes'
 import { goKey } from '#/lib/go-keys'
@@ -97,11 +98,11 @@ function SettingsNav() {
 }
 
 /**
- * What's waiting (Catch up, New in notes, Threads, Drafts). On a phone, cards side by side over the
+ * What's waiting (Reminders, Catch up, New in notes, Threads & DMs, Drafts). On a phone, cards side by side over the
  * list; on a computer the panel is narrow, so rows like the others. Lit: something new in it.
  */
 function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, actions }: {
-  to: '/catch-up' | '/notes-news' | '/threads/{-$thread}' | '/drafts'
+  to: '/reminders' | '/catch-up' | '/notes-news' | '/threads/{-$thread}' | '/drafts'
   icon: LucideIcon
   name: string
   /** The card's name, where the whole one doesn't fit. */
@@ -151,6 +152,7 @@ export function ChannelList({
   sectionOrder,
   notesTree,
   threads,
+  reminders = { unread: 0, any: false },
   drafts,
   newNotes: newNotesLoaded = 0,
   setup = { left: [], done: [], did: [], channel: null },
@@ -166,6 +168,8 @@ export function ChannelList({
   sectionOrder?: number[]
   notesTree: Tree
   threads: { unread: number; any: boolean }
+  /** What came due: to-do alerts and reminders. None in a copy kept offline from before the row. */
+  reminders?: { unread: number; any: boolean }
   drafts: number
   /** Runs that changed notes I haven't seen since: New in notes has a card for each. */
   newNotes?: number
@@ -186,6 +190,7 @@ export function ChannelList({
   const queued = useOutbox()
   const withUpdates = channels.filter((c) => !c.muted && unreadNow(c.id, c.unread, queued) > 0).length
   const newNotes = newNotesNow(newNotesLoaded, queued)
+  const due = remindersNow(reminders.unread, queued)
   // A channel in a section of mine shows only there.
   // Starred: channels and DMs; the Journal has its own row on top, and starred notes and folders a page (routes/starred.tsx).
   const inMine = useMemo(() => new Set(sections.flatMap((s) => s.items.flatMap((i) => (i.kind === 'channel' ? [i.ref] : [])))), [sections])
@@ -303,8 +308,21 @@ export function ChannelList({
           {update && <UpdateRow update={update} className={cn(row, 'mt-1 font-bold text-foreground')} />}
           {section === 'settings' && <SettingsNav />}
           <div className={cn('contents', section === 'settings' && 'md:hidden')}>
-          {(withUpdates > 0 || newNotes > 0 || threads.any || unsent > 0) && (
+          {(reminders.any || withUpdates > 0 || newNotes > 0 || threads.any || unsent > 0) && (
             <div className={ui.shortcuts}>
+              {/* First: the only one that can be too late. */}
+              {reminders.any && (
+                <Shortcut
+                  to="/reminders"
+                  icon={AlarmClock}
+                  name="Reminders"
+                  n={due}
+                  what={due > 0 ? 'due' : 'None due'}
+                  title={due ? `${due} ${due === 1 ? 'to-do or reminder' : 'to-dos and reminders'} due` : 'None due'}
+                  lit={due > 0}
+                  actions={due > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('reminders') }] : []}
+                />
+              )}
               {withUpdates > 0 && (
                 <Shortcut
                   to="/catch-up"
@@ -331,12 +349,12 @@ export function ChannelList({
                   actions={[{ label: 'Mark all seen', icon: <CheckCheck />, onSelect: () => void markAll('notes') }]}
                 />
               )}
-              {/* Your conversations with the bots: new answers count here, not in channels. */}
+              {/* Your conversations with the agents, in DMs and under posts: new answers count here, not in channels. */}
               {threads.any && (
                 <Shortcut
                   to="/threads/{-$thread}"
                   icon={MessagesSquare}
-                  name="Threads"
+                  name="Threads & DMs"
                   n={threads.unread}
                   what={threads.unread > 0 ? 'new' : 'None new'}
                   title={threads.unread ? `New answers in ${threads.unread} ${threads.unread === 1 ? 'thread' : 'threads'}` : 'No new answers'}
@@ -401,9 +419,12 @@ export function ChannelList({
 function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: ChannelSummary; holdsNote?: boolean; first?: boolean; tile?: boolean; inSection?: PanelSection }) {
   const ui = useParts()
   const c = useChannelNow(given)
-  const unread = c.unread > 0
+  // A DM's answers are counted on Threads & DMs: here, a dot says whose there are.
+  const answered = !!c.answers && c.unread === 0
+  const unread = c.unread > 0 || answered
   const journal = c.id === 'daily'
   const named = channelNamed(c)
+  const news = unread && !c.muted ? `${named}, ${answered ? 'new answer' : `${c.unread} new`}` : undefined
   // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
   const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
   const ref = useLongPress<HTMLAnchorElement>((_link, _target, at) => {
@@ -428,11 +449,12 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
           preload={unread && !c.muted ? 'viewport' : undefined}
           data-menu={menu ? '' : undefined}
           className="group/tile flex touch-manipulation flex-col items-center gap-1.5 py-1 select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent]"
-          aria-label={unread && !c.muted ? `${named}, ${c.unread} new` : undefined}
+          aria-label={news}
         >
           <span className="relative grid size-14 place-items-center rounded-2xl bg-accent text-[28px] leading-none group-active/tile:bg-foreground/20 group-data-[pressed]/tile:bg-foreground/20">
             <span aria-hidden><AgentIcon icon={c.dm.icon} /></span>
-            {unread && !c.muted && (
+            {answered && !c.muted && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-unread ring-2 ring-sidebar" />}
+            {c.unread > 0 && !c.muted && (
               <span className={cn(ui.count, ui.countUnread, '-top-1 -right-1')}>{c.unread > 99 ? '99+' : c.unread}</span>
             )}
           </span>
@@ -457,7 +479,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
         data-go-channel={c.id}
         data-menu={menu ? '' : undefined}
         className={cn(sidebarRow, ui.channelRow)}
-        aria-label={unread && !c.muted ? `${named}, ${c.unread} new` : undefined}
+        aria-label={news}
       >
         {/* # and the name, no preview. Unread channels stand out in bold white, read ones
             are dimmed; the open one takes the accent (and white text, from the row). */}
@@ -487,6 +509,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
         </span>
         {/* Bold already says there's something new: a number only when it's more than one. */}
         {c.unread > 1 && !c.muted && <span className={ui.rowCount}>{c.unread}</span>}
+        {answered && !c.muted && <span aria-hidden className="mr-1 size-2 shrink-0 rounded-full bg-unread" />}
       </Link>
       {menus}
     </div>

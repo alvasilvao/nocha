@@ -44,7 +44,7 @@ const SECTIONS: Section[] = [
           <span className="mt-1.5 block"><OpenGettingStarted /></span>
         </li>
         <li>
-          <b>Home</b> is the side panel: Catch up, Threads, Drafts, the Journal, <b>Notes</b> (Recent, Starred, All notes), sections of your own, your <b>Starred</b> channels, then{' '}
+          <b>Home</b> is the side panel: Reminders, Catch up, Threads &amp; DMs, Drafts, the Journal, <b>Notes</b> (Recent, Starred, All notes), sections of your own, your <b>Starred</b> channels, then{' '}
           <b>Channels</b> and DM agents, until you put them in another order. On a phone it's the first tab; on a computer it's always on the left.
         </li>
         <li>
@@ -102,7 +102,7 @@ const SECTIONS: Section[] = [
         <li>
           <b>Catch up</b> shows one channel with new posts at a time: <b>Mark read</b> or <b>Keep unread</b>.
           <b> Undo</b> ↩ goes back a card and makes it unread again. With one new post, the reply box is right
-          there; with several, <b>Reply</b> under each opens it; the answer comes in Threads. A tap on the post opens its thread, and leaves the channel unread.
+          there; with several, <b>Reply</b> under each opens it; the answer comes in Threads &amp; DMs. A tap on the post opens its thread, and leaves the channel unread.
         </li>
         <li>
           On a phone, drag down from the reply box, or tap a post, to put the keyboard away. What you typed stays there.
@@ -160,7 +160,7 @@ const SECTIONS: Section[] = [
           answer, ⚠️ it failed (tap to try again).
         </li>
         <li>
-          <b>Threads</b> lists the threads with new answers, and <b>Drafts</b> lists replies you started and didn't send.
+          <b>Threads &amp; DMs</b> lists your conversations, those with new answers first (an agent with one has a dot too), and <b>Drafts</b> lists replies you started and didn't send.
           Opening a thread marks it read. Long-press it in the list (right-click on a computer) for{' '}
           <b>Mark read / Mark unread</b>, or a reply in it for <b>Mark unread from here</b>.
           A draft follows you between devices.
@@ -438,12 +438,16 @@ const SECTIONS: Section[] = [
           Quiet hours keep posts silent at night. Reminders and timed to-dos still come, since you asked for those.
         </li>
         <li>
-          The bell lists to-do alerts, reminders and thread replies, so you can find one you swiped away. New posts aren't
-          there: they stay unread in their channel.
+          Each says what it is by its title: an agent's name for a DM, <b>replied to you</b> for a thread, the channel's name for a
+          new post, ⏰ for a to-do or a reminder, 🚨 for something that broke.
         </li>
         <li>
-          Each stays unread (bold, with a dot) until you open it, or read what it was about: the post, its channel, the
-          thread to its last reply, the to-do's note, Read later. A to-do you ticked or moved counts as read. The button on
+          <b>Reminders</b>, on Home, lists what came due: to-dos with a time, and the posts, notes and links you asked to be
+          reminded of. So you can find one you swiped away. New posts are in Catch up, and answers in Threads &amp; DMs.
+        </li>
+        <li>
+          Each stays unread (bold, with a dot) until you open it, or read what it was about: the post, the to-do's note, Read
+          later. A to-do you ticked or moved counts as read. The button on
           each marks it read or unread; Mark all read is at the top.
         </li>
       </ul>

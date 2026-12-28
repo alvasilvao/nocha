@@ -4,7 +4,6 @@ import { dmOf } from './channels.server'
 import type { ChannelSummary } from './channels.server'
 import { stmt } from './db.server'
 import { draftCount } from './drafts.server'
-import { DUE_REMINDER } from './due-reminder.server'
 import { syncFeeds } from './feeds.server'
 import { gettingStarted } from './getting-started.server'
 import { fillHues } from './hues.server'
@@ -12,7 +11,7 @@ import { toReadSummary } from './later.server'
 import { preview } from './markdown.server'
 import { drainOutbox } from './messages.server'
 import { newRunCount } from './notes-new.server'
-import { unreadNotifications } from './notifications.server'
+import { anyNotification, unreadNotifications } from './notifications.server'
 import { folders, voiceSettings, replyCommand } from './paths.server'
 import { noteReminders } from './reminders.server'
 import { panelSections, sections } from './sections.server'
@@ -23,6 +22,7 @@ import { allTodos, fieldsOf } from './todos.server'
 import { updateRow } from './update.server'
 import { voiceProvider } from './voice-providers.server'
 import { shortWhen, ymd } from '#/lib/dates'
+import { DM_PREFIX } from '#/lib/dm'
 
 /** New answers in threads over unmuted channels. */
 const unreadAnswers = () =>
@@ -42,9 +42,7 @@ export function sidebar(request: Request) {
       `SELECT c.id, c.name, c.icon, c.hue, c.muted, c.push, c.bot_label, c.bot_icon,
          (SELECT COUNT(*) FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL AND m.hidden_at IS NULL
             AND m.id > COALESCE(r.last_read_id, 0))
-         -- and its posts whose reminder came due (reminders.server.ts)
-         + (SELECT COUNT(*) FROM reminders rm JOIN messages rp ON rp.id = rm.message_id
-              WHERE rp.channel_id = c.id AND ${DUE_REMINDER}) AS unread,
+         AS unread,
          (SELECT MAX(created_at) FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL
             AND m.hidden_at IS NULL) AS lastAt,
          (SELECT body FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL AND m.hidden_at IS NULL
@@ -71,10 +69,17 @@ export function sidebar(request: Request) {
   const starred = stars()
   const starredChannels = new Set(starred.filter((s) => s.kind === 'channel').map((s) => s.ref))
   const started = gettingStarted()
+  const answers = new Map(
+    stmt(`SELECT t.channel_id, COUNT(*) FROM messages t WHERE t.channel_id LIKE '${DM_PREFIX}%' AND ${UNREAD_REPLY} GROUP BY t.channel_id`)
+      .raw()
+      .all() as [string, number][],
+  )
+  const reminders = { unread: unreadNotifications(), any: anyNotification() }
   const channels: ChannelSummary[] = rows.map(({ lastBody, bot_label, bot_icon, ...c }) => ({
     ...c,
     ...(started?.id === c.id ? { gettingStarted: started.folder } : {}),
     dm: dmOf(c.id, bot_label, bot_icon),
+    ...(answers.has(c.id) ? { answers: answers.get(c.id) } : {}),
     starred: starredChannels.has(c.id),
     muted: c.muted === 1,
     push: c.push === 1,
@@ -110,11 +115,11 @@ export function sidebar(request: Request) {
     sectionOrder: panelSections(),
     // Notes' reminders, by note: their menus show the time.
     noteReminders: noteReminders(),
-    // The app badge: new posts and new thread answers (as push.server's unreadTotal).
-    totalUnread: channels.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0) + unreadAnswers(),
+    // The app badge and Home's count: new posts, thread answers and reminders (as push.server's unreadTotal).
+    totalUnread: channels.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0) + unreadAnswers() + reminders.unread,
     // Runs (a job's, Claude's, a stretch outside Nocha) that changed notes I haven't seen: New in notes' count.
     newNotes: newRunCount(),
-    // Threads with new answers: the Threads row's count (a thread answer isn't channel unread).
+    // Threads with new answers: the Threads & DMs row's count (a thread answer isn't channel unread).
     threads: { unread: unreadThreadCount(), any: anyThread() },
     // Replies typed and not sent: the Drafts row.
     drafts: draftCount(),
@@ -126,7 +131,7 @@ export function sidebar(request: Request) {
     update: updateRow(),
     // This device signed in with a passkey: your menu has Sign out.
     signedIn: signedInHere(request),
-    // Unread notifications: the bell's dot.
-    notifications: unreadNotifications(),
+    // What came due (to-do alerts, reminders) and isn't read: the Reminders row's count.
+    reminders,
   }
 }

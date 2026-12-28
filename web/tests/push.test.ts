@@ -6,8 +6,7 @@ import { postMessage } from '#/server/messages.server'
 import type { Payload, Subscription } from '#/server/push.server'
 import { removePasskey } from '#/server/auth.server'
 import { checkSubscription, claimSubscription, flushAll, listDevices, notificationText, saveSubscription, sendTest, setSender, shouldPush } from '#/server/push.server'
-import { listNotifications, setNotificationsRead } from '#/server/notifications.server'
-import { markThreadRead, markThreadsRead } from '#/server/threads.server'
+import { listNotifications } from '#/server/notifications.server'
 
 process.env.VAPID_PUBLIC_KEY = 'test-public'
 process.env.VAPID_PRIVATE_KEY = 'test-private'
@@ -74,14 +73,14 @@ describe('which messages notify', () => {
     expect(sent[1].payload.body).toBe('v2')
   })
 
-  it('a bot reply in a thread does, titled "replied"', async () => {
+  it('a bot reply in a thread does', async () => {
     const top = postMessage({ channel: 'p-thread', body: '# Post' })
     await flushAll()
     sent = []
     postMessage({ channel: 'p-thread', body: 'An answer', threadId: top })
     await flushAll()
     expect(sent).toHaveLength(1)
-    expect(sent[0].payload.title).toMatch(/replied$/)
+    expect(sent[0].payload.title).toMatch(/ · replied to you$/)
   })
 })
 
@@ -98,11 +97,11 @@ describe('sending', () => {
     expect(burst.payload.url).toBe(`/messages/${last}`)
   })
 
-  it('the payload: icon and label, preview line, plain text; #alerts is urgent', async () => {
+  it('an alert: what failed is the title, then why, in plain text; urgent', async () => {
     db.prepare("INSERT OR IGNORE INTO channels (id, name, icon, label, created_at) VALUES ('alerts', 'alerts', '🚨', 'Alerts', 0)").run()
     postMessage({ channel: 'alerts', body: '# nocha-sync failed\n\nsee [the journal](https://x.example)' })
     await flushAll()
-    expect(sent[0].payload).toMatchObject({ title: '🚨 Alerts', body: 'nocha-sync failed', tag: 'alerts' })
+    expect(sent[0].payload).toMatchObject({ title: '🚨 nocha-sync failed', body: 'see the journal', tag: 'alerts' })
     expect(sent[0].urgency).toBe('high')
     expect(typeof sent[0].payload.unread).toBe('number')
   })
@@ -284,130 +283,45 @@ describe('notification text', () => {
   })
 })
 
-describe('thread replies on /notifications', () => {
+describe('each kind says what it is', () => {
   beforeEach(() => db.prepare('DELETE FROM notifications').run())
-  const replies = () => listNotifications().filter((n) => n.kind === 'reply')
+  const last = () => sent.map((s) => [s.payload.title, s.payload.body])
 
-  it('a reply is kept, unread, and the push carries its id; a new post is not kept', async () => {
-    const top = postMessage({ channel: 'p-keep', body: '# Post' })
+  it('a DM’s answer is its agent’s; a thread’s says it replied to you; neither is on Reminders', async () => {
+    const dm = postMessage({ channel: 'dm-tutor', body: 'Is it right?', author: 'me', channelInfo: { icon: '🎓', label: 'Tutor' } })
+    postMessage({ channel: 'dm-tutor', body: 'Yes, it is.', threadId: dm })
+    const top = postMessage({ channel: 'p-foot', body: '# Matches', channelInfo: { icon: '⚽', label: 'Football' } })
     await flushAll()
-    expect(replies()).toHaveLength(0)
-    sent = []
-    const r = postMessage({ channel: 'p-keep', body: 'An answer', threadId: top })
+    postMessage({ channel: 'p-foot', body: 'They play on Sunday.', threadId: top })
     await flushAll()
-    const [n] = replies()
-    expect(n).toMatchObject({ title: expect.stringMatching(/replied$/), body: 'An answer', url: `/messages/${r}`, read: false })
-    expect(sent[0].payload.nid).toBe(n.id)
+    expect(last()).toEqual([
+      ['🎓 Tutor', 'Yes, it is.'],
+      ['⚽ Football', 'Matches'],
+      ['⚽ Football · replied to you', 'They play on Sunday.'],
+    ])
+    expect(sent.every((s) => s.payload.nid === undefined)).toBe(true)
+    expect(listNotifications()).toEqual([])
   })
 
-  it('one per thread in a burst, counting its replies', async () => {
+  it('one per thread in a burst, counting what’s unread in it, each with a tag of its own', async () => {
     const a = postMessage({ channel: 'p-burst2', body: '# A' })
     const b = postMessage({ channel: 'p-burst2', body: '# B' })
     await flushAll()
+    sent = []
     postMessage({ channel: 'p-burst2', body: 'one', threadId: a })
     postMessage({ channel: 'p-burst2', body: 'two', threadId: a })
     postMessage({ channel: 'p-burst2', body: 'other', threadId: b })
-    await flushAll()
-    expect(replies().map((n) => n.body).sort()).toEqual(['2 new · two', 'other'])
-  })
-
-  it('one per thread over later bursts: the newest, counting the unread, unread and on top again', async () => {
-    const top = postMessage({ channel: 'p-again', body: '# Post' })
-    await flushAll()
-    postMessage({ channel: 'p-again', body: 'first', threadId: top })
-    await flushAll()
-    const [before] = replies().filter((n) => n.url.startsWith('/messages/') && n.body === 'first')
-    setNotificationsRead([before.id])
-    sent.length = 0
-    const r = postMessage({ channel: 'p-again', body: 'second', threadId: top })
-    await flushAll()
-    const after = replies().filter((n) => n.id === before.id || n.body.endsWith('first'))
-    expect(after).toEqual([expect.objectContaining({ id: before.id, body: '2 new · second', url: `/messages/${r}`, read: false })])
-    expect(sent.map((s) => [s.payload.tag, s.payload.body, s.payload.nid])).toEqual([[`p-again:thread:${top}`, '2 new · second', before.id]])
-  })
-
-  it('is read once the thread is read to its end, or its channel marked read', async () => {
-    const top = postMessage({ channel: 'p-read', body: '# Post' })
-    const first = postMessage({ channel: 'p-read', body: 'first', threadId: top })
-    await flushAll()
-    postMessage({ channel: 'p-read', body: 'second', threadId: top })
-    await flushAll()
-    markThreadRead(top, first) // part of it: an answer still unread
-    expect(replies().every((n) => !n.read)).toBe(true)
-    markThreadRead(top)
-    expect(replies().every((n) => n.read)).toBe(true)
-
-    setNotificationsRead(replies().map((n) => n.id), false)
-    const other = postMessage({ channel: 'p-other', body: '# Elsewhere' })
-    postMessage({ channel: 'p-other', body: 'reply', threadId: other })
-    await flushAll()
-    markThreadsRead('p-read')
-    expect(replies().filter((n) => !n.read).map((n) => n.body)).toEqual(['reply'])
-    markThreadsRead()
-    expect(replies().every((n) => n.read)).toBe(true)
-  })
-
-  it('my replies, muted channels and 🔔 off keep nothing; quiet hours keep it silently', async () => {
-    const top = postMessage({ channel: 'p-mine', body: '# Post' })
-    postMessage({ channel: 'p-mine', body: 'me', threadId: top, author: 'me' })
-    db.prepare('UPDATE channels SET push = 0 WHERE id = ?').run('p-mine')
-    postMessage({ channel: 'p-mine', body: 'bot', threadId: top })
-    await flushAll()
-    expect(replies()).toHaveLength(0)
-
-    const put = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-    put.run('quietFrom', '10:00')
-    put.run('quietTo', '14:00')
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date(2026, 11, 15, 12, 0))
-    try {
-      const q = postMessage({ channel: 'p-quiet2', body: '# Post' })
-      postMessage({ channel: 'p-quiet2', body: 'at night', threadId: q })
-      sent = []
-      await flushAll()
-      expect(sent).toHaveLength(0)
-      expect(replies().map((n) => n.body)).toEqual(['at night'])
-    } finally {
-      vi.useRealTimers()
-      put.run('quietFrom', '')
-      put.run('quietTo', '')
-    }
-  })
-
-  it('a thread read while its burst waits (open on screen): kept, but read', async () => {
-    const top = postMessage({ channel: 'p-open', body: '# Post' })
-    await flushAll()
-    postMessage({ channel: 'p-open', body: 'answer', threadId: top })
-    markThreadRead(top)
-    await flushAll()
-    expect(replies().filter((n) => n.body === 'answer').map((n) => n.read)).toEqual([true])
-  })
-
-  it('a new version of the post: reading its thread reads the reply notification', async () => {
-    const v1 = postMessage({ channel: 'p-ver', body: '# v1', source: 'p-ver', version: '1' })
-    await flushAll()
-    postMessage({ channel: 'p-ver', body: 'about v1', threadId: v1 })
-    await flushAll()
-    const v2 = postMessage({ channel: 'p-ver', body: '# v2', source: 'p-ver', version: '2' })
-    await flushAll()
-    expect(v2).not.toBe(v1)
-    markThreadRead(v2)
-    expect(replies().filter((n) => n.body === 'about v1').map((n) => n.read)).toEqual([true])
-  })
-
-  it('a burst with a post and a reply: one notification each, with tags of their own', async () => {
-    const top = postMessage({ channel: 'p-mix', body: '# Old' })
-    await flushAll()
-    sent = []
-    postMessage({ channel: 'p-mix', body: '# New post' })
-    postMessage({ channel: 'p-mix', body: 'an answer', threadId: top })
+    postMessage({ channel: 'p-burst2', body: '# New post' })
     await flushAll()
     expect(sent.map((s) => [s.payload.tag, s.payload.body])).toEqual([
-      ['p-mix', 'New post'],
-      [expect.stringMatching(/^p-mix:thread:\d+$/), 'an answer'],
+      ['p-burst2', 'New post'],
+      [`p-burst2:thread:${a}`, '2 new · two'],
+      [`p-burst2:thread:${b}`, 'other'],
     ])
-    expect(sent[0].payload.nid).toBeUndefined()
-    expect(sent[1].payload.nid).toBe(replies().find((n) => n.body === 'an answer')!.id)
+    sent = []
+    postMessage({ channel: 'p-burst2', body: 'three', threadId: a })
+    await flushAll()
+    expect(sent.map((s) => s.payload.body)).toEqual(['3 new · three'])
   })
 })
 

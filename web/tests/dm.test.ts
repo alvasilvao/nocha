@@ -9,7 +9,7 @@ import { agentIntro } from '#/server/dm.server'
 import { deleteAgent, editAgent, moveJob, newAgent, permissions, syncAgentAuthors } from '#/server/agents.server'
 import { ROOT, db } from '#/server/db.server'
 import { clearJobsCache, jobsByName } from '#/server/jobs.server'
-import { postMessage } from '#/server/messages.server'
+import { postMessage, unreadByChannel } from '#/server/messages.server'
 import { syncFeeds } from '#/server/feeds.server'
 import { NOTES_DIR } from '#/server/notes.server'
 import { clearRuns } from '#/server/answer-runs.server'
@@ -33,6 +33,16 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(dir, 'prompt.md'), '# Italian\n\nA short lesson in Italian every morning. Today is {{DATE}}.\n')
   await newAgent({ label: 'Tutor', icon: '🎓', about: 'Teaches me a little every morning.', soul: 'Be patient.' })
   await moveJob('italian', 'tutor')
+})
+
+it('my own question isn’t news; a post not read yet still is', async () => {
+  const unread = () => unreadByChannel().find((c) => c.channel.id === 'dm-tutor')?.unread ?? 0
+  await askClaude('Is it right?', 'dm-tutor')
+  expect(unread()).toBe(0)
+  const post = postMessage({ channel: 'dm-tutor', body: '# From the tutor' })
+  await askClaude('And this?', 'dm-tutor')
+  expect(unread()).toBe(2)
+  db.prepare('DELETE FROM messages WHERE id >= ?').run(post)
 })
 
 describe('the DM channels', () => {

@@ -73,7 +73,7 @@ export async function fireTodoAlerts(now = Date.now()) {
         body: alertBody(a, now),
         url: todoUrl(a.fields.day!, a.noteId, a.line),
       }
-      // Kept for the notifications page first: a failed push is still worth finding there.
+      // Kept for the Reminders page first: a failed push is still worth finding there.
       const nid = recordNotification(
         { kind: 'todo', ...note, ref: { noteId: a.noteId, line: a.line, words: a.fields.text, day: a.fields.day!, start: a.fields.start! } },
         now,

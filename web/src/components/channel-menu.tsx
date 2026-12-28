@@ -13,21 +13,23 @@ import type { PanelSection } from '#/functions/sections'
 import { orderChannels, setStarred } from '#/functions/sidebar'
 import { useChannelWorkers } from '#/hooks/use-channel-workers'
 import { failed, savedOffline } from '#/lib/notice'
-import { enqueue, unreadNow, useOutbox } from '#/lib/outbox'
+import { answersNow, enqueue, unreadNow, useOutbox } from '#/lib/outbox'
 
 /** How it's named in words: #italian, or for a DM the agent ("Nocha"). */
 export const channelNamed = (c: ChannelSummary) => (c.dm ? c.dm.label : c.id === 'daily' ? 'Journal' : `#${c.name}`)
 
 /** The channel as it'll be once what was marked read or unread offline is sent (lib/outbox.ts). */
 export function useChannelNow(given: ChannelSummary): ChannelSummary {
-  const unread = unreadNow(given.id, given.unread, useOutbox())
-  return unread === given.unread ? given : { ...given, unread }
+  const queued = useOutbox()
+  const unread = unreadNow(given.id, given.unread, queued)
+  const answers = answersNow(given.id, given.answers ?? 0, queued)
+  return unread === given.unread && answers === (given.answers ?? 0) ? given : { ...given, unread, answers }
 }
 
 /** `c`: as useChannelNow has it. `first`: there's no moving it to the top. `inSection`: its row is in that section of mine. */
 export function useChannelMenu(c: ChannelSummary, { first, inSection }: { first?: boolean; inSection?: PanelSection }): MenuModel {
   const router = useRouter()
-  const unread = c.unread > 0
+  const unread = c.unread > 0 || !!c.answers
   const journal = c.id === 'daily'
   const named = channelNamed(c)
   const workers = useChannelWorkers(c.id)

@@ -41,8 +41,8 @@ export type Op = { id?: number; at: number; key?: string; failed?: string } & (
   // notes: each with the version shown (its hash). ids: an older page's, queued before that.
   // left: how many cards New in notes has after it, for Home's count until it's sent.
   | { kind: 'notes-seen'; notes?: { id: string; hash: string }[]; ids?: string[]; left?: number; undoKey?: string }
-  // notes: false: not New in notes (Catch up's Mark all read: posts only).
-  | { kind: 'all-read'; notes?: boolean; undoKey?: string }
+  // notes: false: Catch up's Mark all read, posts only; with home: true, Home's: threads and reminders too, not New in notes.
+  | { kind: 'all-read'; notes?: boolean; home?: boolean; undoKey?: string }
   // Undo of one of the three above, by the undoKey it was made with.
   | { kind: 'reads-undo'; undoKey: string }
   | { kind: 'threads-read' }
@@ -97,8 +97,29 @@ export function threadUnreadNow(postId: number, unread: number, queued: Op[]) {
   let n = unread
   for (const o of notUndone(queued)) {
     if (o.failed) continue
-    if (o.kind === 'all-read' || o.kind === 'threads-read') n = 0
+    if ((o.kind === 'all-read' && (o.notes !== false || o.home)) || o.kind === 'threads-read') n = 0
     else if (o.kind === 'thread-read' && o.postId === postId) n = o.read ? 0 : Math.max(n, 1)
+  }
+  return n
+}
+
+/** A DM's unread answers, as threadUnreadNow for one thread: the DM marked read is its threads read. */
+export function answersNow(channelId: string, answers: number, queued: Op[]) {
+  let n = answers
+  for (const o of notUndone(queued)) {
+    if (o.failed) continue
+    if ((o.kind === 'all-read' && (o.notes !== false || o.home)) || o.kind === 'threads-read') n = 0
+    else if (o.kind === 'channel-read' && o.channelId === channelId && o.read) n = 0
+  }
+  return n
+}
+
+/** Unread reminders, as unreadNow for a channel. */
+export function remindersNow(unread: number, queued: Op[]) {
+  let n = unread
+  for (const o of notUndone(queued)) {
+    if (o.failed) continue
+    if ((o.kind === 'all-read' && (o.notes !== false || o.home)) || (o.kind === 'notifications-read' && o.ids === 'all' && o.read)) n = 0
   }
   return n
 }
@@ -209,7 +230,7 @@ async function send(op: Op): Promise<Result> {
       await markNotesSeen({ data: { notes: op.notes ?? op.ids ?? [], undoKey: op.undoKey } })
       return done
     case 'all-read':
-      await markAllRead({ data: { notes: op.notes, at: op.at, undoKey: op.undoKey } })
+      await markAllRead({ data: { notes: op.notes, home: op.home, at: op.at, undoKey: op.undoKey } })
       return done
     case 'reads-undo':
       if (!(await undoMarkedRead({ data: { undoKey: op.undoKey, key: op.key } })).ok) return { ok: false, error: 'It can’t be undone any more' }

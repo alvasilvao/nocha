@@ -10,11 +10,11 @@ import { noteSlug } from '../lib/note-links'
 import { createHash } from 'node:crypto'
 import webpush from 'web-push'
 import { stmt } from './db.server'
-import { laterTarget, postTarget, recordNotification, setNotificationsRead, threadTarget, noteTarget } from './notifications.server'
+import { laterTarget, noteTarget, postTarget, recordNotification, unreadNotifications } from './notifications.server'
 import { preview } from './markdown.server'
-import { DUE_REMINDER } from './due-reminder.server'
 import { readSettings } from './settings.server'
 import { UNREAD_REPLY } from './threads.server'
+import { agentOfDm } from '#/lib/dm'
 import { inQuietHours } from '#/lib/settings'
 import { errorText } from '#/lib/errors'
 import { iconUrl as versioned } from '#/lib/icon-version'
@@ -36,7 +36,7 @@ const BURST_MS = 5_000
 const TTL_S = 24 * 3600
 
 export type Subscription = { endpoint: string; keys: { p256dh: string; auth: string } }
-/** nid: the notification kept for the page (server/notifications.server.ts): tapping the push marks it read. */
+/** nid: a reminder's or to-do alert's, kept for the Reminders page (server/notifications.server.ts): tapping the push marks it read. */
 export type Payload = { title: string; body: string; tag: string; url: string; unread: number; icon: string; nid?: number | null }
 type Sender = (sub: Subscription, payload: string, options: webpush.RequestOptions) => Promise<{ statusCode: number }>
 
@@ -162,19 +162,17 @@ export function shouldPush(id: number) {
   return !!m && m.author !== 'me' && m.hidden_at === null && m.push === 1 && m.muted === 0
 }
 
-/** Unread over every channel that isn't muted (posts, thread answers, due reminders): the app icon's number. */
+/** Unread posts and thread answers over every channel that isn't muted, and reminders: the app icon's number, as Home's. */
 export function unreadTotal() {
   return (
-    (stmt(
+    ((stmt(
       `SELECT COALESCE(SUM(n), 0) FROM (
          SELECT (SELECT COUNT(*) FROM messages m WHERE m.channel_id = c.id AND m.thread_id IS NULL
                    AND m.hidden_at IS NULL AND m.id > COALESCE(r.last_read_id, 0))
-              + (SELECT COUNT(*) FROM messages t WHERE t.channel_id = c.id AND ${UNREAD_REPLY})
-              + (SELECT COUNT(*) FROM reminders rm JOIN messages rp ON rp.id = rm.message_id
-                   WHERE rp.channel_id = c.id AND ${DUE_REMINDER}) AS n
+              + (SELECT COUNT(*) FROM messages t WHERE t.channel_id = c.id AND ${UNREAD_REPLY}) AS n
          FROM channels c LEFT JOIN reads r ON r.channel_id = c.id WHERE c.muted = 0)`,
       true,
-    ).get() as number) ?? 0
+    ).get() as number) ?? 0) + unreadNotifications()
   )
 }
 
@@ -202,10 +200,14 @@ export function notificationText(md: string, icon: string, label: string) {
   text = text.replace(/^[\s—–:·-]+/u, '').replace(TRAILING_DATE, '')
   if (ONLY_DATE.test(text)) text = ''
   if (text) return text
-  // The digest's summary: the first line after the heading that isn't a heading itself.
+  return summaryOf(md) || preview(md)
+}
+
+/** A digest's summary: the first line after the heading that isn't a heading itself ('' if none). */
+function summaryOf(md: string) {
   const lines = md.split('\n').map((l) => l.trim()).filter(Boolean)
   const after = lines.slice(lines.findIndex((l) => l.startsWith('# ')) + 1).find((l) => !l.startsWith('#'))
-  return (after && preview(after)) || preview(md)
+  return after ? preview(after) : ''
 }
 
 /** A burst's messages as they are now (a version replaced within it: the new one), oldest first, none hidden. */
@@ -218,6 +220,20 @@ function burstRows(ids: number[]) {
 const labelOf = (m: Row) => `${m.icon} ${m.label}`.slice(0, 80)
 const textOf = (m: Row) => notificationText(m.body, m.icon, m.label) || 'New message'
 
+// Each kind of push says what it is by its title: an iPhone takes no other look from a web app.
+//   a DM's answer      🎓 Tutor                          its words, as a chat's
+//   a thread's         ⚽ Football · replied to you       its words
+//   a channel's post   ⚽ Football                        the post's title
+//   an alert           🚨 Football digest failed         why
+//   a to-do, reminder  ⏰ Call the dentist               14:00 · in 30 min (todo-alerts.server.ts, pushReminder)
+
+/** An alert (#alerts): what happened is the title, not the channel's name. */
+function alertPayload(m: Row): Pick<Payload, 'title' | 'body'> {
+  const what = textOf(m)
+  const why = summaryOf(m.body)
+  return { title: `${m.icon} ${what}`.slice(0, 120), body: why === what ? '' : why }
+}
+
 /** The notification for the newest of `rows` (one channel's new posts), or null if there are none. */
 function payloadFor(rows: Row[]): Payload | null {
   const m = rows.at(-1)
@@ -226,6 +242,7 @@ function payloadFor(rows: Row[]): Payload | null {
   return {
     title: labelOf(m),
     body: rows.length > 1 ? `${rows.length} new · ${text}` : text,
+    ...(m.channel_id === 'alerts' && rows.length === 1 && alertPayload(m)),
     tag: m.channel_id,
     url: `/messages/${m.id}`,
     unread: unreadTotal(),
@@ -234,35 +251,26 @@ function payloadFor(rows: Row[]): Payload | null {
 }
 
 /**
- * The burst's thread replies, one notification per thread (its newest reply, "3 new · …" counting
- * all that's unread in it), kept for /notifications and read once the thread is: a swiped-away reply
- * can still be found. New posts aren't kept: they stay unread in their channel. Returns what to
- * push for each thread; a later one replaces the earlier (same tag, same kept row).
+ * The burst's thread replies, one push per thread (its newest reply, "3 new · …" counting all that's
+ * unread in it); a later one replaces the earlier (same tag). A DM's reads as a chat message from its agent.
  */
-function recordReplies(rows: Row[]) {
+function replyPayloads(rows: Row[]) {
   const byThread = new Map<number, Row[]>()
   for (const r of rows) if (r.thread_id) byThread.set(r.thread_id, [...(byThread.get(r.thread_id) ?? []), r])
-  const payloads: Payload[] = []
   const unread = stmt(`SELECT COUNT(*) FROM messages t WHERE t.thread_id = ? AND ${UNREAD_REPLY}`, true)
-  for (const [thread, replies] of byThread) {
+  return [...byThread].map(([thread, replies]): Payload => {
     const m = replies.at(-1)!
     const text = textOf(m)
-    const waiting = unread.get(thread) as number
-    const count = Math.max(waiting, replies.length)
-    const title = `${labelOf(m)} replied`
-    const body = count > 1 ? `${count} new · ${text}` : text
-    const nid = recordNotification({
-      kind: 'reply',
-      title,
-      body,
+    const count = Math.max(unread.get(thread) as number, replies.length)
+    return {
+      title: agentOfDm(m.channel_id) ? labelOf(m) : `${labelOf(m)} · replied to you`,
+      body: count > 1 ? `${count} new · ${text}` : text,
+      tag: `${m.channel_id}:thread:${thread}`,
       url: `/messages/${m.id}`,
-      target: threadTarget(thread),
-    })
-    // The thread was read while the burst waited (open on screen as the answer came): kept, but read.
-    if (nid !== null && waiting === 0) setNotificationsRead([nid])
-    payloads.push({ title, body, tag: `${m.channel_id}:thread:${thread}`, url: `/messages/${m.id}`, unread: unreadTotal(), icon: iconUrl(), nid })
-  }
-  return payloads
+      unread: unreadTotal(),
+      icon: iconUrl(),
+    }
+  })
 }
 
 // ── Sending ───────────────────────────────────────────────────────────────────────────────────
@@ -273,8 +281,7 @@ const g = globalThis as unknown as {
 }
 const bursts = (g.__nochaPushBursts ??= new Map())
 
-// A stop (a deploy) while a burst waits: sent now, so its replies are still kept for /notifications
-// (that's at once; the push itself goes if there's time before the exit, db.server.ts).
+// A stop (a deploy) while a burst waits: sent now, if there's time before the exit (db.server.ts).
 if (!g.__nochaPushExit) {
   g.__nochaPushExit = true
   for (const sig of ['SIGTERM', 'SIGINT'] as const) process.once(sig, () => void flushAll().catch(() => {}))
@@ -287,8 +294,7 @@ if (!g.__nochaPushExit) {
  */
 export function queuePush(id: number) {
   try {
-    // Without VAPID keys nothing is sent, but a reply is still kept for /notifications (flush).
-    if (!shouldPush(id)) return
+    if (!pushConfigured() || !shouldPush(id)) return
     const channel = rowOf(id)!.channel_id
     const burst = bursts.get(channel)
     if (burst) {
@@ -318,8 +324,7 @@ export async function flushAll() {
 }
 
 /**
- * Quiet hours (/settings): new posts don't notify; they stay unread for later (a thread reply is
- * kept on /notifications too). #alerts still does (something broke), and so do reminders
+ * Quiet hours (/settings): new posts don't notify; they stay unread for later. #alerts still does (something broke), and so do reminders
  * (pushReminder: I asked for them).
  */
 const quietNow = (channel: string) => channel !== 'alerts' && inQuietHours(readSettings(), new Date())
@@ -327,9 +332,8 @@ const quietNow = (channel: string) => channel !== 'alerts' && inQuietHours(readS
 async function flush(ids: number[], channel: string) {
   try {
     const rows = burstRows(ids)
-    // Kept in quiet hours too: silent, but still there to find in the morning.
-    const replies = recordReplies(rows)
     if (!pushConfigured() || quietNow(channel)) return
+    const replies = replyPayloads(rows)
     const urgency = channel === 'alerts' ? 'high' : 'normal'
     // New posts and thread answers are told apart: one for the channel's posts, one for each thread.
     const posts = payloadFor(rows.filter((r) => !r.thread_id))
@@ -452,9 +456,8 @@ export async function pushTodo(p: { title: string; body: string; tag: string; ur
 /** The "Send test" button: to one device, or all. */
 export async function sendTest(endpoint?: string) {
   if (!pushConfigured()) throw new Error('Notifications aren’t set up on Nocha (VAPID keys in the data folder’s .env)')
-  const nid = recordNotification({ kind: 'test', title: 'Nocha', body: 'Test notification ✓', url: '/settings/notifications' })
   return sendToAll(
-    { title: 'Nocha', body: 'Test notification ✓', tag: 'test', url: '/settings/notifications', unread: unreadTotal(), icon: iconUrl(), nid },
+    { title: 'Nocha', body: 'Test notification ✓', tag: 'test', url: '/settings/notifications', unread: unreadTotal(), icon: iconUrl() },
     'normal',
     endpoint,
   )

@@ -19,9 +19,9 @@ import { goBack } from '#/lib/page-transition'
 import { channelLink } from '#/lib/channel-link'
 import { useChannelNamed } from '#/hooks/use-channel-named'
 
-// Catch up: one channel with new posts at a time (thread answers are on Threads; notes others changed,
-// on New in notes). "Mark read" or "Keep unread" moves on to the next, until you're through; Undo goes back one. "Mark all
-// read" skips the rest: every channel and thread read at once (New in notes keeps its own).
+// Catch up: one channel with new posts at a time (thread answers are on Threads & DMs; what I
+// snoozed, on Reminders; notes others changed, on New in notes). "Mark read" or "Keep unread" moves on to the next, until you're through; Undo goes back one. "Mark all
+// read" skips the rest: every channel read at once (the others keep their own).
 export const Route = createFileRoute('/catch-up')({
   loader: () => getCatchUp(),
   head: () => ({ meta: [{ title: 'Catch up · Nocha' }] }),
@@ -56,7 +56,6 @@ function CatchUp() {
         kind: 'read-cursor',
         channelId: c.channel.id,
         lastReadId: c.upToId,
-        reminders: c.reminders.length ? c.reminders.map((m) => m.id) : undefined,
         left: c.unread - c.messages.length,
         undoKey,
       })
@@ -120,11 +119,8 @@ function CatchUp() {
   )
 }
 
-/** The card's post, if it has just one (it may be both new and a reminder); null: several. */
-function onlyPost(card: CatchUpChannel) {
-  const ids = new Set([...card.reminders, ...card.messages].map((m) => m.id))
-  return ids.size === 1 ? [...ids][0] : null
-}
+/** The card's post, if it has just one; null: several. */
+const onlyPost = (card: CatchUpChannel) => (card.messages.length === 1 ? card.messages[0].id : null)
 
 type OpenThread = (postId: number, item?: string) => void
 
@@ -145,25 +141,13 @@ function ChannelCard({ card, openThread, onLeave, replies }: { card: CatchUpChan
                 {named(card.channel.name)}
               </Link>
               <div className="text-sm text-muted-foreground">
-                {[
-                  card.reminders.length > 0 && `⏰ ${card.reminders.length} ${card.reminders.length === 1 ? 'reminder' : 'reminders'}`,
-                  card.unread > card.messages.length
-                    ? `The first ${card.messages.length} of ${card.unread} new messages`
-                    : card.unread > 0 && `${card.unread} new ${card.unread === 1 ? 'message' : 'messages'}`,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                {card.unread > card.messages.length
+                  ? `The first ${card.messages.length} of ${card.unread} new messages`
+                  : `${card.unread} new ${card.unread === 1 ? 'message' : 'messages'}`}
               </div>
             </div>
           </div>
           <div>
-            {card.reminders.length > 0 && (
-              <section className="border-b pb-2">
-                {card.reminders.map((m) => (
-                  <MessageItem key={m.id} m={m} onOpenThread={(item) => openThread(m.id, item)} reply={reply(m.id)} replyBoxed={!replies} />
-                ))}
-              </section>
-            )}
             {byDay(card.messages).map(({ day, messages: ms }) => (
               <section key={day + ms[0].id} className="relative">
                 <DayDivider day={day} />

@@ -44,7 +44,7 @@ export type ThreadSummary = {
   title: string // the post's title (its first heading or line)
   replies: number
   when: string // the latest reply's
-  last: { who: string; text: string } // the latest reply, one line
+  last: { who: string; mine: boolean; text: string } // the latest reply, one line
   unread: number
   /** Whether anyone but me replied: only those can be marked unread. */
   answered: boolean
@@ -64,6 +64,7 @@ export function threadList(): ThreadSummary[] {
     when: shortWhen(t.lastAt),
     last: {
       who: t.last.authorName,
+      mine: t.last.mine,
       text: preview(t.last.body),
     },
     unread: t.unread,

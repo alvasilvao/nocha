@@ -7,7 +7,7 @@ import type { ChannelSummary } from '#/functions/channels'
 
 vi.doMock('#/components/NavRail', () => ({ BandIcons: () => null }))
 vi.doMock('#/lib/unsent-notes', () => ({ useStuckDrafts: () => [] }))
-vi.doMock('#/lib/outbox', () => ({ enqueue, unreadNow: (_id: string, n: number) => n, newNotesNow: (n: number) => n, useOutbox: () => [] }))
+vi.doMock('#/lib/outbox', () => ({ enqueue, unreadNow: (_id: string, n: number) => n, newNotesNow: (n: number) => n, answersNow: (_id: string, n: number) => n, remindersNow: (n: number) => n, useOutbox: () => [] }))
 const skipHere = vi.fn()
 vi.doMock('#/hooks/use-device-steps', () => ({
   useStepHere: () => () => true,
@@ -41,6 +41,7 @@ const list = (section: 'home' | 'settings' = 'home') =>
       ]}
       notesTree={tree as never}
       threads={{ unread: 1, any: true }}
+      reminders={{ unread: 1, any: true }}
       drafts={1}
       newNotes={1}
       setup={{ left: ['job', 'channel', 'explore', 'section'], done: [], did: [], channel: null } as never}

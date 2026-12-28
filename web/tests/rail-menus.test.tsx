@@ -28,22 +28,19 @@ const itemsOf = (el: Element) => {
   return ours ? names : []
 }
 
-beforeEach(() => void Object.assign(root, { settings: { name: 'Me', emoji: '🙂', palette: 'x' }, signedIn: true, notifications: 2 }))
+beforeEach(() => void Object.assign(root, { settings: { name: 'Me', emoji: '🙂', palette: 'x' }, signedIn: true }))
 
 it('every one of them opens a menu with something in it', () => {
   const { container } = rail()
   const all = [...container.querySelectorAll('nav a, nav button')]
-  expect(all).toHaveLength(9) // six places, the bell, the +, you
+  expect(all).toHaveLength(8) // six places, the +, you
   expect(all.filter((el) => itemsOf(el).length === 0).map((el) => el.getAttribute('aria-label'))).toEqual([])
   expect(itemsOf(screen.getByRole('button', { name: /^Write/ }))).toEqual(['Write', 'Speak'])
 })
 
-it('Home and the bell mark all read, each its own', async () => {
+it('Home marks read all that it counts', async () => {
   rail()
   fireEvent.contextMenu(screen.getByRole('link', { name: 'Home, 3' }))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark all read' }))
-  await waitFor(() => expect(enqueue).toHaveBeenLastCalledWith({ kind: 'all-read', notes: false, undoKey: expect.any(String) }))
-  fireEvent.contextMenu(screen.getByRole('link', { name: /^Notifications/ }))
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark all read' }))
-  await waitFor(() => expect(enqueue).toHaveBeenLastCalledWith({ kind: 'notifications-read', ids: 'all', read: true }))
+  await waitFor(() => expect(enqueue).toHaveBeenLastCalledWith({ kind: 'all-read', notes: false, home: true, undoKey: expect.any(String) }))
 })

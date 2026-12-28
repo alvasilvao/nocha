@@ -8,7 +8,7 @@ import { savedState, toMessage } from './message-view.server'
 import type { Message } from './message-view.server'
 import { channelMessages, drainOutbox } from './messages.server'
 import { markSeen, newNotesSeen } from './notes-new.server'
-import { readReplyNotifications, setNotificationsRead } from './notifications.server'
+import { setNotificationsRead } from './notifications.server'
 import { clearDueReminders } from './reminders.server'
 import { agentMarks } from './answers.server'
 import { markThreadsRead, threadInfo } from './threads.server'
@@ -29,6 +29,8 @@ export type ChannelSummary = {
   push: boolean // 🔔: new messages send a push notification (if not muted)
   /** A direct message with an agent (under DM agents on Home, not Channels; lib/dm.ts): who it's with. */
   dm: { label: string; icon: string } | null
+  /** A DM's answers not read yet: a dot on its row. They count on Threads & DMs, not here as unread. */
+  answers?: number
   /** Its folder, when it's the Getting started channel: its menu removes it. */
   gettingStarted?: string
 }
@@ -125,17 +127,22 @@ export function moveCursor(channelId: string, lastReadId: number, back: boolean)
 }
 
 /**
- * Everything read: channels, threads, reminders, notifications, and (notes) New in notes. `before`:
- * only what was there by then (late.server.ts).
+ * Catch up's Mark all read: every channel's posts. Threads, reminders and New in notes keep their own
+ * read state. `before`: only what was there by then (late.server.ts).
  */
+export function markPostsRead(before?: number) {
+  db.transaction(() => {
+    for (const { id } of stmt('SELECT id FROM channels').all() as { id: string }[]) cursorForward(id, latestId(id, before))
+  })()
+}
+
+/** All that Home counts read: posts, threads and reminders; and (notes, Shift+Esc's) New in notes. `before`: as markPostsRead's. */
 export function markEverythingRead(notes: boolean, before?: number) {
+  markPostsRead(before)
   markThreadsRead(undefined, before)
   clearDueReminders(undefined, before)
   setNotificationsRead('all', true, Date.now(), before)
   if (notes) markSeen(newNotesSeen(before))
-  db.transaction(() => {
-    for (const { id } of stmt('SELECT id FROM channels').all() as { id: string }[]) cursorForward(id, latestId(id, before))
-  })()
 }
 
 /** Everything in the channel read (up to `before`: late.server.ts), or its latest message unread again. */
@@ -145,11 +152,9 @@ export function markChannelRead(channelId: string, read: boolean, before?: numbe
       .get(channelId) as number | null) ?? 0
   if (!latest) return
   if (read) {
-    // Posts only: its threads keep their own read state (Threads page).
+    // Posts only: its threads and reminders keep their own read state (their own rows). A DM is its threads.
     cursorForward(channelId, latestId(channelId, before))
-    clearDueReminders(channelId, before)
-    // But its reply notifications are read: the channel was dealt with (the Threads row still counts them).
-    readReplyNotifications(channelId, Date.now(), before)
+    if (agentOfDm(channelId)) markThreadsRead(channelId, before)
   } else {
     setCursor(channelId, latest - 1)
   }

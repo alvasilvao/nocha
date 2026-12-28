@@ -2,7 +2,7 @@
 // counted unread and pushed once; seen → cleared; only on posts). The push service is never called.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
-import { postMessage } from '#/server/messages.server'
+import { postMessage, unreadByChannel } from '#/server/messages.server'
 import type { Payload, Subscription } from '#/server/push.server'
 import { flushAll, saveSubscription, setSender, unreadTotal } from '#/server/push.server'
 import { allReactions, isEmoji, setReaction } from '#/server/reactions.server'
@@ -75,9 +75,10 @@ describe('reminders', () => {
     // It comes due (as if an hour went by).
     db.prepare('UPDATE reminders SET due_at = ? WHERE message_id = ?').run(Date.now() - 1000, m)
     expect(dueReminders('r-due')).toEqual([m])
-    expect(unreadTotal()).toBe(before + 1)
     await fireDue()
     await fireDue()
+    expect(unreadTotal()).toBe(before + 1) // on Reminders, not in its channel
+    expect(unreadByChannel().find((c) => c.channel.id === 'r-due')).toBeUndefined()
     expect(sent).toHaveLength(1)
     expect(sent[0]).toMatchObject({ title: expect.stringContaining('Reminder'), body: 'Read this again', url: `/messages/${m}` })
 

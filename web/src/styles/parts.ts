@@ -83,7 +83,7 @@ export type Parts = {
   /** Its top band: the "Nocha" title row. */
   bandHeader: string
   bandTitle: string
-  /** What's waiting (Catch up, New in notes, Threads, Drafts): their box, each one (a card on a
+  /** What's waiting (Reminders, Catch up, New in notes, Threads & DMs, Drafts): their box, each one (a card on a
    *  phone, a row on a computer; data-lit: something new in it), and its count. */
   shortcuts: string
   shortcut: string

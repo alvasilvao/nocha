@@ -1,6 +1,6 @@
 // A channel's page, its read state and its menu (server/channels.server.ts).
 import { createServerFn } from '@tanstack/react-start'
-import { channelPage, markChannelRead, markEverythingRead, moveCursor, setFlag } from '#/server/channels.server'
+import { channelPage, markChannelRead, markEverythingRead, markPostsRead, moveCursor, setFlag } from '#/server/channels.server'
 import type { ChannelPage } from '#/server/channels.server'
 import { lateCutoff } from '#/server/late.server'
 import { keyFrom, once } from '#/server/once.server'
@@ -34,18 +34,19 @@ export const setReadCursor = createServerFn({ method: 'POST' })
   })
 
 /**
- * Everything read: channels, threads, reminders, notifications, and (unless notes: false, Catch
- * up's) New in notes. `at`: when it was asked for (the outbox's time): sent late, what came since
+ * Everything read: channels, threads, reminders and New in notes. With notes: false, only posts
+ * (Catch up's), or with home: true too all that Home counts (not New in notes). `at`: when it was asked for (the outbox's time): sent late, what came since
  * stays unread (server/late.server.ts). undoKey: as setReadCursor's (not for New in notes).
  */
 export const markAllRead = createServerFn({ method: 'POST' })
-  .validator((d: { notes?: boolean; at?: number; undoKey?: string } | undefined) => ({
+  .validator((d: { notes?: boolean; home?: boolean; at?: number; undoKey?: string } | undefined) => ({
     notes: d?.notes !== false,
+    home: d?.home === true,
     before: lateCutoff(d?.at),
     undoKey: keyFrom(d?.undoKey),
   }))
-  .handler(async ({ data: { notes, before, undoKey } }) => {
-    undoable(undoKey, () => markEverythingRead(notes, before))
+  .handler(async ({ data: { notes, home, before, undoKey } }) => {
+    undoable(undoKey, () => (notes || home ? markEverythingRead(notes, before) : markPostsRead(before)))
     return { ok: true }
   })
 

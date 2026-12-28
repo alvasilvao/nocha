@@ -1,12 +1,11 @@
-// The notifications Nocha sent that have nowhere else to live (to-do alerts, reminders, thread
-// replies, tests), kept 30 days for the /notifications page: one swiped away or missed can still be
-// found and opened. New posts aren't kept here: they stay unread in their channel. A thread reply
-// is: its only other trace is the Threads row's count. Server only.
+// What came due (to-do alerts; reminders on posts, notes and Read later links), kept 30 days for
+// the Reminders page (/reminders): one swiped away or missed can still be found and opened. It's their
+// only home: new posts are in Catch up and thread answers on Threads & DMs, each with a push of its own
+// (push.server.ts) but not kept here. Server only.
 //
 // Each is unread until it's read: tapped (on the page, or the push itself: /api/notifications),
 // marked read from its menu or with Mark all read, or when what it was about is read: the post
-// (its channel opened, its thread, the channel marked read), the thread read to its end, the Read
-// later list, the to-do's note.
+// (seen in its channel, or its thread), the Read later list, the to-do's note.
 // A to-do alert whose to-do is done, moved or gone is read too: there's nothing left to do about it
 // (unless I've marked it unread myself).
 //
@@ -25,26 +24,24 @@ const KEEP_MS = 30 * 86_400_000
 /** The page shows at most this many. */
 const LIMIT = 300
 
-export type NotificationKind = 'todo' | 'reminder' | 'reply' | 'test'
+export type NotificationKind = 'todo' | 'reminder'
 /** A to-do alert's to-do, as it was when it went out. */
 export type TodoRef = { noteId: string; line: number; words: string; day: string; start: number }
 
-/** Bus channel: the bell's dot and the page follow it. */
+/** Bus channel: the Reminders row's count and the page follow it. */
 export const NOTIFICATIONS = 'notifications'
 
 /**
  * What reading marks a notification read: `m:<post id>` (a reminder), `later:<saved id>`, `note:<note id>`
- * (a to-do alert), `thread:<post id>` (replies in its thread); none for a test.
+ * (a to-do alert or a note's reminder).
  */
 export const postTarget = (id: number) => `m:${id}`
-export const threadTarget = (postId: number) => `thread:${postId}`
 export const laterTarget = (id: number) => `later:${id}`
 export const noteTarget = (id: string) => `note:${id}`
 
 /**
  * Keeps a notification just sent (or that would have been: with no devices it's still kept), and
- * returns its id (for the push: a tap marks it read), or null if it couldn't. A thread has one for
- * its replies: a newer one takes its place, unread and on top again. Never throws.
+ * returns its id (for the push: a tap marks it read), or null if it couldn't. Never throws.
  */
 export function recordNotification(
   n: { kind: NotificationKind; title: string; body: string; url: string; ref?: TodoRef; target?: string },
@@ -52,20 +49,6 @@ export function recordNotification(
 ): number | null {
   try {
     stmt('DELETE FROM notifications WHERE sent_at < ?').run(now - KEEP_MS)
-    if (n.kind === 'reply' && n.target) {
-      const kept = stmt(`SELECT id FROM notifications WHERE kind = 'reply' AND target = ?`).get(n.target) as { id: number } | undefined
-      if (kept) {
-        stmt('UPDATE notifications SET title = ?, body = ?, url = ?, sent_at = ?, read_at = NULL, kept_unread = 0 WHERE id = ?').run(
-          n.title,
-          n.body,
-          n.url,
-          now,
-          kept.id,
-        )
-        notify(NOTIFICATIONS)
-        return kept.id
-      }
-    }
     const id = stmt('INSERT INTO notifications (kind, title, body, url, ref, target, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
       n.kind,
       n.title,
@@ -83,9 +66,12 @@ export function recordNotification(
   }
 }
 
-/** Unread, within the 30 days: the bell's dot. */
+/** Unread, within the 30 days: the Reminders row's count, in Home's and the app badge too. */
 export const unreadNotifications = (now = Date.now()) =>
   (stmt('SELECT COUNT(*) AS n FROM notifications WHERE read_at IS NULL AND sent_at >= ?').get(now - KEEP_MS) as { n: number }).n
+
+/** Whether there's any to show: the Reminders row is there from then on. */
+export const anyNotification = (now = Date.now()) => !!stmt('SELECT 1 FROM notifications WHERE sent_at >= ? LIMIT 1', true).get(now - KEEP_MS)
 
 /** These notifications (or all of them, sent up to `before` if given) read, or unread again (read: false). */
 export function setNotificationsRead(ids: number[] | 'all', read = true, now = Date.now(), before?: number) {
@@ -124,24 +110,6 @@ export function readNotificationsAbout(targets: string[], now = Date.now()) {
   } catch (e) {
     console.error('notifications:', e)
     return 0
-  }
-}
-
-/**
- * Reply notifications about threads in this channel (or every channel) read: "Mark read", "Mark all
- * read". `before`: only those sent up to then (a Mark all read sent late).
- */
-export function readReplyNotifications(channelId?: string, now = Date.now(), before?: number) {
-  try {
-    const changed = channelId
-      ? stmt(
-          `UPDATE notifications SET read_at = ? WHERE kind = 'reply' AND read_at IS NULL AND sent_at <= ? AND target IN
-             (SELECT 'thread:' || id FROM messages WHERE channel_id = ? AND thread_id IS NULL)`,
-        ).run(now, before ?? now, channelId).changes
-      : stmt(`UPDATE notifications SET read_at = ? WHERE kind = 'reply' AND read_at IS NULL AND sent_at <= ?`).run(now, before ?? now).changes
-    if (changed > 0) notify(NOTIFICATIONS)
-  } catch (e) {
-    console.error('notifications:', e)
   }
 }
 
@@ -199,7 +167,7 @@ function todoNow(ref: TodoRef, todos: TodoLine[], today: string): { todo: TodoSt
 
 /**
  * Unread to-do alerts whose to-do is done, moved or gone: read (checked with the to-do alerts'
- * timer, so the bell's dot goes without the page being opened). Never throws.
+ * timer, so the count goes without the page being opened). Never throws.
  */
 export function readSettledTodoAlerts(todos: TodoLine[], now = Date.now()) {
   try {

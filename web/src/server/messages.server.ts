@@ -15,7 +15,7 @@ import { slug } from '#/lib/names'
 import { CHANNEL_MARK, checkTitle, fileOf, markChanged, readNoteFile, writeAtomic } from './notes.server'
 import { asAuthor, claimWrite } from './note-changes.server'
 import { queuePush } from './push.server'
-import { postTarget, threadTarget } from './notifications.server'
+import { postTarget } from './notifications.server'
 import { moveRuns } from './answer-runs.server'
 import { appendToThreadNote } from './thread-notes.server'
 import { errorText } from '#/lib/errors'
@@ -337,8 +337,7 @@ export function postMessage(raw: PostInput | unknown, opts: { quiet?: boolean } 
           stmt('UPDATE OR IGNORE reactions SET message_id = ? WHERE message_id = ?').run(newId, old.id)
           stmt('UPDATE OR IGNORE reminders SET message_id = ? WHERE message_id = ?').run(newId, old.id)
           stmt('UPDATE OR IGNORE drafts SET thread_id = ? WHERE thread_id = ?').run(newId, old.id)
-          // And notifications about it (a reply's, a reminder's): read when the new one is.
-          stmt('UPDATE notifications SET target = ? WHERE target = ?').run(threadTarget(newId), threadTarget(old.id))
+          // And its reminder on the Reminders page: read when the new one is.
           stmt('UPDATE notifications SET target = ? WHERE target = ?').run(postTarget(newId), postTarget(old.id))
           moveRuns(old.id, newId)
           // Links to the old id (/messages/<id>) follow to the new one, also those that pointed further back.

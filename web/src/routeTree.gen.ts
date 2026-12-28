@@ -21,10 +21,10 @@ import { Route as NewJobRouteImport } from './routes/new-job'
 import { Route as NewSectionRouteImport } from './routes/new-section'
 import { Route as NotesRouteImport } from './routes/notes'
 import { Route as NotesNewsRouteImport } from './routes/notes-news'
-import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PairRouteImport } from './routes/pair'
 import { Route as PermissionsRouteImport } from './routes/permissions'
 import { Route as RecentRouteImport } from './routes/recent'
+import { Route as RemindersRouteImport } from './routes/reminders'
 import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as ShareRouteImport } from './routes/share'
@@ -123,11 +123,6 @@ const NotesNewsRoute = NotesNewsRouteImport.update({
   path: '/notes-news',
   getParentRoute: () => rootRouteImport,
 } as any)
-const NotificationsRoute = NotificationsRouteImport.update({
-  id: '/notifications',
-  path: '/notifications',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PairRoute = PairRouteImport.update({
   id: '/pair',
   path: '/pair',
@@ -141,6 +136,11 @@ const PermissionsRoute = PermissionsRouteImport.update({
 const RecentRoute = RecentRouteImport.update({
   id: '/recent',
   path: '/recent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RemindersRoute = RemindersRouteImport.update({
+  id: '/reminders',
+  path: '/reminders',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScheduleRoute = ScheduleRouteImport.update({
@@ -347,10 +347,10 @@ export interface FileRoutesByFullPath {
   '/new-section': typeof NewSectionRoute
   '/notes': typeof NotesRouteWithChildren
   '/notes-news': typeof NotesNewsRoute
-  '/notifications': typeof NotificationsRoute
   '/pair': typeof PairRoute
   '/permissions': typeof PermissionsRoute
   '/recent': typeof RecentRoute
+  '/reminders': typeof RemindersRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
@@ -401,10 +401,10 @@ export interface FileRoutesByTo {
   '/new-job': typeof NewJobRoute
   '/new-section': typeof NewSectionRoute
   '/notes-news': typeof NotesNewsRoute
-  '/notifications': typeof NotificationsRoute
   '/pair': typeof PairRoute
   '/permissions': typeof PermissionsRoute
   '/recent': typeof RecentRoute
+  '/reminders': typeof RemindersRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
@@ -457,10 +457,10 @@ export interface FileRoutesById {
   '/new-section': typeof NewSectionRoute
   '/notes': typeof NotesRouteWithChildren
   '/notes-news': typeof NotesNewsRoute
-  '/notifications': typeof NotificationsRoute
   '/pair': typeof PairRoute
   '/permissions': typeof PermissionsRoute
   '/recent': typeof RecentRoute
+  '/reminders': typeof RemindersRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
   '/share': typeof ShareRoute
@@ -514,10 +514,10 @@ export interface FileRouteTypes {
     | '/new-section'
     | '/notes'
     | '/notes-news'
-    | '/notifications'
     | '/pair'
     | '/permissions'
     | '/recent'
+    | '/reminders'
     | '/schedule'
     | '/search'
     | '/share'
@@ -568,10 +568,10 @@ export interface FileRouteTypes {
     | '/new-job'
     | '/new-section'
     | '/notes-news'
-    | '/notifications'
     | '/pair'
     | '/permissions'
     | '/recent'
+    | '/reminders'
     | '/schedule'
     | '/search'
     | '/share'
@@ -623,10 +623,10 @@ export interface FileRouteTypes {
     | '/new-section'
     | '/notes'
     | '/notes-news'
-    | '/notifications'
     | '/pair'
     | '/permissions'
     | '/recent'
+    | '/reminders'
     | '/schedule'
     | '/search'
     | '/share'
@@ -679,10 +679,10 @@ export interface RootRouteChildren {
   NewSectionRoute: typeof NewSectionRoute
   NotesRoute: typeof NotesRouteWithChildren
   NotesNewsRoute: typeof NotesNewsRoute
-  NotificationsRoute: typeof NotificationsRoute
   PairRoute: typeof PairRoute
   PermissionsRoute: typeof PermissionsRoute
   RecentRoute: typeof RecentRoute
+  RemindersRoute: typeof RemindersRoute
   ScheduleRoute: typeof ScheduleRoute
   SearchRoute: typeof SearchRoute
   ShareRoute: typeof ShareRoute
@@ -804,13 +804,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotesNewsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/notifications': {
-      id: '/notifications'
-      path: '/notifications'
-      fullPath: '/notifications'
-      preLoaderRoute: typeof NotificationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/pair': {
       id: '/pair'
       path: '/pair'
@@ -830,6 +823,13 @@ declare module '@tanstack/react-router' {
       path: '/recent'
       fullPath: '/recent'
       preLoaderRoute: typeof RecentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reminders': {
+      id: '/reminders'
+      path: '/reminders'
+      fullPath: '/reminders'
+      preLoaderRoute: typeof RemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/schedule': {
@@ -1132,10 +1132,10 @@ const rootRouteChildren: RootRouteChildren = {
   NewSectionRoute: NewSectionRoute,
   NotesRoute: NotesRouteWithChildren,
   NotesNewsRoute: NotesNewsRoute,
-  NotificationsRoute: NotificationsRoute,
   PairRoute: PairRoute,
   PermissionsRoute: PermissionsRoute,
   RecentRoute: RecentRoute,
+  RemindersRoute: RemindersRoute,
   ScheduleRoute: ScheduleRoute,
   SearchRoute: SearchRoute,
   ShareRoute: ShareRoute,

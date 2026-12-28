@@ -48,8 +48,8 @@ describe('late reads', () => {
   })
 
   it('notifications: those sent after the cutoff stay unread', () => {
-    const a = recordNotification({ kind: 'test', title: 'a', body: '', url: '/' }, 1_000)!
-    const b = recordNotification({ kind: 'test', title: 'b', body: '', url: '/' }, Date.now())!
+    const a = recordNotification({ kind: 'reminder', title: 'a', body: '', url: '/' }, 1_000)!
+    const b = recordNotification({ kind: 'reminder', title: 'b', body: '', url: '/' }, Date.now())!
     setNotificationsRead('all', true, Date.now(), 2_000)
     const read = new Map(listNotifications().map((n) => [n.id, n.read]))
     expect(read.get(a)).toBeUndefined() // older than the 30 days kept: gone from the list

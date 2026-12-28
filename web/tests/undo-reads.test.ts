@@ -3,12 +3,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { catchUp } from '#/server/catch-up.server'
-import { markEverythingRead, moveCursor } from '#/server/channels.server'
+import { markChannelRead, markEverythingRead, markPostsRead, moveCursor } from '#/server/channels.server'
 import { db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
 import { newRunCount, newRuns, markSeen } from '#/server/notes-new.server'
 import { NOTES_DIR, refresh } from '#/server/notes.server'
-import { recordNotification, postTarget, threadTarget, unreadNotifications } from '#/server/notifications.server'
+import { recordNotification, postTarget, unreadNotifications } from '#/server/notifications.server'
 import { clearDueReminders } from '#/server/reminders.server'
 import { undoReads, undoable } from '#/server/undo-reads.server'
 import { vault } from './helpers'
@@ -28,7 +28,7 @@ const remind = (id: number) => {
 }
 
 describe('undo of Mark read', () => {
-  it('a card: its posts, its reminder and the reminder’s notification, with one key for both changes', () => {
+  it('posts, a reminder and its notification, with one key for both changes', () => {
     const old = postMessage({ channel: 'u-card', body: '# Old' })
     moveCursor('u-card', old, false)
     remind(old)
@@ -43,7 +43,7 @@ describe('undo of Mark read', () => {
     mark() // sent twice: the answer was lost
     expect(undoReads('key-card-1')).toBe(true)
     expect(state()).toEqual(before)
-    expect(card('u-card')).toMatchObject({ unread: 1, reminders: [{ id: old }] })
+    expect(card('u-card')).toMatchObject({ unread: 1 })
   })
 
   it('leaves a channel read further since, and says when a key isn’t known', () => {
@@ -59,7 +59,6 @@ describe('undo of Mark read', () => {
   it('Mark all read: channels, threads, reminders and notifications', () => {
     const top = postMessage({ channel: 'u-all', body: '# Post' })
     postMessage({ channel: 'u-all', body: 'an answer', threadId: top })
-    recordNotification({ kind: 'reply', title: 'a', body: '', url: '/', target: threadTarget(top) })
     remind(top)
     const before = state()
     undoable('key-all-reads', () => markEverythingRead(false))
@@ -67,6 +66,30 @@ describe('undo of Mark read', () => {
     expect(unreadNotifications()).toBe(0)
     undoReads('key-all-reads')
     expect(state()).toEqual(before)
+  })
+
+  it('Catch up’s Mark all read: posts, not threads nor reminders', () => {
+    const top = postMessage({ channel: 'u-posts', body: '# Post' })
+    postMessage({ channel: 'u-posts', body: 'an answer', threadId: top })
+    remind(top)
+    const before = state()
+    undoable('key-all-posts', () => markPostsRead())
+    expect(catchUp()).toEqual([])
+    const { reads: _, ...others } = before
+    expect(state()).toMatchObject(others)
+    undoReads('key-all-posts')
+    expect(state()).toEqual(before)
+  })
+
+  it('a DM marked read: its answers too; a channel leaves its threads', () => {
+    const asked = (channel: string) => {
+      const q = postMessage({ channel, body: 'A question', author: 'me' })
+      postMessage({ channel, body: 'an answer', threadId: q })
+      markChannelRead(channel, true)
+      return db.prepare('SELECT last_read_id FROM thread_reads WHERE thread_id = ?').pluck().get(q)
+    }
+    expect(asked('dm-tutor')).toBeTruthy()
+    expect(asked('u-not-dm')).toBeUndefined()
   })
 })
 

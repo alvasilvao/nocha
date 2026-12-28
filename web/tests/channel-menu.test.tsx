@@ -12,7 +12,7 @@ vi.doMock('#/components/PanelSections', () => ({ PanelSections: ({ nochas }: { n
 vi.doMock('#/components/PanelNotes', () => ({ PanelNotes: () => null }))
 vi.doMock('#/components/SetupList', () => ({ SetupList: () => null }))
 vi.doMock('#/lib/unsent-notes', () => ({ useStuckDrafts: () => [] }))
-vi.doMock('#/lib/outbox', () => ({ enqueue: vi.fn(), unreadNow: (_id: string, n: number) => n, newNotesNow: (n: number) => n, useOutbox: () => [] }))
+vi.doMock('#/lib/outbox', () => ({ enqueue: vi.fn(), unreadNow: (_id: string, n: number) => n, newNotesNow: (n: number) => n, answersNow: (_id: string, n: number) => n, remindersNow: (n: number) => n, useOutbox: () => [] }))
 vi.doMock('@tanstack/react-router', async () => ({
   useRouter: () => router,
   useMatch: () => undefined,

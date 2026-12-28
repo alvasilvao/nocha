@@ -112,6 +112,14 @@ function freeNoteName(base: string, folder: string) {
   return name
 }
 
+/** Whether a DM has a post not read yet. */
+const unreadIn = (channel: string) =>
+  !!stmt(
+    `SELECT 1 FROM messages WHERE channel_id = ? AND thread_id IS NULL AND hidden_at IS NULL
+       AND id > COALESCE((SELECT last_read_id FROM reads WHERE channel_id = ?), 0) LIMIT 1`,
+    true,
+  ).get(channel, channel)
+
 /**
  * Asks an agent: posts my question in our DM (the default agent's unless `channel` names another's)
  * and starts its answer. Returns the question's id (the thread) and, if the answer couldn't start,
@@ -124,6 +132,7 @@ export async function askClaude(text: string, channel: string = DM_CHANNEL, abou
   if (!replyCommand()) throw new Error('Nothing answers questions here (nocha.toml’s reply)')
   if (channel === DM_CHANNEL) ensureAgentChannel({ folder: false })
   const folder = dmFolder(channel)
+  const news = unreadIn(channel)
   const id = postMessage({
     channel,
     author: 'me',
@@ -131,6 +140,12 @@ export async function askClaude(text: string, channel: string = DM_CHANNEL, abou
     note: freeNoteName(questionNoteName(t), folder),
     meta: { agent: AGENT },
   })
+  // My own question isn't news: a DM that was all read stays so (asked from Agents or a note, it isn't on screen).
+  if (!news)
+    stmt(
+      `INSERT INTO reads (channel_id, last_read_id) VALUES (?, ?)
+       ON CONFLICT(channel_id) DO UPDATE SET last_read_id = excluded.last_read_id`,
+    ).run(channel, id)
   try {
     await startReply(id)
     return { id, error: null }

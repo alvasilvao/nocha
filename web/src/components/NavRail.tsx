@@ -4,18 +4,15 @@
 // To-do, Read later and Search are pages of their own. The logo's menu (NochaMenu) is this Nocha's settings and
 // Help; what's yours is in your emoji's (ProfileMenu: the rail's foot, the phone's band). Settings shows its own sections
 // in the side panel on a computer.
-import { Link, useLoaderData } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
-import { Bell, BookOpen, Bot, CalendarDays, CheckCheck, House, ListTodo, Search } from 'lucide-react'
+import { BookOpen, Bot, CalendarDays, CheckCheck, House, ListTodo, Search } from 'lucide-react'
 import { CaptureButton } from '#/components/CaptureButton'
-import type { MenuAction } from '#/components/MessageMenu'
 import { ProfileMenu } from '#/components/ProfileMenu'
 import { PageMenu } from '#/components/RowMenu'
 import { markAll } from '#/lib/mark-all'
-import { failed, savedOffline } from '#/lib/notice'
-import { enqueue } from '#/lib/outbox'
 import { withoutThread } from '#/lib/channel-link'
-import { isTabPage, useShownPathname, tabLink } from '#/lib/page-transition'
+import { isTabPage, tabLink } from '#/lib/page-transition'
 import type { TabPath } from '#/lib/settings'
 import { TAB_AGAIN } from '#/lib/tab-again'
 import { prefersReducedMotion } from '#/lib/viewport'
@@ -39,7 +36,7 @@ type Place = {
   name: string
   icon: React.ReactNode
   count: (c: Counts) => number
-  /** Lit while this is shown (Home covers every page opened from it: channels, notes, threads). */
+  /** Lit while this is shown (Home covers every page opened from it: channels, notes, threads, reminders). */
   on: (pathname: string) => boolean
 }
 
@@ -49,7 +46,7 @@ const PLACES: Record<TabPath, Place> = {
     name: 'Home',
     icon: <House />,
     count: (c) => c.unread,
-    on: (p) => sectionOf(p) === 'home' && !['/todo', '/later', '/agents', '/calendar', '/search', '/notifications', '/help'].includes(withoutThread(p)),
+    on: (p) => sectionOf(p) === 'home' && !['/todo', '/later', '/agents', '/calendar', '/search', '/help'].includes(withoutThread(p)),
   },
   '/agents': { to: '/agents', name: 'Agents', icon: <Bot />, count: () => 0, on: (p) => withoutThread(p) === '/agents' },
   '/calendar': { to: '/calendar', name: 'Calendar', icon: <CalendarDays />, count: () => 0, on: (p) => p === '/calendar' },
@@ -143,7 +140,7 @@ function PlaceLinks({
     )
     if (!rail) return link()
     return (
-      <PageMenu key={p.to} title={p.name} actions={p.to === '/' && n > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('posts') }] : []}>
+      <PageMenu key={p.to} title={p.name} actions={p.to === '/' && n > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('home') }] : []}>
         {link}
       </PageMenu>
     )
@@ -162,7 +159,6 @@ export function Rail({ pathname, counts, order }: { pathname: string; counts: Co
     >
       <PlaceLinks pathname={pathname} counts={counts} order={order} item={ui.railItem} icon={ui.railItemIcon} dot="-top-1.5 -right-2" rail />
       <div className="mt-auto flex flex-col items-center gap-1.5">
-        <BellIcon />
         <CaptureButton compose className={ui.railAdd} />
         <ProfileMenu rail className="mt-2" />
       </div>
@@ -170,54 +166,10 @@ export function Rail({ pathname, counts, order }: { pathname: string; counts: Co
   )
 }
 
-function RailIcon({ to, name, icon, dot = false, actions }: { to: '/notifications'; name: string; icon: React.ReactNode; dot?: boolean; actions: MenuAction[] }) {
-  const ui = useParts()
-  const pathname = useShownPathname()
-  return (
-    <PageMenu title={name} actions={actions}>
-      {(ref, menuOpen) => (
-        <Link
-          ref={ref}
-          data-menu={menuOpen ? '' : undefined}
-          to={to}
-          data-go={goKey(to)}
-          // Already there: back to the top, as a place tapped again.
-          onClick={(e) => {
-            if (pathname !== to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
-            e.preventDefault()
-            document.getElementById('pane')?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
-          }}
-          title={name}
-          aria-label={name}
-          className={cn(ui.railIcon, 'relative')}
-        >
-          {icon}
-          {dot && <span aria-hidden className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-background" />}
-        </Link>
-      )}
-    </PageMenu>
-  )
-}
-
-const readNotifications = async () => {
-  try {
-    if ((await enqueue({ kind: 'notifications-read', ids: 'all', read: true })) === 'queued') savedOffline('Marked read on this device')
-  } catch (e) {
-    failed(e, "Couldn't update the notifications")
-  }
-}
-
-/** Notifications: what Nocha sent (to-do alerts, reminders); a dot while some came since the page was opened. */
-function BellIcon() {
-  const n = useLoaderData({ from: '__root__', select: (d) => d.notifications ?? 0 })
-  return <RailIcon to="/notifications" name={n ? `Notifications, ${n} new` : 'Notifications'} icon={<Bell />} dot={n > 0} actions={n > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void readNotifications() }] : []} />
-}
-
-/** Phone: Notifications and you (ProfileMenu), in the header band of the home screens (this Nocha's menu: the logo, NochaMenu). */
+/** Phone: you (ProfileMenu), in the header band of the home screens (this Nocha's menu: the logo, NochaMenu). */
 export function BandIcons() {
   return (
     <div className="flex items-center gap-1.5 md:hidden">
-      <BellIcon />
       <ProfileMenu />
     </div>
   )

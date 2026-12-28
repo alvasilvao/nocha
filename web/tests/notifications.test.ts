@@ -27,7 +27,7 @@ beforeEach(() => {
 })
 
 it('one whose address the app started at is read, and only that one', () => {
-  const add = (url: string) => recordNotification({ kind: 'test', title: 'T', body: '', url })
+  const add = (url: string) => recordNotification({ kind: 'reminder', title: 'T', body: '', url })
   const url = '/calendar/day/2026-12-20?open=t%3ADaily%2F2026-12-20%3A2'
   add(url)
   const other = add('/calendar/day/2026-12-20?open=t%3ADaily%2F2026-12-20%3A3')
@@ -69,8 +69,8 @@ describe('notifications page', () => {
   })
 
   it('is read one by one, or all at once, and forgotten after 30 days', () => {
-    const a = recordNotification({ kind: 'test', title: 'Nocha', body: 'Test notification ✓', url: '/settings' }, at(10, 0))!
-    recordNotification({ kind: 'test', title: 'Nocha', body: 'Test notification ✓', url: '/settings' }, at(10, 1))
+    const a = recordNotification({ kind: 'reminder', title: 'Nocha', body: 'Test notification ✓', url: '/settings' }, at(10, 0))!
+    recordNotification({ kind: 'reminder', title: 'Nocha', body: 'Test notification ✓', url: '/settings' }, at(10, 1))
     expect(unreadNotifications(at(11, 0))).toBe(2)
     // Opening the page alone reads nothing.
     listNotifications(at(11, 0))

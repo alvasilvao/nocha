@@ -1,5 +1,5 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { AlarmClock, Bell, CheckCheck, CircleDot, ListTodo, MessagesSquare } from 'lucide-react'
+import { AlarmClock, CheckCheck, CircleDot, ListTodo } from 'lucide-react'
 import { DayList } from '#/components/DayList'
 import { IconTile } from '#/components/IconTile'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
@@ -9,24 +9,23 @@ import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, useOutbox } from '#/lib/outbox'
 import { cn } from '#/lib/utils'
 
-// What Nocha sent to the phone that has nowhere else to live (server/notifications.server.ts):
-// to-do alerts, reminders, thread replies, test pushes, for 30 days. A tap goes where the
-// notification went (a to-do: where it is now) and marks it read. Unread ones are bold, with a
-// dot; they're also read once what they were about is read (the post, the thread to its end, the
-// to-do's note, Read later). The button on a row marks it read or unread without opening it; Mark all
+// What came due (server/notifications.server.ts): to-do alerts, and reminders on posts, notes and
+// links, for 30 days. A tap goes where its push went (a to-do: where it is now) and marks it read. Unread ones are bold, with a
+// dot; they're also read once what they were about is read (the post, the to-do's note,
+// Read later). The button on a row marks it read or unread without opening it; Mark all
 // read, all of them. Not a sideways swipe: on a phone that's the tab swipe and the swipe back.
-export const Route = createFileRoute('/notifications')({
+export const Route = createFileRoute('/reminders')({
   loader: () => getNotifications(),
-  head: () => ({ meta: [{ title: 'Notifications · Nocha' }] }),
-  component: NotificationsPage,
+  head: () => ({ meta: [{ title: 'Reminders · Nocha' }] }),
+  component: RemindersPage,
 })
 
 type Item = Awaited<ReturnType<typeof getNotifications>>['items'][number]
 
-const KIND_ICON = { todo: <ListTodo />, reminder: <AlarmClock />, reply: <MessagesSquare />, test: <Bell /> }
+const KIND_ICON = { todo: <ListTodo />, reminder: <AlarmClock /> }
 
 /**
- * Marks notifications read (or unread), then reloads the page and the bell. Through the outbox
+ * Marks reminders read (or unread), then reloads the page and the counts. Through the outbox
  * (lib/outbox.ts): offline, it's kept here and sent when Nocha is back.
  */
 function useMark() {
@@ -35,7 +34,7 @@ function useMark() {
       if ((await enqueue({ kind: 'notifications-read', ids, read })) === 'queued')
         savedOffline(read ? 'Marked read on this device' : 'Marked unread on this device')
     } catch (e) {
-      failed(e, "Couldn't update the notifications")
+      failed(e, "Couldn't update the reminders")
     }
   }
 }
@@ -51,7 +50,7 @@ function useReadNow(items: Item[]) {
   })
 }
 
-function NotificationsPage() {
+function RemindersPage() {
   const loaded = Route.useLoaderData()
   const today = loaded.today
   const items = useReadNow(loaded.items)
@@ -60,7 +59,7 @@ function NotificationsPage() {
 
   return (
     <div>
-      <PaneHeader title="Notifications" icon={<IconTile icon="🔔" size="sm" />}>
+      <PaneHeader title="Reminders" icon={<IconTile icon="⏰" size="sm" />}>
         {unread > 0 && (
           <Button variant="ghost" size="sm" onClick={() => void mark('all')} className="text-muted-foreground">
             <CheckCheck /> Mark all read
@@ -68,7 +67,7 @@ function NotificationsPage() {
         )}
       </PaneHeader>
       <div className="pb-[30vh]">
-        {items.length === 0 && <Empty>No notifications in the last 30 days. To-do alerts and reminders show up here.</Empty>}
+        {items.length === 0 && <Empty>Nothing came due in the last 30 days. To-dos with a time and what you asked to be reminded of show up here.</Empty>}
         <DayList items={items} today={today} row={(i) => <Row key={i.id} item={i} mark={mark} />} />
       </div>
     </div>

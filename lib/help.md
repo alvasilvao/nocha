@@ -6,7 +6,7 @@ Nocha is an inbox for your jobs and notes. This page explains each part of it.
 
 - New here? [Welcome](/settings/welcome) says what Nocha is, in a few lines (in Settings and the logo's menu, and on top of **Finish setting up**).
 - **Getting started** is a channel with five short posts, each with something to try: reactions, to-dos, replies, your notes and the Journal. A new Nocha has it, with steps that go through it under **When you want** in Finish setting up, where each can be skipped. To remove it, hold it in the side panel (right-click on a computer). To have it (again), as a folder in your notes:
-- **Home** is the side panel: Catch up, Threads, Drafts, the Journal, **Notes** (Recent, Starred, All notes), sections of your own, your **Starred** channels, then **Channels** and DM agents, until you put them in another order. On a phone it's the first tab; on a computer it's always on the left.
+- **Home** is the side panel: Reminders, Catch up, Threads & DMs, Drafts, the Journal, **Notes** (Recent, Starred, All notes), sections of your own, your **Starred** channels, then **Channels** and DM agents, until you put them in another order. On a phone it's the first tab; on a computer it's always on the left.
 - **Sections of your own:** **New section**, at the end of the side panel, puts the channels, folders and notes you want together under a name you choose. **Add to section…**, in the menu of any of them, does it from there. A channel shows only in its section; a note or folder can be in several. The section's **⋯** adds to it, orders it, renames it or deletes it, never what's in it.
 - **Your own order:** on a computer, drag a row of Channels, Starred or a section to where you want it, also into another section, and a section, or Starred, Channels or DM agents, by its name. On a phone, use **Edit order**, beside the list's name or in the section's **⋯**, and **Move sections**, in the **⋯** or on holding the name of Starred or Channels.
 - The tabs (Home, Calendar, To-do, Read later, Search) can be put in any order in [Settings → Appearance](/settings/appearance). On a phone, swipe sideways to go to the tab beside this one, and swipe in from the left edge to go back. Tapping the tab you're already on scrolls back to the top.
@@ -19,7 +19,7 @@ Nocha is an inbox for your jobs and notes. This page explains each part of it.
 - Every job posts in its own channel, and the **Journal** holds your daily notes. A channel is a folder in your notes and each post is a note in it. Any folder can become a channel from its menu (“Show as channel”).
 - Make a channel for things that **arrive over time** and that you want to catch up on or answer: a job’s results, meeting notes, a journal, clippings. What you keep coming back to and rewriting (a person, a project plan, a list) works better as a plain note, linked with `[[…]]`. A job keeps its own such notes in`Notes/` inside its channel’s folder.
 - Unread channels are bold, with a count when there's more than one new post. A line marks where the new posts start. Opening a channel marks it read. Long-press a channel (right-click on a computer) for **Mark read / Mark unread**, **Star**, **Move to top**, mute 🔕 (counted apart, left out of Catch up and the app badge) and its 🔔 push notifications. Its agents and jobs are there too: each opens on the Agents page. The panel’s other rows and headings have a menu the same way, and so do the places down the left on a computer.
-- **Catch up** shows one channel with new posts at a time: **Mark read** or **Keep unread**. **Undo** ↩ goes back a card and makes it unread again. With one new post, the reply box is right there; with several, **Reply** under each opens it; the answer comes in Threads. A tap on the post opens its thread, and leaves the channel unread.
+- **Catch up** shows one channel with new posts at a time: **Mark read** or **Keep unread**. **Undo** ↩ goes back a card and makes it unread again. With one new post, the reply box is right there; with several, **Reply** under each opens it; the answer comes in Threads & DMs. A tap on the post opens its thread, and leaves the channel unread.
 - On a phone, drag down from the reply box, or tap a post, to put the keyboard away. What you typed stays there.
 - **New in notes** shows notes someone else changed (a job, an agent, Obsidian), one run at a time: who, when, and the lines added. What a post already told you isn't repeated there (a lesson's topic note updated with it), nor the copies in Archive/. It has the same **Undo**.
 - The box under a channel’s last post replies to that post, in its thread. For an older one, tap it to open its thread.
@@ -36,7 +36,7 @@ Nocha is an inbox for your jobs and notes. This page explains each part of it.
 ## Threads and talking to bots
 
 - Any post takes replies. On a post from a job's run, the bot answers your reply: it picks up the same conversation the post came from. You can stop or retry an answer. Your message shows how it's going: ⏳ waiting, 👀 working on it, ✅ done (nothing to add), ✋ it needs your answer, ⚠️ it failed (tap to try again).
-- **Threads** lists the threads with new answers, and **Drafts** lists replies you started and didn't send. Opening a thread marks it read. Long-press it in the list (right-click on a computer) for **Mark read / Mark unread**, or a reply in it for **Mark unread from here**. A draft follows you between devices.
+- **Threads & DMs** lists your conversations, those with new answers first (an agent with one has a dot too), and **Drafts** lists replies you started and didn't send. Opening a thread marks it read. Long-press it in the list (right-click on a computer) for **Mark read / Mark unread**, or a reply in it for **Mark unread from here**. A draft follows you between devices.
 - Under **DM agents** on Home, each agent answers anything you ask in the box at the bottom (who it is and its jobs are at the top, or tap its name): **Nocha** (your default agent) and every one you make. It can read your notes, writes only where its limits on the Agents page allow, and knows its jobs and their latest posts; its answer comes in the thread. Ask it to change one of its jobs (what it does, its instructions, when it runs) and it does, as a thread under the job's post would. Its own name, icon and instructions are on the Agents page.
 - ⌘/Ctrl Enter sends. On a phone, return starts a new line and ➤ sends.
 
@@ -131,8 +131,9 @@ Filters work without words too: `in:#football has:link` lists the newest posts t
 
 - On an iPhone, add Nocha to the Home Screen first, then turn on notifications in [Settings → Notifications](/settings/notifications). Each channel's 🔔 decides whether its posts notify you.
 - Quiet hours keep posts silent at night. Reminders and timed to-dos still come, since you asked for those.
-- The bell lists to-do alerts, reminders and thread replies, so you can find one you swiped away. New posts aren't there: they stay unread in their channel.
-- Each stays unread (bold, with a dot) until you open it, or read what it was about: the post, its channel, the thread to its last reply, the to-do's note, Read later. A to-do you ticked or moved counts as read. The button on each marks it read or unread; Mark all read is at the top.
+- Each says what it is by its title: an agent's name for a DM, **replied to you** for a thread, the channel's name for a new post, ⏰ for a to-do or a reminder, 🚨 for something that broke.
+- **Reminders**, on Home, lists what came due: to-dos with a time, and the posts, notes and links you asked to be reminded of. So you can find one you swiped away. New posts are in Catch up, and answers in Threads & DMs.
+- Each stays unread (bold, with a dot) until you open it, or read what it was about: the post, the to-do's note, Read later. A to-do you ticked or moved counts as read. The button on each marks it read or unread; Mark all read is at the top.
 
 ## Agents and jobs
 
@@ -188,11 +189,11 @@ On a computer. ⌃⌘ (Mac) or Ctrl Alt (Windows, Linux) with a letter goes stra
 
 - ⌃⌘ or Ctrl Alt W: New in notes
 
-- ⌃⌘ or Ctrl Alt M: Threads
+- ⌃⌘ or Ctrl Alt M: Threads & DMs
 
 - ⌃⌘ or Ctrl Alt P: Drafts
 
-- ⌃⌘ or Ctrl Alt N: Notifications
+- ⌃⌘ or Ctrl Alt N: Reminders
 
 - ⌃⌘ or Ctrl Alt R: Recent notes
 

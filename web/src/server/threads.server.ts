@@ -4,8 +4,8 @@
 //   are message rows with thread_id = the post (the index: thread view, unread, push), and Nocha
 //   also appends each to a note next to the post's (thread-notes.server.ts).
 // - Each thread has its own read marker (thread_reads). My replies never count as unread. New
-//   answers show on the Threads page (its count in the sidebar), not as channel unread or in Catch
-//   up: those are for posts. The app badge counts both.
+//   answers show on the Threads & DMs page (its count in the sidebar; a DM's agent has a dot on its
+//   row too), not as channel unread or in Catch up: those are for posts. The app badge counts both.
 // - Any post takes replies (a thread for my own notes on it). A reply of mine on a post from a
 //   Claude run (meta.claudeSession), or on a post of mine a job replied under (threadNote, with
 //   meta.job: daily-review under my daily note), is also answered by it (answers.server.ts).
@@ -14,7 +14,6 @@ import { runOf } from './answer-runs.server'
 import type { RunView } from './answer-runs.server'
 import { db, stmt } from './db.server'
 import { storedAt } from './late.server'
-import { readNotificationsAbout, readReplyNotifications, threadTarget } from './notifications.server'
 import { replyCommand } from './paths.server'
 
 // Threads are looked up by their post (replies, unread answers, read markers); messages_channel
@@ -57,9 +56,6 @@ export function markThreadRead(threadId: number, upTo?: number) {
     `INSERT INTO thread_reads (thread_id, last_read_id) VALUES (?, ?)
      ON CONFLICT(thread_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)`,
   ).run(threadId, last)
-  // Read to its end (no unread answer left): its reply notifications are read.
-  const unread = stmt(`SELECT COUNT(*) FROM messages t WHERE t.thread_id = ? AND ${UNREAD_REPLY}`, true).get(threadId) as number
-  if (unread === 0) readNotificationsAbout([threadTarget(threadId)])
 }
 
 /**
@@ -96,7 +92,6 @@ export function markThreadsRead(channelId?: string, before?: number) {
        GROUP BY thread_id
      ON CONFLICT(thread_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)`,
   ).run(...(channelId ? [channelId] : []), ...(before !== undefined ? [before] : []))
-  readReplyNotifications(channelId, Date.now(), before)
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -210,7 +205,7 @@ type ThreadListRow = {
   /** Whether anyone but me replied: only those can be unread. */
   answered: boolean
   lastAt: number
-  last: { authorName: string; authorIcon: string | null; body: string }
+  last: { authorName: string; mine: boolean; authorIcon: string | null; body: string }
   unread: number
   answering: RunView | null
 }
@@ -243,9 +238,9 @@ export function listThreads(limit = 200): ThreadListRow[] {
     unread: number
     answered: number
   }[]
-  const lastOf = stmt('SELECT author_name, author_icon, body FROM messages WHERE id = ?')
+  const lastOf = stmt('SELECT author, author_name, author_icon, body FROM messages WHERE id = ?')
   return rows.map((r) => {
-    const l = lastOf.get(r.lastId) as { author_name: string; author_icon: string | null; body: string }
+    const l = lastOf.get(r.lastId) as { author: string; author_name: string; author_icon: string | null; body: string }
     return {
       postId: r.postId,
       channel: { id: r.channelId, name: r.name, icon: r.icon },
@@ -253,7 +248,7 @@ export function listThreads(limit = 200): ThreadListRow[] {
       replies: r.replies,
       answered: r.answered === 1,
       lastAt: r.lastAt,
-      last: { authorName: l.author_name, authorIcon: l.author_icon, body: l.body },
+      last: { authorName: l.author_name, mine: l.author === 'me', authorIcon: l.author_icon, body: l.body },
       unread: r.unread,
       answering: runOf(r.postId),
     }

@@ -6,7 +6,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { Tree } from '#/components/note-actions'
 
 const loaded = (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select(root) : root)
-vi.doMock('#/lib/outbox', () => ({ enqueue: vi.fn(), useOutbox: () => [], unreadNow: (_id: string, n: number) => n, newNotesNow: (n: number) => n }))
+vi.doMock('#/lib/outbox', () => ({ enqueue: vi.fn(), useOutbox: () => [], unreadNow: (_id: string, n: number) => n, newNotesNow: (n: number) => n, answersNow: (_id: string, n: number) => n, remindersNow: (n: number) => n }))
 vi.doMock('@tanstack/react-router', () => ({
   useRouter: () => router,
   useNavigate: () => router.navigate,
