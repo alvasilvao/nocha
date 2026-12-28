@@ -111,13 +111,13 @@ function NewJob() {
 
             {ideas.length > 0 && (
               <section className="space-y-2">
-                <h2 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Ideas</h2>
+                <h2 className="px-1 text-xs font-semibold text-muted-foreground">Ideas</h2>
                 <Gallery ideas={ideas} initial={idea} agent={agent} onMade={(name, label) => setMade({ name, label, fromIdea: true })} />
               </section>
             )}
 
             <details className="group" open={ideas.length === 0 || undefined}>
-              <summary className="flex cursor-pointer list-none items-center gap-1 px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <summary className="flex cursor-pointer list-none items-center gap-1 px-1 text-xs font-semibold text-muted-foreground">
                 <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" /> Templates, or write it yourself
               </summary>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">

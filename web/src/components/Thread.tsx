@@ -16,6 +16,7 @@ import { Answering, answererOf, shortTime } from '#/components/threads/ThreadFoo
 import { quoteKey } from '#/components/threads/open-thread'
 import { useArrival } from '#/components/threads/use-arrival'
 import { Button } from '#/components/ui/button'
+import { channelWords } from '#/lib/channel-named'
 import type { ThreadPage } from '#/functions/threads'
 import { aside } from '#/lib/server-fetch'
 import { retryAnswer, setThreadRead, stopAnswer, threadShown } from '#/functions/threads'
@@ -59,7 +60,7 @@ export function ThreadView({
   const dm = useDmWith(channel.id)
   const fallback = useAssistant()
   const assistant = (dm ?? fallback).label
-  const where = dm?.label ?? `~${channel.name}` // a DM by its agent's name
+  const where = channelWords(channel.name, dm?.label)
   const [newAfter] = useState(data.lastReadId)
   const end = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)

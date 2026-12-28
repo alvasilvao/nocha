@@ -417,8 +417,11 @@ input[type='checkbox'] { accent-color: var(--primary); }
   .md ol { @apply my-[var(--text-gap)] list-decimal pl-5; }
   .md li { @apply my-1; }
   .md li > :is(ul, ol) { @apply my-1; }
-  .md li:has(> input.checklist), .md li:has(> p > input.checklist) { @apply list-none; }
-  .md input.checklist { border-radius: 4px !important; }
+  /* A to-do round, a checklist's item square, as in the note editor (.cm-task), in place of the list's dot or number. */
+  .md li:has(> input[type='checkbox']), .md li:has(> p:first-child > input[type='checkbox']) { @apply list-none; }
+  .md li input[type='checkbox'] { width: 1.05rem; height: 1.05rem; margin: 0.19em 0 0 -1.3rem; vertical-align: top; border-radius: 9999px; }
+  .md li input[type='checkbox']:disabled { opacity: 1; }
+  .md li input[type='checkbox'].checklist { border-radius: 4px; }
   .md img { @apply max-w-full rounded-lg; }
   .md button.web-picture { @apply my-1 max-w-full truncate rounded-lg border px-3 py-2 text-sm text-muted-foreground hover:bg-muted; }
   .md code { @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]; }

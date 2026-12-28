@@ -237,7 +237,9 @@ const theme = EditorView.theme({
     width: '18px',
     height: '18px',
     marginRight: '8px',
-    verticalAlign: '-3px',
+    // From the top: ticked, its ✓ would move it down.
+    verticalAlign: 'top',
+    marginTop: 'calc((1.5 * var(--body-size) - 18px) / 2)',
     borderRadius: '9999px',
     border: '2px solid color-mix(in oklch, var(--muted-foreground) 50%, transparent)',
     fontSize: '11px',

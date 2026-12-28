@@ -5,6 +5,7 @@
 // autosave, and thread notes that repeat my replies. One row a day and note, kept for good: its words are those
 // added less those taken away, so text written, deleted and written again counts once.
 // Messages: worked out from the messages themselves. What jobs and agents did is shown for a day, never counted.
+import { channelWords } from '#/lib/channel-named'
 import { hm, isDay, ymd } from '#/lib/dates'
 import type { DayActivity, DayCounts } from '#/lib/activity'
 import { messageWords } from '#/lib/words'
@@ -85,7 +86,7 @@ export function activityDay(day: string): DayActivity {
   )
   const where = (id: string) => {
     const c = channels.get(id)
-    return dmOf(id, c?.bot_label ?? null, c?.bot_icon ?? null)?.label ?? `~${c?.name ?? id}`
+    return dmOf(id, c?.bot_label ?? null, c?.bot_icon ?? null)?.label ?? channelWords(c?.name ?? id)
   }
   const notes = notesWritten(day, day).map((n) => ({
     id: n.noteId,

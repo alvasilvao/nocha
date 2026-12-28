@@ -82,7 +82,7 @@ export function Changes({ note }: { note: Existing }) {
   const [last, ...rest] = note.changes
   return (
     <section className="mt-4 border-t pt-3 text-xs text-muted-foreground">
-      <h3 className="mb-1 font-semibold tracking-wide uppercase">Changes</h3>
+      <h3 className="mb-1 font-semibold">Changes</h3>
       <p>{line(last)}</p>
       {rest.length > 0 && (
         <details className="mt-1">
@@ -107,7 +107,7 @@ function LinkedFrom({ note }: { note: Existing }) {
   const menus = useAllNotes()
   return (
     <section className="border-t pt-3">
-      <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+      <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
         Linked from ({note.backlinks.length})
       </h3>
       <div className="-mx-2">

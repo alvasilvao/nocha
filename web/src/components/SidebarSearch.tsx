@@ -13,6 +13,7 @@ import { PageMenu, RowMenu, heldRow } from '#/components/RowMenu'
 import { useChannelMenu, useChannelNow } from '#/components/channel-menu'
 import { FolderMenu, NoteMenu, useAllNotes } from '#/components/note-actions'
 import type { Notes, Tree } from '#/components/note-actions'
+import { channelWords } from '#/lib/channel-named'
 import { ask } from '#/functions/agent'
 import type { ChannelSummary } from '#/functions/channels'
 import { searchMessages } from '#/functions/messages'
@@ -276,7 +277,7 @@ function ChannelHit({ channel }: { channel: ChannelSummary }) {
       {(ref, menuOpen) => (
         <Link ref={ref} data-menu={menuOpen ? '' : undefined} {...channelLink(c.name)} className={cn(heldRow, 'mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-accent')}>
           <IconTile icon={c.dm?.icon ?? c.icon} size="sm" seed={c.id} />
-          <span className="truncate font-medium">{c.dm ? c.dm.label : `~${c.name}`}</span>
+          <span className="truncate font-medium">{channelWords(c.name, c.dm?.label)}</span>
           {c.dm && <span className="shrink-0 text-xs text-muted-foreground">Direct message</span>}
         </Link>
       )}

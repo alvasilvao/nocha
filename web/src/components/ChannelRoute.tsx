@@ -414,7 +414,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
       {pinned.length > 0 && (
         <section aria-label="Pinned" className="border-b pb-1">
           <div className={ui.postColumn}>
-            <h3 className="flex items-center gap-1.5 px-4 pt-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase md:px-5">
+            <h3 className="flex items-center gap-1.5 px-4 pt-3 text-xs font-semibold text-muted-foreground md:px-5">
               <Pin className="size-3" /> Pinned
             </h3>
             {pinned.map((m) => (

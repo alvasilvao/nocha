@@ -1,8 +1,9 @@
 // Search over messages (routes/search.tsx, through functions/messages.ts searchMessages). Server only.
 import { stmt } from './db.server'
 import { syncFeeds } from './feeds.server'
+import { fold } from './notes-search.server'
+import { snippetOf } from './snippet.server'
 import { shortWhen } from '#/lib/dates'
-import { escapeHtml } from '#/lib/html'
 import { hasFilters, parseSearch } from '#/lib/search-query'
 import type { Has } from '#/lib/search-query'
 
@@ -49,8 +50,7 @@ export function searchPosts(q: string): SearchHit[] {
   }
   for (const h of query.has) where.push(HAS_SQL[h])
   const rows = stmt(
-      `SELECT m.id, m.author_name, m.created_at, m.body, c.id AS channel_id, c.name AS channel_name, c.icon AS channel_icon,
-         ${words.length ? "snippet(messages_fts, 0, char(1), char(2), '…', 16)" : 'NULL'} AS snip
+      `SELECT m.id, m.author_name, m.created_at, m.body, c.id AS channel_id, c.name AS channel_name, c.icon AS channel_icon
        FROM ${words.length ? 'messages_fts f JOIN messages m ON m.id = f.rowid' : 'messages m'}
        JOIN channels c ON c.id = m.channel_id
        WHERE ${where.join(' AND ')}
@@ -65,25 +65,14 @@ export function searchPosts(q: string): SearchHit[] {
     channel_id: string
     channel_name: string
     channel_icon: string
-    snip: string | null
   }[]
+  const found = words.map(fold)
   return rows.map((r) => ({
     id: r.id,
     channel: { id: r.channel_id, name: r.channel_name, icon: r.channel_icon },
     authorName: r.author_name,
     when: shortWhen(r.created_at),
-    // The snippet is raw markdown: drop the syntax, keep the words, mark the matches. Filters alone
-    // (no words): the post's opening.
-    snippet: escapeHtml(
-      (r.snip ?? r.body.slice(0, 300))
-        .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-        .replace(/https?:\/\/\S+/g, '')
-        .replace(/[#*_`>|]+/g, '')
-        .replace(/\s+/g, ' ')
-        .trim(),
-    )
-      .replaceAll('\u0001', '<mark>')
-      .replaceAll('\u0002', '</mark>'),
+    snippet: snippetOf(r.body, found),
   }))
 }
 

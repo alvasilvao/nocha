@@ -322,8 +322,7 @@ describe('searchNotes', () => {
 
   it('marks matches in an escaped snippet', () => {
     vault({ A: 'x <b> & "Nocha" plan' })
-    // (> goes with the other markdown marks: it starts quotes)
-    expect(searchNotes('plan')[0].snippet).toBe('x &lt;b &amp; &quot;Nocha&quot; <mark>plan</mark>')
+    expect(searchNotes('plan')[0].snippet).toBe('x &lt;b&gt; &amp; &quot;Nocha&quot; <mark>plan</mark>')
   })
 })
 

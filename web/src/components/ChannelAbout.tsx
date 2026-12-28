@@ -97,7 +97,7 @@ function soonest(about: About) {
   return next.length ? Math.min(...next) : null
 }
 
-const H = 'pt-4 pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase'
+const H = 'pt-4 pb-1.5 text-xs font-semibold text-muted-foreground'
 
 /** name: as the header shows it; for a DM, its agent ('Tutor'). */
 function AboutBody({ about, now, name }: { about: About; now: number; name: string }) {

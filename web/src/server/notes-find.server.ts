@@ -1,12 +1,12 @@
 // Looking things up in the notes: search, tags, links to a note, and the part of one a quote shows. Server only.
 import { blockIdOf, stripBlockId } from '#/lib/blocks'
-import { escapeHtml } from '#/lib/html'
 import { isUnder, tagKey } from '#/lib/tags'
 import { bodyOf, index, isChannelFolder, linkingTo, refresh, resolve, state } from '#/server/notes-index.server'
 import type { Entry } from '#/server/notes-index.server'
 import { fold, matchNotes } from '#/server/notes-search.server'
 import { openedOrder } from '#/server/opened-notes.server'
-import { CODE, dedent, indentOf, parseLink, plainLine, splitFrontmatter, targetsOf, WIKILINK } from '#/server/notes-text.server'
+import { snippetOf } from '#/server/snippet.server'
+import { CODE, dedent, indentOf, parseLink, plainLine, splitFrontmatter, targetsOf } from '#/server/notes-text.server'
 
 /**
  * The archive (Archive/, where daily-review keeps my original of each day it cleans up: the same
@@ -191,38 +191,4 @@ export function searchNotes(q: string, limit = 50, only?: NoteFilter): NoteHit[]
     .slice(0, limit)
     // Only the notes shown are read, for their snippet.
     .map(({ e }) => ({ id: e.id, title: e.title, folder: e.folder, mtime: e.mtime, snippet: snippetOf(bodyOf(e), words, e.title) }))
-}
-
-function snippetOf(body: string, words: string[], title: string) {
-  const { content } = splitFrontmatter(body)
-  // A first '# heading' that repeats the title adds nothing.
-  const text = content.replace(/^\s*#\s+(.*)\n?/, (line, h: string) => (fold(h.trim()) === fold(title) ? '' : line))
-  const plain = text
-    .replace(WIKILINK, (_m, _e, inner: string) => {
-      const { note, heading, alias } = parseLink(inner)
-      return alias || note || heading || ''
-    })
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[#*_`>|]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-  // Fold char by char, one char each, so positions in the folded text match the original.
-  const chars = [...plain]
-  // (emoji and other two-unit chars become one placeholder unit).
-  const flat = chars.map((c) => (fold(c).length === 1 ? fold(c) : c.length === 1 ? c : '\uFFFD')).join('')
-  // No words (filters alone): the note's opening, nothing marked.
-  if (!words.length) return escapeHtml(chars.slice(0, 180).join('')) + (chars.length > 180 ? '…' : '')
-  const at = Math.min(...words.map((w) => flat.indexOf(w)).filter((i) => i >= 0), chars.length)
-  const from = Math.max(0, at - 50)
-  const to = Math.min(chars.length, from + 180)
-  const re = new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g')
-  let html = ''
-  let last = from
-  for (const m of flat.slice(from, to).matchAll(re)) {
-    const a = from + m.index!
-    html += escapeHtml(chars.slice(last, a).join('')) + '<mark>' + escapeHtml(chars.slice(a, a + m[0].length).join('')) + '</mark>'
-    last = a + m[0].length
-  }
-  html += escapeHtml(chars.slice(last, to).join(''))
-  return (from > 0 ? '…' : '') + html + (to < chars.length ? '…' : '')
 }
