@@ -41,6 +41,7 @@ export const SHORTCUTS: [keys: string, what: string][] = [
   ['Any letter', 'On To-do, a DM, a thread, All notes or Search: starts typing in its box'],
   ['Alt ↑ / ↓', 'Channel above or below'],
   ['Alt Shift ↑ / ↓', 'Next channel with unread posts'],
+  ['Esc', 'Clears the notifications on screen first, then closes what’s open'],
   ['Shift Esc', 'Mark everything read'],
   ['⌘/Ctrl Enter', 'Send a reply or question'],
   ['/', 'In a reply box: commands (/todo, /remind, /run…)'],

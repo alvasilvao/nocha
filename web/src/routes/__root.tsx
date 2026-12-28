@@ -45,6 +45,7 @@ import { whenQuiet } from '#/lib/when-quiet'
 import { readStartedAt, registerWorker, setBadge, syncPush, takePendingOpen } from '#/lib/push'
 import { useKeyboardSettle } from '#/hooks/use-keyboard-settle'
 import { useEdgeSwipeBack } from '#/hooks/use-edge-swipe-back'
+import { useEscClearsToasts } from '#/hooks/use-esc-clears-toasts'
 import { reset } from '#/lib/swipe'
 import { useTabSwipe } from '#/hooks/use-tab-swipe'
 import { useInAppLinks } from '#/hooks/use-in-app-links'
@@ -226,6 +227,7 @@ function Layout() {
   const homeRef = useRef<HTMLElement>(null)
   const pageRef = useRef<HTMLElement>(null)
   useEdgeSwipeBack(pageRef, homeRef)
+  useEscClearsToasts()
   // Phone: swipe sideways on a tab page for the tab beside it.
   useTabSwipe(homeRef, pageRef)
   // A swipe (back, or between tabs) leaves the page moved; put it back in the frame the page

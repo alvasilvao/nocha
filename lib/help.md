@@ -161,6 +161,8 @@ On a computer. ⌃⌘ (Mac) or Ctrl Alt (Windows, Linux) with a letter goes stra
 
 - Alt Shift ↑ / ↓: Next channel with unread posts
 
+- Esc: Clears the notifications on screen first, then closes what’s open
+
 - Shift Esc: Mark everything read
 
 - ⌘/Ctrl Enter: Send a reply or question
