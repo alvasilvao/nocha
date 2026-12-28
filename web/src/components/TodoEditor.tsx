@@ -48,6 +48,8 @@ export type TodoEditorProps = {
   done: boolean
   /** Where it lives ("Tue 15 Dec note") and a link there. */
   source?: { label: string; href: string }
+  /** The day of the daily note it's in: the one it's for without a day of its own. */
+  noteDay?: string
   /** Saves; resolves to whether it worked (the editor stays open when it didn't). */
   onSave: (f: TodoFields) => Promise<boolean>
   onToggleDone: () => unknown
@@ -72,18 +74,20 @@ function Row({ icon, title, note, children }: { icon: React.ReactNode; title: st
 }
 
 /** The day, by name and date; tapping it opens the calendar: the phone's own, or Nocha's with a mouse. */
-function DayButton({ value, onChange }: { value: string; onChange: (day: string) => void }) {
+function DayButton({ value, noteDay, onChange }: { value: string; noteDay?: string; onChange: (day: string) => void }) {
   const touch = useTouch()
+  const shownDay = value || noteDay
+  const words = shownDay ? longDay(shownDay) : 'No date'
   const look = cn(
     'relative flex h-8 min-w-0 cursor-pointer items-center overflow-hidden rounded-md px-2.5 text-sm font-medium tabular-nums outline-none',
     'transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
     !value && 'font-normal text-muted-foreground',
   )
-  const shown = <span className="truncate">{value ? longDay(value) : 'No date'}</span>
+  const shown = <span className="truncate">{words}</span>
   if (!touch)
     return (
       <DatePopover value={value} onChange={onChange}>
-        <button type="button" aria-label={`Day: ${value ? longDay(value) : 'No date'}`} className={look}>
+        <button type="button" aria-label={`Day: ${words}`} className={look}>
           {shown}
         </button>
       </DatePopover>
@@ -97,7 +101,7 @@ function DayButton({ value, onChange }: { value: string; onChange: (day: string)
   )
 }
 
-export function TodoEditor({ fields, done: saved, source, onSave, onToggleDone, onDelete, onDone, autoFocus }: TodoEditorProps) {
+export function TodoEditor({ fields, done: saved, source, noteDay, onSave, onToggleDone, onDelete, onDone, autoFocus }: TodoEditorProps) {
   const [done, instant] = useInstantDone(saved)
   const fallback = useDefaultRemind()
   const [text, setText] = useState(fields.text)
@@ -215,13 +219,13 @@ export function TodoEditor({ fields, done: saved, source, onSave, onToggleDone, 
 
       <div className="rounded-xl border px-3">
         <Row icon={<CalendarDays className="size-4" />} title="Day">
-          <DayButton value={day ?? ''} onChange={(v) => setDay(v || null)} />
+          <DayButton value={day ?? ''} noteDay={noteDay} onChange={(v) => setDay(v || null)} />
           {day && (
             <button
               type="button"
               onClick={() => setDay(null)}
-              aria-label="No date"
-              title="No date"
+              aria-label={noteDay ? 'Its note’s day' : 'No date'}
+              title={noteDay ? 'Its note’s day' : 'No date'}
               className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent"
             >
               <X className="size-4" />

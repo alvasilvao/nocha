@@ -257,8 +257,8 @@ Typing `/` in a note lists what can be added (to-do, checklist, list, heading, l
 the same as buttons above the keyboard (`web/src/components/editor-actions.ts`).
 
 To-dos are checkboxes in the notes: any `- [ ]` line in your notes is an open to-do, `- [x]` a done one.
-`/todo` lists the open ones: those with a `📅` day by deadline, Overdue and Today first, then the ones
-without a date in one list (No date, daily notes' oldest day first), then Tomorrow, This week, Next week, Later; ticking one writes `[x]` into
+`/todo` lists the open ones: by deadline, Overdue and Today first. One without a `📅` day is for the day
+of the daily note it's in; in any other note it has no date, and those are one list (No date) after Today, then Tomorrow, This week, Next week, Later; ticking one writes `[x]` into
 the note. The daily-review job gathers yesterday's to-dos, including ones only said in passing, under `## To do` at the note's bottom, over the ticked ones in `## Done`.
 Settings → Notes → **Keep to-dos at the bottom of daily notes** (on by default) does the moving during the day too: 3 minutes
 after a daily note was last changed, or read in Nocha, its `- [ ]` and `- [x]` lines go to those two sections (open ones with a `📅` first, soonest on top),

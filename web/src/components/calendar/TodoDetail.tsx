@@ -26,7 +26,7 @@ export function TodoDetail({ item, onShowDay, onGone }: { item: CalItem; onShowD
   const f = item.fields
   if (!f) return null
   const source = item.href && item.sub ? { label: item.sub, href: item.href } : undefined
-  if (editing) return <TodoEditor key={item.ref?.raw} fields={f} done={!!item.done} source={source} {...server} onDone={() => setEditing(false)} />
+  if (editing) return <TodoEditor key={item.ref?.raw} fields={f} done={!!item.done} noteDay={item.noteDay} source={source} {...server} onDone={() => setEditing(false)} />
 
   const time = f.start === null ? 'All day' : `${hhmm(f.start)}${f.end !== null ? `–${hhmm(Math.min(f.end, 24 * 60 - 1))}` : ''}`
   const remind = f.remind ?? fallback

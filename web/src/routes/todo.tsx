@@ -23,7 +23,7 @@ import { ymd } from '#/lib/dates'
 import { daysBetween, remindChip, whenLabel } from '#/lib/todo-fields'
 import { noteSlug } from '#/lib/note-links'
 
-// Every open checkbox (`- [ ]`) in the notes: dated (📅) ones by deadline, the rest under No date after Today's
+// Every open checkbox (`- [ ]`) in the notes by deadline: its 📅 day, else its daily note's; the rest under No date after Today's
 // (getTodos in functions/todos.ts). Ticking one writes `- [x]` into its note. New ones come from the
 // daily review (into today's note), long-pressing a message, typing `- [ ]` in any note, the box at
 // the top here, or a voice capture (the mic's Task button, or start with "task"/"todo"). A long-press or a
@@ -134,7 +134,10 @@ function TodoPage() {
         <div className="space-y-5 px-3 pt-3">
           {open.map((g) => (
             <section key={g.id}>
-              <h2 className="px-1 pb-1.5 text-sm font-medium text-muted-foreground">{g.title}</h2>
+              <h2 className="px-1 pb-1.5 text-sm font-medium text-muted-foreground">
+                {g.title}
+                {g.dates && <span className="font-normal tabular-nums"> · {g.dates}</span>}
+              </h2>
               <ul className="divide-y rounded-xl border bg-card">
                 {g.items.map((item) => (
                   <Row
@@ -162,7 +165,7 @@ function TodoPage() {
 
         {done.length > 0 && <DoneSection label="Done">
           {done.map((item) => (
-            <RowMenu<HTMLDivElement> key={`${item.noteId}:${item.line}`} model={menuOf({ item: { ref: item, fields: item.fields!, done: true }, onTick: () => tick(item, false) })}>
+            <RowMenu<HTMLDivElement> key={`${item.noteId}:${item.line}`} model={menuOf({ item: { ref: item, fields: item.fields!, done: true, noteDay: item.noteDay }, onTick: () => tick(item, false) })}>
             {(ref, menuOpen) => (
             <div ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'flex items-center gap-3 px-4 py-2')}>
               <span className="w-20 shrink-0 truncate text-xs text-muted-foreground">{item.from}</span>
@@ -340,6 +343,7 @@ function Row({ item, ticked: waiting, onTick }: { item: TodoItem; ticked: boolea
           onClose={() => setEditing(false)}
           fields={item.fields}
           done={item.done}
+          noteDay={item.noteDay}
           source={item.source ? { label: item.source, href: `/notes/${noteSlug(item.noteId)}` } : undefined}
           {...server}
         />
@@ -349,7 +353,7 @@ function Row({ item, ticked: waiting, onTick }: { item: TodoItem; ticked: boolea
   // Ticked: on its way out.
   if (ticked || !item.fields) return row()
   return (
-    <RowMenu<HTMLLIElement> model={menuOf({ item: { ref: item, fields: item.fields, done: false }, onTick: done, onEdit: () => setEditing(true) })}>{row}</RowMenu>
+    <RowMenu<HTMLLIElement> model={menuOf({ item: { ref: item, fields: item.fields, done: false, noteDay: item.noteDay }, onTick: done, onEdit: () => setEditing(true) })}>{row}</RowMenu>
   )
 }
 
@@ -358,17 +362,18 @@ function TodoChips({ item }: { item: TodoItem }) {
   const f = item.fields
   if (!f) return null
   const today = ymd(new Date())
-  const late = !item.done && f.day !== null && daysBetween(today, f.day) < 0
+  const day = f.day ?? item.noteDay ?? null
+  const late = !item.done && day !== null && daysBetween(today, day) < 0
   return (
     <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
-      {f.day && (
+      {day && (
         <span
           className={cn(
             'rounded-full px-2 py-0.5 tabular-nums',
-            late ? 'bg-destructive/10 text-destructive' : f.day === today ? 'bg-today/10 text-today' : 'bg-muted text-muted-foreground',
+            late ? 'bg-destructive/10 text-destructive' : day === today ? 'bg-today/10 text-today' : 'bg-muted text-muted-foreground',
           )}
         >
-          📅 {whenLabel(f, today)}
+          📅 {whenLabel({ ...f, day }, today)}
         </span>
       )}
       {f.repeat && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">🔁 {f.repeat}</span>}

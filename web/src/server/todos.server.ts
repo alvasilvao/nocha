@@ -73,6 +73,12 @@ export function fieldsOf(t: TodoLine): TodoFields {
   return f
 }
 
+/** The day of the daily note it's in; undefined in any other note. */
+export const noteDayOf = (t: TodoLine) => (t.day ? ymd(t.day) : undefined)
+
+/** The day it's for: its 📅 day, else its daily note's. Null for one without a date in any other note. */
+export const dueDayOf = (t: TodoLine) => fieldsOf(t).day ?? noteDayOf(t) ?? null
+
 // Copies of the line's strings: pieces cut from the note's text keep all of it in memory.
 const own = (s: string) => (s.length < 13 ? s : Buffer.from(s, 'utf8').toString('utf8'))
 const ownLine = (t: TodoLine): TodoLine => ({ ...t, raw: own(t.raw), text: own(t.text) })

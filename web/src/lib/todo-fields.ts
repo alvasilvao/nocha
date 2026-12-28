@@ -228,7 +228,24 @@ export function deadlineOf(day: string, today: string): (typeof DEADLINES)[numbe
   return n <= toSunday ? 'This week' : n <= toSunday + 7 ? 'Next week' : 'Later'
 }
 
-/** The To-do page's order: Overdue and Today, then the to-dos without a date (else they get lost at the end), then the days to come. */
+/** Which days a section has, beside its name: "Mon 28 Dec", "Wed 30 Dec – Sun 3 Jan". None for Overdue and Later. */
+export function deadlineDates(title: (typeof DEADLINES)[number], today: string): string | undefined {
+  const t = dateOf(today)
+  const on = (n: number) => {
+    const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + n)
+    return `${SHORT_DAYS[d.getDay()]} ${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`
+  }
+  const toSunday = (7 - t.getDay()) % 7
+  // Tomorrow has its own section, so the week's (or, on a Sunday, the next one's) starts after it.
+  const span = (from: number, to: number) => (from === to ? on(from) : `${on(from)} – ${on(to)}`)
+  if (title === 'Today') return on(0)
+  if (title === 'Tomorrow') return on(1)
+  if (title === 'This week') return toSunday >= 2 ? span(2, toSunday) : undefined
+  if (title === 'Next week') return span(Math.max(2, toSunday + 1), toSunday + 7)
+  return undefined
+}
+
+/** The To-do page's order: Overdue and Today, then the to-dos without a date, not even a daily note's (else they get lost at the end), then the days to come. */
 export function orderSections<T extends { title: string }>(deadlines: T[], undated: T[]): T[] {
   const now = (g: T) => g.title === 'Overdue' || g.title === 'Today'
   return [...deadlines.filter(now), ...undated, ...deadlines.filter((g) => !now(g))]

@@ -18,7 +18,7 @@ import { panelSections, sections } from './sections.server'
 import { setupSteps } from './setup.server'
 import { CHANNEL_ORDER, stars } from './stars.server'
 import { UNREAD_REPLY, unreadThreadCount } from './threads.server'
-import { allTodos, fieldsOf } from './todos.server'
+import { allTodos, dueDayOf } from './todos.server'
 import { updateRow } from './update.server'
 import { voiceProvider } from './voice-providers.server'
 import { UNREAD_POST } from './unread.server'
@@ -88,11 +88,12 @@ export function sidebar(request: Request) {
   }))
 
   // To-dos are checkboxes in the notes (server/todos.server.ts); the saved table only holds Read later now.
-  // The badge counts what's on your plate now: open ones due today or before, and ones with no 📅 day.
+  // The badge counts what's on your plate now: open ones due today or before (without a 📅, on
+  // their daily note's day), and ones with no day at all.
   const today = ymd(new Date())
   const openTodos = allTodos().filter((t) => {
     if (t.done) return false
-    const day = fieldsOf(t).day
+    const day = dueDayOf(t)
     return day === null || day <= today // 'YYYY-MM-DD' strings sort as days do
   })
   const read = toReadSummary()

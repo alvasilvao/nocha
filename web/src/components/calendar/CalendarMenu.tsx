@@ -53,7 +53,7 @@ export function CalendarMenu({ items, onOpen, children }: { items: CalItem[]; on
 function EditTodo({ item, onClose }: { item: CalItem; onClose: () => void }) {
   const server = useServerTodo(item.ref!, !!item.done)
   const source = item.href && item.sub ? { label: item.sub, href: item.href } : undefined
-  return <TodoSheet open onClose={onClose} fields={item.fields!} done={!!item.done} source={source} {...server} />
+  return <TodoSheet open onClose={onClose} fields={item.fields!} done={!!item.done} noteDay={item.noteDay} source={source} {...server} />
 }
 
 function ItemMenu({ item, at, onClose, onOpen, onEdit }: { item: CalItem; at: MenuAt; onClose: () => void; onOpen: (id: string) => void; onEdit: (item: CalItem) => void }) {
@@ -96,7 +96,7 @@ function ItemMenu({ item, at, onClose, onOpen, onEdit }: { item: CalItem; at: Me
     const base = { title: item.title, subtitle: [longDay(item.day) + time, item.sub].filter(Boolean).join(' · '), remind: null }
     if (item.kind === 'todo')
       return item.ref && item.fields
-        ? todoMenu({ item: { ref: item.ref, fields: item.fields, done: !!item.done }, first: [open], onTick: () => void tick(!item.done, item.ref!.raw), onEdit: () => onEdit(item) })
+        ? todoMenu({ item: { ref: item.ref, fields: item.fields, done: !!item.done, noteDay: item.noteDay }, first: [open], onTick: () => void tick(!item.done, item.ref!.raw), onEdit: () => onEdit(item) })
         : { ...base, actions: [open, ...link] }
     // A daily note, or a note with a reminder: the note's own menu.
     if (item.kind === 'note' || item.id.startsWith('rn:')) {

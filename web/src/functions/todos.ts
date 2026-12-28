@@ -5,22 +5,24 @@ import { keyFrom, once } from '#/server/once.server'
 import {
   addMyTodo,
   allTodos,
+  dueDayOf,
   fieldsOf,
+  noteDayOf,
   rewriteTodo,
   setTodoDone as setDone,
   todoHtml,
 } from '#/server/todos.server'
 import type { TodoLine } from '#/server/todos.server'
 import { putMessageOnTodo } from '#/server/message-actions.server'
-import { DEADLINES, deadlineOf, formatTodo, minutesIn, orderSections, parseTodo } from '#/lib/todo-fields'
+import { DEADLINES, deadlineDates, deadlineOf, formatTodo, minutesIn, orderSections, parseTodo } from '#/lib/todo-fields'
 import { isDay, ymd } from '#/lib/dates'
 import type { Remind, TodoFields } from '#/lib/todo-fields'
 import { sourceOf } from '#/server/calendar.server'
 
-/** html: its words without the details, which come apart in `fields` (shown as chips). */
-export type TodoItem = { noteId: string; line: number; raw: string; html: string; done: boolean; fields?: TodoFields; source?: string }
-/** A section of the page: a deadline's, or No date. */
-type TodoGroup = { id: string; title: string; items: TodoItem[] }
+/** html: its words without the details, which come apart in `fields` (shown as chips). noteDay: its daily note's day, which it's for without a 📅. */
+export type TodoItem = { noteId: string; line: number; raw: string; html: string; done: boolean; fields?: TodoFields; source?: string; noteDay?: string }
+/** A section of the page: a deadline's (dates: which days those are), or No date. */
+type TodoGroup = { id: string; title: string; dates?: string; items: TodoItem[] }
 
 const DAY_MS = 86_400_000
 const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0)
@@ -36,13 +38,12 @@ function groupTitle(t: TodoLine) {
 
 function toItem(t: TodoLine): TodoItem {
   const fields = parseTodo(t.text)
-  return { noteId: t.noteId, line: t.line, raw: t.raw, html: todoHtml(fields.text), done: t.done, fields, source: sourceOf(t.noteId) }
+  return { noteId: t.noteId, line: t.line, raw: t.raw, html: todoHtml(fields.text), done: t.done, fields, source: sourceOf(t.noteId), noteDay: noteDayOf(t) }
 }
 
 /**
- * The To-do page: open to-dos with a 📅 day by deadline (soonest on top), whatever note they're in,
- * and those without one in one list, No date: daily notes' oldest day first (what's been waiting longest
- * on top), then other notes' by name. No date comes after Overdue and Today, before Tomorrow
+ * The To-do page: open to-dos by deadline (soonest on top): their 📅 day, or without one the day of
+ * the daily note they're in. Those without a date in other notes are one list, No date, by note name. No date comes after Overdue and Today, before Tomorrow
  * (orderSections). And the done ones, latest first: the first `doneUpto`, and whether there are more.
  */
 export const TODO_PAGE = 200
@@ -60,29 +61,29 @@ export const getTodos = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
   const todos = allTodos()
   const today = ymd(new Date())
-  const dated: TodoItem[] = []
+  const dated: { day: string; item: TodoItem }[] = []
   const undated: { t: TodoLine; item: TodoItem }[] = []
   for (const t of todos) {
     if (t.done) continue
     const item = toItem(t)
-    if (item.fields?.day) {
-      dated.push(item)
+    const day = dueDayOf(t)
+    if (day) {
+      dated.push({ day, item })
       continue
     }
     undated.push({ t, item })
   }
   // By day, then time (without one: after the timed ones).
-  const due = (i: TodoItem) => `${i.fields!.day} ${String(i.fields!.start ?? 9999).padStart(4, '0')}`
+  const due = ({ day, item }: (typeof dated)[number]) => `${day} ${String(item.fields!.start ?? 9999).padStart(4, '0')}`
   dated.sort((a, b) => due(a).localeCompare(due(b)))
   const deadlines: TodoGroup[] = DEADLINES.map((title) => ({
     id: title,
     title,
-    items: dated.filter((i) => deadlineOf(i.fields!.day!, today) === title),
+    dates: deadlineDates(title, today),
+    items: dated.filter((d) => deadlineOf(d.day, today) === title).map((d) => d.item),
   })).filter((g) => g.items.length)
-  // Daily notes' oldest day first, then other notes by name; a note's own stay in its order.
-  undated.sort(({ t: a }, { t: b }) =>
-    a.day && b.day ? a.day.getTime() - b.day.getTime() : a.day ? -1 : b.day ? 1 : groupTitle(a).localeCompare(groupTitle(b)) || a.noteId.localeCompare(b.noteId),
-  )
+  // By note name; a note's own stay in its order.
+  undated.sort(({ t: a }, { t: b }) => groupTitle(a).localeCompare(groupTitle(b)) || a.noteId.localeCompare(b.noteId))
   const noDate: TodoGroup[] = undated.length ? [{ id: 'No date', title: 'No date', items: undated.map((u) => u.item) }] : []
   const open = orderSections(deadlines, noDate)
   const count = open.reduce((n, g) => n + g.items.length, 0)

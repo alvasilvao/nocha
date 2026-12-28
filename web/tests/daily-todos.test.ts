@@ -4,7 +4,7 @@ import { ROOT } from '#/server/paths.server'
 import { describe, expect, it } from 'vitest'
 import { Conflict, fileOf } from '#/server/notes.server'
 import { ensureDaily, fillTemplate, formatDate, isoWeek, parseDaily, startToday } from '#/server/periodic.server'
-import { addTodo, allTodos, removeLines, removeTodo, restoreTodo, setTodoDone, todoHtml } from '#/server/todos.server'
+import { addTodo, allTodos, dueDayOf, removeLines, removeTodo, restoreTodo, setTodoDone, todoHtml } from '#/server/todos.server'
 import { read, vault } from './helpers'
 import { ymd } from '#/lib/dates'
 import formats from '../../tests/date-formats.json'
@@ -55,6 +55,12 @@ describe('dates', () => {
 })
 
 describe('to-dos in notes', () => {
+  it('without a 📅, one in a daily note is for that note’s day; in another note it has none', () => {
+    vault({ 'Daily/2026-12-14': '- [ ] a\n- [ ] b 📅 2026-12-20\n', 'Ideas/House': '- [ ] c\n' })
+    const days = Object.fromEntries(allTodos().map((t) => [t.text[0], dueDayOf(t)]))
+    expect(days).toMatchObject({ a: '2026-12-14', b: '2026-12-20', c: null })
+  })
+
   it('finds checkboxes, not in frontmatter or code', () => {
     vault({
       A: ['---', 'x: - [ ] not this', '---', '- [ ] one', '  * [x] two', '1. [ ] three', '```', '- [ ] code', '```', '- [ ]', '- [] no'].join('\n'),

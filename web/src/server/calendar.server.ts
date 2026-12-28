@@ -19,7 +19,7 @@ import { renderMarkdown } from '#/server/markdown.server'
 import { loadsWeb } from '#/server/message-view.server'
 import { bodyOf, refresh, splitFrontmatter } from '#/server/notes.server'
 import { parseDaily } from '#/server/periodic.server'
-import { allTodos, fieldsOf, todoHtml, type TodoLine } from '#/server/todos.server'
+import { allTodos, fieldsOf, noteDayOf, todoHtml, type TodoLine } from '#/server/todos.server'
 import { noteSlug, plainLinks } from '#/lib/note-links'
 import { stripBlockId } from '#/lib/blocks'
 import { ymd } from '#/lib/dates'
@@ -37,6 +37,7 @@ export type CalItem = {
   end?: number // ms: a to-do with a timeframe
   ref?: { noteId: string; line: number; raw: string } // a to-do's line, to move it
   fields?: TodoFields // a to-do's details, for its editor
+  noteDay?: string // a to-do's daily note's day, which it's for without a 📅
   title: string
   html?: string // to-dos: their text as HTML (links work)
   sub?: string
@@ -151,6 +152,7 @@ function dueTodos(from: string, to: string): CalItem[] {
       time: f.start !== null ? ms(f.start) : null,
       end: f.end !== null ? ms(f.end) : undefined,
       fields: f,
+      noteDay: noteDayOf(t),
       title: plainLinks(stripBlockId(text)),
       html: todoHtml(text),
       ref: { noteId: t.noteId, line: t.line, raw: t.raw },

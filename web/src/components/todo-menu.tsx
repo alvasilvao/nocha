@@ -65,8 +65,8 @@ export function useTodoMenu() {
   const router = useRouter()
   const openNote = useOpenNote()
 
-  /** To another day (null: none), its time kept; Undo puts back the day and time it had. */
-  const move = async (ref: Line, f: TodoFields, day: string | null) => {
+  /** To another day (null: none, so its daily note's, `noteDay`, if it's in one), its time kept; Undo puts back the day and time it had. */
+  const move = async (ref: Line, f: TodoFields, day: string | null, noteDay?: string) => {
     const write = (raw: string, to: TodoFields) =>
       editTodo({ data: { noteId: ref.noteId, line: ref.line, raw, text: to.text, day: to.day, start: to.start, end: to.end, remind: to.remind, repeat: to.repeat } })
     let raw: string
@@ -78,7 +78,8 @@ export function useTodoMenu() {
       return
     }
     await router.invalidate()
-    toast(day === null ? 'No date now' : `Moved to ${shortDay(day)}`, {
+    const now = day ?? noteDay
+    toast(now ? `Moved to ${shortDay(now)}` : 'No date now', {
       icon: '📅',
       action: {
         label: 'Undo',
@@ -91,18 +92,19 @@ export function useTodoMenu() {
   }
 
   return ({ item, onTick, onEdit, first = [] }: {
-    item: { ref: Line; fields: TodoFields; done: boolean }
+    item: { ref: Line; fields: TodoFields; done: boolean; noteDay?: string }
     /** Ticks it, or unticks it. */
     onTick: () => void
     onEdit?: () => void
     /** Lines of the page's own, on top. */
     first?: MenuAction[]
   }): MenuModel => {
-    const { ref, fields: f, done } = item
+    const { ref, fields: f, done, noteDay } = item
+    const due = f.day ?? noteDay
     const words = plainLinks(f.text)
     return {
       title: words,
-      subtitle: f.day ? shortDay(f.day) : undefined,
+      subtitle: due ? shortDay(due) : undefined,
       actions: [
         ...first,
         { label: done ? 'Mark as not done' : 'Mark as done', icon: done ? <RotateCcw /> : <Check />, onSelect: onTick },
@@ -111,9 +113,11 @@ export function useTodoMenu() {
           ? []
           : [
               ...dayChoices()
-                .filter((c) => c.day !== f.day)
+                .filter((c) => c.day !== due)
                 .map((c) => ({ label: c.label, hint: shortDay(c.day), icon: <CalendarDays />, group: 'Move to', onSelect: () => void move(ref, f, c.day) })),
-              ...(f.day ? [{ label: 'No date', icon: <CalendarX />, group: 'Move to', onSelect: () => void move(ref, f, null) }] : []),
+              ...(f.day && f.day !== noteDay
+                ? [{ label: noteDay ? 'Its note’s day' : 'No date', hint: noteDay && shortDay(noteDay), icon: <CalendarX />, group: 'Move to', onSelect: () => void move(ref, f, null, noteDay) }]
+                : []),
             ]),
         ...(onEdit ? [{ label: 'Edit…', icon: <Pencil />, onSelect: onEdit }] : []),
         { label: 'Open its note', icon: <FileText />, onSelect: () => openNote(noteSlug(ref.noteId)) },
