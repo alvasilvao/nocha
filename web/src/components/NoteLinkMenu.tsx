@@ -104,21 +104,23 @@ function PressedMenu({ pressed, s, at, onClose }: { pressed: Pressed; s: Session
         title: linkLabel(target),
         subtitle: 'Not written yet',
         actions: [
-          { label: 'Create the note', icon: <FilePlus />, onSelect: open },
-          { label: 'Copy [[link]]', icon: <Link2 />, onSelect: () => void copy(`[[${target}]]`, 'Link') },
+          { label: 'Create the note', icon: <FilePlus />, group: name, onSelect: open },
+          { label: 'Copy [[link]]', icon: <Link2 />, group: name, onSelect: () => void copy(`[[${target}]]`, 'Link') },
         ],
         remind: null,
       }
+    // Its full path first: the text shows only the name.
+    const group = note.id
     const m = noteMenu(note, !!notes.tree.posts[note.id], notes.actions)
     return {
       ...m,
       actions: [
         ...(isWide()
           ? [
-              { label: 'Open beside', icon: <PanelRight />, onSelect: open },
-              { label: 'Open as the page', icon: <Maximize2 />, onSelect: () => void router.navigate({ to: '/notes/$', params: { _splat: noteSlug(note.id) }, search: {} }) },
+              { label: 'Open beside', icon: <PanelRight />, group, onSelect: open },
+              { label: 'Open as the page', icon: <Maximize2 />, group, onSelect: () => void router.navigate({ to: '/notes/$', params: { _splat: noteSlug(note.id) }, search: {} }) },
             ]
-          : [{ label: 'Open', icon: <Maximize2 />, onSelect: open }]),
+          : [{ label: 'Open', icon: <Maximize2 />, group, onSelect: open }]),
         ...m.actions.filter((a) => a.label !== 'Open as note'),
       ],
     }

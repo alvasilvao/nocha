@@ -118,6 +118,7 @@ it('in a note’s text only links and tags have a menu; the rest keeps the brows
 
   expect(rightClick(screen.getByText('my boat'))).toBe(false)
   expect(await names()).toContain('Rename…')
+  expect(screen.getByRole('menu').textContent).toContain('Trips/Boat')
   expect(s.flush).toHaveBeenCalledOnce()
   fireEvent.click(screen.getByRole('menuitem', { name: /^Open( beside)?$/ }))
   expect(s.openLink).toHaveBeenCalledWith('Boat|my boat', expect.anything())

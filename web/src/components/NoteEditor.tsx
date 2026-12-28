@@ -18,6 +18,7 @@ import { EditorBar } from '#/components/EditorBar'
 import { suggestMenu } from '#/components/suggest-menu'
 import { openNochaLink } from '#/hooks/use-open-note'
 import { useTouch } from '#/hooks/use-touch'
+import { linkPress } from '#/components/link-press'
 import { livePreview, toggleTask } from '#/components/live-preview'
 import { TodoSheet } from '#/components/TodoEditor'
 import { formatTodo, parseTodo } from '#/lib/todo-fields'
@@ -518,6 +519,7 @@ export const NoteEditor = forwardRef<
           EditorView.updateListener.of((u) => {
             if (u.focusChanged) setFocused(u.view.hasFocus)
           }),
+          linkPress(),
           EditorView.domEventHandlers({
             focus: () => {
               touched.current = true
