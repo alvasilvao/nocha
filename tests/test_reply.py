@@ -90,6 +90,104 @@ class PromptSaysNotesCanBeCorrected(unittest.TestCase):
         self.assertNotIn("VAULT-RULES", reply_prompt.notes_instructions(False, dm=may)[1])
 
 
+class ToldOnce(unittest.TestCase):
+    """A conversation that goes on is told only what changed: what it was told is in it already."""
+    DM = {"agent": "claude", "channel": "dm-tutor", "text": "And then?", "dmContext": "You're Tutor.\n"}
+    THREAD = {"replyId": 7, "threadId": 5, "channel": "t", "job": "t", "text": "Shorter"}
+
+    def go_on(self, spec, before, system="SYSTEM", **kw):
+        return reply_prompt.continued_prompt(spec, reply_prompt.answer_parts(spec), system, before, **kw)
+
+    def told(self, spec, system="SYSTEM"):
+        return reply_prompt.told(spec, reply_prompt.answer_parts(spec), system)
+
+    def test_the_first_reply_to_a_run_gets_it_all(self):
+        text = self.go_on(self.THREAD, None)  # Claude passes over a resumed conversation's system prompt
+        self.assertTrue(text.startswith("SYSTEM\n"))
+        self.assertIn("Answer it:", text)
+        self.assertNotIn("{{", text)
+        self.assertNotIn("SYSTEM\n", self.go_on(self.THREAD, None, resent=False))  # pi takes it
+
+    def test_then_only_my_message(self):
+        for spec in (self.DM, self.THREAD):
+            self.assertEqual(self.go_on({**spec, "text": "Next"}, self.told(spec)), "My message:\n\nNext")
+
+    def test_and_what_changed(self):
+        before = self.told(self.DM)
+        text = self.go_on({**self.DM, "dmContext": "You're Tutor, kinder.\n"}, before)
+        self.assertIn("You're Tutor, kinder.", text)
+        self.assertNotIn("Answer it:", text)
+        self.assertNotIn("SYSTEM", text)
+        text = self.go_on(self.DM, before, system="NEW RULES")
+        self.assertIn("NEW RULES", text)
+        self.assertNotIn("You're Tutor", text)
+        self.assertNotIn("NEW RULES", self.go_on(self.DM, before, system="NEW RULES", resent=False))
+
+    def test_what_was_said_to_someone_else_is_still_told(self):
+        spec = {**self.DM, "history": [{"who": "me", "mention": "@Scout", "text": "You?"}, {"who": "bot", "mention": "Scout", "text": "Me"}]}
+        self.assertIn("I asked someone else", self.go_on(spec, self.told(self.DM)))
+
+    def test_all_of_it_again_when_the_template_changed(self):
+        text = self.go_on(self.DM, {**self.told(self.DM), "template": "old"})
+        self.assertIn("Answer it:", text)
+        self.assertNotIn("SYSTEM", text)
+
+    def test_a_placeholder_in_my_message_stays_text(self):
+        self.assertIn("a {{NOTES}} b", reply_prompt.prompt_for({**self.THREAD, "text": "a {{NOTES}} b"}, False))
+
+    def test_a_compacted_or_another_conversation_isnt_known(self):
+        sid, kept = "0b7c1d52-5a4e-4a7e-9a52-0c1f0d3b1a22", NOCHA / "state" / "told.json"
+        folder = claude_run.project_dir(NOCHA)
+        folder.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(shutil.rmtree, folder)
+        (folder / f"{sid}.jsonl").write_text('{"type":"user"}\n')
+        kept.write_text(json.dumps({"session": sid, "compactions": 0, "told": {"a": "b"}}))
+        self.addCleanup(kept.unlink)
+        self.assertEqual(bot.told_before(kept, sid, NOCHA, None), {"a": "b"})
+        self.assertIsNone(bot.told_before(kept, sid[:-1] + "3", NOCHA, None))
+        (folder / f"{sid}.jsonl").write_text('{"type":"system","subtype":"compact_boundary"}\n')
+        self.assertIsNone(bot.told_before(kept, sid, NOCHA, None))
+        kept.write_text("not json")
+        self.assertIsNone(bot.told_before(kept, sid, NOCHA, None))
+
+
+@unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
+class AThreadGoesOn(unittest.TestCase):
+    """bin/bot-reply whole, three replies to a job's run, with a stand-in for claude that keeps each prompt."""
+    SID = "0b7c1d52-5a4e-4a7e-9a52-0c1f0d3b1a33"
+
+    def reply(self, text, ok=True):
+        fake = NOCHA.parent / "fake-claude"
+        fake.write_text(f"""#!/bin/bash
+cat > {self.job.dir}/scratch/got
+echo '{{"type":"result","subtype":"success","is_error":{str(not ok).lower()},"session_id":"{self.SID}","result":"Fine."}}'
+""")
+        fake.chmod(0o755)
+        (NOCHA / "state" / "replies").mkdir(parents=True, exist_ok=True)
+        spec = NOCHA / "state" / "replies" / "8.json"
+        spec.write_text(json.dumps({"replyId": 8, "threadId": 6, "channel": "g", "job": "g", "text": text, "session": self.SID}))
+        with mock.patch.object(bot.claude_run, "CLAUDE", str(fake)), mock.patch.object(bot, "status", lambda *a, **k: True), \
+                mock.patch.object(bot, "post", lambda *a: None), \
+                mock.patch.object(bot.signal, "signal", lambda *a: None), mock.patch("sys.argv", ["bot-reply", str(spec)]):
+            bot.main()
+        return (self.job.dir / "scratch" / "got").read_text()
+
+    def test_told_all_once_and_again_after_a_failure(self):
+        vault_rules(allow=["Read(./**)"])
+        self.addCleanup(vault_rules)
+        self.job = make_job("g", TOML, {"prompt.md": "Do it.\n", "scratch/x": ""})
+        folder = claude_run.project_dir(self.job.dir)
+        folder.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(shutil.rmtree, folder, True)
+        (folder / f"{self.SID}.jsonl").write_text('{"type":"user"}\n')
+        first = self.reply("One")
+        for part in ("# How Nocha works", "My notes vault is", "Answer it:"):
+            self.assertIn(part, first)
+        self.assertEqual(self.reply("Two"), "My message:\n\nTwo")
+        self.assertEqual(self.reply("Three", ok=False), "My message:\n\nThree")
+        self.assertIn("# How Nocha works", self.reply("Four"))
+
+
 @unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
 class NotesInAThread(unittest.TestCase):
     """What an answer in a job's thread sees of the notes, run whole with a stand-in for claude."""

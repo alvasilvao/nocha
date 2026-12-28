@@ -12,7 +12,8 @@ channel, the post (thread) id, the job, the Claude session to continue, and my t
    the scheduler starts them, with the same limits (lib/claude_run.py).
 2. Resumes the session in jobs/<job>/ with only the job's own allow list (`--permission-mode
    dontAsk`: nothing else is approved, whatever the default mode in ~/.claude/settings.json), no MCP
-   servers, and lib/reply-prompt.md around my text. If Claude no longer has that session (~30 days),
+   servers, and lib/reply-prompt.md around my text, once: the thread's next replies are only my text, and
+   what changed of it since (told_before; reply_prompt.continued_prompt). If Claude no longer has that session (~30 days),
    a fresh conversation gets the post and the thread so far instead.
    Writing: none of the job's own write rules (an answer doesn't touch data/, the job's output), only
    the job's EDITABLE files, when I ask for a change: prompt.md, instructions.md (the job's own standing instructions) and its schedule (job.toml's
@@ -22,7 +23,7 @@ channel, the post (thread) id, the job, the Claude session to continue, and my t
    Never in the job's scheduled runs: they read the web, and a page must not rewrite the job.
    The notes: a conversation with me follows the vault's rules, whichever job it's on, unless that job
    has the web (then only the notes its job may read: access.thread): its allow and deny lists (~/notes/.claude/settings.json, anchored to the vault) and its
-   AGENTS.md (appended to the system prompt: the job's folder isn't the vault, so Claude wouldn't
+   AGENTS.md (in the prompt, or a new conversation's system prompt: the job's folder isn't the vault, so Claude wouldn't
    read it). A scheduled run follows only its job's rules.
 3. Checks what changed in jobs/<job>/ (data/ and scratch/ aside): a change to any other file is
    undone; a schedule bin/job-schedule refuses is put back; the scheduler reads a good one. The
@@ -84,8 +85,8 @@ import permissions  # noqa: E402
 from dm_actions import do_actions, take_actions  # noqa: E402
 from reply_changes import set_times, settle, snapshot, take_times  # noqa: E402
 from reply_prompt import (  # noqa: E402
-    AGENT, commands_text, dm_agent, mention_prompt, NOTES, notes_instructions, NOTES_TEXT, own_notes_text,
-    prompt_for, seen_history,
+    AGENT, answer_parts, commands_text, continued_prompt, dm_agent, mention_prompt, NOTES, notes_instructions,
+    NOTES_TEXT, own_notes_text, prompt_for, seen_history, told,
 )
 
 LOGS = jobs.LOGS  # the data folder's (NOCHA_HOME)
@@ -264,6 +265,26 @@ def fail(spec, reply_id, why, transcript=None, report=()):
     status(reply_id, "failed", why)
 
 
+def compactions(sid, job_dir, pi):
+    """How many times a conversation was compacted: what it was told before may be gone from it."""
+    files = pi.sessions(job_dir).glob(f"*{sid}.jsonl") if pi else [claude_run.project_dir(job_dir) / f"{sid}.jsonl"]
+    mark = re.compile(rb'"type": ?"compaction"' if pi else rb'"subtype": ?"compact_boundary"')
+    try:
+        return sum(len(mark.findall(f.read_bytes())) for f in files)
+    except OSError:
+        return 0
+
+
+def told_before(kept, session, job_dir, pi):
+    """What this conversation was told (reply_prompt.told) by the thread's last answer; None if it isn't known."""
+    try:
+        d = json.loads(kept.read_text())
+        same = (d["session"], d["compactions"]) == (session, compactions(session, job_dir, pi))
+        return d["told"] if same and isinstance(d["told"], dict) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def main():
     spec_file = pathlib.Path(sys.argv[1])
     spec = json.loads(spec_file.read_text())
@@ -382,8 +403,7 @@ def main():
         if dm_agent(spec) == agents.DEFAULT_AGENT:
             seen_files += other_jobs_files({name for name, *_ in dm_jobs})
         rules = claude_run.strict_args(job_dir, also=dm_files, may=may, seen=seen_files)
-        args = ["-p", prompt_for(spec, fresh, dm_jobs=dm_jobs, may=may, commands=commands_text(rules)),
-                *rules]
+        parts = answer_parts(spec, dm_jobs=dm_jobs, may=may, commands=commands_text(rules))
         run_state["dm"] = [(name, d, editable, w, snapshot(d, w, editable)) for name, d, editable, w in dm_jobs]
     else:  # a job's thread: its allow list, writing only its EDITABLE files and its work places
         editable = editable_files(job_dir)
@@ -394,11 +414,20 @@ def main():
             scripts.mkdir(exist_ok=True)  # Landlock grants only what exists
         extra = [scripts] if scripts else []
         rules = claude_run.strict_args(job_dir, writable=editable + extra + work + (may.write if may.web else []), vault=NOTES, seen=seen_files)
-        args = ["-p", prompt_for(spec, fresh, editable, scripts, commands=commands_text(rules),
-                                 notes=own_notes_text(may.read, may.write) if may.web else NOTES_TEXT),
-                *rules]
+        parts = answer_parts(spec, editable, scripts, commands=commands_text(rules),
+                             notes=own_notes_text(may.read, may.write) if may.web else NOTES_TEXT)
         run_state.update(editable=editable, work=work, scripts=scripts, before=snapshot(job_dir, work))
-    args += notes_instructions(vault=not agent and not may.web, dm=may if agent else None)
+    system = notes_instructions(vault=not agent and not may.web, dm=may if agent else None)
+    # What this conversation has been told, to tell it only what changed. Gone while it's answered: after
+    # an answer that failed, or was stopped, it's told all of it again.
+    kept = STATE / "replies" / f"thread-{thread_id}.told.json"
+    squeezed = 0 if fresh else compactions(session, job_dir, pi)  # before it: one during the answer loses what it's told now
+    if not mention:
+        before = None if fresh else told_before(kept, session, job_dir, pi)
+        kept.unlink(missing_ok=True)
+        args = ["-p", prompt_for(spec, True, parts=parts) if fresh
+                else continued_prompt(spec, parts, system[1], before, resent=not pi), *rules]
+    args += system
     if model and not pi:
         args += ["--model", model]
     if not fresh:
@@ -428,6 +457,8 @@ def main():
         changed = False
         if claude_run.is_session_id(sid) and not mention:
             latest.write_text(sid)
+            kept.write_text(json.dumps({"session": sid, "compactions": squeezed,
+                                        "told": told(spec, parts, system[1])}))
         else:
             sid = None
         if agent and not mention and dm_agent(spec) == agents.DEFAULT_AGENT:

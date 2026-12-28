@@ -1,5 +1,6 @@
 """What an answer in Nocha is told (bin/bot-reply): the prompt around my message, for a job's thread, a DM, and an agent
 named with @."""
+import hashlib
 import json
 import re
 import time
@@ -110,7 +111,7 @@ def dm_agent(spec):
 def dm_place_text(may):
     """For {{PLACE}} in lib/claude-prompt.md: what it sees of my notes, and whether it has the web."""
     if may.all_notes:
-        where = "its instructions (AGENTS.md) say" if jobs.instructions_files(NOTES) else "your system prompt says"
+        where = "its instructions (AGENTS.md) say" if jobs.instructions_files(NOTES) else "my vault's instructions (given to you with how Nocha works) say"
         return (f"You're in my notes vault; {where} how it's laid out and what you may change."
                 + ("" if may.web else " You have no web here: if the answer needs it, say so in a line, and that I can "
                    "ask Nocha in its DM."))
@@ -250,8 +251,8 @@ def assistant_context():
     return "\n".join(lines) + "\n"
 
 
-NOTES_TEXT = """- My notes: read them when they help. Change them only as my vault's instructions say (in your
-  system prompt), e.g. when I correct something you wrote into a note or ask you to save something: then
+NOTES_TEXT = """- My notes: read them when they help. Change them only as my vault's instructions say (given to you
+  with how Nocha works), e.g. when I correct something you wrote into a note or ask you to save something: then
   make the correction in the note itself, with the Edit tool and the note's full path.
   You're encouraged to keep what's worth keeping track of that comes up here (an idea, a decision, a fact
   about me or my plans), in a note where those instructions say, without waiting to be asked.
@@ -269,20 +270,62 @@ def own_notes_text(read, write):
     return "\n".join(lines)
 
 
-def prompt_for(spec, fresh, editable=(), scripts=None, dm_jobs=(), may=None, commands="", notes=NOTES_TEXT):
-    """may: a DM's access (dm_access)."""
-    agent = spec.get("agent") == AGENT
-    name = "claude-prompt.md" if agent else "reply-prompt.md"
-    template = (jobs.CODE / "lib" / name).read_text()
-    if agent:
-        # Who's answering: from Nocha (the DM's agent, its jobs and posts), else the default agent.
-        who = spec.get("dmContext")
-        template = template.replace("{{AGENT}}\n", who if isinstance(who, str) and who.strip() else assistant_context())
-        where = dm_write_text(may.write) if may is not None else ""
-        template = template.replace("{{PLACE}}", dm_place_text(may) if may is not None else "You're in my notes vault.")
-        template = template.replace("{{EDITABLE}}\n", where + commands + dm_editable_text(dm_jobs)
-                                    + (dm_actions.actions_text() if dm_agent(spec) == agents.DEFAULT_AGENT else "") + no_new_text(spec) + all_times_text(spec))
+def answer_parts(spec, editable=(), scripts=None, dm_jobs=(), may=None, commands="", notes=NOTES_TEXT):
+    """What an answer is told besides my message, by the placeholder of its template each goes in, with a
+    few words for what it is. may: a DM's access (dm_access)."""
+    if spec.get("agent") != AGENT:
+        return {"{{NOTES}}": ("my notes", notes),
+                "{{EDITABLE}}": ("what you may change and run", editable_text(editable, scripts) + (f"\n- {commands.strip()}" if commands else ""))}
+    # Who's answering: from Nocha (the DM's agent, its jobs and posts), else the default agent.
+    who = spec.get("dmContext")
+    first = dm_agent(spec) == agents.DEFAULT_AGENT
+    where = dm_write_text(may.write) if may is not None else ""
+    return {"{{PLACE}}": ("what you see", dm_place_text(may) if may is not None else "You're in my notes vault."),
+            "{{AGENT}}\n": ("who you are, your jobs and their latest posts", who if isinstance(who, str) and who.strip() else assistant_context()),
+            "{{EDITABLE}}\n": ("what you may change and run", where + commands + dm_editable_text(dm_jobs)
+                              + (dm_actions.actions_text() if first else "") + no_new_text(spec)),
+            "{{TIMES}}\n": ("when jobs run", all_times_text(spec))}
+
+
+def template_of(spec):
+    return (jobs.CODE / "lib" / ("claude-prompt.md" if spec.get("agent") == AGENT else "reply-prompt.md")).read_text()
+
+
+def prompt_for(spec, fresh, *args, parts=None, **kw):
+    """The whole prompt: the template with every part (answer_parts, which takes the other arguments),
+    and my message."""
     context = fresh_context(spec) if fresh else meanwhile(spec)
-    context = context + "\n" if context else ""
-    return (template.replace("{{NOTES}}", notes).replace("{{CONTEXT}}\n", context).replace("{{EDITABLE}}", editable_text(editable, scripts) + (f"\n- {commands.strip()}" if commands else ""))
-            .replace("{{REPLY}}", spec["text"].strip()))
+    fill = {k: text for k, (_, text) in (parts or answer_parts(spec, *args, **kw)).items()}
+    fill |= {"{{CONTEXT}}\n": context + "\n" if context else "", "{{REPLY}}": spec["text"].strip()}
+    # All at once: a placeholder in a part's own text, or in my message, stays text.
+    return re.sub("|".join(map(re.escape, fill)), lambda m: fill[m.group()], template_of(spec))
+
+
+SYSTEM = "system"  # what notes_instructions gives, in told()
+
+
+def told(spec, parts, system):
+    """What a conversation has been told once it gets all this, as {part: a hash of it}. Kept with the
+    thread (bin/bot-reply), so its next answer is told only what changed (continued_prompt)."""
+    texts = {"template": template_of(spec), SYSTEM: system, **{k: text for k, (_, text) in parts.items()}}
+    return {k: hashlib.sha256(text.encode()).hexdigest() for k, text in texts.items()}
+
+
+def continued_prompt(spec, parts, system, before, resent=True):
+    """The prompt for a conversation that goes on. before: what it was told (told), or None if that isn't
+    known: it's the job's run, which got none of this, or it was compacted since. Then it's told all of it, else only what changed:
+    the rest is in the conversation already, and each copy is paid for again.
+    resent: whether `system` has to go here. Claude keeps a conversation's first system prompt and passes
+    over the one given when it's resumed (--system-prompt-snapshot); pi takes each one."""
+    now = told(spec, parts, system)
+    if before is None or before.get("template") != now["template"]:
+        head = system.strip() + "\n\n---\n\n" if resent and (before or {}).get(SYSTEM) != now[SYSTEM] else ""
+        return head + prompt_for(spec, False, parts=parts)
+    names = {SYSTEM: ("how Nocha and my notes work", system if resent else ""), **parts}
+    lines = []
+    for k, (name, text) in names.items():
+        if before.get(k) != now[k] and (k != SYSTEM or resent):
+            lines += [f"(Changed since your last answer: {name}. This replaces all you were told of it before:)", "",
+                      text.strip() or "(Nothing now.)", ""]
+    context = meanwhile(spec)
+    return "\n".join([*lines, *([context] if context else []), "My message:", "", spec["text"].strip()])
