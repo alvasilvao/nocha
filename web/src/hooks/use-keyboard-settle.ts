@@ -16,12 +16,23 @@ function typing() {
 }
 
 /**
+ * The screen's height with no keyboard: the tallest seen at this width (turned, it's another). Not
+ * innerHeight: in the app on an iPhone's Home Screen it shrinks with the keyboard, as the visible part does.
+ */
+const tallest = new Map<number, number>()
+function fullHeight() {
+  const height = Math.max(tallest.get(window.innerWidth) ?? 0, window.innerHeight, window.visualViewport?.height ?? 0, document.documentElement.clientHeight)
+  tallest.set(window.innerWidth, height)
+  return height
+}
+
+/**
  * The keyboard covers the home bar's strip, so what sits on it needs no room for that: `data-keyboard` on
  * <html> makes --safe-bottom 0 (styles.css). By the screen's height, not only the focus: a focus with no
  * keyboard on screen (a computer, an iPad's own) keeps the room.
  */
 function markKeyboard() {
-  const covered = window.innerHeight - (window.visualViewport?.height ?? window.innerHeight)
+  const covered = fullHeight() - (window.visualViewport?.height ?? window.innerHeight)
   document.documentElement.toggleAttribute('data-keyboard', typing() && covered > 150)
 }
 
@@ -43,14 +54,17 @@ export function useKeyboardSettle() {
       markKeyboard()
       settle()
     }
+    fullHeight() // before any keyboard
     const vv = window.visualViewport
     vv?.addEventListener('resize', resized)
+    document.addEventListener('focusin', settle)
     document.addEventListener('focusout', settle)
     document.addEventListener('visibilitychange', settle)
     return () => {
       stop()
       document.documentElement.removeAttribute('data-keyboard')
       vv?.removeEventListener('resize', resized)
+      document.removeEventListener('focusin', settle)
       document.removeEventListener('focusout', settle)
       document.removeEventListener('visibilitychange', settle)
     }

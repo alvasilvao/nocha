@@ -18,16 +18,19 @@ it('marks the keyboard while it is up, and not for a focus alone', () => {
   const box = document.body.appendChild(document.createElement('textarea'))
   box.getClientRects = () => [{}] as unknown as DOMRectList
   const marked = () => document.documentElement.hasAttribute('data-keyboard')
+  // As on an iPhone: innerHeight shrinks with what's visible.
+  const full = window.innerHeight
   const height = (h: number) => {
     vv.height = h
+    vi.stubGlobal('innerHeight', h)
     act(() => void vv.dispatchEvent(new Event('resize')))
   }
   const { unmount } = renderHook(() => useKeyboardSettle())
 
   box.focus()
-  height(window.innerHeight)
+  height(full)
   expect(marked()).toBe(false)
-  height(window.innerHeight - 330)
+  height(full - 330)
   expect(marked()).toBe(true)
 
   // The focus gone: a moment later, even if iOS never says the height is back.
@@ -38,9 +41,9 @@ it('marks the keyboard while it is up, and not for a focus alone', () => {
   expect(marked()).toBe(false)
 
   box.focus()
-  height(window.innerHeight - 331)
+  height(full - 331)
   expect(marked()).toBe(true)
-  height(window.innerHeight)
+  height(full)
   expect(marked()).toBe(false)
   unmount()
 })

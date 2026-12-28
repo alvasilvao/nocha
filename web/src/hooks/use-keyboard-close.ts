@@ -21,7 +21,7 @@ function scrolled(from: Element, box: Element) {
   return false
 }
 
-/** `box`: the reply box with its buttons; `field`: what's typed in. Only with the keyboard on screen (data-keyboard, use-keyboard-settle.ts). */
+/** `box`: the reply box with its buttons; `field`: what's typed in. Whenever a finger comes down with the cursor in it: a phone's keyboard is up then. */
 export function useKeyboardClose(box: RefObject<HTMLElement | null>, field: RefObject<HTMLElement | null>) {
   useEffect(() => {
     let touch: { x: number; y: number; at: number; kind: 'box' | 'post'; taken: boolean } | null = null
@@ -60,7 +60,7 @@ export function useKeyboardClose(box: RefObject<HTMLElement | null>, field: RefO
       stop()
       const el = e.target
       if (e.touches.length !== 1 || !(el instanceof Element) || !box.current || !field.current) return
-      if (document.activeElement !== field.current || !document.documentElement.hasAttribute('data-keyboard')) return
+      if (document.activeElement !== field.current) return
       const inBox = box.current.contains(el)
       if (inBox ? scrolled(el, box.current) : !el.closest('article') || el.closest(CONTROL)) return
       touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now(), kind: inBox ? 'box' : 'post', taken: false }

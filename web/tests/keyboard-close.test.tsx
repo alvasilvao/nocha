@@ -39,13 +39,9 @@ const up = () => document.activeElement === field()
 
 beforeEach(() => {
   render(<Page />)
-  document.documentElement.setAttribute('data-keyboard', '')
   field().focus()
 })
-afterEach(() => {
-  cleanup()
-  document.documentElement.removeAttribute('data-keyboard')
-})
+afterEach(cleanup)
 
 it('a drag down from the box closes it, the text kept; up, sideways or a little doesn’t', () => {
   for (const [dx, dy] of [[0, -80], [80, 20], [0, 16]]) {
@@ -73,8 +69,7 @@ it('a tap on a post closes it and does nothing else; a scroll or a link leaves i
   expect(up()).toBe(false)
 })
 
-it('with no keyboard on screen a tap on a post is the post’s', () => {
-  document.documentElement.removeAttribute('data-keyboard')
+it('without the cursor in the box a tap on a post is the post’s', () => {
+  field().blur()
   expect(drag(screen.getByText('Post'), 0, 0)).toBe(false)
-  expect(up()).toBe(true)
 })
