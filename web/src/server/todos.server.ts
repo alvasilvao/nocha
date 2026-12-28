@@ -166,9 +166,10 @@ function editTodo(noteId: string, line: number, raw: string, make: (m: RegExpExe
 export function setTodoDone(noteId: string, line: number, raw: string, done: boolean, at = Date.now()) {
   const on = done ? ymd(new Date(at)) : null
   let written = raw
+  let now = line
   editNote(noteId, (body) => {
     const lines = body.split('\n')
-    const i = findLine(lines, line, raw)
+    const i = (now = findLine(lines, line, raw))
     const m = CHECKBOX.exec(lines[i])
     if (!m) throw new Conflict('That line is no longer a to-do')
     const was = m[2] !== ' '
@@ -177,11 +178,16 @@ export function setTodoDone(noteId: string, line: number, raw: string, done: boo
     const day = done ? on : parseTodo(m[4]).doneOn
     const next = day && was !== done ? nextTodo(m[4], day) : null
     const added = next === null ? null : `${m[1]} ${m[3]}${next}`
-    if (added !== null && done) lines.splice(i, 0, added)
-    else if (added !== null && lines[i - 1] === added) lines.splice(i - 1, 1)
+    if (added !== null && done) {
+      lines.splice(i, 0, added)
+      now = i + 1
+    } else if (added !== null && lines[i - 1] === added) {
+      lines.splice(i - 1, 1)
+      now = i - 1
+    }
     return lines.join('\n')
   })
-  return { raw: written }
+  return { raw: written, line: now }
 }
 
 /** Changes a to-do's text (after its checkbox) in its note, as `change` makes it. Returns the line as written. */

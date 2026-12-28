@@ -75,7 +75,7 @@ describe('to-dos in notes', () => {
   it('ticks and unticks in place', () => {
     vault({ A: 'intro\n- [ ] call the bank\n' })
     const today = ymd(new Date())
-    expect(setTodoDone('A', 1, '- [ ] call the bank', true)).toEqual({ raw: `- [x] call the bank ✅ ${today}` })
+    expect(setTodoDone('A', 1, '- [ ] call the bank', true)).toEqual({ raw: `- [x] call the bank ✅ ${today}`, line: 1 })
     expect(read('A')).toBe(`intro\n- [x] call the bank ✅ ${today}\n`)
     setTodoDone('A', 1, `- [x] call the bank ✅ ${today}`, false)
     expect(read('A')).toBe('intro\n- [ ] call the bank\n')

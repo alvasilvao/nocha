@@ -13,8 +13,10 @@ import {
   setNotificationsRead,
   unreadNotifications,
 } from '#/server/notifications.server'
+import { calendarTodo } from '#/server/calendar.server'
 import { setSender } from '#/server/push.server'
 import { fireTodoAlerts } from '#/server/todo-alerts.server'
+import { sideTodo, todoSide } from '#/lib/todo-side'
 
 setSender(async () => ({ statusCode: 201 }))
 
@@ -48,7 +50,18 @@ describe('notifications page', () => {
     expect(n).toMatchObject({ kind: 'todo', title: '⏰ dentist', body: '14:00–15:00 · in 10 min', time: '13:50', read: false })
     expect(n.todo).toEqual({ state: 'open' })
     expect(n.url).toBe(`/calendar/day/2026-12-20?open=${encodeURIComponent(`t:${NOTE}:2`)}`)
+    expect(sideTodo(n.side!)).toEqual({ noteId: NOTE, line: 2 })
+    expect(calendarTodo(NOTE, 2)).toMatchObject({ day: '2026-12-20', title: 'dentist', done: false })
     expect(unreadNotifications(at(13, 55))).toBe(1)
+  })
+
+  it('a to-do beside the page: any note’s name, one without a date, none on another line', () => {
+    expect(sideTodo(todoSide('Work/C# 100%: plan', 3))).toEqual({ noteId: 'Work/C# 100%: plan', line: 3 })
+    expect(todoSide('C#', 3)).not.toContain('#')
+    expect([sideTodo('tag:art'), sideTodo('todo:x:A'), sideTodo('todo:1:%')]).toEqual([null, null, null])
+    vault({ A: 'text\n- [ ] someday\n' })
+    expect(calendarTodo('A', 1)).toMatchObject({ day: '', time: null, title: 'someday' })
+    expect(calendarTodo('A', 0)).toBeNull()
   })
 
   it('says when the to-do was ticked, moved or removed', async () => {

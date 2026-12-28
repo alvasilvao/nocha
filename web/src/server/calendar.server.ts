@@ -137,32 +137,40 @@ function notesFor(from: string, to: string): CalItem[] {
   return out
 }
 
-function dueTodos(from: string, to: string): CalItem[] {
-  const out: CalItem[] = []
-  for (const t of allTodos()) {
-    const f = fieldsOf(t)
-    if (!f.day || !inRange(f.day, from, to)) continue
-    const [y, mo, d] = f.day.split('-').map(Number)
-    const ms = (min: number) => new Date(y, mo - 1, d, 0, min).getTime()
-    const text = f.text
-    out.push({
-      id: `t:${t.noteId}:${t.line}`,
-      day: f.day,
-      kind: 'todo',
-      time: f.start !== null ? ms(f.start) : null,
-      end: f.end !== null ? ms(f.end) : undefined,
-      fields: f,
-      noteDay: noteDayOf(t),
-      title: plainLinks(stripBlockId(text)),
-      html: todoHtml(text),
-      ref: { noteId: t.noteId, line: t.line, raw: t.raw },
-      done: t.done,
-      sub: sourceOf(t.noteId),
-      href: `/notes/${noteSlug(t.noteId)}`,
-    })
+function todoItem(t: TodoLine): CalItem {
+  const f = fieldsOf(t)
+  const [y, mo, d] = (f.day ?? '').split('-').map(Number)
+  const ms = (min: number | null) => (f.day && min !== null ? new Date(y, mo - 1, d, 0, min).getTime() : null)
+  return {
+    id: `t:${t.noteId}:${t.line}`,
+    day: f.day ?? '',
+    kind: 'todo',
+    time: ms(f.start),
+    end: ms(f.end) ?? undefined,
+    fields: f,
+    noteDay: noteDayOf(t),
+    title: plainLinks(stripBlockId(f.text)),
+    html: todoHtml(f.text),
+    ref: { noteId: t.noteId, line: t.line, raw: t.raw },
+    done: t.done,
+    sub: sourceOf(t.noteId),
+    href: `/notes/${noteSlug(t.noteId)}`,
   }
-  return out
 }
+
+/** One to-do, for beside a page (components/TodoSide.tsx); `day` is '' without a date. Null when that line isn't one. */
+export function calendarTodo(noteId: string, line: number): CalItem | null {
+  const t = allTodos().find((x) => x.noteId === noteId && x.line === line)
+  return t ? todoItem(t) : null
+}
+
+const dueTodos = (from: string, to: string) =>
+  allTodos()
+    .filter((t) => {
+      const { day } = fieldsOf(t)
+      return day && inRange(day, from, to)
+    })
+    .map(todoItem)
 
 function reminders(fromMs: number, toMs: number, icons: ReturnType<typeof channelIcons>): CalItem[] {
   const rows = stmt(

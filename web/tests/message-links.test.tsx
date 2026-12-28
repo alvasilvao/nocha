@@ -2,9 +2,10 @@
 // A link to a message (a quote's link back) opens its thread beside the page (hooks/use-open-note.ts openNochaLink).
 import { router, server } from './ui'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { openNochaLink } from '#/hooks/use-open-note'
+import { openNochaLink, openTodo } from '#/hooks/use-open-note'
 import { messageAt } from '#/lib/post-line'
 import { sideTag } from '#/lib/tags'
+import { sideTodo, todoSide } from '#/lib/todo-side'
 import type { AnyRouter } from '@tanstack/react-router'
 
 let wide = true
@@ -68,6 +69,15 @@ it('a tag on a phone or with ⌘ is its page, and on its own page nothing', asyn
   wide = false
   await open('/tags/music')
   expect(router.history.push.mock.lastCall![0]).toBe('/tags/music')
+})
+
+it('a to-do opens beside the page; on a phone, on Calendar', () => {
+  const todo = (click?: Parameters<typeof openTodo>[3]) => openTodo(router as unknown as AnyRouter, todoSide('Daily/A', 2), '/calendar/day/2026-12-20', click)
+  todo()
+  expect(sideTodo(side()!)).toEqual({ noteId: 'Daily/A', line: 2 })
+  wide = false
+  todo()
+  expect(router.history.push.mock.lastCall![0]).toBe('/calendar/day/2026-12-20')
 })
 
 it('any other page of Nocha opens in place', async () => {

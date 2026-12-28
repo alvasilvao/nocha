@@ -7,7 +7,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 
 const page = { data: {} as unknown }
 vi.doMock('@tanstack/react-router', () => ({
-  createFileRoute: () => (o: object) => ({ ...o, useLoaderData: () => page.data, useParams: () => ({}), useSearch: () => ({}) }),
+  createFileRoute: () => (o: object) => ({ ...o, useLoaderData: () => page.data, useParams: () => ({}), useSearch: (o?: { select?: (s: object) => unknown }) => (o?.select ? o.select({}) : {}) }),
   useRouter: () => router,
   useNavigate: () => router.navigate,
   useLoaderData: (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select({ channels: [] }) : { channels: [] }),

@@ -459,7 +459,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Reminders</b>, on Home, lists what came due: to-dos with a time, and the posts, notes and links you asked to be
-          reminded of. So you can find one you swiped away. New posts are in Catch up, and answers in Threads &amp; DMs.
+          reminded of. So you can find one you swiped away. On a computer, a to-do, post or note opens beside the list. New posts are in Catch up, and answers in Threads &amp; DMs.
         </li>
         <li>
           Each stays unread (bold, with a dot) until you open it, or read what it was about: the post, the to-do's note, Read

@@ -51,6 +51,7 @@ describe('ticking a repeating to-do', () => {
     const at = new Date('2026-12-24T12:00:00').getTime()
     const line = () => (readNoteFile(noteId) ?? '').split('\n').findIndex((l) => l.includes('bins'))
     const ticked = setTodoDone(noteId, line(), raw, true, at)
+    expect(ticked.line).toBe(line() + 1)
     expect(has()).toEqual(['- [ ] bins 🔁 every week 📅 2026-12-31', '- [x] bins 🔁 every week ✅ 2026-12-24'])
     // Ticked again (a resent tick): no second one.
     setTodoDone(noteId, 0, ticked.raw, true, at)

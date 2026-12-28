@@ -135,7 +135,7 @@ Filters work without words too: `in:~football has:link` lists the newest posts t
 - On an iPhone, add Nocha to the Home Screen first, then turn on notifications in [Settings → Notifications](/settings/notifications). Each channel's 🔔 decides whether its posts notify you.
 - Quiet hours keep posts silent at night. Reminders and timed to-dos still come, since you asked for those.
 - Each says what it is by its title: an agent's name for a DM, **replied to you** for a thread, the channel's name for a new post, ⏰ for a to-do or a reminder, 🚨 for something that broke.
-- **Reminders**, on Home, lists what came due: to-dos with a time, and the posts, notes and links you asked to be reminded of. So you can find one you swiped away. New posts are in Catch up, and answers in Threads & DMs.
+- **Reminders**, on Home, lists what came due: to-dos with a time, and the posts, notes and links you asked to be reminded of. So you can find one you swiped away. On a computer, a to-do, post or note opens beside the list. New posts are in Catch up, and answers in Threads & DMs.
 - Each stays unread (bold, with a dot) until you open it, or read what it was about: the post, the to-do's note, Read later. A to-do you ticked or moved counts as read. The button on each marks it read or unread; Mark all read is at the top.
 
 ## Agents and jobs

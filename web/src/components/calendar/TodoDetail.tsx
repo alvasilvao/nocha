@@ -1,4 +1,4 @@
-// A to-do opened on the calendar: first what it is (when, its notification, its note), its editor a tap away.
+// A to-do opened on the calendar, or beside a page (components/TodoSide.tsx): first what it is (when, its notification, its note), its editor a tap away.
 import { Bell, BellOff, CalendarDays, ChevronRight, FileText, Loader2, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { TodoEditor, useDefaultRemind, useServerTodo } from '#/components/TodoEditor'
@@ -11,11 +11,18 @@ import { plainLinks } from '#/lib/note-links'
 import { hhmm, remindLabel } from '#/lib/todo-fields'
 import { cn } from '#/lib/utils'
 
-export function TodoDetail({ item, onShowDay, onGone }: { item: CalItem; onShowDay: (day: string) => void; onGone: () => void }) {
+export function TodoDetail({ item, onShowDay, onGone, onLine }: {
+  item: CalItem
+  onShowDay?: (day: string) => void
+  onGone: () => void
+  /** Ticked or unticked, it's on another line now: a repeating one's next goes in above it. */
+  onLine?: (line: number) => void
+}) {
   const server = useServerTodo(item.ref ?? null, !!item.done, {
     // Moved to another day: the calendar goes there, so it stays in sight.
-    onSaved: (f) => f.day && f.day !== item.day && onShowDay(f.day),
+    onSaved: (f) => f.day && f.day !== item.day && onShowDay?.(f.day),
     onDeleted: onGone,
+    onLine,
   })
   // First what it is; its editor a tap away.
   const [editing, setEditing] = useState(false)

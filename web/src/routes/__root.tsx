@@ -23,6 +23,8 @@ import { changeNotes } from '#/lib/tree-changes'
 import type { TreeAnswer } from '#/functions/notes'
 import { NoteSidePane } from '#/components/NoteSidePane'
 import { TagSide } from '#/components/TagSide'
+import { TodoSide } from '#/components/TodoSide'
+import { getCalendarTodo } from '#/functions/calendar'
 import { PaneTopLine } from '#/components/PaneTop'
 import { NavProgress } from '#/components/NavProgress'
 import { OfflineBar } from '#/components/OfflineBar'
@@ -33,6 +35,7 @@ import { onReachable, startOfflineWatch } from '#/lib/offline'
 import { fetchNewBuild } from '#/lib/new-build'
 import { isFileSide } from '#/lib/note-files'
 import { sideTag } from '#/lib/tags'
+import { sideTodo } from '#/lib/todo-side'
 import { watchPastes } from '#/lib/pasted'
 import { aside } from '#/lib/server-fetch'
 import { liveEvents } from '#/lib/live-events'
@@ -73,7 +76,7 @@ type RootData = Awaited<ReturnType<typeof getSidebar>> & {
   settings: Awaited<ReturnType<typeof getSettings>>
   notesTree: TreeAnswer
   /** away: Nocha didn't answer, and the note isn't kept on this device. */
-  side: { slug: string; note: Awaited<ReturnType<typeof getNote>>; away?: true; tag?: Awaited<ReturnType<typeof getTagged>>; thread?: Awaited<ReturnType<typeof getThread>> } | null
+  side: { slug: string; note: Awaited<ReturnType<typeof getNote>>; away?: true; tag?: Awaited<ReturnType<typeof getTagged>>; thread?: Awaited<ReturnType<typeof getThread>>; todo?: Awaited<ReturnType<typeof getCalendarTodo>> } | null
 }
 
 export const Route = createRootRoute({
@@ -81,6 +84,7 @@ export const Route = createRootRoute({
   // ?side=file:<path>: a picture, a PDF or another file there instead (lib/note-files.ts).
   // ?side=thread:<post id>, or thread:new: a thread there, about the page's note, or a linked message's (components/ThreadSidePane.tsx).
   // ?side=tag:<tag>: a tag's notes there (components/TagSide.tsx).
+  // ?side=todo:<line>:<note>: a to-do there (components/TodoSide.tsx).
   // ?side=<slug>#<line>: at that line (a heading, or ^ and a block id), as a [[Note#^k3f9a]] link says.
   validateSearch: (s: Record<string, unknown>): { side?: string } =>
     typeof s.side === 'string' && s.side ? { side: s.side } : {},
@@ -115,6 +119,11 @@ export const Route = createRootRoute({
         : deps.side && sideTag(deps.side) !== null
         ? or<RootData['side']>(
             getTagged({ data: { tag: sideTag(deps.side)! } }).then((tag) => ({ slug: deps.side!, note: null, tag })),
+            was && (was.side?.slug === deps.side ? was.side : { slug: deps.side, note: null, away: true }),
+          )
+        : deps.side && sideTodo(deps.side)
+        ? or<RootData['side']>(
+            getCalendarTodo({ data: sideTodo(deps.side)! }).then((todo) => ({ slug: deps.side!, note: null, todo })),
             was && (was.side?.slug === deps.side ? was.side : { slug: deps.side, note: null, away: true }),
           )
         : deps.side
@@ -497,6 +506,8 @@ function Layout() {
                   <ThreadSidePane key={side.slug} isNew={sideThread(side.slug) === NEW_THREAD} thread={side.thread ?? null} away={side.away} reveal={sideRef} />
                 ) : sideTag(side.slug) !== null ? (
                   <TagSide key={side.slug} view={side.tag ?? null} away={side.away} />
+                ) : sideTodo(side.slug) ? (
+                  <TodoSide key={side.slug} item={side.todo ?? null} away={side.away} />
                 ) : (
                   <NoteSidePane key={side.slug} note={side.note} away={side.away} slug={side.slug} reveal={sideRef} />
                 )}

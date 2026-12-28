@@ -15,6 +15,7 @@
 // - A link to a message (/messages/48: a quote's link back) opens its thread in the pane, at the message or the
 //   line in it (?side=thread:<post id>#m<id>/<line>); on a phone, the message in its channel.
 // - A #tag opens its notes in the pane (?side=tag:<tag>, components/TagSide.tsx); on a phone, the tag's page.
+// - A to-do on Reminders opens in the pane (?side=todo:<line>:<note>, components/TodoSide.tsx); on a phone, on Calendar.
 // - A quote opens as the link that says where it's from does, wherever it's clicked: a `> …` that ends with one
 //   (lib/quote.ts), or a ![[Note#^id]]'s card. In a note's editor: components/link-press.ts.
 import { useRouter } from '@tanstack/react-router'
@@ -133,6 +134,12 @@ export function useOpenNote() {
 export function useOpenFile() {
   const router = useRouter()
   return useCallback((file: ShownFile, click?: Click) => openBeside(router, fileSide(file), inPane(click)), [router])
+}
+
+/** Opens a to-do (`side`: lib/todo-side.ts) beside the page on a computer; on a phone, or with ⌘, `href`: its day on Calendar. */
+export function openTodo(router: AnyRouter, side: string, href: string, click?: Click) {
+  if (!isWide() || click?.metaKey || click?.ctrlKey) return router.history.push(href)
+  openBeside(router, side, inPane(click))
 }
 
 /** Makes the note a link names (folder/title, as written) and opens it. */

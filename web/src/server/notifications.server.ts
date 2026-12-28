@@ -18,6 +18,7 @@ import { fieldsOf, type TodoLine } from './todos.server'
 import { hm, ymd } from '#/lib/dates'
 import { calendarHref } from '#/lib/calendar-link'
 import { whenLabel } from '#/lib/todo-fields'
+import { todoSide } from '#/lib/todo-side'
 
 /** Kept this long. */
 const KEEP_MS = 30 * 86_400_000
@@ -132,6 +133,7 @@ export type NotificationItem = {
   title: string
   body: string
   url: string // where a tap goes: for a to-do, where it is now
+  side?: string // a to-do still in the notes: ?side for it, beside the page on a computer
   day: string // YYYY-MM-DD it was sent
   time: string // HH:MM
   read: boolean
@@ -155,14 +157,15 @@ export function findTodo(ref: TodoRef, todos: TodoLine[]) {
   return best
 }
 
-function todoNow(ref: TodoRef, todos: TodoLine[], today: string): { todo: TodoState; url?: string } {
+function todoNow(ref: TodoRef, todos: TodoLine[], today: string): { todo: TodoState; url?: string; side?: string } {
   const t = findTodo(ref, todos)
   if (!t) return { todo: { state: 'gone' } }
   const f = fieldsOf(t)
   const url = f.day ? todoUrl(f.day, t.noteId, t.line) : '/todo'
-  if (t.done) return { todo: { state: 'done' }, url }
-  if (f.day !== ref.day || f.start !== ref.start) return { todo: { state: 'moved', when: whenLabel(f, today) }, url }
-  return { todo: { state: 'open' }, url }
+  const side = todoSide(t.noteId, t.line)
+  if (t.done) return { todo: { state: 'done' }, url, side }
+  if (f.day !== ref.day || f.start !== ref.start) return { todo: { state: 'moved', when: whenLabel(f, today) }, url, side }
+  return { todo: { state: 'open' }, url, side }
 }
 
 /**
@@ -219,6 +222,7 @@ export function listNotifications(now = Date.now(), todos?: TodoLine[]): Notific
         const now = todoNow(JSON.parse(r.ref) as TodoRef, (all ??= allTodos()), today)
         item.todo = now.todo
         if (now.url) item.url = now.url
+        item.side = now.side
         if (!item.read && !r.kept_unread && now.todo.state !== 'open') {
           item.read = true
           settled.push(r.id)

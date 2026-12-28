@@ -1,6 +1,6 @@
 // Server function for the Calendar page (server/calendar.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
-import { calendarItems, calendarPost, retime } from '#/server/calendar.server'
+import { calendarItems, calendarPost, calendarTodo, retime } from '#/server/calendar.server'
 import { listCalendars } from '#/server/outside-calendars.server'
 import { addMyTodo, removeTodo, restoreTodo, rewriteTodo } from '#/server/todos.server'
 import { isDay } from '#/lib/dates'
@@ -84,3 +84,8 @@ export const undoDeleteTodo = createServerFn({ method: 'POST' })
 export const getCalendarPost = createServerFn({ method: 'GET' })
   .validator((id: number) => Number(id))
   .handler(async ({ data }) => calendarPost(data))
+
+/** A to-do, for beside a page (components/TodoSide.tsx). */
+export const getCalendarTodo = createServerFn({ method: 'GET' })
+  .validator((d: { noteId: string; line: number }) => ({ noteId: String(d.noteId), line: Number(d.line) }))
+  .handler(async ({ data }) => calendarTodo(data.noteId, data.line))

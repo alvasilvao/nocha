@@ -349,7 +349,7 @@ export function TodoSheet({ open, onClose, ...props }: TodoEditorProps & { open:
 export type TodoRef = { noteId: string; line: number; raw: string }
 
 /** Saving, ticking and deleting a to-do in its note through the server, then reloading the page's data. */
-export function useServerTodo(ref: TodoRef | null, done: boolean, opts?: { onSaved?: (f: TodoFields) => void; onDeleted?: () => void }) {
+export function useServerTodo(ref: TodoRef | null, done: boolean, opts?: { onSaved?: (f: TodoFields) => void; onDeleted?: () => void; onLine?: (line: number) => void }) {
   const router = useRouter()
   return {
     onSave: async (f: TodoFields) => {
@@ -368,6 +368,7 @@ export function useServerTodo(ref: TodoRef | null, done: boolean, opts?: { onSav
       if (!ref) return
       const r = await setTodoDone({ data: { ...ref, done: !done } }).catch(() => null)
       if (!r?.ok) toast.error(r?.error ?? "Couldn't change it")
+      else if (r.line !== ref.line) opts?.onLine?.(r.line)
       await router.invalidate()
     },
     onDelete: async () => {

@@ -5,11 +5,14 @@ import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxRow, markAction } from '
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { PageMenu } from '#/components/RowMenu'
 import { getNotifications } from '#/functions/push'
+import { openNochaLink, openTodo } from '#/hooks/use-open-note'
+import { linkedNote } from '#/lib/nocha-links'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, useOutbox } from '#/lib/outbox'
 
 // What came due (server/notifications.server.ts): to-do alerts, and reminders on posts, notes and
-// links, for 30 days. A tap goes where its push went (a to-do: where it is now) and marks it read. Unread ones are bold, with a
+// links, for 30 days. A tap marks it read and, on a computer, opens it beside the list: a to-do (components/TodoSide.tsx),
+// a post's thread, a note. On a phone it goes where its push went (a to-do: where it is now); Read later always does. Unread ones are bold, with a
 // dot; they're also read once what they were about is read (the post, the to-do's note,
 // Read later). The button on a row, or its menu, marks it read or unread without opening it; Mark all
 // read, all of them. Not a sideways swipe: on a phone that's the tab swipe and the swipe back.
@@ -79,14 +82,23 @@ function todoNote(t: NonNullable<Item['todo']>) {
   return null
 }
 
+/** Whether it's what's open beside the list. */
+function isBeside(item: Item, side: string) {
+  if (item.side) return item.side === side
+  const post = /^\/messages\/(\d+)$/.exec(item.url)?.[1]
+  return post ? side.startsWith('thread:') && side.endsWith(`#m${post}`) : linkedNote(item.url)?.slug === side
+}
+
 function Row({ item, mark }: { item: Item; mark: (ids: number[], read?: boolean) => Promise<void> }) {
   const router = useRouter()
   const note = item.todo ? todoNote(item.todo) : null
   const settled = item.todo && item.todo.state !== 'open'
   const unread = !item.read
-  const open = () => {
+  const side = Route.useSearch({ select: (s) => s.side })
+  const open = (e: React.MouseEvent) => {
     if (unread) void mark([item.id])
-    router.history.push(item.url)
+    if (item.side) openTodo(router, item.side, item.url, e)
+    else void openNochaLink(router, item.url, e)
   }
   return (
     <div className="relative">
@@ -95,6 +107,7 @@ function Row({ item, mark }: { item: Item; mark: (ids: number[], read?: boolean)
       <a
         ref={ref}
         data-menu={menuOpen ? '' : undefined}
+        aria-current={side && isBeside(item, side) ? 'true' : undefined}
         href={item.url}
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
@@ -102,7 +115,7 @@ function Row({ item, mark }: { item: Item; mark: (ids: number[], read?: boolean)
             return
           }
           e.preventDefault()
-          open()
+          open(e)
         }}
         className={inboxRow}
       >
