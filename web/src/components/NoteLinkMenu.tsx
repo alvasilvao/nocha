@@ -1,7 +1,7 @@
-// The menu of a [[link]], a #tag, a ~channel or ~folder, or a file (a picture, a 📎) in a note's text (a right-click, or a long-press on a
+// The menu of a [[link]], a web link (or a mail one, or one to a page of Nocha), a #tag, a ~channel or ~folder, or a file (a picture, a 📎) in a note's text (a right-click, or a long-press on a
 // phone): the note's own, after ways to open it; a file's is file-menu.tsx. Anywhere else in the text the browser's menu stays (paste, spelling), and holding selects.
 import { useRouter } from '@tanstack/react-router'
-import { Copy, FilePlus, Folder, Hash, Link2, Maximize2, PanelRight } from 'lucide-react'
+import { BookOpen, Copy, ExternalLink, FilePlus, Folder, Hash, Link2, Maximize2, PanelRight } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
@@ -11,9 +11,10 @@ import { OpenMenu, menuAt } from '#/components/RowMenu'
 import type { MenuAt } from '#/components/RowMenu'
 import { folderMenuOf, noteMenu, useAllNotes } from '#/components/note-actions'
 import { fileMenu } from '#/components/file-menu'
+import { domain } from '#/components/messages/message-actions'
 import { useTagActions } from '#/components/tag-menu'
 import { useLongPress } from '#/hooks/use-long-press'
-import { useOpenFile } from '#/hooks/use-open-note'
+import { openNochaLink, useOpenFile } from '#/hooks/use-open-note'
 import { openPlace, usePlaces } from '#/hooks/use-places'
 import { copy } from '#/lib/copy'
 import { findShownFile } from '#/lib/find-file'
@@ -21,19 +22,35 @@ import { FILE_LINK, fileAt, mayBeFile } from '#/lib/note-files'
 import type { ShownFile } from '#/lib/note-files'
 import { linkLabel, noteSlug, parseLink, resolveNote } from '#/lib/note-links'
 import { tagPath } from '#/lib/tags'
+import { failed, savedOffline } from '#/lib/notice'
+import { enqueue } from '#/lib/outbox'
 import { isWide } from '#/lib/viewport'
 
-type Pressed = { kind: 'note' | 'tag' | 'place'; target: string; el: Element } | { kind: 'file'; file: ShownFile; el: Element }
+type Pressed = { kind: 'note' | 'tag' | 'place' | 'link'; target: string; el: Element } | { kind: 'file'; file: ShownFile; el: Element }
+
+/** What a click on a link opens (NoteEditor.tsx): the web, mail, or a page of Nocha. Nothing else (javascript:) gets a menu. */
+const OPENS = /^(https?:|mailto:|\/(?![/\\]))/i
 
 function pressedAt(target: Element): Pressed | null {
   const link = target.closest<HTMLAnchorElement>(FILE_LINK)
   const file = link && fileAt(link.pathname)
   if (file) return { kind: 'file', file, el: link }
-  const el = target.closest<HTMLElement>('.cm-wikilink, .cm-tag, .cm-place')
+  const el = target.closest<HTMLElement>('.cm-wikilink, .cm-mdlink, .cm-tag, .cm-place')
+  if (el?.dataset.href) return OPENS.test(el.dataset.href) ? { kind: 'link', target: el.dataset.href, el } : null
   if (el?.dataset.tag) return { kind: 'tag', target: el.dataset.tag, el }
   if (el?.dataset.place) return { kind: 'place', target: el.dataset.place, el }
   // [[#Heading]] is a place in this note, not another one.
   return el?.dataset.target && parseLink(el.dataset.target).note ? { kind: 'note', target: el.dataset.target, el } : null
+}
+
+async function readLater(url: string) {
+  // Through the outbox (lib/outbox.ts): offline, it's kept here and sent when Nocha is back.
+  try {
+    if ((await enqueue({ kind: 'later-add', url })) === 'queued') return savedOffline('Saved to Read later on this device')
+  } catch (e) {
+    return failed(e, "Couldn't update Read later")
+  }
+  toast('Saved to Read later', { icon: '📖' })
 }
 
 type Session = Pick<NoteSession, 'openLink' | 'flush' | 'editor'>
@@ -99,6 +116,23 @@ function PressedMenu({ pressed, s, at, onClose }: { pressed: Pressed; s: Session
         actions: [{ label: 'Open the tag', icon: <Hash />, onSelect: () => router.history.push(tagPath(target)) }, ...tagActions(target)],
         remind: null,
       }
+    if (pressed.kind === 'link') {
+      const page = target.startsWith('/')
+      const mail = /^mailto:/i.test(target)
+      const address = mail ? target.slice('mailto:'.length).split('?')[0] : target
+      const group = page || mail ? address : domain(target)
+      const open = () => (page ? void openNochaLink(router, target, { target: pressed.el, metaKey: false, ctrlKey: false }) : void window.open(target, '_blank', 'noopener,noreferrer'))
+      return {
+        title: group,
+        subtitle: page || mail ? undefined : target,
+        actions: [
+          { label: mail ? 'Write an email' : 'Open link', icon: page ? <Maximize2 /> : <ExternalLink />, group, onSelect: open },
+          ...(page || mail ? [] : [{ label: 'Save to Read later', icon: <BookOpen />, group, onSelect: () => void readLater(target) }]),
+          { label: mail ? 'Copy email address' : 'Copy link address', icon: <Link2 />, group, onSelect: () => void copy(page ? location.origin + target : address, mail ? 'Address' : 'Link') },
+        ],
+        remind: null,
+      }
+    }
     if (pressed.kind === 'place') {
       const place = find(target)
       const group = place?.folder ?? 'Channel'

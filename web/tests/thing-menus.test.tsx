@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The menus of things that aren't the panel's rows: a to-do's (components/todo-menu.tsx), one on the calendar
-// (CalendarMenu.tsx), a [[link]] or #tag in a note's text (NoteLinkMenu.tsx), a job's and an agent's.
-import { longPress, pressToast, root, router, server, toast } from './ui'
+// (CalendarMenu.tsx), a link or #tag in a note's text (NoteLinkMenu.tsx), a job's and an agent's.
+import { enqueue, longPress, pressToast, root, router, server, toast } from './ui'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { CalItem } from '#/functions/calendar'
@@ -217,4 +217,34 @@ it('a ~channel and a ~folder in a note’s text have theirs, with where they are
   expect((await names()).slice(0, 2)).toEqual(['Open the folder', 'Copy ~link'])
   expect(screen.getByRole('menu').textContent).toContain('Trips')
   expect(await names()).toContain('Rename or move…')
+})
+
+it('a web link in a note’s text has its menu, a mail one and one to a page of Nocha too; a javascript: one doesn’t', async () => {
+  const s = { openLink: vi.fn(), flush: vi.fn(async () => {}), editor: { current: null } }
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  const link = (href: string, name: string) => <span className="cm-mdlink" data-href={href}>{name}</span>
+  render(
+    <NoteLinkMenu s={s}>
+      {link('https://www.example.com/boats?x=1', 'boats')} {link('mailto:ana@example.com?subject=Hi', 'Ana')} {link('/messages/12', 'post')} {link('javascript:alert(1)', 'bad')}
+    </NoteLinkMenu>,
+  )
+  const close = () => fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  expect(rightClick(screen.getByText('bad'))).toBe(true)
+  expect(document.querySelector('[role="menu"]')).toBeNull()
+
+  expect(rightClick(screen.getByText('boats'))).toBe(false)
+  expect(await names()).toEqual(['Open link', 'Save to Read later', 'Copy link address'])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Open link' }))
+  expect(open).toHaveBeenCalledExactlyOnceWith('https://www.example.com/boats?x=1', '_blank', 'noopener,noreferrer')
+  rightClick(screen.getByText('boats'))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Save to Read later' }))
+  await waitFor(() => expect(toast).toHaveBeenCalledWith('Saved to Read later', expect.anything()))
+  expect(enqueue).toHaveBeenCalledExactlyOnceWith({ kind: 'later-add', url: 'https://www.example.com/boats?x=1' })
+
+  rightClick(screen.getByText('Ana'))
+  expect(await names()).toEqual(['Write an email', 'Copy email address'])
+  close()
+  rightClick(screen.getByText('post'))
+  expect(await names()).toEqual(['Open link', 'Copy link address'])
+  open.mockRestore()
 })

@@ -15,7 +15,7 @@ export type MessageAction = { label: string; onSelect: () => void; destructive?:
  *  where, with a mouse (null: a finger). */
 export type Pressed = { link: string | null; item: string | null; at: { x: number; y: number } | null; quote: string | null }
 
-const domain = (url: string) => {
+export const domain = (url: string) => {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
   } catch {
