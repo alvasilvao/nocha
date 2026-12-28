@@ -493,7 +493,7 @@ function Layout() {
         {/* Select text in a post or note: a Quote button by it. */}
         <QuoteSelection />
         {/* ⌘/Ctrl+K and the other keys (components/QuickSwitcher.tsx). */}
-        <QuickSwitcher channels={channels} stars={stars} sections={sections} sectionOrder={sectionOrder} notes={notesTree.notes} folders={notesTree.folders} folderChannels={notesTree.channels} opened={recent?.opened} runner={runner} onUsed={usedKey} />
+        <QuickSwitcher channels={channels} stars={stars} sections={sections} sectionOrder={sectionOrder} notes={notesTree.notes} folders={notesTree.folders} folderChannels={notesTree.channels} opened={recent?.opened} runner={runner} voice={data.voice ?? true} onUsed={usedKey} />
         <FolderPickerHost />
         <SectionDialogs />
         <AskHost />

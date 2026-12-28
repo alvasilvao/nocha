@@ -1,9 +1,9 @@
 // Each place's letter on its link (`data-go`) while ⌃⌘ or Ctrl+Alt is held (hooks/use-go-keys.ts); the
 // places with no link on screen, in a strip at the bottom. And each numbered channel's number on its row (`data-go-channel`).
 import { useLayoutEffect, useState } from 'react'
-import { GO_KEYS } from '#/lib/go-keys'
+import { GO_KEYS, SPEAK_KEY } from '#/lib/go-keys'
 
-export function KeyHints({ runner, channels }: { runner: boolean; /** The numbered channels' ids, from 1. */ channels: string[] }) {
+export function KeyHints({ runner, voice, channels }: { runner: boolean; voice: boolean; /** The numbered channels' ids, from 1. */ channels: string[] }) {
   const [spots, setSpots] = useState<{ key: string; left: number; top: number }[]>([])
   useLayoutEffect(() => {
     const found: typeof spots = []
@@ -23,7 +23,10 @@ export function KeyHints({ runner, channels }: { runner: boolean; /** The number
     setSpots(found)
   }, [channels])
 
-  const rest = GO_KEYS.filter((g) => (runner || !g.runner) && !spots.some((s) => s.key === g.key))
+  const rest = [
+    ...GO_KEYS.filter((g) => (runner || !g.runner) && !spots.some((s) => s.key === g.key)),
+    ...(voice ? [{ key: SPEAK_KEY, name: 'Speak' }] : []),
+  ]
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-[90]" data-key-hints>
       {spots.map((s) => (

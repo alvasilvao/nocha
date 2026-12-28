@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { router } from './ui'
 
+const { onOpenCapture } = await import('#/lib/open-capture')
 const { QuickSwitcher } = await import('#/components/QuickSwitcher')
 
 const down = (key: string, more = {}) => fireEvent.keyDown(document.activeElement ?? document.body, { key, ...more })
@@ -113,4 +114,40 @@ it('AltGr, which Windows says is Ctrl+Alt, still types', () => {
   down('Alt', { ...PC, code: 'AltLeft' })
   expect(down('€', { ...PC, code: 'KeyE' })).toBe(false)
   expect(router.navigate).toHaveBeenLastCalledWith({ to: '/folders' })
+})
+
+describe('Write and Speak', () => {
+  const way = vi.fn()
+  let off = () => {}
+  const start = (voice: boolean) => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
+    way.mockClear()
+    off = onOpenCapture(way)
+    render(<QuickSwitcher channels={[]} stars={[]} sections={[]} notes={[]} runner voice={voice} />)
+  }
+  afterEach(() => off())
+
+  it('K speaks at once; held down, once', () => {
+    start(true)
+    expect(down('k', PC)).toBe(false)
+    expect(down('k', { ...PC, repeat: true })).toBe(false)
+    expect(way.mock.calls).toEqual([['speak']])
+  })
+  it('without voice, K is left alone and Speak isn’t listed', () => {
+    start(false)
+    expect(down('k', PC)).toBe(true)
+    expect(way).not.toHaveBeenCalled()
+    down('k', { ctrlKey: true })
+    expect(screen.getByRole('option', { name: /Write/ })).toBeTruthy()
+    expect(screen.queryByRole('option', { name: /Speak/ })).toBeNull()
+  })
+  it('from the switcher, once it has closed', async () => {
+    start(true)
+    down('k', { ctrlKey: true })
+    fireEvent.change(screen.getByLabelText('Jump to', { selector: 'input' }), { target: { value: 'voice' } })
+    way.mockImplementation(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.keyDown(screen.getByLabelText('Jump to', { selector: 'input' }), { key: 'Enter' })
+    await act(async () => void (await vi.advanceTimersByTimeAsync(500)))
+    expect(way.mock.calls).toEqual([['speak']])
+  })
 })

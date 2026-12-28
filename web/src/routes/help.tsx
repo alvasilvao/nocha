@@ -69,7 +69,8 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Jump to anything:</b> <K>⌘/Ctrl K</K> opens the quick switcher. Type a few letters of a channel, folder, note or
-          place (letters in order work too: <C>fbh</C> finds football-highlights), then ↑↓ and ↵. Nocha’s own places, like Reminders and Read later, come first.
+          place (letters in order work too: <C>fbh</C> finds football-highlights), then ↑↓ and ↵. Nocha’s own places, like Reminders and Read later, come first.{' '}
+          <b>Write</b> and <b>Speak</b> are there too: the + box, or recording at once.
         </li>
         <li>
           The round <b>+</b> (bottom right on a phone, in the rail on a computer) adds a note or a to-do, typed or spoken.
@@ -411,6 +412,10 @@ const SECTIONS: Section[] = [
         <li>
           The 🎤 dictates into the note or box you're in, or into today's note from the +. In today's note it
           gets its time (<C>- 15:32 …</C>), and words starting with a to-do word (“task”, set in <C>nocha.toml</C>) become a to-do.
+        </li>
+        <li>
+          On a computer, <K>⌃⌘ K</K> (Mac) or <K>Ctrl Alt K</K> (Windows, Linux) starts recording from anywhere, even while
+          you write a note; again, it stops and saves: at the cursor of the note you're in, or else in today's.
         </li>
         <li>
           In the + box, <b>Ask</b> sends what you typed or said to Nocha, as a question in your direct messages,

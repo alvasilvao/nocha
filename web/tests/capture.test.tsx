@@ -44,6 +44,7 @@ vi.mock('#/lib/live', () => ({
   },
 }))
 const { CaptureButton } = await import('#/components/CaptureButton')
+const { openCapture } = await import('#/lib/open-capture')
 const { setKeptText, keptText } = await import('#/lib/kept-text')
 
 const OFFLINE = new TypeError('Failed to fetch')
@@ -170,6 +171,23 @@ describe('typed', () => {
     unmount()
     fireEvent.keyDown(document.body, { key: '+' })
     expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+
+  it('asked for from elsewhere: Write opens it, Speak records and again saves; not over another dialog', async () => {
+    const { unmount } = render(<div role="dialog">other</div>)
+    show({ compose: true })
+    act(() => openCapture('speak'))
+    expect(mic.start).not.toHaveBeenCalled()
+    unmount()
+    act(() => openCapture('write'))
+    fireEvent.change(await box(), { target: { value: 'milk' } })
+    act(() => openCapture('speak'))
+    await (await dialog()).findByText('Voice note')
+    await waitFor(async () => expect((await dialog()).getByRole<HTMLButtonElement>('button', { name: 'Type instead' }).disabled).toBe(false))
+    act(() => openCapture('speak'))
+    await closed()
+    await waitFor(() => expect(server.saveCapture.mock.lastCall![0].data).toMatchObject({ to: 'today', text: 'milk spoken words' }))
+    expect(mic.start).toHaveBeenCalledTimes(1)
   })
 
   it('no voice key: the box without a mic, and no mic button', async () => {

@@ -7,7 +7,8 @@
 //
 // Two ways in: the mic (starts recording at once) and the + (`compose`: opens the box to type; on
 // the phone, floating, a tap on it records and a slide left types: AddMenu). The + key, outside a text box, is the
-// side panel's + (components/QuickSwitcher.tsx lists it).
+// side panel's + (components/QuickSwitcher.tsx lists it); so are Write and Speak in the quick switcher, and
+// ⌃⌘ or Ctrl+Alt+K (lib/open-capture.ts).
 // While recording, a place's button stops and saves in one tap; "Type instead" puts the words
 // in the box, to fix before saving or go on typing. A place's button closes the sheet at once: the words are written out and
 // saved behind it, and a toast says where they went (Open, Undo), or why they didn't.
@@ -38,6 +39,8 @@ import { errorText, isUnavailable } from '#/lib/errors'
 import { useKeptText } from '#/lib/kept-text'
 import { LiveStream, NO_LIVE } from '#/lib/live'
 import { savedOffline } from '#/lib/notice'
+import type { CaptureWay } from '#/lib/open-capture'
+import { onOpenCapture } from '#/lib/open-capture'
 import { holdRecording } from '#/lib/voice-queue'
 import { targetName, targetWhere, useCurrentTarget } from '#/lib/voice-target'
 import type { VoiceTarget } from '#/lib/voice-target'
@@ -184,6 +187,17 @@ export function CaptureButton({
       setSheet({ stage: 'error', message: errorText(e) })
     }
   }
+
+  // Asked for from elsewhere (lib/open-capture.ts): the side panel's + again. With its own sheet open, Speak is
+  // the sheet's mic, or stops and saves; with another dialog open, it's left alone.
+  const asked = useRef<(way: CaptureWay) => void>(() => {})
+  asked.current = (way) => {
+    const mine = rec.phase !== 'idle' || !!sheet
+    if (!mine && document.querySelector('[role=dialog]')) return
+    if (way === 'write') return mine ? undefined : write()
+    if (voice && sheet?.stage !== 'writing') void record()
+  }
+  useEffect(() => (compose && !floating ? onOpenCapture((way) => asked.current(way)) : undefined), [compose, floating])
 
   /** A place's button while recording: stop, and save it all there. */
   const stopTo = (to: SaveTo) => {

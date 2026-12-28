@@ -24,6 +24,9 @@ export const GO_KEYS: GoKey[] = [
   { key: '?', name: 'Help', to: '/help' },
 ]
 
+/** With the same two held: starts recording, or stops and saves (the side panel's + does it). Only with voice set up. */
+export const SPEAK_KEY = 'k'
+
 /** Where `key` goes; null for one that isn't a place's (or Agents with no runner). "/" is "?" without its Shift. */
 export function goTarget(key: string, runner: boolean): string | null {
   const k = key === '/' ? '?' : key.toLowerCase()

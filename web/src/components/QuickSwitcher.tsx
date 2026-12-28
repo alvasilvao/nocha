@@ -1,8 +1,9 @@
 // Keyboard ways round Nocha:
-// - ⌘/Ctrl+K: the quick switcher, any channel, folder, note or place by a few letters (lib/switcher.ts).
+// - ⌘/Ctrl+K: the quick switcher, any channel, folder, note or place by a few letters, or Write and Speak (lib/switcher.ts).
 // - Alt+↑/↓: the channel above or below in the side panel; with Shift, the next one with unread posts.
 // - Shift+Esc: mark everything read (asks first, in a toast).
 // - ⌃⌘ or Ctrl+Alt with a letter or a number: straight to a place, or one of the first nine channels (hooks/use-go-keys.ts); the two held show the letters (KeyHints).
+// - ⌃⌘ or Ctrl+Alt with K: starts recording, or stops and saves (lib/open-capture.ts).
 // - + : the + box, to add a note or a task or ask Claude (CaptureButton listens), outside a text box.
 // - ⌘/Ctrl+/: these shortcuts.
 // On a phone without a keyboard none of this shows; the Search tab is the way there.
@@ -22,7 +23,9 @@ import { plainFolders } from '#/lib/find-names'
 import { enqueue } from '#/lib/outbox'
 import { GO_KEYS } from '#/lib/go-keys'
 import type { NoteRef } from '#/lib/note-links'
-import { PLACES, noteHref, numbered, panelOrder, rank, stepChannel, switchItems } from '#/lib/switcher'
+import { openCapture } from '#/lib/open-capture'
+import type { CaptureWay } from '#/lib/open-capture'
+import { ACTIONS, PLACES, noteHref, numbered, panelOrder, rank, stepChannel, switchItems } from '#/lib/switcher'
 import type { SwitchItem } from '#/lib/switcher'
 import { cn } from '#/lib/utils'
 import { channelAt, channelLink } from '#/lib/channel-link'
@@ -36,8 +39,9 @@ const inField = (t: EventTarget | null) =>
 const currentChannel = () => channelAt(location.pathname)
 
 export const SHORTCUTS: [keys: string, what: string][] = [
-  ['⌘/Ctrl K', 'Jump to a channel, folder, note or place'],
+  ['⌘/Ctrl K', 'Jump to a channel, folder, note or place, or start writing or speaking'],
   ['+', 'Add a note or a task, or ask your agent'],
+  ['⌃⌘ or Ctrl Alt K', 'Speak: starts recording; again, stops and saves (with voice set up)'],
   ['Any letter', 'On To-do, a DM, a thread, All notes or Search: starts typing in its box'],
   ['Alt ↑ / ↓', 'Channel above or below'],
   ['Alt Shift ↑ / ↓', 'Next channel with unread posts'],
@@ -64,6 +68,7 @@ export function QuickSwitcher({
   folderChannels,
   opened = [],
   runner,
+  voice = false,
   onUsed,
 }: {
   channels: ChannelSummary[]
@@ -78,6 +83,8 @@ export function QuickSwitcher({
   /** The notes opened last, by id, newest first. */
   opened?: string[]
   runner: boolean
+  /** Voice is set up: Speak, and its key. */
+  voice?: boolean
   /** Jump to opened by its key, or the places' letters shown or used. */
   onUsed?: (what: 'jump' | 'letters') => void
 }) {
@@ -88,12 +95,29 @@ export function QuickSwitcher({
   const numbers = useMemo(() => numbered(channels, stars, sections, sectionOrder), [channels, stars, sections, sectionOrder])
   const numberIds = useMemo(() => numbers.map((c) => c.id), [numbers])
   const items = useMemo(
-    () => switchItems(order, notes, runner ? PLACES : PLACES.filter((p) => p.href !== '/agents'), plainFolders(folders ?? [], folderChannels ?? [])),
-    [order, notes, runner, folders, folderChannels],
+    () => [
+      ...ACTIONS.filter((a) => voice || a.does !== 'speak'),
+      ...switchItems(order, notes, runner ? PLACES : PLACES.filter((p) => p.href !== '/agents'), plainFolders(folders ?? [], folderChannels ?? [])),
+    ],
+    [order, notes, runner, voice, folders, folderChannels],
   )
   // The latest of these for the one key listener.
   const latest = useRef({ order, onUsed })
   latest.current = { order, onUsed }
+
+  // Write or Speak, once the dialog here has closed and the focus is back where it was (a note's editor, for Insert).
+  const next = useRef<CaptureWay | null>(null)
+  const capture = (way: CaptureWay) => {
+    if (!open && !help) return openCapture(way)
+    next.current = way
+    setOpen(false)
+    setHelp(false)
+  }
+  const closed = () => {
+    const way = next.current
+    next.current = null
+    if (way) queueMicrotask(() => openCapture(way))
+  }
 
   const hints = useGoKeys(runner, (to) => {
     setOpen(false)
@@ -107,6 +131,9 @@ export function QuickSwitcher({
     setHelp(false)
     void router.navigate(channelLink(c.name))
     return true
+  }, () => {
+    if (voice) capture('speak')
+    return voice
   })
   useEffect(() => {
     if (hints) latest.current.onUsed?.('letters')
@@ -157,22 +184,23 @@ export function QuickSwitcher({
   }, [router])
 
   const go = (item: SwitchItem) => {
+    if (item.does) return capture(item.does)
     setOpen(false)
     void router.navigate({ href: item.href })
   }
 
   return (
     <>
-      {hints && <KeyHints runner={runner} channels={numberIds} />}
+      {hints && <KeyHints runner={runner} voice={voice} channels={numberIds} />}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent variant="top" showCloseButton={false} className="gap-0 overflow-hidden p-0 sm:max-w-xl">
+        <DialogContent variant="top" showCloseButton={false} onCloseAutoFocus={closed} className="gap-0 overflow-hidden p-0 sm:max-w-xl">
           <DialogTitle className="sr-only">Jump to</DialogTitle>
-          <DialogDescription className="sr-only">A channel, folder, note or place by name</DialogDescription>
+          <DialogDescription className="sr-only">A channel, folder, note or place by name, or Write and Speak</DialogDescription>
           {open && <SwitcherBody items={items} opened={opened} onPick={go} />}
         </DialogContent>
       </Dialog>
       <Dialog open={help} onOpenChange={setHelp}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" onCloseAutoFocus={closed}>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
           <DialogDescription className="sr-only">What each key does</DialogDescription>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -201,7 +229,7 @@ export function QuickSwitcher({
 }
 
 /** What each kind is under, before anything's typed. */
-const GROUP = { channel: 'Unread', folder: 'Folders', note: 'Recently opened', place: 'Places' }
+const GROUP = { channel: 'Unread', folder: 'Folders', note: 'Recently opened', place: 'Places', action: 'Add' }
 
 function SwitcherBody({ items, opened, onPick }: { items: SwitchItem[]; opened: string[]; onPick: (i: SwitchItem) => void }) {
   const [query, setQuery] = useState('')

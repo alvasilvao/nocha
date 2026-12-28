@@ -1,6 +1,6 @@
 // ⌃⌘ or Ctrl+Alt with a letter (lib/go-keys.ts): each place, case, and Schedule only with a runner.
 import { describe, expect, it } from 'vitest'
-import { GO_KEYS, goTarget } from '#/lib/go-keys'
+import { GO_KEYS, SPEAK_KEY, goTarget } from '#/lib/go-keys'
 
 describe('go keys', () => {
   it('goes to each place', () => {
@@ -22,6 +22,6 @@ describe('go keys', () => {
   })
   it('ignores other keys, and no key is used twice', () => {
     expect(goTarget('x', true)).toBeNull()
-    expect(new Set(GO_KEYS.map((g) => g.key)).size).toBe(GO_KEYS.length)
+    expect(new Set([SPEAK_KEY, ...GO_KEYS.map((g) => g.key)]).size).toBe(GO_KEYS.length + 1)
   })
 })

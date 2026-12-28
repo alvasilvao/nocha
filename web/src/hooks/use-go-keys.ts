@@ -1,19 +1,19 @@
 // ⌃⌘ (Mac) or Ctrl+Alt (Windows, Linux) with a place's letter (lib/go-keys.ts) goes there, from a text box
 // too. The two held: true, and components/KeyHints.tsx shows the letters. Before anything else hears the key
 // (capture), so it's only that: not typed, nor one of the editor's. With a number: a channel (`onNumber`, false
-// when none has it).
+// when none has it). With SPEAK_KEY: `onSpeak`, false when there's no voice.
 import { useEffect, useRef, useState } from 'react'
-import { goTarget } from '#/lib/go-keys'
+import { SPEAK_KEY, goTarget } from '#/lib/go-keys'
 
 /** Someone who knows the letter has pressed it by then: no flash of hints. */
 export const SHOW_MS = 150
 
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform)
 
-export function useGoKeys(runner: boolean, onGo: (to: string) => void, onNumber: (n: number) => boolean = () => false): boolean {
+export function useGoKeys(runner: boolean, onGo: (to: string) => void, onNumber: (n: number) => boolean = () => false, onSpeak: () => boolean = () => false): boolean {
   const [shown, setShown] = useState(false)
-  const latest = useRef({ runner, onGo, onNumber })
-  latest.current = { runner, onGo, onNumber }
+  const latest = useRef({ runner, onGo, onNumber, onSpeak })
+  latest.current = { runner, onGo, onNumber, onSpeak }
 
   useEffect(() => {
     let soon: ReturnType<typeof setTimeout> | undefined
@@ -46,6 +46,12 @@ export function useGoKeys(runner: boolean, onGo: (to: string) => void, onNumber:
       const key = /^[a-z1-9,?/]$/i.test(e.key) ? e.key : (/^(?:Key|Digit)([A-Z1-9])$/.exec(e.code)?.[1] ?? '')
       if (/[1-9]/.test(key)) {
         if (e.shiftKey || (!e.repeat && !latest.current.onNumber(Number(key)))) return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        return
+      }
+      if (key.toLowerCase() === SPEAK_KEY && !e.shiftKey) {
+        if (!e.repeat && !latest.current.onSpeak()) return
         e.preventDefault()
         e.stopImmediatePropagation()
         return

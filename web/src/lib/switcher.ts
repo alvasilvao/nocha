@@ -2,6 +2,7 @@
 // places, ranked against what's typed. Runs in the page; no server call per key.
 import { CHANNELS, DMS, STARRED, sectionOrder } from '#/lib/section-order'
 import { channelHref } from '#/lib/channel-link'
+import type { CaptureWay } from '#/lib/open-capture'
 import { DM_CHANNEL } from '#/lib/dm'
 import { noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
@@ -9,14 +10,16 @@ import { hasFilters, parseSearch } from '#/lib/search-query'
 
 export type SwitchItem = {
   key: string
-  kind: 'channel' | 'folder' | 'note' | 'place'
+  kind: 'channel' | 'folder' | 'note' | 'place' | 'action'
   label: string
   detail?: string // a note's folder, the one a folder is in; a place's hint
   icon?: string // emoji (a channel's, a place's)
   seed?: string // a channel's id, for its avatar tint
   unread?: number
   dm?: boolean // a channel that's a DM with an agent (lib/dm.ts): no #
-  href: string
+  href: string // none ('') for an action
+  does?: CaptureWay // an action: what it opens
+  also?: string // an action's other names, found as its own is
 }
 
 type ChannelLike = { id: string; name: string; icon: string; unread: number; muted: boolean; dm?: { label: string; icon: string } | null }
@@ -42,6 +45,12 @@ export const PLACES: SwitchItem[] = [
   { key: 'p:/agents', kind: 'place', label: 'Agents', detail: 'Who runs your jobs, and when', icon: '🤖', href: '/agents' },
   { key: 'p:/settings', kind: 'place', label: 'Settings', icon: '⚙️', href: '/settings' },
   { key: 'p:/help', kind: 'place', label: 'Help', detail: 'Every feature, explained', icon: '❓', href: '/help' },
+]
+
+/** What it does instead of going somewhere: the +'s two ways in. */
+export const ACTIONS: SwitchItem[] = [
+  { key: 'a:write', kind: 'action', label: 'Write', detail: 'A note, a task or a question', icon: '➕', href: '', does: 'write', also: 'add' },
+  { key: 'a:speak', kind: 'action', label: 'Speak', detail: 'Starts recording', icon: '🎤', href: '', does: 'speak', also: 'voice record dictate' },
 ]
 
 export const noteHref = (id: string) => '/notes/' + noteSlug(id).split('/').map(encodeURIComponent).join('/')
@@ -123,7 +132,7 @@ export function channelHits<C extends ChannelLike>(channels: C[], q: string, lim
 }
 
 /** Among names that fit as well: channels first (the switcher is mostly for them), notes last. */
-const KIND_ORDER = { channel: 0, place: 1, folder: 2, note: 3 }
+const KIND_ORDER = { channel: 0, place: 1, action: 2, folder: 3, note: 4 }
 
 /** How a name fits what's typed (both folded): it's it, starts with it, has a word that does, has it inside, or only its letters in order. */
 const FIT = { place: 6, whole: 5, start: 4, word: 3, inside: 2, folder: 1, letters: 0 }
@@ -136,9 +145,9 @@ function fitOf(q: string, t: string): number {
 
 /**
  * The best `limit` items for `query`. Nothing typed: channels with unread posts, the notes opened last
- * (`opened`, by id), then the places (what you'd jump to without typing).
+ * (`opened`, by id), the actions, then the places (what you'd jump to without typing).
  *
- * Typed: Nocha's places with a word that starts with it; then everything by how its name fits (FIT); then
+ * Typed: Nocha's places, then actions, with a word that starts with it; then everything by how its name fits (FIT); then
  * notes only their folder matches. Those that fit as well: by kind, the notes opened last, the best score.
  */
 export function rank(items: SwitchItem[], query: string, limit = 12, opened: string[] = []): SwitchItem[] {
@@ -146,17 +155,19 @@ export function rank(items: SwitchItem[], query: string, limit = 12, opened: str
     const unread = items.filter((i) => i.kind === 'channel' && (i.unread ?? 0) > 0)
     const byKey = new Map(items.map((i) => [i.key, i]))
     const notes = opened.flatMap((id) => byKey.get('n:' + id) ?? []).slice(0, OPENED_SHOWN)
-    return [...unread.slice(0, limit), ...notes, ...items.filter((i) => i.kind === 'place').slice(0, Math.max(0, limit - unread.length))]
+    return [...unread.slice(0, limit), ...notes, ...items.filter((i) => i.kind === 'action'), ...items.filter((i) => i.kind === 'place').slice(0, Math.max(0, limit - unread.length))]
   }
   const q = foldQuery(query)
   const place = new Map(opened.map((id, i) => ['n:' + id, i]))
   const scored: { item: SwitchItem; fit: number; at: number; s: number }[] = []
   for (const item of items) {
-    const label = fold(item.label)
+    const label = fold(item.also ? `${item.label} ${item.also}` : item.label)
     const at = place.get(item.key) ?? opened.length
     const s = scoreFolded(q, label) ?? -1
     let fit = s < 0 ? -1 : fitOf(q, label)
-    if (item.kind === 'place' && fit >= FIT.word) fit = FIT.place
+    if ((item.kind === 'place' || item.kind === 'action') && fit >= FIT.word) fit = FIT.place
+    // An action by a word of its own only, not by letters here and there.
+    if (item.kind === 'action' && fit < FIT.place) continue
     if (fit > FIT.letters) {
       scored.push({ item, fit, at, s })
       continue
