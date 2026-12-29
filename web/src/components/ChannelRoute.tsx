@@ -1,5 +1,5 @@
 import { Link, useHydrated, useLoaderData, useLocation, useRouter } from '@tanstack/react-router'
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, BellOff, EyeOff, MailOpen, NotebookPen, Pin } from 'lucide-react'
 import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
@@ -11,8 +11,9 @@ import { Button } from '#/components/ui/button'
 import type { ChannelPage } from '#/functions/channels'
 import type { Message } from '#/functions/messages'
 import { MessageItem } from '#/components/MessageItem'
-import { byDay, continues } from '#/components/messages/days'
-import { DayDivider, Empty, HeaderDay, NewDivider, PaneHeader } from '#/components/PaneHeader'
+import { MessageDays } from '#/components/messages/MessageDays'
+import { placeIn } from '#/components/messages/days'
+import { Empty, HeaderDay, NewDivider, PaneHeader } from '#/components/PaneHeader'
 import { ThreadView } from '#/components/Thread'
 import { ChannelReplyBar } from '#/components/threads/CardReply'
 import { NewThread } from '#/components/threads/NewThread'
@@ -34,7 +35,7 @@ import { goBack, leavingBy } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 import { agentOfDm } from '#/lib/dm'
-import { dailyNoteId, isDay } from '#/lib/dates'
+import { dailyNoteId } from '#/lib/dates'
 import { flashLine, lineIn } from '#/lib/post-line'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
@@ -326,47 +327,36 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
     if (undoable && hidden) toast('Message hidden', { icon: '🙈', action: { label: 'Undo', onClick: () => hide(m, false, false) } })
   }
 
-  /** The day a post is the Journal's note of. */
-  const dailyDate = (m: Message) => {
-    if (!isDaily || !m.noteId?.startsWith(dailyFolder + '/')) return null
-    const name = m.noteId.slice(dailyFolder.length + 1)
-    return isDay(name) ? name : null
-  }
-
   // The post with the reply box under it. Not with a thread open: it has its own box, maybe for the same post.
   const barId = isFeed && !threadOpen ? messages.at(-1)?.id : undefined
 
-  const days = (list: Message[]) =>
-    byDay(list).map(({ day, messages: ms }) => (
-      <section key={day + ms[0].id} data-day={day} className={cn('relative', isDaily && 'not-first:mt-5 not-first:border-t not-first:pt-2')}>
-        {/* In the Journal the day's note starts with the day, as its title. */}
-        {!dailyDate(ms[0]) && <DayDivider day={day} />}
-        {ms.map((m, i) => (
-          <Fragment key={m.id}>
-            <div ref={m.id === (topId ?? firstNew?.id) ? anchor : undefined} className="scroll-mt-[calc(var(--pane-header)+3rem)]" />
-            {m.id === firstNew?.id && <NewDivider />}
-            <MessageItem
-              m={m}
-              compact={m.id !== firstNew?.id && continues(ms[i - 1], m)}
-              startEditing={!!editId && m.noteId === editId}
-              primary={m.id === latestMine}
-              page={dailyDate(m) ? { title: i === 0 ? day : undefined, date: dailyDate(m)! } : undefined}
-              // Read ones fold, but not the latest: it's what the channel was opened for.
-              feed={isFeed ? { fold: m.id <= newAfter && m.id !== lastId, rule: i > 0 && m.id !== firstNew?.id } : undefined}
-              replyBoxed={m.id === barId}
-              onOpenThread={(item) => openThread(m.id, item)}
-              actions={[
-                // Not on a question with no answer yet: nothing in it can be unread.
-                ...(isAgent && m.author === 'me' && !m.thread?.replies
-                  ? []
-                  : [{ label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => markUnreadFrom(m) }]),
-                { label: 'Hide message', icon: <EyeOff />, onSelect: () => hide(m), destructive: true },
-              ]}
-            />
-          </Fragment>
-        ))}
-      </section>
-    ))
+  const days = (list: Message[]) => (
+    <MessageDays messages={list} breakAt={firstNew?.id} track className={cn(isDaily && 'not-first:mt-5 not-first:border-t not-first:pt-2')}>
+      {(m, place) => (
+        <>
+          <div ref={m.id === (topId ?? firstNew?.id) ? anchor : undefined} className="scroll-mt-[calc(var(--pane-header)+3rem)]" />
+          {m.id === firstNew?.id && <NewDivider />}
+          <MessageItem
+            m={m}
+            place={place}
+            startEditing={!!editId && m.noteId === editId}
+            primary={m.id === latestMine}
+            // Read ones fold, but not the latest: it's what the channel was opened for.
+            fold={m.id <= newAfter && m.id !== lastId}
+            replyBoxed={m.id === barId}
+            onOpenThread={(item) => openThread(m.id, item)}
+            actions={[
+              // Not on a question with no answer yet: nothing in it can be unread.
+              ...(isAgent && m.author === 'me' && !m.thread?.replies
+                ? []
+                : [{ label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => markUnreadFrom(m) }]),
+              { label: 'Hide message', icon: <EyeOff />, onSelect: () => hide(m), destructive: true },
+            ]}
+          />
+        </>
+      )}
+    </MessageDays>
+  )
 
   const name = channel.dm?.label ?? (isDaily ? 'Journal' : `~${channel.name}`)
   return (
@@ -417,11 +407,11 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
             <h3 className="flex items-center gap-1.5 px-4 pt-3 text-xs font-semibold text-muted-foreground md:px-5">
               <Pin className="size-3" /> Pinned
             </h3>
-            {pinned.map((m) => (
+            {pinned.map((m, i) => (
               <MessageItem
                 key={m.id}
                 m={m}
-                compact={false}
+                place={placeIn(pinned[i - 1], m)}
                 onOpenThread={(item) => openThread(m.id, item)}
                 actions={[{ label: 'Hide message', icon: <EyeOff />, onSelect: () => hide(m), destructive: true }]}
               />

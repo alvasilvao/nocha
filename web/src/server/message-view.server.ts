@@ -1,6 +1,7 @@
 // Messages as pages show them (functions/channels.ts, functions/catch-up.ts, functions/threads.ts): rendered,
 // with their day and time and what's on To-do. Server only.
 import { renderMarkdown } from './markdown.server'
+import { parseDaily } from './periodic.server'
 import { fetchPreview } from './link-titles.server'
 import { previewsOf } from './link-previews.server'
 import type { MessageRow } from './messages.server'
@@ -13,9 +14,24 @@ import type { LinkPreview } from './link-previews.server'
 import type { AgentMark } from './answers.server'
 import type { ThreadInfo } from './threads.server'
 import { daysAgo, hm } from '#/lib/dates'
+import { agentOfDm } from '#/lib/dm'
+
+/**
+ * How a message is drawn wherever it's shown (components/MessageItem.tsx). It's decided here, by what the message is,
+ * so no page can show it another way. 'day': a day's note in the Journal, a page of my own. 'entry': a channel's post,
+ * led by its heading. 'chat': a message by someone (a DM, a reply, anything else in the Journal).
+ */
+export type Look = 'day' | 'entry' | 'chat'
+
+export function lookOf(m: Pick<MessageRow, 'channel_id' | 'thread_id' | 'note_id'>): Look {
+  if (m.thread_id || agentOfDm(m.channel_id) !== null) return 'chat'
+  if (m.channel_id !== 'daily') return 'entry'
+  return m.note_id && parseDaily(m.note_id) ? 'day' : 'chat'
+}
 
 export type Message = {
   id: number
+  look: Look
   author: string
   authorName: string
   authorIcon: string | null
@@ -74,6 +90,7 @@ export const toMessage =
   (saved: ReturnType<typeof savedState>) =>
   (m: MessageRow): Message => ({
     id: m.id,
+    look: lookOf(m),
     author: m.author,
     authorName: m.author_name,
     authorIcon: m.author_icon,

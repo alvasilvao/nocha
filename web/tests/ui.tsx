@@ -72,6 +72,7 @@ afterEach(cleanup)
 /** A job's post, with what a test needs changed. */
 export const message = (over: Partial<Message> = {}): Message => ({
   id: 7,
+  look: 'chat',
   author: 'italian',
   authorName: 'Italian',
   authorIcon: '🇮🇹',

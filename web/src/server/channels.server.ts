@@ -15,6 +15,7 @@ import { markThreadUnread, markThreadsRead, threadInfo } from './threads.server'
 import { currentMessageId } from './todos.server'
 import { UNREAD_POST } from './unread.server'
 import { timelineOrder } from '#/lib/dates'
+import { standingName } from '#/lib/post-title'
 import { DEFAULT_AGENT, DM_CHANNEL, OLD_DM_CHANNEL, agentOfDm } from '#/lib/dm'
 
 export type ChannelSummary = {
@@ -50,7 +51,7 @@ export type ChannelPage = {
 }
 
 /** A post in the timeline: not a note, or a note named by its date ('2026-12-14', '2026-12-14 Ride'). */
-const onTimeline = (noteId: string | null) => !noteId || /^\d{4}-\d{2}-\d{2}/.test(noteId.slice(noteId.lastIndexOf('/') + 1))
+const onTimeline = (noteId: string | null) => !noteId || standingName(noteId) === null
 
 /**
  * A channel by its name (its URL: /channels/football), with its messages (channelMessages: the latest, or
@@ -79,7 +80,7 @@ export function channelPage(name: string, from?: number): ChannelPage | { redire
   const messages = all.filter((m) => onTimeline(m.noteId))
   const pinned = (
     stmt(
-        `SELECT id, author, author_name, author_icon, body, created_at, note_id, meta FROM messages
+        `SELECT id, channel_id, author, author_name, author_icon, body, created_at, note_id, meta FROM messages
          WHERE channel_id = ? AND thread_id IS NULL AND hidden_at IS NULL AND note_id IS NOT NULL ORDER BY note_id`,
       )
       .all(id) as Parameters<ReturnType<typeof toMessage>>[0][]

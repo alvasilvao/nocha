@@ -4,6 +4,8 @@ import { Bot, Loader2, MessageSquare } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AgentIcon } from '#/components/AgentIcon'
 import { ChannelIcon } from '#/components/ChannelIcon'
+import { MessageItem } from '#/components/MessageItem'
+import { MessageDays } from '#/components/messages/MessageDays'
 import { OpenLink, When } from '#/components/calendar/item-parts'
 import { getCalendarPost } from '#/functions/calendar'
 import type { CalItem } from '#/functions/calendar'
@@ -27,25 +29,20 @@ export function PostDetail({ item }: { item: CalItem }) {
 
   return (
     <>
-      <div>
-        <h3 className="text-lg leading-snug font-semibold">
-          {item.icon && <span className="mr-1.5"><AgentIcon icon={item.icon} /></span>}
-          {item.title}
-        </h3>
+      {item.kind === 'reminder' && (
         <p className="text-sm text-muted-foreground">
-          {item.kind === 'reminder' ? '⏰ Reminder · ' : ''}
-          {item.sub} · {longDay(item.day)}, <span className="tabular-nums">{item.time !== null ? hm(new Date(item.time)) : ''}</span>
+          ⏰ Reminder · {longDay(item.day)}, <span className="tabular-nums">{item.time !== null ? hm(new Date(item.time)) : ''}</span>
         </p>
-      </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <OpenLink href={`/messages/${id}`}>
           <ChannelIcon className="size-3.5" />
           Open in {item.sub}
         </OpenLink>
-        {post && post.replies > 0 && (
+        {post && !!post.thread?.replies && (
           <OpenLink href={`/messages/${id}`}>
             <MessageSquare className="size-3.5" />
-            {post.replies} {post.replies === 1 ? 'reply' : 'replies'}
+            {post.thread.replies} {post.thread.replies === 1 ? 'reply' : 'replies'}
           </OpenLink>
         )}
       </div>
@@ -54,7 +51,10 @@ export function PostDetail({ item }: { item: CalItem }) {
       ) : post === null ? (
         <p className="text-sm text-muted-foreground">That post is gone.</p>
       ) : (
-        <div className="md rounded-xl border bg-card p-3 text-[15px]" dangerouslySetInnerHTML={{ __html: post.html }} />
+        // As at the head of its thread, the full width of the panel.
+        <div className="-mx-4">
+          <MessageDays messages={[post]}>{(m, place) => <MessageItem m={m} place={place} inThread />}</MessageDays>
+        </div>
       )}
     </>
   )

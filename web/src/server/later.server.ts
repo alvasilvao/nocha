@@ -5,6 +5,7 @@ import { notify } from './bus.server'
 import { articleOf, saveArticle } from './article.server'
 import { stmt } from './db.server'
 import { previewOfUrl } from './link-previews.server'
+import { LATER, laterLines } from './later-lines.server'
 import { links, preview, renderMarkdown, shortUrl } from './markdown.server'
 import { messageById } from './message-actions.server'
 import { hashOf, readNoteFile, saveNote } from './notes.server'
@@ -23,11 +24,18 @@ const rowOf = (id: number) =>
     | undefined
 
 // ── The daily note ───────────────────────────────────────────────────────────────────────
-// Saving a link adds it to that day's note, so the day shows what was put aside. The list itself stays
-// in the database: ticking or archiving a link changes nothing in the note.
+// Saving a link adds it to that day's note, tagged #later as one typed there is (later-tags.server.ts), so the day
+// shows what was put aside. The list itself stays in the database: ticking or archiving a link changes nothing in the note.
 
 const target = (url: string) => (/[()]/.test(url) ? `(<${url}>)` : `(${url})`)
-const isLineOf = (line: string, url: string) => /^- (\d\d:\d\d )?📖 \[/.test(line) && line.includes(`]${target(url)}`)
+/** A line saving the link wrote, with nothing of mine added to it. Until 0.5.12 they had a 📖 in front and no tag. */
+function isLineOf(line: string, url: string) {
+  const at = line.indexOf(`]${target(url)}`)
+  if (at < 0) return false
+  if (/^- (\d\d:\d\d )?📖 \[/.test(line)) return true
+  const after = line.slice(at + 1 + target(url).length)
+  return /^- \d\d:\d\d \[(\\.|[^\]\\])*$/.test(line.slice(0, at)) && /^( \(from [^)]*\))?( · \[\[[^\]]*\]\])? #later$/.test(after)
+}
 // A page's title is a stranger's text: nothing in it may become a link, a tag, a tag of HTML or a highlight.
 const plain = (s: string) => s.replace(/\s+/g, ' ').trim().replace(/[\\`*_[\]<>#=~|]/g, '\\$&')
 
@@ -44,10 +52,13 @@ export async function noteSaved(url: string, fetched: Promise<unknown>, d = new 
        LEFT JOIN channels c ON c.id = s.channel_id WHERE s.kind = 'read' AND s.url = ?`,
     ).get(url) as { title: string; channel: string | null; bot_label: string | null; article: string | null } | undefined
     if (!r) return // taken off while the title was looked up
-    if (readNoteFile(dailyId(d))?.split('\n').some((l) => isLineOf(l, url))) return
+    const today = readNoteFile(dailyId(d)) ?? ''
+    if (today.split('\n').some((l) => isLineOf(l, url)) || laterLines(today).some((l) => links(l).some((k) => k.url === url))) return
     const title = r.title === url ? url.replace(/^https?:\/\/(www\.)?/, '') : r.title
     const article = articleOf(r.article)
-    captureToToday(`📖 [${plain(title)}]${target(url)}${r.channel ? ` (from ${channelWords(r.channel, r.bot_label)})` : ''}${article ? ` · [[${article}|text]]` : ''}`, d)
+    const { id } = captureToToday(`[${plain(title)}]${target(url)}${r.channel ? ` (from ${channelWords(r.channel, r.bot_label)})` : ''}${article ? ` · [[${article}|text]]` : ''} #${LATER}`, d)
+    // Known to later-tags.server.ts as put there by the tag: taking the tag out takes the link off.
+    stmt('INSERT INTO later_tags (note_id, url, added) VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET added = 1').run(id, url)
   } catch (e) {
     console.error('read later daily note:', e)
   }
@@ -61,7 +72,10 @@ export function unnoteSaved(url: string, savedAt: number) {
     if (current === null) return
     const lines = current.split('\n')
     const left = lines.filter((l) => !isLineOf(l, url))
-    if (left.length < lines.length) saveNote(id, left.join('\n'), hashOf(current))
+    if (left.length === lines.length) return
+    saveNote(id, left.join('\n'), hashOf(current))
+    // Its tag went with it: later-tags.server.ts must not take the link off again if it's saved anew by then.
+    stmt('DELETE FROM later_tags WHERE note_id = ? AND url = ?').run(id, url)
   } catch (e) {
     console.error('read later daily note:', e)
   }

@@ -5,7 +5,7 @@ import { enqueue, longPress, message, pressToast, router, server, toast } from '
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MessageItem } from '#/components/MessageItem'
-import { byDay, continues } from '#/components/messages/days'
+import { byDay, continues, placeIn } from '#/components/messages/days'
 import type { Message } from '#/functions/messages'
 import { isSaved, setSavedUrls } from '#/lib/read-later'
 
@@ -306,7 +306,7 @@ describe('how it shows', () => {
 
   it('in a feed: led by its heading, and a long read one folds until Read more', () => {
     const tall = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(900)
-    show({ html: ITEMS }, { feed: { fold: true, rule: false } })
+    show({ look: 'entry', html: ITEMS }, { fold: true })
     const text = article().textContent!
     expect(text.indexOf('Lesson')).toBeLessThan(text.indexOf('Italian · 07:30'))
     expect(text.match(/Lesson/g)).toHaveLength(1)
@@ -344,17 +344,43 @@ it('posts close together by one author read as one; days split', () => {
 })
 
 describe('a day’s note in the Journal', () => {
-  const mine = { author: 'me', authorName: 'Sam', noteId: 'Daily/2026-01-05', noteBody: '- 09:00 up', noteHash: 'h' }
+  const mine = { look: 'day' as const, author: 'me', authorName: 'Sam', noteId: 'Daily/2026-01-05', noteBody: '- 09:00 up', noteHash: 'h' }
 
   it('is led by its day, with no name', () => {
-    show(mine, { page: { title: 'Today', date: '2026-01-05' } })
+    show({ ...mine, day: 'Today' })
     expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy()
     expect(screen.getByText('Monday 5 January')).toBeTruthy()
     expect(screen.queryByText('Sam')).toBeNull()
   })
 
   it('says an older day once', () => {
-    show(mine, { page: { title: 'Monday 5 January', date: '2026-01-05' } })
+    show(mine)
     expect(screen.getAllByText('Monday 5 January')).toHaveLength(1)
   })
+})
+
+it('a standing note is led by its name, said once', () => {
+  const note = { look: 'entry' as const, noteId: 'Jobs/Italian/Vocabulary', noteBody: 'ciao', noteHash: 'h' }
+  const { unmount } = show({ ...note, html: '<p>ciao</p>' })
+  expect(screen.getByRole('heading', { name: 'Vocabulary' })).toBeTruthy()
+  unmount()
+  const same = show({ ...note, html: '<h1>Vocabulary</h1><p>ciao</p>' })
+  expect(screen.getAllByText('Vocabulary')).toHaveLength(1)
+  same.unmount()
+  show({ ...note, html: '<h2>Words</h2><p>ciao</p>' })
+  expect(screen.getByText('Vocabulary')).toBeTruthy()
+  expect(screen.getAllByText('Words')).toHaveLength(1)
+})
+
+it('where a post sits among the others', () => {
+  const m = (id: number, look: Message['look']) => message({ id, look })
+  expect(placeIn(undefined, m(1, 'day'))).toEqual({ title: 'Monday 5 January', rule: false, compact: false })
+  expect(placeIn(m(1, 'chat'), m(2, 'day')).title).toBeUndefined()
+  expect(placeIn(m(1, 'entry'), m(2, 'entry')).rule).toBe(true)
+  expect(placeIn(m(1, 'entry'), m(2, 'entry'), true).rule).toBe(false)
+  expect(placeIn(m(1, 'chat'), m(2, 'chat')).compact).toBe(true)
+  expect(placeIn(m(1, 'chat'), m(2, 'chat'), true).compact).toBe(false)
+  // Neither of these has a name over it that the message under it could share.
+  expect(placeIn(m(1, 'day'), m(2, 'chat')).compact).toBe(false)
+  expect(placeIn(m(1, 'entry'), m(2, 'chat')).compact).toBe(false)
 })

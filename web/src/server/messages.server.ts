@@ -400,6 +400,7 @@ const CATCH_UP_MAX = 50
 /** A message as the pages read it. */
 export type MessageRow = {
   id: number
+  channel_id: string
   author: string
   author_name: string
   author_icon: string | null
@@ -428,7 +429,7 @@ export function channelMessages(channelId: string, from?: number, latest = CHANN
       | number
       | null) ?? 0
   return stmt(
-    `SELECT id, author, author_name, author_icon, body, created_at, note_id, meta FROM messages
+    `SELECT id, channel_id, author, author_name, author_icon, body, created_at, note_id, meta FROM messages
      WHERE ${visible} AND id >= ? ORDER BY id LIMIT ?`,
   ).all(channelId, Math.min(from ?? Infinity, oldestOfLatest), max) as MessageRow[]
 }
@@ -447,7 +448,7 @@ export function unreadByChannel(max = CATCH_UP_MAX) {
     )
     .all() as { id: string; name: string; icon: string; unread: number }[]
   const first = stmt(
-    `SELECT id, author, author_name, author_icon, body, created_at, note_id, meta FROM messages m
+    `SELECT id, channel_id, author, author_name, author_icon, body, created_at, note_id, meta FROM messages m
      WHERE m.channel_id = ? AND ${UNREAD_POST} ORDER BY m.id LIMIT ?`,
   )
   return channels.map(({ unread, ...channel }) => {

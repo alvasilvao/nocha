@@ -3,14 +3,12 @@ import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { CardHead, CardsFoot, CardsPage } from '#/components/CardsPage'
 import { MessageItem } from '#/components/MessageItem'
-import { byDay, continues } from '#/components/messages/days'
+import { MessageDays } from '#/components/messages/MessageDays'
 import { CardReply, CardReplyBar } from '#/components/threads/CardReply'
 import { useOpenThread } from '#/components/threads/open-thread'
-import { DayDivider } from '#/components/PaneHeader'
 import { PageMenu } from '#/components/RowMenu'
 import { getCatchUp } from '#/functions/catch-up'
 import type { CatchUpCard, CatchUpChannel } from '#/functions/catch-up'
-import { useDmWith } from '#/hooks/use-assistant'
 import { useCardsPass } from '#/hooks/use-cards-pass'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
@@ -127,28 +125,10 @@ type OpenThread = (postId: number, item?: string) => void
 
 /** `replies`: Reply under each post (several; a card with one has the box along its bottom). */
 function ChannelPosts({ card, openThread, replies }: { card: CatchUpChannel; openThread: OpenThread; replies: boolean }) {
-  // As in its channel: a feed's entries, but messages in a DM or the Journal.
-  const dm = useDmWith(card.channel.id)
-  const isFeed = !dm && card.channel.id !== 'daily'
   const reply = (id: number) => (replies ? <CardReply postId={id} onOpenThread={() => openThread(id)} /> : undefined)
   return (
-    <>
-      {byDay(card.messages).map(({ day, messages: ms }) => (
-        <section key={day + ms[0].id} className="relative">
-          <DayDivider day={day} />
-          {ms.map((m, j) => (
-            <MessageItem
-              key={m.id}
-              m={m}
-              compact={continues(ms[j - 1], m)}
-              feed={isFeed ? { fold: false, rule: j > 0 } : undefined}
-              onOpenThread={(item) => openThread(m.id, item)}
-              reply={reply(m.id)}
-              replyBoxed={!replies}
-            />
-          ))}
-        </section>
-      ))}
-    </>
+    <MessageDays messages={card.messages}>
+      {(m, place) => <MessageItem m={m} place={place} onOpenThread={(item) => openThread(m.id, item)} reply={reply(m.id)} replyBoxed={!replies} />}
+    </MessageDays>
   )
 }

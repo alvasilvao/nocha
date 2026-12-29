@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
-import { isToRead, saveLink, setDone } from '#/server/later.server'
+import { isToRead, noteSaved, removeLink, saveLink, setDone } from '#/server/later.server'
 import { QUIET_MS, syncLaterTags, taggedLinks } from '#/server/later-tags.server'
 import { asAuthor } from '#/server/note-changes.server'
 import { NOTES_DIR, appendNote, fileOf, hashOf, markChanged, readNoteFile, refresh, saveNote, trashNote } from '#/server/notes.server'
@@ -50,6 +50,27 @@ describe('#later in the Journal', () => {
     expect(added).toEqual([A])
     expect(isToRead(A)).toBe(true)
     expect(readNoteFile(today)).not.toContain('📖')
+  })
+
+  it('is on the line saving a link writes: the tag out takes it off, and saved again it stays', async () => {
+    const put = () => saveLink(A, 'A page', async () => null, async () => null, { inNote: true })
+    put()
+    await noteSaved(A, Promise.resolve())
+    sync()
+    expect(added).toEqual([])
+    expect(isToRead(A)).toBe(true)
+    write(today, readNoteFile(today)!.replace(' #later', ''))
+    sync()
+    expect(isToRead(A)).toBe(false)
+
+    write(today, 'nothing')
+    put()
+    await noteSaved(A, Promise.resolve())
+    sync()
+    removeLink(A)
+    put() // its line is still to come
+    sync()
+    expect(isToRead(A)).toBe(true)
   })
 
   it('waits until the note is left alone', () => {

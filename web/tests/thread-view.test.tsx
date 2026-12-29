@@ -213,7 +213,7 @@ describe('the answer', () => {
 
 describe('a day of the Journal', () => {
   const daily = { id: 'daily', name: 'daily', icon: '📓' }
-  const day = message({ author: 'me', authorName: 'Me', noteId: 'Daily/2026-01-05', noteBody: '- 20:27 packing', noteHash: 'h', html: '<ul><li>packing</li></ul>' })
+  const day = message({ look: 'day', author: 'me', authorName: 'Me', noteId: 'Daily/2026-01-05', noteBody: '- 20:27 packing', noteHash: 'h', html: '<ul><li>packing</li></ul>' })
 
   it('is a page led by its day, read only, with no name; my reply right after it has mine', () => {
     show({ channel: daily, post: day, replies: [mine(8)] })
@@ -225,14 +225,14 @@ describe('a day of the Journal', () => {
   })
 
   it('any other post is a message', () => {
-    show({ channel: daily, post: { ...day, noteId: 'Daily/Ideas' } })
+    show({ channel: daily, post: { ...day, look: 'chat', noteId: 'Daily/Ideas' } })
     expect(screen.queryByLabelText(/^Day/)).toBeNull()
     expect(screen.getByText('Me')).toBeTruthy()
   })
 })
 
 it('a channel’s post is led by its heading, as in its feed; the bot’s answer right after it has its name', () => {
-  const post = message({ html: '<h1>Buongiorno</h1><p>Ciao</p>' })
+  const post = message({ look: 'entry', html: '<h1>Buongiorno</h1><p>Ciao</p>' })
   const { unmount } = show({ post, replies: [reply(8)] })
   const [entry, answer] = document.querySelectorAll('article')
   expect(entry.textContent!.indexOf('Buongiorno')).toBeLessThan(entry.textContent!.indexOf(post.authorName))

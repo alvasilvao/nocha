@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { db } from '#/server/db.server'
 import { noteSaved, saveLink, unnoteSaved } from '#/server/later.server'
-import { readNoteFile } from '#/server/notes.server'
+import { appendNote, hashOf, readNoteFile, saveNote } from '#/server/notes.server'
 import { dailyId } from '#/server/periodic.server'
 
 const at = new Date(2031, 4, 6, 9, 30)
@@ -16,10 +16,21 @@ describe('Read later in the daily note', () => {
     add(url, 'A [title] #tag')
     await noteSaved(url, Promise.resolve(), at)
     await noteSaved(url, Promise.resolve(), at)
-    expect(note().match(/📖/g)).toHaveLength(1)
-    expect(note()).toContain('- 09:30 📖 [A \\[title\\] \\#tag](<https://example.com/a_(b)>)')
+    expect(note().match(/#later/g)).toHaveLength(1)
+    expect(note()).toContain('- 09:30 [A \\[title\\] \\#tag](<https://example.com/a_(b)>) #later')
     unnoteSaved(url, at.getTime())
-    expect(note()).not.toContain('📖')
+    expect(note()).not.toContain('example.com')
+  })
+
+  it('takes out a line from before it was tagged, and leaves one I wrote on', () => {
+    const url = 'https://example.com/before'
+    const mine = `- 09:31 [Before](${url}) worth it #later`
+    const was = readNoteFile(dailyId(at))
+    const body = `- 09:30 📖 [Before](${url}) (from ~picks)\n${mine}`
+    if (was === null) appendNote(dailyId(at), body)
+    else saveNote(dailyId(at), body, hashOf(was))
+    unnoteSaved(url, at.getTime())
+    expect(note().trim()).toBe(mine)
   })
 
   it('writes nothing for a link already taken off', async () => {
@@ -30,6 +41,6 @@ describe('Read later in the daily note', () => {
   it('is written when a shared link is saved', async () => {
     const url = 'https://example.com/shared'
     saveLink(url, '', async () => 'The page title', async () => null)
-    await expect.poll(() => readNoteFile(dailyId(new Date())) ?? '').toContain(`📖 [The page title](${url})`)
+    await expect.poll(() => readNoteFile(dailyId(new Date())) ?? '').toContain(`[The page title](${url}) #later`)
   })
 })

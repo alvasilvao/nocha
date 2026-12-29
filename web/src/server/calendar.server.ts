@@ -15,8 +15,9 @@ import { stmt } from '#/server/db.server'
 import { outsideEvents } from '#/server/outside-calendars.server'
 import { jobsByName } from '#/server/jobs.server'
 import { plannedRuns } from '#/server/runs.server'
-import { renderMarkdown } from '#/server/markdown.server'
-import { loadsWeb } from '#/server/message-view.server'
+import { savedState, toMessage } from '#/server/message-view.server'
+import type { MessageRow } from '#/server/messages.server'
+import { threadInfo } from '#/server/threads.server'
 import { bodyOf, refresh, splitFrontmatter } from '#/server/notes.server'
 import { parseDaily } from '#/server/periodic.server'
 import { allTodos, fieldsOf, noteDayOf, todoHtml, type TodoLine } from '#/server/todos.server'
@@ -287,22 +288,11 @@ export async function calendarItems(from: string, to: string): Promise<CalItem[]
   )
 }
 
-/** A post (or a reminder's post) for the detail view, or null if it's gone. */
+/** A post (or a reminder's post) for the detail view, as every page shows it, or null if it's gone. */
 export function calendarPost(id: number) {
   const row = stmt(
-    `SELECT m.id, m.body, m.created_at, m.author, m.note_id, m.meta, c.name, c.icon, rm.due_at FROM messages m
-     JOIN channels c ON c.id = m.channel_id LEFT JOIN reminders rm ON rm.message_id = m.id
-     WHERE m.id = ? AND m.hidden_at IS NULL`,
-  ).get(id) as { id: number; body: string; created_at: number; author: string; note_id: string | null; meta: string | null; name: string; icon: string | null; due_at: number | null } | undefined
-  if (!row) return null
-  const replies = stmt('SELECT COUNT(*) FROM messages WHERE thread_id = ? AND hidden_at IS NULL', true).get(row.id) as number
-  return {
-    id: row.id,
-    html: row.body ? renderMarkdown(row.body, { pictures: loadsWeb(row) }) : '',
-    channel: row.name,
-    icon: row.icon,
-    createdAt: row.created_at,
-    reminderAt: row.due_at,
-    replies,
-  }
+    `SELECT id, channel_id, thread_id, author, author_name, author_icon, body, created_at, note_id, meta FROM messages
+     WHERE id = ? AND hidden_at IS NULL`,
+  ).get(id) as MessageRow | undefined
+  return row ? { ...toMessage(savedState())(row), thread: threadInfo([row.id]).get(row.id) } : null
 }

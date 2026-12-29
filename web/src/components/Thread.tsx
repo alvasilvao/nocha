@@ -6,18 +6,16 @@
 // Data: functions/threads.ts.
 import { useRouter } from '@tanstack/react-router'
 import { ChevronLeft, MailOpen, Square, X } from 'lucide-react'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { MessageItem } from '#/components/MessageItem'
-import { DayDivider } from '#/components/PaneHeader'
-import { byDay, continues } from '#/components/messages/days'
+import { MessageDays } from '#/components/messages/MessageDays'
 import { ReplyBox } from '#/components/threads/ReplyBox'
 import { Answering, answererOf, shortTime } from '#/components/threads/ThreadFooter'
 import { quoteKey } from '#/components/threads/open-thread'
 import { useArrival } from '#/components/threads/use-arrival'
 import { Button } from '#/components/ui/button'
 import { channelWords } from '#/lib/channel-named'
-import { isDay } from '#/lib/dates'
 import type { ThreadPage } from '#/functions/threads'
 import { aside } from '#/lib/server-fetch'
 import { retryAnswer, setThreadRead, stopAnswer, threadShown } from '#/functions/threads'
@@ -119,14 +117,6 @@ export function ThreadView({
   const updatedBefore = replies.findIndex((r) => r.createdAt > post.createdAt)
   const showUpdated = replies.length > 0 && updatedBefore > 0
 
-  // The post, then its replies, as in a channel: days, and one byline for posts close together.
-  const days = byDay([post, ...replies])
-  // A day's note in the Journal is a page here too, led by its day; the replies stay messages.
-  const noteName = channel.id === 'daily' ? post.noteId?.slice(post.noteId.lastIndexOf('/') + 1) : undefined
-  const date = noteName && isDay(noteName) ? noteName : undefined
-  // A channel's post is an entry as in its feed; in a DM or under a day, a message.
-  const feed = !dm && channel.id !== 'daily' ? { fold: false, rule: false } : undefined
-
   return (
     <div className="flex min-h-dvh flex-col lg:min-h-full">
       <header className="sticky top-0 z-20 flex h-(--pane-header) items-center gap-2 border-b bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md md:px-5">
@@ -176,42 +166,39 @@ export function ThreadView({
       </header>
 
       <div className="flex-1 py-2">
-        {days.map(({ day, messages: ms }) => (
-          <section key={day + ms[0].id} className="relative">
-            {!(date && ms[0].id === post.id) && <DayDivider day={day} />}
-            {ms.map((m, i) => {
-              if (m.id === post.id)
-                return (
-                  <div key={m.id} ref={top} className="scroll-mt-[calc(var(--pane-header)+3rem)]">
-                    <MessageItem m={post} inThread feed={feed} page={date ? { title: i === 0 ? day : undefined, date } : undefined} />
-                  </div>
-                )
-              const r = m as ThreadPage['replies'][number]
-              const updated = showUpdated && r.id === replies[updatedBefore].id
+        {/* The post, then its replies, as in a channel: days, and one byline for posts close together. */}
+        <MessageDays messages={[post, ...replies]} breakAt={showUpdated ? replies[updatedBefore].id : undefined}>
+          {(m, place) => {
+            if (m.id === post.id)
               return (
-                <Fragment key={r.id}>
-                  {updated && <PostUpdated at={post.createdAt} />}
-                  <MessageItem
-                    m={r}
-                    compact={!updated && !((date || feed) && ms[i - 1]?.id === post.id) && continues(ms[i - 1], r)}
-                    actions={
-                      r.id <= lastAnswer
-                        ? [{ label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => void markUnreadFrom(r.id) }]
-                        : undefined
-                    }
-                  />
-                  {r.failedReply !== null && !data.answering && (
-                    <div className="px-4 pb-1 pl-[3.75rem] md:px-5 md:pl-[4rem]">
-                      <Button size="sm" variant="outline" onClick={() => retry(r.failedReply!)}>
-                        Try again
-                      </Button>
-                    </div>
-                  )}
-                </Fragment>
+                <div ref={top} className="scroll-mt-[calc(var(--pane-header)+3rem)]">
+                  <MessageItem m={post} place={place} inThread />
+                </div>
               )
-            })}
-          </section>
-        ))}
+            const r = m as ThreadPage['replies'][number]
+            return (
+              <>
+                {showUpdated && r.id === replies[updatedBefore].id && <PostUpdated at={post.createdAt} />}
+                <MessageItem
+                  m={r}
+                  place={place}
+                  actions={
+                    r.id <= lastAnswer
+                      ? [{ label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => void markUnreadFrom(r.id) }]
+                      : undefined
+                  }
+                />
+                {r.failedReply !== null && !data.answering && (
+                  <div className="px-4 pb-1 pl-[3.75rem] md:px-5 md:pl-[4rem]">
+                    <Button size="sm" variant="outline" onClick={() => retry(r.failedReply!)}>
+                      Try again
+                    </Button>
+                  </div>
+                )}
+              </>
+            )
+          }}
+        </MessageDays>
         {replies.length === 0 && !data.answering && (
           <p className="px-4 py-6 text-center text-sm text-muted-foreground md:px-5">
             {data.botAnswers
