@@ -1,6 +1,7 @@
 import { Link, createFileRoute, useLoaderData } from '@tanstack/react-router'
-import { FolderOpen, FolderPlus, Trash2 } from 'lucide-react'
+import { FolderPlus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { NoteMark } from '#/components/NoteMark'
 import { Empty } from '#/components/PaneHeader'
 import { AllNotesTabs, FindBar, NotesBody, NotesHeader, PathLine, PathTitle, RowGroup, RowsNote, SortTabs, askedIn, useFindBox } from '#/components/NotesPage'
 import { LookAround } from '#/components/LookAround'
@@ -96,7 +97,7 @@ function Explorer({ view }: { view: FolderView }) {
 
   return (
     <div>
-      <NotesHeader title={<PathTitle of="folder" path={path} sort={sort} />} icon={<FolderOpen className={path ? 'max-md:hidden' : undefined} />} menus={menus} folder={path}>
+      <NotesHeader title={<PathTitle of="folder" path={path} sort={sort} />} icon={<NoteMark className={path ? 'max-md:hidden' : undefined} />} menus={menus} folder={path}>
         {channel && (
           <Link {...channelLink(channel)} className="max-w-32 truncate text-sm text-muted-foreground hover:text-foreground">
             {channelNamed(channel)}

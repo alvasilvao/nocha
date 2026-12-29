@@ -1,5 +1,5 @@
 // A note's mark in a list: a colon, beside a channel's ~ (ChannelIcon.tsx) and a folder's / (FolderMark.tsx). A link to one shows it
-// too (styles.css), but it's only a mark: a note is written [[name]]. What's done to a note (New note, Open its note) keeps its icon.
+// too (styles.css), and so do the pages of notes (All notes, New in notes), but it's only a mark: a note is written [[name]]. What's done to a note (New note, Open its note) keeps its icon.
 import { createLucideIcon } from 'lucide-react'
 
 export const NoteMark = createLucideIcon('note-mark', [

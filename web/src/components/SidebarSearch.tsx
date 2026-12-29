@@ -8,6 +8,7 @@ import { FolderMark } from '#/components/FolderMark'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
+import { JournalMark } from '#/components/JournalMark'
 import { ThreadMark } from '#/components/ThreadMark'
 import { AgentIcon } from '#/components/AgentIcon'
 import { IconTile } from '#/components/IconTile'
@@ -133,7 +134,7 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
             <FolderRow key={c.key} folder={c.folder!} menus={menus} />
           ) : (
             <PageMenu key={c.key} title={c.name}>
-              {(ref, menuOpen) => <NameRow ref={ref} menuOpen={menuOpen} to={channelLink(c.channel!)} icon={<ChannelIcon />} name={c.name} detail="Channel" />}
+              {(ref, menuOpen) => <NameRow ref={ref} menuOpen={menuOpen} to={channelLink(c.channel!)} icon={c.channel === 'journal' ? <JournalMark /> : <ChannelIcon />} name={c.name} detail="Channel" />}
             </PageMenu>
           ),
         )}

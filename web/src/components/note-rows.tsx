@@ -5,6 +5,7 @@ import { File, Film, Hash, Image, Music } from 'lucide-react'
 import { NoteMark } from '#/components/NoteMark'
 import { FolderMark } from '#/components/FolderMark'
 import { ChannelIcon } from '#/components/ChannelIcon'
+import { JournalMark } from '#/components/JournalMark'
 import { NoteListLink } from '#/components/NoteListLink'
 import { PageMenu, RowMenu } from '#/components/RowMenu'
 import { fileMenu } from '#/components/file-menu'
@@ -50,12 +51,14 @@ const howMany = (n: number, files = 0) =>
 /** `where`: the folder it's in, where the page doesn't say. */
 export function FolderRow({ path, where, count, files, sort, menus }: { path: string; where?: string; count: number; files?: number; sort?: FolderSort; menus: Notes }) {
   const name = path.split('/').pop()!
+  const channel = menus.channels.get(path)?.name
+  const mark = channel === 'journal' ? <JournalMark aria-label="Journal" /> : channel ? <ChannelIcon aria-label="Channel" /> : <FolderMark aria-label="Folder" />
   return (
     <FolderMenu<HTMLDivElement> folder={{ name, path }} notes={menus}>
       {(ref, menuOpen, more) => (
         <div ref={ref} data-menu={menuOpen ? '' : undefined} className={box}>
           <Link to="/folders/$" params={{ _splat: noteSlug(path) }} search={(s) => ({ side: s.side, sort })} data-row className={link}>
-            <Words icon={menus.channels.has(path) ? <ChannelIcon aria-label="Channel" /> : <FolderMark aria-label="Folder" />} name={name} aside={howMany(count, files)}>
+            <Words icon={mark} name={name} aside={howMany(count, files)}>
               {where && <span className={cn(under, 'truncate')}>{where}</span>}
             </Words>
           </Link>

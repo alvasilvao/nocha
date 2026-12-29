@@ -40,7 +40,7 @@ export const Route = createFileRoute('/threads/{-$thread}')({
 })
 
 type Show = 'dms' | 'threads'
-const SHOWN = { all: 'All', dms: 'DMs', threads: 'Threads' }
+const SHOWN = { all: 'All', dms: <span><span aria-hidden className="opacity-60">@</span>DMs</span>, threads: <><ThreadMark aria-hidden className="size-3.5" />Threads</> }
 const NONE = { all: 'Nothing yet. Write to an agent, or reply to a post, to start one.', dms: 'No DMs yet. Write to an agent, under DM agents on Home.', threads: 'No threads yet. Reply to a post to start one.' }
 const isDm = (t: ThreadSummary) => agentOfDm(t.channel.id) !== null
 

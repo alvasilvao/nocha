@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { FolderOpen } from 'lucide-react'
+import { NoteMark } from '#/components/NoteMark'
 import { AllNotesTabs, FindBar, NotesBody, NotesHeader, PathTitle, RowGroup, askedIn, useFindBox } from '#/components/NotesPage'
 import { Empty } from '#/components/PaneHeader'
 import { useAllNotes } from '#/components/note-actions'
@@ -21,7 +21,7 @@ function TagsPage() {
   const shown = tags.filter((t) => (q.trim() ? nameHas(q)(t.tag) : !t.tag.includes('/')))
   return (
     <div>
-      <NotesHeader title={<PathTitle of="tag" path="" />} icon={<FolderOpen />} menus={menus} />
+      <NotesHeader title={<PathTitle of="tag" path="" />} icon={<NoteMark />} menus={menus} />
       <NotesBody>
         <FindBar q={q} setQ={setQ} placeholder="Find a tag">
           <AllNotesTabs value="tags" />
