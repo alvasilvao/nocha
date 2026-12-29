@@ -1,6 +1,7 @@
 // The menu of a file shown in a note (NoteLinkMenu.tsx), or in a folder's list (note-rows.tsx): it replaces the browser's own for a picture or a link,
 // so it has what that one had (open, copy, save, share).
-import { Copy, Download, ExternalLink, Folder, Link2, PanelRight, Share, Unlink } from 'lucide-react'
+import { Copy, Download, ExternalLink, Link2, PanelRight, Share, Unlink } from 'lucide-react'
+import { AllNotesMark } from '#/components/AllNotesMark'
 import { FolderMark } from '#/components/FolderMark'
 import { toast } from 'sonner'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
@@ -46,7 +47,7 @@ export function fileMenu(file: ShownFile, { beside, showFolder, remove }: { besi
   const kind = fileKind(file.name)
   const wide = isWide()
   const actions: MenuAction[] = [
-    { label: file.folder || 'All notes', icon: file.folder ? <FolderMark /> : <Folder />, group: 'In folder', onSelect: () => showFolder(file.folder) },
+    { label: file.folder || 'All notes', icon: file.folder ? <FolderMark /> : <AllNotesMark />, group: 'In folder', onSelect: () => showFolder(file.folder) },
     ...(kind && wide ? [{ label: 'Open beside', icon: <PanelRight />, onSelect: beside }] : []),
     ...(kind ? [{ label: wide ? 'Open in new tab' : 'Open', icon: <ExternalLink />, onSelect: () => void window.open(file.url, '_blank', 'noopener') }] : []),
     ...(kind === 'image' && typeof ClipboardItem !== 'undefined' ? [{ label: 'Copy picture', icon: <Copy />, onSelect: () => void copyPicture(file.url) }] : []),

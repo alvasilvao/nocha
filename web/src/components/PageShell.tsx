@@ -23,6 +23,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { AgentIcon } from '#/components/AgentIcon'
 import { ChannelIcon } from '#/components/ChannelIcon'
+import { AllNotesMark } from '#/components/AllNotesMark'
 import { NoteMark } from '#/components/NoteMark'
 import { ThreadsDmsMark } from '#/components/ThreadsDmsMark'
 import { JournalMark } from '#/components/JournalMark'
@@ -125,8 +126,8 @@ function looksOf(at: string, channels: Channels, tree: TreeAnswer): Looks {
     const note = tree.notes.find((n) => noteSlug(n.id) === slug)
     return { head: <NoteHead note={note} />, name: note?.title ?? 'the note', shape: 'note' }
   }
-  if (first === 'folders') return { head: header(<span className="truncate">{leaf ? `/${leaf}` : 'All notes'}</span>, <NoteMark className={leaf ? 'max-md:hidden' : undefined} />), name: leaf || 'All notes', shape: 'list' }
-  if (first === 'tags') return { head: header(<span className="truncate">{leaf ? `#${leaf}` : 'All notes'}</span>, leaf ? <Hash /> : <NoteMark />), name: leaf ? `#${leaf}` : 'All notes', shape: 'list' }
+  if (first === 'folders') return { head: header(<span className="truncate">{leaf ? `/${leaf}` : 'All notes'}</span>, <AllNotesMark className={leaf ? 'max-md:hidden' : undefined} />), name: leaf || 'All notes', shape: 'list' }
+  if (first === 'tags') return { head: header(<span className="truncate">{leaf ? `#${leaf}` : 'All notes'}</span>, leaf ? <Hash /> : <AllNotesMark />), name: leaf ? `#${leaf}` : 'All notes', shape: 'list' }
   if (first === 'calendar') return { head: header('Calendar', <span className="hidden md:contents"><CalendarDays /></span>), name: 'Calendar', shape: 'list' }
   if (first === 'settings') {
     const welcome = rest === 'welcome'

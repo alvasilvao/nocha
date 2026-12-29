@@ -5,7 +5,7 @@ import type { MenuAction } from '#/components/MessageMenu'
 import { PageMenu } from '#/components/RowMenu'
 import { dropLook, useRowDrop } from '#/components/panel-drag'
 import { SectionHead } from '#/components/SectionHead'
-import { NoteMark } from '#/components/NoteMark'
+import { AllNotesMark } from '#/components/AllNotesMark'
 import { useNotes } from '#/components/note-actions'
 import { goKey } from '#/lib/go-keys'
 import type { Tree } from '#/components/note-actions'
@@ -50,7 +50,7 @@ export function PanelNotes({ tree, stars, onPost }: { tree: Tree; stars: StarRef
         <PageMenu title="All notes" actions={making}>
           {(ref, menuOpen) => (
             <Link ref={ref} to="/folders/$" data-go={goKey('/folders')} params={{ _splat: '' }} search={{}} activeProps={{ 'data-status': undefined }} data-menu={menuOpen ? '' : undefined} className={cn(row, inNotes && !onPost && ui.panelLinkOn)}>
-              <NoteMark className={sidebarIcon} />
+              <AllNotesMark className={sidebarIcon} />
               <span className="flex-1 truncate">All notes</span>
             </Link>
           )}
