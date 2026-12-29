@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { AgentIcon } from '#/components/AgentIcon'
 import { Composer } from '#/components/Composer'
+import { ThreadMark } from '#/components/ThreadMark'
 import { Button } from '#/components/ui/button'
 import { Select } from '#/components/ui/select'
 import { ask } from '#/functions/agent'
@@ -123,6 +124,7 @@ export function NewThread({
           {back?.label}
         </button>
         <h2 className="flex min-w-0 items-baseline gap-2 truncate text-lg font-title">
+          <ThreadMark aria-hidden className="size-5 shrink-0 self-center text-muted-foreground" />
           New thread <span className="truncate text-sm font-normal text-muted-foreground">{who.label}</span>
         </h2>
         <button

@@ -18,6 +18,7 @@ import { Backlinks, Changes, News, useNews } from '#/components/NoteAbout'
 import { AskAboutNote } from '#/components/AskButton'
 import { ExitFull } from '#/components/ExitFull'
 import { NoteListBack } from '#/components/NoteListBack'
+import { NoteSign } from '#/components/NoteSign'
 import { NoteWhere } from '#/components/NoteWhere'
 import { MessageSheet } from '#/components/MessageMenu'
 import { MoreButton, OpenMenu } from '#/components/RowMenu'
@@ -180,26 +181,29 @@ function NoteHeader({
         <NoteListBack />
         <div className="min-w-0 flex-1 pl-1 md:pl-0">
           <NoteWhere note={note} />
-          <input
-            ref={input}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={rename}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                // A new name reopens the note under it, whose editor takes the focus itself.
-                const renaming = title.trim() && title.trim() !== note.title
-                input.current?.blur()
-                if (!renaming) onTitleDone()
-              } else if (e.key === 'Escape') {
-                setTitle(note.title)
-                onTitleDone()
-              }
-            }}
-            aria-label="Title"
-            className="w-full truncate bg-transparent text-lg font-title outline-none"
-          />
+          <div className="flex items-center gap-1.5">
+            <NoteSign id={note.id} aria-hidden className="size-[1.1rem] shrink-0 text-muted-foreground" />
+            <input
+              ref={input}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={rename}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  // A new name reopens the note under it, whose editor takes the focus itself.
+                  const renaming = title.trim() && title.trim() !== note.title
+                  input.current?.blur()
+                  if (!renaming) onTitleDone()
+                } else if (e.key === 'Escape') {
+                  setTitle(note.title)
+                  onTitleDone()
+                }
+              }}
+              aria-label="Title"
+              className="min-w-0 flex-1 truncate bg-transparent text-lg font-title outline-none"
+            />
+          </div>
           {note.reminderAt !== null && (
             <button type="button" onClick={() => setReminding(true)} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
               <AlarmClock className="size-3" /> {whenAt(note.reminderAt)}

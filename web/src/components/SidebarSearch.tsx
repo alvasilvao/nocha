@@ -3,7 +3,7 @@
 import { Link, useLoaderData, useRouter } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
 import { Search, X } from 'lucide-react'
-import { NoteMark } from '#/components/NoteMark'
+import { NoteSign } from '#/components/NoteSign'
 import { FolderMark } from '#/components/FolderMark'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -128,7 +128,7 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
         {close.map((c) =>
           c.kind === 'note' ? (
             <NoteMenu<HTMLAnchorElement> key={c.key} note={c.note!} notes={menus}>
-              {(ref, menuOpen) => <NameRow ref={ref} menuOpen={menuOpen} to={noteLink(c.note!.id, tree.posts[c.note!.id])} icon={<NoteMark />} name={c.name} detail={c.note!.folder} />}
+              {(ref, menuOpen) => <NameRow ref={ref} menuOpen={menuOpen} to={noteLink(c.note!.id, tree.posts[c.note!.id])} icon={<NoteSign id={c.note!.id} />} name={c.name} detail={c.note!.folder} />}
             </NoteMenu>
           ) : c.kind === 'folder' ? (
             <FolderRow key={c.key} folder={c.folder!} menus={menus} />
@@ -165,12 +165,12 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
           <Heading>Notes</Heading>
           {notes.map((n) => {
             const look = cn(heldRow, 'mx-2 flex flex-col gap-0.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent')
-            const NoteIcon = n.thread ? ThreadMark : NoteMark
+            const sign = 'mr-1.5 inline size-4 align-[-0.2em] text-muted-foreground'
             const words = (
               <>
                 <span className="flex items-baseline justify-between gap-2 text-sm">
                   <span className="truncate font-medium">
-                    <NoteIcon aria-hidden className="mr-1.5 inline size-4 align-[-0.2em] text-muted-foreground" />
+                    {n.thread ? <ThreadMark aria-hidden className={sign} /> : <NoteSign id={n.id} aria-hidden className={sign} />}
                     {n.thread ? `Thread on ${noteName(n.title)}` : noteName(n.title)}
                   </span>
                   {n.folder && <span className="max-w-[50%] shrink-0 truncate text-xs text-muted-foreground">{n.folder}</span>}

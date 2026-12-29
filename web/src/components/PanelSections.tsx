@@ -3,7 +3,7 @@
 // page, and a note opens itself.
 import { Link, useRouter } from '@tanstack/react-router'
 import { ArrowUpDown, ChevronRight, Ellipsis, ListOrdered, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
-import { NoteMark } from '#/components/NoteMark'
+import { NoteSign } from '#/components/NoteSign'
 import { FolderMark } from '#/components/FolderMark'
 import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
@@ -231,7 +231,7 @@ const asReorder = (i: Found): ReorderItem =>
     ? { id: i.key, label: i.channel.dm?.label ?? i.channel.name, icon: i.channel.dm ? <span><AgentIcon icon={i.channel.dm.icon} /></span> : <ChannelIcon strokeWidth={2.25} /> }
     : i.kind === 'folder'
       ? { id: i.key, label: i.name, icon: <FolderMark strokeWidth={2.25} /> }
-      : { id: i.key, label: noteName(i.note.title), icon: <NoteMark strokeWidth={2.25} /> }
+      : { id: i.key, label: noteName(i.note.title), icon: <NoteSign id={i.note.id} strokeWidth={2.25} /> }
 
 /** A folder's or a note's row. */
 function NotesItem({ item, notes, section }: { item: Exclude<Found, { kind: 'channel' }>; notes: Notes; section: PanelSection }) {
@@ -244,7 +244,7 @@ function NotesItem({ item, notes, section }: { item: Exclude<Found, { kind: 'cha
       <NoteMenu<HTMLAnchorElement> note={item.note} notes={notes} inSection={section}>
         {(ref, menuOpen) => (
           <Link {...noteLink(item.note.id, notes.tree.posts[item.note.id])} {...dragRow({ item: fromKey(item.key), name: noteName(item.note.title), from: section })} {...byHand} ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(row, item.note.id === notes.active?.id && ui.panelLinkOn)}>
-            <NoteMark className={sidebarIcon} />
+            <NoteSign id={item.note.id} className={sidebarIcon} />
             <span className="truncate">{noteName(item.note.title)}</span>
           </Link>
         )}

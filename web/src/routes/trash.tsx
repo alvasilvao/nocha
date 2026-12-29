@@ -1,7 +1,7 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { ArchiveRestore, Copy, Paperclip, Trash2 } from 'lucide-react'
 import { FolderMark } from '#/components/FolderMark'
-import { NoteMark } from '#/components/NoteMark'
+import { NoteSign } from '#/components/NoteSign'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { askConfirm } from '#/components/Ask'
@@ -22,7 +22,7 @@ export const Route = createFileRoute('/trash')({
   component: TrashPage,
 })
 
-const ICONS = { note: NoteMark, folder: FolderMark, file: Paperclip }
+const ICONS = { folder: FolderMark, file: Paperclip }
 
 function TrashPage() {
   const items = Route.useLoaderData()
@@ -71,7 +71,8 @@ function TrashPage() {
         {items.length === 0 && <Empty>The Trash is empty. Deleted notes and folders wait here.</Empty>}
         <ul className="divide-y">
           {items.map((i) => {
-            const Icon = ICONS[i.kind]
+            const Icon = i.kind === 'note' ? null : ICONS[i.kind]
+            const look = 'size-4 shrink-0 text-muted-foreground'
             const slash = i.from.lastIndexOf('/')
             const name = i.from.slice(slash + 1)
             return (
@@ -88,7 +89,7 @@ function TrashPage() {
               >
               {(ref, menuOpen) => (
               <li ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'flex items-center gap-3 px-4 py-2.5 md:px-5')}>
-                <Icon className="size-4 shrink-0 text-muted-foreground" />
+                {Icon ? <Icon className={look} /> : <NoteSign id={i.from} className={look} />}
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[15px]">{name}</div>
                   <div className="truncate text-xs text-muted-foreground" suppressHydrationWarning>

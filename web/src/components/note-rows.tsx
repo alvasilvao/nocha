@@ -2,7 +2,7 @@
 // notes or when at the end, its star, and its menu (⋯, a long-press or a right-click). Under a note's name, where it is and what it says.
 import { Link, useRouter } from '@tanstack/react-router'
 import { File, Film, Hash, Image, Music } from 'lucide-react'
-import { NoteMark } from '#/components/NoteMark'
+import { NoteSign } from '#/components/NoteSign'
 import { FolderMark } from '#/components/FolderMark'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { JournalMark } from '#/components/JournalMark'
@@ -82,7 +82,7 @@ export function NoteRow({ note, when, where, by, lines = [], wrap = false, menus
       {(ref, menuOpen, more) => (
         <div ref={ref} data-menu={menuOpen ? '' : undefined} data-open={menus.beside === note.id ? '' : undefined} className={box}>
           <NoteListLink id={note.id} post={menus.tree.posts[note.id]} data-row className={link}>
-            <Words icon={<NoteMark aria-label="Note" />} name={noteName(note.title)} aside={when}>
+            <Words icon={<NoteSign id={note.id} aria-label="Note" />} name={noteName(note.title)} aside={when}>
               {says.map((l, i) => (
                 <span key={i} className={cn(under, wrap ? 'line-clamp-2' : 'truncate')}>
                   {l}

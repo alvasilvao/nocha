@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { ArrowUpDown, Star } from 'lucide-react'
-import { NoteMark } from '#/components/NoteMark'
+import { NoteSign } from '#/components/NoteSign'
 import { FolderMark } from '#/components/FolderMark'
 import { useMemo, useState } from 'react'
 import { FindBar, NotesBody, NotesHeader, RowGroup, askedIn, useFindBox } from '#/components/NotesPage'
@@ -54,7 +54,7 @@ function StarredPage() {
     return sort === 'name' ? found.sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true, sensitivity: 'base' })) : found
   }
   const folderItems = useMemo(() => folders.map((f) => ({ id: f, label: nameOf(f), icon: <FolderMark /> })), [folders])
-  const noteItems = useMemo(() => notes.map((n) => ({ id: n.id, label: noteName(n.title), icon: <NoteMark /> })), [notes])
+  const noteItems = useMemo(() => notes.map((n) => ({ id: n.id, label: noteName(n.title), icon: <NoteSign id={n.id} /> })), [notes])
 
   const save = async (kind: StarKind, refs: string[]) => {
     try {

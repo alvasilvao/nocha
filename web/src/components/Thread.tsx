@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { MessageItem } from '#/components/MessageItem'
 import { MessageDays } from '#/components/messages/MessageDays'
+import { ThreadMark } from '#/components/ThreadMark'
 import { ReplyHint } from '#/components/threads/ReplyHint'
 import { ReplyBox } from '#/components/threads/ReplyBox'
 import { Answering, answererOf } from '#/components/threads/ThreadFooter'
@@ -146,6 +147,7 @@ export function ThreadView({
           </button>
         )}
         <h2 className="flex min-w-0 items-baseline gap-2 truncate text-lg font-title">
+          <ThreadMark aria-hidden className="size-5 shrink-0 self-center text-muted-foreground" />
           Thread
           {/* The channel it's in: tapping it shows the channel (the thread closes). */}
           <button

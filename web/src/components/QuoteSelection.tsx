@@ -8,7 +8,7 @@
 // On a phone a job's post isn't selectable (a long-press opens its menu): its menu's "Select text" is.
 import { useLoaderData, useNavigate } from '@tanstack/react-router'
 import { CalendarDays, Copy, Quote, Search } from 'lucide-react'
-import { NoteMark } from '#/components/NoteMark'
+import { NoteSign } from '#/components/NoteSign'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
@@ -307,7 +307,7 @@ function SaveQuote({ quote, onClose }: { quote: Picked | null; onClose: () => vo
           </label>
           {hits.map((h) => (
             <button key={h.id} type="button" disabled={busy} onClick={() => save(h.id, h.title)} className={row}>
-              <NoteMark className="size-4 shrink-0 text-muted-foreground" />
+              <NoteSign id={h.id} className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{h.title}</span>
               {h.folder && <span className="max-w-[40%] truncate text-xs text-muted-foreground">{h.folder}</span>}
             </button>

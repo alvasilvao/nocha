@@ -3,7 +3,7 @@
 // section's). Both open from anywhere; SectionDialogs, mounted once (__root.tsx), shows them.
 import { useLoaderData, useRouter } from '@tanstack/react-router'
 import { Check, ListPlus, ListX, Plus } from 'lucide-react'
-import { NoteMark } from '#/components/NoteMark'
+import { NoteSign } from '#/components/NoteSign'
 import { FolderMark } from '#/components/FolderMark'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { ChannelIcon } from '#/components/ChannelIcon'
@@ -156,7 +156,7 @@ function Fill({ id }: { id: number }) {
     const chats = channels.filter((c) => c.id !== 'daily').map((c) => row('channel', c.id, c.dm?.label ?? c.name, c.dm ? <span className="w-4 text-center"><AgentIcon icon={c.dm.icon} /></span> : <ChannelIcon />))
     const dir = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
     const folderRow = (f: string) => row('folder', f, f.split('/').pop()!, <FolderMark />, dir(f))
-    const noteRow = (n: { id: string; title: string; folder: string }) => row('note', n.id, n.title, <NoteMark />, n.folder)
+    const noteRow = (n: { id: string; title: string; folder: string }) => row('note', n.id, n.title, <NoteSign id={n.id} />, n.folder)
     const words = fold(q).split(/\s+/).filter(Boolean)
     if (words.length) {
       const names = namesUnder('', q, notesTree)

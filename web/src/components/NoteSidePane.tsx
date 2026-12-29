@@ -24,6 +24,7 @@ import { noteSlug } from '#/lib/note-links'
 import type { NoteView } from '#/functions/notes'
 import { cn } from '#/lib/utils'
 import { OutlineButton } from '#/components/OutlineButton'
+import { NoteSign } from '#/components/NoteSign'
 import { NoteWhere } from '#/components/NoteWhere'
 import { NotHere } from '#/components/PageNotice'
 
@@ -136,7 +137,7 @@ export function SideHeader({
   children,
 }: {
   title: string
-  /** The note's, for Open full; none for a file. */
+  /** The note's, for its sign before the name and Open full; none for a file. */
   slug?: string
   reveal?: string
   onClose: () => void
@@ -167,7 +168,10 @@ export function SideHeader({
         </button>
       )}
       <div className="min-w-0 flex-1 pl-1">
-        <h2 className="truncate text-base leading-tight font-semibold">{title}</h2>
+        <h2 className="flex items-center gap-1.5 text-base leading-tight font-semibold">
+          {slug && <NoteSign id={slug} aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
+          <span className="truncate">{title}</span>
+        </h2>
         {children}
       </div>
       {status && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{status}</span>}
