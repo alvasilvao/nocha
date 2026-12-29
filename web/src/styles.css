@@ -113,6 +113,7 @@
   --hue: 268;
   --sidebar: light-dark(#1a2366, #0f1440);
   --sidebar-accent: #2a3fd1;
+  --logo-colon: #ff5a36;
 }
 /* Unread counts and dots: the orange of the icon. Not on :root, or every palette would get it. */
 [data-palette='cobalt'] {
@@ -135,6 +136,7 @@
   --hue: 268;
   --sidebar: light-dark(#1a2366, #0f1440);
   --sidebar-accent: #2a3fd1;
+  --logo-colon: #8c9bff;
   --unread: #ff5a36;
   --unread-foreground: #1a1c2b;
 }
@@ -154,6 +156,7 @@
   --hue: 268;
   --sidebar: light-dark(#191b2a, #20222f);
   --sidebar-accent: #2a3fd1;
+  --logo-colon: #8c9bff;
   --unread: #ff5a36;
   --unread-foreground: #1a1c2b;
 }
@@ -176,6 +179,7 @@
   --hue: 35;
   --sidebar: light-dark(#191b2a, #20222f);
   --sidebar-accent: #c23a1b;
+  --logo-colon: #ff5a36;
   --unread: #ff5a36;
   --unread-foreground: #1a1c2b;
 }
@@ -195,6 +199,7 @@
   --hue: 268;
   --sidebar: light-dark(#2839ba, #1c2a94);
   --sidebar-accent: light-dark(#141c5c, #4257e8);
+  --logo-colon: #ff5a36;
   --unread: #ff5a36;
   /* Paler on the panel: the orange is hard to read on full cobalt. */
   --panel-unread: #ffb199;
@@ -216,6 +221,7 @@
   --hue: 170;
   --sidebar: light-dark(#12372f, #0b211c);
   --sidebar-accent: #157a62;
+  --logo-colon: #5cc9ab;
   --unread: #ff7a55;
   --unread-foreground: #17231f;
 }
@@ -226,18 +232,20 @@
   font-weight: var(--title-weight, 700);
 }
 
-/* Nocha's logo and name together, at any size: the icon on its tile, then the name. Everything follows the size of
-   the text (18px text: a 28px tile, 8px apart). The website (nocha-notes repo, src/styles.css) has the same one. */
+/* Nocha's logo and name together, on the dark panel, at any size: the three signs with no tile (lib/nocha-mark.ts; the :
+   in the palette's --logo-colon), then the name. Everything follows the size of the text: the @ is a little taller than
+   the capitals. The tile is only for an icon: DMs, the browser tab, the Home Screen. The website (nocha-notes repo,
+   src/styles.css) has the same: change them together. */
 @utility logo-name {
   display: flex;
   align-items: center;
-  gap: calc(8em / 18);
+  gap: 0.38em;
   font-weight: 700;
   letter-spacing: -0.025em;
   & > :first-child {
     flex-shrink: 0;
-    width: calc(28em / 18);
-    height: calc(28em / 18);
+    width: auto;
+    height: 0.86em;
   }
 }
 /* Who posted, and the side panel's section headings. */

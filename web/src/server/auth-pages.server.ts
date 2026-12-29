@@ -7,6 +7,7 @@
 import appCss from '../styles.css?url'
 import { buttonVariants } from '#/components/ui/button'
 import { iconUrl } from '#/lib/icon-version'
+import { MARK_BOX, MARK_SHAPES } from '#/lib/nocha-mark'
 import { cn } from '#/lib/utils'
 import { readSettings } from './settings.server'
 
@@ -56,7 +57,7 @@ function page(title: string, body: string) {
 <body class="bg-sidebar">
 <div class="flex min-h-dvh flex-col items-center justify-center gap-5 px-4 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
 <div class="sidebar-scope logo-name text-2xl">
-<img src="${icon}" alt="">
+<svg viewBox="${MARK_BOX}" aria-hidden="true">${MARK_SHAPES}</svg>
 Nocha
 </div>
 <main class="w-full max-w-sm rounded-lg bg-background p-6 shadow-lg shadow-black/20">
