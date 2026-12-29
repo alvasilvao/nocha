@@ -573,22 +573,19 @@ input[type='checkbox'] { accent-color: var(--primary); }
 }
 
 /* A page still loading (components/PageShell.tsx): only its header at first, so a page that's nearly there
-   doesn't flash grey; then the lines where its text will be; and if it's slow, the logo in their place.
+   doesn't flash grey; then the lines where its text will be, until it's here.
    The times are from when the shell opens, 100 ms after the tap. */
 @keyframes shell-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes shell-out { to { opacity: 0; } }
 @keyframes shell-pulse { 50% { opacity: 0.55; } }
-@keyframes shell-breathe { 50% { transform: scale(0.92); opacity: 0.75; } }
-.shell-lines { animation: shell-in 200ms ease-out 200ms backwards, shell-out 200ms ease-in 1900ms forwards; }
+.shell-lines { animation: shell-in 200ms ease-out 200ms backwards; }
 .shell-lines > * { animation: shell-pulse 2s ease-in-out 400ms infinite; }
-.shell-slow { animation: shell-in 300ms ease-out backwards; }
-.shell-slow img { animation: shell-breathe 2s ease-in-out infinite; }
+.shell-long { animation: shell-in 300ms ease-out backwards; }
 /* The page in the shell's place: its header is there already, so only what's under it fades in. */
 /* A card is there already too (components/CardsPage.tsx): only what's in it. */
 .after-shell header ~ :not(:has([data-cards-scroll])),
 .after-shell [data-cards-scroll] { animation: shell-in 180ms ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .shell-lines > *, .shell-slow img, .after-shell header ~ *, .after-shell [data-cards-scroll] { animation: none !important; }
+  .shell-lines > *, .after-shell header ~ *, .after-shell [data-cards-scroll] { animation: none !important; }
 }
 
 /* NavProgress: a page on its way. Hidden for the first 120 ms, then it creeps across, slowing as it

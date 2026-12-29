@@ -1,5 +1,5 @@
 // A page still loading (lib/page-shell.ts): its own header, with its name and Back, and under it lines where its
-// text will be. When it's slow, Nocha's logo and what it's opening, in place of the lines. The times are in styles.css.
+// text will be, until it's here. (Nocha's logo is only for the app itself opening: public/sw.js.)
 import {
   AlarmClock,
   BookOpen,
@@ -35,15 +35,13 @@ import type { getSidebar } from '#/functions/sidebar'
 import { pagePath } from '#/lib/calendar-link'
 import { channelAt, hasThreadAt } from '#/lib/channel-link'
 import { namedIn } from '#/lib/channel-named'
-import { NOCHA_ICON } from '#/lib/dm'
 import { noteSlug } from '#/lib/note-links'
 import { goBack } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
 import { isWide } from '#/lib/viewport'
 import { useParts } from '#/styles'
 
-/** After the shell opens: the logo in place of the lines, then that it's taking long. */
-const SLOW_MS = 1900
+/** After the shell opens: a line that it's taking long. */
 const LONG_MS = 8000
 
 /** The pages with a name of their own, as their own headers have it (tests/page-shell.test.tsx compares them). */
@@ -219,14 +217,10 @@ function Lines({ shape }: { shape: Shape }) {
 export function PageShell({ at, beside, channels, notesTree }: { at: string; beside: boolean; channels: Channels; notesTree: TreeAnswer }) {
   const { head, name, shape } = looksOf(at, channels, notesTree)
   const cards = shape === 'cards'
-  const [stage, setStage] = useState<'lines' | 'slow' | 'long'>('lines')
+  const [long, setLong] = useState(false)
   useEffect(() => {
-    const slow = setTimeout(() => setStage('slow'), SLOW_MS)
-    const long = setTimeout(() => setStage('long'), LONG_MS)
-    return () => {
-      clearTimeout(slow)
-      clearTimeout(long)
-    }
+    const timer = setTimeout(() => setLong(true), LONG_MS)
+    return () => clearTimeout(timer)
   }, [])
   return (
     <div data-page-shell data-no-swipe aria-busy className={cn('absolute inset-0 z-30 flex flex-col overflow-hidden', cards ? 'bg-(--panel)' : 'bg-background', beside && 'lg:right-[max(360px,42%)]')}>
@@ -235,14 +229,9 @@ export function PageShell({ at, beside, channels, notesTree }: { at: string; bes
         <div className="shell-lines absolute inset-0 overflow-hidden" aria-hidden>
           <Lines shape={shape} />
         </div>
-        <div role="status" className="absolute inset-0 grid place-items-center px-6 pb-[12vh] text-center">
-          {stage !== 'lines' && (
-            <div className="shell-slow">
-              <AgentIcon icon={NOCHA_ICON} className="size-14 shadow-sm" />
-              <p className="mt-4 max-w-xs truncate text-base font-semibold">Opening{name && ` ${name}`}…</p>
-              <p className="mt-1 h-5 text-sm text-muted-foreground">{stage === 'long' && 'It’s taking longer than usual.'}</p>
-            </div>
-          )}
+        <div role="status" className="absolute inset-x-0 bottom-0 px-6 pb-[calc(var(--safe-bottom)+1.5rem)] text-center text-sm text-muted-foreground">
+          <span className="sr-only">Opening{name && ` ${name}`}…</span>
+          {long && <p className="shell-long">It’s taking longer than usual.</p>}
         </div>
       </div>
       {/* Where a card's buttons will be, and the line under them. */}
