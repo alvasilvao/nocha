@@ -219,13 +219,14 @@ describe('a day of the Journal', () => {
     show({ channel: daily, post: day, replies: [mine(8)] })
     expect(screen.getByRole('heading', { level: 3, name: day.day })).toBeTruthy()
     expect(screen.queryByLabelText(/^Editor/)).toBeNull()
-    expect(document.querySelectorAll('.day-page')).toHaveLength(1)
+    // Its note's text, drawn as in the Journal.
+    expect(screen.getByLabelText('Day Daily/2026-01-05').textContent).toBe('- 20:27 packing')
     expect(screen.getAllByText('Me')).toHaveLength(1)
   })
 
   it('any other post is a message', () => {
     show({ channel: daily, post: { ...day, noteId: 'Daily/Ideas' } })
-    expect(document.querySelector('.day-page')).toBeNull()
+    expect(screen.queryByLabelText(/^Day/)).toBeNull()
     expect(screen.getByText('Me')).toBeTruthy()
   })
 })

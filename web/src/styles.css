@@ -463,12 +463,12 @@ input[type='checkbox'] { accent-color: var(--primary); }
     -webkit-touch-callout: none;
   }
   .message[data-pressing],
-  .message[data-pressing] .md {
+  .message[data-pressing] :is(.md, .day-text) {
     -webkit-user-select: none;
     user-select: none;
   }
   /* "Select text" (MessageItem): the phone's own selection, for quoting (QuoteSelection). */
-  .message .md[data-selecting] {
+  .message :is(.md, .day-text)[data-selecting] {
     -webkit-user-select: text;
     user-select: text;
     -webkit-touch-callout: default;
@@ -618,17 +618,6 @@ input[type='checkbox'] { accent-color: var(--primary); }
 @media (min-width: 56.25rem) {
   .cm-editor .cm-line.cm-entry { padding-left: 3.25rem; text-indent: -3.25rem; }
   .cm-editor .cm-entry .cm-time { display: inline-block; width: 3.25rem; text-indent: 0; }
-}
-/* The same in a day read in its thread, where it's rendered (.md). */
-.day-page .md > ul:has(> li > .entry-time, > li > p > .entry-time) { padding-left: 0; list-style: none; }
-.day-page .md > ul:has(> li > .entry-time, > li > p > .entry-time) > li:not(:has(> .entry-time, > p > .entry-time)) { margin-left: 1.25rem; }
-.day-page .md > ul:has(> li > .entry-time, > li > p > .entry-time) > li:not(:has(> .entry-time, > p > .entry-time, > input, > p > input)) { list-style: disc; }
-.day-page .md > ul > li:has(> .entry-time, > p > .entry-time) { margin-block: var(--text-gap); }
-.day-page .md .entry-time { font-size: 0.8125rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
-@media (min-width: 56.25rem) {
-  .day-page .md > ul > li:has(> .entry-time, > p > .entry-time) { padding-left: 3.25rem; text-indent: -3.25rem; }
-  .day-page .md > ul > li:has(> .entry-time, > p > .entry-time) > :not(.entry-time, p:first-child) { text-indent: 0; }
-  .day-page .md .entry-time { display: inline-block; width: 3rem; text-indent: 0; }
 }
 /* A quote: a bar along it, in grey, as in a rendered post. */
 .cm-editor .cm-line.cm-quote-line { border-left: 2px solid var(--border); padding-left: 0.75rem; color: var(--muted-foreground); }

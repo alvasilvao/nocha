@@ -53,6 +53,8 @@ vi.doMock('#/components/PostEditor', () => ({
   PostEditor: (p: { noteId: string; body: string; active: boolean }) => <textarea aria-label={`Editor of ${p.noteId}`} data-active={p.active} defaultValue={p.body} />,
 }))
 
+vi.doMock('#/components/DayText', () => ({ DayText: (p: { noteId: string; body: string }) => <p aria-label={`Day ${p.noteId}`}>{p.body}</p> }))
+
 beforeEach(() => {
   for (const f of [...Object.values(server), router.invalidate, router.navigate, router.history.push, router.history.back, toast, toast.error]) f.mockReset()
   for (const f of Object.values(server)) f.mockResolvedValue(undefined)

@@ -405,6 +405,7 @@ function inCode(state: EditorState, pos: number) {
 
 /** `- [ ]` ⇄ `- [x]` for the checkbox at `pos` (the start of its drawn range), with ✅ the day it was ticked. */
 export function toggleTask(view: EditorView, pos: number) {
+  if (view.state.readOnly) return
   const line = view.state.doc.lineAt(pos)
   const m = /\[( |x|X)\]|\(( |x|X)\)/.exec(line.text.slice(pos - line.from))
   if (!m) return

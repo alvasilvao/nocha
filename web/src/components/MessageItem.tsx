@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { AgentIcon } from '#/components/AgentIcon'
 import { AgentMark } from '#/components/AgentMark'
+import { DayText } from '#/components/DayText'
 import { IconTile } from '#/components/IconTile'
 import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuModel, MenuView } from '#/components/MessageMenu'
@@ -21,6 +22,7 @@ import { Button } from '#/components/ui/button'
 import type { Message } from '#/functions/messages'
 import { useLongPress } from '#/hooks/use-long-press'
 import { copy } from '#/lib/copy'
+import { editorViews } from '#/lib/note-editor'
 import { longDay } from '#/lib/dates'
 import { noteSlug } from '#/lib/note-links'
 import { postDay, withoutDay } from '#/lib/post-title'
@@ -118,10 +120,10 @@ export function MessageItem({
   const [menu, setMenu] = useState<Pressed | null>(null)
   const [sheet, setSheet] = useState<MenuView | null>(null)
   const ref = useLongPress<HTMLElement>((link, target, at) => {
-    const href = link?.getAttribute('href') ?? null
+    const href = link?.getAttribute('href') ?? target?.closest<HTMLElement>('.cm-mdlink')?.dataset.href ?? null
     const sel = quotableSelection()
     const quote = sel && ref.current?.contains(document.getSelection()?.anchorNode ?? null) ? sel.text : null
-    setMenu({ link: href && !link!.matches('.tag, .place-link, .wikilink, .file-link, .file-image') && linkKind(href) ? href : null, item: itemTitle(target), at: at.mouse ? at : null, quote })
+    setMenu({ link: href && !link?.matches('.tag, .place-link, .wikilink, .file-link, .file-image') && linkKind(href) ? href : null, item: itemTitle(target), at: at.mouse ? at : null, quote })
     if (!at.mouse) setSheet('main')
   })
   // Where its words come from when quoted (QuoteSelection): the post (the link goes to it in its
@@ -133,7 +135,7 @@ export function MessageItem({
   useEffect(() => {
     if (!selecting) return
     const off = (e: PointerEvent) => {
-      if (![...(ref.current?.querySelectorAll('.md') ?? [])].some((el) => el.contains(e.target as Node))) setSelecting(false)
+      if (![...(ref.current?.querySelectorAll('.md, .day-text') ?? [])].some((el) => el.contains(e.target as Node))) setSelecting(false)
     }
     document.addEventListener('pointerdown', off)
     return () => document.removeEventListener('pointerdown', off)
@@ -147,7 +149,12 @@ export function MessageItem({
   // 💬 on each item of a post the bot answers about: ask about that item in its thread.
   useItemReplyButtons(ref, m.html, onOpenThread && m.thread?.botAnswers ? (item) => onOpenThread(item) : null)
 
-  const allText = () => [...(ref.current?.querySelectorAll<HTMLElement>('.md') ?? [])].map((el) => el.innerText.trim()).join('\n\n')
+  const allText = () => {
+    // A note in its editor, or read in one (a day): all of it, also what's folded.
+    const box = ref.current?.querySelector('.cm-editor')
+    return (box && editorViews.get(box)?.state.doc.toString().trim()) || shownText()
+  }
+  const shownText = () => [...(ref.current?.querySelectorAll<HTMLElement>('.md') ?? [])].map((el) => el.innerText.trim()).join('\n\n')
   const copyText = () => copy(allText(), 'Text')
 
   const { actions: menuActions, pressedName } = messageMenu({
@@ -226,7 +233,6 @@ export function MessageItem({
         ui.message,
         compact ? ui.messageCompact : ui.messageFull,
         (feed || page) && 'flex-col py-3',
-        page && 'day-page',
         feed?.rule && 'border-t',
         'data-[pressed]:bg-muted/80 has-[[data-state=open]]:bg-muted/50',
         todo && 'bg-success/5 hover:bg-success/10',
@@ -283,7 +289,11 @@ export function MessageItem({
           <PostEditor noteId={m.noteId} body={m.noteBody} hash={m.noteHash} at={m.noteAt} active={active} autoFocus={startEditing} />
         ) : (
           <div ref={body} className={cn(heading && 'mt-2.5', folded && 'max-h-48 overflow-hidden [mask-image:linear-gradient(black_60%,transparent)]')}>
-            {text(heading ? m.html.slice(heading.length) : m.html)}
+            {page && inThread && m.noteId && m.noteBody !== null ? (
+              <DayText noteId={m.noteId} body={m.noteBody} selecting={selecting} from={quoteFrom} />
+            ) : (
+              text(heading ? m.html.slice(heading.length) : m.html)
+            )}
           </div>
         )}
         {folded && (

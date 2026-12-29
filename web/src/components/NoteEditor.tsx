@@ -431,8 +431,10 @@ export const NoteEditor = forwardRef<
     title?: string
     /** Long quotes show their start (components/quote-folds.ts). */
     shortQuotes?: boolean
+    /** Only to read (a day in its thread: DayText.tsx): it looks the same, and nothing in it can be changed. */
+    readOnly?: boolean
   }
->(function NoteEditor({ initial, notes, tags = [], places = NO_PLACES, version, onChange, onOpenLink, onEscape, autoFocus, reveal, todosBelow, title, shortQuotes }, ref) {
+>(function NoteEditor({ initial, notes, tags = [], places = NO_PLACES, version, onChange, onOpenLink, onEscape, autoFocus, reveal, todosBelow, title, shortQuotes, readOnly }, ref) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const links = useRef(new Compartment())
@@ -449,6 +451,7 @@ export const NoteEditor = forwardRef<
   // The to-do open in its editor (TodoSheet): its line as it was then, and where.
   const [editing, setEditing] = useState<{ pos: number; raw: string; fields: TodoFields; done: boolean } | null>(null)
   const editTodo = (v: EditorView, pos: number) => {
+    if (v.state.readOnly) return
     const line = v.state.doc.lineAt(pos)
     const m = TODO_LINE.exec(line.text)
     if (!m) return
@@ -541,7 +544,9 @@ export const NoteEditor = forwardRef<
           syntaxHighlighting(highlight),
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences', writingsuggestions: 'true', 'aria-label': 'Note text' }),
-          placeholder('Start writing…'),
+          readOnly
+            ? [EditorState.readOnly.of(true), EditorView.editable.of(false), EditorState.changeFilter.of((tr) => !!tr.annotation(external))]
+            : placeholder('Start writing…'),
           theme,
           links.current.of(livePreview(latest.current.notes, latest.current.places.find, (v, pos) => latest.current.editTodo(v, pos), title)),
           suggestMenu([linkCompletion(() => latest.current.notes, () => latest.current.places), tagCompletion(() => latest.current.tags), placeCompletion(() => latest.current.places), slashCompletion]),
@@ -593,7 +598,7 @@ export const NoteEditor = forwardRef<
             },
             drop: (e, v) => {
               const files = filesOf(e.dataTransfer)
-              if (!files.length) return false
+              if (!files.length || v.state.readOnly) return false
               e.preventDefault()
               const at = v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head
               void insertFiles(v, files, at)
