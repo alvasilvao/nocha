@@ -17,7 +17,7 @@ import { useChannelNamed } from '#/hooks/use-channel-named'
 import { catchUpLink } from '#/lib/channel-link'
 import { withNews } from '#/lib/channel-news'
 import { postId } from '#/lib/channel-route'
-import { agentOfDm } from '#/lib/dm'
+import { agentOfDm, NOCHA_ICON } from '#/lib/dm'
 import { markAll } from '#/lib/mark-all'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, postUnreadNow, unreadNow, useOutbox } from '#/lib/outbox'
@@ -116,7 +116,7 @@ function Row({ post, isNew, mark, selected, open }: { post: CatchUpPost; isNew: 
         className={inboxRow}
       >
         <InboxRowBody
-          icon={<IconTile icon={post.channel.icon} size="sm" seed={post.channel.id} className={cn(inboxIcon, agentOfDm(post.channel.id) !== null && 'rounded-full')} />}
+          icon={<IconTile icon={post.channel.icon} size="sm" seed={post.channel.id} className={cn(inboxIcon, agentOfDm(post.channel.id) !== null && post.channel.icon !== NOCHA_ICON && 'rounded-full')} />}
           title={<>{named(post.channel.name)} <span className="font-normal text-muted-foreground">·</span> {post.title}</>}
           text={post.text}
           meta={post.replies > 0 && `${post.replies} ${post.replies === 1 ? 'reply' : 'replies'}`}

@@ -18,7 +18,7 @@ import { enqueue, threadUnreadNow, useOutbox } from '#/lib/outbox'
 import { openOverlay } from '#/lib/overlay'
 import { cn } from '#/lib/utils'
 import { postId } from '#/lib/channel-route'
-import { agentOfDm } from '#/lib/dm'
+import { agentOfDm, NOCHA_ICON } from '#/lib/dm'
 import { threadsLink } from '#/lib/channel-link'
 import { useChannelNamed } from '#/hooks/use-channel-named'
 
@@ -139,7 +139,7 @@ function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean;
         className={inboxRow}
       >
         <InboxRowBody
-          icon={<IconTile icon={t.channel.icon} size="sm" seed={t.channel.id} className={cn(inboxIcon, dm && 'rounded-full')} />}
+          icon={<IconTile icon={t.channel.icon} size="sm" seed={t.channel.id} className={cn(inboxIcon, dm && t.channel.icon !== NOCHA_ICON && 'rounded-full')} />}
           title={dm ? named(t.channel.name) : <>{named(t.channel.name)} <span className="font-normal text-muted-foreground">·</span> {t.title}</>}
           // In a DM it's the agent, unless it's me.
           text={`${!dm || t.last.mine ? `${t.last.mine ? 'You' : t.last.who}: ` : ''}${t.last.text}`}
