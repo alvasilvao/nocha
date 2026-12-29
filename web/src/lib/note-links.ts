@@ -32,6 +32,15 @@ export function linkLabel(inner: string) {
   return shown || inner.trim()
 }
 
+/**
+ * Whether a [[link]] is drawn without a note's : before it (styles.css): its name has a sign already ([[Jobs/Football/2026-12-29|~football]]),
+ * or it's a heading of the same note, or a file.
+ */
+export const unmarked = (inner: string) => {
+  const { note } = parseLink(inner)
+  return !note || /^[~/#@:]/.test(linkLabel(inner)) || (/\.[a-z0-9]{1,5}$/i.test(note) && !/\.md$/i.test(note))
+}
+
 /** Text with its [[links]] as they read (`linkLabel`), for places that show plain text: titles, pushes. */
 export const plainLinks = (text: string) => text.replace(/!?\[\[([^\]\n]+?)\]\]/g, (_, inner: string) => linkLabel(inner))
 

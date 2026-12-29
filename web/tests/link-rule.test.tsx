@@ -70,6 +70,17 @@ describe.each(LINKS)('a link to $href', ({ href, kind, menu }) => {
   })
 })
 
+it('a note’s link has its : but for one with a sign of its own, a heading of the same note or a file', () => {
+  const text = '[[Boat]] [[Boat|the boat]] [[Gone]] [[Jobs/Sea/2026-12-29|~sea]] [[#Up]] [[a.pdf]]'
+  const marked = (el: Element, css: string) => [...el.querySelectorAll(css)].filter((a) => !a.hasAttribute('data-unmarked')).map((a) => a.textContent)
+  const post = document.createElement('div')
+  post.innerHTML = renderMarkdown(text)
+  expect(marked(post, 'a.wikilink')).toEqual(['Boat', 'the boat', 'Gone'])
+  const notes = [{ id: 'Trips/Boat', title: 'Boat', folder: 'Trips' }]
+  const md = markdown({ base: markdownLanguage })
+  expect(marked(editor(`${text}\n\nend`, md, livePreview(notes, () => null)), '.cm-wikilink')).toEqual(['Boat', 'the boat', 'Gone'])
+})
+
 it('an address in the properties too, edited or read', async () => {
   const body = `---\nurl: "${WEB}"\n---\nText`
   const edited = editor(body, frontmatter)

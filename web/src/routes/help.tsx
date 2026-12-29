@@ -227,7 +227,7 @@ const SECTIONS: Section[] = [
           <C>#tags</C> have their own pages: in <b>All notes</b>, pick <b>Tags</b>.
         </li>
         <li>
-          In a note or a post, an underlined link opens beside the page on a computer; one with a small ↗ is a website, in a
+          In a note or a post, an underlined link opens beside the page on a computer; one with a : before it is a note, one with a small ↗ a website, in a
           new tab (📖 after it: it’s on Read later). Long-press any of them (right-click on a computer) for its menu. In a saved article, a link to one of its sections goes there. A pill (a channel, a folder, or another page of Nocha, as a day of the Calendar) goes to its page. A{' '}
           <C>#tag</C> is a pill too, but its notes open beside the page.
         </li>

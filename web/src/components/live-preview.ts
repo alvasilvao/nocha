@@ -18,7 +18,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { frontmatterEnd } from '#/components/frontmatter'
 import { goesToPage } from '#/lib/nocha-links'
-import { parseLink, resolveNote } from '#/lib/note-links'
+import { parseLink, resolveNote, unmarked } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { quoteAround } from '#/lib/quote'
 import { INLINE_TAG, cleanTag } from '#/lib/tags'
@@ -125,8 +125,8 @@ const numberMark = Decoration.mark({ class: 'cm-number' })
 const listStart = Decoration.line({ class: 'cm-list-start' })
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])(?:\s|$)/
 const HEADING = /^#{1,6}(?:\s|$)/
-/** [text](address): underlined, or a pill if it goes to another page of Nocha's. */
-const mdLink = (href: string) => Decoration.mark({ class: goesToPage(href) ? 'cm-mdlink cm-page-link' : 'cm-mdlink', attributes: { 'data-href': href } })
+/** [text](address): underlined, or a pill if it goes to another page of Nocha's. `raw`: on the cursor's line, as it's written. */
+const mdLink = (href: string, raw = false) => Decoration.mark({ class: goesToPage(href) ? 'cm-mdlink cm-page-link' : 'cm-mdlink', attributes: { 'data-href': href, ...(raw && { 'data-unmarked': '' }) } })
 const wikiMark = Decoration.mark({ class: 'cm-wikilink-mark' })
 const timeMark = Decoration.mark({ class: 'cm-time entry-time' })
 const blockIdMark = Decoration.mark({ class: 'cm-block-id' })
@@ -400,7 +400,7 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
             if (marks.length < 4 || !url) return false
             const [open, close] = marks
             if (close.from > open.to)
-              decos.push(mdLink(state.sliceDoc(url.from, url.to)).range(open.to, close.from))
+              decos.push(mdLink(state.sliceDoc(url.from, url.to), shown(n.from)).range(open.to, close.from))
             if (!shown(n.from)) {
               decos.push(hide.range(open.from, open.to))
               decos.push(hide.range(close.from, n.to))
@@ -423,7 +423,7 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
       const bar = m[1].indexOf('|')
       // With a name ([[target|name]]) only the name is shown.
       const nameFrom = bar < 0 ? start + 2 : start + 2 + bar + 1
-      const link = Decoration.mark({ class: exists ? 'cm-wikilink' : 'cm-wikilink cm-wikilink-missing', attributes: { 'data-target': m[1] } })
+      const link = Decoration.mark({ class: exists ? 'cm-wikilink' : 'cm-wikilink cm-wikilink-missing', attributes: { 'data-target': m[1], ...((shown(start) || unmarked(m[1])) && { 'data-unmarked': '' }) } })
       if (shown(start)) {
         decos.push(wikiMark.range(start, start + 2), link.range(start + 2, end - 2), wikiMark.range(end - 2, end))
       } else {

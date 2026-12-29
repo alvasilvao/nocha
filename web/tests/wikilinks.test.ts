@@ -11,7 +11,7 @@ describe('[[links]] in a message', () => {
     )
     // A path, a shown name, a heading.
     const html = renderMarkdown('[[Jobs/Cycling/2026-12-13|#cycling]] and [[Tour de France 2027#Stages]]')
-    expect(html).toContain('href="/notes/jobs/cycling/2026-12-13" class="wikilink" data-note="Jobs/Cycling/2026-12-13">#cycling</a>')
+    expect(html).toContain('href="/notes/jobs/cycling/2026-12-13" class="wikilink" data-note="Jobs/Cycling/2026-12-13" data-unmarked>#cycling</a>')
     expect(html).toContain('>Tour de France 2027 › Stages</a>')
   })
 

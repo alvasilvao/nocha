@@ -1,6 +1,7 @@
 // A note's frontmatter in the editor, as in Obsidian: not markdown (its `---` would draw as a rule and
 // the line above the closing one as a heading) but a few quiet properties, tags as pills. A tap, or the
 // cursor moving into it, shows the file's own lines, small and grey, to edit them.
+import { unmarked } from '#/lib/note-links'
 import { StateField } from '@codemirror/state'
 import type { EditorState, Range, Text } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
@@ -52,7 +53,11 @@ class PropertiesWidget extends WidgetType {
           // [[Links]] in a value stay links.
           value.split(/(\[\[[^\]]+\]\])/).forEach((part) => {
             const link = /^\[\[([^\]]+)\]\]$/.exec(part)
-            if (link) span(v, 'cm-wikilink', link[1].split('|').pop()!).dataset.target = link[1]
+            if (link) {
+              const el = span(v, 'cm-wikilink', link[1].split('|').pop()!)
+              el.dataset.target = link[1]
+              if (unmarked(link[1])) el.dataset.unmarked = ''
+            }
             else if (part) v.append(part)
           })
           if (i < values.length - 1) v.append(',')

@@ -7,7 +7,7 @@ import { startOf } from './marked-starts.server'
 import { embedSource, notesVersion, resolve } from './notes.server'
 import { fileUrl, findFile, isImageName } from './attachments.server'
 import { viaNocha } from './link-titles.server'
-import { linkLabel, noteSlug, parseLink } from '#/lib/note-links'
+import { linkLabel, noteSlug, parseLink, unmarked } from '#/lib/note-links'
 import { escapeHtml } from '#/lib/html'
 import { PLACE_START, placeAtStart, written } from '#/lib/place-links'
 import type { Place } from '#/lib/place-links'
@@ -105,7 +105,7 @@ const MAY_PLACE = /~|(?<![\p{L}\p{N}:/])\/[\p{L}\p{N}_]/u
 function wikilinkHtml(note: string, shown: string, heading?: string) {
   const hit = resolve(note)
   const hash = heading ? '#' + encodeURIComponent(heading) : ''
-  return `<a href="${escapeHtml(notePath(hit?.id ?? note) + hash)}" class="wikilink${hit ? '' : ' wikilink-missing'}" data-note="${escapeHtml(note)}">${escapeHtml(shown)}</a>`
+  return `<a href="${escapeHtml(notePath(hit?.id ?? note) + hash)}" class="wikilink${hit ? '' : ' wikilink-missing'}" data-note="${escapeHtml(note)}"${unmarked(`${note}|${shown}`) ? ' data-unmarked' : ''}>${escapeHtml(shown)}</a>`
 }
 
 /** A [[target]] that names a file other than a note: it has an extension that isn't .md. */
