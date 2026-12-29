@@ -3,7 +3,7 @@
 // now, under a link to its note. On the cursor's line it's the text, to edit it. Tapping the card
 // opens the note at what's quoted, its links as anywhere else (hooks/use-open-note.ts); the arrow keys go into it.
 // So are a table and a callout (lib/drawn-blocks.ts), as they are: the cursor in one, by a press or the arrow keys, shows its markdown.
-// The HTML comes from the server (getEmbeds; a note's own blocks come with it), which NoteEditor fetches and passes in with
+// The HTML comes from the server (getEmbeds; those in a note when it's read come with it, drawn-blocks.server.ts), which NoteEditor fetches and passes in with
 // setEmbeds: when one is added or written in, and again when any note changes (the notes tree's version).
 import { Prec, StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, Range, Text } from '@codemirror/state'

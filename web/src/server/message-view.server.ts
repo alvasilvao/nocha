@@ -2,6 +2,7 @@
 // with their day and time and what's on To-do. Server only.
 import { drawnOf } from './drawn-blocks.server'
 import { renderMarkdown } from './markdown.server'
+import { noteHtml } from './note-html.server'
 import { parseDaily } from './periodic.server'
 import { fetchPreview } from './link-titles.server'
 import { previewsOf } from './link-previews.server'
@@ -42,7 +43,7 @@ export type Message = {
   day: string
   todo: boolean // an open to-do in the notes links to it
   noteId: string | null // the note it is (a post in a channel's folder), to edit it in place
-  /** The note's tables and callouts, drawn (drawn-blocks.server.ts). */
+  /** The tables, callouts and cards of a note shown in the editor, drawn (drawn-blocks.server.ts). */
   noteDrawn?: Record<string, string>
   noteBody: string | null // the note's text and its hash (what an edit is saved over)
   noteHash: string | null
@@ -97,14 +98,14 @@ export const toMessage =
     author: m.author,
     authorName: m.author_name,
     authorIcon: m.author_icon,
-    html: renderMarkdown(m.body, { pictures: loadsWeb(m) }),
+    html: (m.note_id && lookOf(m) === 'day' && noteHtml(m.body, m.note_id.slice(m.note_id.lastIndexOf('/') + 1))) || renderMarkdown(m.body, { pictures: loadsWeb(m) }),
     createdAt: m.created_at,
     time: hm(new Date(m.created_at)),
     day: dayLabel(m.created_at),
     todo: saved.todo.has(m.id),
     noteId: m.note_id,
     noteBody: m.note_id ? m.body : null,
-    ...(m.note_id && lookOf(m) === 'day' && { noteDrawn: drawnOf(m.body) }),
+    ...(m.note_id && (m.author === 'me' || lookOf(m) === 'day') && { noteDrawn: drawnOf(m.body) }),
     noteHash: m.note_id ? hashOf(m.body) : null,
     noteAt: readStamp(),
     isReply: !!m.thread_id,

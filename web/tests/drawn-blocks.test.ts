@@ -90,3 +90,10 @@ describe('in the editor', () => {
     expect(texts('.cm-rule')).toEqual([])
   })
 })
+
+it('a quote and a picture come with the note, as the editor asks for them', () => {
+  const drawn = drawnOf('Hi\n\n![[Gone#^k3f9a]]\n\n  ![[Gone#^k3f9a]]\nin a line ![[Other]]')!
+  expect(Object.keys(drawn)).toEqual(['Gone#^k3f9a'])
+  expect(drawn['Gone#^k3f9a']).toBe(renderMarkdown('![[Gone#^k3f9a]]'))
+  expect(drawnOf('in a line ![[Other]]')).toBeUndefined()
+})

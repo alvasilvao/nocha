@@ -33,6 +33,7 @@ import { tagKey, tagPath } from '#/lib/tags'
 import { blockIdOf, findRefLine, lineEmbed, newBlockId } from '#/lib/blocks'
 import { cardKeys, embedCards, setEmbeds } from '#/components/embeds'
 import { loadCards } from '#/lib/note-cards'
+import { cardMarkdown } from '#/lib/drawn-blocks'
 import { onReachable } from '#/lib/offline'
 import { editorViews } from '#/lib/note-editor'
 import { filesOf, uploadFiles } from '#/lib/upload'
@@ -422,7 +423,7 @@ export const NoteEditor = forwardRef<
     notes: NoteRef[]
     /** The tags in use, for suggestions as # is typed. */
     tags?: TagCount[]
-    /** Its tables and callouts as they were when it was read, drawn. */
+    /** Its tables, callouts and cards as they were when it was read, drawn. */
     drawn?: Record<string, string>
     /** The channels and folders a ~name can mean. */
     places?: PlacesHere
@@ -683,7 +684,8 @@ export const NoteEditor = forwardRef<
       v.dispatch({ selection: { anchor: outsideFolds(v.state, writeAt(v)) } })
     }
     if (shortQuotes) drawWhole(v)
-    void loadEmbeds()
+    // Cards that came with it are asked for again: it may be a copy kept on this device, and what they quote may have changed.
+    void loadEmbeds(Object.keys(drawn ?? {}).some((key) => cardMarkdown(key) !== key))
     return () => {
       clearTimeout(embedTimer.current)
       v.destroy()

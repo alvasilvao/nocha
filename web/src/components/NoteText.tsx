@@ -3,11 +3,13 @@
 import { useLayoutEffect, useState } from 'react'
 import type { ComponentProps } from 'react'
 import type { NoteEditor as Editor } from '#/components/NoteEditor'
+import { Properties } from '#/components/Properties'
 import { Button } from '#/components/ui/button'
 import { useNoteEditor } from '#/lib/note-editor'
+import { cn } from '#/lib/utils'
 
-/** `body`: its text until the editor is here. `plain`: only that for now, laid out the same (PostEditor.tsx: a post far from the screen). */
-export function NoteText({ body, plain, ...editor }: ComponentProps<typeof Editor> & { body: string; plain?: boolean }) {
+/** `body`, `html`: its text until the editor is here, and that drawn by the server. `plain`: only that for now, laid out the same (PostEditor.tsx: a post far from the screen). */
+export function NoteText({ body, html, plain, ...editor }: ComponentProps<typeof Editor> & { body: string; html?: string; plain?: boolean }) {
   const NoteEditor = useNoteEditor()
   const editing = !!NoteEditor && NoteEditor !== 'failed' && !plain
   // The text stays until its editor is drawn (both, never on the screen): with neither for a moment, a page near its
@@ -27,9 +29,16 @@ export function NoteText({ body, plain, ...editor }: ComponentProps<typeof Edito
               </Button>
             </p>
           )}
-          {/* Its text meanwhile, laid out as the editor will (its theme). The file's: the server has no draft. */}
-          <div className="min-h-[50dvh] pb-8 text-[length:var(--body-size)] leading-normal break-words whitespace-pre-wrap [.message_&]:min-h-12 [.message_&]:pb-2">
-            {body}
+          {/* Its text meanwhile, about as the editor will show it, so little moves when it does. The file's: the server has no draft. */}
+          <div className={cn('min-h-[50dvh] pb-8 [.message_&]:min-h-12 [.message_&]:pb-2', html === undefined && 'text-[length:var(--body-size)] leading-normal break-words whitespace-pre-wrap')}>
+            {html === undefined ? (
+              body
+            ) : (
+              <>
+                <Properties body={body} asEditor />
+                <div className="md" dangerouslySetInnerHTML={{ __html: html }} />
+              </>
+            )}
           </div>
         </>
       )}
