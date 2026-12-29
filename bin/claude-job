@@ -9,7 +9,7 @@
 #                           (an old job instead: label, schedule, strict, no-post, reply-under, .claude/)
 #   prompt.md               the prompt; placeholders below are filled in
 #   instructions.md         optional: my standing instructions, added at {{INSTRUCTIONS}} (or at the end)
-#   data/                   job state and results (gitignored)
+#   data/                   job state and results (committed by the nightly backup)
 #   prepare                 optional, executable: runs first; its output fills {{CONTEXT}}. Exit 10 means
 #                           "nothing to do today": the run is skipped (no Claude, no failure)
 #   after                   optional, executable: runs with the result file once Claude has saved it

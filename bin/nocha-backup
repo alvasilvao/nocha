@@ -3,8 +3,8 @@
 # docs/install.md, "Back up"). Nothing is pushed anywhere: the notes and Nocha's database are private.
 #
 # 1. Nocha's database as SQL text (sqlite3 .dump: a consistent snapshot while Nocha writes) in the data
-#    folder's backup/nocha.sql, committed in the data folder's git repo with any other change (jobs/,
-#    nocha.toml; .gitignore keeps state/, logs/ and .env out).
+#    folder's backup/nocha.sql, committed in the data folder's git repo with any other change (jobs/
+#    with what they made, nocha.toml; .gitignore keeps state/, logs/ and .env out).
 # 2. The notes vault: committed in its own git repo (bin/notes-commit).
 # Restore the database with
 #   sqlite3 ~/nocha/state/nocha.db < ~/nocha/backup/nocha.sql     (into an empty file, with Nocha stopped)

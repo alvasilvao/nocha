@@ -43,10 +43,10 @@ The result appears as a post in the job's channel (`~weather`). The channel is c
 | `prepare` | optional, executable | runs first; what it prints becomes `{{CONTEXT}}`; exit 10 skips the run |
 | `after` | optional, executable | runs with the result file once it's saved |
 | `scripts/` | optional | helper scripts its runs use (with `shell = true`); a thread may add and change them |
-| `data/` | made for it | its results and any state it keeps (not in git) |
+| `data/` | made for it | its results and any state it keeps (in git from the nightly backup on) |
 
-In git: `job.toml`, `prompt.md`, `instructions.md` and the scripts. Your data folder is a git repo, and
-a change made from a thread is committed there.
+Your data folder is a git repo, on this computer only: a change made from a thread is committed there at once,
+and everything else in the job's folder each night. Not `scratch/`, where a run builds its examples.
 
 ## `job.toml`
 

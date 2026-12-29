@@ -46,8 +46,7 @@ EOF
 fi
 if [[ ! -f "$HOME_DIR/.gitignore" ]]; then
   cat > "$HOME_DIR/.gitignore" <<'EOF'
-# What a job makes and Nocha's working state: not history.
-jobs/*/data/
+# Nocha's working state, and what a job builds while it runs: not history. What jobs make (jobs/*/data/) is.
 jobs/*/scratch/
 state/
 logs/

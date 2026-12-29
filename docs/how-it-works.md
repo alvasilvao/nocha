@@ -62,7 +62,7 @@ shows it):
   `bin/job-schedule <name>` checks `schedule` and gives the next run; the scheduler reads `job.toml`
   every minute. Its threads can change `schedule`, never the rest.
 - `prompt.md`: the prompt (`{{DATE}}`, `{{WEEKDAY}}`, `{{TIME}}`, `{{WEEK_START}}`, `{{WEEK_END}}`, `{{TOMORROW}}`, `{{TOMORROW_WEEKDAY}}`, `{{YESTERDAY}}`, `{{YESTERDAY_WEEKDAY}}` are filled in; `{{FORMAT}}` and `{{CONTEXT}}` on a line of their own)
-- `data/`: job output and state (gitignored)
+- `data/`: job output and state (committed by the nightly backup)
 - Optional: `prepare` (executable; its output fills `{{CONTEXT}}`; exit 10 skips the run; try it with
   `bin/job-prepare <job>`), `after` (executable; runs with the result file, outside the run's
   confinement); both run in the job's folder with `JOB_DIR`, `JOB_NAME`, `NOCHA_HOME` and `NOTES_DIR` set.
