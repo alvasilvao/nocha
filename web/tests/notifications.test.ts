@@ -72,7 +72,7 @@ describe('notifications page', () => {
     // Moved, and a line further down: found by its words, the link follows it.
     vault({ [NOTE]: '# Today\n\nnew line\n- [ ] dentist 📅 2026-12-21 09:00\n' })
     const [moved] = listNotifications(at(14, 0))
-    expect(moved.todo).toEqual({ state: 'moved', when: 'Tomorrow · 09:00' })
+    expect(moved.todo).toEqual({ state: 'moved', when: 'Tomorrow 09:00' })
     expect(moved.url).toBe(`/calendar/day/2026-12-21?open=${encodeURIComponent(`t:${NOTE}:3`)}`)
 
     vault({ [NOTE]: '# Today\n' })

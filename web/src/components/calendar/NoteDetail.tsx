@@ -8,8 +8,8 @@ import type { CalItem } from '#/functions/calendar'
 import { getNote } from '#/functions/notes'
 import type { NoteView } from '#/functions/notes'
 import { useNoteOpened } from '#/hooks/use-note-opened'
-import { longDay } from '#/lib/calendar'
 import { plainLinks } from '#/lib/note-links'
+import { longDay } from '#/lib/dates'
 
 export function NoteDetail({ item, onClose }: { item: CalItem; onClose: () => void }) {
   const slug = item.href!.replace(/^\/notes\//, '')

@@ -12,10 +12,10 @@ import { getActivity } from '#/functions/activity'
 import { SHOWS, count, dayPlus, factsOf } from '#/lib/activity'
 import type { DayActivity, Show } from '#/lib/activity'
 import { copy } from '#/lib/copy'
-import { longDay } from '#/lib/dates'
+import { dayLabel, longDay } from '#/lib/dates'
 import { noteLink } from '#/lib/note-place'
-import { dayLabel } from '#/lib/todo-fields'
 import { cn } from '#/lib/utils'
+import { noteName } from '#/lib/post-title'
 
 // What I did, day by day (from my menu): a year of squares, and under it one day's facts and what's behind them. No
 // streaks and no scores: an empty day is only empty. What counts: server/activity.server.ts.
@@ -45,7 +45,7 @@ function ActivityPage() {
         <ActivityGrid days={days} today={today} day={d.day} show={show} />
         <div className="mt-6 flex items-center gap-1 px-2">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate font-semibold">{d.day === today ? 'Today' : longDay(d.day)}</h2>
+            <h2 className="truncate font-semibold">{d.day === today ? 'Today' : longDay(d.day, { year: true })}</h2>
             <p className="text-sm text-muted-foreground">
               {[factsOf(days.find((x) => x.day === d.day) ?? countsOf(d), show), ...more(d, show)].join(' · ')}
             </p>
@@ -105,7 +105,7 @@ function Day({ d, show }: { d: DayActivity; show: Show }) {
           return note ? (
             <NoteRow key={n.id} note={note} when={n.time} by={wordsSay(n)} where={n.folder} menus={menus} />
           ) : (
-            <Row key={n.id} icon={<FileX />} text={n.title} under={[wordsSay(n), n.there ? n.folder : 'Deleted since'].filter(Boolean).join(' · ')} time={n.time} />
+            <Row key={n.id} icon={<FileX />} text={noteName(n.title)} under={[wordsSay(n), n.there ? n.folder : 'Deleted since'].filter(Boolean).join(' · ')} time={n.time} />
           )
         }}
       />
@@ -117,7 +117,7 @@ function Day({ d, show }: { d: DayActivity; show: Show }) {
       <RowGroup
         name="To-dos done"
         items={mine.todos.map((t, i) => ({ ...t, key: i }))}
-        row={(t) => <Row key={t.key} note={t.noteId} icon={<SquareCheck />} text={t.text} under={t.noteId.split('/').pop()!} />}
+        row={(t) => <Row key={t.key} note={t.noteId} icon={<SquareCheck />} text={t.text} under={t.source} />}
       />
       <RowGroup
         name={`From your jobs and agents${d.answers ? ` (and ${count(d.answers, 'answer')} in threads)` : ''}`}

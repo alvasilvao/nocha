@@ -13,6 +13,7 @@ import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 import { closeOverlay } from '#/lib/overlay'
 import { writerIcon, writerName } from '#/lib/writer'
+import { noteName } from '#/lib/post-title'
 
 // New in notes: notes someone else changed since I saw them (server/notes-new.server.ts), a card per
 // run: a job's run or its after, a reply, Claude, a stretch of edits outside Nocha. What a channel's
@@ -100,7 +101,7 @@ function RunCard({ card, onLeave }: { card: NewRun; onLeave: () => void }) {
             {(ref, menuOpen) => (
               <div ref={ref} data-menu={menuOpen ? '' : undefined} className={`${heldRow} -mx-1 rounded-md px-1`}>
                 <Link to="/notes/$" params={{ _splat: noteSlug(n.id) }} search={{}} onClick={onLeave} className="font-medium hover:underline underline-offset-4">
-                  {n.title}
+                  {noteName(n.title)}
                 </Link>
                 {n.folder && <span className="ml-2 text-xs text-muted-foreground">{n.folder}</span>}
               </div>

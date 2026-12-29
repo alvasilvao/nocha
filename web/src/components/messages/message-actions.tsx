@@ -1,7 +1,7 @@
 // The lines of a message's menu (MessageMenu.tsx), and what was pressed to open it.
 import { AlarmClock, Copy, FileDown, Link2, ListChecks, ListTodo, MessageSquare, NotebookText, Quote, TextSelect } from 'lucide-react'
 import { linkMenu } from '#/components/link-actions'
-import { whenLabel } from '#/components/MessageMenu'
+import { whenAt } from '#/lib/dates'
 import type { MenuAction } from '#/components/MessageMenu'
 import { askQuote } from '#/components/QuoteSelection'
 import type { MessageChanges } from '#/components/messages/use-message-changes'
@@ -102,7 +102,7 @@ export function messageMenu({
       ? [
           {
             label: reminder ? 'Change reminder' : 'Remind me…',
-            hint: reminder ? whenLabel(reminder.dueAt) : undefined,
+            hint: reminder ? whenAt(reminder.dueAt) : undefined,
             icon: <AlarmClock />,
             onSelect: () => {},
             remind: true,

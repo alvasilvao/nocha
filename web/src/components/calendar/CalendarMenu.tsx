@@ -16,9 +16,8 @@ import { useTodoMenu } from '#/components/todo-menu'
 import type { CalItem } from '#/functions/calendar'
 import { setReminder } from '#/functions/messages'
 import { useLongPress } from '#/hooks/use-long-press'
-import { longDay } from '#/lib/calendar'
 import { copy } from '#/lib/copy'
-import { hm } from '#/lib/dates'
+import { hm, longDay } from '#/lib/dates'
 import { noteSlug } from '#/lib/note-links'
 
 const thingAt = (target: Element, touch: boolean) => target.closest<HTMLElement>(touch ? '[data-held]' : '[data-open], [data-item]')

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { calendarItems, dueOf, noteSummary, postTitle, sourceOf, withoutIcon } from '#/server/calendar.server'
+import { calendarItems, dueOf, noteSummary, sourceOf, withoutIcon } from '#/server/calendar.server'
+import { postTitle } from '#/server/post-title.server'
 import { vault } from './helpers'
 
 describe('calendar text', () => {
@@ -46,7 +47,7 @@ describe('moving a to-do', () => {
 
 describe('sourceOf', () => {
   it('names a daily note by its day', () => {
-    expect(sourceOf('Daily/2026-12-15')).toBe('Tue 15 Dec note')
+    expect(sourceOf(`Daily/${new Date().getFullYear()}-12-15`)).toMatch(/^\w{3} 15 Dec note$/)
   })
   it('names any other note by its name', () => {
     expect(sourceOf('Projects/Nocha ideas')).toBe('Nocha ideas')

@@ -22,7 +22,7 @@ import { Button } from '#/components/ui/button'
 import { pickFolder } from '#/components/FolderPicker'
 import { askConfirm, askText } from '#/components/Ask'
 import { toastDeleted } from '#/components/delete-toast'
-import { whenLabel } from '#/components/MessageMenu'
+import { whenAt } from '#/lib/dates'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { RowMenu } from '#/components/RowMenu'
 import { notesIn } from '#/lib/folder-counts'
@@ -44,6 +44,7 @@ import type { PostPlace } from '#/functions/notes'
 import { cn } from '#/lib/utils'
 import { channelLink } from '#/lib/channel-link'
 import { useChannelNamed } from '#/hooks/use-channel-named'
+import { noteName } from '#/lib/post-title'
 
 type Channel = { folder: string; name: string; fixed: boolean }
 export type Tree = {
@@ -288,7 +289,7 @@ const starAction = (kind: StarKind, ref: string, actions: Actions): MenuAction =
 export const remindAction = (dueAt: number | null): MenuAction => ({
   label: 'Remind me',
   icon: <AlarmClock />,
-  hint: dueAt === null ? undefined : whenLabel(dueAt),
+  hint: dueAt === null ? undefined : whenAt(dueAt),
   remind: true,
   onSelect: () => {},
 })
@@ -328,7 +329,7 @@ const shortPath = (path: string) => {
 }
 
 export const noteMenu = (n: NoteRef, isPost: boolean, actions: Actions, inSection?: PanelSection): MenuModel => ({
-  title: n.title,
+  title: noteName(n.title),
   actions: [
     { label: shortPath(n.folder) || 'All notes', icon: <Folder />, group: 'In folder', onSelect: () => actions.showFolder(n.folder) },
     ...(isPost ? [{ label: 'Open as note', icon: <NotebookPen />, onSelect: () => actions.openAsNote(n) }] : []),

@@ -12,6 +12,7 @@ import { getStarredLines, orderStars } from '#/functions/sidebar'
 import type { StarKind } from '#/functions/sidebar'
 import { nameHas } from '#/lib/find-names'
 import { failed } from '#/lib/notice'
+import { findable, noteName } from '#/lib/post-title'
 
 // The notes and folders I starred: folders first, each in the order dragged (Edit order), or
 // by name (?sort=name). Starred channels are in the side panel. Which ones comes with the root (its stars and the notes
@@ -51,7 +52,7 @@ function StarredPage() {
     return sort === 'name' ? found.sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true, sensitivity: 'base' })) : found
   }
   const folderItems = useMemo(() => folders.map((f) => ({ id: f, label: nameOf(f), icon: <Folder /> })), [folders])
-  const noteItems = useMemo(() => notes.map((n) => ({ id: n.id, label: n.title, icon: <FileText /> })), [notes])
+  const noteItems = useMemo(() => notes.map((n) => ({ id: n.id, label: noteName(n.title), icon: <FileText /> })), [notes])
 
   const save = async (kind: StarKind, refs: string[]) => {
     try {
@@ -101,13 +102,13 @@ function StarredPage() {
             />
             <RowGroup
               name="Notes"
-              items={shown(notes, (n) => n.title)}
+              items={shown(notes, (n) => findable(n.title))}
               row={(n) => <NoteRow key={n.id} note={n} when={lines[n.id]?.when} where={n.folder} lines={[lines[n.id]?.excerpt ?? '']} menus={menus} />}
             />
             {none ? (
               <Empty>Nothing starred yet. Tap the star on a note or folder to keep it here.</Empty>
             ) : (
-              !shown(folders, nameOf).length && !shown(notes, (n) => n.title).length && <Empty>Nothing here by that name.</Empty>
+              !shown(folders, nameOf).length && !shown(notes, (n) => findable(n.title)).length && <Empty>Nothing here by that name.</Empty>
             )}
           </>
         )}

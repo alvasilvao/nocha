@@ -12,7 +12,8 @@ import { getRecent } from '#/functions/sidebar'
 import type { RecentItem } from '#/functions/sidebar'
 import { nameHas } from '#/lib/find-names'
 import { heldRows } from '#/lib/held-rows'
-import { dayLabel } from '#/lib/todo-fields'
+import { findable } from '#/lib/post-title'
+import { dayLabel } from '#/lib/dates'
 
 // The way back to a note, by day: the ones I opened last, or (?show=updated) the ones a job, an agent or
 // another app changed last, with who and what (server/recent-notes.server.ts).
@@ -33,7 +34,7 @@ function RecentPage() {
   if (held.tab !== tab || held.latest !== latest || held.side !== side)
     setHeld({ tab, latest, side, rows: held.tab === tab && side ? heldRows(held.rows, held.latest, latest) : latest })
   const [q, setQ] = useFindBox('recent', asked)
-  const days = useMemo(() => byDay(held.rows.filter((r) => nameHas(q)(r.title))), [held.rows, q])
+  const days = useMemo(() => byDay(held.rows.filter((r) => nameHas(q)(findable(r.title)))), [held.rows, q])
   const navigate = useNavigate()
   const menus = useAllNotes()
   return (

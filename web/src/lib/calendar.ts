@@ -1,6 +1,6 @@
 // The calendar page’s views, dates and what’s remembered on this device (routes/calendar.{-$view}.{-$date}.tsx).
 import type { CalItem, CalKind } from '#/functions/calendar'
-import { pad } from '#/lib/dates'
+import { MON, MONTHS, pad } from '#/lib/dates'
 import { isNarrow } from '#/lib/viewport'
 
 export type View = 'day' | '3day' | '4day' | 'week' | 'month' | 'agenda'
@@ -19,21 +19,6 @@ export const AGENDA_DAYS = 30
 // ── Dates ───────────────────────────────────────────────────────────────────────────────
 
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-export const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-export const MON = MONTHS.map((m) => m.slice(0, 3))
-
-export function parseDay(s: string) {
-  const [y, m, d] = s.split('-').map(Number)
-  return new Date(y, m - 1, d)
-}
-
-/** 'Thursday 24 December' */
-export const longDay = (day: string) => {
-  const d = parseDay(day)
-  return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
-}
 export const monthOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
 export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
 export const mondayOf = (d: Date) => addDays(d, -((d.getDay() + 6) % 7))
@@ -126,11 +111,6 @@ export const writePrefs = (p: Partial<Prefs>) => {
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify({ ...readPrefs(), ...p }))
   } catch {}
-}
-
-export const dayLabel = (day: string, today: string) => {
-  const diff = Math.round((parseDay(day).getTime() - parseDay(today).getTime()) / 86_400_000)
-  return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : null
 }
 
 export const HOUR_PX = 56

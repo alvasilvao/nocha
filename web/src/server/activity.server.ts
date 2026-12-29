@@ -9,7 +9,9 @@ import { channelWords } from '#/lib/channel-named'
 import { hm, isDay, ymd } from '#/lib/dates'
 import type { DayActivity, DayCounts } from '#/lib/activity'
 import { messageWords } from '#/lib/words'
-import { postTitle, withoutIcon } from './calendar.server'
+import { preview } from './markdown.server'
+import { postTitle } from './post-title.server'
+import { sourceOf } from './calendar.server'
 import { dmOf } from './channels.server'
 import { stmt } from './db.server'
 import { refresh } from './notes-index.server'
@@ -82,7 +84,7 @@ export function activityDay(day: string): DayActivity {
   if (!isDay(day)) throw new Error('Days are YYYY-MM-DD')
   const there = refresh()
   const channels = new Map(
-    (stmt('SELECT id, name, icon, bot_label, bot_icon FROM channels').all() as { id: string; name: string; icon: string | null; bot_label: string | null; bot_icon: string | null }[]).map((c) => [c.id, c]),
+    (stmt('SELECT id, name, label, icon, bot_label, bot_icon FROM channels').all() as { id: string; name: string; label: string; icon: string | null; bot_label: string | null; bot_icon: string | null }[]).map((c) => [c.id, c]),
   )
   const where = (id: string) => {
     const c = channels.get(id)
@@ -99,7 +101,7 @@ export function activityDay(day: string): DayActivity {
   }))
   const messages = sent(day, day).map((m) => ({
     id: m.id,
-    text: postTitle(m.body.replace(/^\s*>.*$/gm, '')) || postTitle(m.body),
+    text: preview(m.body.replace(/^\s*>.*$/gm, '')) || preview(m.body),
     where: where(m.channel_id),
     time: hm(new Date(m.created_at)),
     words: wordsOf(m),
@@ -107,12 +109,12 @@ export function activityDay(day: string): DayActivity {
   }))
   const todos = ticked()
     .filter((x) => x.day === day)
-    .map(({ t }) => ({ text: postTitle(fieldsOf(t).text), noteId: t.noteId }))
+    .map(({ t }) => ({ text: preview(fieldsOf(t).text), noteId: t.noteId, source: sourceOf(t.noteId) }))
   const theirs = (replies: boolean) => `FROM messages WHERE author != 'me' AND hidden_at IS NULL AND thread_id IS ${replies ? 'NOT ' : ''}NULL AND created_at >= ? AND created_at < ?`
   const span = [startOf(day), startOf(day, 1)]
   const posts = (stmt(`SELECT id, body, channel_id, created_at ${theirs(false)} ORDER BY created_at DESC`).all(...span) as Sent[]).map((m) => ({
     id: m.id,
-    text: withoutIcon(postTitle(m.body), channels.get(m.channel_id)?.icon),
+    text: postTitle(m.body, channels.get(m.channel_id)),
     where: where(m.channel_id),
     time: hm(new Date(m.created_at)),
   }))

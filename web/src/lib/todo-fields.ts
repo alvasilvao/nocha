@@ -10,6 +10,7 @@
 // The older order, a time before the words (`- [ ] 14:00-15:00 call the dentist 📅 2026-12-20`, as
 // Obsidian's Day Planner writes them), is still read; a to-do is written the new way when it's edited.
 // Shared by the pages and the server.
+import { DAY_SHORT, dayLabel, daysBetween, MON, parseDay } from '#/lib/dates'
 
 export type Remind = number | 'off' | null // minutes before its start; 'off' none; null the default
 
@@ -205,16 +206,6 @@ export function fieldRanges(text: string): { from: number; to: number; kind: 'wh
 
 // ── Showing them ─────────────────────────────────────────────────────────────────────────
 
-const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-const dateOf = (day: string) => {
-  const [y, m, d] = day.split('-').map(Number)
-  return new Date(y, m - 1, d)
-}
-/** Whole days from `today` to `day` (both YYYY-MM-DD). */
-export const daysBetween = (today: string, day: string) => Math.round((dateOf(day).getTime() - dateOf(today).getTime()) / 86_400_000)
-
 /** The To-do page's sections for dated to-dos, in the order shown. */
 export const DEADLINES = ['Overdue', 'Today', 'Tomorrow', 'This week', 'Next week', 'Later'] as const
 
@@ -224,16 +215,16 @@ export function deadlineOf(day: string, today: string): (typeof DEADLINES)[numbe
   if (n < 0) return 'Overdue'
   if (n === 0) return 'Today'
   if (n === 1) return 'Tomorrow'
-  const toSunday = (7 - dateOf(today).getDay()) % 7
+  const toSunday = (7 - parseDay(today).getDay()) % 7
   return n <= toSunday ? 'This week' : n <= toSunday + 7 ? 'Next week' : 'Later'
 }
 
 /** Which days a section has, beside its name: "Mon 28 Dec", "Wed 30 Dec – Sun 3 Jan". None for Overdue and Later. */
 export function deadlineDates(title: (typeof DEADLINES)[number], today: string): string | undefined {
-  const t = dateOf(today)
+  const t = parseDay(today)
   const on = (n: number) => {
     const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + n)
-    return `${SHORT_DAYS[d.getDay()]} ${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`
+    return `${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`
   }
   const toSunday = (7 - t.getDay()) % 7
   // Tomorrow has its own section, so the week's (or, on a Sunday, the next one's) starts after it.
@@ -251,22 +242,10 @@ export function orderSections<T extends { title: string }>(deadlines: T[], undat
   return [...deadlines.filter(now), ...undated, ...deadlines.filter((g) => !now(g))]
 }
 
-/** "Today", "Tomorrow", "Yesterday", "Sat" (this week), "Fri 2 Jan" (further), "Fri 2 Jan 2027" (another year). */
-export function dayLabel(day: string, today: string) {
-  const n = daysBetween(today, day)
-  if (n === 0) return 'Today'
-  if (n === 1) return 'Tomorrow'
-  if (n === -1) return 'Yesterday'
-  const d = dateOf(day)
-  if (n > 1 && n < 7) return SHORT_DAYS[d.getDay()]
-  const year = d.getFullYear() === dateOf(today).getFullYear() ? '' : ` ${d.getFullYear()}`
-  return `${SHORT_DAYS[d.getDay()]} ${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}${year}`
-}
-
-/** "Today · 14:00–15:00", "Fri 2 Jan": a to-do's day and time, for a chip. Null without a day. */
+/** "Today 14:00–15:00", "Fri 2 Jan": a to-do's day and time, for a chip. Null without a day. */
 export function whenLabel(f: Pick<TodoFields, 'day' | 'start' | 'end'>, today: string) {
   if (!f.day) return null
-  const time = f.start === null ? '' : ` · ${hhmm(f.start)}${f.end !== null ? `–${hhmm(f.end)}` : ''}`
+  const time = f.start === null ? '' : ` ${hhmm(f.start)}${f.end !== null ? `–${hhmm(f.end)}` : ''}`
   return dayLabel(f.day, today) + time
 }
 

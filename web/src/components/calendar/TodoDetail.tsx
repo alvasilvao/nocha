@@ -5,11 +5,11 @@ import { TodoEditor, useDefaultRemind, useServerTodo } from '#/components/TodoEd
 import { Button } from '#/components/ui/button'
 import type { CalItem } from '#/functions/calendar'
 import { useInstantDone } from '#/hooks/use-instant-done'
-import { longDay } from '#/lib/calendar'
 import { haptic } from '#/lib/haptics'
 import { plainLinks } from '#/lib/note-links'
 import { hhmm, remindLabel } from '#/lib/todo-fields'
 import { cn } from '#/lib/utils'
+import { longDay } from '#/lib/dates'
 
 export function TodoDetail({ item, onShowDay, onGone, onLine }: {
   item: CalItem
@@ -77,8 +77,8 @@ export function TodoDetail({ item, onShowDay, onGone, onLine }: {
         <button type="button" className={row} onClick={() => setEditing(true)}>
           <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1">
-            {f.day ? longDay(f.day) : 'No date'}
-            {f.day && <span className="text-muted-foreground tabular-nums"> · {time}</span>}
+            {f.day ? longDay(f.day, { year: true }) : 'No date'}
+            {f.day && <span className="text-muted-foreground tabular-nums">, {time}</span>}
           </span>
         </button>
         {f.day && f.start !== null && (

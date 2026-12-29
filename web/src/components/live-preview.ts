@@ -25,10 +25,10 @@ import { placesIn } from '#/lib/place-links'
 import type { FindPlace } from '#/lib/place-links'
 import { CHECK_ITEM } from '#/lib/editor-blocks'
 import { doneTarget, isEmptyItem } from '#/lib/task-lines'
-import { ymd } from '#/lib/dates'
-import { dayLabel, fieldRanges, markDoneOn, nextTodo, parseTodo, remindChip, whenLabel } from '#/lib/todo-fields'
+import { dayLabel, ymd } from '#/lib/dates'
+import { fieldRanges, markDoneOn, nextTodo, parseTodo, remindChip, whenLabel } from '#/lib/todo-fields'
 
-/** A to-do's detail as a chip ("📅 Today · 14:00", "🔔 30 min"); a tap opens its editor. */
+/** A to-do's detail as a chip ("📅 Today 14:00", "🔔 30 min"); a tap opens its editor. */
 class FieldChip extends WidgetType {
   constructor(
     readonly label: string,

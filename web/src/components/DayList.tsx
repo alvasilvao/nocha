@@ -1,4 +1,4 @@
-import { dayLabel } from '#/lib/todo-fields'
+import { dayLabel } from '#/lib/dates'
 
 /** Items, newest first, by their day. */
 export function byDay<T extends { day: string }>(items: T[]) {

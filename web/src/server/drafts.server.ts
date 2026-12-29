@@ -4,6 +4,7 @@
 // version (postMessage). Server only.
 import { notify } from './bus.server'
 import { db, stmt } from './db.server'
+import { postTitle } from './post-title.server'
 
 /** The longest draft (as the longest reply). */
 const MAX_DRAFT = 20_000
@@ -116,7 +117,7 @@ export const allDrafts = () =>
 export type DraftRow = {
   postId: number
   channel: { id: string; name: string; icon: string }
-  postBody: string
+  title: string // postTitle
   body: string
   updatedAt: number
 }
@@ -124,15 +125,15 @@ export type DraftRow = {
 /** The Drafts page: every draft on a post still shown, the latest first. */
 export function listDrafts(): DraftRow[] {
   const rows = stmt(
-      `SELECT d.thread_id AS postId, d.body, d.updated_at AS updatedAt, p.body AS postBody, c.id AS channelId, c.name, c.icon
+      `SELECT d.thread_id AS postId, d.body, d.updated_at AS updatedAt, p.body AS postBody, c.id AS channelId, c.name, c.icon, c.label
        FROM drafts d JOIN messages p ON p.id = d.thread_id JOIN channels c ON c.id = p.channel_id
        WHERE p.hidden_at IS NULL ORDER BY d.updated_at DESC`,
     )
-    .all() as { postId: number; body: string; updatedAt: number; postBody: string; channelId: string; name: string; icon: string }[]
+    .all() as { postId: number; body: string; updatedAt: number; postBody: string; channelId: string; name: string; icon: string; label: string }[]
   return rows.map((r) => ({
     postId: r.postId,
     channel: { id: r.channelId, name: r.name, icon: r.icon },
-    postBody: r.postBody,
+    title: postTitle(r.postBody, r),
     body: r.body,
     updatedAt: r.updatedAt,
   }))

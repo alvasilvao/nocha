@@ -16,8 +16,7 @@ import { Select } from '#/components/ui/select'
 import { deleteTodoLine, tickTodo } from '#/components/todo-changes'
 import type { TodoRef } from '#/components/todo-changes'
 import { editTodo } from '#/functions/todos'
-import { DAY_NAMES, MONTHS } from '#/lib/calendar'
-import { ymd } from '#/lib/dates'
+import { longDay, ymd } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
 import { haptic } from '#/lib/haptics'
 import { titlePasted } from '#/lib/paste-link'
@@ -29,11 +28,6 @@ import { cn } from '#/lib/utils'
 const STEP = 30 // the start times offered, in minutes
 const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240]
 
-const longDay = (day: string) => {
-  const [y, m, d] = day.split('-').map(Number)
-  const date = new Date(y, m - 1, d)
-  return `${DAY_NAMES[date.getDay()]} ${d} ${MONTHS[m - 1]}${y === new Date().getFullYear() ? '' : ` ${y}`}`
-}
 const lengthLabel = (n: number) => (n < 60 ? `${n} min` : `${n / 60} h`)
 
 const rootApi = getRouteApi('__root__')
@@ -78,7 +72,7 @@ function Row({ icon, title, note, children }: { icon: React.ReactNode; title: st
 function DayButton({ value, noteDay, onChange }: { value: string; noteDay?: string; onChange: (day: string) => void }) {
   const touch = useTouch()
   const shownDay = value || noteDay
-  const words = shownDay ? longDay(shownDay) : 'No date'
+  const words = shownDay ? longDay(shownDay, { year: true }) : 'No date'
   const look = cn(
     'relative flex h-8 min-w-0 cursor-pointer items-center overflow-hidden rounded-md px-2.5 text-sm font-medium tabular-nums outline-none',
     'transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',

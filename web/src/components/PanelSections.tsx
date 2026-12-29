@@ -33,6 +33,7 @@ import { failed } from '#/lib/notice'
 import { sectionOrder } from '#/lib/section-order'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
+import { noteName } from '#/lib/post-title'
 
 /** A section's item that's still there. */
 type Found =
@@ -228,7 +229,7 @@ const asReorder = (i: Found): ReorderItem =>
     ? { id: i.key, label: i.channel.dm?.label ?? i.channel.name, icon: i.channel.dm ? <span><AgentIcon icon={i.channel.dm.icon} /></span> : <ChannelIcon strokeWidth={2.25} /> }
     : i.kind === 'folder'
       ? { id: i.key, label: i.name, icon: <Folder /> }
-      : { id: i.key, label: i.note.title, icon: <FileText /> }
+      : { id: i.key, label: noteName(i.note.title), icon: <FileText /> }
 
 /** A folder's or a note's row. */
 function NotesItem({ item, notes, section }: { item: Exclude<Found, { kind: 'channel' }>; notes: Notes; section: PanelSection }) {
@@ -240,9 +241,9 @@ function NotesItem({ item, notes, section }: { item: Exclude<Found, { kind: 'cha
     return (
       <NoteMenu<HTMLAnchorElement> note={item.note} notes={notes} inSection={section}>
         {(ref, menuOpen) => (
-          <Link {...noteLink(item.note.id, notes.tree.posts[item.note.id])} {...dragRow({ item: fromKey(item.key), name: item.note.title, from: section })} {...byHand} ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(row, item.note.id === notes.active?.id && ui.panelLinkOn)}>
+          <Link {...noteLink(item.note.id, notes.tree.posts[item.note.id])} {...dragRow({ item: fromKey(item.key), name: noteName(item.note.title), from: section })} {...byHand} ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(row, item.note.id === notes.active?.id && ui.panelLinkOn)}>
             <FileText className={sidebarIcon} />
-            <span className="truncate">{item.note.title}</span>
+            <span className="truncate">{noteName(item.note.title)}</span>
           </Link>
         )}
       </NoteMenu>

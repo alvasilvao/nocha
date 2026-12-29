@@ -8,7 +8,7 @@ import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import { addOutsideCalendar, getCalendars, refreshOutsideCalendar, removeOutsideCalendar, renameOutsideCalendar } from '#/functions/outside-calendars'
 import type { OutsideCalendar } from '#/functions/outside-calendars'
-import { hm } from '#/lib/dates'
+import { whenAt } from '#/lib/dates'
 import { failed } from '#/lib/notice'
 
 export function CalendarSettings() {
@@ -76,7 +76,7 @@ export function CalendarSettings() {
                 <p className={c.failed ? 'px-2 pt-0.5 text-xs text-destructive' : 'px-2 pt-0.5 text-xs text-muted-foreground'}>
                   {c.failed ? 'Couldn’t read it the last time. ' : ''}
                   {c.readAt
-                    ? `Read ${new Date(c.readAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} at ${hm(new Date(c.readAt))}`
+                    ? `Read ${whenAt(c.readAt)}`
                     : 'Not read yet'}
                   {` · ${c.host}`}
                 </p>

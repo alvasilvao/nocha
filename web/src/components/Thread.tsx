@@ -11,7 +11,7 @@ import { toast } from 'sonner'
 import { MessageItem } from '#/components/MessageItem'
 import { MessageDays } from '#/components/messages/MessageDays'
 import { ReplyBox } from '#/components/threads/ReplyBox'
-import { Answering, answererOf, shortTime } from '#/components/threads/ThreadFooter'
+import { Answering, answererOf } from '#/components/threads/ThreadFooter'
 import { quoteKey } from '#/components/threads/open-thread'
 import { useArrival } from '#/components/threads/use-arrival'
 import { Button } from '#/components/ui/button'
@@ -25,12 +25,13 @@ import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 import { threadNoteOf } from '#/lib/thread-note'
 import { cn } from '#/lib/utils'
+import { shortWhen } from '#/lib/dates'
 
 /** "✎ Post updated 08:20" between replies, where the post got a new version (the job ran again). */
 function PostUpdated({ at }: { at: number }) {
   return (
     <div className="px-4 py-1.5 text-center text-xs text-muted-foreground md:px-5">
-      ✎ Post updated {shortTime(at)}
+      ✎ Post updated {shortWhen(at)}
     </div>
   )
 }

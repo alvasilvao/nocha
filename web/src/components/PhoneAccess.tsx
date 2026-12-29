@@ -13,8 +13,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { changeFunnel, connectTailscale, getAccess, newPairLink, removeDevice, removePasskeyOf, retryTailscale, startTailscale } from '#/functions/access'
 import type { Access } from '#/functions/access'
 import { failed } from '#/lib/notice'
+import { shortDate } from '#/lib/dates'
 
-const when = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** A QR code, drawn from its modules (no markup from elsewhere). */
 export function QrCode({ text, className }: { text: string; className?: string }) {
@@ -160,7 +160,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
                   {d.here && <span className="font-normal text-muted-foreground"> · this one</span>}
                 </>
               }
-              hint={at(d.rpId) ?? `Since ${when(d.createdAt)} · last used ${when(d.lastSeenAt)}`}
+              hint={at(d.rpId) ?? `Since ${shortDate(d.createdAt)} · last used ${shortDate(d.lastSeenAt)}`}
             >
               <Button variant="ghost" size="sm" disabled={busy} aria-label={`Remove ${d.name}`} onClick={() => setRemoving(d)}>
                 Remove

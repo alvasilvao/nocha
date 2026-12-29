@@ -5,7 +5,8 @@ import { db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
 import type { Payload, Subscription } from '#/server/push.server'
 import { removePasskey } from '#/server/auth.server'
-import { checkSubscription, claimSubscription, flushAll, listDevices, notificationText, saveSubscription, sendTest, setSender, shouldPush } from '#/server/push.server'
+import { checkSubscription, claimSubscription, flushAll, listDevices, saveSubscription, sendTest, setSender, shouldPush } from '#/server/push.server'
+import { postTitle } from '#/server/post-title.server'
 import { listNotifications } from '#/server/notifications.server'
 
 process.env.VAPID_PUBLIC_KEY = 'test-public'
@@ -253,7 +254,7 @@ describe('subscriptions', () => {
 })
 
 describe('notification text', () => {
-  const t = notificationText
+  const t = (md: string, icon: string, label: string) => postTitle(md, { icon, label })
 
   it('a digest headed by its channel and date shows its summary line', () => {
     const md = '# ⚽ Football — Monday 14 December\n*A quiet Monday with two big clubs upset.*\n\n### 1 · Juventus 1–2 Monza'

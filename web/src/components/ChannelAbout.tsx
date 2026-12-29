@@ -62,7 +62,7 @@ export function ChannelAboutButton({ channelId, name, icon, open, onOpenChange }
         className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
       >
         {next && (
-          <span className="tabular-nums" title={new Date(next).toLocaleString()}>
+          <span className="tabular-nums" title={whenAt(next)}>
             next {next - Date.now() < 86_400_000 ? hm(new Date(next)) : whenAt(next, Date.now())}
           </span>
         )}

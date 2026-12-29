@@ -11,7 +11,7 @@ import { DateField, TimeField } from '#/components/ui/date-time'
 import { useTouch } from '#/hooks/use-touch'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import { cn } from '#/lib/utils'
-import { hm, ymd } from '#/lib/dates'
+import { hm, whenAt, ymd } from '#/lib/dates'
 
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '✅']
 const MORE_REACTIONS = [
@@ -65,20 +65,6 @@ const addDays = (d: Date, n: number) => {
   t.setDate(t.getDate() + n)
   return t
 }
-const hhmm = (t: Date) => t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-
-/** "Today 15:30", "Tomorrow 08:00", "Mon 08:00", "3 Jan 08:00": when a reminder is due. */
-export function whenLabel(t: number) {
-  const d = new Date(t)
-  const today = atTime(new Date(), 0)
-  const days = Math.round((atTime(d, 0).getTime() - today.getTime()) / 86_400_000)
-  if (days === 0) return `Today ${hhmm(d)}`
-  if (days === 1) return `Tomorrow ${hhmm(d)}`
-  if (days === -1) return `Yesterday ${hhmm(d)}`
-  if (days > 1 && days < 7) return `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${hhmm(d)}`
-  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${hhmm(d)}`
-}
-
 /** The quick choices for "Remind me", from now. */
 export function remindChoices(now = new Date()) {
   const inMin = (min: number) => {
@@ -257,11 +243,11 @@ function RemindView({
   const row = 'flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-[16px] hover:bg-accent active:bg-accent md:min-h-10 md:text-sm'
   return (
     <div className="border-t pb-2">
-      <BackRow label={remind.dueAt ? `Reminder: ${whenLabel(remind.dueAt)}` : 'Remind me'} onBack={onBack} />
+      <BackRow label={remind.dueAt ? `Reminder: ${whenAt(remind.dueAt)}` : 'Remind me'} onBack={onBack} />
       {remindChoices().map((c) => (
         <button key={c.label} type="button" className={row} onClick={() => run(() => remind.set(c.at.getTime()))}>
           <span className="flex-1">{c.label}</span>
-          <span className="text-sm text-muted-foreground tabular-nums">{whenLabel(c.at.getTime())}</span>
+          <span className="text-sm text-muted-foreground tabular-nums">{whenAt(c.at.getTime())}</span>
         </button>
       ))}
       <form

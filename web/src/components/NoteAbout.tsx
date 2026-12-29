@@ -8,10 +8,11 @@ import type { NoteView } from '#/functions/notes'
 import { heldRow } from '#/components/RowMenu'
 import { NoteMenu, useAllNotes } from '#/components/note-actions'
 import { inPane, useOpenNote } from '#/hooks/use-open-note'
-import { fromNow } from '#/lib/dates'
+import { fromNow, whenAt } from '#/lib/dates'
 import { noteSlug } from '#/lib/note-links'
 import { cn } from '#/lib/utils'
 import { isWide } from '#/lib/viewport'
+import { noteName } from '#/lib/post-title'
 
 type Existing = NoteView
 
@@ -76,7 +77,7 @@ export function Changes({ note }: { note: Existing }) {
       <span className="font-medium text-foreground">{c.who}</span>
       {c.how && <span> · {c.how}</span>}
       <span> · {c.summary}</span>
-      <span title={new Date(c.at).toLocaleString()}> · {fromNow(c.at, now)}</span>
+      <span title={whenAt(c.at)}> · {fromNow(c.at, now)}</span>
     </>
   )
   const [last, ...rest] = note.changes
@@ -128,7 +129,7 @@ function LinkedFrom({ note }: { note: Existing }) {
             className={cn(heldRow, 'flex flex-col rounded-md px-2 py-1.5 transition-colors hover:bg-muted/50')}
           >
             <span className="flex items-baseline gap-2">
-              <span className="truncate text-sm font-medium">{n.title}</span>
+              <span className="truncate text-sm font-medium">{noteName(n.title)}</span>
               {n.folder && <span className="truncate text-xs text-muted-foreground">{n.folder}</span>}
             </span>
             {/* The lines that link here (what that day's note said about this one), else the note's first line. */}

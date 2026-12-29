@@ -20,6 +20,7 @@ import { openOver } from '#/lib/overlay'
 import { cn } from '#/lib/utils'
 import { writerIcon, writerName } from '#/lib/writer'
 import { useParts } from '#/styles'
+import { noteName } from '#/lib/post-title'
 
 // New in notes' list: every run that changed notes, by day, for 30 days, those with something I haven't
 // seen bold with a dot (what's left out: server/notes-new.server.ts). A run of one note opens it; one of
@@ -99,8 +100,8 @@ function Run({ run }: { run: ListedRun }) {
   const body = (
     <InboxRowBody
       icon={<IconTile icon={writerIcon(run.who)} size="sm" className={inboxIcon} />}
-      title={<>{writerName(run.who)} <span className="font-normal text-muted-foreground">·</span> {one ? one.title : `${run.notes.length} notes`}</>}
-      text={one ? one.summary : run.notes.map((n) => n.title).join(', ')}
+      title={<>{writerName(run.who)} <span className="font-normal text-muted-foreground">·</span> {one ? noteName(one.title) : `${run.notes.length} notes`}</>}
+      text={one ? one.summary : run.notes.map((n) => noteName(n.title)).join(', ')}
       meta={(run.how || !one) && <>{!one && <ChevronRight aria-hidden className={cn('size-3.5 transition-transform', open && 'rotate-90')} />}{run.how || (open ? 'Hide notes' : 'Show notes')}</>}
       time={run.time}
       isNew={isNew}
@@ -155,7 +156,7 @@ function NoteRow({ note, menus }: { note: ListedNote; menus: ReturnType<typeof u
         <div ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'relative')}>
           <NoteListLink id={note.id} className="flex min-h-11 flex-col justify-center py-1.5 pr-4 pl-15 transition-colors hover:bg-accent/50">
             {note.unseen && <span role="img" aria-label="New" className={cn(ui.unreadDot, 'absolute top-1/2 left-11 size-2 -translate-y-1/2')} />}
-            <span className={cn('truncate', note.unseen ? ui.unreadTitle : 'text-muted-foreground')}>{note.title}</span>
+            <span className={cn('truncate', note.unseen ? ui.unreadTitle : 'text-muted-foreground')}>{noteName(note.title)}</span>
             <span className="truncate text-xs text-muted-foreground">{[note.folder, note.summary].filter(Boolean).join(' · ')}</span>
           </NoteListLink>
         </div>

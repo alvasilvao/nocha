@@ -3,8 +3,8 @@ import { Plus } from 'lucide-react'
 import { DayList } from '#/components/calendar/items'
 import { Button } from '#/components/ui/button'
 import type { CalItem } from '#/functions/calendar'
-import { DAY_SHORT, MON, parseDay, weekSpan } from '#/lib/calendar'
-import { weekOf } from '#/lib/dates'
+import { weekSpan } from '#/lib/calendar'
+import { DAY_SHORT, MON, parseDay, weekOf } from '#/lib/dates'
 import { cn } from '#/lib/utils'
 
 export function AgendaView({

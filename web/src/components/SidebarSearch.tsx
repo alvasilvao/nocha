@@ -34,6 +34,7 @@ import { onReachable } from '#/lib/offline'
 import { channelHits } from '#/lib/switcher'
 import { cn } from '#/lib/utils'
 import { useChannelNamed } from '#/hooks/use-channel-named'
+import { noteName } from '#/lib/post-title'
 
 const markCls = '[&_mark]:rounded-sm [&_mark]:bg-warning/30 [&_mark]:px-0.5 [&_mark]:text-foreground'
 
@@ -162,7 +163,7 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
               <>
                 <span className="flex items-baseline justify-between gap-2 text-sm">
                   <span className="truncate font-medium">
-                    {n.thread ? '💬' : '📝'} {n.thread ? `Thread on ${n.title}` : n.title}
+                    {n.thread ? '💬' : '📝'} {n.thread ? `Thread on ${noteName(n.title)}` : noteName(n.title)}
                   </span>
                   {n.folder && <span className="max-w-[50%] shrink-0 truncate text-xs text-muted-foreground">{n.folder}</span>}
                 </span>
@@ -190,7 +191,7 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
             }
             // A thread's note opens the thread: not a note to rename or move.
             return n.thread ? (
-              <PageMenu key={n.id} title={`Thread on ${n.title}`}>{row}</PageMenu>
+              <PageMenu key={n.id} title={`Thread on ${noteName(n.title)}`}>{row}</PageMenu>
             ) : (
               <NoteMenu<HTMLAnchorElement> key={n.id} note={n} notes={menus}>{row}</NoteMenu>
             )

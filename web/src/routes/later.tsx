@@ -3,7 +3,7 @@ import { Archive, ArchiveRestore, BookOpen, Check, ExternalLink, FileText, Link2
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
-import { whenLabel } from '#/components/MessageMenu'
+import { whenAt } from '#/lib/dates'
 import type { MenuModel } from '#/components/MessageMenu'
 import { remindAction } from '#/components/note-actions'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
@@ -225,7 +225,7 @@ function LinkRow({
           <span className="truncate text-xs text-muted-foreground">
             {remind && (
               <span className={cn('mr-1', remind.fired && 'font-medium text-foreground')}>
-                ⏰ {remind.fired ? 'Reminded' : whenLabel(remind.at)} ·
+                ⏰ {remind.fired ? 'Reminded' : whenAt(remind.at)} ·
               </span>
             )}
             {item.domain} · {item.channel && `${named(item.channel.name)} · `}{item.savedWhen}

@@ -18,6 +18,7 @@ import type { NoteRef } from '#/lib/note-links'
 import { tagPath } from '#/lib/tags'
 import { cn } from '#/lib/utils'
 import { isWide } from '#/lib/viewport'
+import { noteName } from '#/lib/post-title'
 
 export const noteRow =
   'flex rounded-md transition-colors outline-none select-none [-webkit-touch-callout:none] hover:bg-muted/50 focus-within:bg-muted/50 focus-visible:bg-muted/50 data-[menu]:bg-muted/50 data-[pressed]:bg-muted/50 has-[[data-pressed]]:bg-muted/50 data-[open]:bg-primary/10'
@@ -76,7 +77,7 @@ export function NoteRow({ note, when, where, by, lines = [], wrap = false, menus
       {(ref, menuOpen, more) => (
         <div ref={ref} data-menu={menuOpen ? '' : undefined} data-open={menus.beside === note.id ? '' : undefined} className={box}>
           <NoteListLink id={note.id} post={menus.tree.posts[note.id]} data-row className={link}>
-            <Words icon={<FileText />} name={note.title} aside={when}>
+            <Words icon={<FileText />} name={noteName(note.title)} aside={when}>
               {says.map((l, i) => (
                 <span key={i} className={cn(under, wrap ? 'line-clamp-2' : 'truncate')}>
                   {l}
@@ -84,7 +85,7 @@ export function NoteRow({ note, when, where, by, lines = [], wrap = false, menus
               ))}
             </Words>
           </NoteListLink>
-          <StarButton kind="note" id={note.id} name={note.title} actions={menus.actions} />
+          <StarButton kind="note" id={note.id} name={noteName(note.title)} actions={menus.actions} />
           {more}
         </div>
       )}

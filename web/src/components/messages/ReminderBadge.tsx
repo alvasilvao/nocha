@@ -1,5 +1,5 @@
 import { AlarmClock } from 'lucide-react'
-import { whenLabel } from '#/components/MessageMenu'
+import { whenAt } from '#/lib/dates'
 import type { Message } from '#/functions/messages'
 import { cn } from '#/lib/utils'
 
@@ -16,7 +16,7 @@ export function ReminderBadge({ reminder, onOpen }: { reminder: NonNullable<Mess
       title={reminder.due ? 'You asked to be reminded of this' : 'Change the reminder'}
     >
       <AlarmClock className="size-3.5" />
-      {reminder.due ? 'Reminder' : whenLabel(reminder.dueAt)}
+      {reminder.due ? 'Reminder' : whenAt(reminder.dueAt)}
     </button>
   )
 }

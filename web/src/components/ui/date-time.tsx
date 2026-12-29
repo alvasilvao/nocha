@@ -4,8 +4,8 @@ import { CalendarDays, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '#/components/ui/popover'
 import { useTouch } from '#/hooks/use-touch'
-import { addDays, DAY_NAMES, MON, mondayOf, MONTHS, parseDay, WEEKDAYS } from '#/lib/calendar'
-import { ymd } from '#/lib/dates'
+import { addDays, mondayOf, WEEKDAYS } from '#/lib/calendar'
+import { DAY_NAMES, MONTHS, parseDay, shortDay, ymd } from '#/lib/dates'
 import { parseTime } from '#/lib/time-input'
 import { cn } from '#/lib/utils'
 
@@ -133,7 +133,7 @@ export function DateField({ value, min, onChange, label, className }: { value: s
   return (
     <DatePopover value={value} min={min} onChange={onChange}>
       <button type="button" aria-label={label} className={cn(box, 'h-8 cursor-pointer justify-between pl-2 text-sm tabular-nums outline-none', className)}>
-        <span className="truncate">{d ? `${DAY_NAMES[d.getDay()].slice(0, 3)} ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}` : 'No date'}</span>
+        <span className="truncate">{d ? shortDay(ymd(d)) : 'No date'}</span>
         <CalendarDays className="mx-1 size-4 shrink-0 text-muted-foreground" />
       </button>
     </DatePopover>

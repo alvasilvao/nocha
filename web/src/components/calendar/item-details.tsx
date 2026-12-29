@@ -9,8 +9,7 @@ import { MessageDays } from '#/components/messages/MessageDays'
 import { OpenLink, When } from '#/components/calendar/item-parts'
 import { getCalendarPost } from '#/functions/calendar'
 import type { CalItem } from '#/functions/calendar'
-import { longDay } from '#/lib/calendar'
-import { hm } from '#/lib/dates'
+import { hm, longDay } from '#/lib/dates'
 
 // ── A post or a reminder ────────────────────────────────────────────────────────────────
 

@@ -12,6 +12,7 @@ import type { RecentNotes } from '#/functions/sidebar'
 import type { NoteRef } from '#/lib/note-links'
 import { noteLink } from '#/lib/note-place'
 import { cn } from '#/lib/utils'
+import { noteName } from '#/lib/post-title'
 
 const TAB_KEY = 'recent-tab'
 export const RECENT_TABS = { opened: 'Opened', updated: 'Updated' } as const
@@ -70,7 +71,7 @@ export function RecentOnSearch({ recent, tree }: { recent: RecentNotes; tree: Tr
           className={cn(heldRow, 'mx-2 flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-accent')}
         >
           <FileText className="size-4 shrink-0 text-muted-foreground" />
-          <span className="truncate font-medium">{n.title}</span>
+          <span className="truncate font-medium">{noteName(n.title)}</span>
           <span className="ml-auto max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{list.details.get(n.id)}</span>
         </Link>
         )}

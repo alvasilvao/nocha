@@ -7,6 +7,7 @@ import { NoteRow, TagRow } from '#/components/note-rows'
 import { getTagged } from '#/functions/notes'
 import type { FolderSort, TagView } from '#/functions/notes'
 import { nameHas } from '#/lib/find-names'
+import { findable } from '#/lib/post-title'
 
 // One tag's notes: /tags/sport/cycling, as a folder's page. A parent tag (#sport) holds its nested tags' notes too, and
 // has those tags on top. Each note shows its first lines that carry the tag (the ideas themselves, in a daily note).
@@ -39,7 +40,7 @@ function Tag({ view: { tag, nested, notes, total } }: { view: TagView }) {
   const inside = (t: string) => t.slice(tag.length + 1)
   // The ones right inside; found, the deeper ones too.
   const tags = nested.filter((t) => (q.trim() ? has(inside(t.tag)) : !inside(t.tag).includes('/')))
-  const shown = notes.filter((n) => has(n.title))
+  const shown = notes.filter((n) => has(findable(n.title)))
   return (
     <div>
       <NotesHeader title={<PathTitle of="tag" path={tag} sort={sort} />} icon={<Hash />} menus={menus} />

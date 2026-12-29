@@ -10,10 +10,10 @@ import type { PushState } from '#/lib/push'
 import { removePushDevice, sendTestPush } from '#/functions/push'
 import { pushState, turnOff, turnOn } from '#/lib/push'
 import { failed } from '#/lib/notice'
+import { shortDate, whenAt } from '#/lib/dates'
 
 type Config = { configured: boolean; publicKey: string; devices: Device[] }
 
-const when = (ms: number) => new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 export function PushSettings({ config }: { config: Config }) {
   const router = useRouter()
@@ -96,7 +96,7 @@ export function PushSettings({ config }: { config: Config }) {
                     {d.endpoint === endpoint && <span className="font-normal text-muted-foreground"> · this one</span>}
                   </>
                 }
-                hint={`Since ${when(d.createdAt)}${d.lastOkAt ? ` · last delivered ${when(d.lastOkAt)}` : ''}${d.lastError ? ` · failing: ${d.lastError}` : ''}`}
+                hint={`Since ${shortDate(d.createdAt)}${d.lastOkAt ? ` · last delivered ${whenAt(d.lastOkAt)}` : ''}${d.lastError ? ` · failing: ${d.lastError}` : ''}`}
               >
                 <Button
                   variant="ghost"

@@ -9,7 +9,7 @@ export type DayActivity = {
   /** `words` null: from before words were counted. `there`: false, deleted since. */
   notes: { id: string; title: string; folder: string; there: boolean; time: string; words: number | null; pasted: number }[]
   messages: { id: number; text: string; where: string; time: string; words: number; pasted: number }[]
-  todos: { text: string; noteId: string }[]
+  todos: { text: string; noteId: string; source: string }[]
   /** By jobs and agents: shown, never counted as mine. */
   posts: { id: number; text: string; where: string; time: string }[]
   answers: number

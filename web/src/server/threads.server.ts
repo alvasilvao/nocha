@@ -15,6 +15,7 @@ import type { RunView } from './answer-runs.server'
 import { db, stmt } from './db.server'
 import { storedAt } from './late.server'
 import { replyCommand } from './paths.server'
+import { postTitle } from './post-title.server'
 
 // Threads are looked up by their post (replies, unread answers, read markers); messages_channel
 // starts with channel_id, so without this those scan the whole table. Made here, idempotently,
@@ -200,7 +201,7 @@ export const unreadThreadCount = () =>
 type ThreadListRow = {
   postId: number
   channel: { id: string; name: string; icon: string }
-  postBody: string
+  title: string // postTitle
   replies: number
   /** Whether anyone but me replied: only those can be unread. */
   answered: boolean
@@ -217,7 +218,7 @@ type ThreadListRow = {
 export function listThreads(limit = 200): ThreadListRow[] {
   const rows = db
     .prepare(
-      `SELECT p.id AS postId, p.body AS postBody, c.id AS channelId, c.name, c.icon,
+      `SELECT p.id AS postId, p.body AS postBody, c.id AS channelId, c.name, c.icon, c.label,
          COUNT(*) AS replies, MAX(t.created_at) AS lastAt, MAX(t.id) AS lastId,
          SUM(CASE WHEN ${UNREAD_REPLY} THEN 1 ELSE 0 END) AS unread, MAX(t.author != 'me') AS answered
        FROM messages t JOIN messages p ON p.id = t.thread_id JOIN channels c ON c.id = p.channel_id
@@ -232,6 +233,7 @@ export function listThreads(limit = 200): ThreadListRow[] {
     channelId: string
     name: string
     icon: string
+    label: string
     replies: number
     lastAt: number
     lastId: number
@@ -244,7 +246,7 @@ export function listThreads(limit = 200): ThreadListRow[] {
     return {
       postId: r.postId,
       channel: { id: r.channelId, name: r.name, icon: r.icon },
-      postBody: r.postBody,
+      title: postTitle(r.postBody, r),
       replies: r.replies,
       answered: r.answered === 1,
       lastAt: r.lastAt,

@@ -296,10 +296,10 @@ export function renderMarkdown(md: string, { pictures = false } = {}) {
 /** Tests: how much the cache holds. */
 export const renderedCache = () => ({ entries: rendered.html.size, chars: rendered.bytes })
 
-/** One line for previews: the '# title', else the first plain line, without markdown. */
+/** One line for previews: the '# title', else the first plain line (or its first heading, with nothing else in it), without markdown. */
 export function preview(md: string) {
   const lines = md.split('\n').map((l) => l.trim()).filter(Boolean)
-  const line = lines.find((l) => l.startsWith('# '))?.slice(2) ?? lines.find((l) => !l.startsWith('#')) ?? ''
+  const line = lines.find((l) => l.startsWith('# '))?.slice(2) ?? lines.find((l) => !/^#{1,6}\s/.test(l)) ?? lines[0]?.replace(/^#{1,6}\s+/, '') ?? ''
   return line
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/!?\[\[([^\]\n]+?)\]\]/g, (_all, inner: string) => linkLabel(inner))

@@ -23,10 +23,12 @@ import { parseDaily } from '#/server/periodic.server'
 import { allTodos, fieldsOf, noteDayOf, todoHtml, type TodoLine } from '#/server/todos.server'
 import { noteSlug, plainLinks } from '#/lib/note-links'
 import { stripBlockId } from '#/lib/blocks'
-import { ymd } from '#/lib/dates'
+import { isDay, ymd } from '#/lib/dates'
 import { formatTodo, parseTodo } from '#/lib/todo-fields'
 import type { TodoFields } from '#/lib/todo-fields'
 import { channelWords } from '#/lib/channel-named'
+import { noteName } from '#/lib/post-title'
+import { postTitle } from './post-title.server'
 
 export type CalKind = 'note' | 'todo' | 'reminder' | 'post' | 'job' | 'event'
 
@@ -65,17 +67,6 @@ export function retime(text: string, day: string, start: number | null, end: num
   return formatTodo({ ...parseTodo(text), day, start, end: start === null ? null : end })
 }
 
-/** A post's title: its first `# heading` (or first line), without markdown, emoji kept. */
-export function postTitle(body: string) {
-  const lines = body.split('\n').map((l) => l.trim()).filter(Boolean)
-  const line = lines.find((l) => /^#{1,3}\s/.test(l)) ?? lines[0] ?? ''
-  return plainLinks(line)
-    .replace(/^#{1,6}\s+/, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[*_`]/g, '')
-    .slice(0, 140)
-}
-
 /** A title without the emoji it starts with, when the icon shown beside it is that emoji. */
 export function withoutIcon(title: string, icon: string | null | undefined) {
   if (!icon) return title
@@ -89,14 +80,15 @@ export function noteSummary(body: string) {
   return m ? m[1].trim() : null
 }
 
-const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-/** Where a to-do lives, for people: "Tue 15 Dec note" for a daily note, else the note's name. */
+/**
+ * Where a to-do lives, for people: "Tue 15 Dec note" for a daily note, "Morning brief, Tue 15 Dec" for another note
+ * that's only a day (a job's post, or its thread's note), else the note's name.
+ */
 export function sourceOf(noteId: string) {
-  const d = parseDaily(noteId)
-  if (d) return `${SHORT_DAYS[d.getDay()]} ${d.getDate()} ${SHORT_MONTHS[d.getMonth()]} note`
-  return noteId.slice(noteId.lastIndexOf('/') + 1)
+  const name = noteName(noteId)
+  if (parseDaily(noteId)) return `${name} note`
+  const folder = noteId.split('/').slice(0, -1).filter((f) => f !== 'Threads').pop()
+  return folder && isDay(noteId.slice(noteId.lastIndexOf('/') + 1)) ? `${folder}, ${name}` : name
 }
 
 const inRange = (day: string, from: string, to: string) => day >= from && day <= to
@@ -189,7 +181,7 @@ function reminders(fromMs: number, toMs: number, icons: ReturnType<typeof channe
       day: dayOf(r.due_at),
       kind: 'reminder' as const,
       time: r.due_at,
-      title: r.note_id.slice(r.note_id.lastIndexOf('/') + 1),
+      title: noteName(r.note_id),
       sub: 'Note',
       icon: '⏰',
       href: `/notes/${noteSlug(r.note_id)}`,
@@ -199,7 +191,7 @@ function reminders(fromMs: number, toMs: number, icons: ReturnType<typeof channe
     day: dayOf(r.due_at),
     kind: 'reminder' as const,
     time: r.due_at,
-    title: withoutIcon(postTitle(r.body), icons.get(r.channel_id)?.icon),
+    title: postTitle(r.body, icons.get(r.channel_id)),
     sub: channelWords(icons.get(r.channel_id)?.name ?? r.channel_id, icons.get(r.channel_id)?.bot_label),
     icon: '⏰',
     href: `/messages/${r.id}`,
@@ -219,7 +211,7 @@ function posts(fromMs: number, toMs: number, icons: ReturnType<typeof channelIco
       day: dayOf(r.created_at),
       kind: 'post' as const,
       time: r.created_at,
-      title: withoutIcon(postTitle(r.body), ch?.icon),
+      title: postTitle(r.body, ch),
       sub: channelWords(ch?.name ?? r.channel_id, ch?.bot_label),
       icon: ch?.icon ?? undefined,
       href: `/messages/${r.id}`,

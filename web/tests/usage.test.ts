@@ -57,7 +57,7 @@ describe('usage', () => {
     const job = (costs: number[]) => report(costs.map((c, i) => line(costs.length - 1 - i, c))).agents[0].jobs[0].says
     expect(job([1, 1, 1, 1, 1, 1])).toEqual([])
     expect(job([1, 1, 1, 2, 2, 2])[0]).toBe('Its last 3 runs averaged $2.00, up from $1.00 before.')
-    expect(job([1, 1, 5, 1])).toEqual(['Its biggest run, on 25 Dec, used $5.00 in 10 steps. Usually it’s $1.00.'])
+    expect(job([1, 1, 5, 1])).toEqual([expect.stringMatching(/^Its biggest run, on 25 Dec( 2026)?, used \$5\.00 in 10 steps\. Usually it’s \$1\.00\.$/)])
     expect(report([line(0, 1), line(0, 1, { kind: 'reply' })]).agents[0].jobs[0].says).toEqual(['50% of it is replies in its threads.'])
   })
 

@@ -13,7 +13,7 @@ import { messagesWithOpenTodos } from './todos.server'
 import type { LinkPreview } from './link-previews.server'
 import type { AgentMark } from './answers.server'
 import type { ThreadInfo } from './threads.server'
-import { daysAgo, hm } from '#/lib/dates'
+import { daysAgo, hm, longDay, ymd } from '#/lib/dates'
 import { agentOfDm } from '#/lib/dm'
 
 /**
@@ -60,7 +60,7 @@ function dayLabel(t: number) {
   const diff = daysAgo(t)
   if (diff === 0) return 'Today'
   if (diff === 1) return 'Yesterday'
-  return new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+  return longDay(ymd(new Date(t)))
 }
 
 /**

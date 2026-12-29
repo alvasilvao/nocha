@@ -27,12 +27,6 @@ export function readQuoteAttr(el: Element): QuoteSource | null {
   }
 }
 
-/** "16 Dec", "16 Dec 2025" for another year. */
-export function shortDate(t: number) {
-  const d = new Date(t)
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
-}
-
 /** The quote's markdown: each line of the text as `> …` (blank lines kept once), then the link back. */
 export function quoteMarkdown(text: string, src: QuoteSource) {
   const out: string[] = []

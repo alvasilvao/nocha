@@ -11,7 +11,6 @@ import { createHash } from 'node:crypto'
 import webpush from 'web-push'
 import { stmt } from './db.server'
 import { laterTarget, noteTarget, postTarget, recordNotification, unreadNotifications } from './notifications.server'
-import { preview } from './markdown.server'
 import { readSettings } from './settings.server'
 import { UNREAD_REPLY } from './threads.server'
 import { UNREAD_POST } from './unread.server'
@@ -19,6 +18,8 @@ import { agentOfDm } from '#/lib/dm'
 import { inQuietHours } from '#/lib/settings'
 import { errorText } from '#/lib/errors'
 import { iconUrl as versioned } from '#/lib/icon-version'
+import { noteName } from '#/lib/post-title'
+import { postTitle, summaryOf } from './post-title.server'
 
 /** VAPID keys from the data folder's .env (`npx web-push generate-vapid-keys`). Without them, nothing is sent. */
 const vapid = () => ({
@@ -180,36 +181,6 @@ function iconUrl() {
   return versioned(`/icons/icon-${readSettings().palette}-192.png`)
 }
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const WEEKDAY = '(?:mon|tue|wed|thu|fri|sat|sun)(?:day|sday|nesday|rsday|urday)?\\b'
-const DATE = `(?:${WEEKDAY}|\\d{4}-\\d{2}-\\d{2}\\b)`
-/** " — Tuesday 2026-12-15", " — Tue 15 Dec 12:00" at the end of a heading. */
-const TRAILING_DATE = new RegExp(`\\s*[—–-]\\s*${DATE}[^—–]*$`, 'iu')
-/** A heading that is only a date once the channel's name is gone. */
-const ONLY_DATE = new RegExp(`^${DATE}[^—–]*$`, 'iu')
-
-/**
- * A notification's text under the channel's name: the post's heading without what the title or the
- * phone already says (the channel's emoji and name, the date). If nothing is left, as in a daily
- * digest headed "⚽ Football — Monday 14 December", the line after the heading (its summary) instead.
- */
-export function notificationText(md: string, icon: string, label: string) {
-  let text = preview(md)
-  if (icon) text = text.replace(new RegExp(`^${escape(icon)}\\s*`, 'u'), '')
-  if (label) text = text.replace(new RegExp(`^${escape(label)}(?=$|\\s*[—–:·-])`, 'iu'), '')
-  text = text.replace(/^[\s—–:·-]+/u, '').replace(TRAILING_DATE, '')
-  if (ONLY_DATE.test(text)) text = ''
-  if (text) return text
-  return summaryOf(md) || preview(md)
-}
-
-/** A digest's summary: the first line after the heading that isn't a heading itself ('' if none). */
-export function summaryOf(md: string) {
-  const lines = md.split('\n').map((l) => l.trim()).filter(Boolean)
-  const after = lines.slice(lines.findIndex((l) => l.startsWith('# ')) + 1).find((l) => !l.startsWith('#'))
-  return after ? preview(after) : ''
-}
-
 /** A burst's messages as they are now (a version replaced within it: the new one), oldest first, none hidden. */
 function burstRows(ids: number[]) {
   const current = (id: number) => (stmt('SELECT new_id FROM message_moves WHERE old_id = ?', true).get(id) as number | undefined) ?? id
@@ -218,7 +189,7 @@ function burstRows(ids: number[]) {
 
 // A push service refuses payloads over ~4 KB: keep every field short (a label has no limit).
 const labelOf = (m: Row) => `${m.icon} ${m.label}`.slice(0, 80)
-const textOf = (m: Row) => notificationText(m.body, m.icon, m.label) || 'New message'
+const textOf = (m: Row) => postTitle(m.body, m) || 'New message'
 
 // Each kind of push says what it is by its title: an iPhone takes no other look from a web app.
 //   a DM's answer      🎓 Tutor                          its words, as a chat's
@@ -407,7 +378,7 @@ export async function pushReminder(messageId: number) {
     if (!m || m.hidden_at !== null) return
     const note = {
       title: `⏰ Reminder · ${m.icon} ${m.label}`.slice(0, 80),
-      body: notificationText(m.body, m.icon, m.label) || 'A post you snoozed',
+      body: postTitle(m.body, m) || 'A post you snoozed',
       url: `/messages/${messageId}`,
     }
     const nid = recordNotification({ kind: 'reminder', ...note, target: postTarget(messageId) })
@@ -421,7 +392,7 @@ export async function pushReminder(messageId: number) {
 /** A note's reminder came due (server/reminders.server.ts): it opens the note. */
 export async function pushNoteReminder(noteId: string) {
   try {
-    const note = { title: '⏰ Reminder', body: noteId.slice(noteId.lastIndexOf('/') + 1).slice(0, 180), url: `/notes/${noteSlug(noteId)}` }
+    const note = { title: '⏰ Reminder', body: noteName(noteId).slice(0, 180), url: `/notes/${noteSlug(noteId)}` }
     const nid = recordNotification({ kind: 'reminder', ...note, target: noteTarget(noteId) })
     if (!pushConfigured()) return
     const tag = `note-reminder-${createHash('sha256').update(noteId).digest('base64url').slice(0, 16)}`

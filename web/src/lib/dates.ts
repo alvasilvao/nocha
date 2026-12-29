@@ -9,13 +9,43 @@ export const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${p
 /** Whether it's a day written that way (not whether the calendar has it). */
 export const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s)
 
-const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const MONTH_NAME = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-/** '2026-12-27' as 'Sunday 27 December', as the days over posts are written (server/message-view.server.ts). */
-export function longDay(day: string) {
+export const DAY_SHORT = DAY_NAMES.map((d) => d.slice(0, 3))
+export const MON = MONTHS.map((m) => m.slice(0, 3))
+
+/** '2026-12-15' as a Date, at its start. */
+export function parseDay(day: string) {
   const [y, m, d] = day.split('-').map(Number)
-  return `${WEEKDAY[new Date(y, m - 1, d).getDay()]} ${d} ${MONTH_NAME[m - 1]}`
+  return new Date(y, m - 1, d)
+}
+
+/** Its year, when that isn't `today`'s: ' 2027'. */
+const otherYear = (d: Date, today: Date) => (d.getFullYear() === today.getFullYear() ? '' : ` ${d.getFullYear()}`)
+
+/** '2026-12-27' as 'Sun 27 Dec', and 'Sat 2 Jan 2027' in another year. */
+export function shortDay(day: string, today = new Date()) {
+  const d = parseDay(day)
+  return `${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}${otherYear(d, today)}`
+}
+
+/** Whole days from `today` to `day` (both '2026-12-15'). */
+export const daysBetween = (today: string, day: string) => Math.round((parseDay(day).getTime() - parseDay(today).getTime()) / 86_400_000)
+
+/** "Today", "Tomorrow", "Yesterday", or null for any other day. */
+export const nearDay = (day: string, today: string) => ({ [-1]: 'Yesterday', 0: 'Today', 1: 'Tomorrow' })[daysBetween(today, day)] ?? null
+
+/** "Today", "Tomorrow", "Yesterday", "Sat" (the coming week), "Fri 2 Jan" (further, or past), "Fri 2 Jan 2027" (another year). */
+export function dayLabel(day: string, today: string) {
+  const n = daysBetween(today, day)
+  return nearDay(day, today) ?? (n > 1 && n < 7 ? DAY_SHORT[parseDay(day).getDay()] : shortDay(day, parseDay(today)))
+}
+
+/** '2026-12-27' as 'Sunday 27 December', as the days over posts are written; `year`: with another year's. */
+export function longDay(day: string, { year = false } = {}) {
+  const d = parseDay(day)
+  return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${year ? otherYear(d, new Date()) : ''}`
 }
 
 /** '15:32' ('1532' with sep ''). */
@@ -41,8 +71,6 @@ export function weekOf(d: Date) {
   return 1 + Math.floor(Math.round((thu.getTime() - jan1.getTime()) / 86_400_000) / 7)
 }
 
-const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec']
 
 /** "in 5h 12m", "3m ago". */
 export function fromNow(t: number, now: number) {
@@ -63,19 +91,20 @@ export function shortWhen(t: number, { year = false } = {}) {
   const d = new Date(t)
   if (diff === 0) return hm(d)
   if (diff === 1) return 'Yesterday'
-  if (diff < 7) return DAY[d.getDay()]
-  return `${d.getDate()} ${MONTH[d.getMonth()]}${year && diff > 300 ? ` ${d.getFullYear()}` : ''}`
+  if (diff < 7) return DAY_SHORT[d.getDay()]
+  return `${d.getDate()} ${MON[d.getMonth()]}${year && diff > 300 ? ` ${d.getFullYear()}` : ''}`
 }
 
-/** "Today 22:00", "Tomorrow 07:00", "Yesterday 02:00", "Sun 13 22:00". */
-export function whenAt(t: number, now: number) {
+/** A moment: "Today 22:00", "Tomorrow 07:00", "Sat 09:00" (the coming week), "Fri 2 Jan 09:00". */
+export const whenAt = (t: number, now = Date.now()) => `${dayLabel(ymd(new Date(t)), ymd(new Date(now)))} ${hm(new Date(t))}`
+
+/** Any of those inside a sentence: "Reminder set for tomorrow 07:00". */
+export const inSentence = (when: string) => when.replace(/^(Today|Tomorrow|Yesterday)/, (w) => w.toLowerCase())
+
+/** "16 Dec", "16 Dec 2025" for another year. */
+export function shortDate(t: number) {
   const d = new Date(t)
-  const diff = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000)
-  const at = hm(d)
-  if (diff === 0) return `Today ${at}`
-  if (diff === 1) return `Tomorrow ${at}`
-  if (diff === -1) return `Yesterday ${at}`
-  return `${DAY[d.getDay()]} ${d.getDate()} ${at}`
+  return `${d.getDate()} ${MON[d.getMonth()]}${otherYear(d, new Date())}`
 }
 
 /**

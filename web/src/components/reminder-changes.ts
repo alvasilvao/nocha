@@ -1,6 +1,6 @@
 // "Remind me", on a post, a note or a saved link: what's said when one is set or cancelled, and its Undo.
 import { toast } from 'sonner'
-import { whenLabel } from '#/components/MessageMenu'
+import { inSentence, whenAt } from '#/lib/dates'
 import { failed } from '#/lib/notice'
 
 /** Saves it (null: none). `was`: when the one before it was due, if there was one. */
@@ -18,7 +18,7 @@ export async function changeReminder(set: SetReminder, dueAt: number | null, ref
   await refresh()
   // One that already came due can't be set again.
   const canUndo = was === null ? dueAt !== null : was > Date.now()
-  toast(dueAt === null ? 'Reminder cancelled' : `Reminder set for ${whenLabel(dueAt).replace(/^(Today|Tomorrow)/, (w) => w.toLowerCase())}`, {
+  toast(dueAt === null ? 'Reminder cancelled' : `Reminder set for ${inSentence(whenAt(dueAt))}`, {
     icon: '⏰',
     action: canUndo
       ? {

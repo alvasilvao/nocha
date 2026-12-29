@@ -19,8 +19,8 @@ import { discard, enqueue, retry, useOutbox, useOutboxEvents } from '#/lib/outbo
 import type { Op, Sent } from '#/lib/outbox'
 import { cn } from '#/lib/utils'
 import { TodoSheet, useServerTodo } from '#/components/TodoEditor'
-import { ymd } from '#/lib/dates'
-import { daysBetween, remindChip, whenLabel } from '#/lib/todo-fields'
+import { daysBetween, ymd } from '#/lib/dates'
+import { remindChip, whenLabel } from '#/lib/todo-fields'
 import { noteSlug } from '#/lib/note-links'
 
 // Every open checkbox (`- [ ]`) in the notes by deadline: its 📅 day, else its daily note's; the rest under No date after Today's

@@ -5,16 +5,10 @@ import { toast } from 'sonner'
 import { deleteTodo, undoDeleteTodo } from '#/functions/calendar'
 import { setMessageTodo, setTodoDone } from '#/functions/todos'
 import { undoCapture } from '#/functions/voice'
-import { DAY_SHORT, MON, parseDay } from '#/lib/calendar'
 import { failed } from '#/lib/notice'
 
 /** A to-do's line in its note, as the page saw it. */
 export type TodoRef = { noteId: string; line: number; raw: string }
-
-export const shortDay = (day: string) => {
-  const d = parseDay(day)
-  return `${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`
-}
 
 const undo = (onClick: () => unknown) => ({ label: 'Undo', onClick: () => void onClick() })
 

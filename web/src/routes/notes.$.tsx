@@ -36,10 +36,11 @@ import { ExitFull } from '#/components/ExitFull'
 import { NoteListBack } from '#/components/NoteListBack'
 import { closeSide, sideSlug } from '#/lib/note-list'
 import { NoteWhere } from '#/components/NoteWhere'
-import { MessageSheet, whenLabel } from '#/components/MessageMenu'
+import { MessageSheet } from '#/components/MessageMenu'
 import { useRemindNote } from '#/components/note-reminder'
 import { ArticleReader } from '#/components/ArticleReader'
 import { remindAction } from '#/components/note-actions'
+import { whenAt } from '#/lib/dates'
 
 // One note, always editable: /notes/daily/2026-12-13 (the URL is the note's path in lower case,
 // spaces as dashes). Changes save by themselves a moment after you stop typing (and when you leave).
@@ -252,7 +253,7 @@ function NoteHeader({
           />
           {note.reminderAt !== null && (
             <button type="button" onClick={() => setReminding(true)} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-              <AlarmClock className="size-3" /> {whenLabel(note.reminderAt)}
+              <AlarmClock className="size-3" /> {whenAt(note.reminderAt)}
             </button>
           )}
         </div>

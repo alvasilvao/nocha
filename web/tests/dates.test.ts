@@ -41,9 +41,9 @@ describe('dates', () => {
   })
 })
 
-it('says when, in a list, as British English writes dates', () => {
+it('says when, in a list, as British English writes dates, but with three letters for September as for the others', () => {
   const back = (n: number) => new Date(new Date().setHours(12, 0, 0, 0)).setDate(new Date().getDate() - n)
-  const as = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleDateString('en-GB', o)
+  const as = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleDateString('en-GB', o).replace('Sept', 'Sep')
   expect(shortWhen(back(0))).toBe('12:00')
   expect(shortWhen(back(1))).toBe('Yesterday')
   for (let n = 2; n < 7; n++) expect(shortWhen(back(n))).toBe(as(back(n), { weekday: 'short' }))

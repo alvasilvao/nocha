@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { SHADES, dayPlus, factsOf, shadeOf, weeksTo } from '#/lib/activity'
 import type { DayCounts, Show } from '#/lib/activity'
-import { longDay } from '#/lib/dates'
+import { longDay, MON } from '#/lib/dates'
 import { cn } from '#/lib/utils'
 
 const COLOURS = [
@@ -15,12 +15,11 @@ const COLOURS = [
   'bg-primary',
 ]
 const SQUARE = 'size-[18px] rounded-[4px] md:size-3 md:rounded-[3px]'
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MOVES: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }
 
 /** The month a week's column starts, or null: the first column with a day of it. Not one with no room before the next. */
 export function monthsOver(weeks: string[][]) {
-  const names = weeks.map((w, i) => (i === 0 || w[0].slice(0, 7) !== weeks[i - 1][0].slice(0, 7) ? MONTHS[Number(w[0].slice(5, 7)) - 1] : null))
+  const names = weeks.map((w, i) => (i === 0 || w[0].slice(0, 7) !== weeks[i - 1][0].slice(0, 7) ? MON[Number(w[0].slice(5, 7)) - 1] : null))
   return names.map((n, i) => (n && (names[i + 1] || names[i + 2]) ? null : n))
 }
 

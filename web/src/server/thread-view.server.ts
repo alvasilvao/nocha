@@ -12,6 +12,7 @@ import { listThreads, metaOf, threadInfo, threadRows } from './threads.server'
 import type { RunView } from './answer-runs.server'
 import { hm, shortWhen, ymd } from '#/lib/dates'
 import type { Mentionable } from '#/lib/mentions'
+import { postTitle } from './post-title.server'
 
 type ThreadMessage = Message & {
   /** A bot's "✗ Couldn't answer" to my reply with this id: Try again reruns it. */
@@ -62,7 +63,7 @@ export function threadList(): ThreadSummary[] {
   return threads.map((t) => ({
     postId: t.postId,
     channel: t.channel,
-    title: preview(t.postBody) || 'A post',
+    title: t.title || 'A post',
     replies: t.replies,
     when: shortWhen(t.lastAt),
     day: ymd(new Date(t.lastAt)),
@@ -93,7 +94,7 @@ export const draftList = (): DraftSummary[] =>
   listDrafts().map((d) => ({
     postId: d.postId,
     channel: d.channel,
-    title: preview(d.postBody) || 'A post',
+    title: d.title || 'A post',
     when: shortWhen(d.updatedAt),
     text: preview(d.body),
   }))
@@ -102,7 +103,7 @@ export const draftList = (): DraftSummary[] =>
 export function threadPage(postId: number): ThreadPage | null {
   const t = threadRows(postId)
   if (!t) return null
-  const channel = stmt('SELECT id, name, icon FROM channels WHERE id = ?').get(t.post.channel_id) as ThreadPage['channel']
+  const { label, ...channel } = stmt('SELECT id, name, icon, label FROM channels WHERE id = ?').get(t.post.channel_id) as ThreadPage['channel'] & { label: string }
   const saved = savedState()
   const toMsg = toMessage(saved)
   const agentMark = agentMarks([t.post.id, ...t.replies.map((r) => r.id)])
@@ -121,7 +122,7 @@ export function threadPage(postId: number): ThreadPage | null {
   return {
     channel,
     post: { ...toMsg(t.post), agentMark: agentMark.get(t.post.id) },
-    title: preview(t.post.body) || 'A post',
+    title: postTitle(t.post.body, { icon: channel.icon, label }) || 'A post',
     replies,
     lastReadId: t.lastReadId,
     canReply: t.canReply,

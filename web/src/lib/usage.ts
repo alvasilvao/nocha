@@ -1,5 +1,6 @@
 // What the AI calls used, added up per agent and per job, and what's worth saying about it (Settings →
 // Stats). Plain sums and rules: no AI reads it. The lines are lib/usage.py's.
+import { shortDate } from '#/lib/dates'
 export type UsageLine = {
   /** When it ended, epoch seconds. */
   t: number
@@ -48,7 +49,7 @@ const midnight = (t: number, days = 0) => {
   return d.getTime()
 }
 /** "22 Dec". */
-export const dayOf = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+export const dayOf = shortDate
 const at = (l: UsageLine) => l.t * 1000
 const costOf = (lines: UsageLine[]) => lines.reduce((n, l) => n + (l.cost ?? 0), 0)
 const mean = (ns: number[]) => ns.reduce((a, b) => a + b, 0) / ns.length

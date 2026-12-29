@@ -56,10 +56,10 @@ describe('parseTodo', () => {
   })
 
   it('labels a day and time', () => {
-    expect(whenLabel({ day: '2026-12-16', start: 840, end: 900 }, '2026-12-16')).toBe('Today · 14:00–15:00')
+    expect(whenLabel({ day: '2026-12-16', start: 840, end: 900 }, '2026-12-16')).toBe('Today 14:00–15:00')
     expect(whenLabel({ day: '2026-12-17', start: null, end: null }, '2026-12-16')).toBe('Tomorrow')
     expect(whenLabel({ day: '2026-12-19', start: null, end: null }, '2026-12-16')).toBe('Sat')
-    expect(whenLabel({ day: '2027-01-02', start: 600, end: null }, '2026-12-16')).toBe('Sat 2 Jan 2027 · 10:00')
+    expect(whenLabel({ day: '2027-01-02', start: 600, end: null }, '2026-12-16')).toBe('Sat 2 Jan 2027 10:00')
   })
 })
 

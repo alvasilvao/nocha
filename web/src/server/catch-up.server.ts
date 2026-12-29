@@ -4,7 +4,7 @@ import { syncFeeds } from './feeds.server'
 import { savedState, toMessage } from './message-view.server'
 import type { Message } from './message-view.server'
 import { drainOutbox, unreadByChannel } from './messages.server'
-import { notificationText, summaryOf } from './push.server'
+import { postTitle, summaryOf } from './post-title.server'
 import { UNREAD_POST } from './unread.server'
 import { hm, ymd } from '#/lib/dates'
 
@@ -34,7 +34,7 @@ export function catchUp(): CatchUpCard[] {
 export type CatchUpPost = {
   id: number
   channel: { id: string; name: string; icon: string }
-  title: string // as its notification's: without what its channel and day say already
+  title: string // postTitle: without what its channel and day say already
   text: string // the line after it, '' if none
   replies: number
   unread: boolean
@@ -62,7 +62,7 @@ export function catchUpPosts(now = Date.now()): CatchUpPost[] {
   rows.sort((a, b) => b.created_at - a.created_at || b.id - a.id)
   return rows.map((r) => {
     const at = new Date(r.created_at)
-    const title = notificationText(r.body, r.icon, r.label) || 'A post'
+    const title = postTitle(r.body, r) || 'A post'
     const text = summaryOf(r.body)
     return {
       id: r.id,

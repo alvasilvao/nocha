@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/compone
 import { TimeField } from '#/components/ui/date-time'
 import { addTodoOn } from '#/functions/calendar'
 import { undoCapture } from '#/functions/voice'
-import { DAY_SHORT, dayLabel, hhmm, MON, parseDay, toMin } from '#/lib/calendar'
+import { hhmm, toMin } from '#/lib/calendar'
+import { dayLabel, inSentence } from '#/lib/dates'
 
 /**
  * "New to-do · Fri 18 Dec, 14:00–15:00": the words go at the end of today's note as
@@ -63,9 +64,7 @@ export function AddTodoDialog({ draft, today, length, onClose }: { draft: Draft 
     }
   }
   const day = shown.current?.day ?? today
-  const d = parseDay(day)
-  const rel = dayLabel(day, today)
-  const when = rel ?? `${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`
+  const when = dayLabel(day, today)
   const start = toMin(from)
   const end = toMin(to)
   const badTimes = !allDay && (start === null || end === null || end <= start)
@@ -80,7 +79,7 @@ export function AddTodoDialog({ draft, today, length, onClose }: { draft: Draft 
     setText('')
     onClose()
     await router.invalidate()
-    toast(`To-do for ${rel ? when.toLowerCase() : when}${allDay ? '' : `, ${from}–${to}`}`, {
+    toast(`To-do for ${inSentence(when)}${allDay ? '' : `, ${from}–${to}`}`, {
       icon: '✅',
       action: {
         label: 'Undo',

@@ -4,8 +4,8 @@ import { useHold } from '#/components/calendar/gestures'
 import { BLOCK, CHIP, DayList } from '#/components/calendar/items'
 import { Button } from '#/components/ui/button'
 import type { CalItem } from '#/functions/calendar'
-import { addDays, DAY_NAMES, dayLabel, eventStyle, KINDS, longDay, monthOf, MONTHS, WEEKDAYS } from '#/lib/calendar'
-import { hm, weekOf, ymd } from '#/lib/dates'
+import { addDays, eventStyle, KINDS, monthOf, WEEKDAYS } from '#/lib/calendar'
+import { DAY_NAMES, hm, longDay, MONTHS, nearDay, weekOf, ymd } from '#/lib/dates'
 import { cn } from '#/lib/utils'
 
 export function MonthView({
@@ -125,7 +125,7 @@ function DayPane({
   onOpenDay: (day: string) => void
   onAdd: (day: string) => void
 }) {
-  const rel = dayLabel(day, today)
+  const rel = nearDay(day, today)
   return (
     <section className="mt-6 space-y-3 lg:mt-0">
       <div className="flex items-center gap-2">

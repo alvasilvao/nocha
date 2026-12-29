@@ -5,8 +5,8 @@ import { useGridGestures, useHold } from '#/components/calendar/gestures'
 import type { Draft } from '#/components/calendar/gestures'
 import { BLOCK, ItemChip, TodoTick, useNow } from '#/components/calendar/items'
 import type { CalItem } from '#/functions/calendar'
-import { DAY_SHORT, eventStyle, hhmm, HOUR_PX, keyOf, parseDay, SLOT_MIN } from '#/lib/calendar'
-import { hm, pad, weekOf } from '#/lib/dates'
+import { eventStyle, hhmm, HOUR_PX, keyOf, SLOT_MIN } from '#/lib/calendar'
+import { DAY_SHORT, hm, pad, parseDay, weekOf } from '#/lib/dates'
 import { cn } from '#/lib/utils'
 
 /** A block this tall or more (35 min) has a bottom edge to stretch; a shorter one only moves. */
