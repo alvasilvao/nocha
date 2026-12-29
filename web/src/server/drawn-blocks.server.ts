@@ -1,13 +1,10 @@
 // A note's tables, callouts and cards (`![[…]]`: a quote, a picture), drawn, sent with its text: the editor shows them at
 // once, not their markdown first.
 import { lineEmbed } from '#/lib/blocks'
-import { cardMarkdown, drawnBlocks } from '#/lib/drawn-blocks'
+import { MAX_CARDS, cardMarkdown, drawnBlocks } from '#/lib/drawn-blocks'
 import { renderMarkdown } from './markdown.server'
 
-/** As many cards as the editor asks for at once (functions/notes.ts getEmbeds): it fetches the rest. */
-const MAX_CARDS = 100
-
-/** By their markdown, a card by its target; undefined when there are none. */
+/** By their markdown, a card by its target; undefined when there are none. Only the first MAX_CARDS cards: the editor fetches the rest. */
 export function drawnOf(body: string): Record<string, string> | undefined {
   if (!/^ {0,3}>\s*\[!|\||^\s*!\[\[/m.test(body)) return undefined
   const lines = body.split('\n')

@@ -40,3 +40,14 @@ it('shows them while Nocha is slow, then its answer', async () => {
     vi.useRealTimers()
   }
 })
+
+it('asks for more than one request draws in several, and shows them all together', async () => {
+  const targets = Array.from({ length: 230 }, (_, i) => `${i}.png`)
+  server.getEmbeds.mockClear()
+  // As the server does: only the first 100 of each.
+  server.getEmbeds.mockImplementation(async ({ data }: { data: string[] }) => Object.fromEntries(data.slice(0, 100).map((t) => [t, t])))
+  const calls = await load(targets)
+  expect(server.getEmbeds).toHaveBeenCalledTimes(3)
+  expect(calls).toHaveLength(1)
+  expect(Object.keys(calls[0][0])).toHaveLength(230)
+})

@@ -21,7 +21,7 @@ import { setNoteReminder } from '#/server/reminders.server'
 import { saveAsNote } from '#/server/save-note.server'
 import { touchNote } from '#/server/tidy-todos.server'
 import { emptyTrash, listTrash, restoreTrashed } from '#/server/trash.server'
-import { MAX_BLOCK_CHARS, cardMarkdown } from '#/lib/drawn-blocks'
+import { MAX_BLOCK_CHARS, MAX_CARDS, cardMarkdown } from '#/lib/drawn-blocks'
 
 export type { NoteHit } from '#/server/notes.server'
 export type { FileRef, FolderSort, FolderView, NoteView, PostPlace, TagView } from '#/server/note-view.server'
@@ -77,7 +77,7 @@ export const getNotesTree = createServerFn({ method: 'GET' })
  * embed), by target; a table or a callout, by its markdown (lib/drawn-blocks.ts).
  */
 export const getEmbeds = createServerFn({ method: 'POST' })
-  .validator((targets: string[]) => (Array.isArray(targets) ? targets.slice(0, 100).map(String).filter((t) => t.length <= MAX_BLOCK_CHARS) : []))
+  .validator((targets: string[]) => (Array.isArray(targets) ? targets.slice(0, MAX_CARDS).map(String).filter((t) => t.length <= MAX_BLOCK_CHARS) : []))
   .handler(async ({ data }): Promise<Record<string, string>> => {
     refresh()
     return Object.fromEntries(data.map((t) => [t, renderMarkdown(cardMarkdown(t))]))

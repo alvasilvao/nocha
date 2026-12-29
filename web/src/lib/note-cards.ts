@@ -2,6 +2,7 @@
 // also kept on this device, so a note opened offline shows them; the files themselves are the service worker's
 // (public/sw.js). Signing out drops both (server/auth-pages.server.ts). Browser only.
 import { getEmbeds } from '#/functions/notes'
+import { MAX_CARDS } from '#/lib/drawn-blocks'
 import { isUnavailable } from '#/lib/errors'
 import { idbStore } from '#/lib/idb'
 import { aside } from '#/lib/server-fetch'
@@ -31,6 +32,12 @@ async function kept(targets: string[]): Promise<Cards> {
   return Object.fromEntries(all.filter((k) => wanted.has(k.id)).map((k) => [k.id, k.html]))
 }
 
+/** All of them, as many at a time as Nocha draws in one request. */
+async function fetchCards(targets: string[]): Promise<Cards> {
+  const parts = Array.from({ length: Math.ceil(targets.length / MAX_CARDS) }, (_, i) => targets.slice(i * MAX_CARDS, (i + 1) * MAX_CARDS))
+  return Object.assign({}, ...(await Promise.all(parts.map((data) => getEmbeds({ data, fetch: aside })))))
+}
+
 /** Gives `show` the cards of these targets: Nocha's, and the kept ones (`copy`) while it doesn't answer. */
 export async function loadCards(targets: string[], show: (cards: Cards, copy: boolean) => void) {
   let answered = false
@@ -40,7 +47,7 @@ export async function loadCards(targets: string[], show: (cards: Cards, copy: bo
   }
   const slow = setTimeout(() => void copies(), WAIT_MS)
   try {
-    const cards = await getEmbeds({ data: targets, fetch: aside })
+    const cards = await fetchCards(targets)
     answered = true
     show(cards, false)
     void keep(cards).catch(() => {})

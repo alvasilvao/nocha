@@ -15,6 +15,9 @@ const OTHER = /^ {0,3}(?:>|#{1,6}\s|`{3,}|~{3,}|[-*+]\s|\d+[.)]\s)|^ {4}/
 /** Drawing takes longer the longer it is, and one this long is hardly read. */
 export const MAX_BLOCK_CHARS = 20_000
 
+/** As many as one request draws (functions/notes.ts getEmbeds): more are asked for in several (lib/note-cards.ts). */
+export const MAX_CARDS = 100
+
 /** A row's cells, as where each starts and ends in the line: `\|` is a character of one. */
 export function rowCells(line: string) {
   const out: { from: number; to: number }[] = []
