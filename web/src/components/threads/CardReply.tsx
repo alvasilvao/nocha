@@ -6,6 +6,7 @@ import { MessageSquare } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { ReplyBox } from '#/components/threads/ReplyBox'
+import { ReplyHint } from '#/components/threads/ReplyHint'
 import { Button } from '#/components/ui/button'
 import { getThread } from '#/functions/threads'
 import { postDay, withoutDay } from '#/lib/post-title'
@@ -55,10 +56,10 @@ export function CardReplyBar({
   if (!thread) return <div className={named ? 'h-[4.125rem]' : 'h-10'} />
   const title = withoutDay(thread.title ?? 'this post', postDay(thread.post)) // ?? an offline copy from before it was sent
   return (
-    <>
+    <div className="group/reply">
       {(sent || named) && (
         <p className="mb-1.5 truncate text-[13px]/5 text-muted-foreground">
-          {sent ? <Sent onOpenThread={onOpenThread} /> : `${thread.botAnswers ? 'Reply to' : 'Your note on'} “${title}”`}
+          {sent ? <Sent onOpenThread={onOpenThread} /> : `${thread.answers ? 'Reply to' : 'Your note on'} “${title}”`}
         </p>
       )}
       <ReplyBox
@@ -67,11 +68,15 @@ export function CardReplyBar({
         noteId={threadNoteOf(thread.post)}
         draft={thread.draft}
         agents={thread.mentionable}
-        placeholder={thread.botAnswers ? 'Reply…' : 'Your note on this post…'}
+        placeholder={thread.answers ? 'Reply…' : 'Your note on this post…'}
         onSent={() => setSent(true)}
         onWriting={onWriting}
       />
-    </>
+      {/* Only while I'm in the box: it's on the page all the time. */}
+      <p className="mt-1 hidden text-xs text-muted-foreground group-focus-within/reply:block">
+        <ReplyHint thread={thread} />
+      </p>
+    </div>
   )
 }
 
@@ -137,11 +142,9 @@ export function CardReply({ postId, onOpenThread }: { postId: number; onOpenThre
               setSent(true)
             }}
           />
-          {!thread.botAnswers && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Your own note on this post: nobody answers here.{thread.mentionable.length > 0 && ' Type @ to ask an agent.'}
-            </p>
-          )}
+          <p className="mt-1 text-xs text-muted-foreground">
+            <ReplyHint thread={thread} />
+          </p>
         </>
       )}
     </div>

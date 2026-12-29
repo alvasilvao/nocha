@@ -7,21 +7,21 @@ import { clearDraft } from './drafts.server'
 import { postMessage } from './messages.server'
 import { replyRunning } from './answer-runs.server'
 import { startReply } from './answers.server'
-import { mentionIn } from './mentions.server'
+import { defaultAgent, mentionIn } from './mentions.server'
 import { latestReplyId, markThreadRead, markThreadUnread, threadRows } from './threads.server'
 import { currentMessageId } from './todos.server'
 import { errorText } from '#/lib/errors'
 
 /**
  * Posts my reply in a post's thread, removes its draft and starts its answer: the agent's it names with
- * @, else, on a post from a Claude run, the bot's. `pasted`: how many of its words were (Activity).
+ * @, else the bot's on a post from a Claude run, else the default agent's (mentions.server.ts). `pasted`: how many of its words were (Activity).
  */
 export async function sendReply(postId: number, text: string, pasted = 0) {
   // The post may have a newer version since the page showed it, which has the thread now.
   const t = threadRows(currentMessageId(postId))
   if (!t) throw new Error('That post is gone')
   if (!t.canReply) throw new Error('This post doesn’t take replies')
-  const mention = mentionIn(t, text)
+  const mention = mentionIn(t, text) ?? defaultAgent(t)?.id
   const id = postMessage({
     channel: t.post.channel_id,
     body: text,

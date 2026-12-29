@@ -91,6 +91,13 @@ def mention_prompt(spec, may, commands=""):
             lines += [said(h, names=True), ""]
     # {{REPLY}} last, and each once: a placeholder in the thread's own text stays text.
     head, _, rest = (jobs.CODE / "lib" / "mention-prompt.md").read_text().partition("{{THREAD}}\n")
+    if spec.get("byDefault"):  # it answers there without the @
+        why, again = ("I replied in a thread in my Nocha where you're the one who answers.",
+                      "Each reply of mine is a new conversation for you, with the thread so far: if you need more from me, ask.")
+    else:
+        why, again = ("I mentioned you (@) in a thread in my Nocha, to ask you something there.",
+                      "You see only this one message: if you need more from me, ask, and say to mention you again.")
+    head = head.replace("{{WHY}}", why).replace("{{AGAIN}}", again)
     head = (head.replace("{{PLACE}}", dm_place_text(may)).replace("{{EDITABLE}}\n", dm_write_text(may.write) + commands)
             .replace("{{AGENT}}\n", spec.get("dmContext") or ""))  # last: its text stays as it is
     return head + "\n".join(lines) + "\n" + rest.replace("{{REPLY}}", spec["text"].strip())

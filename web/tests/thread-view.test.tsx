@@ -21,6 +21,7 @@ const page = (over: Partial<ThreadPage> = {}): ThreadPage => ({
   lastReadId: 0,
   canReply: true,
   botAnswers: true,
+  answers: 'Italian',
   answering: null,
   unanswered: null,
   draft: null,
@@ -144,7 +145,7 @@ describe('the reply box', () => {
 
   it('@ lists the agents that can be asked, and picking one names it', () => {
     show({ mentionable: [{ id: 'tutor', label: 'Tutor', icon: '🎓' }, { id: 'coach', label: 'Coach', icon: '🏋️' }] })
-    expect(screen.getByText(/Type @ to ask an agent/)).toBeTruthy()
+    expect(screen.getByText(/Type @ to ask another agent/)).toBeTruthy()
     type('Ask @tu')
     const options = within(screen.getByRole('listbox', { name: 'Agents' })).getAllByRole('option')
     expect(options.map((o) => o.textContent)).toEqual([expect.stringContaining('🎓 Tutor')])
@@ -193,12 +194,14 @@ describe('the answer', () => {
 
   it('no replies yet: who will answer, if anyone', () => {
     const { rerender } = show()
-    expect(screen.getByText(/^Ask Italian about this post/)).toBeTruthy()
-    rerender(<ThreadView data={page({ botAnswers: false })} onClose={vi.fn()} />)
-    expect(screen.getByText(/nobody answers here/)).toBeTruthy()
+    expect(screen.getByText(/Italian remembers how it made this/)).toBeTruthy()
+    rerender(<ThreadView data={page({ botAnswers: false, answers: null })} onClose={vi.fn()} />)
+    expect(screen.getByText(/Write it down here/)).toBeTruthy()
+    rerender(<ThreadView data={page({ botAnswers: false, answers: 'Nocha' })} onClose={vi.fn()} />)
+    expect(screen.getByText(/Nocha will answer/)).toBeTruthy()
     root.channels = [{ id: 'dm:tutor', dm: { label: 'Tutor', icon: '🎓' } }]
-    rerender(<ThreadView data={page({ channel: { id: 'dm:tutor', name: 'tutor', icon: '🎓' }, post: message({ author: 'me' }) })} onClose={vi.fn()} />)
-    expect(screen.getByText('Tutor will answer here.')).toBeTruthy()
+    rerender(<ThreadView data={page({ channel: { id: 'dm:tutor', name: 'tutor', icon: '🎓' }, post: message({ author: 'me' }), answers: 'Tutor' })} onClose={vi.fn()} />)
+    expect(screen.getByText(/Tutor will answer/)).toBeTruthy()
   })
 
   it('says where the post was updated among the replies', () => {

@@ -43,6 +43,14 @@ class Told(unittest.TestCase):
         self.assertIn("**Scout:** Before that, no.", text)
         self.assertIn("P {{REPLY}}", text)  # the thread's own text stays as it is
         self.assertTrue(text.rstrip().endswith("Why? {{THREAD}}"))
+        self.assertIn("I mentioned you (@)", text)
+
+    def test_by_default_it_isnt_told_it_was_mentioned(self):
+        text = reply_prompt.mention_prompt({"mention": "assistant", "byDefault": True, "text": "Hi", "post": {"body": "P"}},
+                                           bot.access.dm(bot.jobs.load_agent("assistant")))
+        self.assertIn("you're the one who answers", text)
+        self.assertNotIn("mention you again", text)
+        self.assertNotIn("{{", text)
 
 
 class Rules(unittest.TestCase):

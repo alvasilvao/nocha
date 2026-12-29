@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { MessageItem } from '#/components/MessageItem'
 import { MessageDays } from '#/components/messages/MessageDays'
+import { ReplyHint } from '#/components/threads/ReplyHint'
 import { ReplyBox } from '#/components/threads/ReplyBox'
 import { Answering, answererOf } from '#/components/threads/ThreadFooter'
 import { quoteKey } from '#/components/threads/open-thread'
@@ -202,12 +203,7 @@ export function ThreadView({
         </MessageDays>
         {replies.length === 0 && !data.answering && (
           <p className="px-4 py-6 text-center text-sm text-muted-foreground md:px-5">
-            {data.botAnswers
-              ? post.author === 'me'
-                ? `${assistant} will answer here.`
-                : `Ask ${post.authorName} about this post. It remembers how it made it.`
-              : 'Your notes on this post: nobody answers here.'}
-            {data.mentionable.length > 0 && ' Type @ to ask an agent.'}
+            <ReplyHint thread={data} />
           </p>
         )}
         {data.unanswered !== null && (

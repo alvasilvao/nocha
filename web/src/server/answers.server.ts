@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { runs } from './answer-runs.server'
 import { notify } from './bus.server'
-import { agentLabel, mentionOf } from './mentions.server'
+import { agentLabel, defaultAgent, mentionOf } from './mentions.server'
 import { ROOT, db, stmt } from './db.server'
 import { NOTES_DIR } from './notes.server'
 import { replyCommand } from './paths.server'
@@ -56,7 +56,7 @@ export async function startReply(replyId: number) {
   const question = reply.thread_id === null
   if (question && !isQuestion(reply)) throw new Error('Not a reply of mine')
   const post = threadRows(question ? reply.id : reply.thread_id!)
-  // An agent I named with @ answers this one, on any post.
+  // An agent I named with @, or the default one, answers this one, on any post.
   const mention = question ? null : mentionOf(reply.meta)
   if (!post || (!post.botAnswers && !mention)) throw new Error('No bot answers on this post')
   if (runs.has(replyId)) return
@@ -97,6 +97,8 @@ export async function startReply(replyId: number) {
     agent: byAgent ? 'claude' : undefined,
     // Asked with @: that agent, reading only, from a new conversation.
     mention: mention ?? undefined,
+    // It answers my replies here anyway, without the @.
+    byDefault: mention && defaultAgent(post)?.id === mention ? true : undefined,
     // A DM's agent: who it is, its instructions, jobs and latest posts (dm.server.ts).
     dmContext: context,
     // Its own folder in the vault (DMs/Tutor): it may write there, within the vault's rules.

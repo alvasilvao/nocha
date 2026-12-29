@@ -174,6 +174,8 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
   write could still be misled, as anywhere. Its answer may quote your notes, so a job with the web that doesn't see
   them all isn't told what it said (`seen_history`), and the thread's note only links to it (jobs with the web may
   read those). Only your own replies ask an agent: an `@` in a post or an answer does nothing.
+- **A reply naming no one on a post without a conversation of its own** (a day of the Journal, an alert) goes to
+  the agent whose name is on the post, else to Nocha, exactly as if you had named it with `@`.
 - **Any other conversation with Claude about the notes** follows the vault's own rules
   (`<vault>/.claude/settings.json`), but **the web only as its job says**: under a job with `web = false` (a check-in, a daily review) the vault's `WebSearch` and
   `WebFetch` are dropped and there's no network (`strict_args` and `bin/bot-reply`). Claude in

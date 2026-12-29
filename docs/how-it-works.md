@@ -277,8 +277,9 @@ pressed), Remind me…, Copy text or link, Open as note, Mark unread, Hide. Your
 (the Journal) are editors, so on the phone they keep a ⋯ for it. On a wide screen a toolbar shows on hover
 too (react, reply, To-do, copy, ⋯).
 - **Replies**: any post takes replies; on a post from a Claude run the job's Claude answers, on
-  others the thread is just your notes on it, unless you name an agent with `@`: it answers that reply
-  (`lib/mention-prompt.md`). The rule for what an answer may write is the same for
+  others (a day of the Journal, an alert) the agent whose name is on the post does, else Nocha
+  (`defaultAgent` in `web/src/server/mentions.server.ts`). Name another with `@` and it answers that reply
+  instead (`lib/mention-prompt.md`). The rule for what an answer may write is the same for
   every job: in the job, only its setup files (prompt, topic, schedule) when you ask; in the notes
   (for a job with the web, only the job's own: [what a job can do](what-a-job-can-do.md#thread-replies-and-conversations)),
   what the vault's own rules allow (the vault's `.claude/settings.json` and `AGENTS.md`; a DM with an

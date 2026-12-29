@@ -8,7 +8,7 @@ import { CardReply, CardReplyBar, ChannelReplyBar } from '#/components/threads/C
 
 vi.mock('#/components/CaptureButton', () => ({ CaptureButton: () => 'Mic' }))
 
-const thread = { channel: { id: 'italian', name: 'italian', icon: '🇮🇹' }, post: message(), title: 'Lesson 12', replies: [], lastReadId: 0, canReply: true, botAnswers: true, answering: null, unanswered: null, draft: 'Ciao', mentionable: [] }
+const thread = { channel: { id: 'italian', name: 'italian', icon: '🇮🇹' }, post: message(), title: 'Lesson 12', replies: [], lastReadId: 0, canReply: true, botAnswers: true, answers: 'Italian', answering: null, unanswered: null, draft: 'Ciao', mentionable: [] }
 const show = () => {
   const open = vi.fn()
   render(<MessageItem m={message()} onOpenThread={open} reply={<CardReply postId={7} onOpenThread={open} />} />)
@@ -37,12 +37,12 @@ it('opens the box with the draft, sends from the card, and never opens the threa
 })
 
 it('a reply that couldn’t go stays in the box', async () => {
-  server.getThread.mockResolvedValue({ ...thread, botAnswers: false })
+  server.getThread.mockResolvedValue({ ...thread, botAnswers: false, answers: null })
   server.postReply.mockRejectedValue(new Error('No'))
   show()
   reply()
   const ta = await box()
-  expect(screen.getByText(/nobody answers here/)).toBeTruthy()
+  expect(screen.getByText(/Write it down here/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(toast.error).toHaveBeenCalled())
   expect(ta.value).toBe('Ciao')

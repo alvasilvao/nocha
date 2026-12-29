@@ -108,16 +108,28 @@ describe('asking an agent in a thread', () => {
     expect(text).not.toContain('SECRET')
   })
 
-  it('works on a post nobody answers, which stays so', async () => {
+  it('on a post without a conversation of its own, Nocha answers by default, and @ asks another once', async () => {
     const p = postMessage({ channel: 'm-mine', body: 'A thought', author: 'me' })
+    expect(threadPage(p)).toMatchObject({ botAnswers: false, answers: 'Nocha' })
+    expect(threadPage(p)!.mentionable.map((a) => a.id)).toEqual(['scout', 'tutor'])
     const r = await sendReply(p, '@Tutor thoughts?')
-    expect(launched).toBe(1)
+    expect(spec(r.id).mention).toBe('tutor')
+    expect(spec(r.id).byDefault).toBeUndefined()
     clearRuns()
-    expect(threadPage(p)).toMatchObject({ botAnswers: false, unanswered: r.id })
+    expect(threadPage(p)).toMatchObject({ unanswered: r.id })
     tutorSays('m-mine', p, r.id)
     expect(threadPage(p)).toMatchObject({ botAnswers: false, unanswered: null })
-    await sendReply(p, 'Thanks')
-    expect(launched).toBe(1)
+    const next = await sendReply(p, 'Thanks')
+    expect(spec(next.id)).toMatchObject({ mention: 'assistant', byDefault: true, session: null })
+    expect(launched).toBe(2)
+  })
+
+  it('on another’s post without one, the agent it’s by answers, else Nocha', async () => {
+    const by = (authorName: string) => postMessage({ channel: 'm-by', body: 'x', author: 'm-by', authorName })
+    const scout = by('Scout')
+    expect(threadPage(scout)!.answers).toBe('Scout')
+    expect(spec((await sendReply(scout, 'More?')).id)).toMatchObject({ mention: 'scout', byDefault: true })
+    expect(threadPage(by('Alerts'))!.answers).toBe('Nocha')
   })
 
   it('the thread’s own agent isn’t a mention: it answers as always', async () => {

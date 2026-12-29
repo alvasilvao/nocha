@@ -7,7 +7,7 @@ import { preview } from './markdown.server'
 import { savedState, toMessage } from './message-view.server'
 import type { Message } from './message-view.server'
 import { agentMarks } from './answers.server'
-import { mentionOf, mentionable } from './mentions.server'
+import { mentionOf, mentionable, whoAnswers } from './mentions.server'
 import { listThreads, metaOf, threadInfo, threadRows } from './threads.server'
 import type { RunView } from './answer-runs.server'
 import { hm, shortWhen, ymd } from '#/lib/dates'
@@ -27,8 +27,10 @@ export type ThreadPage = {
   /** The thread's read marker before this visit (where "New" goes). */
   lastReadId: number
   canReply: boolean
-  /** The bot answers my replies (a post from a Claude run); else the thread is my notes on it. */
+  /** The conversation that made the post answers my replies (a post from a Claude run). */
   botAnswers: boolean
+  /** The name of who answers a reply naming no one, or null: nobody, the thread is my notes on the post. */
+  answers: string | null
   /** The agents a reply can ask with @. */
   mentionable: Mentionable[]
   answering: RunView | null
@@ -127,6 +129,7 @@ export function threadPage(postId: number): ThreadPage | null {
     lastReadId: t.lastReadId,
     canReply: t.canReply,
     botAnswers: t.botAnswers,
+    answers: whoAnswers(t),
     mentionable: mentionable(t),
     answering,
     unanswered,

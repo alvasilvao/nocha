@@ -158,7 +158,8 @@ const SECTIONS: Section[] = [
       <ul>
         <li>
           Any post takes replies. On a post from a job's run, the bot answers your reply: it picks up the same
-          conversation the post came from. You can stop or retry an answer.
+          conversation the post came from. On any other, like a day of the Journal, Nocha answers. Type @ to ask another
+          agent. You can stop or retry an answer.
           Your message shows how it's going: ⏳ waiting, 👀 working on it, ✅ done (nothing to add), ✋ it needs your
           answer, ⚠️ it failed (tap to try again).
         </li>

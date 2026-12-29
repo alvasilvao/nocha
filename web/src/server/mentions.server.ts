@@ -1,13 +1,14 @@
 // @agent in a thread (lib/mentions.ts): any agent can be asked in any thread. It answers that reply
 // only, from a new conversation given the post and the thread so far; it has its own
 // limits, as in its DM (bin/bot-reply, docs/what-a-job-can-do.md). A reply
-// naming no one goes to who answers there anyway. Which agent is asked is kept in my reply's
+// naming no one goes to who answers there anyway: the conversation that made the post, else defaultAgent,
+// asked the same way as with @. Which agent is asked is kept in my reply's
 // meta.mention, and its answer has meta.mention too. Server only.
 import { stmt } from './db.server'
 import { replyCommand } from './paths.server'
 import { isQuestion, metaOf } from './threads.server'
 import type { threadRows } from './threads.server'
-import { DM_PREFIX, agentOfDm, dmChannelOf } from '#/lib/dm'
+import { DEFAULT_AGENT, DM_PREFIX, agentOfDm, dmChannelOf } from '#/lib/dm'
 import { mentionedAgents } from '#/lib/mentions'
 import type { Mentionable } from '#/lib/mentions'
 
@@ -23,9 +24,9 @@ export function mentionOf(meta: string | null): string | null {
 export const agentLabel = (id: string) =>
   (stmt('SELECT COALESCE(bot_label, label) FROM channels WHERE id = ?', true).get(dmChannelOf(id)) as string | undefined) || id
 
-/** Whether replies in this thread go to that agent anyway: its DM, or a post or reply of one of its jobs. */
+/** Whether replies in this thread go to that agent anyway: its DM, a post or reply of one of its jobs, or by default. */
 function answersHere(t: Thread, a: Mentionable) {
-  if (!t.botAnswers) return false
+  if (!t.botAnswers) return defaultAgent(t)?.id === a.id
   if (isQuestion(t.post)) return agentOfDm(t.post.channel_id) === a.id
   if (t.post.author !== 'me') return t.post.author_name === a.label
   return [...t.replies].reverse().find((r) => r.author !== 'me' && typeof metaOf(r.meta).job === 'string')?.author_name === a.label
@@ -39,6 +40,31 @@ const allAgents = () =>
     const id = agentOfDm(c.id)
     return id ? [{ ...c, id }] : []
   })
+
+/**
+ * Who answers a reply naming no one on a post without a conversation of its own (a day of the Journal, an
+ * alert): the DM's agent, else the one the post is by, else Nocha. null: the thread's own conversation
+ * answers (botAnswers), or nothing does (no reply command).
+ */
+export function defaultAgent(t: Thread): Mentionable | null {
+  if (!replyCommand() || !t.canReply || t.botAnswers) return null
+  const all = allAgents()
+  const dm = agentOfDm(t.post.channel_id)
+  return (
+    all.find((a) => a.id === dm) ??
+    (t.post.author === 'me' ? undefined : all.find((a) => a.label === t.post.author_name)) ??
+    all.find((a) => a.id === DEFAULT_AGENT.id) ??
+    null
+  )
+}
+
+/** The name of who answers a reply naming no one, or null: nobody. */
+export function whoAnswers(t: Thread): string | null {
+  if (!t.botAnswers) return defaultAgent(t)?.label ?? null
+  if (isQuestion(t.post)) return agentLabel(agentOfDm(t.post.channel_id) ?? DEFAULT_AGENT.id)
+  if (t.post.author !== 'me') return t.post.author_name
+  return [...t.replies].reverse().find((r) => r.author !== 'me' && typeof metaOf(r.meta).job === 'string')?.author_name ?? null
+}
 
 /** The agents @ can ask in this thread: all but the one answering there anyway. None without a reply command. */
 export const mentionable = (t: Thread): Mentionable[] =>
