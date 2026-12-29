@@ -22,7 +22,7 @@ import { parseLink, resolveNote, unmarked } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { quoteAround } from '#/lib/quote'
 import { INLINE_TAG, cleanTag } from '#/lib/tags'
-import { placesIn, written } from '#/lib/place-links'
+import { placeName, placesIn, written } from '#/lib/place-links'
 import type { FindPlace } from '#/lib/place-links'
 import { CHECK_ITEM } from '#/lib/editor-blocks'
 import { doneTarget, isEmptyItem } from '#/lib/task-lines'
@@ -53,6 +53,26 @@ class FieldChip extends WidgetType {
 }
 
 /** The 📅 at the end of the open to-do the cursor is on: opens its editor, to give it a day or time. */
+class PlaceName extends WidgetType {
+  constructor(readonly name: string) {
+    super()
+  }
+  eq(other: PlaceName) {
+    return other.name === this.name
+  }
+  toDOM() {
+    const el = document.createElement('span')
+    el.className = 'cm-place'
+    el.dataset.place = this.name
+    el.textContent = written(this.name)
+    return el
+  }
+  // The editor's own handlers open it.
+  ignoreEvent() {
+    return false
+  }
+}
+
 class EditButton extends WidgetType {
   eq() {
     return true
@@ -440,10 +460,14 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
       decos.push(Decoration.mark({ class: 'cm-tag', attributes: { 'data-tag': tag } }).range(start, start + 1 + tag.length))
     }
     // ~channels and /folders (lib/place-links.ts has the rule).
-    for (const { name, at } of placesIn(text, find)) {
+    for (const { name, at, place } of placesIn(text, find)) {
       const start = from + at
       if (inCode(state, start)) continue
-      decos.push(Decoration.mark({ class: 'cm-place', attributes: { 'data-place': name } }).range(start, start + written(name).length))
+      const end = start + written(name).length
+      // Off the cursor's line it shows what it is: ~football for its folder's path, /projects for a ~projects from before.
+      const real = placeName(place, name)
+      if (real !== name && !shown(start)) decos.push(Decoration.replace({ widget: new PlaceName(real) }).range(start, end))
+      else decos.push(Decoration.mark({ class: 'cm-place', attributes: { 'data-place': name } }).range(start, end))
     }
     // A block id at a line's end (` ^k3f9a`, lib/blocks.ts): hidden, dimmed on the cursor's line.
     for (const m of text.matchAll(/[ \t]\^[A-Za-z0-9-]+[ \t]*$/gm)) {

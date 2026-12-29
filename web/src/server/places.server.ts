@@ -4,7 +4,7 @@ import { channelMarks, folders, treeVersion } from './notes-index.server'
 import { channelHref } from '#/lib/channel-link'
 import { escapeHtml } from '#/lib/html'
 import { noteSlug } from '#/lib/note-links'
-import { placeFinder, written } from '#/lib/place-links'
+import { placeFinder, placeName, written } from '#/lib/place-links'
 import type { FindPlace, Place } from '#/lib/place-links'
 
 let kept: { key: string; find: FindPlace } | undefined
@@ -22,5 +22,7 @@ export function places() {
 
 const hrefOf = (p: Place) => (p.channel ? channelHref(p.channel) : '/folders/' + noteSlug(p.folder!).split('/').map(encodeURIComponent).join('/'))
 
-export const placeHtml = (name: string, p: Place) =>
-  `<a href="${escapeHtml(hrefOf(p))}" class="place-link" data-place="${escapeHtml(name)}">${escapeHtml(written(name))}</a>`
+export function placeHtml(asWritten: string, p: Place) {
+  const name = placeName(p, asWritten)
+  return `<a href="${escapeHtml(hrefOf(p))}" class="place-link" data-place="${escapeHtml(name)}">${escapeHtml(written(name))}</a>`
+}

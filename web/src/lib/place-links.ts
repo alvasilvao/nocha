@@ -1,7 +1,7 @@
 // Places in a text: `~astronomy` is a channel by its name, `/projects/balcony-garden` a folder by its whole path, as
 // its address has it (lib/note-links.ts noteSlug: lower case, spaces as dashes). A folder that's a channel opens as
 // one. `~projects/balcony-garden`, how folders were written before, still finds it. [[ ]] is always a note and # a tag,
-// so a folder and a note of one name are told apart. Where one starts: a line's start, or after a space or `(`. Only what
+// so a folder and a note of one name are told apart. A link shows what it is, not how it was written (`placeName`). Where one starts: a line's start, or after a space or `(`. Only what
 // names a place is a link ("~5 km" and "/etc" aren't). Not in code, nor inside [[links]] or [text](urls). A reply that
 // starts with a command (/todo: lib/commands.ts) is the command. In the page and on the server.
 import { agentOfDm } from '#/lib/dm'
@@ -27,6 +27,13 @@ export function placeFinder({ channels, folders, marked }: Places): FindPlace {
   const all = new Map(paths)
   for (const name of channels) if (agentOfDm(name) === null) all.set(name.toLowerCase(), { channel: name, folder: folderOf.get(name), byPath: false })
   return (name) => (name.startsWith('/') ? paths.get(noteSlug(name.slice(1))) : all.get(noteSlug(name))) ?? null
+}
+
+/** What a place is called, however it was written: a channel by its name (also from its folder's path), a folder by its path with a /. */
+export function placeName(p: Place, asWritten: string) {
+  if (p.channel) return p.channel
+  const path = p.folder && folderName(p.folder)
+  return path ? '/' + path : asWritten
 }
 
 /** A place's name as it's written in a text: a folder's has its / already, a channel's gets its ~. */

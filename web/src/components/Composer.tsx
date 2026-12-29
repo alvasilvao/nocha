@@ -8,6 +8,7 @@ import { WithIcon } from '#/components/AgentIcon'
 import { CaptureButton } from '#/components/CaptureButton'
 import type { NoteEditorHandle } from '#/components/NoteEditor'
 import { Button } from '#/components/ui/button'
+import { usePlaces } from '#/hooks/use-places'
 import { useKeyboardClose } from '#/hooks/use-keyboard-close'
 import { useVoiceTarget } from '#/lib/voice-target'
 import { runSlash } from '#/components/slash'
@@ -15,6 +16,7 @@ import { getJobNames } from '#/functions/commands'
 import { parseCommand, suggestions } from '#/lib/commands'
 import type { Command, Where } from '#/lib/commands'
 import { mentionMenu } from '#/lib/mentions'
+import { nameMenu } from '#/lib/name-menu'
 import type { Mentionable } from '#/lib/mentions'
 import { afterSend } from '#/lib/after-send'
 import { cn } from '#/lib/utils'
@@ -56,7 +58,7 @@ function useTextareaHandle(ta: React.RefObject<HTMLTextAreaElement | null>, setT
  * `voice`: where the 🎤's words go (useVoiceTarget's id and words for it). `send` is "Send"/"Ask",
  * the ➤'s label. `postId`: the thread's post, for /remind. A line starting with a slash command
  * (lib/commands.ts) does it instead of being sent; typing `/` shows them. `agents`: who @ can ask here;
- * typing `@` shows them. `inline`: placed by what it's in, not along the bottom of the page. `autoFocus`: the cursor in it from the start.
+ * typing `@` shows them; `~`, `/` and `[[` with a letter show channels, folders and notes. `inline`: placed by what it's in, not along the bottom of the page. `autoFocus`: the cursor in it from the start.
  */
 export function Composer({
   ta,
@@ -91,9 +93,13 @@ export function Composer({
   const where: Where = useMemo(() => ({ thread: postId !== undefined, runner }), [postId, runner])
   const [running, setRunning] = useState(false)
   const slash = useSlashMenu(text, where)
-  // Where the cursor is, for the @ being typed; null once its menu is left (Esc), until the next key.
+  const places = usePlaces()
+  const tree = useLoaderData({ from: '__root__', select: (d) => d.notesTree })
+  // Where the cursor is, for the @ or the link being typed; null once its menu is left (Esc), until the next key.
   const [cursor, setCursor] = useState<number | null>(null)
   const asked = cursor === null ? null : mentionMenu(text, cursor, agents)
+  const naming = useMemo(() => (cursor === null ? null : nameMenu(text, cursor, places.names, tree)), [text, cursor, places, tree])
+  const named = asked ? null : naming
   const menu: MenuRow[] = asked
     ? asked.agents.map((a) => ({
         label: `${a.icon} ${a.label}`,
@@ -101,7 +107,16 @@ export function Composer({
         fill: `${text.slice(0, asked.from)}@${a.label} ${text.slice(cursor!).replace(/^ /, '')}`,
         cursor: asked.from + a.label.length + 2,
       }))
-    : slash
+    : // A command first: a reply that starts with one is the command.
+      [
+        ...slash,
+        ...(named?.rows ?? []).map((r) => ({
+          label: r.label,
+          what: r.what,
+          fill: `${text.slice(0, named!.from)}${r.write} ${text.slice(cursor!).replace(/^(?:\]\])? ?/, '')}`,
+          cursor: named!.from + r.write.length + 1,
+        })),
+      ]
   const [at, setAt] = useState(0)
   useEffect(() => setAt(0), [menu.length])
 
@@ -171,7 +186,7 @@ export function Composer({
     >
       <div className={cn('relative', ui.composerColumn)}>
         {menu.length > 0 && (
-          <div role="listbox" aria-label={asked ? 'Agents' : 'Commands'} className="absolute inset-x-0 bottom-full mb-3 max-h-64 overflow-y-auto rounded-lg border bg-popover py-1 text-sm shadow-md">
+          <div role="listbox" aria-label={asked ? 'Agents' : slash.length ? 'Commands' : 'Links'} className="absolute inset-x-0 bottom-full mb-3 max-h-64 overflow-y-auto rounded-lg border bg-popover py-1 text-sm shadow-md">
             {menu.map((m, i) => (
               <button
                 key={m.fill}
@@ -233,8 +248,8 @@ export function Composer({
                 }
                 if (e.key === 'Escape') {
                   e.preventDefault()
-                  if (asked) setCursor(null)
-                  else setText((t) => t + ' ')
+                  setCursor(null)
+                  if (!asked && slash.length) setText((t) => t + ' ')
                   return
                 }
               }

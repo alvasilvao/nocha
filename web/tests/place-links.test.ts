@@ -94,6 +94,11 @@ describe('in the vault', () => {
     expect(renderMarkdown('**/garden**')).toContain('place-link')
   })
 
+  it('shows what it is, not how it was written', () => {
+    expect(renderMarkdown('/sky')).toContain('<a href="/channels/sky" class="place-link" data-place="sky">~sky</a>')
+    expect(renderMarkdown('~trips/oslo-trip')).toContain('data-place="/trips/oslo-trip">/trips/oslo-trip</a>')
+  })
+
   it('a channel made later is a link from then on', () => {
     expect(renderMarkdown('see ~later-one')).not.toContain('place-link')
     stmt("INSERT INTO channels (id, name, icon, label, created_at) VALUES ('folder:x', 'later-one', '', 'Later', 0)").run()
