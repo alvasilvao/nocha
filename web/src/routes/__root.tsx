@@ -26,6 +26,8 @@ import { TagSide } from '#/components/TagSide'
 import { TodoSide } from '#/components/TodoSide'
 import { getCalendarTodo } from '#/functions/calendar'
 import { PaneTopLine } from '#/components/PaneTop'
+import { usePageShell } from '#/lib/page-shell'
+import { PageShell } from '#/components/PageShell'
 import { NavProgress } from '#/components/NavProgress'
 import { OfflineBar } from '#/components/OfflineBar'
 import { RouteError } from '#/components/RouteError'
@@ -217,9 +219,12 @@ function Layout() {
   // The line the side note opens at (?side=<slug>#<line>), if any.
   const sideRef = Route.useSearch({ select: (q) => (q.side?.includes('#') ? q.side.slice(q.side.indexOf('#') + 1) : undefined) })
   const ui = PARTS[settings.style]
-  const pathname = useShownPathname()
+  const shownPathname = useShownPathname()
+  // A page still loading, its header and a placeholder over the one being left (lib/page-shell.ts): the tabs are its own already.
+  const { shell, landed } = usePageShell()
+  const pathname = shell?.pathname ?? shownPathname
   // On a phone the side panel (channels and notes) is the page at Home.
-  const atHome = pathname === '/'
+  const atHome = shownPathname === '/'
   const counts = { unread: totalUnread, todo: todo.open, later: readLater.open }
   // The tabs' order (Settings → Appearance): the rail and the tab bar show it, a sideways swipe follows it.
   // Agents only with something to run jobs (nocha.toml's `reply`).
@@ -477,7 +482,8 @@ function Layout() {
           ref={pageRef}
           className={cn(
             ui.paneFrame,
-            atHome && 'hidden',
+            // Over Home, which stays under it as it is.
+            atHome && (shell ? 'max-md:absolute max-md:inset-0 max-md:z-20' : 'hidden'),
             // To-do and Read later are tabs on a phone: room for the tab bar under them.
             isTabPage(pathname) && ui.paneFrameTabs,
           )}
@@ -490,13 +496,15 @@ function Layout() {
               ui.paneCard,
               // A note beside the page (a [[link]] opened on a computer): the thread pane's size,
               // its header level with the page's (components/PaneTop.tsx).
-              side && 'relative lg:grid lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)]',
+              (side || shell) && 'relative',
+              side && 'lg:grid lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)]',
             )}
           >
             {/* Keyed: another page is another pane, so no scroll carries over (lib/page-top.ts). */}
-            <div key={paneKey} id="pane" data-scroll-restoration-id="pane" ref={paneRef} className={cn('h-full overflow-y-auto md:[container-type:size] pane-scroll', side && pageHead && 'split-scroll lg:[--split-head:var(--page-head)]')}>
+            <div key={paneKey} id="pane" data-scroll-restoration-id="pane" ref={paneRef} inert={!!shell} className={cn('h-full overflow-y-auto md:[container-type:size] pane-scroll', landed && 'after-shell', side && pageHead && 'split-scroll lg:[--split-head:var(--page-head)]')}>
               <Outlet />
             </div>
+            {shell && <PageShell key={shell.pathname} at={shell.pathname} beside={!!side && shell.side} channels={channels} notesTree={notesTree} />}
             {side && (
               <>
                 {pageHead && <PaneTopLine top={pageHead} />}
@@ -514,7 +522,7 @@ function Layout() {
           </div>
         </section>
         <TabBar pathname={pathname} counts={counts} order={tabOrder} />
-        <NavProgress />
+        <NavProgress off={!!shell} />
         <OfflineBar />
         {/* Select text in a post or note: a Quote button by it. */}
         <QuoteSelection />

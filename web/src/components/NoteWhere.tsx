@@ -5,7 +5,7 @@ import { noteLink } from '#/lib/note-place'
 import { useChannelNamed } from '#/hooks/use-channel-named'
 
 /** Where the note lives: its channel post, if it is one, and its folders; each a link there. */
-export function NoteWhere({ note }: { note: NoteView }) {
+export function NoteWhere({ note }: { note: Pick<NoteView, 'id' | 'folder' | 'post'> }) {
   const named = useChannelNamed()
   const p = note.post
   if (!p && !note.folder) return null

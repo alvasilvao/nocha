@@ -179,6 +179,7 @@ const SCROLLERS = '.overflow-y-auto:not(#pane), .overflow-auto, .overflow-x-auto
 function copyOf(el: HTMLElement) {
   const copy = el.cloneNode(true) as HTMLElement
   copy.removeAttribute('style')
+  copy.querySelector('[data-page-shell]')?.remove() // another page's, on its way over this one
   const from = el.querySelectorAll<HTMLElement>(SCROLLERS)
   const to = copy.querySelectorAll<HTMLElement>(SCROLLERS)
   from.forEach((s, i) => {

@@ -5,6 +5,7 @@ import { pageTransition } from './lib/page-transition'
 import { openAtTop, scrollToTop } from './lib/page-top'
 import { keepPlace } from './lib/keep-place'
 import { keepLoaded } from './lib/keep-loaded'
+import { startPageShell } from './lib/page-shell'
 import { startSavedPages } from './lib/saved-pages'
 import { NotHere } from './components/PageNotice'
 import { RouteError } from './components/RouteError'
@@ -37,6 +38,8 @@ export function getRouter() {
 
   if (typeof window !== 'undefined') {
     openAtTop(router)
+    // A page that takes a moment opens as its header and a placeholder.
+    startPageShell(router)
     // The page stays where it is when something opens or closes beside it.
     keepPlace(router)
     // A channel or note opened before shows at once, from this device's copy. Before keepLoaded, which

@@ -41,11 +41,13 @@ export function BackLink({ label, className, tab = false, steady = false }: { la
  * The ‹ arrow is Back (BackLink).
  * `icon`: a line icon, the one the side panel, the rail or the menu has for the page.
  * Its height is --pane-header (styles.css), so the day pills below can stick right under it.
+ * `at`: the page it's for, when that isn't the one on screen yet (components/PageShell.tsx).
  * On a computer the arrow's place is kept while there's nothing to go back to, so every page's title starts at the same place.
  */
-export function PaneHeader({ title, icon, children }: { title: React.ReactNode; icon?: React.ReactNode; children?: React.ReactNode }) {
+export function PaneHeader({ title, icon, at, children }: { title: React.ReactNode; icon?: React.ReactNode; at?: string; children?: React.ReactNode }) {
   // A tab page (To-do, Read later) is reached from the tab bar on a phone: no way back, it's a top level.
-  const tab = isTabPage(useShownPathname())
+  const shown = useShownPathname()
+  const tab = isTabPage(at ?? shown)
   const ui = useParts()
   return (
     <header className={ui.paneHeader}>

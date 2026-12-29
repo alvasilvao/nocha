@@ -13,6 +13,9 @@ const scroller = (id: string) => document.querySelector(`[data-scroll-restoratio
 // So is the calendar on another day or view.
 const pageOf = (pathname: string) => (isWide() ? withoutThread(pagePath(pathname)) : pagePath(pathname))
 
+/** Whether both are the same page, as it's drawn at this width. */
+export const samePage = (a: string, b: string) => pageOf(a) === pageOf(b)
+
 const isNote = (pathname: string) => pathname.startsWith('/notes/')
 
 // A renamed note's address, and the one its pane was made for.

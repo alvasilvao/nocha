@@ -43,27 +43,41 @@ export const leavingBy = (by: 'arrow' | 'swipe') => {
   next = by
 }
 
+type Place = { pathname: string; search: unknown; state: unknown }
+/** A navigation, as the router's events tell it. */
+export type PageChange = { fromLocation?: Place; toLocation: Place }
+export type SlideType = 'forward' | 'back' | 'tab-next' | 'tab-prev'
+
+// The page's shell has slid in already (lib/page-shell.ts): the page itself takes its place without a slide.
+let slid = false
+export const slidNow = (yes: boolean) => {
+  slid = yes
+}
+
 export const pageTransition: ViewTransitionOptions = {
-  types: ({ fromLocation, toLocation }) => {
-    const wasPop = popped
-    const by = next
-    popped = false
-    next = null
-    if (!fromLocation || !isNarrow() || prefersReducedMotion() || by === 'swipe') return false
-    if (by === 'tab-next' || by === 'tab-prev') return [by]
-    // Safari in a tab animates its own swipe-back (a history pop): don't slide a second time then.
-    // The Home Screen app has no such gesture, so it slides on pops too.
-    if (wasPop && !isStandalone() && by !== 'arrow') return false
-    if (pagePath(fromLocation.pathname) === pagePath(toLocation.pathname)) return false
-    // How far along the history each is: the same, the entry was rewritten in place.
-    const moved = indexOf(toLocation) - indexOf(fromLocation)
-    if (!moved && by !== 'arrow') return false
-    const fromTab = tabIndex(fromLocation.pathname)
-    const toTab = tabIndex(toLocation.pathname)
-    if (fromTab >= 0 && toTab >= 0) return [toTab > fromTab ? 'tab-next' : 'tab-prev']
-    // Back: the ‹ arrow or an earlier entry, a tab from a page over one.
-    return [by === 'arrow' || moved < 0 || toTab >= 0 ? 'back' : 'forward']
-  },
+  types: (change) => (slid ? false : slideTypes(change)),
+}
+
+/** How a navigation slides, or false when it doesn't. Asked once for each: how it was started is forgotten then. */
+export function slideTypes({ fromLocation, toLocation }: PageChange): SlideType[] | false {
+  const wasPop = popped
+  const by = next
+  popped = false
+  next = null
+  if (!fromLocation || !isNarrow() || prefersReducedMotion() || by === 'swipe') return false
+  if (by === 'tab-next' || by === 'tab-prev') return [by]
+  // Safari in a tab animates its own swipe-back (a history pop): don't slide a second time then.
+  // The Home Screen app has no such gesture, so it slides on pops too.
+  if (wasPop && !isStandalone() && by !== 'arrow') return false
+  if (pagePath(fromLocation.pathname) === pagePath(toLocation.pathname)) return false
+  // How far along the history each is: the same, the entry was rewritten in place.
+  const moved = indexOf(toLocation) - indexOf(fromLocation)
+  if (!moved && by !== 'arrow') return false
+  const fromTab = tabIndex(fromLocation.pathname)
+  const toTab = tabIndex(toLocation.pathname)
+  if (fromTab >= 0 && toTab >= 0) return [toTab > fromTab ? 'tab-next' : 'tab-prev']
+  // Back: the ‹ arrow or an earlier entry, a tab from a page over one.
+  return [by === 'arrow' || moved < 0 || toTab >= 0 ? 'back' : 'forward']
 }
 
 /**
