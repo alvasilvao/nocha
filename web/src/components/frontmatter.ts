@@ -8,6 +8,7 @@ import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
 import { properties } from '#/lib/properties'
 import { cleanTag } from '#/lib/tags'
+import { newElement } from '#/lib/new-element'
 
 /** Where the frontmatter's closing `---` ends, or 0 if the note has none. */
 export function frontmatterEnd(doc: Text) {
@@ -24,17 +25,17 @@ class PropertiesWidget extends WidgetType {
     return other.source === this.source
   }
   toDOM(view: EditorView) {
-    const el = document.createElement('div')
+    const el = newElement('div')
     el.className = 'cm-properties'
     el.title = 'Edit properties'
     const span = (parent: HTMLElement, className: string, text: string) => {
-      const s = parent.appendChild(document.createElement('span'))
+      const s = parent.appendChild(newElement('span'))
       s.className = className
       s.textContent = text
       return s
     }
     for (const { key, values } of properties(this.source.split('\n').slice(1, -1))) {
-      const row = el.appendChild(document.createElement('div'))
+      const row = el.appendChild(newElement('div'))
       row.className = 'cm-property'
       const isTags = /^tags?$/i.test(key)
       if (!isTags) span(row, 'cm-property-key', key)
@@ -43,7 +44,7 @@ class PropertiesWidget extends WidgetType {
         if (tag) span(row, 'cm-tag', `#${tag}`).dataset.tag = tag
         else if (/^https?:\/\/\S+$/i.test(value)) {
           // An address: a real link, so the browser's own menu has it too; a click is the editor's.
-          const a = row.appendChild(document.createElement('a'))
+          const a = row.appendChild(newElement('a'))
           a.className = 'cm-mdlink'
           a.textContent = a.href = a.title = a.dataset.href = value
           a.target = '_blank'

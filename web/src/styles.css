@@ -619,6 +619,57 @@ input[type='checkbox'] { accent-color: var(--primary); }
   border-radius: 4px;
 }
 
+/* A note's text as the editor draws it, the same before the editor is here: the server writes the editor's own elements
+   (server/note-html.server.ts). First the box CodeMirror's own styles make, which come with it; then ours, which win over them. */
+.cm-editor { position: relative; box-sizing: border-box; display: flex; flex-direction: column; }
+.cm-scroller { display: flex; align-items: flex-start; height: 100%; position: relative; z-index: 0; }
+.cm-content { display: block; flex: 2 0 auto; margin: 0; box-sizing: border-box; outline: none; }
+.cm-content.cm-lineWrapping { flex-shrink: 1; white-space: break-spaces; word-break: break-word; overflow-wrap: anywhere; }
+.cm-line { display: block; }
+.cm-widgetBuffer { display: inline; vertical-align: baseline; width: 0; height: 1em; }
+.cm-editor { font-size: var(--body-size); color: var(--foreground); background-color: transparent; }
+.cm-editor .cm-scroller { font-family: inherit; line-height: 1.5; overflow: visible; }
+/* min-width: a wide table or code in a quote scrolls by itself, not the page. */
+.cm-editor .cm-content { min-width: 0; padding: 0 0 2rem; min-height: 50dvh; caret-color: var(--foreground); }
+.cm-editor .cm-line { padding: 0; }
+/* A quote of another note (components/embeds.ts): the card's look is the posts' (.md .embed). The editor keeps line breaks as
+   they are; the card is HTML, laid out as in a post. */
+.cm-editor .cm-embed { padding: 1px 0; cursor: text; white-space: normal; }
+.cm-editor .cm-embed .embed { margin: 0.25rem 0; }
+/* A table or a callout: the blank lines around it are its room. */
+.cm-editor .cm-drawn { white-space: normal; word-break: normal; overflow-wrap: break-word; cursor: text; display: flow-root; }
+.cm-editor .cm-drawn > * { margin-block: 0 !important; }
+/* The frontmatter (components/frontmatter.ts): quiet properties. */
+.cm-editor .cm-properties { display: flex; flex-direction: column; gap: 4px; padding: 0 0 0.75rem; font-size: 0.85em; white-space: normal; cursor: text; }
+.cm-editor .cm-property { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.cm-editor .cm-property .cm-mdlink { min-width: 0; overflow-wrap: anywhere; }
+.cm-editor .cm-property-key { color: var(--muted-foreground); min-width: 6em; }
+/* Checkboxes as on the To-do page (components/live-preview.ts), from the top: ticked, its ✓ would move it down. */
+.cm-editor .cm-task { display: inline-grid; place-items: center; text-indent: 0; box-sizing: border-box; width: 18px; height: 18px; margin-right: calc(var(--list-step) - 18px); vertical-align: top; margin-top: calc((1.5 * var(--body-size) - 18px) / 2); border-radius: 9999px; border: 2px solid color-mix(in oklch, var(--muted-foreground) 50%, transparent); font-size: 11px; line-height: 1; cursor: pointer; transition: border-color 150ms, background-color 150ms; }
+.cm-editor .cm-task:hover { border-color: var(--primary); }
+.cm-editor .cm-task-list { border-radius: 4px; }
+.cm-editor .cm-task-checked { border-color: var(--primary); background-color: var(--primary); color: var(--primary-foreground); }
+/* Dots, numbers and checkboxes take one step, so items line up and wrap under their text. */
+.cm-editor .cm-bullet { display: inline-block; text-indent: 0; width: var(--list-step); padding-left: 9px; box-sizing: border-box; }
+.cm-editor .cm-number { display: inline-block; text-indent: 0; min-width: var(--list-step); white-space: pre; text-align: right; font-variant-numeric: tabular-nums; }
+.cm-editor .cm-number, .cm-editor .cm-number span { color: inherit; }
+.cm-editor .cm-indent { display: inline-block; text-indent: 0; width: calc(var(--steps) * var(--list-step)); white-space: pre; }
+.cm-editor .cm-line.cm-item-line { padding-left: calc(var(--steps) * var(--list-step)); text-indent: calc(var(--steps) * -1 * var(--list-step)); }
+/* A list right under a paragraph: the gap a blank line would give. */
+.cm-editor .cm-line.cm-list-start { padding-top: var(--text-gap); }
+/* Folds a to-do section (components/section-folds.ts). Padding for a finger, given back so the line keeps its height. */
+.cm-editor .cm-fold { display: inline-flex; align-items: center; gap: 0.4em; margin: -10px 0 -10px 0.1em; padding: 10px 14px 10px 8px; vertical-align: middle; font-size: 13px; font-weight: 500; line-height: 1; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--muted-foreground); cursor: pointer; user-select: none; }
+.cm-editor .cm-fold:hover { color: var(--foreground); }
+.cm-editor .cm-fold-arrow { width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.cm-editor .cm-fold-closed .cm-fold-arrow { transform: rotate(-45deg); }
+.cm-md-heading, .cm-md-strong { font-weight: 700; }
+.cm-md-em { font-style: italic; }
+.cm-md-strike { text-decoration: line-through; }
+.cm-md-code { font-family: ui-monospace, monospace; font-size: 0.9em; background-color: var(--muted); border-radius: 4px; }
+.cm-md-link { color: var(--primary); }
+.cm-md-quote { color: var(--muted-foreground); font-style: italic; }
+.cm-md-mark { color: var(--muted-foreground); font-weight: 400; }
+
 /* A note in the editor, on its page or in its channel (PostEditor), reads like a rendered post (.md): the same
    headings and gaps. Outside any layer, as CodeMirror's own theme is, to win over it. */
 .cm-editor .cm-line.cm-blank { line-height: var(--text-gap); }

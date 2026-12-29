@@ -28,6 +28,7 @@ import { CHECK_ITEM } from '#/lib/editor-blocks'
 import { doneTarget, isEmptyItem } from '#/lib/task-lines'
 import { ymd } from '#/lib/dates'
 import { markDoneOn, nextTodo, parseTodo, todoChips } from '#/lib/todo-fields'
+import { newElement } from '#/lib/new-element'
 
 /** A to-do's detail as a chip ("📅 Today 14:00", "🔔 30 min"); a tap opens its editor. */
 class FieldChip extends WidgetType {
@@ -41,7 +42,7 @@ class FieldChip extends WidgetType {
     return other.label === this.label && other.look === this.look
   }
   toDOM() {
-    const el = document.createElement('span')
+    const el = newElement('span')
     el.className = `cm-todo-chip ${this.look}`
     el.setAttribute('role', 'button')
     el.textContent = this.label
@@ -61,7 +62,7 @@ class PlaceName extends WidgetType {
     return other.name === this.name
   }
   toDOM() {
-    const el = document.createElement('span')
+    const el = newElement('span')
     el.className = 'cm-place'
     el.dataset.place = this.name
     el.textContent = written(this.name)
@@ -78,7 +79,7 @@ class EditButton extends WidgetType {
     return true
   }
   toDOM() {
-    const el = document.createElement('span')
+    const el = newElement('span')
     el.className = 'cm-todo-edit'
     el.setAttribute('role', 'button')
     el.setAttribute('aria-label', 'Day, time and notification')
@@ -103,7 +104,7 @@ class CheckboxWidget extends WidgetType {
     return other.checked === this.checked && other.list === this.list
   }
   toDOM() {
-    const box = document.createElement('span')
+    const box = newElement('span')
     box.className = `cm-task${this.list ? ' cm-task-list' : ''}${this.checked ? ' cm-task-checked' : ''}`
     box.setAttribute('role', 'checkbox')
     box.setAttribute('aria-checked', String(this.checked))
@@ -121,7 +122,7 @@ class BulletWidget extends WidgetType {
     return true
   }
   toDOM() {
-    const dot = document.createElement('span')
+    const dot = newElement('span')
     dot.className = 'cm-bullet'
     dot.textContent = '•'
     return dot

@@ -5,13 +5,14 @@ import path from 'node:path'
 import { expect, it } from 'vitest'
 
 const SRC = path.join(import.meta.dirname, '../src')
-const EDITOR = ['components/NoteEditor.tsx', 'components/EditorBar.tsx', 'components/editor-actions.ts', 'components/embeds.ts', 'components/link-press.ts', 'components/live-preview.ts', 'components/frontmatter.ts', 'components/section-folds.ts', 'components/quote-folds.ts', 'components/suggest-menu.tsx']
+/** `note-html.server.ts` draws a note as they do, on the server: nothing of it is in the page. */
+const EDITOR = ['server/note-html.server.ts', 'components/NoteEditor.tsx', 'components/EditorBar.tsx', 'components/editor-actions.ts', 'components/embeds.ts', 'components/link-press.ts', 'components/live-preview.ts', 'components/markdown-look.ts', 'components/frontmatter.ts', 'components/section-folds.ts', 'components/quote-folds.ts', 'components/suggest-menu.tsx']
 
 it('only the editor’s own files import it, or CodeMirror (types aside)', () => {
   const found = (fs.readdirSync(SRC, { recursive: true }) as string[])
     .filter((f) => /\.tsx?$/.test(f) && !EDITOR.includes(f))
     .filter((f) =>
-      /^import (?!type\b)[^;]*?from ['"](@codemirror\/|@lezer\/|#\/components\/(NoteEditor|EditorBar|editor-actions|embeds|link-press|live-preview|frontmatter|section-folds|quote-folds|suggest-menu)['"])/m.test(
+      /^import (?!type\b)[^;]*?from ['"](@codemirror\/|@lezer\/|#\/components\/(NoteEditor|EditorBar|editor-actions|embeds|link-press|live-preview|markdown-look|frontmatter|section-folds|quote-folds|suggest-menu)['"])/m.test(
         fs.readFileSync(path.join(SRC, f), 'utf8').replace(/^import type .*$/gm, ''),
       ),
     )

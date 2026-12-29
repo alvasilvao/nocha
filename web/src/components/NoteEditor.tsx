@@ -6,30 +6,31 @@ import { written } from '#/lib/place-links'
 import type { CompletionContext } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
-import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language'
+import { syntaxHighlighting, syntaxTree } from '@codemirror/language'
 import { Annotation, Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, keymap, placeholder } from '@codemirror/view'
-import { tags as t } from '@lezer/highlight'
 import { useRouter } from '@tanstack/react-router'
 import { forwardRef, useEffect, useLayoutEffect, useImperativeHandle, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { frontmatter, frontmatterEnd } from '#/components/frontmatter'
 import { enterCheck, reopenOnDelete, slashCompletion } from '#/components/editor-actions'
 import { EditorBar } from '#/components/EditorBar'
+import { openPressed } from '#/components/open-pressed'
 import { suggestMenu } from '#/components/suggest-menu'
 import { openNochaLink } from '#/hooks/use-open-note'
-import { openPlace } from '#/hooks/use-places'
+import type { Click } from '#/hooks/use-open-note'
 import type { PlacesHere } from '#/hooks/use-places'
 import { useTouch } from '#/hooks/use-touch'
 import { linkPress, quotePressed } from '#/components/link-press'
 import { livePreview, toggleTask } from '#/components/live-preview'
+import { markdownLook } from '#/components/markdown-look'
 import { deletedToast } from '#/components/todo-changes'
 import { TodoSheet } from '#/components/TodoEditor'
 import { formatTodo, parseTodo } from '#/lib/todo-fields'
 import type { TodoFields } from '#/lib/todo-fields'
 import { parseLink, resolveNote } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
-import { tagKey, tagPath } from '#/lib/tags'
+import { tagKey } from '#/lib/tags'
 import { blockIdOf, findRefLine, lineEmbed, newBlockId } from '#/lib/blocks'
 import { cardKeys, embedCards, setEmbeds } from '#/components/embeds'
 import { loadCards } from '#/lib/note-cards'
@@ -152,95 +153,21 @@ const voiceMark = StateField.define<Mark | null>({
     }),
 })
 
-const highlight = HighlightStyle.define([
-  // Their sizes and room are the line's (.cm-h1… in styles.css), the same as in a post.
-  { tag: [t.heading1, t.heading2, t.heading3, t.heading4, t.heading5, t.heading6], fontWeight: '700' },
-  { tag: t.strong, fontWeight: '700' },
-  { tag: t.emphasis, fontStyle: 'italic' },
-  { tag: t.strikethrough, textDecoration: 'line-through' },
-  { tag: t.monospace, fontFamily: 'ui-monospace, monospace', fontSize: '0.9em', backgroundColor: 'var(--muted)', borderRadius: '4px' },
-  { tag: [t.link, t.url], color: 'var(--primary)' },
-  { tag: t.quote, color: 'var(--muted-foreground)', fontStyle: 'italic' },
-  // The marks themselves: #, **, -, >, ``` ...
-  { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--muted-foreground)', fontWeight: '400' },
-])
-
+// How its text looks at rest is in styles.css (A note's text as the editor draws it): the server draws it so too, before
+// this is here (server/note-html.server.ts). These are for writing in it.
 const theme = EditorView.theme({
-  '&': { fontSize: 'var(--body-size)', color: 'var(--foreground)', backgroundColor: 'transparent' },
   '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.5', overflow: 'visible' },
-  // minWidth: a wide table or code in a quote scrolls by itself, not the page.
-  '.cm-content': { minWidth: '0', padding: '0 0 2rem', minHeight: '50dvh', caretColor: 'var(--foreground)' },
-  '.cm-line': { padding: '0' },
   '.cm-cursor': { borderLeftColor: 'var(--foreground)', borderLeftWidth: '2px' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
     backgroundColor: 'color-mix(in oklch, var(--primary) 25%, transparent) !important',
   },
   '.cm-placeholder': { color: 'var(--muted-foreground)' },
-  // Links look as in posts and saved articles: styles.css, under Links in a text.
   '.cm-wikilink-mark': { color: 'var(--muted-foreground)', opacity: '0.6' },
-  // A quote (`> …`, live-preview.ts): a bar along it, as in posts.
-  '.cm-line.cm-quote-line': { borderLeft: '3px solid color-mix(in oklch, var(--primary) 35%, transparent)', paddingLeft: '0.75em' },
   // A block id on the cursor's line (live-preview.ts; hidden on the others).
   '.cm-block-id': { color: 'var(--muted-foreground)', fontSize: '0.8em', opacity: '0.7' },
-  // A quote of another note (embeds.ts): the card's look is the posts' (.md .embed in styles.css).
-  // The editor keeps line breaks as they are (pre-wrap); the card is HTML, laid out as in a post.
-  '.cm-embed': { padding: '1px 0', cursor: 'text', whiteSpace: 'normal' },
-  '.cm-embed .embed': { margin: '0.25rem 0' },
-  // A table or a callout: the blank lines around it are its room.
-  '.cm-drawn': { whiteSpace: 'normal', wordBreak: 'normal', overflowWrap: 'break-word', cursor: 'text', display: 'flow-root' },
-  '.cm-drawn > *': { marginBlock: '0 !important' },
-  // The frontmatter (frontmatter.ts): quiet properties, or its own lines while the cursor is in it.
-  '.cm-properties': {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-    padding: '0 0 0.75rem',
-    fontSize: '0.85em',
-    whiteSpace: 'normal',
-    cursor: 'text',
-  },
-  '.cm-property': { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 6px' },
-  '.cm-property .cm-mdlink': { minWidth: '0', overflowWrap: 'anywhere' },
-  '.cm-property-key': { color: 'var(--muted-foreground)', minWidth: '6em' },
   '.cm-line.cm-frontmatter': { fontFamily: 'ui-monospace, monospace', fontSize: '0.85em', color: 'var(--muted-foreground)' },
   // Whatever markdown makes of those lines (a heading, a rule) is undone.
   '.cm-line.cm-frontmatter span': { font: 'inherit !important', color: 'inherit !important', textDecoration: 'none !important' },
-  // Live preview (live-preview.ts): checkboxes as on the To-do page, bullets as dots.
-  '.cm-task': {
-    display: 'inline-grid',
-    placeItems: 'center',
-    textIndent: '0',
-    boxSizing: 'border-box',
-    width: '18px',
-    height: '18px',
-    marginRight: 'calc(var(--list-step) - 18px)',
-    // From the top: ticked, its ✓ would move it down.
-    verticalAlign: 'top',
-    marginTop: 'calc((1.5 * var(--body-size) - 18px) / 2)',
-    borderRadius: '9999px',
-    border: '2px solid color-mix(in oklch, var(--muted-foreground) 50%, transparent)',
-    fontSize: '11px',
-    lineHeight: '1',
-    cursor: 'pointer',
-    transition: 'border-color 150ms, background-color 150ms',
-  },
-  '.cm-task:hover': { borderColor: 'var(--primary)' },
-  '.cm-task-list': { borderRadius: '4px' },
-  '.cm-task-checked': {
-    borderColor: 'var(--primary)',
-    backgroundColor: 'var(--primary)',
-    color: 'var(--primary-foreground)',
-  },
-  // Dots, numbers and checkboxes take one step, so items line up and wrap under their text.
-  '.cm-bullet': { display: 'inline-block', textIndent: '0', width: 'var(--list-step)', paddingLeft: '9px', boxSizing: 'border-box' },
-  '.cm-number': { display: 'inline-block', textIndent: '0', minWidth: 'var(--list-step)', whiteSpace: 'pre', textAlign: 'right', fontVariantNumeric: 'tabular-nums' },
-  '.cm-number, .cm-number span': { color: 'inherit' },
-  '.cm-indent': { display: 'inline-block', textIndent: '0', width: 'calc(var(--steps) * var(--list-step))', whiteSpace: 'pre' },
-  '.cm-line.cm-item-line': { paddingLeft: 'calc(var(--steps) * var(--list-step))', textIndent: 'calc(var(--steps) * -1 * var(--list-step))' },
-  // A list right under a paragraph: the gap a blank line would give (live-preview.ts).
-  '.cm-line.cm-list-start': { paddingTop: 'var(--text-gap)' },
-  // A to-do's details as chips (live-preview.ts): .todo-chip in styles.css, as in rendered text.
   '.cm-todo-edit': {
     display: 'inline-block',
     textIndent: '0',
@@ -253,32 +180,6 @@ const theme = EditorView.theme({
     userSelect: 'none',
   },
   '.cm-todo-edit:hover': { opacity: '1', backgroundColor: 'var(--accent)' },
-  // Folds a to-do section (section-folds.ts). Padding for a finger, given back so the line keeps its height.
-  '.cm-fold': {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.4em',
-    margin: '-10px 0 -10px 0.1em',
-    padding: '10px 14px 10px 8px',
-    verticalAlign: 'middle',
-    fontSize: '13px',
-    fontWeight: '500',
-    lineHeight: '1',
-    letterSpacing: '0',
-    fontVariantNumeric: 'tabular-nums',
-    color: 'var(--muted-foreground)',
-    cursor: 'pointer',
-    userSelect: 'none',
-  },
-  '.cm-fold:hover': { color: 'var(--foreground)' },
-  '.cm-fold-arrow': {
-    width: '7px',
-    height: '7px',
-    borderRight: '1.5px solid currentColor',
-    borderBottom: '1.5px solid currentColor',
-    transform: 'translateY(-2px) rotate(45deg)',
-  },
-  '.cm-fold-closed .cm-fold-arrow': { transform: 'rotate(-45deg)' },
   '.cm-voice-mark': {
     display: 'inline-block',
     width: '0.55em',
@@ -430,7 +331,7 @@ export const NoteEditor = forwardRef<
     /** Goes up when any note changes (the notes tree's): quotes of other notes are fetched again. */
     version?: number
     onChange: (text: string) => void
-    onOpenLink: (target: string, click: MouseEvent) => void
+    onOpenLink: (target: string, click: Click) => void
     onEscape?: () => void
     autoFocus?: boolean
     /** A line to show, briefly highlighted: a heading's text, or ^ and a block id (lib/blocks.ts findRefLine). */
@@ -563,7 +464,7 @@ export const NoteEditor = forwardRef<
           // Before markdown's own Enter (so listed before it); the suggestion list's still comes first.
           Prec.high(keymap.of([{ key: 'Enter', run: enterCheck }])),
           markdown({ base: markdownLanguage }),
-          syntaxHighlighting(highlight),
+          syntaxHighlighting(markdownLook),
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences', writingsuggestions: 'true', 'aria-label': 'Note text' }),
           readOnly
@@ -629,42 +530,12 @@ export const NoteEditor = forwardRef<
               return true
             },
             click: (e) => {
-              const el = (e.target as HTMLElement).closest<HTMLElement>('.cm-wikilink')
-              if (el?.dataset.target) {
-                e.preventDefault()
-                latest.current.onOpenLink(el.dataset.target, e)
-                return true
-              }
-              // A #tag: its notes, beside.
-              const tag = (e.target as HTMLElement).closest<HTMLElement>('.cm-tag')?.dataset.tag
-              if (tag) {
-                e.preventDefault()
-                void openNochaLink(latest.current.router, tagPath(tag), e)
-                return true
-              }
-              // A ~channel or /folder.
-              const place = (e.target as HTMLElement).closest<HTMLElement>('.cm-place')?.dataset.place
-              const found = place && latest.current.places.find(place)
-              if (found) {
-                e.preventDefault()
-                openPlace(latest.current.router, found)
-                return true
-              }
-              // [name](url): a message (/messages/…), a note or a tag opens beside, another Nocha page in place, another site in a new tab.
-              const href = (e.target as HTMLElement).closest<HTMLElement>('.cm-mdlink')?.dataset.href
-              if (!href) {
-                const source = e.shiftKey ? null : quotePressed(e.target as Element)
-                if (!source || !quoteOpens(source)) return false
-                e.preventDefault()
-                if (isMessage(source)) void openNochaLink(latest.current.router, source, e)
-                else latest.current.onOpenLink(source, e)
-                return true
-              }
+              if (openPressed(e, { router: latest.current.router, find: latest.current.places.find, openLink: latest.current.onOpenLink })) return true
+              const source = e.shiftKey ? null : quotePressed(e.target as Element)
+              if (!source || !quoteOpens(source)) return false
               e.preventDefault()
-              // Only Nocha paths (not //host or /\host, another site) and web or mail links: notes can hold
-              // text from the web (jobs write them), and a javascript: link would run in Nocha.
-              if (/^\/(?![/\\])/.test(href)) void openNochaLink(latest.current.router, href, e)
-              else if (/^(https?:|mailto:)/i.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
+              if (isMessage(source)) void openNochaLink(latest.current.router, source, e)
+              else latest.current.onOpenLink(source, e)
               return true
             },
           }),

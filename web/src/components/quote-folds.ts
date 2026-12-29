@@ -6,6 +6,7 @@ import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
 import { quoteSource } from '#/lib/quote'
 import { longQuotes, quoteText } from '#/lib/long-quotes'
+import { newElement } from '#/lib/new-element'
 
 type Quote = { from: number; to: number; end: number; source: boolean; open: boolean }
 type Folds = { all: Quote[]; opened: number[]; marks: DecorationSet; hidden: DecorationSet }
@@ -14,7 +15,7 @@ type Folds = { all: Quote[]; opened: number[]; marks: DecorationSet; hidden: Dec
 const toggle = StateEffect.define<number>()
 
 const moreButton = (open: boolean) => {
-  const el = document.createElement('span')
+  const el = newElement('span')
   el.className = 'cm-quote-more'
   el.setAttribute('role', 'button')
   el.setAttribute('aria-expanded', String(open))
@@ -35,10 +36,10 @@ class Preview extends WidgetType {
     return o.text === this.text && o.button === this.button && o.from === this.from
   }
   toDOM() {
-    const box = document.createElement('div')
+    const box = newElement('div')
     box.className = 'cm-quote-fold'
     if (this.from) box.dataset.quoteFrom = this.from
-    const text = box.appendChild(document.createElement('div'))
+    const text = box.appendChild(newElement('div'))
     text.className = 'cm-quote-fold-text'
     text.textContent = this.text
     if (this.button) box.append(moreButton(false))

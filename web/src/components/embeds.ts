@@ -11,6 +11,7 @@ import { Decoration, EditorView, WidgetType, keymap } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
 import { lineEmbed } from '#/lib/blocks'
 import { drawnBlocks, rowCells } from '#/lib/drawn-blocks'
+import { newElement } from '#/lib/new-element'
 
 /** The cards' HTML, by target (the text inside `![[…]]`), or a block's by its markdown. */
 export const setEmbeds = StateEffect.define<Map<string, string>>()
@@ -26,7 +27,7 @@ class EmbedWidget extends WidgetType {
     return other.target === this.target && other.html === this.html
   }
   toDOM() {
-    const el = document.createElement('div')
+    const el = newElement('div')
     el.className = 'md cm-embed'
     // Made by the server's markdown renderer, which shows raw HTML as text (as for every post).
     el.innerHTML = this.html
@@ -47,7 +48,7 @@ class BlockWidget extends WidgetType {
     return other.html === this.html
   }
   toDOM(view: EditorView) {
-    const el = document.createElement('div')
+    const el = newElement('div')
     el.className = 'md cm-drawn'
     el.innerHTML = this.html
     // A folded callout opened or closed: the lines under it move.

@@ -98,7 +98,7 @@ export const toMessage =
     author: m.author,
     authorName: m.author_name,
     authorIcon: m.author_icon,
-    html: (m.note_id && lookOf(m) === 'day' && noteHtml(m.body, m.note_id.slice(m.note_id.lastIndexOf('/') + 1))) || renderMarkdown(m.body, { pictures: loadsWeb(m) }),
+    html: (m.note_id && lookOf(m) === 'day' && noteHtml(m.body, m.note_id.slice(m.note_id.lastIndexOf('/') + 1), { shortQuotes: true })) || renderMarkdown(m.body, { pictures: loadsWeb(m) }),
     createdAt: m.created_at,
     time: hm(new Date(m.created_at)),
     day: dayLabel(m.created_at),

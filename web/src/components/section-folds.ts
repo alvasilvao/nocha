@@ -8,6 +8,7 @@ import type { DecorationSet } from '@codemirror/view'
 import { foldedSections, onSectionFolds, toggleSection } from '#/lib/section-folds'
 import { todoSections } from '#/lib/tidy-todos'
 import type { TodoSection } from '#/lib/tidy-todos'
+import { newElement } from '#/lib/new-element'
 
 type Fold = { kind: TodoSection['kind']; count: number; from: number; to: number; folded: boolean }
 type Folds = { all: Fold[]; marks: DecorationSet; hidden: DecorationSet }
@@ -26,14 +27,14 @@ class FoldButton extends WidgetType {
     return o.kind === this.kind && o.folded === this.folded && o.count === this.count
   }
   toDOM() {
-    const el = document.createElement('span')
+    const el = newElement('span')
     el.className = `cm-fold${this.folded ? ' cm-fold-closed' : ''}`
     el.dataset.fold = this.kind
     el.setAttribute('role', 'button')
     el.setAttribute('aria-expanded', String(!this.folded))
     el.setAttribute('aria-label', `${this.folded ? 'Show' : 'Hide'} ${this.kind === 'done' ? 'what’s done' : 'the to-dos'} (${this.count})`)
     if (this.folded) el.append(String(this.count))
-    const arrow = el.appendChild(document.createElement('span'))
+    const arrow = el.appendChild(newElement('span'))
     arrow.className = 'cm-fold-arrow'
     return el
   }
