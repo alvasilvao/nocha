@@ -6,13 +6,13 @@ import { NoteListLink } from '#/components/NoteListLink'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { RowMenu, heldRow } from '#/components/RowMenu'
 import { DoneSection } from '#/components/SavedList'
+import { addedToast, tickedToast } from '#/components/todo-changes'
 import { useTodoMenu } from '#/components/todo-menu'
 import { openNochaLink } from '#/hooks/use-open-note'
 import { useTypeToStart } from '#/hooks/use-type-to-start'
 import { useKeptText } from '#/lib/kept-text'
 import { Button } from '#/components/ui/button'
 import { DONE_PAGE, TODO_PAGE, getTodos } from '#/functions/todos'
-import { undoCapture } from '#/functions/voice'
 import type { TodoItem } from '#/functions/todos'
 import { useOffline } from '#/lib/offline'
 import { discard, enqueue, retry, useOutbox, useOutboxEvents } from '#/lib/outbox'
@@ -67,28 +67,9 @@ function useTodoToasts() {
     ({ op, result }: Sent) => {
       if (Date.now() - op.at > UNDO_WINDOW_MS) return
       if (op.kind === 'todo-done' && !op.undo) {
-        toast(op.done ? 'Done' : 'Back on To-do', {
-          icon: '✅',
-          action: {
-            label: 'Undo',
-            onClick: () => tick({ noteId: op.noteId, line: op.line, raw: result.raw, html: '', done: op.done }, !op.done, true),
-          },
-        })
+        tickedToast(op.done, () => tick({ noteId: op.noteId, line: op.line, raw: result.raw, html: '', done: op.done }, !op.done, true))
       }
-      if (op.kind === 'todo-add' && result.noteId) {
-        const noteId = result.noteId
-        toast('Added', {
-          icon: '✅',
-          action: {
-            label: 'Undo',
-            onClick: async () => {
-              const u = await undoCapture({ data: { id: noteId, line: result.raw } }).catch(() => null)
-              router.invalidate()
-              if (!u?.ok) toast('It was changed since, so it stays')
-            },
-          },
-        })
-      }
+      if (op.kind === 'todo-add' && result.noteId) addedToast({ noteId: result.noteId, raw: result.raw }, () => router.invalidate())
     },
     [router],
   )

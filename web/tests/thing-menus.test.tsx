@@ -97,7 +97,7 @@ it('a post on the calendar can be a to-do or a reminder; a run can start now', a
   rightClick(screen.getByText('Results'))
   expect(await names()).toEqual(['Open', 'Open in #football', 'Add to To-do', 'Remind me', 'Open in new tab', 'Copy link'])
   fireEvent.click(screen.getByRole('menuitem', { name: 'Add to To-do' }))
-  await waitFor(() => expect(server.setMessageTodo).toHaveBeenCalledWith({ data: { messageId: 12, on: true } }))
+  await waitFor(() => expect(server.setMessageTodo).toHaveBeenCalledWith({ data: { messageId: 12, item: null, on: true } }))
   rightClick(screen.getByText('Football run'))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Run now' }))
   await waitFor(() => expect(server.runJobNow).toHaveBeenCalledWith({ data: 'football' }))

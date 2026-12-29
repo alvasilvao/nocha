@@ -63,8 +63,7 @@ export const setReminder = createServerFn({ method: 'POST' })
     dueAt: d.dueAt === null ? null : Number(d.dueAt),
   }))
   .handler(async ({ data }) => {
-    setReminderRow(data.messageId, data.dueAt)
-    return { ok: true }
+    return { was: setReminderRow(data.messageId, data.dueAt).was }
   })
 
 /** A channel's due reminders seen: those `ids` (the posts the page showed), or all (an older page's). */

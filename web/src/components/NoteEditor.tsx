@@ -22,6 +22,7 @@ import type { PlacesHere } from '#/hooks/use-places'
 import { useTouch } from '#/hooks/use-touch'
 import { linkPress, quotePressed } from '#/components/link-press'
 import { livePreview, toggleTask } from '#/components/live-preview'
+import { deletedToast } from '#/components/todo-changes'
 import { TodoSheet } from '#/components/TodoEditor'
 import { formatTodo, parseTodo } from '#/lib/todo-fields'
 import type { TodoFields } from '#/lib/todo-fields'
@@ -472,6 +473,8 @@ export const NoteEditor = forwardRef<
   // A quote's source (lib/quote.ts): a message, or a note that's there (a link to one that's gone would make it).
   const isMessage = (source: string) => /^\/(?:messages|m)\/\d/.test(source)
   const quoteOpens = (source: string) => isMessage(source) || !!resolveNote(parseLink(source).note, latest.current.notes)
+  const undoToast = useRef<string | number>(undefined)
+  useEffect(() => () => void (undoToast.current !== undefined && toast.dismiss(undoToast.current)), [])
   const todoHandlers = {
     onSave: async (f: TodoFields) => {
       const line = editingLine()
@@ -492,7 +495,15 @@ export const NoteEditor = forwardRef<
       // The line and its break (the one before it, for the last line).
       const from = line.to < doc.length ? line.from : Math.max(0, line.from - 1)
       const to = line.to < doc.length ? line.to + 1 : line.to
-      view.current!.dispatch({ changes: { from, to }, userEvent: 'delete.todo' })
+      const v = view.current!
+      const { text, number } = line
+      v.dispatch({ changes: { from, to }, userEvent: 'delete.todo' })
+      // Its Undo writes in this editor, so it goes when the editor does.
+      undoToast.current = deletedToast(() => {
+        const last = number > v.state.doc.lines
+        const at = last ? v.state.doc.length : v.state.doc.line(number).from
+        v.dispatch({ changes: { from: at, insert: last ? `\n${text}` : `${text}\n` }, userEvent: 'input.todo' })
+      })
       return true
     },
   }

@@ -15,6 +15,7 @@ import { getSaved, keepSavedText, readLaterSeen, setSavedArchived, setSavedRemin
 import type { SavedItem } from '#/functions/saved'
 import { copy } from '#/lib/copy'
 import { cn } from '#/lib/utils'
+import { changeReminder } from '#/components/reminder-changes'
 import { failed, savedOffline } from '#/lib/notice'
 import { noteSlug } from '#/lib/note-links'
 import { useOffline } from '#/lib/offline'
@@ -288,11 +289,13 @@ function useLinkMenu(item: SavedItem, read: boolean, onRead: () => void): MenuMo
   }
   const was = item.remind && !item.remind.fired ? item.remind.at : null
   const setRemind = (at: number | null) =>
-    void act(
-      () => setSavedReminder({ data: { id: item.id, at } }),
-      at === null ? 'Reminder removed' : `Reminder set for ${whenLabel(at)}`,
-      '⏰',
-      () => setSavedReminder({ data: { id: item.id, at: was } }),
+    void changeReminder(
+      async (t) => {
+        await setSavedReminder({ data: { id: item.id, at: t } })
+        return { was }
+      },
+      at,
+      () => router.invalidate(),
     )
   const archive = (on: boolean) =>
     act(

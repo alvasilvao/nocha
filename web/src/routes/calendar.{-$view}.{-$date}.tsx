@@ -1,7 +1,6 @@
 import { Link, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { AddTodoDialog } from '#/components/calendar/AddTodoDialog'
 import { AgendaView } from '#/components/calendar/AgendaView'
 import { CalendarMenu } from '#/components/calendar/CalendarMenu'
@@ -14,11 +13,13 @@ import { CalendarItem } from '#/components/CalendarItem'
 import { PaneHeader } from '#/components/PaneHeader'
 import { Button } from '#/components/ui/button'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
+import { movedToast, shortDay } from '#/components/todo-changes'
 import { getCalendar, moveTodo } from '#/functions/calendar'
 import type { CalItem, CalKind } from '#/functions/calendar'
 import { openNochaLink } from '#/hooks/use-open-note'
-import { addDays, AGENDA_DAYS, DAY_NAMES, DAY_SHORT, DEFAULT_LENGTH, hhmm, isView, KINDS, LENGTHS, MON, mondayOf, monthOf, MONTHS, parseDay, rangeOf, readPrefs, stepOf, titleOf, VIEWS, WEEKDAYS, writePrefs, zoomOf } from '#/lib/calendar'
+import { addDays, AGENDA_DAYS, DAY_NAMES, DEFAULT_LENGTH, hhmm, isView, KINDS, LENGTHS, mondayOf, monthOf, MONTHS, parseDay, rangeOf, readPrefs, stepOf, titleOf, VIEWS, WEEKDAYS, writePrefs, zoomOf } from '#/lib/calendar'
 import type { View } from '#/lib/calendar'
+import { failed } from '#/lib/notice'
 import { calendarLink, calendarPlace } from '#/lib/calendar-link'
 import { weekOf, ymd } from '#/lib/dates'
 import { closeOverlay, openOverlay } from '#/lib/overlay'
@@ -157,35 +158,20 @@ function CalendarPage() {
     if (!item.ref) return
     const start = to.start ?? null
     const r = await moveTodo({ data: { ...item.ref, day: to.day, start, end: start === null ? null : (to.end ?? null) } }).catch((e: unknown) => {
-      toast.error(e instanceof Error ? e.message : "Couldn't move it")
+      failed(e, 'Couldn’t move it')
       return null
     })
     await router.invalidate()
     if (!r) return
-    const d = parseDay(to.day)
     const minOf = (ms: number) => new Date(ms).getHours() * 60 + new Date(ms).getMinutes()
     const wasStart = item.time === null ? null : minOf(item.time)
     const wasEnd = item.end ? minOf(item.end) || 24 * 60 : null
     const resized = start !== null && to.day === item.day && start === wasStart
-    const where = `${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`
-    toast(resized ? `Now until ${hhmm(to.end ?? start)}` : `Moved to ${where}, ${start === null ? 'all day' : hhmm(start)}`, {
-      icon: '↕️',
-      action: {
-        label: 'Undo',
-        onClick: async () => {
-          await moveTodo({
-            data: {
-              noteId: item.ref!.noteId,
-              line: item.ref!.line,
-              raw: r.raw,
-              day: item.day,
-              start: wasStart,
-              end: wasEnd,
-            },
-          }).catch(() => toast('It was changed since, so it stays'))
-          router.invalidate()
-        },
-      },
+    movedToast(resized ? `Now until ${hhmm(to.end ?? start)}` : `Moved to ${shortDay(to.day)}, ${start === null ? 'all day' : hhmm(start)}`, async () => {
+      await moveTodo({ data: { noteId: item.ref!.noteId, line: item.ref!.line, raw: r.raw, day: item.day, start: wasStart, end: wasEnd } }).catch((e: unknown) =>
+        failed(e, 'Couldn’t move it back'),
+      )
+      await router.invalidate()
     })
   }
 

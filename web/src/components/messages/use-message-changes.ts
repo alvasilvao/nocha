@@ -3,11 +3,11 @@
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { whenLabel } from '#/components/MessageMenu'
+import { changeReminder } from '#/components/reminder-changes'
+import { putOnTodo } from '#/components/todo-changes'
 import { setReaction, setReminder } from '#/functions/messages'
 import type { Message } from '#/functions/messages'
 import { saveMessageNote } from '#/functions/notes'
-import { setMessageTodo } from '#/functions/todos'
 import { useOpenNote } from '#/hooks/use-open-note'
 import { noteSlug } from '#/lib/note-links'
 import { failed } from '#/lib/notice'
@@ -27,25 +27,13 @@ export function useMessageChanges(m: Message) {
   }
 
   // item: the pressed item's title, or null for the whole message. on: undefined toggles it.
-  const changeTodo = async (item: string | null, on?: boolean, undoable = true) => {
-    let now: boolean
+  const changeTodo = async (item: string | null, on?: boolean) => {
     // The whole message: its mark flips at once. (An item's can't be told before the server answers.)
     const before = todo
     if (item === null) setTodo(on ?? !todo)
-    try {
-      ;({ on: now } = await setMessageTodo({ data: { messageId: m.id, item, on } }))
-    } catch (e) {
-      setTodo(before)
-      failed(e, "Couldn't update To-do")
-      return
-    }
-    if (now) setTodo(true)
-    router.invalidate()
-    if (undoable)
-      toast(now ? `Added to today's to-dos${item ? `: ${item}` : ''}` : 'Removed from To-do', {
-        icon: '✅',
-        action: { label: 'Undo', onClick: () => changeTodo(item, !now, false) },
-      })
+    // Taking one item off says nothing of the message's others: the refresh does.
+    const now = await putOnTodo(router, m.id, { item, on, onChange: (is) => (is || item === null) && setTodo(is) })
+    if (now === null) setTodo(before)
   }
 
   // Reactions and the reminder show at once; the server's answer (and the refresh) catches up.
@@ -67,21 +55,11 @@ export function useMessageChanges(m: Message) {
   useEffect(() => setReminderState(m.reminder), [m.reminder])
   const remind = async (dueAt: number | null) => {
     const before = reminder
-    setReminderState(dueAt === null ? null : { dueAt, due: false })
-    try {
-      await setReminder({ data: { messageId: m.id, dueAt } })
-    } catch (e) {
-      setReminderState(before)
-      failed(e)
-      return
+    const set = (at: number | null) => {
+      setReminderState(at === null ? null : { dueAt: at, due: false })
+      return setReminder({ data: { messageId: m.id, dueAt: at } })
     }
-    router.invalidate()
-    if (dueAt === null) toast('Reminder cancelled', { icon: '⏰' })
-    else
-      toast(`I'll remind you ${whenLabel(dueAt).replace(/^(Today|Tomorrow)/, (w) => w.toLowerCase())}`, {
-        icon: '⏰',
-        action: before ? undefined : { label: 'Undo', onClick: () => remind(null) },
-      })
+    if (!(await changeReminder(set, dueAt, () => router.invalidate()))) setReminderState(before)
   }
 
   return { todo, changeTodo, reactions, react, reminder, remind, saveNote }

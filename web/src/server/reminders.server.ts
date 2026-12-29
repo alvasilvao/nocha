@@ -23,10 +23,11 @@ function checkDue(dueAt: number) {
 const postIdOf = (noteId: string) =>
   stmt('SELECT id FROM messages WHERE note_id = ? AND thread_id IS NULL AND hidden_at IS NULL', true).get(noteId) as number | undefined
 
-/** Sets a note's reminder (replacing one it had), or clears it (dueAt null). */
+/** Sets a note's reminder (replacing one it had), or clears it (dueAt null). Returns when the one before was due, for Undo. */
 export function setNoteReminder(noteId: string, dueAt: number | null) {
   const post = postIdOf(noteId)
-  if (post !== undefined) return void setReminder(post, dueAt)
+  if (post !== undefined) return { was: setReminder(post, dueAt).was }
+  const was = (stmt('SELECT due_at FROM note_reminders WHERE note_id = ?', true).get(noteId) as number | undefined) ?? null
   if (dueAt === null) stmt('DELETE FROM note_reminders WHERE note_id = ?').run(noteId)
   else {
     checkDue(dueAt)
@@ -38,6 +39,7 @@ export function setNoteReminder(noteId: string, dueAt: number | null) {
   }
   notify('notes')
   if (dueAt !== null && dueAt <= Date.now()) void fireDue()
+  return { was }
 }
 
 /** Every note's reminder, by note (a post's too): what the notes' menus and page show. */
@@ -55,13 +57,14 @@ export function clearDueNoteReminder(noteId: string) {
   if (stmt('DELETE FROM note_reminders WHERE note_id = ? AND due_at <= ?').run(noteId, Date.now()).changes) notify('notes')
 }
 
-/** Sets a post's reminder (replacing one it had), or clears it (dueAt null). */
+/** Sets a post's reminder (replacing one it had), or clears it (dueAt null). Returns when the one before was due, for Undo. */
 export function setReminder(messageId: number, dueAt: number | null) {
   const m = stmt('SELECT id, channel_id, thread_id FROM messages WHERE id = ? AND hidden_at IS NULL').get(messageId) as
     | { id: number; channel_id: string; thread_id: number | null }
     | undefined
   if (!m) throw new Error('No such message')
   if (m.thread_id !== null) throw new Error('Only a post can have a reminder, not a reply')
+  const was = (stmt('SELECT due_at FROM reminders WHERE message_id = ?', true).get(messageId) as number | undefined) ?? null
   if (dueAt === null) {
     stmt('DELETE FROM reminders WHERE message_id = ?').run(messageId)
   } else {
@@ -74,7 +77,7 @@ export function setReminder(messageId: number, dueAt: number | null) {
   notify(m.channel_id)
   // One due now (or already past): fire it at once rather than at the next check.
   if (dueAt !== null && dueAt <= Date.now()) void fireDue()
-  return { channelId: m.channel_id }
+  return { channelId: m.channel_id, was }
 }
 
 /** Every reminder (pending or due), by post: what the pages show. */

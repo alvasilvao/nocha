@@ -13,8 +13,9 @@ import { Button } from '#/components/ui/button'
 import { DatePopover } from '#/components/ui/date-time'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { Select } from '#/components/ui/select'
-import { deleteTodoLine } from '#/components/todo-menu'
-import { editTodo, setTodoDone } from '#/functions/todos'
+import { deleteTodoLine, tickTodo } from '#/components/todo-changes'
+import type { TodoRef } from '#/components/todo-changes'
+import { editTodo } from '#/functions/todos'
 import { DAY_NAMES, MONTHS } from '#/lib/calendar'
 import { ymd } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
@@ -111,7 +112,6 @@ export function TodoEditor({ fields, done: saved, source, noteDay, onSave, onTog
   const [remind, setRemind] = useState<Remind>(fields.remind)
   const [repeat, setRepeat] = useState(fields.repeat ?? null)
   const [busy, setBusy] = useState(false)
-  const [sure, setSure] = useState(false)
   const words = useRef<HTMLTextAreaElement>(null)
 
   // The words box grows with them.
@@ -164,7 +164,6 @@ export function TodoEditor({ fields, done: saved, source, noteDay, onSave, onTog
     if (ok) onDone?.()
   }
   const remove = async () => {
-    if (!sure) return setSure(true)
     setBusy(true)
     const ok = await onDelete()
     setBusy(false)
@@ -306,12 +305,12 @@ export function TodoEditor({ fields, done: saved, source, noteDay, onSave, onTog
           type="button"
           variant="ghost"
           size="sm"
-          className={cn('gap-1 text-muted-foreground', sure && 'text-destructive')}
+          className="gap-1 text-muted-foreground"
           disabled={busy}
           onClick={() => void remove()}
         >
           <Trash2 className="size-3.5" />
-          {sure ? 'Delete it?' : 'Delete'}
+          Delete
         </Button>
         {source && (
           // Opens as any link to a note (hooks/use-open-note.ts); the sheet makes way for it.
@@ -345,9 +344,6 @@ export function TodoSheet({ open, onClose, ...props }: TodoEditorProps & { open:
   )
 }
 
-/** A to-do in a note on disk, as the To-do page and Calendar have it. */
-export type TodoRef = { noteId: string; line: number; raw: string }
-
 /** Saving, ticking and deleting a to-do in its note through the server, then reloading the page's data. */
 export function useServerTodo(ref: TodoRef | null, done: boolean, opts?: { onSaved?: (f: TodoFields) => void; onDeleted?: () => void; onLine?: (line: number) => void }) {
   const router = useRouter()
@@ -366,10 +362,7 @@ export function useServerTodo(ref: TodoRef | null, done: boolean, opts?: { onSav
     },
     onToggleDone: async () => {
       if (!ref) return
-      const r = await setTodoDone({ data: { ...ref, done: !done } }).catch(() => null)
-      if (!r?.ok) toast.error(r?.error ?? "Couldn't change it")
-      else if (r.line !== ref.line) opts?.onLine?.(r.line)
-      await router.invalidate()
+      await tickTodo(router, ref, !done, { onLine: opts?.onLine })
     },
     onDelete: async () => {
       if (!ref) return false

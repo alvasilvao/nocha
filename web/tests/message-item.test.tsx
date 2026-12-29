@@ -101,7 +101,7 @@ describe('To-do', () => {
     show()
     fireEvent.click(button('Add to To-do'))
     expect(button('Remove from To-do')).toBeTruthy()
-    await waitFor(() => expect(toast).toHaveBeenCalledWith("Added to today's to-dos", expect.anything()))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Added to To-do', expect.anything()))
     expect(server.setMessageTodo).toHaveBeenCalledWith({ data: { messageId: 7, item: null, on: true } })
     expect(router.invalidate).toHaveBeenCalled()
     pressToast()
@@ -122,7 +122,7 @@ describe('To-do', () => {
     server.setMessageTodo.mockResolvedValue({ on: true })
     show({ html: ITEMS })
     fireEvent.click((await sheet(screen.getByText('Twice'))).getByText('To-do for this item'))
-    await waitFor(() => expect(toast).toHaveBeenCalledWith("Added to today's to-dos: Greetings", expect.anything()))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Added to To-do', expect.objectContaining({ description: 'Greetings' })))
     expect(server.setMessageTodo).toHaveBeenCalledWith({ data: { messageId: 7, item: 'Greetings', on: undefined } })
   })
 })
@@ -160,13 +160,15 @@ describe('reactions', () => {
 })
 
 describe('Remind me', () => {
+  beforeEach(() => void server.setReminder.mockResolvedValue({ was: null }))
+
   it('sets one, shows it, and Undo cancels it', async () => {
     show()
     const menu = await sheet()
     fireEvent.click(menu.getByText('Remind me…'))
     fireEvent.click(menu.getByText('Tomorrow morning'))
     await screen.findByRole('button', { name: 'Tomorrow 08:00' })
-    await waitFor(() => expect(toast).toHaveBeenCalledWith("I'll remind you tomorrow 08:00", expect.anything()))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Reminder set for tomorrow 08:00', expect.anything()))
     pressToast()
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Tomorrow 08:00' })).toBeNull())
     expect(server.setReminder).toHaveBeenLastCalledWith({ data: { messageId: 7, dueAt: null } })

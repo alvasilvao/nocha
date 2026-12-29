@@ -272,4 +272,4 @@ export const markOpened = createServerFn({ method: 'POST' })
 /** "Remind me" about a note: a push at dueAt (ms), or never (null). */
 export const remindNote = createServerFn({ method: 'POST' })
   .validator((d: { id: string; dueAt: number | null }) => ({ id: String(d.id), dueAt: d.dueAt === null ? null : Number(d.dueAt) }))
-  .handler(async ({ data }) => attempt(() => (setNoteReminder(data.id, data.dueAt), {})))
+  .handler(async ({ data }) => attempt(() => setNoteReminder(data.id, data.dueAt)))

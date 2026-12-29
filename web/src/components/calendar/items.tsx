@@ -1,11 +1,10 @@
 // The calendar’s items as its views show them: a chip, a row, a to-do’s tick, a day’s list (routes/calendar.{-$view}.{-$date}.tsx).
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { AgentIcon } from '#/components/AgentIcon'
 import { heldRow } from '#/components/RowMenu'
+import { tickTodo } from '#/components/todo-changes'
 import type { CalItem, CalKind } from '#/functions/calendar'
-import { setTodoDone } from '#/functions/todos'
 import { useInstantDone } from '#/hooks/use-instant-done'
 import { DOT, eventStyle, keyOf } from '#/lib/calendar'
 import { hm } from '#/lib/dates'
@@ -32,29 +31,13 @@ export const CHIP: Partial<Record<CalKind, string>> = {
 export function TodoTick({ item, className, big }: { item: CalItem; className?: string; big?: boolean }) {
   const router = useRouter()
   const [done, instant] = useInstantDone(!!item.done)
-  const set = async (to: boolean, raw: string) => {
-    const r = await setTodoDone({ data: { noteId: item.ref!.noteId, line: item.ref!.line, raw, done: to } }).catch(() => null)
-    if (!r?.ok) toast.error(r?.error ?? "Couldn't change it")
-    await router.invalidate()
-    return r?.ok ? r : null
-  }
   const tick = async (e: React.MouseEvent | React.KeyboardEvent) => {
     e.preventDefault()
     e.stopPropagation()
     const ref = item.ref
     if (!ref) return
     haptic()
-    const r = await instant(!done, () => set(!done, ref.raw))
-    if (!r) return
-    toast(done ? 'Not done' : 'Done', {
-      icon: done ? '☐' : '✅',
-      action: {
-        label: 'Undo',
-        onClick: () => {
-          void instant(done, () => set(done, r.raw))
-        },
-      },
-    })
+    await tickTodo(router, ref, !done, { show: instant })
   }
   const circle = (
     <span

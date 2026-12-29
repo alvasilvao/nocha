@@ -26,7 +26,6 @@ export function TodoDetail({ item, onShowDay, onGone, onLine }: {
   })
   // First what it is; its editor a tap away.
   const [editing, setEditing] = useState(false)
-  const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
   const fallback = useDefaultRemind()
   const [done, instant] = useInstantDone(!!item.done)
@@ -42,7 +41,6 @@ export function TodoDetail({ item, onShowDay, onGone, onLine }: {
       ? 'No notification'
       : `${remind === 0 ? 'At the start' : `${remindLabel(remind)} before`}${f.remind === null ? ' · default' : ''}`
   const remove = async () => {
-    if (!sure) return setSure(true)
     setBusy(true)
     await server.onDelete()
     setBusy(false)
@@ -111,12 +109,12 @@ export function TodoDetail({ item, onShowDay, onGone, onLine }: {
           type="button"
           variant="ghost"
           size="sm"
-          className={cn('gap-1.5 text-muted-foreground', sure && 'text-destructive')}
+          className="gap-1.5 text-muted-foreground"
           disabled={busy}
           onClick={() => void remove()}
         >
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
-          {sure ? 'Delete it?' : 'Delete'}
+          Delete
         </Button>
       </div>
     </div>

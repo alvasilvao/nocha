@@ -4,12 +4,13 @@ import { channelHref } from '#/lib/channel-link'
 import { DM_CHANNEL } from '#/lib/dm'
 import { toast } from 'sonner'
 import { toastCaptured } from '#/components/capture-toast'
+import { changeReminder } from '#/components/reminder-changes'
+import { addedToast } from '#/components/todo-changes'
 import { ask } from '#/functions/agent'
 import { addToToday, runJobNow } from '#/functions/commands'
 import { setReminder } from '#/functions/messages'
 import { saveMessageNote } from '#/functions/notes'
 import { addTodoText } from '#/functions/todos'
-import { undoCapture } from '#/functions/voice'
 import { parseWhen } from '#/lib/commands'
 import type { Command } from '#/lib/commands'
 import { noteSlug } from '#/lib/note-links'
@@ -24,9 +25,6 @@ export type SlashContext = {
   refresh: () => void
 }
 
-const when = (t: number) =>
-  new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-
 /** Does it. True when done (the box is cleared); false leaves the text there to fix. */
 export async function runSlash(command: Command, arg: string, ctx: SlashContext): Promise<boolean> {
   try {
@@ -38,18 +36,7 @@ export async function runSlash(command: Command, arg: string, ctx: SlashContext)
         if (!arg) return need('What to do? /todo <what>')
         const r = await addTodoText({ data: { text: arg } })
         ctx.refresh()
-        toast('Added to To-do', {
-          icon: '✅',
-          description: arg.length > 80 ? arg.slice(0, 80) + '…' : arg,
-          action: {
-            label: 'Undo',
-            onClick: async () => {
-              const u = await undoCapture({ data: { id: r.noteId, line: r.raw } }).catch(() => null)
-              ctx.refresh()
-              toast(u?.ok ? 'Removed from To-do' : 'It was changed since, so it stays')
-            },
-          },
-        })
+        addedToast(r, ctx.refresh, arg)
         return true
       }
       case 'note': {
@@ -71,16 +58,7 @@ export async function runSlash(command: Command, arg: string, ctx: SlashContext)
         if (!ctx.postId) return need('/remind works in a post’s thread')
         const at = parseWhen(arg)
         if (at === null) return need('When? e.g. /remind 2h, /remind tomorrow 9, /remind fri 14:00')
-        await setReminder({ data: { messageId: ctx.postId, dueAt: at } })
-        ctx.refresh()
-        toast(`Reminder set for ${when(at)}`, {
-          icon: '⏰',
-          action: {
-            label: 'Undo',
-            onClick: () => void setReminder({ data: { messageId: ctx.postId!, dueAt: null } }).then(ctx.refresh),
-          },
-        })
-        return true
+        return await changeReminder((dueAt) => setReminder({ data: { messageId: ctx.postId!, dueAt } }), at, ctx.refresh)
       }
       case 'run': {
         const job = await runJobNow({ data: arg })

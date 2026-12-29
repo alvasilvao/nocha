@@ -3,25 +3,23 @@
 import { useRouter } from '@tanstack/react-router'
 import { Bot, Copy, ListTodo, Maximize2, Zap } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
-import { whenLabel } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
 import { OpenMenu, hrefActions, menuAt } from '#/components/RowMenu'
 import type { MenuAt } from '#/components/RowMenu'
 import { TodoSheet, useServerTodo } from '#/components/TodoEditor'
 import { useRunJob } from '#/components/agents/JobRow'
 import { noteMenu, remindAction, useAllNotes } from '#/components/note-actions'
+import { changeReminder } from '#/components/reminder-changes'
+import { putOnTodo, tickTodo } from '#/components/todo-changes'
 import { useTodoMenu } from '#/components/todo-menu'
 import type { CalItem } from '#/functions/calendar'
 import { setReminder } from '#/functions/messages'
-import { setMessageTodo, setTodoDone } from '#/functions/todos'
 import { useLongPress } from '#/hooks/use-long-press'
 import { longDay } from '#/lib/calendar'
 import { copy } from '#/lib/copy'
 import { hm } from '#/lib/dates'
 import { noteSlug } from '#/lib/note-links'
-import { failed } from '#/lib/notice'
 
 const thingAt = (target: Element, touch: boolean) => target.closest<HTMLElement>(touch ? '[data-held]' : '[data-open], [data-item]')
 
@@ -63,30 +61,7 @@ function ItemMenu({ item, at, onClose, onOpen, onEdit }: { item: CalItem; at: Me
   const todoMenu = useTodoMenu()
   const run = useRunJob()
 
-  const tick = async (done: boolean, raw: string, undoable = true) => {
-    const r = await setTodoDone({ data: { noteId: item.ref!.noteId, line: item.ref!.line, raw, done } }).catch((e: unknown) => ({ ok: false as const, error: e }))
-    if (!r.ok) failed(r.error, 'Couldn’t change it')
-    await router.invalidate()
-    if (r.ok && undoable) toast(done ? 'Done' : 'Not done', { icon: done ? '✅' : '☐', action: { label: 'Undo', onClick: () => void tick(!done, r.raw, false) } })
-  }
-  const remind = async (messageId: number, dueAt: number | null) => {
-    try {
-      await setReminder({ data: { messageId, dueAt } })
-    } catch (e) {
-      return failed(e)
-    }
-    await router.invalidate()
-    toast(dueAt === null ? 'Reminder cancelled' : `Reminder set for ${whenLabel(dueAt)}`, { icon: '⏰' })
-  }
-  const toTodo = async (messageId: number, on = true) => {
-    try {
-      await setMessageTodo({ data: { messageId, on } })
-    } catch (e) {
-      return failed(e, 'Couldn’t update To-do')
-    }
-    await router.invalidate()
-    toast(on ? 'Added to today’s to-dos' : 'Removed from To-do', { icon: '✅', action: on ? { label: 'Undo', onClick: () => void toTodo(messageId, false) } : undefined })
-  }
+  const remind = (messageId: number, dueAt: number | null) => changeReminder((t) => setReminder({ data: { messageId, dueAt: t } }), dueAt, () => router.invalidate())
 
   const open: MenuAction = { label: 'Open', icon: <Maximize2 />, onSelect: () => onOpen(item.id) }
   const goTo = (label: string, icon: React.ReactNode): MenuAction => ({ label, icon, onSelect: () => router.history.push(item.href!) })
@@ -97,7 +72,7 @@ function ItemMenu({ item, at, onClose, onOpen, onEdit }: { item: CalItem; at: Me
     const base = { title: item.title, subtitle: [longDay(item.day) + time, item.sub].filter(Boolean).join(' · '), remind: null }
     if (item.kind === 'todo')
       return item.ref && item.fields
-        ? todoMenu({ item: { ref: item.ref, fields: item.fields, done: !!item.done, noteDay: item.noteDay }, first: [open], onTick: () => void tick(!item.done, item.ref!.raw), onEdit: () => onEdit(item) })
+        ? todoMenu({ item: { ref: item.ref, fields: item.fields, done: !!item.done, noteDay: item.noteDay }, first: [open], onTick: () => void tickTodo(router, item.ref!, !item.done), onEdit: () => onEdit(item) })
         : { ...base, actions: [open, ...link] }
     // A daily note, or a note with a reminder: the note's own menu.
     if (item.kind === 'note' || item.id.startsWith('rn:')) {
@@ -114,7 +89,7 @@ function ItemMenu({ item, at, onClose, onOpen, onEdit }: { item: CalItem; at: Me
         actions: [
           open,
           goTo(`Open in ${item.sub ?? 'its channel'}`, <ChannelIcon />),
-          { label: 'Add to To-do', icon: <ListTodo />, onSelect: () => void toTodo(id) },
+          { label: 'Add to To-do', icon: <ListTodo />, onSelect: () => void putOnTodo(router, id, { on: true }) },
           remindAction(dueAt),
           ...link,
         ],
