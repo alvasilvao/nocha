@@ -240,7 +240,7 @@ export function ChannelList({
           <CollapsibleContent>
             {editing === 'starred' ? (
               <ReorderList
-                items={starred.map((c) => ({ id: c.id, label: c.dm?.label ?? c.name, icon: c.dm ? <span><AgentIcon icon={c.dm.icon} /></span> : <ChannelIcon strokeWidth={2.25} /> }))}
+                items={starred.map((c) => ({ id: c.id, label: c.dm ? `@${c.dm.label}` : c.name, icon: c.dm ? <span><AgentIcon icon={c.dm.icon} /></span> : <ChannelIcon strokeWidth={2.25} /> }))}
                 onMove={(ids) => saveOrder(() => orderStars({ data: ids.map((ref) => ({ kind: 'channel' as const, ref })) }), router)}
               />
             ) : (
@@ -421,6 +421,9 @@ export function ChannelList({
   )
 }
 
+/** Before an agent's name, as it's typed in a reply: on a phone nothing else tells an agent from a channel. */
+const At = () => <span aria-hidden className="opacity-60">@</span>
+
 /**
  * One channel, compact. A long-press on a phone opens its actions in a sheet from the bottom (as a
  * message's: quick, and out from under the thumb); a right-click opens them at the pointer: mark
@@ -466,7 +469,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection, inDms }: { c:
             )}
           </span>
           <span className={cn('max-w-full truncate text-[13px]', unread && !c.muted ? ui.unreadTitle : ui.channelRead, c.muted && 'opacity-60')}>
-            {c.dm.label}
+            <At />{c.dm.label}
           </span>
         </Link>
         {menus}
@@ -508,7 +511,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection, inDms }: { c:
           ) : (
             <ChannelIcon className={cn(sidebarIcon, 'opacity-80')} strokeWidth={2.25} />
           )}
-          <span className="truncate">{c.dm ? c.dm.label : journal ? 'Journal' : c.name}</span>
+          <span className="truncate">{c.dm && <At />}{c.dm ? c.dm.label : journal ? 'Journal' : c.name}</span>
           {/* Silent: no notifications (turned off, or muted, which is also left out of the counts). */}
           {(c.muted || !c.push) && (
             <BellOff aria-label={c.muted ? 'Muted' : 'No notifications'} className="size-3 shrink-0 opacity-70" />
