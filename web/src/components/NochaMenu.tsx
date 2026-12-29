@@ -45,10 +45,10 @@ export function NochaMenu() {
           e.preventDefault()
           setOpen(true)
         }}
-        className="-mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-0.5 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-ring"
+        className="logo-name -mx-1.5 rounded-md px-1.5 py-0.5 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-ring"
       >
         {/* The app's own icon, in the chosen palette (as the tab and Home Screen icons: public/icons/). */}
-        <img src={iconUrl(`/icons/icon-${palette}.svg`)} alt="" className="size-7 rounded-md" />
+        <img src={iconUrl(`/icons/icon-${palette}.svg`)} alt="" />
         Nocha
         <ChevronDown className="size-4 opacity-60" />
       </DropdownMenuTrigger>

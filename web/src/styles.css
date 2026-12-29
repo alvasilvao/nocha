@@ -225,6 +225,21 @@
 @utility font-title {
   font-weight: var(--title-weight, 700);
 }
+
+/* Nocha's logo and name together, at any size: the icon on its tile, then the name. Everything follows the size of
+   the text (18px text: a 28px tile, 8px apart). The website (nocha-notes repo, src/styles.css) has the same one. */
+@utility logo-name {
+  display: flex;
+  align-items: center;
+  gap: calc(8em / 18);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  & > :first-child {
+    flex-shrink: 0;
+    width: calc(28em / 18);
+    height: calc(28em / 18);
+  }
+}
 /* Who posted, and the side panel's section headings. */
 @utility font-name {
   font-weight: var(--name-weight, 700);
