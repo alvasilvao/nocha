@@ -40,7 +40,8 @@ class PromptSaysNotesCanBeCorrected(unittest.TestCase):
     def test_notes_are_apart_from_the_jobs_files(self):
         spec = {"replyId": 7, "threadId": 5, "channel": "t", "job": "t", "text": "It's Ellery", "session": None}
         said = " ".join(reply_prompt.prompt_for(spec, False, [NOCHA / "prompt.md"]).split())
-        self.assertNotIn("{{", said)
+        # Every placeholder filled, but those a job's prompt is told to have (dm_actions.POSTED_FILES).
+        self.assertNotIn("{{", said.replace("{{DATE}}", "").replace("{{TIME}}", ""))
         self.assertNotIn("Don't change the result", said)
         self.assertIn("make the correction in the note itself", said)
         self.assertIn("nothing else in that folder can be written. My notes are apart from it", said)
@@ -209,7 +210,8 @@ class NotesInAThread(unittest.TestCase):
 prompt="$(cat)"; case "$prompt $*" in *VAULT-RULES*) r=agents;; *) r=no-agents;; esac
 case "$prompt" in *"so here you see only these"*"{NOTES}/Study/"*) r="$r told";; esac
 case "$*" in *"How notes work in Nocha"*) ;; *) r="$r untold";; esac
-case "$prompt" in *"{{{{"*) r="$r placeholder";; esac
+left="${{prompt//"{{{{DATE}}}}"/}}"; left="${{left//"{{{{TIME}}}}"/}}"  # those are for a job's prompt (dm_actions.POSTED_FILES)
+case "$left" in *"{{{{"*) r="$r placeholder";; esac
 s="$(cat {NOTES}/Private/n.md {NOTES}/Study/n.md 2>/dev/null | tr '\\n' ' ')"
 echo x 2>/dev/null >{NOTES}/Private/new.md && s="$s wrote"
 echo '{{"type":"result","subtype":"success","is_error":false,"session_id":"0b7c1d52-5a4e-4a7e-9a52-0c1f0d3b1a11","result":"'"$r $s"'"}}'

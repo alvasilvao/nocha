@@ -1,6 +1,7 @@
 """The default agent's DM makes and changes agents and jobs (lib/dm_actions.py), as the Agents and New job pages do."""
 import json
 import pathlib
+import re
 import shutil
 import unittest
 from unittest import mock
@@ -160,6 +161,22 @@ echo "${{r/SAW/$saw}}"
         self.assertNotIn("```nocha", said[0])
         self.assertEqual(jobs.load("ai-radar").agent, "stockholm-ai")
         self.assertEqual(states[-1], ("done", {"agents_changed": True}))
+
+    def test_whoever_writes_a_prompt_is_told_which_files_are_posted(self):
+        """A DM kept a job's own lists in data/Notes/*.md, and each was posted (2026-12-29)."""
+        rule = dm_actions.POSTED_FILES
+        self.assertIn(rule, dm_actions.actions_text())  # making a job
+        self.assertIn(rule, reply_prompt.EDITABLE["prompt.md"])  # changing one
+        run = (jobs.CODE / "lib/job-format.md").read_text()  # and the run itself
+        for told in (rule, run):
+            self.assertIn("`data/Notes/`", told)
+            self.assertIn("`data/posted.txt`", told)
+
+    def test_no_template_keeps_its_own_files_as_md(self):
+        """Its result is the only .md a template's prompt names in data/ (any other would be posted)."""
+        for f in sorted(jobs.TEMPLATES.glob("*/prompt.md")):
+            for name in re.findall(r"`data/([^`]*\.md)`", f.read_text()):
+                self.assertRegex(name, r"\{\{(DATE|YESTERDAY)\}\}", f"{f.parent.name}: data/{name}")
 
 
 if __name__ == "__main__":

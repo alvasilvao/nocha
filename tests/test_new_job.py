@@ -40,6 +40,15 @@ class NewJob(unittest.TestCase):
         self.assertFalse((NOCHA / "jobs" / "brief-a" / "prepare").exists())
         self.assertNotEqual(sh(CODE / "bin/job-new", "brief", "brief-b", "--no-timer", "--rules", "{}").returncode, 0)  # not for a template
 
+    def test_a_prompt_that_names_its_result_isnt_told_another_name(self):
+        for n, prompt, told in (("brief-a", "Check flat prices.", True), ("brief-b", "Write to `data/{{DATE}}-evening.md`.", False)):
+            r = sh(CODE / "bin/job-new", "--blank", n, "--no-timer", "--rules", '{"web": true}', "--prompt", prompt)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            text = (NOCHA / "jobs" / n / "prompt.md").read_text()
+            self.assertEqual("Write the result to `data/{{DATE}}.md`" in text, told, text)
+            self.assertIn("{{WEEKDAY}} {{DATE}}, {{TIME}}.", text)
+            self.assertTrue(text.endswith("\n\n{{FORMAT}}\n"), text)
+
     def test_when_sets_the_schedule(self):
         r = sh(CODE / "bin/job-new", "brief", "brief-a", "--when", "Mon..Fri  07:00", "--when", "Sat,Sun 09:30", "--no-timer")
         self.assertEqual(r.returncode, 0, r.stderr)

@@ -186,8 +186,11 @@ Plain instructions for Claude. These are filled in before each run:
 | `{{FORMAT}}` (own line) | the shared result format (`lib/job-format.md`): headings, items, links |
 | `{{BIN}}` | the code's `bin/`, for a tool: `{{BIN}}/note --today --section Log "- …"` |
 
-**The result:** the run must write a markdown file into `data/` (e.g. `data/{{DATE}}.md`). The newest one
-written during the run is posted. With `post = "none"`, a `.json` file counts too. When there's nothing
+**The result:** the run must write one markdown file into `data/` (e.g. `data/{{DATE}}.md`), and it's posted.
+So is any other `.md` file in `data/` or its subfolders, and only the newest one a run wrote answers replies, so
+write just one. What the job keeps for its next runs goes in another kind of file (`data/state.txt`,
+`data/given.jsonl`). A result written again the same day replaces that day's post: a job with several posts a day needs a
+name for each (`data/{{DATE}}-evening.md`). With `post = "none"`, a `.json` file counts too. When there's nothing
 worth posting today, have it write `data/skipped.txt` (one line: why): nothing is posted, and the run
 doesn't count as failed. A run that ends with neither fails, and the failure is posted to `~alerts`.
 

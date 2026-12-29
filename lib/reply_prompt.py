@@ -12,7 +12,7 @@ import dm_actions
 
 # What an answer in a job's thread may change, when I ask: the job's own instructions and schedule.
 EDITABLE = {
-    "prompt.md": "your instructions for every run",
+    "prompt.md": f"your instructions for every run. {dm_actions.POSTED_FILES}",
     "instructions.md": "my standing instructions for this job, added to its prompt on every run: "
                        "write them here, as a short list; keep the HTML comment at the top",
     "job.toml": "your settings: change only its `schedule` line, when you run (`[\"22:00\"]`, "

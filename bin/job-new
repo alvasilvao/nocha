@@ -165,8 +165,9 @@ def main(argv):
     (d / "instructions.md").write_text(INSTRUCTIONS)
     if blank:
         what = (opts["--prompt"] or "").strip()[:8000] or f"What {name} does, every run."
-        (d / "prompt.md").write_text(f"{what}\n\nToday is {{{{WEEKDAY}}}} {{{{DATE}}}}.\n\n"
-                                     "Write the result to `data/{{DATE}}.md` with the Write tool.\n\n{{FORMAT}}\n")
+        # A prompt that names its result itself (one for each run of the day, say) isn't told another name.
+        where = "" if "data/{{DATE}}" in what else "Write the result to `data/{{DATE}}.md` with the Write tool.\n\n"
+        (d / "prompt.md").write_text(f"{what}\n\nNow it's {{{{WEEKDAY}}}} {{{{DATE}}}}, {{{{TIME}}}}.\n\n{where}{{{{FORMAT}}}}\n")
     try:
         job = jobs.load(d)
     except jobs.JobError as e:

@@ -25,3 +25,7 @@ A second short line, if needed.
 - Number items "1 ·", "2 ·" … in one sequence through the whole page, so I can say "open 3".
   Cards that are only lists (Reminders, Smaller races) and preview cards may go unnumbered.
 - No tables, no closing line, no notes about sources or method.
+
+Files: write one `.md` file in `data/`, the result your instructions name. Every `.md` file there, in
+subfolders too (`data/Notes/`, say), is posted. What you keep for later runs (what you already posted, a list, what you saw
+last time) goes in `data/` under another ending: `data/posted.txt`, `data/state.txt`, `data/given.jsonl`.

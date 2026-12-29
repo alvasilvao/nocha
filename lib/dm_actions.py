@@ -33,6 +33,16 @@ ACTIONS = {
     "delete-job": ({"job"}, set()),
 }
 
+# For whoever writes or changes a job's prompt: which of its files are posted (nocha_client.result_files).
+# A run is told the same in lib/job-format.md.
+POSTED_FILES = (
+    "Every `.md` file a run writes in `data/`, in subfolders too (`data/Notes/`, say), is posted: a prompt names only one, "
+    "its result, `data/{{DATE}}.md`. When a job has to remember something between runs (what it already posted, a list it "
+    "made), have the prompt say to read and update a file of another kind, such as `data/posted.txt` or `data/state.txt`. "
+    "Written again the same day, a result replaces that day's post: when a job runs more than once a day and each post should "
+    "stay, or does something else at each time, have the prompt give the time (`{{TIME}}`) and a name for each run's result, "
+    "like `data/{{DATE}}-evening.md`.")
+
 
 class Refused(Exception):
     pass
@@ -299,7 +309,7 @@ def actions_text():
         "- `new-job`: label, schedule, agent? (none: you), icon?, instructions?, and either prompt and access?, or template and web? "
         "(false: without it). A job posts its result in a channel of its own, and is told how: the prompt says what to do and what to "
         "write, not where to post. For a run with nothing worth posting, have the prompt say to write the reason in `data/skipped.txt` "
-        "instead of a result. schedule is a list of times: `\"06:40\"` (every day), `\"Mon..Fri 07:00\"`, `\"Mon,Thu 18:30\"`, "
+        f"instead of a result. {POSTED_FILES} schedule is a list of times: `\"06:40\"` (every day), `\"Mon..Fri 07:00\"`, `\"Mon,Thu 18:30\"`, "
         "`\"1st 08:00\"` (monthly). An agent whose limits are too narrow for its new job is widened to fit it.",
         "- `edit-job`: job, and label?, icon?, prompt?, instructions? (each replaces the whole text: read `prompt.md` and "
         f"`instructions.md` in `{jobs.JOBS}/<job>/` first). Its times are the ⏰ line below.",
