@@ -10,6 +10,7 @@ const LANDING_MS = 2500
 const BY_HAND = ['wheel', 'touchstart', 'keydown', 'pointerdown']
 /** What scrolls after a press, by hand or as the cursor moves. */
 const SCROLLS = ['wheel', 'touchmove', 'keydown']
+const TOUCHES = ['touchstart', 'touchend', 'touchcancel'] as const
 
 /** What scrolls this element: a box, or null for the window. */
 function scrollerOf(el: HTMLElement) {
@@ -54,6 +55,8 @@ const HEADER_PX = 56
 const PRESS_MS = 1500
 /** How long its place is looked at on every frame. */
 const FOLLOW_MS = 400
+/** With no scroll for this long, and no finger on it, the page is at rest. */
+const REST_MS = 150
 /** A pointer held down and moved further than this selects text, which can scroll the page. */
 const DRAG_PX = 4
 
@@ -138,6 +141,47 @@ function hold(box: HTMLElement, root: HTMLElement | null): Held {
       }
     }
   }
+  // Safari ends a glide when a page sets scrollTop, and a wheel's smooth scroll ends too: the page stopped all of a
+  // sudden. So while it's moving, the list itself is shifted instead (`shift`, its margin), and once it's at rest
+  // that becomes scrollTop, in one go: nothing on the screen moves.
+  let shift = 0
+  let shifted: HTMLElement | null = null
+  let movedAt = -Infinity
+  let touching = false
+  let rest: ReturnType<typeof setTimeout> | undefined
+  const moving = () => touching || performance.now() - movedAt < REST_MS
+  /** What all the elements are in. */
+  const list = () => {
+    let up = els.keys().next().value?.parentElement ?? null
+    while (up && ![...els.keys()].every((el) => up!.contains(el))) up = up.parentElement
+    return up
+  }
+  const move = (off: number) => {
+    if (pressed || !moving()) return void (scroller().scrollTop += off)
+    shifted ??= list()
+    if (!shifted) return
+    shift += off
+    shifted.style.marginTop = `${-shift}px`
+    settleSoon()
+  }
+  const settle = () => {
+    clearTimeout(rest)
+    if (!shifted) return
+    const by = shift
+    shifted.style.removeProperty('margin-top')
+    shifted = null
+    shift = 0
+    scroller().scrollTop += by
+    look()
+  }
+  const settleSoon = () => {
+    clearTimeout(rest)
+    if (shifted) rest = setTimeout(() => (moving() ? settleSoon() : settle()), REST_MS)
+  }
+  const touch = (e: TouchEvent) => {
+    touching = e.touches.length > 0
+    settleSoon()
+  }
   // Until it's landed the page itself stays on what it was opened at, and both would move it twice.
   let landed = false
   const land = () => {
@@ -156,16 +200,22 @@ function hold(box: HTMLElement, root: HTMLElement | null): Held {
     if (landed && (pressed ? changed.length || !by : changed.some((el) => !el.contains(document.activeElement)))) {
       const line = (pressed?.el.isConnected ? pressed : null) ?? lines.find((l) => l.el.isConnected && l.el.textContent === l.words) ?? next
       const off = line ? line.el.getBoundingClientRect().top - (line.top - (pressed ? 0 : by)) : 0
-      if (Math.abs(off) >= 1) scroller().scrollTop += off
+      if (Math.abs(off) >= 1) move(off)
     }
     look()
   }
   // A height can have changed just before a scroll is told of, or be told of by itself. By itself, any scroll is
   // the browser's own doing: a box that got shorter near its end.
   const onScroll = () => keep(scroller() === scrolling ? scrolling.scrollTop - scrolled : 0)
+  const onScrolled = () => {
+    movedAt = performance.now()
+    settleSoon()
+    onScroll()
+  }
   const watch = new ResizeObserver(() => keep(0))
   // Of the window or of the box: both pass here.
-  window.addEventListener('scroll', onScroll, { capture: true, passive: true })
+  window.addEventListener('scroll', onScrolled, { capture: true, passive: true })
+  for (const e of TOUCHES) window.addEventListener(e, touch, { capture: true, passive: true })
   window.addEventListener('pointerdown', press, true)
   window.addEventListener('pointermove', drag, { capture: true, passive: true })
   for (const e of SCROLLS) window.addEventListener(e, unpress, { capture: true, passive: true })
@@ -180,11 +230,13 @@ function hold(box: HTMLElement, root: HTMLElement | null): Held {
     stop: () => {
       land()
       cancelAnimationFrame(frame)
+      settle()
+      for (const e of TOUCHES) window.removeEventListener(e, touch, true)
       window.removeEventListener('pointerdown', press, true)
       window.removeEventListener('pointermove', drag, true)
       for (const e of SCROLLS) window.removeEventListener(e, unpress, true)
       watch.disconnect()
-      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('scroll', onScrolled, true)
       scrolling.style.removeProperty('overflow-anchor')
     },
   }

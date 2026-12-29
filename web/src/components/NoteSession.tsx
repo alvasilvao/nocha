@@ -7,7 +7,7 @@
 // screen: tap the text to edit it. Offline (or Nocha restarting), the text is kept on this device
 // and says so ("Saved on this device"), and it's saved by itself once Nocha answers again.
 import { getRouteApi } from '@tanstack/react-router'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { quoteAttr } from '#/lib/quote'
 import type { NoteEditorHandle } from '#/components/NoteEditor'
@@ -302,6 +302,11 @@ export const canAutoFocus = () => typeof matchMedia !== 'undefined' && !isCoarse
 /** `plain`: only its text for now, laid out the same (PostEditor.tsx: a post far from the screen). */
 export function NoteBody({ s, autoFocus, onEscape, reveal, plain, shortQuotes }: { s: NoteSession; autoFocus: boolean; onEscape?: () => void; reveal?: string; plain?: boolean; shortQuotes?: boolean }) {
   const NoteEditor = useNoteEditor()
+  const editing = !!NoteEditor && NoteEditor !== 'failed' && !plain
+  // The text stays until its editor is drawn (both, never on the screen): with neither for a moment, a page near its
+  // end got shorter, and the browser moved it up by hundreds of pixels.
+  const [drawn, setDrawn] = useState(false)
+  useLayoutEffect(() => setDrawn(editing), [editing])
   return (
     <>
       {s.conflict && (
@@ -322,7 +327,7 @@ export function NoteBody({ s, autoFocus, onEscape, reveal, plain, shortQuotes }:
       {/* Written in, it's where the mic's Insert goes. Its text can be quoted elsewhere (QuoteSelection). */}
       <div onFocusCapture={s.claimVoice} onKeyDownCapture={s.inUse} onPointerDownCapture={s.inUse} onTouchMove={s.inUse} onWheel={s.inUse} {...quoteAttr({ note: s.note.id, label: s.note.title })}>
       <NoteLinkMenu s={s}>
-      {NoteEditor && NoteEditor !== 'failed' && !plain ? (
+      {NoteEditor && NoteEditor !== 'failed' && !plain && (
         <NoteEditor
           ref={s.editor}
           initial={s.current}
@@ -339,7 +344,8 @@ export function NoteBody({ s, autoFocus, onEscape, reveal, plain, shortQuotes }:
           title={s.note.title}
           shortQuotes={shortQuotes}
         />
-      ) : (
+      )}
+      {!(editing && drawn) && (
         <>
           {NoteEditor === 'failed' && (
             <p className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">

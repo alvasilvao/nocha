@@ -95,3 +95,16 @@ it('two lines of a day changing as much, one up and one down, move the line pres
   await vi.waitFor(() => expect(box.scrollTop).toBe(477))
   off = 0
 })
+
+it('while the page moves its scrollTop is left alone, which would stop it; at rest the shift becomes scrollTop', async () => {
+  const margin = () => parseFloat(box.style.marginTop) || 0
+  document.querySelector<HTMLElement>('#b p')!.getBoundingClientRect = () => rect(topOf('b') + margin(), 20)
+  window.dispatchEvent(new Event('wheel'))
+  scrolledTo(480)
+  heights.a = 1200
+  resized()
+  expect(box.scrollTop).toBe(480)
+  expect(margin()).toBe(-200)
+  await vi.waitFor(() => expect(box.scrollTop).toBe(680))
+  expect(margin()).toBe(0)
+})

@@ -10,7 +10,7 @@ import { Annotation, Compartment, EditorState, Prec, StateEffect, StateField } f
 import { Decoration, EditorView, WidgetType, keymap, placeholder } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import { useRouter } from '@tanstack/react-router'
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useLayoutEffect, useImperativeHandle, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { frontmatter, frontmatterEnd } from '#/components/frontmatter'
 import { enterCheck, reopenOnDelete, slashCompletion } from '#/components/editor-actions'
@@ -391,6 +391,22 @@ function tagCompletion(getTags: () => TagCount[]) {
 
 const NO_PLACES: PlacesHere = { find: () => null, names: [] }
 
+/** A note longer than this isn't drawn whole. */
+const WHOLE_CHARS = 20_000
+
+/**
+ * Draws and measures all of a short note at once, though it's off the screen. CodeMirror only guesses the height of
+ * what isn't on it, so each day of the Journal grew or shrank (by hundreds of pixels) just as it was scrolled to. It
+ * has this for printing only, inside: without it (another version), it guesses again.
+ */
+function drawWhole(v: EditorView) {
+  if (v.state.doc.length > WHOLE_CHARS) return
+  const inside = v as unknown as { viewState?: { printing?: boolean }; measure?: () => void }
+  if (typeof inside.viewState?.printing !== 'boolean' || !inside.measure) return
+  inside.viewState.printing = true
+  inside.measure()
+}
+
 export const NoteEditor = forwardRef<
   NoteEditorHandle,
   {
@@ -504,7 +520,8 @@ export const NoteEditor = forwardRef<
     embedTimer.current = setTimeout(() => void loadEmbeds(), 400)
   }
 
-  useEffect(() => {
+  // Before the page is drawn: in place of the note's plain text, never an empty box first.
+  useLayoutEffect(() => {
     const v = new EditorView({
       parent: host.current!,
       state: EditorState.create({
@@ -636,6 +653,7 @@ export const NoteEditor = forwardRef<
       v.focus()
       v.dispatch({ selection: { anchor: outsideFolds(v.state, writeAt(v)) } })
     }
+    if (shortQuotes) drawWhole(v)
     void loadEmbeds()
     return () => {
       clearTimeout(embedTimer.current)
