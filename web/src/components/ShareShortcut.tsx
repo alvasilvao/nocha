@@ -10,7 +10,7 @@ export function ShareShortcut() {
   useEffect(() => void getShareAddress().then(setState).catch(failed), [])
   if (!state) return null
   if (!state.address) return <p className="text-muted-foreground">Add your phone above first: the Shortcut needs Nocha’s address.</p>
-  const url = `${state.address}/share?text=`
+  const url = `${state.address}/share#text=`
 
   return (
     <>

@@ -12,7 +12,8 @@ export function redirectWhenSignedOut() {
     const res = await fetch0(...args)
     if (res.status === 401 && res.headers.get('x-nocha-signed-out') === '1') {
       const next = location.pathname + location.search
-      location.assign(`/login?next=${encodeURIComponent(next)}`)
+      // What's after the # stays there: the sign-in page takes it back (server/auth-pages.server.ts).
+      location.assign(`/login?next=${encodeURIComponent(next)}${location.hash}`)
     }
     return res
   }

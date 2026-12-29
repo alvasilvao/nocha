@@ -1,6 +1,6 @@
 // What Android shares to Nocha (lib/share.ts), and a shared link on Read later (server/later.server.ts).
 import { describe, expect, it } from 'vitest'
-import { readShared, readTyped } from '#/lib/share'
+import { lengthNote, readShareAddress, readShared, readTyped } from '#/lib/share'
 import { db } from '#/server/db.server'
 import { saveLink, setArchived } from '#/server/later.server'
 
@@ -19,6 +19,23 @@ describe('readShared', () => {
     expect(readShared({ text: `read this ${url}` })).toEqual({ text: `read this ${url}`, link: null })
     expect(readShared({ text: `${url} https://example.org` }).link).toBeNull()
     expect(readShared({ text: 'javascript:alert(1)' }).link).toBeNull()
+  })
+})
+
+describe('readShareAddress', () => {
+  it('reads what’s after the #, or after a ?', () => {
+    const text = 'a & b + c = 100% #tag\nñ 🎉'
+    for (const mark of ['#', '?']) expect(readShareAddress(`https://nocha.test/share${mark}text=${encodeURIComponent(text)}`).text).toBe(text)
+    expect(readShareAddress(`https://nocha.test/share#title=A%20page&url=${encodeURIComponent(url)}`).link).toEqual({ url, title: 'A page' })
+    expect(readShareAddress('https://nocha.test/share').text).toBe('')
+  })
+})
+
+describe('lengthNote', () => {
+  it('says how long a long text is, and when some of it won’t be saved', () => {
+    expect(lengthNote('a'.repeat(1000))).toBeNull()
+    expect(lengthNote('a'.repeat(12_400))).toBe('12,400 characters')
+    expect(lengthNote('a'.repeat(100_001))).toBe('100,001 characters: only the first 100,000 will be saved')
   })
 })
 

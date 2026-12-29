@@ -8,6 +8,19 @@ export type Shared = {
   link: { url: string; title: string } | null
 }
 
+/** The most text saved in one go (functions/voice.ts): the rest is dropped. */
+export const MAX_CAPTURE = 100_000
+/** Longer than the box shows at once: its length is said, as any site can link here with text filled in. */
+const LONG = 1000
+
+/** What to say about how long the text is; null when it's all in sight. */
+export function lengthNote(text: string): string | null {
+  const n = text.trim().length
+  if (n <= LONG) return null
+  const said = `${n.toLocaleString('en')} characters`
+  return n > MAX_CAPTURE ? `${said}: only the first ${MAX_CAPTURE.toLocaleString('en')} will be saved` : said
+}
+
 const URL_RE = /https?:\/\/[^\s<>"]+/g
 
 /** The address in what was typed or pasted on Read later: with or without https://, words around it dropped. Null: none, or more than one. */
@@ -24,6 +37,17 @@ export function readTyped(text: string): string | null {
   } catch {
     return null
   }
+}
+
+/**
+ * What /share was opened with: /share#text=… (and title=, url=), after the # so it never leaves the device
+ * and has no size limit of Nocha's (a server refuses an address over 16 KB). After a ? it still works: a
+ * Shortcut made before, or Android's share sheet, where the service worker isn't there to move it (public/sw.js).
+ */
+export function readShareAddress(href: string): Shared {
+  const u = new URL(href)
+  const q = new URLSearchParams(u.hash.slice(1) || u.search)
+  return readShared({ title: q.get('title'), text: q.get('text'), url: q.get('url') })
 }
 
 export function readShared(p: { title?: string | null; text?: string | null; url?: string | null }): Shared {

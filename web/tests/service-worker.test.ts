@@ -130,6 +130,16 @@ it('a quick page comes without the logo, and one shared to Nocha never has it', 
   expect(await (await w.start('/share').shown).text()).toBe('page')
 })
 
+it('moves what’s shared after a # without sending it', async () => {
+  const w = worker()
+  let asked = 0
+  w.net.answer = () => (asked++, new Response('page'))
+  const res = await w.open(`/share?title=A&text=${'a%26b+'.repeat(10_000)}`)
+  expect(res.status).toBe(302)
+  expect(res.headers.get('location')).toBe(`${ORIGIN}/share#title=A&text=${'a%26b+'.repeat(10_000)}`)
+  expect(asked).toBe(0)
+})
+
 it('draws the logo in the palette’s colours, only from Nocha’s own icons', async () => {
   const w = worker()
   w.net.answer = (p) => new Response(p === '/icons/icon-pine.svg' ? '<svg>pine</svg>' : '<svg>other</svg>')

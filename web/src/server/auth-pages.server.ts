@@ -235,7 +235,9 @@ export const CLIENT_JS = `(() => {
     say(''); login.disabled = true
     try {
       await signIn({ app })
-      location.replace(login.dataset.next || '/')
+      // What was after the # (text shared to Nocha: routes/share.tsx) came along to this page's address.
+      const next = login.dataset.next || '/'
+      location.replace(next.includes('#') ? next : next + location.hash)
     } catch (e) { say(why(e)); login.disabled = false }
   })
 })()

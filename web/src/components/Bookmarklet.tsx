@@ -8,7 +8,7 @@ export function Bookmarklet() {
   const [origin, setOrigin] = useState('')
   useEffect(() => setOrigin(window.location.origin), [])
   if (!origin) return null
-  const code = `javascript:location.href='${origin}/share?title='+encodeURIComponent(document.title)+'&url='+encodeURIComponent(location.href)`
+  const code = `javascript:location.href='${origin}/share#title='+encodeURIComponent(document.title)+'&url='+encodeURIComponent(location.href)`
 
   return (
     <>

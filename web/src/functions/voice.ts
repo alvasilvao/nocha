@@ -1,5 +1,6 @@
 // Server functions for voice (the audio itself goes through /api/voice/*, as a raw WAV).
 import { createServerFn } from '@tanstack/react-start'
+import { MAX_CAPTURE } from '#/lib/share'
 import { titleLinks } from '#/server/link-titles.server'
 import { keyFrom, once } from '#/server/once.server'
 import { ownDictation } from '#/server/setup.server'
@@ -20,7 +21,7 @@ const saidAt = (raw: unknown) => {
 export const saveCapture = createServerFn({ method: 'POST' })
   .validator((d: { to: 'today' | 'task'; text: string; at: number; key?: string }) => ({
     to: d.to === 'task' ? ('task' as const) : ('today' as const),
-    text: String(d.text).trim().slice(0, 100_000),
+    text: String(d.text).trim().slice(0, MAX_CAPTURE),
     key: keyFrom(d.key),
     at: saidAt(d.at),
   }))

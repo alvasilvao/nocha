@@ -1,9 +1,9 @@
 // What another app shared to Nocha (Android's share sheet, the manifest's share_target): shown to fix,
 // then saved with a tap, in a card like the capture sheet's (components/CaptureSheet.tsx). A link goes to Read later, which adds it to today's
 // note too; anything else to today's note. Either can be a to-do instead. Once saved it closes, with a toast. Opening it saves nothing: any site can link here.
-import { createFileRoute, useRouter, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { BookOpen, CalendarPlus, ListTodo, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Small } from '#/components/CaptureSheet'
 import { preview, toastCaptured } from '#/components/capture-toast'
@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/compone
 import { saveSharedLink } from '#/functions/saved'
 import { saveCapture } from '#/functions/voice'
 import { errorText } from '#/lib/errors'
-import { readShared } from '#/lib/share'
+import { lengthNote, readShareAddress, type Shared } from '#/lib/share'
 import { channelLink } from '#/lib/channel-link'
 
 export const Route = createFileRoute('/share')({
@@ -29,14 +29,19 @@ const PLACES = {
 } as const
 
 function SharePage() {
-  const search = useRouterState({ select: (s) => s.location.searchStr })
-  const q = new URLSearchParams(search)
-  const shared = readShared({ title: q.get('title'), text: q.get('text'), url: q.get('url') })
+  // The browser's address, not the router's: it decodes what's after the #, so an & or + in the text would
+  // be lost. The server never sees that part, and draws no dialog.
+  const [href, setHref] = useState(() => (typeof window === 'undefined' ? 'https://nocha.invalid/share' : window.location.href))
   // A second share while this page is open starts over.
-  return <ShareForm key={search} shared={shared} />
+  useEffect(() => {
+    const again = (e: HashChangeEvent) => new URL(e.newURL).pathname === '/share' && setHref(e.newURL)
+    window.addEventListener('hashchange', again)
+    return () => window.removeEventListener('hashchange', again)
+  }, [])
+  return <ShareForm key={href} shared={readShareAddress(href)} />
 }
 
-function ShareForm({ shared }: { shared: ReturnType<typeof readShared> }) {
+function ShareForm({ shared }: { shared: Shared }) {
   const router = useRouter()
   const [text, setText] = useState(shared.text)
   const [busy, setBusy] = useState(false)
@@ -44,6 +49,7 @@ function ShareForm({ shared }: { shared: ReturnType<typeof readShared> }) {
   // Read later takes the link, not the words: only while they're as shared.
   const link = shared.link && text === shared.text ? shared.link : null
   const primary: To = link ? 'later' : 'today'
+  const long = lengthNote(text)
   const places: To[] = [primary, 'task']
 
   // In place of this page: Back goes to the app or page it was shared from, not to the form again.
@@ -113,6 +119,7 @@ function ShareForm({ shared }: { shared: ReturnType<typeof readShared> }) {
               onChange={(e) => setText(e.target.value)}
               className="field field-sizing-content mt-4 max-h-[40dvh] min-h-36 w-full resize-none rounded-lg px-3 py-2.5 text-[17px] leading-relaxed [overflow-wrap:anywhere]"
             />
+            {long && <p className="mt-2 text-sm text-muted-foreground">{long}</p>}
             {error && <p className="mt-2 text-sm text-destructive">Couldn’t save it: {error}</p>}
             <div className="mt-4 flex gap-2.5">
               {places

@@ -289,6 +289,9 @@ const starting = new Map()
 async function page(event) {
   const url = new URL(event.request.url)
   // Something shared to Nocha is in the address: no copy kept, and never swapped for another page.
+  // After a ? (Android's share sheet, an older Shortcut) it moves after a #, before anything is sent: it
+  // stays on the device, and Nocha would refuse an address over 16 KB (lib/share.ts).
+  if (url.pathname === '/share' && url.search) return Response.redirect(`${url.origin}/share#${url.search.slice(1)}`, 302)
   if (url.pathname === '/share')
     return fetch(event.request).then(
       async (res) => (isDown(res) ? waiting('down') : res),
