@@ -1,5 +1,7 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { ArchiveRestore, Copy, FileText, Folder, Paperclip, Trash2 } from 'lucide-react'
+import { ArchiveRestore, Copy, Paperclip, Trash2 } from 'lucide-react'
+import { FolderMark } from '#/components/FolderMark'
+import { NoteMark } from '#/components/NoteMark'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { askConfirm } from '#/components/Ask'
@@ -20,7 +22,7 @@ export const Route = createFileRoute('/trash')({
   component: TrashPage,
 })
 
-const ICONS = { note: FileText, folder: Folder, file: Paperclip }
+const ICONS = { note: NoteMark, folder: FolderMark, file: Paperclip }
 
 function TrashPage() {
   const items = Route.useLoaderData()

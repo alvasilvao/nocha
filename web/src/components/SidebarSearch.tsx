@@ -2,7 +2,9 @@
 // messages (every channel); names close to it when there's none; and a way to ask an agent instead.
 import { Link, useLoaderData, useRouter } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
-import { FileText, Folder, MessagesSquare, Search, X } from 'lucide-react'
+import { MessagesSquare, Search, X } from 'lucide-react'
+import { NoteMark } from '#/components/NoteMark'
+import { FolderMark } from '#/components/FolderMark'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
@@ -124,7 +126,7 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
         {close.map((c) =>
           c.kind === 'note' ? (
             <NoteMenu<HTMLAnchorElement> key={c.key} note={c.note!} notes={menus}>
-              {(ref, menuOpen) => <NameRow ref={ref} menuOpen={menuOpen} to={noteLink(c.note!.id, tree.posts[c.note!.id])} icon={<FileText />} name={c.name} detail={c.note!.folder} />}
+              {(ref, menuOpen) => <NameRow ref={ref} menuOpen={menuOpen} to={noteLink(c.note!.id, tree.posts[c.note!.id])} icon={<NoteMark />} name={c.name} detail={c.note!.folder} />}
             </NoteMenu>
           ) : c.kind === 'folder' ? (
             <FolderRow key={c.key} folder={c.folder!} menus={menus} />
@@ -161,7 +163,7 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
           <Heading>Notes</Heading>
           {notes.map((n) => {
             const look = cn(heldRow, 'mx-2 flex flex-col gap-0.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent')
-            const NoteIcon = n.thread ? MessagesSquare : FileText
+            const NoteIcon = n.thread ? MessagesSquare : NoteMark
             const words = (
               <>
                 <span className="flex items-baseline justify-between gap-2 text-sm">
@@ -263,7 +265,7 @@ function FolderRow({ folder, menus }: { folder: string; menus: Notes }) {
           ref={ref}
           menuOpen={menuOpen}
           to={{ to: '/folders/$', params: { _splat: noteSlug(folder) }, search: {} }}
-          icon={<Folder />}
+          icon={<FolderMark />}
           name={name}
           detail={folder.includes('/') ? folder.slice(0, folder.lastIndexOf('/')) : undefined}
         />

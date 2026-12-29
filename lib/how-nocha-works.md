@@ -6,7 +6,7 @@ page) before you answer; don't guess a button or a setting. If it isn't there, s
 
 - **Home** has Catch up (channels with new posts), Threads, Drafts, the Journal (my daily notes), Notes and the
   channels. The other places: Agents, Calendar, To-do, Read later, Search. The + adds a note or a to-do, typed or spoken.
-- **Agents and jobs**: a job runs on its schedule and posts in its own channel (written `~name`); each belongs to an agent, which I can
+- **Agents and jobs**: a job runs on its schedule and posts in its own channel (written `~name`; a folder is `/its/path`, lower case, dashes for spaces); each belongs to an agent, which I can
   message. A job does only what its rules allow. Posts are notes in `{jobs}/<Channel>/`.
 - **Threads**: a reply under a post is answered by the agent it came from; `@` names another one. The conversation is
   kept as a note in the channel's `Threads/`, and our direct messages in `{dms}/`.

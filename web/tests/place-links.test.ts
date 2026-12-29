@@ -1,4 +1,4 @@
-// ~channels and ~folders in a text (lib/place-links.ts): found, drawn as links, and following a folder that moves.
+// ~channels and /folders in a text (lib/place-links.ts): found, drawn as links, and following a folder that moves.
 import fs from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -41,6 +41,18 @@ describe('finding them', () => {
     expect(['Projects/Balcony garden', 'A (b)', 'Q&A', 'Etc.'].map(folderName)).toEqual(['projects/balcony-garden', null, 'q&a', null])
   })
 
+  it('a / is only ever a folder, by its path; a ~ still finds one', () => {
+    expect(names('/projects/balcony-garden, (/trips,-2026). /año/ and ~projects')).toEqual(['/projects/balcony-garden', '/trips,-2026', '/año', 'projects'])
+    // The folder, not the channel of that name; a channel's folder opens as the channel.
+    expect(find('/football')).toEqual({ channel: undefined, folder: 'Football', byPath: true })
+    expect(find('/jobs/football')).toMatchObject({ channel: 'football' })
+    expect([find('/alerts'), find('/world-news')]).toEqual([null, null])
+  })
+
+  it('not a path, an address, a date or a fraction', () => {
+    expect(names('/etc/jobs /projects/nope and/jobs https://a.com/jobs 1/2 `/jobs` [x](/jobs) [[/jobs]] //jobs / jobs')).toEqual([])
+  })
+
   it('a search takes a channel with ~, or # as before', () => {
     expect(['in:~football', 'in:#football', 'in:football'].map((q) => parseSearch(q).in)).toEqual(['football', 'football', 'football'])
   })
@@ -50,6 +62,10 @@ it('a moved folder’s links follow it; a channel’s name and the rest stay', (
   const text = 'In ~jobs/football and ~football, not `~jobs/football` or ~projects.\n~jobs/world-news'
   expect(retargetPlaces(text, find, 'Jobs/Football', 'Sport/The football')).toBe('In ~sport/the-football and ~football, not `~jobs/football` or ~projects.\n~jobs/world-news')
   expect(retargetPlaces(text, find, 'Jobs', 'Bots')).toBe('In ~bots/football and ~football, not `~jobs/football` or ~projects.\n~bots/world-news')
+})
+
+it('a moved folder’s links keep the sign they were written with', () => {
+  expect(retargetPlaces('/projects/balcony-garden, ~projects/balcony-garden and `/projects`', find, 'Projects', 'Work')).toBe('/work/balcony-garden, ~work/balcony-garden and `/projects`')
 })
 
 describe('in the vault', () => {
@@ -66,6 +82,16 @@ describe('in the vault', () => {
     expect(renderMarkdown('~~sky~~ [~sky](https://e.com) ~5 km `~sky`')).not.toContain('place-link')
     // Two on a line aren't a strikethrough.
     expect(renderMarkdown('~sky and ~trips')).not.toContain('<del>')
+  })
+
+  it('a /folder is drawn as a link too, and one made later is from then on', () => {
+    expect(renderMarkdown('see /trips/oslo-trip.')).toContain('<a href="/folders/trips/oslo-trip" class="place-link" data-place="/trips/oslo-trip">/trips/oslo-trip</a>.')
+    expect(renderMarkdown('**/trips**')).toContain('place-link')
+    expect(todoHtml('pack /trips')).toContain('class="place-link"')
+    expect(renderMarkdown('/etc `/trips` [/trips](https://e.com) https://e.com/trips')).not.toContain('place-link')
+    expect(renderMarkdown('**/garden**')).not.toContain('place-link')
+    vault({ 'Garden/Beds': 'x' })
+    expect(renderMarkdown('**/garden**')).toContain('place-link')
   })
 
   it('a channel made later is a link from then on', () => {

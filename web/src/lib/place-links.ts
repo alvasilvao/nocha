@@ -1,8 +1,9 @@
-// ~places in a text: `~astronomy` is a channel by its name, `~projects/balcony-garden` a folder by its whole path, as
+// Places in a text: `~astronomy` is a channel by its name, `/projects/balcony-garden` a folder by its whole path, as
 // its address has it (lib/note-links.ts noteSlug: lower case, spaces as dashes). A folder that's a channel opens as
-// one. [[ ]] is always a note and # a tag, so a folder and a note of one name are told apart. Where one starts: a
-// line's start, or after a space or `(`. Only what names a place is a link ("~5 km" isn't). Not in code, nor
-// inside [[links]] or [text](urls). In the page and on the server.
+// one. `~projects/balcony-garden`, how folders were written before, still finds it. [[ ]] is always a note and # a tag,
+// so a folder and a note of one name are told apart. Where one starts: a line's start, or after a space or `(`. Only what
+// names a place is a link ("~5 km" and "/etc" aren't). Not in code, nor inside [[links]] or [text](urls). A reply that
+// starts with a command (/todo: lib/commands.ts) is the command. In the page and on the server.
 import { agentOfDm } from '#/lib/dm'
 import { noteSlug } from '#/lib/note-links'
 
@@ -13,32 +14,37 @@ export type Places = { channels: readonly string[]; folders: readonly string[]; 
 export type Place = { channel?: string; folder?: string; byPath: boolean }
 export type FindPlace = (name: string) => Place | null
 
-/** Finds places by what's written after the ~. */
+/** Finds places by what's written: after the ~, or with its / (`/projects`), which is only ever a folder. */
 export function placeFinder({ channels, folders, marked }: Places): FindPlace {
   const folderOf = new Map(marked.map((m) => [m.name, m.folder]))
   const channelOf = new Map(marked.map((m) => [m.folder.toLowerCase(), m.name]))
-  const all = new Map<string, Place>()
+  const paths = new Map<string, Place>()
   for (const path of folders) {
     const key = noteSlug(path)
-    if (!all.has(key)) all.set(key, { channel: channelOf.get(path.toLowerCase()), folder: path, byPath: true })
+    if (!paths.has(key)) paths.set(key, { channel: channelOf.get(path.toLowerCase()), folder: path, byPath: true })
   }
-  // A channel's name wins over a folder at the top.
+  // After a ~, a channel's name wins over a folder at the top.
+  const all = new Map(paths)
   for (const name of channels) if (agentOfDm(name) === null) all.set(name.toLowerCase(), { channel: name, folder: folderOf.get(name), byPath: false })
-  return (name) => all.get(noteSlug(name)) ?? null
+  return (name) => (name.startsWith('/') ? paths.get(noteSlug(name.slice(1))) : all.get(noteSlug(name))) ?? null
 }
 
-/** A ~ and what may be a name after it: group 1 is what's before (a line's start, space or `(`), group 2 the name, maybe with the sentence's punctuation. */
-const NAME = '[\\p{L}\\p{N}_][^\\s~()[\\]<>"`*|\\\\]*'
-const PLACE = new RegExp(`(^|[\\s(])~(${NAME})(?!~)`, 'gmu')
-const AT_START = new RegExp(`^~(${NAME})(?!~)`, 'u')
-/** Where one may start in a text. */
-export const PLACE_START = new RegExp(`(^|[\\s(])~(?=[\\p{L}\\p{N}_])`, 'u')
+/** A place's name as it's written in a text: a folder's has its / already, a channel's gets its ~. */
+export const written = (name: string) => (name.startsWith('/') ? name : `~${name}`)
 
-/** The name a place has, without what ends the sentence (`~football.`, `~football's`), or null. */
-function named(raw: string, find: FindPlace) {
+/** A ~ or / and what may be a name after it: group 1 is what's before (a line's start, space or `(`), group 2 the sign, group 3 the name, maybe with the sentence's punctuation. */
+const NAME = '[\\p{L}\\p{N}_][^\\s~()[\\]<>"`*|\\\\]*'
+const PLACE = new RegExp(`(^|[\\s(])([~/])(${NAME})(?!~)`, 'gmu')
+const AT_START = new RegExp(`^([~/])(${NAME})(?!~)`, 'u')
+/** Where one may start in a text. */
+export const PLACE_START = new RegExp(`(^|[\\s(])[~/](?=[\\p{L}\\p{N}_])`, 'u')
+
+/** The name a place has (a folder's with its /), without what ends the sentence (`~football.`, `~football's`), or null. */
+function named(sign: string, raw: string, find: FindPlace) {
   for (let name = raw; name; name = name.replace(/(?:[^\p{L}\p{N}]+|['’][^'’]*)$/u, '')) {
-    const place = find(name)
-    if (place) return { name, place }
+    const whole = sign === '/' ? '/' + name : name
+    const place = find(whole)
+    if (place) return { name: whole, place }
     if (!/(?:[^\p{L}\p{N}]|['’][^'’]*)$/u.test(name)) return null
   }
   return null
@@ -47,25 +53,25 @@ function named(raw: string, find: FindPlace) {
 /** The place a text starts with. */
 export function placeAtStart(src: string, find: FindPlace) {
   const m = AT_START.exec(src)
-  return m ? named(m[1], find) : null
+  return m ? named(m[1], m[2], find) : null
 }
 
 const CODE = /```[\s\S]*?```|`[^`\n]*`/g
 const LINKS = /!?\[\[[^\]\n]*\]\]|!?\[[^\]\n]*\]\([^)\n]*\)/g
 
-/** The places in a text, each with where its ~ is. */
+/** The places in a text, each with where its sign is. */
 export function placesIn(text: string, find: FindPlace): { name: string; at: number; place: Place }[] {
-  if (!text.includes('~')) return []
+  if (!/[~/]/.test(text)) return []
   // Code and links blanked out (same length), so positions still match the text.
   const blank = (s: string) => s.replace(/[^\n]/g, ' ')
   const plain = text.replace(CODE, blank).replace(LINKS, blank)
   return [...plain.matchAll(PLACE)].flatMap((m) => {
-    const hit = named(m[2], find)
+    const hit = named(m[2], m[3], find)
     return hit ? [{ ...hit, at: m.index + m[1].length }] : []
   })
 }
 
-/** What to write after the ~ for a folder; null if its name has something a link can't hold. */
+/** What to write after the / for a folder; null if its name has something a link can't hold. */
 export function folderName(path: string) {
   const name = noteSlug(path)
   return new RegExp(`^${NAME}$`, 'u').test(name) && /[\p{L}\p{N}_]$/u.test(name) ? name : null
@@ -80,9 +86,10 @@ export function retargetPlaces(text: string, find: FindPlace, from: string, to: 
     const f = place.folder
     if (!place.byPath || !f || !(f.toLowerCase() + '/').startsWith(inside)) continue
     const now = folderName(to + f.slice(from.length))
-    if (!now || now === name) continue
-    out += text.slice(done, at + 1) + now
-    done = at + 1 + name.length
+    const next = now && (name.startsWith('/') ? '/' + now : now)
+    if (!next || next === name) continue
+    out += text.slice(done, at) + written(next)
+    done = at + written(name).length
   }
   return out + text.slice(done)
 }

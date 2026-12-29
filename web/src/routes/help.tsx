@@ -232,8 +232,8 @@ const SECTIONS: Section[] = [
           <C>#tag</C> is a pill too, but its notes open beside the page.
         </li>
         <li>
-          <C>~football</C> links to a channel, and <C>~projects/balcony-garden</C> to a folder, by its path with dashes for
-          spaces. Type <C>~</C> and a letter for suggestions (<C>[[</C> has them too). Moving a folder updates the links to it. Renaming a channel doesn’t: its old name becomes plain text.
+          <C>~football</C> links to a channel, and <C>/projects/balcony-garden</C> to a folder, by its path with dashes for
+          spaces. Type <C>~</C> or <C>/</C> and a letter for suggestions (<C>[[</C> has them too). After <C>/</C>, what the editor can add comes first, then folders; a reply that starts with a command, as <C>/todo</C>, is the command. Moving a folder updates the links to it. Renaming a channel doesn’t: its old name becomes plain text.
         </li>
         <li>
           <b>Ask Nocha</b>, on top of a note, opens a thread about it beside the note (over it on a phone): talk about it, or say

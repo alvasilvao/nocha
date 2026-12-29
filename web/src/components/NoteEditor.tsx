@@ -2,6 +2,7 @@
 // headings, bold, round checkboxes, marks hidden off the cursor's line: live-preview.ts) while
 // staying the exact text of the file. [[Links]] and #tags are clickable; typing [[ suggests note names,
 // and # and a letter the tags in use.
+import { written } from '#/lib/place-links'
 import type { CompletionContext } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
@@ -292,7 +293,7 @@ const theme = EditorView.theme({
   '.cm-tooltip': { border: '1px solid var(--border)', backgroundColor: 'var(--popover)', borderRadius: '8px', overflow: 'hidden' },
 })
 
-/** Typing [[ suggests notes by name; picking one writes 'Name]]'. Channels and folders too, which are written ~name instead. */
+/** Typing [[ suggests notes by name; picking one writes 'Name]]'. Channels and folders too, which are written ~name and /path instead. */
 function linkCompletion(getNotes: () => NoteRef[], getPlaces: () => PlacesHere) {
   return (ctx: CompletionContext) => {
     const m = ctx.matchBefore(/\[\[[^\]\n|#]*$/)
@@ -317,7 +318,7 @@ function linkCompletion(getNotes: () => NoteRef[], getPlaces: () => PlacesHere) 
           boost: -1,
           apply: (v: EditorView, _c: unknown, from: number, to: number) => {
             const end = v.state.sliceDoc(to, to + 2) === ']]' ? to + 2 : to
-            const insert = `~${p.name} `
+            const insert = `${written(p.name)} `
             v.dispatch({ changes: { from: from - 2, to: end, insert }, selection: { anchor: from - 2 + insert.length }, userEvent: 'input.complete' })
           },
         }))],
@@ -327,9 +328,9 @@ function linkCompletion(getNotes: () => NoteRef[], getPlaces: () => PlacesHere) 
   }
 }
 
-const placeOption = (p: PlacesHere['names'][number]) => ({ label: p.name, type: p.channel ? 'channel' : 'folder', detail: p.channel ? 'Channel' : 'Folder' })
+const placeOption = (p: PlacesHere['names'][number]) => ({ label: p.name, displayLabel: p.name.replace(/^\//, ''), type: p.channel ? 'channel' : 'folder', detail: p.channel ? 'Channel' : 'Folder' })
 
-/** Typing ~ and a letter (at a line's start or after a space) suggests channels, then folders. */
+/** Typing ~ and a letter (at a line's start or after a space) suggests channels. */
 function placeCompletion(getPlaces: () => PlacesHere) {
   return (ctx: CompletionContext) => {
     const m = ctx.matchBefore(/(?:^|[\s(])~[^\s~()[\]]*$/u)
@@ -342,10 +343,29 @@ function placeCompletion(getPlaces: () => PlacesHere) {
     const typed = ctx.state.sliceDoc(at + 1, ctx.pos).toLowerCase()
     return {
       from: at + 1,
-      options: getPlaces().names.filter((p) => p.name.toLowerCase() !== typed).map((p) => ({ ...placeOption(p), boost: p.channel ? 1 : 0, apply: p.name + ' ' })),
+      options: getPlaces().names.filter((p) => p.channel && p.name.toLowerCase() !== typed).map((p) => ({ ...placeOption(p), apply: p.name + ' ' })),
       validFor: /^[^\s~()[\]]*$/u,
       filter: true,
     }
+  }
+}
+
+/**
+ * Typing / and a letter suggests folders too, under the actions that fit (editor-actions.ts slashCompletion; a bare / lists
+ * only those). Only ones with a part of the path starting so: Enter after "/etc" must stay a new line.
+ */
+function folderCompletion(getPlaces: () => PlacesHere) {
+  return (ctx: CompletionContext) => {
+    const m = ctx.matchBefore(/(?:^|[\s(])\/[\p{L}\p{N}_][^\s~()[\]]*$/u)
+    if (!m || ctx.pos <= frontmatterEnd(ctx.state.doc)) return null
+    for (let n: { name: string; parent: unknown } | null = syntaxTree(ctx.state).resolveInner(ctx.pos, -1); n; n = n.parent as typeof n)
+      if (/Code/.test(n.name)) return null
+    const from = m.from + m.text.indexOf('/')
+    const typed = ctx.state.sliceDoc(from, ctx.pos).toLowerCase()
+    const options = getPlaces()
+      .names.filter((p) => !p.channel && p.name !== typed && p.name.includes(typed))
+      .map((p) => ({ ...placeOption(p), boost: -50, apply: p.name + ' ' }))
+    return options.length ? { from, options } : null
   }
 }
 
@@ -550,7 +570,7 @@ export const NoteEditor = forwardRef<
             : placeholder('Start writing…'),
           theme,
           links.current.of(livePreview(latest.current.notes, latest.current.places.find, (v, pos) => latest.current.editTodo(v, pos), title)),
-          suggestMenu([linkCompletion(() => latest.current.notes, () => latest.current.places), tagCompletion(() => latest.current.tags), placeCompletion(() => latest.current.places), slashCompletion]),
+          suggestMenu([linkCompletion(() => latest.current.notes, () => latest.current.places), tagCompletion(() => latest.current.tags), placeCompletion(() => latest.current.places), slashCompletion, folderCompletion(() => latest.current.places)]),
           reopenOnDelete,
           EditorView.updateListener.of((u) => {
             if (u.docChanged && !u.transactions.some((tr) => tr.annotation(external)))
@@ -621,7 +641,7 @@ export const NoteEditor = forwardRef<
                 void openNochaLink(latest.current.router, tagPath(tag), e)
                 return true
               }
-              // A ~channel or ~folder.
+              // A ~channel or /folder.
               const place = (e.target as HTMLElement).closest<HTMLElement>('.cm-place')?.dataset.place
               const found = place && latest.current.places.find(place)
               if (found) {

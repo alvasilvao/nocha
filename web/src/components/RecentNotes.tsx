@@ -2,7 +2,7 @@
 // agent, Obsidian), a tab each, remembered in the browser. All of them: the Recent page (routes/recent.tsx).
 // Which notes: server/recent-notes.server.ts.
 import { Link } from '@tanstack/react-router'
-import { FileText } from 'lucide-react'
+import { NoteMark } from '#/components/NoteMark'
 import { useEffect, useMemo, useState } from 'react'
 import { heldRow } from '#/components/RowMenu'
 import { NoteMenu, useAllNotes } from '#/components/note-actions'
@@ -70,7 +70,7 @@ export function RecentOnSearch({ recent, tree }: { recent: RecentNotes; tree: Tr
           {...noteLink(n.id, tree.posts[n.id])}
           className={cn(heldRow, 'mx-2 flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-accent')}
         >
-          <FileText className="size-4 shrink-0 text-muted-foreground" />
+          <NoteMark className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate font-medium">{noteName(n.title)}</span>
           <span className="ml-auto max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{list.details.get(n.id)}</span>
         </Link>

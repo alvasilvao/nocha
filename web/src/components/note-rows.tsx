@@ -1,7 +1,9 @@
 // The rows of the pages under Notes (NotesPage.tsx): a folder's, a note's and a tag's, alike. An icon, the name, how many
 // notes or when at the end, its star, and its menu (⋯, a long-press or a right-click). Under a note's name, where it is and what it says.
 import { Link, useRouter } from '@tanstack/react-router'
-import { File, FileText, Film, Folder, Hash, Image, Music } from 'lucide-react'
+import { File, Film, Hash, Image, Music } from 'lucide-react'
+import { NoteMark } from '#/components/NoteMark'
+import { FolderMark } from '#/components/FolderMark'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { NoteListLink } from '#/components/NoteListLink'
 import { PageMenu, RowMenu } from '#/components/RowMenu'
@@ -53,7 +55,7 @@ export function FolderRow({ path, where, count, files, sort, menus }: { path: st
       {(ref, menuOpen, more) => (
         <div ref={ref} data-menu={menuOpen ? '' : undefined} className={box}>
           <Link to="/folders/$" params={{ _splat: noteSlug(path) }} search={(s) => ({ side: s.side, sort })} data-row className={link}>
-            <Words icon={menus.channels.has(path) ? <ChannelIcon aria-label="Channel" /> : <Folder />} name={name} aside={howMany(count, files)}>
+            <Words icon={menus.channels.has(path) ? <ChannelIcon aria-label="Channel" /> : <FolderMark aria-label="Folder" />} name={name} aside={howMany(count, files)}>
               {where && <span className={cn(under, 'truncate')}>{where}</span>}
             </Words>
           </Link>
@@ -77,7 +79,7 @@ export function NoteRow({ note, when, where, by, lines = [], wrap = false, menus
       {(ref, menuOpen, more) => (
         <div ref={ref} data-menu={menuOpen ? '' : undefined} data-open={menus.beside === note.id ? '' : undefined} className={box}>
           <NoteListLink id={note.id} post={menus.tree.posts[note.id]} data-row className={link}>
-            <Words icon={<FileText />} name={noteName(note.title)} aside={when}>
+            <Words icon={<NoteMark aria-label="Note" />} name={noteName(note.title)} aside={when}>
               {says.map((l, i) => (
                 <span key={i} className={cn(under, wrap ? 'line-clamp-2' : 'truncate')}>
                   {l}

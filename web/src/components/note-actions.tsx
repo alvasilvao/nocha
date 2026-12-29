@@ -15,6 +15,7 @@ import {
   StarOff,
   Trash2,
 } from 'lucide-react'
+import { FolderMark } from '#/components/FolderMark'
 import { useMemo } from 'react'
 import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
@@ -327,7 +328,7 @@ const folderMenu = (f: FolderRef, channel: Channel | undefined, canBeChannel: bo
   if (channel ? !channel.fixed : canBeChannel)
     list.push({
       label: channel ? 'Show as folder' : 'Show as channel',
-      icon: channel ? <Folder /> : <ChannelIcon />,
+      icon: channel ? <FolderMark /> : <ChannelIcon />,
       onSelect: () => actions.showAsChannel(f.path, !channel),
     })
   list.push(
@@ -354,7 +355,7 @@ const shortPath = (path: string) => {
 export const noteMenu = (n: NoteRef, isPost: boolean, actions: Actions, inSection?: PanelSection): MenuModel => ({
   title: noteName(n.title),
   actions: [
-    { label: shortPath(n.folder) || 'All notes', icon: <Folder />, group: 'In folder', onSelect: () => actions.showFolder(n.folder) },
+    { label: shortPath(n.folder) || 'All notes', icon: n.folder ? <FolderMark /> : <Folder />, group: 'In folder', onSelect: () => actions.showFolder(n.folder) },
     ...(isPost ? [{ label: 'Open as note', icon: <NotebookPen />, onSelect: () => actions.openAsNote(n) }] : []),
     starAction('note', n.id, actions),
     ...sectionActions({ kind: 'note', ref: n.id }, n.title, inSection, (s) => actions.leaveSection(s, { kind: 'note', ref: n.id })),

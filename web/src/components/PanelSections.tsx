@@ -2,7 +2,9 @@
 // or a long-press on its name): add to it, put it in order, rename it, delete it. A channel's row is the panel's own (`channelRow`); a folder opens its
 // page, and a note opens itself.
 import { Link, useRouter } from '@tanstack/react-router'
-import { ArrowUpDown, ChevronRight, Ellipsis, FileText, Folder, ListOrdered, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowUpDown, ChevronRight, Ellipsis, ListOrdered, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
+import { NoteMark } from '#/components/NoteMark'
+import { FolderMark } from '#/components/FolderMark'
 import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
@@ -228,8 +230,8 @@ const asReorder = (i: Found): ReorderItem =>
   i.kind === 'channel'
     ? { id: i.key, label: i.channel.dm?.label ?? i.channel.name, icon: i.channel.dm ? <span><AgentIcon icon={i.channel.dm.icon} /></span> : <ChannelIcon strokeWidth={2.25} /> }
     : i.kind === 'folder'
-      ? { id: i.key, label: i.name, icon: <Folder /> }
-      : { id: i.key, label: noteName(i.note.title), icon: <FileText /> }
+      ? { id: i.key, label: i.name, icon: <FolderMark strokeWidth={2.25} /> }
+      : { id: i.key, label: noteName(i.note.title), icon: <NoteMark strokeWidth={2.25} /> }
 
 /** A folder's or a note's row. */
 function NotesItem({ item, notes, section }: { item: Exclude<Found, { kind: 'channel' }>; notes: Notes; section: PanelSection }) {
@@ -242,7 +244,7 @@ function NotesItem({ item, notes, section }: { item: Exclude<Found, { kind: 'cha
       <NoteMenu<HTMLAnchorElement> note={item.note} notes={notes} inSection={section}>
         {(ref, menuOpen) => (
           <Link {...noteLink(item.note.id, notes.tree.posts[item.note.id])} {...dragRow({ item: fromKey(item.key), name: noteName(item.note.title), from: section })} {...byHand} ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(row, item.note.id === notes.active?.id && ui.panelLinkOn)}>
-            <FileText className={sidebarIcon} />
+            <NoteMark className={sidebarIcon} />
             <span className="truncate">{noteName(item.note.title)}</span>
           </Link>
         )}
@@ -252,7 +254,7 @@ function NotesItem({ item, notes, section }: { item: Exclude<Found, { kind: 'cha
     <FolderMenu<HTMLAnchorElement> folder={item} notes={notes} inSection={section}>
       {(ref, menuOpen) => (
         <Link to="/folders/$" params={{ _splat: noteSlug(item.path) }} search={{}} {...dragRow({ item: fromKey(item.key), name: item.name, from: section })} {...byHand} ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(row, item.path === notes.activeFolder && ui.panelLinkOn)}>
-          <Folder className={sidebarIcon} />
+          <FolderMark className={sidebarIcon} />
           <span className="truncate">{item.name}</span>
         </Link>
       )}

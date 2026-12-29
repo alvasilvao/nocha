@@ -95,7 +95,7 @@ export function slashCompletion(ctx: CompletionContext) {
 }
 
 /** What the lists open on: "/…", "[[…", or # and a letter. */
-const SUGGESTS = /(?:(?:^|\s)\/[\w-]*|\[\[[^\]\n|#]*|(?:^|[\s(])#[\p{L}\p{N}_/-]+)$/u
+const SUGGESTS = /(?:(?:^|[\s(])\/[^\s~()[\]]*|\[\[[^\]\n|#]*|(?:^|[\s(])#[\p{L}\p{N}_/-]+)$/u
 
 /** A list that closed because nothing matched comes back when the wrong letters are deleted (by itself only typing opens it). */
 export const reopenOnDelete = EditorView.updateListener.of((u) => {

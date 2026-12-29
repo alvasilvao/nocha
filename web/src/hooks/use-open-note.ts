@@ -211,7 +211,7 @@ export function useWikilinkClicks() {
         if (goToSection(section)) e.preventDefault()
         return
       }
-      // A ~channel or a ~folder: its page, in place. A #tag: its notes, beside. A [link](/address) to a page of Nocha: openNochaLink.
+      // A ~channel or a /folder: its page, in place. A #tag: its notes, beside. A [link](/address) to a page of Nocha: openNochaLink.
       const tag = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a.tag, a.place-link, a.nocha-link')
       if (tag) {
         e.preventDefault()

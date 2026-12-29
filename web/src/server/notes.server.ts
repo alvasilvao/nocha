@@ -242,7 +242,7 @@ export function trashNote(id: string) {
 /**
  * Renames or moves a folder with everything in it. Links ([[Note]] or [text](Note.md)) written with a
  * path that no longer finds the note are updated: the folder's full path ([[Old/Note]]), or the end of a path through it
- * ([[Old/Note]] for Parent/Old/Note when Parent/Old moves). Links by name alone keep working anyway. So are ~links to
+ * ([[Old/Note]] for Parent/Old/Note when Parent/Old moves). Links by name alone keep working anyway. So are /links to
  * the folder, or one in it (lib/place-links.ts).
  * Returns how many notes changed.
  */

@@ -22,7 +22,7 @@ import { parseLink, resolveNote } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { quoteAround } from '#/lib/quote'
 import { INLINE_TAG, cleanTag } from '#/lib/tags'
-import { placesIn } from '#/lib/place-links'
+import { placesIn, written } from '#/lib/place-links'
 import type { FindPlace } from '#/lib/place-links'
 import { CHECK_ITEM } from '#/lib/editor-blocks'
 import { doneTarget, isEmptyItem } from '#/lib/task-lines'
@@ -439,11 +439,11 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
       if (inCode(state, start)) continue
       decos.push(Decoration.mark({ class: 'cm-tag', attributes: { 'data-tag': tag } }).range(start, start + 1 + tag.length))
     }
-    // ~channels and ~folders (lib/place-links.ts has the rule).
+    // ~channels and /folders (lib/place-links.ts has the rule).
     for (const { name, at } of placesIn(text, find)) {
       const start = from + at
       if (inCode(state, start)) continue
-      decos.push(Decoration.mark({ class: 'cm-place', attributes: { 'data-place': name } }).range(start, start + 1 + name.length))
+      decos.push(Decoration.mark({ class: 'cm-place', attributes: { 'data-place': name } }).range(start, start + written(name).length))
     }
     // A block id at a line's end (` ^k3f9a`, lib/blocks.ts): hidden, dimmed on the cursor's line.
     for (const m of text.matchAll(/[ \t]\^[A-Za-z0-9-]+[ \t]*$/gm)) {

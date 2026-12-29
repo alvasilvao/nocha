@@ -1,6 +1,8 @@
 // Make a section, a step of Finish setting up: what a section is, an example, and the button that starts one.
 import { createFileRoute, useLoaderData } from '@tanstack/react-router'
-import { Check, ChevronDown, FileText, Folder, LayoutList, Plus } from 'lucide-react'
+import { Check, ChevronDown, LayoutList, Plus } from 'lucide-react'
+import { FolderMark } from '#/components/FolderMark'
+import { NoteMark } from '#/components/NoteMark'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { WantEnd } from '#/components/LookAround'
 import { PaneHeader } from '#/components/PaneHeader'
@@ -14,8 +16,8 @@ export const Route = createFileRoute('/new-section')({
 
 const EXAMPLE = [
   { icon: ChannelIcon, name: 'this-weekend', what: 'a channel' },
-  { icon: Folder, name: 'Lisbon', what: 'a folder' },
-  { icon: FileText, name: 'Packing list', what: 'a note' },
+  { icon: FolderMark, name: 'Lisbon', what: 'a folder' },
+  { icon: NoteMark, name: 'Packing list', what: 'a note' },
 ]
 
 export function NewSection() {

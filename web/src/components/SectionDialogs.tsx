@@ -2,7 +2,9 @@
 // (addToSection, from a channel's, folder's or note's menu), and what goes in a section (fillSection, from the
 // section's). Both open from anywhere; SectionDialogs, mounted once (__root.tsx), shows them.
 import { useLoaderData, useRouter } from '@tanstack/react-router'
-import { Check, FileText, Folder, ListPlus, ListX, Plus } from 'lucide-react'
+import { Check, ListPlus, ListX, Plus } from 'lucide-react'
+import { NoteMark } from '#/components/NoteMark'
+import { FolderMark } from '#/components/FolderMark'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { AgentIcon } from '#/components/AgentIcon'
@@ -153,8 +155,8 @@ function Fill({ id }: { id: number }) {
     const row = (kind: SectionItem['kind'], ref: string, name: string, icon: React.ReactNode, where = '') => ({ kind, ref, name, icon, where })
     const chats = channels.filter((c) => c.id !== 'daily').map((c) => row('channel', c.id, c.dm?.label ?? c.name, c.dm ? <span className="w-4 text-center"><AgentIcon icon={c.dm.icon} /></span> : <ChannelIcon />))
     const dir = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
-    const folderRow = (f: string) => row('folder', f, f.split('/').pop()!, <Folder />, dir(f))
-    const noteRow = (n: { id: string; title: string; folder: string }) => row('note', n.id, n.title, <FileText />, n.folder)
+    const folderRow = (f: string) => row('folder', f, f.split('/').pop()!, <FolderMark />, dir(f))
+    const noteRow = (n: { id: string; title: string; folder: string }) => row('note', n.id, n.title, <NoteMark />, n.folder)
     const words = fold(q).split(/\s+/).filter(Boolean)
     if (words.length) {
       const names = namesUnder('', q, notesTree)

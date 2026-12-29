@@ -1,4 +1,4 @@
-// The channels and folders a ~name can mean (lib/place-links.ts), from what the root layout loaded; and opening one.
+// The channels a ~name and the folders a /path can mean (lib/place-links.ts), from what the root layout loaded; and opening one.
 import { useLoaderData } from '@tanstack/react-router'
 import type { AnyRouter } from '@tanstack/react-router'
 import { useMemo } from 'react'
@@ -8,7 +8,7 @@ import { noteSlug } from '#/lib/note-links'
 import { folderName, placeFinder } from '#/lib/place-links'
 import type { FindPlace, Place } from '#/lib/place-links'
 
-/** `names`: what to write after the ~ for each, channels first; a folder that's a channel only as that. */
+/** `names`: what each is called in a text (`written` puts a channel's ~; a folder has its /), channels first; a folder that's a channel only as that. */
 export type PlacesHere = { find: FindPlace; names: { name: string; folder?: string; channel: boolean }[] }
 
 export function usePlaces(): PlacesHere {
@@ -26,7 +26,7 @@ export function usePlaces(): PlacesHere {
         ...channels.map((name) => ({ name, folder: folderOf.get(name), channel: true })),
         ...(folders ?? []).flatMap((folder) => {
           const name = isChannel.has(folder) ? null : folderName(folder)
-          return name ? [{ name, folder, channel: false }] : []
+          return name ? [{ name: '/' + name, folder, channel: false }] : []
         }),
       ],
     }

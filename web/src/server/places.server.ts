@@ -1,10 +1,10 @@
-// The channels and folders a ~name in a text can mean (lib/place-links.ts), as they are now. Server only.
+// The channels a ~name and the folders a /path in a text can mean (lib/place-links.ts), as they are now. Server only.
 import { stmt } from './db.server'
 import { channelMarks, folders, treeVersion } from './notes-index.server'
 import { channelHref } from '#/lib/channel-link'
 import { escapeHtml } from '#/lib/html'
 import { noteSlug } from '#/lib/note-links'
-import { placeFinder } from '#/lib/place-links'
+import { placeFinder, written } from '#/lib/place-links'
 import type { FindPlace, Place } from '#/lib/place-links'
 
 let kept: { key: string; find: FindPlace } | undefined
@@ -23,4 +23,4 @@ export function places() {
 const hrefOf = (p: Place) => (p.channel ? channelHref(p.channel) : '/folders/' + noteSlug(p.folder!).split('/').map(encodeURIComponent).join('/'))
 
 export const placeHtml = (name: string, p: Place) =>
-  `<a href="${escapeHtml(hrefOf(p))}" class="place-link" data-place="${escapeHtml(name)}">~${escapeHtml(name)}</a>`
+  `<a href="${escapeHtml(hrefOf(p))}" class="place-link" data-place="${escapeHtml(name)}">${escapeHtml(written(name))}</a>`

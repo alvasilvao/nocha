@@ -1,5 +1,6 @@
 // A to-do opened on the calendar, or beside a page (components/TodoSide.tsx): first what it is (when, its notification, its note), its editor a tap away.
-import { Bell, BellOff, CalendarDays, ChevronRight, FileText, Loader2, Pencil, Trash2 } from 'lucide-react'
+import { Bell, BellOff, CalendarDays, ChevronRight, Loader2, Pencil, Trash2 } from 'lucide-react'
+import { NoteMark } from '#/components/NoteMark'
 import { useState } from 'react'
 import { TodoEditor, useDefaultRemind, useServerTodo } from '#/components/TodoEditor'
 import { Button } from '#/components/ui/button'
@@ -93,7 +94,7 @@ export function TodoDetail({ item, onShowDay, onGone, onLine }: {
         )}
         {source && (
           <a href={source.href} className={cn('wikilink', row)}>
-            <FileText className="size-4 shrink-0 text-muted-foreground" />
+            <NoteMark className="size-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1 truncate">In {source.label}</span>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
           </a>

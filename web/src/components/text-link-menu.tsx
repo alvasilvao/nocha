@@ -1,8 +1,10 @@
 // The menu of a link in a text: a [[link]], a web link (or a mail one, or one to a page of Nocha), a #tag, a ~channel or
-// ~folder, or a file. The same lines wherever the text is: a note or an article (NoteLinkMenu.tsx), or a post, before the
+// /folder, or a file. The same lines wherever the text is: a note or an article (NoteLinkMenu.tsx), or a post, before the
 // post's own (MessageItem.tsx). A note's are its row's (note-actions.tsx), after ways to open it; a file's, file-menu.tsx.
 import { useRouter } from '@tanstack/react-router'
 import { Copy, FilePlus, Folder, Hash, Link2, Maximize2, PanelRight } from 'lucide-react'
+import { FolderMark } from '#/components/FolderMark'
+import { written } from '#/lib/place-links'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
@@ -96,13 +98,13 @@ export function LinkMenuModel({ pressed: was, s = {}, children }: { pressed: Pre
       const place = find(target)
       const group = place?.folder ?? 'Channel'
       const own = [
-        ...(place ? [{ label: place.channel ? 'Open the channel' : 'Open the folder', icon: place.channel ? <ChannelIcon /> : <Folder />, group, onSelect: () => openPlace(router, place) }] : []),
+        ...(place ? [{ label: place.channel ? 'Open the channel' : 'Open the folder', icon: place.channel ? <ChannelIcon /> : <FolderMark />, group, onSelect: () => openPlace(router, place) }] : []),
         // A channel's notes, as files.
         ...(place?.channel && place.folder ? [{ label: 'Show in All notes', icon: <Folder />, group, onSelect: () => notes.actions.showFolder(place.folder!) }] : []),
-        { label: 'Copy ~link', icon: <Copy />, group, onSelect: () => void copy(`~${target}`, 'Link') },
+        { label: target.startsWith('/') ? 'Copy /link' : 'Copy ~link', icon: <Copy />, group, onSelect: () => void copy(written(target), 'Link') },
       ]
       const m = place?.folder ? folderMenuOf(place.folder, notes) : null
-      return { title: `~${target}`, subtitle: place?.folder, actions: [...own, ...(m?.actions.filter((a) => !a.label.startsWith('Open ')) ?? [])], remind: null }
+      return { title: written(target), subtitle: place?.folder, actions: [...own, ...(m?.actions.filter((a) => !a.label.startsWith('Open ')) ?? [])], remind: null }
     }
     const name = parseLink(target).note
     // As a click on it would (hooks/use-open-note.ts): beside the page, or in the pane it's in.

@@ -9,7 +9,7 @@ import { fileUrl, findFile, isImageName } from './attachments.server'
 import { viaNocha } from './link-titles.server'
 import { linkLabel, noteSlug, parseLink } from '#/lib/note-links'
 import { escapeHtml } from '#/lib/html'
-import { PLACE_START, placeAtStart } from '#/lib/place-links'
+import { PLACE_START, placeAtStart, written } from '#/lib/place-links'
 import type { Place } from '#/lib/place-links'
 import { goesToPage, isNochaLink } from '#/lib/nocha-links'
 import { placeHtml, places } from './places.server'
@@ -77,7 +77,7 @@ export const hashtag: TokenizerAndRendererExtension = {
   },
 }
 
-/** ~astronomy, ~projects/portfolio: a link to a channel or a folder (lib/place-links.ts), if there's one; not in a link's text. */
+/** ~astronomy, /projects/portfolio: a link to a channel or a folder (lib/place-links.ts), if there's one; not in a link's text. */
 export const placeLink: TokenizerAndRendererExtension = {
   name: 'placeLink',
   level: 'inline',
@@ -86,17 +86,20 @@ export const placeLink: TokenizerAndRendererExtension = {
     return m ? m.index + m[1].length : undefined
   }),
   tokenizer(src, tokens) {
-    if (!src.startsWith('~') || this.lexer.state.inLink) return undefined
+    if (!/^[~/]/.test(src) || this.lexer.state.inLink) return undefined
     const prev = tokens.at(-1)
     if (prev && prev.type !== 'br' && !(prev.type === 'text' && /[\s(]$/.test(prev.raw))) return undefined
     const hit = placeAtStart(src, places().find)
-    return hit ? { type: 'placeLink', raw: '~' + hit.name, name: hit.name, place: hit.place } : undefined
+    return hit ? { type: 'placeLink', raw: written(hit.name), name: hit.name, place: hit.place } : undefined
   },
   renderer(token) {
     const { name, place } = token as unknown as { name: string; place: Place }
     return placeHtml(name, place)
   },
 }
+
+/** A text that may have one: any ~, or a / that isn't in a word or an address. */
+const MAY_PLACE = /~|(?<![\p{L}\p{N}:/])\/[\p{L}\p{N}_]/u
 
 /** A [[link]] as the wikilink extension draws it: `heading`, after `#` (a heading, or ^ and a block id), goes in the address's #. */
 function wikilinkHtml(note: string, shown: string, heading?: string) {
@@ -300,7 +303,7 @@ export function renderMarkdown(md: string, { pictures = false } = {}) {
   const version = notesVersion()
   if (rendered.version !== version) rendered = { version, html: new Map(), bytes: 0 }
   // A ~name is a link only while there's a channel or folder it names; a to-do's day is "Today" only today.
-  const key = (pictures ? '+' : '-') + md + (md.includes('~') ? '\0' + places().key : '') + (/[📅✅]/u.test(md) ? '\0' + ymd(new Date()) : '')
+  const key = (pictures ? '+' : '-') + md + (MAY_PLACE.test(md) ? '\0' + places().key : '') + (/[📅✅]/u.test(md) ? '\0' + ymd(new Date()) : '')
   let html = rendered.html.get(key)
   if (html === undefined) {
     webPictures = pictures

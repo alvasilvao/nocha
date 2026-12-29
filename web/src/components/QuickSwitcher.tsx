@@ -8,7 +8,8 @@
 // - ⌘/Ctrl+/: these shortcuts.
 // On a phone without a keyboard none of this shows; the Search tab is the way there.
 import { useRouter } from '@tanstack/react-router'
-import { FileText, Folder } from 'lucide-react'
+import { NoteMark } from '#/components/NoteMark'
+import { FolderMark } from '#/components/FolderMark'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
@@ -286,9 +287,9 @@ function SwitcherBody({ items, opened, onPick }: { items: SwitchItem[]; opened: 
               className={cn('flex w-full items-center gap-2.5 px-4 py-1.5 text-left text-sm', i === at && 'bg-accent')}
             >
               {item.kind === 'note' ? (
-                <FileText className="size-5 shrink-0 text-muted-foreground" />
+                <NoteMark className="size-5 shrink-0 text-muted-foreground" />
               ) : item.kind === 'folder' ? (
-                <Folder className="size-5 shrink-0 text-muted-foreground" />
+                <FolderMark className="size-5 shrink-0 text-muted-foreground" />
               ) : (
                 <IconTile icon={item.icon ?? '#'} size="sm" seed={item.seed} />
               )}

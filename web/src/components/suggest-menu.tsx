@@ -3,7 +3,9 @@
 import { autocompletion } from '@codemirror/autocomplete'
 import type { CompletionSource } from '@codemirror/autocomplete'
 import { EditorView } from '@codemirror/view'
-import { Calendar, CircleCheck, FileText, Folder, Hash, Heading, IndentDecrease, IndentIncrease, Link2, List, ListOrdered, Quote, Repeat, SquareCheck, Table } from 'lucide-react'
+import { Calendar, CircleCheck, Hash, Heading, IndentDecrease, IndentIncrease, Link2, List, ListOrdered, Quote, Repeat, SquareCheck, Table } from 'lucide-react'
+import { NoteMark } from '#/components/NoteMark'
+import { FolderMark } from '#/components/FolderMark'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -22,10 +24,10 @@ export const ICONS: Record<string, typeof List> = {
   quote: Quote,
   date: Calendar,
   table: Table,
-  note: FileText,
+  note: NoteMark,
   tag: Hash,
   channel: ChannelIcon,
-  folder: Folder,
+  folder: FolderMark,
 }
 
 const drawn = new Map<string, HTMLElement>()
