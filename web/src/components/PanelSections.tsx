@@ -19,7 +19,7 @@ import { RowMenu } from '#/components/RowMenu'
 import { fillSection } from '#/components/SectionDialogs'
 import { FolderMenu, NoteMenu, useNotes } from '#/components/note-actions'
 import type { Notes, Tree } from '#/components/note-actions'
-import { rowMenuLook, sectionArrow, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
+import { rowMenuLook, sectionArrow, sectionRows, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Button } from '#/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
@@ -204,7 +204,7 @@ function OneSection({
             </DropdownMenu>
           )}
         </div>
-        <CollapsibleContent>
+        <CollapsibleContent className={sectionRows}>
           {editing && items.length > 1 ? (
             <ReorderList items={items.map(asReorder)} onMove={(keys) => void save(() => sortSection({ data: { id, items: keys.map(fromKey) } }))} />
           ) : (
@@ -213,7 +213,7 @@ function OneSection({
           {items.length === 0 && (
             <RowMenu<HTMLButtonElement> model={model}>
               {(ref, menuOpen) => (
-                <button ref={ref} type="button" onClick={() => fillSection(id)} data-menu={menuOpen ? '' : undefined} className={cn(sidebarRow, rowMenuLook, 'mx-2 flex w-[calc(100%-1rem)] items-center gap-1.5 rounded-md px-3 text-muted-foreground hover:bg-accent max-md:gap-2.5 max-md:px-2')}>
+                <button ref={ref} type="button" onClick={() => fillSection(id)} data-menu={menuOpen ? '' : undefined} className={cn(sidebarRow, rowMenuLook, 'mx-2 flex w-[calc(100%-1rem)] items-center gap-1.5 rounded-md px-3 text-muted-foreground hover:bg-accent max-md:gap-2.5 max-md:px-2 pl-[calc(0.75rem+var(--row-indent,0px))] max-md:pl-[calc(0.5rem+var(--row-indent,0px))]')}>
                   <Plus className={sidebarIcon} />
                   <span className="truncate">Add channels, folders, notes</span>
                 </button>

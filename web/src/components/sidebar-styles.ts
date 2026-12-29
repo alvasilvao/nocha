@@ -10,6 +10,8 @@ export const sectionTrigger =
  * a computer), with an icon this big.
  */
 export const sidebarRow = 'h-(--sidebar-row) text-(length:--sidebar-size)'
+/** A section's rows: what's in them starts under its name, not its arrow; lit, a row is as wide as any. The rows read --row-indent. */
+export const sectionRows = '[--row-indent:24px]'
 export const sidebarIcon = 'size-[18px] shrink-0 max-md:size-[22px]'
 export const sectionArrow = 'size-[18px] shrink-0 p-0.5 max-md:size-[22px] max-md:p-[3px] transition-transform group-data-[state=open]:rotate-90'
 /** A row with a menu (RowMenu.tsx): held or with it open, it's lit, and a finger on it selects no text. */

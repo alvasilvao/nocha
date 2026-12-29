@@ -75,10 +75,10 @@ export const defaultStyle: Parts = {
   ].join(' '),
   shortcutCount: 'text-[13px] font-normal tabular-nums group-data-[lit]/short:font-semibold group-data-[lit]/short:text-unread group-data-[status=active]/short:text-inherit',
   panelLink:
-    'mx-2 flex items-center gap-2.5 rounded-md px-3 max-md:px-2 text-muted-foreground transition-colors hover:bg-accent data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground',
+    'mx-2 flex items-center gap-2.5 rounded-md px-3 max-md:px-2 pl-[calc(0.75rem+var(--row-indent,0px))] max-md:pl-[calc(0.5rem+var(--row-indent,0px))] text-muted-foreground transition-colors hover:bg-accent data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground',
   panelLinkOn: 'bg-sidebar-accent text-sidebar-accent-foreground',
   channelRow: [
-    'group/row relative flex touch-pan-y items-center gap-2.5 rounded-md bg-sidebar px-3 max-md:px-2 select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent]',
+    'group/row relative flex touch-pan-y items-center gap-2.5 rounded-md bg-sidebar px-3 max-md:px-2 pl-[calc(0.75rem+var(--row-indent,0px))] max-md:pl-[calc(0.5rem+var(--row-indent,0px))] select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent]',
     // Hover mixes white into the panel colour; so does the row whose menu is open.
     'hover:bg-[color-mix(in_oklch,var(--sidebar),white_9%)] data-[menu]:bg-[color-mix(in_oklch,var(--sidebar),white_9%)]',
     'data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground',

@@ -76,9 +76,9 @@ function Row({ item, look }: { item: ReorderItem; look: Look }) {
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
         look === 'panel'
-          ? cn(sidebarRow, 'mx-2 rounded-md bg-sidebar text-muted-foreground')
-          : 'h-12 bg-card text-sm',
-        'relative flex items-center gap-2.5 pr-1 pl-3 select-none',
+          ? cn(sidebarRow, 'mx-2 rounded-md bg-sidebar pl-[calc(0.75rem+var(--row-indent,0px))] text-muted-foreground')
+          : 'h-12 bg-card pl-3 text-sm',
+        'relative flex items-center gap-2.5 pr-1 select-none',
         isDragging && look === 'panel' && 'z-10 bg-[color-mix(in_oklch,var(--sidebar),white_14%)] text-foreground shadow-lg',
         isDragging && look === 'card' && 'z-10 rounded-md bg-accent shadow-lg',
       )}

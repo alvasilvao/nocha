@@ -9,7 +9,7 @@ import { NoteMark } from '#/components/NoteMark'
 import { useNotes } from '#/components/note-actions'
 import { goKey } from '#/lib/go-keys'
 import type { Tree } from '#/components/note-actions'
-import { rowMenuLook, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
+import { rowMenuLook, sectionRows, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Collapsible, CollapsibleContent } from '#/components/ui/collapsible'
 import type { Star as StarRef } from '#/functions/sidebar'
 import { cn } from '#/lib/utils'
@@ -29,7 +29,7 @@ export function PanelNotes({ tree, stars, onPost }: { tree: Tree; stars: StarRef
   return (
     <Collapsible defaultOpen>
       <SectionHead name="Notes" actions={making} />
-      <CollapsibleContent>
+      <CollapsibleContent className={sectionRows}>
         <PageMenu title="Recent" actions={[newNote]}>
           {(ref, menuOpen) => (
             <Link ref={ref} to="/recent" data-go={goKey('/recent')} data-menu={menuOpen ? '' : undefined} className={row}>

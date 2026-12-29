@@ -28,7 +28,7 @@ import type { NochaSection } from '#/components/PanelSections'
 import type { Tree } from '#/components/note-actions'
 import { channelNamed, useChannelMenu, useChannelNow } from '#/components/channel-menu'
 import { ReorderList } from '#/components/ReorderList'
-import { rowMenuLook, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
+import { rowMenuLook, sectionRows, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Collapsible, CollapsibleContent } from '#/components/ui/collapsible'
 import { OpenMenu, menuAt } from '#/components/RowMenu'
 import type { MenuAt } from '#/components/RowMenu'
@@ -237,7 +237,7 @@ export function ChannelList({
             actions={[...move.actions, newSection]}
             drag={move.drag}
           />
-          <CollapsibleContent>
+          <CollapsibleContent className={sectionRows}>
             {editing === 'starred' ? (
               <ReorderList
                 items={starred.map((c) => ({ id: c.id, label: c.dm ? `@${c.dm.label}` : c.name, icon: c.dm ? <span><AgentIcon icon={c.dm.icon} /></span> : <ChannelIcon strokeWidth={2.25} /> }))}
@@ -265,7 +265,7 @@ export function ChannelList({
             actions={[...move.actions, newSection]}
             drag={move.drag}
           />
-          <CollapsibleContent>
+          <CollapsibleContent className={sectionRows}>
             {editing === 'channels' ? (
               <ReorderList
                 items={listed.map((c) => ({ id: c.id, label: c.name, icon: <ChannelIcon strokeWidth={2.25} /> }))}
@@ -287,7 +287,7 @@ export function ChannelList({
       show: (move) => (
         <Collapsible defaultOpen data-panel-section={DMS} className="max-md:hidden">
           <SectionHead name="DM agents" actions={[{ label: 'Go to Agents', icon: <Bot />, onSelect: () => void router.navigate({ to: '/agents' }) }, ...move.actions, newSection]} drag={move.drag} />
-          <CollapsibleContent>
+          <CollapsibleContent className={sectionRows}>
             {dms.map((c) => (
               <ChannelRow key={c.id} c={c} first inDms />
             ))}
