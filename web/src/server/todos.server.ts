@@ -7,7 +7,8 @@
 // that day comes. Server only.
 import { Marked } from 'marked'
 import { stmt } from '#/server/db.server'
-import { Conflict, bodyOf, hashOf, notesVersion, readNoteFile, refresh, saveNote, splitFrontmatter } from '#/server/notes.server'
+import { Conflict, bodyOf, hashOf, notesVersion, readNoteFile, refresh, saveNote } from '#/server/notes.server'
+import { splitFrontmatter } from '#/lib/tags'
 import { ensureDaily, parseDaily } from '#/server/periodic.server'
 import { hashtag, placeLink, wikilink } from '#/server/markdown.server'
 import { wroteIn } from '#/server/written.server'

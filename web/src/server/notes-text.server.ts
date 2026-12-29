@@ -1,6 +1,6 @@
 // A note’s markdown as text: its [[links]], excerpt, frontmatter and sections. Touches no files. Server only.
 import { stripBlockId } from '#/lib/blocks'
-import { inlineTags, isUnder } from '#/lib/tags'
+import { inlineTags, isUnder, splitFrontmatter } from '#/lib/tags'
 
 // Bounded, here and below: a long run of [ would be searched to its end from each one.
 export const WIKILINK = /(!?)\[\[([^\]\n]{1,1000}?)\]\]/g
@@ -79,12 +79,6 @@ export const indentOf = (l: string) => /^\s*/.exec(l)![0].replace(/\t/g, '    ')
 export const dedent = (lines: string[]) => {
   const min = Math.min(...lines.filter((l) => l.trim()).map(indentOf))
   return lines.map((l) => l.slice(Math.min(min, /^\s*/.exec(l)![0].length)))
-}
-
-/** Frontmatter at the top (between --- lines): not part of a note's text for previews and search. */
-export function splitFrontmatter(body: string) {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(body)
-  return m ? { frontmatter: m[1], content: body.slice(m[0].length) } : { frontmatter: null, content: body }
 }
 
 /** A line of markdown as plain text: links as their text, no list marks, checkbox, quote or emphasis. */

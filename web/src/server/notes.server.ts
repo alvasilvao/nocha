@@ -29,7 +29,7 @@ import type { TrashedPost } from '#/server/trash.server'
 export { CHANNEL_MARK, NOTES_DIR, bodyOf, bySlug, channelAround, channelMarks, checkFolder, checkNew, checkTitle, fileOf, folders, isChannelFolder, isUnread, markChanged, notesVersion, refresh, resolve, treeVersion, vaultFiles } from '#/server/notes-index.server'
 export { allTags, backlinksOf, embedSource, linkLines, notesTagged, searchNotes } from '#/server/notes-find.server'
 export type { EmbedSource, NoteFilter, NoteHit, TagCount } from '#/server/notes-find.server'
-export { excerpt, insertUnderHeading, splitFrontmatter, tagLines } from '#/server/notes-text.server'
+export { excerpt, insertUnderHeading, tagLines } from '#/server/notes-text.server'
 
 export { hashOf }
 

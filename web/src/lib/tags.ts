@@ -66,15 +66,15 @@ export function inlineTags(text: string): { tag: string; at: number }[] {
   return out
 }
 
-/** Splits off the frontmatter (between --- lines at the top). */
-function frontmatterOf(body: string) {
+/** Frontmatter at the top (between --- lines): not part of a note's text for previews, search and counting words. */
+export function splitFrontmatter(body: string) {
   const m = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(body)
   return m ? { frontmatter: m[1], content: body.slice(m[0].length) } : { frontmatter: null, content: body }
 }
 
 /** A note's tags: the frontmatter's, then the text's, each once (by tagKey), as first written. */
 export function tagsOf(body: string) {
-  const { frontmatter, content } = frontmatterOf(body)
+  const { frontmatter, content } = splitFrontmatter(body)
   const seen = new Map<string, string>()
   const all = [...(frontmatter ? frontmatterTags(frontmatter) : []), ...inlineTags(content).map((t) => t.tag)]
   for (const t of all) if (!seen.has(tagKey(t))) seen.set(tagKey(t), t)

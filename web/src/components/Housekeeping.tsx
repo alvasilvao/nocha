@@ -7,15 +7,8 @@ import { useEffect, useState } from 'react'
 import { getHousekeeping } from '#/functions/agents'
 import type { Housekeeping as Row } from '#/functions/agents'
 import { fromNow, whenAt } from '#/lib/dates'
+import { JOB_RESULT } from '#/lib/job-result'
 import { cn } from '#/lib/utils'
-
-const RESULT: Record<Row['result'], { dot: string; text: string }> = {
-  success: { dot: 'bg-success', text: 'OK' },
-  failed: { dot: 'bg-destructive', text: 'Failed' },
-  running: { dot: 'bg-warning animate-pulse', text: 'Running' },
-  limit: { dot: 'bg-warning', text: 'Waiting for usage limit' },
-  never: { dot: 'bg-muted-foreground/40', text: 'Not run yet' },
-}
 
 export function Housekeeping() {
   const [data, setData] = useState<{ rows: Row[] | { error: string }; now: number } | null>(null)
@@ -38,7 +31,7 @@ export function Housekeeping() {
 
 function Item({ r, now }: { r: Row; now: number }) {
   const [open, setOpen] = useState(false)
-  const res = RESULT[r.result]
+  const res = JOB_RESULT[r.result]
   return (
     <li>
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-start gap-3 px-3 py-2.5 text-left">

@@ -150,10 +150,6 @@ async function createAndOpen(router: AnyRouter, name: string, click?: Click) {
   await router.invalidate()
   open(router, noteSlug(r.id), click)
 }
-export function useCreateAndOpen() {
-  const router = useRouter()
-  return useCallback((name: string, click?: Click) => createAndOpen(router, name, click), [router])
-}
 
 /** Scrolls to the section a link names, in the article it's in (the page and the pane beside it can show the same one). */
 export function goToSection(link: Element) {

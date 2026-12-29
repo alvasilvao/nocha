@@ -17,10 +17,10 @@ import {
   resolve,
   saveNote,
   searchNotes,
-  splitFrontmatter,
   trashNote,
 } from '#/server/notes.server'
 import { noteSlug, resolveNote } from '#/lib/note-links'
+import { splitFrontmatter } from '#/lib/tags'
 import { read, vault } from './helpers'
 
 describe('paths', () => {

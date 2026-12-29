@@ -1,6 +1,8 @@
 // How many words a text has, for the Activity page (server/activity.server.ts): the words someone wrote, not what
 // Markdown, dates or a link's page add. Runs in the page too (lib/pasted.ts).
 
+import { splitFrontmatter } from '#/lib/tags'
+
 // Chinese, Japanese and Thai don't put spaces between words: each character counts.
 const WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]|[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:['’.\-_][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu
 const NOT_WORDS = [
@@ -25,7 +27,7 @@ export function countWords(text: string) {
 /** The words in a message I sent: without the lines it quotes. */
 export const messageWords = (body: string) => countWords(body.replace(/^\s*>.*$/gm, ''))
 
-const withoutProperties = (body: string) => body.replace(/^---\n[\s\S]*?\n---(?:\n|$)/, '')
+const withoutProperties = (body: string) => splitFrontmatter(body).content
 
 /** The words an edit added (below 0: took away). A line moved, or a to-do ticked, is none. */
 export function wordsAdded(before: string, after: string) {

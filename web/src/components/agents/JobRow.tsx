@@ -18,16 +18,9 @@ import { runJobNow } from '#/functions/commands'
 import { fromNow, whenAt } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
 import { entryWords } from '#/lib/schedule-words'
+import { JOB_RESULT } from '#/lib/job-result'
 import { cn } from '#/lib/utils'
 import { channelLink } from '#/lib/channel-link'
-
-const RESULT: Record<AgentJob['result'], { dot: string; text: string }> = {
-  success: { dot: 'bg-success', text: 'OK' },
-  failed: { dot: 'bg-destructive', text: 'Failed' },
-  running: { dot: 'bg-warning animate-pulse', text: 'Running' },
-  limit: { dot: 'bg-warning', text: 'Waiting for usage limit' },
-  never: { dot: 'bg-muted-foreground/40', text: 'Not run yet' },
-}
 
 /** Where a job posts, in words: its own channel, or a thread under a note. */
 const postsTo = (j: AgentJob) =>
@@ -84,7 +77,7 @@ export function JobRow({ j, agent, agents, now }: { j: AgentJob; agent: AgentCar
   useEffect(() => {
     if (linked) setOpen(true)
   }, [linked])
-  const r = RESULT[j.result]
+  const r = JOB_RESULT[j.result]
   const off = j.paused || !j.schedule.length
   return (
     <li id={`job-${j.name}`} className="scroll-mt-16">

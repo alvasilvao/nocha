@@ -453,7 +453,6 @@ input[type='checkbox'] { accent-color: var(--primary); }
   .md details.callout > summary { @apply cursor-pointer py-0.5 font-medium select-none; }
   .md details.callout[open] > summary { @apply mb-1; }
   .md hr { @apply my-3; }
-  .md .empty-post { @apply text-muted-foreground italic; }
   /* A post edited in its channel takes the room of its text, not of a page (NoteEditor's 50dvh). */
   .message .cm-content { min-height: 3rem !important; padding-bottom: 0.5rem !important; }
   /* Its words whole, though the text around it breaks anywhere. */

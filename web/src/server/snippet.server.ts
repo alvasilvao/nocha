@@ -2,7 +2,8 @@
 import { stripBlockId } from '#/lib/blocks'
 import { escapeHtml } from '#/lib/html'
 import { fold } from '#/server/notes-search.server'
-import { WIKILINK, parseLink, splitFrontmatter } from '#/server/notes-text.server'
+import { WIKILINK, parseLink } from '#/server/notes-text.server'
+import { splitFrontmatter } from '#/lib/tags'
 
 /** A line without its markdown: links as their words, ✓ or ☐ for a to-do or checklist item, • for a list's. #tags and ~channels stay. */
 function readable(line: string) {

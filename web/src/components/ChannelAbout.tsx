@@ -13,19 +13,12 @@ import { getTimerDetail } from '#/functions/schedule'
 import type { TimerDetail } from '#/functions/schedule'
 import { fromNow, hm, whenAt } from '#/lib/dates'
 import { agentOfDm } from '#/lib/dm'
+import { JOB_RESULT } from '#/lib/job-result'
 import { cn } from '#/lib/utils'
 import { useAssistant } from '#/hooks/use-assistant'
 
 /** `of`: the channel it's about. */
 type Loaded = { of: string; about: About | null; now: number }
-
-const RESULT: Record<NonNullable<ChannelJob['timer']>['result'], { dot: string; text: string }> = {
-  success: { dot: 'bg-success', text: 'OK' },
-  failed: { dot: 'bg-destructive', text: 'Failed' },
-  running: { dot: 'bg-warning animate-pulse', text: 'Running' },
-  limit: { dot: 'bg-warning', text: 'Waiting for usage limit' },
-  never: { dot: 'bg-muted-foreground/40', text: 'Not run yet' },
-}
 
 type ButtonProps = { channelId: string; name: string; icon: string; open: boolean; onOpenChange: (open: boolean) => void }
 
@@ -140,7 +133,7 @@ function AboutBody({ about, now, name }: { about: About; now: number; name: stri
 
 function JobCard({ j, now }: { j: ChannelJob; now: number }) {
   const t = j.timer
-  const r = t ? RESULT[t.result] : null
+  const r = t ? JOB_RESULT[t.result] : null
   return (
     <div className="rounded-xl border bg-card p-3">
       <div className="flex items-baseline gap-2">

@@ -1,12 +1,12 @@
 // Looking things up in the notes: search, tags, links to a note, and the part of one a quote shows. Server only.
 import { blockIdOf, stripBlockId } from '#/lib/blocks'
-import { isUnder, tagKey } from '#/lib/tags'
+import { isUnder, splitFrontmatter, tagKey } from '#/lib/tags'
 import { bodyOf, index, isChannelFolder, linkingTo, refresh, resolve, state } from '#/server/notes-index.server'
 import type { Entry } from '#/server/notes-index.server'
 import { fold, matchNotes } from '#/server/notes-search.server'
 import { openedOrder } from '#/server/opened-notes.server'
 import { snippetOf } from '#/server/snippet.server'
-import { CODE, dedent, indentOf, parseLink, plainLine, splitFrontmatter, targetsOf } from '#/server/notes-text.server'
+import { CODE, dedent, indentOf, parseLink, plainLine, targetsOf } from '#/server/notes-text.server'
 
 /**
  * The archive (Archive/, where daily-review keeps my original of each day it cleans up: the same
