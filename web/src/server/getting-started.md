@@ -30,6 +30,8 @@ Tap a post to open its thread. Under a job's post, its agent answers. You can as
 
 **All notes**, in the side panel, has every note by folder. **Recent** takes you back to the last ones you opened.
 
+Each kind of thing has its sign: `:` a note, `/` a folder, `~` a channel, `≈` a thread, `@` an agent and `_` the Journal.
+
 Type `[[` in a note to link to another, like [[Welcome to Nocha]], and `#` to tag it, like #nocha.
 
 **Try it:** open All notes, find this one by name, and tap its star. It's in **Starred** from then on.

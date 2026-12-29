@@ -44,8 +44,13 @@ const SECTIONS: Section[] = [
           <span className="mt-1.5 block"><OpenGettingStarted /></span>
         </li>
         <li>
-          <b>Home</b> is the side panel: Reminders, Catch up, Threads &amp; DMs, Drafts, the Journal, <b>Notes</b> (Recent, Starred, All notes), sections of your own, your <b>Starred</b> channels, then{' '}
+          <b>Home</b> is the side panel: Reminders, Catch up, New in notes, Threads &amp; DMs, Drafts, the Journal, <b>Notes</b> (Recent, Starred, All notes), sections of your own, your <b>Starred</b> channels, then{' '}
           <b>Channels</b> and DM agents, until you put them in another order. On a phone it's the first tab; on a computer it's always on the left.
+        </li>
+        <li>
+          <b>The signs:</b> <C>:</C> is a note (<C>::</C> is All notes), <C>/</C> a folder, <C>~</C> a channel, <C>≈</C> a thread, <C>@</C> an agent and{' '}
+          <C>_</C> the Journal and its days. <C>#</C> is only ever a tag. A page that lists one kind of thing has its sign: Catch up <C>~</C>, New in notes <C>:</C>, Threads &amp; DMs <C>≈@</C>. Nocha's logo
+          is three of them, <C>: ~ @</C>.
         </li>
         <li>
           <b>Sections of your own:</b> <b>New section</b>, at the end of the side panel, puts the channels, folders and notes
@@ -59,7 +64,7 @@ const SECTIONS: Section[] = [
           <b>Move sections</b>, in the <b>⋯</b> or on holding the name of Starred or Channels.
         </li>
         <li>
-          The tabs (Home, Calendar, To-do, Read later, Search) can be put in any order in <Link to="/settings/{-$section}" params={{ section: 'appearance' }}>Settings → Appearance</Link>.
+          The tabs (Home, Agents, Calendar, To-do, Read later, Search) can be put in any order in <Link to="/settings/{-$section}" params={{ section: 'appearance' }}>Settings → Appearance</Link>.
           On a phone, swipe sideways to go to the tab beside this one, and swipe in from the left edge to go back.
           Tapping the tab you're already on scrolls back to the top.
         </li>

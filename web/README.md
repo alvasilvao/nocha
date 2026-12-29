@@ -20,7 +20,7 @@ in Nocha sends messages in this format; producing it is the poster's job
 |---|---|---|
 | `channel` | string, **required** | Channel id. Created if missing. |
 | `body` | string, **required** | Markdown. Raw HTML is shown as text; only http(s)/mailto links work. The first `# heading` is the preview line. |
-| `channelInfo` | `{name?, icon?, label?, bot?}` | How the channel is shown: `#name`, emoji `icon`, bot display name `label`; `bot: {label?, icon?}`, who posts in it when not the channel itself (a job's agent): its posts and answers are shown as that. Updates the channel each time it's sent. |
+| `channelInfo` | `{name?, icon?, label?, bot?}` | How the channel is shown: `~name`, emoji `icon`, bot display name `label`; `bot: {label?, icon?}`, who posts in it when not the channel itself (a job's agent): its posts and answers are shown as that. Updates the channel each time it's sent. |
 | `author` | string | `me` or a bot id. Default: the channel id (the channel's own bot, shown with the channel's label and icon). |
 | `authorName`, `authorIcon` | string | Override the author's name and avatar. |
 | `threadId` | number | Reply in the thread of that message (its newest version, if a new one replaced it; a reply's own thread, if it's a reply). Must be a message in the same channel, else `400`. |
@@ -52,9 +52,9 @@ work as for any message. Plain folders are notes only.
   the Journal can't be untagged.
 - A note in a channel's folder not named by a date (`Training plan`, not `2026-12-14`) is a standing
   note: pinned at the top of the channel, out of the timeline.
-- All notes shows every folder; a channel's folder has a `#`, and its notes open beside
+- All notes shows every folder; a channel's folder has a `~`, any other a `/`, and its notes open beside
   the list on a computer, as posts in the channel on a phone ("Open as note" for the note page, which links
-  back: "Post in #football").
+  back: "Post in ~football").
 - A new version of a post whose note you edited rewrites it, with your text kept folded at the end
   (`> [!quote]- Earlier version …`, newest first, at most 3) and `> [!info] Rewritten by …` on
   top. If you didn't edit it, it's simply replaced. Callouts show as in Obsidian.

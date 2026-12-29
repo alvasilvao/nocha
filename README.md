@@ -26,6 +26,20 @@ its own channel. You answer in their threads, and the job's Claude answers back.
 
 No jobs run until you add one: each run counts towards your subscription's usage, or your API key's bill.
 
+## What's in it
+
+| | |
+|---|---|
+| `:` **Note** | A plain Markdown file, written by you or by an agent. |
+| `/` **Folder** | Where notes are kept: an ordinary folder on your computer. |
+| `~` **Channel** | A folder in order of time, for following one thing, like your job search. A note in a channel is also called a post. |
+| `≈` **Thread** | A conversation about one note in a channel. Reply to it, and the agent that wrote it answers you there. |
+| `@` **Agent** | An AI with a job, such as tidying your notes or teaching you something. It works on a schedule and writes its notes in a channel. |
+| `_` **Journal** | Your daily notes, one for each day. It's where you write what's on your mind. |
+
+Two pages help you keep track: **Catch up** has the new notes in your channels, one channel at a time, and **New in notes** the
+other notes an agent changed, with the lines that are new or different.
+
 ## What it looks like
 
 | | |

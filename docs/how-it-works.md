@@ -117,9 +117,13 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
 - A new install gets one channel, **Getting started** (`web/src/server/getting-started.md`, a post per heading), at its
   first start if the install asked for the notes folder (`bin/nocha setup` leaves `state/new-install`), else when it's settled how its notes are kept, never before. With it, Finish setting up asks for a first line in today's note (the Journal has one to add with a button) and, under **When you want** (there once Superpower your notes is done), to try a channel, All notes,
   the shortcuts (on a computer) and a section, among the optional ones; each step ends with the way to the next, in the list's order: each part ticks where it's done (`web/src/server/look-around.server.ts`), and each step under When you want can be skipped, the optional ones too.
-- Pages update live (server-sent events). ⚡ Catch up shows each channel with updates in turn, then each
-  folder of notes someone else (a job, a reply, Claude, an edit outside Nocha) changed since you last
-  saw them, with the lines they added. A note’s page shows the same at the top, and its Changes at the end.
+- Each kind of thing has a sign, in lists, titles and links: `:` a note (`::` All notes), `/` a folder, `~` a channel, `≈` a thread, `@` an agent,
+  `_` the Journal and its days (`web/src/components/NoteMark.tsx`, `AllNotesMark.tsx`, `FolderMark.tsx`, `ChannelIcon.tsx`, `ThreadMark.tsx`, `JournalMark.tsx`;
+  `NoteSign.tsx` picks a note's). A page that lists one kind has its sign. What's done to a thing (New note, Reply in thread) has an icon instead.
+  The logo is three of them, `: ~ @`: on a tile only where it's an icon (`web/scripts/make-icons.mjs`), with none beside the name (`logo-name` in `web/src/styles.css`).
+- Pages update live (server-sent events). ~ Catch up shows each channel with new posts in turn. : New in notes has
+  the notes someone else (a job, a reply, Claude, an edit outside Nocha) changed since you last
+  saw them, a card a run, with the lines that are new, gone or reworded. After the last card, each has a list of the last 30 days. A note’s page shows its changes too.
   Undo goes back a card and puts back what marking it changed (`web/src/server/undo-reads.server.ts`).
 - New versions (Settings → About): Nocha asks GitHub for the newest release every 6 hours
   (`web/src/server/update.server.ts`) and compares it with the newest `v1.2.3` tag in the live version, which
@@ -202,7 +206,7 @@ changes when any job runs: it asks in its answer, and `bot-reply` has `bin/agent
 (`lib/dm_actions.py`). One answer at a time per job and per thread, **at most 3 Claude runs at once** (lock files in the data folder's
 `state/claude-slots/`). Live progress and Stop in the thread; "✗ Couldn't answer" or "Not answered" get
 Try again. A conversation Claude no longer has (~30 days) starts fresh with the post and thread as
-context. Answers count as unread (per-thread read marker) on the **Threads** page and its sidebar
+context. Answers count as unread (per-thread read marker) on the **Threads & DMs** page and its sidebar
 row, not in their channel or Catch up (those are for posts); they add to the app badge and notify.
 The conversation is also kept as a note next to the post, `<channel folder>/Threads/<post>.md` (`Jobs/Football/Threads/…`), which
 Nocha only appends to (search finds it and opens the thread). Transcripts: `logs/<job>-reply-<time>.jsonl` (in the data folder);
