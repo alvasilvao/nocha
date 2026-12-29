@@ -4,7 +4,7 @@
 import { useRouterState } from '@tanstack/react-router'
 import type { AnyRouter } from '@tanstack/react-router'
 import { pagePath } from '#/lib/calendar-link'
-import { channelAt, withoutThread } from '#/lib/channel-link'
+import { channelAt, hasThreadAt, withoutThread } from '#/lib/channel-link'
 import { isNarrow, isWide } from '#/lib/viewport'
 
 const scroller = (id: string) => document.querySelector(`[data-scroll-restoration-id="${id}"]`)
@@ -65,6 +65,18 @@ export function homeToTop(home: HTMLElement | null) {
   home.style.removeProperty('display')
 }
 
+// Whether the page the server sent is behind us: its channel has landed by itself, or another page opened.
+let started = false
+
+/** The channel on screen is where it opens (ChannelRoute.tsx): from here the router's resets count, and it answers them. */
+export const channelLanded = () => void (started = true)
+
+/**
+ * Whether the page opening is a channel as the server sent it, which is where it opens already (LAND in
+ * components/ChannelRoute.tsx): the router's own resets as the app starts (more than one) would show its top for a moment, before the channel lands again.
+ */
+export const landsItself = (pathname: string) => !started && channelAt(pathname) !== null && !hasThreadAt(pathname)
+
 /** Call once with the router, in the browser: tells scrollToTop which navigations open another page. */
 export function openAtTop(router: AnyRouter) {
   // Whether history has moved since the page on screen was shown. Not told by the entries' positions: Back
@@ -77,6 +89,7 @@ export function openAtTop(router: AnyRouter) {
     const rewritten = !moved && !!fromLocation && isNote(fromLocation.pathname) && isNote(toLocation.pathname)
     if (rewritten) renamed.set(toLocation.pathname, paneKey(fromLocation.pathname, ''))
     newPage = !!fromLocation && !rewritten && pageOf(fromLocation.pathname) !== pageOf(toLocation.pathname)
+    if (newPage) started = true
   })
   router.subscribe('onResolved', ({ toLocation }) => {
     moved = false

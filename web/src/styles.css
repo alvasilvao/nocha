@@ -630,6 +630,9 @@ input[type='checkbox'] { accent-color: var(--primary); }
   to { transform: scaleX(0.95); }
 }
 
+/* A channel the server sent, until it's scrolled to where it opens (LAND in components/ChannelRoute.tsx). */
+[data-landing] [data-landing-list] { visibility: hidden; }
+
 /* A line a link pointed at (a quote's link back): highlighted for a moment, in a note (NoteEditor's
    cm-flash) or in a post (components/ChannelRoute.tsx). */
 @keyframes quote-flash {

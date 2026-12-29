@@ -98,6 +98,9 @@ const flashLine = StateField.define({
   provide: (f) => EditorView.decorations.from(f),
 })
 
+/** How long the page may wait for a note to be read before it's drawn: a day of the Journal takes a few. */
+const READ_MS = 250
+
 /** Marks a change that came from the file, not from typing. */
 const external = Annotation.define<boolean>()
 
@@ -446,7 +449,7 @@ export const NoteEditor = forwardRef<
   useLayoutEffect(() => {
     const v = new EditorView({
       parent: host.current!,
-      state: EditorState.create({
+      state: opened(EditorState.create({
         doc: initial(),
         extensions: [
           history(),
@@ -531,10 +534,9 @@ export const NoteEditor = forwardRef<
             },
           }),
         ],
-      }),
+      }), embedHtml.current, READ_MS),
     })
     view.current = v
-    v.dispatch(opened(v.state, embedHtml.current))
     editorViews.set(v.dom, v)
     // Not if you're writing somewhere else by now (the title, a search): the editor may come a moment later.
     if (autoFocus && !document.activeElement?.closest('input, textarea, [contenteditable="true"]')) {

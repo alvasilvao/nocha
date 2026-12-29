@@ -8,6 +8,9 @@ import path from 'node:path'
 import { act, fireEvent, render } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
+import { syntaxTree } from '@codemirror/language'
+import { EditorState } from '@codemirror/state'
+import { noteLook, opened } from '#/components/note-look'
 import { placeFinder } from '#/lib/place-links'
 import { drawnOf } from '#/server/drawn-blocks.server'
 import { drawNote, noteHtml } from '#/server/note-html.server'
@@ -92,6 +95,12 @@ it('what a note at rest is drawn with has its look in styles.css, not in the edi
 
 const editor = { initial: () => '', notes: [], places, onChange: () => {}, onOpenLink: vi.fn() }
 const BODY = '---\ntags: [study]\n---\n# Rich\n\n**Bold** words, [[Boat]]\n- [ ] milk'
+
+it('all of a long note is read before it’s drawn, so none of it shows as markdown first', () => {
+  const doc = '- 09:30 one **bold** [[Boat]]\n'.repeat(6000)
+  const state = opened(EditorState.create({ doc, extensions: noteLook({ live: [] }) }), new Map(), 5000)
+  expect(syntaxTree(state).length).toBe(doc.length)
+})
 
 it('a note too long to draw at each save has none', () => {
   expect(noteHtml(BODY, 'Rich')).toContain('Bold')

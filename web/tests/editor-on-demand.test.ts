@@ -25,6 +25,6 @@ it('what draws in a note is listed once: neither the editor nor the server adds 
     expect(text).toContain('noteLook({')
     // Importing one of these would be the start of a second list.
     const imported = [...text.matchAll(/^import (?!type\b)\{([^}]*)\}/gm)].flatMap((m) => m[1].split(',').map((n) => n.trim()))
-    expect(imported.filter((n) => /^(markdown|syntaxHighlighting|HighlightStyle|markdownLook|embedCards|sectionFolds|quoteFolds|frontmatter)$/.test(n)), f).toEqual([])
+    expect(imported.filter((n) => /^(markdown|syntaxHighlighting|HighlightStyle|markdownLook|embedCards|sectionFolds|quoteFolds|frontmatter|ensureSyntaxTree)$/.test(n)), f).toEqual([])
   }
 })

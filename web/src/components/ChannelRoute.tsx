@@ -33,6 +33,7 @@ import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { reset } from '#/lib/swipe'
 import { channelAt, channelLink, hasThreadAt, NEW_THREAD } from '#/lib/channel-link'
 import { closeOverlay } from '#/lib/overlay'
+import { channelLanded } from '#/lib/page-top'
 import { goBack, leavingBy } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
@@ -125,6 +126,32 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
   )
 }
 
+/**
+ * Where the channel opens, in the page as the server sends it: run before it's first drawn, not a second later, once the app
+ * has started (ChannelView's own landing, which stays there). The same places: the message in the address, else what's marked
+ * data-land, with a feed's space under its last post.
+ */
+const LAND = `(() => {
+  const list = document.currentScript.parentElement
+  const land = list.querySelector('[data-land]')
+  const id = /^#(m\\d+)/.exec(location.hash)?.[1] ?? (/^\\d+$/.exec(new URLSearchParams(location.search).get('at') ?? '') || [])[0]
+  const post = id && document.getElementById(/^m/.test(id) ? id : 'm' + id)
+  const space = list.querySelector('[data-land-space]')
+  if (space && land) {
+    let box = list
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+    const under = space.getBoundingClientRect().top - land.getBoundingClientRect().top
+    space.style.height = Math.max(0, (box ? box.clientHeight : innerHeight) - parseFloat(getComputedStyle(land).scrollMarginTop) - under) + 'px'
+  }
+  delete document.documentElement.dataset.landing
+  history.scrollRestoration = 'manual'
+  if (post) post.scrollIntoView({ block: 'start' })
+  else land?.scrollIntoView({ block: land.dataset.land })
+})()`
+
+/** A long channel is drawn while it's still coming in: not its first posts, on the way to where it opens (styles.css). */
+const LANDING = `document.documentElement.dataset.landing = ''`
+
 export const NoChannel = () => <NotHere what="channel" />
 
 type ChannelData = ChannelPage & { threadOpen: boolean }
@@ -216,8 +243,9 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
   // scroll again once it has run.
   // Opened at a message (?at=<id>#m<id>: search, To-do, a notification): land on it instead, briefly
   // highlighted. At a line in it (#m<id>/<line>, a quote's link back: /messages/48?b=^k3f9a): on that line,
-  // in the middle of the screen, highlighted.
-  useEffect(() => {
+  // in the middle of the screen, highlighted. Before the page is drawn: in an effect after it, the router's reset showed
+  // the top for a moment.
+  useLayoutEffect(() => {
     // (?at=<id> without the hash, e.g. typed by hand, lands there too.)
     const hash = /^#m(\d+)(?:\/(.+))?$/.exec(safeDecode(window.location.hash))
     const id = hash?.[1] ?? /^\d+$/.exec(new URLSearchParams(window.location.search).get('at') ?? '')?.[0]
@@ -238,6 +266,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
           ? anchor.current?.scrollIntoView({ block: 'start' })
           : now.current?.scrollIntoView({ block: 'end' })
     go()
+    channelLanded()
     const unsub = router.subscribe('onRendered', () => {
       go()
       unsub()
@@ -317,6 +346,10 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
     if (undoable && hidden) toast('Message hidden', { icon: '🙈', action: { label: 'Undo', onClick: () => hide(m, false, false) } })
   }
 
+  // The post it lands on (its end otherwise), for the page the server sends too.
+  const landId = topId ?? (firstNew && !ahead.includes(firstNew) ? firstNew.id : undefined)
+  const hydrated = useHydrated()
+
   // The post with the reply box under it. Not with a thread open: it has its own box, maybe for the same post.
   const barId = isFeed && !threadOpen ? messages.at(-1)?.id : undefined
 
@@ -324,7 +357,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
     <MessageDays messages={list} breakAt={firstNew?.id} track className={cn(isDaily && 'not-first:mt-5 not-first:border-t not-first:pt-2')}>
       {(m, place) => (
         <>
-          <div ref={m.id === (topId ?? firstNew?.id) ? anchor : undefined} className="scroll-mt-[calc(var(--pane-header)+3rem)]" />
+          <div ref={m.id === (topId ?? firstNew?.id) ? anchor : undefined} data-land={m.id === landId ? 'start' : undefined} className="scroll-mt-[calc(var(--pane-header)+3rem)]" />
           {m.id === firstNew?.id && <NewDivider />}
           <MessageItem
             m={m}
@@ -412,7 +445,8 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
       {messages.length === 0 && pinned.length === 0 && !channel.dm && (
         <Empty>{isDaily ? 'Your Journal: a note for each day. Write whatever comes up, rough is fine.' : 'No messages yet.'}</Empty>
       )}
-      <div className={cn('pb-4', ui.postColumn, isAgent && 'flex-1')}>
+      {!hydrated && <script nonce={router.options.ssr?.nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: LANDING }} />}
+      <div data-landing-list="" className={cn('pb-4', ui.postColumn, isAgent && 'flex-1')}>
         {/* In the list (not above it): when it fills in, the view stays where it landed. */}
         {channel.dm && <AgentIntro id={agentOfDm(channel.id)!} who={channel.dm} empty={messages.length === 0} onSuggest={(q) => (suggestQuestion(channel.id, q), setSuggested((n) => n + 1))} />}
         {/* A box per day, so its pill sticks under the header only while that day scrolls by. */}
@@ -429,9 +463,10 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
         )}
         {isDaily && <FirstLine onOpen={writeToday} />}
         {/* In a DM, landing here stops above the ask box, not behind it. */}
-        <div ref={now} className={cn(isAgent && 'scroll-mb-[calc(env(safe-area-inset-bottom)+4.75rem)]')} />
+        <div ref={now} data-land={landId === undefined ? 'end' : undefined} className={cn(isAgent && 'scroll-mb-[calc(env(safe-area-inset-bottom)+4.75rem)]')} />
         {days(ahead)}
-        {topId && <div ref={space} aria-hidden />}
+        {topId && <div ref={space} data-land-space="" aria-hidden />}
+        {!hydrated && <script nonce={router.options.ssr?.nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: LAND }} />}
         {/* Scrolled away: an arrow to the latest message (#daily: to today, up from the days ahead).
             At the right, beside the text where there's room; in the Journal, above the phone's floating mic;
             in a DM, above the ask box. */}

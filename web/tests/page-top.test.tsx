@@ -3,7 +3,7 @@
 import { Outlet, RouterProvider, createBrowserHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { homeToTop, openAtTop, paneKey, scrollToTop, usePaneKey } from '#/lib/page-top'
+import { channelLanded, homeToTop, landsItself, openAtTop, paneKey, scrollToTop, usePaneKey } from '#/lib/page-top'
 import { isNarrow, isWide } from '#/lib/viewport'
 
 const settle = (ms = 60) => act(() => new Promise<void>((r) => setTimeout(r, ms)))
@@ -148,4 +148,17 @@ it('gives each folder, tag and Settings section a pane of its own, and the calen
   for (const [a, b] of [['/folders/work', '/folders/home'], ['/tags/sport', '/tags/sport/cycling'], ['/settings/appearance', '/settings/voice']])
     expect(paneKey(a, 'same')).not.toBe(paneKey(b, 'same'))
   expect(paneKey('/calendar/week/2026-12-24', 'cal')).toBe(paneKey('/calendar', 'cal'))
+})
+
+it('a channel the server sent isn’t put back at its top as the app starts, until it has landed', async () => {
+  vi.resetModules()
+  const fresh = await import('#/lib/page-top')
+  expect(fresh.landsItself('/channels/journal')).toBe(true)
+  // The router tells of the first page more than once.
+  expect(fresh.landsItself('/channels/journal')).toBe(true)
+  for (const other of ['/channels/journal/12', '/notes/boat', '/']) expect(fresh.landsItself(other)).toBe(false)
+  fresh.channelLanded()
+  expect(fresh.landsItself('/channels/journal')).toBe(false)
+  channelLanded()
+  expect(landsItself('/channels/journal')).toBe(false)
 })

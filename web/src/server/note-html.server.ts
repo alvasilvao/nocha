@@ -1,7 +1,6 @@
 // A note's text as the editor will draw it, sent with it: what's on the screen until the editor is here
 // (components/NoteText.tsx), so nothing moves when it is. Not drawn a second way: the editor's own rules
 // (components/note-look.ts) say what's drawn, and this only writes the elements CodeMirror makes of that, which needs a page. tests/note-html.test.tsx holds the two against each other.
-import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorState, RangeSet } from '@codemirror/state'
 import { Decoration, EditorView } from '@codemirror/view'
 import type { DecorationSet, ViewPlugin, WidgetType } from '@codemirror/view'
@@ -28,9 +27,7 @@ const { document } = parseHTML('<!doctype html><html><body></body></html>')
 /** The note's state as it opens in the editor. */
 function startState(body: string, { title, shortQuotes, notes, find, drawn }: Look) {
   const state = EditorState.create({ doc: body, extensions: noteLook({ live: livePreview(notes, find, undefined, title), shortQuotes }) })
-  // All of it parsed; the next state takes that in.
-  ensureSyntaxTree(state, state.doc.length, 2000)
-  return state.update(opened(state, new Map(Object.entries(drawn ?? {})))).state
+  return opened(state, new Map(Object.entries(drawn ?? {})), 2000)
 }
 
 /** What draws in it, in the editor's order. A view plugin asks the view for the state and what's on the screen: all of it. */

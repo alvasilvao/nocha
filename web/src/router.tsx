@@ -2,7 +2,7 @@ import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 import { getGlobalStartContext } from '@tanstack/react-start'
 import { routeTree } from './routeTree.gen'
 import { pageTransition } from './lib/page-transition'
-import { openAtTop, scrollToTop } from './lib/page-top'
+import { landsItself, openAtTop, scrollToTop } from './lib/page-top'
 import { keepPlace } from './lib/keep-place'
 import { keepLoaded } from './lib/keep-loaded'
 import { startPageShell } from './lib/page-shell'
@@ -13,7 +13,7 @@ import { RouteError } from './components/RouteError'
 export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
-    scrollRestoration: true,
+    scrollRestoration: ({ location }) => !landsItself(location.pathname),
     // A page opens at its top; Back to one keeps its place (lib/page-top.ts).
     scrollToTopSelectors: scrollToTop,
     defaultPreload: 'intent',
