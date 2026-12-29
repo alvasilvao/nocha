@@ -28,7 +28,7 @@ export function PostEditor({
 }: {
   noteId: string
   body: string
-  html: string
+  html?: string
   drawn?: Record<string, string>
   hash: string
   at: number

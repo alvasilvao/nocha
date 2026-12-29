@@ -37,6 +37,7 @@ export type Message = {
   author: string
   authorName: string
   authorIcon: string | null
+  /** Its text, rendered; '' for one shown as a note (`noteHtml`) wherever it is. */
   html: string
   createdAt: number
   time: string
@@ -45,6 +46,8 @@ export type Message = {
   noteId: string | null // the note it is (a post in a channel's folder), to edit it in place
   /** The tables, callouts and cards of a note shown in the editor, drawn (drawn-blocks.server.ts). */
   noteDrawn?: Record<string, string>
+  /** A note of mine (or a day), drawn as its editor will (note-html.server.ts); none if it's too long. */
+  noteHtml?: string
   noteBody: string | null // the note's text and its hash (what an edit is saved over)
   noteHash: string | null
   /** When noteBody was read, to order versions (lib/note-version.ts). */
@@ -98,14 +101,14 @@ export const toMessage =
     author: m.author,
     authorName: m.author_name,
     authorIcon: m.author_icon,
-    html: (m.note_id && lookOf(m) === 'day' && noteHtml(m.body, m.note_id.slice(m.note_id.lastIndexOf('/') + 1), { shortQuotes: true })) || renderMarkdown(m.body, { pictures: loadsWeb(m) }),
+    html: lookOf(m) === 'day' ? '' : renderMarkdown(m.body, { pictures: loadsWeb(m) }),
     createdAt: m.created_at,
     time: hm(new Date(m.created_at)),
     day: dayLabel(m.created_at),
     todo: saved.todo.has(m.id),
     noteId: m.note_id,
     noteBody: m.note_id ? m.body : null,
-    ...(m.note_id && (m.author === 'me' || lookOf(m) === 'day') && { noteDrawn: drawnOf(m.body) }),
+    ...(m.note_id && (m.author === 'me' || lookOf(m) === 'day') && { noteDrawn: drawnOf(m.body), noteHtml: noteHtml(m.body, m.note_id.slice(m.note_id.lastIndexOf('/') + 1), { shortQuotes: true }) }),
     noteHash: m.note_id ? hashOf(m.body) : null,
     noteAt: readStamp(),
     isReply: !!m.thread_id,

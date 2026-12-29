@@ -238,7 +238,9 @@ export function MessageItem({
   // A standing note (not named by a day) is led by its name instead, as on its own page: there too, a heading that only
   // repeats the name isn't shown (its editor leaves it out: titleLines in live-preview.ts).
   const name = entry && m.noteId ? standingName(m.noteId) : null
-  const first = entry && !editable ? /^\s*<h([1-4])\b[^>]*>([\s\S]*?)<\/h\1>/.exec(m.html) : null
+  // One of mine in its thread: its note, only to read, as in its channel. (A question to an agent reads as a message.)
+  const asNote = !editable && !!m.noteId && m.noteBody !== null && (day || (entry && m.author === 'me' && !m.thread?.question))
+  const first = entry && !editable && !asNote ? /^\s*<h([1-4])\b[^>]*>([\s\S]*?)<\/h\1>/.exec(m.html) : null
   const heading = name ? undefined : first?.[0]
   const led = heading ?? (name && first?.[2].replace(/<[^>]*>/g, '').trim().toLowerCase() === name.toLowerCase() ? first[0] : '')
   const fullDate = day && longDay(postDay(m))
@@ -321,11 +323,11 @@ export function MessageItem({
         {/* A post that follows another of the same author has no header line: the badge goes on top. */}
         {compact && reminder && <ReminderBadge reminder={reminder} onOpen={() => openMenuAt('remind')} />}
         {editable && m.noteId && m.noteBody !== null && m.noteHash ? (
-          <PostEditor noteId={m.noteId} body={m.noteBody} html={m.html} drawn={m.noteDrawn} hash={m.noteHash} at={m.noteAt} active={active} autoFocus={startEditing} />
+          <PostEditor noteId={m.noteId} body={m.noteBody} html={m.noteHtml} drawn={m.noteDrawn} hash={m.noteHash} at={m.noteAt} active={active} autoFocus={startEditing} />
         ) : (
           <div ref={body} className={cn(heading && 'mt-2.5', folded && 'max-h-48 overflow-hidden [mask-image:linear-gradient(black_60%,transparent)]')}>
-            {day && inThread && m.noteId && m.noteBody !== null ? (
-              <DayText noteId={m.noteId} body={m.noteBody} html={m.html} drawn={m.noteDrawn} selecting={selecting} from={quoteFrom} />
+            {asNote && m.noteId && m.noteBody !== null ? (
+              <DayText noteId={m.noteId} body={m.noteBody} html={m.noteHtml} drawn={m.noteDrawn} selecting={selecting} from={quoteFrom} />
             ) : (
               text(m.html.slice(led.length))
             )}
