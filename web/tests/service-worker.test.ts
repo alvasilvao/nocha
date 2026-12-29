@@ -43,6 +43,18 @@ function worker() {
   return {
     net,
     caches,
+    /** A full page load, as the browser sees it: what's shown, without waiting for what goes on after. */
+    start: (p: string) => {
+      let shown!: Promise<Response>
+      on.fetch({ request: { method: 'GET', mode: 'navigate', url: ORIGIN + p, headers: new Headers() }, waitUntil: () => {}, respondWith: (r: Promise<Response>) => (shown = r) })
+      return { shown }
+    },
+    started: async (p: string) => {
+      const said: unknown[] = []
+      await wait('message', { data: { type: 'started', url: ORIGIN + p }, ports: [{ postMessage: (m: unknown) => said.push(m) }] })
+      return said
+    },
+    theme: (icon: string) => wait('message', { data: { type: 'theme', icon } }),
     precache: () => wait('message', { data: { type: 'precache' } }),
     newBuild: async () => {
       const said: unknown[] = []
@@ -87,6 +99,44 @@ it('has a way to the saved copy while it waits for Nocha', async () => {
   await w.precache()
   w.net.answer = () => new Response('', { status: 502 })
   expect(await (await w.open('/todo')).text()).toContain('<a href="/">Open the saved copy</a>')
+})
+
+it('shows the logo while a page is slow, then the page, asked for once', async () => {
+  const w = worker()
+  let asked = 0
+  let answer = (_: Response) => {}
+  w.net.answer = () => (asked++, new Promise<Response>((r) => (answer = r)))
+  const first = w.start('/todo#t')
+  const page = await first.shown
+  expect(await page.text()).toContain('Opening Nocha')
+  // Not here yet: still the logo, for the same request.
+  expect(await (await w.start('/todo').shown).text()).toContain('Opening Nocha')
+  const said = w.started('/todo')
+  answer(new Response('to-do'))
+  expect(await said).toEqual(['ready'])
+  expect(await (await w.start('/todo').shown).text()).toBe('to-do')
+  expect(asked).toBe(1)
+  // Taken: the next load asks again.
+  w.net.answer = () => new Response('newer')
+  expect(await (await w.start('/todo').shown).text()).toBe('newer')
+})
+
+it('a quick page comes without the logo, and one shared to Nocha never has it', async () => {
+  const w = worker()
+  const after = (ms: number) => () => new Promise<Response>((r) => setTimeout(() => r(new Response('page')), ms))
+  w.net.answer = after(20)
+  expect(await (await w.start('/todo').shown).text()).toBe('page')
+  w.net.answer = after(400)
+  expect(await (await w.start('/share').shown).text()).toBe('page')
+})
+
+it('draws the logo in the palette’s colours, only from Nocha’s own icons', async () => {
+  const w = worker()
+  w.net.answer = (p) => new Response(p === '/icons/icon-pine.svg' ? '<svg>pine</svg>' : '<svg>other</svg>')
+  await w.theme('/icons/icon-pine.svg?v=1')
+  await w.theme('https://elsewhere.test/icons/x.svg')
+  w.net.answer = () => new Response('', { status: 502 })
+  expect(await (await w.open('/todo')).text()).toContain('<svg>pine</svg>')
 })
 
 it('never drops Home for being old', async () => {

@@ -41,6 +41,9 @@ export function usePageShell(): { shell: PageShell | null; landed: boolean } {
   return { shell: up ? now : null, landed: !!now && !up }
 }
 
+/** The path of the shell on screen, if any, for what isn't drawn by React (a swipe). */
+export const shellPath = (router: AnyRouter) => (shell && shell.over === router.state.matches.at(-1)?.id ? shell.pathname : null)
+
 /** Call once with the router, in the browser. */
 export function startPageShell(router: AnyRouter) {
   let timer: ReturnType<typeof setTimeout> | undefined

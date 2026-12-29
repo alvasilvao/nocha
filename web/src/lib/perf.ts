@@ -24,7 +24,7 @@
 import { pagePath } from '#/lib/calendar-link'
 import type { AnyRouter } from '@tanstack/react-router'
 import { BUILD } from '#/lib/build'
-import { bootTiming, dataTiming, watchData } from '#/lib/data-timing'
+import { bootTiming, dataTiming, startWait, watchData } from '#/lib/data-timing'
 import { savedShownAt } from '#/lib/saved-pages'
 import { isNarrow, isStandalone } from '#/lib/viewport'
 
@@ -251,7 +251,7 @@ export function startPerfLog(router: AnyRouter) {
     }),
   ]
 
-  push({ kind: 'boot', ms: performance.now(), at: wall(0), path: here(), ...bootTiming() })
+  push({ kind: 'boot', ms: startWait + performance.now(), at: wall(-startWait), path: here(), ...bootTiming() })
 
   // Live updates: to the page shown (a frame callback runs just before the paint; a task queued
   // from it, just after). Frames frozen meanwhile are jank after "live update".

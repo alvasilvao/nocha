@@ -12,6 +12,7 @@
 // - Pictures from the web (GET /api/img, through Nocha): kept when first shown and used from then
 //   on, so a phone doesn't fetch them again (iOS drops its own cache when it likes).
 // - Files of the notes (GET /api/file: a picture, a PDF): kept when opened, and used only when Nocha can't be reached.
+// - A page that takes a moment (START_MS): Nocha's logo meanwhile (startPage), then the page, from the same request.
 // Online, the network always comes first for data, pages and files; a copy is used only if Nocha doesn't answer within
 // WAIT_MS (or at all). Pages are told (message 'net') whether what they see is live or a copy.
 // Never touched: anything not GET (writes go straight to Nocha; offline they wait in the outbox,
@@ -25,6 +26,7 @@ const PICTURES = 'nocha-pictures-v1'
 const FILES = 'nocha-files-v1' // signing out drops it, with DATA, PAGES and PICTURES (server/auth-pages.server.ts)
 const KEEP = new Set([ASSETS, DATA, PAGES, META, PICTURES, FILES, 'nocha-pending-open'])
 const WAIT_MS = 6000
+const START_MS = 250 // a full page load shows the logo after this
 const MAX_DATA = 400 // copies of data kept, the least recently fetched dropped first
 const MAX_PAGES = 40
 const MAX_PICTURES = 200 // the oldest dropped first
@@ -107,6 +109,14 @@ self.addEventListener('message', (event) => {
   // The palette's colours, for waitPage.
   if (event.data?.type === 'theme' && event.data.theme)
     event.waitUntil(caches.open(META).then((c) => c.put('/theme', new Response(JSON.stringify(event.data.theme)))))
+  // Its logo, for the same pages: drawn in them, as there may be no connection to fetch it over then.
+  if (event.data?.type === 'theme' && event.data.icon) event.waitUntil(keepLogo(event.data.icon).catch(() => {}))
+  // startPage asks when the page it stands in for is here.
+  if (event.data?.type === 'started') {
+    const answer = starting.get(event.data.url)
+    const say = () => event.ports[0]?.postMessage('ready')
+    event.waitUntil(answer ? answer.then(say, say) : Promise.resolve(say()))
+  }
 })
 
 self.addEventListener('fetch', (event) => {
@@ -272,11 +282,10 @@ function isDown(res) {
 const unavailable = (why) =>
   new Response(`NOCHA_UNAVAILABLE:${why}`, { status: 503, headers: { 'content-type': 'text/plain' } })
 
-/**
- * A full page load: as networkFirst. Offline with no copy of this URL, the app opens at / (kept)
- * instead. Nocha down (restarting, say) or nothing kept: a page that waits for it and then loads
- * this URL again.
- */
+/** Full page loads Nocha hasn't answered yet, by address: startPage is on screen, and loads it again for the answer. */
+const starting = new Map()
+
+/** A full page load (pageAnswer), with the logo on screen if it takes a moment. */
 async function page(event) {
   const url = new URL(event.request.url)
   // Something shared to Nocha is in the address: no copy kept, and never swapped for another page.
@@ -285,6 +294,27 @@ async function page(event) {
       async (res) => (isDown(res) ? waiting('down') : res),
       () => waiting('offline'),
     )
+  url.hash = ''
+  const key = url.href
+  const answer = starting.get(key) ?? pageAnswer(event, url)
+  event.waitUntil(answer.catch(() => {}))
+  let timer
+  const late = new Promise((resolve) => (timer = setTimeout(resolve, START_MS, null)))
+  const first = await Promise.race([answer, late]).finally(() => clearTimeout(timer))
+  if (first) {
+    starting.delete(key)
+    return first
+  }
+  starting.set(key, answer)
+  return new Response(await startPage(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
+}
+
+/**
+ * As networkFirst. Offline with no copy of this URL, the app opens at / (kept)
+ * instead. Nocha down (restarting, say) or nothing kept: a page that waits for it and then loads
+ * this URL again.
+ */
+function pageAnswer(event, url) {
   return networkFirst(event, PAGES, MAX_PAGES, {
     key: url.href,
     fallback: async (why) => {
@@ -298,16 +328,27 @@ async function page(event) {
 const waiting = async (why) =>
   new Response(await waitPage(why, !!(await (await caches.open(PAGES)).match('/'))), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } })
 
+const MARK =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#f3ede1"/><mask id="gap"><rect width="64" height="64" fill="#fff"/><rect x="20" y="20" width="37" height="37" rx="12" fill="#000"/></mask><rect x="11" y="11" width="32" height="32" rx="9" fill="#2a3fd1" mask="url(#gap)"/><rect x="24" y="24" width="29" height="29" rx="9" fill="#ff5a36"/></svg>'
+
+/** The logo in the palette's colours, as the app last said (src/lib/offline.ts). */
+async function keepLogo(icon) {
+  const url = new URL(icon, self.location.origin)
+  if (url.origin !== self.location.origin || !url.pathname.startsWith('/icons/')) return
+  const res = await fetch(url.href)
+  const svg = res.ok ? await res.text() : ''
+  if (svg.startsWith('<svg')) await (await caches.open(META)).put('/logo', new Response(svg))
+}
+
 /**
- * "Nocha is restarting" / "can't be reached": checks every 2 s and loads the page when it answers.
- * With / kept (`home`), a link to it: the app from this device's copies, without waiting.
- * In the palette's colours, as the app last sent them (src/lib/offline.ts); else Cream & cobalt's.
+ * How these pages look: in the palette's colours, as the app last sent them (src/lib/offline.ts), else
+ * Cream & cobalt's; and the logo, breathing, as on a page of the app that's slow (src/components/PageShell.tsx).
  */
-async function waitPage(why, home) {
-  const down = why === 'down'
+async function look() {
+  const meta = await caches.open(META)
   let t = null
   try {
-    t = await (await (await caches.open(META)).match('/theme'))?.json()
+    t = await (await meta.match('/theme'))?.json()
   } catch {}
   const ok = (v) => typeof v === 'string' && /^[a-z]+\([\d.,%\s/a-z-]+\)$|^#[0-9a-f]{3,8}$/i.test(v) && !/rgba\(0, 0, 0, 0\)/.test(v)
   const themed = t && ['bg', 'fg', 'accent', 'line', 'mute'].every((k) => ok(t[k]))
@@ -315,6 +356,68 @@ async function waitPage(why, home) {
     ? `:root { color-scheme: ${t.dark ? 'dark' : 'light'}; --bg: ${t.bg}; --fg: ${t.fg}; --mute: ${t.mute}; --line: ${t.line}; --accent: ${t.accent} }`
     : `:root { color-scheme: light dark; --bg: #f6f1e7; --fg: #1a1c2b; --mute: #5f5a4f; --line: #ded4c0; --accent: #2a3fd1 }
   @media (prefers-color-scheme: dark) { :root { --bg: #13141c; --fg: #f3ede1; --mute: #a8a395; --line: #30334a; --accent: #8c9bff } }`
+  const logo = `<div class="logo" aria-hidden="true">${(await (await meta.match('/logo'))?.text()) ?? MARK}</div>`
+  return {
+    logo,
+    vars: `${vars}
+  .logo { width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 22%; box-shadow: 0 1px 2px rgb(0 0 0 / 8%); animation: breathe 2s ease-in-out infinite }
+  .logo svg { display: block }
+  @keyframes breathe { 50% { transform: scale(0.92); opacity: 0.75 } }
+  @media (prefers-reduced-motion: reduce) { .logo { animation: none } }`,
+  }
+}
+
+/**
+ * The app starting, when that takes a moment: the logo, until the page is here. It then loads the same address
+ * again, which gets the answer to the first request (`starting`), not a new one.
+ */
+async function startPage() {
+  const { vars, logo } = await look()
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark"><title>Nocha</title>
+<style>
+  ${vars}
+  html, body { height: 100%; margin: 0 }
+  body { display: grid; place-items: center; background: var(--bg); color: var(--fg); text-align: center;
+    font: 600 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif }
+  p { margin: 0; min-height: 1.45em }
+  #status { margin-top: 4px; color: var(--mute); font-size: 0.875rem; font-weight: 400 }
+</style></head>
+<body><main>
+  ${logo}
+  <p>Opening Nocha…</p>
+  <p id="status" role="status"></p>
+</main>
+<script>
+  // Since when, for the page's timings (src/lib/data-timing.ts).
+  let since = Date.now()
+  try {
+    since = Number(sessionStorage.getItem('nocha:starting')) || Math.round(performance.timeOrigin)
+    sessionStorage.setItem('nocha:starting', since)
+  } catch {}
+  setTimeout(() => (document.getElementById('status').textContent = 'It’s taking longer than usual.'), Math.max(0, since + 8000 - Date.now()))
+  let done = false
+  const open = () => done || ((done = true), location.reload())
+  // The worker was stopped meanwhile, and forgot: asked anew.
+  setTimeout(open, 12000)
+  navigator.serviceWorker.ready.then((reg) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = open
+    ;(navigator.serviceWorker.controller || reg.active).postMessage({ type: 'started', url: location.href.replace(/#.*$/, '') }, [port2])
+  })
+</script>
+</body></html>`
+}
+
+/**
+ * "Nocha is restarting" / "can't be reached": checks every 2 s and loads the page when it answers.
+ * With / kept (`home`), a link to it: the app from this device's copies, without waiting.
+ */
+async function waitPage(why, home) {
+  const down = why === 'down'
+  const { vars, logo } = await look()
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -326,9 +429,6 @@ async function waitPage(why, home) {
     font: 16px/1.45 Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
     padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom) }
   main { max-width: 22rem; text-align: center }
-  .ring { width: 28px; height: 28px; margin: 0 auto 20px; border-radius: 50%;
-    border: 3px solid var(--line); border-top-color: var(--accent); animation: spin 0.9s linear infinite }
-  @keyframes spin { to { transform: rotate(360deg) } }
   h1 { font-size: 1.15rem; margin: 0 0 6px }
   p { margin: 0; color: var(--mute); font-size: 0.95rem }
   button, a { display: inline-block; margin: 22px 4px 0; text-decoration: none; font: inherit; font-size: 0.95rem; color: var(--accent); background: none;
@@ -336,7 +436,7 @@ async function waitPage(why, home) {
   #status { margin-top: 14px; font-size: 0.8rem }
 </style></head>
 <body><main>
-  <div class="ring" aria-hidden="true"></div>
+  ${logo}
   <h1>${down ? 'Nocha is restarting' : 'Nocha can’t be reached'}</h1>
   <p>${down ? 'Probably an update going in. This page opens by itself as soon as it’s back.' : 'Check the connection (and Tailscale). This page opens by itself as soon as Nocha answers.'}</p>
   <button type="button" onclick="check(true)">Try now</button>

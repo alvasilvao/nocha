@@ -33,11 +33,24 @@ export function dataTiming(requests: readonly DataRequest[], from: number, to: n
   return { data: Math.max(...mine.map((r) => r.responseEnd)) - from, ...serverPart(mine) }
 }
 
+/** How long the logo was on screen before this page came (public/sw.js startPage): part of the app's start, not in the page's own clock. */
+export const startWait = (() => {
+  if (typeof window === 'undefined') return 0
+  try {
+    const since = Number(sessionStorage.getItem('nocha:starting'))
+    sessionStorage.removeItem('nocha:starting')
+    const ms = performance.timeOrigin - since
+    return since && ms > 0 && ms < 120_000 ? ms : 0
+  } catch {
+    return 0
+  }
+})()
+
 /** The same for the page the app started from. */
 export function bootTiming(): Timing {
   const page = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
   if (!page?.responseEnd) return {}
-  return { data: page.responseEnd, ...serverPart([page]) }
+  return { data: startWait + page.responseEnd, ...serverPart([page]) }
 }
 
 function serverPart(requests: readonly DataRequest[]): Timing {

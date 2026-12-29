@@ -584,9 +584,11 @@ input[type='checkbox'] { accent-color: var(--primary); }
 .shell-slow { animation: shell-in 300ms ease-out backwards; }
 .shell-slow img { animation: shell-breathe 2s ease-in-out infinite; }
 /* The page in the shell's place: its header is there already, so only what's under it fades in. */
-.after-shell header ~ * { animation: shell-in 180ms ease-out; }
+/* A card is there already too (components/CardsPage.tsx): only what's in it. */
+.after-shell header ~ :not(:has([data-cards-scroll])),
+.after-shell [data-cards-scroll] { animation: shell-in 180ms ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .shell-lines > *, .shell-slow img, .after-shell header ~ * { animation: none; }
+  .shell-lines > *, .shell-slow img, .after-shell header ~ *, .after-shell [data-cards-scroll] { animation: none !important; }
 }
 
 /* NavProgress: a page on its way. Hidden for the first 120 ms, then it creeps across, slowing as it

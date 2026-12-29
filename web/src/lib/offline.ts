@@ -2,6 +2,7 @@
 // and the service worker's (public/sw.js says when it answers with a kept copy instead of Nocha,
 // and when Nocha answers again). Browser only.
 import { useEffect, useState } from 'react'
+import { iconUrl } from '#/lib/icon-version'
 
 let offline = typeof navigator !== 'undefined' && !navigator.onLine
 const watchers = new Set<(v: boolean) => void>()
@@ -43,13 +44,13 @@ export function startOfflineWatch() {
   void navigator.serviceWorker.ready.then((reg) => {
     reg.active?.postMessage({ type: 'status' })
     if (navigator.onLine) reg.active?.postMessage({ type: 'precache' })
-    reg.active?.postMessage({ type: 'theme', theme: themeColours() })
+    reg.active?.postMessage({ type: 'theme', theme: themeColours(), icon: iconUrl(`/icons/icon-${document.documentElement.dataset.palette ?? 'cobalt'}.svg`) })
   })
 }
 
 /**
- * The palette's colours as this page shows them, for the worker's "Nocha is restarting" page
- * (public/sw.js, waitPage), which has no styles of its own to go by.
+ * The palette's colours as this page shows them, for the worker's "Opening Nocha" and "Nocha is restarting"
+ * pages (public/sw.js, startPage and waitPage), which have no styles of its own to go by.
  */
 function themeColours() {
   const probe = document.createElement('div')

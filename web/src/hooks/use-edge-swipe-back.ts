@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import type { RefObject } from 'react'
 import { backEntry, backIsHome, goBack, hasPhoneBack } from '#/lib/page-transition'
+import { shellPath } from '#/lib/page-shell'
 import { homeToTop } from '#/lib/page-top'
 import { BACK_EDGE_PX, backCommits, backDrag, followTouch, keepsDrag, paintBack, reset, selectingText, shownPath, slideBack, trackSpeed } from '#/lib/swipe'
 import { isNarrow, isStandalone } from '#/lib/viewport'
@@ -63,7 +64,8 @@ export function useEdgeSwipeBack(page: RefObject<HTMLElement | null>, under: Ref
       if (t.clientX > BACK_EDGE_PX && keepsDrag(e.target)) return
       // A thread over its channel closes with its own swipe (hooks/use-swipe-to-close.ts).
       if (e.target instanceof Element && e.target.closest('[data-swipe-close]')) return
-      if (!hasPhoneBack(shownPath(router))) return
+      // A page still loading goes back too, to the one under it.
+      if (!hasPhoneBack(shellPath(router) ?? shownPath(router))) return
       drag = { x0: t.clientX, y0: t.clientY, on: false, dx: 0, lastX: t.clientX, lastT: e.timeStamp, v: 0 }
       listen(e.target)
     }
@@ -106,7 +108,8 @@ export function useEdgeSwipeBack(page: RefObject<HTMLElement | null>, under: Ref
         if (commit) goBack(router, 'swipe')
         else {
           reset(page.current, under.current)
-          homeToTop(under.current) // it was scrolled to where Back would open it
+          // It was scrolled to where Back would open it. (Under a page still loading, it's the page on screen.)
+          if (shownPath(router) !== '/') homeToTop(under.current)
         }
       } finally {
         // Otherwise one failed swipe leaves every later one ignored until the app reloads.
