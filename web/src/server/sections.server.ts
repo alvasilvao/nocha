@@ -1,10 +1,11 @@
 // My own sections in the side panel: channels, DMs, folders and notes under a name I gave, in the order
-// dragged. A channel or DM is in one at most, and shows only there (not in Starred, Channels or DM agents);
-// a folder or a note can be in several. What's in one follows its renames and deletes with the stars'
+// dragged. A channel is in one at most, and shows only there (not in Starred or Channels); a DM, a folder or
+// a note can be in several, and a DM stays in DM agents too (lib/dm.ts inOnePlace). What's in one follows its renames and deletes with the stars'
 // (stars.server.ts). Server only.
 import { db, stmt } from './db.server'
 import { stored, store } from './settings.server'
 import type { Star } from './stars.server'
+import { inOnePlace } from '#/lib/dm'
 import { sectionOrder } from '#/lib/section-order'
 
 export type PanelSection = { id: number; name: string; items: Star[] }
@@ -19,7 +20,7 @@ export function sections(): PanelSection[] {
 export const setInSection = db.transaction((id: number, { kind, ref }: Star, on: boolean) => {
   if (!on) return void stmt('DELETE FROM section_items WHERE section_id = ? AND kind = ? AND ref = ?').run(id, kind, ref)
   if (!stmt('SELECT 1 FROM sections WHERE id = ?').get(id)) throw new Error('That section is gone')
-  if (kind === 'channel') stmt("DELETE FROM section_items WHERE kind = 'channel' AND ref = ? AND section_id != ?").run(ref, id)
+  if (inOnePlace({ kind, ref })) stmt("DELETE FROM section_items WHERE kind = 'channel' AND ref = ? AND section_id != ?").run(ref, id)
   stmt(
     `INSERT INTO section_items (section_id, kind, ref, position)
      VALUES (?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM section_items WHERE section_id = ?)) ON CONFLICT DO NOTHING`,
@@ -50,7 +51,7 @@ export const deleteSection = db.transaction((id: number): DeletedSection | null 
 export const restoreSection = db.transaction((s: DeletedSection) => {
   stmt('INSERT INTO sections (id, name, position) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').run(s.id, s.name, s.position)
   const taken = stmt("SELECT 1 FROM section_items WHERE kind = 'channel' AND ref = ?")
-  for (const i of s.items) if (i.kind !== 'channel' || !taken.get(i.ref)) setInSection(s.id, i, true)
+  for (const i of s.items) if (!inOnePlace(i) || !taken.get(i.ref)) setInSection(s.id, i, true)
 })
 
 const ORDER = 'section_order'

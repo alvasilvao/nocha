@@ -42,6 +42,8 @@ const show = (folded = false) => {
       <List to="starred" name="Starred" items={[channel('a'), channel('b')]} stars={stars} />
       <List to="starred" name="Starred page" items={[]} stars={stars} />
       <List to="channels" name="Channels" items={[channel('football'), channel('cycling'), channel('news')]} folded={folded} />
+      <List to={'dms' as never} name="DMs" items={[channel('dm-tutor')]} />
+      <List to={{ id: 4, name: 'Italian', items: [channel('dm-zoe')] }} name="Italian" items={[channel('dm-zoe')]} />
     </>,
   )
   const tall = (els: Iterable<Element>) => [...els].forEach((el, i) => (el.getBoundingClientRect = () => new DOMRect(0, i * 10, 100, 10)))
@@ -179,6 +181,20 @@ it("onto the Starred page's row: starred, with no place", async () => {
   expect(server.setStarred).toHaveBeenCalledExactlyOnceWith({ data: { ...channel('news'), on: true } })
   expect(server.orderStars).not.toHaveBeenCalled()
   expect(drag('Starred a', 'Starred page').ok).toBe(false)
+})
+
+it('a DM into a section: added; from one to another: out of the first; onto Starred: still in its section', async () => {
+  show()
+  drag('DMs dm-tutor', 'Bare')
+  await waitFor(() => expect(toast).toHaveBeenCalledOnce())
+  expect(toast.mock.lastCall![0]).toBe('dm-tutor added to Bare')
+  expect(server.putInSection).toHaveBeenCalledExactlyOnceWith({ data: { id: 3, item: channel('dm-tutor'), on: true } })
+  drag('Italian dm-zoe', 'Starred', 0)
+  await waitFor(() => expect(toast).toHaveBeenCalledTimes(2))
+  expect(server.putInSection).toHaveBeenCalledOnce()
+  drag('Italian dm-zoe', 'Bare')
+  await waitFor(() => expect(toast).toHaveBeenCalledTimes(3))
+  expect(server.putInSection).toHaveBeenLastCalledWith({ data: { id: 4, item: channel('dm-zoe'), on: false } })
 })
 
 it('what has no place there: nothing', () => {

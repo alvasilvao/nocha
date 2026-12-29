@@ -65,3 +65,17 @@ it('Getting started has its removal there, and no other channel does', async () 
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove Getting started' }))
   await waitFor(() => expect(server.deleteFolder).toHaveBeenCalledExactlyOnceWith({ data: 'Getting started' }))
 })
+
+it('DM agents has every DM, also one starred or in a section of mine', async () => {
+  server.getChannelWorkers.mockResolvedValue({})
+  const dm = (id: string, label: string, starred = false) => ({ ...channel(id), starred, dm: { label, icon: '🤖' } }) as ChannelSummary
+  const ref = (r: string) => ({ kind: 'channel' as const, ref: r })
+  render(
+    <ChannelList section="home" channels={[channel('football'), channel('trips'), dm('dm-ana', 'Ana', true), dm('dm-zoe', 'Zoe')]} stars={[ref('dm-ana')]}
+      sections={[{ id: 1, name: 'Mine', items: [ref('dm-ana'), ref('dm-zoe'), ref('trips')] }]} notesTree={{} as never} threads={{ unread: 0, any: false }} drafts={0} />,
+  )
+  // The phone's row and DM agents; and Ana in Starred. (My sections are left out here.)
+  expect(screen.getAllByText('Zoe')).toHaveLength(2)
+  expect(screen.getAllByText('Ana')).toHaveLength(3)
+  expect(screen.queryByText('trips')).toBeNull()
+})

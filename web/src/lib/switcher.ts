@@ -218,15 +218,15 @@ export const byDm = (a: Dm, b: Dm) =>
 export function panelOrder<C extends Dm & { starred: boolean }>(channels: C[], stars: Refs, sections: { id: number; items: Refs }[] = [], order: number[] = []): C[] {
   const byId = new Map(channels.map((c) => [c.id, c]))
   const found = (refs: Refs) => refs.flatMap((s) => (s.kind === 'channel' ? (byId.get(s.ref) ?? []) : []))
-  // One is in one place only: a section of mine, or else Starred, or else Nocha's.
+  // A channel is in one place only: a section of mine, or else Starred, or else Channels. A DM is in all of its own: its first counts.
   const mine = new Set(sections.flatMap((s) => found(s.items)))
-  const starred = found(stars).filter((c) => !mine.has(c))
+  const starred = found(stars).filter((c) => c.dm || !mine.has(c))
   const rest = channels.filter((c) => !mine.has(c) && !starred.includes(c))
   const lists = new Map<number, C[]>([
     ...sections.map((s) => [s.id, found(s.items)] as const),
     [STARRED, starred],
     [CHANNELS, rest.filter((c) => !c.dm)],
-    [DMS, rest.filter((c) => c.dm).sort(byDm)],
+    [DMS, channels.filter((c) => c.dm).sort(byDm)],
   ])
   return [...new Set(sectionOrder(order, sections.map((s) => s.id)).flatMap((id) => lists.get(id) ?? []))]
 }

@@ -12,6 +12,7 @@ import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { newSection, putInSection } from '#/functions/sections'
 import type { PanelSection, SectionItem } from '#/functions/sections'
+import { inOnePlace } from '#/lib/dm'
 import { namesUnder } from '#/lib/find-names'
 import { failed } from '#/lib/notice'
 import { joinIcon, splitIcon } from '#/lib/section-icon'
@@ -88,8 +89,8 @@ function PickSection({ item, name }: { item: SectionItem; name: string }) {
   return (
     <>
       <DialogTitle className="shrink-0 truncate pr-8 text-[15px] leading-normal font-bold">Add “{name}” to…</DialogTitle>
-      <DialogDescription className={item.kind === 'channel' ? 'text-xs text-muted-foreground' : 'sr-only'}>
-        {item.kind === 'channel' ? 'It moves there from where it is in the side panel.' : 'Pick a section, or name a new one'}
+      <DialogDescription className={inOnePlace(item) ? 'text-xs text-muted-foreground' : 'sr-only'}>
+        {inOnePlace(item) ? 'It moves there from where it is in the side panel.' : 'Pick a section, or name a new one'}
       </DialogDescription>
       <form
         className="flex items-center gap-2"
@@ -181,7 +182,7 @@ function Fill({ id }: { id: number }) {
         {found.slice(0, SHOWN).map(({ kind, ref, name, icon, where }) => {
           const item = { kind, ref }
           const on = section.items.some((i) => sameItem(i, item))
-          const other = kind === 'channel' && !on ? sections.find((s) => s.items.some((i) => sameItem(i, item))) : undefined
+          const other = inOnePlace(item) && !on ? sections.find((s) => s.items.some((i) => sameItem(i, item))) : undefined
           return (
             <li key={`${kind}:${ref}`}>
               <button type="button" aria-pressed={on} className={line} onClick={() => void save(() => putInSection({ data: { id, item, on: !on } }))}>

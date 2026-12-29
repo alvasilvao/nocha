@@ -202,19 +202,17 @@ export function ChannelList({
   // So does New in notes, once it had something.
   const showNotesNews = anyNotesNews || newNotes > 0
   const due = remindersNow(reminders.unread, queued)
-  // A channel in a section of mine shows only there.
+  // A channel in a section of mine shows only there; a DM is in Starred and DM agents too.
   // Starred: channels and DMs; the Journal has its own row on top, and starred notes and folders a page (routes/starred.tsx).
   const inMine = useMemo(() => new Set(sections.flatMap((s) => s.items.flatMap((i) => (i.kind === 'channel' ? [i.ref] : [])))), [sections])
   const starred = useMemo(() => {
-    const byId = new Map(channels.filter((c) => !inMine.has(c.id)).map((c) => [c.id, c]))
+    const byId = new Map(channels.filter((c) => c.dm || !inMine.has(c.id)).map((c) => [c.id, c]))
     return stars.flatMap((s) => (s.kind === 'channel' && s.ref !== 'daily' ? (byId.get(s.ref) ?? []) : []))
   }, [stars, channels, inMine])
-  // A starred channel is in Starred instead; a DM is under DM agents.
+  // A starred channel is in Starred instead; DM agents has every DM, starred or in a section too.
   const listed = channels.filter((c) => !c.starred && !c.dm && c.id !== 'daily' && !inMine.has(c.id))
   const journal = channels.find((c) => c.id === 'daily')
-  const dms = channels
-    .filter((c) => c.dm && !c.starred && !inMine.has(c.id))
-    .sort(byDm)
+  const dms = channels.filter((c) => c.dm).sort(byDm)
   const [editing, setEditing] = useState<'starred' | 'channels' | null>(null)
   // A note opened that's a channel's post (Jobs/Cycling/…): its channel is marked too, where it lives.
   const noteChannel = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.loaderData?.post?.channel })
@@ -291,7 +289,7 @@ export function ChannelList({
           <SectionHead name="DM agents" actions={[{ label: 'Go to Agents', icon: <Bot />, onSelect: () => void router.navigate({ to: '/agents' }) }, ...move.actions, newSection]} drag={move.drag} />
           <CollapsibleContent>
             {dms.map((c) => (
-              <ChannelRow key={c.id} c={c} first />
+              <ChannelRow key={c.id} c={c} first inDms />
             ))}
           </CollapsibleContent>
         </Collapsible>
@@ -429,9 +427,9 @@ export function ChannelList({
  * read or unread, star, move to the top, mute, notifications, and the agents and jobs that work in it
  * (each opens on the Agents page). A sideways swipe on a phone is the tab swipe
  * (hooks/use-tab-swipe.ts).
- * `inSection`: its row is in that section of mine. `tile`: a DM in the phone's row of agents, its emoji over its name, with the same menu.
+ * `inSection`: its row is in that section of mine. `inDms`: in DM agents. `tile`: a DM in the phone's row of agents, its emoji over its name, with the same menu.
  */
-function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: ChannelSummary; holdsNote?: boolean; first?: boolean; tile?: boolean; inSection?: PanelSection }) {
+function ChannelRow({ c: given, holdsNote, first, tile, inSection, inDms }: { c: ChannelSummary; holdsNote?: boolean; first?: boolean; tile?: boolean; inSection?: PanelSection; inDms?: boolean }) {
   const ui = useParts()
   const c = useChannelNow(given)
   // A DM's answers are counted on Threads & DMs: here, a dot says whose there are.
@@ -480,7 +478,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
       <Link
         ref={ref}
         {...channelLink(c.name)}
-        {...(journal ? {} : dragRow({ item: asItem(c), name: named, from: inSection ?? (c.starred ? 'starred' : c.dm ? 'dms' : 'channels'), elsewhere: c.starred || !!c.dm }))}
+        {...(journal ? {} : dragRow({ item: asItem(c), name: named, from: inSection ?? (inDms ? 'dms' : c.starred ? 'starred' : 'channels'), elsewhere: c.starred || !!c.dm }))}
         // Unread: likely the next tap, so its messages load while the list is on screen.
         preload={unread && !c.muted ? 'viewport' : undefined}
         data-status={holdsNote ? 'active' : undefined}

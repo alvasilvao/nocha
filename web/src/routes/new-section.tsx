@@ -51,7 +51,7 @@ export function NewSection() {
         </figure>
         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
           <li>Your files stay where they are: a section only changes the side panel.</li>
-          <li>A channel moves into its section. Folders and notes can be in several.</li>
+          <li>A channel moves into its section. DMs, folders and notes can be in several, and a DM stays in DM agents too.</li>
           <li>Rename it, reorder it or delete it from its ⋯. Deleting it keeps what was in it.</li>
         </ul>
         {done && (

@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { putInSection, sortSection, sortSections } from '#/functions/sections'
 import type { PanelSection, SectionItem } from '#/functions/sections'
 import { orderChannels, orderStars, setStarred } from '#/functions/sidebar'
+import { inOnePlace } from '#/lib/dm'
 import { failed } from '#/lib/notice'
 
 /** The lists of the panel a row can be in: one of my sections, or one of Nocha's. */
@@ -139,8 +140,8 @@ export function useRowDrop(to: PanelSection | 'channels' | 'starred', items: Sec
 
     if (to === 'starred') {
       const was = isStarred(item)
-      // A channel in a section of mine shows only there, so it leaves it; a folder or a note stays in it too.
-      const leaves = item.kind === 'channel' ? left : null
+      // A channel in a section of mine shows only there, so it leaves it; a DM, a folder or a note stays in it too.
+      const leaves = inOnePlace(item) ? left : null
       const star = async () => {
         if (!was) await setStarred({ data: { ...item, on: true } })
         if (leaves) await put(leaves, false)
@@ -166,11 +167,11 @@ export function useRowDrop(to: PanelSection | 'channels' | 'starred', items: Sec
       return
     }
 
-    const had = keys.includes(key) // a folder or a note can be in several
+    const had = keys.includes(key) // a DM, a folder or a note can be in several
     const into = async () => {
       await put(to, true)
       // A channel leaves the section it was in by itself.
-      if (left && item.kind !== 'channel') await put(left, false)
+      if (left && !inOnePlace(item)) await put(left, false)
       if (before !== null || had) await sortSection({ data: { id: to.id, items: next.map((k) => (k === key ? item : items[keys.indexOf(k)])) } })
     }
     const undo = async () => {
@@ -178,7 +179,7 @@ export function useRowDrop(to: PanelSection | 'channels' | 'starred', items: Sec
       else await put(to, false)
       if (left) await back(left)
     }
-    if (await change(into, "Couldn't move it")) toast(`${name} moved to ${to.name}`, { action: { label: 'Undo', onClick: () => void change(undo, "Couldn't undo it") } })
+    if (await change(into, "Couldn't move it")) toast(`${name} ${left || inOnePlace(item) ? 'moved' : 'added'} to ${to.name}`, { action: { label: 'Undo', onClick: () => void change(undo, "Couldn't undo it") } })
   }
 
   const find = (e: React.DragEvent): Spot | null => {

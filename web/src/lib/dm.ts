@@ -20,6 +20,12 @@ export const DM_CHANNEL = dmChannelOf(DEFAULT_AGENT.id)
 /** What that channel was called before agents had DMs: old links and folder tags still say it. */
 export const OLD_DM_CHANNEL = 'claude'
 
+/**
+ * Whether it's in one place of the side panel only, so it moves into a section of mine: a channel. A DM, a
+ * folder or a note is put there too, and stays where it was: DM agents always has every agent.
+ */
+export const inOnePlace = (i: { kind: string; ref: string }) => i.kind === 'channel' && agentOfDm(i.ref) === null
+
 /** The agent a channel is a DM with, or null for a channel that isn't one. */
 export function agentOfDm(channelId: string): string | null {
   if (!channelId.startsWith(DM_PREFIX)) return null

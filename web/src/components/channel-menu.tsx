@@ -61,8 +61,8 @@ export function useChannelMenu(c: ChannelSummary, { first, inSection }: { first?
       : hasPosts
         ? [{ label: 'Mark unread', icon: <CircleDot />, onSelect: () => mark(false) }]
         : []),
-    // In a section of mine it isn't in Starred, nor in Channels.
-    ...(journal || inSection ? [] : [c.starred
+    // A channel in a section of mine isn't in Starred, nor in Channels; a DM can be in both.
+    ...(journal || (inSection && !c.dm) ? [] : [c.starred
       ? {
           label: 'Unstar',
           icon: <StarOff />,

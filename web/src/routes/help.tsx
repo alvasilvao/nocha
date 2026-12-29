@@ -50,7 +50,7 @@ const SECTIONS: Section[] = [
         <li>
           <b>Sections of your own:</b> <b>New section</b>, at the end of the side panel, puts the channels, folders and notes
           you want together under a name you choose. <b>Add to section…</b>, in the menu of any of them, does it from there.
-          A channel shows only in its section; a note or folder can be in several. The section's <b>⋯</b> adds to it, orders
+          A channel shows only in its section; a DM, note or folder can be in several, and <b>DM agents</b> always has every agent. The section's <b>⋯</b> adds to it, orders
           it, renames it or deletes it, never what's in it.
         </li>
         <li>

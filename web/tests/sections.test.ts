@@ -32,6 +32,16 @@ describe('sections', () => {
     expect(() => setInSection(9999, note('Work/Plan'), true)).toThrow(/gone/)
   })
 
+  it('has a DM in several, as a note, also after Undo', () => {
+    const a = createSection('A', channel('dm-tutor'))
+    const b = createSection('B', channel('dm-tutor'))
+    expect(all()).toEqual([['A', 'dm-tutor'], ['B', 'dm-tutor']])
+    restoreSection(deleteSection(a)!)
+    expect(all()).toEqual([['A', 'dm-tutor'], ['B', 'dm-tutor']])
+    setInSection(b, channel('dm-tutor'), false)
+    expect(all()).toEqual([['A', 'dm-tutor'], ['B']])
+  })
+
   it('keeps the orders dragged, and a new name', () => {
     const a = createSection('A', channel('x'))
     const b = createSection('B')

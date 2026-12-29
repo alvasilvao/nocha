@@ -23,6 +23,10 @@ describe('numbered', () => {
   it('DM agents moved to the top go first', () => {
     expect(ids(channels, [], [], [-2, 0, -1]).slice(0, 4)).toEqual(['dm-assistant', 'dm-ana', 'dm-zoe', 'news'])
   })
+  it('a DM in a section or starred has one number, its first', () => {
+    const all = ids(channels, [star('dm-zoe')], [{ id: 1, items: [star('dm-ana'), star('dm-zoe')] }])
+    expect(all).toEqual(['dm-ana', 'dm-zoe', 'news', 'trips', 'work', 'dm-assistant'])
+  })
   it('stops at nine', () => {
     expect(ids(Array.from({ length: 12 }, (_, i) => ch(`c${i}`)), [])).toHaveLength(9)
   })
