@@ -30,7 +30,7 @@ import { parseLink, resolveNote } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { tagKey, tagPath } from '#/lib/tags'
 import { blockIdOf, findRefLine, lineEmbed, newBlockId } from '#/lib/blocks'
-import { embedCards, embedTargets, setEmbeds } from '#/components/embeds'
+import { cardKeys, embedCards, setEmbeds } from '#/components/embeds'
 import { loadCards } from '#/lib/note-cards'
 import { onReachable } from '#/lib/offline'
 import { editorViews } from '#/lib/note-editor'
@@ -167,7 +167,8 @@ const theme = EditorView.theme({
   '&': { fontSize: 'var(--body-size)', color: 'var(--foreground)', backgroundColor: 'transparent' },
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.5', overflow: 'visible' },
-  '.cm-content': { padding: '0 0 2rem', minHeight: '50dvh', caretColor: 'var(--foreground)' },
+  // minWidth: a wide table or code in a quote scrolls by itself, not the page.
+  '.cm-content': { minWidth: '0', padding: '0 0 2rem', minHeight: '50dvh', caretColor: 'var(--foreground)' },
   '.cm-line': { padding: '0' },
   '.cm-cursor': { borderLeftColor: 'var(--foreground)', borderLeftWidth: '2px' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
@@ -184,6 +185,9 @@ const theme = EditorView.theme({
   // The editor keeps line breaks as they are (pre-wrap); the card is HTML, laid out as in a post.
   '.cm-embed': { padding: '1px 0', cursor: 'text', whiteSpace: 'normal' },
   '.cm-embed .embed': { margin: '0.25rem 0' },
+  // A table or a callout: the blank lines around it are its room.
+  '.cm-drawn': { whiteSpace: 'normal', wordBreak: 'normal', overflowWrap: 'break-word', cursor: 'text', display: 'flow-root' },
+  '.cm-drawn > *': { marginBlock: '0 !important' },
   // The frontmatter (frontmatter.ts): quiet properties, or its own lines while the cursor is in it.
   '.cm-properties': {
     display: 'flex',
@@ -398,6 +402,8 @@ export const NoteEditor = forwardRef<
     notes: NoteRef[]
     /** The tags in use, for suggestions as # is typed. */
     tags?: TagCount[]
+    /** Its tables and callouts as they were when it was read, drawn. */
+    drawn?: Record<string, string>
     /** The channels and folders a ~name can mean. */
     places?: PlacesHere
     /** Goes up when any note changes (the notes tree's): quotes of other notes are fetched again. */
@@ -417,7 +423,7 @@ export const NoteEditor = forwardRef<
     /** Only to read (a day in its thread: DayText.tsx): it looks the same, and nothing in it can be changed. */
     readOnly?: boolean
   }
->(function NoteEditor({ initial, notes, tags = [], places = NO_PLACES, version, onChange, onOpenLink, onEscape, autoFocus, reveal, todosBelow, title, shortQuotes, readOnly }, ref) {
+>(function NoteEditor({ initial, notes, tags = [], drawn, places = NO_PLACES, version, onChange, onOpenLink, onEscape, autoFocus, reveal, todosBelow, title, shortQuotes, readOnly }, ref) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const links = useRef(new Compartment())
@@ -490,18 +496,20 @@ export const NoteEditor = forwardRef<
     },
   }
 
-  // Quotes' cards (components/embeds.ts): fetched for quotes not seen yet, or all again (force) when
-  // a note changed. Only the latest answer counts.
-  const embedHtml = useRef(new Map<string, string>())
+  // Quotes' cards, tables and callouts (components/embeds.ts): fetched for those not drawn yet, or all again (force) when
+  // a note changed. An answer from before that is old.
+  const embedHtml = useRef(new Map<string, string>(Object.entries(drawn ?? {})))
   const embedAsk = useRef(0)
+  const embedAsked = useRef(new Set<string>())
   const embedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const loadEmbeds = async (force = false) => {
     const v = view.current
     if (!v) return
-    const targets = embedTargets(v.state.doc)
-    const wanted = force ? targets : targets.filter((t) => !embedHtml.current.has(t))
+    const wanted = force ? cardKeys(v.state) : cardKeys(v.state, true).filter((t) => !embedAsked.current.has(t))
     if (wanted.length === 0) return
-    const ask = ++embedAsk.current
+    if (force) embedAsk.current++
+    const ask = embedAsk.current
+    for (const t of wanted) embedAsked.current.add(t)
     await loadCards(wanted, (got, copy) => {
       if (ask !== embedAsk.current || !view.current) return
       const next = new Map(embedHtml.current)
@@ -557,6 +565,8 @@ export const NoteEditor = forwardRef<
           shortQuotes ? quoteFolds : [],
           EditorView.updateListener.of((u) => {
             if (u.docChanged) loadEmbedsSoon()
+            // Out of a table that was written in: drawn again at once.
+            else if (u.selectionSet && cardKeys(u.state, true).some((t) => !embedAsked.current.has(t))) void loadEmbeds()
           }),
           EditorView.updateListener.of((u) => {
             if (u.focusChanged) setFocused(u.view.hasFocus)
@@ -641,6 +651,7 @@ export const NoteEditor = forwardRef<
       }),
     })
     view.current = v
+    if (embedHtml.current.size) v.dispatch({ effects: setEmbeds.of(embedHtml.current) })
     // The cursor starts under the frontmatter, not in it (which would show its lines).
     const fm = frontmatterEnd(v.state.doc)
     if (fm) v.dispatch({ selection: { anchor: Math.min(fm + 1, v.state.doc.length) } })

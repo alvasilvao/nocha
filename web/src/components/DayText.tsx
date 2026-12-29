@@ -12,7 +12,7 @@ const root = getRouteApi('__root__')
 const nothing = () => {}
 
 /** `selecting`, `from`: MessageItem's. */
-export function DayText({ noteId, body, selecting, from }: { noteId: string; body: string; selecting: boolean; from: Parameters<typeof quoteAttr>[0] }) {
+export function DayText({ noteId, body, drawn, selecting, from }: { noteId: string; body: string; drawn?: Record<string, string>; selecting: boolean; from: Parameters<typeof quoteAttr>[0] }) {
   const notes = root.useLoaderData({ select: (d) => d.notesTree.notes })
   const version = root.useLoaderData({ select: (d) => d.notesTree.version })
   const places = usePlaces()
@@ -22,7 +22,7 @@ export function DayText({ noteId, body, selecting, from }: { noteId: string; bod
   useEffect(() => editor.current?.setText(body), [body])
   return (
     <div className="day-text mt-1" data-selecting={selecting ? '' : undefined} {...quoteAttr(from)}>
-      <NoteText ref={editor} body={body} initial={() => body} notes={notes} places={places} version={version} onChange={nothing} onOpenLink={openLink} title={noteId.slice(noteId.lastIndexOf('/') + 1)} shortQuotes readOnly />
+      <NoteText ref={editor} body={body} initial={() => body} notes={notes} drawn={drawn} places={places} version={version} onChange={nothing} onOpenLink={openLink} title={noteId.slice(noteId.lastIndexOf('/') + 1)} shortQuotes readOnly />
     </div>
   )
 }

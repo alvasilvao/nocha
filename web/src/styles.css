@@ -436,7 +436,7 @@ input[type='checkbox'] { accent-color: var(--primary); }
   .md button.web-picture { @apply my-1 max-w-full truncate rounded-lg border px-3 py-2 text-sm text-muted-foreground hover:bg-muted; }
   .md code { @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]; }
   .md pre { @apply my-2 overflow-x-auto rounded-lg bg-muted p-3 text-[13px]; }
-  .md pre code { @apply bg-transparent p-0; }
+  .md pre code { @apply bg-transparent p-0 text-[1em]; }
   .md blockquote { @apply my-2 border-l-2 pl-3 text-muted-foreground; }
   /* One that opens where it's from (hooks/use-open-note.ts). */
   .md :is(.quote-from, .embed:not(.embed-missing)) { @apply cursor-pointer; }
@@ -450,7 +450,8 @@ input[type='checkbox'] { accent-color: var(--primary); }
   .md .empty-post { @apply text-muted-foreground italic; }
   /* A post edited in its channel takes the room of its text, not of a page (NoteEditor's 50dvh). */
   .message .cm-content { min-height: 3rem !important; padding-bottom: 0.5rem !important; }
-  .md table { @apply my-2 block overflow-x-auto border-collapse text-sm; }
+  /* Its words whole, though the text around it breaks anywhere. */
+  .md table { @apply my-2 block overflow-x-auto border-collapse text-sm break-normal; overflow-wrap: break-word; }
   .md th, .md td { @apply border px-2 py-1 text-left; }
   .md th { @apply bg-muted font-medium; }
 }
@@ -627,6 +628,13 @@ input[type='checkbox'] { accent-color: var(--primary); }
   :is(.md, .embed) > ul > .entry > :is(ul, ol) { margin-left: calc(var(--list-step) - 3.25rem); }
   :is(.md, .embed) > ul > .entry > .entry-time, :is(.md, .embed) > ul > .entry > p:first-child > .entry-time { display: inline-block; width: 3.25rem; text-indent: 0; }
 }
+/* A code block and a rule, as .md pre and .md hr. */
+.cm-editor .cm-line.cm-code-line { background: var(--muted); padding: 0 0.75rem; font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; }
+.cm-editor .cm-code-line span { font-size: inherit; background: none; padding: 0; }
+.cm-editor .cm-line.cm-code-start { border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg); }
+.cm-editor .cm-line.cm-code-end { border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg); }
+.cm-editor .cm-line.cm-code-fence { line-height: 0.75rem; }
+.cm-editor .cm-line.cm-rule { line-height: 0.5rem; background: linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat; }
 /* A quote: a bar along it, in grey, as in a rendered post. */
 .cm-editor .cm-line.cm-quote-line { border-left: 2px solid var(--border); padding-left: 0.75rem; color: var(--muted-foreground); }
 .cm-editor .cm-quote-line span:not(.cm-wikilink, .cm-mdlink, .cm-tag, .cm-place, .cm-quote-more) { color: inherit; font-style: normal; }

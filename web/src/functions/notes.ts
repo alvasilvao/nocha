@@ -21,6 +21,7 @@ import { setNoteReminder } from '#/server/reminders.server'
 import { saveAsNote } from '#/server/save-note.server'
 import { touchNote } from '#/server/tidy-todos.server'
 import { emptyTrash, listTrash, restoreTrashed } from '#/server/trash.server'
+import { MAX_BLOCK_CHARS, cardMarkdown } from '#/lib/drawn-blocks'
 
 export type { NoteHit } from '#/server/notes.server'
 export type { FileRef, FolderSort, FolderView, NoteView, PostPlace, TagView } from '#/server/note-view.server'
@@ -73,13 +74,13 @@ export const getNotesTree = createServerFn({ method: 'GET' })
 
 /**
  * Quotes for the note editor: each `![[target]]` as the card a post shows it as (markdown.server.ts
- * embed), by target.
+ * embed), by target; a table or a callout, by its markdown (lib/drawn-blocks.ts).
  */
 export const getEmbeds = createServerFn({ method: 'POST' })
-  .validator((targets: string[]) => (Array.isArray(targets) ? targets.slice(0, 100).map((t) => String(t).slice(0, 300)) : []))
+  .validator((targets: string[]) => (Array.isArray(targets) ? targets.slice(0, 100).map(String).filter((t) => t.length <= MAX_BLOCK_CHARS) : []))
   .handler(async ({ data }): Promise<Record<string, string>> => {
     refresh()
-    return Object.fromEntries(data.map((t) => [t, renderMarkdown(`![[${t}]]`)]))
+    return Object.fromEntries(data.map((t) => [t, renderMarkdown(cardMarkdown(t))]))
   })
 
 /** A tag's page: its notes (with the nested tags'), newest first or by name. Null if it isn't a tag's name. */

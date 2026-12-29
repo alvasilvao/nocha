@@ -19,6 +19,7 @@ const activatePost = (noteId: string) => window.dispatchEvent(new CustomEvent(PO
 export function PostEditor({
   noteId,
   body,
+  drawn,
   hash,
   at,
   active,
@@ -26,12 +27,13 @@ export function PostEditor({
 }: {
   noteId: string
   body: string
+  drawn?: Record<string, string>
   hash: string
   at: number
   active: boolean
   autoFocus: boolean // today's note, opened to write in (not on a phone: tap the text, as on a note)
 }) {
-  const s = useNoteSession({ id: noteId, title: noteId.slice(noteId.lastIndexOf('/') + 1), body, hash, at }, { voice: active })
+  const s = useNoteSession({ id: noteId, title: noteId.slice(noteId.lastIndexOf('/') + 1), body, drawn, hash, at }, { voice: active })
   // A channel holds up to 100 posts, and an editor each stops the page for seconds: one gets its editor when it
   // comes near the screen, or needs it (it's the active one, or has text to save or choose).
   const box = useRef<HTMLDivElement>(null)

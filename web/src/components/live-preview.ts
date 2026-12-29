@@ -10,6 +10,7 @@
 // A to-do's details (`📅 2026-12-20 14:00`, `🔔 30m`, `✅ 2026-12-19`: lib/todo-fields.ts) are small
 // chips off the cursor's line; tapping one, or the 📅 button at the end of the open to-do the cursor
 // is on, opens the to-do's editor (onEditTodo: NoteEditor shows TodoSheet).
+// A code block is a box, `---` a rule. (Tables and callouts, whole blocks: embeds.ts.)
 import { syntaxTree } from '@codemirror/language'
 import { StateField } from '@codemirror/state'
 import type { EditorState, Range, Text } from '@codemirror/state'
@@ -135,6 +136,11 @@ const headingLines = [1, 2, 3, 4, 5, 6].map((level) => Decoration.line({ class: 
 const blankLine = Decoration.line({ class: 'cm-blank' })
 // Right under a heading, which has its own room.
 const blankUnderHeading = Decoration.line({ class: 'cm-blank cm-blank-tight' })
+const codeLine = Decoration.line({ class: 'cm-code-line' })
+const codeStart = Decoration.line({ class: 'cm-code-start' })
+const codeEnd = Decoration.line({ class: 'cm-code-end' })
+const fenceLine = Decoration.line({ class: 'cm-code-fence' })
+const ruleLine = Decoration.line({ class: 'cm-rule' })
 const entryLine = Decoration.line({ class: 'cm-entry' })
 const titleLine = Decoration.line({ class: 'cm-title-line' })
 
@@ -238,7 +244,7 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
     for (let n = state.doc.lineAt(from).number; n <= state.doc.lineAt(to).number; n++) {
       const line = state.doc.line(n)
       if (unnamed.includes(n)) decos.push(titleLine.range(line.from))
-      else if (!line.text.trim() && !active.has(n)) decos.push((n > 1 && HEADING.test(state.doc.line(n - 1).text) ? blankUnderHeading : blankLine).range(line.from))
+      else if (!line.text.trim() && !active.has(n) && !inCode(state, line.from)) decos.push((n > 1 && HEADING.test(state.doc.line(n - 1).text) ? blankUnderHeading : blankLine).range(line.from))
     }
     syntaxTree(state).iterate({
       from,
@@ -317,6 +323,28 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
             }
             return
           }
+          case 'FencedCode':
+          case 'CodeBlock': {
+            // A box, as in a post; its fences only with the cursor in it.
+            const [first, last] = [state.doc.lineAt(n.from).number, state.doc.lineAt(n.to).number]
+            let inside = false
+            for (const a of active) if (a >= first && a <= last) inside = true
+            const fences = inside ? [] : n.node.getChildren('CodeMark').map((m) => state.doc.lineAt(m.from).number)
+            for (let i = first; i <= last; i++) {
+              const line = state.doc.line(i)
+              decos.push(codeLine.range(line.from))
+              if (i === first) decos.push(codeStart.range(line.from))
+              if (i === last) decos.push(codeEnd.range(line.from))
+              if (!fences.includes(i)) continue
+              decos.push(fenceLine.range(line.from))
+              if (line.to > line.from) decos.push(hide.range(line.from, line.to))
+            }
+            return
+          }
+          case 'HorizontalRule':
+            if (shown(n.from)) return
+            decos.push(ruleLine.range(state.doc.lineAt(n.from).from), hide.range(n.from, n.to))
+            return
           case 'Paragraph': {
             // An item's further lines, written with spaces: under its text.
             if (n.node.parent?.name !== 'ListItem') return

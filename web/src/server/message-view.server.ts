@@ -1,5 +1,6 @@
 // Messages as pages show them (functions/channels.ts, functions/catch-up.ts, functions/threads.ts): rendered,
 // with their day and time and what's on To-do. Server only.
+import { drawnOf } from './drawn-blocks.server'
 import { renderMarkdown } from './markdown.server'
 import { parseDaily } from './periodic.server'
 import { fetchPreview } from './link-titles.server'
@@ -41,6 +42,8 @@ export type Message = {
   day: string
   todo: boolean // an open to-do in the notes links to it
   noteId: string | null // the note it is (a post in a channel's folder), to edit it in place
+  /** The note's tables and callouts, drawn (drawn-blocks.server.ts). */
+  noteDrawn?: Record<string, string>
   noteBody: string | null // the note's text and its hash (what an edit is saved over)
   noteHash: string | null
   /** When noteBody was read, to order versions (lib/note-version.ts). */
@@ -101,6 +104,7 @@ export const toMessage =
     todo: saved.todo.has(m.id),
     noteId: m.note_id,
     noteBody: m.note_id ? m.body : null,
+    ...(m.note_id && lookOf(m) === 'day' && { noteDrawn: drawnOf(m.body) }),
     noteHash: m.note_id ? hashOf(m.body) : null,
     noteAt: readStamp(),
     isReply: !!m.thread_id,

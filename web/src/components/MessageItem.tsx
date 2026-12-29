@@ -321,11 +321,11 @@ export function MessageItem({
         {/* A post that follows another of the same author has no header line: the badge goes on top. */}
         {compact && reminder && <ReminderBadge reminder={reminder} onOpen={() => openMenuAt('remind')} />}
         {editable && m.noteId && m.noteBody !== null && m.noteHash ? (
-          <PostEditor noteId={m.noteId} body={m.noteBody} hash={m.noteHash} at={m.noteAt} active={active} autoFocus={startEditing} />
+          <PostEditor noteId={m.noteId} body={m.noteBody} drawn={m.noteDrawn} hash={m.noteHash} at={m.noteAt} active={active} autoFocus={startEditing} />
         ) : (
           <div ref={body} className={cn(heading && 'mt-2.5', folded && 'max-h-48 overflow-hidden [mask-image:linear-gradient(black_60%,transparent)]')}>
             {day && inThread && m.noteId && m.noteBody !== null ? (
-              <DayText noteId={m.noteId} body={m.noteBody} selecting={selecting} from={quoteFrom} />
+              <DayText noteId={m.noteId} body={m.noteBody} drawn={m.noteDrawn} selecting={selecting} from={quoteFrom} />
             ) : (
               text(m.html.slice(led.length))
             )}

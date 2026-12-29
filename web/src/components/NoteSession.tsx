@@ -38,7 +38,7 @@ import { device } from '#/lib/perf'
 
 const root = getRouteApi('__root__')
 
-type NoteDoc = { id: string; title: string; body: string; hash: string; at: number }
+type NoteDoc = { id: string; title: string; body: string; hash: string; at: number; drawn?: Record<string, string> }
 export type Status = 'saved' | 'unsaved' | 'saving' | 'offline' | 'error'
 export const STATUS_TEXT: Record<Status, string> = {
   saved: 'Saved',
@@ -328,6 +328,7 @@ export function NoteBody({ s, autoFocus, onEscape, reveal, plain, shortQuotes }:
         initial={s.current}
         notes={s.notes}
         tags={s.tags}
+        drawn={s.note.drawn}
         places={s.places}
         version={s.version}
         onChange={s.onChange}

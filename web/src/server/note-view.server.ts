@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { readingView, savedOfArticle } from './article.server'
 import { fileUrl, servableFile } from './attachments.server'
 import { stmt } from './db.server'
+import { drawnOf } from './drawn-blocks.server'
 import { readStamp } from './hash.server'
 import { changesOf } from './note-changes.server'
 import { movedFrom } from './note-moves.server'
@@ -208,6 +209,8 @@ export type NoteView = {
   title: string
   folder: string
   body: string
+  /** Its tables and callouts, drawn (drawn-blocks.server.ts). */
+  drawn?: Record<string, string>
   hash: string
   /** When it was read, to order versions (lib/note-version.ts). */
   at: number
@@ -238,6 +241,8 @@ export async function noteView(slug: string): Promise<NoteView | null> {
     title: e.title,
     folder: e.folder,
     body,
+    // An article is read, not written in.
+    ...(!article && { drawn: drawnOf(body) }),
     article: article && { ...article, saved: savedOfArticle(e.id, article.url) },
     hash: hashOf(body),
     at: readStamp(),
