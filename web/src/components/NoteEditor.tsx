@@ -5,14 +5,13 @@
 import { written } from '#/lib/place-links'
 import type { CompletionContext } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands'
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
-import { syntaxHighlighting, syntaxTree } from '@codemirror/language'
+import { syntaxTree } from '@codemirror/language'
 import { Annotation, Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, keymap, placeholder } from '@codemirror/view'
 import { useRouter } from '@tanstack/react-router'
 import { forwardRef, useEffect, useLayoutEffect, useImperativeHandle, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { frontmatter, frontmatterEnd } from '#/components/frontmatter'
+import { frontmatterEnd } from '#/components/frontmatter'
 import { enterCheck, reopenOnDelete, slashCompletion } from '#/components/editor-actions'
 import { EditorBar } from '#/components/EditorBar'
 import { openPressed } from '#/components/open-pressed'
@@ -23,7 +22,7 @@ import type { PlacesHere } from '#/hooks/use-places'
 import { useTouch } from '#/hooks/use-touch'
 import { linkPress, quotePressed } from '#/components/link-press'
 import { livePreview, toggleTask } from '#/components/live-preview'
-import { markdownLook } from '#/components/markdown-look'
+import { noteLook, opened } from '#/components/note-look'
 import { deletedToast } from '#/components/todo-changes'
 import { TodoSheet } from '#/components/TodoEditor'
 import { formatTodo, parseTodo } from '#/lib/todo-fields'
@@ -32,7 +31,7 @@ import { parseLink, resolveNote } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { tagKey } from '#/lib/tags'
 import { blockIdOf, findRefLine, lineEmbed, newBlockId } from '#/lib/blocks'
-import { cardKeys, embedCards, setEmbeds } from '#/components/embeds'
+import { cardKeys, setEmbeds } from '#/components/embeds'
 import { loadCards } from '#/lib/note-cards'
 import { cardMarkdown } from '#/lib/drawn-blocks'
 import { onReachable } from '#/lib/offline'
@@ -40,8 +39,8 @@ import { editorViews } from '#/lib/note-editor'
 import { filesOf, uploadFiles } from '#/lib/upload'
 import { pastedLink } from '#/lib/paste-link'
 import { titleEdit } from '#/lib/link-title'
-import { isFolded, outsideFolds, sectionFolds } from '#/components/section-folds'
-import { inFoldedQuote, quoteFolds } from '#/components/quote-folds'
+import { isFolded, outsideFolds } from '#/components/section-folds'
+import { inFoldedQuote } from '#/components/quote-folds'
 import { textChanges } from '#/lib/merge3'
 import { textEnd } from '#/lib/tidy-todos'
 
@@ -165,9 +164,6 @@ const theme = EditorView.theme({
   '.cm-wikilink-mark': { color: 'var(--muted-foreground)', opacity: '0.6' },
   // A block id on the cursor's line (live-preview.ts; hidden on the others).
   '.cm-block-id': { color: 'var(--muted-foreground)', fontSize: '0.8em', opacity: '0.7' },
-  '.cm-line.cm-frontmatter': { fontFamily: 'ui-monospace, monospace', fontSize: '0.85em', color: 'var(--muted-foreground)' },
-  // Whatever markdown makes of those lines (a heading, a rule) is undone.
-  '.cm-line.cm-frontmatter span': { font: 'inherit !important', color: 'inherit !important', textDecoration: 'none !important' },
   '.cm-todo-edit': {
     display: 'inline-block',
     textIndent: '0',
@@ -453,7 +449,6 @@ export const NoteEditor = forwardRef<
       state: EditorState.create({
         doc: initial(),
         extensions: [
-          frontmatter,
           history(),
           keymap.of([
             ...defaultKeymap,
@@ -463,15 +458,16 @@ export const NoteEditor = forwardRef<
           ]),
           // Before markdown's own Enter (so listed before it); the suggestion list's still comes first.
           Prec.high(keymap.of([{ key: 'Enter', run: enterCheck }])),
-          markdown({ base: markdownLanguage }),
-          syntaxHighlighting(markdownLook),
-          EditorView.lineWrapping,
+          noteLook({
+            live: links.current.of(livePreview(latest.current.notes, latest.current.places.find, (v, pos) => latest.current.editTodo(v, pos), title)),
+            press: linkPress(quoteOpens),
+            shortQuotes,
+          }),
           EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences', writingsuggestions: 'true', 'aria-label': 'Note text' }),
           readOnly
             ? [EditorState.readOnly.of(true), EditorView.editable.of(false), EditorState.changeFilter.of((tr) => !!tr.annotation(external))]
             : placeholder('Start writing…'),
           theme,
-          links.current.of(livePreview(latest.current.notes, latest.current.places.find, (v, pos) => latest.current.editTodo(v, pos), title)),
           suggestMenu([linkCompletion(() => latest.current.notes, () => latest.current.places), tagCompletion(() => latest.current.tags), placeCompletion(() => latest.current.places), slashCompletion, folderCompletion(() => latest.current.places)]),
           reopenOnDelete,
           EditorView.updateListener.of((u) => {
@@ -480,11 +476,6 @@ export const NoteEditor = forwardRef<
           }),
           voiceMark,
           flashLine,
-          embedCards,
-          sectionFolds,
-          // Before the folds, whose own press opens one out.
-          linkPress(quoteOpens),
-          shortQuotes ? quoteFolds : [],
           EditorView.updateListener.of((u) => {
             if (u.docChanged) loadEmbedsSoon()
             // Out of a table that was written in: drawn again at once.
@@ -543,10 +534,7 @@ export const NoteEditor = forwardRef<
       }),
     })
     view.current = v
-    if (embedHtml.current.size) v.dispatch({ effects: setEmbeds.of(embedHtml.current) })
-    // The cursor starts under the frontmatter, not in it (which would show its lines).
-    const fm = frontmatterEnd(v.state.doc)
-    if (fm) v.dispatch({ selection: { anchor: Math.min(fm + 1, v.state.doc.length) } })
+    v.dispatch(opened(v.state, embedHtml.current))
     editorViews.set(v.dom, v)
     // Not if you're writing somewhere else by now (the title, a search): the editor may come a moment later.
     if (autoFocus && !document.activeElement?.closest('input, textarea, [contenteditable="true"]')) {

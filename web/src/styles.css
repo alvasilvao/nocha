@@ -644,6 +644,9 @@ input[type='checkbox'] { accent-color: var(--primary); }
 .cm-editor .cm-property { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
 .cm-editor .cm-property .cm-mdlink { min-width: 0; overflow-wrap: anywhere; }
 .cm-editor .cm-property-key { color: var(--muted-foreground); min-width: 6em; }
+/* Its own lines, with the cursor in them; whatever markdown makes of them (a heading, a rule) is undone. */
+.cm-editor .cm-line.cm-frontmatter { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted-foreground); }
+.cm-editor .cm-line.cm-frontmatter span { font: inherit !important; color: inherit !important; text-decoration: none !important; }
 /* Checkboxes as on the To-do page (components/live-preview.ts), from the top: ticked, its ✓ would move it down. */
 .cm-editor .cm-task { display: inline-grid; place-items: center; text-indent: 0; box-sizing: border-box; width: 18px; height: 18px; margin-right: calc(var(--list-step) - 18px); vertical-align: top; margin-top: calc((1.5 * var(--body-size) - 18px) / 2); border-radius: 9999px; border: 2px solid color-mix(in oklch, var(--muted-foreground) 50%, transparent); font-size: 11px; line-height: 1; cursor: pointer; transition: border-color 150ms, background-color 150ms; }
 .cm-editor .cm-task:hover { border-color: var(--primary); }

@@ -3,6 +3,8 @@
 // the same elements, so nothing on the screen moves when it comes. A rule of the editor's that the server's drawing
 // misses fails here.
 import { root, router } from './ui'
+import fs from 'node:fs'
+import path from 'node:path'
 import { act, fireEvent, render } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
@@ -79,6 +81,14 @@ for (const [name, body] of Object.entries(TEXTS))
     if (name === 'nothing') return expect(served).toEqual(['<div class=cm-line cm-blank>', '  <br >'])
     expect(served).toEqual(editor)
   })
+
+it('what a note at rest is drawn with has its look in styles.css, not in the editor’s theme, which the server hasn’t', () => {
+  const drawn = new Set(Object.values(TEXTS).flatMap((body) => [...drawNote(body, { title: 'Rich', shortQuotes: true, notes, find: places.find, drawn: drawnOf(body) }).matchAll(/class="([^"]*)"/g)].flatMap((m) => m[1].split(' '))))
+  const theme = /EditorView\.theme\(\{([\s\S]*?)\n\}\)/.exec(fs.readFileSync(path.join(import.meta.dirname, '../src/components/NoteEditor.tsx'), 'utf8'))![1]
+  const styled = [...theme.matchAll(/^ {2}'([^']*)':/gm)].flatMap((m) => [...m[1].matchAll(/\.(cm-[\w-]+)/g)].map((c) => c[1]))
+  expect(styled.length).toBeGreaterThan(5)
+  expect(styled.filter((c) => drawn.has(c))).toEqual([])
+})
 
 const editor = { initial: () => '', notes: [], places, onChange: () => {}, onOpenLink: vi.fn() }
 const BODY = '---\ntags: [study]\n---\n# Rich\n\n**Bold** words, [[Boat]]\n- [ ] milk'

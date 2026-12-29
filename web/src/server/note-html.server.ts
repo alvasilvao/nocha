@@ -1,19 +1,13 @@
 // A note's text as the editor will draw it, sent with it: what's on the screen until the editor is here
 // (components/NoteText.tsx), so nothing moves when it is. Not drawn a second way: the editor's own rules
-// (components/live-preview.ts, embeds.ts, frontmatter.ts, the folds) say what's drawn, and this writes the elements
-// CodeMirror makes of that, which needs a page. tests/note-html.test.tsx holds the two against each other.
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
-import { ensureSyntaxTree, syntaxHighlighting } from '@codemirror/language'
+// (components/note-look.ts) say what's drawn, and this only writes the elements CodeMirror makes of that, which needs a page. tests/note-html.test.tsx holds the two against each other.
+import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorState, RangeSet } from '@codemirror/state'
 import { Decoration, EditorView } from '@codemirror/view'
 import type { DecorationSet, ViewPlugin, WidgetType } from '@codemirror/view'
 import { parseHTML } from 'linkedom'
-import { embedCards, setEmbeds } from '#/components/embeds'
-import { frontmatter, frontmatterEnd } from '#/components/frontmatter'
 import { livePreview } from '#/components/live-preview'
-import { markdownLook } from '#/components/markdown-look'
-import { quoteFolds } from '#/components/quote-folds'
-import { sectionFolds } from '#/components/section-folds'
+import { noteLook, opened } from '#/components/note-look'
 import { ymd } from '#/lib/dates'
 import { escapeHtml } from '#/lib/html'
 import { withDocument } from '#/lib/new-element'
@@ -31,28 +25,12 @@ type Look = { title?: string; shortQuotes?: boolean; notes: NoteRef[]; find: Fin
 
 const { document } = parseHTML('<!doctype html><html><body></body></html>')
 
-/** The note's state as the editor starts it (NoteEditor.tsx). */
+/** The note's state as it opens in the editor. */
 function startState(body: string, { title, shortQuotes, notes, find, drawn }: Look) {
-  let state = EditorState.create({
-    doc: body,
-    extensions: [
-      frontmatter,
-      markdown({ base: markdownLanguage }),
-      syntaxHighlighting(markdownLook),
-      livePreview(notes, find, undefined, title),
-      embedCards,
-      sectionFolds,
-      shortQuotes ? quoteFolds : [],
-    ],
-  })
+  const state = EditorState.create({ doc: body, extensions: noteLook({ live: livePreview(notes, find, undefined, title), shortQuotes }) })
   // All of it parsed; the next state takes that in.
   ensureSyntaxTree(state, state.doc.length, 2000)
-  const fm = frontmatterEnd(state.doc)
-  state = state.update({
-    effects: drawn ? setEmbeds.of(new Map(Object.entries(drawn))) : [],
-    selection: fm ? { anchor: Math.min(fm + 1, state.doc.length) } : undefined,
-  }).state
-  return state
+  return state.update(opened(state, new Map(Object.entries(drawn ?? {})))).state
 }
 
 /** What draws in it, in the editor's order. A view plugin asks the view for the state and what's on the screen: all of it. */
