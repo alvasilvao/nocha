@@ -10,7 +10,7 @@ import { afterEach, expect, it } from 'vitest'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { NoteMark } from '#/components/NoteMark'
 import { PAGES } from '#/components/PageShell'
-import { ThreadMark } from '#/components/ThreadMark'
+import { ThreadsDmsMark } from '#/components/ThreadsDmsMark'
 import { SHELL_MS, startPageShell, usePageShell } from '#/lib/page-shell'
 
 const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)))
@@ -138,7 +138,7 @@ it('names each page as its own header does', () => {
   const dir = path.resolve(import.meta.dirname, '../src/routes')
   // By what's drawn: an icon can have two names (Trash2 is Trash).
   const drawn = (icon: unknown) => (icon as { displayName: string }).displayName
-  const icons = { ...lucide, ChannelIcon, NoteMark, ThreadMark }
+  const icons = { ...lucide, ChannelIcon, NoteMark, ThreadsDmsMark }
   const own = fs
     .readdirSync(dir)
     .filter((f) => f.endsWith('.tsx'))

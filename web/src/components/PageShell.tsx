@@ -24,7 +24,7 @@ import { useEffect, useState } from 'react'
 import { AgentIcon } from '#/components/AgentIcon'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { NoteMark } from '#/components/NoteMark'
-import { ThreadMark } from '#/components/ThreadMark'
+import { ThreadsDmsMark } from '#/components/ThreadsDmsMark'
 import { JournalMark } from '#/components/JournalMark'
 import { NoteListBack } from '#/components/NoteListBack'
 import { NoteWhere } from '#/components/NoteWhere'
@@ -58,7 +58,7 @@ export const PAGES: Record<string, { title: string; icon: React.ReactNode; posts
   '/reminders': { title: 'Reminders', icon: <AlarmClock /> },
   '/starred': { title: 'Starred', icon: <Star /> },
   '/superpower': { title: 'Superpower your notes', icon: <Zap /> },
-  '/threads': { title: 'Threads & DMs', icon: <ThreadMark />, posts: true },
+  '/threads': { title: 'Threads & DMs', icon: <ThreadsDmsMark />, posts: true },
   '/todo': { title: 'To-do', icon: <ListTodo /> },
   '/trash': { title: 'Trash', icon: <Trash2 /> },
 }

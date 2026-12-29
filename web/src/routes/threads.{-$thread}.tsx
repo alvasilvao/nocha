@@ -9,6 +9,7 @@ import { RowMenu } from '#/components/RowMenu'
 import { usePostMenu } from '#/components/post-menu'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { ThreadMark } from '#/components/ThreadMark'
+import { ThreadsDmsMark } from '#/components/ThreadsDmsMark'
 import { SmallTabs } from '#/components/SmallTabs'
 import { getThread, getThreads } from '#/functions/threads'
 import type { ThreadSummary } from '#/functions/threads'
@@ -69,7 +70,7 @@ function ThreadsPage() {
 
   return (
     <ListWithThread open={open} thread={thread} name="Threads & DMs" listHref={router.buildLocation({ ...threadsLink(), search: { show } }).href}>
-      <PaneHeader title="Threads & DMs" icon={<ThreadMark />}>
+      <PaneHeader title="Threads & DMs" icon={<ThreadsDmsMark />}>
         {unread.length > 0 && (
           <InboxMarkAll onClick={markAll} />
         )}

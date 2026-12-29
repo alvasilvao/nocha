@@ -11,7 +11,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { NoteMark } from '#/components/NoteMark'
-import { ThreadMark } from '#/components/ThreadMark'
+import { ThreadsDmsMark } from '#/components/ThreadsDmsMark'
 import { JournalMark } from '#/components/JournalMark'
 import { AgentIcon } from '#/components/AgentIcon'
 import { DropLine, dragRow, dropLook, useRowDrop } from '#/components/panel-drag'
@@ -103,14 +103,12 @@ function SettingsNav() {
  * What's waiting (Reminders, Catch up, New in notes, Threads & DMs, Drafts). On a phone, cards side by side over the
  * list; on a computer the panel is narrow, so rows like the others. Lit: something new in it.
  */
-function Shortcut({ to, icon: Icon, name, shown = name, short = shown, n, what, title, lit, preload, actions }: {
+function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, preload, actions }: {
   to: '/reminders' | '/catch-up' | '/catch-up/all/{-$thread}' | '/notes-news' | '/notes-news/all' | '/threads/{-$thread}' | '/drafts'
   icon: LucideIcon
   name: string
-  /** The name as it's drawn, with a sign in it. */
-  shown?: React.ReactNode
   /** The card's name, where the whole one doesn't fit. */
-  short?: React.ReactNode
+  short?: string
   n: number
   /** The card's count in words, after the number ("channels"); alone when there's none. */
   what: string
@@ -127,9 +125,9 @@ function Shortcut({ to, icon: Icon, name, shown = name, short = shown, n, what, 
       {(ref, menuOpen) => (
         // No thread open: a link keeps the address's own otherwise.
         <Link ref={ref} data-menu={menuOpen ? '' : undefined} to={to} preload={preload} data-go={goKey(to.replace(/(\/all)?(\/\{-\$thread\})?$/, ''))} params={{ thread: undefined }} title={title} aria-label={`${name}: ${title}`} data-lit={lit ? '' : undefined} className={cn(ui.shortcut, rowMenuLook, 'md:h-(--sidebar-row) md:text-(length:--sidebar-size)')}>
-          <Icon className={sidebarIcon} />
+          <Icon className={cn(sidebarIcon, 'md:mx-0')} />
           <span className="max-w-full truncate max-md:mt-1.5 md:hidden">{short}</span>
-          <span className="hidden flex-1 truncate md:block">{shown}</span>
+          <span className="hidden flex-1 truncate md:block">{name}</span>
           <span className={cn(ui.shortcutCount, 'max-w-full truncate md:hidden')}>{n > 0 ? `${n} ${what}` : what}</span>
           {n > 0 && <span className={cn(ui.shortcutCount, 'hidden md:block')}>{n}</span>}
         </Link>
@@ -368,10 +366,8 @@ export function ChannelList({
               {threads.any && (
                 <Shortcut
                   to="/threads/{-$thread}"
-                  icon={ThreadMark}
+                  icon={ThreadsDmsMark}
                   name="Threads & DMs"
-                  shown={<>Threads &amp; <At />DMs</>}
-                  short="Threads & DMs" // three cards fit a phone's width without the @
                   n={threads.unread}
                   what={threads.unread > 0 ? 'new' : 'None new'}
                   title={threads.unread ? `New answers in ${threads.unread} ${threads.unread === 1 ? 'thread' : 'threads'}` : 'No new answers'}

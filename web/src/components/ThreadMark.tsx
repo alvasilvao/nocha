@@ -1,4 +1,4 @@
-// A thread's mark: two of a channel's ~ (ChannelIcon.tsx), as it's a conversation in one. It names threads (Threads & DMs, Search);
+// A thread's mark: two of a channel's ~ (ChannelIcon.tsx), as it's a conversation in one. It names threads (Search, Threads & DMs' filter; that page's own is ThreadsDmsMark.tsx);
 // what's done to one (Reply in thread, Open thread) keeps its speech bubble.
 import { createLucideIcon } from 'lucide-react'
 
