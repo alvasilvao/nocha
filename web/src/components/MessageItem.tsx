@@ -226,6 +226,7 @@ export function MessageItem({
         ui.message,
         compact ? ui.messageCompact : ui.messageFull,
         (feed || page) && 'flex-col py-3',
+        page && 'day-page',
         feed?.rule && 'border-t',
         'data-[pressed]:bg-muted/80 has-[[data-state=open]]:bg-muted/50',
         todo && 'bg-success/5 hover:bg-success/10',

@@ -17,6 +17,7 @@ import { quoteKey } from '#/components/threads/open-thread'
 import { useArrival } from '#/components/threads/use-arrival'
 import { Button } from '#/components/ui/button'
 import { channelWords } from '#/lib/channel-named'
+import { isDay } from '#/lib/dates'
 import type { ThreadPage } from '#/functions/threads'
 import { aside } from '#/lib/server-fetch'
 import { retryAnswer, setThreadRead, stopAnswer, threadShown } from '#/functions/threads'
@@ -120,6 +121,9 @@ export function ThreadView({
 
   // The post, then its replies, as in a channel: days, and one byline for posts close together.
   const days = byDay([post, ...replies])
+  // A day's note in the Journal is a page here too, led by its day; the replies stay messages.
+  const noteName = channel.id === 'daily' ? post.noteId?.slice(post.noteId.lastIndexOf('/') + 1) : undefined
+  const date = noteName && isDay(noteName) ? noteName : undefined
 
   return (
     <div className="flex min-h-dvh flex-col lg:min-h-full">
@@ -172,12 +176,12 @@ export function ThreadView({
       <div className="flex-1 py-2">
         {days.map(({ day, messages: ms }) => (
           <section key={day + ms[0].id} className="relative">
-            <DayDivider day={day} />
+            {!(date && ms[0].id === post.id) && <DayDivider day={day} />}
             {ms.map((m, i) => {
               if (m.id === post.id)
                 return (
                   <div key={m.id} ref={top} className="scroll-mt-[calc(var(--pane-header)+3rem)]">
-                    <MessageItem m={post} inThread />
+                    <MessageItem m={post} inThread page={date ? { title: i === 0 ? day : undefined, date } : undefined} />
                   </div>
                 )
               const r = m as ThreadPage['replies'][number]
@@ -187,7 +191,7 @@ export function ThreadView({
                   {updated && <PostUpdated at={post.createdAt} />}
                   <MessageItem
                     m={r}
-                    compact={!updated && continues(ms[i - 1], r)}
+                    compact={!updated && !(date && ms[i - 1]?.id === post.id) && continues(ms[i - 1], r)}
                     actions={
                       r.id <= lastAnswer
                         ? [{ label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => void markUnreadFrom(r.id) }]

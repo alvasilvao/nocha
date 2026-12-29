@@ -210,3 +210,22 @@ describe('the answer', () => {
     expect(at).toBeLessThan(text.indexOf('Reply 10'))
   })
 })
+
+describe('a day of the Journal', () => {
+  const daily = { id: 'daily', name: 'daily', icon: '📓' }
+  const day = message({ author: 'me', authorName: 'Me', noteId: 'Daily/2026-01-05', noteBody: '- 20:27 packing', noteHash: 'h', html: '<ul><li>packing</li></ul>' })
+
+  it('is a page led by its day, read only, with no name; my reply right after it has mine', () => {
+    show({ channel: daily, post: day, replies: [mine(8)] })
+    expect(screen.getByRole('heading', { level: 3, name: day.day })).toBeTruthy()
+    expect(screen.queryByLabelText(/^Editor/)).toBeNull()
+    expect(document.querySelectorAll('.day-page')).toHaveLength(1)
+    expect(screen.getAllByText('Me')).toHaveLength(1)
+  })
+
+  it('any other post is a message', () => {
+    show({ channel: daily, post: { ...day, noteId: 'Daily/Ideas' } })
+    expect(document.querySelector('.day-page')).toBeNull()
+    expect(screen.getByText('Me')).toBeTruthy()
+  })
+})

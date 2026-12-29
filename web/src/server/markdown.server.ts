@@ -209,7 +209,8 @@ const marked = new Marked({
     listitem(item) {
       const body = this.parser.parse(item.tokens)
       const m = /^\(([ xX])\)(?:\s|$)/.exec(item.text)
-      if (!m) return `<li>${body}</li>\n`
+      // What an item jotted down in a day starts with, its time (`- 20:27 packing`): styled in the Journal's days (.day-page).
+      if (!m) return `<li>${body.replace(/^(<p>)?(\d{1,2}:\d{2}) /, (_all, p = '', time) => `${p}<time class="entry-time">${time}</time> `)}</li>\n`
       const done = m[1] !== ' '
       const box = `<input type="checkbox" class="checklist" disabled${done ? ' checked' : ''}> `
       return `<li>${body.replace(/^(<p>)?\([ xX]\)\s?/, (_all, p = '') => p + box)}</li>\n`
