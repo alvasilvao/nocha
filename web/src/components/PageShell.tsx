@@ -11,7 +11,6 @@ import {
   History,
   Lightbulb,
   ListTodo,
-  MessagesSquare,
   NotebookPen,
   Settings,
   ShieldCheck,
@@ -26,6 +25,8 @@ import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { AgentIcon } from '#/components/AgentIcon'
 import { ChannelIcon } from '#/components/ChannelIcon'
+import { ThreadMark } from '#/components/ThreadMark'
+import { JournalMark } from '#/components/JournalMark'
 import { NoteListBack } from '#/components/NoteListBack'
 import { NoteWhere } from '#/components/NoteWhere'
 import { PaneHeader } from '#/components/PaneHeader'
@@ -58,7 +59,7 @@ export const PAGES: Record<string, { title: string; icon: React.ReactNode; posts
   '/reminders': { title: 'Reminders', icon: <AlarmClock /> },
   '/starred': { title: 'Starred', icon: <Star /> },
   '/superpower': { title: 'Superpower your notes', icon: <Zap /> },
-  '/threads': { title: 'Threads & DMs', icon: <MessagesSquare />, posts: true },
+  '/threads': { title: 'Threads & DMs', icon: <ThreadMark />, posts: true },
   '/todo': { title: 'To-do', icon: <ListTodo /> },
   '/trash': { title: 'Trash', icon: <Trash2 /> },
 }
@@ -106,7 +107,7 @@ function looksOf(at: string, channels: Channels, tree: TreeAnswer): Looks {
               <AgentIcon icon={dm.icon} />
             </span>
           ) : journal ? (
-            <NotebookPen className={icon} strokeWidth={2.5} />
+            <JournalMark className={icon} strokeWidth={2.5} />
           ) : (
             <ChannelIcon className={icon} strokeWidth={2.5} />
           )}

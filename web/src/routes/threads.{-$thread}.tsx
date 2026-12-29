@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { Loader2, MessagesSquare, SquarePen } from 'lucide-react'
+import { Loader2, SquarePen } from 'lucide-react'
 import { DayList } from '#/components/DayList'
 import { IconTile } from '#/components/IconTile'
 import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxIcon, inboxRow, markAction } from '#/components/InboxRow'
@@ -8,6 +8,7 @@ import type { MenuModel } from '#/components/MessageMenu'
 import { RowMenu } from '#/components/RowMenu'
 import { usePostMenu } from '#/components/post-menu'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { ThreadMark } from '#/components/ThreadMark'
 import { SmallTabs } from '#/components/SmallTabs'
 import { getThread, getThreads } from '#/functions/threads'
 import type { ThreadSummary } from '#/functions/threads'
@@ -68,7 +69,7 @@ function ThreadsPage() {
 
   return (
     <ListWithThread open={open} thread={thread} name="Threads & DMs" listHref={router.buildLocation({ ...threadsLink(), search: { show } }).href}>
-      <PaneHeader title="Threads & DMs" icon={<MessagesSquare />}>
+      <PaneHeader title="Threads & DMs" icon={<ThreadMark />}>
         {unread.length > 0 && (
           <InboxMarkAll onClick={markAll} />
         )}

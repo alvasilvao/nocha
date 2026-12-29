@@ -8,6 +8,7 @@ import * as lucide from 'lucide-react'
 import type { ReactElement } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { PAGES } from '#/components/PageShell'
+import { ThreadMark } from '#/components/ThreadMark'
 import { SHELL_MS, startPageShell, usePageShell } from '#/lib/page-shell'
 
 const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)))
@@ -135,6 +136,7 @@ it('names each page as its own header does', () => {
   const dir = path.resolve(import.meta.dirname, '../src/routes')
   // By what's drawn: an icon can have two names (Trash2 is Trash).
   const drawn = (icon: unknown) => (icon as { displayName: string }).displayName
+  const icons = { ...lucide, ThreadMark }
   const own = fs
     .readdirSync(dir)
     .filter((f) => f.endsWith('.tsx'))
@@ -144,7 +146,7 @@ it('names each page as its own header does', () => {
       const at = /createFileRoute\('([^']+)'\)/.exec(text)?.[1]
       // Tag's is for a tag that isn't there; Search and the like load nothing.
       if (!m || !at || at === '/tags/$' || !/^ {2}loader:/m.test(text)) return []
-      return [`${at.replace(/_/g, '').replace(/\/\{-\$\w+\}$/, '')}: ${drawn(lucide[m[2] as keyof typeof lucide])} ${m[1]}`]
+      return [`${at.replace(/_/g, '').replace(/\/\{-\$\w+\}$/, '')}: ${drawn(icons[m[2] as keyof typeof icons])} ${m[1]}`]
     })
   expect(Object.entries(PAGES).map(([at, p]) => `${at}: ${drawn((p.icon as ReactElement).type)} ${p.title}`).sort()).toEqual(own.sort())
 })

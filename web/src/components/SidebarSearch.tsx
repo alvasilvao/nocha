@@ -2,12 +2,13 @@
 // messages (every channel); names close to it when there's none; and a way to ask an agent instead.
 import { Link, useLoaderData, useRouter } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
-import { MessagesSquare, Search, X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { NoteMark } from '#/components/NoteMark'
 import { FolderMark } from '#/components/FolderMark'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
+import { ThreadMark } from '#/components/ThreadMark'
 import { AgentIcon } from '#/components/AgentIcon'
 import { IconTile } from '#/components/IconTile'
 import { NoteListLink } from '#/components/NoteListLink'
@@ -163,7 +164,7 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
           <Heading>Notes</Heading>
           {notes.map((n) => {
             const look = cn(heldRow, 'mx-2 flex flex-col gap-0.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent')
-            const NoteIcon = n.thread ? MessagesSquare : NoteMark
+            const NoteIcon = n.thread ? ThreadMark : NoteMark
             const words = (
               <>
                 <span className="flex items-baseline justify-between gap-2 text-sm">

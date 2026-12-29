@@ -1,8 +1,9 @@
 import { useHydrated, useLoaderData, useLocation, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, BellOff, EyeOff, MailOpen, NotebookPen, Pin } from 'lucide-react'
+import { ArrowDown, ArrowUp, BellOff, EyeOff, MailOpen, Pin } from 'lucide-react'
 import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
+import { JournalMark } from '#/components/JournalMark'
 import { AgentIcon } from '#/components/AgentIcon'
 import { setMessageHidden } from '#/functions/messages'
 import { openToday } from '#/functions/notes'
@@ -368,7 +369,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
                 <AgentIcon icon={channel.dm.icon} />
               </span>
             ) : isDaily ? (
-              <NotebookPen className="size-[1.1rem] shrink-0" strokeWidth={2.5} />
+              <JournalMark className="size-[1.1rem] shrink-0" strokeWidth={2.5} />
             ) : (
               <ChannelIcon className="size-[1.1rem] shrink-0" strokeWidth={2.5} />
             )}

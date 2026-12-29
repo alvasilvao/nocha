@@ -4,7 +4,6 @@ import {
   BellOff,
   Bot,
   CheckCheck,
-    MessagesSquare,
   NotebookPen,
   SquarePen,
   Star,
@@ -13,6 +12,8 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ChannelIcon } from '#/components/ChannelIcon'
+import { ThreadMark } from '#/components/ThreadMark'
+import { JournalMark } from '#/components/JournalMark'
 import { AgentIcon } from '#/components/AgentIcon'
 import { DropLine, dragRow, dropLook, useRowDrop } from '#/components/panel-drag'
 import { BandIcons } from '#/components/NavRail'
@@ -366,7 +367,7 @@ export function ChannelList({
               {threads.any && (
                 <Shortcut
                   to="/threads/{-$thread}"
-                  icon={MessagesSquare}
+                  icon={ThreadMark}
                   name="Threads & DMs"
                   n={threads.unread}
                   what={threads.unread > 0 ? 'new' : 'None new'}
@@ -507,7 +508,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection, inDms }: { c:
               <AgentIcon icon={c.dm.icon} />
             </span>
           ) : journal ? (
-            <NotebookPen className={cn(sidebarIcon, 'opacity-80')} strokeWidth={2.25} />
+            <JournalMark className={cn(sidebarIcon, 'opacity-80')} strokeWidth={2.25} />
           ) : (
             <ChannelIcon className={cn(sidebarIcon, 'opacity-80')} strokeWidth={2.25} />
           )}
