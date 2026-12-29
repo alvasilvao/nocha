@@ -229,3 +229,12 @@ describe('a day of the Journal', () => {
     expect(screen.getByText('Me')).toBeTruthy()
   })
 })
+
+it('a channel’s post is led by its heading, as in its feed; the bot’s answer right after it has its name', () => {
+  const post = message({ html: '<h1>Buongiorno</h1><p>Ciao</p>' })
+  const { unmount } = show({ post, replies: [reply(8)] })
+  const [entry, answer] = document.querySelectorAll('article')
+  expect(entry.textContent!.indexOf('Buongiorno')).toBeLessThan(entry.textContent!.indexOf(post.authorName))
+  expect(answer.textContent).toContain(post.authorName)
+  unmount()
+})

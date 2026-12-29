@@ -10,6 +10,7 @@ import { DayDivider } from '#/components/PaneHeader'
 import { PageMenu } from '#/components/RowMenu'
 import { getCatchUp } from '#/functions/catch-up'
 import type { CatchUpCard, CatchUpChannel } from '#/functions/catch-up'
+import { useDmWith } from '#/hooks/use-assistant'
 import { useCardsPass } from '#/hooks/use-cards-pass'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
@@ -126,6 +127,9 @@ type OpenThread = (postId: number, item?: string) => void
 
 /** `replies`: Reply under each post (several; a card with one has the box along its bottom). */
 function ChannelPosts({ card, openThread, replies }: { card: CatchUpChannel; openThread: OpenThread; replies: boolean }) {
+  // As in its channel: a feed's entries, but messages in a DM or the Journal.
+  const dm = useDmWith(card.channel.id)
+  const isFeed = !dm && card.channel.id !== 'daily'
   const reply = (id: number) => (replies ? <CardReply postId={id} onOpenThread={() => openThread(id)} /> : undefined)
   return (
     <>
@@ -137,6 +141,7 @@ function ChannelPosts({ card, openThread, replies }: { card: CatchUpChannel; ope
               key={m.id}
               m={m}
               compact={continues(ms[j - 1], m)}
+              feed={isFeed ? { fold: false, rule: j > 0 } : undefined}
               onOpenThread={(item) => openThread(m.id, item)}
               reply={reply(m.id)}
               replyBoxed={!replies}

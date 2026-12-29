@@ -124,6 +124,8 @@ export function ThreadView({
   // A day's note in the Journal is a page here too, led by its day; the replies stay messages.
   const noteName = channel.id === 'daily' ? post.noteId?.slice(post.noteId.lastIndexOf('/') + 1) : undefined
   const date = noteName && isDay(noteName) ? noteName : undefined
+  // A channel's post is an entry as in its feed; in a DM or under a day, a message.
+  const feed = !dm && channel.id !== 'daily' ? { fold: false, rule: false } : undefined
 
   return (
     <div className="flex min-h-dvh flex-col lg:min-h-full">
@@ -181,7 +183,7 @@ export function ThreadView({
               if (m.id === post.id)
                 return (
                   <div key={m.id} ref={top} className="scroll-mt-[calc(var(--pane-header)+3rem)]">
-                    <MessageItem m={post} inThread page={date ? { title: i === 0 ? day : undefined, date } : undefined} />
+                    <MessageItem m={post} inThread feed={feed} page={date ? { title: i === 0 ? day : undefined, date } : undefined} />
                   </div>
                 )
               const r = m as ThreadPage['replies'][number]
@@ -191,7 +193,7 @@ export function ThreadView({
                   {updated && <PostUpdated at={post.createdAt} />}
                   <MessageItem
                     m={r}
-                    compact={!updated && !(date && ms[i - 1]?.id === post.id) && continues(ms[i - 1], r)}
+                    compact={!updated && !((date || feed) && ms[i - 1]?.id === post.id) && continues(ms[i - 1], r)}
                     actions={
                       r.id <= lastAnswer
                         ? [{ label: 'Mark unread from here', icon: <MailOpen />, onSelect: () => void markUnreadFrom(r.id) }]
