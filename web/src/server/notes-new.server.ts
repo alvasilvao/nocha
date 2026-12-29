@@ -19,7 +19,11 @@ import { jobsByName } from './jobs.server'
 import { changesOf, ownsNote, type NoteChange } from './note-changes.server'
 import { bodyOf, refresh } from './notes.server'
 import { postNoteOfThreadNote } from './thread-notes.server'
+import { splitFrontmatter } from './notes-text.server'
+import { noteName } from '#/lib/post-title'
 import { hm, ymd } from '#/lib/dates'
+import { QUIET, countWords, countsOf, didOf, diffLines, isHeading, mentionWords, mentionedIn, newWords, readSummary, runSays, wordDiff } from '#/lib/note-diff'
+import type { Bit, Did, DiffLine } from '#/lib/note-diff'
 
 export type ChangeLine = { id: number; who: string; how: string; at: number; summary: string }
 export type NewNote = {
@@ -37,6 +41,17 @@ export type NewNote = {
   removed: number
   at: number
 }
+/** A note on a run's card. */
+export type CardNote = NewNote & {
+  /** What was done to it, and in words: "New person, mentioned in Mon 28 Dec". */
+  did: Did
+  words: string
+  /** The first lines that differ, by heading, and how many more. */
+  diff: { under: string; lines: ShownLine[] }[]
+  moreDiff: number
+}
+/** A line that's new (`now`), gone (`was`), or reworded (both, the changed words marked). */
+export type ShownLine = { was?: Bit[]; now?: Bit[] }
 
 const SHOWN_LINES = 6
 
@@ -140,6 +155,45 @@ type IndexEntry = NonNullable<ReturnType<ReturnType<typeof refresh>['get']>>
 const seenOf = (id: string) => stmt(`SELECT hash, body, seen_at FROM note_seen WHERE note_id = ?`).get(id) as Seen | undefined
 /** Changes by someone other than me since I saw it, newest first; not to-dos only moved (tidy-todos.server.ts). */
 const othersSince = (id: string, seen: Seen | undefined) => changesOf(id, 50).filter((c) => c.at >= (seen?.seen_at ?? 0) && c.author !== 'me' && c.via !== 'tidy')
+
+/** A line in a card: links as they read, not where they go; a day by its name, and no list mark. */
+const cardLine = (l: string) =>
+  plainLine(l.replace(/^\s*[-*+] /, '').replace(/\[\[(?:[^\]|#]*\/)?(\d{4}-\d{2}-\d{2})\]\]/g, (_, day: string) => noteName(day))).replace(/!?\[([^\]]{0,2000})\]\([^)]{0,4000}\)/g, '$1')
+
+function shownLine({ was, now }: DiffLine): ShownLine {
+  if (was === undefined) return { now: [{ t: cardLine(now!) }] }
+  if (now === undefined) return { was: [{ t: cardLine(was) }] }
+  // Only where a link goes changed: as written, or both would read the same.
+  const same = cardLine(was) === cardLine(now)
+  return same ? wordDiff(was, now) : wordDiff(cardLine(was), cardLine(now))
+}
+
+/** What was done to a note since I saw it, from its two versions. */
+function whatChanged(e: IndexEntry, seen: Seen | undefined, rows: NoteChange[]) {
+  // Properties aren't lines of its text.
+  const text = (body: string) => splitFrontmatter(body).content
+  const lines = diffLines(text(seen?.body ?? ''), text(bodyOf(e)))
+  const counts = countsOf(lines)
+  const mention = mentionedIn(lines)
+  const created = !seen
+  const moved = lines.length ? undefined : rows.find((c) => c.summary.startsWith('moved from '))
+  const did: Did = created ? 'created' : moved ? 'moved' : mention ? 'mention' : didOf(counts)
+  const more = mention && mentionWords(mention)
+  const words = created
+    ? newWords(e.id) + (more ? `, ${more.charAt(0).toLowerCase()}${more.slice(1)}` : '')
+    : moved
+      ? readSummary(moved.summary, e.id).words
+      : (more ?? (countWords(counts).replace(/^./, (c) => c.toUpperCase()) || QUIET))
+  // A new heading with lines under it is said by its group.
+  const withLines = new Set(lines.filter((l) => !isHeading(l.now ?? l.was!)).map((l) => l.under))
+  const told = lines.filter((l) => l.was !== undefined || !isHeading(l.now!) || !withLines.has(l.under))
+  const diff: CardNote['diff'] = []
+  for (const l of told.slice(0, SHOWN_LINES)) {
+    if (diff.at(-1)?.under !== l.under) diff.push({ under: l.under, lines: [] })
+    diff.at(-1)!.lines.push(shownLine(l))
+  }
+  return { did, words, diff, moreDiff: Math.max(0, told.length - SHOWN_LINES) }
+}
 
 async function newsOf(e: IndexEntry, seen: Seen | undefined, rows: NoteChange[]): Promise<NewNote> {
   const { added, removed } = lineDiff(seen?.body ?? '', bodyOf(e))
@@ -248,7 +302,7 @@ function byRun(list: Pending[]): Pending[][] {
 }
 
 /** One run's notes: who changed them (in words: "🗒 Daily review", "after its run"), when, and each note's news. */
-export type NewRun = { key: string; who: string; how: string; at: number; notes: NewNote[] }
+export type NewRun = { key: string; who: string; how: string; at: number; says: string; notes: CardNote[] }
 
 /** The runs with news, newest first: New in notes' cards. */
 export async function newRuns(): Promise<NewRun[]> {
@@ -257,12 +311,14 @@ export async function newRuns(): Promise<NewRun[]> {
     runs.map(async (run) => {
       const last = run[0].rows[0]
       const [line] = await changeLines([last])
+      const notes = await Promise.all(run.map(async (p): Promise<CardNote> => ({ ...(await newsOf(p.e, p.seen, p.rows)), ...whatChanged(p.e, p.seen, p.rows) })))
       return {
         key: `${last.author}:${last.via}:${last.at}`,
         who: line.who,
         how: line.how,
         at: last.at,
-        notes: await Promise.all(run.map((p) => newsOf(p.e, p.seen, p.rows))),
+        says: runSays(notes),
+        notes,
       }
     }),
   )
@@ -278,13 +334,14 @@ export type ListedNote = {
   hash: string
   title: string
   folder: string
-  /** What the run last did to it ("added 3 lines"): the lines themselves are known only until it's seen. */
-  summary: string
+  /** What the run did to it ("Added 3 lines under Log"): the lines themselves are known only until it's seen. */
+  did: Did
+  words: string
   /** Changed in this run since I last saw it. */
   unseen: boolean
 }
 /** A run as a row of New in notes' list, seen or not. */
-export type ListedRun = { id: number; who: string; how: string; day: string; time: string; notes: ListedNote[] }
+export type ListedRun = { id: number; who: string; how: string; day: string; time: string; says: string; notes: ListedNote[] }
 
 /** The list goes back this far, as Catch up's does; what's unseen, however old. */
 const LIST_MS = 30 * 86_400_000
@@ -334,14 +391,18 @@ export async function listedRuns(now = Date.now()): Promise<ListedRun[]> {
       const n = byNote.get(c.noteId)
       if (n) {
         n.unseen ||= unseen(c)
+        // Changed more than once in the run: new if it began so, or the last change that says something.
+        const earlier = readSummary(c.summary, c.noteId)
+        if (earlier.did === 'created' || n.did === 'quiet') Object.assign(n, earlier)
         continue
       }
       const e = notes.get(c.noteId)!
-      byNote.set(c.noteId, { id: e.id, hash: e.hash, title: e.title, folder: e.folder, summary: c.summary, unseen: unseen(c) })
+      byNote.set(c.noteId, { id: e.id, hash: e.hash, title: e.title, folder: e.folder, ...readSummary(c.summary, c.noteId), unseen: unseen(c) })
     }
     const at = new Date(run[0].at)
+    const listedNotes = [...byNote.values()]
     // Its first change's id: the same while the run goes on.
-    return { id: run.at(-1)!.id, who: lines[i].who, how: lines[i].how, day: ymd(at), time: hm(at), notes: [...byNote.values()] }
+    return { id: run.at(-1)!.id, who: lines[i].who, how: lines[i].how, day: ymd(at), time: hm(at), says: runSays(listedNotes), notes: listedNotes }
   })
 }
 

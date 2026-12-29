@@ -15,7 +15,9 @@
 // history goes with it.
 import path from 'node:path'
 import { db, stmt } from './db.server'
+import { countWords, countsOf, diffLines, isHeading, mentionedIn } from '#/lib/note-diff'
 import { laterLines } from './later-lines.server'
+import { splitFrontmatter } from './notes-text.server'
 import { storeOnce, stored } from './settings.server'
 import { hashOf } from './hash.server'
 import { renameOpened } from './opened-notes.server'
@@ -162,6 +164,8 @@ export function recordChanges(seen: Seen[], gone: { id: string; file: string }[]
     `INSERT INTO note_seen (note_id, hash, body, seen_at) VALUES (?, ?, ?, ?)
      ON CONFLICT (note_id) DO UPDATE SET hash = excluded.hash, body = excluded.body, seen_at = excluded.seen_at`,
   )
+  // The text before, when this process hasn't read it (just started): the version I last saw, if that's the one.
+  const lastSeen = (id: string, hash: string) => (stmt(`SELECT body FROM note_seen WHERE note_id = ? AND hash = ?`).get(id, hash) as { body: string } | undefined)?.body
   db.transaction(() => {
     if (first) {
       for (const s of seen) {
@@ -196,7 +200,7 @@ export function recordChanges(seen: Seen[], gone: { id: string; file: string }[]
         add.run(s.id, who?.author ?? 'outside', who?.via ?? 'nocha', now, `moved from ${was.id}`, JSON.stringify(laterLines(s.body)))
       } else {
         const who = claimFor(s.file, hash) ?? sessionFor(s.file, s.mtime)
-        const before = known.has(s.id) ? (s.before ?? undefined) : null
+        const before = known.has(s.id) ? (s.before ?? lastSeen(s.id, known.get(s.id)!)) : null
         add.run(s.id, who?.author ?? 'outside', who?.via ?? 'nocha', now, summarize(before, s.body), JSON.stringify(laterLines(s.body)))
         if (who?.author === 'me') seenMine.run(s.id, hash, s.body, now)
       }
@@ -229,42 +233,28 @@ export function pruneChanges() {
 
 // ── Summaries ──────────────────────────────────────────────────────────────────────────────────
 
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
-
 /**
  * One line on what changed: "new note", "added 3 lines under ## Log", "removed 1 line",
- * "added 2 lines, removed 1 under ## To do". `before` undefined: the old text isn't known (Nocha
- * was down): "changed".
+ * "reworded 1 line, added 2 under ## To do", "mentioned in Daily/2026-12-28" (a line under
+ * ## Mentions is all there is), "changed properties" (only its frontmatter). `before` undefined: the old text isn't known: "changed".
+ * lib/note-diff.ts readSummary reads them back.
  */
 export function summarize(before: string | null | undefined, after: string): string {
   if (before === null) return 'new note'
   if (before === undefined) return 'changed'
-  const was = new Map<string, number>()
-  for (const l of before.split('\n')) if (l.trim()) was.set(l, (was.get(l) ?? 0) + 1)
-  const lines = after.split('\n')
-  let added = 0
-  let firstAdded = -1
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i]
-    if (!l.trim()) continue
-    const n = was.get(l) ?? 0
-    if (n > 0) was.set(l, n - 1)
-    else {
-      added++
-      if (firstAdded < 0) firstAdded = i
-    }
-  }
-  const removed = [...was.values()].reduce((a, b) => a + b, 0)
-  if (!added && !removed) return 'changed spacing'
-  let under = ''
-  for (let i = firstAdded; i >= 0; i--)
-    if (/^#{1,6} /.test(lines[i]) && i !== firstAdded) {
-      under = ` under ${lines[i].trim()}`
-      break
-    }
-  if (added && removed) return `added ${plural(added, 'line')}, removed ${removed}${under}`
-  if (added) return `added ${plural(added, 'line')}${under}`
-  return `removed ${plural(removed, 'line')}`
+  const was = splitFrontmatter(before)
+  const now = splitFrontmatter(after)
+  const lines = diffLines(was.content, now.content)
+  if (!lines.length) return was.frontmatter === now.frontmatter ? 'changed spacing' : 'changed properties'
+  const mention = mentionedIn(lines)
+  if (mention) return `mentioned in ${mention}`
+  const words = countWords(countsOf(lines))
+  // The heading over the first line that's new, as it's written.
+  const fresh = new Set(lines.flatMap((l) => (l.now === undefined ? [] : [l.now])))
+  const all = now.content.split('\n')
+  const first = all.findIndex((l) => fresh.has(l))
+  const under = first < 0 ? undefined : all.slice(0, first).filter(isHeading).at(-1)
+  return words + (under ? ` under ${under.trim()}` : '')
 }
 
 export function isVia(v: unknown): v is Via {
