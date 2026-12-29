@@ -268,7 +268,7 @@ function Layout() {
   const pageHead = usePageHead(paneRef, !!side, paneKey)
   // In the Home Screen app, other sites open in the in-app browser sheet, not in Safari.
   useInAppLinks()
-  // Links on Read later have their 📖 wherever they are.
+  // A link's menu says Save to Read later or Remove, wherever it is.
   useEffect(() => setSavedUrls(readLater.urls ?? []), [readLater.urls])
   // [[Links]] in posts and threads open their note (and make it, if it isn't there yet).
   useWikilinkClicks()

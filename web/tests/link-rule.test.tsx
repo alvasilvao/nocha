@@ -18,7 +18,7 @@ const { Properties } = await import('#/components/Properties')
 const { RowMenu } = await import('#/components/RowMenu')
 const { livePreview } = await import('#/components/live-preview')
 const { frontmatter } = await import('#/components/frontmatter')
-const { isSaved, savedCss, setSavedUrls } = await import('#/lib/read-later')
+const { isSaved, setSavedUrls } = await import('#/lib/read-later')
 const { useWikilinkClicks } = await import('#/hooks/use-open-note')
 const { renderMarkdown } = await import('#/server/markdown.server')
 
@@ -118,16 +118,6 @@ describe('on Read later', () => {
     pressToast()
     expect(isSaved(WEB)).toBe(true)
     await waitFor(() => expect(enqueue).toHaveBeenLastCalledWith({ kind: 'later-add', url: WEB }))
-  })
-
-  it('its 📖 is by its address, which can’t end the rule', () => {
-    const odd = 'https://e.com/"]{}*{display:none}\\'
-    setSavedUrls([WEB, odd])
-    const css = savedCss()
-    expect(css).toContain(`.cm-mdlink[data-href="${WEB}"]`)
-    expect(css).toContain('https://e.com/\\22 ]{}*{display:none}\\5c "')
-    setSavedUrls([])
-    expect(savedCss()).toBe('')
   })
 })
 

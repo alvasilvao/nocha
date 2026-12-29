@@ -400,10 +400,10 @@ input[type='checkbox'] { accent-color: var(--primary); }
   /* Links in a text, one look everywhere: `.md a` in posts, to-dos and saved articles, .cm-* in the note editor, .text-link on
      a link outside those (Properties.tsx). Underlined: it opens beside the page, or a website. */
   :is(.md a, .text-link, .cm-mdlink, .cm-wikilink) { @apply cursor-pointer text-primary underline underline-offset-4 decoration-primary/30 hover:decoration-primary; }
-  /* A website's opens a new tab: a small ↗ after it (as text, not an emoji; kept on the last word's line), then 📖 if it's on
-     Read later (--link-saved: lib/read-later.ts). Not one to a section of the article it's in. */
+  /* A website's opens a new tab: a small ↗ after it (as text, not an emoji; kept on the last word's line).
+     Not one to a section of the article it's in. */
   :is(.md a[href^='http']:not(.section-link, :has(img)), .text-link[href^='http'], .cm-mdlink[data-href^='http'])::after {
-    content: '\2060\2197\FE0E' var(--link-saved, '');
+    content: '\2060\2197\FE0E';
     @apply ml-px text-[0.75em] text-muted-foreground;
   }
   /* A note's has its : before it, as in the lists (NoteMark.tsx); said by no screen reader. Not on the cursor's line, nor where the

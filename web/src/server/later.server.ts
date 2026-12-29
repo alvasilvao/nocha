@@ -241,7 +241,7 @@ type SavedRow = {
   article: string | null
 }
 
-/** The links on the list, archived ones too: each one's 📖, and Remove in its menu (lib/read-later.ts). */
+/** The links on the list, archived ones too: Remove in each one's menu (lib/read-later.ts). */
 export const savedUrls = () => stmt("SELECT url FROM saved WHERE kind = 'read' AND done_at IS NULL ORDER BY id DESC LIMIT 1000", true).all() as string[]
 
 /** How many links are to read, and the one on top (the side panel). */
