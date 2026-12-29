@@ -14,6 +14,8 @@ import type { Place } from '#/lib/place-links'
 import { goesToPage, isNochaLink } from '#/lib/nocha-links'
 import { placeHtml, places } from './places.server'
 import { cleanTag, tagPath } from '#/lib/tags'
+import { ymd } from '#/lib/dates'
+import { todoChips } from '#/lib/todo-fields'
 
 /** A note's page: /notes/<its slug>, each part URL-encoded. */
 export const notePath = (id: string) => '/notes/' + noteSlug(id).split('/').map(encodeURIComponent).join('/')
@@ -199,6 +201,27 @@ let webPictures = false
 /** A quote's last line, `— ` and a link to a note that's there or to a message. */
 const QUOTE_SOURCE = /(?:<p>|<br>\n?)— <a href="[^"]*" class="(?:wikilink"[^>]*|nocha-link")>(?:(?!<\/a>).)*<\/a><\/p>\s*$/
 
+/** The time an item starts with (`- 20:27 packing`), as the editor draws it. */
+const STAMP = /^(<li>(?:<p>)?(?:<input[^>]*>)?(?:<span class="done">)?)(\d{1,2}:\d{2}) /
+const STAMPED = '$1<span class="entry-time">$2 </span>'
+const AFTER_BOX = /^((?:<p>)?<input[^>]*>) /
+
+/** A ticked item's own words, struck out in a note (.done in styles.css). */
+const struck = (body: string) => body.replace(/^((?:<p>)?<input[^>]*>)((?:(?!<\/?(?:p|ul|ol|div|pre|blockquote|details|table|h\d)\b)[\s\S])+)/, '$1<span class="done">$2</span>')
+
+/** A to-do's item with its details as in the editor: "📅 Today 14:00", not the text they're written in. */
+function withChips(body: string, text: string, done: boolean) {
+  // Its own words, before a list inside it.
+  const nested = body.search(/<[uo]l[ >]/)
+  let own = nested < 0 ? body : body.slice(0, nested)
+  for (const c of todoChips(text, ymd(new Date()), done)) {
+    const raw = escapeHtml(text.slice(c.from, c.to))
+    const at = own.lastIndexOf(raw)
+    if (at >= 0) own = `${own.slice(0, at)}<span class="${c.look}">${escapeHtml(c.label)}</span>${own.slice(at + raw.length)}`
+  }
+  return nested < 0 ? own : own + body.slice(nested)
+}
+
 const marked = new Marked({
   gfm: true,
   extensions: [embed, wikilink, hashtag, placeLink, blockId],
@@ -207,12 +230,14 @@ const marked = new Marked({
   renderer: {
     // A checklist item (`- ( ) milk`, lib/editor-blocks.ts): a square box, read only here.
     listitem(item) {
-      const body = this.parser.parse(item.tokens)
-      const m = /^\(([ xX])\)(?:\s|$)/.exec(item.text)
-      if (!m) return `<li>${body}</li>\n`
-      const done = m[1] !== ' '
-      const box = `<input type="checkbox" class="checklist" disabled${done ? ' checked' : ''}> `
-      return `<li>${body.replace(/^(<p>)?\([ xX]\)\s?/, (_all, p = '') => p + box)}</li>\n`
+      let body = this.parser.parse(item.tokens)
+      const check = /^\(([ xX])\)(?:\s|$)/.exec(item.text)
+      if (check) body = body.replace(/^(<p>)?\([ xX]\)\s?/, (_all, p = '') => `${p}<input type="checkbox" class="checklist" disabled${check[1] === ' ' ? '' : ' checked'}>`)
+      const done = check ? check[1] !== ' ' : !!item.checked
+      if (item.task) body = withChips(body, item.text.split('\n')[0], done)
+      if (item.task || check) return `<li>${done ? struck(body.replace(AFTER_BOX, '$1')) : body.replace(AFTER_BOX, '$1')}</li>\n`.replace(STAMP, STAMPED)
+      const li = `<li>${body}</li>\n`
+      return STAMP.test(li) ? li.replace(STAMP, STAMPED).replace('<li>', '<li class="entry">') : li
     },
     html({ text }) {
       return escapeHtml(text)
@@ -274,8 +299,8 @@ const MAX_KEPT_CHARS = 1_000_000
 export function renderMarkdown(md: string, { pictures = false } = {}) {
   const version = notesVersion()
   if (rendered.version !== version) rendered = { version, html: new Map(), bytes: 0 }
-  // A ~name is a link only while there's a channel or folder it names.
-  const key = (pictures ? '+' : '-') + md + (md.includes('~') ? '\0' + places().key : '')
+  // A ~name is a link only while there's a channel or folder it names; a to-do's day is "Today" only today.
+  const key = (pictures ? '+' : '-') + md + (md.includes('~') ? '\0' + places().key : '') + (/[📅✅]/u.test(md) ? '\0' + ymd(new Date()) : '')
   let html = rendered.html.get(key)
   if (html === undefined) {
     webPictures = pictures

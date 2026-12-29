@@ -208,7 +208,7 @@ const theme = EditorView.theme({
     boxSizing: 'border-box',
     width: '18px',
     height: '18px',
-    marginRight: '8px',
+    marginRight: 'calc(var(--list-step) - 18px)',
     // From the top: ticked, its ✓ would move it down.
     verticalAlign: 'top',
     marginTop: 'calc((1.5 * var(--body-size) - 18px) / 2)',
@@ -226,33 +226,15 @@ const theme = EditorView.theme({
     backgroundColor: 'var(--primary)',
     color: 'var(--primary-foreground)',
   },
-  '.cm-task-line-done': { color: 'var(--muted-foreground)', textDecoration: 'line-through' },
-  // Dots and checkboxes take the same 26px, so items line up and wrap under their text.
-  '.cm-bullet': { display: 'inline-block', textIndent: '0', width: '26px', paddingLeft: '5px', boxSizing: 'border-box', color: 'var(--muted-foreground)' },
-  '.cm-line.cm-item-line': { paddingLeft: '26px', textIndent: '-26px' },
+  // Dots, numbers and checkboxes take one step, so items line up and wrap under their text.
+  '.cm-bullet': { display: 'inline-block', textIndent: '0', width: 'var(--list-step)', paddingLeft: '9px', boxSizing: 'border-box' },
+  '.cm-number': { display: 'inline-block', textIndent: '0', minWidth: 'var(--list-step)', whiteSpace: 'pre', textAlign: 'right', fontVariantNumeric: 'tabular-nums' },
+  '.cm-number, .cm-number span': { color: 'inherit' },
+  '.cm-indent': { display: 'inline-block', textIndent: '0', width: 'calc(var(--steps) * var(--list-step))', whiteSpace: 'pre' },
+  '.cm-line.cm-item-line': { paddingLeft: 'calc(var(--steps) * var(--list-step))', textIndent: 'calc(var(--steps) * -1 * var(--list-step))' },
   // A list right under a paragraph: the gap a blank line would give (live-preview.ts).
   '.cm-line.cm-list-start': { paddingTop: 'var(--text-gap)' },
-  '.cm-time': { fontSize: '0.8em', color: 'var(--muted-foreground)', fontVariantNumeric: 'tabular-nums', marginRight: '0.15em' },
-  // A to-do's details as chips (live-preview.ts); a tap opens its editor.
-  '.cm-todo-chip': {
-    display: 'inline-block',
-    textIndent: '0',
-    margin: '0 0.1em',
-    padding: '0 0.5em',
-    borderRadius: '9999px',
-    fontSize: '0.75em',
-    lineHeight: '1.6',
-    verticalAlign: '0.1em',
-    whiteSpace: 'nowrap',
-    fontVariantNumeric: 'tabular-nums',
-    textDecoration: 'none',
-    backgroundColor: 'var(--muted)',
-    color: 'var(--muted-foreground)',
-    cursor: 'pointer',
-  },
-  '.cm-todo-chip-when': { backgroundColor: 'color-mix(in oklch, var(--today, var(--primary)) 12%, transparent)', color: 'var(--today, var(--primary))' },
-  '.cm-todo-chip-late': { backgroundColor: 'color-mix(in oklch, var(--destructive) 12%, transparent)', color: 'var(--destructive)' },
-  '.cm-task-line-done .cm-todo-chip': { backgroundColor: 'var(--muted)', color: 'var(--muted-foreground)' },
+  // A to-do's details as chips (live-preview.ts): .todo-chip in styles.css, as in rendered text.
   '.cm-todo-edit': {
     display: 'inline-block',
     textIndent: '0',

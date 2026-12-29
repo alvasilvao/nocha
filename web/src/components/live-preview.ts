@@ -25,24 +25,23 @@ import { placesIn } from '#/lib/place-links'
 import type { FindPlace } from '#/lib/place-links'
 import { CHECK_ITEM } from '#/lib/editor-blocks'
 import { doneTarget, isEmptyItem } from '#/lib/task-lines'
-import { dayLabel, ymd } from '#/lib/dates'
-import { fieldRanges, markDoneOn, nextTodo, parseTodo, remindChip, whenLabel } from '#/lib/todo-fields'
+import { ymd } from '#/lib/dates'
+import { markDoneOn, nextTodo, parseTodo, todoChips } from '#/lib/todo-fields'
 
 /** A to-do's detail as a chip ("📅 Today 14:00", "🔔 30 min"); a tap opens its editor. */
 class FieldChip extends WidgetType {
   constructor(
     readonly label: string,
-    readonly kind: string,
-    readonly late: boolean,
+    readonly look: string,
   ) {
     super()
   }
   eq(other: FieldChip) {
-    return other.label === this.label && other.kind === this.kind && other.late === this.late
+    return other.label === this.label && other.look === this.look
   }
   toDOM() {
     const el = document.createElement('span')
-    el.className = `cm-todo-chip cm-todo-chip-${this.kind}${this.late ? ' cm-todo-chip-late' : ''}`
+    el.className = `cm-todo-chip ${this.look}`
     el.setAttribute('role', 'button')
     el.textContent = this.label
     return el
@@ -111,8 +110,15 @@ class BulletWidget extends WidgetType {
 const hide = Decoration.replace({})
 const bullet = Decoration.replace({ widget: new BulletWidget() })
 const doneLine = Decoration.line({ class: 'cm-task-line-done' })
-// A top-level item's wrapped lines start under its text, not under its dot or checkbox.
-const itemLine = Decoration.line({ class: 'cm-item-line' })
+// An item's text starts a step in for each list it's in (--list-step in styles.css, as in rendered text), and its wrapped
+// lines under it, not under its dot, number or checkbox. The spaces it's written with take that room.
+const stepped = <T>(make: (steps: number) => T) => {
+  const made: T[] = []
+  return (steps: number) => (made[steps] ??= make(steps))
+}
+const itemLine = stepped((steps) => Decoration.line({ class: 'cm-item-line', attributes: { style: `--steps: ${steps}` } }))
+const indent = stepped((steps) => Decoration.mark({ class: 'cm-indent', attributes: { style: `--steps: ${steps}` } }))
+const numberMark = Decoration.mark({ class: 'cm-number' })
 // A list straight after a paragraph (no blank line between, as a to-do typed or added at the end of
 // the note under some text) starts a line lower, as if there were one: the file stays as it is.
 const listStart = Decoration.line({ class: 'cm-list-start' })
@@ -121,7 +127,7 @@ const HEADING = /^#{1,6}(?:\s|$)/
 /** [text](address): underlined, or a pill if it goes to another page of Nocha's. */
 const mdLink = (href: string) => Decoration.mark({ class: goesToPage(href) ? 'cm-mdlink cm-page-link' : 'cm-mdlink', attributes: { 'data-href': href } })
 const wikiMark = Decoration.mark({ class: 'cm-wikilink-mark' })
-const timeMark = Decoration.mark({ class: 'cm-time' })
+const timeMark = Decoration.mark({ class: 'cm-time entry-time' })
 const blockIdMark = Decoration.mark({ class: 'cm-block-id' })
 const quoteLine = Decoration.line({ class: 'cm-quote-line' })
 // Headings and blank lines are marked for posts, which space them as a rendered post (styles.css).
@@ -205,13 +211,8 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
       return
     }
     const text = state.sliceDoc(from, to)
-    const f = parseTodo(text)
-    for (const r of fieldRanges(text)) {
-      if (r.kind === 'time') continue // the old order's time first: a stamp
-      const label =
-        r.kind === 'repeat' ? `🔁 ${f.repeat}` : r.kind === 'when' ? `📅 ${whenLabel(f, today)}` : r.kind === 'remind' ? remindChip(f.remind ?? 'off') : `✓ ${dayLabel(f.doneOn!, today)}`
-      const late = r.kind === 'when' && !checked && !!f.day && f.day < today
-      const range = Decoration.replace({ widget: new FieldChip(label, r.kind, late) }).range(from + r.from, from + r.to)
+    for (const c of todoChips(text, today, checked)) {
+      const range = Decoration.replace({ widget: new FieldChip(c.label, c.look) }).range(from + c.from, from + c.to)
       decos.push(range)
       atomic.push(range)
     }
@@ -258,6 +259,16 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
             const marker = task?.name === 'Task' ? task.firstChild : null
             const line = state.doc.lineAt(n.from)
             const top = n.from === line.from
+            let depth = 0
+            for (let p = n.node.parent?.parent?.parent; p; p = p.parent) if (p.name === 'ListItem') depth++
+            const lead = state.sliceDoc(line.from, n.from)
+            // Not in a quote, which has its bar.
+            const inStep = !lead.trim()
+            const step = () => {
+              if (!inStep) return
+              decos.push(itemLine(depth + 1).range(line.from))
+              if (lead) decos.push(indent(depth).range(line.from, n.from))
+            }
             if (top && line.number > 1) {
               const prev = state.doc.line(line.number - 1).text
               if (prev.trim() && !LIST_ITEM.test(prev) && !HEADING.test(prev)) decos.push(listStart.range(line.from))
@@ -272,7 +283,8 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
               decos.push(r)
               atomic.push(r)
               if (checked) decos.push(doneLine.range(line.from))
-              if (top && start === n.from) decos.push(itemLine.range(line.from))
+              step()
+              if (start !== n.from) decos.push(numberMark.range(n.from, start))
             } else if (marker?.name === 'TaskMarker') {
               // `- [ ] ` (the space too) is one round checkbox; `1. [ ]` keeps its number.
               const checked = /x/i.test(state.sliceDoc(marker.from, marker.to))
@@ -282,7 +294,8 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
               decos.push(r)
               atomic.push(r)
               if (checked) decos.push(doneLine.range(line.from))
-              if (top && start === n.from) decos.push(itemLine.range(line.from))
+              step()
+              if (start !== n.from) decos.push(numberMark.range(n.from, start))
               stamp(end)
               todoFields(end, line.to, checked)
             } else if (/^[-*+]$/.test(state.sliceDoc(n.from, n.to))) {
@@ -294,9 +307,26 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
               atomic.push(r)
               if (time) decos.push(entryLine.range(line.from), timeMark.range(end, end + time + 1))
               else {
-                if (top) decos.push(itemLine.range(line.from))
+                step()
                 stamp(end)
               }
+            } else {
+              // `1. `
+              step()
+              if (state.sliceDoc(n.to, n.to + 1) === ' ') decos.push(numberMark.range(n.from, n.to + 1))
+            }
+            return
+          }
+          case 'Paragraph': {
+            // An item's further lines, written with spaces: under its text.
+            if (n.node.parent?.name !== 'ListItem') return
+            let depth = 0
+            for (let p = n.node.parent.parent; p; p = p.parent) if (p.name === 'ListItem') depth++
+            const own = state.doc.lineAt(n.node.parent.from).number
+            for (let i = Math.max(state.doc.lineAt(n.from).number, own + 1); i <= state.doc.lineAt(n.to).number; i++) {
+              const line = state.doc.line(i)
+              const lead = /^[ \t]+(?=\S)/.exec(line.text)?.[0].length
+              if (lead) decos.push(itemLine(depth + 1).range(line.from), indent(depth + 1).range(line.from, line.from + lead))
             }
             return
           }

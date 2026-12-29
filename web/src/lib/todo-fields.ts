@@ -249,5 +249,16 @@ export function whenLabel(f: Pick<TodoFields, 'day' | 'start' | 'end'>, today: s
   return dayLabel(f.day, today) + time
 }
 
+/** A to-do's details as they're shown, in the editor (live-preview.ts) and in rendered text (markdown.server.ts): where each is in its text, and its words. `late`: open past its day. */
+export function todoChips(text: string, today: string, done: boolean) {
+  const f = parseTodo(text)
+  return fieldRanges(text).flatMap(({ from, to, kind }) => {
+    if (kind === 'time') return [] // the old order's time first: words, small (entry-time)
+    const label =
+      kind === 'repeat' ? `🔁 ${f.repeat}` : kind === 'when' ? `📅 ${whenLabel(f, today)}` : kind === 'remind' ? remindChip(f.remind ?? 'off') : `✓ ${dayLabel(f.doneOn!, today)}`
+    return [{ from, to, label, look: `todo-chip todo-chip-${kind}${kind === 'when' && !done && f.day && f.day < today ? ' todo-chip-late' : ''}` }]
+  })
+}
+
 /** "🔔 30 min", "🔕": a to-do's own notification, for a chip. */
 export const remindChip = (r: number | 'off') => (r === 'off' ? '🔕' : `🔔 ${r === 0 ? 'at start' : remindLabel(r)}`)

@@ -21,6 +21,8 @@
   --h1-size: 1.35em;
   --h2-size: 1.15em;
   --text-gap: 0.625rem;
+  /* How far each list sets its items in: room for a dot, a number or a checkbox (18px). */
+  --list-step: 1.5rem;
   /* The side panel's rows (channels, notes tree, section headings): sidebar-styles.ts. */
   --sidebar-size: 17px;
   --sidebar-row: 2.75rem;

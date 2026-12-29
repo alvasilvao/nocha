@@ -386,7 +386,7 @@ input[type='checkbox'] { accent-color: var(--primary); }
   .md h1 { @apply mt-0.5 mb-1 text-[length:var(--h1-size)] font-bold leading-snug; }
   .md p > em:only-child { @apply text-muted-foreground; }
   .md h2 { @apply mt-5 mb-1 text-[length:var(--h2-size)] font-bold leading-snug; }
-  .md h3 { @apply mt-4 mb-0.5 font-bold leading-snug; }
+  .md :is(h3, h4, h5, h6) { @apply mt-4 mb-0.5 font-bold leading-snug; }
   /* 💬 at the end of an item of a post that takes replies (components/threads/use-item-reply-buttons.ts). */
   .md h3 .item-reply {
     @apply ml-1.5 inline-grid size-7 place-items-center rounded-md align-middle text-[13px] opacity-60 transition-opacity hover:bg-muted hover:opacity-100 md:size-6 md:opacity-0;
@@ -423,13 +423,13 @@ input[type='checkbox'] { accent-color: var(--primary); }
   .md .embed > :last-child { @apply mb-0; }
   /* A pill goes to another page (a #tag, a ~channel or ~folder: lib/place-links.ts; a link to one of Nocha's: lib/nocha-links.ts); an underlined link opens beside, as a #tag does. */
   :is(.md a, .text-link):is(.tag, .place-link, .page-link), :is(.md a, .cm-tag, .cm-place, .cm-page-link):is(.cm-tag, .cm-place, .cm-page-link) { @apply box-decoration-clone cursor-pointer rounded-full bg-primary/10 text-primary px-1.5 py-px text-[0.9em] no-underline hover:bg-primary/20; }
-  .md ul { @apply my-[var(--text-gap)] list-disc pl-5; }
-  .md ol { @apply my-[var(--text-gap)] list-decimal pl-5; }
+  .md ul { @apply my-[var(--text-gap)] list-disc pl-(--list-step); }
+  .md ol { @apply my-[var(--text-gap)] list-decimal pl-(--list-step); }
   .md li { @apply my-1; }
   .md li > :is(ul, ol) { @apply my-1; }
   /* A to-do round, a checklist's item square, as in the note editor (.cm-task), in place of the list's dot or number. */
   .md li:has(> input[type='checkbox']), .md li:has(> p:first-child > input[type='checkbox']) { @apply list-none; }
-  .md li input[type='checkbox'] { width: 1.05rem; height: 1.05rem; margin: 0.19em 0 0 -1.3rem; vertical-align: top; border-radius: 9999px; }
+  .md li input[type='checkbox'] { width: 18px; height: 18px; margin: calc((1.5em - 18px) / 2) calc(var(--list-step) - 18px) 0 calc(-1 * var(--list-step)); vertical-align: top; border-radius: 9999px; }
   .md li input[type='checkbox']:disabled { opacity: 1; }
   .md li input[type='checkbox'].checklist { border-radius: 4px; }
   .md img { @apply max-w-full rounded-lg; }
@@ -615,9 +615,17 @@ input[type='checkbox'] { accent-color: var(--primary); }
 .cm-editor :is(.cm-blank, .cm-title-line) + .cm-line.cm-entry { padding-top: 0; }
 .cm-editor :is(.cm-h1, .cm-h2, .cm-h3) + .cm-line.cm-entry { padding-top: 0.25rem; }
 .cm-editor .cm-entry .cm-time { font-size: 0.8125rem; margin: 0; }
+/* The same in rendered text: a list of its own there, so the item goes out to its edge. */
+:is(.md, .embed) > ul > .entry { margin: var(--text-gap) 0 var(--text-gap) calc(-1 * var(--list-step)); list-style: none; }
+:is(.md, .embed) > ul > .entry > :is(ul, ol) { margin-left: var(--list-step); }
+:is(.md, .embed) > ul > .entry > .entry-time, :is(.md, .embed) > ul > .entry > p:first-child > .entry-time { font-size: 0.8125rem; margin: 0; }
 @media (min-width: 56.25rem) {
   .cm-editor .cm-line.cm-entry { padding-left: 3.25rem; text-indent: -3.25rem; }
   .cm-editor .cm-entry .cm-time { display: inline-block; width: 3.25rem; text-indent: 0; }
+  :is(.md, .embed) > ul > .entry { padding-left: 3.25rem; text-indent: -3.25rem; }
+  :is(.md, .embed) > ul > .entry > :not(.entry-time, p:first-child) { text-indent: 0; }
+  :is(.md, .embed) > ul > .entry > :is(ul, ol) { margin-left: calc(var(--list-step) - 3.25rem); }
+  :is(.md, .embed) > ul > .entry > .entry-time, :is(.md, .embed) > ul > .entry > p:first-child > .entry-time { display: inline-block; width: 3.25rem; text-indent: 0; }
 }
 /* A quote: a bar along it, in grey, as in a rendered post. */
 .cm-editor .cm-line.cm-quote-line { border-left: 2px solid var(--border); padding-left: 0.75rem; color: var(--muted-foreground); }
@@ -630,6 +638,19 @@ input[type='checkbox'] { accent-color: var(--primary); }
 .cm-editor .cm-quote-fold .cm-quote-more { margin-left: 0; }
 .cm-editor .cm-quote-more:hover { text-decoration: underline; }
 
-/* In a channel: a to-do's details as plain text, ticked ones not struck out. */
-.message .cm-editor .cm-task-line-done { color: inherit; text-decoration: none; }
-.message .cm-editor .cm-todo-chip:not(.cm-todo-chip-late) { display: inline; vertical-align: baseline; padding: 0; margin: 0; border-radius: 0; background: none; color: inherit; font-size: inherit; line-height: inherit; }
+/* A time an item starts with. (One that's an entry of its own: above.) */
+.entry-time { font-size: 0.8em; color: var(--muted-foreground); font-variant-numeric: tabular-nums; margin-right: 0.15em; }
+/* A to-do's details (todoChips in lib/todo-fields.ts), in the editor and in rendered text; in the editor a tap opens the to-do's. */
+.todo-chip {
+  display: inline-block; text-indent: 0; margin: 0 0.1em; padding: 0 0.5em; border-radius: 9999px; font-size: 0.75em; line-height: 1.6; vertical-align: 0.1em;
+  white-space: nowrap; font-variant-numeric: tabular-nums; text-decoration: none; background-color: var(--muted); color: var(--muted-foreground);
+}
+.cm-todo-chip { cursor: pointer; }
+.todo-chip-when { background-color: color-mix(in oklch, var(--today, var(--primary)) 12%, transparent); color: var(--today, var(--primary)); }
+.todo-chip-late { background-color: color-mix(in oklch, var(--destructive) 12%, transparent); color: var(--destructive); }
+/* A ticked item: struck out in a note. */
+.cm-task-line-done, .md .done { color: var(--muted-foreground); text-decoration: line-through; }
+:is(.cm-task-line-done, .done) .todo-chip { background-color: var(--muted); color: var(--muted-foreground); }
+/* In a channel: as plain text, ticked ones not struck out. */
+.message :is(.cm-task-line-done, .done) { color: inherit; text-decoration: none; }
+.message .todo-chip:not(.todo-chip-late) { display: inline; vertical-align: baseline; padding: 0; margin: 0; border-radius: 0; background: none; color: inherit; font-size: inherit; line-height: inherit; }
