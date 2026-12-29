@@ -19,12 +19,12 @@ const SUGGESTIONS = ['What can you do for me?', 'What did I write about this wee
 /** What was shown last, by agent: a DM opened again has it at once, while it's asked again. */
 const known = new Map<string, Intro>()
 
-/** `who`: its name and icon, known before the rest is. `empty`: nothing said yet, so a hello, and questions to start with
+/** `who`: its name and icon, known before the rest is. `loaded`: the rest, as the page came with it (asked again still: it may be older). `empty`: nothing said yet, so a hello, and questions to start with
  * (`onSuggest` puts one in the ask box). */
-export function AgentIntro({ id, who, empty, onSuggest }: { id: string; who: { label: string; icon: string }; empty: boolean; onSuggest?: (question: string) => void }) {
+export function AgentIntro({ id, who, loaded, empty, onSuggest }: { id: string; who: { label: string; icon: string }; loaded?: Intro | null; empty: boolean; onSuggest?: (question: string) => void }) {
   const signedOut = useLoaderData({ from: '__root__', select: (d) => d.setup.left.includes('claude') })
   const name = useLoaderData({ from: '__root__', select: (d) => (d.settings.name === DEFAULT_SETTINGS.name ? '' : d.settings.name) })
-  const [intro, setIntro] = useState<Intro | null>(() => known.get(id) ?? null)
+  const [intro, setIntro] = useState<Intro | null>(() => known.get(id) ?? loaded ?? null)
   useEffect(() => {
     let here = true
     getAgentIntro({ data: id }).then(

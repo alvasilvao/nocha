@@ -1,7 +1,8 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { ChevronLeft } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { useCanStepBack } from '#/hooks/use-can-step-back'
+import { DAY_START_PX, dayRead } from '#/lib/day-read'
 import { goBack, isTabPage, useShownPathname } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
@@ -86,26 +87,15 @@ export function DayDivider({ day }: { day: string }) {
  */
 export function HeaderDay() {
   const ref = useRef<HTMLSpanElement>(null)
-  const [day, setDay] = useState('')
-  useEffect(() => {
-    const header = ref.current?.closest('header')
-    const page = header?.parentElement
-    if (!header || !page) return
+  useLayoutEffect(() => {
+    const el = ref.current
+    const header = el?.closest('header')
+    if (!el || !header) return
     let frame = 0
     const look = () => {
       frame = 0
-      const under = header.getBoundingClientRect().bottom
-      let now = ''
-      for (const el of page.querySelectorAll<HTMLElement>('[data-day]')) {
-        const { top } = el.getBoundingClientRect()
-        if (top + DAY_START_PX > under) {
-          // The next day starts right here, and says so itself.
-          if (top < under + DAY_START_PX) now = ''
-          break
-        }
-        now = el.dataset.day ?? ''
-      }
-      setDay(now)
+      const day = dayRead(header, DAY_START_PX)
+      if (el.textContent !== day) el.textContent = day
     }
     const soon = () => (frame ||= requestAnimationFrame(look))
     soon()
@@ -116,15 +106,20 @@ export function HeaderDay() {
       cancelAnimationFrame(frame)
     }
   }, [])
+  // Its text is put there by hand, not by React: the page the server sent has it before the app starts (LAND in
+  // components/ChannelRoute.tsx), and it stays.
   return (
-    <span ref={ref} aria-hidden className="ml-1.5 min-w-0 truncate text-[13px] font-normal text-muted-foreground">
-      {day}
-    </span>
+    <span
+      ref={ref}
+      aria-hidden
+      data-header-day=""
+      suppressHydrationWarning
+      dangerouslySetInnerHTML={NOTHING}
+      className="ml-1.5 min-w-0 truncate text-[13px] font-normal text-muted-foreground"
+    />
   )
 }
-
-/** A day's own line or title: under the header by this much, it can't be read any more. */
-const DAY_START_PX = 36
+const NOTHING = { __html: '' }
 
 /** Where unread messages start: a line with "New" at its end (in red). */
 export function NewDivider() {

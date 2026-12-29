@@ -75,8 +75,25 @@ export type AgentIntro = {
   jobs: { name: string; label: string; icon: string; paused: boolean; when: string[] }[]
 }
 
+// The last answer for each agent: asking takes two commands, and its DM's page doesn't wait for them.
+const last = new Map<string, AgentIntro | null>()
+const FIRST_WAIT_MS = 400
+
+/** agentIntro as it last was, for the DM's page to come with (the page then asks again). Not known yet: waited for a
+ * moment, then undefined. */
+export async function lastIntro(id: string): Promise<AgentIntro | null | undefined> {
+  if (last.has(id)) return last.get(id)
+  return Promise.race([agentIntro(id).catch(() => undefined), new Promise<undefined>((r) => setTimeout(r, FIRST_WAIT_MS))])
+}
+
 /** Who an agent is, for the top of its DM: what it's for and its jobs. Null when the agent is gone. */
 export async function agentIntro(id: string): Promise<AgentIntro | null> {
+  const intro = await askIntro(id)
+  last.set(id, intro)
+  return intro
+}
+
+async function askIntro(id: string): Promise<AgentIntro | null> {
   const [{ agents }, { jobs }] = await Promise.all([listAgentInfo(), jobsToShow()])
   const agent = agents.find((a) => a.id === id)
   if (!agent) return null

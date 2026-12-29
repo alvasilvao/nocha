@@ -3,6 +3,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { getPushConfig } from '#/functions/push'
 import type { SetupStep } from '#/functions/welcome'
+import { keepDeviceSetup } from '#/lib/device-setup'
+import type { DeviceWord } from '#/lib/device-setup'
 import { canInstall, install, onInstallable } from '#/lib/install'
 import { isLookStep, isWantStep } from '#/lib/look-around'
 import { failed } from '#/lib/notice'
@@ -45,11 +47,15 @@ const isLater = () => {
   }
 }
 
+/** How the list last looked here, as the page came with it: what the server draws, and the page until the device has said. */
+const useSeen = () => useLoaderData({ from: '__root__', select: (d) => d.setup.device })
+
 /** Whether this device's list has a step: the shortcuts only on a computer (once the device says so), and not the
  * optional ones where they were put off. */
 export function useStepHere() {
-  const later = useSyncExternalStore(onFolded, isLater, () => false)
-  const computer = useSyncExternalStore(onFolded, () => !isCoarsePointer(), () => false)
+  const seen = useSeen()
+  const later = useSyncExternalStore(onFolded, isLater, () => !!seen?.includes('later'))
+  const computer = useSyncExternalStore(onFolded, () => !isCoarsePointer(), () => !!seen?.includes('keys'))
   return (s: SetupStep) => (s === 'keys' ? computer : !later || !isWantStep(s) || isLookStep(s))
 }
 
@@ -77,37 +83,48 @@ const skipHere = (steps: DeviceStep[], skip: boolean) => {
  * What this device still needs, for Finish setting up (components/SetupList.tsx): the home screen (a phone
  * that was added, in its browser) and notifications, which a browser gives only from a tap. An iPhone gives
  * them only in the home screen app, so there they come after it. Not where they're blocked or can't be.
- * None on the server. `folded`: only the list's heading shows on this device.
+ * On the server, as they last were here (lib/device-setup.ts). `folded`: only the list's heading shows on this device.
  */
 export function useDeviceSteps() {
   const signedIn = useLoaderData({ from: '__root__', select: (d) => d.signedIn })
   const installable = useSyncExternalStore(onInstallable, canInstall, () => false)
+  const seen = useSeen()
   const [state, setState] = useState<PushState | null>(null)
-  const folded = useSyncExternalStore(onFolded, isFolded, () => false)
-  // On the server, as if put off: the optional rows then appear once the device says, rather than vanish.
-  const later = useSyncExternalStore(onFolded, isLater, () => true)
+  const folded = useSyncExternalStore(onFolded, isFolded, () => !!seen?.includes('folded'))
+  // On the server, for a device that hasn't said yet, as if put off: the optional rows then appear once the device says, rather than vanish.
+  const later = useSyncExternalStore(onFolded, isLater, () => seen?.includes('later') ?? true)
   const skipped = useSyncExternalStore(onFolded, skippedSteps, () => '').split(' ')
   const [busy, setBusy] = useState(false)
   const [showing, setShowing] = useState(false)
 
-  const look = async () => setState((await pushState()).state)
+  const ask = async () => setState((await pushState()).state)
   useEffect(() => {
-    void look()
+    void ask()
     // Turned on in Settings, or allowed in the system's settings meanwhile.
-    const again = () => document.visibilityState === 'visible' && void look()
+    const again = () => document.visibilityState === 'visible' && void ask()
     document.addEventListener('visibilitychange', again)
-    window.addEventListener('nocha:push', look)
+    window.addEventListener('nocha:push', ask)
     return () => {
       document.removeEventListener('visibilitychange', again)
-      window.removeEventListener('nocha:push', look)
+      window.removeEventListener('nocha:push', ask)
     }
   }, [])
 
   const steps: DeviceStep[] = []
-  if (state !== null) {
+  if (state === null) {
+    for (const s of ['home', 'push'] as const) if (seen?.includes(s)) steps.push(s)
+  } else {
     if (signedIn && (state === 'install' || (installable && isCoarsePointer() && !isStandalone()))) steps.push('home')
     if (state === 'off') steps.push('push')
   }
+
+  const shown = later ? [] : steps.filter((s) => !skipped.includes(s))
+
+  // For the next page the server sends.
+  const look = [...(folded ? ['folded'] : []), ...(later ? ['later'] : []), ...(isCoarsePointer() ? [] : ['keys']), ...shown].join('.')
+  useEffect(() => {
+    if (state !== null) keepDeviceSetup(look.split('.') as DeviceWord[])
+  }, [state, look])
 
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true)
@@ -117,12 +134,12 @@ export function useDeviceSteps() {
       failed(e)
     } finally {
       setBusy(false)
-      void look()
+      void ask()
     }
   }
 
   return {
-    steps: later ? [] : steps.filter((s) => !skipped.includes(s)),
+    steps: shown,
     folded,
     later,
     skip: skipHere,

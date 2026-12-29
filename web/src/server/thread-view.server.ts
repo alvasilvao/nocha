@@ -101,6 +101,18 @@ export const draftList = (): DraftSummary[] =>
     text: preview(d.body),
   }))
 
+/** What a reply box on the page needs of a post's thread (components/threads/CardReply.tsx). */
+export type ReplyTo = Pick<ThreadPage, 'title' | 'answers' | 'botAnswers' | 'mentionable' | 'draft'> & {
+  post: Pick<Message, 'id' | 'noteId' | 'author' | 'createdAt'>
+}
+
+export function replyTo(postId: number): ReplyTo | null {
+  const t = threadPage(postId)
+  if (!t) return null
+  const { title, answers, botAnswers, mentionable, draft, post } = t
+  return { title, answers, botAnswers, mentionable, draft, post: { id: post.id, noteId: post.noteId, author: post.author, createdAt: post.createdAt } }
+}
+
 /** A post's thread, or null if it's gone. */
 export function threadPage(postId: number): ThreadPage | null {
   const t = threadRows(postId)

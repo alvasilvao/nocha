@@ -39,6 +39,7 @@ import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 import { agentOfDm } from '#/lib/dm'
 import { dailyNoteId } from '#/lib/dates'
+import { DAY_START_PX, dayRead } from '#/lib/day-read'
 import { flashLine, lineIn } from '#/lib/post-line'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
@@ -129,7 +130,7 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
 /**
  * Where the channel opens, in the page as the server sends it: run before it's first drawn, not a second later, once the app
  * has started (ChannelView's own landing, which stays there). The same places: the message in the address, else what's marked
- * data-land, with a feed's space under its last post.
+ * data-land, with a feed's space under its last post. And the day it opens on, in the header (HeaderDay).
  */
 const LAND = `(() => {
   const list = document.currentScript.parentElement
@@ -147,6 +148,8 @@ const LAND = `(() => {
   history.scrollRestoration = 'manual'
   if (post) post.scrollIntoView({ block: 'start' })
   else land?.scrollIntoView({ block: land.dataset.land })
+  const day = list.parentElement.querySelector('[data-header-day]')
+  if (day) day.textContent = (${dayRead})(day.closest('header'), ${DAY_START_PX})
 })()`
 
 /** A long channel is drawn while it's still coming in: not its first posts, on the way to where it opens (styles.css). */
@@ -156,7 +159,7 @@ export const NoChannel = () => <NotHere what="channel" />
 
 type ChannelData = ChannelPage & { threadOpen: boolean }
 
-function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: ChannelData) {
+function ChannelView({ channel, messages, pinned, lastReadId, intro, reply, nextRun, threadOpen }: ChannelData) {
   const ui = useParts()
   const router = useRouter()
   // Only behind a thread opened from Catch up: not read by that, its card there says when it is. In effects
@@ -419,6 +422,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
           channelId={channel.id}
           name={name}
           icon={channel.dm?.icon ?? channel.icon}
+          nextRun={nextRun}
           open={about}
           onOpenChange={setAbout}
         />
@@ -448,12 +452,12 @@ function ChannelView({ channel, messages, pinned, lastReadId, threadOpen }: Chan
       {!hydrated && <script nonce={router.options.ssr?.nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: LANDING }} />}
       <div data-landing-list="" className={cn('pb-4', ui.postColumn, isAgent && 'flex-1')}>
         {/* In the list (not above it): when it fills in, the view stays where it landed. */}
-        {channel.dm && <AgentIntro id={agentOfDm(channel.id)!} who={channel.dm} empty={messages.length === 0} onSuggest={(q) => (suggestQuestion(channel.id, q), setSuggested((n) => n + 1))} />}
+        {channel.dm && <AgentIntro id={agentOfDm(channel.id)!} who={channel.dm} loaded={intro} empty={messages.length === 0} onSuggest={(q) => (suggestQuestion(channel.id, q), setSuggested((n) => n + 1))} />}
         {/* A box per day, so its pill sticks under the header only while that day scrolls by. */}
         {days(upToNow)}
         {channel.gettingStarted && <GettingStartedEnd />}
         {channel.dm && <WantEnd step="dm" className="px-4 pt-3 md:px-5" />}
-        {barId !== undefined && <ChannelReplyBar lastId={barId} onOpenThread={(id) => openThread(id)} />}
+        {barId !== undefined && <ChannelReplyBar lastId={barId} loaded={reply} onOpenThread={(id) => openThread(id)} />}
         {isDaily && !hasToday && (
           <div className="px-4 pt-3 md:px-5">
             <Button variant="outline" size="sm" onClick={writeToday}>

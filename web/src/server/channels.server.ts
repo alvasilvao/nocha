@@ -1,4 +1,6 @@
 // Channels: a channel's page, what's read in it, and its settings (functions/channels.ts). Server only.
+import type { AgentIntro } from './dm.server'
+import type { ReplyTo } from './thread-view.server'
 import { notify } from './bus.server'
 import { db, stmt } from './db.server'
 import { syncFeeds } from './feeds.server'
@@ -48,6 +50,12 @@ export type ChannelPage = {
   /** Notes in the channel's folder that aren't named by a date: standing notes, shown on top, out of the timeline. */
   pinned: Message[]
   lastReadId: number
+  /** A DM's: who its agent is, as last known (dm.server.ts lastIntro). */
+  intro?: AgentIntro | null
+  /** For the reply box under a channel's last post. */
+  reply?: ReplyTo | null
+  /** When a job of it runs next, as last known (channel-about.server.ts). */
+  nextRun?: number | null
 }
 
 /** A post in the timeline: not a note, or a note named by its date ('2026-12-14', '2026-12-14 Ride'). */

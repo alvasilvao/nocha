@@ -14,19 +14,21 @@ import type { TimerDetail } from '#/functions/schedule'
 import { fromNow, hm, whenAt } from '#/lib/dates'
 import { agentOfDm } from '#/lib/dm'
 import { JOB_RESULT } from '#/lib/job-result'
+import { soonest } from '#/lib/next-run'
 import { cn } from '#/lib/utils'
 import { useAssistant } from '#/hooks/use-assistant'
 
 /** `of`: the channel it's about. */
 type Loaded = { of: string; about: About | null; now: number }
 
-type ButtonProps = { channelId: string; name: string; icon: string; open: boolean; onOpenChange: (open: boolean) => void }
+/** `nextRun`: its jobs' next run as last known, which the page comes with. */
+type ButtonProps = { channelId: string; name: string; icon: string; nextRun?: number | null; open: boolean; onOpenChange: (open: boolean) => void }
 
 /**
  * The header's button: "next 21:00" when a job of the channel has a next run, and the panel.
  * `open` is the header's, whose name opens the panel too.
  */
-export function ChannelAboutButton({ channelId, name, icon, open, onOpenChange }: ButtonProps) {
+export function ChannelAboutButton({ channelId, name, icon, nextRun = null, open, onOpenChange }: ButtonProps) {
   // name: '~italian', or a DM's agent ('Nocha'), as the header shows it.
   const agent = agentOfDm(channelId)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
@@ -44,7 +46,7 @@ export function ChannelAboutButton({ channelId, name, icon, open, onOpenChange }
       here = false
     }
   }, [channelId, open])
-  const next = data?.about ? soonest(data.about) : null
+  const next = data?.about ? soonest(data.about) : nextRun
   return (
     <>
       <button
@@ -55,7 +57,7 @@ export function ChannelAboutButton({ channelId, name, icon, open, onOpenChange }
         className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
       >
         {next && (
-          <span className="tabular-nums" title={whenAt(next)}>
+          <span className="tabular-nums" title={whenAt(next)} suppressHydrationWarning>
             next {next - Date.now() < 86_400_000 ? hm(new Date(next)) : whenAt(next, Date.now())}
           </span>
         )}
@@ -83,11 +85,6 @@ export function ChannelAboutButton({ channelId, name, icon, open, onOpenChange }
       </Dialog>
     </>
   )
-}
-
-function soonest(about: About) {
-  const next = about.jobs.map((j) => j.timer?.next).filter((n): n is number => !!n)
-  return next.length ? Math.min(...next) : null
 }
 
 const H = 'pt-4 pb-1.5 text-xs font-semibold text-muted-foreground'

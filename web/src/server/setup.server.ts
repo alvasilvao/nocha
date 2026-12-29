@@ -3,6 +3,8 @@
 // (a command) checked aside. Server only.
 import fs from 'node:fs'
 import path from 'node:path'
+import { deviceSetup } from '#/lib/device-setup'
+import type { DeviceWord } from '#/lib/device-setup'
 import { DM_PREFIX } from '#/lib/dm'
 import { isWantStep } from '#/lib/look-around'
 import type { LookPart, LookStep } from '#/lib/look-around'
@@ -27,6 +29,8 @@ export type Setup = {
   did: LookPart[]
   /** The Getting started channel's name, while it's there. */
   channel: string | null
+  /** How the list last looked on the device asking (lib/device-setup.ts); null: it hasn't said. */
+  device?: DeviceWord[] | null
 }
 
 const has = (key: string) => stored(key) !== undefined
@@ -119,5 +123,5 @@ export function setupSteps(request: Request): Setup {
   const look = lookAround()
   const channel = look.steps.length ? (gettingStarted()?.name ?? null) : null
   for (const s of look.steps) if (s.step !== 'channel' || s.done || channel) step(s.step, s.done)
-  return { left, done, did: look.did, channel }
+  return { left, done, did: look.did, channel, device: deviceSetup(request.headers.get('cookie')) }
 }

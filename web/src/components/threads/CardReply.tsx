@@ -10,7 +10,7 @@ import { ReplyHint } from '#/components/threads/ReplyHint'
 import { Button } from '#/components/ui/button'
 import { getThread } from '#/functions/threads'
 import { postDay, withoutDay } from '#/lib/post-title'
-import type { ThreadPage } from '#/functions/threads'
+import type { ReplyTo, ThreadPage } from '#/functions/threads'
 import { failed } from '#/lib/notice'
 import { threadNoteOf } from '#/lib/thread-note'
 
@@ -25,26 +25,29 @@ const Sent = ({ onOpenThread }: { onOpenThread: () => void }) => (
 
 /**
  * The box from the start, without the cursor (no keyboard over the post). Give it the post's id as key.
+ * `loaded`: its thread as the page came with it, so the box is there at once (asked again still: it may be older).
  * `named`: says which post it answers. `onWriting`: whether there's text in it.
  */
 export function CardReplyBar({
   postId,
+  loaded,
   onOpenThread,
   named = false,
   onWriting,
 }: {
   postId: number
+  loaded?: ReplyTo | null
   onOpenThread: () => void
   named?: boolean
   onWriting?: (writing: boolean) => void
 }) {
-  const [thread, setThread] = useState<ThreadPage | null>()
+  const [thread, setThread] = useState<ReplyTo | null | undefined>(loaded ?? undefined)
   const [sent, setSent] = useState(false)
   useEffect(() => {
     let here = true
     getThread({ data: postId }).then(
       (t) => here && setThread(t),
-      () => here && setThread(null),
+      () => here && setThread((was) => was ?? null),
     )
     return () => {
       here = false
@@ -84,7 +87,7 @@ export function CardReplyBar({
  * Under a channel's last post, to answer it. A post that comes in while I write (or have the cursor in
  * it) doesn't take the reply: it stays with the one it was for, and moves on once it's empty and left.
  */
-export function ChannelReplyBar({ lastId, onOpenThread }: { lastId: number; onOpenThread: (postId: number) => void }) {
+export function ChannelReplyBar({ lastId, loaded, onOpenThread }: { lastId: number; loaded?: ReplyTo | null; onOpenThread: (postId: number) => void }) {
   const [postId, setPostId] = useState(lastId)
   const [writing, setWriting] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -93,7 +96,7 @@ export function ChannelReplyBar({ lastId, onOpenThread }: { lastId: number; onOp
   }, [lastId, writing, focused])
   return (
     <div className="px-4 pt-3 md:px-5" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
-      <CardReplyBar key={postId} postId={postId} named onOpenThread={() => onOpenThread(postId)} onWriting={setWriting} />
+      <CardReplyBar key={postId} postId={postId} loaded={loaded?.post.id === postId ? loaded : undefined} named onOpenThread={() => onOpenThread(postId)} onWriting={setWriting} />
     </div>
   )
 }

@@ -13,7 +13,7 @@ import { markThreadRead, markThreadsRead } from '#/server/threads.server'
 import { currentMessageId } from '#/server/todos.server'
 import { ymd } from '#/lib/dates'
 
-export type { DraftSummary, ThreadPage, ThreadSummary } from '#/server/thread-view.server'
+export type { DraftSummary, ReplyTo, ThreadPage, ThreadSummary } from '#/server/thread-view.server'
 
 /** The longest reply I can send (a quote and a few paragraphs is ~1 KB). */
 const MAX_REPLY = 20_000

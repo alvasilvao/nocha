@@ -60,6 +60,20 @@ it('one post on the card: the box is there from the start, without the cursor, a
   expect((await box()).value).toBe('')
 })
 
+it('the page came with its thread: the box is there at once, offline too, and takes a newer draft', async () => {
+  server.getThread.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const page = render(<CardReplyBar postId={7} loaded={thread} onOpenThread={vi.fn()} />)
+  const value = () => screen.getByPlaceholderText<HTMLTextAreaElement>('Reply…').value
+  expect(value()).toBe('Ciao')
+  await new Promise((r) => setTimeout(r, 20))
+  expect(value()).toBe('Ciao')
+  page.unmount()
+  server.getThread.mockResolvedValue({ ...thread, draft: 'Ciao, grazie' })
+  render(<CardReplyBar postId={7} loaded={thread} onOpenThread={vi.fn()} />)
+  await waitFor(() => expect(value()).toBe('Ciao, grazie'))
+  expect(server.saveThreadDraft).not.toHaveBeenCalled()
+})
+
 it('one post, offline: the Reply button instead', async () => {
   server.getThread.mockRejectedValue(new TypeError('Failed to fetch'))
   render(<CardReplyBar postId={7} onOpenThread={vi.fn()} />)

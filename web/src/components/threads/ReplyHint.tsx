@@ -1,8 +1,8 @@
 // An invitation to write here, with who answers and that @ asks another: in a thread with no replies yet, and
 // under a card's reply box.
-import type { ThreadPage } from '#/functions/threads'
+import type { ReplyTo } from '#/functions/threads'
 
-export function ReplyHint({ thread }: { thread: ThreadPage }) {
+export function ReplyHint({ thread }: { thread: ReplyTo }) {
   const { answers, botAnswers, post, mentionable } = thread
   return (
     <>

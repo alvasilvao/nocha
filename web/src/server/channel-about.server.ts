@@ -17,6 +17,7 @@ import type { JobInfo, JobRules } from '#/server/jobs.server'
 import { NOTES_DIR } from '#/server/notes.server'
 import { listRuns } from '#/server/runs.server'
 import { agentOfDm, dmChannelOf } from '#/lib/dm'
+import { soonest } from '#/lib/next-run'
 
 /** A permission list in plain words. */
 export type RuleSummary = {
@@ -178,7 +179,22 @@ async function jobTimers(jobs: string[], schedules: Map<string, string[]>) {
   return out
 }
 
+// Each channel's next run as last asked for: asking runs commands, and the channel's page doesn't wait for them.
+const nextRuns = new Map<string, number | null>()
+
+/** When a job of the channel runs next, as last known; null: none, not known yet, or it's past. */
+export function nextRunOf(channelId: string): number | null {
+  const next = nextRuns.get(channelId) ?? null
+  return next !== null && next > Date.now() ? next : null
+}
+
 export async function channelAbout(channelId: string): Promise<ChannelAbout | null> {
+  const about = await askAbout(channelId)
+  nextRuns.set(channelId, about && soonest(about))
+  return about
+}
+
+async function askAbout(channelId: string): Promise<ChannelAbout | null> {
   const row = stmt('SELECT id, folder FROM channels WHERE id = ?').get(channelId) as { id: string; folder: string | null } | undefined
   if (!row) return null
   const vault = folderRules(NOTES_DIR)

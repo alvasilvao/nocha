@@ -2,6 +2,10 @@
 import { createServerFn } from '@tanstack/react-start'
 import { channelPage, markChannelRead, markEverythingRead, markPostRead, markPostsRead, moveCursor, setFlag } from '#/server/channels.server'
 import type { ChannelPage } from '#/server/channels.server'
+import { agentOfDm } from '#/lib/dm'
+import { nextRunOf } from '#/server/channel-about.server'
+import { lastIntro } from '#/server/dm.server'
+import { replyTo } from '#/server/thread-view.server'
 import { lateCutoff } from '#/server/late.server'
 import { keyFrom, once } from '#/server/once.server'
 import { undoReads, undoable } from '#/server/undo-reads.server'
@@ -15,7 +19,17 @@ export type { ChannelPage, ChannelSummary } from '#/server/channels.server'
  */
 export const getChannel = createServerFn({ method: 'GET' })
   .validator((d: { name: string; from?: number }) => ({ name: String(d.name), from: d.from ? Number(d.from) : undefined }))
-  .handler(async ({ data: { name, from } }): Promise<ChannelPage | { redirectTo: string } | null> => channelPage(name, from))
+  .handler(async ({ data: { name, from } }): Promise<ChannelPage | { redirectTo: string } | null> => {
+    const page = channelPage(name, from)
+    if (!page || 'redirectTo' in page) return page
+    // What else is on it, so none of it arrives after the page.
+    const { id } = page.channel
+    const nextRun = nextRunOf(id)
+    const agent = agentOfDm(id)
+    if (agent !== null) return { ...page, nextRun, intro: await lastIntro(agent) }
+    const last = id === 'daily' ? undefined : page.messages.at(-1) // the Journal has no reply box
+    return { ...page, nextRun, reply: last && replyTo(last.id) }
+  })
 
 /**
  * Moves a channel's read cursor: everything up to and including lastReadId counts as read. Only
