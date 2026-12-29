@@ -62,7 +62,9 @@ Tags gather lines across days by what kind of thing they are, so I can find them
   health, money, family, something to read or learn. Most lines get no tag.
 - **Reuse the tags I use** (listed above) whenever one fits; spelled as listed. A new tag only for a
   kind of thing that will come back, at most 2 new ones a day. A new tag: lowercase, one word or
-  words joined by `-` (`#read-later`), nested with `/` only under an existing one (`#health/sleep`).
+  words joined by `-` (`#side-project`), nested with `/` only under an existing one (`#health/sleep`).
+- **`#later` is mine**: it puts the link on its line on Read later. Leave it where it is, never add it, and
+  make no other tag for things to read (no `#read-later`).
 - At the end of its line, after the text (before a to-do's `📅` and other details), at most 2 per line:
   `- Build a tag page for Nocha #idea`.
 - Every line under `## Ideas` gets `#idea`, unless it has it already.

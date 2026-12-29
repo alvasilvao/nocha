@@ -102,7 +102,7 @@ In a reply box or the Ask Nocha box, start with `/` to pick a command (↑↓, T
 - Long-press a link in a post, a note or a saved article (right-click on a computer) and pick **Save to Read later**, or paste any link in **Add a link** at the top of the list. The list shows the page's own title and picture.
 - The article’s text is kept as a note in **Reading** and opens in Nocha; ↗ opens the original page. Jobs can’t read that folder. For a link saved earlier, ⋯ → **Save the text**.
 - In your Journal, `#later` on a link’s line puts it here too, in under a minute. Take the tag out and it leaves the list, unless you’ve read it.
-- Saving a link also adds it to that day’s note. Taking it off from the link’s menu removes that line.
+- Saving a link also adds it to that day’s note, with the same `#later`. Taking it off from the link’s menu removes that line.
 - ✓ marks a link read, in the list or in the article itself: at the top, or **Mark read** at its end. ⋯ sets a reminder (it comes back to the top with a push) or archives it (put away without reading). Archived and Read each fold away under the list.
 
 ## Search

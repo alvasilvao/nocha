@@ -299,7 +299,7 @@ too (react, reply, To-do, copy, ⋯).
 Both move to a new version of the post. Code: `web/src/components/MessageMenu.tsx`, `MessageItem.tsx`, `messages/`,
 `web/src/server/reactions.server.ts`, `reminders.server.ts`.
 
-Saving a link, from a post, shared from another app or typed on the Read later page, also adds `- HH:MM 📖 [title](url)` under the daily note's
+Saving a link, from a post, shared from another app or typed on the Read later page, also adds `- HH:MM [title](url) #later` under the daily note's
 Log (`server/later.server.ts`). The other way round, a link on a Journal line tagged `#later` goes on the list
 (`server/later-tags.server.ts`), when you wrote it, in Nocha or another app: not a job or an agent, since Nocha fetches the page. The list itself stays in the database.
 The article's text is kept too, as `Reading/<title>.md` (`server/article.server.ts`; `[folders] reading` in
