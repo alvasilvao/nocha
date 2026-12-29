@@ -18,6 +18,8 @@ import { ReminderBadge } from '#/components/messages/ReminderBadge'
 import { itemTitle, messageMenu } from '#/components/messages/message-actions'
 import type { MessageAction, Pressed } from '#/components/messages/message-actions'
 import { useMessageChanges } from '#/components/messages/use-message-changes'
+import { LinkMenuModel, linkAt } from '#/components/text-link-menu'
+import type { PressedLink } from '#/components/text-link-menu'
 import { ThreadFooter } from '#/components/threads/ThreadFooter'
 import { useItemReplyButtons } from '#/components/threads/use-item-reply-buttons'
 import { Button } from '#/components/ui/button'
@@ -29,7 +31,7 @@ import { longDay, shortDate } from '#/lib/dates'
 import { noteSlug } from '#/lib/note-links'
 import { postDay, standingName, withoutDay } from '#/lib/post-title'
 import { linkKind } from '#/lib/nocha-links'
-import { QUOTE_FROM, openNochaLink } from '#/hooks/use-open-note'
+import { QUOTE_FROM } from '#/hooks/use-open-note'
 import { quoteAttr } from '#/lib/quote'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
@@ -44,7 +46,7 @@ const LONG_PX = 320
  * One message: avatar, author, time, markdown body, my reactions, its reminder.
  * Long-press (a phone) opens the message menu as a sheet from the bottom; right-click (a mouse)
  * opens it at the pointer (MessageMenu.tsx): reactions, then what was pressed, under its name (a
- * link: Read later, Open, Copy; an item: its To-do, a line in today's note linking back here; a
+ * link: the lines it has in a note, text-link-menu.tsx; an item: its To-do, a line in today's note linking back here; a
  * selection: Quote, Copy), then the message's own lines in a fixed order: Reply in thread, To-do,
  * Remind me, Copy, Open as note, then `actions` (the page's own: Mark unread, Hide).
  * On channel pages a click or a tap on it opens its thread.
@@ -121,11 +123,18 @@ export function MessageItem({
   // The message menu: what was pressed (a link, an item) decides some of its lines.
   const [menu, setMenu] = useState<Pressed | null>(null)
   const [sheet, setSheet] = useState<MenuView | null>(null)
+  // The link pressed stays while the menu closes; its own reminder (a note's) may be what's being set.
+  const [shown, setShown] = useState<{ link: PressedLink | null; n: number }>({ link: null, n: 0 })
+  const [remindLink, setRemindLink] = useState(false)
   const ref = useLongPress<HTMLElement>((link, target, at) => {
-    const href = link?.getAttribute('href') ?? target?.closest<HTMLElement>('.cm-mdlink')?.dataset.href ?? null
     const sel = quotableSelection()
     const quote = sel && ref.current?.contains(document.getSelection()?.anchorNode ?? null) ? sel.text : null
-    setMenu({ link: href && !link?.matches('.tag, .place-link, .wikilink, .file-link, .file-image') && linkKind(href) ? href : null, item: itemTitle(target), at: at.mouse ? at : null, quote })
+    // A link in its text, or a card's under it.
+    const card = link && !link.closest('.md') && linkKind(link.href) ? { kind: 'link' as const, target: link.getAttribute('href')!, el: link } : null
+    const pressed = { link: (target && linkAt(target)) ?? card, item: itemTitle(target), at: at.mouse ? at : null, quote }
+    setMenu(pressed)
+    setShown((x) => ({ link: pressed.link, n: x.n + 1 }))
+    setRemindLink(false)
     if (!at.mouse) setSheet('main')
   })
   // Where its words come from when quoted (QuoteSelection): the post (the link goes to it in its
@@ -159,9 +168,14 @@ export function MessageItem({
   const shownText = () => [...(ref.current?.querySelectorAll<HTMLElement>('.md') ?? [])].map((el) => el.innerText.trim()).join('\n\n')
   const copyText = () => copy(allText(), 'Text')
 
-  const { actions: menuActions, pressedName } = messageMenu({
+  const linesFor = (link: MenuModel | null) => messageMenu({
     m,
     menu,
+    link,
+    remindLink: () => {
+      setRemindLink(true)
+      setSheet('remind')
+    },
     changes,
     actions,
     editable,
@@ -172,7 +186,6 @@ export function MessageItem({
       setSelecting(true)
       toast('Long-press the text to select it, then tap Quote', { icon: '❝' })
     },
-    openPage: (href) => void openNochaLink(router, href, { target: ref.current, metaKey: false, ctrlKey: false }),
     openAsNote: (id) => router.navigate({ to: '/notes/$', params: { _splat: noteSlug(id) }, search: {} }),
   })
   // On top of the sheet: what was pressed, when it's a link or an item, over whose message it is.
@@ -180,15 +193,29 @@ export function MessageItem({
   // Read off the page only for an open menu, and kept while it closes: reading it makes the browser lay the page out.
   const firstLine = useRef<string>(undefined)
   if (menu) firstLine.current = allText().split('\n')[0]?.slice(0, 120)
-  const model: MenuModel = {
-    title: pressedName ?? byline,
-    subtitle: pressedName ? byline : firstLine.current,
-    reactions,
-    onReact: react,
-    actions: menuActions,
-    remind: m.isReply ? null : { dueAt: reminder?.dueAt ?? null, set: changes.remind },
+  const modelFor = (link: MenuModel | null): MenuModel => {
+    const { actions: lines, pressedName } = linesFor(link)
+    return {
+      title: pressedName ?? byline,
+      subtitle: pressedName ? byline : firstLine.current,
+      reactions,
+      onReact: react,
+      actions: lines,
+      remind: m.isReply ? null : { dueAt: reminder?.dueAt ?? null, set: changes.remind },
+    }
+  }
+  const menusFor = (link: MenuModel | null) => {
+    const model = modelFor(link)
+    return (
+      <>
+        <MessageSheet model={remindLink && link ? link : model} open={sheet !== null} view={sheet ?? 'main'} onClose={closeMenu} />
+        {sheet === null && <PointMenu model={model} at={menu?.at ?? null} onClose={closeMenu} onView={setSheet} />}
+      </>
+    )
   }
   const openMenuAt = (v: MenuView) => {
+    if (!menu) setShown((x) => ({ link: null, n: x.n }))
+    setRemindLink(false)
     setMenu((mm) => mm ?? { link: null, item: null, at: null, quote: null })
     setSheet(v)
   }
@@ -360,8 +387,13 @@ export function MessageItem({
         </Button>
       )}
       {/* Phone: long-press opens the sheet. Desktop: right-click at the pointer, or the toolbar. */}
-      <MessageSheet model={model} open={sheet !== null} view={sheet ?? 'main'} onClose={closeMenu} />
-      {sheet === null && <PointMenu model={model} at={menu?.at ?? null} onClose={closeMenu} onView={setSheet} />}
+      {shown.link ? (
+        <LinkMenuModel key={shown.n} pressed={shown.link} s={{ messageId: m.id }}>
+          {menusFor}
+        </LinkMenuModel>
+      ) : (
+        menusFor(null)
+      )}
 
       <MessageToolbar
         reactions={reactions}
@@ -370,7 +402,7 @@ export function MessageItem({
         todo={todo}
         onTodo={() => changeTodo(null, !todo)}
         onCopy={copyText}
-        actions={menuActions}
+        actions={linesFor(null).actions}
         onView={openMenuAt}
       />
     </article>

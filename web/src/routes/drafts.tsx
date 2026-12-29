@@ -1,14 +1,12 @@
 import { Link, createFileRoute, useLoaderData, useNavigate, useRouter } from '@tanstack/react-router'
-import { Copy, FileText, MessageSquare, MoreHorizontal, SendHorizontal, SquarePen, Trash2 } from 'lucide-react'
+import { Copy, FileText, MessageSquare, SendHorizontal, SquarePen, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '#/components/IconTile'
-import { MessageSheet, PointMenu } from '#/components/MessageMenu'
-import type { MenuModel, MenuView } from '#/components/MessageMenu'
+import type { MenuModel } from '#/components/MessageMenu'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { RowMenu, heldRow } from '#/components/RowMenu'
 import { Button } from '#/components/ui/button'
-import { useLongPress } from '#/hooks/use-long-press'
 import { deleteDrafts, getDrafts, sendDraft, undoDeleteDrafts } from '#/functions/threads'
 import type { DraftSummary } from '#/functions/threads'
 import { saveQuote } from '#/functions/notes'
@@ -169,15 +167,6 @@ function DraftRow({ d, onDelete }: { d: DraftSummary; onDelete: () => void }) {
   const named = useChannelNamed()
   const router = useRouter()
   const navigate = useNavigate()
-  // The menu: a sheet from the bottom on a phone (long-press, ⋯), at the pointer with a mouse.
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
-  const [sheet, setSheet] = useState<MenuView | null>(null)
-  const ref = useLongPress<HTMLAnchorElement>((_link, _target, p) => (p.mouse ? setAt(p) : setSheet('main')))
-  const close = () => {
-    setAt(null)
-    setSheet(null)
-  }
-
   const open = () => navigate({ ...channelLink(d.channel.name, d.postId), state: { from: 'drafts' } })
   const send = async () => {
     try {
@@ -203,11 +192,15 @@ function DraftRow({ d, onDelete }: { d: DraftSummary; onDelete: () => void }) {
 
   return (
     <div className="group relative has-[[data-state=open]]:bg-muted/50">
+      <RowMenu<HTMLAnchorElement> model={model}>
+      {(ref, menuOpen, more) => (
+      <>
       <Link
         ref={ref}
+        data-menu={menuOpen ? '' : undefined}
         {...channelLink(d.channel.name, d.postId)}
         state={{ from: 'drafts' }}
-        className="flex items-start gap-3 py-3 pr-12 pl-4 transition-colors hover:bg-muted/50 data-[pressed]:bg-muted/80 md:pl-5"
+        className={cn(heldRow, 'flex items-start gap-3 py-3 pr-12 pl-4 transition-colors hover:bg-muted/50 md:pl-5')}
       >
         <IconTile icon={d.channel.icon} size="sm" seed={d.channel.id} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -219,17 +212,10 @@ function DraftRow({ d, onDelete }: { d: DraftSummary; onDelete: () => void }) {
           <span className="text-xs text-muted-foreground">{named(d.channel.name)}</span>
         </span>
       </Link>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Draft actions"
-        className="absolute top-2 right-2 size-8 text-muted-foreground md:right-3"
-        onClick={() => setSheet('main')}
-      >
-        <MoreHorizontal />
-      </Button>
-      <MessageSheet model={model} open={sheet !== null} view={sheet ?? 'main'} onClose={close} />
-      {sheet === null && <PointMenu model={model} at={at} onClose={close} onView={setSheet} />}
+      <div className="absolute top-2 right-2 md:right-3">{more}</div>
+      </>
+      )}
+      </RowMenu>
     </div>
   )
 }

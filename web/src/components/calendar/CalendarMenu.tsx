@@ -1,7 +1,7 @@
 // The menu of a thing on the calendar, one for all of them: a right-click on it in any view (its data-open, or
 // data-item in a month's cells), a long-press in a day's list (data-held). On the hours a held finger drags.
 import { useRouter } from '@tanstack/react-router'
-import { Bot, Copy, ListTodo, Maximize2, Zap } from 'lucide-react'
+import { Bot, Copy, Maximize2, Zap } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
@@ -9,12 +9,11 @@ import { OpenMenu, hrefActions, menuAt } from '#/components/RowMenu'
 import type { MenuAt } from '#/components/RowMenu'
 import { TodoSheet, useServerTodo } from '#/components/TodoEditor'
 import { useRunJob } from '#/components/agents/JobRow'
-import { noteMenu, remindAction, useAllNotes } from '#/components/note-actions'
-import { changeReminder } from '#/components/reminder-changes'
-import { putOnTodo, tickTodo } from '#/components/todo-changes'
+import { noteMenu, useAllNotes } from '#/components/note-actions'
+import { usePostMenu } from '#/components/post-menu'
+import { tickTodo } from '#/components/todo-changes'
 import { useTodoMenu } from '#/components/todo-menu'
 import type { CalItem } from '#/functions/calendar'
-import { setReminder } from '#/functions/messages'
 import { useLongPress } from '#/hooks/use-long-press'
 import { copy } from '#/lib/copy'
 import { hm, longDay } from '#/lib/dates'
@@ -58,9 +57,8 @@ function ItemMenu({ item, at, onClose, onOpen, onEdit }: { item: CalItem; at: Me
   const router = useRouter()
   const notes = useAllNotes()
   const todoMenu = useTodoMenu()
+  const postMenu = usePostMenu()
   const run = useRunJob()
-
-  const remind = (messageId: number, dueAt: number | null) => changeReminder((t) => setReminder({ data: { messageId, dueAt: t } }), dueAt, () => router.invalidate())
 
   const open: MenuAction = { label: 'Open', icon: <Maximize2 />, onSelect: () => onOpen(item.id) }
   const goTo = (label: string, icon: React.ReactNode): MenuAction => ({ label, icon, onSelect: () => router.history.push(item.href!) })
@@ -81,19 +79,8 @@ function ItemMenu({ item, at, onClose, onOpen, onEdit }: { item: CalItem; at: Me
       return { ...m, actions: [open, ...m.actions] }
     }
     if (item.kind === 'post' || item.kind === 'reminder') {
-      const id = Number(item.id.slice(2))
-      const dueAt = item.kind === 'reminder' ? item.time : null
-      return {
-        ...base,
-        actions: [
-          open,
-          goTo(`Open in ${item.sub ?? 'its channel'}`, <ChannelIcon />),
-          { label: 'Add to To-do', icon: <ListTodo />, onSelect: () => void putOnTodo(router, id, { on: true }) },
-          remindAction(dueAt),
-          ...link,
-        ],
-        remind: { dueAt, set: (t) => void remind(id, t) },
-      }
+      const post = postMenu(Number(item.id.slice(2)), item.sub, item.kind === 'reminder' ? item.time : null)
+      return { ...base, ...post, actions: [open, ...post.actions] }
     }
     if (item.kind === 'job') {
       const job = item.id.split(':')[1]

@@ -62,7 +62,7 @@ it('says nothing about words not searched yet, and says when a search failed', a
   await screen.findByText('Nothing found for “zzzz”.')
 })
 
-it('each result has its own menu: a channel’s, a folder’s, a note’s; a thread’s and a message’s only as links', async () => {
+it('each result has its own menu: a channel’s, a folder’s, a note’s; a post’s; a thread’s only as links', async () => {
   const channel = { id: 'boat', name: 'boat', icon: '⛵', hue: 0, unread: 2, lastAt: 1, lastWhen: '', lastPreview: '', starred: false, muted: false, push: true, dm: null }
   const boats = { ...tree, folders: ['Boat trips'] }
   Object.assign(root, { notesTree: boats })
@@ -84,7 +84,7 @@ it('each result has its own menu: a channel’s, a folder’s, a note’s; a thr
   expect(await menu(screen.getByText('Boat trips'))).toContain('New note here')
   expect(await menu(screen.getByText(/Boat engine/))).toContain('Rename…')
   expect(await menu(screen.getByText(/Thread on/))).toEqual(['Open in new tab', 'Copy link'])
-  expect(await menu(screen.getByText('a boat'))).toEqual(['Open in new tab', 'Copy link'])
+  expect(await menu(screen.getByText('a boat'))).toEqual(['Open in ~boat', 'Add to To-do', 'Remind me', 'Open in new tab', 'Copy link'])
   longPress(screen.getByText(/Boat engine/))
   expect(await screen.findByRole('button', { name: 'Rename…' })).toBeTruthy()
 })

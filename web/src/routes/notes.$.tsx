@@ -1,32 +1,17 @@
-import { createFileRoute, redirect, useLoaderData, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
-import { AlarmClock, MoreHorizontal } from 'lucide-react'
+import { createFileRoute, redirect, useLocation } from '@tanstack/react-router'
+import { AlarmClock, Link2, Quote } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { toastDeleted } from '#/components/delete-toast'
-import { pickFolder } from '#/components/FolderPicker'
 import { CaptureButton } from '#/components/CaptureButton'
 import { FloatingMic } from '#/components/FloatingMic'
 import { AttachButton } from '#/components/AttachButton'
 import { NoteBody, STATUS_TEXT, canAutoFocus, useNoteSession } from '#/components/NoteSession'
 import { BackLink } from '#/components/PaneHeader'
-import { goBack } from '#/lib/page-transition'
 import type { Status } from '#/components/NoteSession'
-import { Button } from '#/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '#/components/ui/dropdown-menu'
 import { loadNoteEditor } from '#/lib/note-editor'
-import { copy } from '#/lib/copy'
 import { noteSlug } from '#/lib/note-links'
-import { noteHref } from '#/lib/switcher'
-import { draftKey, renaming } from '#/lib/note-sessions'
-import { deleteNote, getNote, moveNote } from '#/functions/notes'
+import { getNote } from '#/functions/notes'
 import type { NoteView } from '#/functions/notes'
-import { setStarred } from '#/functions/sidebar'
 import { useNoteOpened } from '#/hooks/use-note-opened'
 import { cn } from '#/lib/utils'
 import { OutlineButton } from '#/components/OutlineButton'
@@ -34,12 +19,12 @@ import { Backlinks, Changes, News, useNews } from '#/components/NoteAbout'
 import { AskAboutNote } from '#/components/AskButton'
 import { ExitFull } from '#/components/ExitFull'
 import { NoteListBack } from '#/components/NoteListBack'
-import { closeSide, sideSlug } from '#/lib/note-list'
 import { NoteWhere } from '#/components/NoteWhere'
 import { MessageSheet } from '#/components/MessageMenu'
-import { useRemindNote } from '#/components/note-reminder'
+import { MoreButton, OpenMenu } from '#/components/RowMenu'
+import type { MenuAt } from '#/components/RowMenu'
 import { ArticleReader } from '#/components/ArticleReader'
-import { remindAction } from '#/components/note-actions'
+import { noteMenu, useAllNotes } from '#/components/note-actions'
 import { whenAt } from '#/lib/dates'
 
 // One note, always editable: /notes/daily/2026-12-13 (the URL is the note's path in lower case,
@@ -145,8 +130,6 @@ function NoteHeader({
   focusTitle: boolean
   onTitleDone: () => void
 }) {
-  const navigate = useNavigate()
-  const router = useRouter()
   const [title, setTitle] = useState(note.title)
   const input = useRef<HTMLInputElement>(null)
 
@@ -157,42 +140,14 @@ function NoteHeader({
     }
   }, [focusTitle])
 
-  // The side panel's Starred, from the root's loader, so both change together.
-  const starred = useLoaderData({ from: '__root__', select: (d) => d.stars.some((x) => x.kind === 'note' && x.ref === note.id) })
-  const toggleStar = async () => {
-    try {
-      await setStarred({ data: { kind: 'note', ref: note.id, on: !starred } })
-    } catch {
-      return void toast.error(starred ? 'Couldn’t unstar it' : 'Couldn’t star it')
-    }
-    await router.invalidate()
-  }
-
-  const remind = useRemindNote()
+  const { actions } = useAllNotes()
+  const [menu, setMenu] = useState<MenuAt>(null)
   const [reminding, setReminding] = useState(false)
-
-  const move = async (folder: string, name: string) => {
-    const r = await renaming(note.id, 'note', () => moveNote({ data: { id: note.id, folder, title: name } }), (x) => x.id)
-    if (!r.ok) {
-      toast.error(r.error)
-      setTitle(note.title)
-      return
-    }
-    if (r.linksUpdated) toast(`Links updated in ${r.linksUpdated} ${r.linksUpdated === 1 ? 'note' : 'notes'}`)
-    // There first: reloaded where it is, the page finds no note by the old name.
-    await navigate({ to: '/notes/$', params: { _splat: noteSlug(r.id) }, search: {}, state: true, replace: true })
-    await router.invalidate()
-  }
 
   const rename = () => {
     const t = title.trim()
     if (!t) return setTitle(note.title)
-    if (t !== note.title) move(note.folder, t)
-  }
-
-  const moveToFolder = async () => {
-    const folder = await pickFolder(note.title, note.folder)
-    if (folder !== null) await move(folder, note.title)
+    if (t !== note.title) void actions.putNote(note, note.folder, t).then((ok) => ok || setTitle(note.title))
   }
 
   // A quote (![[…]]) or link to the line the cursor is on: its block id is written into it if it has
@@ -206,23 +161,17 @@ function NoteHeader({
     void flush()
   }
 
-  const remove = async () => {
-    // Saved first, so Undo brings back what's on screen.
-    await flush()
-    const r = await deleteNote({ data: note.id })
-    if (!r.ok) return toast.error(r.error)
-    localStorage.removeItem(draftKey(note.id))
-    toastDeleted(`Deleted “${note.title}”`, r.undo, async () => {
-      await router.invalidate()
-      await navigate({ to: '/notes/$', params: { _splat: noteSlug(note.id) }, search: {} })
-    })
-    // Back where it was opened from (lib/page-transition.ts), as the ‹ arrow would.
-    goBack(router, 'arrow')
-    // A list with this note beside it: without it.
-    const off = router.subscribe('onResolved', () => {
-      off()
-      if (sideSlug(router) === noteSlug(note.id)) closeSide(router)
-    })
+  // Its row's, with what's about the line the cursor is on. (Its folder is over the title too.)
+  const own = noteMenu(note, false, actions)
+  const line = 'The line with the cursor'
+  const model = {
+    ...own,
+    actions: [
+      ...own.actions.slice(0, -1),
+      { label: 'Copy quote of this line', icon: <Quote />, group: line, onSelect: () => copyLine(true) },
+      { label: 'Copy link to this line', icon: <Link2 />, group: line, onSelect: () => copyLine(false) },
+      ...own.actions.slice(-1),
+    ],
   }
 
   return (
@@ -268,36 +217,9 @@ function NoteHeader({
         <ExitFull note={note} flush={flush} />
         <AttachButton onFiles={addFiles} />
         {mic}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="icon-sm" variant="ghost" aria-label="Note menu">
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={toggleStar}>{starred ? 'Unstar' : 'Star'}</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setReminding(true)}>Remind me…</DropdownMenuItem>
-            <DropdownMenuItem onSelect={moveToFolder}>Move to folder…</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void copy(location.origin + noteHref(note.id), 'Link')}>Copy link</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void copy(`[[${note.title}]]`, '[[Link]]')}>Copy [[link]]</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => copyLine(true)}>Copy quote of this line</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => copyLine(false)}>Copy link to this line</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={remove} className="text-destructive focus:text-destructive">
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <MessageSheet
-          model={{
-            title: note.title,
-            actions: [remindAction(note.reminderAt)],
-            remind: { dueAt: note.reminderAt, set: (dueAt) => void remind(note.id, dueAt) },
-          }}
-          open={reminding}
-          view="remind"
-          onClose={() => setReminding(false)}
-        />
+        <MoreButton name={note.title} onOpen={setMenu} />
+        <OpenMenu model={model} at={menu} onClose={() => setMenu(null)} />
+        <MessageSheet model={model} open={reminding} view="remind" onClose={() => setReminding(false)} />
       </div>
     </header>
   )

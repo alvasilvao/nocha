@@ -52,7 +52,7 @@ it('Catch up’s list: marks a post, and goes to its channel', async () => {
   const post = { id: 7, channel: { id: 'trips', name: 'trips', icon: '⛵' }, title: 'Boat', text: '', replies: 0, unread: true, day: '2026-01-05', time: '09:00' }
   show(Route, { items: [post], today: '2026-01-05', thread: null })
   rightClick(screen.getByText(/Boat/))
-  expect(await names()).toEqual(['Mark read', 'Open its channel', 'Open in new tab', 'Copy link'])
+  expect(await names()).toEqual(['Mark read', 'Open in ~trips', 'Add to To-do', 'Remind me', 'Open in new tab', 'Copy link'])
   fireEvent.click(screen.getByRole('menuitem', { name: 'Mark read' }))
   await waitFor(() => expect(enqueue).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'post-read', postId: 7, read: true })))
 })

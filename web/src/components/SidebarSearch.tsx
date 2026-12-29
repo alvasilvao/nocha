@@ -10,6 +10,7 @@ import { AgentIcon } from '#/components/AgentIcon'
 import { IconTile } from '#/components/IconTile'
 import { NoteListLink } from '#/components/NoteListLink'
 import { PageMenu, RowMenu, heldRow } from '#/components/RowMenu'
+import { usePostMenu } from '#/components/post-menu'
 import { useChannelMenu, useChannelNow } from '#/components/channel-menu'
 import { FolderMenu, NoteMenu, useAllNotes } from '#/components/note-actions'
 import type { Notes, Tree } from '#/components/note-actions'
@@ -67,6 +68,7 @@ export function SearchBox({ query, setQuery, autoFocus }: { query: string; setQu
 
 export function SearchResults({ query, channels: all, tree, canAsk }: { query: string; channels: ChannelSummary[]; tree: Tree; canAsk: boolean }) {
   const named = useChannelNamed()
+  const postMenu = usePostMenu()
   const [results, setResults] = useState<{ query: string; messages: SearchHit[]; notes: (NoteHit & { thread?: { channel: string; postId: number } })[] } | null>(null)
 
   const menus = useAllNotes()
@@ -204,7 +206,7 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
             Messages {messages.length === 50 ? '(first 50)' : `(${messages.length})`}
           </Heading>
           {messages.map((h) => (
-            <PageMenu key={h.id} title={`${h.authorName} in ${named(h.channel.name)}`}>
+            <RowMenu<HTMLAnchorElement> key={h.id} model={{ title: `${h.authorName} in ${named(h.channel.name)}`, ...postMenu(h.id, named(h.channel.name)) }}>
             {(ref, menuOpen) => (
             <Link
               ref={ref}
@@ -230,7 +232,7 @@ export function SearchResults({ query, channels: all, tree, canAsk }: { query: s
               </span>
             </Link>
             )}
-            </PageMenu>
+            </RowMenu>
           ))}
         </>
       )}

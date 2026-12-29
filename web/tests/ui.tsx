@@ -29,8 +29,9 @@ export const router = {
   subscribe: vi.fn(() => () => {}),
   history: { location: { pathname: '/', search: '', hash: '', state: {} }, push: vi.fn(), replace: vi.fn(), go: vi.fn(), back: vi.fn() },
 }
+const noNotes = () => ({ notesTree: { folders: [] as string[], notes: [] as { id: string; title: string; folder: string }[], channels: [], posts: {}, tags: [], version: 1 }, stars: [], sections: [], noteReminders: {} })
 /** What the root layout loaded (its channels, for who a DM is with). */
-export const root = { channels: [] as { id: string; dm: { label: string; icon: string } | null }[], runner: true, voice: true, taskWords: ['task'] }
+export const root = { channels: [] as { id: string; dm: { label: string; icon: string } | null }[], runner: true, voice: true, taskWords: ['task'], ...noNotes() }
 const loaded = (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select(root) : root)
 vi.doMock('@tanstack/react-router', () => ({
   useRouter: () => router,
@@ -61,7 +62,7 @@ beforeEach(() => {
   router.invalidate.mockResolvedValue(undefined)
   router.navigate.mockResolvedValue(undefined)
   enqueue.mockReset().mockResolvedValue('sent')
-  Object.assign(root, { channels: [], runner: true, voice: true, taskWords: ['task'] })
+  Object.assign(root, { channels: [], runner: true, voice: true, taskWords: ['task'], ...noNotes() })
   localStorage.clear()
   sessionStorage.clear()
   window.location.hash = ''

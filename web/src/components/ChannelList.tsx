@@ -30,7 +30,8 @@ import { channelNamed, useChannelMenu, useChannelNow } from '#/components/channe
 import { ReorderList } from '#/components/ReorderList'
 import { rowMenuLook, sectionTrigger, sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { Collapsible, CollapsibleContent } from '#/components/ui/collapsible'
-import { MessageSheet, PointMenu } from '#/components/MessageMenu'
+import { OpenMenu, menuAt } from '#/components/RowMenu'
+import type { MenuAt } from '#/components/RowMenu'
 import type { MenuAction } from '#/components/MessageMenu'
 import { loadChannelWorkers } from '#/hooks/use-channel-workers'
 import { useNarrow } from '#/hooks/use-touch'
@@ -439,20 +440,14 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection }: { c: Channe
   const journal = c.id === 'daily'
   const named = channelNamed(c)
   const news = unread && !c.muted ? `${named}, ${answered ? 'new answer' : `${c.unread} new`}` : undefined
-  // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
-  const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
+  const [menu, setMenu] = useState<MenuAt>(null)
   const ref = useLongPress<HTMLAnchorElement>((_link, _target, at) => {
-    setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet')
+    setMenu(menuAt(at))
     loadChannelWorkers()
   })
   const model = useChannelMenu(c, { first: first || tile, inSection })
 
-  const menus = (
-    <>
-      <MessageSheet model={model} open={menu === 'sheet'} onClose={() => setMenu(null)} />
-      {menu !== 'sheet' && <PointMenu model={model} at={menu} onClose={() => setMenu(null)} onView={() => {}} />}
-    </>
-  )
+  const menus = <OpenMenu model={model} at={menu} onClose={() => setMenu(null)} />
 
   if (tile && c.dm)
     return (

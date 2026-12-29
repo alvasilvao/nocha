@@ -1,17 +1,16 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { CheckCheck, CircleDot, Loader2, Maximize2, MessagesSquare, SquarePen } from 'lucide-react'
-import { useState } from 'react'
+import { Loader2, MessagesSquare, SquarePen } from 'lucide-react'
 import { DayList } from '#/components/DayList'
 import { IconTile } from '#/components/IconTile'
-import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxIcon, inboxRow } from '#/components/InboxRow'
+import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxIcon, inboxRow, markAction } from '#/components/InboxRow'
 import { ListWithThread } from '#/components/ListWithThread'
-import { MessageSheet, PointMenu } from '#/components/MessageMenu'
 import type { MenuModel } from '#/components/MessageMenu'
+import { RowMenu } from '#/components/RowMenu'
+import { usePostMenu } from '#/components/post-menu'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
 import { SmallTabs } from '#/components/SmallTabs'
 import { getThread, getThreads } from '#/functions/threads'
 import type { ThreadSummary } from '#/functions/threads'
-import { useLongPress } from '#/hooks/use-long-press'
 import { failed, savedOffline } from '#/lib/notice'
 import { enqueue, threadUnreadNow, useOutbox } from '#/lib/outbox'
 import { openOverlay } from '#/lib/overlay'
@@ -26,7 +25,7 @@ import { useChannelNamed } from '#/hooks/use-channel-named'
 // here (the sidebar's row; a DM's agent has a dot too), not in their channel or Catch up, which are for posts.
 // A row opens the thread (/threads/<post id>: the whole screen on a phone, a pane on the right when
 // wide), which marks it read. Without opening it: its button marks it read or unread, and a
-// long-press (or a right-click) marks it read or unread.
+// long-press (or a right-click) has the menu of any post in a list (components/post-menu.tsx).
 // The tabs on top (?show=dms, ?show=threads) leave one kind; Mark all read then marks only those.
 export const Route = createFileRoute('/threads/{-$thread}')({
   validateSearch: (s: Record<string, unknown>): { show?: Show } => (s.show === 'dms' || s.show === 'threads' ? { show: s.show } : {}),
@@ -98,9 +97,6 @@ function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean;
   const isNew = t.unread > 0
   const dm = isDm(t)
   const { show: tab } = Route.useSearch()
-  // 'sheet' (finger) or the point right-clicked (mouse); null when closed.
-  const [menu, setMenu] = useState<'sheet' | { x: number; y: number } | null>(null)
-  const ref = useLongPress<HTMLAnchorElement>((_link, _target, at) => setMenu(at.mouse ? { x: at.x, y: at.y } : 'sheet'))
   const to = { ...threadsLink(t.postId), search: { show: tab } }
   // Over this page, in place of a thread already open, so one Back closes it (lib/overlay.ts).
   const show = () => openOverlay(router, router.buildLocation(to).href, { open })
@@ -114,22 +110,19 @@ function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean;
       failed(e, "Couldn't update the thread")
     }
   }
+  const menu = usePostMenu()(t.postId, named(t.channel.name))
   const model: MenuModel = {
+    ...menu,
     title: t.title,
     subtitle: `${named(t.channel.name)} · ${t.when}`,
-    actions: [
-      ...(isNew
-        ? [{ label: 'Mark read', icon: <CheckCheck />, onSelect: () => void mark(true) }]
-        : t.answered
-          ? [{ label: 'Mark unread', icon: <CircleDot />, onSelect: () => void mark(false) }]
-          : []),
-      { label: 'Open', icon: <Maximize2 />, onSelect: show },
-    ],
-    remind: null,
+    // One with only my replies is never unread.
+    actions: [...(isNew || t.answered ? [markAction(isNew, (read) => void mark(read))] : []), ...menu.actions],
   }
 
   return (
     <div className="relative">
+      <RowMenu<HTMLAnchorElement> model={model}>
+      {(ref, menuOpen) => (
       <Link
         ref={ref}
         {...to}
@@ -140,8 +133,8 @@ function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean;
           show()
         }}
         aria-current={selected ? 'true' : undefined}
-        data-menu={menu ? '' : undefined}
-        className={cn(inboxRow, 'select-none [-webkit-touch-callout:none] data-[menu]:bg-accent/50 data-[pressed]:bg-muted/80')}
+        data-menu={menuOpen ? '' : undefined}
+        className={inboxRow}
       >
         <InboxRowBody
           icon={<IconTile icon={t.channel.icon} size="sm" seed={t.channel.id} className={cn(inboxIcon, dm && 'rounded-full')} />}
@@ -167,10 +160,9 @@ function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean;
           isNew={isNew}
         />
       </Link>
-      {/* One with only my replies is never unread. */}
+      )}
+      </RowMenu>
       {(isNew || t.answered) && <InboxRowMark isNew={isNew} onMark={(read) => void mark(read)} />}
-      <MessageSheet model={model} open={menu === 'sheet'} onClose={() => setMenu(null)} />
-      {menu !== 'sheet' && <PointMenu model={model} at={menu} onClose={() => setMenu(null)} onView={() => {}} />}
     </div>
   )
 }

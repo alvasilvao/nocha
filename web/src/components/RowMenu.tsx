@@ -53,6 +53,25 @@ export const hrefActions = (path: string): MenuAction[] => {
   ]
 }
 
+/** The ⋯ button of a row or a page: its menu, under it. */
+export function MoreButton({ name, onOpen }: { name: string; onOpen: (at: MenuAt) => void }) {
+  return (
+    <Button
+      size="icon-sm"
+      variant="ghost"
+      aria-label={`Actions for ${name}`}
+      title="Actions"
+      className="shrink-0 text-muted-foreground"
+      onClick={(e) => {
+        const at = e.currentTarget.getBoundingClientRect()
+        onOpen(matchMedia('(pointer: coarse)').matches ? 'sheet' : { x: at.left, y: at.bottom })
+      }}
+    >
+      <Ellipsis />
+    </Button>
+  )
+}
+
 /** A menu, open at `at`. Keep it on the page once closed (`at` null): it closes with its animation, and "Remind me" goes on from it. */
 export function OpenMenu({ model, at, onClose, onRemind }: { model: MenuModel; at: MenuAt; onClose: () => void; onRemind?: (on: boolean) => void }) {
   // "Remind me" picked from the menu at the pointer, which closes as this opens.
@@ -99,20 +118,13 @@ function Menu<T extends HTMLElement>({ title, modelOf, onOpen, children }: { tit
       {children(
         ref,
         menu !== null || remind,
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={`Actions for ${title}`}
-          title="Actions"
-          className="shrink-0 text-muted-foreground"
-          onClick={(e) => {
-            const at = e.currentTarget.getBoundingClientRect()
+        <MoreButton
+          name={title}
+          onOpen={(at) => {
             setLink(null)
-            setMenu(matchMedia('(pointer: coarse)').matches ? 'sheet' : { x: at.left, y: at.bottom })
+            setMenu(at)
           }}
-        >
-          <Ellipsis />
-        </Button>,
+        />,
       )}
       <OpenMenu model={model} at={menu} onClose={() => setMenu(null)} onRemind={setRemind} />
     </>

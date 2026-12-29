@@ -8,7 +8,7 @@ import {
   Folder,
   FolderInput,
   FolderPlus,
-    Link2,
+  Link2,
   NotebookPen,
   Pencil,
   Star,
@@ -30,9 +30,10 @@ import { copy } from '#/lib/copy'
 import { sideFile } from '#/lib/note-files'
 import { noteSlug } from '#/lib/note-links'
 import { noteHref } from '#/lib/switcher'
-import { closeSide, moveSide } from '#/lib/note-list'
+import { closeSide, moveSide, sideSlug } from '#/lib/note-list'
 import type { NoteRef } from '#/lib/note-links'
-import { renaming } from '#/lib/note-sessions'
+import { draftKey, renaming, saveTyped } from '#/lib/note-sessions'
+import { goBack } from '#/lib/page-transition'
 import { deleteFolder, deleteNote, moveFolder, moveNote, newFolder, newUntitled, setChannel } from '#/functions/notes'
 import { sectionActions } from '#/components/SectionDialogs'
 import { putInSection } from '#/functions/sections'
@@ -122,6 +123,21 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
   }
   const linksToast = (n: number) => n && toast(`Links updated in ${n} ${n === 1 ? 'note' : 'notes'}`)
 
+  /** Gives a note another name or folder. Whether it went through. */
+  const putNote = async (n: NoteRef, folder: string, title: string) => {
+    const r = await renaming(n.id, 'note', () => moveNote({ data: { id: n.id, folder, title } }), (x) => x.id)
+    if (!r.ok) {
+      toast.error(r.error)
+      return false
+    }
+    linksToast(r.linksUpdated)
+    // There first: reloaded where it is, the page finds no note by the old name.
+    if (n.id === active?.id) await navigate({ to: '/notes/$', params: { _splat: noteSlug(r.id) }, search: {}, state: true, replace: true })
+    await router.invalidate()
+    if (n.id === beside) moveSide(router, noteSlug(r.id))
+    return true
+  }
+
   const reminders = useLoaderData({ from: '__root__', select: (d) => d.noteReminders })
   const remind = useRemindNote()
 
@@ -153,36 +169,41 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     openChannel,
     openAsNote: (n) => go(n.id),
     showFolder: (path) => void navigate({ to: '/folders/$', params: { _splat: noteSlug(path) }, search: {} }),
+    putNote,
     async renameNote(n) {
       const title = await askText({ title: 'Rename note', value: n.title, action: 'Rename' })
-      if (!title || title === n.title) return
-      const r = await renaming(n.id, 'note', () => moveNote({ data: { id: n.id, folder: n.folder, title } }), (x) => x.id)
-      if (!(await done(r)) || !r.ok) return
-      linksToast(r.linksUpdated)
-      if (n.id === active?.id) go(r.id)
-      if (n.id === beside) moveSide(router, noteSlug(r.id))
+      if (title && title !== n.title) await putNote(n, n.folder, title)
     },
     async moveNote(n) {
       const folder = await pickFolder(n.title, n.folder)
-      if (folder === null) return
-      const r = await renaming(n.id, 'note', () => moveNote({ data: { id: n.id, folder, title: n.title } }), (x) => x.id)
-      if (!(await done(r)) || !r.ok) return
-      linksToast(r.linksUpdated)
-      if (n.id === active?.id) go(r.id)
-      if (n.id === beside) moveSide(router, noteSlug(r.id))
+      if (folder !== null) await putNote(n, folder, n.title)
     },
     copyUrl: (n) => void copy(location.origin + noteHref(n.id), 'Link'),
     copyLink: (n) => void copy(`[[${n.title}]]`, '[[Link]]'),
     async deleteNote(n) {
+      // Saved first, so Undo brings back what's on screen.
+      await saveTyped(n.id)
       const r = await deleteNote({ data: n.id })
-      if (!(await done(r)) || !r.ok) return
+      if (!r.ok) return void toast.error(r.error)
+      localStorage.removeItem(draftKey(n.id))
       const wasOpen = n.id === active?.id
       toastDeleted(`Deleted “${n.title}”`, r.undo, async () => {
         await router.invalidate()
         if (wasOpen) await go(n.id)
       })
-      if (wasOpen) navigate({ to: '/', replace: true })
-      else if (n.id === beside) closeSide(router)
+      const unlessBeside = () => sideSlug(router) === noteSlug(n.id) && closeSide(router)
+      if (wasOpen) {
+        // Back where it was opened from (lib/page-transition.ts), as the ‹ arrow would; a list with this note beside it: without it.
+        const off = router.subscribe('onResolved', () => {
+          off()
+          unlessBeside()
+          // Only there: reloaded here, the page says there's no such note.
+          void router.invalidate()
+        })
+        return goBack(router, 'arrow')
+      }
+      unlessBeside()
+      await router.invalidate()
     },
     async renameFolder(f) {
       const to = (await askText({ title: 'Rename or move folder', body: 'Use / for subfolders.', value: f.path, action: 'Save' }))?.replace(/^\/+|\/+$/g, '')
@@ -251,6 +272,8 @@ type Actions = {
   openAsNote: (n: NoteRef) => void
   /** Opens a folder's page ('' is All notes). */
   showFolder: (path: string) => void
+  /** Gives a note another name or folder. Whether it went through. */
+  putNote: (n: NoteRef, folder: string, title: string) => Promise<boolean>
   renameNote: (n: NoteRef) => void
   moveNote: (n: NoteRef) => void
   /** Its address, to open it from anywhere. */

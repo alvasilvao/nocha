@@ -2,11 +2,11 @@
 // A note's properties, read only, over a saved article (components/Properties.tsx).
 import { root } from './ui'
 import { render, screen } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 
 vi.doMock('@tanstack/react-router', () => ({ useLoaderData: (o: { select: (d: unknown) => unknown }) => o.select(root) }))
 const { Properties } = await import('#/components/Properties')
-Object.assign(root, { notesTree: { notes: [{ id: 'Trips/Bologna', title: 'Bologna', folder: 'Trips' }] } })
+beforeEach(() => void Object.assign(root, { notesTree: { notes: [{ id: 'Trips/Bologna', title: 'Bologna', folder: 'Trips' }] } }))
 
 it('shows each one: an address and a note as links, tags as pills', () => {
   render(<Properties body={'---\nurl: "https://example.com/a"\nsaved: 2026-12-23\ntags: [art, bologna]\ntrip: "[[Bologna]]"\nabout: "[[Gone]]"\nodd: javascript:alert(1)\n---\nText\n'} />)
