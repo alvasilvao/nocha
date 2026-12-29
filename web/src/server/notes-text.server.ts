@@ -37,6 +37,7 @@ export function targetsOf(body: string) {
 
 /** Code blocks and inline code don't hold links. */
 export const CODE = /```[\s\S]*?```|`[^`\n]*`/g
+const CODE_BLOCK = /```[\s\S]*?```/g
 const stripCode = (s: string) => s.replace(CODE, '')
 /** Applies `edit` to the text outside code blocks and inline code, which stay as they are. */
 const outsideCode = (s: string, edit: (text: string) => string) =>
@@ -105,7 +106,8 @@ export function plainLine(line: string) {
 /** One line for lists: the first line with text, without markdown. */
 export function excerpt(body: string) {
   const { content } = splitFrontmatter(body)
-  for (const raw of stripCode(content).split('\n')) {
+  // Not a block of code; `code` in a line is words of it.
+  for (const raw of content.replace(CODE_BLOCK, '').split('\n')) {
     const l = raw.trim()
     if (!l || l.startsWith('#') || /^(-{3,}|\*{3,})$/.test(l)) continue
     const text = plainLine(l)

@@ -1,4 +1,4 @@
-import { Link, useHydrated, useLoaderData, useLocation, useRouter } from '@tanstack/react-router'
+import { useHydrated, useLoaderData, useLocation, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, BellOff, EyeOff, MailOpen, NotebookPen, Pin } from 'lucide-react'
 import { toast } from 'sonner'
@@ -26,6 +26,7 @@ import { AskBox, suggestQuestion } from '#/components/AskBox'
 import { ChannelAboutButton } from '#/components/ChannelAbout'
 import type { getThread } from '#/functions/threads'
 import { PaneTopLine } from '#/components/PaneTop'
+import { NotHere } from '#/components/PageNotice'
 import { useNoteOpened } from '#/hooks/use-note-opened'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { reset } from '#/lib/swipe'
@@ -117,25 +118,13 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
             <ThreadView key={thread.post.id} data={thread} onClose={() => close()} back={back} />
           </div>
         ) : (
-          <Empty>
-            That post is gone.{' '}
-            <button type="button" className="text-primary hover:underline" onClick={() => close()}>
-              Back
-            </button>
-          </Empty>
+          <NotHere what="thread" onClose={() => close()} />
         ))}
     </div>
   )
 }
 
-export const NoChannel = () => (
-  <Empty>
-    No such channel.{' '}
-    <Link to="/" className="text-primary underline-offset-4 hover:underline">
-      Back
-    </Link>
-  </Empty>
-)
+export const NoChannel = () => <NotHere what="channel" />
 
 type ChannelData = ChannelPage & { threadOpen: boolean }
 

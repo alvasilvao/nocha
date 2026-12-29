@@ -6,6 +6,7 @@ import { openAtTop, scrollToTop } from './lib/page-top'
 import { keepPlace } from './lib/keep-place'
 import { keepLoaded } from './lib/keep-loaded'
 import { startSavedPages } from './lib/saved-pages'
+import { NotHere } from './components/PageNotice'
 import { RouteError } from './components/RouteError'
 
 export function getRouter() {
@@ -22,6 +23,7 @@ export function getRouter() {
     defaultViewTransition: pageTransition,
     // A page that can't load (offline and not kept on this device, say) says so in its place.
     defaultErrorComponent: RouteError,
+    defaultNotFoundComponent: () => <NotHere />,
     // On the server: the page's CSP nonce (start.ts), on every script and style TanStack writes.
     ssr: { nonce: serverNonce() },
   })

@@ -1,8 +1,8 @@
 import { useRouter } from '@tanstack/react-router'
 import { useLayoutEffect, useRef } from 'react'
-import { Empty } from '#/components/PaneHeader'
 import { PaneTopLine } from '#/components/PaneTop'
 import { ThreadView } from '#/components/Thread'
+import { NotHere } from '#/components/PageNotice'
 import type { ThreadPage } from '#/functions/threads'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { channelLink } from '#/lib/channel-link'
@@ -57,12 +57,7 @@ export function ListWithThread({ open, thread, name, listHref, children }: { ope
             />
           </div>
         ) : (
-          <Empty>
-            That post is gone.{' '}
-            <button type="button" className="text-primary hover:underline" onClick={() => close()}>
-              Back
-            </button>
-          </Empty>
+          <NotHere what="thread" onClose={() => close()} />
         ))}
     </div>
   )

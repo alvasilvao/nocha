@@ -84,6 +84,7 @@ describe('text', () => {
   it('makes a one-line excerpt without markdown', () => {
     expect(excerpt('---\na: 1\n---\n# Title\n\n- [ ] call [[Bank|the bank]] about **it**\n')).toBe('call the bank about it')
     expect(excerpt('```\ncode\n```\n> quoted [link](http://x)')).toBe('quoted link')
+    expect(excerpt('*italic*, `code`, a [[Trips|note link]]')).toBe('italic, code, a note link')
     expect(excerpt('# only a heading\n')).toBe('')
   })
 })

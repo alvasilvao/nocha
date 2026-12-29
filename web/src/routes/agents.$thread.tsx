@@ -1,7 +1,7 @@
 import { createFileRoute, getRouteApi, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
-import { Empty } from '#/components/PaneHeader'
 import { ThreadView } from '#/components/Thread'
+import { NotHere } from '#/components/PageNotice'
 import { NewThread } from '#/components/threads/NewThread'
 import { getThread } from '#/functions/threads'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
@@ -66,12 +66,7 @@ function AgentsThread() {
           back={back}
         />
       ) : (
-        <Empty>
-          That thread is gone.{' '}
-          <button type="button" className="text-primary hover:underline" onClick={() => close()}>
-            Back
-          </button>
-        </Empty>
+        <NotHere what="thread" onClose={() => close()} />
       )}
     </div>
   )

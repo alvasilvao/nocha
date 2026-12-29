@@ -1,5 +1,5 @@
-import { Link, createFileRoute, notFound, redirect } from '@tanstack/react-router'
-import { Empty } from '#/components/PaneHeader'
+import { createFileRoute, notFound, redirect } from '@tanstack/react-router'
+import { NotHere } from '#/components/PageNotice'
 import { findMessage } from '#/functions/messages'
 import { channelLink } from '#/lib/channel-link'
 
@@ -21,12 +21,5 @@ export const Route = createFileRoute('/messages/$id')({
       replace: true,
     })
   },
-  notFoundComponent: () => (
-    <Empty>
-      That message is gone.{' '}
-      <Link to="/todo" className="text-primary underline-offset-4 hover:underline">
-        Back to To-do
-      </Link>
-    </Empty>
-  ),
+  notFoundComponent: () => <NotHere what="message" />,
 })

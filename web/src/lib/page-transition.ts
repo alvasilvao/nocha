@@ -74,7 +74,8 @@ export const pageTransition: ViewTransitionOptions = {
  * unread message, run with the page already shown).
  */
 export const useShownPathname = () =>
-  useRouterState({ select: (s) => s.matches.at(-1)?.pathname ?? s.location.pathname })
+  // Only the layout matched, whose own path is '/': an address with no page, not Home.
+  useRouterState({ select: (s) => (s.matches.length > 1 ? s.matches.at(-1)!.pathname : s.location.pathname) })
 
 // Each history entry Nocha has shown, by its position in the tab's history: its path, so Back can
 // tell whether the entry before this one is where it is going, and how far down Home's list was,

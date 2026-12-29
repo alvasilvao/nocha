@@ -3,8 +3,8 @@
 // (hooks/use-open-note.ts openNochaLink), at `reveal`. Over the note on a phone. The root layout loads it.
 import { useMatch, useRouter } from '@tanstack/react-router'
 import { useRef } from 'react'
-import { Empty } from '#/components/PaneHeader'
 import { ThreadView } from '#/components/Thread'
+import { NotHere } from '#/components/PageNotice'
 import { NewThread } from '#/components/threads/NewThread'
 import type { ThreadPage } from '#/functions/threads'
 import { useAssistant } from '#/hooks/use-assistant'
@@ -56,12 +56,7 @@ export function ThreadSidePane({ isNew, thread, away, reveal }: { isNew: boolean
           reveal={reveal}
         />
       ) : (
-        <Empty>
-          {away ? 'This thread isn’t saved on this device yet. It opens once Nocha answers.' : 'That thread is gone.'}{' '}
-          <button type="button" className="text-primary hover:underline" onClick={() => close()}>
-            Back
-          </button>
-        </Empty>
+        <NotHere what="thread" away={away} onClose={() => close()} />
       )}
     </aside>
   )

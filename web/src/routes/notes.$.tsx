@@ -6,7 +6,6 @@ import { CaptureButton } from '#/components/CaptureButton'
 import { FloatingMic } from '#/components/FloatingMic'
 import { AttachButton } from '#/components/AttachButton'
 import { NoteBody, STATUS_TEXT, canAutoFocus, useNoteSession } from '#/components/NoteSession'
-import { BackLink } from '#/components/PaneHeader'
 import type { Status } from '#/components/NoteSession'
 import { loadNoteEditor } from '#/lib/note-editor'
 import { noteSlug } from '#/lib/note-links'
@@ -24,6 +23,7 @@ import { MessageSheet } from '#/components/MessageMenu'
 import { MoreButton, OpenMenu } from '#/components/RowMenu'
 import type { MenuAt } from '#/components/RowMenu'
 import { ArticleReader } from '#/components/ArticleReader'
+import { NotHere } from '#/components/PageNotice'
 import { noteMenu, useAllNotes } from '#/components/note-actions'
 import { whenAt } from '#/lib/dates'
 
@@ -53,7 +53,7 @@ export const Route = createFileRoute('/notes/$')({
 function NotePage() {
   const note = Route.useLoaderData()
   const { edit } = Route.useSearch()
-  if (!note) return <Message back>There’s no note at this address.</Message>
+  if (!note) return <NotHere what="note" />
   // Keyed by the note, so each note gets a fresh editor and save state.
   if (note.article && !edit) return <ArticleReader key={note.id} note={note} article={note.article} />
   return <Note key={note.id} note={note} />
@@ -225,15 +225,3 @@ function NoteHeader({
   )
 }
 
-function Message({ children, back }: { children: React.ReactNode; back?: boolean }) {
-  return (
-    <div>
-      {back && (
-        <header className="px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] md:hidden">
-          <BackLink label="Back" />
-        </header>
-      )}
-      <div className="px-6 py-16 text-center text-sm text-muted-foreground">{children}</div>
-    </div>
-  )
-}

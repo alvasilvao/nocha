@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { AgentIcon } from '#/components/AgentIcon'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { MessageItem } from '#/components/MessageItem'
+import { NotHere } from '#/components/PageNotice'
 import { MessageDays } from '#/components/messages/MessageDays'
 import { OpenLink, When } from '#/components/calendar/item-parts'
 import { getCalendarPost } from '#/functions/calendar'
@@ -48,7 +49,7 @@ export function PostDetail({ item }: { item: CalItem }) {
       {post === undefined ? (
         <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" />
       ) : post === null ? (
-        <p className="text-sm text-muted-foreground">That post is gone.</p>
+        <NotHere what="post" onClose={null} />
       ) : (
         // As at the head of its thread, the full width of the panel.
         <div className="-mx-4">

@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router'
 import type { ErrorComponentProps } from '@tanstack/react-router'
 import { AlertTriangle, CloudOff, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { PageNotice } from '#/components/PageNotice'
 import { Button } from '#/components/ui/button'
 import { useCanStepBack } from '#/hooks/use-can-step-back'
 import { isUnavailable } from '#/lib/errors'
@@ -64,14 +65,9 @@ export function RouteError({ error, reset, full = false }: ErrorComponentProps &
     unavailable && !offline && error instanceof Error && !/^NOCHA_UNAVAILABLE:offline|fetch|load failed|network/i.test(error.message)
 
   const box = (icon: React.ReactNode, title: string, body: React.ReactNode, actions: React.ReactNode) => (
-    <div className={cn('grid place-items-center px-6 text-center', full ? 'min-h-dvh' : 'min-h-[50vh] py-16')}>
-      <div className="max-w-sm">
-        <div className="mx-auto mb-4 grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">{icon}</div>
-        <h1 className="text-base font-semibold">{title}</h1>
-        <div className="mt-1.5 text-sm text-muted-foreground">{body}</div>
-        <div className="mt-5 flex flex-wrap justify-center gap-2">{actions}</div>
-      </div>
-    </div>
+    <PageNotice icon={icon} title={title} actions={actions} full={full}>
+      {body}
+    </PageNotice>
   )
 
   if (unavailable)

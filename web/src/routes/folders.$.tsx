@@ -1,10 +1,11 @@
 import { Link, createFileRoute, useLoaderData } from '@tanstack/react-router'
 import { FolderOpen, FolderPlus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { Empty } from '#/components/PaneHeader'
 import { AllNotesTabs, FindBar, NotesBody, NotesHeader, PathLine, PathTitle, RowGroup, RowsNote, SortTabs, askedIn, useFindBox } from '#/components/NotesPage'
 import { LookAround } from '#/components/LookAround'
 import { PageMenu } from '#/components/RowMenu'
+import { NotHere } from '#/components/PageNotice'
 import { StarButton, parentOf, useNotes } from '#/components/note-actions'
 import { FileRow, FolderRow, NoteRow, noteRow } from '#/components/note-rows'
 import { Button } from '#/components/ui/button'
@@ -39,13 +40,7 @@ const FOUND_FOLDERS = 50
 
 function FolderPage() {
   const view = Route.useLoaderData()
-  if (!view)
-    return (
-      <div>
-        <PaneHeader title="Folder" icon={<FolderOpen />} />
-        <Empty>There’s no folder at this address.</Empty>
-      </div>
-    )
+  if (!view) return <NotHere what="folder" />
   return <Explorer view={view} />
 }
 

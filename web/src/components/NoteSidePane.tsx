@@ -25,6 +25,7 @@ import type { NoteView } from '#/functions/notes'
 import { cn } from '#/lib/utils'
 import { OutlineButton } from '#/components/OutlineButton'
 import { NoteWhere } from '#/components/NoteWhere'
+import { NotHere } from '#/components/PageNotice'
 
 export function NoteSidePane({ note, away, slug, reveal }: { note: NoteView | null; away?: boolean; slug: string; reveal?: string }) {
   const router = useRouter()
@@ -46,9 +47,7 @@ export function NoteSidePane({ note, away, slug, reveal }: { note: NoteView | nu
       ) : (
         <>
           <SideHeader title={isFileSide(slug) ? 'File' : 'Note'} onClose={close} slug={isFileSide(slug) ? undefined : slug} />
-          <p className="px-5 py-10 text-center text-sm text-muted-foreground">
-            {isFileSide(slug) ? 'There’s no file at this address.' : away ? 'This note isn’t saved on this device yet. It opens once Nocha answers.' : 'There’s no note at this address.'}
-          </p>
+          <NotHere what={isFileSide(slug) ? 'file' : 'note'} away={away && !isFileSide(slug)} onClose={null} />
         </>
       )}
     </aside>

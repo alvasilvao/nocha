@@ -38,6 +38,8 @@ vi.doMock('@tanstack/react-router', () => ({
   useNavigate: () => router.navigate,
   useLoaderData: loaded,
   useMatch: () => undefined,
+  useCanGoBack: () => false,
+  useHydrated: () => true,
   getRouteApi: () => ({ useLoaderData: loaded }),
 }))
 
