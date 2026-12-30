@@ -34,9 +34,11 @@ describe('parseTodo', () => {
   })
 
   it('writes back what it read, in the new order', () => {
-    const line = 'call the dentist 📅 2026-12-20 14:00-15:00 🔔 30m ✅ 2026-12-19'
+    const line = '14:00-15:00 call the dentist 🔔 30m 📅 2026-12-20 ✅ 2026-12-19'
+    // The order from before.
+    expect(formatTodo(parseTodo('call the dentist 📅 2026-12-20 14:00-15:00 🔔 30m ✅ 2026-12-19'))).toBe(line)
     expect(formatTodo(parseTodo(line))).toBe(line)
-    expect(formatTodo(parseTodo('14:00 call 📅 2026-12-20'))).toBe('call 📅 2026-12-20 14:00')
+    expect(formatTodo(parseTodo('14:00 call 📅 2026-12-20'))).toBe('14:00 call 📅 2026-12-20')
     expect(formatTodo({ ...parseTodo('a 📅 2026-12-20 14:00 🔔 2h'), start: null })).toBe('a 📅 2026-12-20') // all day: no 🔔
     expect(formatTodo({ ...parseTodo('a 📅 2026-12-20'), day: null })).toBe('a')
   })
@@ -107,8 +109,32 @@ describe('a to-do’s block id', () => {
     const { parseTodo, formatTodo, markDoneOn } = await import('#/lib/todo-fields')
     const f = parseTodo('call the dentist 📅 2026-12-20 ^k3f9a')
     expect(f).toMatchObject({ text: 'call the dentist', day: '2026-12-20', block: 'k3f9a' })
-    expect(formatTodo({ ...f, start: 840, end: null })).toBe('call the dentist 📅 2026-12-20 14:00 ^k3f9a')
+    expect(formatTodo({ ...f, start: 840, end: null })).toBe('14:00 call the dentist 📅 2026-12-20 ^k3f9a')
     expect(markDoneOn('call ^k3f9a', '2026-12-19')).toBe('call ✅ 2026-12-19 ^k3f9a')
     expect(markDoneOn('call ✅ 2026-12-19 ^k3f9a', null)).toBe('call ^k3f9a')
+  })
+})
+
+// How Obsidian Tasks reads a line: its own details off the end, one by one, until something it doesn't know.
+const tasksReads = (line: string) => {
+  const own = /\s*(?:(?:📅|⏳|🛫|➕|✅|❌) *\d{4}-\d{2}-\d{2}|🔁 ?[a-zA-Z0-9, !]+|[🔺⏫🔼🔽⏬]|(?:🆔|⛔) *[\w,-]+|🏁 *\w+|(?:^|\s)#\S+)$/u
+  let rest = line.replace(/ \^[\w-]+$/, '')
+  const found: string[] = []
+  for (let m = own.exec(rest); m; m = own.exec(rest)) {
+    found.unshift(m[0].trim())
+    rest = rest.slice(0, m.index)
+  }
+  return found
+}
+
+describe('a to-do as Obsidian Tasks reads it', () => {
+  it('has every detail Tasks knows, with a time and a notification too', () => {
+    const all = formatTodo(parseTodo('pay ⏫ ⏳ 2026-12-19 📅 2026-12-20 14:00-15:00 🔔 30m 🔁 every week ^ab1'))
+    expect(all).toBe('14:00-15:00 pay 🔔 30m ⏫ ⏳ 2026-12-19 🔁 every week 📅 2026-12-20 ^ab1')
+    expect(tasksReads(all)).toEqual(['⏫', '⏳ 2026-12-19', '🔁 every week', '📅 2026-12-20'])
+    // Written again, it stays as it is.
+    expect(formatTodo(parseTodo(all))).toBe(all)
+    // Why: in the order from before it had none.
+    expect(tasksReads('pay 📅 2026-12-20 14:00-15:00 🔔 30m')).toEqual([])
   })
 })

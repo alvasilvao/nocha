@@ -25,7 +25,7 @@ it('marks the keyboard while it is up, and not for a focus alone', () => {
     vi.stubGlobal('innerHeight', h)
     act(() => void vv.dispatchEvent(new Event('resize')))
   }
-  const { unmount } = renderHook(() => useKeyboardSettle())
+  const { unmount } = renderHook(() => useKeyboardSettle({ current: null }))
 
   box.focus()
   height(full)
@@ -45,5 +45,57 @@ it('marks the keyboard while it is up, and not for a focus alone', () => {
   expect(marked()).toBe(true)
   height(full)
   expect(marked()).toBe(false)
+  unmount()
+})
+
+it('has a page left too short by the in-app browser measured again, its scroll kept', () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 926 }))
+  vi.stubGlobal('innerHeight', 926)
+  const shell = document.body.appendChild(document.createElement('div'))
+  const pane = shell.appendChild(document.createElement('div'))
+  pane.scrollTop = 240
+  // As iOS: the height comes back once the shell has gone and come back, and its panes lose their scroll.
+  let measured = 0
+  let heals = true
+  Object.defineProperty(shell, 'offsetHeight', {
+    get: () => {
+      if (shell.style.display !== 'none') return 0
+      measured++
+      pane.scrollTop = 0
+      if (heals) vi.stubGlobal('innerHeight', 926)
+      return 0
+    },
+  })
+  const { unmount } = renderHook(() => useKeyboardSettle({ current: shell }))
+  const comeBack = () => {
+    window.dispatchEvent(new Event('focus'))
+    vi.advanceTimersByTime(1000)
+  }
+  comeBack()
+  expect(measured).toBe(0)
+
+  vi.stubGlobal('innerHeight', 796)
+  comeBack()
+  expect(measured).toBe(1)
+  expect(shell.style.display).toBe('')
+  expect(pane.scrollTop).toBe(240)
+
+  // Nothing said on the way back: the next touch.
+  vi.stubGlobal('innerHeight', 796)
+  document.dispatchEvent(new Event('touchend'))
+  vi.advanceTimersByTime(1000)
+  expect(measured).toBe(2)
+
+  // No help: it gives up rather than do it at every touch.
+  heals = false
+  vi.stubGlobal('innerHeight', 796)
+  for (let i = 0; i < 20; i++) {
+    document.dispatchEvent(new Event('touchend'))
+    vi.advanceTimersByTime(1000)
+  }
+  expect(measured).toBe(8)
   unmount()
 })

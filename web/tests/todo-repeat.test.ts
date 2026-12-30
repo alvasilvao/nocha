@@ -8,7 +8,7 @@ const next = (text: string, done = '2026-12-24') => nextTodo(text, done)
 
 describe('nextTodo', () => {
   it('counts from the 📅 day, keeping the time and notification', () => {
-    expect(next('water 🔁 every week 📅 2026-12-21 09:00 🔔 30m ^ab1')).toBe('water 🔁 every week 📅 2026-12-28 09:00 🔔 30m')
+    expect(next('water 🔁 every week 📅 2026-12-21 09:00 🔔 30m ^ab1')).toBe('09:00 water 🔔 30m 🔁 every week 📅 2026-12-28')
     expect(next('a 🔁 every 2 days 📅 2026-12-31')).toBe('a 🔁 every 2 days 📅 2027-01-02')
     // 2026-12-25 is a Friday.
     expect(next('a 🔁 every weekday 📅 2026-12-25')).toBe('a 🔁 every weekday 📅 2026-12-28')

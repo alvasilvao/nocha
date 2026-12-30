@@ -37,10 +37,10 @@ describe('calendar text', () => {
 describe('moving a to-do', () => {
   it('writes the date and time after the words, other details kept', async () => {
     const { retime } = await import('#/server/calendar.server')
-    expect(retime('14:00-15:30 call the plumber 📅 2026-12-18', '2026-12-19', 600, 690)).toBe('call the plumber 📅 2026-12-19 10:00-11:30')
-    expect(retime('run 📅 2026-12-18 07:30 #health 🔔 30m', '2026-12-18', 480, null)).toBe('run #health 📅 2026-12-18 08:00 🔔 30m')
-    expect(retime('pay rent 📅 2026-12-20', '2026-12-21', 540, 560)).toBe('pay rent 📅 2026-12-21 09:00-09:20')
-    expect(retime('no date yet', '2026-12-22', 60, 120)).toBe('no date yet 📅 2026-12-22 01:00-02:00')
+    expect(retime('14:00-15:30 call the plumber 📅 2026-12-18', '2026-12-19', 600, 690)).toBe('10:00-11:30 call the plumber 📅 2026-12-19')
+    expect(retime('run 📅 2026-12-18 07:30 #health 🔔 30m', '2026-12-18', 480, null)).toBe('08:00 run #health 🔔 30m 📅 2026-12-18')
+    expect(retime('pay rent 📅 2026-12-20', '2026-12-21', 540, 560)).toBe('09:00-09:20 pay rent 📅 2026-12-21')
+    expect(retime('no date yet', '2026-12-22', 60, 120)).toBe('01:00-02:00 no date yet 📅 2026-12-22')
     expect(retime('back to all day 📅 2026-12-18 14:00-15:00 🔔 5m', '2026-12-18', null, null)).toBe('back to all day 📅 2026-12-18')
   })
 })

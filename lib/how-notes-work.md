@@ -29,11 +29,11 @@ A 📅 or 🔔 does nothing on a checklist item.
 
 ## A to-do's details
 
-They go after its words, in this order, each optional:
+In this order, each optional. Nothing but `✅` goes after the 📅 day: Obsidian's Tasks plugin wouldn't read it.
 
-`- [ ] call the dentist 🔁 every month 📅 2026-12-20 14:00-15:00 🔔 30m`
+`- [ ] 14:00-15:00 call the dentist 🔔 30m 🔁 every month 📅 2026-12-20`
 
-- `📅 2026-12-20`: its day, then maybe a time (`14:00`) or a timeframe (`14:00-15:00`).
+- `📅 2026-12-20`: its day. With one, a time (`14:00`) or a timeframe (`14:00-15:00`) can go before the words.
 - `🔔 30m`, `🔔 1h`, `🔔 0m` (at its start), `🔕` (never): when it notifies. Only to-dos with a time notify;
   without one of these, as set in Settings.
 - `🔁 every day`, `every 3 days`, `every weekday`, `every Monday`, `every month`: ticking it in Nocha adds the

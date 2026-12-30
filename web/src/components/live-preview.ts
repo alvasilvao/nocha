@@ -7,7 +7,7 @@
 // and grey, in the dot's place. A `# Title` that only says the note's name again isn't shown. Ticking a to-do moves it to the
 // end of its list, where the ticked ones fold into one "✓ 3 done" line (tap to show them), and
 // items with nothing in them (a left-over `- `) are hidden unless the cursor is on them.
-// A to-do's details (`📅 2026-12-20 14:00`, `🔔 30m`, `✅ 2026-12-19`: lib/todo-fields.ts) are small
+// A to-do's details (`📅 2026-12-20`, `🔔 30m`, `✅ 2026-12-19`: lib/todo-fields.ts) are small
 // chips off the cursor's line; tapping one, or the 📅 button at the end of the open to-do the cursor
 // is on, opens the to-do's editor (onEditTodo: NoteEditor shows TodoSheet).
 // A code block is a box, `---` a rule. (Tables and callouts, whole blocks: embeds.ts.)
@@ -243,7 +243,7 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
     }
     const text = state.sliceDoc(from, to)
     for (const c of todoChips(text, today, checked)) {
-      const range = Decoration.replace({ widget: new FieldChip(c.label, c.look) }).range(from + c.from, from + c.to)
+      const range = (c.label ? Decoration.replace({ widget: new FieldChip(c.label, c.look) }) : hide).range(from + c.from, from + c.to)
       decos.push(range)
       atomic.push(range)
     }

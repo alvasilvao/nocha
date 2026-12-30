@@ -15,7 +15,7 @@ export type Command = {
 }
 
 export const COMMANDS: Command[] = [
-  { name: 'todo', args: '<what>', what: 'Add a to-do (a day and time inside, 📅 2026-12-20 14:00, as on To-do)' },
+  { name: 'todo', args: '<what>', what: 'Add a to-do (with a day and time, 14:00 dentist 📅 2026-12-20, as on To-do)' },
   { name: 'note', args: '<text>', what: 'Add a line to today’s Log' },
   { name: 'save', args: '', what: 'Save this post as a note, in Saved/', thread: true },
   { name: 'remind', args: '<when>', what: 'Bring this post back: 30m, 2h, tonight, tomorrow 9, mon, 18:00', thread: true },

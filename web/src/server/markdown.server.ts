@@ -366,8 +366,8 @@ function withChips(body: string, text: string, done: boolean) {
   let own = nested < 0 ? body : body.slice(0, nested)
   for (const c of todoChips(text, ymd(new Date()), done)) {
     const raw = escapeHtml(text.slice(c.from, c.to))
-    const at = own.lastIndexOf(raw)
-    if (at >= 0) own = `${own.slice(0, at)}<span class="${c.look}">${escapeHtml(c.label)}</span>${own.slice(at + raw.length)}`
+    const at = c.label ? own.lastIndexOf(raw) : own.indexOf(raw)
+    if (at >= 0) own = own.slice(0, at) + (c.label && `<span class="${c.look}">${escapeHtml(c.label)}</span>`) + own.slice(at + raw.length)
   }
   return nested < 0 ? own : own + body.slice(nested)
 }

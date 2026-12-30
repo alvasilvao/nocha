@@ -1,14 +1,14 @@
-// A to-do's details, kept in its line in the note (the notes stay the truth), after its words, in
-// the style of Obsidian Tasks:
-//   - [ ] call the dentist 📅 2026-12-20 14:00-15:00 🔔 30m ✅ 2026-12-19
-//   📅 day, optionally with a time or timeframe right after it: when it's on the calendar
+// A to-do's details, kept in its line in the note (the notes stay the truth), in the style of Obsidian Tasks:
+//   - [ ] 14:00-15:00 call the dentist 🔔 30m 🔁 every month 📅 2026-12-20 ✅ 2026-12-19
+//   📅 day: when it's on the calendar; a time or timeframe before the words, as Obsidian's Day Planner has it
 //   🔔 30m / 🔔 1h / 🔔 0m (at its start) / 🔕 (none): its notification; without one, the default in
 //     Settings. Only timed to-dos notify (server/todo-alerts.server.ts).
 //   🔁 every week: ticking it adds the next one above it (nextTodo), as Obsidian Tasks does
 //   ✅ day: when it was ticked (added on ticking, taken off on unticking)
 //   ^k3f9a: a block id (lib/blocks.ts), when the line is quoted somewhere: always kept last
-// The older order, a time before the words (`- [ ] 14:00-15:00 call the dentist 📅 2026-12-20`, as
-// Obsidian's Day Planner writes them), is still read; a to-do is written the new way when it's edited.
+// Tasks reads a line from its end and stops at the first thing it doesn't know, a time or a 🔔: those go before its own
+// details, or it would miss the day. The order from before (`call the dentist 📅 2026-12-20 14:00-15:00 🔔 30m`) is still
+// read, and always will be; a to-do is written this way when it's edited.
 // Shared by the pages and the server.
 import { DAY_SHORT, dayLabel, daysBetween, MON, parseDay } from '#/lib/dates'
 
@@ -103,16 +103,22 @@ export const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2,
 /** `🔔 30m`, `🔔 1h`, `🔕`. */
 const remindToken = (r: number | 'off') => (r === 'off' ? '🔕' : r >= 60 && r % 60 === 0 ? `🔔 ${r / 60}h` : `🔔 ${r}m`)
 
-/** The text after a to-do's checkbox: its words, then its details. */
+/** Tasks' other details, which stay in the words: priority, scheduled, start, created, cancelled, id, depends on, on completion. */
+const TASKS_OWN = /(?:^|\s)(?=[🔺⏫🔼🔽⏬⏳🛫➕❌🆔⛔🏁])/u
+
+/** The text after a to-do's checkbox: its time, its words, then its details, those Tasks knows last. */
 export function formatTodo(f: TodoFields) {
-  const parts = [tidy(f.text)]
+  const words = tidy(f.text)
+  const parts: string[] = []
+  if (f.day && f.start !== null) {
+    parts.push(`${hhmm(f.start)}${f.end !== null ? `-${hhmm(f.end)}` : ''}`)
+    const own = f.remind === null ? -1 : words.search(TASKS_OWN)
+    if (f.remind === null) parts.push(words)
+    else if (own < 0) parts.push(words, remindToken(f.remind))
+    else parts.push(words.slice(0, own), remindToken(f.remind), words.slice(own).trim())
+  } else parts.push(words)
   if (f.repeat) parts.push(`🔁 ${f.repeat}`)
-  if (f.day) {
-    let when = `📅 ${f.day}`
-    if (f.start !== null) when += ` ${hhmm(f.start)}${f.end !== null ? `-${hhmm(f.end)}` : ''}`
-    parts.push(when)
-    if (f.start !== null && f.remind !== null) parts.push(remindToken(f.remind))
-  }
+  if (f.day) parts.push(`📅 ${f.day}`)
   if (f.doneOn) parts.push(`✅ ${f.doneOn}`)
   if (f.block) parts.push(`^${f.block}`)
   return parts.filter(Boolean).join(' ')
@@ -249,11 +255,11 @@ export function whenLabel(f: Pick<TodoFields, 'day' | 'start' | 'end'>, today: s
   return dayLabel(f.day, today) + time
 }
 
-/** A to-do's details as they're shown, in the editor (live-preview.ts) and in rendered text (markdown.server.ts): where each is in its text, and its words. `late`: open past its day. */
+/** A to-do's details as they're shown, in the editor (live-preview.ts) and in rendered text (markdown.server.ts): where each is in its text, and its words ('': not shown, the time before the words, which its day's chip has). `late`: open past its day. */
 export function todoChips(text: string, today: string, done: boolean) {
   const f = parseTodo(text)
   return fieldRanges(text).flatMap(({ from, to, kind }) => {
-    if (kind === 'time') return [] // the old order's time first: words, small (entry-time)
+    if (kind === 'time') return [{ from, to: to + 1, label: '', look: '' }] // and the space after it
     const label =
       kind === 'repeat' ? `🔁 ${f.repeat}` : kind === 'when' ? `📅 ${whenLabel(f, today)}` : kind === 'remind' ? remindChip(f.remind ?? 'off') : `✓ ${dayLabel(f.doneOn!, today)}`
     return [{ from, to, label, look: `todo-chip todo-chip-${kind}${kind === 'when' && !done && f.day && f.day < today ? ' todo-chip-late' : ''}` }]

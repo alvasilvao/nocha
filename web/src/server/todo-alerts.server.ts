@@ -1,4 +1,4 @@
-// Notifications for timed to-dos: `- [ ] call the dentist 📅 2026-12-20 14:00-15:00` buzzes the
+// Notifications for timed to-dos: `- [ ] 14:00-15:00 call the dentist 📅 2026-12-20` buzzes the
 // phone before 14:00, by the to-do's own 🔔 (`🔔 30m`, `🔔 0m` at its start, `🔕` none) or else the
 // lead time in Settings (todoRemind). All-day to-dos and ticked ones never notify. Each goes once
 // (todo_alerts); one more than LATE_MS overdue (Nocha was down, the note came late) is skipped

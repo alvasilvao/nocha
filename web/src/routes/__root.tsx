@@ -249,8 +249,9 @@ function Layout() {
   useEffect(() => redirectWhenSignedOut(), [])
   // What's pasted isn't what's written: the Activity page tells them apart.
   useEffect(watchPastes, [])
-  // iOS can leave the page shifted once the keyboard is gone.
-  useKeyboardSettle()
+  // iOS can leave the page shifted, or too short, once the keyboard or its in-app browser is gone.
+  const shellRef = useRef<HTMLDivElement>(null)
+  useKeyboardSettle(shellRef)
   // The Home Screen app's swipe back, from the left edge of a page.
   const homeRef = useRef<HTMLElement>(null)
   const pageRef = useRef<HTMLElement>(null)
@@ -468,7 +469,7 @@ function Layout() {
     // panel's colour). Phone: the rail is a tab bar along the bottom.
     <PaletteContext value={settings.palette}>
     <HuesContext value={hues}>
-      <div className={ui.shell}>
+      <div ref={shellRef} className={ui.shell}>
         <Rail pathname={pathname} counts={counts} order={tabOrder} />
         <aside
           ref={homeRef}

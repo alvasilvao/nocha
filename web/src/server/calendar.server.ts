@@ -3,7 +3,7 @@
 //   - daily notes (Daily/YYYY-MM-DD): the review's `> 🗒` summary and the day's to-dos
 //   - to-dos with a date anywhere in the notes: `- [ ] call the dentist 📅 2026-12-20` (the
 //     Obsidian Tasks format); a time or timeframe after the date puts it in the day's hours:
-//     `- [ ] call the dentist 📅 2026-12-20 14:00-15:00` (lib/todo-fields.ts)
+//     `- [ ] 14:00-15:00 call the dentist 📅 2026-12-20` (lib/todo-fields.ts)
 //   - reminders on posts (⏰), at their time
 //   - posts from bots on past days, and the runs the scheduler has planned for the days to come
 //   - events of outside calendars (Google's and others), read-only (outside-calendars.server.ts)
@@ -61,7 +61,7 @@ export function dueOf(text: string): { day: string; text: string } | null {
 }
 
 /**
- * A to-do's text with a new day and time: `text 📅 2026-12-18 14:00-15:30`, its other details
+ * A to-do's text with a new day and time: `14:00-15:30 text 📅 2026-12-18`, its other details
  * kept. `start` null takes the time off (all day), `end` null keeps a single time.
  */
 export function retime(text: string, day: string, start: number | null, end: number | null) {

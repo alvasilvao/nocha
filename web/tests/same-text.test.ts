@@ -45,6 +45,12 @@ it('a to-do’s details', () => {
   ])
 })
 
+it('a to-do’s time before its words is in its day’s chip, not twice', () => {
+  const md = '- [ ] 14:00-15:00 call Ana 🔔 30m 📅 2026-12-29\n- [ ] 09:30 later'
+  expect(both(md, (el) => looks(el, '.todo-chip, .entry-time'))).toEqual(['🔔 30 min todo-chip todo-chip-remind', '📅 Today 14:00–15:00 todo-chip todo-chip-when', '09:30 entry-time'])
+  for (const el of [editor(md), rendered(md)]) expect(el.textContent).not.toContain('14:00-15:00')
+})
+
 it('is “Today” only today, though the text is kept drawn', () => {
   const md = '- [ ] call Ana 📅 2026-12-29'
   expect(renderMarkdown(md)).toContain('📅 Today')
