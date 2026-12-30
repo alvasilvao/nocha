@@ -402,6 +402,7 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
             return
           case 'EmphasisMark':
           case 'StrikethroughMark':
+          case 'HighlightMark':
             if (!shown(n.from)) decos.push(hide.range(n.from, n.to))
             return
           case 'CodeMark':

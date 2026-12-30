@@ -58,6 +58,7 @@ const linesOf = (el: Element): string[] =>
   })
 
 const TEXTS: Record<string, string> = {
+  'highlights and comments': 'a ==marked **bold**== and %%a comment%% here\n\n> %%\n> quoted\n> %%\n> after\n\n%%\nfirst\n\nsecond\n%%\n- ==item==\n',
   words: 'One line\nanother **bold** and *slanted* and ***both***, ~~gone~~, `code` & <b>tag</b> "quoted"\n\n\nafter two blank ones\n',
   headings: '# Rich\n\n## Two\ntext\n\n### Three `code`\n\n# Other\n#### Four *x*\n\nSetext\n===\n',
   frontmatter: '---\ntags: [study, sport/cycling]\nstatus: open\nwhere: "[[Boat]] and more"\nurl: https://example.com/a\n---\n# Rich\n\nText',

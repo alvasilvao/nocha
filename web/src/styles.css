@@ -694,6 +694,9 @@ input[type='checkbox'] { accent-color: var(--primary); }
 .cm-md-heading, .cm-md-strong { font-weight: 700; }
 .cm-md-em { font-style: italic; }
 .cm-md-strike { text-decoration: line-through; }
+/* ==Highlighted== and %%a comment%%, here and in rendered text. */
+.cm-md-highlight, .md mark { background-color: color-mix(in oklch, var(--warning) 32%, transparent); color: inherit; border-radius: 3px; }
+.cm-md-comment, .md .comment { color: var(--muted-foreground); }
 .cm-md-code { font-family: ui-monospace, monospace; font-size: 0.9em; background-color: var(--muted); border-radius: 4px; }
 .cm-md-link { color: var(--primary); }
 .cm-md-quote { color: var(--muted-foreground); font-style: italic; }

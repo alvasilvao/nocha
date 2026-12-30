@@ -9,6 +9,7 @@ import { readSettledTodoAlerts, recordNotification, todoUrl } from './notificati
 import { pushTodo } from './push.server'
 import { readSettings } from './settings.server'
 import { allTodos, fieldsOf } from './todos.server'
+import { withoutHighlights } from '#/lib/marks'
 import { plainLinks } from '#/lib/note-links'
 import { todoRemindOf } from '#/lib/settings'
 import { hhmm } from '#/lib/todo-fields'
@@ -23,7 +24,7 @@ export type DueAlert = { key: string; fields: TodoFields; noteId: string; line: 
 
 /** Words for a push: markdown links and [[links]] as their text. */
 export function plainText(md: string) {
-  return plainLinks(md)
+  return withoutHighlights(plainLinks(md))
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[*_`~]/g, '')
     .replace(/\s+/g, ' ')

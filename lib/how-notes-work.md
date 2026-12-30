@@ -12,6 +12,7 @@ notes folder itself (its `AGENTS.md`, if it has one) and of a job win over it.
 - **Tags**: `#idea`, `#sport/cycling`, or `tags:` in the frontmatter. `#` is only ever a tag, never a channel.
 - **Channels and folders**, as plain text: `~football` is a channel, by its name; `/projects/balcony-garden` a folder,
   by its whole path, in lower case with dashes for spaces. Nocha makes a link of it. `[[ ]]` is only for notes.
+- **Marks**: `==highlighted==`, and `%%a comment%%`, a note to self that isn't part of the text. Keep them as they are.
 - **Block ids**: ` ^k3f9a` at the end of a line is what a link or quote points at. Keep it, last on its line.
 
 ## Two kinds of checkbox

@@ -8,13 +8,14 @@ import { EditorView } from '@codemirror/view'
 import { embedCards, setEmbeds } from '#/components/embeds'
 import { frontmatter, frontmatterEnd } from '#/components/frontmatter'
 import { markdownLook } from '#/components/markdown-look'
+import { noteMarks } from '#/components/note-marks'
 import { quoteFolds } from '#/components/quote-folds'
 import { sectionFolds } from '#/components/section-folds'
 
 /** `live`: livePreview (live-preview.ts), which the editor makes again when the notes change. `press`: what a press on a link or a quote does, before the folds' own. */
 export const noteLook = ({ live, press = [], shortQuotes }: { live: Extension; press?: Extension; shortQuotes?: boolean }): Extension => [
   frontmatter,
-  markdown({ base: markdownLanguage }),
+  markdown({ base: markdownLanguage, extensions: noteMarks }),
   syntaxHighlighting(markdownLook),
   EditorView.lineWrapping,
   live,

@@ -1,5 +1,6 @@
 // A note’s markdown as text: its [[links]], excerpt, frontmatter and sections. Touches no files. Server only.
 import { stripBlockId } from '#/lib/blocks'
+import { withoutComments, withoutHighlights } from '#/lib/marks'
 import { inlineTags, isUnder, splitFrontmatter } from '#/lib/tags'
 
 // Bounded, here and below: a long run of [ would be searched to its end from each one.
@@ -83,7 +84,7 @@ export const dedent = (lines: string[]) => {
 
 /** A line of markdown as plain text: links as their text, no list marks, checkbox, quote or emphasis. */
 export function plainLine(line: string) {
-  return stripBlockId(line)
+  return withoutHighlights(stripBlockId(line))
     .trim()
     .replace(WIKILINK, (_m, _e, inner: string) => {
       const { note, heading, alias } = parseLink(inner)
@@ -101,7 +102,7 @@ export function plainLine(line: string) {
 export function excerpt(body: string) {
   const { content } = splitFrontmatter(body)
   // Not a block of code; `code` in a line is words of it.
-  for (const raw of content.replace(CODE_BLOCK, '').split('\n')) {
+  for (const raw of withoutComments(content.replace(CODE_BLOCK, '')).split('\n')) {
     const l = raw.trim()
     if (!l || l.startsWith('#') || /^(-{3,}|\*{3,})$/.test(l)) continue
     const text = plainLine(l)

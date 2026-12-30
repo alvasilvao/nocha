@@ -9,6 +9,7 @@ import { fileUrl, findFile, isImageName } from './attachments.server'
 import { viaNocha } from './link-titles.server'
 import { linkLabel, noteSlug, parseLink, unmarked } from '#/lib/note-links'
 import { escapeHtml } from '#/lib/html'
+import { COMMENT, HIGHLIGHT, withoutComments, withoutHighlights } from '#/lib/marks'
 import { PLACE_START, placeAtStart, written } from '#/lib/place-links'
 import type { Place } from '#/lib/place-links'
 import { goesToPage, isNochaLink } from '#/lib/nocha-links'
@@ -193,6 +194,44 @@ const blockId: TokenizerAndRendererExtension = {
   renderer: (token) => `<span data-block="${escapeHtml((token as unknown as { id: string }).id)}"></span>`,
 }
 
+/** ==highlighted== (lib/marks.ts). */
+const highlight: TokenizerAndRendererExtension = {
+  name: 'highlight',
+  level: 'inline',
+  start: startOf('highlight', (src) => src.match(/(?<!=)==(?![\s=])/)?.index),
+  tokenizer(src, tokens) {
+    if (tokens.at(-1)?.raw.endsWith('=')) return undefined
+    const m = HIGHLIGHT.exec(src)
+    return m ? { type: 'highlight', raw: m[0], tokens: this.lexer.inlineTokens(m[1]) } : undefined
+  },
+  renderer(token) {
+    return `<mark>${this.parser.parseInline(token.tokens ?? [])}</mark>`
+  },
+}
+
+/** %%A comment%%, as it's written, quieter: never hidden (lib/marks.ts). */
+const commentHtml = (raw: string) => `<span class="comment">${escapeHtml(raw.trim()).replace(/\n/g, '<br>')}</span>`
+const comment: TokenizerAndRendererExtension = {
+  name: 'comment',
+  level: 'inline',
+  start: startOf('comment', (src) => src.match(/%%/)?.index),
+  tokenizer(src) {
+    const m = COMMENT.exec(src)
+    return m ? { type: 'comment', raw: m[0] } : undefined
+  },
+  renderer: (token) => commentHtml(token.raw),
+}
+const commentBlock: TokenizerAndRendererExtension = {
+  name: 'commentBlock',
+  level: 'block',
+  start: startOf('commentBlock', (src) => src.match(/^ {0,3}%%[ \t]*$/m)?.index),
+  tokenizer(src) {
+    const m = /^ {0,3}%%[ \t]*(?:\n[\s\S]*?%%[ \t]*(?:\n+|$)|\n[\s\S]*$|$)/.exec(src)
+    return m ? { type: 'commentBlock', raw: m[0] } : undefined
+  },
+  renderer: (token) => `<p>${commentHtml(token.raw)}</p>\n`,
+}
+
 /**
  * Whether pictures from the web load by themselves in what's being rendered. Fetching one tells its site the
  * address, and the text may be from a job that reads the notes and has no web: it could put notes in an address,
@@ -227,7 +266,7 @@ function withChips(body: string, text: string, done: boolean) {
 
 const marked = new Marked({
   gfm: true,
-  extensions: [embed, wikilink, hashtag, placeLink, blockId],
+  extensions: [embed, commentBlock, wikilink, hashtag, placeLink, blockId, highlight, comment],
   // A line break in the markdown stays a line break, so "one line each" lists don't run together.
   breaks: true,
   renderer: {
@@ -326,9 +365,9 @@ export const renderedCache = () => ({ entries: rendered.html.size, chars: render
 
 /** One line for previews: the '# title', else the first plain line (or its first heading, with nothing else in it), without markdown. */
 export function preview(md: string) {
-  const lines = md.split('\n').map((l) => l.trim()).filter(Boolean)
+  const lines = withoutComments(md).split('\n').map((l) => l.trim()).filter(Boolean)
   const line = lines.find((l) => l.startsWith('# '))?.slice(2) ?? lines.find((l) => !/^#{1,6}\s/.test(l)) ?? lines[0]?.replace(/^#{1,6}\s+/, '') ?? ''
-  return line
+  return withoutHighlights(line)
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/!?\[\[([^\]\n]+?)\]\]/g, (_all, inner: string) => linkLabel(inner))
     .replace(/[*_`]/g, '')
