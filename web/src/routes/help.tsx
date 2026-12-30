@@ -398,7 +398,9 @@ const SECTIONS: Section[] = [
       <>
         <p>
           Search finds posts in every channel and your notes. A word also finds longer words that start with it. The note
-          with that name comes first, then names that start with it, the ones you opened lately before the others. Channels
+          with that name comes first, then names that start with it, the ones you opened lately before the others. A note’s
+          other names (<code>aliases: [Kate]</code> in its properties) find it too, here, in the quick switcher and after{' '}
+          <code>[[</code>. Channels
           and folders are found by name. When nothing is found, it shows the closest names, for a typo or a word
           remembered wrong. Under the results, <b>Ask</b> sends what you typed to your default agent, which looks in your notes
           and answers in a thread (only when you tap it). Narrow it down with:

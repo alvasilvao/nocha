@@ -11,6 +11,7 @@ import { knownHash, knownIds, recordChanges, seeding } from '#/server/note-chang
 import type { Seen } from '#/server/note-changes.server'
 import { searchHashes, updateSearch } from '#/server/notes-search.server'
 import { excerpt, IMAGE_IN_NOTE, targetsOf } from '#/server/notes-text.server'
+import { aliasesOf } from '#/lib/properties'
 import { folders as vaultFolders, notesDir } from '#/server/paths.server'
 
 export const NOTES_DIR = notesDir()
@@ -70,6 +71,7 @@ export type Entry = {
   link: boolean // holds a web link (search's has:link)
   image: boolean // holds an image (has:image)
   targets: string[] // [[link]] targets as written (without #heading / |alias)
+  aliases: string[] // its other names (lib/properties.ts aliasesOf)
   tags: string[] // #tags and frontmatter tags, each once (lib/tags.ts)
 }
 
@@ -347,7 +349,8 @@ function indexFile(id: string, file: string, ctx: Indexing): 'read' | 'gone' | '
   remember(id, hash, body)
   state.version++
   const tags = tagsOf(body).map(own)
-  if (!old || old.tags.join('\n') !== tags.join('\n')) treeChanged()
+  const aliases = aliasesOf(body).map(own)
+  if (!old || old.tags.join('\n') !== tags.join('\n') || old.aliases.join('\n') !== aliases.join('\n')) treeChanged()
   const slash = id.lastIndexOf('/')
   const title = id.slice(slash + 1)
   const folder = slash < 0 ? '' : id.slice(0, slash)
@@ -366,6 +369,7 @@ function indexFile(id: string, file: string, ctx: Indexing): 'read' | 'gone' | '
     link: /https?:\/\//.test(body),
     image: IMAGE_IN_NOTE.test(body),
     targets,
+    aliases,
     tags,
   })
   if (searched.get(id) !== hash) {

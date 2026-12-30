@@ -7,7 +7,7 @@ notes folder itself (its `AGENTS.md`, if it has one) and of a job win over it.
   `\ / : * ? " < > | # ^ [ ]`. The files are the truth: Nocha shows a change by itself.
 - **Frontmatter** (YAML between `---` lines, at the top) is optional. Keep any that's there.
 - **Links**: `[[Note]]`, `[[Note|shown text]]`, `[[Note#Heading]]`, found by name in any folder;
-  `[[Folder/Note]]` when two share a name. `![[Note#Heading]]` alone on a line shows that part of the note.
+  `[[Folder/Note]]` when two share a name. By one of its `aliases:` (frontmatter), write `[[Note|Alias]]`. `![[Note#Heading]]` alone on a line shows that part of the note.
   The web is `[title](https://…)`.
 - **Tags**: `#idea`, `#sport/cycling`, or `tags:` in the frontmatter. `#` is only ever a tag, never a channel.
 - **Channels and folders**, as plain text: `~football` is a channel, by its name; `/projects/balcony-garden` a folder,

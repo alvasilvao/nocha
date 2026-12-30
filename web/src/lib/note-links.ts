@@ -3,7 +3,21 @@
 // a name; a target with a folder ('Daily/2026-12-13') matches the end of the path.
 import { isDay } from '#/lib/dates'
 
-export type NoteRef = { id: string; title: string; folder: string }
+/** `aliases`: its other names, from its frontmatter (lib/properties.ts aliasesOf); left out when it has none. */
+export type NoteRef = { id: string; title: string; folder: string; aliases?: string[] }
+
+/**
+ * What goes in the brackets for each note: its name, or its path if several share the name. For one of its aliases, that
+ * is what's shown, `Catherine|Kate`, as Obsidian writes it: a link by the alias alone finds nothing there.
+ */
+export function linkWriter(notes: readonly NoteRef[]) {
+  const count = new Map<string, number>()
+  for (const n of notes) count.set(n.title.toLowerCase(), (count.get(n.title.toLowerCase()) ?? 0) + 1)
+  return (n: NoteRef, alias?: string) => ((count.get(n.title.toLowerCase()) ?? 0) > 1 ? n.id : n.title) + (alias ? `|${alias}` : '')
+}
+
+/** An alias that can be a link's words: these would end or split it. */
+export const linkable = (alias: string) => !/[[\]|]/.test(alias)
 
 /** Splits 'Note#Heading|shown' into its parts. */
 export function parseLink(inner: string) {

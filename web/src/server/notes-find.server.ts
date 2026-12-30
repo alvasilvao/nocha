@@ -177,8 +177,12 @@ export function searchNotes(q: string, limit = 50, only?: NoteFilter): NoteHit[]
   const found = words.length
     ? matchNotes(words).flatMap(({ id, score }) => {
         const e = notes.get(id)
+        if (!e) return []
         // A score under a word's in the title (matchNotes): no word is in it.
-        return e ? [{ e, score, fit: score < 100 ? 0 : nameFit(e.title, words) }] : []
+        const byTitle = score < 100 ? 0 : nameFit(e.title, words)
+        // An alias counts as the name does, when it has every word.
+        const byAlias = Math.max(0, ...e.aliases.map((a) => nameFit(a, words)))
+        return [{ e, score, fit: byAlias > 1 ? Math.max(byTitle, byAlias) : byTitle }]
       })
     : [...notes.values()].map((e) => ({ e, score: 0, fit: 0 }))
   const opened = words.length ? openedOrder() : new Map<string, number>()

@@ -19,6 +19,7 @@ export type SwitchItem = {
   dm?: boolean // a channel that's a DM with an agent (lib/dm.ts): no #
   href: string // none ('') for an action
   does?: CaptureWay // an action: what it opens
+  aliases?: string[] // a note's other names
   also?: string // an action's other names, found as its own is
 }
 
@@ -75,7 +76,7 @@ export function switchItems(channels: ChannelLike[], notes: NoteRef[], places: S
       const cut = f.lastIndexOf('/')
       return { key: 'f:' + f, kind: 'folder' as const, label: f.slice(cut + 1), ...(cut > 0 ? { detail: f.slice(0, cut) } : {}), href: folderHref(f) }
     }),
-    ...notes.map((n) => ({ key: 'n:' + n.id, kind: 'note' as const, label: n.title, detail: n.folder, href: noteHref(n.id) })),
+    ...notes.map((n) => ({ key: 'n:' + n.id, kind: 'note' as const, label: n.title, detail: n.folder, href: noteHref(n.id), ...(n.aliases ? { aliases: n.aliases } : {}) })),
   ]
 }
 
@@ -168,6 +169,17 @@ export function rank(items: SwitchItem[], query: string, limit = 12, opened: str
     if ((item.kind === 'place' || item.kind === 'action') && fit >= FIT.word) fit = FIT.place
     // An action by a word of its own only, not by letters here and there.
     if (item.kind === 'action' && fit < FIT.place) continue
+    // Found by an alias that fits better than its name: the row says which.
+    let alias: { name: string; fit: number; s: number } | undefined
+    for (const name of item.aliases ?? []) {
+      const t = fold(name)
+      const f = t.includes(q) ? fitOf(q, t) : -1
+      if (f > Math.max(fit, FIT.letters, alias?.fit ?? -1)) alias = { name, fit: f, s: scoreFolded(q, t) ?? 0 }
+    }
+    if (alias) {
+      scored.push({ item: { ...item, detail: [`Alias: ${alias.name}`, item.detail].filter(Boolean).join(' · ') }, fit: alias.fit, at, s: alias.s })
+      continue
+    }
     if (fit > FIT.letters) {
       scored.push({ item, fit, at, s })
       continue

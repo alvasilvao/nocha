@@ -40,24 +40,32 @@ export function nameHas(q: string): (name: string) => boolean {
   return (name) => words.every((w) => fold(name).includes(w))
 }
 
-/** A folder's page, its box: the folders and notes anywhere under `path` with every word typed in their name, best first. */
+/** The alias a note is found by: the best with every word typed, when its own name doesn't have them. */
+export function aliasFound(n: NoteRef, q: string): string | undefined {
+  if (!n.aliases || nameHas(q)(n.title)) return undefined
+  return n.aliases.filter(nameHas(q)).sort((a, b) => (score(q, b) ?? 0) - (score(q, a) ?? 0))[0]
+}
+
+/** A folder's page, its box: the folders and notes anywhere under `path` with every word typed in their name (or one of a note's aliases), best first. */
 export function namesUnder(path: string, q: string, all: { notes: NoteRef[]; folders: string[] }): { folders: string[]; notes: NoteRef[] } {
   const words = wordsOf(q)
   if (!words.length) return { folders: [], notes: [] }
   const query = foldQuery(words.join(' '))
   const under = path ? `${path}/` : ''
-  const best = <T,>(list: T[], name: (x: T) => string) =>
+  const best = <T,>(list: T[], name: (x: T) => string, others: (x: T) => string[] | undefined = () => undefined) =>
     list
       // Each name's score worked out once, not at every comparison of the sort.
       .flatMap((x) => {
-        const folded = fold(name(x))
-        return words.every((w) => folded.includes(w)) ? [{ x, name: name(x), s: scoreFolded(query, folded) ?? 0 }] : []
+        const own = fold(name(x))
+        const also = others(x)
+        const fits = (also ? [own, ...also.map(fold)] : [own]).filter((t) => words.every((w) => t.includes(w)))
+        return fits.length ? [{ x, name: name(x), s: Math.max(...fits.map((t) => scoreFolded(query, t) ?? 0)) }] : []
       })
       .sort((a, b) => b.s - a.s || a.name.localeCompare(b.name))
       .map((f) => f.x)
   return {
     folders: best(all.folders.filter((f) => f.startsWith(under)), nameOf),
-    notes: best(all.notes.filter((n) => n.id.startsWith(under)), (n) => n.title),
+    notes: best(all.notes.filter((n) => n.id.startsWith(under)), (n) => n.title, (n) => n.aliases),
   }
 }
 
@@ -110,7 +118,7 @@ export function closeNames(q: string, all: { notes: NoteRef[]; folders: string[]
   if (!words.length) return []
   const found: { d: number; c: CloseName }[] = []
   const look = (c: CloseName) => {
-    const d = distance(words, c.name)
+    const d = Math.min(distance(words, c.name), ...(c.note?.aliases ?? []).map((a) => distance(words, a)))
     if (d < Infinity) found.push({ d, c })
   }
   for (const c of all.channels) look({ kind: 'channel', key: `c:${c.name}`, name: c.dm?.label ?? c.name, channel: c.name })

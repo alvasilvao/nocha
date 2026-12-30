@@ -11,12 +11,16 @@ describe('the notes that changed', () => {
   it('are the ones gone and the ones added at the end; anything else is no change to send', () => {
     const was = ['a', 'b', 'c'].map(note)
     const now = ['a', 'c', 'd'].map(note)
-    const change = notesChange(['a', 'b', 'c'], now)!
+    const change = notesChange(was, now)!
     expect(change).toEqual({ gone: ['b'], added: [note('d')] })
     expect(changeNotes(was, change)).toEqual(now)
-    expect(changeNotes(was, notesChange(['a', 'b', 'c'], was)!)).toBe(was)
-    expect(notesChange(['a', 'b', 'c'], ['b', 'a', 'c'].map(note))).toBeNull()
+    expect(changeNotes(was, notesChange(was, was)!)).toBe(was)
+    expect(notesChange(was, ['b', 'a', 'c'].map(note))).toBeNull()
     expect(notesChange([], now)).toEqual({ gone: [], added: now })
+    const kate = was.map((n) => (n.id === 'b' ? { ...n, aliases: ['Kate'] } : n))
+    expect(notesChange(was, kate)).toEqual({ gone: [], added: [], renamed: [kate[1]] })
+    expect(changeNotes(was, notesChange(was, kate)!)).toEqual(kate)
+    expect(changeNotes(kate, notesChange(kate, was)!)).toEqual(was)
   })
 
   it('make the tree a page holds the one now, through notes made, renamed, deleted and tagged', () => {

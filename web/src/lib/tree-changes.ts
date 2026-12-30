@@ -2,23 +2,32 @@
 // note's name is megabytes in a big vault, and one new note changes the list.
 import type { NoteRef } from '#/lib/note-links'
 
-export type NotesChange = { added: NoteRef[]; gone: string[] }
+export type NotesChange = { added: NoteRef[]; gone: string[]; /** Still there, with other aliases. */ renamed?: NoteRef[] }
 
-/** What makes the list of notes with these ids the one now; null if it's not only notes gone and notes added at its end. */
-export function notesChange(was: readonly string[], now: readonly NoteRef[]): NotesChange | null {
+const aliasesIn = (n: NoteRef) => n.aliases?.join('\n') ?? ''
+
+/** What makes this list of notes the one now; null if it's not only notes gone and notes added at its end. */
+export function notesChange(was: readonly NoteRef[], now: readonly NoteRef[]): NotesChange | null {
   const ids = new Set(now.map((n) => n.id))
   const gone: string[] = []
+  const renamed: NoteRef[] = []
   let kept = 0
-  for (const id of was) {
-    if (!ids.has(id)) gone.push(id)
-    else if (now[kept++].id !== id) return null
+  for (const w of was) {
+    if (!ids.has(w.id)) {
+      gone.push(w.id)
+      continue
+    }
+    const n = now[kept++]
+    if (n.id !== w.id) return null
+    if (aliasesIn(n) !== aliasesIn(w)) renamed.push(n)
   }
-  return { added: now.slice(kept), gone }
+  return { added: now.slice(kept), gone, ...(renamed.length ? { renamed } : {}) }
 }
 
-/** The list now. The same one if no note came or went, so what's worked out from it is kept. */
-export function changeNotes(was: NoteRef[], { added, gone }: NotesChange): NoteRef[] {
-  if (!added.length && !gone.length) return was
+/** The list now. The same one if no note came, went or got other aliases, so what's worked out from it is kept. */
+export function changeNotes(was: NoteRef[], { added, gone, renamed = [] }: NotesChange): NoteRef[] {
+  if (!added.length && !gone.length && !renamed.length) return was
   const left = new Set(gone)
-  return [...was.filter((n) => !left.has(n.id)), ...added]
+  const other = new Map(renamed.map((n) => [n.id, n]))
+  return [...was.filter((n) => !left.has(n.id)).map((n) => other.get(n.id) ?? n), ...added]
 }

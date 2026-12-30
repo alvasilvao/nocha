@@ -28,6 +28,7 @@ import { TodoSheet } from '#/components/TodoEditor'
 import { formatTodo, parseTodo } from '#/lib/todo-fields'
 import type { TodoFields } from '#/lib/todo-fields'
 import { parseLink, resolveNote } from '#/lib/note-links'
+import { linkWriter, linkable } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { tagKey } from '#/lib/tags'
 import { blockIdOf, findRefLine, lineEmbed, newBlockId } from '#/lib/blocks'
@@ -194,26 +195,23 @@ const theme = EditorView.theme({
   '.cm-tooltip': { border: '1px solid var(--border)', backgroundColor: 'var(--popover)', borderRadius: '8px', overflow: 'hidden' },
 })
 
-/** Typing [[ suggests notes by name; picking one writes 'Name]]'. Channels and folders too, which are written ~name and /path instead. */
+/** Typing [[ suggests notes by name or alias; picking one writes 'Name]]' or 'Name|Alias]]'. Channels and folders too, which are written ~name and /path instead. */
 function linkCompletion(getNotes: () => NoteRef[], getPlaces: () => PlacesHere) {
   return (ctx: CompletionContext) => {
     const m = ctx.matchBefore(/\[\[[^\]\n|#]*$/)
     if (!m) return null
     const notes = getNotes()
-    // A name shared by several notes needs its folder to be unambiguous.
-    const count = new Map<string, number>()
-    for (const n of notes) count.set(n.title.toLowerCase(), (count.get(n.title.toLowerCase()) ?? 0) + 1)
+    const inside = linkWriter(notes)
     const after = ctx.state.sliceDoc(ctx.pos, ctx.pos + 2)
     return {
       from: m.from + 2,
-      options: [...notes.map((n) => {
-        const name = (count.get(n.title.toLowerCase()) ?? 0) > 1 ? n.id : n.title
-        return {
-          label: name,
-          type: 'note',
-          detail: n.folder || undefined,
-          apply: after === ']]' ? name : name + ']]',
-        }
+      options: [...notes.flatMap((n) => {
+        const end = after === ']]' ? '' : ']]'
+        const name = inside(n)
+        return [
+          { label: name, type: 'note', detail: n.folder || undefined, apply: name + end },
+          ...(n.aliases ?? []).filter(linkable).map((a) => ({ label: a, type: 'note', detail: `Alias of ${n.title}`, apply: inside(n, a) + end })),
+        ]
       }), ...getPlaces().names.map((p) => ({
           ...placeOption(p),
           boost: -1,

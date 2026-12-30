@@ -1,6 +1,7 @@
 // The names offered while a link is typed in a reply (components/Composer.tsx), as in a note's editor: `~cha` channels,
 // `/fol` folders, `[[no` notes.
-import { namesUnder } from '#/lib/find-names'
+import { aliasFound, namesUnder } from '#/lib/find-names'
+import { linkWriter, linkable } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { written } from '#/lib/place-links'
 
@@ -16,14 +17,15 @@ export function nameMenu(text: string, cursor: number, places: PlaceName[], tree
   const note = /\[\[([^\]\n|#]+)$/.exec(before)
   if (note) {
     const { notes } = namesUnder('', note[1], { notes: tree.notes, folders: [] })
-    const count = new Map<string, number>()
-    for (const n of tree.notes) count.set(n.title.toLowerCase(), (count.get(n.title.toLowerCase()) ?? 0) + 1)
-    const rows = notes.slice(0, MOST).map((n) => ({
-      label: `:${n.title}`,
-      what: n.folder || 'Note',
-      // A name shared by several notes needs its folder.
-      write: `[[${count.get(n.title.toLowerCase())! > 1 ? n.id : n.title}]]`,
-    }))
+    const inside = linkWriter(tree.notes)
+    const rows = notes.slice(0, MOST).map((n) => {
+      const alias = aliasFound(n, note[1])
+      return {
+        label: `:${alias ?? n.title}`,
+        what: alias ? `Alias of ${n.title}` : n.folder || 'Note',
+        write: `[[${inside(n, alias && linkable(alias) ? alias : undefined)}]]`,
+      }
+    })
     return rows.length ? { from: note.index, rows } : null
   }
   const place = /(?:^|[\s(])([~/])([\p{L}\p{N}_][^\s~()[\]]*)$/u.exec(before)

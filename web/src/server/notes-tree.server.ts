@@ -5,6 +5,7 @@ import { canUntag } from './channel-folders.server'
 import { NOTES_DIR, allTags, channelAround, channelMarks, folders, hashOf, refresh, treeVersion } from './notes.server'
 import { postNoteOfThreadNote } from './thread-notes.server'
 import type { PostPlace } from './note-view.server'
+import type { NoteRef } from '#/lib/note-links'
 import { notesChange } from '#/lib/tree-changes'
 import type { NotesChange } from '#/lib/tree-changes'
 
@@ -13,7 +14,7 @@ export type NotesTree = ReturnType<typeof buildTree>
 // The last tree built, and what it was built from: rebuilt only when what it shows changed (treeVersion),
 // or a post or a channel.
 // `before`: the notes of the few before it, by their hash, for the pages that hold one of those (treeSince).
-const g = globalThis as { __treeCache?: { key: string; tree: NotesTree; hash: string }; __treesBefore?: Map<string, string[]> }
+const g = globalThis as { __treeCache?: { key: string; tree: NotesTree; hash: string }; __treesBefore?: Map<string, NoteRef[]> }
 const BEFORE = 8
 
 function treeKey() {
@@ -34,7 +35,7 @@ export function cachedTree() {
     if (c && c.hash !== hash) {
       const before = (g.__treesBefore ??= new Map())
       before.delete(c.hash)
-      before.set(c.hash, c.tree.notes.map((n) => n.id))
+      before.set(c.hash, c.tree.notes)
       if (before.size > BEFORE) before.delete(before.keys().next().value!)
     }
     c = g.__treeCache = { key, tree, hash }
@@ -55,7 +56,7 @@ export function treeSince(have: string): (Omit<NotesTree, 'notes'> & { change: N
  * (fixed: a job's or the Journal, which stay channels); and where each post opens in its channel.
  */
 export function buildTree() {
-  const notes = [...refresh().values()].map((e) => ({ id: e.id, title: e.title, folder: e.folder }))
+  const notes = [...refresh().values()].map((e) => ({ id: e.id, title: e.title, folder: e.folder, ...(e.aliases.length ? { aliases: e.aliases } : {}) }))
   const rows = stmt(
       `SELECT m.id, m.note_id, c.id AS channelId, c.name, c.folder FROM messages m JOIN channels c ON c.id = m.channel_id
        WHERE m.note_id IS NOT NULL AND m.hidden_at IS NULL`,
