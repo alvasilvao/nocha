@@ -1,6 +1,6 @@
-// The notes' pages in the side panel: Recent, Starred and All notes (its tags too).
+// The notes' pages in the side panel: Starred and All notes (its tags too, and Recent, the clock on top of it).
 import { Link, useLocation } from '@tanstack/react-router'
-import { FilePlus, FolderPlus, History } from 'lucide-react'
+import { FilePlus, FolderPlus } from 'lucide-react'
 import { StarredMark } from '#/components/place-marks'
 import type { MenuAction } from '#/components/MessageMenu'
 import { PageMenu } from '#/components/RowMenu'
@@ -24,21 +24,13 @@ export function PanelNotes({ tree, stars, onPost }: { tree: Tree; stars: StarRef
   const { over, drop } = useRowDrop('starred', [], stars)
   // The names in line with the Journal's and the channels'.
   const row = cn(sidebarRow, ui.panelLink, rowMenuLook, 'md:gap-1.5')
-  const inNotes = useLocation({ select: (l) => /^\/(notes|folders|tags)(\/|$)/.test(l.pathname) })
+  const inNotes = useLocation({ select: (l) => /^\/(notes|folders|tags|recent)(\/|$)/.test(l.pathname) })
   const newNote: MenuAction = { label: 'New note', icon: <FilePlus />, onSelect: () => actions.newNote('') }
   const making = [newNote, { label: 'New folder…', icon: <FolderPlus />, onSelect: () => actions.newFolder('') }]
   return (
     <Collapsible defaultOpen>
       <SectionHead name="Notes" actions={making} />
       <CollapsibleContent className={sectionRows}>
-        <PageMenu title="Recent" actions={[newNote]}>
-          {(ref, menuOpen) => (
-            <Link ref={ref} to="/recent" data-go={goKey('/recent')} data-menu={menuOpen ? '' : undefined} className={row}>
-              <History className={sidebarIcon} />
-              <span className="flex-1 truncate">Recent</span>
-            </Link>
-          )}
-        </PageMenu>
         <PageMenu title="Starred">
           {(ref, menuOpen) => (
             <Link ref={ref} {...drop} to="/starred" data-go={goKey('/starred')} data-menu={menuOpen ? '' : undefined} className={cn(row, over && dropLook)}>
@@ -47,7 +39,7 @@ export function PanelNotes({ tree, stars, onPost }: { tree: Tree; stars: StarRef
             </Link>
           )}
         </PageMenu>
-        {/* The explorer. Lit by hand: on its tags and a note's page too, unless it's a channel's post. */}
+        {/* The explorer. Lit by hand: on its tags, Recent and a note's page too, unless it's a channel's post. */}
         <PageMenu title="All notes" actions={making}>
           {(ref, menuOpen) => (
             <Link ref={ref} to="/folders/$" data-go={goKey('/folders')} params={{ _splat: '' }} search={{}} activeProps={{ 'data-status': undefined }} data-menu={menuOpen ? '' : undefined} className={cn(row, inNotes && !onPost && ui.panelLinkOn)}>

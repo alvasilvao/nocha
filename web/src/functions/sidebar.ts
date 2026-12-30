@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { notify } from '#/server/bus.server'
 import { didLook } from '#/server/look-around.server'
-import { noteLines } from '#/server/note-view.server'
+import { folderAt, noteLines } from '#/server/note-view.server'
 import { recentNotes, recentPage } from '#/server/recent-notes.server'
 import { sidebar } from '#/server/sidebar.server'
 import { ymd } from '#/lib/dates'
@@ -15,10 +15,13 @@ export type { Star, StarKind } from '#/server/stars.server'
 
 export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => ({ ...sidebar(getRequest()), recent: await recentNotes() }))
 
-/** The Recent page: the notes I opened last, or those others changed last. */
+/** The Recent page: the notes I opened last, or those others changed last; `in`: only a folder's (its address). Null if there's no such folder. */
 export const getRecent = createServerFn({ method: 'GET' })
-  .validator((list: string) => (list === 'updated' ? ('updated' as const) : ('opened' as const)))
-  .handler(async ({ data }) => ({ items: await recentPage(data), today: ymd(new Date()) }))
+  .validator((d: { list?: string; in?: string }) => ({ list: d?.list === 'updated' ? ('updated' as const) : ('opened' as const), in: String(d?.in ?? '').slice(0, 1000) }))
+  .handler(async ({ data }) => {
+    const folder = folderAt(data.in)
+    return folder === null ? null : { folder, items: await recentPage(data.list, folder), today: ymd(new Date()) }
+  })
 
 /** The Starred page: what its notes' rows say. Which ones, and their order, come with the root. */
 export const getStarredLines = createServerFn({ method: 'GET' }).handler(async () => noteLines(stars().flatMap((s) => (s.kind === 'note' ? [s.ref] : []))))

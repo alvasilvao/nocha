@@ -125,13 +125,18 @@ export function findFiles(path: string, q: string): FileRef[] {
   return fileRefs(hits.sort((a, b) => byName(baseOf(a), baseOf(b))).slice(0, 100)).map(sent)
 }
 
-/** A folder's page, by its address (noteSlug of its path; '' is the top); null if there's none. */
-export function folderView(slug: string, sort: FolderSort): FolderView | null {
-  const all = refresh()
+/** The folder at an address (noteSlug of its path; '' is the top); null if there's none. */
+export function folderAt(slug: string): string | null {
   const want = noteSlug(slug.replace(/^\/+|\/+$/g, ''))
   // Two can share an address, as notes can ("To do" and "to-do"): the first by name.
-  const path = want === '' ? '' : folders().filter((f: string) => noteSlug(f) === want).sort()[0]
-  if (path === undefined) return null
+  return want === '' ? '' : (folders().filter((f: string) => noteSlug(f) === want).sort()[0] ?? null)
+}
+
+/** A folder's page, by its address; null if there's none. */
+export function folderView(slug: string, sort: FolderSort): FolderView | null {
+  const all = refresh()
+  const path = folderAt(slug)
+  if (path === null) return null
   const under = path ? `${path}/` : ''
   const inside = folders().filter((f: string) => f.startsWith(under) && !f.slice(under.length).includes('/'))
   const counts = new Map<string, number>(inside.map((f: string) => [f, 0]))

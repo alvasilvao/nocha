@@ -66,6 +66,20 @@ describe('Opened', () => {
     expect(page[0].id).toBe('Ideas/N24')
   })
 
+  it('has only a folder’s on its own page, those inside it too', async () => {
+    vault({ 'Ideas/Trip': 'x', 'Ideas/Old/Raft': 'x', 'Ideas 2/Boat': 'x', 'People/Emma': 'x' })
+    for (const id of ['Ideas/Trip', 'People/Emma', 'Ideas/Old/Raft', 'Ideas 2/Boat']) noteOpened(id)
+    expect((await recentPage('opened', 'Ideas')).map((i) => i.id)).toEqual(['Ideas/Old/Raft', 'Ideas/Trip'])
+  })
+
+  it('keeps a folder’s after many opened elsewhere', async () => {
+    vault({ 'People/Emma': 'x', ...Object.fromEntries(Array.from({ length: 210 }, (_, i) => [`Ideas/N${i}`, 'x'])) })
+    noteOpened('People/Emma')
+    for (let i = 0; i < 210; i++) noteOpened(`Ideas/N${i}`)
+    expect(await recentPage('opened')).toHaveLength(200)
+    expect((await recentPage('opened', 'People')).map((i) => i.id)).toEqual(['People/Emma'])
+  })
+
   it('follows a note renamed, or in a folder renamed; a deleted one goes', async () => {
     noteOpened('Ideas/Trip')
     noteOpened('Ideas/Boat')
@@ -105,6 +119,14 @@ describe('Updated', () => {
     expect(item.summary).toBeTruthy()
     expect(item.day).toMatch(/^\d{4}-\d\d-\d\d$/)
     expect(item.time).toMatch(/^\d\d:\d\d$/)
+  })
+
+  it('has only a folder’s on its own page', async () => {
+    asJob('scout', () => {
+      write('Trips/Rail', 'Berlin\nHamburg\n')
+      write('People/Olivia', 'Friend\nNew team\n')
+    })
+    expect((await recentPage('updated', 'Trips')).map((i) => i.id)).toEqual(['Trips/Rail'])
   })
 
   it('leaves out mine, upkeep, moves and Archive/', async () => {

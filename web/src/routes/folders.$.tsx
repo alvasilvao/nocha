@@ -3,7 +3,7 @@ import { FolderPlus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { AllNotesMark } from '#/components/AllNotesMark'
 import { Empty } from '#/components/PaneHeader'
-import { AllNotesTabs, FindBar, NotesBody, NotesHeader, PathLine, PathTitle, RowGroup, RowsNote, SortTabs, askedIn, useFindBox } from '#/components/NotesPage'
+import { AllNotesTabs, FindBar, NotesBody, NotesHeader, PathLine, PathTitle, RecentButton, RowGroup, RowsNote, SortTabs, askedIn, useFindBox } from '#/components/NotesPage'
 import { LookAround } from '#/components/LookAround'
 import { PageMenu } from '#/components/RowMenu'
 import { NotHere } from '#/components/PageNotice'
@@ -103,6 +103,7 @@ function Explorer({ view }: { view: FolderView }) {
             {channelNamed(channel)}
           </Link>
         )}
+        <RecentButton folder={path} />
         {path && <StarButton kind="folder" id={path} name={name} actions={menus.actions} />}
         <Button size="icon-sm" variant="ghost" title={path ? 'New folder here' : 'New folder'} aria-label={path ? 'New folder here' : 'New folder'} onClick={() => menus.actions.newFolder(path)}>
           <FolderPlus />

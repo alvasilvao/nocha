@@ -44,7 +44,7 @@ const SECTIONS: Section[] = [
           <span className="mt-1.5 block"><OpenGettingStarted /></span>
         </li>
         <li>
-          <b>Home</b> is the side panel: Threads &amp; DMs, Catch up, New in notes, Reminders, Drafts, the Journal, <b>Notes</b> (Recent, Starred, All notes), sections of your own, your <b>Starred</b> channels, then{' '}
+          <b>Home</b> is the side panel: Threads &amp; DMs, Catch up, New in notes, Reminders, Drafts, the Journal, <b>Notes</b> (Starred, All notes), sections of your own, your <b>Starred</b> channels, then{' '}
           <b>Channels</b> and DM agents, until you put them in another order. On a phone it's the first tab; on a computer it's always on the left.
         </li>
         <li>
@@ -272,9 +272,9 @@ const SECTIONS: Section[] = [
           A note's page lists the notes linking to it, and who changed it (you, a job, an agent, or outside Nocha).
         </li>
         <li>
-          <b>Recent</b>, under Notes, is the way back to a note, day by day: <b>Opened</b> has the ones you opened last, on
+          <b>Recent</b>, the clock on top of <b>All notes</b>, is the way back to a note, day by day: <b>Opened</b> has the ones you opened last, on
           any device, and <b>Updated</b> the ones a job, an agent or another app changed last, with who and what. Search has both
-          too, and <C>⌘/Ctrl K</C> the ones you opened.
+          too, and <C>⌘/Ctrl K</C> the ones you opened. A folder has its own clock: only its notes, and those of the folders inside it.
         </li>
         <li>
           <b>All notes</b> is every note, a folder or a tag at a time, with their first lines and when they changed; in a folder or
