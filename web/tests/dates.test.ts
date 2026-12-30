@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clock, dailyNoteId, hm, pad, shortWhen, timelineOrder, weekOf, ymd } from '#/lib/dates'
+import { clock, hm, pad, shortWhen, timelineOrder, weekOf, ymd } from '#/lib/dates'
 
 describe('dates', () => {
   const d = new Date(2026, 0, 5, 7, 3)
@@ -8,8 +8,6 @@ describe('dates', () => {
     expect(ymd(d)).toBe('2026-01-05')
     expect(hm(d)).toBe('07:03')
     expect(hm(d, '')).toBe('0703')
-    expect(dailyNoteId('Daily', d)).toBe('Daily/2026-01-05')
-    expect(dailyNoteId('Journal/Days', d)).toBe('Journal/Days/2026-01-05')
   })
   it('shows a duration as m:ss', () => {
     expect(clock(65_400)).toBe('1:05')

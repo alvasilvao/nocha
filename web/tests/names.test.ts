@@ -75,6 +75,6 @@ it('no other file writes days and times itself: lib/dates.ts does', () => {
     .readdirSync(src, { recursive: true, encoding: 'utf8' })
     .filter((f) => /\.tsx?$/.test(f) && f !== 'lib/dates.ts')
     .filter((f) => /toLocale(Date|Time)String\(|new Date\([^)]*\)\.toLocaleString\(|\[['"]Sun['"], ?['"]Mon|\[['"]Jan(uary)?['"], ?['"]Feb/.test(fs.readFileSync(path.join(src, f), 'utf8')))
-  // What jobs write into notes; a template's date format, as Obsidian has it.
-  expect(own.sort()).toEqual(['server/job-notes.server.ts', 'server/periodic.server.ts'])
+  // What jobs write into notes.
+  expect(own.sort()).toEqual(['server/job-notes.server.ts'])
 })

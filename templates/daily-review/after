@@ -18,6 +18,7 @@ It refuses (changes nothing, exits 1) if the note changed since prepare read it 
 data/<date>.note; to-dos only moved to its bottom, by Nocha's setting, is no change), if the original is already archived, or if the organized version lost a link,
 URL, #tag or done line from the original. The note is written in one go (temp file + rename).
 """
+import datetime as dt
 import os
 import pathlib
 import re
@@ -84,7 +85,8 @@ def main():
     day = result_file.stem
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) or result_file.suffix != ".md":
         sys.exit(f"after: expected data/<date>.md, got {result_file.name}")
-    note = NOTES / DAILY / f"{day}.md"
+    note = pages.jobs.daily_file(dt.date.fromisoformat(day))
+    day = note.stem  # as daily notes are named here
     archived = NOTES / ARCHIVE / f"{day} (original).md"
     archive_link = f"[[{ARCHIVE}/{archived.stem}|original]]"
     seen = result_file.with_suffix(".note")  # the note as prepare saw it

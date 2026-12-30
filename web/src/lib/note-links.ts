@@ -1,7 +1,7 @@
 // [[Link]] handling for the pages, with the same rule as the server (notes.server.ts `resolve`):
 // by name, ignoring case, anywhere in the folder; the shortest path wins if several notes share
 // a name; a target with a folder ('Daily/2026-12-13') matches the end of the path.
-import { isDay } from '#/lib/dates'
+import { dayOfDaily } from '#/lib/daily-name'
 
 /** `aliases`: its other names, from its frontmatter (lib/properties.ts aliasesOf); left out when it has none. */
 export type NoteRef = { id: string; title: string; folder: string; aliases?: string[] }
@@ -81,8 +81,4 @@ export const noteSlug = (id: string) =>
     .join('/')
 
 /** Whether a note, by its id or its address (`noteSlug`), is a day's in the daily notes' folder: 'Daily/2026-12-13', not 'Jobs/Football/2026-12-13'. */
-export function isDailyNote(idOrSlug: string, dailyFolder: string) {
-  const slug = noteSlug(idOrSlug)
-  const cut = slug.lastIndexOf('/')
-  return slug.slice(0, cut) === noteSlug(dailyFolder) && isDay(slug.slice(cut + 1))
-}
+export const isDailyNote = (idOrSlug: string, dailyFolder: string) => dayOfDaily(idOrSlug, dailyFolder) !== null

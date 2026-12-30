@@ -4,74 +4,27 @@ import { store, stored } from './settings.server'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createNote, fileOf, refresh, resolve } from '#/server/notes.server'
-import { pad } from '#/lib/dates'
-import { folders, ROOT } from '#/server/paths.server'
+import { dailyName, dayOfDaily, formatDate, setDailyFormat } from '#/lib/daily-name'
+import { parseDay, ymd } from '#/lib/dates'
+import { dailyNaming, folders, ROOT } from '#/server/paths.server'
 
-// The folder and template from nocha.toml's [folders].
-const DAILY = { folder: folders().daily, format: 'YYYY-MM-DD', template: folders().dailyTemplate }
-
-// ── Dates ────────────────────────────────────────────────────────────────────────────────
-
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-
-/** ISO week: the week (Mon–Sun) holding the year's first Thursday is week 1. */
-export function isoWeek(d: Date) {
-  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-  t.setDate(t.getDate() + 3 - ((t.getDay() + 6) % 7)) // Thursday of this week
-  const year = t.getFullYear()
-  const jan4 = new Date(year, 0, 4)
-  // Round: days between can be off by an hour across a DST change.
-  const days = Math.round((t.getTime() - jan4.getTime()) / 86_400_000)
-  const week = 1 + Math.round((days - 3 + ((jan4.getDay() + 6) % 7)) / 7)
-  return { year, week }
-}
-
-/** The subset of moment.js formats Obsidian users put in templates and folder settings. */
-export function formatDate(d: Date, fmt: string) {
-  return fmt.replace(
-    /\[([^\]]*)\]|YYYY|GGGG|gggg|YY|MMMM|MMM|MM|M|DD|Do|D|dddd|ddd|dd|WW|ww|W|w|HH|H|mm|ss/g,
-    (tok, lit) => {
-      if (lit !== undefined) return lit
-      const { year, week } = isoWeek(d)
-      switch (tok) {
-        case 'YYYY': return String(d.getFullYear())
-        case 'GGGG': case 'gggg': return String(year)
-        case 'YY': return pad(d.getFullYear() % 100)
-        case 'MMMM': return MONTHS[d.getMonth()]
-        case 'MMM': return MONTHS[d.getMonth()].slice(0, 3)
-        case 'MM': return pad(d.getMonth() + 1)
-        case 'M': return String(d.getMonth() + 1)
-        case 'DD': return pad(d.getDate())
-        case 'Do': return ordinal(d.getDate())
-        case 'D': return String(d.getDate())
-        case 'dddd': return DAYS[d.getDay()]
-        case 'ddd': return DAYS[d.getDay()].slice(0, 3)
-        case 'dd': return DAYS[d.getDay()].slice(0, 2)
-        case 'WW': case 'ww': return pad(week)
-        case 'W': case 'w': return String(week)
-        case 'HH': return pad(d.getHours())
-        case 'H': return String(d.getHours())
-        case 'mm': return pad(d.getMinutes())
-        case 'ss': return pad(d.getSeconds())
-      }
-      return tok
-    },
-  )
-}
-const ordinal = (n: number) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th')
+// The folder, the template and the name's format: nocha.toml's [folders], else Obsidian's (lib/nocha_home.py).
+const DAILY = { folder: folders().daily, format: dailyNaming().format, template: folders().dailyTemplate }
+setDailyFormat(DAILY.format)
 
 // ── Day ↔ note ───────────────────────────────────────────────────────────────────────────
 
-export const dailyId = (d: Date) => `${DAILY.folder}/${formatDate(d, DAILY.format)}`
+/** A day's note. The one named YYYY-MM-DD if only that one is there (lib/nocha_home.py daily_id does the same). */
+export function dailyId(d: Date) {
+  const id = `${DAILY.folder}/${dailyName(d)}`
+  const old = `${DAILY.folder}/${ymd(d)}`
+  return id !== old && !fs.existsSync(fileOf(id)) && fs.existsSync(fileOf(old)) ? old : id
+}
 
 /** The date of a daily note's id ('Daily/2026-12-13'), or null if it isn't one. */
 export function parseDaily(id: string): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(id.startsWith(DAILY.folder + '/') ? id.slice(DAILY.folder.length + 1) : '')
-  if (!m) return null
-  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-  // Reject dates that roll over (2026-02-31) so the name round-trips.
-  return dailyId(date) === id ? date : null
+  const day = id.startsWith(DAILY.folder + '/') ? dayOfDaily(id, DAILY.folder) : null
+  return day ? parseDay(day) : null
 }
 
 // ── Templates ────────────────────────────────────────────────────────────────────────────
@@ -112,12 +65,13 @@ export function ensureDaily(d = new Date()) {
 
 /**
  * Nocha was opened: today's note is made, once a day (deleted, it stays deleted). Not in a new install's
- * folder until Settings → Notes is saved or a first job is made: nothing is written there before.
+ * folder until Settings → Notes is saved or a first job is made: nothing is written there before. Nor when Obsidian names
+ * them in a way Nocha can't (dailyNaming): opening Nocha doesn't start a second set beside them; writing something does.
  */
 export function startToday(d = new Date()) {
   const day = formatDate(d, 'YYYY-MM-DD')
   if (!fs.existsSync(path.join(ROOT, 'state', 'notes-history'))) return null
-  if (stored('today_made') === day) return null
+  if (dailyNaming().refused || stored('today_made') === day) return null
   const id = ensureDaily(d)
   store('today_made', day)
   return id

@@ -1,11 +1,14 @@
 """Where Nocha's things are, and its settings (nocha.toml): the data folder, the notes and their folders, the AI that
-answers. The bottom of lib/: it reads no other module. Everything here is also in jobs (jobs.NOTES), as jobs' own scripts
+answers. The bottom of lib/: it reads no other module but daily.py (what a daily note is called). Everything here is also in jobs (jobs.NOTES), as jobs' own scripts
 know it."""
+import datetime as dt
 import json
 import os
 import pathlib
 import re
 import shlex
+
+import daily
 
 try:
     import tomllib  # Python 3.11+
@@ -45,9 +48,13 @@ def settings():
     if "reply" in s and not isinstance(s["reply"], str):
         raise SystemExit(f"{SETTINGS}: reply is a command, e.g. \"bin/nocha-reply\" (\"\" for none)")
     folders = s.get("folders", {})
-    if not isinstance(folders, dict) or set(folders) - set(DEFAULT_FOLDERS):
-        raise SystemExit(f"{SETTINGS}: [folders] has {', '.join(DEFAULT_FOLDERS)}")
+    if not isinstance(folders, dict) or set(folders) - {*DEFAULT_FOLDERS, "daily_format"}:
+        raise SystemExit(f"{SETTINGS}: [folders] has {', '.join(DEFAULT_FOLDERS)}, daily_format")
     for key, f in folders.items():
+        if key == "daily_format":
+            if not isinstance(f, str) or daily.problem(f):
+                raise SystemExit(f"{SETTINGS}: folders.daily_format is a daily note's name with its day, month and year and no /, e.g. \"DD-MM-YYYY\"")
+            continue
         parts = f.split("/") if isinstance(f, str) else []
         if not parts or any(p in ("", ".", "..") or p.startswith(".") for p in parts):
             raise SystemExit(f"{SETTINGS}: folders.{key} is a folder in the vault, e.g. \"{DEFAULT_FOLDERS[key]}\"")
@@ -210,17 +217,41 @@ DEFAULT_FOLDERS = {
 }
 
 
+def obsidian_daily(vault):
+    """The settings of Obsidian's Daily notes plugin: folder, format, template ({} if it has none)."""
+    try:
+        found = json.loads((vault / ".obsidian" / "daily-notes.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in found.items() if isinstance(v, str)} if isinstance(found, dict) else {}
+
+
+def in_vault(path):
+    """A folder or note Obsidian's settings name, without its slashes; None if it's empty or not in the vault."""
+    path = (path or "").strip("/")
+    return path if path and not any(p in ("", ".", "..") or p.startswith(".") for p in path.split("/")) else None
+
+
+def daily_names(vault, folders):
+    """How daily notes are named, their template, and why Obsidian's format can't be used (daily.problem), if it can't.
+    `folders`: nocha.toml's [folders], which wins. Obsidian's count only for the folder it keeps them in."""
+    theirs = obsidian_daily(vault)
+    if "daily" in folders and folders["daily"] != in_vault(theirs.get("folder")):
+        theirs = {}
+    fmt = theirs.get("format", "").strip() or daily.ISO
+    refused = None if "daily_format" in folders else daily.problem(fmt)
+    template = in_vault(theirs.get("template", "").removesuffix(".md"))
+    return (folders.get("daily_format") or (daily.ISO if refused else fmt),
+            folders.get("daily_template") or template or DEFAULT_FOLDERS["daily_template"],
+            {"format": fmt, "why": refused} if refused else None)
+
+
 def daily_folder(vault):
     """The daily notes' folder when nocha.toml doesn't say: the one set in Obsidian's Daily notes
     plugin, else a Daily/ that already holds daily notes, else Journal/."""
-    try:
-        set_in = json.loads((vault / ".obsidian" / "daily-notes.json").read_text()).get("folder")
-    except (OSError, ValueError, AttributeError):
-        set_in = None
-    if isinstance(set_in, str):
-        set_in = set_in.strip("/")
-        if set_in and not any(p in ("", ".", "..") or p.startswith(".") for p in set_in.split("/")):
-            return set_in
+    set_in = in_vault(obsidian_daily(vault).get("folder"))
+    if set_in:
+        return set_in
     if any((vault / "Daily").glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*.md")):
         return "Daily"
     return DEFAULT_FOLDERS["daily"]
@@ -240,7 +271,37 @@ def article_folders():
     return sorted({FOLDERS["reading"], *(f.strip() for f in used if f.strip())})
 
 
-FOLDERS = {**DEFAULT_FOLDERS, "daily": daily_folder(NOTES), **settings().get("folders", {})}
+_folders = settings().get("folders", {})
+# How a daily note is named (moment.js's formats: daily.py): nocha.toml's folders.daily_format, else Obsidian's, else
+# YYYY-MM-DD. DAILY_REFUSED: Obsidian's, if Nocha can't name them so.
+DAILY_FORMAT, _template, DAILY_REFUSED = daily_names(NOTES, _folders)
+FOLDERS = {**DEFAULT_FOLDERS, "daily": daily_folder(NOTES), **{k: v for k, v in _folders.items() if k != "daily_format"}, "daily_template": _template}
+
+
+def day_named(name):
+    """The day a daily note with this name (no folder) is of, or None. Ones named YYYY-MM-DD are too, whatever the format:
+    Nocha named them so before it read Obsidian's."""
+    return daily.read_name(name, DAILY_FORMAT) or daily.read_name(name, daily.ISO)
+
+
+def daily_id(day):
+    """A day's note: 'Journal/2026-12-15'. The one named YYYY-MM-DD if only that one is there."""
+    name = daily.format_date(day, DAILY_FORMAT)
+    old = daily.format_date(day, daily.ISO)
+    folder = NOTES / FOLDERS["daily"]
+    if name != old and not (folder / f"{name}.md").exists() and (folder / f"{old}.md").exists():
+        name = old
+    return f"{FOLDERS['daily']}/{name}"
+
+
+def daily_file(day):
+    return NOTES / f"{daily_id(day)}.md"
+
+
+def daily_files():
+    """{day: file} of every daily note, oldest first."""
+    days = {d for f in (NOTES / FOLDERS["daily"]).glob("*.md") if (d := day_named(f.stem))}
+    return {d: daily_file(d) for d in sorted(days)}
 VOICE = {**DEFAULT_VOICE, **settings().get("voice", {})}
 
 
@@ -286,7 +347,7 @@ def with_folders(sub):
     job.toml (`notes:{daily}`) works whatever the vault calls it."""
     for k, v in FOLDERS.items():
         sub = sub.replace("{" + k + "}", v)
-    return sub
+    return sub.replace("{daily_format}", DAILY_FORMAT)
 
 
 def toml_text(s):
@@ -296,7 +357,8 @@ def toml_text(s):
 def how_notes_work():
     """lib/how-notes-work.md: links, to-dos, checklists. For every answer and every run
     (daily-review sees no notes itself: its scripts hand it one to rewrite)."""
-    return (CODE / "lib" / "how-notes-work.md").read_text()
+    example = daily.format_date(dt.date(2026, 12, 20), DAILY_FORMAT)
+    return (CODE / "lib" / "how-notes-work.md").read_text().replace("{daily_example}", example)
 
 
 def default_instructions():

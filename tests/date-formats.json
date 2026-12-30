@@ -40,5 +40,86 @@
       "on Thursday the 3rd",
       "on Friday the 1st"
     ]
+  },
+  "names": {
+    "YYYY-MM-DD": [
+      "2026-12-03",
+      "2027-01-01"
+    ],
+    "DD-MM-YYYY": [
+      "03-12-2026",
+      "01-01-2027"
+    ],
+    "YYYYMMDD": [
+      "20261203",
+      "20270101"
+    ],
+    "dddd, MMMM Do YYYY": [
+      "Thursday, December 3rd 2026",
+      "Friday, January 1st 2027"
+    ],
+    "D MMM YY": [
+      "3 Dec 26",
+      "1 Jan 27"
+    ],
+    "YYYY-MM-DD dddd": [
+      "2026-12-03 Thursday",
+      "2027-01-01 Friday"
+    ],
+    "[Day] YYYY.MM.DD": [
+      "Day 2026.12.03",
+      "Day 2027.01.01"
+    ],
+    "GGGG-[W]WW, YYYY-MM-DD": [
+      "2026-W49, 2026-12-03",
+      "2026-W53, 2027-01-01"
+    ]
+  },
+  "not_names": [
+    [
+      "YYYY-MM-DD",
+      "0000-00-00"
+    ],
+    [
+      "YYYY-MM-DD",
+      "2026-02-31"
+    ],
+    [
+      "YYYY-MM-DD",
+      "2026-12-03 Ride"
+    ],
+    [
+      "DD-MM-YYYY",
+      "2026-12-03"
+    ],
+    [
+      "DD-MM-YYYY",
+      "31-02-2026"
+    ],
+    [
+      "YYYY-MM-DD dddd",
+      "2026-12-03 Friday"
+    ],
+    [
+      "YYYY.MM.DD",
+      "2026-12-03"
+    ],
+    [
+      "D MMM YY",
+      "03 Dec 26"
+    ]
+  ],
+  "problems": {
+    "YYYY/MM/YYYY-MM-DD": "folders",
+    "YYYY-MM": "name",
+    "dddd": "name",
+    "DMYYYY": "name",
+    "YYYY-MM-DD HH:mm": "name",
+    "YYYY-DDDD": "name",
+    "gggg-ww YYYY-MM-DD": "name",
+    "YYYY-MM-DD Q": "name",
+    "[.]YYYY-MM-DD": "name",
+    "YYYY-MM-DD [#1]": "name",
+    "": "name"
   }
 }

@@ -9,6 +9,7 @@
 import { getRouteApi } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { dayNamed } from '#/lib/daily-name'
 import { quoteAttr } from '#/lib/quote'
 import type { NoteEditorHandle } from '#/components/NoteEditor'
 import { NoteLinkMenu } from '#/components/NoteLinkMenu'
@@ -52,7 +53,7 @@ const SAVE_AFTER_MS = 700
 /** How often Nocha is told a daily note is in use, while it is. */
 const IN_USE_MS = 20_000
 /** A note with a day's name: maybe a daily one (Nocha knows which folder is theirs). */
-const DAY_NAME = /(?:^|\/)\d{4}-\d{2}-\d{2}$/
+const namedByDay = (id: string) => dayNamed(id.slice(id.lastIndexOf('/') + 1)) !== null
 
 /** Logs a conflict found here, not by a save (server/note-conflicts.server.ts). Never in the way. */
 const report = (id: string, where: 'draft' | 'typing', clash?: Clash) =>
@@ -64,7 +65,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const tags = root.useLoaderData({ select: (d) => d.notesTree.tags })
   const places = usePlaces()
   const version = root.useLoaderData({ select: (d) => d.notesTree.version })
-  const tidied = root.useLoaderData({ select: (d) => (d.settings ?? DEFAULT_SETTINGS).tidyTodos === 'on' }) && DAY_NAME.test(note.id)
+  const tidied = root.useLoaderData({ select: (d) => (d.settings ?? DEFAULT_SETTINGS).tidyTodos === 'on' }) && namedByDay(note.id)
   const editor = useRef<NoteEditorHandle>(null)
   const openNote = useOpenNote()
   const { target: voiceTarget, claim: claimVoice } = useVoiceTarget(note.id, note.title, editor, voice, true)

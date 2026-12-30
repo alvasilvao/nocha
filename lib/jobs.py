@@ -36,7 +36,7 @@ import re
 
 # All of it, used here or not: jobs' own scripts, and the rest of lib/ and bin/, find it as jobs.NOTES.
 from nocha_home import (  # noqa: F401
-    AGENTS, any_model, article_folders, BIN, claude_model, CODE, daily_folder, default_engine, DEFAULT_FOLDERS,
+    AGENTS, any_model, article_folders, BIN, claude_model, CODE, daily_file, daily_files, daily_folder, DAILY_FORMAT, daily_id, daily_names, DAILY_REFUSED, day_named, default_engine, DEFAULT_FOLDERS,
     default_instructions, DEFAULT_VOICE, engine_chosen, ENGINES, ensure_vault_rules, env_value, folder_rules, FOLDERS, HELP, how_nocha_works, how_notes_work,
     instructions_files, JobError, JOBS, in_use, LOGS, model_that_counts, models_from, models_toml, NAME, NOTES, pi_model, PI_PROVIDERS, provider_of, REPLY, ROOT, runs_on,
     SETTINGS, settings, STATE, TEMPLATES, toml_text, tomllib, VOICE, with_folders, with_model,

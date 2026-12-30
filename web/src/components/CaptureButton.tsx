@@ -34,7 +34,8 @@ import { MIN_BYTES, writeOut } from '#/components/capture/send'
 import { useCaptureQueue } from '#/components/capture/use-capture-queue'
 import { useAssistant } from '#/hooks/use-assistant'
 import { useRecorder } from '#/hooks/use-recorder'
-import { dailyNoteId } from '#/lib/dates'
+import { dayOfDaily } from '#/lib/daily-name'
+import { ymd } from '#/lib/dates'
 import { errorText, isUnavailable } from '#/lib/errors'
 import { useKeptText } from '#/lib/kept-text'
 import { LiveStream, NO_LIVE } from '#/lib/live'
@@ -126,7 +127,7 @@ export function CaptureButton({
   const begin = () => {
     into.current = here
     setIntoName(here ? { name: targetName(here), where: targetWhere(here) } : { name: '', where: '' })
-    setIntoToday(here?.id === dailyNoteId(dailyFolder))
+    setIntoToday(!!here && dayOfDaily(here.id, dailyFolder) === ymd(new Date()))
     here?.editor.current?.markInsert()
     const p: Primary = here ? 'here' : 'today'
     setPrimary(p)

@@ -7,6 +7,7 @@
     nocha-config code       this repo
     nocha-config hosts      nocha.toml's `hosts`, comma-separated (Nocha's NOCHA_HOSTS: docker/start)
     nocha-config folders    JSON: the vault's folders Nocha and the templates use (nocha.toml's [folders])
+    nocha-config daily_format  how a daily note is named (folders.daily_format, else Obsidian's, else YYYY-MM-DD)
     nocha-config reply      the command that answers replies in threads (nocha.toml's `reply`; empty: none)
     nocha-config instructions  the default instructions for answers about the notes (Settings → Instructions)
     nocha-config voice      JSON: voice capture's settings (nocha.toml's [voice])
@@ -19,7 +20,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
 import jobs  # noqa: E402
 
 where = {"home": str(jobs.ROOT), "notes": str(jobs.NOTES), "code": str(jobs.CODE),
-         "hosts": ",".join(jobs.settings().get("hosts", [])), "folders": jobs.FOLDERS, "reply": jobs.REPLY, "voice": jobs.VOICE}
+         "hosts": ",".join(jobs.settings().get("hosts", [])), "folders": jobs.FOLDERS,
+         "daily_format": jobs.DAILY_FORMAT, "daily_refused": jobs.DAILY_REFUSED, "reply": jobs.REPLY, "voice": jobs.VOICE}
 args = sys.argv[1:]
 if not args:
     print(json.dumps(where))

@@ -5,7 +5,9 @@ import pathlib
 import subprocess
 import unittest
 
-from support import CODE, NOTES, script, vault_rules
+from support import CODE, NOTES, vault_rules
+
+import daily
 
 
 def note(*args, text=None):
@@ -41,7 +43,7 @@ class Note(unittest.TestCase):
     def test_dates_as_nocha_writes_them(self):
         # The same list checks Nocha's formatDate (web/tests/daily-todos.test.ts).
         cases = json.loads((CODE / "tests" / "date-formats.json").read_text())
-        fmt = script("note").format_date
+        fmt = daily.format_date
         for f, expected in cases["formats"].items():
             self.assertEqual([fmt(dt.datetime.fromisoformat(d), f) for d in cases["dates"]], expected, f)
         self.assertEqual([fmt(dt.datetime(2026, 12, d), "Do") for d in (2, 11, 12, 13, 21, 22, 23)],

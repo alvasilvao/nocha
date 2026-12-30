@@ -57,10 +57,6 @@ export const clock = (ms: number) => {
   return `${Math.floor(s / 60)}:${pad(s % 60)}`
 }
 
-/** A day's daily note in their folder (nocha.toml's [folders]; the page gets it as the sidebar's
- * dailyFolder): 'Daily/2026-12-15' (server/periodic.server.ts writes them). */
-export const dailyNoteId = (folder: string, d = new Date()) => `${folder}/${ymd(d)}`
-
 /** Something jotted down, as its line in the day's note: '- 15:32 text'. */
 export const logLine = (text: string, d: Date) => `- ${hm(d)} ${text.replace(/\s*\n\s*/g, ' ').trim()}`
 

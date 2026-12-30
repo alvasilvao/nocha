@@ -119,7 +119,8 @@ function notesFor(from: string, to: string): CalItem[] {
     const done = mine.length - open
     const counts = [open && `${open} to do`, done && `${done} done`].filter(Boolean).join(' · ')
     out.push({
-      id: `n:${day}`,
+      // Two notes of one day: one named as Obsidian does, one from before Nocha knew how.
+      id: out.some((i) => i.day === day) ? `n:${day}:${e.id}` : `n:${day}`,
       day,
       kind: 'note',
       time: null,

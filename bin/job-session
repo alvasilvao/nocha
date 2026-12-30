@@ -29,6 +29,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 import access  # noqa: E402
 import claude_run  # noqa: E402
+import daily  # noqa: E402
 import limits  # noqa: E402
 import nocha_client  # noqa: E402
 import pi_run  # noqa: E402
@@ -116,7 +117,9 @@ def reply_under_note(job, md, claude_sid, answer):
         log(f"reply-under {job_dir.name}: nothing to post (answer={bool(answer)} session={claude_sid})")
         return
     who = nocha_client.author_of(job)  # its agent
-    msg = {"channel": channel, "threadNote": note.replace("{date}", md.stem), "body": answer,
+    # The day's note has the name daily notes have here (jobs.daily_id), the result always its day's.
+    day = daily.read_name(md.stem, daily.ISO) if note == f"{jobs.FOLDERS['daily']}/{{date}}" else None
+    msg = {"channel": channel, "threadNote": jobs.daily_id(day) if day else note.replace("{date}", md.stem), "body": answer,
            "author": job_dir.name, "authorName": who["label"], "authorIcon": who["icon"],
            "meta": {"claudeSession": claude_sid, "job": job_dir.name, **({"web": True} if job.rules.web else {})}}
     try:

@@ -46,10 +46,10 @@ def main():
     day = dt.date.today() - dt.timedelta(days=1)
     if len(sys.argv) > 1:  # prepare 2026-12-14: another day, for a manual run
         day = dt.date.fromisoformat(sys.argv[1])
-    note = NOTES / DAILY / f"{day:%Y-%m-%d}.md"
-    archived = NOTES / ARCHIVE / f"{day:%Y-%m-%d} (original).md"
+    note = pages.jobs.daily_file(day)
+    archived = NOTES / ARCHIVE / f"{note.stem} (original).md"
     if archived.exists():
-        print(f"{DAILY}/{day:%Y-%m-%d}: already organized ({ARCHIVE}/{archived.name})", file=sys.stderr)
+        print(f"{DAILY}/{note.stem}: already organized ({ARCHIVE}/{archived.name})", file=sys.stderr)
         sys.exit(10)
     body = note.read_text() if note.exists() else ""
     m = re.match(r"\A---\n.*?\n---[ \t]*\n", body, flags=re.S)
@@ -57,7 +57,7 @@ def main():
     # An old summary (`> 🗒 …`, from an earlier version of this job) isn't mine: Claude writes a new one.
     text = re.sub(r"(?m)^> 🗒.*\n?", "", text)
     if not re.search(r"[A-Za-z0-9À-ÿ]", re.sub(r"(?m)^\s*(#.*|[-*+]\s*)$", "", text)):
-        print(f"{DAILY}/{day:%Y-%m-%d}: nothing written", file=sys.stderr)
+        print(f"{DAILY}/{note.stem}: nothing written", file=sys.stderr)
         sys.exit(10)
     # The job's data/ (JOB_DIR: bin/claude-job sets it).
     data = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve() / "data"

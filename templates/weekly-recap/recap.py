@@ -14,7 +14,6 @@ sys.path.insert(0, os.path.join(os.environ.get("NOCHA_CODE") or pathlib.Path(__f
 import checkboxes  # noqa: E402
 import jobs  # noqa: E402
 
-NOTES = jobs.NOTES
 DAILY = jobs.FOLDERS["daily"]  # the daily notes' folder (nocha.toml's [folders])
 
 MIN_WORDS = 10   # a day with fewer of my own words isn't a day I wrote
@@ -53,7 +52,7 @@ def words(text):
 
 def open_todos(notes, end):
     """Open to-dos of the daily notes up to `end`, oldest first, with how long each has been there."""
-    return [f"- ({(end - day).days} days old, {DAILY}/{day}) {line}"
+    return [f"- ({(end - day).days} days old, {DAILY}/{f.stem}) {line}"
             for day, f in sorted(notes.items()) if day <= end
             for line, _ in checkboxes.open_todos(f.read_text(errors="replace"))]
 
@@ -65,14 +64,14 @@ def run(start, end, since, min_days, note_chars):
     past = days_in(data)
     if any(day >= since for day in past):
         skip(f"{start} to {end} already has its recap")
-    notes = days_in(NOTES / DAILY)
+    notes = jobs.daily_files()
     mine = {day: text for day, f in sorted(notes.items()) if start <= day <= end and words(text := read(f)) >= MIN_WORDS}
     if len(mine) < min_days:
         skip(f"{start} to {end}: written on {len(mine)} day(s), a recap needs {min_days}")
     print(f"### The period: {start:%A %-d %B %Y} to {end:%A %-d %B %Y} (I wrote on {len(mine)} days)")
     for day, text in mine.items():
         cut = "\n(cut here)" if len(text) > note_chars else ""
-        print(f"\n### {DAILY}/{day} ({day:%A})\n\n````markdown\n{text[:note_chars]}{cut}\n````")
+        print(f"\n### {jobs.daily_id(day)} ({day:%A})\n\n````markdown\n{text[:note_chars]}{cut}\n````")
     todos = open_todos(notes, end)
     print("\n### To-dos still open, oldest first\n")
     print("\n".join(todos[:TODOS]) or "None.")

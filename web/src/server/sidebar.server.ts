@@ -12,7 +12,7 @@ import { preview } from './markdown.server'
 import { drainOutbox } from './messages.server'
 import { anyNotesNews, newRunCount } from './notes-new.server'
 import { anyNotification, unreadNotifications } from './notifications.server'
-import { folders, voiceSettings, replyCommand } from './paths.server'
+import { dailyNaming, folders, voiceSettings, replyCommand } from './paths.server'
 import { noteReminders } from './reminders.server'
 import { panelSections, sections } from './sections.server'
 import { setupSteps } from './setup.server'
@@ -100,8 +100,9 @@ export function sidebar(request: Request) {
 
   return {
     channels,
-    // The daily notes' folder (nocha.toml's [folders]): the page names today's note with it (lib/dates.ts).
+    // The daily notes' folder and how they're named (nocha.toml's [folders], or Obsidian's): the page knows them by it (lib/daily-name.ts).
     dailyFolder: folders().daily,
+    dailyNaming: dailyNaming(),
     // The words that make what's jotted down a to-do (nocha.toml's [voice]; lib/task-cue.ts).
     taskWords: voiceSettings().taskWords,
     // Whether something answers replies and runs jobs (nocha.toml's `reply`): Schedule shows only then.

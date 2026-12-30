@@ -90,11 +90,16 @@ export type VoiceSettings = {
   languages: string[]
 }
 
-type Config = { folders: Folders; reply: string; voice: VoiceSettings }
+/** How daily notes are named: a moment.js format, and Obsidian's if Nocha can't use it (`folders`: it has a /; lib/daily.py problem). */
+export type DailyNaming = { format: string; refused: { format: string; why: 'folders' | 'name' } | null }
+
+type Config = { folders: Folders; daily: DailyNaming; reply: string; voice: VoiceSettings }
 let cached: Config | undefined
 
 type Printed = {
   folders: { daily: string; daily_template: string; jobs: string; dms: string; attachments: string; reading: string }
+  daily_format: string
+  daily_refused: DailyNaming['refused']
   reply: string
   voice: { task_words: string[]; price_per_hour: number; keywords: string; languages: string[] }
 }
@@ -102,9 +107,10 @@ type Printed = {
 /** This install's settings, read once from nocha.toml through bin/nocha-config (its JSON). */
 function config(): Config {
   if (!cached) {
-    const { folders: f, reply, voice: v } = JSON.parse(askConfig()) as Printed
+    const { folders: f, daily_format, daily_refused, reply, voice: v } = JSON.parse(askConfig()) as Printed
     cached = {
       folders: { daily: f.daily, dailyTemplate: f.daily_template, jobs: f.jobs, dms: f.dms, attachments: f.attachments, reading: f.reading },
+      daily: { format: daily_format, refused: daily_refused },
       reply,
       voice: { taskWords: v.task_words, pricePerHour: v.price_per_hour, keywords: v.keywords, languages: v.languages },
     }
@@ -117,6 +123,9 @@ export const voiceSettings = (): VoiceSettings => config().voice
 
 /** The vault's folders (nocha.toml's [folders]). */
 export const folders = (): Folders => config().folders
+
+/** How daily notes are named (nocha.toml's folders.daily_format, else Obsidian's). */
+export const dailyNaming = (): DailyNaming => config().daily
 
 /**
  * The command that answers my replies in threads (nocha.toml's `reply`, default bin/nocha-reply), with

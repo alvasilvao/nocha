@@ -7,7 +7,8 @@ import { MIN_BYTES, askNow, nothingHeard, send, writeOut } from '#/components/ca
 import type { CaptureQueue } from '#/components/capture/use-capture-queue'
 import { appendDictation, saveCapture } from '#/functions/voice'
 import { changeKey } from '#/lib/change-key'
-import { dailyNoteId, logLine } from '#/lib/dates'
+import { dayOfDaily } from '#/lib/daily-name'
+import { logLine, ymd } from '#/lib/dates'
 import { errorText, isUnavailable } from '#/lib/errors'
 import type { LiveStream } from '#/lib/live'
 import { savedOffline } from '#/lib/notice'
@@ -42,7 +43,7 @@ export function captureSaver({
   const place = async (t: VoiceTarget, words: string, at = Date.now(), key = changeKey()) => {
     const editor = t.editor.current
     const said = new Date(at)
-    if (editor) return editor.insertAtMark(t.id === dailyNoteId(dailyFolder, said) ? dayLine(words, said) : words)
+    if (editor) return editor.insertAtMark(dayOfDaily(t.id, dailyFolder) === ymd(said) ? dayLine(words, said) : words)
     try {
       const r = await appendDictation({ data: { id: t.id, text: words, at, key } })
       saved({ text: words, to: 'append', noteId: t.id, title: t.title, at }, { ...r, text: words, appended: true })

@@ -21,6 +21,7 @@ import { bodyOf, refresh } from './notes.server'
 import { postNoteOfThreadNote } from './thread-notes.server'
 import { splitFrontmatter } from '#/lib/tags'
 import { noteName } from '#/lib/post-title'
+import { dayNamed } from '#/lib/daily-name'
 import { hm, ymd } from '#/lib/dates'
 import { QUIET, countWords, countsOf, didOf, diffLines, isHeading, mentionWords, mentionedIn, newWords, readSummary, runSays, wordDiff } from '#/lib/note-diff'
 import type { Bit, Did, DiffLine } from '#/lib/note-diff'
@@ -158,7 +159,7 @@ const othersSince = (id: string, seen: Seen | undefined) => changesOf(id, 50).fi
 
 /** A line in a card: links as they read, not where they go; a day by its name, and no list mark. */
 const cardLine = (l: string) =>
-  plainLine(l.replace(/^\s*[-*+] /, '').replace(/\[\[(?:[^\]|#]*\/)?(\d{4}-\d{2}-\d{2})\]\]/g, (_, day: string) => noteName(day))).replace(/!?\[([^\]]{0,2000})\]\([^)]{0,4000}\)/g, '$1')
+  plainLine(l.replace(/^\s*[-*+] /, '').replace(/\[\[([^[\]|#\n]{1,1000})\]\]/g, (all, id: string) => (dayNamed(id.slice(id.lastIndexOf('/') + 1)) ? noteName(id) : all))).replace(/!?\[([^\]]{0,2000})\]\([^)]{0,4000}\)/g, '$1')
 
 function shownLine({ was, now }: DiffLine): ShownLine {
   if (was === undefined) return { now: [{ t: cardLine(now!) }] }

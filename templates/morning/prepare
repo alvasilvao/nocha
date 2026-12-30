@@ -16,19 +16,17 @@ JOB_DIR = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve()
 DATA = JOB_DIR / "data"
 LOOPS = DATA / "loops.txt"
 DB = pathlib.Path(os.environ.get("NOCHA_DB", jobs.ROOT / "state" / "nocha.db"))
-DAILY = jobs.FOLDERS["daily"]
 # Not where my loose ends are: other jobs' results, DMs, saved articles, originals of organized notes.
 IGNORE = {jobs.FOLDERS["jobs"], jobs.FOLDERS["dms"], *jobs.article_folders(), "Archive", "Study", "Threads"}
 FIRST_LOOK_DAYS = 7    # how far back the first look goes
 ASKED = 30             # briefs whose loose ends are shown, so none comes back
 MAX_CHANGED = 40
 
-daily = jobs.NOTES / DAILY
 today = dt.date.today()
 
 
 def read(day):
-    f = daily / f"{day}.md"
+    f = jobs.daily_file(day)
     return f.read_text(errors="replace").strip() if f.is_file() else ""
 
 
@@ -88,7 +86,7 @@ for name, f in notes:
 print("### Open to-dos due today or overdue\n\n" + ("\n".join(todos) or "None."))
 for title, day in (("Today", today), ("Yesterday", today - dt.timedelta(days=1))):
     text = read(day)[:4000]
-    show(f"{title}’s note: [[{DAILY}/{day}]]", f"````markdown\n{text}\n````" if text else "Nothing written.")
+    show(f"{title}’s note: [[{jobs.daily_id(day)}]]", f"````markdown\n{text}\n````" if text else "Nothing written.")
 
 changed = changed_notes(notes)
 more = f"\n- and {len(changed) - MAX_CHANGED} more" if len(changed) > MAX_CHANGED else ""

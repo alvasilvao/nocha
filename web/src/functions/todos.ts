@@ -1,6 +1,6 @@
 // Server functions for To-do: checkboxes in the notes (server/todos.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
-import { formatDate } from '#/server/periodic.server'
+import { formatDate } from '#/lib/daily-name'
 import { keyFrom, once } from '#/server/once.server'
 import {
   addMyTodo,

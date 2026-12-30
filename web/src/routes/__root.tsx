@@ -15,6 +15,7 @@ import { FolderPickerHost } from '#/components/FolderPicker'
 import { getSettings } from '#/functions/settings'
 import { ThreadSidePane } from '#/components/ThreadSidePane'
 import { getThread } from '#/functions/threads'
+import { setDailyFormat } from '#/lib/daily-name'
 import { sideThread } from '#/lib/ask-note'
 import { NEW_THREAD } from '#/lib/channel-link'
 import { getSidebar } from '#/functions/sidebar'
@@ -209,6 +210,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 
 function Layout() {
   const data = Route.useLoaderData()
+  // Before anything under it names a note. (?.: an offline copy from before it was sent.)
+  setDailyFormat(data.dailyNaming?.format)
   useEffect(() => void (heldRoot = data), [data])
   // `sections`: none in a copy kept offline from before there were any.
   const { channels, stars, sections = [], sectionOrder, totalUnread, threads, reminders, drafts, todo, readLater, settings, notesTree, side, newNotes, anyNotesNews, runner, setup, update, recent } = data

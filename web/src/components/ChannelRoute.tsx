@@ -38,7 +38,8 @@ import { goBack, leavingBy } from '#/lib/page-transition'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 import { agentOfDm } from '#/lib/dm'
-import { dailyNoteId } from '#/lib/dates'
+import { dayOfDaily } from '#/lib/daily-name'
+import { ymd } from '#/lib/dates'
 import { DAY_START_PX, dayRead } from '#/lib/day-read'
 import { flashLine, lineIn } from '#/lib/post-line'
 import { failed, savedOffline } from '#/lib/notice'
@@ -188,8 +189,8 @@ function ChannelView({ channel, messages, pinned, lastReadId, intro, reply, next
   const [about, setAbout] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const dailyFolder = useLoaderData({ from: '__root__', select: (d) => d.dailyFolder ?? 'Daily' }) // ?? an offline copy from before [folders]
-  const todayId = dailyNoteId(dailyFolder)
-  const hasToday = messages.some((m) => m.noteId === todayId)
+  const today = ymd(new Date())
+  const hasToday = isDaily && messages.some((m) => m.noteId && dayOfDaily(m.noteId, dailyFolder) === today)
   const tomorrow = new Date().setHours(24, 0, 0, 0)
   const ahead = isDaily ? messages.filter((m) => m.createdAt >= tomorrow) : []
   const upToNow = ahead.length ? messages.filter((m) => m.createdAt < tomorrow) : messages

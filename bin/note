@@ -2,7 +2,7 @@
 """Add lines to a note in the notes vault (NOTES_DIR, else nocha.toml's `notes`, else ~/notes) from outside Nocha.
 
     note <note> [text]          add to a note by its path without .md ('Inbox/Shopping list')
-    note --today [text]         add to today's daily note (Daily/YYYY-MM-DD)
+    note --today [text]         add to today's daily note (Daily/2026-12-14, or as Obsidian names them)
     note --day 2026-12-14 ...   add to that day's daily note
       --section HEADING         put the lines at the end of '## HEADING' (added at the end of
                                 the note if it isn't there yet) instead of at the end of the note
@@ -30,6 +30,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
 import jobs  # noqa: E402  (lib/jobs.py: where this install's notes are)
+from daily import format_date  # noqa: E402
 
 NOTES = jobs.NOTES
 FOLDERS = jobs.FOLDERS  # the daily notes and their template (nocha.toml's [folders])
@@ -60,25 +61,6 @@ def denied():
             continue
         globs += [m.group(1) for r in rules if (m := re.fullmatch(r"(?:Edit|Write)\(\./(.*)\)", r))]
     return globs
-
-
-DATE_TOKEN = re.compile(r"\[([^\]]*)\]|YYYY|GGGG|gggg|YY|MMMM|MMM|MM|M|DD|Do|D|dddd|ddd|dd|WW|ww|W|w|HH|H|mm|ss")
-
-
-def format_date(d, fmt):
-    """A date in moment.js's formats, the ones Nocha knows (formatDate in web/src/server/periodic.server.ts;
-    tests/date-formats.json checks both). Names in English: no locale is set here."""
-    year, week, _ = d.isocalendar()
-    nth = {1: "st", 2: "nd", 3: "rd"}.get(d.day % 10, "th") if d.day not in (11, 12, 13) else "th"
-    known = {
-        "YYYY": str(d.year), "GGGG": str(year), "gggg": str(year), "YY": f"{d.year % 100:02}",
-        "MMMM": f"{d:%B}", "MMM": f"{d:%b}", "MM": f"{d.month:02}", "M": str(d.month),
-        "DD": f"{d.day:02}", "Do": f"{d.day}{nth}", "D": str(d.day),
-        "dddd": f"{d:%A}", "ddd": f"{d:%a}", "dd": f"{d:%A}"[:2],
-        "WW": f"{week:02}", "ww": f"{week:02}", "W": str(week), "w": str(week),
-        "HH": f"{d.hour:02}", "H": str(d.hour), "mm": f"{d.minute:02}", "ss": f"{d.second:02}",
-    }
-    return DATE_TOKEN.sub(lambda m: m.group(1) if m.group(1) is not None else known[m.group()], fmt)
 
 
 def fill_template(text, title, day):
@@ -149,7 +131,7 @@ def main():
             ap.error("with --today/--day, give only the text")
         a.text, a.note = a.note, None
         day = dt.date.today() if a.today else dt.date.fromisoformat(a.day)
-        note_id = f"{FOLDERS['daily']}/{day:%Y-%m-%d}"
+        note_id = jobs.daily_id(day)
     elif a.note:
         note_id = a.note.removesuffix(".md")
     else:

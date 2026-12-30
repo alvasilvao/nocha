@@ -7,7 +7,8 @@ import { MIN_BYTES, nothingHeard, refused, send } from '#/components/capture/sen
 import type { Saved } from '#/components/capture/send'
 import { useAssistant } from '#/hooks/use-assistant'
 import { changeKey } from '#/lib/change-key'
-import { isDay, ymd } from '#/lib/dates'
+import { dayNamed } from '#/lib/daily-name'
+import { ymd } from '#/lib/dates'
 import { DM_CHANNEL } from '#/lib/dm'
 import { errorText, isUnavailable } from '#/lib/errors'
 import { noteSlug } from '#/lib/note-links'
@@ -92,13 +93,12 @@ export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string)
       }
       // Sent late (it waited offline) from another day: say which.
       const today = ymd(new Date())
-      const day = r.id.split('/').pop()!
-      const otherDay = !(day.startsWith(today) || !isDay(day))
+      const day = dayNamed(r.id.split('/').pop()!)
       toastCaptured(r, r.text, {
         icon,
         open: () => open(r.id),
         refresh: () => void router.invalidate(),
-        day: otherDay ? day : undefined,
+        day: day && day !== today ? day : undefined,
       })
     },
     [open, router, assistant],
