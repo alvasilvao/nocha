@@ -328,6 +328,7 @@ export function NoteBody({ s, autoFocus, onEscape, reveal, plain, shortQuotes }:
         html={s.note.html}
         plain={plain}
         initial={s.current}
+        note={s.note.id}
         notes={s.notes}
         tags={s.tags}
         drawn={s.note.drawn}

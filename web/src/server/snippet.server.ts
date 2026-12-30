@@ -1,14 +1,14 @@
 // What Search shows of a note or a post: its text as it reads, not as it's written in the file, around the words found. Server only.
 import { stripBlockId } from '#/lib/blocks'
 import { escapeHtml } from '#/lib/html'
-import { withoutHighlights } from '#/lib/marks'
+import { withoutMarks } from '#/lib/marks'
 import { fold } from '#/server/notes-search.server'
 import { WIKILINK, parseLink } from '#/server/notes-text.server'
 import { splitFrontmatter } from '#/lib/tags'
 
 /** A line without its markdown: links as their words, ✓ or ☐ for a to-do or checklist item, • for a list's. #tags and ~channels stay. */
 function readable(line: string) {
-  return withoutHighlights(stripBlockId(line))
+  return withoutMarks(stripBlockId(line))
     .replace(/^\s*(?:>\s?)+/, '') // a quote
     .replace(/^\s*\[![\w-]+\][+-]?\s*/, '') // a callout's kind
     .replace(/^\s*#{1,6}\s+/, '')

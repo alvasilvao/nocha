@@ -50,3 +50,9 @@ it('says when, in a list, as British English writes dates, but with three letter
     expect(shortWhen(back(n), { year: true })).toBe(as(back(n), { day: 'numeric', month: 'short', year: n > 300 ? 'numeric' : undefined }))
   }
 })
+
+it('since then: never "in 3s"', async () => {
+  const { sinceThen } = await import('#/lib/dates')
+  const now = Date.now()
+  expect([now + 3000, now, now - 59_000, now - 180_000].map((t) => sinceThen(t, now))).toEqual(['just now', 'just now', 'just now', '3m ago'])
+})

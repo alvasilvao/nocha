@@ -77,6 +77,9 @@ export function fromNow(t: number, now: number) {
   return s >= 0 ? `in ${txt}` : `${txt} ago`
 }
 
+/** When something happened, from now: "3m ago"; "just now" for its first minute, and for a clock a little ahead of this one. */
+export const sinceThen = (t: number, now = Date.now()) => (now - t < 60_000 ? 'just now' : fromNow(t, now))
+
 /** How many days ago, by the calendar: 0 today, 1 yesterday. */
 export const daysAgo = (t: number, now = Date.now()) => Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86_400_000)
 

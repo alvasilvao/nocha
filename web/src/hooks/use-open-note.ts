@@ -152,6 +152,17 @@ async function createAndOpen(router: AnyRouter, name: string, click?: Click) {
 }
 
 /** Scrolls to the section a link names, in the article it's in (the page and the pane beside it can show the same one). */
+export function goToFootnote(pressed: HTMLElement) {
+  // A quoted note has its own.
+  const text = (el: Element) => el.closest('.md, .embed')
+  const there = pressed.matches('.footnote') ? 'li[data-footnote]' : 'button.footnote'
+  const to = [...(text(pressed)?.querySelectorAll<HTMLElement>(there) ?? [])].find((el) => el.dataset.footnote === pressed.dataset.footnote && text(el) === text(pressed))
+  if (!to) return
+  to.scrollIntoView({ block: 'center' })
+  to.classList.add('footnote-here')
+  setTimeout(() => to.classList.remove('footnote-here'), 1500)
+}
+
 export function goToSection(link: Element) {
   const heading = link.closest('[data-article]')?.querySelector(`[data-heading="${link.getAttribute('data-section')}"]`)
   if (!heading) return false
@@ -190,6 +201,13 @@ export function useWikilinkClicks() {
       const from = quoteLink(e.target as Element | null)
       if (from) {
         if (!hadSelection && !selecting()) from.click()
+        return
+      }
+      // A footnote's number goes to its words, and their ↩ back (server/markdown.server.ts draw).
+      const note = (e.target as Element | null)?.closest?.<HTMLElement>('button.footnote, button.footnote-back')
+      if (note) {
+        e.preventDefault()
+        goToFootnote(note)
         return
       }
       // A picture from the web that waits to be asked for (server/markdown.server.ts webPictures).

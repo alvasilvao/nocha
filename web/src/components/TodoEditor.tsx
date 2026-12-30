@@ -69,7 +69,7 @@ function Row({ icon, title, note, children }: { icon: React.ReactNode; title: st
 }
 
 /** The day, by name and date; tapping it opens the calendar: the phone's own, or Nocha's with a mouse. */
-function DayButton({ value, noteDay, onChange }: { value: string; noteDay?: string; onChange: (day: string) => void }) {
+export function DayButton({ value, noteDay, onChange }: { value: string; noteDay?: string; onChange: (day: string) => void }) {
   const touch = useTouch()
   const shownDay = value || noteDay
   const words = shownDay ? longDay(shownDay, { year: true }) : 'No date'

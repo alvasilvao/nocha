@@ -4,7 +4,7 @@ import type { CompletionContext } from '@codemirror/autocomplete'
 import { indentLess, indentMore } from '@codemirror/commands'
 import { syntaxTree } from '@codemirror/language'
 import { EditorView } from '@codemirror/view'
-import { frontmatterEnd } from '#/components/frontmatter'
+import { editProperties, frontmatterEnd } from '#/components/frontmatter'
 import { ymd } from '#/lib/dates'
 import { nextCheckItem, setBlock } from '#/lib/editor-blocks'
 import type { BlockKind } from '#/lib/editor-blocks'
@@ -55,6 +55,17 @@ export const EDITOR_ACTIONS: EditorAction[] = [
   { id: 'outdent', label: 'Outdent', run: (v) => void indentLess(v) },
   { id: 'number', label: 'Numbered list', run: (v, t) => block(v, 'number', t) },
   { id: 'quote', label: 'Quote', run: (v, t) => block(v, 'quote', t) },
+  {
+    id: 'template',
+    label: 'Template',
+    hint: 'Another note’s text, filled in',
+    run: (v) => {
+      const { from } = v.state.selection.main
+      insert(v, `${/^\S$/.test(v.state.sliceDoc(from - 1, from)) ? ' ' : ''}/template `)
+      startCompletion(v)
+    },
+  },
+  { id: 'properties', label: 'Properties', hint: 'Tags, aliases and your own', run: (v) => v.dispatch({ effects: editProperties.of(null) }) },
   { id: 'date', label: 'Today’s date', run: (v) => insert(v, ymd(new Date())) },
   {
     id: 'table',
@@ -95,7 +106,7 @@ export function slashCompletion(ctx: CompletionContext) {
 }
 
 /** What the lists open on: "/…", "[[…", or # and a letter. */
-const SUGGESTS = /(?:(?:^|[\s(])\/[^\s~()[\]]*|\[\[[^\]\n|#]*|(?:^|[\s(])#[\p{L}\p{N}_/-]+)$/u
+const SUGGESTS = /(?:(?:^|[\s(])\/[^\s~()[\]]*|(?:^|\s)\/template [^\n]*|\[\[[^\]\n|#]*|(?:^|[\s(])#[\p{L}\p{N}_/-]+)$/u
 
 /** A list that closed because nothing matched comes back when the wrong letters are deleted (by itself only typing opens it). */
 export const reopenOnDelete = EditorView.updateListener.of((u) => {

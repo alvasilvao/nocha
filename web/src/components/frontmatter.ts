@@ -1,8 +1,8 @@
 // A note's frontmatter in the editor, as in Obsidian: not markdown (its `---` would draw as a rule and
-// the line above the closing one as a heading) but a few quiet properties, tags as pills. A tap, or the
-// cursor moving into it, shows the file's own lines, small and grey, to edit them.
+// the line above the closing one as a heading) but a few quiet properties, tags as pills. A tap opens them
+// as fields (PropertiesSheet.tsx); the cursor moving into it shows the file's own lines, small and grey, to edit them.
 import { unmarked } from '#/lib/note-links'
-import { StateField } from '@codemirror/state'
+import { StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, Range, Text } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
@@ -16,6 +16,9 @@ export function frontmatterEnd(doc: Text) {
   for (let n = 2; n <= doc.lines; n++) if (doc.line(n).text === '---') return doc.line(n).to
   return 0
 }
+
+/** Opens the properties as fields: NoteEditor does. */
+export const editProperties = StateEffect.define<null>()
 
 class PropertiesWidget extends WidgetType {
   constructor(readonly source: string) {
@@ -66,10 +69,10 @@ class PropertiesWidget extends WidgetType {
       })
     }
     el.addEventListener('mousedown', (e) => {
-      if ((e.target as HTMLElement).closest('.cm-tag, .cm-wikilink, .cm-mdlink')) return e.preventDefault()
       e.preventDefault()
-      view.dispatch({ selection: { anchor: frontmatterEnd(view.state.doc) - 4 } })
-      view.focus()
+    })
+    el.addEventListener('click', (e) => {
+      if (!(e.target as HTMLElement).closest('.cm-tag, .cm-wikilink, .cm-mdlink')) view.dispatch({ effects: editProperties.of(null) })
     })
     return el
   }

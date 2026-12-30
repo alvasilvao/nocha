@@ -11,8 +11,11 @@ import { Decoration, EditorView, WidgetType, keymap, placeholder } from '@codemi
 import { useRouter } from '@tanstack/react-router'
 import { forwardRef, useEffect, useLayoutEffect, useImperativeHandle, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { frontmatterEnd } from '#/components/frontmatter'
+import { footnotePressed } from '#/components/footnotes'
+import { editProperties, frontmatterEnd } from '#/components/frontmatter'
+import { PropertiesSheet } from '#/components/PropertiesSheet'
 import { enterCheck, reopenOnDelete, slashCompletion } from '#/components/editor-actions'
+import { templateCompletion } from '#/components/template-menu'
 import { EditorBar } from '#/components/EditorBar'
 import { openPressed } from '#/components/open-pressed'
 import { suggestMenu } from '#/components/suggest-menu'
@@ -44,6 +47,9 @@ import { isFolded, outsideFolds } from '#/components/section-folds'
 import { inFoldedQuote } from '#/components/quote-folds'
 import { textChanges } from '#/lib/merge3'
 import { textEnd } from '#/lib/tidy-todos'
+import { fieldsChange, fieldsOf } from '#/lib/edit-properties'
+import type { Field } from '#/lib/edit-properties'
+import { splitFrontmatter } from '#/lib/tags'
 
 type TagCount = { tag: string; count: number }
 
@@ -318,6 +324,8 @@ export const NoteEditor = forwardRef<
   {
     /** The text, asked for once the editor is made: it may have changed while the editor loaded. */
     initial: () => string
+    /** Which note it is: a template put in it has its name. */
+    note?: string
     notes: NoteRef[]
     /** The tags in use, for suggestions as # is typed. */
     tags?: TagCount[]
@@ -342,7 +350,7 @@ export const NoteEditor = forwardRef<
     /** Only to read (a day in its thread: DayText.tsx): it looks the same, and nothing in it can be changed. */
     readOnly?: boolean
   }
->(function NoteEditor({ initial, notes, tags = [], drawn, places = NO_PLACES, version, onChange, onOpenLink, onEscape, autoFocus, reveal, todosBelow, title, shortQuotes, readOnly }, ref) {
+>(function NoteEditor({ initial, note = '', notes, tags = [], drawn, places = NO_PLACES, version, onChange, onOpenLink, onEscape, autoFocus, reveal, todosBelow, title, shortQuotes, readOnly }, ref) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const links = useRef(new Compartment())
@@ -355,7 +363,7 @@ export const NoteEditor = forwardRef<
   const writeAt = (v: EditorView) => (latest.current.todosBelow ? textEnd(v.state.doc.toString()) : v.state.doc.length)
   // Latest props for callbacks created once with the editor.
   const router = useRouter()
-  const latest = useRef({ notes, tags, places, onChange, onOpenLink, onEscape, router, todosBelow, editTodo: (_v: EditorView, _pos: number) => {} })
+  const latest = useRef({ note, notes, tags, places, onChange, onOpenLink, onEscape, router, todosBelow, editTodo: (_v: EditorView, _pos: number) => {} })
   // The to-do open in its editor (TodoSheet): its line as it was then, and where.
   const [editing, setEditing] = useState<{ pos: number; raw: string; fields: TodoFields; done: boolean } | null>(null)
   const editTodo = (v: EditorView, pos: number) => {
@@ -364,6 +372,30 @@ export const NoteEditor = forwardRef<
     const m = TODO_LINE.exec(line.text)
     if (!m) return
     setEditing({ pos: line.from, raw: line.text, fields: parseTodo(m[4]), done: m[2] !== ' ' })
+  }
+  // Its properties open as fields (PropertiesSheet), and as they were written then.
+  const [props, setProps] = useState<string | null>(null)
+  const saveProps = (fields: Field[]) => {
+    const v = view.current
+    if (!v) return false
+    const text = v.state.doc.toString()
+    if ((splitFrontmatter(text).frontmatter ?? '') !== props) {
+      toast.error('The properties changed meanwhile')
+      return false
+    }
+    const change = fieldsChange(text, fields)
+    if (change) v.dispatch({ changes: change, userEvent: 'input.properties' })
+    return true
+  }
+  /** Their own lines, to write in. */
+  const propsAsText = () => {
+    const v = view.current
+    setProps(null)
+    if (!v) return
+    if (!frontmatterEnd(v.state.doc)) v.dispatch({ changes: { from: 0, insert: '---\n\n---\n' }, userEvent: 'input.properties' })
+    v.dispatch({ selection: { anchor: frontmatterEnd(v.state.doc) - 4 }, scrollIntoView: true })
+    // Once the sheet has let go of the focus.
+    setTimeout(() => v.focus(), 50)
   }
   /** The open to-do's line now (found again by its text if lines moved), or null if it changed. */
   const editingLine = () => {
@@ -376,7 +408,7 @@ export const NoteEditor = forwardRef<
     toast.error('That to-do changed meanwhile')
     return null
   }
-  latest.current = { notes, tags, places, onChange, onOpenLink, onEscape, router, todosBelow, editTodo }
+  latest.current = { note, notes, tags, places, onChange, onOpenLink, onEscape, router, todosBelow, editTodo }
   // A quote's source (lib/quote.ts): a message, or a note that's there (a link to one that's gone would make it).
   const isMessage = (source: string) => /^\/(?:messages|m)\/\d/.test(source)
   const quoteOpens = (source: string) => isMessage(source) || !!resolveNote(parseLink(source).note, latest.current.notes)
@@ -469,7 +501,7 @@ export const NoteEditor = forwardRef<
             ? [EditorState.readOnly.of(true), EditorView.editable.of(false), EditorState.changeFilter.of((tr) => !!tr.annotation(external))]
             : placeholder('Start writing…'),
           theme,
-          suggestMenu([linkCompletion(() => latest.current.notes, () => latest.current.places), tagCompletion(() => latest.current.tags), placeCompletion(() => latest.current.places), slashCompletion, folderCompletion(() => latest.current.places)]),
+          suggestMenu([linkCompletion(() => latest.current.notes, () => latest.current.places), tagCompletion(() => latest.current.tags), placeCompletion(() => latest.current.places), slashCompletion, templateCompletion(() => latest.current.note), folderCompletion(() => latest.current.places)]),
           reopenOnDelete,
           EditorView.updateListener.of((u) => {
             if (u.docChanged && !u.transactions.some((tr) => tr.annotation(external)))
@@ -477,6 +509,9 @@ export const NoteEditor = forwardRef<
           }),
           voiceMark,
           flashLine,
+          EditorView.updateListener.of((u) => {
+            if (!u.state.readOnly && u.transactions.some((tr) => tr.effects.some((e) => e.is(editProperties)))) setProps(splitFrontmatter(u.state.doc.toString()).frontmatter ?? '')
+          }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged) loadEmbedsSoon()
             // Out of a table that was written in: drawn again at once.
@@ -521,7 +556,14 @@ export const NoteEditor = forwardRef<
               void insertFiles(v, files, at)
               return true
             },
-            click: (e) => {
+            click: (e, v) => {
+              const there = footnotePressed(v.state, e.target as Element)
+              if (there !== null) {
+                e.preventDefault()
+                flashing.current?.()
+                flashing.current = flashAt(v, v.state.doc.lineAt(there).number - 1, 'center')
+                return true
+              }
               if (openPressed(e, { router: latest.current.router, find: latest.current.places.find, openLink: latest.current.onOpenLink })) return true
               const source = e.shiftKey ? null : quotePressed(e.target as Element)
               if (!source || !quoteOpens(source)) return false
@@ -677,6 +719,7 @@ export const NoteEditor = forwardRef<
     <>
       <div ref={host} />
       {touch && focused && <EditorBar view={() => view.current} />}
+      {props !== null && <PropertiesSheet fields={fieldsOf(props)} onSave={saveProps} onText={propsAsText} onClose={() => setProps(null)} />}
       {editing && (
         <TodoSheet open onClose={() => setEditing(null)} fields={editing.fields} done={editing.done} autoFocus={false} {...todoHandlers} />
       )}

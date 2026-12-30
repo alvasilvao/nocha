@@ -6,7 +6,7 @@
 import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 
-const LINK = '.cm-wikilink, .cm-mdlink, .cm-tag, .cm-place'
+const LINK = '.cm-wikilink, .cm-mdlink, .cm-tag, .cm-place, .cm-footnote-ref, .cm-footnote-words'
 /** Things in a quote with a press of their own. */
 const CONTROL = 'a, button, input, summary, .cm-task, .cm-todo-chip, .cm-todo-edit, .cm-quote-more'
 

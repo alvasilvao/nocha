@@ -223,6 +223,12 @@ autosave and is dropped after a year. Words in messages are worked out from the 
 pasted, never what (`web/src/lib/pasted.ts`). Changes made outside Nocha, by jobs or by agents don't count.
 
 ### Notes
+Under a note, "Mentioned without a link" (`web/src/server/unlinked.server.ts`) lists the lines of other notes that say its name or an alias as
+whole words, looked for when it's opened; not in code, links, addresses or tags, nor names with fewer than three letters (a day's).
+
+`/template` in a note lists the notes in Obsidian's Templates folder (`.obsidian/templates.json`, read each time, with its date and
+time formats), else in the daily template's folder, else `Templates/` (`web/src/server/templates-folder.server.ts`); their to-dos aren't on To-do.
+
 How a note is written (links, tags, to-dos, checklists) is in [How notes work](../lib/how-notes-work.md). Every answer and every
 run gets that page: change it when the format changes.
 Markdown files in your notes folder (`NOCHA_NOTES`, `/notes` in the container), laid out as an Obsidian vault: the files are the truth,

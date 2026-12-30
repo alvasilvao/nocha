@@ -33,9 +33,9 @@ class EmbedWidget extends WidgetType {
     el.innerHTML = this.html
     return el
   }
-  // A link inside opens (the page's click handler); a press anywhere else is link-press.ts's.
+  // A link inside opens, a footnote's number goes to its words (the page's click handler); a press anywhere else is link-press.ts's.
   ignoreEvent(e: Event) {
-    return !!(e.target as Element | null)?.closest?.('a')
+    return !!(e.target as Element | null)?.closest?.('a, button')
   }
 }
 

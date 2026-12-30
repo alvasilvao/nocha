@@ -16,7 +16,9 @@ import { StateField } from '@codemirror/state'
 import type { EditorState, Range, Text } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
+import { FootnoteNumber, footnotesOf } from '#/components/footnotes'
 import { frontmatterEnd } from '#/components/frontmatter'
+import { FOOTNOTE_WORDS } from '#/lib/footnotes'
 import { goesToPage } from '#/lib/nocha-links'
 import { parseLink, resolveNote, unmarked } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
@@ -129,6 +131,8 @@ class BulletWidget extends WidgetType {
   }
 }
 
+const footnoteText = Decoration.mark({ class: 'cm-footnote-text' })
+const footnoteLine = Decoration.line({ class: 'cm-footnote-line' })
 const hide = Decoration.replace({})
 const bullet = Decoration.replace({ widget: new BulletWidget() })
 const doneLine = Decoration.line({ class: 'cm-task-line-done' })
@@ -405,6 +409,31 @@ function build(view: EditorView, notes: NoteRef[], find: FindPlace, title?: stri
           case 'HighlightMark':
             if (!shown(n.from)) decos.push(hide.range(n.from, n.to))
             return
+          case 'Footnote':
+          case 'InlineFootnote': {
+            // [^1]: its number. ^[words]: its number, and the words after it, small.
+            const num = footnotesOf(state).at.get(n.from)
+            if (num === undefined) return
+            const inline = n.name === 'InlineFootnote'
+            if (inline) decos.push(footnoteText.range(n.from, n.to))
+            if (shown(n.from)) return
+            const r = Decoration.replace({ widget: new FootnoteNumber(num, inline ? 'inline' : 'ref') }).range(n.from, inline ? n.from + 2 : n.to)
+            decos.push(r)
+            atomic.push(r)
+            if (inline) decos.push(hide.range(n.to - 1, n.to))
+            return
+          }
+          case 'FootnoteWords': {
+            const num = footnotesOf(state).at.get(n.from)
+            for (let i = state.doc.lineAt(n.from).number; i <= state.doc.lineAt(n.to).number; i++) decos.push(footnoteLine.range(state.doc.line(i).from))
+            if (num === undefined || shown(n.from)) return
+            const mark = FOOTNOTE_WORDS.exec(state.sliceDoc(n.from, Math.min(n.to, n.from + 210)))
+            if (!mark) return
+            const r = Decoration.replace({ widget: new FootnoteNumber(num, 'words') }).range(n.from, n.from + mark[0].trimEnd().length)
+            decos.push(r)
+            atomic.push(r)
+            return
+          }
           case 'CodeMark':
             if (n.node.parent?.name === 'InlineCode' && !shown(n.from)) decos.push(hide.range(n.from, n.to))
             return

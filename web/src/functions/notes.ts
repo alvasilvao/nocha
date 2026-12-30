@@ -14,12 +14,14 @@ import type { NotesTree } from '#/server/notes-tree.server'
 import type { NotesChange } from '#/lib/tree-changes'
 import { keyFrom, once } from '#/server/once.server'
 import { undoable } from '#/server/undo-reads.server'
+import { noteTemplates, templateFor } from '#/server/note-templates.server'
 import { ensureDaily, startToday } from '#/server/periodic.server'
 import { checkPasted } from '#/server/written.server'
 import { noteOpened, postOpened } from '#/server/recent-notes.server'
 import { setNoteReminder } from '#/server/reminders.server'
 import { saveAsNote } from '#/server/save-note.server'
 import { touchNote } from '#/server/tidy-todos.server'
+import { linkMention, unlinkMention, unlinkedMentions } from '#/server/unlinked.server'
 import { emptyTrash, listTrash, restoreTrashed } from '#/server/trash.server'
 import { MAX_BLOCK_CHARS, MAX_CARDS, cardMarkdown } from '#/lib/drawn-blocks'
 
@@ -123,6 +125,31 @@ export const newNote = createServerFn({ method: 'POST' })
   .handler(async ({ data }) =>
     attempt(() => ({ id: makeNote(data.folder, data.title, data.template) })),
   )
+
+/** The notes that say this one's name without a link to it. */
+export const getUnlinked = createServerFn({ method: 'GET' })
+  .validator((id: string) => String(id ?? '').slice(0, 1000))
+  .handler(async ({ data }) => unlinkedMentions(data))
+
+const lineOf = (d: { from: string; line: number; raw: string }) => ({ from: String(d?.from ?? '').slice(0, 1000), line: Math.max(0, Math.trunc(Number(d?.line) || 0)), raw: String(d?.raw ?? '') })
+
+/** Links the name in one of their lines. */
+export const linkUnlinked = createServerFn({ method: 'POST' })
+  .validator((d: { id: string; from: string; line: number; raw: string }) => ({ id: String(d?.id ?? '').slice(0, 1000), ...lineOf(d) }))
+  .handler(async ({ data }) => attempt(() => linkMention(data.id, data.from, data.line, data.raw)))
+
+/** Its Undo: `raw` is the line now, `was` as it was. */
+export const undoLinkUnlinked = createServerFn({ method: 'POST' })
+  .validator((d: { from: string; line: number; raw: string; was: string }) => ({ ...lineOf(d), was: String(d?.was ?? '') }))
+  .handler(async ({ data }) => attempt(() => (unlinkMention(data.from, data.line, data.raw, data.was), {})))
+
+/** What /template lists. */
+export const getNoteTemplates = createServerFn({ method: 'GET' }).handler(async () => noteTemplates())
+
+/** A template's text, filled in for the note it goes in. */
+export const getTemplateText = createServerFn({ method: 'GET' })
+  .validator((d: { template: string; note: string }) => ({ template: String(d?.template ?? '').slice(0, 1000), note: String(d?.note ?? '').slice(0, 1000) }))
+  .handler(async ({ data }) => attempt(() => ({ text: templateFor(data.template, data.note) })))
 
 /** "Save as note" on a message. */
 export const saveMessageNote = createServerFn({ method: 'POST' })

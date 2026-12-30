@@ -38,14 +38,15 @@ export function parseDaily(id: string): Date | null {
 /**
  * Fills Obsidian's core template placeholders: {{title}}, {{date}}, {{time}},
  * {{date:FORMAT}} and {{time:FORMAT}}. {{date}} is the note's date for daily notes, today otherwise.
+ * `formats`: for those that name none.
  */
-export function fillTemplate(text: string, title: string, date = new Date()) {
+export function fillTemplate(text: string, title: string, date = new Date(), formats: { date?: string; time?: string } = {}) {
   const now = new Date()
   return text.replace(/\{\{\s*(title|date|time)\s*(?::([^}]*))?\}\}/gi, (_m, key: string, fmt?: string) => {
     const k = key.toLowerCase()
     if (k === 'title') return title
-    if (k === 'date') return formatDate(date, fmt?.trim() || 'YYYY-MM-DD')
-    return formatDate(now, fmt?.trim() || 'HH:mm')
+    if (k === 'date') return formatDate(date, fmt?.trim() || formats.date || 'YYYY-MM-DD')
+    return formatDate(now, fmt?.trim() || formats.time || 'HH:mm')
   })
 }
 

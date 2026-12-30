@@ -694,6 +694,18 @@ input[type='checkbox'] { accent-color: var(--primary); }
 .cm-md-heading, .cm-md-strong { font-weight: 700; }
 .cm-md-em { font-style: italic; }
 .cm-md-strike { text-decoration: line-through; }
+/* Footnotes (lib/footnotes.ts): a small number in the text; their words smaller, in the editor where they're written, in rendered text at its end. */
+.cm-footnote, .md .footnote { color: var(--primary); font-size: 0.75em; font-weight: 500; line-height: 1; vertical-align: super; cursor: pointer; padding: 0 0.15em; user-select: none; }
+.cm-footnote-inline { cursor: inherit; }
+.cm-footnote-words { font-size: 1em; line-height: inherit; vertical-align: baseline; padding: 0 0.25em 0 0; }
+.cm-footnote-text { color: var(--muted-foreground); font-size: 0.875em; }
+.cm-editor .cm-line.cm-footnote-line, .md .footnotes { font-size: 0.875em; color: var(--muted-foreground); }
+.md .footnotes { border-top: 1px solid var(--border); margin-top: 0.75rem; padding-top: 0.5rem; }
+.md .footnotes p { margin: 0; }
+.md .footnotes p + p { margin-top: 0.25rem; }
+.md .footnote-back { color: var(--primary); cursor: pointer; padding: 0 0.35em; user-select: none; }
+.md sup:has(> .footnote) { position: static; font-size: inherit; line-height: 0; vertical-align: baseline; }
+.md .footnote-here { background-color: color-mix(in oklch, var(--primary) 15%, transparent); border-radius: 3px; }
 /* ==Highlighted== and %%a comment%%, here and in rendered text. */
 .cm-md-highlight, .md mark { background-color: color-mix(in oklch, var(--warning) 32%, transparent); color: inherit; border-radius: 3px; }
 .cm-md-comment, .md .comment { color: var(--muted-foreground); }

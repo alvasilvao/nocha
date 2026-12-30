@@ -3,6 +3,7 @@
 // item with the lines indented under it). The id is written into the line the first time it's quoted
 // (NoteEditor's blockRef). It's hidden off the cursor's line, in posts and on the to-do page.
 // Runs in the page and on the server.
+import { withoutFootnotes } from '#/lib/footnotes'
 
 /** A block id at the end of a line: group 1 is the id. */
 const BLOCK_ID = /(?:^|\s)\^([A-Za-z0-9-]+)\s*$/
@@ -29,7 +30,7 @@ export const lineEmbed = (line: string) => /^\s*!\[\[([^\]\n]+?)\]\]\s*$/.exec(l
 
 /** A line's words as they read on screen: without markdown marks, links as their text, lower case. */
 export function plainLine(line: string) {
-  return stripBlockId(line)
+  return withoutFootnotes(stripBlockId(line))
     .replace(/!?\[\[([^\]|\n]+)\|([^\]\n]+)\]\]/g, '$2')
     .replace(/!?\[\[([^\]\n]+)\]\]/g, (_, t: string) => t.replace(/#\^?/g, ' '))
     .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')

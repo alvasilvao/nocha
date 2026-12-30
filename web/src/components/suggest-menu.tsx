@@ -3,7 +3,7 @@
 import { autocompletion } from '@codemirror/autocomplete'
 import type { CompletionSource } from '@codemirror/autocomplete'
 import { EditorView } from '@codemirror/view'
-import { Calendar, CircleCheck, Hash, Heading, IndentDecrease, IndentIncrease, Link2, List, ListOrdered, Quote, Repeat, SquareCheck, Table } from 'lucide-react'
+import { Calendar, CircleCheck, FileText, Hash, Heading, IndentDecrease, IndentIncrease, Link2, List, ListOrdered, Quote, Repeat, SlidersHorizontal, SquareCheck, Table } from 'lucide-react'
 import { NoteMark } from '#/components/NoteMark'
 import { FolderMark } from '#/components/FolderMark'
 import { ChannelIcon } from '#/components/ChannelIcon'
@@ -22,6 +22,8 @@ export const ICONS: Record<string, typeof List> = {
   outdent: IndentDecrease,
   number: ListOrdered,
   quote: Quote,
+  template: FileText,
+  properties: SlidersHorizontal,
   date: Calendar,
   table: Table,
   note: NoteMark,

@@ -9,7 +9,8 @@ import { fileUrl, findFile, isImageName } from './attachments.server'
 import { viaNocha } from './link-titles.server'
 import { linkLabel, noteSlug, parseLink, unmarked } from '#/lib/note-links'
 import { escapeHtml } from '#/lib/html'
-import { COMMENT, HIGHLIGHT, withoutComments, withoutHighlights } from '#/lib/marks'
+import { FOOTNOTE, FOOTNOTE_WORDS, INLINE_FOOTNOTE, footnoteGoesOn, footnoteKey } from '#/lib/footnotes'
+import { COMMENT, HIGHLIGHT, withoutComments, withoutMarks } from '#/lib/marks'
 import { PLACE_START, placeAtStart, written } from '#/lib/place-links'
 import type { Place } from '#/lib/place-links'
 import { goesToPage, isNochaLink } from '#/lib/nocha-links'
@@ -164,7 +165,7 @@ const embed: TokenizerAndRendererExtension = {
     }
     embedDepth++
     try {
-      const body = marked.parse(src.md, { async: false }) as string
+      const body = draw(src.md)
       const hash = heading ? '#' + encodeURIComponent(heading) : ''
       const head = `<a href="${escapeHtml(notePath(src.id) + hash)}" class="wikilink" data-note="${escapeHtml(src.id)}">${escapeHtml(bar >= 0 ? shown : [src.title, src.part].filter(Boolean).join(' › '))}</a>`
       // Its words can be quoted elsewhere (components/QuoteSelection.tsx), from the note quoted.
@@ -221,15 +222,116 @@ const comment: TokenizerAndRendererExtension = {
   },
   renderer: (token) => commentHtml(token.raw),
 }
+/** Where the line `find` (from its line break) matches starts. Not `^`: marked asks from inside a line. */
+const lineStart = (src: string, find: RegExp) => {
+  const at = src.search(find)
+  return at < 0 ? undefined : at + 1
+}
 const commentBlock: TokenizerAndRendererExtension = {
   name: 'commentBlock',
   level: 'block',
-  start: startOf('commentBlock', (src) => src.match(/^ {0,3}%%[ \t]*$/m)?.index),
+  start: startOf('commentBlock', (src) => lineStart(src, /\n {0,3}%%[ \t]*(?:\n|$)/)),
   tokenizer(src) {
     const m = /^ {0,3}%%[ \t]*(?:\n[\s\S]*?%%[ \t]*(?:\n+|$)|\n[\s\S]*$|$)/.exec(src)
     return m ? { type: 'commentBlock', raw: m[0] } : undefined
   },
   renderer: (token) => `<p>${commentHtml(token.raw)}</p>\n`,
+}
+
+/**
+ * Footnotes (lib/footnotes.ts): a number where each is named, and their words in a list at the text's end (withFootnotes).
+ * The number and its ↩ are buttons (hooks/use-open-note.ts): an address with # in it would be another page's to go back to.
+ */
+type Footnotes = { words: Map<string, Token[]>; order: { key: string; tokens: Token[] }[] }
+/** Of the text being drawn; a quoted note has its own. */
+let footnotes: Footnotes | null = null
+const footnoteNumber = (key: string, tokens: Token[]) => {
+  const at = footnotes!.order.findIndex((f) => f.key === key)
+  return at >= 0 ? at + 1 : footnotes!.order.push({ key, tokens })
+}
+const footnoteRef = (n: number) => `<sup><button type="button" class="footnote" data-footnote="${n}" aria-label="Footnote ${n}">${n}</button></sup>`
+
+const footnote: TokenizerAndRendererExtension = {
+  name: 'footnote',
+  level: 'inline',
+  start: startOf('footnote', (src) => src.match(/\[\^[^\]\s[]|\^\[/)?.index),
+  tokenizer(src) {
+    const named = FOOTNOTE.exec(src)
+    if (named) return { type: 'footnote', raw: named[0], key: footnoteKey(named[1]) }
+    const m = INLINE_FOOTNOTE.exec(src)
+    return m ? { type: 'footnote', raw: m[0], tokens: this.lexer.inlineTokens(m[1]) } : undefined
+  },
+  renderer(token) {
+    const { key, tokens, raw } = token as unknown as { key?: string; tokens?: Token[]; raw: string }
+    // Its own, by a key no name can be.
+    if (key === undefined) return footnotes ? footnoteRef(footnoteNumber(` ${footnotes.order.length}`, [{ type: 'paragraph', raw, text: raw, tokens: tokens ?? [] } as Tokens.Paragraph])) : escapeHtml(raw)
+    const words = footnotes?.words.get(key)
+    // One with no words is only text.
+    return words ? footnoteRef(footnoteNumber(key, words)) : escapeHtml(raw)
+  },
+}
+const footnoteWords: TokenizerAndRendererExtension = {
+  name: 'footnoteWords',
+  level: 'block',
+  start: startOf('footnoteWords', (src) => lineStart(src, /\n {0,3}\[\^[^\]\s[]{1,200}\]:/)),
+  tokenizer(src) {
+    const m = FOOTNOTE_WORDS.exec(src)
+    if (!m) return undefined
+    const lineEnd = (from: number) => (src.indexOf('\n', from) + 1 || src.length + 1) - 1
+    let end = lineEnd(0)
+    for (let at = end + 1, blank = false; at < src.length; ) {
+      const to = lineEnd(at)
+      const line = src.slice(at, to)
+      if (!line.trim()) blank = true
+      else if (footnoteGoesOn(line, blank)) {
+        end = to
+        blank = false
+      } else break
+      at = to + 1
+    }
+    const text = src.slice(m[0].length, end).replace(/^(?: {1,4}|\t)/gm, '')
+    return { type: 'footnoteWords', raw: src.slice(0, end) + (/^\n+/.exec(src.slice(end))?.[0] ?? ''), key: footnoteKey(m[1]), tokens: this.lexer.blockTokens(text, []) }
+  },
+  renderer(token) {
+    const { key, tokens } = token as unknown as { key: string; tokens: Token[] }
+    // At the end. A second one by the same name stays where it is: nothing written is left out.
+    return !footnotes || footnotes.words.get(key) === tokens ? '' : `<div>${escapeHtml(`[^${key}]:`)} ${this.parser.parse(tokens)}</div>\n`
+  },
+}
+
+/** A text drawn, its footnotes at the end. */
+function draw(md: string) {
+  const outer = footnotes
+  const mine: Footnotes = (footnotes = { words: new Map(), order: [] })
+  try {
+    const tokens = marked.lexer(md)
+    if (md.includes(']:'))
+      marked.walkTokens(tokens, (t) => {
+        const { type, key, tokens: words } = t as unknown as { type: string; key: string; tokens: Token[] }
+        if (type === 'footnoteWords' && !mine.words.has(key)) mine.words.set(key, words)
+      })
+    const body = marked.parser(tokens)
+    if (!mine.words.size && !mine.order.length) return body
+    let list = ''
+    let drawn = 0
+    const rest = () => {
+      // Drawing one can name another.
+      for (; drawn < mine.order.length; drawn++) {
+        const n = drawn + 1
+        const back = `<button type="button" class="footnote-back" data-footnote="${n}" aria-label="Back to the text">↩</button>`
+        const words = marked.parser(mine.order[drawn].tokens).trimEnd()
+        list += `<li data-footnote="${n}">${words.endsWith('</p>') ? `${words.slice(0, -4)} ${back}</p>` : words + back}</li>\n`
+      }
+    }
+    rest()
+    for (const [key, words] of mine.words) {
+      footnoteNumber(key, words)
+      rest()
+    }
+    return `${body}<ol class="footnotes">\n${list}</ol>\n`
+  } finally {
+    footnotes = outer
+  }
 }
 
 /**
@@ -266,7 +368,7 @@ function withChips(body: string, text: string, done: boolean) {
 
 const marked = new Marked({
   gfm: true,
-  extensions: [embed, commentBlock, wikilink, hashtag, placeLink, blockId, highlight, comment],
+  extensions: [embed, commentBlock, footnoteWords, footnote, wikilink, hashtag, placeLink, blockId, highlight, comment],
   // A line break in the markdown stays a line break, so "one line each" lists don't run together.
   breaks: true,
   renderer: {
@@ -347,7 +449,7 @@ export function renderMarkdown(md: string, { pictures = false } = {}) {
   if (html === undefined) {
     webPictures = pictures
     try {
-      html = marked.parse(md, { async: false }) as string
+      html = draw(md)
     } finally {
       webPictures = false
     }
@@ -367,7 +469,7 @@ export const renderedCache = () => ({ entries: rendered.html.size, chars: render
 export function preview(md: string) {
   const lines = withoutComments(md).split('\n').map((l) => l.trim()).filter(Boolean)
   const line = lines.find((l) => l.startsWith('# '))?.slice(2) ?? lines.find((l) => !/^#{1,6}\s/.test(l)) ?? lines[0]?.replace(/^#{1,6}\s+/, '') ?? ''
-  return withoutHighlights(line)
+  return withoutMarks(line)
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/!?\[\[([^\]\n]+?)\]\]/g, (_all, inner: string) => linkLabel(inner))
     .replace(/[*_`]/g, '')

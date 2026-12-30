@@ -246,6 +246,19 @@ const SECTIONS: Section[] = [
           what to add or change. You can pick another agent there. The thread is in your DMs with that agent, with a link to the note.
         </li>
         <li>
+          A note’s properties, over its text, open as fields when you tap them: text, lists, dates and checkboxes. <C>/properties</C> adds
+          the first one. <b>Edit as text</b> shows them as they’re written in the file.
+        </li>
+        <li>
+          <C>/template</C> in a note puts one of your templates in it: any note in your <C>Templates</C> folder, or the folder set in
+          Obsidian. <C>{'{{title}}'}</C>, <C>{'{{date}}'}</C> and <C>{'{{time}}'}</C> are filled in, also as{' '}
+          <C>{'{{date:D MMMM YYYY}}'}</C>. Its properties join the note’s own. To-dos in a template don’t show on To-do.
+        </li>
+        <li>
+          Under a note, <b>Mentioned without a link</b> finds the notes that say its name, or an alias, without linking to it.{' '}
+          <b>Link</b> makes it a link there.
+        </li>
+        <li>
           <C>![[Note#Heading]]</C> on its own line shows that part of another note, as it is now.
         </li>
         <li>
@@ -303,6 +316,10 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <C>==words==</C> are highlighted, and <C>%%words%%</C> are a comment, shown in grey: both as in Obsidian.
+        </li>
+        <li>
+          <C>[^1]</C> is a footnote, with <C>[^1]: its words</C> on a line of their own; <C>^[its words]</C> has them right there.
+          They number themselves. Click a number to go to its words, and theirs to go back. A post lists them at its end.
         </li>
         <li>
           On a computer, clicking a picture or a PDF in a note opens it beside the page. Right-click one (long-press on a

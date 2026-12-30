@@ -6,9 +6,10 @@ import { markNotesSeen } from '#/functions/notes'
 import { aside } from '#/lib/server-fetch'
 import type { NoteView } from '#/functions/notes'
 import { heldRow } from '#/components/RowMenu'
+import { UnlinkedMentions } from '#/components/UnlinkedMentions'
 import { NoteMenu, useAllNotes } from '#/components/note-actions'
 import { inPane, useOpenNote } from '#/hooks/use-open-note'
-import { fromNow, whenAt } from '#/lib/dates'
+import { sinceThen, whenAt } from '#/lib/dates'
 import { noteSlug } from '#/lib/note-links'
 import { cn } from '#/lib/utils'
 import { isWide } from '#/lib/viewport'
@@ -70,14 +71,16 @@ export function News({ news, onClose }: { news: NonNullable<Existing['news']>; o
 
 /** Who changed this note, newest first: the last change shown, the rest on a tap. */
 export function Changes({ note }: { note: Existing }) {
-  const [now] = useState(() => Date.now())
   if (!note.changes?.length) return null
   const line = (c: Existing['changes'][number]) => (
     <>
       <span className="font-medium text-foreground">{c.who}</span>
       {c.how && <span> · {c.how}</span>}
       <span> · {c.summary}</span>
-      <span title={whenAt(c.at)}> · {fromNow(c.at, now)}</span>
+      <span title={whenAt(c.at)} suppressHydrationWarning>
+        {' '}
+        · {sinceThen(c.at)}
+      </span>
     </>
   )
   const [last, ...rest] = note.changes
@@ -100,7 +103,12 @@ export function Changes({ note }: { note: Existing }) {
 }
 
 export function Backlinks({ note }: { note: Existing }) {
-  return note.backlinks.length === 0 ? null : <LinkedFrom note={note} />
+  return (
+    <>
+      {note.backlinks.length > 0 && <LinkedFrom note={note} />}
+      <UnlinkedMentions key={note.id} note={note} />
+    </>
+  )
 }
 
 function LinkedFrom({ note }: { note: Existing }) {

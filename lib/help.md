@@ -68,6 +68,9 @@ In a reply box or the Ask Nocha box, start with `/` to pick a command (↑↓, T
 - In a note or a post, an underlined link opens beside the page on a computer; one with a : before it is a note, one with a small ↗ a website, in a new tab. Long-press any of them (right-click on a computer) for its menu. In a saved article, a link to one of its sections goes there. A pill (a channel, a folder, or another page of Nocha, as a day of the Calendar) goes to its page. A `#tag` is a pill too, but its notes open beside the page.
 - `~football` links to a channel, and `/projects/balcony-garden` to a folder, by its path with dashes for spaces. Type `~` or `/` and a letter for suggestions (`[[` has them too), in a note or a reply. A folder that is a channel shows as the channel. After `/`, what the editor can add comes first, then folders; a reply that starts with a command, as `/todo`, is the command. Moving a folder updates the links to it. Renaming a channel doesn’t: its old name becomes plain text.
 - **Ask Nocha**, on top of a note, opens a thread about it beside the note (over it on a phone): talk about it, or say what to add or change. You can pick another agent there. The thread is in your DMs with that agent, with a link to the note.
+- A note’s properties, over its text, open as fields when you tap them: text, lists, dates and checkboxes. `/properties` adds the first one. **Edit as text** shows them as they’re written in the file.
+- `/template` in a note puts one of your templates in it: any note in your `Templates` folder, or the folder set in Obsidian. `{{title}}`, `{{date}}` and `{{time}}` are filled in, also as `{{date:D MMMM YYYY}}`. Its properties join the note’s own. To-dos in a template don’t show on To-do.
+- Under a note, **Mentioned without a link** finds the notes that say its name, or an alias, without linking to it. **Link** makes it a link there.
 - `![[Note#Heading]]` on its own line shows that part of another note, as it is now.
 - A note's **⋯** menu has **Copy link**, its address, to open it from anywhere, and **Copy \[\[link\]\]**, to paste in another note.
 - A note with three headings or more has an **outline** button on top: its headings, each a tap away.
@@ -84,6 +87,7 @@ In a reply box or the Ask Nocha box, start with `/` to pick a command (↑↓, T
 - Paste or drop a picture or a file into a note or a reply box. On a phone, tap 📎 to pick from Photos, the camera or Files.
 - It's saved in your notes' **Attachments** folder (set in `nocha.toml`), and `![[name.png]]` goes in the text, as in Obsidian. Add `|300` to make a picture 300 pixels wide. Other files show as a 📎 link that opens or downloads them. 25 MB at most.
 - `==words==` are highlighted, and `%%words%%` are a comment, shown in grey: both as in Obsidian.
+- `[^1]` is a footnote, with `[^1]: its words` on a line of their own; `^[its words]` has them right there. They number themselves. Click a number to go to its words, and theirs to go back. A post lists them at its end.
 - On a computer, clicking a picture or a PDF in a note opens it beside the page. Right-click one (long-press on a phone) to copy, download or share it, or take it out of the note; the file itself stays.
 - **All notes** lists each folder's files under its notes, and its box finds them by name. Click one to open it, on a computer beside the list; **⋯** (or a long-press or right-click) copies, downloads or shares it.
 

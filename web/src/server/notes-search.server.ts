@@ -71,3 +71,9 @@ export function matchNotes(words: string[]): { id: string; score: number }[] {
     .prepare(`SELECT id, ${score} AS score FROM notes WHERE ${where}`)
     .all(...three, ...three) as { id: string; score: number }[]
 }
+
+/** Notes with any of these in their text (already folded), maybe inside a word. */
+export function notesSaying(names: string[]): string[] {
+  if (!names.length) return []
+  return (db().prepare(`SELECT id FROM notes WHERE ${names.map(() => 'instr(body, ?) > 0').join(' OR ')}`).all(...names) as { id: string }[]).map((r) => r.id)
+}

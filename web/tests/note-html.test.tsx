@@ -58,6 +58,7 @@ const linesOf = (el: Element): string[] =>
   })
 
 const TEXTS: Record<string, string> = {
+  footnotes: 'one[^b] two^[right **here**] three[^a] none[^x]\n\n[^a]: words of [[Boat]]\n    more of it\n\n    and more\n[^b]: other\n\nafter\n\n> [^c]: in a quote\n',
   'highlights and comments': 'a ==marked **bold**== and %%a comment%% here\n\n> %%\n> quoted\n> %%\n> after\n\n%%\nfirst\n\nsecond\n%%\n- ==item==\n',
   words: 'One line\nanother **bold** and *slanted* and ***both***, ~~gone~~, `code` & <b>tag</b> "quoted"\n\n\nafter two blank ones\n',
   headings: '# Rich\n\n## Two\ntext\n\n### Three `code`\n\n# Other\n#### Four *x*\n\nSetext\n===\n',

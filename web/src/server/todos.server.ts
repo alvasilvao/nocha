@@ -5,6 +5,7 @@
 // today's daily note, as if typed on a new last line: no section of their own, like the ones typed
 // in the note. One dated (📅) for a later day goes in that day's note instead, so it's there when
 // that day comes. Server only.
+import { isTemplate, templatesPlace } from './templates-folder.server'
 import { Marked } from 'marked'
 import { stmt } from '#/server/db.server'
 import { Conflict, bodyOf, hashOf, notesVersion, readNoteFile, refresh, saveNote } from '#/server/notes.server'
@@ -49,7 +50,10 @@ export function allTodos(): TodoLine[] {
   if (cached.__todos?.version !== version) {
     const byNote = (cached.__byNote ??= new Map())
     const todos: TodoLine[] = []
+    const templates = templatesPlace()
     for (const e of notes.values()) {
+      // For the notes made from it, not to do itself.
+      if (isTemplate(e.id, templates)) continue
       let c = byNote.get(e.id)
       if (!c || c.hash !== e.hash || c.mtime !== e.mtime) {
         c = { hash: e.hash, mtime: e.mtime, todos: scanTodos([{ id: e.id, body: bodyOf(e), mtime: e.mtime }]).map(ownLine) }
