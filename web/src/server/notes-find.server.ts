@@ -1,5 +1,5 @@
 // Looking things up in the notes: search, tags, links to a note, and the part of one a quote shows. Server only.
-import { blockIdOf, stripBlockId } from '#/lib/blocks'
+import { blockIdOf, stripBlockId, findRefLine, headingLevel } from '#/lib/blocks'
 import { isUnder, splitFrontmatter, tagKey } from '#/lib/tags'
 import { bodyOf, index, linkingTo, postFolder, refresh, resolve, state } from '#/server/notes-index.server'
 import type { Entry } from '#/server/notes-index.server'
@@ -62,7 +62,7 @@ export function notesTagged(tag: string) {
  * The lines of a note that link to the note `id`, as plain text, in order, each once: what "Linked
  * from" shows under a backlink (in a daily note, what that day said about it).
  */
-export function linkLines(body: string, id: string, limit = 3) {
+export function linkLines(body: string, id: string, folder = '', limit = 3) {
   const { content } = splitFrontmatter(body)
   // Code blanked out, line breaks kept, so the lines still match the note's.
   const lines = content.split('\n')
@@ -70,7 +70,7 @@ export function linkLines(body: string, id: string, limit = 3) {
   const out: string[] = []
   for (let i = 0; i < plain.length && out.length < limit; i++) {
     if (!plain[i].includes('[[') && !plain[i].includes('](')) continue
-    if (!targetsOf(plain[i]).some((t) => resolve(t)?.id === id)) continue
+    if (!targetsOf(plain[i], folder).some((t) => resolve(t)?.id === id)) continue
     const text = plainLine(lines[i].replace(/^\s*#{1,6}\s+/, ''))
     if (text) out.push(text.length > 240 ? text.slice(0, 239).trimEnd() + '…' : text)
   }
@@ -106,9 +106,8 @@ export function embedSource(target: string): EmbedSource {
     if (/^\s*([-*+]|\d+[.)])\s/.test(lines[i])) while (j < lines.length && lines[j].trim() && indentOf(lines[j]) > indentOf(lines[i])) j++
     picked = dedent(lines.slice(i, j))
   } else if (heading) {
-    const want = heading.toLowerCase()
-    const level = (l: string) => /^(#{1,6})\s/.exec(l)?.[1].length ?? 0
-    const i = lines.findIndex((l) => level(l) > 0 && stripBlockId(l.replace(/^#{1,6}\s+/, '').replace(/\s+#+\s*$/, '')).trim().toLowerCase() === want)
+    const level = headingLevel
+    const i = findRefLine(lines.join('\n'), heading)
     if (i < 0) return { ok: false, note: e.title, part: heading, why: 'heading' }
     let j = i + 1
     while (j < lines.length && !(level(lines[j]) > 0 && level(lines[j]) <= level(lines[i]))) j++

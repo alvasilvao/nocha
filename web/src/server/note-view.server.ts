@@ -250,7 +250,7 @@ export async function noteView(slug: string): Promise<NoteView | null> {
     hash: hashOf(body),
     at: readStamp(),
     when: when(e.mtime),
-    backlinks: backlinksOf(e.id).map((b) => ({ ...summary(b), lines: linkLines(bodyOf(b), e.id) })),
+    backlinks: backlinksOf(e.id).map((b) => ({ ...summary(b), lines: linkLines(bodyOf(b), e.id, b.folder) })),
     post: postOf(e.id),
     reminderAt: noteReminders()[e.id] ?? null,
     changes: await changeLines(changesOf(e.id, 15)),

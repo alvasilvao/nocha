@@ -1,6 +1,7 @@
 // A note’s markdown as text: its [[links]], excerpt, frontmatter and sections. Touches no files. Server only.
 import { stripBlockId } from '#/lib/blocks'
 import { withoutComments, withoutMarks } from '#/lib/marks'
+import { fullTarget } from '#/lib/note-links'
 import { inlineTags, isUnder, splitFrontmatter } from '#/lib/tags'
 
 // Bounded, here and below: a long run of [ would be searched to its end from each one.
@@ -9,7 +10,8 @@ export const WIKILINK = /(!?)\[\[([^\]\n]{1,1000}?)\]\]/g
 /** Splits 'Note#Heading|shown' into its parts. */
 export function parseLink(inner: string) {
   const [target, alias] = splitOnce(inner, '|')
-  const [note, heading] = splitOnce(target, '#')
+  // In a table the | is written \|.
+  const [note, heading] = splitOnce(alias === undefined ? target : target.replace(/\\$/, ''), '#')
   return { note: note.trim(), heading: heading?.trim(), alias: alias?.trim() }
 }
 function splitOnce(s: string, sep: string): [string, string | undefined] {
@@ -17,7 +19,8 @@ function splitOnce(s: string, sep: string): [string, string | undefined] {
   return i < 0 ? [s, undefined] : [s.slice(0, i), s.slice(i + 1)]
 }
 
-export function targetsOf(body: string) {
+/** The notes a text links to, as written; a relative one (../Trips/Tour) from the top of the notes, for a note in `folder`. */
+export function targetsOf(body: string, folder = '') {
   const out = new Set<string>()
   for (const m of stripCode(body).matchAll(WIKILINK)) {
     const { note } = parseLink(m[2])
@@ -33,7 +36,7 @@ export function targetsOf(body: string) {
     const note = splitOnce(href, '#')[0]
     if (/\.md$/i.test(note)) out.add(note)
   }
-  return [...out]
+  return [...out].map((t) => fullTarget(t, folder)).filter(Boolean)
 }
 
 /** Code blocks and inline code don't hold links. */
@@ -56,11 +59,13 @@ const encodePath = (p: string) =>
 export function retargetLinks(body: string, to: (target: string) => string | null) {
   return outsideCode(body, (text) => text
     .replace(WIKILINK, (all: string, bang: string, inner: string) => {
-      const [target, alias] = splitOnce(inner, '|')
-      const [note, heading] = splitOnce(target, '#')
+      const [written, alias] = splitOnce(inner, '|')
+      // In a table the | is written \|, and stays so.
+      const bar = alias !== undefined && written.endsWith('\\') ? '\\|' : '|'
+      const [note, heading] = splitOnce(bar === '|' ? written : written.slice(0, -1), '#')
       const now = note.trim() ? to(note.trim()) : null
       if (now === null) return all
-      return `${bang}[[${now}${heading !== undefined ? '#' + heading : ''}${alias !== undefined ? '|' + alias : ''}]]`
+      return `${bang}[[${now}${heading !== undefined ? '#' + heading : ''}${alias !== undefined ? bar + alias : ''}]]`
     })
     .replace(/(\[[^\]\n]{0,2000}\]\()([^)\s]{1,4000})\)/g, (all: string, head: string, href: string) => {
       if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return all // http:, mailto:, ...

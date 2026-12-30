@@ -4,7 +4,7 @@ import { dayOfDaily, isPeriod, setDailyFormat } from '#/lib/daily-name'
 import { DM_CHANNEL, OLD_DM_CHANNEL } from '#/lib/dm'
 import fs from 'node:fs'
 import path from 'node:path'
-import { noteSlug } from '#/lib/note-links'
+import { noteSlug, withoutDots } from '#/lib/note-links'
 import { tagsOf } from '#/lib/tags'
 import { notifiedWithin, notify } from '#/server/bus.server'
 import { hashOf } from '#/server/hash.server'
@@ -355,7 +355,7 @@ function indexFile(id: string, file: string, ctx: Indexing): 'read' | 'gone' | '
   const slash = id.lastIndexOf('/')
   const title = id.slice(slash + 1)
   const folder = slash < 0 ? '' : id.slice(0, slash)
-  const targets = targetsOf(body).map(own)
+  const targets = targetsOf(body, folder).map(own)
   setLinks(id, old?.targets ?? [], targets)
   if (!old) namesChanged()
   index.set(id, {
@@ -512,7 +512,7 @@ function watchFolders(dirs: string[]) {
  * matches the end of the path.
  */
 export function resolve(target: string, notes = index): Entry | undefined {
-  const t = target.replace(/\.md$/i, '').replace(/^\/+/, '').toLowerCase()
+  const t = withoutDots(target.replace(/\.md$/i, '')).toLowerCase()
   if (!t) return undefined
   const exact = notes.get(target)
   if (exact) return exact

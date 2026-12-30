@@ -4,6 +4,7 @@
 // (routes/api/file.$.ts), only from inside the vault and never from a hidden folder. Server only.
 import fs from 'node:fs'
 import path from 'node:path'
+import { withoutDots } from '#/lib/note-links'
 import { HttpError } from './http.server'
 import { NOTES_DIR, markChanged } from './notes.server'
 import { folders } from './paths.server'
@@ -146,7 +147,8 @@ export const filesChanged = () => {
  * (in the attachments folder first, then the shortest path), ignoring case. Null when there's none.
  */
 export function findFile(target: string): string | null {
-  const t = target.trim().replace(/^\/+/, '')
+  // ../Attachments/x.png, written from its note: by the end of its path, too.
+  const t = withoutDots(target.trim())
   if (!t) return null
   if (t.includes('/')) {
     const f = vaultFile(t)

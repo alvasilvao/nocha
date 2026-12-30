@@ -2,6 +2,7 @@
 // by name, ignoring case, anywhere in the folder; the shortest path wins if several notes share
 // a name; a target with a folder ('Daily/2026-12-13') matches the end of the path.
 import { dayOfDaily } from '#/lib/daily-name'
+import { mayBeFile } from '#/lib/note-files'
 
 /** `aliases`: its other names, from its frontmatter (lib/properties.ts aliasesOf); left out when it has none. */
 export type NoteRef = { id: string; title: string; folder: string; aliases?: string[] }
@@ -19,10 +20,32 @@ export function linkWriter(notes: readonly NoteRef[]) {
 /** An alias that can be a link's words: these would end or split it. */
 export const linkable = (alias: string) => !/[[\]|]/.test(alias)
 
+/** In a table the | before a link's name is written \\|: the \\ isn't the target's. */
+const beforeBar = (target: string) => target.replace(/\\$/, '')
+
+/** A target written from the note it's in, as Obsidian's "Relative path to file" does: ../Trips/Tour. */
+export const isRelative = (target: string) => /^\.{1,2}\//.test(target)
+
+/** A relative target from the top of the notes, for a note in `folder` ('' if it leaves them); any other as it is. */
+export function fullTarget(target: string, folder: string) {
+  if (!isRelative(target)) return target
+  const segs = folder ? folder.split('/') : []
+  for (const s of target.split('/')) {
+    if (s === '..') {
+      if (!segs.length) return ''
+      segs.pop()
+    } else if (s && s !== '.') segs.push(s)
+  }
+  return segs.join('/')
+}
+
+/** A target without the ../ or / it starts with: enough to find it by the end of its path. */
+export const withoutDots = (target: string) => target.replace(/^(?:\.{0,2}\/)+/, '')
+
 /** Splits 'Note#Heading|shown' into its parts. */
 export function parseLink(inner: string) {
   const bar = inner.indexOf('|')
-  const target = bar < 0 ? inner : inner.slice(0, bar)
+  const target = bar < 0 ? inner : beforeBar(inner.slice(0, bar))
   const hash = target.indexOf('#')
   return {
     note: (hash < 0 ? target : target.slice(0, hash)).trim(),
@@ -41,7 +64,7 @@ export function linkLabel(inner: string) {
   if (name) return name
   const { note, heading } = parseLink(inner)
   const base = note.replace(/\.md$/i, '').replace(/\/+$/, '')
-  const shown = [base.slice(base.lastIndexOf('/') + 1), heading && !heading.startsWith('^') ? heading : '']
+  const shown = [base.slice(base.lastIndexOf('/') + 1), heading && !heading.startsWith('^') ? heading.split('#').map((h) => h.trim()).filter(Boolean).join(' › ') : '']
     .filter(Boolean)
     .join(' › ')
   return shown || inner.trim()
@@ -53,14 +76,14 @@ export function linkLabel(inner: string) {
  */
 export const unmarked = (inner: string) => {
   const { note } = parseLink(inner)
-  return !note || /^[~/#@:]/.test(linkLabel(inner)) || (/\.[a-z0-9]{1,5}$/i.test(note) && !/\.md$/i.test(note))
+  return !note || /^[~/#@:]/.test(linkLabel(inner)) || mayBeFile(note)
 }
 
 /** Text with its [[links]] as they read (`linkLabel`), for places that show plain text: titles, pushes. */
 export const plainLinks = (text: string) => text.replace(/!?\[\[([^\]\n]+?)\]\]/g, (_, inner: string) => linkLabel(inner))
 
 export function resolveNote(target: string, notes: NoteRef[]): NoteRef | undefined {
-  const t = target.replace(/\.md$/i, '').replace(/^\/+/, '').toLowerCase()
+  const t = withoutDots(target.replace(/\.md$/i, '')).toLowerCase()
   if (!t) return undefined
   let best: NoteRef | undefined
   for (const n of notes) {

@@ -94,16 +94,37 @@ export function anchorQuote(body: string, text: string, hint?: number): { body: 
   return { body: lines.join('\n'), ref: '^' + id }
 }
 
-/** The line a link's `#…` points at: `^id` by its block id, else a heading by its text. -1 if gone. */
+/** How deep a heading's line is (`##`: 2); 0 for any other line. */
+export const headingLevel = (line: string) => /^(#{1,6})\s/.exec(line)?.[1].length ?? 0
+
+/**
+ * The line a link's `#…` points at: `^id` by its block id, else a heading by its text, or one under another by both
+ * (`Trips#Stages`). -1 if gone.
+ */
 export function findRefLine(body: string, ref: string) {
   const lines = body.split('\n')
   if (ref.startsWith('^')) {
     const id = ref.slice(1).toLowerCase()
     return lines.findIndex((l) => blockIdOf(l)?.toLowerCase() === id)
   }
-  const want = headingSlug(ref)
-  return lines.findIndex((l) => {
+  const names = ref.split('#').map(headingSlug).filter(Boolean)
+  const slugs = lines.map((l) => {
     const h = headingOf(l)
-    return !!h && headingSlug(h) === want
+    return h ? headingSlug(h) : null
   })
+  /** The last of `names` from the k-th on, each in the section of the one before: lines `from` to `to`. */
+  const under = (k: number, from: number, to: number): number => {
+    for (let i = from; i < to; i++) {
+      if (slugs[i] !== names[k]) continue
+      if (k === names.length - 1) return i
+      let end = i + 1
+      while (end < to && !(headingLevel(lines[end]) > 0 && headingLevel(lines[end]) <= headingLevel(lines[i]))) end++
+      const hit = under(k + 1, i + 1, end)
+      if (hit >= 0) return hit
+    }
+    return -1
+  }
+  const hit = names.length ? under(0, 0, lines.length) : -1
+  // One without letters or digits (`## 🔭`).
+  return hit >= 0 ? hit : lines.findIndex((l) => headingOf(l)?.toLowerCase() === ref.trim().toLowerCase())
 }

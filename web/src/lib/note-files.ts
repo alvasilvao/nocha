@@ -36,8 +36,8 @@ const KINDS: [RegExp, FileKind][] = [
 /** How a browser shows it; undefined for one it only downloads (routes/api/file.$.ts). */
 export const fileKind = (name: string) => KINDS.find(([of]) => of.test(name))?.[1]
 
-/** A [[target]] that may name a file: it has an extension that isn't .md (as markdown.server.ts isFileTarget). */
-export const mayBeFile = (note: string) => /\.[a-z0-9]{1,5}$/i.test(note) && !/\.md$/i.test(note)
+/** A [[target]] that may name a file: it has an extension that isn't .md, nor only digits ([[Version 1.2]] is a note). */
+export const mayBeFile = (note: string) => /\.(?=\d*[a-z])[a-z0-9]{1,5}$/i.test(note) && !/\.md$/i.test(note)
 
 /** Downloads it, also one the browser would show. */
 export function downloadFile(file: ShownFile) {

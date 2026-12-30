@@ -15,6 +15,7 @@ import { db, stmt } from '#/server/db.server'
 import { claimMove, claimWrite } from '#/server/note-changes.server'
 import { bodyOf, CHANNEL_MARK, checkFolder, checkNew, fileOf, folderPath, index, markChanged, noteChanged, NOTES_DIR, refresh, resolve } from '#/server/notes-index.server'
 import type { Entry } from '#/server/notes-index.server'
+import { fullTarget, isRelative } from '#/lib/note-links'
 import { retargetLinks } from '#/server/notes-text.server'
 import { forgetMove, recordMoves } from '#/server/note-moves.server'
 import { dropNoteReminder, renameFolderReminders, renameNoteReminder } from '#/server/note-reminders.server'
@@ -162,6 +163,24 @@ const movePost = db.transaction((from: string, to: string) => {
   stmt('UPDATE OR REPLACE gone_posts SET note_id = ? WHERE note_id = ?').run(to, from)
 })
 
+const folderOf = (id: string) => id.slice(0, Math.max(0, id.lastIndexOf('/')))
+
+/**
+ * What a relative link (../Trips/Tour) becomes when its note goes from the folder `was` to `now`, or what it points to
+ * moves (`moved`: a path before, and after). Null to leave it.
+ */
+function relativeNow(target: string, was: string, now: string, moved: (p: string) => string, before: Map<string, Entry>) {
+  const full = fullTarget(target, was)
+  if (!full) return null
+  const there = resolve(full, before)?.id ?? full
+  const to = moved(there)
+  if (was === now && to === there) return null
+  // A note, or a file as it's written; not one that isn't there.
+  if (!index.has(to) && !fs.existsSync(path.join(NOTES_DIR, to))) return null
+  const next = path.posix.relative(now, to)
+  return next.startsWith('../') ? next : `./${next}`
+}
+
 /**
  * Renames or moves a note, and updates [[links]] to it in other notes so they keep working
  * (as Obsidian does). Returns how many notes had links updated.
@@ -205,12 +224,16 @@ export function renameNote(id: string, newId: string) {
   // Resolve against the index as it was, so a link to another note with the same name
   // ([[Plan]] for 'Plan' when 'Work/Plan' moves) is left alone.
   const wasHere = (target: string) => resolve(target, before)?.id === id
+  const moved = (was: string) => (was === id ? newId : was)
   let changed = 0
-  for (const e of linking) {
+  // Its own relative links start from where it is now.
+  for (const e of new Set([...linking, self])) {
     const eid = e.id === id ? newId : e.id
     const file = fileOf(eid)
     const body = fs.readFileSync(file, 'utf8')
-    const next = retargetLinks(body, (target) => (wasHere(target) ? linkText : null))
+    const next = retargetLinks(body, (target) =>
+      isRelative(target) ? relativeNow(target, e.folder, folderOf(eid), moved, before) : wasHere(target) ? linkText : null,
+    )
     if (next !== body) {
       writeAtomic(file, next)
       changed++
@@ -280,9 +303,12 @@ export function renameFolder(from: string, to: string) {
   markChanged()
   refresh()
   const prefix = a.toLowerCase() + '/'
-  /** What a link's target becomes, or null to leave it. */
-  const retarget = (note: string) => {
+  const moved = (p: string) => (`${p}/`.toLowerCase().startsWith(prefix) ? b + p.slice(a.length) : p)
+  const folderWas = new Map(moves.map((m) => [m.to, folderOf(m.from)]))
+  /** What a link's target becomes, or null to leave it; in a note in the folder `here`, and in `was` before. */
+  const retarget = (note: string, was: string, here: string) => {
     const t = note.trim()
+    if (isRelative(t)) return relativeNow(t, was, here, moved, before)
     if (!t.includes('/')) return null // by name: still finds it
     const lower = t.toLowerCase()
     // Written with the folder's full path (also to a note not written yet).
@@ -298,7 +324,7 @@ export function renameFolder(from: string, to: string) {
   for (const e of index.values()) {
     const file = fileOf(e.id)
     const body = bodyOf(e)
-    const next = retargetPlaces(retargetLinks(body, retarget), find, a, b)
+    const next = retargetPlaces(retargetLinks(body, (t) => retarget(t, folderWas.get(e.id) ?? e.folder, e.folder)), find, a, b)
     if (next !== body) {
       writeAtomic(file, next)
       changed++

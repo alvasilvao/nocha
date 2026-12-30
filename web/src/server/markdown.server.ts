@@ -7,6 +7,7 @@ import { startOf } from './marked-starts.server'
 import { embedSource, notesVersion, resolve } from './notes.server'
 import { fileUrl, findFile, isImageName } from './attachments.server'
 import { viaNocha } from './link-titles.server'
+import { mayBeFile } from '#/lib/note-files'
 import { linkLabel, noteSlug, parseLink, unmarked } from '#/lib/note-links'
 import { escapeHtml } from '#/lib/html'
 import { FOOTNOTE, FOOTNOTE_WORDS, INLINE_FOOTNOTE, footnoteGoesOn, footnoteKey } from '#/lib/footnotes'
@@ -110,8 +111,8 @@ function wikilinkHtml(note: string, shown: string, heading?: string) {
   return `<a href="${escapeHtml(notePath(hit?.id ?? note) + hash)}" class="wikilink${hit ? '' : ' wikilink-missing'}" data-note="${escapeHtml(note)}"${unmarked(`${note}|${shown}`) ? ' data-unmarked' : ''}>${escapeHtml(shown)}</a>`
 }
 
-/** A [[target]] that names a file other than a note: it has an extension that isn't .md. */
-const isFileTarget = (note: string) => /\.[a-z0-9]{1,5}$/i.test(note) && !/\.md$/i.test(note)
+/** A [[target]] that names a file other than a note: it looks like one, and no note has that name (`Plan v1.b`). */
+const isFileTarget = (note: string) => mayBeFile(note) && !resolve(note)
 
 /**
  * A file kept in the vault: `![[photo.png]]` a picture (`|300`: that wide, as Obsidian), any other
@@ -121,8 +122,12 @@ function fileHtml(inner: string, show: boolean) {
   const bar = inner.indexOf('|')
   const target = (bar < 0 ? inner : inner.slice(0, bar)).trim()
   const alias = bar < 0 ? '' : inner.slice(bar + 1).trim()
-  const rel = findFile(target)
-  const name = target.slice(target.lastIndexOf('/') + 1)
+  // What follows # is for who shows it: a PDF's page (`#page=3`), a picture's look in an Obsidian theme (`#invert`).
+  const whole = findFile(target)
+  const hash = whole ? -1 : target.indexOf('#')
+  const rel = whole ?? (hash > 0 ? findFile(target.slice(0, hash)) : null)
+  const file = hash > 0 ? target.slice(0, hash) : target
+  const name = file.slice(file.lastIndexOf('/') + 1)
   if (!rel) return `<span class="file-missing" title="Not in the notes">${escapeHtml(alias && !/^\d+(x\d+)?$/.test(alias) ? alias : name)}</span>`
   const url = escapeHtml(fileUrl(rel))
   if (show && isImageName(rel)) {
@@ -131,7 +136,8 @@ function fileHtml(inner: string, show: boolean) {
     const alt = escapeHtml(size || !alias ? name : alias)
     return `<a href="${url}" class="file-image" target="_blank"><img src="${url}" alt="${alt}"${dims} loading="lazy"></a>`
   }
-  return `<a href="${url}" class="file-link" target="_blank">📎 ${escapeHtml(alias || name)}</a>`
+  const at = hash > 0 && /\.pdf$/i.test(rel) ? escapeHtml('#' + encodeURI(target.slice(hash + 1))) : ''
+  return `<a href="${url}${at}" class="file-link" target="_blank">📎 ${escapeHtml(alias || name)}</a>`
 }
 
 /**
