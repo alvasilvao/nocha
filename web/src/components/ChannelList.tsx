@@ -100,7 +100,7 @@ function SettingsNav() {
 }
 
 /**
- * What's waiting (Reminders, Catch up, New in notes, Threads & DMs, Drafts). On a phone, cards side by side over the
+ * What's waiting (Threads & DMs, Catch up, New in notes, Reminders, Drafts). On a phone, cards side by side over the
  * list; on a computer the panel is narrow, so rows like the others. Lit: something new in it.
  */
 function Shortcut({ to, icon: Icon, name, short = name, n, what, title, lit, preload, actions }: {
@@ -319,17 +319,17 @@ export function ChannelList({
           <div className={cn('contents', section === 'settings' && 'md:hidden')}>
           {(reminders.any || anyPost || showNotesNews || threads.any || unsent > 0) && (
             <div className={ui.shortcuts}>
-              {/* First: the only one that can be too late. */}
-              {reminders.any && (
+              {/* First: answers to what I asked, in DMs and under posts. New ones count here, not in channels. */}
+              {threads.any && (
                 <Shortcut
-                  to="/reminders"
-                  icon={AlarmClock}
-                  name="Reminders"
-                  n={due}
-                  what={due > 0 ? 'due' : 'None due'}
-                  title={due ? `${due} ${due === 1 ? 'to-do or reminder' : 'to-dos and reminders'} due` : 'None due'}
-                  lit={due > 0}
-                  actions={due > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('reminders') }] : []}
+                  to="/threads/{-$thread}"
+                  icon={ThreadsDmsMark}
+                  name="Threads & DMs"
+                  n={threads.unread}
+                  what={threads.unread > 0 ? 'new' : 'None new'}
+                  title={threads.unread ? `New answers in ${threads.unread} ${threads.unread === 1 ? 'thread' : 'threads'}` : 'No new answers'}
+                  lit={threads.unread > 0}
+                  actions={threads.unread > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('threads') }] : []}
                 />
               )}
               {anyPost && (
@@ -362,17 +362,17 @@ export function ChannelList({
                   actions={newNotes > 0 ? [{ label: 'Mark all seen', icon: <CheckCheck />, onSelect: () => void markAll('notes') }] : []}
                 />
               )}
-              {/* Your conversations with the agents, in DMs and under posts: new answers count here, not in channels. */}
-              {threads.any && (
+              {/* After what's new: a reminder due sends its own notification. */}
+              {reminders.any && (
                 <Shortcut
-                  to="/threads/{-$thread}"
-                  icon={ThreadsDmsMark}
-                  name="Threads & DMs"
-                  n={threads.unread}
-                  what={threads.unread > 0 ? 'new' : 'None new'}
-                  title={threads.unread ? `New answers in ${threads.unread} ${threads.unread === 1 ? 'thread' : 'threads'}` : 'No new answers'}
-                  lit={threads.unread > 0}
-                  actions={threads.unread > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('threads') }] : []}
+                  to="/reminders"
+                  icon={AlarmClock}
+                  name="Reminders"
+                  n={due}
+                  what={due > 0 ? 'due' : 'None due'}
+                  title={due ? `${due} ${due === 1 ? 'to-do or reminder' : 'to-dos and reminders'} due` : 'None due'}
+                  lit={due > 0}
+                  actions={due > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('reminders') }] : []}
                 />
               )}
               {/* Replies typed and not sent, on any device. Not unread: never lit. */}

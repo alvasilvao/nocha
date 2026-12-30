@@ -44,7 +44,7 @@ const SECTIONS: Section[] = [
           <span className="mt-1.5 block"><OpenGettingStarted /></span>
         </li>
         <li>
-          <b>Home</b> is the side panel: Reminders, Catch up, New in notes, Threads &amp; DMs, Drafts, the Journal, <b>Notes</b> (Recent, Starred, All notes), sections of your own, your <b>Starred</b> channels, then{' '}
+          <b>Home</b> is the side panel: Threads &amp; DMs, Catch up, New in notes, Reminders, Drafts, the Journal, <b>Notes</b> (Recent, Starred, All notes), sections of your own, your <b>Starred</b> channels, then{' '}
           <b>Channels</b> and DM agents, until you put them in another order. On a phone it's the first tab; on a computer it's always on the left.
         </li>
         <li>
