@@ -30,6 +30,12 @@ describe('readShareAddress', () => {
     }
   })
 
+  it('keeps the full Safari source on the second line of an encoded Shortcut text block', () => {
+    const source = 'https://example.org/a/long/article/path/with/details?next=%2Fread&tag=a+b#section-2'
+    const text = `A passage with & and + signs.\n${source}`
+    expect(readShareAddress(`https://nocha.test/share#text=${encodeURIComponent(text)}`)).toEqual({ text, link: null })
+  })
+
   it('reads what’s after the #, or after a ?', () => {
     const text = 'a & b + c = 100% #tag\nñ 🎉'
     for (const mark of ['#', '?']) expect(readShareAddress(`https://nocha.test/share${mark}text=${encodeURIComponent(text)}`).text).toBe(text)
