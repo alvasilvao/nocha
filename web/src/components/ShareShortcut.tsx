@@ -55,13 +55,10 @@ export function ShareShortcut() {
         <li>Nocha opens in Safari. The first time, sign in with your passkey, even if you already did in the home screen app.</li>
         <li>Tap <b>Read later</b>, which also adds it to today’s note, or <b>Task</b>.</li>
       </Step>
-      <Step title="7. Save highlighted text with the full Safari link">
-        <li>The menu beside highlighted text can leave out the full address. For Safari, duplicate the Nocha shortcut and name the copy <b>Nocha Safari</b>. Keep the original for other apps.</li>
-        <li>In the copy, set <b>Receive</b> to <b>Safari Web Pages</b> only.</li>
-        <li>Add <b>Get Details of Safari Web Page</b> twice before <b>URL Encode</b>. Choose <b>Page Selection</b> for the first and <b>Page URL</b> for the second. Set both inputs to <b>Shortcut Input</b>.</li>
-        <li>Add a <b>Text</b> action just above <b>URL Encode</b>. Insert the selection result on the first line and the URL result on the second using <b>Select Variable</b>.</li>
-        <li>Set <b>URL Encode</b> to use the <b>Text</b> result. Leave <b>Open URLs</b> unchanged.</li>
-        <li>Highlight a passage, then use <b>Share</b> in Safari’s toolbar and tap <b>Nocha Safari</b>. Check the address below the passage, then tap <b>Today</b> or <b>Task</b>.</li>
+      <Step title="7. Share highlighted text">
+        <li>In Safari, touch and hold a word, then drag the handles to select the passage.</li>
+        <li>Tap <b>Share</b> in the menu beside the selection, then tap <b>Nocha</b>. Use the menu arrow to see more actions if needed.</li>
+        <li>Review the passage in Nocha. Tap <b>Today</b> to add it to today’s note, or <b>Task</b> to create a to-do.</li>
       </Step>
       <Step title="8. Make it a favorite, so it’s at the top">
         <li>Tap <b>Share</b> again and scroll to the end (tap <b>View More</b> first if you see it).</li>
