@@ -17,6 +17,7 @@ import { Select } from '#/components/ui/select'
 import { deleteTodoLine, tickTodo } from '#/components/todo-changes'
 import type { TodoRef } from '#/components/todo-changes'
 import { editTodo } from '#/functions/todos'
+import { readPrefs } from '#/lib/calendar'
 import { longDay, ymd } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
 import { haptic } from '#/lib/haptics'
@@ -169,8 +170,9 @@ export function TodoEditor({ fields, done: saved, status: was, source, noteDay, 
     // A time needs a day in its line: the one it's for already (its daily note's), or today.
     if (!day) setDay(noteDay ?? ymd(new Date()))
     setStart(min)
-    // It keeps its length when it moves; a new time gets none.
-    setEnd(length !== null ? Math.min(min + length, 24 * 60) : null)
+    // A new time gets the length new to-dos have on Calendar; one that moves keeps its own, or no end.
+    const takes = start === null ? readPrefs().length : length
+    setEnd(takes !== null ? Math.min(min + takes, 24 * 60) : null)
   }
 
   const save = async () => {

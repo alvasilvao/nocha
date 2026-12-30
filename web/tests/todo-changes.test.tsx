@@ -117,5 +117,15 @@ it('one without a day of its own can have a time: it gets its daily note’s day
   expect(screen.getByRole('combobox', { name: 'Starts' }).textContent).toBe('All day')
   await pick()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ day: '2026-12-30', start: 14 * 60 }), undefined))
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ day: '2026-12-30', start: 14 * 60, end: 14 * 60 + 20 }), undefined))
+})
+
+it('one whose time moves keeps having no end', async () => {
+  const { TodoEditor } = await import('#/components/TodoEditor')
+  const onSave = vi.fn(async () => true)
+  render(<TodoEditor fields={parseTodo('09:00 Check in 📅 2026-12-30')} done={false} status="open" onSave={onSave} onToggleDone={vi.fn()} onDelete={vi.fn()} />)
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Starts' }), { key: 'Enter' })
+  fireEvent.keyDown(await screen.findByRole('option', { name: '14:00' }), { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ start: 14 * 60, end: null }), undefined))
 })
