@@ -15,7 +15,7 @@ import {
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { DraftsMark } from '#/components/DraftsMark'
-import { AgentsMark, LaterMark, StarredMark } from '#/components/place-marks'
+import { AgentsMark, StarredMark } from '#/components/place-marks'
 import { TodoMark } from '#/components/TodoMark'
 import { AgentIcon } from '#/components/AgentIcon'
 import { ChannelIcon } from '#/components/ChannelIcon'
@@ -43,12 +43,12 @@ import { useParts } from '#/styles'
 const LONG_MS = 8000
 
 /** The pages with a name of their own, as their own headers have it (tests/page-shell.test.tsx compares them). */
-export const PAGES: Record<string, { title: string; icon: React.ReactNode; posts?: true }> = {
+export const PAGES: Record<string, { title: string; icon?: React.ReactNode; posts?: true }> = {
   '/activity': { title: 'Activity', icon: <ChartNoAxesColumn /> },
   '/agents': { title: 'Agents', icon: <AgentsMark /> },
   '/catch-up/all': { title: 'Catch up', icon: <ChannelIcon />, posts: true },
   '/drafts': { title: 'Drafts', icon: <DraftsMark /> },
-  '/later': { title: 'Read later', icon: <LaterMark /> },
+  '/later': { title: '#later' },
   '/new-job': { title: 'New job', icon: <Sparkles /> },
   '/notes-news/all': { title: 'New in notes', icon: <NoteMark /> },
   '/permissions': { title: 'What agents can reach', icon: <ShieldCheck /> },

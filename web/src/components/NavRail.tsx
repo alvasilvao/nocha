@@ -8,7 +8,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { CheckCheck, Search } from 'lucide-react'
 import { HomeMark } from '#/components/HomeMark'
-import { AgentsMark, LaterMark } from '#/components/place-marks'
+import { AgentsMark } from '#/components/place-marks'
 import { TodayMark } from '#/components/TodayMark'
 import { TodoMark } from '#/components/TodoMark'
 import { CaptureButton } from '#/components/CaptureButton'
@@ -39,6 +39,8 @@ type Place = {
   to: TabPath
   name: string
   icon: React.ReactNode
+  /** Its sign is a word that says its name: no name under it. */
+  word?: true
   count: (c: Counts) => number
   /** Lit while this is shown (Home covers every page opened from it: channels, notes, threads, reminders). */
   on: (pathname: string) => boolean
@@ -55,7 +57,7 @@ const PLACES: Record<TabPath, Place> = {
   '/agents': { to: '/agents', name: 'Agents', icon: <AgentsMark />, count: () => 0, on: (p) => withoutThread(p) === '/agents' },
   '/calendar': { to: '/calendar', name: 'Calendar', icon: <TodayMark />, count: () => 0, on: (p) => p === '/calendar' },
   '/todo': { to: '/todo', name: 'To-do', icon: <TodoMark />, count: (c) => c.todo, on: (p) => p === '/todo' },
-  '/later': { to: '/later', name: 'Read later', icon: <LaterMark />, count: (c) => c.later, on: (p) => p === '/later' },
+  '/later': { to: '/later', name: 'Read later', icon: '#later', word: true, count: (c) => c.later, on: (p) => p === '/later' },
   '/search': { to: '/search', name: 'Search', icon: <Search />, count: () => 0, on: (p) => p === '/search' },
 }
 
@@ -101,7 +103,7 @@ const label = (p: Place, n: number) => (n ? `${p.name}, ${n}` : p.name)
 
 /**
  * The places, as links with their counts: the rail's (`rail`: with a tooltip, and a menu on a right-click) or the tab bar's.
- * Read later is "Later" in both, to fit.
+ * Read later is its tag, #later, as it's typed in the Journal: a # alone would be the tags.
  */
 function PlaceLinks({
   pathname,
@@ -135,11 +137,12 @@ function PlaceLinks({
         onClick={(e) => tapAgain(e, p, pathname)}
         className={item}
       >
-        <span className={icon}>
+        <span className={cn(icon, p.word && (rail ? 'w-[50px] text-[13px]' : 'text-sm'))}>
           {p.icon}
           <Dot n={n} unread={p.to === '/'} className={dot} />
         </span>
-        {p.name === 'Read later' ? 'Later' : p.name}
+        {/* In the tab bar the word stays in line with the other signs, its name's place empty; the rail closes up. */}
+        {!p.word ? p.name : !rail && <span aria-hidden>&nbsp;</span>}
       </Link>
     )
     if (!rail) return link()

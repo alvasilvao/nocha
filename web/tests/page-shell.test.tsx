@@ -11,7 +11,7 @@ import { ChannelIcon } from '#/components/ChannelIcon'
 import { DraftsMark } from '#/components/DraftsMark'
 import { NoteMark } from '#/components/NoteMark'
 import { PAGES } from '#/components/PageShell'
-import { AgentsMark, LaterMark, StarredMark } from '#/components/place-marks'
+import { AgentsMark, StarredMark } from '#/components/place-marks'
 import { ReminderMark } from '#/components/ReminderMark'
 import { ThreadsDmsMark } from '#/components/ThreadsDmsMark'
 import { TodoMark } from '#/components/TodoMark'
@@ -141,18 +141,18 @@ it('the page loading again (a live update) shows none', async () => {
 it('names each page as its own header does', () => {
   const dir = path.resolve(import.meta.dirname, '../src/routes')
   // By what's drawn: an icon can have two names (Trash2 is Trash).
-  const drawn = (icon: unknown) => (icon as { displayName: string }).displayName
-  const icons = { ...lucide, AgentsMark, ChannelIcon, DraftsMark, LaterMark, NoteMark, ReminderMark, StarredMark, ThreadsDmsMark, TodoMark }
+  const drawn = (icon: unknown) => (icon as { displayName: string } | undefined)?.displayName ?? 'no icon'
+  const icons = { ...lucide, AgentsMark, ChannelIcon, DraftsMark, NoteMark, ReminderMark, StarredMark, ThreadsDmsMark, TodoMark }
   const own = fs
     .readdirSync(dir)
     .filter((f) => f.endsWith('.tsx'))
     .flatMap((f) => {
       const text = fs.readFileSync(path.join(dir, f), 'utf8')
-      const m = /<(?:PaneHeader|NotesHeader) title="([^"]+)" icon=\{<(\w+) \/>\}/.exec(text)
+      const m = /<(?:PaneHeader|NotesHeader) title="([^"]+)"(?: icon=\{<(\w+) \/>\})?/.exec(text)
       const at = /createFileRoute\('([^']+)'\)/.exec(text)?.[1]
       // Tag's is for a tag that isn't there; Search and the like load nothing.
       if (!m || !at || at === '/tags/$' || !/^ {2}loader:/m.test(text)) return []
       return [`${at.replace(/_/g, '').replace(/\/\{-\$\w+\}$/, '')}: ${drawn(icons[m[2] as keyof typeof icons])} ${m[1]}`]
     })
-  expect(Object.entries(PAGES).map(([at, p]) => `${at}: ${drawn((p.icon as ReactElement).type)} ${p.title}`).sort()).toEqual(own.sort())
+  expect(Object.entries(PAGES).map(([at, p]) => `${at}: ${drawn((p.icon as ReactElement | undefined)?.type)} ${p.title}`).sort()).toEqual(own.sort())
 })
