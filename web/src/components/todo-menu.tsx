@@ -1,9 +1,9 @@
 // A to-do's menu (a long-press or a right-click), the same on the To-do page and the Calendar: tick it, move it
-// to another day, edit it, open its note, copy it, delete it. Each change goes into its line in its note.
+// to another day, set its status, edit it, open its note, copy it, delete it. Each change goes into its line in its note.
 import { useRouter } from '@tanstack/react-router'
-import { CalendarDays, CalendarX, Check, Copy, FileText, Pencil, RotateCcw, Trash2 } from 'lucide-react'
+import { CalendarDays, CalendarX, Check, CircleMinus, CircleDot, Circle, Copy, FileText, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
-import { deleteTodoLine, movedToast } from '#/components/todo-changes'
+import { deleteTodoLine, movedToast, statusToast } from '#/components/todo-changes'
 import type { TodoRef } from '#/components/todo-changes'
 import { editTodo } from '#/functions/todos'
 import { useOpenNote } from '#/hooks/use-open-note'
@@ -12,7 +12,8 @@ import { copy } from '#/lib/copy'
 import { shortDay, ymd } from '#/lib/dates'
 import { noteSlug, plainLinks } from '#/lib/note-links'
 import { failed } from '#/lib/notice'
-import type { TodoFields } from '#/lib/todo-fields'
+import { lineStatus } from '#/lib/todo-fields'
+import type { TodoFields, TodoStatus } from '#/lib/todo-fields'
 
 /** The days a menu offers. Next week is its Monday, left out when that's tomorrow. */
 export function dayChoices(now = new Date()) {
@@ -23,6 +24,13 @@ export function dayChoices(now = new Date()) {
     ...(toMonday > 1 ? [{ label: 'Next week', day: ymd(addDays(now, toMonday)) }] : []),
   ]
 }
+
+/** Done is the menu's first line. */
+const STATUSES: { id: TodoStatus; label: string; icon: React.ReactNode }[] = [
+  { id: 'open', label: 'To do', icon: <Circle /> },
+  { id: 'doing', label: 'In progress', icon: <CircleDot /> },
+  { id: 'cancelled', label: 'Cancelled', icon: <CircleMinus /> },
+]
 
 export function useTodoMenu() {
   const router = useRouter()
@@ -48,6 +56,25 @@ export function useTodoMenu() {
     })
   }
 
+  /** In progress, cancelled, or to do again; Undo puts back how it was. */
+  const setStatus = async (ref: TodoRef, f: TodoFields, status: TodoStatus) => {
+    const write = (raw: string, to: TodoStatus) =>
+      editTodo({ data: { noteId: ref.noteId, line: ref.line, raw, text: f.text, day: f.day, start: f.start, end: f.end, remind: f.remind, repeat: f.repeat, status: to } })
+    let raw: string
+    try {
+      raw = (await write(ref.raw, status)).raw
+    } catch (e) {
+      failed(e, 'Couldn’t change it')
+      await router.invalidate()
+      return
+    }
+    await router.invalidate()
+    statusToast(status, async () => {
+      await write(raw, lineStatus(ref.raw)).catch((e: unknown) => failed(e, 'Couldn’t change it back'))
+      await router.invalidate()
+    })
+  }
+
   return ({ item, onTick, onEdit, first = [] }: {
     item: { ref: TodoRef; fields: TodoFields; done: boolean; noteDay?: string }
     /** Ticks it, or unticks it. */
@@ -59,6 +86,7 @@ export function useTodoMenu() {
     const { ref, fields: f, done, noteDay } = item
     const due = f.day ?? noteDay
     const words = plainLinks(f.text)
+    const status = lineStatus(ref.raw)
     return {
       title: words,
       subtitle: due ? shortDay(due) : undefined,
@@ -76,6 +104,8 @@ export function useTodoMenu() {
                 ? [{ label: noteDay ? 'Its note’s day' : 'No date', hint: noteDay && shortDay(noteDay), icon: <CalendarX />, group: 'Move to', onSelect: () => void move(ref, f, null, noteDay) }]
                 : []),
             ]),
+        // A closed one opens again with the first line.
+        ...(done ? [] : STATUSES.filter((s) => s.id !== status).map((s) => ({ label: s.label, icon: s.icon, group: 'Status', onSelect: () => void setStatus(ref, f, s.id) }))),
         ...(onEdit ? [{ label: 'Edit…', icon: <Pencil />, onSelect: onEdit }] : []),
         { label: 'Open its note', icon: <FileText />, onSelect: () => openNote(noteSlug(ref.noteId)) },
         { label: 'Copy text', icon: <Copy />, onSelect: () => void copy(words, 'Text') },

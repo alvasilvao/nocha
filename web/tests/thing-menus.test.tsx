@@ -54,6 +54,22 @@ it('a to-do moved keeps its time and notification, and Undo puts its day back', 
   expect(server.editTodo).toHaveBeenLastCalledWith({ data: expect.objectContaining({ ...same, raw: 'NEW', day: '2020-01-06' }) })
 })
 
+it('a to-do’s status is set from its menu, and Undo puts back the one it had', async () => {
+  server.editTodo.mockResolvedValue({ raw: 'NEW' })
+  const doing = { ...todo, ref: { ...todo.ref!, raw: raw.replace('[ ]', '[/]') } }
+  render(<CalendarMenu items={[doing]} onOpen={() => {}}><DayList items={[doing]} isToday={false} /></CalendarMenu>)
+  rightClick(screen.getByText('call Ana'))
+  // Not the one it has.
+  const shown = await names()
+  expect(shown).toEqual(expect.arrayContaining(['To do', 'Cancelled']))
+  expect(shown).not.toContain('In progress')
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Cancelled' }))
+  await waitFor(() => expect(toast).toHaveBeenCalledWith('Cancelled', expect.anything()))
+  expect(server.editTodo).toHaveBeenLastCalledWith({ data: expect.objectContaining({ raw: doing.ref.raw, day: '2020-01-06', start: 840, remind: 60, status: 'cancelled' }) })
+  await act(async () => void (await pressToast()))
+  expect(server.editTodo).toHaveBeenLastCalledWith({ data: expect.objectContaining({ raw: 'NEW', status: 'doing' }) })
+})
+
 it('a to-do deleted can be put back where it was', async () => {
   server.deleteTodo.mockResolvedValue({ line: 7 })
   render(<CalendarMenu items={[todo]} onOpen={() => {}}><DayList items={[todo]} isToday={false} /></CalendarMenu>)

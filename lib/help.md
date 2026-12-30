@@ -96,11 +96,11 @@ In a reply box or the Ask Nocha box, start with `/` to pick a command (↑↓, T
 - A to-do is a checkbox line in your notes (`- [ ] call the dentist`). To-do collects them from every note: Overdue and Today first, then those without a date, then the days to come. Without a date, one in a daily note is for that note's day. The badge counts those due today or earlier, plus those with no day.
 - `- ( ) milk` is a checklist item: you tick it in its note, and it stays off To-do and the Calendar. Good for groceries, packing or the steps of one note.
 - Give one a day and time: `14:00-15:00 dentist 📅 2026-12-20`. It shows on the Calendar and sends a notification before it starts (`🔔 30m`, `🔕` for none, or the default in [Settings → Notifications](/settings/notifications)). Ticking it adds `✅` and the day.
-- In its editor, **Status** marks it **In progress** (`- [/]`, still on To-do) or **Cancelled** (`- [-]`, off it), as Obsidian's Tasks plugin writes them.
+- In its editor or its menu, **Status** marks it **In progress** (`- [/]`, still on To-do) or **Cancelled** (`- [-]`, off it), as Obsidian's Tasks plugin writes them.
 - In a note, tap the arrow beside **To do** or **Done** to fold that section away or open it. Done starts folded, with how many there are. Your choice holds in every note on that device; the file isn't changed.
 - To repeat one, pick **Repeat** in its editor or write `🔁 every week` (or `every 3 days`, `every month`, `every Monday`). Ticking it adds the next one above, counted from its 📅 day; end the rule with `when done` to count from the day you tick it.
 - Type a to-do on To-do, use `/todo` in a reply, say “task …” to the mic, or long-press a post and pick **Add to To-do**. Changes made offline go through when Nocha is back.
-- Long-press a to-do (right-click on a computer) to move it to today, tomorrow or next week, edit it, open its note or delete it. On the calendar's hours a held finger drags it; right-click there for its menu.
+- Long-press a to-do (right-click on a computer) to move it to today, tomorrow or next week, set its status, edit it, open its note or delete it. On the calendar's hours a held finger drags it; right-click there for its menu.
 - **Your own calendar** (Google's, Outlook's, iCloud's) shows there too, read-only: add its iCal address in [Settings → Calendar](/settings/calendar). Jobs don't see it.
 - Calendar keys: D day, X 4 days, W week, M month, A agenda, T today, C new, G go to a date, J / K next and previous.
 

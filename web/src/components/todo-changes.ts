@@ -6,6 +6,7 @@ import { deleteTodo, undoDeleteTodo } from '#/functions/calendar'
 import { setMessageTodo, setTodoDone } from '#/functions/todos'
 import { undoCapture } from '#/functions/voice'
 import { failed } from '#/lib/notice'
+import type { TodoStatus } from '#/lib/todo-fields'
 
 /** A to-do's line in its note, as the page saw it. */
 export type TodoRef = { noteId: string; line: number; raw: string }
@@ -18,6 +19,9 @@ export const tickedToast = (done: boolean, onUndo: () => unknown) => toast(done 
 
 /** `said`: where it went, 'Moved to Tue 5 Jan'. */
 export const movedToast = (said: string, onUndo: () => unknown) => toast(said, { icon: '📅', action: undo(onUndo) })
+
+const STATUS_SAID: Record<TodoStatus, [string, string]> = { open: ['To do again', '☐'], doing: ['In progress', '◐'], done: ['Done', '✅'], cancelled: ['Cancelled', '⊖'] }
+export const statusToast = (status: TodoStatus, onUndo: () => unknown) => toast(STATUS_SAID[status][0], { icon: STATUS_SAID[status][1], action: undo(onUndo) })
 
 export const deletedToast = (onUndo: () => unknown) => toast('Deleted from its note', { icon: '🗑️', duration: 8000, action: undo(onUndo) })
 

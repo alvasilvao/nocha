@@ -351,7 +351,7 @@ const SECTIONS: Section[] = [
           the day.
         </li>
         <li>
-          In its editor, <b>Status</b> marks it <b>In progress</b> (<C>- [/]</C>, still on To-do) or <b>Cancelled</b> (<C>- [-]</C>, off
+          In its editor or its menu, <b>Status</b> marks it <b>In progress</b> (<C>- [/]</C>, still on To-do) or <b>Cancelled</b> (<C>- [-]</C>, off
           it), as Obsidian's Tasks plugin writes them.
         </li>
         <li>
@@ -368,7 +368,7 @@ const SECTIONS: Section[] = [
           <b>Add to To-do</b>. Changes made offline go through when Nocha is back.
         </li>
         <li>
-          Long-press a to-do (right-click on a computer) to move it to today, tomorrow or next week, edit it, open its note
+          Long-press a to-do (right-click on a computer) to move it to today, tomorrow or next week, set its status, edit it, open its note
           or delete it. On the calendar's hours a held finger drags it; right-click there for its menu.
         </li>
         <li>
