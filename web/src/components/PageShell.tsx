@@ -1,7 +1,6 @@
 // A page still loading (lib/page-shell.ts): its own header, with its name and Back, and under it lines where its
 // text will be, until it's here. (Nocha's logo is only for the app itself opening: public/sw.js.)
 import {
-  AlarmClock,
   BookOpen,
   Bot,
   CalendarDays,
@@ -25,6 +24,7 @@ import { AgentIcon } from '#/components/AgentIcon'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { AllNotesMark } from '#/components/AllNotesMark'
 import { NoteMark } from '#/components/NoteMark'
+import { ReminderMark } from '#/components/ReminderMark'
 import { ThreadsDmsMark } from '#/components/ThreadsDmsMark'
 import { JournalMark } from '#/components/JournalMark'
 import { NoteListBack } from '#/components/NoteListBack'
@@ -56,7 +56,7 @@ export const PAGES: Record<string, { title: string; icon: React.ReactNode; posts
   '/notes-news/all': { title: 'New in notes', icon: <NoteMark /> },
   '/permissions': { title: 'What agents can reach', icon: <ShieldCheck /> },
   '/recent': { title: 'Recent', icon: <History /> },
-  '/reminders': { title: 'Reminders', icon: <AlarmClock /> },
+  '/reminders': { title: 'Reminders', icon: <ReminderMark /> },
   '/starred': { title: 'Starred', icon: <Star /> },
   '/superpower': { title: 'Superpower your notes', icon: <Zap /> },
   '/threads': { title: 'Threads & DMs', icon: <ThreadsDmsMark />, posts: true },

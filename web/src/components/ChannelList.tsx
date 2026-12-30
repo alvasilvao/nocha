@@ -1,6 +1,5 @@
 import { Link, useLocation, useMatch, useRouter } from '@tanstack/react-router'
 import {
-  AlarmClock,
   BellOff,
   Bot,
   CheckCheck,
@@ -11,6 +10,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { NoteMark } from '#/components/NoteMark'
+import { ReminderMark } from '#/components/ReminderMark'
 import { ThreadsDmsMark } from '#/components/ThreadsDmsMark'
 import { JournalMark } from '#/components/JournalMark'
 import { AgentIcon } from '#/components/AgentIcon'
@@ -366,7 +366,7 @@ export function ChannelList({
               {reminders.any && (
                 <Shortcut
                   to="/reminders"
-                  icon={AlarmClock}
+                  icon={ReminderMark}
                   name="Reminders"
                   n={due}
                   what={due > 0 ? 'due' : 'None due'}

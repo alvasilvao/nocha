@@ -1,8 +1,9 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { AlarmClock, ListTodo } from 'lucide-react'
+import { ListTodo } from 'lucide-react'
 import { DayList } from '#/components/DayList'
 import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxRow, markAction } from '#/components/InboxRow'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
+import { ReminderMark } from '#/components/ReminderMark'
 import { PageMenu } from '#/components/RowMenu'
 import { getNotifications } from '#/functions/push'
 import { openNochaLink, openTodo } from '#/hooks/use-open-note'
@@ -24,7 +25,7 @@ export const Route = createFileRoute('/reminders')({
 
 type Item = Awaited<ReturnType<typeof getNotifications>>['items'][number]
 
-const KIND_ICON = { todo: <ListTodo />, reminder: <AlarmClock /> }
+const KIND_ICON = { todo: <ListTodo />, reminder: <ReminderMark /> }
 
 /**
  * Marks reminders read (or unread), then reloads the page and the counts. Through the outbox
@@ -61,7 +62,7 @@ function RemindersPage() {
 
   return (
     <div>
-      <PaneHeader title="Reminders" icon={<AlarmClock />}>
+      <PaneHeader title="Reminders" icon={<ReminderMark />}>
         {unread > 0 && (
           <InboxMarkAll onClick={() => void mark('all')} />
         )}
