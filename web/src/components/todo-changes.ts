@@ -29,6 +29,7 @@ export const deletedToast = (onUndo: () => unknown) => toast('Deleted from its n
 export const addedToast = (added: { noteId: string; raw: string }, refresh: () => unknown, text?: string) =>
   toast('Added to To-do', {
     icon: '✅',
+    duration: 8000,
     description: text && text.length > 80 ? text.slice(0, 80) + '…' : text,
     action: undo(async () => {
       const u = await undoCapture({ data: { id: added.noteId, line: added.raw } }).catch(() => null)

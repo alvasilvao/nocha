@@ -1,8 +1,8 @@
 // To-do's box for a new one: type it and press Enter (or +), and it goes in today's note (a later day's: that
 // day's). In the box, a row under it has its day, time and repeat, so it needn't be opened again to give it
 // them. A time typed first ("14:00 call the dentist") is its time. What's picked is written into its line
-// (newTodoText in lib/todo-fields.ts), and goes through the outbox, so it works offline too.
-import { CalendarDays, Clock, Plus, Repeat } from 'lucide-react'
+// (newTodoText in lib/todo-fields.ts); ✕ or Esc drops it all. It goes through the outbox, so it works offline too.
+import { CalendarDays, Clock, Plus, Repeat, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { DayButton } from '#/components/TodoEditor'
@@ -54,6 +54,14 @@ export function TodoAdd() {
     return () => document.removeEventListener('pointerdown', onDown, true)
   }, [inside])
 
+  /** Nothing to add after all. */
+  const cancel = () => {
+    setText('')
+    setPicks(NOTHING)
+    setInside(false)
+    input.current?.blur()
+  }
+
   const add = async () => {
     if (!text.trim()) return
     const line = newTodoText(text, picks, today, readPrefs().length)
@@ -91,6 +99,12 @@ export function TodoAdd() {
       ref={form}
       className="mx-3 mt-3 scroll-mt-16 rounded-xl border bg-card focus-within:ring-2 focus-within:ring-ring/40"
       onFocus={() => setInside(true)}
+      onKeyDown={(e) => {
+        // Not one from its lists or month: those close first.
+        if (e.key !== 'Escape' || e.nativeEvent.isComposing || !form.current?.contains(e.target as Node)) return
+        e.preventDefault()
+        cancel()
+      }}
       onSubmit={(e) => {
         e.preventDefault()
         void add()
@@ -110,6 +124,11 @@ export function TodoAdd() {
           enterKeyHint="done"
           className="min-w-0 flex-1 bg-transparent py-1.5 text-[16px] outline-none placeholder:text-muted-foreground"
         />
+        {open && (
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Cancel" title="Cancel" className="text-muted-foreground" onMouseDown={(e) => e.preventDefault()} onClick={cancel}>
+            <X />
+          </Button>
+        )}
         {text.trim() && (
           <Button type="submit" size="icon-sm" aria-label="Add">
             <Plus />

@@ -1,4 +1,4 @@
-// What the pages under Notes share (Starred, All notes with its tags): the header with New note at its end,
+// What the pages under Notes share (Starred, All notes, the tags): the header with New note at its end,
 // the box that finds by name with one choice beside it, and rows under small headings. The rows: note-rows.tsx.
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ChevronRight, FilePlus } from 'lucide-react'
@@ -113,23 +113,11 @@ export function SortTabs({ sort, hidden }: { sort?: FolderSort; hidden?: boolean
   )
 }
 
-const SIDES = { folders: 'Folders', tags: 'Tags' }
-
-/** All notes' two sides: by folder (/folders) or by tag (/tags). */
-export function AllNotesTabs({ value }: { value: keyof typeof SIDES }) {
-  const navigate = useNavigate()
-  const onPick = (t: keyof typeof SIDES) =>
-    void (t === 'tags'
-      ? navigate({ to: '/tags', search: (s) => ({ side: s.side }), replace: true })
-      : navigate({ to: '/folders/$', params: { _splat: '' }, search: (s) => ({ side: s.side }), replace: true }))
-  return <SmallTabs label="All notes by" tabs={SIDES} value={value} onPick={onPick} className="shrink-0" />
-}
-
-/** Where you are, as the page's title: All notes, each folder or tag on the way (a link to it), and this one. Where it
+/** Where you are, as the page's title: All notes (or Tags), each folder or tag on the way (a link to it), and this one. Where it
  *  doesn't fit, the ones above give way first; on a phone it has a line of its own, which scrolls sideways. A note open beside the list stays. */
 function Crumbs({ of, path, sort, className }: { of: 'folder' | 'tag'; path: string; sort?: FolderSort; className?: string }) {
   const parts = path ? path.split('/') : []
-  const all = [{ name: 'All notes', to: '' }, ...parts.map((name, i) => ({ name: of === 'tag' ? `#${name}` : name, to: parts.slice(0, i + 1).join('/') }))]
+  const all = [{ name: of === 'tag' ? 'Tags' : 'All notes', to: '' }, ...parts.map((name, i) => ({ name: of === 'tag' ? `#${name}` : name, to: parts.slice(0, i + 1).join('/') }))]
   const look = 'min-w-6 truncate rounded-md px-1 font-medium max-md:shrink-0 max-md:py-2 text-muted-foreground hover:bg-accent hover:text-foreground'
   return (
     <nav aria-label={of === 'tag' ? 'Tags' : 'Folders'} className={cn('flex min-w-0 items-center', className)}>
@@ -165,7 +153,7 @@ export function PathTitle(p: { of: 'folder' | 'tag'; path: string; sort?: Folder
   return (
     <>
       <Crumbs {...p} className="-ml-1 max-md:hidden" />
-      <span className="truncate md:hidden">{name ? (p.of === 'tag' ? `#${name}` : `/${name}`) : 'All notes'}</span>
+      <span className="truncate md:hidden">{name ? (p.of === 'tag' ? `#${name}` : `/${name}`) : p.of === 'tag' ? 'Tags' : 'All notes'}</span>
     </>
   )
 }

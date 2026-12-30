@@ -17,24 +17,26 @@ import { heldRows } from '#/lib/held-rows'
 import { findable } from '#/lib/post-title'
 import { cn } from '#/lib/utils'
 
-/** Under the box: Opened and Updated, one on at most; a tap on the one that's on takes it off. */
+const SHOWS = { folders: 'Folders', ...RECENT_TABS }
+
+/** Under the box, what the page lists: Folders (the folder as it is), Opened or Updated. One is always on. */
 export function RecentFilter({ show, top }: { show?: RecentTab; top: boolean }) {
   const navigate = useNavigate()
   return (
-    <div role="group" aria-label="Show only" className="mx-2 mt-2 flex gap-1.5">
-      {(Object.keys(RECENT_TABS) as RecentTab[]).map((t) => (
+    <div role="group" aria-label="Show" className="mx-2 mt-2 flex gap-1.5">
+      {(Object.keys(SHOWS) as (keyof typeof SHOWS)[]).map((t) => (
         <button
           key={t}
           type="button"
-          aria-pressed={t === show}
+          aria-pressed={t === (show ?? 'folders')}
           data-go={top && t === 'opened' ? goKey('/folders?show=opened') : undefined}
-          onClick={() => void navigate({ to: '.', search: (s) => ({ ...s, show: t === show ? undefined : t }), state: true, replace: true })}
+          onClick={() => void navigate({ to: '.', search: (s) => ({ ...s, show: t === 'folders' ? undefined : t }), state: true, replace: true })}
           className={cn(
             'flex h-7 items-center rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:h-9 max-md:px-3.5 max-md:text-sm',
-            t === show && 'border-foreground/30 bg-accent text-foreground',
+            t === (show ?? 'folders') && 'border-foreground/30 bg-accent text-foreground',
           )}
         >
-          {RECENT_TABS[t]}
+          {SHOWS[t]}
         </button>
       ))}
     </div>

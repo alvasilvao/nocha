@@ -123,7 +123,7 @@ function looksOf(at: string, channels: Channels, tree: TreeAnswer): Looks {
     return { head: <NoteHead note={note} />, name: note?.title ?? 'the note', shape: 'note' }
   }
   if (first === 'folders') return { head: header(<span className="truncate">{leaf ? `/${leaf}` : 'All notes'}</span>, <AllNotesMark className={leaf ? 'max-md:hidden' : undefined} />), name: leaf || 'All notes', shape: 'list' }
-  if (first === 'tags') return { head: header(<span className="truncate">{leaf ? `#${leaf}` : 'All notes'}</span>, leaf ? <Hash /> : <AllNotesMark />), name: leaf ? `#${leaf}` : 'All notes', shape: 'list' }
+  if (first === 'tags') return { head: header(<span className="truncate">{leaf ? `#${leaf}` : 'Tags'}</span>, <Hash />), name: leaf ? `#${leaf}` : 'Tags', shape: 'list' }
   if (first === 'calendar') return { head: header('Calendar', <span className="hidden md:contents"><CalendarDays /></span>), name: 'Calendar', shape: 'list' }
   if (first === 'settings') {
     const welcome = rest === 'welcome'

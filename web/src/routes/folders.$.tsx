@@ -3,7 +3,7 @@ import { FolderPlus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { AllNotesMark } from '#/components/AllNotesMark'
 import { Empty } from '#/components/PaneHeader'
-import { AllNotesTabs, FindBar, NotesBody, NotesHeader, PathLine, PathTitle, RowGroup, RowsNote, SortTabs, askedIn, useFindBox } from '#/components/NotesPage'
+import { FindBar, NotesBody, NotesHeader, PathLine, PathTitle, RowGroup, RowsNote, SortTabs, askedIn, useFindBox } from '#/components/NotesPage'
 import { RECENT_TABS } from '#/components/RecentNotes'
 import type { RecentTab } from '#/components/RecentNotes'
 import { RecentFilter, RecentRows } from '#/components/RecentRows'
@@ -26,8 +26,8 @@ import { useChannelNamed } from '#/hooks/use-channel-named'
 // for spaces); /folders is the top, which All notes in the side panel opens. Its path on top, then the folders in it, its notes and its files (pictures, PDFs),
 // each with its first line and when it changed, and its menu (⋯, a long-press or a right-click: rename, move,
 // star, delete). The box finds notes and folders by name, anywhere inside (?q=, so Back comes to it as it was).
-// ?sort=name: by name, not last changed; it stays on while going from folder to folder. The top's choice is Folders or
-// Tags (routes/tags.index.tsx) instead, its own notes by last changed. ?show=opened or updated: only the notes anywhere
+// ?sort=name: by name, not last changed; it stays on while going from folder to folder. The top has no such choice:
+// its own notes are by last changed. ?show=opened or updated: only the notes anywhere
 // inside that I opened last, or that others changed last (components/RecentRows.tsx). ↑/↓ move through the rows. On a computer
 // a note opens beside the list (components/NoteListLink.tsx).
 export const Route = createFileRoute('/folders/$')({
@@ -127,7 +127,7 @@ function Explorer({ view, recent }: { view: FolderView; recent: { show: RecentTa
         <LookAround step="explore" className="mx-2 mb-3" />
         <PathLine of="folder" path={path} sort={sort} />
         <FindBar q={q} setQ={setQ} placeholder={recent ? `Find in ${RECENT_TABS[recent.show]}` : path ? `Find in ${name}` : 'Find a note, folder or file'}>
-          {path ? <SortTabs sort={sort} hidden={!!found || !!recent} /> : <AllNotesTabs value="folders" />}
+          {path && <SortTabs sort={sort} hidden={!!found || !!recent} />}
         </FindBar>
         <RecentFilter show={recent?.show} top={!path} />
         {recent ? (

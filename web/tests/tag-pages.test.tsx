@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// All notes by tag (routes/tags.index.tsx) and a tag's page (routes/tags.$.tsx): nested tags are inside their parent, as folders are.
+// Every tag (routes/tags.index.tsx) and a tag's page (routes/tags.$.tsx): nested tags are inside their parent, as folders are.
 import { root, router } from './ui'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
@@ -21,6 +21,7 @@ vi.doMock('#/components/PaneHeader', () => ({
 const page = async (r: Promise<{ Route: unknown }>) => ((await r).Route as { component: React.ComponentType }).component
 const Tags = await page(import('#/routes/tags.index'))
 const Tag = await page(import('#/routes/tags.$'))
+const { RecentFilter } = await import('#/components/RecentRows')
 
 const show = (Page: React.ComponentType) => {
   const tags = [{ tag: 'craft', count: 1 }, { tag: 'design', count: 2 }, ...view.nested]
@@ -37,10 +38,18 @@ it('lists the tags at the top; the box finds the nested ones too', () => {
   expect(rows()).toEqual(['design/type1 note', 'design/type/serif1 note'])
 })
 
-it('goes to the folders with the switch', () => {
-  show(Tags)
-  fireEvent.click(screen.getByRole('button', { name: 'Folders' }))
-  expect(router.navigate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ to: '/folders/$', params: { _splat: '' } }))
+it('picks one of Folders, Opened and Updated, in that order; Folders is on with none asked for', () => {
+  const { rerender } = render(<RecentFilter top />)
+  const all = () => screen.getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])
+  expect(all()).toEqual([['Folders', 'true'], ['Opened', 'false'], ['Updated', 'false']])
+  const asks = (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name }))
+    return (router.navigate.mock.lastCall as unknown as [{ search: (s: object) => object }])[0].search({ show: 'updated' })
+  }
+  expect(asks('Opened')).toEqual({ show: 'opened' })
+  expect(asks('Folders')).toEqual({ show: undefined })
+  rerender(<RecentFilter show="opened" top />)
+  expect(all()).toEqual([['Folders', 'false'], ['Opened', 'true'], ['Updated', 'false']])
 })
 
 it('has a tag’s own nested tags, then its notes with the lines that carry it', () => {
