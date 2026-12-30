@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { markQuoted, searchNotes } from '#/functions/notes'
+import { dayOfDaily } from '#/lib/daily-name'
 import { editorViews } from '#/lib/note-editor'
 import { noteSlug } from '#/lib/note-links'
 import { quoteMarkdown, readQuoteAttr } from '#/lib/quote'
@@ -106,7 +107,7 @@ function useQuoteToasts() {
           ? {
               label: 'Open',
               onClick: () =>
-                id.startsWith(`${dailyFolder}/`) && !id.slice(dailyFolder.length + 1).includes('/')
+                dayOfDaily(id, dailyFolder)
                   ? navigate(channelLink('journal'))
                   : navigate({ to: '/notes/$', params: { _splat: noteSlug(id) }, search: {} }),
             }

@@ -19,8 +19,6 @@ import pages  # finds lib/ too
 import tags
 
 NOTES = pages.NOTES  # the vault (lib/jobs.py)
-DAILY = pages.DAILY  # the daily notes' folder
-ARCHIVE = f"Archive/{DAILY}"
 
 
 def tags_used():
@@ -47,9 +45,9 @@ def main():
     if len(sys.argv) > 1:  # prepare 2026-12-14: another day, for a manual run
         day = dt.date.fromisoformat(sys.argv[1])
     note = pages.jobs.daily_file(day)
-    archived = NOTES / ARCHIVE / f"{note.stem} (original).md"
+    archived = pages.jobs.daily_original(day)
     if archived.exists():
-        print(f"{DAILY}/{note.stem}: already organized ({ARCHIVE}/{archived.name})", file=sys.stderr)
+        print(f"{pages.jobs.daily_id(day)}: already organized ({archived.relative_to(NOTES)})", file=sys.stderr)
         sys.exit(10)
     body = note.read_text() if note.exists() else ""
     m = re.match(r"\A---\n.*?\n---[ \t]*\n", body, flags=re.S)
@@ -57,7 +55,7 @@ def main():
     # An old summary (`> 🗒 …`, from an earlier version of this job) isn't mine: Claude writes a new one.
     text = re.sub(r"(?m)^> 🗒.*\n?", "", text)
     if not re.search(r"[A-Za-z0-9À-ÿ]", re.sub(r"(?m)^\s*(#.*|[-*+]\s*)$", "", text)):
-        print(f"{DAILY}/{note.stem}: nothing written", file=sys.stderr)
+        print(f"{pages.jobs.daily_id(day)}: nothing written", file=sys.stderr)
         sys.exit(10)
     # The job's data/ (JOB_DIR: bin/claude-job sets it).
     data = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve() / "data"

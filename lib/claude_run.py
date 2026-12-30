@@ -407,7 +407,7 @@ def claude_read_places(cwd):
 
 def read_places(cwd, places=(), programs=(), pi=None):
     """Everything a confined run may read: SYSTEM_READ, its working folder and `places`, the code's
-    bin/, lib/ and templates/, nocha.toml, Obsidian's daily notes settings, Claude's folder (claude_read_places), git's settings, and where
+    bin/, lib/ and templates/, nocha.toml, Claude's folder (claude_read_places), git's settings, and where
     Claude, Node, Python, git and `programs` are installed."""
     home = pathlib.Path.home()
     if pi is not None:  # pi's folder instead of Claude's: neither reads the other's sign-in
@@ -415,7 +415,6 @@ def read_places(cwd, places=(), programs=(), pi=None):
     else:
         own, engine = [home / ".claude.json", *claude_read_places(cwd)], CLAUDE
     return [*SYSTEM_READ, cwd, *places, *(jobs.CODE / d for d in ("bin", "lib", "templates")), jobs.SETTINGS,
-            jobs.NOTES / ".obsidian" / "daily-notes.json",  # what daily notes are called: bin/note reads it (nocha_home.py)
             home / ".gitconfig", home / ".config" / "git", *own,
             *program_places([engine, "node", sys.executable, "python3", "git", *programs]), *EXTRA_READ]
 

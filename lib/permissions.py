@@ -4,11 +4,12 @@
 Places and command names, never this machine's paths: claude_rules, readable and writable turn them into those here.
 What a conversation may reach is in lib/access.py."""
 import dataclasses
+import datetime as dt
 import os
 import pathlib
 import re
 
-from nocha_home import BIN, FOLDERS, JobError, NOTES, settings, toml_text, with_folders
+from nocha_home import BIN, daily_id, FOLDERS, JobError, NOTES, settings, toml_text, with_folders
 
 # The vault's folders to warn me about when a job with the web gets one (risk; nocha.toml's `private` replaces them): my days,
 # their originals (Archive/), people, my DMs, and what jobs without the web posted, which quotes them.
@@ -42,7 +43,7 @@ def rules_from(m, where, d, prefix=""):
 
 def _sub(place):
     base, _, sub = place.partition(":")
-    return base, with_folders(sub).strip("/")
+    return base, _in_notes(sub) if base == "notes" else with_folders(sub).strip("/")
 
 
 def covers(places, place):
@@ -86,7 +87,13 @@ def private(places):
     def meets(sub, folder):
         a, b = f"{sub.lower()}/", f"{folder.lower()}/"
         return a.startswith(b) or b.startswith(a)
-    return [p for p in places for base, sub in [_sub(p)] if base == "notes" and sub and any(meets(sub, f) for f in PRIVATE)]
+    mine = "{daily}" in settings().get("private", DEFAULT_PRIVATE)  # at the vault's top PRIVATE can't name them
+    out = []
+    for p in places:
+        base, sub = _sub(p)
+        if base == "notes" and sub and (any(meets(sub, f) for f in PRIVATE) or (mine and p == "notes:{daily}")):
+            out.append(p)
+    return out
 
 
 def risk(rules):
@@ -94,7 +101,7 @@ def risk(rules):
     I decide what a job gets, and see this before it's made (access)."""
     if not rules.web:
         return ""
-    named = ["all your notes"] if web_and_vault(rules) else list(dict.fromkeys(f"{_sub(p)[1]}/" for p in private(rules.read + rules.write)))
+    named = ["all your notes"] if web_and_vault(rules) else list(dict.fromkeys(place_words(p).removeprefix("your notes in ") for p in private(rules.read + rules.write)))
     named += ["your calendar"] if rules.calendar else []
     if not named:
         return ""
@@ -128,15 +135,27 @@ def limits_toml(lim):
             + ("calendar = true\n" if lim.calendar else ""))
 
 
-PRIVATE = [with_folders(f).strip("/ ") for f in settings().get("private", DEFAULT_PRIVATE)]
+PRIVATE = [p for f in settings().get("private", DEFAULT_PRIVATE) if (p := with_folders(f).strip("/ "))]
+
+
+def _in_notes(sub):
+    """A place's folder, with its {names} filled in. The daily notes at the vault's top have no folder of their own:
+    {daily} is then only today's note, never all the notes."""
+    if sub == "{daily}" and not FOLDERS["daily"]:
+        return f"{daily_id(dt.date.today())}.md"
+    return with_folders(sub).strip("/")
+
+
+def _rule(tool, path):
+    return f"{tool}(/{path})" if path.suffix == ".md" else f"{tool}(/{path}/**)"
 
 
 def place_path(d, place):
     """'job' → the job's folder, 'job:data' → its data/, 'notes' → the vault, 'notes:Study' → Study/,
-    'notes:{daily}' → the daily notes' folder (nocha.toml [folders])."""
+    'notes:{daily}' → the daily notes' folder (nocha.toml [folders]); when they're at the vault's top, today's note."""
     base, _, sub = place.partition(":")
     root = {"job": pathlib.Path(d), "notes": NOTES}.get(base)
-    sub = with_folders(sub).strip("/")
+    sub = _in_notes(sub)
     if root is None or any(s in ("", ".", "..") for s in sub.split("/") if sub):
         raise JobError(f"jobs/{pathlib.Path(d).name}: `{place}` isn't a place (job, job:<folder>, notes, notes:<folder>)")
     return (root / sub) if sub else root
@@ -159,9 +178,9 @@ def claude_rules(job):
         allow += ["Agent"]
     if r.read:
         allow += ["Glob", "Grep"]
-    allow += [f"Read(/{place_path(job.dir, p)}/**)" for p in r.read]
+    allow += [_rule("Read", place_path(job.dir, p)) for p in r.read]
     # Edit rules cover every tool that writes files.
-    allow += [f"Edit(/{place_path(job.dir, p)}/**)" for p in r.write]
+    allow += [_rule("Edit", place_path(job.dir, p)) for p in r.write]
     home = home_notes(job)
     if home:
         allow += [r for r in ("Glob", "Grep") if r not in allow] + [f"Read(/{home}/**)", f"Edit(/{home}/**)"]
@@ -172,6 +191,8 @@ def claude_rules(job):
 def place_words(place):
     """A place in plain words: 'job' → its own folder, 'notes:Study' → your notes in Study/."""
     base, _, sub = place.partition(":")
+    if base == "notes" and sub == "{daily}" and not FOLDERS["daily"]:
+        return "today’s note"
     sub = with_folders(sub).strip("/")
     if base == "job":
         return {"": "its own folder", "data": "its results"}.get(sub, f"its folder {sub}/")

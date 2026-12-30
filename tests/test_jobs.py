@@ -265,19 +265,22 @@ class Folders(unittest.TestCase):
                                        "dms": "DMs", "attachments": "Attachments", "reading": "Reading"})
 
     def test_the_daily_folder_when_the_settings_dont_say(self):
+        def folder_of(vault):
+            os.environ.pop("NOCHA_DAILY", None)  # what was found before
+            return jobs.daily_setup(vault, {})["folder"]
         with tempfile.TemporaryDirectory() as d:
             vault = pathlib.Path(d)
-            self.assertEqual(jobs.daily_folder(vault), "Journal")
+            self.assertEqual(folder_of(vault), "Journal")
             (vault / "Daily").mkdir()
-            self.assertEqual(jobs.daily_folder(vault), "Journal")  # no daily notes in it
+            self.assertEqual(folder_of(vault), "Journal")  # no daily notes in it
             (vault / "Daily" / "2026-12-23.md").write_text("x")
-            self.assertEqual(jobs.daily_folder(vault), "Daily")
+            self.assertEqual(folder_of(vault), "Daily")
             obsidian = vault / ".obsidian" / "daily-notes.json"
             obsidian.parent.mkdir()
             for text, folder in (('{"folder": "Notes/Days/"}', "Notes/Days"), ('{"folder": ""}', "Daily"),
                                  ('{"folder": "../out"}', "Daily"), ('[]', "Daily"), ('not json', "Daily")):
                 obsidian.write_text(text)
-                self.assertEqual(jobs.daily_folder(vault), folder, text)
+                self.assertEqual(folder_of(vault), folder, text)
 
     def test_an_install_that_doesnt_say_where_daily_notes_go(self):
         with tempfile.TemporaryDirectory() as d:
@@ -291,7 +294,7 @@ class Folders(unittest.TestCase):
                          {**jobs.DEFAULT_FOLDERS, "daily": "Journal/Days"})
 
     def test_refuses_what_isnt_a_folder_in_the_vault(self):
-        for toml in ('daily = "/abs"\n', 'daily = "../out"\n', 'daily = ""\n', 'jobs = ".hidden"\n',
+        for toml in ('daily = "/abs"\n', 'daily = "../out"\n', 'jobs = ""\n', 'jobs = ".hidden"\n',
                      'daily = 3\n', 'inbox = "In"\n'):
             with self.subTest(toml=toml), self.assertRaises(SystemExit):
                 self.folders(toml)

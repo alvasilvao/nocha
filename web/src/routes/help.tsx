@@ -90,7 +90,7 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
-          Every job posts in its own channel, and the <b>Journal</b> holds your daily notes. A channel is a folder in your
+          Every job posts in its own channel, and the <b>Journal</b> holds your daily notes, in the folder and with the names your Obsidian gives them (or as you choose in Settings → Notes). A channel is a folder in your
           notes and each post is a note in it. Any folder can become a channel from its menu (“Show as channel”).
         </li>
         <li>

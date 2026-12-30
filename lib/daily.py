@@ -39,19 +39,16 @@ def format_date(d, fmt):
 
 
 def problem(fmt):
-    """Why Nocha can't name daily notes so: "folders" (a / in it: not yet), "name" (it doesn't say one day, or
-    can't be a note's name). None if it can."""
-    if "/" in fmt:
-        return "folders"
+    """Whether Nocha can't name daily notes so: it doesn't say one day, or can't be a note's name. A / makes folders
+    ('YYYY/MM/YYYY-MM-DD')."""
     parts = [m for m in MOMENT.finditer(fmt) if not m.group().startswith("[")]
     used = {m.group() for m in parts}
     if used - set(PARTS) or not (used & {"YYYY", "YY"} and used & {"MMMM", "MMM", "MM", "M"} and used & {"DD", "Do", "D"}):
-        return "name"
+        return True
     # 1112026 is the 1st of November and the 11th of January.
     if any(a.end() == b.start() and {a.group(), b.group()} & {"D", "M", "W"} for a, b in zip(parts, parts[1:])):
-        return "name"
-    name = format_date(dt.date(2026, 12, 3), fmt)
-    return "name" if BAD_NAME.search(name) or name.startswith(".") or name != name.strip() else None
+        return True
+    return any(not n or BAD_NAME.search(n) or n.startswith(".") or n != n.strip() for n in format_date(dt.date(2026, 12, 3), fmt).split("/"))
 
 
 @functools.lru_cache(maxsize=16)
@@ -83,3 +80,68 @@ def read_name(name, fmt):
     except ValueError:  # 2026-02-31, 0000-00-00
         return None
     return day if format_date(day, fmt) == name else None
+
+
+def last_part(fmt):
+    """The note's own name in a format with folders: 'YYYY-MM-DD' in 'YYYY/MM/YYYY-MM-DD'."""
+    return fmt.rsplit("/", 1)[-1]
+
+
+def day_in(rel, fmt, deep):
+    """The day of a note, by its path in the daily notes' folder (no .md), or None: as the format has it, or (moved to a
+    year's folder, say; `deep`: in any folder in there) by its name alone, in the format's last part or YYYY-MM-DD. Not
+    in Threads/: those are the replies'. The same as dayOfDaily in web/src/lib/daily-name.ts."""
+    parts = rel.split("/")
+    if parts[0] == "Threads" or any(p.startswith(".") for p in parts):
+        return None
+    if day := read_name(rel, fmt):
+        return day
+    if len(parts) > 1 and not deep:
+        return None
+    last = last_part(fmt)
+    return (None if last == fmt or problem(last) else read_name(parts[-1], last)) or (read_name(parts[-1], fmt) if "/" not in fmt else None) \
+        or read_name(parts[-1], ISO)
+
+
+# What daily notes are called and the folders they're sorted in, when no setting says: the usual ones (public vaults'
+# settings, 2026-12-30), for finding them (found_in).
+NAMES = ["YYYY-MM-DD", "DD-MM-YYYY", "MM-DD-YYYY", "YYYY_MM_DD", "YYYY.MM.DD", "DD.MM.YYYY", "YYYYMMDD", "YYYY MM DD",
+         *(f"YYYY-MM-DD{gap}{d}" for gap in (" ", "-", ", ", "_") for d in ("dddd", "ddd")), "YYYY年MM月DD日"]
+SORTED = ["YYYY/MM", "YYYY/MM-MMMM", "YYYY/MM-MMM", "YYYY/MMMM", "YYYY/YYYY-MM", "YYYY-MM", "YYYY"]
+FORMATS = [*(f"{folders}/{name}" for folders in SORTED for name in NAMES), "YYYY/MM/DD", *NAMES]
+ENOUGH = 3  # notes named by a day, to take a folder for theirs
+
+
+def found_in(notes):
+    """(folder, format) of the daily notes among these (their paths, no .md), by their names: the folder with the most,
+    named as its latest day is. None: too few to say."""
+    count, latest, notes_in = {}, {}, {}
+    for rel in notes:
+        if not any(c.isdigit() for c in rel.rsplit("/", 1)[-1]):
+            continue
+        parts, seen, folders = rel.split("/"), set(), set()
+        for fmt in FORMATS:  # the deepest first, so Journal/2026/12/2026-12-30 is in Journal, not in 12
+            deep = fmt.count("/") + 1
+            # 03-12-2026 is two days: both count, and the other names say which.
+            twin = {"DD-MM-YYYY": "MM-DD-YYYY", "MM-DD-YYYY": "DD-MM-YYYY"}.get(last_part(fmt))
+            if len(parts) < deep or (seen and not (twin and fmt.replace(last_part(fmt), twin) in seen)):
+                continue
+            day = read_name("/".join(parts[-deep:]), fmt)
+            if day:
+                seen.add(fmt)
+                folder = "/".join(parts[:-deep])
+                folders.add(folder)
+                at = count.setdefault(folder, {})
+                at[fmt] = at.get(fmt, 0) + 1
+                latest[(folder, fmt)] = max(latest.get((folder, fmt), day), day)
+        for folder in folders:
+            notes_in[folder] = notes_in.get(folder, 0) + 1
+    folder = max(sorted(notes_in), key=notes_in.get, default=None)
+    if folder is None or notes_in[folder] < ENOUGH:
+        return None
+    formats = count[folder]
+    for fmt in list(formats):
+        other = fmt.replace("DD-MM-YYYY", "MM-DD-YYYY") if "DD-MM-YYYY" in fmt else fmt
+        if other != fmt and other in formats:  # the day first, unless the other reads more of them
+            formats.pop(fmt if formats[other] > formats[fmt] else other)
+    return folder, max(formats, key=lambda fmt: (latest[(folder, fmt)], formats[fmt]))

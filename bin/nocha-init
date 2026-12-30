@@ -31,8 +31,8 @@ hosts = []
 # Folders in the vault with a meaning (these are the defaults; uncomment one to change it). Set them
 # before they hold notes, or move the folder too.
 # [folders]
-# daily = "Journal"                   # a note a day: the Journal (unset: Obsidian's, else Daily/ if it has them)
-# daily_format = "YYYY-MM-DD"         # what a daily note is called, e.g. "DD-MM-YYYY" (unset: Obsidian's)
+# daily = "Journal"                   # a note a day: the Journal ("": the top; unset: Obsidian's, else where they are)
+# daily_format = "YYYY-MM-DD"         # what a daily note is called, "DD-MM-YYYY", "YYYY/MM/YYYY-MM-DD" (unset: as daily)
 # daily_template = "Templates/Daily"  # a new daily note starts from this note, if it's there
 # jobs = "Jobs"                       # a job's channel gets its folder here: Jobs/<label>
 # dms = "DMs"                         # direct messages with your agents, a folder each: DMs/Nocha

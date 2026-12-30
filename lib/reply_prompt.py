@@ -227,7 +227,7 @@ def vault_instructions():
     deny rules hold either way."""
     files = jobs.instructions_files(NOTES)
     head = (f"My notes vault is {NOTES}. When you read or change notes, follow its instructions below. Their paths are "
-            f"relative to {NOTES}: if you're not in that folder, use the full path (`{NOTES}/{jobs.FOLDERS['daily']}/…`). "
+            f"relative to {NOTES}: if you're not in that folder, use the full path (`{NOTES / jobs.FOLDERS['daily']}/…`). "
             "What you're told you may read and write comes first.\n\n")
     return head + ("\n\n".join(f.read_text() for f in files) if files else jobs.default_instructions())
 

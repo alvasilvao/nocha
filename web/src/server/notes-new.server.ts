@@ -159,7 +159,7 @@ const othersSince = (id: string, seen: Seen | undefined) => changesOf(id, 50).fi
 
 /** A line in a card: links as they read, not where they go; a day by its name, and no list mark. */
 const cardLine = (l: string) =>
-  plainLine(l.replace(/^\s*[-*+] /, '').replace(/\[\[([^[\]|#\n]{1,1000})\]\]/g, (all, id: string) => (dayNamed(id.slice(id.lastIndexOf('/') + 1)) ? noteName(id) : all))).replace(/!?\[([^\]]{0,2000})\]\([^)]{0,4000}\)/g, '$1')
+  plainLine(l.replace(/^\s*[-*+] /, '').replace(/\[\[([^[\]|#\n]{1,1000})\]\]/g, (all, id: string) => (dayNamed(id) ? noteName(id) : all))).replace(/!?\[([^\]]{0,2000})\]\([^)]{0,4000}\)/g, '$1')
 
 function shownLine({ was, now }: DiffLine): ShownLine {
   if (was === undefined) return { now: [{ t: cardLine(now!) }] }

@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { NOTES_DIR } from '#/server/notes.server'
-import { CODE, ROOT } from '#/server/paths.server'
+import { CODE, ROOT, checkConfig, dailyNaming, folders } from '#/server/paths.server'
 
 /** `notes`: null when counting them would have kept the list waiting. */
 export type FolderEntry = { name: string; path: string; notes: number | null; vault: boolean }
@@ -159,6 +159,54 @@ export function makeFolder(parent: string, name: string) {
 // A TOML basic string: JSON's escapes are TOML's (\n, \u0001, …), so no name can end it early.
 const toml = (s: string) => JSON.stringify(s).replace(/\x7f/g, '\\u007f')
 
+const TOML = path.join(ROOT, 'nocha.toml')
+const readToml = () => {
+  try {
+    return fs.readFileSync(TOML, 'utf8')
+  } catch {
+    return '' // no nocha.toml yet
+  }
+}
+
+/** nocha.toml's text with these set in [folders], the rest as it was. */
+export function withFolders(text: string, set: Record<string, string>) {
+  const lines = text.split('\n')
+  let at = lines.findIndex((l) => /^\s*\[folders\]\s*(#.*)?$/.test(l))
+  if (at < 0) {
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop()
+    at = lines.push(...(lines.length ? [''] : []), '[folders]', '') - 2
+  }
+  for (const [key, value] of Object.entries(set)) {
+    const next = lines.findIndex((l, i) => i > at && /^\s*\[/.test(l))
+    const had = lines.findIndex((l, i) => i > at && (next < 0 || i < next) && new RegExp(`^\\s*${key}\\s*=`).test(l))
+    if (had < 0) lines.splice(at + 1, 0, `${key} = ${toml(value)}`)
+    else lines[had] = `${key} = ${toml(value)}`
+  }
+  return lines.join('\n')
+}
+
+/** Where the daily notes are and what they're called, kept in nocha.toml: put back if lib/nocha_home.py refuses it. */
+export function keepDaily(folder: string, format: string) {
+  const was = readToml()
+  fs.writeFileSync(TOML, withFolders(was, { daily: folder, daily_format: format }))
+  try {
+    checkConfig()
+  } catch (e) {
+    fs.writeFileSync(TOML, was)
+    console.error('daily notes:', e)
+    throw new Error('Nocha can’t name daily notes so: the folder is one in your notes, and the name has the day, the month and the year', { cause: e })
+  }
+}
+
+/** Uses these for the daily notes, then restarts: they're read when Nocha starts. */
+export function chooseDaily(folder: string, format: string, restart: () => void = () => void setTimeout(() => process.exit(75), 400)) {
+  const [to, name] = [folder, format].map((s) => s.trim().replace(/^\/+|\/+$/g, ''))
+  if (to === folders().daily && name === dailyNaming().format) return { restarting: false }
+  keepDaily(to, name)
+  restart()
+  return { restarting: true }
+}
+
 /** Uses this folder for notes: nocha.toml's `notes`, then a restart (in a moment, after the answer). */
 export function chooseFolder(dir: string, restart: () => void = () => void setTimeout(() => process.exit(75), 400)) {
   const p = allowed(dir)
@@ -166,16 +214,9 @@ export function chooseFolder(dir: string, restart: () => void = () => void setTi
   if (p === path.resolve(NOTES_DIR)) return { path: p, restarting: false }
   if (roots().includes(p)) throw new Error('Pick a folder inside it, not the whole of it')
   if ([ROOT, CODE].some((own) => inside(path.resolve(own), p))) throw new Error('That folder holds Nocha itself: pick one inside it')
-  const file = path.join(ROOT, 'nocha.toml')
-  let text = ''
-  try {
-    text = fs.readFileSync(file, 'utf8')
-  } catch {
-    // no nocha.toml yet
-  }
+  const text = readToml()
   const line = `notes = ${toml(p)}`
-  text = /^notes\s*=.*$/m.test(text) ? text.replace(/^notes\s*=.*$/m, line) : `${line}\n${text}`
-  fs.writeFileSync(file, text)
+  fs.writeFileSync(TOML, /^notes\s*=.*$/m.test(text) ? text.replace(/^notes\s*=.*$/m, () => line) : `${line}\n${text}`)
   restart()
   return { path: p, restarting: true }
 }

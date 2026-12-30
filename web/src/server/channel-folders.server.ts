@@ -39,7 +39,7 @@ export function channelFolder(channelId: string) {
     | { folder: string | null; label: string }
     | undefined
   if (!ch) throw new Error(`No channel ${channelId}`)
-  if (ch.folder) return ch.folder
+  if (ch.folder !== null) return ch.folder // '': the Journal, at the vault's top
   const base = `${JOBS}/${safeName(ch.label) || safeName(channelId) || 'Channel'}`
   const taken = stmt('SELECT 1 FROM channels WHERE folder = ? COLLATE NOCASE')
   let folder = base

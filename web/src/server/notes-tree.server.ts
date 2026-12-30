@@ -2,7 +2,7 @@
 // post or a channel changes: a big vault's is megabytes, and it was rebuilt on every page.
 import { stmt } from './db.server'
 import { canUntag } from './channel-folders.server'
-import { NOTES_DIR, allTags, channelAround, channelMarks, folders, hashOf, refresh, treeVersion } from './notes.server'
+import { NOTES_DIR, allTags, channelAround, channelMarks, folders, hashOf, postFolder, refresh, treeVersion } from './notes.server'
 import { postNoteOfThreadNote } from './thread-notes.server'
 import type { PostPlace } from './note-view.server'
 import type { NoteRef } from '#/lib/note-links'
@@ -65,8 +65,8 @@ export function buildTree() {
   const byNote = new Map(rows.map((r) => [r.note_id, r]))
   const posts: Record<string, PostPlace> = {}
   for (const n of notes) {
-    if (!channelAround(n.folder)) continue
     const thread = postNoteOfThreadNote(n.id)
+    if (!thread && !channelAround(n.folder) && postFolder(n.id) === null) continue
     const r = byNote.get(thread ?? n.id)
     if (r) posts[n.id] = { channel: r.name, id: r.id, thread: !!thread }
   }

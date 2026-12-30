@@ -15,7 +15,7 @@ import { getSetupState } from '#/functions/welcome'
 import { cn } from '#/lib/utils'
 
 /** Waits for Nocha to answer again after its restart, then reloads the page. */
-async function reloadWhenBack() {
+export async function reloadWhenBack() {
   await new Promise((r) => setTimeout(r, 1500))
   for (let i = 0; i < 40; i++) {
     try {

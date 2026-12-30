@@ -1,6 +1,6 @@
 // Choosing where the notes are (server/notes-place.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
-import { browse, browseHost, chooseFolder, chooseHost, hostSwitch, makeFolder } from '#/server/notes-place.server'
+import { browse, browseHost, chooseDaily, chooseFolder, chooseHost, hostSwitch, makeFolder } from '#/server/notes-place.server'
 
 export type { Browse, FolderEntry, HostBrowse } from '#/server/notes-place.server'
 
@@ -15,6 +15,11 @@ export const makeNotesFolder = createServerFn({ method: 'POST' })
 export const chooseNotesFolder = createServerFn({ method: 'POST' })
   .validator((dir: string) => String(dir ?? '').slice(0, 1000))
   .handler(({ data }) => chooseFolder(data))
+
+/** Where the daily notes are and what they're called (Settings → Notes). */
+export const chooseDailyNotes = createServerFn({ method: 'POST' })
+  .validator((d: { folder: string; format: string }) => ({ folder: String(d.folder ?? '').slice(0, 500), format: String(d.format ?? '').slice(0, 200) }))
+  .handler(({ data }) => chooseDaily(data.folder, data.format))
 
 export const browseHostFolders = createServerFn({ method: 'GET' })
   .validator((dir: string | undefined) => (dir ? String(dir).slice(0, 1000) : undefined))

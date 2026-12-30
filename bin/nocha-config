@@ -21,7 +21,7 @@ import jobs  # noqa: E402
 
 where = {"home": str(jobs.ROOT), "notes": str(jobs.NOTES), "code": str(jobs.CODE),
          "hosts": ",".join(jobs.settings().get("hosts", [])), "folders": jobs.FOLDERS,
-         "daily_format": jobs.DAILY_FORMAT, "daily_refused": jobs.DAILY_REFUSED, "reply": jobs.REPLY, "voice": jobs.VOICE}
+         "daily_format": jobs.DAILY_FORMAT, "daily_refused": jobs.DAILY_REFUSED, "daily_from": jobs.DAILY_SETUP["from"], "reply": jobs.REPLY, "voice": jobs.VOICE}
 args = sys.argv[1:]
 if not args:
     print(json.dumps(where))

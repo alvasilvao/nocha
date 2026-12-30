@@ -153,7 +153,17 @@ def main():
         out = insert_under_heading(body, a.section, new_lines) if a.section else append(body, new_lines)
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_name(f".{f.name}.{os.getpid()}.tmp")
-        tmp.write_text(out)
+        try:
+            tmp.write_text(out)
+        except PermissionError:
+            # A run may change the notes at the vault's top, not make files there (lib/landlock.py): written in place.
+            if before is None:
+                sys.exit(f"note: {note_id} isn't there yet, and a new note can't be made there from here")
+            if current() != before:
+                continue
+            f.write_text(out)
+            print(f"{note_id}: added {len(new_lines)} line(s)")
+            return
         if current() != before:
             tmp.unlink(missing_ok=True)
             continue

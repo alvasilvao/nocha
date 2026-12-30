@@ -2,7 +2,7 @@
 //
 // A folder of the notes vault tagged as a channel (a `.channel` file in it, notes.server.ts) is a
 // channel; every note directly in it is a post there. Jobs' channels are in Jobs/ (Jobs/Football →
-// ~football), the Journal is Daily/, and any other folder can be tagged too (setChannel, in
+// ~football), the Journal is the daily notes, wherever they are (postFolder), and any other folder can be tagged too (setChannel, in
 // channel-folders.server.ts). The files are the truth: the message rows of those posts are their index
 // (note_id), so unread state, threads, Catch up and search work as for any message. The tag names its
 // channel, so a tagged folder moved or renamed keeps its channel, posts and read state.
@@ -15,18 +15,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { bus, notify } from './bus.server'
 import { db, stmt } from './db.server'
-import { NOTES_DIR, channelMarks, isChannelFolder, isUnread, markChanged, notesVersion, refresh } from './notes.server'
+import { NOTES_DIR, channelMarks, isUnread, markChanged, notesVersion, postFolder, refresh } from './notes.server'
 import { parseDaily } from './periodic.server'
 import { myIdentity } from './settings.server'
 import { anyUnread } from './unread.server'
 import { slug } from '#/lib/names'
-
-/** The channel folder a note is a post in ('Jobs/Football' for 'Jobs/Football/2026-12-14'), or null. */
-function feedFolderOf(noteId: string) {
-  const slash = noteId.lastIndexOf('/')
-  const folder = slash < 0 ? '' : noteId.slice(0, slash)
-  return isChannelFolder(folder) ? folder : null
-}
 
 /** A channel id no channel has yet: folder:<name>, with a number if needed. */
 export function freeChannelId(folder: string) {
@@ -92,7 +85,7 @@ export function syncFeeds({ force = false, untagged }: { force?: boolean; untagg
   // Oldest first, so posts found together get ids in the order they were written (a channel is
   // in id order); a daily note counts from its day.
   const files = [...notes.values()]
-    .filter((e) => feedFolderOf(e.id) !== null && !isUnread(e.id))
+    .filter((e) => postFolder(e.id) !== null && !isUnread(e.id))
     .sort((a, b) => postTime(a) - postTime(b))
   const present = new Set(files.map((e) => e.id))
   const changed = new Set<string>()
@@ -174,7 +167,7 @@ export function syncFeeds({ force = false, untagged }: { force?: boolean; untagg
         changed.add(tagged)
         continue
       }
-      const movedIn = orphanByBody.size ? files.filter((e) => feedFolderOf(e.id) === folder && orphanByBody.has(text(e))) : []
+      const movedIn = orphanByBody.size ? files.filter((e) => postFolder(e.id) === folder && orphanByBody.has(text(e))) : []
       const from = movedIn.map((e) => orphanByBody.get(text(e))!.channel_id)[0]
       const fromFolder = from && (stmt('SELECT folder FROM channels WHERE id = ?', true).get(from) as string | null)
       if (!tagged && from && fromFolder && !feedFolders.some((f) => f.toLowerCase() === fromFolder.toLowerCase())) {
@@ -192,7 +185,7 @@ export function syncFeeds({ force = false, untagged }: { force?: boolean; untagg
 
     const update = stmt('UPDATE messages SET body = ? WHERE id = ?')
     for (const e of files) {
-      const channel = channelOf.get(feedFolderOf(e.id)!.toLowerCase())!
+      const channel = channelOf.get(postFolder(e.id)!.toLowerCase())!
       const row = byNote.get(e.id)
       if (row) {
         // Moved in Nocha to another channel's folder: the post and its thread go there.

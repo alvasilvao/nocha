@@ -14,7 +14,6 @@ sys.path.insert(0, os.path.join(os.environ.get("NOCHA_CODE") or pathlib.Path(__f
 import checkboxes  # noqa: E402
 import jobs  # noqa: E402
 
-DAILY = jobs.FOLDERS["daily"]  # the daily notes' folder (nocha.toml's [folders])
 
 MIN_WORDS = 10   # a day with fewer of my own words isn't a day I wrote
 TODOS = 60       # open to-dos shown, oldest first
@@ -52,7 +51,7 @@ def words(text):
 
 def open_todos(notes, end):
     """Open to-dos of the daily notes up to `end`, oldest first, with how long each has been there."""
-    return [f"- ({(end - day).days} days old, {DAILY}/{f.stem}) {line}"
+    return [f"- ({(end - day).days} days old, {f.relative_to(jobs.NOTES).as_posix()[:-3]}) {line}"
             for day, f in sorted(notes.items()) if day <= end
             for line, _ in checkboxes.open_todos(f.read_text(errors="replace"))]
 

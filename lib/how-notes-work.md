@@ -40,7 +40,7 @@ They go after its words, in this order, each optional:
 
 ## Folders
 
-- **Daily notes** are named by their day (`{daily_example}.md`), all in one folder.
+- **Daily notes** are named by their day (`{daily_example}.md`).
 - **A channel** is a folder with a `.channel` file in it: each note there is a post, and its `Threads/` holds the
   replies. A new note in one becomes a post. Leave `.channel` files and `Threads/` to Nocha.
 - Names starting with `.` aren't notes. Deleted notes wait in `.trash/`.

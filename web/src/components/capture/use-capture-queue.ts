@@ -7,7 +7,7 @@ import { MIN_BYTES, nothingHeard, refused, send } from '#/components/capture/sen
 import type { Saved } from '#/components/capture/send'
 import { useAssistant } from '#/hooks/use-assistant'
 import { changeKey } from '#/lib/change-key'
-import { dayNamed } from '#/lib/daily-name'
+import { dayNamed, dayOfDaily } from '#/lib/daily-name'
 import { ymd } from '#/lib/dates'
 import { DM_CHANNEL } from '#/lib/dm'
 import { errorText, isUnavailable } from '#/lib/errors'
@@ -56,7 +56,7 @@ export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string)
   // A daily note is a post in the Journal; any other note opens on its page.
   const open = useCallback(
     (id: string) =>
-      id.startsWith(`${dailyFolder}/`) && !id.slice(dailyFolder.length + 1).includes('/')
+      dayOfDaily(id, dailyFolder)
         ? navigate(channelLink('journal'))
         : navigate({ to: '/notes/$', params: { _splat: noteSlug(id) }, search: {} }),
     [navigate, dailyFolder],
@@ -93,7 +93,7 @@ export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string)
       }
       // Sent late (it waited offline) from another day: say which.
       const today = ymd(new Date())
-      const day = dayNamed(r.id.split('/').pop()!)
+      const day = dayNamed(r.id)
       toastCaptured(r, r.text, {
         icon,
         open: () => open(r.id),

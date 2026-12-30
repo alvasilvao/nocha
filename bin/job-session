@@ -118,7 +118,7 @@ def reply_under_note(job, md, claude_sid, answer):
         return
     who = nocha_client.author_of(job)  # its agent
     # The day's note has the name daily notes have here (jobs.daily_id), the result always its day's.
-    day = daily.read_name(md.stem, daily.ISO) if note == f"{jobs.FOLDERS['daily']}/{{date}}" else None
+    day = daily.read_name(md.stem, daily.ISO) if note == jobs.with_folders("{daily}/{date}") else None
     msg = {"channel": channel, "threadNote": jobs.daily_id(day) if day else note.replace("{date}", md.stem), "body": answer,
            "author": job_dir.name, "authorName": who["label"], "authorIcon": who["icon"],
            "meta": {"claudeSession": claude_sid, "job": job_dir.name, **({"web": True} if job.rules.web else {})}}

@@ -23,7 +23,6 @@ sys.path.insert(0, os.path.join(os.environ.get("NOCHA_CODE") or pathlib.Path(__f
 import jobs  # noqa: E402
 
 NOTES = jobs.NOTES  # the vault, as every script finds it (lib/jobs.py)
-DAILY = jobs.FOLDERS["daily"]  # the daily notes' folder (nocha.toml's [folders])
 KINDS = {"person": "People", "place": "Places", "topic": "Topics"}
 MENTIONS = "## Mentions"
 # A new page's frontmatter, by kind: `aliases: []` always, the rest only when the review knew it.
@@ -160,9 +159,9 @@ def write_atomic(path, text):
     tmp.replace(path)
 
 
-def add_mention(body, line, day):
+def add_mention(body, line, note_id):
     """The page with the day's line at the end of ## Mentions (once per day)."""
-    if re.search(r"(?m)^- \[\[" + re.escape(f"{DAILY}/{day}") + r"(\|[^\]]*)?\]\]", body):
+    if re.search(r"(?m)^- \[\[" + re.escape(note_id) + r"(\|[^\]]*)?\]\]", body):
         return body
     lines = body.rstrip("\n").split("\n")
     start = next((i for i, l in enumerate(lines) if l.strip() == MENTIONS), None)
@@ -193,15 +192,15 @@ def new_page(folder, ab, line, fields):
     return fm + (f"{ab}\n\n" if ab else "") + f"{MENTIONS}\n{line}\n"
 
 
-def update_pages(mentions, day):
-    """Makes the missing pages and adds the day's mentions. Returns (made, updated) page names."""
+def update_pages(mentions, note_id):
+    """Makes the missing pages and adds the mentions in this daily note. Returns (made, updated) page names."""
     made, updated = [], []
     for folder, name, ab, mention, fields in mentions:
         f = page_file(folder, name)
-        line = f"- [[{DAILY}/{day}]]" + (f" {mention}" if mention else "")
+        line = f"- [[{note_id}]]" + (f" {mention}" if mention else "")
         if f.exists():
             body = f.read_text()
-            new = add_mention(body, line, day)
+            new = add_mention(body, line, note_id)
             if new != body:
                 write_atomic(f, new)
                 updated.append(f"{folder}/{f.stem}")

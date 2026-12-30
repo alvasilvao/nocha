@@ -1,6 +1,6 @@
 // What a daily note is called: a day to its name and back, in moment.js's formats, as Obsidian's Daily notes plugin has
 // them ('YYYY-MM-DD', 'DD-MM-YYYY', 'dddd, MMMM Do YYYY'). Runs in the page and on the server; the scripts' lib/daily.py
-// does the same (tests/date-formats.json checks both). Which format can be used is decided there (its `problem`).
+// does the same (tests/date-formats.json checks both). Which format can be used, and where the notes are, is decided there and in lib/nocha_home.py (daily_setup).
 import { DAY_NAMES, MONTHS, isDay, pad, ymd } from '#/lib/dates'
 
 const ISO = 'YYYY-MM-DD'
@@ -108,23 +108,64 @@ export function readName(name: string, fmt: string, address = false): string | n
 
 // ── This vault's ─────────────────────────────────────────────────────────────────────────
 
-// Set once: by the server from its settings (server/periodic.server.ts), by the page from what the server says (routes/__root.tsx).
+// Set once: by the server from its settings (server/notes-index.server.ts), by the page from what the server says (routes/__root.tsx).
 let format = ISO
 export const setDailyFormat = (fmt: string | undefined) => void (format = fmt ?? ISO)
 
-/** A day's note's name. */
+const lastPart = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+
+/** The name alone says the day: in 'YYYY/MM/YYYY-MM-DD' it does, in 'YYYY/MM/DD' only with its folders. */
+const wholeDay = (part: string) => {
+  const tokens = part.replace(/\[[^\]]*\]/g, '')
+  return /YY/.test(tokens) && /M/.test(tokens) && /D/.test(tokens)
+}
+
+/** A day's note's path in their folder ('2026/12/2026-12-15' when the format sorts them). */
 export const dailyName = (d: Date) => formatDate(d, format)
+/** What that note is called: its {{title}}. */
+export const dailyTitle = (d: Date) => lastPart(dailyName(d))
 
 /**
- * The day ('2026-12-15') a note with this name (without its folder) is named by, or null. YYYY-MM-DD counts whatever the format:
- * jobs' posts are named so, and so were the daily notes before Nocha read Obsidian's format.
+ * The day ('2026-12-15') a note with this name, or id, is named by, or null; `address`: it's its page's address. YYYY-MM-DD
+ * counts whatever the format: jobs' posts are named so, and so were the daily notes before Nocha read Obsidian's format.
  */
-export const dayNamed = (name: string, address = false) => (isDay(name) ? readName(name, ISO) : null) ?? (format === ISO ? null : readName(name, format, address))
-
-/** The day a note (its id, or its address) is the daily note of, or null: one right in their folder, named by a day. */
-export function dayOfDaily(idOrSlug: string, folder: string): string | null {
-  const cut = idOrSlug.lastIndexOf('/')
-  const at = idOrSlug.slice(0, cut)
-  if (at === folder) return dayNamed(idOrSlug.slice(cut + 1))
-  return at === folder.split('/').map(slug).join('/') ? dayNamed(idOrSlug.slice(cut + 1), true) : null
+export function dayNamed(nameOrId: string, address = false): string | null {
+  const name = lastPart(nameOrId)
+  if (isDay(name)) return readName(name, ISO)
+  if (format === ISO) return null
+  const deep = format.split('/').length
+  const last = lastPart(format)
+  return (
+    (deep > 1 ? readName(nameOrId.split('/').slice(-deep).join('/'), format, address) : null) ?? (wholeDay(last) ? readName(name, last, address) : null)
+  )
 }
+
+/**
+ * The day a note (its id, or its address) is the daily note of, or null: one in their folder, as the format has it or, in any
+ * folder in there, by its name alone. '' is the vault's top: only as the format has it, as a day's name elsewhere is someone
+ * else's (a job's post). Not in Threads/, the replies'. The same as day_in in lib/daily.py.
+ */
+export function dayOfDaily(idOrSlug: string, folder: string): string | null {
+  const own = folder ? folder + '/' : ''
+  const address = !idOrSlug.startsWith(own)
+  if (address && !idOrSlug.startsWith(own.split('/').map(slug).join('/'))) return null
+  const path = idOrSlug.slice(own.length)
+  if (/^threads\//i.test(path)) return null
+  // At the top, an id and an address begin the same.
+  const either = (name: string, fmt: string) => (address ? null : readName(name, fmt)) ?? (address || !folder ? readName(name, fmt, true) : null)
+  const day = either(path, format)
+  if (day) return day
+  if (!folder && path.includes('/')) return null
+  const name = lastPart(path)
+  const last = lastPart(format)
+  return (wholeDay(last) ? either(name, last) : null) ?? (isDay(name) ? readName(name, ISO) : null)
+}
+
+const MONTH = `(?:${MONTHS.map((m) => `${m}|${m.slice(0, 3)}`).join('|')})`
+const PERIOD = new RegExp(
+  ['\\d{4}', '\\d{4}[-_. ]*q[1-4]', 'q[1-4][-_. ]*\\d{4}', '\\d{4}[-_. ]*(?:w|week)[-_. ]*\\d{1,2}', '(?:w|week)[-_. ]*\\d{1,2}[-_., ]*\\d{4}',
+    '\\d{4}[-_. ]\\d{2}', `\\d{4}[-_. ]+(?:\\d{2}[-_. ]+)?${MONTH}`, `${MONTH}[-_., ]+\\d{4}`].map((p) => `^${p}$`).join('|'),
+  'i',
+)
+/** A week's, month's, quarter's or year's note, as Obsidian's Periodic Notes names them: '2026-W53', '2026-12', '2026-Q4', '2026'. */
+export const isPeriod = (nameOrId: string) => PERIOD.test(lastPart(nameOrId))

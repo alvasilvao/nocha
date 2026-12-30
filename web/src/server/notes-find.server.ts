@@ -1,7 +1,7 @@
 // Looking things up in the notes: search, tags, links to a note, and the part of one a quote shows. Server only.
 import { blockIdOf, stripBlockId } from '#/lib/blocks'
 import { isUnder, splitFrontmatter, tagKey } from '#/lib/tags'
-import { bodyOf, index, isChannelFolder, linkingTo, refresh, resolve, state } from '#/server/notes-index.server'
+import { bodyOf, index, linkingTo, postFolder, refresh, resolve, state } from '#/server/notes-index.server'
 import type { Entry } from '#/server/notes-index.server'
 import { fold, matchNotes } from '#/server/notes-search.server'
 import { openedOrder } from '#/server/opened-notes.server'
@@ -190,7 +190,7 @@ export function searchNotes(q: string, limit = 50, only?: NoteFilter): NoteHit[]
   const byOpened = (a: Entry, b: Entry) => (place(a) === place(b) ? 0 : place(a) - place(b))
   return found
     // Posts in a channel (a tagged folder: Jobs/Football/, Daily/) are found as messages (searchMessages); not twice.
-    .filter(({ e }) => !isChannelFolder(e.folder) && (!only || passes(e, only)))
+    .filter(({ e }) => postFolder(e.id) === null && (!only || passes(e, only)))
     .sort((a, b) => b.fit - a.fit || (a.fit > 0 ? byOpened(a.e, b.e) : 0) || b.score - a.score || byOpened(a.e, b.e) || b.e.mtime - a.e.mtime)
     .slice(0, limit)
     // Only the notes shown are read, for their snippet.

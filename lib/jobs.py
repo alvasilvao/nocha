@@ -36,7 +36,7 @@ import re
 
 # All of it, used here or not: jobs' own scripts, and the rest of lib/ and bin/, find it as jobs.NOTES.
 from nocha_home import (  # noqa: F401
-    AGENTS, any_model, article_folders, BIN, claude_model, CODE, daily_file, daily_files, daily_folder, DAILY_FORMAT, daily_id, daily_names, DAILY_REFUSED, day_named, default_engine, DEFAULT_FOLDERS,
+    AGENTS, any_model, article_folders, BIN, claude_model, CODE, daily_file, daily_files, DAILY_FORMAT, daily_id, daily_original, DAILY_REFUSED, daily_setup, DAILY_SETUP, default_engine, DEFAULT_FOLDERS,
     default_instructions, DEFAULT_VOICE, engine_chosen, ENGINES, ensure_vault_rules, env_value, folder_rules, FOLDERS, HELP, how_nocha_works, how_notes_work,
     instructions_files, JobError, JOBS, in_use, LOGS, model_that_counts, models_from, models_toml, NAME, NOTES, pi_model, PI_PROVIDERS, provider_of, REPLY, ROOT, runs_on,
     SETTINGS, settings, STATE, TEMPLATES, toml_text, tomllib, VOICE, with_folders, with_model,
@@ -154,7 +154,7 @@ def from_manifest(d, text):
         post = {"kind": post}
     elif isinstance(post, dict) and set(post) == {"thread", "under"} and all(isinstance(v, str) and v for v in post.values()):
         # {daily}: the daily notes' folder (FOLDERS), so a template's job.toml works with any vault.
-        post = {"kind": "thread", "channel": "daily" if post["thread"] == "journal" else post["thread"], "under": post["under"].replace("{daily}", FOLDERS["daily"])}
+        post = {"kind": "thread", "channel": "daily" if post["thread"] == "journal" else post["thread"], "under": with_folders(post["under"])}
     else:
         raise JobError(f'{where}: post is "channel", "none" or {{ thread = "<channel>", under = "<note>" }}')
     max_minutes = m.get("max_minutes", MAX_MINUTES)

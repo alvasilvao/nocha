@@ -53,7 +53,7 @@ const SAVE_AFTER_MS = 700
 /** How often Nocha is told a daily note is in use, while it is. */
 const IN_USE_MS = 20_000
 /** A note with a day's name: maybe a daily one (Nocha knows which folder is theirs). */
-const namedByDay = (id: string) => dayNamed(id.slice(id.lastIndexOf('/') + 1)) !== null
+const namedByDay = (id: string) => dayNamed(id) !== null
 
 /** Logs a conflict found here, not by a save (server/note-conflicts.server.ts). Never in the way. */
 const report = (id: string, where: 'draft' | 'typing', clash?: Clash) =>

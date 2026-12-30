@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { dayNamed, dayOfDaily, formatDate, readName, setDailyFormat } from '#/lib/daily-name'
+import { dayNamed, dayOfDaily, formatDate, isPeriod, readName, setDailyFormat } from '#/lib/daily-name'
 import { isDailyNote, noteSlug } from '#/lib/note-links'
 import { noteName, postDay, standingName } from '#/lib/post-title'
 import cases from '../../tests/date-formats.json'
@@ -41,6 +41,32 @@ describe('with a format set', () => {
   it('one named YYYY-MM-DD still is', () => {
     setDailyFormat('DD-MM-YYYY')
     expect([dayNamed('03-12-2026'), dayNamed('2026-12-03'), dayNamed('12-31-2026')]).toEqual(['2026-12-03', '2026-12-03', null])
+  })
+})
+
+describe('where a day is', () => {
+  afterEach(() => setDailyFormat(undefined))
+
+  it('as lib/daily.py says, by its id and by its address', () => {
+    for (const [fmt, own, at, day] of cases.paths as [string, boolean, string, string | null][]) {
+      setDailyFormat(fmt)
+      const folder = own ? 'My Days' : ''
+      const id = own ? `${folder}/${at}` : at
+      expect(dayOfDaily(id, folder), `${id} in ${fmt}`).toBe(day)
+      expect(dayOfDaily(noteSlug(id), folder), `${noteSlug(id)} in ${fmt}`).toBe(day)
+    }
+  })
+
+  it('reads as its day in lists, when its own name is only part of it', () => {
+    setDailyFormat('YYYY/MM/DD')
+    expect(noteName('Log/2026/12/03')).toBe(noteName('2026-12-03'))
+    expect(postDay({ noteId: 'Log/2026/12/03', createdAt: 0 })).toBe('2026-12-03')
+    expect(standingName('Log/2026/12/03')).toBeNull()
+  })
+
+  it('a week’s, month’s, quarter’s or year’s note', () => {
+    for (const n of ['2026-W53', '2026-W5', '2026 Week 3', 'W03-2026', '2026-12', '2026-12-December', 'December 2026', '2026-Q4', '2026']) expect(isPeriod(`D/${n}`), n).toBe(true)
+    for (const n of ['2026-12-03', 'Ideas', '2026 goals', 'Week plan', '20261203', '2026-12 trip']) expect(isPeriod(`D/${n}`), n).toBe(false)
   })
 })
 

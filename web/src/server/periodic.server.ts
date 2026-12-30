@@ -4,26 +4,32 @@ import { store, stored } from './settings.server'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createNote, fileOf, refresh, resolve } from '#/server/notes.server'
-import { dailyName, dayOfDaily, formatDate, setDailyFormat } from '#/lib/daily-name'
+import { dailyName, dailyTitle, dayOfDaily, formatDate } from '#/lib/daily-name'
 import { parseDay, ymd } from '#/lib/dates'
 import { dailyNaming, folders, ROOT } from '#/server/paths.server'
 
-// The folder, the template and the name's format: nocha.toml's [folders], else Obsidian's (lib/nocha_home.py).
-const DAILY = { folder: folders().daily, format: dailyNaming().format, template: folders().dailyTemplate }
-setDailyFormat(DAILY.format)
+// The folder ('' is the vault's top) and the template: nocha.toml's [folders], else Obsidian's (lib/nocha_home.py daily_setup).
+// The name's format is set for lib/daily-name.ts in notes-index.server.ts.
+const DAILY = { folder: folders().daily, template: folders().dailyTemplate }
 
 // ── Day ↔ note ───────────────────────────────────────────────────────────────────────────
 
-/** A day's note. The one named YYYY-MM-DD if only that one is there (lib/nocha_home.py daily_id does the same). */
+/** A day's note. Named another way, or in another folder in there, if only that one is there (lib/nocha_home.py daily_id does the same). */
 export function dailyId(d: Date) {
-  const id = `${DAILY.folder}/${dailyName(d)}`
-  const old = `${DAILY.folder}/${ymd(d)}`
-  return id !== old && !fs.existsSync(fileOf(id)) && fs.existsSync(fileOf(old)) ? old : id
+  const at = (name: string) => (DAILY.folder ? `${DAILY.folder}/${name}` : name)
+  const id = at(dailyName(d))
+  const day = ymd(d)
+  // On the disk first: one just written may not be in the index yet.
+  const here = [id, at(dailyTitle(d)), at(day)].find((n) => fs.existsSync(fileOf(n)) && dayOfDaily(n, DAILY.folder) === day)
+  if (here) return here
+  const depth = (s: string) => s.split('/').length
+  const there = [...refresh().keys()].filter((n) => dayOfDaily(n, DAILY.folder) === day && fs.existsSync(fileOf(n)))
+  return there.sort((a, b) => depth(a) - depth(b) || (a < b ? -1 : 1))[0] ?? id
 }
 
 /** The date of a daily note's id ('Daily/2026-12-13'), or null if it isn't one. */
 export function parseDaily(id: string): Date | null {
-  const day = id.startsWith(DAILY.folder + '/') ? dayOfDaily(id, DAILY.folder) : null
+  const day = id.startsWith(DAILY.folder) ? dayOfDaily(id, DAILY.folder) : null
   return day ? parseDay(day) : null
 }
 
@@ -53,7 +59,7 @@ export function readTemplate(id: string) {
 function dailyBody(d: Date) {
   const tpl = readTemplate(DAILY.template)
   // No template: an empty note (the title already says the date).
-  return tpl !== null ? fillTemplate(tpl, formatDate(d, DAILY.format), d) : ''
+  return tpl !== null ? fillTemplate(tpl, dailyTitle(d), d) : ''
 }
 
 /** The id of a day's note, created from the template if it isn't there yet. */

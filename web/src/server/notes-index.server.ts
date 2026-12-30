@@ -1,5 +1,6 @@
 // The index of the notes folder (notes.server.ts says how it works): paths, the walk, the watchers, which
 // note a link means, and the folders tagged as channels. Server only.
+import { dayOfDaily, isPeriod, setDailyFormat } from '#/lib/daily-name'
 import { DM_CHANNEL, OLD_DM_CHANNEL } from '#/lib/dm'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -12,7 +13,7 @@ import type { Seen } from '#/server/note-changes.server'
 import { searchHashes, updateSearch } from '#/server/notes-search.server'
 import { excerpt, IMAGE_IN_NOTE, targetsOf } from '#/server/notes-text.server'
 import { aliasesOf } from '#/lib/properties'
-import { folders as vaultFolders, notesDir } from '#/server/paths.server'
+import { folders as vaultFolders, notesDir, dailyNaming } from '#/server/paths.server'
 
 export const NOTES_DIR = notesDir()
 
@@ -580,7 +581,10 @@ export const folderPath = (folder: string) => path.join(NOTES_DIR, ...folder.spl
 // a channel itself: only the outermost tag counts. The daily notes' folder (Daily/) is the Journal, tagged or not.
 
 export const CHANNEL_MARK = '.channel'
-const ALWAYS_CHANNELS: Record<string, string> = { [vaultFolders().daily]: 'daily' }
+// '' when they're at the vault's top: no folder is the Journal then, only the notes named by a day (postFolder).
+const DAILY = vaultFolders().daily
+setDailyFormat(dailyNaming().format)
+const ALWAYS_CHANNELS: Record<string, string> = DAILY ? { [DAILY]: 'daily' } : {}
 
 function readChannelMarks(marked: string[], dirs: string[]) {
   const out = new Map<string, string>()
@@ -609,6 +613,17 @@ export const channelMarks = () => g.__channelMarks ?? new Map<string, string>()
 
 /** Whether a folder ('Jobs/Football', 'Daily') is a channel. */
 export const isChannelFolder = (folder: string) => channelMarks().has(folder)
+
+/**
+ * The folder of the channel a note is a post in, or null. A note right in a channel's folder is; the Journal's are the days,
+ * in any folder in its own ('' when that's the vault's top), and what else is right in it but a week's, a month's or a year's note.
+ */
+export function postFolder(id: string): string | null {
+  const folder = id.slice(0, Math.max(0, id.lastIndexOf('/')))
+  if (folder !== DAILY && isChannelFolder(folder)) return folder
+  if (dayOfDaily(id, DAILY)) return DAILY
+  return folder && isChannelFolder(folder) && !isPeriod(id) ? folder : null
+}
 
 /** The channel a folder belongs to, itself or a folder it's inside ('Jobs/Football' for 'Jobs/Football/Threads'), or null. */
 export const channelAround = (folder: string) => {

@@ -64,7 +64,7 @@ export function notesDir(): string {
 
 /** The vault's folders with a meaning: nocha.toml's [folders] (lib/nocha_home.py has the defaults). */
 export type Folders = {
-  /** A note a day: the Journal ('Journal'). */
+  /** A note a day: the Journal ('Journal'); '' is the vault's top. */
   daily: string
   /** A new daily note starts from this note, if it's there ('Templates/Daily'). */
   dailyTemplate: string
@@ -90,8 +90,9 @@ export type VoiceSettings = {
   languages: string[]
 }
 
-/** How daily notes are named: a moment.js format, and Obsidian's if Nocha can't use it (`folders`: it has a /; lib/daily.py problem). */
-export type DailyNaming = { format: string; refused: { format: string; why: 'folders' | 'name' } | null }
+/** How daily notes are named: a moment.js format (a / in it makes folders); Obsidian's, if Nocha can't use it (lib/daily.py
+ * problem); and who says where they are: nocha.toml, Obsidian (or its Periodic Notes plugin), the notes themselves, or nobody. */
+export type DailyNaming = { format: string; refused: string | null; from: 'toml' | 'periodic' | 'obsidian' | 'notes' | 'default' }
 
 type Config = { folders: Folders; daily: DailyNaming; reply: string; voice: VoiceSettings }
 let cached: Config | undefined
@@ -100,6 +101,7 @@ type Printed = {
   folders: { daily: string; daily_template: string; jobs: string; dms: string; attachments: string; reading: string }
   daily_format: string
   daily_refused: DailyNaming['refused']
+  daily_from: DailyNaming['from']
   reply: string
   voice: { task_words: string[]; price_per_hour: number; keywords: string; languages: string[] }
 }
@@ -107,10 +109,10 @@ type Printed = {
 /** This install's settings, read once from nocha.toml through bin/nocha-config (its JSON). */
 function config(): Config {
   if (!cached) {
-    const { folders: f, daily_format, daily_refused, reply, voice: v } = JSON.parse(askConfig()) as Printed
+    const { folders: f, daily_format, daily_refused, daily_from, reply, voice: v } = JSON.parse(askConfig()) as Printed
     cached = {
       folders: { daily: f.daily, dailyTemplate: f.daily_template, jobs: f.jobs, dms: f.dms, attachments: f.attachments, reading: f.reading },
-      daily: { format: daily_format, refused: daily_refused },
+      daily: { format: daily_format, refused: daily_refused, from: daily_from },
       reply,
       voice: { taskWords: v.task_words, pricePerHour: v.price_per_hour, keywords: v.keywords, languages: v.languages },
     }
@@ -120,6 +122,9 @@ function config(): Config {
 
 /** Voice capture's settings (nocha.toml's [voice]). */
 export const voiceSettings = (): VoiceSettings => config().voice
+
+/** nocha.toml changed: whether it still can be read (throws what's wrong), without using it before the restart. */
+export const checkConfig = () => void askConfig()
 
 /** The vault's folders (nocha.toml's [folders]). */
 export const folders = (): Folders => config().folders

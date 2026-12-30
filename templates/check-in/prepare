@@ -36,7 +36,6 @@ import jobs  # noqa: E402
 # The data folder and the notes, as every script finds them (lib/jobs.py; bin/claude-job sets both).
 ROOT = jobs.ROOT
 NOTES = jobs.NOTES
-DAILY = jobs.FOLDERS["daily"]  # the daily notes' folder (nocha.toml's [folders])
 DB = pathlib.Path(os.environ.get("NOCHA_DB", ROOT / "state" / "nocha.db"))
 JOB = JOB_DIR.name
 
@@ -90,7 +89,7 @@ def own_text(text):
 def note_words(day):
     """Words I wrote in that day's note: its original if daily-review has organized it."""
     f = note_path(day)
-    original = NOTES / "Archive" / DAILY / f"{f.stem} (original).md"
+    original = jobs.daily_original(day)
     f = original if original.exists() else f
     return len(WORD.findall(own_text(f.read_text(errors="replace")))) if f.exists() else 0
 
@@ -139,7 +138,7 @@ def backing_off(past, now):
 def todos(today):
     """Open to-dos due today, tomorrow or overdue, from every daily note."""
     lines = []
-    for f in sorted((NOTES / DAILY).glob("*.md")):
+    for f in jobs.daily_files().values():
         for line, day in checkboxes.open_todos(f.read_text(errors="replace")):
             due = day_of(day or "")
             if due and due <= today + dt.timedelta(days=1):

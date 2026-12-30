@@ -73,6 +73,18 @@
     "GGGG-[W]WW, YYYY-MM-DD": [
       "2026-W49, 2026-12-03",
       "2026-W53, 2027-01-01"
+    ],
+    "YYYY/MM/YYYY-MM-DD": [
+      "2026/12/2026-12-03",
+      "2027/01/2027-01-01"
+    ],
+    "YYYY/MM-MMMM/YYYY-MM-DD-dddd": [
+      "2026/12-December/2026-12-03-Thursday",
+      "2027/01-January/2027-01-01-Friday"
+    ],
+    "YYYY/MM/DD": [
+      "2026/12/03",
+      "2027/01/01"
     ]
   },
   "not_names": [
@@ -107,19 +119,110 @@
     [
       "D MMM YY",
       "03 Dec 26"
+    ],
+    [
+      "YYYY/MM/YYYY-MM-DD",
+      "2026/11/2026-12-03"
+    ],
+    [
+      "YYYY/MM/DD",
+      "2026/02/31"
     ]
   ],
-  "problems": {
-    "YYYY/MM/YYYY-MM-DD": "folders",
-    "YYYY-MM": "name",
-    "dddd": "name",
-    "DMYYYY": "name",
-    "YYYY-MM-DD HH:mm": "name",
-    "YYYY-DDDD": "name",
-    "gggg-ww YYYY-MM-DD": "name",
-    "YYYY-MM-DD Q": "name",
-    "[.]YYYY-MM-DD": "name",
-    "YYYY-MM-DD [#1]": "name",
-    "": "name"
-  }
+  "problems": [
+    "YYYY-MM",
+    "dddd",
+    "DMYYYY",
+    "YYYY-MM-DD HH:mm",
+    "YYYY-DDDD",
+    "gggg-ww YYYY-MM-DD",
+    "YYYY-MM-DD Q",
+    "[.]YYYY-MM-DD",
+    "YYYY-MM-DD [#1]",
+    "",
+    "YYYY//MM-DD",
+    "YYYY/[.x]/MM-DD",
+    "/YYYY-MM-DD",
+    "YYYY/[W]ww/YYYY-MM-DD"
+  ],
+  "paths": [
+    [
+      "YYYY/MM/YYYY-MM-DD",
+      true,
+      "2026/12/2026-12-03",
+      "2026-12-03"
+    ],
+    [
+      "YYYY/MM/YYYY-MM-DD",
+      true,
+      "2026-12-03",
+      "2026-12-03"
+    ],
+    [
+      "YYYY/MM/DD-MM-YYYY",
+      true,
+      "old/03-12-2026",
+      "2026-12-03"
+    ],
+    [
+      "YYYY-MM-DD",
+      true,
+      "2025/2025-12-03",
+      "2025-12-03"
+    ],
+    [
+      "YYYY/MM/DD",
+      true,
+      "2026/12/03",
+      "2026-12-03"
+    ],
+    [
+      "YYYY/MM/DD",
+      true,
+      "03",
+      null
+    ],
+    [
+      "YYYY-MM-DD",
+      true,
+      "Threads/2026-12-03",
+      null
+    ],
+    [
+      "YYYY-MM-DD",
+      true,
+      "2026-12-03 Ride",
+      null
+    ],
+    [
+      "YYYY-MM-DD",
+      false,
+      "2026-12-03",
+      "2026-12-03"
+    ],
+    [
+      "YYYY-MM-DD",
+      false,
+      "Jobs/Football/2026-12-03",
+      null
+    ],
+    [
+      "YYYY/YYYY-MM-DD",
+      false,
+      "2026/2026-12-03",
+      "2026-12-03"
+    ],
+    [
+      "YYYY/YYYY-MM-DD",
+      false,
+      "Jobs/2026-12-03",
+      null
+    ],
+    [
+      "YYYY/YYYY-MM-DD",
+      false,
+      "Threads/2026/2026-12-03",
+      null
+    ]
+  ]
 }

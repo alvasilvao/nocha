@@ -289,7 +289,8 @@ export function postMessage(raw: PostInput | unknown, opts: { quiet?: boolean } 
   let id: number
   try {
     id = db.transaction(() => {
-      const noteId = input.note ? `${channelFolder(channelId)}/${input.note}` : null
+      const folder = input.note ? channelFolder(channelId) : ''
+      const noteId = input.note ? (folder ? `${folder}/${input.note}` : input.note) : null
       if (input.source || noteId) {
         type Old = {
           id: number

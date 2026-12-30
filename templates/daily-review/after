@@ -28,8 +28,6 @@ import pages  # finds lib/ too
 import tags
 
 NOTES = pages.NOTES  # the vault (lib/jobs.py)
-DAILY = pages.DAILY  # the daily notes' folder
-ARCHIVE = f"Archive/{DAILY}"
 FRONTMATTER = re.compile(r"\A---\n.*?\n---[ \t]*\n", flags=re.S)
 CHECKBOX = re.compile(r"^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\](?=\s)")
 SUMMARY = re.compile(r"^> 🗒")
@@ -86,17 +84,18 @@ def main():
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) or result_file.suffix != ".md":
         sys.exit(f"after: expected data/<date>.md, got {result_file.name}")
     note = pages.jobs.daily_file(dt.date.fromisoformat(day))
-    day = note.stem  # as daily notes are named here
-    archived = NOTES / ARCHIVE / f"{day} (original).md"
-    archive_link = f"[[{ARCHIVE}/{archived.stem}|original]]"
+    note_id = pages.jobs.daily_id(dt.date.fromisoformat(day))
+    archived = pages.jobs.daily_original(dt.date.fromisoformat(day))
+    archive_name = archived.relative_to(NOTES)
+    archive_link = f"[[{archive_name.as_posix()[:-3]}|original]]"
     seen = result_file.with_suffix(".note")  # the note as prepare saw it
     if not seen.exists():
-        sys.exit(f"after: no {seen.name}: the review didn't read {DAILY}/{day}; not changing it")
+        sys.exit(f"after: no {seen.name}: the review didn't read {note_id}; not changing it")
     body = note.read_text()
     if words(seen.read_text()) != words(body):
-        sys.exit(f"after: {DAILY}/{day} changed since the review read it; not changing it (run the job again)")
+        sys.exit(f"after: {note_id} changed since the review read it; not changing it (run the job again)")
     if archived.exists():
-        sys.exit(f"after: {ARCHIVE}/{archived.name} already exists; {DAILY}/{day} was organized before")
+        sys.exit(f"after: {archive_name} already exists; {note_id} was organized before")
 
     frontmatter, original = split(body)
     organized = split(result_file.read_text())[1].strip("\n")
@@ -127,17 +126,17 @@ def main():
     archived.parent.mkdir(parents=True, exist_ok=True)
     with archived.open("x") as f:  # never over an existing archive
         afm, atext = split(body)
-        f.write(afm + f"Organized: [[{DAILY}/{day}]]\n\n" + escape_checkboxes(atext.lstrip("\n")))
+        f.write(afm + f"Organized: [[{note_id}]]\n\n" + escape_checkboxes(atext.lstrip("\n")))
     tmp = note.with_name(f".{note.name}.{os.getpid()}.tmp")
     tmp.write_text(out)
     tmp.replace(note)
 
     todo = len(re.findall(r"^\s*- \[ \]", out, flags=re.M))
     done = len(re.findall(r"^\s*- \[[xX]\]", out, flags=re.M))
-    print(f"{DAILY}/{day}: organized ({todo} to do, {done} done), original in {ARCHIVE}/{archived.name}")
+    print(f"{note_id}: organized ({todo} to do, {done} done), original in {archive_name}")
     # The note is in place: a page that can't be written doesn't undo it (it's said, and exit 1).
     try:
-        made, updated = pages.update_pages(mentions, day)
+        made, updated = pages.update_pages(mentions, note_id)
     except OSError as e:
         sys.exit(f"after: the note is organized, but a page couldn't be written: {e}")
     if made or updated:

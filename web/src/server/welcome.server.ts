@@ -1,6 +1,6 @@
 // Setting up a new install: the notes and their history (Settings → Notes), whether jobs can run here, the
 // templates to start from, making the first job and starting it. What's left: setup.server.ts. Server only.
-import { hostPicker } from '#/server/notes-place.server'
+import { hostPicker, keepDaily } from '#/server/notes-place.server'
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -9,7 +9,7 @@ import { listJobs } from '#/server/jobs.server'
 import { makeFromIdea } from '#/server/new-job.server'
 import { gettingStarted, welcomeWithChannel } from '#/server/getting-started.server'
 import { NOTES_DIR } from '#/server/notes.server'
-import { CODE, ROOT } from '#/server/paths.server'
+import { CODE, ROOT, dailyNaming, folders } from '#/server/paths.server'
 import { startNow } from '#/server/first-runs.server'
 
 const run = promisify(execFile)
@@ -120,6 +120,13 @@ export async function chooseNotesHistory(on: boolean) {
       welcomeWithChannel()
     } catch (e) {
       console.error('getting started: couldn’t write its channel:', e)
+    }
+  // Found by looking at the notes: kept, so it doesn't change as notes come and go.
+  if (dailyNaming().from === 'notes')
+    try {
+      keepDaily(folders().daily, dailyNaming().format)
+    } catch (e) {
+      console.error('daily notes: couldn’t keep where they are:', e)
     }
   if (on) await run(path.join(CODE, 'bin', 'notes-commit'), [], { timeout: 120_000 })
   return notesHistory()
