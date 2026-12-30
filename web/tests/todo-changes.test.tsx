@@ -102,3 +102,20 @@ it('In progress and Cancelled are buttons in its editor, saved with the rest', a
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ text: 'call Ana' }), 'doing'))
 })
+
+it('one without a day of its own can have a time: it gets its daily note’s day with it, and loses both together', async () => {
+  const { TodoEditor } = await import('#/components/TodoEditor')
+  const onSave = vi.fn(async () => true)
+  render(<TodoEditor fields={parseTodo('Check in')} done={false} status="open" noteDay="2026-12-30" onSave={onSave} onToggleDone={vi.fn()} onDelete={vi.fn()} />)
+  const pick = async () => {
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Starts' }), { key: 'Enter' })
+    fireEvent.keyDown(await screen.findByRole('option', { name: '14:00' }), { key: 'Enter' })
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Starts' }).textContent).toBe('14:00'))
+  }
+  await pick()
+  fireEvent.click(screen.getByRole('button', { name: 'Its note’s day' }))
+  expect(screen.getByRole('combobox', { name: 'Starts' }).textContent).toBe('All day')
+  await pick()
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ day: '2026-12-30', start: 14 * 60 }), undefined))
+})

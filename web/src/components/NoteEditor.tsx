@@ -8,7 +8,7 @@ import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirr
 import { syntaxTree } from '@codemirror/language'
 import { Annotation, Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, keymap, placeholder } from '@codemirror/view'
-import { useRouter } from '@tanstack/react-router'
+import { useLoaderData, useRouter } from '@tanstack/react-router'
 import { forwardRef, useEffect, useLayoutEffect, useImperativeHandle, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { footnotePressed } from '#/components/footnotes'
@@ -30,6 +30,7 @@ import { deletedToast } from '#/components/todo-changes'
 import { TodoSheet } from '#/components/TodoEditor'
 import { formatTodo, isClosed, lineStatus, markOf, parseTodo, statusOf, TODO_LINE, withStatus } from '#/lib/todo-fields'
 import type { TodoFields, TodoStatus } from '#/lib/todo-fields'
+import { dayOfDaily } from '#/lib/daily-name'
 import { parseLink, resolveNote } from '#/lib/note-links'
 import { linkWriter, linkable } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
@@ -367,6 +368,7 @@ export const NoteEditor = forwardRef<
   const latest = useRef({ note, notes, tags, places, onChange, onOpenLink, onEscape, router, todosBelow, editTodo: (_v: EditorView, _pos: number) => {} })
   // The to-do open in its editor (TodoSheet): its line as it was then, and where.
   const [editing, setEditing] = useState<{ pos: number; raw: string; fields: TodoFields; done: boolean } | null>(null)
+  const dailyFolder = useLoaderData({ from: '__root__', select: (d) => d.dailyFolder ?? 'Daily' }) // ?? an offline copy from before [folders]
   const editTodo = (v: EditorView, pos: number) => {
     if (v.state.readOnly) return
     const line = v.state.doc.lineAt(pos)
@@ -725,7 +727,7 @@ export const NoteEditor = forwardRef<
       {touch && focused && <EditorBar view={() => view.current} />}
       {props !== null && <PropertiesSheet fields={fieldsOf(props)} onSave={saveProps} onText={propsAsText} onClose={() => setProps(null)} />}
       {editing && (
-        <TodoSheet open onClose={() => setEditing(null)} fields={editing.fields} done={editing.done} status={lineStatus(editing.raw)} autoFocus={false} {...todoHandlers} />
+        <TodoSheet open onClose={() => setEditing(null)} fields={editing.fields} done={editing.done} status={lineStatus(editing.raw)} noteDay={dayOfDaily(note, dailyFolder) ?? undefined} autoFocus={false} {...todoHandlers} />
       )}
     </>
   )

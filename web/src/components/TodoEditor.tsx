@@ -157,7 +157,17 @@ export function TodoEditor({ fields, done: saved, status: was, source, noteDay, 
     return length !== null && length > 0 && !all.includes(length) ? [...all, length].sort((x, y) => x - y) : all
   }, [start, length])
 
+  // Without a day there's no time either: it's written with the day.
+  const pickDay = (d: string | null) => {
+    setDay(d)
+    if (!d) {
+      setStart(null)
+      setEnd(null)
+    }
+  }
   const pickStart = (min: number) => {
+    // A time needs a day in its line: the one it's for already (its daily note's), or today.
+    if (!day) setDay(noteDay ?? ymd(new Date()))
     setStart(min)
     // It keeps its length when it moves; a new time gets none.
     setEnd(length !== null ? Math.min(min + length, 24 * 60) : null)
@@ -228,11 +238,11 @@ export function TodoEditor({ fields, done: saved, status: was, source, noteDay, 
 
       <div className="rounded-xl border px-3">
         <Row icon={<CalendarDays className="size-4" />} title="Day">
-          <DayButton value={day ?? ''} noteDay={noteDay} onChange={(v) => setDay(v || null)} />
+          <DayButton value={day ?? ''} noteDay={noteDay} onChange={(v) => pickDay(v || null)} />
           {day && (
             <button
               type="button"
-              onClick={() => setDay(null)}
+              onClick={() => pickDay(null)}
               aria-label={noteDay ? 'Its note’s day' : 'No date'}
               title={noteDay ? 'Its note’s day' : 'No date'}
               className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent"
@@ -242,34 +252,32 @@ export function TodoEditor({ fields, done: saved, status: was, source, noteDay, 
           )}
         </Row>
 
-        {day && (
-          <Row icon={<Clock className="size-4" />} title="Time" note={length !== null && length > 0 ? lengthLabel(length) : undefined}>
-            <Select
-              label="Starts"
-              value={start === null ? '' : String(start)}
-              onChange={(v) => (v ? pickStart(Number(v)) : setStart(null))}
-              muted={start === null}
-              options={[{ value: '', label: 'All day' }, ...starts.map((m) => ({ value: String(m), label: hhmm(m) }))]}
-            />
-            {start !== null && (
-              <>
-                <span className="text-sm text-muted-foreground" aria-hidden>
-                  –
-                </span>
-                <Select
-                  label="Ends"
-                  value={length === null ? '' : String(length)}
-                  onChange={(v) => setEnd(v ? Math.min(start + Number(v), 24 * 60) : null)}
-                  muted={length === null}
-                  options={[
-                    { value: '', label: 'No end' },
-                    ...lengths.map((n) => ({ value: String(n), label: hhmm(Math.min(start + n, 24 * 60)), hint: lengthLabel(n) })),
-                  ]}
-                />
-              </>
-            )}
-          </Row>
-        )}
+        <Row icon={<Clock className="size-4" />} title="Time" note={length !== null && length > 0 ? lengthLabel(length) : undefined}>
+          <Select
+            label="Starts"
+            value={start === null ? '' : String(start)}
+            onChange={(v) => (v ? pickStart(Number(v)) : setStart(null))}
+            muted={start === null}
+            options={[{ value: '', label: 'All day' }, ...starts.map((m) => ({ value: String(m), label: hhmm(m) }))]}
+          />
+          {start !== null && (
+            <>
+              <span className="text-sm text-muted-foreground" aria-hidden>
+                –
+              </span>
+              <Select
+                label="Ends"
+                value={length === null ? '' : String(length)}
+                onChange={(v) => setEnd(v ? Math.min(start + Number(v), 24 * 60) : null)}
+                muted={length === null}
+                options={[
+                  { value: '', label: 'No end' },
+                  ...lengths.map((n) => ({ value: String(n), label: hhmm(Math.min(start + n, 24 * 60)), hint: lengthLabel(n) })),
+                ]}
+              />
+            </>
+          )}
+        </Row>
 
         {day && start !== null && (
           <Row icon={<Bell className="size-4" />} title="Notify me">
@@ -320,7 +328,7 @@ export function TodoEditor({ fields, done: saved, status: was, source, noteDay, 
         )}
       </div>
       {badTimes && <p className="text-xs text-destructive">It has to end after it starts.</p>}
-      {day && start === null && <p className="text-xs text-muted-foreground">All-day to-dos don’t notify. Give it a time to get one.</p>}
+      {(day || noteDay) && start === null && <p className="text-xs text-muted-foreground">All-day to-dos don’t notify. Give it a time to get one.</p>}
 
       <div className="flex items-center gap-2 border-t pt-3">
         <Button
