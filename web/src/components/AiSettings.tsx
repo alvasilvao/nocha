@@ -148,6 +148,7 @@ export function AiSettings({ onChanged, next }: { onChanged: () => void; next?: 
           hint={hint}
           inUse={inUse === id}
           status={isSignedIn(id) ? (id === 'local' ? 'Connected' : 'Signed in') : undefined}
+          problem={isSignedIn(id) ? undefined : id === 'local' ? 'Not connected' : 'Not signed in'}
           open={provider === id}
           onToggle={() => pick(id)}
         >

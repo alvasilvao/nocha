@@ -141,7 +141,7 @@ export function ClaudeSignIn({
         {s.error && provider && <p className="text-sm text-destructive">{s.error}</p>}
         {s.error && !provider && <p className="text-xs text-muted-foreground">({s.error}) In a terminal instead: <code>bin/nocha exec claude auth login</code></p>}
         <Button size="sm" onClick={start}>
-          {apiKey ? `Add ${name} API key` : `Sign in to ${name}`}
+          {apiKey ? `Add ${name} key` : `Sign in to ${name}`}
         </Button>
       </div>
     )
@@ -185,6 +185,7 @@ export function ClaudeSignIn({
           }}
         >
           <input
+            type={provider ? 'password' : 'text'} // a key; Claude's code works once
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder="Paste it here"
