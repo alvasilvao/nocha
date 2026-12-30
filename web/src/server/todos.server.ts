@@ -1,5 +1,5 @@
 // To-dos are checkboxes in the notes: `- [ ] call the bank` anywhere in ~/notes is an open to-do,
-// `- [x]` a done one. The files are the truth, as for all notes; this reads them through the
+// `- [x]` a done one, `- [/]` one in progress (open too), `- [-]` a cancelled one (off the list, as done). The files are the truth, as for all notes; this reads them through the
 // notes index and writes them back with the same safe saves (only over the version read). New
 // to-dos from Nocha (typed on the To-do page, the calendar, voice, a message) go at the end of
 // today's daily note, as if typed on a new last line: no section of their own, like the ones typed
@@ -17,17 +17,17 @@ import { escapeHtml } from '#/lib/html'
 import { blockIdOf, stripBlockId } from '#/lib/blocks'
 import { ymd } from '#/lib/dates'
 import { goesToPage } from '#/lib/nocha-links'
-import { markDoneOn, nextTodo, parseTodo, type TodoFields } from '#/lib/todo-fields'
+import { isClosed, markDoneOn, markOf, nextTodo, parseTodo, statusOf, withStatus, type TodoFields, type TodoStatus } from '#/lib/todo-fields'
 
 /** `- [ ] text` / `* [x] text` / `1. [ ] text`, indented or not. */
-const CHECKBOX = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\]\s+)(.*\S)\s*$/
+const CHECKBOX = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX/-])(\]\s+)(.*\S)\s*$/
 
 export type TodoLine = {
   noteId: string
   line: number // 0-based line in the file
   raw: string // the line as it is in the file: a tick only lands if it's still there
   text: string // after the checkbox
-  done: boolean
+  done: boolean // or cancelled
   day: Date | null // the note's day, for daily notes
   mtime: number
 }
@@ -109,7 +109,7 @@ export function scanTodos(notes: Iterable<{ id: string; body: string; mtime: num
           line: i,
           raw: lines[i],
           text: m[4],
-          done: m[2] !== ' ',
+          done: isClosed(statusOf(m[2])),
           day: parseDaily(e.id),
           mtime: e.mtime,
         })
@@ -177,7 +177,7 @@ export function setTodoDone(noteId: string, line: number, raw: string, done: boo
     const i = (now = findLine(lines, line, raw))
     const m = CHECKBOX.exec(lines[i])
     if (!m) throw new Conflict('That line is no longer a to-do')
-    const was = m[2] !== ' '
+    const was = isClosed(statusOf(m[2]))
     lines[i] = written = `${m[1]}${done ? 'x' : ' '}${m[3]}${markDoneOn(m[4], on)}`
     // The day it was ticked: what its next one was counted from.
     const day = done ? on : parseTodo(m[4]).doneOn
@@ -195,13 +195,14 @@ export function setTodoDone(noteId: string, line: number, raw: string, done: boo
   return { raw: written, line: now }
 }
 
-/** Changes a to-do's text (after its checkbox) in its note, as `change` makes it. Returns the line as written. */
-export function rewriteTodo(noteId: string, line: number, raw: string, change: (text: string) => string) {
+/** Changes a to-do's text (after its checkbox) in its note, as `change` makes it, and its `status` if given. Returns the line as written. */
+export function rewriteTodo(noteId: string, line: number, raw: string, change: (text: string) => string, status?: TodoStatus) {
   const edited = editTodo(noteId, line, raw, (m) => {
-    const next = change(m[4])
+    const was = statusOf(m[2])
+    const next = withStatus(change(m[4]), was, status ?? was, ymd(new Date()))
     // Its block id stays: quotes and links find the line by it (the editor doesn't show it).
     const block = blockIdOf(m[4])
-    return `${m[1]}${m[2]}${m[3]}${next}${block && !blockIdOf(next) ? ` ^${block}` : ''}`
+    return `${m[1]}${status && status !== was ? markOf(status) : m[2]}${m[3]}${next}${block && !blockIdOf(next) ? ` ^${block}` : ''}`
   })
   wroteIn(noteId, raw, edited.raw)
   return edited

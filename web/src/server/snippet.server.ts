@@ -13,7 +13,7 @@ function readable(line: string) {
     .replace(/^\s*\[![\w-]+\][+-]?\s*/, '') // a callout's kind
     .replace(/^\s*#{1,6}\s+/, '')
     .replace(/^\s*(?:[-*_]\s*){3,}$|^\s*\|?(?:\s*:?-{2,}:?\s*\|)+[\s:|-]*$/, '') // a rule, a table's
-    .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\\?\[([ xX])\\?\]|\(([ xX])\))(?:\s+|$)/, (_m, a?: string, b?: string) => ((a ?? b) === ' ' ? '☐ ' : '✓ '))
+    .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\\?\[([ xX/-])\\?\]|\(([ xX])\))(?:\s+|$)/, (_m, a?: string, b?: string) => (a === '-' ? '✕ ' : (a ?? b) === ' ' || a === '/' ? '☐ ' : '✓ '))
     .replace(/^\s*[-*+]\s+/, '• ')
     .replace(WIKILINK, (_m, _e, inner: string) => {
       const { note, heading, alias } = parseLink(inner)

@@ -294,12 +294,13 @@ function Row({ item, ticked: waiting, onTick }: { item: TodoItem; ticked: boolea
     <li ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'flex items-start gap-3 px-3 py-2.5 first:rounded-t-xl last:rounded-b-xl')}>
       <button
         type="button"
-        aria-label="Done"
+        aria-label={server.status === 'doing' ? 'Done (in progress)' : 'Done'}
         disabled={ticked}
         onClick={done}
         className={cn(
           'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 border-muted-foreground/50 transition-colors hover:border-primary',
           ticked && 'border-primary bg-primary text-primary-foreground',
+          !ticked && server.status === 'doing' && 'todo-doing',
         )}
       >
         {ticked && <span className="text-[11px] leading-none">✓</span>}

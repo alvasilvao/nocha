@@ -10,7 +10,7 @@ export type BlockKind = 'todo' | 'check' | 'bullet' | 'number' | 'heading' | 'qu
 const PREFIX: Record<BlockKind, string> = { todo: '- [ ] ', check: '- ( ) ', bullet: '- ', number: '1. ', heading: '## ', quote: '> ' }
 
 /** A line's indent, its marker if it has one, and its words. */
-const LINE = /^(\s*)((?:[-*+]|\d+[.)])(?:\s+(?:\[[ xX]\]|\([ xX]\)))?(?:\s+|$)|#{1,6}(?:\s+|$)|>\s?)?(.*)$/
+const LINE = /^(\s*)((?:[-*+]|\d+[.)])(?:\s+(?:\[[ xX/-]\]|\([ xX]\)))?(?:\s+|$)|#{1,6}(?:\s+|$)|>\s?)?(.*)$/
 
 function kindOf(marker: string): BlockKind | null {
   if (!marker) return null
@@ -29,12 +29,15 @@ export function setBlock(line: string, kind: BlockKind, toggle = false) {
   return (kind === 'heading' || kind === 'quote' ? '' : indent) + PREFIX[kind] + words
 }
 
+/** A to-do in progress or cancelled (lib/todo-fields.ts), which markdown doesn't know as one: parts as CHECK_ITEM's. */
+export const STATUS_ITEM = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([/-])(\](?:\s+|$))(.*)$/
+
 /**
- * Enter in a checklist item (markdown's own Enter doesn't know it): what the next line starts with,
+ * Enter in a checklist item, or a to-do that's a STATUS_ITEM (markdown's own Enter doesn't know them): what the next line starts with,
  * '' to end the list (the item was empty), or null if the line isn't one.
  */
 export function nextCheckItem(line: string) {
-  const m = CHECK_ITEM.exec(line)
+  const m = CHECK_ITEM.exec(line) ?? STATUS_ITEM.exec(line)
   if (!m) return null
-  return m[4].trim() ? m[1].replace(/\d+(?=[.)])/, (n) => String(Number(n) + 1)) + ' ) ' : ''
+  return m[4].trim() ? m[1].replace(/\d+(?=[.)])/, (n) => String(Number(n) + 1)) + ` ${m[3][0]} ` : ''
 }

@@ -27,6 +27,9 @@ Use a to-do for something to be done and followed up. Use a checklist for the st
 (packing, groceries, a recipe) that would only crowd the To-do page. Both have a box to tap in the note.
 A 📅 or 🔔 does nothing on a checklist item.
 
+A to-do can also be `- [/]`, in progress (still open), or `- [-]`, cancelled (off the To-do page, with `❌ 2026-12-19`,
+the day). Keep them as they are.
+
 ## A to-do's details
 
 In this order, each optional. Nothing but `✅` goes after the 📅 day: Obsidian's Tasks plugin wouldn't read it.

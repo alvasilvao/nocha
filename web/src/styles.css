@@ -773,6 +773,9 @@ input[type='checkbox'] { accent-color: var(--primary); }
 .todo-chip-when { background-color: color-mix(in oklch, var(--today, var(--primary)) 12%, transparent); color: var(--today, var(--primary)); }
 .todo-chip-late { background-color: color-mix(in oklch, var(--destructive) 12%, transparent); color: var(--destructive); }
 /* A ticked item: struck out in a note. */
+/* A to-do in progress ([/]): its circle half full. A cancelled one ([-]): a line across it. */
+.cm-editor .cm-task.todo-doing, .md li input[type='checkbox'].todo-doing, .todo-doing { border-color: var(--primary); background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
+.cm-editor .cm-task.todo-cancelled, .md li input[type='checkbox'].todo-cancelled, .todo-cancelled { background: linear-gradient(var(--muted-foreground), var(--muted-foreground)) center / 50% 2px no-repeat; }
 .cm-task-line-done, .md .done { color: var(--muted-foreground); text-decoration: line-through; }
 :is(.cm-task-line-done, .done) .todo-chip { background-color: var(--muted); color: var(--muted-foreground); }
 /* In a channel: as plain text, ticked ones not struck out. */

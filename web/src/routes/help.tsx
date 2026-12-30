@@ -351,6 +351,10 @@ const SECTIONS: Section[] = [
           the day.
         </li>
         <li>
+          In its editor, <b>Status</b> marks it <b>In progress</b> (<C>- [/]</C>, still on To-do) or <b>Cancelled</b> (<C>- [-]</C>, off
+          it), as Obsidian's Tasks plugin writes them.
+        </li>
+        <li>
           In a note, tap the arrow beside <b>To do</b> or <b>Done</b> to fold that section away or open it. Done starts
           folded, with how many there are. Your choice holds in every note on that device; the file isn't changed.
         </li>

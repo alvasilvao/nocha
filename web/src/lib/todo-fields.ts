@@ -4,7 +4,8 @@
 //   🔔 30m / 🔔 1h / 🔔 0m (at its start) / 🔕 (none): its notification; without one, the default in
 //     Settings. Only timed to-dos notify (server/todo-alerts.server.ts).
 //   🔁 every week: ticking it adds the next one above it (nextTodo), as Obsidian Tasks does
-//   ✅ day: when it was ticked (added on ticking, taken off on unticking)
+//   ✅ day: when it was ticked (added on ticking, taken off on unticking); ❌ day: when it was cancelled
+// Its box says how it is, as Tasks has them: [ ] to do, [/] in progress (still open), [x] done, [-] cancelled (closed).
 //   ^k3f9a: a block id (lib/blocks.ts), when the line is quoted somewhere: always kept last
 // Tasks reads a line from its end and stops at the first thing it doesn't know, a time or a 🔔: those go before its own
 // details, or it would miss the day. The order from before (`call the dentist 📅 2026-12-20 14:00-15:00 🔔 30m`) is still
@@ -14,6 +15,17 @@ import { DAY_SHORT, dayLabel, daysBetween, MON, parseDay } from '#/lib/dates'
 
 export type Remind = number | 'off' | null // minutes before its start; 'off' none; null the default
 
+export type TodoStatus = 'open' | 'doing' | 'done' | 'cancelled'
+const MARK: Record<TodoStatus, string> = { open: ' ', doing: '/', done: 'x', cancelled: '-' }
+export const markOf = (s: TodoStatus) => MARK[s]
+export const statusOf = (mark: string): TodoStatus => (mark === '/' ? 'doing' : mark === '-' ? 'cancelled' : mark === ' ' ? 'open' : 'done')
+/** Done or cancelled: off To-do. */
+export const isClosed = (s: TodoStatus) => s === 'done' || s === 'cancelled'
+/** A to-do's line: its start up to `[`, the mark, `]` and the space, its words with their details. Any other mark ([?], [!]) is text. */
+export const TODO_LINE = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX/-])(\](?:\s+|$))(.*)$/
+/** How the to-do on a line is; open when it isn't one. */
+export const lineStatus = (line: string) => statusOf(TODO_LINE.exec(line)?.[2] ?? ' ')
+
 export type TodoFields = {
   text: string // its words (markdown), without the fields
   day: string | null // YYYY-MM-DD
@@ -21,6 +33,7 @@ export type TodoFields = {
   end: number | null // minutes from midnight (≤ 24*60); only with a start
   remind: Remind
   doneOn: string | null // YYYY-MM-DD
+  cancelledOn?: string | null // YYYY-MM-DD
   block?: string | null // its block id (lib/blocks.ts), written last
   repeat?: string | null // its 🔁 rule, as written ('every week')
 }
@@ -30,6 +43,7 @@ const DAY_TIME = new RegExp(String.raw`📅\s*(\d{4}-\d{2}-\d{2})(?:\s+${TIME}(?
 const LEADING_TIME = new RegExp(String.raw`^\s*${TIME}\s+`, 'u')
 const REMIND = /🔔\s*(\d{1,4})\s*(m|min|h)\b|🔕/u
 const DONE_ON = /✅\s*(\d{4}-\d{2}-\d{2})/u
+const CANCELLED_ON = /❌\s*(\d{4}-\d{2}-\d{2})/u
 // The characters Obsidian Tasks has in a rule: it ends at the next detail's emoji.
 const REPEAT = /🔁\s*([A-Za-z0-9,! ]*[A-Za-z0-9!])/u
 
@@ -89,7 +103,9 @@ export function parseTodo(line: string): TodoFields {
     doneOn = done[1]
     text = text.replace(done[0], '')
   }
-  return { text: tidy(text), day, start: at?.start ?? null, end: at?.end ?? null, remind, doneOn, ...(repeat ? { repeat } : {}), ...(b ? { block: b[1] } : {}) }
+  const cancelled = CANCELLED_ON.exec(text)
+  if (cancelled) text = text.replace(cancelled[0], '')
+  return { text: tidy(text), day, start: at?.start ?? null, end: at?.end ?? null, remind, doneOn, ...(repeat ? { repeat } : {}), ...(cancelled ? { cancelledOn: cancelled[1] } : {}), ...(b ? { block: b[1] } : {}) }
 }
 
 /** Minutes sent by a page: a whole number from 0 to `max`, else null. */
@@ -119,19 +135,29 @@ export function formatTodo(f: TodoFields) {
   } else parts.push(words)
   if (f.repeat) parts.push(`🔁 ${f.repeat}`)
   if (f.day) parts.push(`📅 ${f.day}`)
+  if (f.cancelledOn) parts.push(`❌ ${f.cancelledOn}`)
   if (f.doneOn) parts.push(`✅ ${f.doneOn}`)
   if (f.block) parts.push(`^${f.block}`)
   return parts.filter(Boolean).join(' ')
 }
 
-/** Ticked on `day` (adds ✅ day if it has none) or unticked (null: takes it off), the rest as it is. */
-export function markDoneOn(text: string, day: string | null) {
+/** Ticked on `day` (adds ✅ day if it has none) or unticked (null: takes it off), the rest as it is. Either way it's not cancelled. */
+export const markDoneOn = (text: string, day: string | null) => dated(CANCELLED_ON.test(text) ? dated(text, CANCELLED_ON, '❌', null) : text, DONE_ON, '✅', day)
+
+/** The text of one that goes from a status to another on `day`: with the date that goes with it, if any. */
+export function withStatus(text: string, was: TodoStatus, now: TodoStatus, day: string) {
+  if (was === now) return text
+  const open = markDoneOn(text, null)
+  return now === 'done' ? markDoneOn(open, day) : now === 'cancelled' ? dated(open, CANCELLED_ON, '❌', day) : open
+}
+
+function dated(text: string, on: RegExp, sign: string, day: string | null) {
   // A block id stays last.
   const b = BLOCK.exec(text)
   const words = b ? text.slice(0, b.index) : text
   const tail = b ? ` ^${b[1]}` : ''
-  if (day === null) return tidy(words.replace(DONE_ON, '')) + tail
-  return DONE_ON.test(words) ? text : `${words.trimEnd()} ✅ ${day}${tail}`
+  if (day === null) return tidy(words.replace(on, '')) + tail
+  return on.test(words) ? text : `${words.trimEnd()} ${sign} ${day}${tail}`
 }
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
@@ -172,7 +198,7 @@ export function nextTodo(text: string, doneDay: string): string | null {
   // The 31st came out as the 28th: the rule keeps the day it's for, or it would stay the 28th from then on.
   const was = Number(from.slice(8))
   const repeat = m[3] && !m[4] && !whenDone && Number(day.slice(8)) < was ? `${f.repeat} on the ${ordinal(was)}` : f.repeat
-  return formatTodo({ ...f, repeat, day, doneOn: null, block: null })
+  return formatTodo({ ...f, repeat, day, doneOn: null, cancelledOn: null, block: null })
 }
 
 /** The rules the editor offers. */
@@ -186,8 +212,9 @@ export const remindLabel = (r: number | 'off') =>
 export const REMIND_CHOICES = [0, 5, 10, 15, 30, 60] as const
 
 /** Where the details are in a to-do's text, for drawing them as chips: [from, to) offsets and what. */
-export function fieldRanges(text: string): { from: number; to: number; kind: 'when' | 'remind' | 'done' | 'time' | 'repeat' }[] {
-  const out: { from: number; to: number; kind: 'when' | 'remind' | 'done' | 'time' | 'repeat' }[] = []
+type FieldRange = { from: number; to: number; kind: 'when' | 'remind' | 'done' | 'cancelled' | 'time' | 'repeat' }
+export function fieldRanges(text: string): FieldRange[] {
+  const out: FieldRange[] = []
   const again = REPEAT.exec(text)
   if (again) out.push({ from: again.index, to: again.index + again[0].length, kind: 'repeat' })
   const d = DAY_TIME.exec(text)
@@ -207,6 +234,8 @@ export function fieldRanges(text: string): { from: number; to: number; kind: 'wh
   if (r) out.push({ from: r.index, to: r.index + r[0].length, kind: 'remind' })
   const done = DONE_ON.exec(text)
   if (done) out.push({ from: done.index, to: done.index + done[0].length, kind: 'done' })
+  const cancelled = CANCELLED_ON.exec(text)
+  if (cancelled) out.push({ from: cancelled.index, to: cancelled.index + cancelled[0].length, kind: 'cancelled' })
   return out.sort((a, b) => a.from - b.from)
 }
 
@@ -261,7 +290,7 @@ export function todoChips(text: string, today: string, done: boolean) {
   return fieldRanges(text).flatMap(({ from, to, kind }) => {
     if (kind === 'time') return [{ from, to: to + 1, label: '', look: '' }] // and the space after it
     const label =
-      kind === 'repeat' ? `🔁 ${f.repeat}` : kind === 'when' ? `📅 ${whenLabel(f, today)}` : kind === 'remind' ? remindChip(f.remind ?? 'off') : `✓ ${dayLabel(f.doneOn!, today)}`
+      kind === 'repeat' ? `🔁 ${f.repeat}` : kind === 'when' ? `📅 ${whenLabel(f, today)}` : kind === 'remind' ? remindChip(f.remind ?? 'off') : kind === 'cancelled' ? `✕ ${dayLabel(f.cancelledOn!, today)}` : `✓ ${dayLabel(f.doneOn!, today)}`
     return [{ from, to, label, look: `todo-chip todo-chip-${kind}${kind === 'when' && !done && f.day && f.day < today ? ' todo-chip-late' : ''}` }]
   })
 }

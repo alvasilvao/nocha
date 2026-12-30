@@ -51,6 +51,13 @@ it('a to-do’s time before its words is in its day’s chip, not twice', () => 
   for (const el of [editor(md), rendered(md)]) expect(el.textContent).not.toContain('14:00-15:00')
 })
 
+it('a to-do in progress and a cancelled one', () => {
+  const md = '- [/] half 📅 2026-12-29\n- [-] never ❌ 2026-12-29\n1. [/] numbered'
+  expect(both(md, (el) => [...el.querySelectorAll('.todo-doing, .todo-cancelled')].map((b) => /todo-\w+/.exec(b.className)![0]))).toEqual(['todo-doing', 'todo-cancelled', 'todo-doing'])
+  expect(both(md, (el) => looks(el, '.todo-chip'))).toEqual(['📅 Today todo-chip todo-chip-when', '✕ Today todo-chip todo-chip-cancelled'])
+  for (const el of [editor(md), rendered(md)]) expect(el.textContent).not.toMatch(/\[[/-]\]/)
+})
+
 it('is “Today” only today, though the text is kept drawn', () => {
   const md = '- [ ] call Ana 📅 2026-12-29'
   expect(renderMarkdown(md)).toContain('📅 Today')

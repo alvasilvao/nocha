@@ -9,6 +9,7 @@ import { useInstantDone } from '#/hooks/use-instant-done'
 import { DOT, eventStyle, keyOf } from '#/lib/calendar'
 import { hm } from '#/lib/dates'
 import { haptic } from '#/lib/haptics'
+import { lineStatus } from '#/lib/todo-fields'
 import { cn } from '#/lib/utils'
 
 export const BLOCK: Partial<Record<CalKind, string>> = {
@@ -31,6 +32,7 @@ export const CHIP: Partial<Record<CalKind, string>> = {
 export function TodoTick({ item, className, big }: { item: CalItem; className?: string; big?: boolean }) {
   const router = useRouter()
   const [done, instant] = useInstantDone(!!item.done)
+  const status = lineStatus(item.ref?.raw ?? '')
   const tick = async (e: React.MouseEvent | React.KeyboardEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -45,10 +47,12 @@ export function TodoTick({ item, className, big }: { item: CalItem; className?: 
       className={cn(
         'grid place-items-center rounded-full border-[1.5px] border-current',
         big ? 'size-[18px]' : 'size-3.5',
-        done ? 'bg-current' : 'opacity-70',
+        done && status !== 'cancelled' ? 'bg-current' : 'opacity-70',
+        !done && status === 'doing' && 'todo-doing',
+        done && status === 'cancelled' && 'todo-cancelled',
       )}
     >
-      {done && (
+      {done && status !== 'cancelled' && (
         <svg viewBox="0 0 12 12" className={cn('text-background', big ? 'size-3' : 'size-2.5')} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
           <path d="M2.5 6.2 5 8.5l4.5-5" />
         </svg>

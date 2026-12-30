@@ -18,7 +18,7 @@ import { goesToPage, isNochaLink } from '#/lib/nocha-links'
 import { placeHtml, places } from './places.server'
 import { cleanTag, tagPath } from '#/lib/tags'
 import { ymd } from '#/lib/dates'
-import { todoChips } from '#/lib/todo-fields'
+import { isClosed, statusOf, todoChips } from '#/lib/todo-fields'
 
 /** A note's page: /notes/<its slug>, each part URL-encoded. */
 export const notePath = (id: string) => '/notes/' + noteSlug(id).split('/').map(encodeURIComponent).join('/')
@@ -383,9 +383,13 @@ const marked = new Marked({
       let body = this.parser.parse(item.tokens)
       const check = /^\(([ xX])\)(?:\s|$)/.exec(item.text)
       if (check) body = body.replace(/^(<p>)?\([ xX]\)\s?/, (_all, p = '') => `${p}<input type="checkbox" class="checklist" disabled${check[1] === ' ' ? '' : ' checked'}>`)
-      const done = check ? check[1] !== ' ' : !!item.checked
-      if (item.task) body = withChips(body, item.text.split('\n')[0], done)
-      if (item.task || check) return `<li>${done ? struck(body.replace(AFTER_BOX, '$1')) : body.replace(AFTER_BOX, '$1')}</li>\n`.replace(STAMP, STAMPED)
+      // A to-do in progress or cancelled, `- [/] text`: markdown knows only [ ] and [x].
+      const status = /^\[([/-])\](?=\s|$)/.exec(item.text)
+      if (status) body = body.replace(/^(<p>)?\[[/-]\]\s?/, (_all, p = '') => `${p}<input type="checkbox" class="todo-${statusOf(status[1])}" disabled>`)
+      const task = item.task || !!status
+      const done = check ? check[1] !== ' ' : status ? isClosed(statusOf(status[1])) : !!item.checked
+      if (task) body = withChips(body, item.text.split('\n')[0], done)
+      if (task || check) return `<li>${done ? struck(body.replace(AFTER_BOX, '$1')) : body.replace(AFTER_BOX, '$1')}</li>\n`.replace(STAMP, STAMPED)
       const li = `<li>${body}</li>\n`
       return STAMP.test(li) ? li.replace(STAMP, STAMPED).replace('<li>', '<li class="entry">') : li
     },

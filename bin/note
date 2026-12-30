@@ -112,7 +112,7 @@ def append(body, new_lines):
 
 def key(line):
     """A line compared for --unique: checkbox state and spacing don't matter."""
-    return re.sub(r"\s+", " ", re.sub(r"^\s*[-*+]\s+\[[ xX]\]\s*", "- [ ] ", line)).strip().lower()
+    return re.sub(r"\s+", " ", re.sub(r"^\s*[-*+]\s+\[[ xX/-]\]\s*", "- [ ] ", line)).strip().lower()
 
 
 def main():

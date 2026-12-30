@@ -160,14 +160,14 @@ DM = [("me", "Move the astronomy lesson to Sundays too."),
 
 
 def notes(vault):
-    task = lambda words, back, extra="": f"- [ ] {words} 📅 {day(back)}{extra}\n"  # noqa: E731
+    task = lambda words, back, time="": f"- [ ] {time}{words} 📅 {day(back)}\n"  # noqa: E731
     write(vault / "Daily" / f"{day(1)}.md",
           "## Log\n- Wrote the About page for the portfolio\n- Long walk by the river\n\n## To do\n"
-          f"- [x] Water the plants ✅ {day(1)}\n" + task("Call the dentist", 0, " 11:00"))
+          f"- [x] Water the plants ✅ {day(1)}\n" + task("Call the dentist", 0, "11:00 "))
     write(vault / "Daily" / f"{TODAY}.md",
           "## Plan\nFinish the project page in [[Portfolio]] before lunch, then the quartet at seven.\n\n## To do\n"
-          + task("Send Ana the portfolio link", -1) + task("Buy the backpack", -4) + task("String quartet", 0, " 19:00")
-          + task("Book the tile workshop", -1, " 12:00") + "\n## Log\n- Good run, 5 km\n")
+          + task("Send Ana the portfolio link", -1) + task("Buy the backpack", -4) + task("String quartet", 0, "19:00 ")
+          + task("Book the tile workshop", -1, "12:00 ") + "\n## Log\n- Good run, 5 km\n")
     write(vault / "Projects" / "Portfolio.md",
           "# Portfolio\n\nSix projects, one page each. Send to Ana by Thursday.\n\n## Left\n"
           "- [ ] Project page for the bakery identity\n- [x] About page\n- [ ] Choose a cover photo\n")

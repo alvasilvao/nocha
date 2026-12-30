@@ -60,10 +60,12 @@ export function TodoDetail({ item, onShowDay, onGone, onLine }: {
           aria-label={done ? 'Mark as not done' : 'Mark as done'}
           className={cn(
             'mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-2 border-muted-foreground/50 text-xs transition-colors hover:border-primary',
-            done && 'border-primary bg-primary text-primary-foreground',
+            done && server.status !== 'cancelled' && 'border-primary bg-primary text-primary-foreground',
+            !done && server.status === 'doing' && 'todo-doing',
+            done && server.status === 'cancelled' && 'todo-cancelled',
           )}
         >
-          {done ? '✓' : ''}
+          {done && server.status !== 'cancelled' ? '✓' : ''}
         </button>
         <button
           type="button"

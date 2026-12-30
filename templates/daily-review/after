@@ -29,7 +29,7 @@ import tags
 
 NOTES = pages.NOTES  # the vault (lib/jobs.py)
 FRONTMATTER = re.compile(r"\A---\n.*?\n---[ \t]*\n", flags=re.S)
-CHECKBOX = re.compile(r"^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\](?=\s)")
+CHECKBOX = re.compile(r"^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX/-])\](?=\s)")
 SUMMARY = re.compile(r"^> 🗒")
 FENCE = re.compile(r"^\s*(```|~~~)")
 
@@ -52,7 +52,7 @@ def outside_fences(text):
 def words(text):
     """The note's lines whatever their order, without blank ones, empty items and the headings over
     to-dos: what Nocha moving the to-dos to the bottom (web/src/lib/tidy-todos.ts) leaves the same."""
-    skip = re.compile(r"\s*|##\s+(to[ -]?dos?|done)\s*|(?:[-*+]|\d+[.)])(\s+\[[ xX]\])?\s*", re.I)
+    skip = re.compile(r"\s*|##\s+(to[ -]?dos?|done)\s*|(?:[-*+]|\d+[.)])(\s+\[[ xX/-]\])?\s*", re.I)
     return sorted(l for l in text.split("\n") if not skip.fullmatch(l))
 
 
@@ -65,7 +65,7 @@ def must_keep(text):
     keep |= set(re.findall(r"\]\(([^)\s]+)\)", body))
     keep |= {u.rstrip(".,;:)") for u in re.findall(r"(?<!\()https?://[^\s)\]]+", body)}
     keep |= {f"#{t}" for t in tags.inline(body)} - {"#idea"}
-    done = {l.strip() for l in lines if CHECKBOX.match(l) and CHECKBOX.match(l).group(2) in "xX"}
+    done = {l.strip() for l in lines if CHECKBOX.match(l) and CHECKBOX.match(l).group(2) in "xX-"}
     return keep, done
 
 
@@ -131,8 +131,8 @@ def main():
     tmp.write_text(out)
     tmp.replace(note)
 
-    todo = len(re.findall(r"^\s*- \[ \]", out, flags=re.M))
-    done = len(re.findall(r"^\s*- \[[xX]\]", out, flags=re.M))
+    todo = len(re.findall(r"^\s*- \[[ /]\]", out, flags=re.M))
+    done = len(re.findall(r"^\s*- \[[xX-]\]", out, flags=re.M))
     print(f"{note_id}: organized ({todo} to do, {done} done), original in {archive_name}")
     # The note is in place: a page that can't be written doesn't undo it (it's said, and exit 1).
     try:

@@ -28,11 +28,12 @@ import { livePreview, toggleTask } from '#/components/live-preview'
 import { noteLook, opened } from '#/components/note-look'
 import { deletedToast } from '#/components/todo-changes'
 import { TodoSheet } from '#/components/TodoEditor'
-import { formatTodo, parseTodo } from '#/lib/todo-fields'
-import type { TodoFields } from '#/lib/todo-fields'
+import { formatTodo, isClosed, lineStatus, markOf, parseTodo, statusOf, TODO_LINE, withStatus } from '#/lib/todo-fields'
+import type { TodoFields, TodoStatus } from '#/lib/todo-fields'
 import { parseLink, resolveNote } from '#/lib/note-links'
 import { linkWriter, linkable } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
+import { ymd } from '#/lib/dates'
 import { tagKey } from '#/lib/tags'
 import { blockIdOf, findRefLine, lineEmbed, newBlockId } from '#/lib/blocks'
 import { cardKeys, setEmbeds } from '#/components/embeds'
@@ -371,7 +372,7 @@ export const NoteEditor = forwardRef<
     const line = v.state.doc.lineAt(pos)
     const m = TODO_LINE.exec(line.text)
     if (!m) return
-    setEditing({ pos: line.from, raw: line.text, fields: parseTodo(m[4]), done: m[2] !== ' ' })
+    setEditing({ pos: line.from, raw: line.text, fields: parseTodo(m[4]), done: isClosed(statusOf(m[2])) })
   }
   // Its properties open as fields (PropertiesSheet), and as they were written then.
   const [props, setProps] = useState<string | null>(null)
@@ -415,11 +416,14 @@ export const NoteEditor = forwardRef<
   const undoToast = useRef<string | number>(undefined)
   useEffect(() => () => void (undoToast.current !== undefined && toast.dismiss(undoToast.current)), [])
   const todoHandlers = {
-    onSave: async (f: TodoFields) => {
+    onSave: async (f: TodoFields, status?: TodoStatus) => {
       const line = editingLine()
       const m = line && TODO_LINE.exec(line.text)
       if (!line || !m) return false
-      view.current!.dispatch({ changes: { from: line.from, to: line.to, insert: `${m[1]}${m[2]}${m[3].trimEnd()} ${formatTodo(f)}` }, userEvent: 'input.todo' })
+      const was = statusOf(m[2])
+      const now = status ?? was
+      const words = withStatus(formatTodo({ ...f, block: parseTodo(m[4]).block }), was, now, ymd(new Date()))
+      view.current!.dispatch({ changes: { from: line.from, to: line.to, insert: `${m[1]}${now === was ? m[2] : markOf(now)}${m[3].trimEnd()} ${words}` }, userEvent: 'input.todo' })
       return true
     },
     onToggleDone: () => {
@@ -721,14 +725,11 @@ export const NoteEditor = forwardRef<
       {touch && focused && <EditorBar view={() => view.current} />}
       {props !== null && <PropertiesSheet fields={fieldsOf(props)} onSave={saveProps} onText={propsAsText} onClose={() => setProps(null)} />}
       {editing && (
-        <TodoSheet open onClose={() => setEditing(null)} fields={editing.fields} done={editing.done} autoFocus={false} {...todoHandlers} />
+        <TodoSheet open onClose={() => setEditing(null)} fields={editing.fields} done={editing.done} status={lineStatus(editing.raw)} autoFocus={false} {...todoHandlers} />
       )}
     </>
   )
 })
-
-/** A to-do's line: its start up to `[`, the mark, `] `, and its words with their details. */
-const TODO_LINE = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\](?:\s+|$))(.*)$/
 
 /** A link pasted at `at`: its page's title in place of the bare address, once known. Undo brings the address back. */
 async function nameLink(v: EditorView, data: DataTransfer | null, at: number) {

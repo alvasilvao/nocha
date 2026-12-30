@@ -93,3 +93,12 @@ it('nothing else changes a to-do’s tick or deletes one: the words and the Undo
   expect(uses('setTodoDone')).toEqual(['components/todo-changes.ts', 'lib/outbox.ts'])
   for (const f of ['deleteTodo', 'undoDeleteTodo', 'setMessageTodo']) expect(uses(f)).toEqual(['components/todo-changes.ts'])
 })
+
+it('In progress and Cancelled are buttons in its editor, saved with the rest', async () => {
+  const { TodoEditor } = await import('#/components/TodoEditor')
+  const onSave = vi.fn(async () => true)
+  render(<TodoEditor fields={parseTodo('call Ana')} done={false} status="open" onSave={onSave} onToggleDone={vi.fn()} onDelete={vi.fn()} />)
+  fireEvent.click(screen.getByRole('radio', { name: 'In progress' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ text: 'call Ana' }), 'doing'))
+})

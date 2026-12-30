@@ -123,7 +123,7 @@ export function enterCheck(view: EditorView) {
   if (!main.empty) return false
   const line = view.state.doc.lineAt(main.head)
   const next = nextCheckItem(line.text)
-  if (next === null || main.head < line.from + line.text.indexOf(')') + 1) return false
+  if (next === null || main.head < line.from + line.text.search(next.includes('[') || /^\s*\S+\s+\[/.test(line.text) ? /\]/ : /\)/) + 1) return false
   if (next === '') view.dispatch({ changes: { from: line.from, to: line.to }, userEvent: 'input' })
   else view.dispatch({ changes: { from: main.head, insert: '\n' + next }, selection: { anchor: main.head + 1 + next.length }, userEvent: 'input', scrollIntoView: true })
   return true

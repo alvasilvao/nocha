@@ -2,13 +2,13 @@
 // then `## Done` (Settings → Notes; server/tidy-todos.server.ts runs it once a note is left alone).
 // Lines are only moved, never reworded. Shared by the server and the page.
 //
-// What moves: `- [ ]` and `- [x]` items at the start of a line, with what's indented under them, the
+// What moves: `- [ ]` and `- [x]` items (`- [/]`, in progress, is open; `- [-]`, cancelled, goes with the done ones) at the start of a line, with what's indented under them, the
 // open ones with a 📅 first, soonest on top, the rest in the order they were in. Everything else is text and keeps its order: also what was typed under
 // the two headings, which goes back up. Items inside a quote, code, or another item stay where they are.
 import { mergeOrClash, type Clash } from './merge3'
-import { parseTodo } from './todo-fields'
+import { isClosed, parseTodo, statusOf } from './todo-fields'
 
-const TASK = /^(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*\S))?\s*$/
+const TASK = /^(?:[-*+]|\d+[.)])\s+\[([ xX/-])\](?:\s+(.*\S))?\s*$/
 const FENCE = /^\s*(```|~~~)/
 const HEADING = /^#{1,2}\s/
 const OPEN_HEADING = /^##\s+to[ -]?dos?\s*$/i
@@ -48,7 +48,7 @@ function partsOf(lines: string[]): Part[] {
       const task = TASK.exec(l)
       if (task) {
         const end = itemEnd(lines, i)
-        const kind = !task[2] && end === i + 1 ? 'empty' : task[1] === ' ' ? 'open' : 'done'
+        const kind = !task[2] && end === i + 1 ? 'empty' : isClosed(statusOf(task[1])) ? 'done' : 'open'
         parts.push({ kind, lines: lines.slice(i, end) })
         i = end
         continue
@@ -107,7 +107,7 @@ export function todoSections(lines: string[]): TodoSection[] {
         continue
       }
       const task = TASK.exec(lines[k])
-      const done = !!task && task[1] !== ' '
+      const done = !!task && isClosed(statusOf(task[1]))
       if (!task || (s.kind === 'done' && !done)) break
       if (task[2] && done === (s.kind === 'done')) s.count++
       s.end = k = itemEnd(lines, k)

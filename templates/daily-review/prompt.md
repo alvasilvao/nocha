@@ -85,10 +85,11 @@ Write the note in this order, leaving out any section that would be empty:
 
 ## To do
 - [ ] Every open to-do: the `- [ ]` lines I already had, and the ones hidden in my text
-      ("I need to call the bank", "should fix the login bug"). Clear, actionable wording.
+      ("I need to call the bank", "should fix the login bug"). Clear, actionable wording. A `- [/]`
+      one is in progress: it goes here too, and stays `- [/]`.
 
 ## Done
-- [x] Every `- [x]` line exactly as it was, character for character.
+- [x] Every `- [x]` line, and every `- [-]` one (cancelled), exactly as it was, character for character.
 ```
 
 - To-dos are at the bottom: the open ones in `## To do`, the ticked ones in `## Done`, nothing else in

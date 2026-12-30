@@ -16,7 +16,7 @@ import type { TodoLine } from '#/server/todos.server'
 import { putMessageOnTodo } from '#/server/message-actions.server'
 import { DEADLINES, deadlineDates, deadlineOf, formatTodo, minutesIn, orderSections, parseTodo } from '#/lib/todo-fields'
 import { isDay, ymd } from '#/lib/dates'
-import type { Remind, TodoFields } from '#/lib/todo-fields'
+import type { Remind, TodoFields, TodoStatus } from '#/lib/todo-fields'
 import { sourceOf } from '#/server/calendar.server'
 
 /** html: its words without the details, which come apart in `fields` (shown as chips). noteDay: its daily note's day, which it's for without a 📅. */
@@ -95,11 +95,12 @@ export const getTodos = createServerFn({ method: 'GET' })
     shown.push({ ...g, items: g.items.slice(0, room) })
     room -= g.items.length
   }
-  // By the day it was ticked (✅), else its note's day. Only the shown ones are rendered.
+  // By the day it was ticked (✅) or cancelled (❌), else its note's day. Only the shown ones are rendered.
   const ticked = todos
     .filter((t) => t.done)
     .map((t) => {
-      const { doneOn } = fieldsOf(t)
+      const { doneOn: ticked, cancelledOn } = fieldsOf(t)
+      const doneOn = ticked ?? cancelledOn
       return { t, when: doneOn ? Date.parse(`${doneOn}T23:59:59`) : (t.day?.getTime() ?? t.mtime) }
     })
     .sort((a, b) => b.when - a.when)
@@ -147,14 +148,16 @@ export const setMessageTodo = createServerFn({ method: 'POST' })
   }))
   .handler(async ({ data }) => ({ on: putMessageOnTodo(data.messageId, data.item, data.on) }))
 
+const STATUSES: TodoStatus[] = ['open', 'doing', 'done', 'cancelled']
+
 /**
  * A to-do changed in its editor (To-do page, Calendar): its words, day, time and notification.
- * `raw` is the line as the page saw it; whether it's ticked (and when) stays as it is. Returns the
+ * `raw` is the line as the page saw it; whether it's ticked (and when) stays as it is, without a `status`. Returns the
  * line as written.
  */
 export const editTodo = createServerFn({ method: 'POST' })
   .validator(
-    (d: { noteId: string; line: number; raw: string; text: string; day: string | null; start: number | null; end: number | null; remind: Remind; repeat?: string | null }) => {
+    (d: { noteId: string; line: number; raw: string; text: string; day: string | null; start: number | null; end: number | null; remind: Remind; repeat?: string | null; status?: TodoStatus }) => {
       const text = String(d.text).replace(/\s+/g, ' ').trim().slice(0, 2000)
       if (!text) throw new Error('It needs some words')
       const day = d.day == null ? null : String(d.day)
@@ -168,11 +171,12 @@ export const editTodo = createServerFn({ method: 'POST' })
       if (d.remind != null && remind === null) throw new Error('A notification is minutes before')
       // Only the characters a rule has, so it can't bring other details or lines with it.
       const repeat = String(d.repeat ?? '').replace(/[^A-Za-z0-9,! ]/g, '').trim().slice(0, 100) || null
-      return { noteId: String(d.noteId), line: Number(d.line), raw: String(d.raw), text, day, start, end, remind, repeat }
+      return { noteId: String(d.noteId), line: Number(d.line), raw: String(d.raw), text, day, start, end, remind, repeat, status: STATUSES.find((s) => s === d.status) }
     },
   )
   .handler(async ({ data }) =>
     rewriteTodo(data.noteId, data.line, data.raw, (old) =>
-      formatTodo({ text: data.text, day: data.day, start: data.start, end: data.end, remind: data.remind, repeat: data.repeat, doneOn: parseTodo(old).doneOn }),
+      formatTodo({ text: data.text, day: data.day, start: data.start, end: data.end, remind: data.remind, repeat: data.repeat, doneOn: parseTodo(old).doneOn, cancelledOn: parseTodo(old).cancelledOn }),
+      data.status,
     ),
   )

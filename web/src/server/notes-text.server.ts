@@ -97,7 +97,7 @@ export function plainLine(line: string) {
     })
     .replace(/!?\[([^\]]{0,2000})\]\([^)]{0,4000}\)/g, '$1')
     // A checkbox can be escaped (`\[x]`: daily-review's archived originals, kept off the to-do list).
-    .replace(/^[-*+]\s*(\\?\[[ xX]\\?\]\s*|\([ xX]\)\s+)?|^\d+\.\s*|^>\s*/, '')
+    .replace(/^[-*+]\s*(\\?\[[ xX/-]\\?\]\s*|\([ xX]\)\s+)?|^\d+\.\s*|^>\s*/, '')
     .replace(/\\([\\`*_{}[\]()#+\-.!>])/g, (_m, c: string) => (c === '*' || c === '_' || c === '`' ? '' : c))
     .replace(/[*_`]/g, '')
     .trim()

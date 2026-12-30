@@ -4,12 +4,13 @@
 // words (lib/todo-fields.ts). Where it's saved is up to who opens it: a note's own server function
 // (useServerTodo) or the note open in the editor (NoteEditor). TodoSheet puts it in a sheet.
 import { getRouteApi, useRouter } from '@tanstack/react-router'
-import { Bell, CalendarDays, Clock, Loader2, Repeat, Trash2, X } from 'lucide-react'
+import { Bell, CalendarDays, CircleDot, Clock, Loader2, Repeat, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useInstantDone } from '#/hooks/use-instant-done'
 import { useTouch } from '#/hooks/use-touch'
 import { Button } from '#/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { DatePopover } from '#/components/ui/date-time'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { Select } from '#/components/ui/select'
@@ -21,12 +22,19 @@ import { errorText } from '#/lib/errors'
 import { haptic } from '#/lib/haptics'
 import { titlePasted } from '#/lib/paste-link'
 import { DEFAULT_SETTINGS, todoRemindOf } from '#/lib/settings'
-import { REMIND_CHOICES, REPEAT_CHOICES, hhmm, remindLabel } from '#/lib/todo-fields'
-import type { Remind, TodoFields } from '#/lib/todo-fields'
+import { REMIND_CHOICES, REPEAT_CHOICES, hhmm, lineStatus, remindLabel } from '#/lib/todo-fields'
+import type { Remind, TodoFields, TodoStatus } from '#/lib/todo-fields'
 import { cn } from '#/lib/utils'
 
 const STEP = 30 // the start times offered, in minutes
 const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240]
+
+/** Done is its circle, over them. */
+const STATUSES: { id: TodoStatus; label: string }[] = [
+  { id: 'open', label: 'To do' },
+  { id: 'doing', label: 'In progress' },
+  { id: 'cancelled', label: 'Cancelled' },
+]
 
 const lengthLabel = (n: number) => (n < 60 ? `${n} min` : `${n / 60} h`)
 
@@ -41,12 +49,14 @@ export function useDefaultRemind() {
 export type TodoEditorProps = {
   fields: TodoFields
   done: boolean
+  /** How it is, as its box says ([/] in progress, [-] cancelled). */
+  status: TodoStatus
   /** Where it lives ("Tue 15 Dec note") and a link there. */
   source?: { label: string; href: string }
   /** The day of the daily note it's in: the one it's for without a day of its own. */
   noteDay?: string
   /** Saves; resolves to whether it worked (the editor stays open when it didn't). */
-  onSave: (f: TodoFields) => Promise<boolean>
+  onSave: (f: TodoFields, status?: TodoStatus) => Promise<boolean>
   onToggleDone: () => unknown
   onDelete: () => Promise<boolean>
   /** After a save or a delete that worked. */
@@ -96,7 +106,7 @@ export function DayButton({ value, noteDay, onChange }: { value: string; noteDay
   )
 }
 
-export function TodoEditor({ fields, done: saved, source, noteDay, onSave, onToggleDone, onDelete, onDone, autoFocus }: TodoEditorProps) {
+export function TodoEditor({ fields, done: saved, status: was, source, noteDay, onSave, onToggleDone, onDelete, onDone, autoFocus }: TodoEditorProps) {
   const [done, instant] = useInstantDone(saved)
   const fallback = useDefaultRemind()
   const [text, setText] = useState(fields.text)
@@ -105,6 +115,9 @@ export function TodoEditor({ fields, done: saved, source, noteDay, onSave, onTog
   const [end, setEnd] = useState(fields.end)
   const [remind, setRemind] = useState<Remind>(fields.remind)
   const [repeat, setRepeat] = useState(fields.repeat ?? null)
+  // One ticked while it's open here says so itself: only what's picked is kept.
+  const [picked, setPicked] = useState<TodoStatus | null>(null)
+  const status = picked ?? was
   const [busy, setBusy] = useState(false)
   const words = useRef<HTMLTextAreaElement>(null)
 
@@ -126,10 +139,11 @@ export function TodoEditor({ fields, done: saved, source, noteDay, onSave, onTog
     end: day && start !== null ? end : null,
     remind: day && start !== null ? remind : fields.remind,
     doneOn: fields.doneOn,
+    cancelledOn: fields.cancelledOn,
     repeat,
   }
   const changed =
-    next.text !== fields.text || next.day !== fields.day || next.start !== fields.start || next.end !== fields.end || next.remind !== fields.remind || repeat !== (fields.repeat ?? null)
+    status !== was || next.text !== fields.text || next.day !== fields.day || next.start !== fields.start || next.end !== fields.end || next.remind !== fields.remind || repeat !== (fields.repeat ?? null)
   const badTimes = next.start !== null && next.end !== null && next.end <= next.start
 
   const length = start !== null && end !== null ? end - start : null
@@ -153,7 +167,7 @@ export function TodoEditor({ fields, done: saved, source, noteDay, onSave, onTog
     if (!next.text || busy || badTimes) return
     if (!changed) return onDone?.()
     setBusy(true)
-    const ok = await onSave(next)
+    const ok = await onSave(next, status === was ? undefined : status)
     setBusy(false)
     if (ok) onDone?.()
   }
@@ -182,10 +196,12 @@ export function TodoEditor({ fields, done: saved, source, noteDay, onSave, onTog
           aria-label={done ? 'Mark as not done' : 'Mark as done'}
           className={cn(
             'mt-1 grid size-6 shrink-0 place-items-center rounded-full border-2 border-muted-foreground/50 text-xs transition-colors hover:border-primary',
-            done && 'border-primary bg-primary text-primary-foreground',
+            done && was !== 'cancelled' && 'border-primary bg-primary text-primary-foreground',
+            !done && was === 'doing' && 'todo-doing',
+            done && was === 'cancelled' && 'todo-cancelled',
           )}
         >
-          {done ? '✓' : ''}
+          {done && was !== 'cancelled' ? '✓' : ''}
         </button>
         <textarea
           ref={words}
@@ -290,6 +306,18 @@ export function TodoEditor({ fields, done: saved, source, noteDay, onSave, onTog
             ]}
           />
         </Row>
+
+        {was !== 'done' && !(done && was !== 'cancelled') && (
+          <Row icon={<CircleDot className="size-4" />} title="Status">
+            <ToggleGroup type="single" size="sm" value={status} onValueChange={(v) => v && setPicked(v as TodoStatus)} aria-label="Status">
+              {STATUSES.map((s) => (
+                <ToggleGroupItem key={s.id} value={s.id} className="px-2 text-xs sm:text-sm">
+                  {s.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </Row>
+        )}
       </div>
       {badTimes && <p className="text-xs text-destructive">It has to end after it starts.</p>}
       {day && start === null && <p className="text-xs text-muted-foreground">All-day to-dos don’t notify. Give it a time to get one.</p>}
@@ -331,7 +359,7 @@ export function TodoSheet({ open, onClose, ...props }: TodoEditorProps & { open:
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent variant="sheet" showCloseButton={false} onOpenAutoFocus={(e) => e.preventDefault()} className="gap-0 p-4 md:max-w-md">
         <DialogTitle className="sr-only">To-do</DialogTitle>
-        <DialogDescription className="sr-only">Change its words, day, time, notification or repeat</DialogDescription>
+        <DialogDescription className="sr-only">Change its words, day, time, notification, repeat or status</DialogDescription>
         {open && <TodoEditor {...props} onDone={onClose} />}
       </DialogContent>
     </Dialog>
@@ -342,9 +370,10 @@ export function TodoSheet({ open, onClose, ...props }: TodoEditorProps & { open:
 export function useServerTodo(ref: TodoRef | null, done: boolean, opts?: { onSaved?: (f: TodoFields) => void; onDeleted?: () => void; onLine?: (line: number) => void }) {
   const router = useRouter()
   return {
-    onSave: async (f: TodoFields) => {
+    status: ref ? lineStatus(ref.raw) : ('open' as const),
+    onSave: async (f: TodoFields, status?: TodoStatus) => {
       if (!ref) return false
-      const r = await editTodo({ data: { ...ref, text: f.text, day: f.day, start: f.start, end: f.end, remind: f.remind, repeat: f.repeat } }).catch((e: unknown) => {
+      const r = await editTodo({ data: { ...ref, text: f.text, day: f.day, start: f.start, end: f.end, remind: f.remind, repeat: f.repeat, status } }).catch((e: unknown) => {
         toast.error(errorText(e))
         return null
       })
