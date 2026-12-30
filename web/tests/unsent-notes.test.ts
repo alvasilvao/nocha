@@ -107,3 +107,13 @@ it('leaves notes open in an editor to it, and one written in meanwhile', async (
   await send()
   expect(left('A')!.body).toBe('a2 and more')
 })
+
+it('typed in a note found gone: kept for the Drafts page, and not sent again', async () => {
+  vault({})
+  const { setStuck } = await import('#/lib/unsent-notes')
+  draft('A', 'a', 'a, typed', { sent: { key: 'k', body: 'a, typed' } })
+  expect([setStuck('A', 'Gone'), setStuck('B', 'Gone')]).toEqual([true, false])
+  expect(left('A')).toMatchObject({ body: 'a, typed', stuck: 'Gone' })
+  await send()
+  expect(net.calls).toBe(0)
+})

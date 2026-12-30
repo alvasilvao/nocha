@@ -5,6 +5,7 @@ import { didLook } from './look-around.server'
 import { readStamp } from './hash.server'
 import { recordConflict } from './note-conflicts.server'
 import { nameNow } from './note-moves.server'
+import { moveThreadNote } from './thread-notes.server'
 import {
   Conflict,
   appendNote,
@@ -15,6 +16,7 @@ import {
   createNote,
   hashOf,
   readNoteFile,
+  refresh,
   renameFolder,
   renameNote,
   saveNote,
@@ -86,9 +88,15 @@ type Version = { body: string; hash: string; at: number }
  */
 export function saveBody(data: { id: string; body: string; baseHash: string; baseBody?: string; pasted?: number; key: string | undefined; dev?: string; build?: string }):
   | ({ ok: true; id: string } & Version)
-  | { ok: false; id: string; error: string; current: Version | null } {
+  | { ok: false; id: string; error: string; current: Version | null; gone?: boolean } {
   // Renamed since, on another device: into the note by its new name (`id`).
-  const id = nameNow(data.id)
+  let id = nameNow(data.id)
+  if (readNoteFile(id) === null) {
+    // Renamed outside Nocha a moment ago, maybe, and not seen yet. Its post goes with it by its text, so before that changes.
+    refresh({ force: true })
+    syncFeeds()
+    id = nameNow(data.id)
+  }
   // Sent again because its answer never came: it's in the file, with whatever changed since.
   const there = wasSent(data.key) ? readNoteFile(id) : null
   if (there !== null) return { ok: true, id, hash: hashOf(there), body: there, at: readStamp() }
@@ -110,7 +118,7 @@ export function saveBody(data: { id: string; body: string; baseHash: string; bas
       const body = readNoteFile(id)
       if (body !== null) current = { body, hash: hashOf(body), at: readStamp() }
     }
-    return { ok: false, id, error: e.message, current }
+    return { ok: false, id, error: e.message, current, gone: e instanceof Conflict && e.why === 'gone' }
   }
 }
 
@@ -118,6 +126,7 @@ export function saveBody(data: { id: string; body: string; baseHash: string; bas
 export function moveNoteTo(id: string, folder: string, title: string) {
   const newId = joinId(checkFolder(folder), title === id.slice(id.lastIndexOf('/') + 1) ? title : checkTitle(title))
   const linksUpdated = renameNote(id, newId)
+  moveThreadNote(id, newId)
   keepOldNameAsAlias(id, newId)
   return { id: newId, linksUpdated }
 }
@@ -133,6 +142,13 @@ export function moveFolderTo(oldFolder: string, newFolder: string) {
   const linksUpdated = renameFolder(from, to)
   syncFeeds()
   return { folder: to, linksUpdated }
+}
+
+/** A note that's gone, made again with what was typed in it (the Drafts page). */
+export const remakeNote = (id: string, body: string) => {
+  const made = createNote(joinId(checkFolder(id.slice(0, Math.max(0, id.lastIndexOf('/')))), checkTitle(id.slice(id.lastIndexOf('/') + 1))), body)
+  syncFeeds()
+  return made
 }
 
 /** I've seen these notes; `opened`: on their page, which reads their to-do alerts and due reminders too. */

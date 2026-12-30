@@ -12,7 +12,8 @@
 //    whose channel the file belongs to (its folder, or the note beside it, Study/Rust.md) has it.
 // 3. Otherwise `outside`: Obsidian, git, a script.
 // A note that disappears and one that appears with the same text in the same walk is a move: its
-// history goes with it.
+// history goes with it, and so does all that's kept by its name when Nocha didn't move it itself (followMove).
+import fs from 'node:fs'
 import path from 'node:path'
 import { db, stmt } from './db.server'
 import { countWords, countsOf, diffLines, isHeading, mentionedIn } from '#/lib/note-diff'
@@ -20,7 +21,10 @@ import { laterLines } from './later-lines.server'
 import { splitFrontmatter } from '#/lib/tags'
 import { storeOnce, stored } from './settings.server'
 import { hashOf } from './hash.server'
+import { recordMoves } from './note-move-log.server'
+import { renameNoteReminder } from './note-reminders.server'
 import { renameOpened } from './opened-notes.server'
+import { renameFolderStars, renameNoteStar } from './stars.server'
 import { renameWritten } from './written.server'
 import { notesDir } from './paths.server'
 
@@ -143,16 +147,57 @@ export function knownIds() {
   return state().keys()
 }
 
+const lost = (p: string) => {
+  try {
+    fs.lstatSync(p)
+    return false
+  } catch (e) {
+    // Not one that only can't be read now.
+    return ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '')
+  }
+}
+
+type Move = { from: string; to: string }
+
+/** Notes moved outside Nocha (Obsidian, a script): what's kept by their names follows them, as when Nocha moves one (notes.server.ts renameNote). */
+function followMoves(moves: Move[], known: Iterable<string>) {
+  if (!moves.length) return
+  for (const { from, to } of moves) {
+    renameNoteStar(from, to)
+    renameNoteReminder(from, to)
+  }
+  // What's still being written under the old name goes into the note, and its old address leads to it.
+  recordMoves(moves)
+  // A whole folder: gone from where it was, and with nothing but these where it is.
+  const arrived = new Set(moves.map((m) => m.to))
+  const folders = new Map<string, string>()
+  for (const { from, to } of moves) {
+    const [a, b] = [from.split('/'), to.split('/')]
+    if (a.at(-1) !== b.at(-1)) continue
+    while (a.length && b.length && a.at(-1) === b.at(-1)) {
+      a.pop()
+      b.pop()
+    }
+    if (a.length && b.length) folders.set(a.join('/'), b.join('/'))
+  }
+  for (const [a, b] of folders) {
+    if (!lost(path.join(notesDir(), ...a.split('/')))) continue
+    if ([...known].some((id) => id.startsWith(b + '/') && !arrived.has(id))) continue
+    renameFolderStars(a, b)
+  }
+}
+
 /**
  * Records the notes that changed since the last walk: `seen` are those whose text differs from
  * note_state (new or changed), `gone` those no longer there. The first walk ever only notes where
- * things stand.
+ * things stand. Returns the notes found to have moved.
  */
-export function recordChanges(seen: Seen[], gone: { id: string; file: string }[]) {
+export function recordChanges(seen: Seen[], gone: { id: string; file: string }[]): Move[] {
   const known = state()
   const first = seeding()
   if (first) storeOnce('note_state_seeded', String(Date.now()))
-  if (seen.length === 0 && gone.length === 0) return
+  const moves: Move[] = []
+  if (seen.length === 0 && gone.length === 0) return moves
   const now = Date.now()
   const put = stmt(`INSERT INTO note_state (note_id, hash) VALUES (?, ?) ON CONFLICT (note_id) DO UPDATE SET hash = excluded.hash`)
   const drop = stmt(`DELETE FROM note_state WHERE note_id = ?`)
@@ -177,19 +222,37 @@ export function recordChanges(seen: Seen[], gone: { id: string; file: string }[]
       return
     }
     // Moves: a note gone and one new with the same text.
-    const goneByHash = new Map<string, { id: string; file: string }>()
-    for (const x of gone) {
-      const h = known.get(x.id)
-      if (h) goneByHash.set(h, x)
+    const goneByHash = new Map<string, { id: string; file: string }[]>()
+    const missing = new Set(gone.map((x) => x.id))
+    const isNew = seen.some((s) => s.body !== null && !known.has(s.id))
+    const newHashes = new Set(isNew ? seen.flatMap((s) => (s.body !== null && !known.has(s.id) ? [hashOf(s.body)] : [])) : [])
+    if (isNew)
+      for (const [id, h] of known) {
+        if (!newHashes.has(h)) continue
+        const file = path.join(notesDir(), ...id.split('/')) + '.md'
+        // Gone, though this wasn't a walk that would have said so (one note read again: notes-index.server.ts refreshSome).
+        if (missing.has(id) || (gone.length === 0 && lost(file))) goneByHash.set(h, [...(goneByHash.get(h) ?? []), { id, file }])
+      }
+    /** The one that's now `id`: by its name if several went with that text (empty notes, say), else none of them. */
+    const goneAs = (id: string, hash: string) => {
+      const all = goneByHash.get(hash) ?? []
+      const name = id.slice(id.lastIndexOf('/') + 1)
+      const it = all.find((x) => x.id.slice(x.id.lastIndexOf('/') + 1) === name) ?? (all.length === 1 ? all[0] : undefined)
+      if (it) goneByHash.set(hash, all.filter((x) => x !== it))
+      return it
     }
+    const outside: Move[] = []
     const moved = new Set<string>()
     for (const s of seen) {
       if (s.body === null) continue
       const hash = hashOf(s.body)
-      const was = known.has(s.id) ? undefined : goneByHash.get(hash)
+      const was = known.has(s.id) ? undefined : goneAs(s.id, hash)
       if (was) {
-        goneByHash.delete(hash)
         moved.add(was.id)
+        moves.push({ from: was.id, to: s.id })
+        // Nocha's own move did this itself, and put back from the trash it has its own.
+        const own = claims().get(s.file)
+        if (!(own?.hash === '*' && Date.now() - own.at <= CLAIM_MS)) outside.push({ from: was.id, to: s.id })
         move.run(s.id, was.id)
         moveSeen.run(s.id, was.id)
         renameOpened(was.id, s.id)
@@ -214,7 +277,9 @@ export function recordChanges(seen: Seen[], gone: { id: string; file: string }[]
       drop.run(x.id)
       known.delete(x.id)
     }
+    followMoves(outside, known.keys())
   })()
+  return moves
 }
 
 /** The last changes to a note, newest first. */

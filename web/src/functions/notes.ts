@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { setChannel as setChannelOn } from '#/server/channel-folders.server'
 import { syncFeeds } from '#/server/feeds.server'
 import { renderMarkdown } from '#/server/markdown.server'
-import { addQuote, makeNote, markQuote, moveFolderTo, moveNoteTo, saveBody, sawNotes } from '#/server/note-actions.server'
+import { addQuote, makeNote, markQuote, moveFolderTo, moveNoteTo, remakeNote, saveBody, sawNotes } from '#/server/note-actions.server'
 import { checkClash, recordConflict } from '#/server/note-conflicts.server'
 import { nameNow } from '#/server/note-moves.server'
 import { findFiles, findNotes, folderView, noteView, tagView } from '#/server/note-view.server'
@@ -125,6 +125,11 @@ export const newNote = createServerFn({ method: 'POST' })
   .handler(async ({ data }) =>
     attempt(() => ({ id: makeNote(data.folder, data.title, data.template) })),
   )
+
+/** A note that's gone, made again with what was typed in it and not saved. */
+export const putNoteBack = createServerFn({ method: 'POST' })
+  .validator((d: { id: string; body: string }) => ({ id: String(d.id), body: String(d.body) }))
+  .handler(async ({ data }) => attempt(() => ({ id: remakeNote(data.id, data.body) })))
 
 /** The notes that say this one's name without a link to it. */
 export const getUnlinked = createServerFn({ method: 'GET' })

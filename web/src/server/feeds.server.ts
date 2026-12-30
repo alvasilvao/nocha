@@ -18,6 +18,7 @@ import { db, stmt } from './db.server'
 import { NOTES_DIR, channelMarks, isUnread, markChanged, notesVersion, postFolder, refresh } from './notes.server'
 import { parseDaily } from './periodic.server'
 import { myIdentity } from './settings.server'
+import { moveThreadNote } from './thread-notes.server'
 import { anyUnread } from './unread.server'
 import { slug } from '#/lib/names'
 
@@ -106,6 +107,8 @@ export function syncFeeds({ force = false, untagged }: { force?: boolean; untagg
     return t
   }
   const postHash = (synced.__postHash ??= new Map())
+  // Posts whose notes were renamed outside Nocha: their threads' notes follow.
+  const renamed: [string, string][] = []
 
   db.transaction(() => {
     const channelOf = new Map(
@@ -214,6 +217,7 @@ export function syncFeeds({ force = false, untagged }: { force?: boolean; untagg
         orphanByBody.delete(body)
         stmt('UPDATE messages SET note_id = ?, channel_id = ?, hidden_at = NULL WHERE id = ?').run(e.id, channel, moved.id)
         stmt('UPDATE messages SET channel_id = ? WHERE thread_id = ?').run(channel, moved.id)
+        renamed.push([moved.note_id, e.id])
         moved.note_id = e.id
         changed.add(moved.channel_id).add(channel)
         continue
@@ -292,6 +296,9 @@ export function syncFeeds({ force = false, untagged }: { force?: boolean; untagg
   })()
   // Only once it went through: a sync that threw is tried again on the next call.
   synced.__feedsSyncedAt = version
+
+  // After it: each is a rename of a note, which syncs again by itself.
+  for (const [from, to] of renamed) moveThreadNote(from, to)
 
   for (const c of changed) notify(c)
 }

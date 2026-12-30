@@ -17,7 +17,7 @@ import { bodyOf, CHANNEL_MARK, checkFolder, checkNew, fileOf, folderPath, index,
 import type { Entry } from '#/server/notes-index.server'
 import { fullTarget, isRelative } from '#/lib/note-links'
 import { retargetLinks } from '#/server/notes-text.server'
-import { forgetMove, recordMoves } from '#/server/note-moves.server'
+import { forgetMove, recordMoves } from '#/server/note-move-log.server'
 import { dropNoteReminder, renameFolderReminders, renameNoteReminder } from '#/server/note-reminders.server'
 import { renameFolderOpened, renameOpened } from '#/server/opened-notes.server'
 import { dropFolderStars, dropNoteStar, renameFolderStars, renameNoteStar } from '#/server/stars.server'

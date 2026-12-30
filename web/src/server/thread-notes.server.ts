@@ -1,9 +1,10 @@
 // A thread's note, next to its post's: Jobs/Football/Threads/2026-12-14.md for
 // Jobs/Football/2026-12-14.md (a subfolder of a channel's folder isn't a channel). Nocha only appends to
 // it; edits there don't come back. The thread itself: threads.server.ts. Server only.
+import fs from 'node:fs'
 import { stmt } from './db.server'
 import { asAuthor } from './note-changes.server'
-import { appendNote, isChannelFolder } from './notes.server'
+import { appendNote, fileOf, isChannelFolder, postFolder, renameNote } from './notes.server'
 import { metaOf, replyRow } from './threads.server'
 import { folders } from './paths.server'
 import { dayOfDaily } from '#/lib/daily-name'
@@ -31,6 +32,21 @@ export function postNoteOfThreadNote(noteId: string) {
   if (parts.length < 3 || parts[parts.length - 2] !== THREADS_FOLDER) return null
   const folder = parts.slice(0, -2).join('/')
   return isChannelFolder(folder) ? `${folder}/${parts[parts.length - 1]}` : null
+}
+
+/**
+ * A post's note was renamed or moved: its thread's note goes with it, or the next reply would start another. Not over
+ * one that's there, nor out of the channels. Never throws: the post's note has moved either way.
+ */
+export function moveThreadNote(from: string, to: string) {
+  try {
+    if (postFolder(from) === null || postFolder(to) === null) return
+    const [was, now] = [threadNoteOf(from), threadNoteOf(to)]
+    if (was === now || !fs.existsSync(fileOf(was)) || fs.existsSync(fileOf(now))) return
+    asAuthor('nocha', 'nocha', () => renameNote(was, now))
+  } catch (e) {
+    console.error('thread note:', e)
+  }
 }
 
 const stamp = (t: number) => `${ymd(new Date(t))} ${hm(new Date(t))}`

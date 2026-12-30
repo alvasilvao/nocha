@@ -402,7 +402,8 @@ function refreshSome() {
   }
   flushSearch(ctx.toSearch, [])
   try {
-    recordChanges(ctx.changed, [])
+    // One of them is a note that was elsewhere: a walk takes out the one it was.
+    if (recordChanges(ctx.changed, []).length) state.dirty = true
   } catch (e) {
     console.error('notes: recording who changed them failed:', e)
   }

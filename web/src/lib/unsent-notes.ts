@@ -46,6 +46,15 @@ const watch = (f: () => void) => {
 /** What waits on the Drafts page, kept up to date. */
 export const useStuckDrafts = () => useSyncExternalStore(watch, () => stuck, () => NONE)
 
+/** Its note is gone: what was typed waits on the Drafts page. False if nothing is kept for it. */
+export function setStuck(id: string, why: string) {
+  const d = readDraft(id)
+  if (!d) return false
+  localStorage.setItem(draftKey(id), JSON.stringify({ base: d.base, baseBody: d.baseBody, body: d.body, stuck: why } satisfies Draft))
+  look()
+  return true
+}
+
 export function dropDraft(id: string) {
   const was = localStorage.getItem(draftKey(id))
   localStorage.removeItem(draftKey(id))

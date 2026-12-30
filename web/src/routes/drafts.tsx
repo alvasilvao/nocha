@@ -9,7 +9,7 @@ import { RowMenu, heldRow } from '#/components/RowMenu'
 import { Button } from '#/components/ui/button'
 import { deleteDrafts, getDrafts, sendDraft, undoDeleteDrafts } from '#/functions/threads'
 import type { DraftSummary } from '#/functions/threads'
-import { saveQuote } from '#/functions/notes'
+import { putNoteBack, saveQuote } from '#/functions/notes'
 import { changeKey } from '#/lib/change-key'
 import { noteSlug } from '#/lib/note-links'
 import { failed } from '#/lib/notice'
@@ -114,6 +114,22 @@ function StuckRow({ d }: { d: StuckDraft }) {
       setBusy(false)
     }
   }
+  const putBack = async () => {
+    setBusy(true)
+    try {
+      const r = await putNoteBack({ data: { id: d.id, body: d.body } })
+      if (!r.ok) throw new Error(r.error)
+      dropDraft(d.id)
+      toast(`“${title}” is back, with what you typed`, {
+        icon: '📝',
+        action: { label: 'Open', onClick: () => void navigate({ to: '/notes/$', params: { _splat: noteSlug(r.id) }, search: {} }) },
+      })
+    } catch (e) {
+      failed(e, 'Couldn’t put the note back')
+    } finally {
+      setBusy(false)
+    }
+  }
   const copy = () =>
     navigator.clipboard.writeText(d.body).then(
       () => toast('Copied', { icon: '📋' }),
@@ -123,9 +139,12 @@ function StuckRow({ d }: { d: StuckDraft }) {
   const model: MenuModel = {
     title,
     actions: [
-      there
-        ? { label: 'Open, to choose a version', icon: <FileText />, onSelect: () => void navigate({ to: '/notes/$', params: { _splat: noteSlug(d.id) }, search: {} }) }
-        : { label: 'Add to today’s note', icon: <SquarePen />, onSelect: () => void (busy || toToday()) },
+      ...(there
+        ? [{ label: 'Open, to choose a version', icon: <FileText />, onSelect: () => void navigate({ to: '/notes/$', params: { _splat: noteSlug(d.id) }, search: {} }) }]
+        : [
+            { label: 'Put the note back', icon: <FileText />, onSelect: () => void (busy || putBack()) },
+            { label: 'Add to today’s note', icon: <SquarePen />, onSelect: () => void (busy || toToday()) },
+          ]),
       { label: 'Copy', icon: <Copy />, onSelect: () => void copy() },
       { label: 'Delete', icon: <Trash2 />, destructive: true, onSelect: () => drop('Text deleted') },
     ],
@@ -146,9 +165,14 @@ function StuckRow({ d }: { d: StuckDraft }) {
             </Link>
           </Button>
         ) : (
-          <Button size="sm" disabled={busy} onClick={() => void toToday()}>
-            Add to today’s note
-          </Button>
+          <>
+            <Button size="sm" disabled={busy} onClick={() => void putBack()}>
+              Put the note back
+            </Button>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void toToday()}>
+              Add to today’s note
+            </Button>
+          </>
         )}
         <Button size="sm" variant="outline" onClick={() => void copy()}>
           Copy

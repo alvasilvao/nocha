@@ -6,7 +6,7 @@
 // [[links]] that open their note (or create it). The keyboard doesn't pop up by itself on a touch
 // screen: tap the text to edit it. Offline (or Nocha restarting), the text is kept on this device
 // and says so ("Saved on this device"), and it's saved by itself once Nocha answers again.
-import { getRouteApi } from '@tanstack/react-router'
+import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { dayNamed } from '#/lib/daily-name'
@@ -36,6 +36,7 @@ import { changeKey } from '#/lib/change-key'
 import { draftKey, maySave, moveDraft, openSession, readDraft } from '#/lib/note-sessions'
 import type { Draft, Session } from '#/lib/note-sessions'
 import { device } from '#/lib/perf'
+import { setStuck } from '#/lib/unsent-notes'
 
 const root = getRouteApi('__root__')
 
@@ -68,6 +69,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const tidied = root.useLoaderData({ select: (d) => (d.settings ?? DEFAULT_SETTINGS).tidyTodos === 'on' }) && namedByDay(note.id)
   const editor = useRef<NoteEditorHandle>(null)
   const openNote = useOpenNote()
+  const navigate = useNavigate()
   const { target: voiceTarget, claim: claimVoice } = useVoiceTarget(note.id, note.title, editor, voice, true)
 
   // What the file holds (as far as we know) and what's in the editor.
@@ -186,6 +188,17 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
       } else if (away) {
         // The draft (localStorage) holds it; saved when Nocha answers again (below).
         setStatus('offline')
+      } else if (r?.gone) {
+        // Nowhere to save it: it waits on the Drafts page, to put the note back or keep the text elsewhere.
+        writeDraft()
+        setStatus('error')
+        if (setStuck(me.id, r.error))
+          toast(`“${me.id.split('/').pop()}” was deleted or renamed elsewhere`, {
+            id: `gone:${me.id}`,
+            icon: '📝',
+            description: 'What you typed is in Drafts.',
+            action: { label: 'Open Drafts', onClick: () => void navigate({ to: '/drafts' }) },
+          })
       } else {
         writeDraft()
         setStatus('error')
@@ -195,7 +208,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     inflight.current = run
     await run
     if (inflight.current === run) inflight.current = null
-  }, [base, me, note.id, openNote, writeDraft])
+  }, [base, me, navigate, note.id, openNote, writeDraft])
 
   const onChange = useCallback(
     (t: string) => {
