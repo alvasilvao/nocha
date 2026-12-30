@@ -3,11 +3,13 @@
 //
 //   pi-login status            {"loggedIn": [providers signed in], "models": {provider: [ids]},
 //                              "prices": {provider: {id: [in, out]}}}   dollars per million tokens
-//                            both have Claude's too, as "claude": Claude Code has no list of its own to ask
+//                              "names": {provider: {id: name}}
+//                            all have Claude's too, as "claude": Claude Code has no list of its own to ask
 //   pi-login start <provider>  out {"url", "say", "code": bool, "enter"}   open it; code: paste something back;
 //                                                                  enter: a code to type there
 //                              in  a line: an API key (those in KEYS; the others show a code to type there)
 //                              out {"done": true, "ok": bool, "said"}
+//   pi-login logout <provider>  forgets its sign-in or key; out {"done": true, "ok": bool, "said"}
 // Signed in with an API key: where to make one.
 const KEYS = {
   "opencode-go": "https://opencode.ai/auth",
@@ -30,9 +32,15 @@ async function main([command, provider]) {
     const stored = (await runtime.listCredentials()).map((c) => c.providerId);
     const priced = (p) => list(p).filter((m) => m.cost?.input >= 0 && m.cost?.output > 0);
     const prices = Object.fromEntries(all.map((p) => [p, Object.fromEntries(priced(p).map((m) => [m.id, [m.cost.input, m.cost.output]]))]));
-    return say({ loggedIn: PROVIDERS.filter((p) => stored.includes(p)), models, prices });
+    const names = Object.fromEntries(all.map((p) => [p, Object.fromEntries(list(p).map((m) => [m.id, (m.name || m.id).replace(/ \(latest\)$/, "")]))]));
+    return say({ loggedIn: PROVIDERS.filter((p) => stored.includes(p)), models, prices, names });
   }
-  if (command !== "start" || !PROVIDERS.includes(provider)) throw new Error("usage: pi-login status|start <provider>");
+  if (command === "logout" && PROVIDERS.includes(provider)) {
+    await runtime.logout(provider);
+    await runtime.settleCredentialWrites();
+    return say({ done: true, ok: true, said: "" });
+  }
+  if (command !== "start" || !PROVIDERS.includes(provider)) throw new Error("usage: pi-login status|start <provider>|logout <provider>");
 
   const input = require("node:readline").createInterface({ input: process.stdin });
   // Whoever asked has gone (Cancel, a restart): a code would be waited for to no end.

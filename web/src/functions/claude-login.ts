@@ -7,7 +7,9 @@ import {
   cancelClaudeLogin,
   chooseEngine,
   claudeStatus,
+  loginProgress,
   sendClaudeCode,
+  signOut,
   startClaudeLogin,
 } from '#/server/claude-login.server'
 import type { Engine } from '#/server/claude-login.server'
@@ -75,6 +77,22 @@ export const finishClaudeLogin = createServerFn({ method: 'POST' })
     const s = await sendClaudeCode(data)
     if (s.loggedIn) claudeIsIn()
     return s
+  })
+
+/** Whether the sign-in going has worked yet, for one with nothing to paste back. */
+export const getLoginProgress = createServerFn({ method: 'GET' })
+  .validator((provider: string) => String(provider).slice(0, 40))
+  .handler(({ data }) => {
+    const p = loginProgress(data)
+    if (p.ok) claudeIsIn()
+    return p
+  })
+
+export const signOutOfAi = createServerFn({ method: 'POST' })
+  .validator((provider: string | null) => (provider ? String(provider).slice(0, 40) : null))
+  .handler(async ({ data }) => {
+    await signOut(data)
+    return { ok: true }
   })
 
 export const stopClaudeLogin = createServerFn({ method: 'POST' }).handler(() => {

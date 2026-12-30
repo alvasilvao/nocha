@@ -9,6 +9,7 @@ which is what a Docker install lacks.
                           out {"retry": "…"}                         the code was refused: another
                           out {"done": true, "ok": bool, "said": "…"}  then it exits
                           Gives up after 10 minutes, or when its input closes.
+    claude-login logout   signs it out: out {"done": true, "ok": bool, "said": "…"}
 
 Only Claude's own sign-in (a Claude subscription); a Console API key is `claude auth login --console`.
 """
@@ -45,6 +46,12 @@ def status():
         print(json.dumps(json.loads(r.stdout)))
     except ValueError:
         print(json.dumps({"loggedIn": False, "error": (r.stderr or r.stdout).strip()[:300]}))
+    return 0
+
+
+def logout():
+    r = subprocess.run([claude(), "auth", "logout"], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+    say({"done": True, "ok": r.returncode == 0, "said": (r.stderr or r.stdout).strip()[:400]})
     return 0
 
 
@@ -115,4 +122,6 @@ if __name__ == "__main__":
         sys.exit(status())
     if cmd == ["start"]:
         sys.exit(start())
+    if cmd == ["logout"]:
+        sys.exit(logout())
     sys.exit(__doc__.strip())

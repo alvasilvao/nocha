@@ -1,6 +1,7 @@
 // A model to run on: the ones of the AI in use (Settings → AI), or the default (none: null). A model of
 // your own server can be chosen whatever is in use, and stays.
 import { useEffect, useState } from 'react'
+import { SearchSelect } from '#/components/ui/search-select'
 import { Select } from '#/components/ui/select'
 import type { SelectOption } from '#/components/ui/select'
 import { getAi } from '#/functions/claude-login'
@@ -12,8 +13,15 @@ import { cn } from '#/lib/utils'
 /** The providers paid per use: their models say their price. */
 export const PAID_PER_USE = ['openai', 'openrouter']
 
-/** A model's name without its provider; Claude's as they're said (Opus 5.6). */
-export const modelName = (m: string) => claudeName(m.split('/').pop()!)
+/** A model as it's said (Opus 5.6, GPT-6.2 Sol); its id, without the provider, where its name isn't known. */
+export function modelName(m: string, pi?: PiStatus) {
+  const slash = m.indexOf('/')
+  const name = slash > 0 ? pi?.names?.[m.slice(0, slash)]?.[m.slice(slash + 1)] : undefined
+  return name ?? claudeName(m.split('/').pop()!)
+}
+
+/** A dropdown, with a box to search in when there are many. */
+export const ModelPicker = (p: React.ComponentProps<typeof Select>) => (p.options.length > 20 ? <SearchSelect {...p} /> : <Select {...p} />)
 
 /** A provider's models as choices. */
 export function modelOptions(provider: string, pi: PiStatus): SelectOption[] {
@@ -21,7 +29,7 @@ export function modelOptions(provider: string, pi: PiStatus): SelectOption[] {
   if (provider === 'claude') return (ids.length ? bestFirst(ids, pi.prices?.claude) : CLAUDE_MODELS).map((m) => ({ value: m, label: modelName(m) }))
   return (provider === 'openai-codex' ? bestFirst(ids, pi.prices?.[provider]) : ids).map((m) => {
     const p = PAID_PER_USE.includes(provider) ? pi.prices?.[provider]?.[m] : undefined
-    return { value: `${provider}/${m}`, label: modelName(m), hint: p && `$${p[0]} · $${p[1]}` }
+    return { value: `${provider}/${m}`, label: modelName(`${provider}/${m}`, pi), hint: p && `$${p[0]} · $${p[1]}` }
   })
 }
 
@@ -56,13 +64,13 @@ export function ModelSelect({ ai, value, onChange, className, none = 'The defaul
   const options = [
     ...(none !== null ? [{ value: '', label: none }] : []),
     ...(offered ?? []),
-    ...(value && !listed ? [{ value, label: CLAUDE_MODELS.includes(value) ? `${value} (always the latest)` : offered ? `${modelName(value)} (no longer offered)` : modelName(value) }] : []),
+    ...(value && !listed ? [{ value, label: CLAUDE_MODELS.includes(value) ? `${value} (always the latest)` : offered ? `${modelName(value, now?.pi)} (no longer offered)` : modelName(value, now?.pi) }] : []),
   ]
   const other = !value && chosen.at(-1)
   return (
     <>
-      <Select label="Model" value={value} onChange={onChange} options={options} className={cn('h-auto w-full justify-between border bg-background py-1.5 font-normal', className)} />
-      {other && <span className="mt-1 block text-xs text-muted-foreground">{modelName(other)} was chosen for another AI, so it isn’t used now.</span>}
+      <ModelPicker label="Model" value={value} onChange={onChange} options={options} className={cn('h-auto w-full justify-between border bg-background py-1.5 font-normal', className)} />
+      {other && <span className="mt-1 block text-xs text-muted-foreground">{modelName(other, now?.pi)} was chosen for another AI, so it isn’t used now.</span>}
     </>
   )
 }

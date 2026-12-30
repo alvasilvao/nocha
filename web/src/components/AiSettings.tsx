@@ -9,6 +9,7 @@ import { ModelReview } from '#/components/ModelReview'
 import { ModelSelect } from '#/components/ModelSelect'
 import { SearchKey } from '#/components/SearchKey'
 import { Button } from '#/components/ui/button'
+import { startsOn } from '#/lib/claude-models'
 import { getAi, setAi } from '#/functions/claude-login'
 import type { Ai, Engine } from '#/functions/claude-login'
 
@@ -74,26 +75,30 @@ export function AiSettings({ onChanged, next }: { onChanged: () => void; next?: 
   if (!ai) return <p className="text-sm text-muted-foreground">{error || 'Loading…'}</p>
   const { choice: saved, pi } = ai
   const inUse = providerOf(saved)
-  const models = provider ? (pi.models[provider] ?? []).map((m) => `${provider}/${m}`) : []
-  const choose = (list = models) => save(provider === 'claude' ? { engine: 'claude', model: '' } : { engine: 'pi', model: list[0]! })
+  const startOf = (id: string, from = pi) => startsOn(id, from.models[id] ?? [])
+  const choose = (id: string, from = pi) => save(id === 'claude' ? { engine: 'claude', model: '' } : { engine: 'pi', model: `${id}/${startOf(id, from)}` })
   const isSignedIn = (id: string) => (id === 'claude' ? ai.claude : pi.loggedIn.includes(id))
 
   // A sign-in just done puts that AI to use; one found already there waits for the button.
   const onSignedIn = async (provider: string, fresh: boolean) => {
     if (provider === 'claude') {
       setAiState((now) => now && { ...now, claude: true })
-      if (fresh && inUse !== 'claude') await choose()
+      if (fresh && inUse !== 'claude') await choose('claude')
       else onChanged()
       return
     }
     try {
       const now = await getAi()
       setAiState(now)
-      const list = (now.pi.models[provider] ?? []).map((m) => `${provider}/${m}`)
-      if (fresh && inUse !== provider && list.length) await choose(list)
+      if (fresh && inUse !== provider && startOf(provider, now.pi)) await choose(provider, now.pi)
     } catch (e) {
       fail(e)
     }
+  }
+
+  const onSignedOut = () => {
+    getAi().then(setAiState, fail)
+    onChanged()
   }
 
   const pick = (id: string) => {
@@ -112,19 +117,21 @@ export function AiSettings({ onChanged, next }: { onChanged: () => void; next?: 
           apiKey={provider in API_KEYS}
           signedIn={isSignedIn(provider)}
           onSignedIn={(_, fresh) => void onSignedIn(provider, fresh)}
+          onSignedOut={onSignedOut}
+          inUse={inUse === provider}
         />
       )}
       {inUse === provider && next}
       {!saved || inUse !== provider ? (
         isSignedIn(provider) && (
-          <Button size="sm" variant="outline" disabled={provider !== 'claude' && !models.length} onClick={() => void choose()}>
+          <Button size="sm" variant="outline" disabled={provider !== 'claude' && !startOf(provider)} onClick={() => void choose(provider)}>
             {provider === 'local' ? 'Use it' : `Use ${name}`}
           </Button>
         )
       ) : (
         <label className="block space-y-1 text-sm">
           <span>Default model</span>
-          <ModelSelect ai={ai} value={saved.model} none={provider === 'claude' ? 'Claude’s own' : null} className="px-3" onChange={(model) => void save({ engine: saved.engine, model })} />
+          <ModelSelect ai={ai} value={saved.model} none={provider === 'claude' ? 'Let Claude Code choose' : null} className="px-3" onChange={(model) => void save({ engine: saved.engine, model })} />
         </label>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}

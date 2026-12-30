@@ -1,9 +1,8 @@
 // Settings → AI, after a change of AI: the agents and jobs whose own model isn't one of its, each with a
 // model suggested instead. Nothing changes until I say so; until then they run on the default.
 import { useEffect, useState } from 'react'
-import { PAID_PER_USE, modelName, modelOptions } from '#/components/ModelSelect'
+import { ModelPicker, PAID_PER_USE, modelName, modelOptions } from '#/components/ModelSelect'
 import { Button } from '#/components/ui/button'
-import { Select } from '#/components/ui/select'
 import { getModelReview, saveModels, suggestModels } from '#/functions/claude-login'
 import type { ModelRow, PiStatus } from '#/functions/claude-login'
 
@@ -69,11 +68,11 @@ export function ModelReview({ inUse, name, pi, onSaved }: { inUse: string; name:
               </span>
               <span className="block text-xs text-muted-foreground">
                 {r.kind === 'agent' ? 'Agent · ' : r.kind === 'job' ? 'Job · ' : ''}
-                {modelName(r.was)}
+                {modelName(r.was, pi)}
                 {r.why === 'gone' && ', no longer offered'}
               </span>
             </span>
-            <Select
+            <ModelPicker
               label={`Model for ${r.label}`}
               value={picked(r)}
               onChange={(m) => setMine((now) => ({ ...now, [r.key]: m }))}

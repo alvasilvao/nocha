@@ -21,6 +21,8 @@ export type PiStatus = {
   models: Record<string, string[]>
   /** Dollars per million tokens, [in, out], by provider and model. */
   prices?: Record<string, Record<string, [number, number]>>
+  /** Each model's name (GPT-6.2 Sol), by provider and model. */
+  names?: Record<string, Record<string, string>>
 }
 /** `code`: the page gives something to paste back; `enter`: a code to type there. */
 export type Link = { url: string; say?: string; code?: boolean; enter?: string }
@@ -62,7 +64,7 @@ export async function piStatus(): Promise<PiStatus> {
   try {
     const s = JSON.parse((await run(piTool(), ['status'], { timeout: 30_000, maxBuffer: 5_000_000 })).stdout) as Partial<PiStatus>
     // Where pi can't load, pi-login says why instead: nobody signed in, no models.
-    return { loggedIn: s.loggedIn ?? [], models: s.models ?? {}, prices: s.prices ?? {} }
+    return { loggedIn: s.loggedIn ?? [], models: s.models ?? {}, prices: s.prices ?? {}, names: s.names ?? {} }
   } catch {
     return { loggedIn: [], models: {} }
   }
@@ -98,7 +100,8 @@ export async function claudeStatus(): Promise<ClaudeStatus> {
 
 type Ended = { ok: boolean; said: string; retry?: boolean }
 type Login = { who: string; child: ChildProcessWithoutNullStreams; url: Promise<Link>; done: Promise<Ended>; next: () => Promise<Ended> }
-const g = globalThis as unknown as { __claudeLogin?: Login }
+/** `__loginEnded`: how the last one ended, for a page that comes back to ask (a phone that was away signing in). */
+const g = globalThis as unknown as { __claudeLogin?: Login; __loginEnded?: Ended & { who: string } }
 
 function begin(provider: string | null): Login {
   const child = spawn(provider ? piTool() : tool(), provider ? ['start', provider] : ['start'], { stdio: ['pipe', 'pipe', 'pipe'] })
@@ -111,6 +114,9 @@ function begin(provider: string | null): Login {
     setTimeout(() => reject(new Error('No sign-in link came (try again)')), 30_000).unref()
   })
   const done = new Promise<Ended>((resolve) => (gotDone = resolve))
+  void done.then((d) => {
+    if (g.__claudeLogin?.child === child) g.__loginEnded = { ...d, who: provider ?? 'claude' }
+  })
   // The answer to the code just sent: refused (another try, same sign-in) or the end.
   const next = () => Promise.race([done, new Promise<Ended>((r) => (gotRetry = r))])
   lines.on('line', (l) => {
@@ -125,7 +131,10 @@ function begin(provider: string | null): Login {
   })
   child.on('exit', () => {
     gotDone({ ok: false, said: 'The sign-in ended.' })
-    if (g.__claudeLogin?.child === child) g.__claudeLogin = undefined
+    // After `done` has been told.
+    void done.then(() => {
+      if (g.__claudeLogin?.child === child) g.__claudeLogin = undefined
+    })
   })
   url.catch(() => child.kill())
   return { who: provider ?? 'claude', child, url, done, next }
@@ -136,6 +145,7 @@ export async function startClaudeLogin(provider: string | null = null): Promise<
   const cur = g.__claudeLogin
   if (cur && cur.child.exitCode === null && cur.who === (provider ?? 'claude')) return cur.url
   cur?.child.kill()
+  g.__loginEnded = undefined
   g.__claudeLogin = begin(provider)
   return g.__claudeLogin.url
 }
@@ -161,8 +171,27 @@ export async function sendClaudeCode(code: string): Promise<ClaudeStatus & { sai
   return { loggedIn: end.ok, authMethod: cur.who, said: end.ok ? undefined : end.said }
 }
 
+/** How the sign-in to a provider goes, for one with nothing to paste back: the page asks until it's over. */
+export function loginProgress(provider: string): { going: boolean; ok?: boolean; said?: string } {
+  const ended = g.__loginEnded
+  if (ended?.who === provider) return { going: false, ok: ended.ok, said: ended.said }
+  if (g.__claudeLogin?.who === provider) return { going: true }
+  return { going: false, ok: false, said: 'The sign-in was interrupted: start again.' }
+}
+
+/** Signs out of Claude, or of one of pi's providers (its key, for those with one). */
+export async function signOut(provider: string | null) {
+  cancelClaudeLogin()
+  const { stdout } = await run(provider ? piTool() : tool(), provider ? ['logout', provider] : ['logout'], { timeout: 40_000 })
+  const end = JSON.parse(stdout.trim().split('\n').pop() || '{}') as Partial<Ended>
+  if (!end.ok) throw new Error(end.said || 'Couldn’t sign out')
+  const still = provider ? (await piStatus()).loggedIn.includes(provider) : (await claudeStatus()).loggedIn
+  if (still) throw new Error('It’s still signed in: a key or token set on the computer Nocha runs on may do it.')
+}
+
 /** Stops a sign-in going. */
 export function cancelClaudeLogin() {
   g.__claudeLogin?.child.kill()
   g.__claudeLogin = undefined
+  g.__loginEnded = undefined
 }
