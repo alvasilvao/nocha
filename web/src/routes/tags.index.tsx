@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AllNotesMark } from '#/components/AllNotesMark'
-import { AllNotesTabs, FindBar, NotesBody, NotesHeader, PathTitle, RecentButton, RowGroup, askedIn, useFindBox } from '#/components/NotesPage'
+import { AllNotesTabs, FindBar, NotesBody, NotesHeader, PathTitle, RowGroup, askedIn, useFindBox } from '#/components/NotesPage'
 import { Empty } from '#/components/PaneHeader'
 import { useAllNotes } from '#/components/note-actions'
 import { TagRow } from '#/components/note-rows'
@@ -21,9 +21,7 @@ function TagsPage() {
   const shown = tags.filter((t) => (q.trim() ? nameHas(q)(t.tag) : !t.tag.includes('/')))
   return (
     <div>
-      <NotesHeader title={<PathTitle of="tag" path="" />} icon={<AllNotesMark />} menus={menus}>
-        <RecentButton />
-      </NotesHeader>
+      <NotesHeader title={<PathTitle of="tag" path="" />} icon={<AllNotesMark />} menus={menus} />
       <NotesBody>
         <FindBar q={q} setQ={setQ} placeholder="Find a tag">
           <AllNotesTabs value="tags" />

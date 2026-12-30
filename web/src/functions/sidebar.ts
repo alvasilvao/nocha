@@ -15,12 +15,12 @@ export type { Star, StarKind } from '#/server/stars.server'
 
 export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => ({ ...sidebar(getRequest()), recent: await recentNotes() }))
 
-/** The Recent page: the notes I opened last, or those others changed last; `in`: only a folder's (its address). Null if there's no such folder. */
+/** A folder's page filtered (components/RecentRows.tsx): the notes I opened last, or those others changed last, anywhere in the folder at the address `in` ('' is the top). Null if there's no such folder. */
 export const getRecent = createServerFn({ method: 'GET' })
   .validator((d: { list?: string; in?: string }) => ({ list: d?.list === 'updated' ? ('updated' as const) : ('opened' as const), in: String(d?.in ?? '').slice(0, 1000) }))
   .handler(async ({ data }) => {
     const folder = folderAt(data.in)
-    return folder === null ? null : { folder, items: await recentPage(data.list, folder), today: ymd(new Date()) }
+    return folder === null ? null : { items: await recentPage(data.list, folder), today: ymd(new Date()) }
   })
 
 /** The Starred page: what its notes' rows say. Which ones, and their order, come with the root. */

@@ -15,7 +15,7 @@ export const GO_KEYS: GoKey[] = [
   { key: 'm', name: 'Threads & DMs', to: '/threads' },
   { key: 'p', name: 'Drafts', to: '/drafts' },
   { key: 'n', name: 'Reminders', to: '/reminders' },
-  { key: 'r', name: 'Recent notes', to: '/recent' },
+  { key: 'r', name: 'Recent notes', to: '/folders?show=opened' },
   { key: 'v', name: 'Starred', to: '/starred' },
   { key: 'e', name: 'All notes', to: '/folders' },
   { key: 'g', name: 'Tags', to: '/tags' },

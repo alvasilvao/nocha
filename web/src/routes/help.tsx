@@ -228,7 +228,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <C>[[Another note]]</C> links to a note (type <C>[[</C> for suggestions). On a computer the note opens
-          beside the page, as one picked in <b>All notes</b>, <b>Recent</b>, <b>Starred</b>, <b>Search</b> or a tag's page does, so the list stays.
+          beside the page, as one picked in <b>All notes</b>, <b>Starred</b>, <b>Search</b> or a tag's page does, so the list stays.
           <b> Open full</b> there, or a double-click in the list, gives it the whole page, and <b>Exit full</b> puts it back beside the list; <K>Esc</K> closes it. A link to a note that doesn't exist yet is dashed, and clicking it makes the note.{' '}
           <C>#tags</C> have their own pages: in <b>All notes</b>, pick <b>Tags</b>.
         </li>
@@ -272,9 +272,10 @@ const SECTIONS: Section[] = [
           A note's page lists the notes linking to it, and who changed it (you, a job, an agent, or outside Nocha).
         </li>
         <li>
-          <b>Recent</b>, the clock on top of <b>All notes</b>, is the way back to a note, day by day: <b>Opened</b> has the ones you opened last, on
-          any device, and <b>Updated</b> the ones a job, an agent or another app changed last, with who and what. Search has both
-          too, and <C>⌘/Ctrl K</C> the ones you opened. A folder has its own clock: only its notes, and those of the folders inside it.
+          Under the box in <b>All notes</b> and in every folder, two filters are the way back to a note, day by day:{' '}
+          <b>Opened</b> has only the ones you opened last, on any device, and <b>Updated</b> the ones a job, an agent or another
+          app changed last, with who and what. In a folder they have its notes and those of the folders inside it. Tap the filter
+          again to take it off. Search has both too, and <C>⌘/Ctrl K</C> the ones you opened.
         </li>
         <li>
           <b>All notes</b> is every note, a folder or a tag at a time, with their first lines and when they changed; in a folder or

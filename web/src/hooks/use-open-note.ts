@@ -3,7 +3,7 @@
 // - On a computer (wide, from `lg`), the note opens in the side pane beside the page (?side=<slug>,
 //   components/NoteSidePane.tsx), so you don't lose your place. It's the thread pane's slot: the
 //   pane replaces an open thread, and opening a thread closes the pane.
-//   A note in a list (All notes, Recent, Starred, a tag) opens the same way (components/NoteListLink.tsx).
+//   A note in a list (All notes, Starred, a tag) opens the same way (components/NoteListLink.tsx).
 // - On a phone, or Cmd/Ctrl-click in a note, the note's page. (Cmd/Ctrl/Shift-click on a rendered
 //   link is the browser's: a new tab or window, as for any link.)
 // - A link clicked inside the pane opens in the pane; ‹ there steps back.

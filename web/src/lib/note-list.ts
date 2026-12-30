@@ -1,4 +1,4 @@
-// A note opened from a list of notes (All notes, a folder, Recent, Starred, a tag, Search): on a computer, beside it
+// A note opened from a list of notes (All notes, a folder, Starred, a tag, Search): on a computer, beside it
 // (hooks/use-open-note.ts); in full, its page, whose ‹ names the list and goes back to it as it was, the note
 // still beside it (components/NoteListBack.tsx). The name is kept in the page's history entry.
 import type { AnyRouter } from '@tanstack/react-router'
@@ -17,7 +17,6 @@ const decode = (s: string) => {
 export function listName(pathname: string, folders: readonly string[]): string | undefined {
   const [, page, ...rest] = pathname.replace(/\/+$/, '').split('/').map(decode)
   const at = rest.join('/')
-  if (page === 'recent') return 'Recent'
   if (page === 'starred') return 'Starred'
   if (page === 'search') return 'Search'
   if (page === 'tags' && at) return `#${at}`

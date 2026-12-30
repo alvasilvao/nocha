@@ -1,6 +1,6 @@
 // What can be done to a note or a folder (rename, move, star, remind, delete, show as a channel), and the menu
 // that offers it: a long-press or a right-click on its row, or the row's ⋯ button. Used by a folder's page
-// (routes/folders.$.tsx, the notes explorer), Recent (routes/recent.tsx), Starred (routes/starred.tsx) and my own sections (PanelSections.tsx).
+// (routes/folders.$.tsx, the notes explorer), Starred (routes/starred.tsx) and my own sections (PanelSections.tsx).
 import { useMatch, useNavigate, useRouter, useLoaderData } from '@tanstack/react-router'
 import {
   AlarmClock,

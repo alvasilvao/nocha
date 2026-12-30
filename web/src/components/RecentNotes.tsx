@@ -1,5 +1,5 @@
 // Recent notes on Search, before anything's typed: Opened (by me) and Updated (by someone else: a job, an
-// agent, Obsidian), a tab each, remembered in the browser. All of them: the Recent page (routes/recent.tsx).
+// agent, Obsidian), a tab each, remembered in the browser. All of them: All notes, filtered (RecentRows.tsx).
 // Which notes: server/recent-notes.server.ts.
 import { Link } from '@tanstack/react-router'
 import { NoteSign } from '#/components/NoteSign'

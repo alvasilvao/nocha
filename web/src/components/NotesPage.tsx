@@ -1,7 +1,7 @@
-// What the pages under Notes share (Recent, Starred, All notes with its tags): the header with New note at its end,
+// What the pages under Notes share (Starred, All notes with its tags): the header with New note at its end,
 // the box that finds by name with one choice beside it, and rows under small headings. The rows: note-rows.tsx.
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ChevronRight, FilePlus, History } from 'lucide-react'
+import { ChevronRight, FilePlus } from 'lucide-react'
 import { FolderMark } from '#/components/FolderMark'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { PaneHeader } from '#/components/PaneHeader'
@@ -10,7 +10,6 @@ import type { Notes } from '#/components/note-actions'
 import { Button } from '#/components/ui/button'
 import { useTypeToStart } from '#/hooks/use-type-to-start'
 import type { FolderSort } from '#/functions/notes'
-import { goKey } from '#/lib/go-keys'
 import { noteSlug } from '#/lib/note-links'
 import { cn } from '#/lib/utils'
 
@@ -24,18 +23,6 @@ export function NotesHeader({ title, icon, menus, folder = '', children }: { tit
         <FilePlus />
       </Button>
     </PaneHeader>
-  )
-}
-
-/** On All notes, its tags and every folder: Recent (routes/recent.tsx), of all notes or of the folder's (its path). */
-export function RecentButton({ folder = '' }: { folder?: string }) {
-  const label = folder ? 'Recent in this folder' : 'Recent notes'
-  return (
-    <Button asChild size="icon-sm" variant="ghost" title={label} aria-label={label}>
-      <Link to="/recent" search={(s) => ({ side: s.side, in: folder ? noteSlug(folder) : undefined })} data-go={folder ? undefined : goKey('/recent')}>
-        <History />
-      </Link>
-    </Button>
   )
 }
 

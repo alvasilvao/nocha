@@ -1,4 +1,4 @@
-// Recent, a page (routes/recent.tsx), and shorter on Search and in the quick switcher: the notes I opened last (Opened), and those someone else
+// Recent: a filter on All notes and each folder (components/RecentRows.tsx), and shorter on Search and in the quick switcher: the notes I opened last (Opened), and those someone else
 // changed last (Updated). New in notes (notes-new.server.ts) is what I haven't seen yet, and empties as I
 // see it; this is only a way back to a note, seen or not. Server only.
 import { notify } from './bus.server'
@@ -100,7 +100,7 @@ export type RecentItem = {
   summary?: string
 }
 
-/** One of the lists, whole, for the Recent page: of every note, or of those anywhere in a folder (its path). */
+/** One of the lists, whole, for All notes or a folder filtered: of every note, or of those anywhere in a folder (its path). */
 export async function recentPage(list: 'opened' | 'updated', folder = ''): Promise<RecentItem[]> {
   const notes = refresh()
   const item = (id: string, at: number): RecentItem => {

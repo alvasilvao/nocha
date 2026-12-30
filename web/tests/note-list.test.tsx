@@ -22,8 +22,8 @@ const { exitFull, listName } = await import('#/lib/note-list')
 describe('the list a note was opened from', () => {
   it('has its name, a folder’s as written; other pages have none', () => {
     const folders = ['Trips', 'Trips/Road Bike']
-    const names = ['/recent', '/starred', '/folders', '/folders/', '/folders/trips/road-bike', '/tags/sport/cycling', '/tags', '/channels/football'].map((p) => listName(p, folders))
-    expect(names).toEqual(['Recent', 'Starred', 'All notes', 'All notes', 'Road Bike', '#sport/cycling', undefined, undefined])
+    const names = ['/starred', '/folders', '/folders/', '/folders/trips/road-bike', '/tags/sport/cycling', '/tags', '/channels/football'].map((p) => listName(p, folders))
+    expect(names).toEqual(['Starred', 'All notes', 'All notes', 'Road Bike', '#sport/cycling', undefined, undefined])
   })
 })
 

@@ -34,7 +34,7 @@ export const PLACES: SwitchItem[] = [
   { key: 'p:/notes-news', kind: 'place', label: 'New in notes', icon: '📝', href: '/notes-news' },
   { key: 'p:/reminders', kind: 'place', label: 'Reminders', icon: '⏰', href: '/reminders' },
   { key: 'p:/drafts', kind: 'place', label: 'Drafts', icon: '✏️', href: '/drafts' },
-  { key: 'p:/recent', kind: 'place', label: 'Recent', detail: 'Notes opened, and changed by others', icon: '🕘', href: '/recent' },
+  { key: 'p:/folders?show=opened', kind: 'place', label: 'Recent', detail: 'Notes you opened last', icon: '🕘', href: '/folders?show=opened' },
   { key: 'p:/starred', kind: 'place', label: 'Starred', detail: 'Notes and folders you starred', icon: '⭐', href: '/starred' },
   { key: 'p:/tags', kind: 'place', label: 'Tags', icon: '🏷️', href: '/tags' },
   { key: 'p:/folders', kind: 'place', label: 'All notes', detail: 'Every note, by folder', icon: '📁', href: '/folders' },

@@ -3,7 +3,10 @@ import { FolderPlus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { AllNotesMark } from '#/components/AllNotesMark'
 import { Empty } from '#/components/PaneHeader'
-import { AllNotesTabs, FindBar, NotesBody, NotesHeader, PathLine, PathTitle, RecentButton, RowGroup, RowsNote, SortTabs, askedIn, useFindBox } from '#/components/NotesPage'
+import { AllNotesTabs, FindBar, NotesBody, NotesHeader, PathLine, PathTitle, RowGroup, RowsNote, SortTabs, askedIn, useFindBox } from '#/components/NotesPage'
+import { RECENT_TABS } from '#/components/RecentNotes'
+import type { RecentTab } from '#/components/RecentNotes'
+import { RecentFilter, RecentRows } from '#/components/RecentRows'
 import { LookAround } from '#/components/LookAround'
 import { PageMenu } from '#/components/RowMenu'
 import { NotHere } from '#/components/PageNotice'
@@ -12,6 +15,8 @@ import { FileRow, FolderRow, NoteRow, noteRow } from '#/components/note-rows'
 import { Button } from '#/components/ui/button'
 import { getFilesNamed, getFolder } from '#/functions/notes'
 import type { FileRef, FolderSort, FolderView } from '#/functions/notes'
+import { getRecent } from '#/functions/sidebar'
+import type { RecentItem } from '#/functions/sidebar'
 import { didExplore } from '#/functions/welcome'
 import { channelLink } from '#/lib/channel-link'
 import { namesUnder } from '#/lib/find-names'
@@ -22,16 +27,25 @@ import { useChannelNamed } from '#/hooks/use-channel-named'
 // each with its first line and when it changed, and its menu (⋯, a long-press or a right-click: rename, move,
 // star, delete). The box finds notes and folders by name, anywhere inside (?q=, so Back comes to it as it was).
 // ?sort=name: by name, not last changed; it stays on while going from folder to folder. The top's choice is Folders or
-// Tags (routes/tags.index.tsx) instead, its own notes by last changed. ↑/↓ move through the rows. On a computer
+// Tags (routes/tags.index.tsx) instead, its own notes by last changed. ?show=opened or updated: only the notes anywhere
+// inside that I opened last, or that others changed last (components/RecentRows.tsx). ↑/↓ move through the rows. On a computer
 // a note opens beside the list (components/NoteListLink.tsx).
 export const Route = createFileRoute('/folders/$')({
-  validateSearch: (s: Record<string, unknown>): { sort?: FolderSort; q?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { sort?: FolderSort; show?: RecentTab; q?: string } => ({
     ...(s.sort === 'name' ? { sort: 'name' as const } : {}),
+    ...(s.show === 'opened' || s.show === 'updated' ? { show: s.show as RecentTab } : {}),
     ...askedIn(s),
   }),
-  loaderDeps: ({ search }) => ({ sort: search.sort }),
-  loader: ({ params, deps }) => getFolder({ data: { slug: params._splat ?? '', sort: params._splat ? deps.sort : undefined } }),
-  head: ({ loaderData }) => ({ meta: [{ title: loaderData?.path ? `${loaderData.name} · Notes · Nocha` : 'All notes · Nocha' }] }),
+  loaderDeps: ({ search }) => ({ sort: search.sort, show: search.show }),
+  loader: async ({ params, deps }) => {
+    const slug = params._splat ?? ''
+    const [view, recent] = await Promise.all([
+      getFolder({ data: { slug, sort: slug ? deps.sort : undefined } }),
+      deps.show ? getRecent({ data: { list: deps.show, in: slug } }) : null,
+    ])
+    return view && { view, recent: recent && deps.show ? { ...recent, show: deps.show } : null }
+  },
+  head: ({ loaderData }) => ({ meta: [{ title: loaderData?.view.path ? `${loaderData.view.name} · Notes · Nocha` : 'All notes · Nocha' }] }),
   component: FolderPage,
 })
 
@@ -40,9 +54,9 @@ const FOUND = 100
 const FOUND_FOLDERS = 50
 
 function FolderPage() {
-  const view = Route.useLoaderData()
-  if (!view) return <NotHere what="folder" />
-  return <Explorer view={view} />
+  const data = Route.useLoaderData()
+  if (!data) return <NotHere what="folder" />
+  return <Explorer {...data} />
 }
 
 /** The files by the name typed: asked of Nocha (the page has only the notes' names), a moment after the last letter. */
@@ -67,9 +81,10 @@ function useFilesNamed(path: string, q: string) {
   return { files: here?.files ?? [], asking: !!want && here?.q !== want }
 }
 
-function Explorer({ view }: { view: FolderView }) {
+/** `recent`: the notes it's filtered to, if it is. */
+function Explorer({ view, recent }: { view: FolderView; recent: { show: RecentTab; items: RecentItem[]; today: string } | null }) {
   const channelNamed = useChannelNamed()
-  const { sort, q: asked } = Route.useSearch()
+  const { sort, side, q: asked } = Route.useSearch()
   const { notesTree, stars } = useLoaderData({ from: '__root__' })
   const menus = useNotes(notesTree, stars)
   const { path, name, channel, folders, notes, total } = view
@@ -77,8 +92,8 @@ function Explorer({ view }: { view: FolderView }) {
   const files = view.files ?? []
   const totalFiles = view.totalFiles ?? 0
   const [q, setQ] = useFindBox(path, asked)
-  const found = useMemo(() => (q.trim() ? namesUnder(path, q, notesTree) : null), [q, path, notesTree])
-  const named = useFilesNamed(path, q)
+  const found = useMemo(() => (q.trim() && !recent ? namesUnder(path, q, notesTree) : null), [q, path, notesTree, recent])
+  const named = useFilesNamed(path, recent ? '' : q)
 
   // Look around's parts, while it asks for them (components/LookAround.tsx).
   const setup = useLoaderData({ from: '__root__', select: (d) => d.setup })
@@ -103,7 +118,6 @@ function Explorer({ view }: { view: FolderView }) {
             {channelNamed(channel)}
           </Link>
         )}
-        <RecentButton folder={path} />
         {path && <StarButton kind="folder" id={path} name={name} actions={menus.actions} />}
         <Button size="icon-sm" variant="ghost" title={path ? 'New folder here' : 'New folder'} aria-label={path ? 'New folder here' : 'New folder'} onClick={() => menus.actions.newFolder(path)}>
           <FolderPlus />
@@ -112,10 +126,13 @@ function Explorer({ view }: { view: FolderView }) {
       <NotesBody>
         <LookAround step="explore" className="mx-2 mb-3" />
         <PathLine of="folder" path={path} sort={sort} />
-        <FindBar q={q} setQ={setQ} placeholder={path ? `Find in ${name}` : 'Find a note, folder or file'}>
-          {path ? <SortTabs sort={sort} hidden={!!found} /> : <AllNotesTabs value="folders" />}
+        <FindBar q={q} setQ={setQ} placeholder={recent ? `Find in ${RECENT_TABS[recent.show]}` : path ? `Find in ${name}` : 'Find a note, folder or file'}>
+          {path ? <SortTabs sort={sort} hidden={!!found || !!recent} /> : <AllNotesTabs value="folders" />}
         </FindBar>
-        {found ? (
+        <RecentFilter show={recent?.show} top={!path} />
+        {recent ? (
+          <RecentRows key={`${recent.show}/${path}`} {...recent} path={path} q={q} side={side} menus={menus} />
+        ) : found ? (
           <>
             <RowGroup
               name="Folders"

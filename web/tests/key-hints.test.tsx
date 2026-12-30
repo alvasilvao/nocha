@@ -59,17 +59,17 @@ describe.each([
     screen.getByLabelText('box').focus()
     hold()
     expect(down('o', both)).toBe(false)
-    expect(router.navigate).toHaveBeenLastCalledWith({ to: '/todo' })
+    expect(router.navigate).toHaveBeenLastCalledWith({ href: '/todo' })
     expect(shown()).toBe(false)
     down('c', both)
-    expect(router.navigate).toHaveBeenLastCalledWith({ to: '/calendar' })
+    expect(router.navigate).toHaveBeenLastCalledWith({ href: '/calendar' })
     down('Shift', { ...both, shiftKey: true })
     down('?', { ...both, shiftKey: true })
-    expect(router.navigate).toHaveBeenLastCalledWith({ to: '/help' })
+    expect(router.navigate).toHaveBeenLastCalledWith({ href: '/help' })
   })
   it('by the key itself where the two make it another character', () => {
     down('©', { ...both, code: 'KeyC' })
-    expect(router.navigate).toHaveBeenLastCalledWith({ to: '/calendar' })
+    expect(router.navigate).toHaveBeenLastCalledWith({ href: '/calendar' })
   })
   it('says which were used, for Learn the shortcuts in Finish setting up', () => {
     down('Control', { ctrlKey: true })
@@ -113,7 +113,7 @@ it('AltGr, which Windows says is Ctrl+Alt, still types', () => {
   up('Alt', { code: 'AltRight' })
   down('Alt', { ...PC, code: 'AltLeft' })
   expect(down('€', { ...PC, code: 'KeyE' })).toBe(false)
-  expect(router.navigate).toHaveBeenLastCalledWith({ to: '/folders' })
+  expect(router.navigate).toHaveBeenLastCalledWith({ href: '/folders' })
 })
 
 describe('Write and Speak', () => {

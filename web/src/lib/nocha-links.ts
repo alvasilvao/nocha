@@ -6,7 +6,7 @@ const CALENDAR = /^\/calendar(?:\/[\w-]+){0,2}(?:\?[^\s"'<>#]*)?$/
 const SETTINGS = /^\/settings\/[a-z]+$/
 /** Things by their name: no ?, as an address could ask for something to be done. */
 const THING = /^\/(?:notes|channels|dms|threads|folders|tags)(?:\/[^\s"'<>?#/\\]+)+(?:#[^\s"'<>]*)?$/
-const PAGE = /^\/(?:todo|later|search|agents|threads|folders|tags|starred|recent|reminders|activity|drafts|help)$/
+const PAGE = /^\/(?:todo|later|search|agents|threads|folders|tags|starred|reminders|activity|drafts|help)$/
 /** `..`, plain or escaped: a browser would follow it to an address that isn't one of these. */
 const UP = /\/(?:\.|%2e){1,2}(?:[/?#]|$)/i
 

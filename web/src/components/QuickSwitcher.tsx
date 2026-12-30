@@ -126,7 +126,7 @@ export function QuickSwitcher({
     setOpen(false)
     setHelp(false)
     onUsed?.('letters')
-    void router.navigate({ to })
+    void router.navigate({ href: to })
   }, (n) => {
     const c = numbers[n - 1]
     if (!c) return false

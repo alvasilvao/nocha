@@ -23,7 +23,6 @@ import { Route as NotesRouteImport } from './routes/notes'
 import { Route as NotesNewsRouteImport } from './routes/notes-news'
 import { Route as PairRouteImport } from './routes/pair'
 import { Route as PermissionsRouteImport } from './routes/permissions'
-import { Route as RecentRouteImport } from './routes/recent'
 import { Route as RemindersRouteImport } from './routes/reminders'
 import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as SearchRouteImport } from './routes/search'
@@ -134,11 +133,6 @@ const PairRoute = PairRouteImport.update({
 const PermissionsRoute = PermissionsRouteImport.update({
   id: '/permissions',
   path: '/permissions',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RecentRoute = RecentRouteImport.update({
-  id: '/recent',
-  path: '/recent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RemindersRoute = RemindersRouteImport.update({
@@ -369,7 +363,6 @@ export interface FileRoutesByFullPath {
   '/notes-news': typeof NotesNewsRoute
   '/pair': typeof PairRoute
   '/permissions': typeof PermissionsRoute
-  '/recent': typeof RecentRoute
   '/reminders': typeof RemindersRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
@@ -426,7 +419,6 @@ export interface FileRoutesByTo {
   '/notes-news': typeof NotesNewsRoute
   '/pair': typeof PairRoute
   '/permissions': typeof PermissionsRoute
-  '/recent': typeof RecentRoute
   '/reminders': typeof RemindersRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
@@ -485,7 +477,6 @@ export interface FileRoutesById {
   '/notes-news': typeof NotesNewsRoute
   '/pair': typeof PairRoute
   '/permissions': typeof PermissionsRoute
-  '/recent': typeof RecentRoute
   '/reminders': typeof RemindersRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
@@ -545,7 +536,6 @@ export interface FileRouteTypes {
     | '/notes-news'
     | '/pair'
     | '/permissions'
-    | '/recent'
     | '/reminders'
     | '/schedule'
     | '/search'
@@ -602,7 +592,6 @@ export interface FileRouteTypes {
     | '/notes-news'
     | '/pair'
     | '/permissions'
-    | '/recent'
     | '/reminders'
     | '/schedule'
     | '/search'
@@ -660,7 +649,6 @@ export interface FileRouteTypes {
     | '/notes-news'
     | '/pair'
     | '/permissions'
-    | '/recent'
     | '/reminders'
     | '/schedule'
     | '/search'
@@ -719,7 +707,6 @@ export interface RootRouteChildren {
   NotesNewsRoute: typeof NotesNewsRoute
   PairRoute: typeof PairRoute
   PermissionsRoute: typeof PermissionsRoute
-  RecentRoute: typeof RecentRoute
   RemindersRoute: typeof RemindersRoute
   ScheduleRoute: typeof ScheduleRoute
   SearchRoute: typeof SearchRoute
@@ -857,13 +844,6 @@ declare module '@tanstack/react-router' {
       path: '/permissions'
       fullPath: '/permissions'
       preLoaderRoute: typeof PermissionsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/recent': {
-      id: '/recent'
-      path: '/recent'
-      fullPath: '/recent'
-      preLoaderRoute: typeof RecentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reminders': {
@@ -1196,7 +1176,6 @@ const rootRouteChildren: RootRouteChildren = {
   NotesNewsRoute: NotesNewsRoute,
   PairRoute: PairRoute,
   PermissionsRoute: PermissionsRoute,
-  RecentRoute: RecentRoute,
   RemindersRoute: RemindersRoute,
   ScheduleRoute: ScheduleRoute,
   SearchRoute: SearchRoute,
