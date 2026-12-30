@@ -15,7 +15,7 @@ import { cn } from '#/lib/utils'
 import { noteName } from '#/lib/post-title'
 
 const TAB_KEY = 'recent-tab'
-export const RECENT_TABS = { opened: 'Opened', updated: 'Updated' } as const
+export const RECENT_TABS = { opened: 'Opened by you', updated: 'Updated automatically' } as const
 export type RecentTab = keyof typeof RECENT_TABS
 export const NONE_RECENT: Record<RecentTab, string> = {
   opened: 'Notes you open show here.',
@@ -57,9 +57,9 @@ export function RecentOnSearch({ recent, tree }: { recent: RecentNotes; tree: Tr
   if (!recent.opened.length && !recent.updated.length) return null
   return (
     <section aria-label="Recent" className="pt-2">
-      <div className="mx-4 mb-1 flex items-center justify-between">
+      <div className="mx-4 mb-1 flex flex-wrap items-center justify-between">
         <h2 className="text-xs font-medium text-muted-foreground">Recent notes</h2>
-        <SmallTabs label="Recent notes" tabs={RECENT_TABS} value={tab} onPick={pick} />
+        <SmallTabs className="flex-wrap" label="Recent notes" tabs={RECENT_TABS} value={tab} onPick={pick} />
       </div>
       {list.notes.slice(0, ON_SEARCH).map((n) => (
         <NoteMenu<HTMLAnchorElement> key={n.id} note={n} notes={menus}>

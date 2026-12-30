@@ -23,7 +23,7 @@ const SHOWS = { folders: 'Folders', ...RECENT_TABS }
 export function RecentFilter({ show, top }: { show?: RecentTab; top: boolean }) {
   const navigate = useNavigate()
   return (
-    <div role="group" aria-label="Show" className="mx-2 mt-2 flex gap-1.5">
+    <div role="group" aria-label="Show" className="mx-2 mt-2 flex flex-wrap gap-1.5">
       {(Object.keys(SHOWS) as (keyof typeof SHOWS)[]).map((t) => (
         <button
           key={t}

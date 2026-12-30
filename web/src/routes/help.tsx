@@ -273,7 +273,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           Under the box in <b>All notes</b> and in every folder, pick what it lists: <b>Folders</b>, or the way back to a note, day by day:{' '}
-          <b>Opened</b> has only the ones you opened last, on any device, and <b>Updated</b> the ones a job, an agent or another
+          <b>Opened by you</b> has only the ones you opened last, on any device, and <b>Updated automatically</b> the ones a job, an agent or another
           app changed last, with who and what. In a folder they have its notes and those of the folders inside it.
           Search has both too, and <C>⌘/Ctrl K</C> the ones you opened.
         </li>

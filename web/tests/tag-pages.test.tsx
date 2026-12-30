@@ -38,18 +38,18 @@ it('lists the tags at the top; the box finds the nested ones too', () => {
   expect(rows()).toEqual(['design/type1 note', 'design/type/serif1 note'])
 })
 
-it('picks one of Folders, Opened and Updated, in that order; Folders is on with none asked for', () => {
+it('picks one of Folders, Opened by you and Updated automatically, in that order; Folders is on with none asked for', () => {
   const { rerender } = render(<RecentFilter top />)
   const all = () => screen.getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])
-  expect(all()).toEqual([['Folders', 'true'], ['Opened', 'false'], ['Updated', 'false']])
+  expect(all()).toEqual([['Folders', 'true'], ['Opened by you', 'false'], ['Updated automatically', 'false']])
   const asks = (name: string) => {
     fireEvent.click(screen.getByRole('button', { name }))
     return (router.navigate.mock.lastCall as unknown as [{ search: (s: object) => object }])[0].search({ show: 'updated' })
   }
-  expect(asks('Opened')).toEqual({ show: 'opened' })
+  expect(asks('Opened by you')).toEqual({ show: 'opened' })
   expect(asks('Folders')).toEqual({ show: undefined })
   rerender(<RecentFilter show="opened" top />)
-  expect(all()).toEqual([['Folders', 'false'], ['Opened', 'true'], ['Updated', 'false']])
+  expect(all()).toEqual([['Folders', 'false'], ['Opened by you', 'true'], ['Updated automatically', 'false']])
 })
 
 it('has a tag’s own nested tags, then its notes with the lines that carry it', () => {

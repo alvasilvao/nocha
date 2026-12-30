@@ -27,7 +27,7 @@ const rows = () => screen.getAllByRole('link').map((a) => a.textContent)
 it('shows what I opened first, with its folder; Updated says who and when, and stays picked', () => {
   const { unmount } = render(<RecentOnSearch recent={recent} tree={tree} />)
   expect(rows()).toEqual(['aPlans', 'bPlans', 'cPlans'])
-  fireEvent.click(screen.getByText('Updated'))
+  fireEvent.click(screen.getByText('Updated automatically'))
   expect(rows()).toEqual(['cScout · 14:27'])
   unmount()
   render(<RecentOnSearch recent={recent} tree={tree} />)
