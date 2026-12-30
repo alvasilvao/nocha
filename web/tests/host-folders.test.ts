@@ -38,6 +38,15 @@ describe('the computer’s folders', () => {
     expect((await asking).path).toBe('/home/you')
   })
 
+  it('sends switches only to the management volume when configured', () => {
+    alive()
+    const inbox = fs.mkdtempSync(path.join(UPDATE_DIR, 'volume-'))
+    vi.stubEnv('NOCHA_REQUESTS', inbox)
+    chooseHost('/home/you/vault')
+    expect(fs.existsSync(path.join(UPDATE_DIR, 'notes'))).toBe(false)
+    expect(JSON.parse(fs.readFileSync(path.join(inbox, 'notes'), 'utf8'))).toEqual({ path: '/home/you/vault' })
+  })
+
   it('asks to use one, and says why when it couldn’t', () => {
     alive()
     put('notes.run', 'state=failed\nat=1\nproblem=old\n')

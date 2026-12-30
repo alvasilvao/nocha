@@ -71,6 +71,39 @@ class Folders(unittest.TestCase):
             self.assertEqual(r.returncode == 0, ok, name)
             self.assertEqual(folders.usable(self.home / name, self.home, self.own)[0] is not None, ok, name)
 
+    def test_single_reader_checks_canonical_selection(self):
+        vault = self.home / "Vault"
+        (self.home / "alias").symlink_to(vault)
+        for path in (self.home, self.home / "alias", self.home / ".ssh", self.home / "Documents", self.home / "nocha"):
+            self.assertIn("problem", folders.read_folder("take", str(path), self.home, self.own))
+        self.assertEqual(folders.read_folder("take", str(vault), self.home, self.own), {"selected": str(vault)})
+
+    def test_reader_gets_only_home_and_a_request_on_stdin(self):
+        def run(cmd, **kwargs):
+            self.assertIn("--rm", cmd)
+            self.assertIn("--read-only", cmd)
+            self.assertEqual(cmd[cmd.index("--network") + 1], "none")
+            self.assertEqual(cmd[cmd.index("-v") + 1], f"{self.home}:{self.home}:ro")
+            self.assertEqual(cmd.count("-v"), 1)
+            self.assertNotIn(str(self.home / "Vault"), cmd)
+            self.assertNotIn("docker.sock", " ".join(cmd))
+            # Run the actual reader with the same arguments, without a daemon.
+            return original([sys.executable, "-I", folders.__file__, *cmd[cmd.index("reader"):]], **kwargs)
+        original = subprocess.run
+        with mock.patch.dict(os.environ, NOCHA_UPDATER_IMAGE="test-image"), mock.patch.object(subprocess, "run", run):
+            reply = folders.isolated("browse", str(self.home / "Vault"), str(self.home), list(map(str, self.own)))
+            self.assertTrue(reply["here"]["vault"])
+            self.assertEqual(reply["here"]["notes"], 1)
+
+    def test_invalid_requests_are_discarded(self):
+        f = self.home / "request"
+        for obj in ({"path": "/x", "cmd": "extra"}, {"path": "/x\n"}, {"path": []}, {"path": "x" * 8193}):
+            f.write_text(json.dumps(obj))
+            self.assertIsNone(folders.request(f))
+        f.write_text('{"path":"/x"}')
+        os.utime(f, (1, 1))
+        self.assertIsNone(folders.request(f))
+
     def test_a_request_is_taken_once_and_never_through_a_link(self):
         f = self.home / "notes"
         f.write_text(json.dumps({"path": "/x"}))

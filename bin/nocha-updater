@@ -10,7 +10,7 @@
 # listen also answers which folders this computer has (lib/folders.py).
 # It also starts Nocha's Tailscale again when Settings → Phone & devices asks (bin/nocha tailscale).
 #
-# They talk through files in the data folder's state/update/, which confined runs can neither read nor write.
+# Commands arrive in the management volume. Status and logs stay in state/update/.
 #   browse     {"id", "path"}: which folders are in this one? Answered in folders.json
 #   notes      {"path"}: use this folder for the notes (checked by lib/folders.py); then notes.run and notes.log
 # For the others, all it says is when:
@@ -35,6 +35,7 @@ DATA="$(get NOCHA_DATA)" NAME="$(get NOCHA_CONTAINER)"
 NAME="${NAME:-nocha}"
 [[ -n "$DATA" ]] || { echo "nocha-updater: no settings in $ENV_FILE" >&2; exit 1; }
 DIR="$DATA/state/update"
+REQUESTS="${NOCHA_REQUESTS:-$DIR}"
 # Nocha can write in the data folder: a link there could send what's written here somewhere else.
 [[ ! -L "$DATA/state" && ! -L "$DIR" ]] || { echo "nocha-updater: $DIR is a link" >&2; exit 1; }
 mkdir -p "$DIR" "${TMPDIR:-/tmp}" || exit 1
@@ -119,10 +120,17 @@ once_notes() { # folder
 
 # A container of its own next to this one, as switching remakes this one too.
 beside() { # command...
+  local -a mounts=()
+  # Only the release rehearsal needs a copy of the active vault.
+  if [[ "$1" == once ]]; then
+    local notes
+    notes="$(get NOCHA_NOTES)"
+    mounts=(-v "$notes:$notes:ro")
+  fi
   docker rm -f "$NAME-updating" >/dev/null 2>&1
   # What compose.yml takes from bin/nocha, again: a clone's stays one, and keeps running these scripts.
   NOCHA_SRC="$HOST_SRC" NOCHA_CLONE="${NOCHA_HOST_CLONE:-}" NOCHA_UPDATER_CODE="$(cd "$(dirname "$0")/.." && pwd)" \
-    docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" run -d --rm --no-deps \
+    docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" run -d --rm --no-deps "${mounts[@]}" \
     --name "$NAME-updating" updater "$@" 2>&1
 }
 
@@ -131,10 +139,10 @@ updating() { [[ "$(docker inspect -f '{{.State.Running}}' "$NAME-updating" 2>/de
 
 asked() { # update or tailscale: just now? The request is taken away.
   local at
-  [[ -f "$DIR/$1" && ! -L "$DIR/$1" ]] || return 1
-  at="$(head -c 20 "$DIR/$1" 2>/dev/null | tr -cd 0-9)"
-  rm -f "$DIR/$1"
-  [[ -n "$at" ]] && ((10#$at > $(now) - FRESH))
+  [[ -f "$REQUESTS/$1" && ! -L "$REQUESTS/$1" ]] || return 1
+  at="$(head -c 21 "$REQUESTS/$1" 2>/dev/null)" || return 1
+  rm -f "$REQUESTS/$1"
+  [[ "$at" =~ ^[0-9]{10}$ ]] && ((10#$at > $(now) - FRESH && 10#$at <= $(now) + 5))
 }
 
 # Cut short while it switched, Nocha may be stopped, with nothing else to start it again. What that says goes to
@@ -158,16 +166,14 @@ tailscale() { # beside the loop, as its image may take a while to download
 }
 
 listen() {
-  local beat=0 out ts="" dir code lister=""
-  if [[ -n "${NOCHA_BROWSE_HOME:-}" ]]; then
-    python3 "$FOLDERS" watch "$DIR" "$NOCHA_BROWSE_HOME" "$DATA" "$HOST_SRC" &
-    lister=$!
-  fi
-  trap 'rm -f "$DIR/alive" "$DIR/folders.alive"; [[ -z "$lister" ]] || kill "$lister" 2>/dev/null; exit 0' TERM INT
+  local beat=0 out ts="" dir code
+  trap 'rm -f "$DIR/alive" "$DIR/folders.alive"' EXIT
+  trap 'exit 0' TERM INT
   while :; do
     if (($(now) - beat >= 20)); then
       beat="$(now)"
       echo "$beat" | write alive
+      if [[ -n "${NOCHA_BROWSE_HOME:-}" ]]; then echo "$beat" | write folders.alive; fi
       # One cut short with no time to say so (the power went).
       if [[ "$(field state)" == updating ]] && ! updating; then
         STARTED="$(number started)"
@@ -175,14 +181,17 @@ listen() {
         ((beat - STARTED < 30)) || [[ "$(field state)" != updating ]] || interrupted
       fi
     fi
-    if [[ -n "${NOCHA_BROWSE_HOME:-}" && -f "$DIR/notes" ]] && [[ -z "$ts" ]] && ! updating; then
+    if [[ -n "${NOCHA_BROWSE_HOME:-}" && -f "$REQUESTS/browse" ]]; then
+      python3 "$FOLDERS" browse "$REQUESTS" "$NOCHA_BROWSE_HOME" "$DATA" "$HOST_SRC" | write folders.json
+    fi
+    if [[ -n "${NOCHA_BROWSE_HOME:-}" && -f "$REQUESTS/notes" ]] && [[ -z "$ts" ]] && ! updating; then
       code=0
-      dir="$(python3 "$FOLDERS" take "$DIR" "$NOCHA_BROWSE_HOME" "$DATA" "$HOST_SRC")" || code=$?
+      dir="$(python3 "$FOLDERS" take "$REQUESTS" "$NOCHA_BROWSE_HOME" "$DATA" "$HOST_SRC")" || code=$?
       if ((code == 0)); then
         switched switching
         out="$(beside once-notes "$dir")" || switched failed "It couldn't start: $out"
-      elif ((code == 2)); then
-        switched failed "$dir"
+      else
+        switched failed "${dir:-Could not check the folder. Try again.}"
       fi
     fi
     # Cut short, Nocha may be stopped.
@@ -192,19 +201,23 @@ listen() {
       switched failed "Switching folders was interrupted"
     fi
     if [[ -n "$ts" ]] && ! kill -0 "$ts" 2>/dev/null; then ts=""; fi
-    if [[ -z "$ts" ]] && ! updating && asked tailscale; then
+    if [[ -z "$ts" && -f "$REQUESTS/tailscale" ]] && ! updating && asked tailscale; then
       printf 'state=starting\nat=%s\nproblem=\n' "$(now)" | write tailscale.run
       tailscale &
       ts=$!
     fi
     # One at a time: an update remakes Tailscale's container too.
-    if [[ -z "$ts" ]] && asked update && ! updating; then
+    if [[ -z "$ts" && -z "${NOCHA_HOST_CLONE:-}" && -f "$REQUESTS/update" ]] && ! updating && asked update; then
       STARTED="$(now)"
       ran updating
       out="$(beside once)" || ran failed "The update couldn't start: $out"
     fi
-    sleep 2 &
-    wait $!
+    # Stay responsive while stepping through folders, without polling Docker.
+    for _ in {1..8}; do
+      sleep 0.25 &
+      wait $!
+      [[ ! -f "$REQUESTS/browse" && ! -f "$REQUESTS/notes" ]] || break
+    done
   done
 }
 

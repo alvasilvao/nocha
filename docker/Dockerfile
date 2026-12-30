@@ -84,6 +84,8 @@ RUN mkdir -p /home/node/.pi/agent \
     && : > AGENTS.md && : > APPEND_SYSTEM.md && echo '{}' > trust.json \
     && chmod 0755 extensions skills prompts themes bin npm git && chmod 0644 settings.json models.json AGENTS.md APPEND_SYSTEM.md trust.json \
     && chmod 1777 /home/node/.pi/agent
+# Docker seeds the private request volume from this directory. The host uid varies.
+RUN mkdir -p /run/nocha-management/requests && chmod 1777 /run/nocha-management/requests
 # Nocha runs as you (compose.yml's user: your uid, so what it writes in your folders is yours), which
 # may not be node's 1000: docker/start then adds you to /etc/passwd (Node and Claude need a name for
 # the uid), and HOME is for anyone to add to, like /tmp. A writable passwd can't make anyone root:

@@ -128,7 +128,7 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
 - New versions (Settings → About): Nocha asks GitHub for the newest release every 6 hours
   (`web/src/server/update.server.ts`) and compares it with the newest `v1.2.3` tag in the live version, which
   `bin/nocha` stamps in the image. Nothing in the container can update it: the Update button
-  leaves a file in `state/update/`, and the updater, a container of its own with Docker's socket, does it
+  leaves a request in the private `nocha-management` Docker volume, and the updater, a container of its own with Docker's socket, does it
   (`bin/nocha-updater`; `tests/rehearse_update.sh` tries it end to end).
 - Installed (`install.sh`), a computer has no code: `bin/nocha` takes itself, `compose.yml` and the Dockerfile
   from the release's image (`ghcr.io/…:latest`), which says its release in `/app/RELEASE`.

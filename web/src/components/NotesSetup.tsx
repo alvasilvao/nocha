@@ -91,7 +91,11 @@ function Folder({ s, onDone }: { s: SetupState; onDone: () => Promise<void> }) {
         }
       >
         <Body>
-          <NotesPicker path={s.notes.path} shown={s.notes.shown} mounted={s.notes.mounted} count={s.notes.count} code={s.notes.code} host={s.notes.host} />
+          {s.manage === false ? (
+            <p>Enable admin access for this passkey on the host computer to browse or change notes folders.</p>
+          ) : (
+            <NotesPicker path={s.notes.path} shown={s.notes.shown} mounted={s.notes.mounted} count={s.notes.count} code={s.notes.code} host={s.notes.host} />
+          )}
           {h.outside.length > 0 && (
             <p className="text-xs text-muted-foreground">
               Nocha can’t follow {h.outside.length === 1 ? 'a link' : `${h.outside.length} links`} to places outside this folder:{' '}

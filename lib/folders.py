@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
-"""The computer's folders, for Settings → Notes' picker. Runs in the updater's container (bin/nocha-updater), which
-has your home folder mounted read-only; Nocha's container never does. All that goes to Nocha is folder names, how
-many notes each holds and which are Obsidian vaults, for the one folder it asks about.
-
-    folders.py watch DIR HOME NOT...   answer DIR/browse requests ({"id", "path"}) in DIR/folders.json
-    folders.py take DIR HOME NOT...    the folder DIR/notes asks to use, printed, if it may be one
-
-NOT: Nocha's own folders (its data, its code): never listed, chosen, or chosen around."""
-
+"""The manager takes a single request and starts a disposable reader. Only the
+reader sees the home directory. It receives JSON on stdin and returns metadata
+on stdout, with no network, Docker socket or writable application mounts.
+"""
 import json
 import os
 import pathlib
+import stat
+import subprocess
 import sys
-import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 
@@ -46,7 +42,7 @@ def usable(path, home, own):
         return None, "Pick a folder inside your home folder, not all of it"
     if any(inside(o, p) for o in own):
         return None, "That folder holds Nocha itself: pick one inside it, or another"
-    if any(c in str(p) for c in ("\n", "\r", "$", '"', "'", "\\", " #")):
+    if str(p).rstrip() != str(p) or any(c in str(p) for c in (":", "\t", "\n", "\r", "$", '"', "'", "\\", " #")):
         return None, "That folder's name has a character Nocha's settings can't hold"
     return p, None
 
@@ -97,55 +93,78 @@ def browse(path, home, own, seconds=COUNTING):
 def request(file):
     """A request Nocha wrote, taken away. None: none, or not one."""
     try:
-        if file.is_symlink() or not file.is_file():
+        fd = os.open(file, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as f:
+            info = os.fstat(fd)
+            file.unlink()
+            if not stat.S_ISREG(info.st_mode) or not -5 <= time.time() - info.st_mtime < FRESH or info.st_size > 8192:
+                return None
+            asked = json.loads(f.read(8193))
+        if not isinstance(asked, dict) or set(asked) - {"id", "path"}:
             return None
-        fresh = time.time() - file.stat().st_mtime < FRESH
-        with open(file, "rb") as f:
-            text = f.read(8192)
-        file.unlink()
-        asked = json.loads(text)
-        return asked if fresh and isinstance(asked, dict) and isinstance(asked.get("path"), str) else None
-    except (OSError, ValueError):
+        path = asked.get("path")
+        if isinstance(path, str) and len(path) <= 1000 and not any(ord(c) < 32 for c in path):
+            return asked
+    except (OSError, ValueError, RecursionError):
         return None
 
 
-def write(file, text):
-    """Whole or not at all, and never through a link (Nocha can write in this folder)."""
-    fd, tmp = tempfile.mkstemp(dir=file.parent, prefix="." + file.name)
-    with os.fdopen(fd, "w") as f:
-        f.write(text)
-    os.replace(tmp, file)
+def read_folder(action, path, home, own):
+    if action == "browse":
+        return browse(path, home, own)
+    folder, why = usable(path, home, own)
+    if folder is None or str(folder) != path:
+        return {"problem": why or "Select the folder directly"}
+    info = folder.stat()
+    if info.st_uid != os.getuid() and not info.st_mode & 0o022:
+        return {"problem": "Nocha cannot write in this folder"}
+    return {"selected": path}
 
 
-def watch(state, home, own):
-    beat = 0.0
-    while True:
-        if time.time() - beat >= 20:
-            beat = time.time()
-            write(state / "folders.alive", str(int(beat)))
-        asked = request(state / "browse")
-        if asked:
-            try:
-                answer = browse(asked["path"], home, own)
-            except (OSError, ValueError) as e:
-                answer = {"problem": str(e)}
-            write(state / "folders.json", json.dumps({"id": asked.get("id"), **answer}))
-        time.sleep(0.2)
+def isolated(action, path, home, own):
+    # Only installation settings determine the image, uid and mount. The selected
+    # path never becomes a Docker option. timeout runs inside even if the caller exits.
+    cmd = ["docker", "run", "--rm", "-i", "--network", "none", "--read-only",
+           "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=64",
+           "--user", f"{os.getuid()}:{os.getgid()}", "-v", f"{home}:{home}:ro",
+           "--entrypoint", "timeout", os.environ["NOCHA_UPDATER_IMAGE"],
+           "-s", "KILL", "10", "python3", "-I", "/app/lib/folders.py", "reader", action, home, *own]
+    try:
+        proc = subprocess.run(cmd, input=json.dumps(path), capture_output=True, text=True, timeout=15, check=True)
+        result = json.loads(proc.stdout)
+        if isinstance(result, dict):
+            return result
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return {"problem": "Could not read the computer’s folders. Try again."}
 
 
 def main(argv):
     what, state, home, *own = argv
-    state = pathlib.Path(state)
-    home = pathlib.Path(home).resolve()
-    own = [pathlib.Path(o).resolve() for o in own if o]
-    if what == "watch":
-        watch(state, home, own)
-    asked = request(state / "notes")
+    if what == "reader":
+        print(json.dumps(read_folder(state, json.load(sys.stdin), pathlib.Path(home), list(map(pathlib.Path, own)))))
+        return 0
+    if what == "verify":
+        return 0 if isolated("take", state, home, own).get("selected") == state else 1
+    asked = request(pathlib.Path(state) / ("browse" if what == "browse" else "notes"))
     if not asked:
+        if what == "take":
+            print("Folder request expired or invalid. Choose the folder again.")
+            return 2
         return 1
-    folder, why = usable(asked["path"], home, own)
-    print(folder or why)
-    return 0 if folder else 2
+    path = asked["path"]
+    if what == "browse":
+        key = asked.get("id")
+        if not isinstance(key, str) or not 0 < len(key) <= 64:
+            return 1
+        print(json.dumps({**isolated("browse", path, home, own), "id": key}))
+        return 0
+    result = isolated("take", path, home, own)
+    if result.get("selected") != path:
+        print(result.get("problem", "Choose another folder"))
+        return 2
+    print(path)
+    return 0
 
 
 if __name__ == "__main__":

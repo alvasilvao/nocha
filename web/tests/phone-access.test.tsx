@@ -45,3 +45,17 @@ it('before it’s signed in, says a Tailscale account is needed, and how it work
   expect(screen.getByText('How it works')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Connect Tailscale' })).toBeTruthy()
 })
+
+it('explains how to enable management for a remote passkey', async () => {
+  server.getAccess.mockResolvedValue(null)
+  render(<PhoneAccess />)
+  expect(await screen.findByText(/enable admin access/)).toBeTruthy()
+  expect(screen.queryByRole('switch')).toBeNull()
+})
+
+it('offers a per-passkey admin switch on the host', async () => {
+  server.getAccess.mockResolvedValue({ ...access('funnel'), local: true })
+  render(<PhoneAccess />)
+  fireEvent.click(await screen.findByRole('switch', { name: 'Old phone' }))
+  await waitFor(() => expect(server.setAdmin).toHaveBeenCalledWith({ data: { id: 'p3', enabled: true } }))
+})

@@ -49,7 +49,7 @@ version() { docker exec "$N" cat /app/web/.output/version.json | sed 's/.*"versi
 update() { # the state it must end in
   local s=""
   rm -f "$D/run"
-  date +%s >"$D/update"
+  docker exec "$N" sh -c 'date +%s >"$NOCHA_REQUESTS/update"'
   for _ in $(seq 240); do
     s="$(sed -n 's/^state=//p' "$D/run" 2>/dev/null || true)"
     [[ "$s" == done || "$s" == failed ]] && break
@@ -79,6 +79,20 @@ is v0.0.1
 for _ in $(seq 20); do [[ -f "$D/alive" ]] && break; sleep 1; done
 [[ -f "$D/alive" ]] || { echo "the updater isn't there"; exit 1; }
 if docker exec "$N" sh -c 'command -v docker || test -e /var/run/docker.sock'; then echo "Nocha can reach Docker"; exit 1; fi
+say "The manager has no home mount and only the disposable reader sees the vault list"
+mkdir -p "$T/home/Example/.obsidian"
+if docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "$N-updater" | grep -Fx "$T/home"; then exit 1; fi
+docker exec "$N" sh -c 'echo "{\"id\":\"test\",\"path\":\"\"}" >"$NOCHA_REQUESTS/browse"'
+for _ in $(seq 25); do [[ -s "$D/folders.json" ]] && break; sleep 1; done
+grep -q '"name": "Example"' "$D/folders.json"
+say "Switch to the test vault, then update with that vault mounted"
+docker exec "$N" sh -c 'printf "%s" "$1" >"$NOCHA_REQUESTS/notes"' sh "{\"path\":\"$T/home/Example\"}"
+for _ in $(seq 140); do
+  if grep -Eq '^state=(done|failed)$' "$D/notes.run" 2>/dev/null; then break; fi
+  sleep 1
+done
+grep -qx 'state=done' "$D/notes.run" || { cat "$D/notes.log"; exit 1; }
+docker exec "$N" test -d /notes/.obsidian
 say "v0.0.2, from the updater"
 commit "Second release"
 publish v0.0.2

@@ -69,6 +69,19 @@ class Listens(Case):
         f = self.dir / name
         return lambda: f.exists() and text in f.read_text()
 
+    def test_only_the_dedicated_inbox_accepts_requests(self):
+        inbox = self.t / "inbox"
+        inbox.mkdir()
+        self.env["NOCHA_REQUESTS"] = str(inbox)
+        now = str(int(time.time()))
+        (self.dir / "tailscale").write_text(now)
+        (inbox / "tailscale").write_text(now + "extra")
+        self.listen(lambda: not (inbox / "tailscale").exists())
+        self.assertFalse((self.dir / "tailscale.run").exists())
+        (inbox / "tailscale").write_text(now)
+        self.listen(self.says("tailscale.run", "state=done"))
+        self.assertTrue((self.dir / "tailscale").exists())
+
     def test_a_command_in_its_files_never_runs(self):
         bad = f"x[$(touch {self.t}/ran)]"
         (self.dir / "run").write_text(f"state=updating\nstarted={bad}\n")

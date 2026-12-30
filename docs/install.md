@@ -156,16 +156,25 @@ nocha update
 Running the install line again does it too: it says which version you have and offers to update it, to
 [start fresh](#start-fresh) or to leave it. With no terminal it updates; with options (`--notes`, `--data`) it changes only those settings.
 
-The button is the work of **the updater**, a small container next to Nocha's, which runs that same command. It has
-Docker's socket, which is as good as root on this computer, so only it has that, never Nocha: all Nocha can do is
-ask for an update, and the updater then installs the newest release, nothing else; or for its Tailscale to be started
-again (Settings → Phone & devices, when it isn't running).
+The **updater** runs alongside Nocha. It starts Tailscale, switches vaults and installs the latest published
+release. A development clone uses the first two features and keeps its existing manual deployment process.
+The updater and its temporary maintenance workers have Docker control, which can grant full host access.
+The app sends specific requests through a Docker volume. It has no Docker socket. Status and logs stay in
+`state/update/` in the data folder.
 
-It's also how **Settings → Notes** can use any folder in your home: the updater sees your home folder, read-only,
-and tells Nocha only folder names, how many notes each holds and which are Obsidian vaults. Picking one restarts
-Nocha with it (and back to the one before if it doesn't come up). Hidden folders and Nocha's own are never listed.
-Anyone signed in to Nocha can do this, from any device. A Nocha run from a clone of the code has an updater too,
-for this and Tailscale: it never updates the clone.
+**Settings → Notes** starts a temporary reader for each folder listing and when verifying a selection.
+Only this reader mounts the home folder read-only. It runs offline without the Docker socket and exits
+after the request, with a ten-second runtime limit. The picker shows folder names, note counts and
+Obsidian vault markers. Hidden folders and Nocha's own folders are excluded. Nocha restarts with the
+selected folder and switches back if startup fails. A release trial temporarily mounts the active vault
+read-only to copy it for testing.
+
+**Remote admin access** is off by default, including for previously paired devices. On the host, open
+[Nocha locally](http://127.0.0.1:8787/settings/phone) (use your configured port) and go to
+**Settings → Phone & devices → Remote admin access**. Enable only passkeys you trust to choose a new vault,
+manage updates, change Tailscale settings and add or remove devices. The grant applies to every device
+using that passkey. Only the host can grant or revoke it. Switching it off leaves ordinary notes access
+intact. This controls the web interface. The application and Docker manager remain trusted software.
 
 `update` puts a new version live only once it has shown it works, so a failed update leaves Nocha
 as it was:
@@ -458,6 +467,7 @@ nocha update
 ```sh
 bin/nocha stop
 docker compose -p nocha down                  # the container and its network
+docker volume rm nocha-management             # pending management requests
 docker volume rm nocha-claude                 # Claude's sign-in, if you want it gone too
 docker volume rm nocha-pi                     # pi's, if you signed it in
 docker rmi $(docker images -q nocha)          # Nocha's images (about 1 GB each)
@@ -546,7 +556,8 @@ and the pages a job opens), and OpenRouter makes an exception for text flagged a
   didn't exist). `sudo chown -R $(id -u) <the folder>`, or `bin/nocha setup` with the right one.
 - **"Claude's folder isn't as the image made it"**: the `nocha-claude` volume is from an older image
   (`bin/nocha start` or `update` brings it up to date; if it still says so:)
-  `docker volume rm nocha-claude`, `bin/nocha start`, and sign Claude in again.
+  `docker volume rm nocha-management             # pending management requests
+docker volume rm nocha-claude`, `bin/nocha start`, and sign Claude in again.
 - **Jobs held, "Claude isn't signed in"** (in `~alerts`): Settings → AI. Jobs due meanwhile run
   once it's signed in again, within a week.
 - **"Claude's usage limit is reached"** (in `~alerts`): nothing to do. The run it refused and the jobs due

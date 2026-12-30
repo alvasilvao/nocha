@@ -25,6 +25,7 @@ import {
   siteOf,
   triesKey,
 } from '#/server/auth.server'
+import { adminPasskey, canManage, grantAdmin, requireAdmin } from '#/server/management.server'
 import { bus } from '#/server/bus.server'
 import { db } from '#/server/db.server'
 import { Route as Events } from '#/routes/api/events'
@@ -94,6 +95,29 @@ beforeEach(() => {
 })
 
 describe('passkeys', () => {
+  it('only lets the host grant and revoke management for a signed-in passkey', async () => {
+    const local = new Request('http://localhost/')
+    const { code } = newPairCode()
+    const phone = new Authenticator()
+    const options = await registrationOptions(site, code)
+    const token = await register(site, code, phone.create(site.rpId, site.origin, options.challenge), 'Phone')
+    const remote = new Request(site.origin, { headers: { 'x-forwarded-for': '100.64.0.1', cookie: cookie(token) } })
+    const id = b64u(phone.id)
+    expect(canManage(local)).toBe(true)
+    expect(() => requireAdmin(remote)).toThrow('Admin access')
+    expect(() => grantAdmin(remote, id, true)).toThrow('host computer')
+    expect(() => grantAdmin(local, 'unknown', true)).toThrow('Unknown')
+    grantAdmin(local, id, true)
+    expect(canManage(remote)).toBe(true)
+    expect(() => grantAdmin(remote, id, false)).toThrow('host computer')
+    grantAdmin(local, id, false)
+    expect(canManage(remote)).toBe(false)
+    grantAdmin(local, id, true)
+    removePasskey(id)
+    expect(adminPasskey(id)).toBe(false)
+    expect(canManage(remote)).toBe(false)
+  })
+
   it('adds a device with a pairing code, then signs it in', async () => {
     const { code } = newPairCode()
     expect(pairCodeValid(code)).toBe(true)

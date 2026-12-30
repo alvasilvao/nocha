@@ -828,9 +828,13 @@ updater() {
 # come up with it, back to the notes before.
 use_notes() { # folder
   local dir="${1:-}" was toml="$DATA/nocha.toml" history="$DATA/state/notes-history" t
-  # By its owner and mode, not -w: the updater sees your home folder read-only.
-  [[ "$dir" == /* && -d "$dir" ]] && { [[ "$(stat -c %u "$dir")" == "$NOCHA_UID" ]] || ((8#$(stat -c %a "$dir") & 022)); } ||
-    fail "Nocha can't write in $dir: nothing changed"
+  # Recheck at switch time in a fresh reader. The manager has no home mount.
+  if [[ -n "$INSIDE" ]]; then
+    python3 /app/lib/folders.py verify "$dir" "$NOCHA_BROWSE_HOME" "$DATA" "$NOCHA_HOST_SRC" ||
+      fail "Cannot use this notes folder: nothing changed"
+  else
+    [[ "$dir" == /* && -d "$dir" && -w "$dir" ]] || fail "Nocha can't write in $dir: nothing changed"
+  fi
   [[ "$DATA" != "$dir" && "$DATA/" != "$dir/"* && "$dir/" != "$DATA/"* ]] || fail "the data folder and the notes must be apart"
   was="$NOTES"
   [[ "$dir" != "$was" ]] || return 0

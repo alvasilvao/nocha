@@ -28,6 +28,7 @@ services:
       # What Nocha calls you, until Settings → Profile says otherwise.
       NOCHA_NAME: ${NOCHA_NAME:-}
       NOCHA_GIT_NAME: ${NOCHA_GIT_NAME:-}
+      NOCHA_REQUESTS: /run/nocha-management/requests
       NOCHA_GIT_EMAIL: ${NOCHA_GIT_EMAIL:-}
       # Where /notes is on this computer: Welcome shows it (the path, not access to anything else).
       NOCHA_NOTES_ON_HOST: ${NOCHA_NOTES:-}
@@ -37,6 +38,7 @@ services:
       # off: Nocha alone, no jobs (a rehearsal on a copy of the data)
       NOCHA_SCHEDULER: ${NOCHA_SCHEDULER:-on}
     volumes:
+      - management:/run/nocha-management
       - ${NOCHA_DATA:?run bin/nocha setup}:/data
       - ${NOCHA_NOTES:?run bin/nocha setup}:/notes
       # Claude's sign-in, Nocha's own (never your ~/.claude): a named volume, so its config stays
@@ -150,18 +152,9 @@ services:
       options:
         max-size: 5m
         max-file: "2"
-  # Updates Nocha when its page asks (Settings → Updates), and lists this computer's folders and switches the notes
-  # to the one picked (Settings → Notes): bin/nocha-updater, which runs `bin/nocha update` in a
-  # container of its own next to this one. It has Docker's socket, which is as good as root on this computer, so:
-  #   - only it has that, never Nocha, whose jobs read the web;
-  #   - Nocha asks through a file in the data folder's state/update/ that says only "now", never what to install (or, the same way, to start
-  #     Tailscale again);
-  #   - what it installs is the newest published release (NOCHA_PUBLISHED), nothing else;
-  #   - it listens on no port, and isn't on Nocha's network;
-  #   - it sees your home folder, read-only; Nocha gets folder names and note counts from it (lib/folders.py), and
-  #     asks to use one: never hidden folders, never around Nocha's own.
-  # The folders are at the same paths as on the computer, since bin/nocha hands them to Docker. bin/nocha starts
-  # it. For a clone you work in it runs the scripts in its image (/app) and never updates it.
+  # Only the manager and its one-shot maintenance workers control Docker. The app
+  # sends fixed requests through a private volume. Only a disposable, offline
+  # folder reader gets a read-only home mount (lib/folders.py).
   updater:
     image: ${NOCHA_UPDATER_IMAGE:-nocha-updater}
     container_name: ${NOCHA_CONTAINER:-nocha}-updater
@@ -171,6 +164,7 @@ services:
     restart: unless-stopped
     network_mode: bridge
     environment:
+      NOCHA_REQUESTS: /run/nocha-management/requests
       NOCHA_INSIDE: "1"
       TZ: ${TZ:-UTC}
       NOCHA_UPDATER_IMAGE: ${NOCHA_UPDATER_IMAGE:-nocha-updater}
@@ -186,10 +180,9 @@ services:
       HOME: /tmp
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ${NOCHA_BROWSE_HOME:-/var/empty}:${NOCHA_BROWSE_HOME:-/var/empty}:ro
+      - management:/run/nocha-management
       - ${NOCHA_SRC:-.}:${NOCHA_SRC:-/code}
       - ${NOCHA_DATA:?run bin/nocha setup}:${NOCHA_DATA:?run bin/nocha setup}
-      - ${NOCHA_NOTES:?run bin/nocha setup}:${NOCHA_NOTES:?run bin/nocha setup}:ro
     entrypoint: ["/usr/bin/tini", "--", "/bin/bash", "${NOCHA_UPDATER_CODE:-${NOCHA_SRC:-/code}}/bin/nocha-updater"]
     command: ["listen"]
     healthcheck:
@@ -205,6 +198,8 @@ services:
         max-size: 5m
         max-file: "2"
 volumes:
+  management:
+    name: ${NOCHA_CONTAINER:-nocha}-management
   claude:
     name: ${NOCHA_CLAUDE_VOLUME:-nocha-claude}
   pi:

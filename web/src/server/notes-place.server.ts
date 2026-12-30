@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { sendRequest, statusDir } from './management-requests.server'
 import { NOTES_DIR } from '#/server/notes.server'
 import { CODE, ROOT, checkConfig, dailyNaming, folders } from '#/server/paths.server'
 
@@ -94,29 +95,20 @@ export function browse(dir?: string): Browse {
   }
 }
 
-// In Docker, Nocha sees only the notes folder. The updater, a container next to it, sees your home folder
-// read-only: asked through files in state/update/ (bin/nocha-updater), it lists folders and switches the notes.
-const UPDATE = () => path.join(ROOT, 'state', 'update')
 const read = (file: string) => {
   try {
-    return fs.readFileSync(path.join(UPDATE(), file), 'utf8')
+    return fs.readFileSync(path.join(statusDir, file), 'utf8')
   } catch {
     return ''
   }
 }
-function ask(file: string, what: object) {
-  const p = path.join(UPDATE(), file)
-  fs.writeFileSync(p + '.new', JSON.stringify(what), { mode: 0o600 })
-  fs.renameSync(p + '.new', p)
-}
-
 /** The updater is there to list the computer's folders. */
 export const hostPicker = (now = Date.now()) => !!process.env.NOCHA_NOTES_ON_HOST && now / 1000 - Number(read('folders.alive')) < 90
 
-export async function browseHost(dir?: string, wait = 8000): Promise<HostBrowse> {
+export async function browseHost(dir?: string, wait = 20000): Promise<HostBrowse> {
   if (!hostPicker()) throw new Error('Nocha’s updater isn’t running')
   const id = randomUUID()
-  ask('browse', { id, path: dir ?? '' })
+  sendRequest('browse', JSON.stringify({ id, path: dir ?? '' }))
   for (const until = Date.now() + wait; Date.now() < until; ) {
     await new Promise((r) => setTimeout(r, 100))
     try {
@@ -133,8 +125,8 @@ export async function browseHost(dir?: string, wait = 8000): Promise<HostBrowse>
 
 export function chooseHost(dir: string) {
   if (!hostPicker()) throw new Error('Nocha’s updater isn’t running')
-  fs.rmSync(path.join(UPDATE(), 'notes.run'), { force: true })
-  ask('notes', { path: dir })
+  fs.rmSync(path.join(statusDir, 'notes.run'), { force: true })
+  sendRequest('notes', JSON.stringify({ path: dir }))
 }
 
 /** Why the last switch didn't happen, or that it's going. */

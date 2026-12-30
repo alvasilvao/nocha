@@ -11,7 +11,7 @@ import path from 'node:path'
 import { hm, ymd } from '#/lib/dates'
 import { notify } from './bus.server'
 import { postMessage } from './messages.server'
-import { ROOT } from './paths.server'
+import { requestDir, sendRequest, statusDir } from './management-requests.server'
 import { store, stored } from './settings.server'
 import { liveVersion } from './version.server'
 
@@ -24,13 +24,14 @@ const MAX_NOTES = 3000
 /** The page looks again when it's opened and the last look is older than this. */
 const FRESH_MS = 5 * 60_000
 
-export const UPDATE_DIR = path.join(ROOT, 'state', 'update')
+export const UPDATE_DIR = statusDir
 /** `alive` is written every 20 s: older than this, the updater isn't there. */
 const STALE_S = 90
 /** A request the updater hasn't taken yet counts as going for this long. */
 const ASKED_S = 60
 
 export type UpdateState = {
+  manage?: boolean
   /** Looks by itself. */
   auto: boolean
   /** When it last looked, YYYY-MM-DD HH:MM; null: not yet. */
@@ -85,7 +86,7 @@ export function setChecksItself(on: boolean) {
 
 const text = (file: string) => {
   try {
-    return fs.readFileSync(path.join(UPDATE_DIR, file), 'utf8')
+    return fs.readFileSync(path.join(file === 'update' || file === 'tailscale' ? requestDir() : UPDATE_DIR, file), 'utf8')
   } catch {
     return ''
   }
@@ -111,10 +112,8 @@ export function stepOf(log: string) {
 const fields = (file: string) =>
   Object.fromEntries(text(file).split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])) as Record<string, string | undefined>
 /** Asks the updater for something: a file that says only when. */
-function askUpdater(file: string, now: number) {
-  const p = path.join(UPDATE_DIR, file)
-  fs.writeFileSync(p + '.new', String(Math.floor(now / 1000)), { mode: 0o600 })
-  fs.renameSync(p + '.new', p)
+function askUpdater(file: 'update' | 'tailscale', now: number) {
+  sendRequest(file, String(Math.floor(now / 1000)))
 }
 
 /** Longest a start of Tailscale counts as going (its image downloads), and how long Nocha takes to hear from one that did. */

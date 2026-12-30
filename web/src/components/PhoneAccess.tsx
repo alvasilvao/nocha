@@ -10,7 +10,7 @@ import { CopyButton } from '#/components/CopyButton'
 import { HowTo } from '#/components/HowTo'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
-import { changeFunnel, connectTailscale, getAccess, newPairLink, removeDevice, removePasskeyOf, retryTailscale, startTailscale } from '#/functions/access'
+import { changeFunnel, connectTailscale, getAccess, newPairLink, removeDevice, removePasskeyOf, retryTailscale, setAdmin, startTailscale } from '#/functions/access'
 import type { Access } from '#/functions/access'
 import { failed } from '#/lib/notice'
 import { shortDate } from '#/lib/dates'
@@ -80,6 +80,7 @@ const waiting = (a: Access | null, pairing: boolean) =>
 
 export function PhoneAccess({ compact = false }: { compact?: boolean }) {
   const [a, setA] = useState<Access | null>(null)
+  const [restricted, setRestricted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [asked, setAsked] = useState(false) // asked for a sign-in link: show that it's coming
   const [pair, setPair] = useState<{ url: string; expiresAt: number; private: boolean; asked: number } | null>(null)
@@ -88,6 +89,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
   const load = async () => {
     try {
       const next = await getAccess()
+      setRestricted(next === null)
       setA(next)
       return next
     } catch (e) {
@@ -131,6 +133,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
     }
   }
 
+  if (restricted) return <Body>To manage Nocha remotely, enable admin access for your passkey on the host computer in Settings → Phone &amp; devices.</Body>
   if (!a) return <p className="text-sm text-muted-foreground">Looking…</p>
   const b = a.bundled
   // Served as asked: a link made now opens. With an address of your own (nocha.toml's hosts), always.
@@ -150,6 +153,21 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
 
   const devices = (a.devices.length > 0 || unused.length > 0) && (
     <>
+      {a.local && (
+        <Group title="Remote admin access" list>
+          {a.passkeys.map((p) => (
+            <li key={p.id}>
+              <SwitchRow
+                label={p.name || 'Passkey'}
+                hint={`Added ${shortDate(p.createdAt)} · ${p.rpId}. All devices using this passkey can manage updates, folders and remote access when enabled.`}
+                checked={p.admin}
+                disabled={busy}
+                onChange={(enabled) => void act(() => setAdmin({ data: { id: p.id, enabled } }))}
+              />
+            </li>
+          ))}
+        </Group>
+      )}
       <Group title="Your devices" list>
         {a.devices.map((d) => (
           <li key={d.id}>
