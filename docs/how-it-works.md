@@ -33,7 +33,12 @@ nothing is posted. Full Claude transcripts of each run: `logs/<job>-<time>.jsonl
 
 What each AI call used (a run, a reply, a DM, a draft) is a line in the data folder's `usage.jsonl`: whose it was, the
 models, tokens and the cost at API prices, as Claude or pi reports it (`lib/usage.py`; no text). Settings → Stats adds it
-up per agent and per job. The transcripts go after 30 days; this stays, and is in the nightly backup. It starts with
+up per agent and per job. Expand a job to compare costs by model and open its run history for the selected period.
+Each run counts once under its main model, including the cost of supporting models. Claude reports web searches
+by model. pi does not report those counts. On startup, Nocha adds roles and search counts from remaining transcripts.
+When the main model is unknown, Stats groups the models used together and leaves their roles unknown. The History tab on the job shows all recorded runs.
+Expand a run to see its engine, steps, token counts and cost per model. The nightly backup keeps these figures even
+after the transcripts expire at 30 days. The record starts with
 what the transcripts still there say (`bin/usage-import`). Helper agents a pi run starts aren't in it.
 
 Result format (all jobs): `# title`, `## section`, `### n · item` with one or two short lines,

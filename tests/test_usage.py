@@ -35,6 +35,28 @@ class Usage(unittest.TestCase):
         for p in jobs.LOGS.glob("*.jsonl"):
             p.unlink()
 
+    def test_main_and_supporting_searches_survive_enrichment(self):
+        init = {"type": "system", "subtype": "init", "model": "opus"}
+        end = result(0.5, 100)
+        end["modelUsage"]["opus"]["webSearchRequests"] = 0
+        end["modelUsage"]["haiku"] = {"costUSD": 0.02, "webSearchRequests": 2}
+        name = "yoga-20261201-050000.jsonl"
+        (jobs.LOGS / name).write_text(json.dumps(init) + "\n" + json.dumps(end) + "\n")
+        d = meter(init, end).line(RUN, 123, log=name)
+        self.assertEqual((d["main"], d["searches"]), ("opus", {"opus": 0, "haiku": 2}))
+        old = {k: v for k, v in d.items() if k not in ("main", "searches")}
+        usage.FILE.write_text(json.dumps(old) + "\ninvalid\n")
+        self.assertEqual(usage.enrich_runs(), 1)
+        self.assertEqual(usage.enrich_runs(), 0)
+        self.assertEqual(usage.lines(), [d])
+        self.assertTrue(usage.FILE.read_text().endswith("invalid\n"))
+        self.assertEqual(meter(init, end).line(RUN, 123, resumed=True)["searches"], {})
+
+    def test_pi_run_does_not_invent_searches(self):
+        d = meter({"type": "message_end", "message": {"role": "assistant", "model": "gpt",
+                  "usage": {"cost": {"total": 0.1}}}}).line(RUN, 123)
+        self.assertEqual((d["main"], d["searches"]), ("gpt", {}))
+
     def test_a_reply_counts_only_what_it_added_to_its_session(self):
         usage.record(meter(result(0.5, 100)), RUN)
         usage.record(meter(result(0.6, 130)), REPLY, resumed=True)

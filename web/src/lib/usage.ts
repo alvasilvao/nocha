@@ -10,7 +10,10 @@ export type UsageLine = {
   turns: number
   /** USD at API prices; null: it ended before saying. */
   cost: number | null
-  models: Record<string, { cost: number }>
+  engine?: string
+  main?: string | null
+  searches?: Record<string, number>
+  models: Record<string, { cost: number; in?: number; out?: number; read?: number; write?: number }>
 }
 export type Named = { label: string; icon: string }
 export type Names = { agents: Record<string, Named>; jobs: Record<string, Named> }
@@ -20,7 +23,7 @@ export type Period = keyof typeof PERIODS
 
 /** `runs`: a job's own; `replies`: my conversations, in its threads and DMs. */
 type Sum = { cost: number; runs: number; runCost: number; replies: number; replyCost: number; unknown: number }
-export type JobUsage = Sum & Named & { id: string; share: number; average: number | null; models: string[]; says: string[] }
+export type JobUsage = Sum & Named & { id: string; share: number; average: number | null; models: string[]; runModels: RunModels[]; says: string[] }
 export type AgentUsage = Sum & Named & { id: string; share: number; jobs: JobUsage[]; says: string[] }
 export type UsageReport = Sum & {
   /** The same days before, up to this time of day; null when the record doesn't go back that far. */
@@ -30,6 +33,7 @@ export type UsageReport = Sum & {
   weekly: boolean
   /** The first line there is, ms; null: none yet. */
   since: number | null
+  runModels: RunModels[]
   agents: AgentUsage[]
   says: string[]
 }
@@ -50,8 +54,8 @@ const midnight = (t: number, days = 0) => {
 }
 /** "22 Dec". */
 export const dayOf = shortDate
-const at = (l: UsageLine) => l.t * 1000
-const costOf = (lines: UsageLine[]) => lines.reduce((n, l) => n + (l.cost ?? 0), 0)
+const at = (l: Run) => l.t * 1000
+const costOf = (lines: Run[]) => lines.reduce((n, l) => n + (l.cost ?? 0), 0)
 const mean = (ns: number[]) => ns.reduce((a, b) => a + b, 0) / ns.length
 const median = (ns: number[]) => {
   const s = [...ns].sort((a, b) => a - b)
@@ -72,9 +76,14 @@ function sum(lines: UsageLine[]): Sum {
   }
 }
 
-function groupBy(lines: UsageLine[], key: (l: UsageLine) => string) {
-  const out = new Map<string, UsageLine[]>()
-  for (const l of lines) out.set(key(l), [...(out.get(key(l)) ?? []), l])
+function groupBy<T>(lines: T[], key: (l: T) => string) {
+  const out = new Map<string, T[]>()
+  for (const l of lines) {
+    const id = key(l)
+    const group = out.get(id)
+    if (group) group.push(l)
+    else out.set(id, [l])
+  }
   return [...out]
 }
 
@@ -86,6 +95,64 @@ function byModel(lines: UsageLine[]) {
 }
 
 const known = (lines: UsageLine[]) => lines.filter((l): l is UsageLine & { cost: number } => l.cost !== null)
+
+export type RunQuery = { job: string; agent?: string; from?: number }
+export type Run = Pick<UsageLine, 't' | 'engine' | 'main' | 'searches' | 'turns' | 'cost' | 'models'>
+
+export function runHistory(lines: UsageLine[], { job, agent, from }: RunQuery): Run[] {
+  return lines
+    .filter((l) => l.kind === 'run' && l.job === job && (agent === undefined || (l.agent ?? '') === agent) && (from === undefined || at(l) >= from))
+    .sort((a, b) => b.t - a.t)
+    // Keep session ids, cumulative usage and transcript filenames on the server.
+    .map(({ t, engine, main, searches, turns, cost, models }) => ({ t, engine, main, searches, turns, cost, models }))
+}
+
+type ModelPart = { id: string; runs: number; cost: number; searches: number | null }
+export type RunModels = {
+  main: string | null
+  ids: string[]
+  first: number
+  last: number
+  runs: number
+  cost: number | null
+  average: number | null
+  steps: number
+  parts: ModelPart[]
+}
+
+// Group by the main model, including its helpers in the price of a run. For old logs
+// without roles, keep combinations separate instead of guessing from the most expensive model.
+export function runModels(lines: Run[]): RunModels[] {
+  const runs = [...lines].sort((a, b) => b.t - a.t)
+  return groupBy(runs, (l) => JSON.stringify(l.main || Object.keys(l.models).sort())).map(([, group]) => {
+    const priced = group.filter((r) => r.cost !== null)
+    const cost = priced.length ? costOf(priced) : null
+    const main = group[0].main || null
+    const parts = new Map<string, ModelPart>()
+    for (const run of group) {
+      for (const [id, usage] of Object.entries(run.models)) {
+        const part = parts.get(id) ?? { id, runs: 0, cost: 0, searches: null }
+        part.runs++
+        part.cost += usage.cost
+        const n = run.searches?.[id]
+        if (typeof n === 'number') part.searches = (part.searches ?? 0) + n
+        parts.set(id, part)
+      }
+    }
+    const sorted = [...parts.values()].sort((a, b) => Number(b.id === main) - Number(a.id === main) || b.cost - a.cost)
+    return {
+      main,
+      ids: main ? [main] : sorted.map((m) => m.id),
+      parts: sorted,
+      first: at(group.at(-1)!),
+      last: at(group[0]),
+      runs: group.length,
+      cost,
+      average: cost === null ? null : cost / priced.length,
+      steps: group.reduce((n, r) => n + r.turns, 0) / group.length,
+    }
+  })
+}
 
 const RECENT = 3
 function aboutJob(lines: UsageLine[], s: Sum) {
@@ -129,7 +196,7 @@ function aboutAll(lines: UsageLine[], cost: number, before: number | null, agent
   const [top] = byModel(lines)
   const jobs = agents.flatMap((a) => a.jobs).filter((j) => j.runs)
   if (top && cost > 0 && top[1] / cost >= 0.7) {
-    const biggest = jobs.filter((j) => j.models[0] === top[0]).sort((a, b) => b.cost - a.cost).slice(0, 2)
+    const biggest = jobs.filter((j) => j.models[0] === top[0] && j.runModels[0]?.ids.includes(top[0])).sort((a, b) => b.cost - a.cost).slice(0, 2)
     says.push(
       `${modelName(top[0])} is ${percent(top[1] / cost)} of it.${biggest.length ? ` To use less, try a smaller model first on ${biggest.map((j) => j.label).join(' or ')}.` : ''}`,
     )
@@ -184,6 +251,7 @@ export function usageReport(all: UsageLine[], names: Names, period: Period, now:
             id: job,
             share: share(js.cost, s.cost),
             average: runs.length ? costOf(runs) / runs.length : null,
+            runModels: runModels(ls.filter((l) => l.kind === 'run')),
             models: byModel(ls).map(([m]) => m),
             says: aboutJob(ls, js),
           }
@@ -194,5 +262,5 @@ export function usageReport(all: UsageLine[], names: Names, period: Period, now:
     })
     .sort((a, b) => b.cost - a.cost)
 
-  return { ...total, before, bars, weekly, since, agents, says: aboutAll(lines, total.cost, before, agents, earlier) }
+  return { ...total, runModels: runModels(lines.filter((l) => l.kind === 'run')), before, bars, weekly, since, agents, says: aboutAll(lines, total.cost, before, agents, earlier) }
 }

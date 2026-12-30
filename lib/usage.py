@@ -42,29 +42,41 @@ class Meter:
         self.worked = False  # a model answered: with no totals, what it used isn't known
         self.totals = None   # Claude: the session's, from its last result
         self.pi = {}
+        self.main = None
+        self.searches = {}
 
     def feed(self, ev):
         if not isinstance(ev, dict):
             return
         kind = ev.get("type")
-        if kind == "assistant":
+        if kind == "system" and ev.get("subtype") == "init":
+            self.main = ev.get("model")
+        elif kind == "assistant":
             # "<synthetic>": Claude Code's own words (the usage limit is reached), no model's
             self.worked |= (ev.get("message") or {}).get("model") not in (None, "<synthetic>")
         elif kind == "result":
             self.session = ev.get("session_id") or self.session
             self.turns += ev.get("num_turns") or 0
+            self.searches = {model: u["webSearchRequests"] for model, u in (ev.get("modelUsage") or {}).items()
+                             if isinstance(u.get("webSearchRequests"), int)}
             self.totals = {model: {k: u.get(theirs) or 0 for k, theirs in KEYS.items()}
                            for model, u in (ev.get("modelUsage") or {}).items()}
         elif kind == "message_end" and (ev.get("message") or {}).get("role") == "assistant":
             self.engine, self.worked = "pi", True
             self.turns += 1
             m = ev["message"]
+            self.main = self.main or m.get("model")
             if (u := m.get("usage")) is None:
                 return
             sums = self.pi.setdefault(m.get("model") or "pi", dict.fromkeys(KEYS, 0))
             for k, theirs in PI_KEYS.items():
                 sums[k] += u.get(theirs) or 0
             sums["cost"] += (u.get("cost") or {}).get("total") or 0
+
+    def run_details(self, resumed=False):
+        # Claude's final search counters are session totals. Never attribute a resumed session's
+        # earlier searches to this call. pi doesn't report equivalent counters.
+        return {"main": self.main, "searches": {} if resumed else self.searches}
 
     def line(self, who, t, before=None, resumed=False, log=None):
         """The call's line, or None if no model was used. before: the session's totals until this call."""
@@ -75,6 +87,8 @@ class Meter:
         d = {"t": int(t), "job": who.get("job"), "agent": who.get("agent"), "kind": who["kind"], "engine": self.engine,
              "turns": self.turns, "cost": round(sum(u["cost"] for u in models.values()), 6) if known else None,
              "models": {m: {**u, "cost": round(u["cost"], 6)} for m, u in models.items()} if known else {}}
+        if who["kind"] == "run":
+            d.update(self.run_details(resumed))
         if self.totals and self.session:
             d.update(session=self.session, so_far=self.totals)
         if log:
@@ -143,18 +157,56 @@ def import_logs():
         return None if FILE.exists() else _import()
 
 
+def read_meter(p):
+    meter = Meter()
+    with open(p, encoding="utf-8", errors="replace") as f:
+        for text in f:
+            with contextlib.suppress(ValueError):
+                meter.feed(json.loads(text))
+    return meter
+
+
+def enrich_runs():
+    """Add roles and searches to existing runs once, without recalculating any prices or sessions."""
+    with locked():
+        if not FILE.exists():
+            return 0
+        rows = FILE.read_bytes().splitlines(keepends=True)
+        changed = 0
+        for i, row in enumerate(rows):
+            try:
+                d = json.loads(row)
+                if not isinstance(d, dict) or d.get("kind") != "run" or "main" in d:
+                    continue
+                name = d.get("log")
+                if not isinstance(name, str) or "/" in name or not NAME.fullmatch(name):
+                    continue
+                p = jobs.LOGS / name
+                if p.is_symlink() or not p.is_file():
+                    continue
+                meter = read_meter(p)
+                if meter.session and meter.session != d.get("session"):
+                    continue
+                d.update(meter.run_details())
+                rows[i] = (json.dumps(d) + "\n").encode()
+                changed += 1
+            except (OSError, ValueError, TypeError, AttributeError):
+                continue
+        if changed:
+            tmp = FILE.with_suffix(".tmp")
+            tmp.write_bytes(b"".join(rows))
+            tmp.replace(FILE)
+        return changed
+
+
 def _import(skip=None):
     found = []
     for p in sorted(jobs.LOGS.glob("*.jsonl")):
         m = NAME.fullmatch(p.name)
         if not m or p.name == skip:
             continue
-        meter = Meter()
         try:
-            with open(p, encoding="utf-8", errors="replace") as f:
-                for text in f:
-                    with contextlib.suppress(ValueError):
-                        meter.feed(json.loads(text))
+            meter = read_meter(p)
             if meter.totals is None and not meter.pi and time.time() - p.stat().st_mtime < GOING:
                 continue
             found.append((time.mktime(time.strptime(m["at"], "%Y%m%d-%H%M%S")), m["who"], p.name, meter))

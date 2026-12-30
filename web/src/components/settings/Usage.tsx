@@ -3,6 +3,8 @@
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AgentIcon } from '#/components/AgentIcon'
+import { RunStats } from '#/components/RunStats'
+import { RunHistory } from '#/components/RunHistory'
 import { SmallTabs } from '#/components/SmallTabs'
 import { Body, Group } from '#/components/settings/parts'
 import { getUsage } from '#/functions/usage'
@@ -51,7 +53,7 @@ export function Usage() {
         {data.agents.length > 0 && (
           <ul className="divide-y rounded-xl border bg-card text-sm">
             {data.agents.map((a) => (
-              <Agent key={a.id} a={a} />
+              <Agent key={a.id} a={a} from={data.bars[0].from} />
             ))}
           </ul>
         )}
@@ -91,6 +93,7 @@ function Total({ r }: { r: UsageReport }) {
         </div>
       )}
       <Says says={r.says} />
+      <RunStats groups={r.runModels} />
     </Body>
   )
 }
@@ -123,7 +126,7 @@ function Line({ of, hint, inner, children }: { of: AgentUsage | JobUsage; hint: 
         <span aria-hidden className="w-5 shrink-0 text-center"><AgentIcon icon={of.icon} /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{of.label}</span>
-          <span className="block text-xs text-muted-foreground tabular-nums">{hint}</span>
+          <span className="block text-xs text-muted-foreground tabular-nums wrap-anywhere">{hint}</span>
           <span aria-hidden className="mt-1 block h-1 overflow-hidden rounded-full bg-muted">
             <span className={cn('block h-full rounded-full', inner ? 'bg-primary/40' : 'bg-primary/70')} style={{ width: `${of.share * 100}%` }} />
           </span>
@@ -139,7 +142,12 @@ function Line({ of, hint, inner, children }: { of: AgentUsage | JobUsage; hint: 
   )
 }
 
-function Agent({ a }: { a: AgentUsage }) {
+function jobHint(j: JobUsage) {
+  const latest = j.runModels[0]?.ids.map(modelName).join(' + ')
+  return [counts(j), j.average !== null && `${money(j.average)} a run`, latest && `Latest: ${latest}`].filter(Boolean).join(' · ')
+}
+
+function Agent({ a, from }: { a: AgentUsage; from: number }) {
   return (
     <Line of={a} hint={counts(a)}>
       {a.says.length > 0 && (
@@ -149,7 +157,7 @@ function Agent({ a }: { a: AgentUsage }) {
       )}
       <ul className="divide-y border-t bg-muted/30">
         {a.jobs.map((j) => (
-          <Line key={j.id} of={j} inner hint={j.average === null ? counts(j) : `${counts(j)} · ${money(j.average)} a run`}>
+          <Line key={j.id} of={j} inner hint={jobHint(j)}>
             <div className="space-y-2 pr-3 pb-3 pl-17">
               <p className="text-xs text-muted-foreground">
                 {[
@@ -159,10 +167,24 @@ function Agent({ a }: { a: AgentUsage }) {
                 ].filter(Boolean).join(' · ')}
               </p>
               <Says says={j.says} />
+              {j.runs > 0 && <JobRuns key={from} job={j} agent={a.id} from={from} />}
             </div>
           </Line>
         ))}
       </ul>
     </Line>
+  )
+}
+
+function JobRuns({ job, agent, from }: { job: JobUsage; agent: string; from: number }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="space-y-2 text-xs tabular-nums">
+      <RunStats groups={job.runModels} />
+      <button type="button" aria-expanded={open} className="py-1 font-medium underline underline-offset-4" onClick={() => setOpen(!open)}>
+        {open ? 'Hide run history' : 'Show run history'}
+      </button>
+      {open && <RunHistory job={job.id} agent={agent} from={from} />}
+    </div>
   )
 }

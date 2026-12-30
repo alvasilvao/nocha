@@ -1,12 +1,13 @@
-// A job's last run and its prompt, in two tabs.
+// A job's last run, usage history and prompt.
 import { useEffect, useState } from 'react'
+import { RunHistory } from '#/components/RunHistory'
 import type { AgentJob } from '#/functions/agents'
 import { getTimerDetail } from '#/functions/schedule'
 import type { TimerDetail } from '#/functions/schedule'
 import { errorText } from '#/lib/errors'
 import { cn } from '#/lib/utils'
 
-type Tab = 'log' | 'prompt'
+type Tab = 'log' | 'history' | 'prompt'
 
 const PRE = 'max-h-72 overflow-auto rounded-lg bg-muted p-2 text-[11px] leading-snug whitespace-pre-wrap break-words'
 
@@ -15,7 +16,7 @@ export function JobTabs({ j }: { j: AgentJob }) {
   const [tab, setTab] = useState<Tab>('log')
   const [detail, setDetail] = useState<TimerDetail | { error: string } | null>(null)
   useEffect(() => {
-    if (tab === 'log' || detail) return
+    if (tab !== 'prompt' || detail) return
     getTimerDetail({ data: j.name }).then(setDetail, (e) => setDetail({ error: errorText(e) }))
   }, [tab, detail, j.name])
   return (
@@ -24,6 +25,7 @@ export function JobTabs({ j }: { j: AgentJob }) {
         {(
           [
             ['log', 'Last run'],
+            ['history', 'History'],
             ['prompt', 'Prompt'],
           ] as [Tab, string][]
         ).map(([k, label]) => (
@@ -39,6 +41,8 @@ export function JobTabs({ j }: { j: AgentJob }) {
       </div>
       {tab === 'log' ? (
         <pre className={PRE}>{j.log.length ? j.log.join('\n') : 'No log lines.'}</pre>
+      ) : tab === 'history' ? (
+        <RunHistory job={j.name} />
       ) : !detail ? (
         <p className="px-1 text-xs text-muted-foreground">Loading…</p>
       ) : 'error' in detail ? (

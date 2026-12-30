@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { modelName, money, percent, usageReport } from '#/lib/usage'
+import { modelName, money, percent, runHistory, usageReport } from '#/lib/usage'
 import type { UsageLine } from '#/lib/usage'
 import { ROOT } from '#/server/paths.server'
 import { usage, usageLines } from '#/server/usage.server'
@@ -82,4 +82,48 @@ describe('usage', () => {
     expect([0, 0.004, 0.334].map(percent)).toEqual(['0%', '<1%', '33%'])
     expect(['claude-opus-5-5', 'claude-haiku-4-5-20251001', 'claude-fable-6', 'gpt-x'].map(modelName)).toEqual(['Opus 5.5', 'Haiku 4.5', 'Fable 6', 'gpt-x'])
   })
+})
+
+it('compares model combinations by latest use without replies or double counting', () => {
+  const job = report([
+    line(3, 3, { models: { a: { cost: 2 }, b: { cost: 1 } } }),
+    line(1, 1, { models: { gpt: { cost: 1 } } }),
+    line(2, 5, { models: { b: { cost: 1 }, a: { cost: 4 } } }),
+    line(0, 20, { kind: 'reply' }),
+    line(4, null),
+    line(8, 12),
+  ]).agents[0].jobs[0]
+  expect(job.runModels).toMatchObject([
+    { ids: ['gpt'], runs: 1, cost: 1, average: 1 },
+    { ids: ['a', 'b'], runs: 2, cost: 8, average: 4, first: line(3, 3).t * 1000, last: line(2, 5).t * 1000 },
+    { ids: [], runs: 1, cost: null, average: null },
+  ])
+})
+
+it('returns only run details, newest first, optionally scoped to the agent and period', () => {
+  const lines = [
+    line(10, 4), line(1, 3, { agent: 'other' }), line(0, 2, { job: 'rust' }),
+    line(1, 5, { kind: 'reply' }), { ...line(0, null), session: 'private' }, line(2, 0),
+  ]
+  expect(runHistory(lines, { job: 'yoga' }).map((r) => r.cost)).toEqual([null, 3, 0, 4])
+  const runs = runHistory(lines, { job: 'yoga', agent: 'tutor', from: line(2, 0).t * 1000 })
+  expect(runs.map((r) => r.cost)).toEqual([null, 0])
+  expect(runs[0]).not.toHaveProperty('session')
+})
+
+it('includes supporting costs once per run and attributes searches only where reported', () => {
+  const r = report([
+    line(0, 3, { main: 'gpt', models: { gpt: { cost: 3 } } }),
+    line(1, 2, { main: 'opus', models: { opus: { cost: 2 } }, searches: { opus: 0 } }),
+    line(2, 4, { main: 'opus', models: { opus: { cost: 1 }, haiku: { cost: 3 } }, searches: { opus: 0, haiku: 2 } }),
+    line(0, 10, { kind: 'reply', main: 'opus', searches: { opus: 4 } }),
+    line(0, 5, { job: 'rust', main: 'gpt', models: { gpt: { cost: 5 } } }),
+  ])
+  expect(r.runModels).toMatchObject([
+    { main: 'gpt', runs: 2, cost: 8, parts: [{ searches: null }] },
+    { main: 'opus', runs: 2, cost: 6, average: 3, parts: [
+      { id: 'opus', runs: 2, cost: 3, searches: 0 }, { id: 'haiku', runs: 1, cost: 3, searches: 2 },
+    ] },
+  ])
+  expect(r.agents[0].jobs[0].runModels[0]).toMatchObject({ main: 'gpt', runs: 1, cost: 3 })
 })

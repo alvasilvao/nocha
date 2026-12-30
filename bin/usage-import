@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Fills the data folder's usage.jsonl (lib/usage.py) from the transcripts still in logs/, once: does
-nothing when it's there. docker/start runs it; it never stops Nocha from starting."""
+"""Fills the data folder's usage.jsonl (lib/usage.py) from the transcripts still in logs/, once.
+Adds model roles to older records where transcripts are still available. docker/start runs it; it never stops Nocha from starting."""
 import pathlib
 import sys
 
@@ -10,7 +10,9 @@ try:
     import usage
 
     n = usage.import_logs()
-    if n:
+    if n is None:
+        usage.enrich_runs()
+    elif n:
         print(f"usage: {n} earlier runs counted")
 except Exception as e:  # noqa: BLE001
     print(f"usage: earlier runs not counted ({e})", file=sys.stderr)
