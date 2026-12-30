@@ -141,8 +141,8 @@ function PlaceLinks({
           {p.icon}
           <Dot n={n} unread={p.to === '/'} className={dot} />
         </span>
-        {/* In the tab bar the word stays in line with the other signs, its name's place empty; the rail closes up. */}
-        {!p.word ? p.name : !rail && <span aria-hidden>&nbsp;</span>}
+        {/* A word has its place to itself, in the middle of it. */}
+        {!p.word && p.name}
       </Link>
     )
     if (!rail) return link()
