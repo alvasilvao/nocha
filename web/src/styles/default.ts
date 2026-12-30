@@ -34,7 +34,7 @@ export const defaultStyle: Parts = {
   unreadDot: 'shrink-0 rounded-full bg-unread',
   unreadTitle: 'font-bold text-foreground',
   unreadText: 'text-foreground',
-  readText: 'text-foreground/80',
+  readText: 'text-foreground/90',
 
   tileMd: 'size-9 rounded-lg text-xl',
   tileSm: 'size-6 rounded-md text-sm',
