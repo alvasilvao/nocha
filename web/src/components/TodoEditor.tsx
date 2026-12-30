@@ -80,16 +80,21 @@ function Row({ icon, title, note, children }: { icon: React.ReactNode; title: st
 }
 
 /** The day, by name and date; tapping it opens the calendar: the phone's own, or Nocha's with a mouse. */
-export function DayButton({ value, noteDay, onChange }: { value: string; noteDay?: string; onChange: (day: string) => void }) {
+export function DayButton({ value, noteDay, words: said, icon, onChange }: { value: string; noteDay?: string; /** In place of its name and date. */ words?: string; icon?: React.ReactNode; onChange: (day: string) => void }) {
   const touch = useTouch()
   const shownDay = value || noteDay
-  const words = shownDay ? longDay(shownDay, { year: true }) : 'No date'
+  const words = said ?? (shownDay ? longDay(shownDay, { year: true }) : 'No date')
   const look = cn(
     'relative flex h-8 min-w-0 cursor-pointer items-center overflow-hidden rounded-md px-2.5 text-sm font-medium tabular-nums outline-none',
     'transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
     !value && 'font-normal text-muted-foreground',
   )
-  const shown = <span className="truncate">{words}</span>
+  const shown = (
+    <>
+      {icon}
+      <span className="truncate">{words}</span>
+    </>
+  )
   if (!touch)
     return (
       <DatePopover value={value} onChange={onChange}>

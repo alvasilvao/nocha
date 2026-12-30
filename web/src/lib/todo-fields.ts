@@ -141,6 +141,27 @@ export function formatTodo(f: TodoFields) {
   return parts.filter(Boolean).join(' ')
 }
 
+/** What's picked for a new to-do beside its words (components/TodoAdd.tsx); null: not picked. */
+export type NewTodoPicks = { day: string | null; start: number | null; repeat: string | null }
+
+/** A new to-do as typed, with what's picked for it. Its day is today unless it says another; a time typed first is its time. */
+export function newTodo(typed: string, picks: NewTodoPicks, today: string): TodoFields {
+  const own = parseTodo(typed)
+  const f = own.day ? own : parseTodo(`${typed} 📅 ${today}`)
+  const moved = picks.start !== null && picks.start !== f.start
+  return { ...f, day: picks.day ?? f.day, start: picks.start ?? f.start, end: moved ? null : f.end, repeat: picks.repeat ?? f.repeat ?? null }
+}
+
+/**
+ * Its text, after the checkbox. For today with no time or repeat it's the words alone: the daily note it goes in
+ * says the day. A picked time ends after `length` minutes, as new to-dos on Calendar do.
+ */
+export function newTodoText(typed: string, picks: NewTodoPicks, today: string, length: number) {
+  const f = newTodo(typed, picks, today)
+  if (f.day === today && f.start === null && !f.repeat) return tidy(typed)
+  return formatTodo({ ...f, end: f.end ?? (picks.start !== null ? Math.min(picks.start + length, 24 * 60) : null) })
+}
+
 /** Ticked on `day` (adds ✅ day if it has none) or unticked (null: takes it off), the rest as it is. Either way it's not cancelled. */
 export const markDoneOn = (text: string, day: string | null) => dated(CANCELLED_ON.test(text) ? dated(text, CANCELLED_ON, '❌', null) : text, DONE_ON, '✅', day)
 

@@ -1,7 +1,8 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { Plus, RotateCcw, RotateCw, X } from 'lucide-react'
-import { useCallback, useRef, useState } from 'react'
+import { RotateCcw, RotateCw, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { OFFLINE_NOTE, TodoAdd } from '#/components/TodoAdd'
 import { TodoMark } from '#/components/TodoMark'
 import { NoteListLink } from '#/components/NoteListLink'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
@@ -10,8 +11,6 @@ import { DoneSection } from '#/components/SavedList'
 import { addedToast, tickedToast } from '#/components/todo-changes'
 import { useTodoMenu } from '#/components/todo-menu'
 import { openNochaLink } from '#/hooks/use-open-note'
-import { useTypeToStart } from '#/hooks/use-type-to-start'
-import { useKeptText } from '#/lib/kept-text'
 import { Button } from '#/components/ui/button'
 import { DONE_PAGE, TODO_PAGE, getTodos } from '#/functions/todos'
 import type { TodoItem } from '#/functions/todos'
@@ -21,7 +20,7 @@ import type { Op, Sent } from '#/lib/outbox'
 import { cn } from '#/lib/utils'
 import { TodoSheet, useServerTodo } from '#/components/TodoEditor'
 import { daysBetween, ymd } from '#/lib/dates'
-import { remindChip, whenLabel } from '#/lib/todo-fields'
+import { parseTodo, remindChip, whenLabel } from '#/lib/todo-fields'
 import { noteSlug } from '#/lib/note-links'
 
 // Every open checkbox (`- [ ]`) in the notes by deadline: its 📅 day, else its daily note's; the rest under No date after Today's
@@ -49,7 +48,6 @@ export const Route = createFileRoute('/todo')({
 
 // Adding and ticking go through the outbox (lib/outbox.ts): sent at once when Nocha can be
 // reached, kept on this device and sent later when it can't. Meanwhile they show from there.
-const OFFLINE_NOTE = 'Saved on this device. It goes to Nocha when it can be reached.'
 // Undo is offered for a change Nocha took within this long of it being made (not one sent later).
 const UNDO_WINDOW_MS = 15_000
 
@@ -61,8 +59,33 @@ function tick(item: TodoItem, done: boolean, undo = false) {
   )
 }
 
+type Added = { noteId: string; raw: string }
+
+/**
+ * One just added: the page scrolls to it, wherever its day puts it, and it's highlighted for a moment. Past
+ * "Show more", the list is shown up to it first. Returns whether an item is that one, and what to call with a new one.
+ */
+function useShowAdded(open: { items: TodoItem[] }[], showAll: (() => void) | null) {
+  const [added, setAdded] = useState<Added | null>(null)
+  const gone = useRef<Added | null>(null) // the last one scrolled to
+  // It goes at its note's end: the last of those that say the same.
+  const item = added && open.flatMap((g) => g.items).reduce<TodoItem | null>((last, i) => (i.noteId === added.noteId && i.raw === added.raw && i.line >= (last?.line ?? 0) ? i : last), null)
+  useEffect(() => {
+    if (!added || gone.current === added) return
+    if (!item) return showAll?.()
+    gone.current = added
+    document.querySelector('[data-added]')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [added, item, showAll])
+  useEffect(() => {
+    if (!added) return
+    const t = setTimeout(() => setAdded(null), 4000)
+    return () => clearTimeout(t)
+  }, [added])
+  return [(i: TodoItem) => i === item, setAdded] as const
+}
+
 /** After a change Nocha took: the toast with Undo. A change it refused: why. */
-function useTodoToasts() {
+function useTodoToasts(onAdded: (added: Added) => void) {
   const router = useRouter()
   const onSent = useCallback(
     ({ op, result }: Sent) => {
@@ -70,9 +93,13 @@ function useTodoToasts() {
       if (op.kind === 'todo-done' && !op.undo) {
         tickedToast(op.done, () => tick({ noteId: op.noteId, line: op.line, raw: result.raw, html: '', done: op.done }, !op.done, true))
       }
-      if (op.kind === 'todo-add' && result.noteId) addedToast({ noteId: result.noteId, raw: result.raw }, () => router.invalidate())
+      if (op.kind === 'todo-add' && result.noteId) {
+        const added = { noteId: result.noteId, raw: result.raw }
+        addedToast(added, () => router.invalidate())
+        onAdded(added)
+      }
     },
-    [router],
+    [router, onAdded],
   )
   const onFailed = useCallback((op: Op, error: string) => {
     if (op.kind === 'todo-done') toast.error(error || "Couldn't update the note")
@@ -99,7 +126,10 @@ function TodoPage() {
   const doneUpto = Route.useSearch({ select: (q) => q.done ?? DONE_PAGE })
   const onClick = useInternalLinks()
   const menuOf = useTodoMenu()
-  useTodoToasts()
+  const navigate = Route.useNavigate()
+  const showAll = useCallback(() => void navigate({ search: (q) => ({ ...q, upto: upto + left }), replace: true, resetScroll: false }), [navigate, upto, left])
+  const [isAdded, onAdded] = useShowAdded(open, left > 0 ? showAll : null)
+  useTodoToasts(onAdded)
   // Ticks waiting to be sent: shown as ticked (or, unticked from Done, as back on the list soon).
   const queued = useOutbox()
   const waiting = (item: TodoItem, done: boolean) =>
@@ -111,7 +141,8 @@ function TodoPage() {
         {count > 0 && <span className="text-sm text-muted-foreground tabular-nums">{count} open</span>}
       </PaneHeader>
       <div className="page-column pb-[30vh]" onClick={onClick}>
-        <AddBox />
+        <TodoAdd />
+        <PendingAdds />
         {open.length === 0 && <Empty>Nothing to do.</Empty>}
         <div className="space-y-5 px-3 pt-3">
           {open.map((g) => (
@@ -125,6 +156,7 @@ function TodoPage() {
                   <Row
                     key={`${item.noteId}:${item.line}:${item.raw}`}
                     item={item}
+                    added={isAdded(item)}
                     ticked={waiting(item, true)}
                     onTick={() => tick(item, true)}
                   />
@@ -185,96 +217,55 @@ function TodoPage() {
   )
 }
 
-/**
- * Type a to-do and press Enter (or +): it goes at the end of today's note. The box empties at
- * once and the to-do shows under it until today's note has it, or, offline, until it's sent.
- */
-function AddBox() {
-  const [text, setText] = useKeptText('todo')
-  const pending = useOutbox().filter((o) => o.kind === 'todo-add')
+/** Those just added, until today's note has them, or, offline, until they're sent. */
+function PendingAdds() {
+  const today = ymd(new Date())
+  const pending = useOutbox().flatMap((o) => {
+    if (o.kind !== 'todo-add') return []
+    const f = parseTodo(o.text)
+    return [{ id: o.id, failed: o.failed, text: f.text, when: whenLabel(f, today) }]
+  })
   const offline = useOffline()
-  const input = useRef<HTMLInputElement>(null)
-  useTypeToStart(input)
-
-  const add = async () => {
-    const t = text.trim()
-    if (!t) return
-    setText('')
-    input.current?.focus()
-    const r = await enqueue({ kind: 'todo-add', text: t }).catch(() => null)
-    if (!r) {
-      setText((cur) => (cur.trim() ? cur : t))
-      return toast.error("Couldn't add it to today's note")
-    }
-    if (r === 'queued') toast(OFFLINE_NOTE, { icon: '✅', id: 'todo-offline' })
-  }
-
+  if (!pending.length) return null
   return (
-    <>
-      <div className="mx-3 mt-3 flex items-center gap-1 rounded-xl border bg-card py-1 pr-1 pl-3 focus-within:ring-2 focus-within:ring-ring/40">
-      <form
-        className="flex min-w-0 flex-1 items-center gap-1"
-        onSubmit={(e) => {
-          e.preventDefault()
-          add()
-        }}
-      >
-        <input
-          ref={input}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Add a to-do…"
-          aria-label="New to-do"
-          enterKeyHint="done"
-          className="min-w-0 flex-1 bg-transparent py-1.5 text-[16px] outline-none placeholder:text-muted-foreground"
-        />
-        {text.trim() && (
-          <Button type="submit" size="icon-sm" aria-label="Add">
-            <Plus />
-          </Button>
-        )}
-      </form>
-      </div>
-      {pending.length > 0 && (
-        <ul className="mx-3 mt-2 divide-y rounded-xl border border-dashed bg-card">
-          {pending.map((p) => (
-            <li key={p.id} className="flex items-start gap-3 px-3 py-2.5 text-muted-foreground">
-              <span className="mt-0.5 size-5 shrink-0 rounded-full border-2 border-muted-foreground/30" />
-              <span className="min-w-0 flex-1">
-                {p.kind === 'todo-add' && p.text}
-                {p.failed && <span className="block text-xs text-destructive">Not added: {p.failed}</span>}
-              </span>
-              {p.failed && (
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  className="-my-1"
-                  aria-label="Try again"
-                  onClick={() => p.id !== undefined && void retry(p.id)}
-                >
-                  <RotateCw />
-                </Button>
-              )}
-              {(offline || p.failed) && (
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  className="-my-1"
-                  aria-label="Don't add it"
-                  onClick={() => p.id !== undefined && void discard(p.id)}
-                >
-                  <X />
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+    <ul className="mx-3 mt-2 divide-y rounded-xl border border-dashed bg-card">
+      {pending.map((p) => (
+        <li key={p.id} className="flex items-start gap-3 px-3 py-2.5 text-muted-foreground">
+          <span className="mt-0.5 size-5 shrink-0 rounded-full border-2 border-muted-foreground/30" />
+          <span className="min-w-0 flex-1">
+            {p.text}
+              {p.when && <span className="block text-xs">📅 {p.when}</span>}
+            {p.failed && <span className="block text-xs text-destructive">Not added: {p.failed}</span>}
+          </span>
+          {p.failed && (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="-my-1"
+              aria-label="Try again"
+              onClick={() => p.id !== undefined && void retry(p.id)}
+            >
+              <RotateCw />
+            </Button>
+          )}
+          {(offline || p.failed) && (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="-my-1"
+              aria-label="Don't add it"
+              onClick={() => p.id !== undefined && void discard(p.id)}
+            >
+              <X />
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
   )
 }
 
-function Row({ item, ticked: waiting, onTick }: { item: TodoItem; ticked: boolean; onTick: () => void }) {
+function Row({ item, added, ticked: waiting, onTick }: { item: TodoItem; added: boolean; ticked: boolean; onTick: () => void }) {
   // Ticked at once; the list catches up when the note is saved. Refused (the line changed since):
   // unticked again, the error toast saying why.
   const [clicked, setClicked] = useState(false)
@@ -292,7 +283,12 @@ function Row({ item, ticked: waiting, onTick }: { item: TodoItem; ticked: boolea
     onTick()
   }
   const row = (ref?: React.RefObject<HTMLLIElement | null>, menuOpen = false) => (
-    <li ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'flex items-start gap-3 px-3 py-2.5 first:rounded-t-xl last:rounded-b-xl')}>
+    <li
+      ref={ref}
+      data-menu={menuOpen ? '' : undefined}
+      data-added={added ? '' : undefined}
+      className={cn(heldRow, 'flex items-start gap-3 px-3 py-2.5 first:rounded-t-xl last:rounded-b-xl', added && 'quote-flash')}
+    >
       <button
         type="button"
         aria-label={server.status === 'doing' ? 'Done (in progress)' : 'Done'}

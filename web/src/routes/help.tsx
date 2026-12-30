@@ -365,7 +365,7 @@ const SECTIONS: Section[] = [
           rule with <C>when done</C> to count from the day you tick it.
         </li>
         <li>
-          Type a to-do on To-do, use <C>/todo</C> in a reply, say “task …” to the mic, or long-press a post and pick{' '}
+          Type a to-do on To-do and press Enter; the row under the box gives it a day, a time or a repeat, and one that starts with a time (<C>14:00 call the dentist</C>) has it already. Or use <C>/todo</C> in a reply, say “task …” to the mic, or long-press a post and pick{' '}
           <b>Add to To-do</b>. Changes made offline go through when Nocha is back.
         </li>
         <li>
