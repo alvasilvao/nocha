@@ -8,11 +8,11 @@ export function Bookmarklet() {
   const [origin, setOrigin] = useState('')
   useEffect(() => setOrigin(window.location.origin), [])
   if (!origin) return null
-  const code = `javascript:void(()=>{const selection=String(window.getSelection() || '').trim();const params=new URLSearchParams(selection ? {selection,url:location.href} : {title:document.title,url:location.href});location.href=${JSON.stringify(origin + '/share#')}+params})()`
+  const code = `javascript:void(()=>{const selection=String(window.getSelection() || '').trim();const params=new URLSearchParams(selection ? {selection,url:location.href} : {title:document.title,url:location.href});window.open(${JSON.stringify(origin + '/share#')}+params,'_blank','noopener,noreferrer')})()`
 
   return (
     <>
-      <p className="text-muted-foreground">Click this bookmark to save the current page. Highlight text first to save the passage with its source link.</p>
+      <p className="text-muted-foreground">Click this bookmark to open Nocha in a new tab and save the current page. Highlight text first to save the passage with its source link.</p>
       <ol className="list-decimal space-y-2 pl-5">
         <li>
           Show the bookmarks bar: <b>Ctrl+Shift+B</b>, or <b>⌘⇧B</b> on a Mac.
