@@ -1,6 +1,6 @@
 // Settings → AI: what runs jobs and answers. You pick whose subscription or API key to use and sign in;
 // the program that runs it (Claude Code for Claude, pi for the rest) follows from that and is only named.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Choice, ChoiceList } from '#/components/ChoiceList'
 import { ClaudeSignIn } from '#/components/ClaudeSignIn'
@@ -50,14 +50,24 @@ export function AiSettings({ onChanged, next }: { onChanged: () => void; next?: 
     }, fail)
   }, [])
 
+  // One save at a time, in the order picked; only the last one's answer is shown.
+  const saves = useRef({ n: 0, last: Promise.resolve() as Promise<unknown> })
   const save = async (c: Engine) => {
     setError('')
+    const n = ++saves.current.n
+    // Another model of the AI in use shows at once. Another AI waits: what's asked after it reads the saved one.
+    setAiState((now) => (now?.choice && providerOf(now.choice) === providerOf(c) ? { ...now, choice: c } : now))
+    const saved = saves.current.last.then(() => setAi({ data: c }))
+    saves.current.last = saved.catch(() => {})
     try {
-      const choice = await setAi({ data: c })
+      const choice = await saved
+      if (n !== saves.current.n) return
       setAiState((now) => now && { ...now, choice })
       onChanged()
     } catch (e) {
+      if (n !== saves.current.n) return
       fail(e)
+      getAi().then(setAiState, () => {}) // what it still is
     }
   }
 
@@ -114,7 +124,7 @@ export function AiSettings({ onChanged, next }: { onChanged: () => void; next?: 
       ) : (
         <label className="block space-y-1 text-sm">
           <span>Default model</span>
-          <ModelSelect value={saved.model} none={provider === 'claude' ? 'Claude’s own' : null} className="px-3" onChange={(model) => void save({ engine: saved.engine, model })} />
+          <ModelSelect ai={ai} value={saved.model} none={provider === 'claude' ? 'Claude’s own' : null} className="px-3" onChange={(model) => void save({ engine: saved.engine, model })} />
         </label>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}

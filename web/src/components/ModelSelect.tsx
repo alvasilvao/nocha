@@ -4,26 +4,30 @@ import { useEffect, useState } from 'react'
 import { Select } from '#/components/ui/select'
 import type { SelectOption } from '#/components/ui/select'
 import { getAi } from '#/functions/claude-login'
-import type { PiStatus } from '#/functions/claude-login'
-import { CLAUDE_MODELS } from '#/lib/claude-models'
+import type { Ai, PiStatus } from '#/functions/claude-login'
+import { CLAUDE_MODELS, bestFirst } from '#/lib/claude-models'
+import { modelName as claudeName } from '#/lib/usage'
 import { cn } from '#/lib/utils'
 
 /** The providers paid per use: their models say their price. */
 export const PAID_PER_USE = ['openai', 'openrouter']
 
-/** A model's name without its provider. */
-export const modelName = (m: string) => m.split('/').pop()!
+/** A model's name without its provider; Claude's as they're said (Opus 5.6). */
+export const modelName = (m: string) => claudeName(m.split('/').pop()!)
 
 /** A provider's models as choices. */
 export function modelOptions(provider: string, pi: PiStatus): SelectOption[] {
-  if (provider === 'claude') return CLAUDE_MODELS.map((m) => ({ value: m, label: m }))
-  return (pi.models[provider] ?? []).map((m) => {
+  const ids = pi.models[provider] ?? []
+  if (provider === 'claude') return (ids.length ? bestFirst(ids, pi.prices?.claude) : CLAUDE_MODELS).map((m) => ({ value: m, label: modelName(m) }))
+  return (provider === 'openai-codex' ? bestFirst(ids, pi.prices?.[provider]) : ids).map((m) => {
     const p = PAID_PER_USE.includes(provider) ? pi.prices?.[provider]?.[m] : undefined
     return { value: `${provider}/${m}`, label: modelName(m), hint: p && `$${p[0]} · $${p[1]}` }
   })
 }
 
 type Props = {
+  /** What getAi said, where it's known already: the list is whole from the start. */
+  ai?: Ai
   value: string
   onChange: (m: string) => void
   className?: string
@@ -32,21 +36,27 @@ type Props = {
   chosen?: string[]
 }
 
-export function ModelSelect({ value, onChange, className, none = 'The default', chosen = [] }: Props) {
-  const [offered, setOffered] = useState<SelectOption[] | null>(null)
+/** The models to choose from; null while no AI is chosen: only the default to offer. */
+function offeredBy({ choice, pi }: Ai, none: string | null): SelectOption[] | null {
+  if (!choice) return null
+  const provider = choice.engine === 'pi' ? choice.model.split('/')[0]! : 'claude'
+  const own = none !== null && provider !== 'local' ? modelOptions('local', pi).map((o) => ({ ...o, hint: 'your server' })) : []
+  return [...modelOptions(provider, pi), ...own]
+}
+
+export function ModelSelect({ ai, value, onChange, className, none = 'The default', chosen = [] }: Props) {
+  const [asked, setAsked] = useState<Ai | null>(null)
+  const known = !!ai
   useEffect(() => {
-    void getAi().then(({ choice, pi }) => {
-      if (!choice) return // none chosen yet: only the default to offer
-      const provider = choice.engine === 'pi' ? choice.model.split('/')[0]! : 'claude'
-      const own = none !== null && provider !== 'local' ? modelOptions('local', pi).map((o) => ({ ...o, hint: 'your server' })) : []
-      setOffered([...modelOptions(provider, pi), ...own])
-    }).catch(() => {}) // not known: the default, and the one it has
-  }, [none])
+    if (!known) void getAi().then(setAsked, () => {}) // not known: the default, and the one it has
+  }, [known])
+  const now = ai ?? asked
+  const offered = now && offeredBy(now, none)
   const listed = offered?.some((o) => o.value === value)
   const options = [
     ...(none !== null ? [{ value: '', label: none }] : []),
     ...(offered ?? []),
-    ...(value && !listed ? [{ value, label: offered ? `${modelName(value)} (no longer offered)` : modelName(value) }] : []),
+    ...(value && !listed ? [{ value, label: CLAUDE_MODELS.includes(value) ? `${value} (always the latest)` : offered ? `${modelName(value)} (no longer offered)` : modelName(value) }] : []),
   ]
   const other = !value && chosen.at(-1)
   return (

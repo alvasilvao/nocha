@@ -2,6 +2,7 @@
 // a link to sign in with, and a box for what it gives back.
 import { Check, ExternalLink, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { CopyButton } from '#/components/CopyButton'
 import { Button } from '#/components/ui/button'
 import { beginClaudeLogin, finishClaudeLogin, getClaudeStatus, stopClaudeLogin } from '#/functions/claude-login'
 import type { ClaudeStatus, Link } from '#/functions/claude-login'
@@ -93,11 +94,20 @@ export function ClaudeSignIn({
   const paste = !provider || link.code
   return (
     <div className="space-y-3">
+      {link.enter && (
+        <div className="space-y-1.5">
+          <p className="text-sm">Copy this code:</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <code className="select-all font-mono text-xl font-semibold tracking-wider">{link.enter}</code>
+            <CopyButton text={link.enter} label="Copy code" />
+          </div>
+        </div>
+      )}
       <p className="text-sm">
         <a href={link.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary underline">
           Open the sign-in page <ExternalLink className="size-3.5" />
         </a>{' '}
-        {link.say || 'Sign in, then copy the code it shows and paste it here.'}
+        {link.enter ? 'and paste the code there. Then come back here.' : link.say || 'Sign in, then copy the code it shows and paste it here.'}
       </p>
       <form
         className="flex gap-2"

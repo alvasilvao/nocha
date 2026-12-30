@@ -1,6 +1,7 @@
 // The app's dropdown: a quiet button showing the choice, and a list in the app's own colours (the
-// same card as the message menu), with a tick on the current choice. The list opens over the
-// button with the current choice under the finger, so a long list (every half hour) starts there.
+// same card as the message menu), with a tick on the current choice. The list opens under the button
+// (over it where there's no room) and stays put, scrolled to the current choice. Not Radix's own way,
+// over the button: with a height limit, that one jumps across the page at the first scroll.
 // Values are strings; '' is allowed here (Radix keeps '' for "nothing chosen", so it's swapped).
 import { Check, ChevronDown } from 'lucide-react'
 import { Select as S } from 'radix-ui'
@@ -56,12 +57,14 @@ export function Select({
       </S.Trigger>
       <S.Portal>
         <S.Content
+          position="popper"
+          sideOffset={4}
           className={cn(
-            'relative z-50 max-h-(--radix-select-content-available-height) min-w-36 overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg',
+            'relative z-50 max-h-[min(22rem,var(--radix-select-content-available-height))] max-w-(--radix-select-content-available-width) min-w-[max(9rem,var(--radix-select-trigger-width))] overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg',
             'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
           )}
         >
-          <S.Viewport className="max-h-[min(22rem,70dvh)] p-1">
+          <S.Viewport className="p-1">
             {options.map((o) => (
               <S.Item
                 key={o.value}

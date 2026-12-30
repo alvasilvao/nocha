@@ -1,9 +1,10 @@
 import { toast } from 'sonner'
 
-/** Copies text and says so (`what`: "Link copied"). Browser only. */
-export async function copy(text: string, what: string) {
+/** Copies text; false when it couldn't. Browser only. */
+export async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text)
+    return true
   } catch {
     // navigator.clipboard needs a secure context; the old way works over plain http too.
     const ta = Object.assign(document.createElement('textarea'), { value: text })
@@ -12,7 +13,12 @@ export async function copy(text: string, what: string) {
     ta.select()
     const ok = document.execCommand('copy')
     ta.remove()
-    if (!ok) return void toast.error("Couldn't copy")
+    return ok
   }
+}
+
+/** Copies text and says so (`what`: "Link copied"). Browser only. */
+export async function copy(text: string, what: string) {
+  if (!(await copyText(text))) return void toast.error("Couldn't copy")
   toast(`${what} copied`, { icon: '📋' })
 }

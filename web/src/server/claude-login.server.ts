@@ -22,7 +22,8 @@ export type PiStatus = {
   /** Dollars per million tokens, [in, out], by provider and model. */
   prices?: Record<string, Record<string, [number, number]>>
 }
-export type Link = { url: string; say?: string; code?: boolean }
+/** `code`: the page gives something to paste back; `enter`: a code to type there. */
+export type Link = { url: string; say?: string; code?: boolean; enter?: string }
 
 /** Which AI runs what doesn't say otherwise (nocha.toml); `chosen`: false while that's only the default. */
 export async function engineChoice(): Promise<Engine & { chosen: boolean }> {
@@ -114,8 +115,8 @@ function begin(provider: string | null): Login {
   const next = () => Promise.race([done, new Promise<Ended>((r) => (gotRetry = r))])
   lines.on('line', (l) => {
     try {
-      const m = JSON.parse(l) as { url?: string; say?: string; code?: boolean; done?: boolean; ok?: boolean; said?: string; retry?: string }
-      if (m.url) gotUrl({ url: m.url, say: m.say, code: m.code })
+      const m = JSON.parse(l) as { url?: string; say?: string; code?: boolean; enter?: string; done?: boolean; ok?: boolean; said?: string; retry?: string }
+      if (m.url) gotUrl({ url: m.url, say: m.say, code: m.code, enter: m.enter })
       if (m.retry !== undefined) gotRetry?.({ ok: false, said: m.retry, retry: true })
       if (m.done) gotDone({ ok: !!m.ok, said: m.said ?? '' })
     } catch {
