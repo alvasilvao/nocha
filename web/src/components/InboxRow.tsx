@@ -23,8 +23,8 @@ export function InboxRowBody({ icon, title, text, meta, time, isNew, dim = false
       {isNew && <span role="img" aria-label="New" className={cn(ui.unreadDot, 'absolute top-[25px] left-[3px] size-2.5')} />}
       {icon}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={cn('line-clamp-2 leading-snug', isNew && ui.unreadTitle, (dim || !isNew) && 'text-muted-foreground')}>{title}</span>
-        {text && <span className={cn('truncate text-sm', isNew && !dim ? ui.unreadText : 'text-muted-foreground')}>{text}</span>}
+        <span className={cn('line-clamp-2 leading-snug', isNew && ui.unreadTitle, (dim || !isNew) && ui.readText)}>{title}</span>
+        {text && <span className={cn('truncate text-sm', isNew && !dim ? ui.unreadText : ui.readText)}>{text}</span>}
         {meta && <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">{meta}</span>}
       </span>
       <span className="shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">{time}</span>

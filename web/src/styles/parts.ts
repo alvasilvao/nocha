@@ -53,6 +53,8 @@ export type Parts = {
   /** The name or title of what's unread, and a line of its text under it. */
   unreadTitle: string
   unreadText: string
+  /** Both, once read, in the lists of what's waiting: grey, but darker than small print (text-muted-foreground), which was too faint there. */
+  readText: string
 
   // ── Avatars and channel tiles (components/IconTile.tsx) ───────────────────────────────
   tileMd: string

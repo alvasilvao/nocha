@@ -157,7 +157,7 @@ function NoteRow({ note, menus }: { note: ListedNote; menus: ReturnType<typeof u
         <div ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(heldRow, 'relative')}>
           <NoteListLink id={note.id} className="flex min-h-11 flex-col justify-center py-1.5 pr-4 pl-15 transition-colors hover:bg-accent/50">
             {note.unseen && <span role="img" aria-label="New" className={cn(ui.unreadDot, 'absolute top-1/2 left-11 size-2 -translate-y-1/2')} />}
-            <span className={cn('truncate', note.unseen ? ui.unreadTitle : 'text-muted-foreground')}>{noteName(note.title)}</span>
+            <span className={cn('truncate', note.unseen ? ui.unreadTitle : ui.readText)}>{noteName(note.title)}</span>
             <span className="truncate text-xs text-muted-foreground">{[note.folder, note.words].filter(Boolean).join(' · ')}</span>
           </NoteListLink>
         </div>
