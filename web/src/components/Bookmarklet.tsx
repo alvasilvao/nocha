@@ -8,11 +8,11 @@ export function Bookmarklet() {
   const [origin, setOrigin] = useState('')
   useEffect(() => setOrigin(window.location.origin), [])
   if (!origin) return null
-  const code = `javascript:location.href='${origin}/share#title='+encodeURIComponent(document.title)+'&url='+encodeURIComponent(location.href)`
+  const code = `javascript:void(()=>{const selection=String(window.getSelection() || '').trim();const params=new URLSearchParams(selection ? {selection,url:location.href} : {title:document.title,url:location.href});location.href=${JSON.stringify(origin + '/share#')}+params})()`
 
   return (
     <>
-      <p className="text-muted-foreground">A bookmark that opens the page you’re reading in Nocha. Set it up in the browser you’ll use it in.</p>
+      <p className="text-muted-foreground">Click this bookmark to save the current page. Highlight text first to save the passage with its source link.</p>
       <ol className="list-decimal space-y-2 pl-5">
         <li>
           Show the bookmarks bar: <b>Ctrl+Shift+B</b>, or <b>⌘⇧B</b> on a Mac.
@@ -24,7 +24,7 @@ export function Bookmarklet() {
           Name it <b>Save to Nocha</b>.
         </li>
         <li>
-          Copy this, paste it as the <b>URL</b> and save.
+          Paste the copied code as the bookmark’s <b>URL</b> and save. If you already have the bookmark, replace its URL.
           <div className="mt-1">
             <CopyButton text={code} label="Copy bookmark" />
           </div>

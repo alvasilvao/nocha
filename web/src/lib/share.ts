@@ -47,6 +47,8 @@ export function readTyped(text: string): string | null {
 export function readShareAddress(href: string): Shared {
   const u = new URL(href)
   const q = new URLSearchParams(u.hash.slice(1) || u.search)
+  const selection = q.get('selection')?.trim()
+  if (selection) return { text: [selection, q.get('url')].filter(Boolean).join('\n'), link: null }
   return readShared({ title: q.get('title'), text: q.get('text'), url: q.get('url') })
 }
 

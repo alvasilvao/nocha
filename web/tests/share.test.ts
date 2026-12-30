@@ -23,6 +23,13 @@ describe('readShared', () => {
 })
 
 describe('readShareAddress', () => {
+  it('keeps a browser selection with its source as a text capture, even when the passage is a URL', () => {
+    for (const selection of ['a & b + c = 100% #tag\nñ 🎉', url]) {
+      const params = new URLSearchParams({ selection, url })
+      expect(readShareAddress(`https://nocha.test/share#${params}`)).toEqual({ text: `${selection}\n${url}`, link: null })
+    }
+  })
+
   it('reads what’s after the #, or after a ?', () => {
     const text = 'a & b + c = 100% #tag\nñ 🎉'
     for (const mark of ['#', '?']) expect(readShareAddress(`https://nocha.test/share${mark}text=${encodeURIComponent(text)}`).text).toBe(text)
