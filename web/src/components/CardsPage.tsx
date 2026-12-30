@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { Check, X } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { useCardSwipe } from '#/hooks/use-card-swipe'
@@ -39,6 +39,20 @@ export function CardsPage({ at, left, startAt = 0, head, nextHead, onUndo, bar, 
   children: React.ReactNode
 }) {
   const router = useRouter()
+  const close = useCallback(() => goBack(router, 'arrow'), [router])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.repeat || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
+      const target = e.target
+      if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))) return
+      if (document.querySelector('[role="dialog"], [role="menu"]') || new URLSearchParams(router.history.location.search).has('side')) return
+      e.preventDefault()
+      close()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [close, router])
+
   const card = useRef<HTMLDivElement>(null)
   const send = useCardSwipe(card, at, (side) => (side === 'right' ? mark : keep).go())
   const scroller = useRef<HTMLDivElement>(null)
@@ -70,7 +84,7 @@ export function CardsPage({ at, left, startAt = 0, head, nextHead, onUndo, bar, 
   return (
     <div className="flex h-dvh flex-col overflow-clip bg-(--panel) md:h-full">
       <header className="grid h-(--pane-header) shrink-0 grid-cols-[1fr_auto_1fr] items-center px-3 pt-[env(safe-area-inset-top)] text-white md:px-5">
-        <Button variant="ghost" size="icon-sm" aria-label="Close" title="Close" className={cn(onPanel, 'justify-self-start')} onClick={() => goBack(router, 'arrow')}>
+        <Button variant="ghost" size="icon-sm" aria-label="Close" title="Close" className={cn(onPanel, 'justify-self-start')} onClick={close}>
           <X className="size-5" />
         </Button>
         <h2 className="text-base font-title tabular-nums" aria-live="polite">
