@@ -72,6 +72,14 @@ describe('saveLink', () => {
     expect(rows()).toMatchObject([{ id, title: 'A page', archived_at: null }])
   })
 
+  it('stores the full address passed by the iPhone shortcut', () => {
+    const original = 'https://example.org/article?next=%2Fread%3Fa%3D1&tag=a+b&tag=c%20d#section-2'
+    const { link } = readShareAddress(`https://nocha.test/share#text=${encodeURIComponent(original)}`)
+    expect(link?.url).toBe(original)
+    const id = saveLink(link!.url, link!.title, async () => null, async () => null, { inNote: true })
+    expect(db.prepare('SELECT url FROM saved WHERE id = ?').get(id)).toEqual({ url: original })
+  })
+
   it('takes only web addresses', () => {
     expect(() => saveLink('javascript:alert(1)', '')).toThrow(/web address/)
   })

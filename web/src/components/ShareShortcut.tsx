@@ -50,12 +50,17 @@ export function ShareShortcut() {
         </li>
         <li>Tap the back arrow (or <b>Done</b>).</li>
       </Step>
-      <Step title="6. Try it">
+      <Step title="6. Share a page">
         <li>In Safari, open any page and tap <b>Share</b>. Scroll down and tap <b>Nocha</b>, and allow what iOS asks.</li>
         <li>Nocha opens in Safari. The first time, sign in with your passkey, even if you already did in the home screen app.</li>
         <li>Tap <b>Read later</b>, which also adds it to today’s note, or <b>Task</b>.</li>
       </Step>
-      <Step title="7. Make it a favorite, so it’s at the top">
+      <Step title="7. Share highlighted text">
+        <li>In Safari, touch and hold a word, then drag the handles to select the passage.</li>
+        <li>Tap <b>Share</b> in the menu beside the selection, then tap <b>Nocha</b>. Use the menu arrow to see more actions if needed.</li>
+        <li>Review the passage in Nocha. Tap <b>Today</b> to add it to today’s note, or <b>Task</b> to create a to-do.</li>
+      </Step>
+      <Step title="8. Make it a favorite, so it’s at the top">
         <li>Tap <b>Share</b> again and scroll to the end (tap <b>View More</b> first if you see it).</li>
         <li>Tap <b>Edit Actions</b>, tap the green <b>+</b> beside <b>Nocha</b>, then tap <b>Done</b>.</li>
       </Step>
