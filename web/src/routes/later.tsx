@@ -1,7 +1,8 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { Archive, ArchiveRestore, BookOpen, Check, ExternalLink, FileText, Link2, Plus, RotateCcw, X } from 'lucide-react'
+import { Archive, ArchiveRestore, Check, ExternalLink, FileText, Link2, Plus, RotateCcw, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { LaterMark } from '#/components/place-marks'
 import { IconTile } from '#/components/IconTile'
 import { whenAt } from '#/lib/dates'
 import type { MenuModel } from '#/components/MessageMenu'
@@ -50,7 +51,7 @@ function LaterPage() {
 
   return (
     <div>
-      <PaneHeader title="Read later" icon={<BookOpen />}>
+      <PaneHeader title="Read later" icon={<LaterMark />}>
         {open.length > 0 && <span className="text-sm text-muted-foreground tabular-nums">{open.length} to read</span>}
       </PaneHeader>
       <div className="page-column pb-[30vh]">

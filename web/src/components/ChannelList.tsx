@@ -1,13 +1,12 @@
 import { Link, useLocation, useMatch, useRouter } from '@tanstack/react-router'
 import {
   BellOff,
-  Bot,
   CheckCheck,
-  SquarePen,
-  Star,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { DraftsMark } from '#/components/DraftsMark'
+import { AgentsMark, StarredMark } from '#/components/place-marks'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { NoteMark } from '#/components/NoteMark'
 import { ReminderMark } from '#/components/ReminderMark'
@@ -226,7 +225,7 @@ export function ChannelList({
     ...(starred.length === 0 ? [] : [{
       id: STARRED,
       name: 'Starred',
-      icon: <Star />,
+      icon: <StarredMark />,
       show: (move) => (
         <Collapsible defaultOpen data-panel-section={STARRED} {...starDrop.drop} className={cn('relative', starDrop.over && starDrop.line === null && dropLook)}>
           <DropLine at={starDrop.line} />
@@ -283,10 +282,10 @@ export function ChannelList({
     ...(dms.length === 0 || narrow ? [] : [{
       id: DMS,
       name: 'DM agents',
-      icon: <Bot />,
+      icon: <AgentsMark />,
       show: (move) => (
         <Collapsible defaultOpen data-panel-section={DMS} className="max-md:hidden">
-          <SectionHead name="DM agents" actions={[{ label: 'Go to Agents', icon: <Bot />, onSelect: () => void router.navigate({ to: '/agents' }) }, ...move.actions, newSection]} drag={move.drag} />
+          <SectionHead name="DM agents" actions={[{ label: 'Go to Agents', icon: <AgentsMark />, onSelect: () => void router.navigate({ to: '/agents' }) }, ...move.actions, newSection]} drag={move.drag} />
           <CollapsibleContent className={sectionRows}>
             {dms.map((c) => (
               <ChannelRow key={c.id} c={c} first inDms />
@@ -379,7 +378,7 @@ export function ChannelList({
               {unsent > 0 && (
                 <Shortcut
                   to="/drafts"
-                  icon={SquarePen}
+                  icon={DraftsMark}
                   name="Drafts"
                   n={unsent}
                   what="unsent"

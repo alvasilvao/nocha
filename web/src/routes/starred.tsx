@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
-import { ArrowUpDown, Star } from 'lucide-react'
+import { ArrowUpDown } from 'lucide-react'
+import { StarredMark } from '#/components/place-marks'
 import { NoteSign } from '#/components/NoteSign'
 import { FolderMark } from '#/components/FolderMark'
 import { useMemo, useState } from 'react'
@@ -67,7 +68,7 @@ function StarredPage() {
 
   return (
     <div>
-      <NotesHeader title="Starred" icon={<Star />} menus={menus}>
+      <NotesHeader title="Starred" icon={<StarredMark />} menus={menus}>
         {editing && canEdit ? (
           <Button size="sm" variant="ghost" className="font-semibold" onClick={() => setEditing(false)}>
             Done

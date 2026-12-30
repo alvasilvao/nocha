@@ -6,7 +6,11 @@
 // in the side panel on a computer.
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
-import { BookOpen, Bot, CalendarDays, CheckCheck, House, ListTodo, Search } from 'lucide-react'
+import { CheckCheck, Search } from 'lucide-react'
+import { HomeMark } from '#/components/HomeMark'
+import { AgentsMark, LaterMark } from '#/components/place-marks'
+import { TodayMark } from '#/components/TodayMark'
+import { TodoMark } from '#/components/TodoMark'
 import { CaptureButton } from '#/components/CaptureButton'
 import { ProfileMenu } from '#/components/ProfileMenu'
 import { PageMenu } from '#/components/RowMenu'
@@ -44,14 +48,14 @@ const PLACES: Record<TabPath, Place> = {
   '/': {
     to: '/',
     name: 'Home',
-    icon: <House />,
+    icon: <HomeMark />,
     count: (c) => c.unread,
     on: (p) => sectionOf(p) === 'home' && !['/todo', '/later', '/agents', '/calendar', '/search', '/help'].includes(withoutThread(p)),
   },
-  '/agents': { to: '/agents', name: 'Agents', icon: <Bot />, count: () => 0, on: (p) => withoutThread(p) === '/agents' },
-  '/calendar': { to: '/calendar', name: 'Calendar', icon: <CalendarDays />, count: () => 0, on: (p) => p === '/calendar' },
-  '/todo': { to: '/todo', name: 'To-do', icon: <ListTodo />, count: (c) => c.todo, on: (p) => p === '/todo' },
-  '/later': { to: '/later', name: 'Read later', icon: <BookOpen />, count: (c) => c.later, on: (p) => p === '/later' },
+  '/agents': { to: '/agents', name: 'Agents', icon: <AgentsMark />, count: () => 0, on: (p) => withoutThread(p) === '/agents' },
+  '/calendar': { to: '/calendar', name: 'Calendar', icon: <TodayMark />, count: () => 0, on: (p) => p === '/calendar' },
+  '/todo': { to: '/todo', name: 'To-do', icon: <TodoMark />, count: (c) => c.todo, on: (p) => p === '/todo' },
+  '/later': { to: '/later', name: 'Read later', icon: <LaterMark />, count: (c) => c.later, on: (p) => p === '/later' },
   '/search': { to: '/search', name: 'Search', icon: <Search />, count: () => 0, on: (p) => p === '/search' },
 }
 

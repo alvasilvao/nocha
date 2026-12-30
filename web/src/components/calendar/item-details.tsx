@@ -1,7 +1,8 @@
 // What the calendar shows of an opened post or reminder, an outside calendar's event and a scheduled run.
 // A to-do: TodoDetail.tsx. A daily note: NoteDetail.tsx.
-import { Bot, Loader2, MessageSquare } from 'lucide-react'
+import { Loader2, MessageSquare } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AgentsMark } from '#/components/place-marks'
 import { AgentIcon } from '#/components/AgentIcon'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { MessageItem } from '#/components/MessageItem'
@@ -107,7 +108,7 @@ export function JobDetail({ item, items }: { item: CalItem; items: CalItem[] }) 
         </div>
       )}
       <OpenLink href={item.href!}>
-        {item.href?.startsWith('/agents') ? <Bot className="size-3.5" /> : <ChannelIcon className="size-3.5" />}
+        {item.href?.startsWith('/agents') ? <AgentsMark className="size-3.5" /> : <ChannelIcon className="size-3.5" />}
         {item.href?.startsWith('/agents') ? 'Open on Agents' : 'Open its channel'}
       </OpenLink>
     </>

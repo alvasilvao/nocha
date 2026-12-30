@@ -1,5 +1,6 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { Loader2, SquarePen } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
+import { DraftsMark } from '#/components/DraftsMark'
 import { DayList } from '#/components/DayList'
 import { IconTile } from '#/components/IconTile'
 import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxIcon, inboxRow, markAction } from '#/components/InboxRow'
@@ -148,7 +149,7 @@ function ThreadRow({ t, selected, open }: { t: ThreadSummary; selected: boolean;
               <span className="truncate">{dm ? t.title : `${t.replies} ${t.replies === 1 ? 'reply' : 'replies'}`}</span>
               {t.hasDraft && (
                 <span className="inline-flex shrink-0 items-center gap-1">
-                  · <SquarePen className="size-3" /> Draft
+                  · <DraftsMark className="size-3" /> Draft
                 </span>
               )}
               {t.answering && (

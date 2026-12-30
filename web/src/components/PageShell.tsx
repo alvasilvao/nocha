@@ -1,25 +1,23 @@
 // A page still loading (lib/page-shell.ts): its own header, with its name and Back, and under it lines where its
 // text will be, until it's here. (Nocha's logo is only for the app itself opening: public/sw.js.)
 import {
-  BookOpen,
-  Bot,
   CalendarDays,
   ChartNoAxesColumn,
   Hash,
   History,
   Lightbulb,
-  ListTodo,
   Settings,
   ShieldCheck,
   Sparkles,
-  SquarePen,
-  Star,
   Trash2,
   X,
   Zap,
 } from 'lucide-react'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
+import { DraftsMark } from '#/components/DraftsMark'
+import { AgentsMark, LaterMark, StarredMark } from '#/components/place-marks'
+import { TodoMark } from '#/components/TodoMark'
 import { AgentIcon } from '#/components/AgentIcon'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { AllNotesMark } from '#/components/AllNotesMark'
@@ -48,19 +46,19 @@ const LONG_MS = 8000
 /** The pages with a name of their own, as their own headers have it (tests/page-shell.test.tsx compares them). */
 export const PAGES: Record<string, { title: string; icon: React.ReactNode; posts?: true }> = {
   '/activity': { title: 'Activity', icon: <ChartNoAxesColumn /> },
-  '/agents': { title: 'Agents', icon: <Bot /> },
+  '/agents': { title: 'Agents', icon: <AgentsMark /> },
   '/catch-up/all': { title: 'Catch up', icon: <ChannelIcon />, posts: true },
-  '/drafts': { title: 'Drafts', icon: <SquarePen /> },
-  '/later': { title: 'Read later', icon: <BookOpen /> },
+  '/drafts': { title: 'Drafts', icon: <DraftsMark /> },
+  '/later': { title: 'Read later', icon: <LaterMark /> },
   '/new-job': { title: 'New job', icon: <Sparkles /> },
   '/notes-news/all': { title: 'New in notes', icon: <NoteMark /> },
   '/permissions': { title: 'What agents can reach', icon: <ShieldCheck /> },
   '/recent': { title: 'Recent', icon: <History /> },
   '/reminders': { title: 'Reminders', icon: <ReminderMark /> },
-  '/starred': { title: 'Starred', icon: <Star /> },
+  '/starred': { title: 'Starred', icon: <StarredMark /> },
   '/superpower': { title: 'Superpower your notes', icon: <Zap /> },
   '/threads': { title: 'Threads & DMs', icon: <ThreadsDmsMark />, posts: true },
-  '/todo': { title: 'To-do', icon: <ListTodo /> },
+  '/todo': { title: 'To-do', icon: <TodoMark /> },
   '/trash': { title: 'Trash', icon: <Trash2 /> },
 }
 

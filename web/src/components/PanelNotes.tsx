@@ -1,6 +1,7 @@
 // The notes' pages in the side panel: Recent, Starred and All notes (its tags too).
 import { Link, useLocation } from '@tanstack/react-router'
-import { FilePlus, FolderPlus, History, Star } from 'lucide-react'
+import { FilePlus, FolderPlus, History } from 'lucide-react'
+import { StarredMark } from '#/components/place-marks'
 import type { MenuAction } from '#/components/MessageMenu'
 import { PageMenu } from '#/components/RowMenu'
 import { dropLook, useRowDrop } from '#/components/panel-drag'
@@ -41,7 +42,7 @@ export function PanelNotes({ tree, stars, onPost }: { tree: Tree; stars: StarRef
         <PageMenu title="Starred">
           {(ref, menuOpen) => (
             <Link ref={ref} {...drop} to="/starred" data-go={goKey('/starred')} data-menu={menuOpen ? '' : undefined} className={cn(row, over && dropLook)}>
-              <Star className={sidebarIcon} />
+              <StarredMark className={sidebarIcon} />
               <span className="flex-1 truncate">Starred</span>
             </Link>
           )}

@@ -2,6 +2,7 @@ import { Link, createFileRoute, useLoaderData, useNavigate, useRouter } from '@t
 import { Copy, FileText, MessageSquare, SendHorizontal, SquarePen, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { DraftsMark } from '#/components/DraftsMark'
 import { IconTile } from '#/components/IconTile'
 import type { MenuModel } from '#/components/MessageMenu'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
@@ -65,7 +66,7 @@ function DraftsPage() {
 
   return (
     <div>
-      <PaneHeader title="Drafts" icon={<SquarePen />}>
+      <PaneHeader title="Drafts" icon={<DraftsMark />}>
         {drafts.length > 1 && (
           <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => remove()}>
             Delete all

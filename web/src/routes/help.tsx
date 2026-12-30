@@ -334,7 +334,7 @@ const SECTIONS: Section[] = [
   {
     id: 'todo',
     title: 'To-do and Calendar',
-    icon: '✅',
+    icon: '○',
     body: (
       <ul>
         <li>
@@ -391,7 +391,7 @@ const SECTIONS: Section[] = [
   {
     id: 'later',
     title: 'Read later',
-    icon: '📖',
+    icon: '#',
     body: (
       <ul>
         <li>
@@ -504,7 +504,7 @@ const SECTIONS: Section[] = [
   {
     id: 'jobs',
     title: 'Agents and jobs',
-    icon: '🤖',
+    icon: '@',
     body: (
       <ul>
         <li>

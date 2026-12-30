@@ -1,5 +1,5 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { ListTodo } from 'lucide-react'
+import { TodoMark } from '#/components/TodoMark'
 import { DayList } from '#/components/DayList'
 import { InboxMarkAll, InboxRowBody, InboxRowMark, inboxRow, markAction } from '#/components/InboxRow'
 import { Empty, PaneHeader } from '#/components/PaneHeader'
@@ -25,7 +25,7 @@ export const Route = createFileRoute('/reminders')({
 
 type Item = Awaited<ReturnType<typeof getNotifications>>['items'][number]
 
-const KIND_ICON = { todo: <ListTodo />, reminder: <ReminderMark /> }
+const KIND_ICON = { todo: <TodoMark />, reminder: <ReminderMark /> }
 
 /**
  * Marks reminders read (or unread), then reloads the page and the counts. Through the outbox

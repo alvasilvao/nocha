@@ -1,6 +1,10 @@
 // Settings → Appearance: how Nocha looks, and the order of its tabs.
+import { HomeMark } from '#/components/HomeMark'
+import { AgentsMark, LaterMark } from '#/components/place-marks'
+import { TodayMark } from '#/components/TodayMark'
+import { TodoMark } from '#/components/TodoMark'
 import { Group, Row, Section } from '#/components/settings/parts'
-import { BookOpen, Bot, CalendarDays, Check, House, ListTodo, Monitor, Moon, Search, Sun } from 'lucide-react'
+import { Check, Monitor, Moon, Search, Sun } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ReorderList } from '#/components/ReorderList'
 import type { SettingsProps } from '#/components/settings/props'
@@ -128,11 +132,11 @@ function PalettePreview({ palette }: { palette: string }) {
 }
 
 const TAB_ICONS: Record<TabId, React.ReactNode> = {
-  home: <House />,
-  agents: <Bot />,
-  calendar: <CalendarDays />,
-  todo: <ListTodo />,
-  later: <BookOpen />,
+  home: <HomeMark />,
+  agents: <AgentsMark />,
+  calendar: <TodayMark />,
+  todo: <TodoMark />,
+  later: <LaterMark />,
   search: <Search />,
 }
 
