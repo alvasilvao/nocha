@@ -566,4 +566,4 @@ and the pages a job opens), and OpenRouter makes an exception for text flagged a
 
 Nocha is single-user: whoever gets in sees everything. This computer gets in without signing in, any other
 device with a passkey ([above](#reach-it-from-your-phone)). The vault's folders are settings
-(`[folders]` above); the Journal and the DM with Nocha (`dm-assistant`) are built in and keep those names.
+(`[folders]` above); the Journal and the DM with Nocha (`dm-nocha`) are built in and keep those names.

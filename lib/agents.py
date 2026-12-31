@@ -2,6 +2,7 @@
 import dataclasses
 import pathlib
 import re
+import unicodedata
 
 from nocha_home import AGENTS, in_use, JobError, model_that_counts, models_from, NAME, tomllib
 from permissions import access_of, Rules, rules_from
@@ -21,10 +22,10 @@ DEFAULT_LIMITS = {"web": True, "agents": False, "shell": False, "read": ["job"],
 # own tools; never any command.
 ASSISTANT_LIMITS = {"web": True, "agents": True, "shell": False, "read": ["job", "notes"],
                     "write": ["job", "notes"], "commands": ["note", "page", "video-search"], "calendar": True}
-DEFAULT_AGENT = "assistant"
-# The default agent, when agents/assistant/ has no agent.toml: it takes any job given no other.
+DEFAULT_AGENT = "nocha"
+# The default agent, when agents/nocha/ has no agent.toml: it takes any job given no other.
 # Its icon: the app draws Nocha's own in its place (web/src/lib/dm.ts NOCHA_ICON).
-DEFAULT_AGENT_INFO = {"label": "Nocha", "icon": "🟧", "about": "Takes any job you don't give to another agent."}
+DEFAULT_AGENT_INFO = {"label": "nocha", "icon": "🟧", "about": "Takes any job you don't give to another agent."}
 
 # Its soul when it has no soul.md: one saved on the Agents page takes its place, an empty one too.
 DEFAULT_SOUL = """Who I am: your right hand in Nocha.
@@ -45,6 +46,11 @@ class Agent:
     @property
     def default(self):
         return self.id == DEFAULT_AGENT
+
+
+def agent_name(s):
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:40] or "agent"
 
 
 def agent_exists(agent_id):
@@ -70,7 +76,7 @@ def load_agent(agent_id):
     if m.get("dm", "") not in DM_KEEPS:
         raise JobError(f"{where}: dm must be notes, web, both or folders")
     base = DEFAULT_AGENT_INFO if agent_id == DEFAULT_AGENT else {"label": agent_id, "icon": "🤖", "about": ""}
-    return Agent(agent_id, d, m.get("label") or base["label"], m.get("icon") or base["icon"],
+    return Agent(agent_id, d, agent_id, m.get("icon") or base["icon"],
                  m.get("about", base["about"]).strip(), models_from(m.get("model", ""), where), m.get("dm", ""))
 
 

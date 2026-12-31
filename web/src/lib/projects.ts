@@ -2,6 +2,7 @@ export type ProjectInput = {
   name: string
   icon: string
   description: string
+  agentName?: string
   existing: string
   instructions: string
   write: boolean
@@ -19,6 +20,7 @@ export function projectChannel(projects: ProjectLink[], note: string) {
 
 export type ProjectSettings = Pick<ProjectInput, 'name' | 'icon' | 'description' | 'instructions' | 'write'> & {
   id: number
+  agentName: string
   web: boolean
   version: string
 }

@@ -51,12 +51,12 @@ class Prepare(unittest.TestCase):
         db.execute("CREATE TABLE channels (id TEXT, name TEXT)")
         db.execute("CREATE TABLE messages (id INTEGER PRIMARY KEY, channel_id TEXT, thread_id INTEGER, author TEXT, "
                    "body TEXT, created_at INTEGER, note_id TEXT, hidden_at INTEGER)")
-        db.executemany("INSERT INTO channels VALUES (?, ?)", [("cycling", "cycling"), ("dm-assistant", "dm-assistant")])
+        db.executemany("INSERT INTO channels VALUES (?, ?)", [("cycling", "cycling"), ("dm-nocha", "dm-nocha")])
         now = int(time.time() * 1000)
         db.executemany("INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
             (1, "cycling", None, "cycling", "# Tonight's races\nthe job's words", now, None, None),
             (2, "cycling", 1, "me", "how do cobbles\nchange tactics?", now, None, None),
-            (3, "dm-assistant", None, "me", "a private thing", now, None, None),
+            (3, "dm-nocha", None, "me", "a private thing", now, None, None),
             (4, "cycling", 1, "me", "an old reply", now - 5 * 86400_000, None, None),
             (5, "cycling", 1, "me", "a deleted reply", now, None, now),
             (6, "cycling", None, "me", "a note's post", now, "Daily/2026-01-03", None)])

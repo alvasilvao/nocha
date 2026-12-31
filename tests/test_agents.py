@@ -2,10 +2,11 @@
 standing instructions come before a job's own; the Agents page's changes are checked and committed."""
 import json
 import shutil
+import sqlite3
 import subprocess
 import unittest
 
-from support import CODE, NOCHA, git, jobs, make_job, nocha_client, script
+from support import CODE, NOCHA, NOTES, git, jobs, make_job, nocha_client, script
 import agents  # noqa: E402
 import permissions  # noqa: E402
 import reply_prompt  # noqa: E402
@@ -30,6 +31,7 @@ def make_agent(agent_id, toml='label = "Tutor"\nicon = "🎓"\nabout = "Teaches 
 
 def clean():
     shutil.rmtree(NOCHA / "agents", ignore_errors=True)
+    shutil.rmtree(NOCHA / "state/dm", ignore_errors=True)
     for d in (NOCHA / "jobs").iterdir():
         shutil.rmtree(d)
 
@@ -107,7 +109,7 @@ class Limits(unittest.TestCase):
     def test_a_job_past_its_agents_limits_isnt_read(self):
         make_agent("tutor")
         make_job("diary", 'agent = "tutor"\n[rules]\nread = ["job", "notes:Daily"]\n', load=False, fit=False)
-        with self.assertRaisesRegex(jobs.JobError, r"needs more than Tutor allows: reading your notes in Daily/"):
+        with self.assertRaisesRegex(jobs.JobError, r"needs more than tutor allows: reading your notes in Daily/"):
             jobs.load("diary")
 
     def test_folders_commands_and_switches_fit_inside(self):
@@ -122,7 +124,7 @@ class Limits(unittest.TestCase):
                 jobs.load("x")
 
     def test_a_job_with_the_web_may_read_all_the_notes_if_its_agent_may(self):
-        limits("assistant", 'web = true\nread = ["notes"]\nwrite = ["job", "notes"]\n')
+        limits("nocha", 'web = true\nread = ["notes"]\nwrite = ["job", "notes"]\n')
         make_job("x", '[rules]\nweb = true\nread = ["notes"]\n', load=False, fit=False)
         jobs.load("x")
 
@@ -131,7 +133,7 @@ class Limits(unittest.TestCase):
         make_job("diary", '[rules]\nread = ["job", "notes:Daily"]\n')  # fits Nocha (widened)
         r = agent("move", "diary", "tutor")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("needs more than Tutor allows", r.stderr)
+        self.assertIn("needs more than tutor allows", r.stderr)
         self.assertNotIn("agent", (NOCHA / "jobs" / "diary" / "job.toml").read_text())
 
     def test_narrowing_below_a_job_is_refused_and_put_back(self):
@@ -158,7 +160,7 @@ class Limits(unittest.TestCase):
         self.assertIn("notes", agents.limits(agents.load_agent("tutor")).read)
 
     def test_assistant_is_capable_from_the_start_but_never_any_command(self):
-        (NOCHA / "agents" / "assistant" / "limits.toml").unlink(missing_ok=True)
+        (NOCHA / "agents" / "nocha" / "limits.toml").unlink(missing_ok=True)
         make_job("eve", '[rules]\nweb = false\nread = ["job", "notes"]\nwrite = ["job:data", "notes:Daily"]\n'
                         'commands = ["note --day", "video-search"]\nagents = true\n', fit=False)
         make_job("x", "[rules]\nshell = true\n", load=False, fit=False)
@@ -182,16 +184,16 @@ class Reading(unittest.TestCase):
 
     def test_a_job_without_one_is_the_default_agents(self):
         j = make_job("lone", "")
-        self.assertEqual((j.agent, j.paused), ("assistant", False))
+        self.assertEqual((j.agent, j.paused), ("nocha", False))
         a = agents.agent_of(j)
-        self.assertEqual((a.id, a.label, a.default), ("assistant", "Nocha", True))
+        self.assertEqual((a.id, a.label, a.default), ("nocha", "nocha", True))
 
     def test_a_job_of_an_agent(self):
         make_agent("tutor")
         j = make_job("rust", 'agent = "tutor"\n')
-        self.assertEqual(agents.agent_of(j).label, "Tutor")
+        self.assertEqual(agents.agent_of(j).label, "tutor")
         self.assertEqual(jobs.describe(j)["agent"], "tutor")
-        self.assertEqual([a.id for a in agents.all_agents()], ["assistant", "tutor"])
+        self.assertEqual([a.id for a in agents.all_agents()], ["nocha", "tutor"])
 
     def test_an_unknown_agent_is_refused(self):
         make_job("lost", 'agent = "nobody"\n', load=False)
@@ -212,21 +214,21 @@ class Reading(unittest.TestCase):
         self.assertIn("odd", agents.agent_errors())
 
     def test_the_default_agent_has_a_soul_until_i_write_or_empty_it(self):
-        soul = lambda: agents.soul(agents.load_agent("assistant"))  # noqa: E731
-        f = NOCHA / "agents/assistant/soul.md"
+        soul = lambda: agents.soul(agents.load_agent("nocha"))  # noqa: E731
+        f = NOCHA / "agents/nocha/soul.md"
         self.assertEqual(soul(), agents.DEFAULT_SOUL)
-        agent("edit", "assistant", "--label", "Nocha", "--soul", agents.DEFAULT_SOUL)  # the form, with only its name changed
+        agent("edit", "nocha", "--label", "Nocha", "--soul", agents.DEFAULT_SOUL)  # the form, with only its name changed
         self.assertFalse(f.exists())
-        agent("edit", "assistant", "--soul", "Mine.")
+        agent("edit", "nocha", "--soul", "Mine.")
         self.assertEqual(soul(), "Mine.")
-        agent("edit", "assistant", "--soul", "")
+        agent("edit", "nocha", "--soul", "")
         self.assertEqual(soul(), "")
 
     def test_the_agents_soul_comes_first(self):
         make_agent("tutor", instructions="<!-- note -->\nSpeak plainly.\n")  # an older agent's: its soul
         j = make_job("rust", 'agent = "tutor"\n', {"instructions.md": "Use Rust 2024.\n"})
         block = jobs.instructions_block(j)
-        self.assertIn("Who you are: Tutor", block)
+        self.assertIn("Who you are: tutor", block)
         self.assertLess(block.index("Speak plainly."), block.index("Use Rust 2024."))
         self.assertNotIn("note", block)
 
@@ -239,7 +241,7 @@ class Reading(unittest.TestCase):
         make_job("rust", 'label = "Rust"\nicon = "🦀"\nagent = "tutor"\n')
         info = nocha_client.channel_info("rust")
         self.assertEqual((info["label"], info["icon"]), ("Rust", "🦀"))  # the channel stays the job's
-        self.assertEqual(info["bot"], {"label": "Tutor", "icon": "🎓"})
+        self.assertEqual(info["bot"], {"label": "tutor", "icon": "🎓"})
 
     def test_a_thread_can_never_reach_the_agents_files(self):
         """A reply writes only its job's own files (bin/bot-reply: editable, scripts, work places)."""
@@ -289,14 +291,14 @@ class Tool(unittest.TestCase):
         make_job("t2", "")
         self.assertEqual(agent("edit", "tutor", "--label", "Teacher").returncode, 0)
         listed = {a["id"]: a for a in json.loads(agent("list").stdout)["agents"]}
-        self.assertEqual(listed["tutor"]["label"], "Teacher")
-        self.assertEqual(listed["tutor"]["icon"], "🎓")  # kept
-        self.assertEqual(listed["tutor"]["instructions"], "Be kind.")
-        self.assertEqual(listed["tutor"]["jobs"], ["t1"])
-        self.assertIn("t2", listed["assistant"]["jobs"])
-        r = agent("delete", "tutor")
+        self.assertEqual(listed["teacher"]["label"], "teacher")
+        self.assertEqual(listed["teacher"]["icon"], "🎓")  # kept
+        self.assertEqual(listed["teacher"]["instructions"], "Be kind.")
+        self.assertEqual(listed["teacher"]["jobs"], ["t1"])
+        self.assertIn("t2", listed["nocha"]["jobs"])
+        r = agent("delete", "teacher")
         self.assertEqual(json.loads(r.stdout), {"moved": ["t1"]}, r.stderr)
-        self.assertEqual(jobs.load("t1").agent, "assistant")
+        self.assertEqual(jobs.load("t1").agent, "nocha")
         self.assertNotIn("agent", (NOCHA / "jobs" / "t1" / "job.toml").read_text())
         self.assertFalse((NOCHA / "agents" / "tutor").exists())
 
@@ -328,18 +330,18 @@ class Tool(unittest.TestCase):
     def test_deleting_one_with_a_job_past_its_own_limits(self):
         # It doesn't read as this agent's, but fits the default agent: it moves with the rest.
         make_agent("tutor")
-        limits("assistant", 'read = ["job", "notes:Daily"]\n')
+        limits("nocha", 'read = ["job", "notes:Daily"]\n')
         make_job("diary", 'agent = "tutor"\n[rules]\nread = ["job", "notes:Daily"]\n', load=False, fit=False)
         r = agent("delete", "tutor")
         self.assertEqual(json.loads(r.stdout), {"moved": ["diary"]}, r.stderr)
-        self.assertEqual(jobs.load("diary").agent, "assistant")
+        self.assertEqual(jobs.load("diary").agent, "nocha")
 
     def test_the_default_agent_stays(self):
-        r = agent("delete", "assistant")
+        r = agent("delete", "nocha")
         self.assertEqual(r.returncode, 1)
         self.assertIn("can't be deleted", r.stderr)
-        self.assertEqual(agent("edit", "assistant", "--label", "Helper").returncode, 0)
-        self.assertEqual(agents.load_agent("assistant").label, "Helper")
+        self.assertEqual(agent("edit", "nocha", "--label", "Helper").returncode, 1)
+        self.assertEqual(agents.load_agent("nocha").label, "nocha")
 
     def test_a_name_is_needed(self):
         self.assertIn("needs a name", agent("new", "--label", "  ").stderr)
@@ -385,13 +387,55 @@ class Answers(unittest.TestCase):
         bot_reply.nocha_client.post = sent.append
         try:
             bot_reply.post({"channel": "daily", "threadId": 1, "job": "t1"}, "hi", {})
-            bot_reply.post({"channel": "dm-assistant", "threadId": 2, "job": "claude", "agent": reply_prompt.AGENT}, "hi", {})
+            bot_reply.post({"channel": "dm-nocha", "threadId": 2, "job": "claude", "agent": reply_prompt.AGENT}, "hi", {})
         finally:
             bot_reply.nocha_client.post = real
             shutil.rmtree(NOCHA / "agents", ignore_errors=True)
             shutil.rmtree(NOCHA / "jobs" / "t1", ignore_errors=True)
-        self.assertEqual((sent[0]["author"], sent[0]["authorName"], sent[0]["authorIcon"]), ("t1", "Tutor", "🎓"))
+        self.assertEqual((sent[0]["author"], sent[0]["authorName"], sent[0]["authorIcon"]), ("t1", "tutor", "🎓"))
         self.assertNotIn("author", sent[1])
+
+
+class AgentNames(unittest.TestCase):
+    def test_move_old_default_with_nocha_taken(self):
+        clean()
+        self.addCleanup(clean)
+        make_agent("assistant", 'label = "Nocha"\n', instructions="Default soul")
+        make_agent("nocha", 'label = "Nocha"\ndm = "folders"\n', instructions="Project soul")
+        make_agent("nocha-project")
+        make_job("first", 'agent = "assistant"\n')
+        make_job("second", 'agent = "nocha"\n')
+        f = NOCHA / "state/nocha.db"
+        self.assertFalse(f.exists())
+        self.addCleanup(f.unlink, missing_ok=True)
+        mark = NOTES / "DMs/Legacy/.channel"
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text("channel: dm-assistant\n")
+        self.addCleanup(mark.unlink)
+        db = sqlite3.connect(f)
+        self.addCleanup(db.close)
+        db.executescript("""
+        CREATE TABLE channels(id TEXT PRIMARY KEY, name TEXT UNIQUE, label TEXT, bot_label TEXT, folder TEXT);
+        CREATE TABLE messages(channel_id TEXT REFERENCES channels(id), author TEXT, meta TEXT);
+        CREATE TABLE projects(channel TEXT REFERENCES channels(id) ON DELETE CASCADE);
+        INSERT INTO channels VALUES ('dm-assistant','dm-assistant','Nocha','Nocha','DMs/Legacy'),
+                                    ('dm-nocha','dm-nocha','Nocha','Nocha',NULL);
+        INSERT INTO messages VALUES ('dm-assistant','me','{"mention":"nocha"}'),
+                                    ('dm-nocha','dm-assistant','{"mention":"assistant"}');
+        INSERT INTO projects VALUES ('dm-nocha');
+        """)
+        for _ in range(2):
+            result = agent("upgrade-names")
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+        self.assertEqual(db.execute("SELECT channel FROM projects").fetchone(), ("dm-nocha-project-2",))
+        rows = db.execute("SELECT channel_id, author, json_extract(meta, '$.mention') FROM messages").fetchall()
+        self.assertEqual(rows, [("dm-nocha", "me", "nocha-project-2"), ("dm-nocha-project-2", "dm-nocha", "nocha")])
+        self.assertEqual(mark.read_text(), "channel: dm-nocha\n")
+        self.assertEqual(agents.soul(agents.load_agent("nocha")), "Default soul")
+        self.assertEqual(agents.soul(agents.load_agent("nocha-project-2")), "Project soul")
+        self.assertEqual(jobs.load("first").agent, "nocha")
+        self.assertEqual(jobs.load("second").agent, "nocha-project-2")
 
 
 if __name__ == "__main__":

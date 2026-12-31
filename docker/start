@@ -55,6 +55,8 @@ fi
 # not NOTES_DIR (-e NOTES_DIR=… sets up the first time only). Not in the image's ENV either: a
 # `docker exec nocha bin/…` would read it, and write notes where Nocha doesn't look.
 unset NOTES_DIR
+# Move agent IDs before either process can open a DM or run a job.
+bin/agent upgrade-names
 # Claude's sessions and memory, per project: in the data folder (see the Dockerfile).
 mkdir -p "$NOCHA_HOME/state/claude-projects"
 ln -sfn "$NOCHA_HOME/state/claude-projects" /home/node/.claude-projects

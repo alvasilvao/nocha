@@ -241,8 +241,8 @@ def seed(root):
         for n, (who, body) in enumerate(messages):
             post({"channel": job, "threadId": ids[i], "body": body, "createdAt": at(back, hhmm) + (n + 1) * 120_000,
                   **({"author": "me"} if who == "me" else {})})
-    first = post({"channel": "dm-assistant", "author": "me", "body": DM[0][1], "createdAt": at(1, "18:10")})
-    post({"channel": "dm-assistant", "threadId": first, "body": DM[1][1], "createdAt": at(1, "18:11")})
+    first = post({"channel": "dm-nocha", "author": "me", "body": DM[0][1], "createdAt": at(1, "18:10")})
+    post({"channel": "dm-nocha", "threadId": first, "body": DM[1][1], "createdAt": at(1, "18:11")})
 
     db = sqlite3.connect(root / "state" / "nocha.db", timeout=30)
     with db:

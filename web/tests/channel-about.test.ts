@@ -22,16 +22,16 @@ const settings = (allow: string[], deny: string[] = []) => JSON.stringify({ perm
 
 beforeAll(() => {
   // Nocha, these jobs' agent, may let them do all of this (lib/jobs.py: a job past its agent's limits isn't read).
-  fs.mkdirSync(path.join(ROOT, 'agents', 'assistant'), { recursive: true })
+  fs.mkdirSync(path.join(ROOT, 'agents', 'nocha'), { recursive: true })
   fs.writeFileSync(
-    path.join(ROOT, 'agents', 'assistant', 'limits.toml'),
+    path.join(ROOT, 'agents', 'nocha', 'limits.toml'),
     'web = true\nagents = true\nshell = true\nread = ["job", "notes"]\nwrite = ["job", "notes"]\ncommands = ["video-search"]\n',
   )
   const now = Date.now()
   for (const [id, folder] of [
     ['football', 'Jobs/Football'],
     ['daily', 'Daily'],
-    ['dm-assistant', 'DMs/Nocha'],
+    ['dm-nocha', 'DMs/Nocha'],
     ['folder:Trips', 'Trips'],
   ])
     stmt(`INSERT OR IGNORE INTO channels (id, name, icon, label, folder, created_at) VALUES (?, ?, '#', ?, ?, ?)`).run(id, id, id, folder, now)
@@ -160,7 +160,7 @@ describe('channelAbout', () => {
   })
 
   it('a DM is the agent; a tagged folder is just notes; an unknown channel is null', async () => {
-    expect((await channelAbout('dm-assistant'))?.kind).toBe('agent')
+    expect((await channelAbout('dm-nocha'))?.kind).toBe('agent')
     expect(await channelAbout('folder:Trips')).toMatchObject({ kind: 'notes', jobs: [] })
     expect(await channelAbout('nope')).toBeNull()
   })
@@ -168,9 +168,9 @@ describe('channelAbout', () => {
 
 it('every channel’s workers: its jobs and their agents; a DM’s agent; none for just notes', async () => {
   const all = await channelWorkers()
-  const assistant = expect.objectContaining({ id: 'assistant' })
+  const assistant = expect.objectContaining({ id: 'nocha' })
   expect(all.football).toEqual({ agents: [assistant], jobs: [{ name: 'football', label: 'Football', icon: '⚽' }] })
   expect(all.daily).toMatchObject({ agents: [assistant], jobs: [{ name: 'daily-review' }] })
-  expect(all['dm-assistant']).toEqual({ agents: [assistant], jobs: [] })
+  expect(all['dm-nocha']).toEqual({ agents: [assistant], jobs: [] })
   expect(all['folder:Trips']).toBeUndefined()
 })

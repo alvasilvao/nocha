@@ -25,15 +25,15 @@ beforeEach(() => {
   for (const f of [TS_DIR, history, path.join(ROOT, 'jobs')]) fs.rmSync(f, { recursive: true, force: true })
   fs.mkdirSync(path.join(ROOT, 'state'), { recursive: true })
   claudeIsIn()
-  db.exec("DELETE FROM messages WHERE channel_id = 'dm-assistant'")
+  db.exec("DELETE FROM messages WHERE channel_id = 'dm-nocha'")
 })
 
 describe('what’s left to set up', () => {
   it('drops each step once it’s done, and nothing is left at the end', () => {
     expect(setupLeft(here)).toEqual(['notes', 'profile', 'job', 'dm', 'phone', 'voice', 'calendar'])
-    postMessage({ channel: 'dm-assistant', body: 'From the agent', author: 'dm-assistant' })
+    postMessage({ channel: 'dm-nocha', body: 'From the agent', author: 'dm-nocha' })
     expect(setupLeft(here)).toContain('dm') // the agent's own post isn't mine
-    postMessage({ channel: 'dm-assistant', body: 'Hi', author: 'me' })
+    postMessage({ channel: 'dm-nocha', body: 'Hi', author: 'me' })
     fs.writeFileSync(history, 'off\n')
     db.exec("INSERT INTO settings (key, value) VALUES ('name', 'Ana')")
     fs.mkdirSync(job, { recursive: true })

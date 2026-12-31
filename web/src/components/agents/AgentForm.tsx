@@ -7,6 +7,8 @@ import { useChange } from '#/components/agents/use-change'
 import { Button } from '#/components/ui/button'
 import { changeAgent, createAgent, limitsAdded } from '#/functions/agents'
 import type { AgentCard, Limits } from '#/functions/agents'
+import { toast } from 'sonner'
+import { agentNameOf } from '#/lib/dm'
 import { cn } from '#/lib/utils'
 
 const JOB_ONLY = ['job']
@@ -83,10 +85,11 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
       if (!ok) return
     }
     const fields = { label, icon, about, soul, ...(model === (agent?.model ?? '') ? {} : { model }), limits: l, ...(dmChoice ? { dm } : {}) }
-    const done = await change(
-      () => (agent ? changeAgent({ data: { id: agent.id, fields } }) : createAgent({ data: fields })),
-      agent ? undefined : `Made ${label.trim()}: give it a job`,
-    )
+    const done = await change(async () => {
+      if (agent) return changeAgent({ data: { id: agent.id, fields } })
+      const made = await createAgent({ data: fields })
+      toast('Created @' + made.id)
+    })
     if (done) onDone()
   }
   const input = 'field mt-1 w-full px-3 py-1.5'
@@ -133,7 +136,8 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
         </label>
         <label className="flex-1">
           <span className="text-xs text-muted-foreground">Name</span>
-          <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} placeholder="Tutor" className={input} autoFocus={!agent} />
+          <input readOnly={agent?.default} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} placeholder="tutor" className={input} autoFocus={!agent} />
+          <span className="text-xs text-muted-foreground">{agent?.default ? 'The default agent is @nocha.' : label.trim() ? '@' + (agentNameOf(label) || 'agent') : 'Lowercase letters, numbers and hyphens.'}</span>
         </label>
       </div>
       <label className="block">

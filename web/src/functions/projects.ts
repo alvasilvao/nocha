@@ -8,6 +8,7 @@ export const newProject = createServerFn({ method: 'POST' })
   .validator((input: ProjectInput) => {
     for (const key of ['name', 'icon', 'description', 'existing', 'instructions'] as const)
       if (typeof input?.[key] !== 'string') throw new Error('Missing project details')
+    if (input.agentName !== undefined && typeof input.agentName !== 'string') throw new Error('Choose an agent name')
     return input
   })
   .handler(async ({ data }) => {
@@ -56,7 +57,7 @@ export const getProjectHome = createServerFn({ method: 'GET' })
 export const saveProjectSettings = createServerFn({ method: 'POST' })
   .validator((data: ProjectSettings) => {
     if (!Number.isSafeInteger(data?.id) || typeof data.web !== 'boolean' || typeof data.write !== 'boolean') throw new Error('Invalid project settings')
-    for (const key of ['name', 'description', 'instructions', 'icon', 'version'] as const)
+    for (const key of ['name', 'agentName', 'description', 'instructions', 'icon', 'version'] as const)
       if (typeof data[key] !== 'string') throw new Error('Missing project settings')
     return data
   })

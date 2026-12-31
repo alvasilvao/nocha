@@ -1,30 +1,24 @@
 // A channel's address, the one place that knows it: /channels/<name>, or for a DM /dms/<agent>, and
 // after either /<post id> with that post's thread open. A DM is stored as a channel named dm-<agent>
-// (lib/dm.ts); that name stays out of the address, and so does the default agent's id: its DM is /dms/nocha.
-import { agentOfDm, DEFAULT_AGENT, dmChannelOf } from '#/lib/dm'
-
-/** The default agent in an address, in place of its id. */
-const DEFAULT_AT = 'nocha'
-
-/** An agent's id to its name in an address, and back. The two names swap, so an agent whose id is 'nocha' still has an address. */
-const swapped = (agent: string) => (agent === DEFAULT_AGENT.id ? DEFAULT_AT : agent === DEFAULT_AT ? DEFAULT_AGENT.id : agent)
+// (lib/dm.ts). Its agent name is also its id.
+import { agentOfDm, dmChannelOf } from '#/lib/dm'
 
 /** The DM channel at /dms/<agent>. */
-export const dmChannelAt = (agent: string) => dmChannelOf(swapped(agent))
+export const dmChannelAt = (agent: string) => dmChannelOf(agent)
 
 /** The route to a channel or DM by its channel's name, for a <Link {...}> or navigate({...}). */
 export function channelLink(name: string, thread?: number | string) {
   const agent = agentOfDm(name)
   const id = thread === undefined ? undefined : String(thread)
   return agent
-    ? { to: '/dms/$agent/{-$thread}' as const, params: { agent: swapped(agent), thread: id } }
+    ? { to: '/dms/$agent/{-$thread}' as const, params: { agent, thread: id } }
     : { to: '/channels/$channel/{-$thread}' as const, params: { channel: name, thread: id } }
 }
 
 /** The same as an address. */
 export function channelHref(name: string, thread?: number | string) {
   const agent = agentOfDm(name)
-  return (agent ? `/dms/${swapped(agent)}` : `/channels/${encodeURIComponent(name)}`) + (thread === undefined ? '' : `/${thread}`)
+  return (agent ? `/dms/${agent}` : `/channels/${encodeURIComponent(name)}`) + (thread === undefined ? '' : `/${thread}`)
 }
 
 /** The Threads page, and the list with a thread open: /threads/<post id>. */

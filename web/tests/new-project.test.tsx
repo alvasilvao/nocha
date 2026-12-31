@@ -26,7 +26,7 @@ it('adopts a folder, passes the editing choice and opens its overview', async ()
   server.newProject.mockResolvedValue({ id: 8, overview: 'Work/README' })
   show()
   fireEvent.click(screen.getByRole('button', { name: 'New project' }))
-  fireEvent.change(screen.getByLabelText('Project and agent name'), { target: { value: 'Design' } })
+  fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Design' } })
   fireEvent.click(screen.getByRole('combobox', { name: 'Project folder' }))
   fireEvent.click(screen.getByRole('option', { name: 'Work' }))
   fireEvent.click(screen.getByLabelText('Allow edits to project notes'))
@@ -67,7 +67,7 @@ it('restores an archived project only after confirmation', async () => {
 const { ProjectHome } = await import('#/components/ProjectHome')
 const home = {
   project, access: null, overview: '<h2>Planting plan</h2>', notes: [],
-  settings: { name: project.name, id: project.id, icon: '🌱', description: '', instructions: 'Be brief.', write: true, web: false, version: 'v1' },
+  settings: { agentName: 'herbs', name: project.name, id: project.id, icon: '🌱', description: '', instructions: 'Be brief.', write: true, web: false, version: 'v1' },
   conversations: { rows: [{ id: 2, channel: project.channel, title: 'Seeds', when: 'Today', replies: 1, last: 'Basil' }], more: false },
   todos: [{ noteId: 'Garden/Plan', text: 'Plant', raw: '- [ ] Plant', line: 1, due: null }],
 }
@@ -88,4 +88,16 @@ it('requires confirmation before saving broader permissions', async () => {
   expect(server.saveProjectSettings).not.toHaveBeenCalled()
   fireEvent.click(await screen.findByText('Allow and save'))
   await waitFor(() => expect(server.saveProjectSettings).toHaveBeenCalledWith({ data: { ...home.settings, web: true } }))
+})
+
+it('suggests a free name for a Nocha project and allows a custom agent name', async () => {
+  server.newProject.mockResolvedValue({ id: 8 })
+  show()
+  fireEvent.click(screen.getByRole('button', { name: 'New project' }))
+  fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Nocha' } })
+  const agent = screen.getByLabelText('Agent name') as HTMLInputElement
+  expect(agent.value).toBe('nocha-2')
+  fireEvent.change(agent, { target: { value: 'nocha-dev' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
+  await waitFor(() => expect(server.newProject).toHaveBeenCalledWith({ data: expect.objectContaining({ name: 'Nocha', agentName: 'nocha-dev' }) }))
 })

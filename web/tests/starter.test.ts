@@ -60,7 +60,7 @@ describe('superpower your notes', () => {
     for (const name of ['picks', 'picks-topics', 'brief-berlin']) expect(job(name)).not.toMatch(/^agent =/m)
     const { agents, errors } = await listAgentInfo()
     expect(errors).toEqual({})
-    expect(agents.map((a) => [a.id, a.limits?.web, /^Who I am: /.test(a.soul)])).toEqual([['assistant', true, true], ['journal', false, true], ['tutor', true, true]])
+    expect(agents.map((a) => [a.id, a.limits?.web, /^Who I am: /.test(a.soul)])).toEqual([['nocha', true, true], ['journal', false, true], ['tutor', true, true]])
     // Picks is two jobs: the one that reads the notes has no web.
     expect(job('picks')).toContain('web = true')
     expect(job('picks-topics')).toContain('web = false')

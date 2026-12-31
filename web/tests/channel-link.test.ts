@@ -6,23 +6,23 @@ describe('a channel’s address', () => {
   it('is /channels/<name>, a DM’s /dms/<agent>, with the thread after it', () => {
     expect(channelHref('football')).toBe('/channels/football')
     expect(channelHref('football', 12)).toBe('/channels/football/12')
-    expect(channelHref('dm-assistant')).toBe('/dms/nocha')
-    expect(channelHref('dm-assistant', 12)).toBe('/dms/nocha/12')
+    expect(channelHref('dm-nocha')).toBe('/dms/nocha')
+    expect(channelHref('dm-nocha', 12)).toBe('/dms/nocha/12')
     expect(channelLink('dm-tutor', 3)).toEqual({ to: '/dms/$agent/{-$thread}', params: { agent: 'tutor', thread: '3' } })
     expect(channelLink('football')).toEqual({ to: '/channels/$channel/{-$thread}', params: { channel: 'football', thread: undefined } })
   })
 
   it('reads back to the channel’s name', () => {
-    for (const name of ['football', 'dm-assistant', 'año nuevo'])
+    for (const name of ['football', 'dm-nocha', 'año nuevo'])
       for (const path of [channelHref(name), channelHref(name, 7)]) expect(channelAt(path)).toBe(name)
     expect(channelAt('/notes/channels/football')).toBeNull()
     expect(channelAt('/')).toBeNull()
   })
 
-  it('has the default agent as nocha, never its id; an agent with that id keeps an address of its own', () => {
-    expect(channelLink('dm-assistant').params).toEqual({ agent: 'nocha', thread: undefined })
-    expect(channelAt('/dms/nocha')).toBe('dm-assistant')
-    expect(channelAt(channelHref('dm-nocha'))).toBe('dm-nocha')
+  it('uses agent ids directly without swapping nocha and assistant', () => {
+    expect(channelLink('dm-nocha').params).toEqual({ agent: 'nocha', thread: undefined })
+    expect(channelAt('/dms/nocha')).toBe('dm-nocha')
+    expect(channelAt(channelHref('dm-assistant'))).toBe('dm-assistant')
   })
 
   it('knows a thread from its channel', () => {

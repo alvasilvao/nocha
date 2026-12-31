@@ -1,3 +1,4 @@
+import { DEFAULT_AGENT } from '#/lib/dm'
 // New job (routes/new-job.tsx): the templates with their access in plain words
 // (bin/job-info) and making the job (bin/job-new). Saying what you want is for Nocha's DM
 // (lib/dm_actions.py). Nothing is made until makeJob. Server only.
@@ -84,7 +85,7 @@ const slug = (s: string) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 40)
 
-const agentOf = (a?: string) => (a && /^[a-z0-9][a-z0-9-]{0,63}$/.test(a) ? a : 'assistant')
+const agentOf = (a?: string) => (a && /^[a-z0-9][a-z0-9-]{0,63}$/.test(a) ? a : DEFAULT_AGENT.id)
 
 /** The rules a job from `template` gets (no web: --no-web). */
 const rulesOf = (t: JobTemplate, web: boolean): Limits => ({ ...t.rules, web: t.rules.web && web })
@@ -121,7 +122,7 @@ export async function makeCustomJob(j: CustomSpec): Promise<{ name: string }> {
   const agent = agentOf(j.agent)
   await runBin(
     'job-new',
-    ['--blank', name, '--label', label, ...(icon ? ['--icon', icon] : []), ...(agent !== 'assistant' ? ['--agent', agent] : []),
+    ['--blank', name, '--label', label, ...(icon ? ['--icon', icon] : []), ...(agent !== DEFAULT_AGENT.id ? ['--agent', agent] : []),
       ...schedule.flatMap((s) => ['--when', s]), '--rules', JSON.stringify(j.rules), '--prompt', j.prompt.trim().slice(0, 8000)],
     30_000,
   )

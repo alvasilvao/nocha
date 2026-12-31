@@ -49,39 +49,39 @@ describe('New job', () => {
     // check-in reads all the notes: Nocha allows it from the start.
     expect((await jobNeeds('check-in', true)).beyond).toEqual([])
     // Nocha narrowed by hand (without limits.toml it allows these): asked first, then widened.
-    fs.mkdirSync(path.join(ROOT, 'agents', 'assistant'), { recursive: true })
-    fs.writeFileSync(path.join(ROOT, 'agents', 'assistant', 'limits.toml'), NARROW)
+    fs.mkdirSync(path.join(ROOT, 'agents', 'nocha'), { recursive: true })
+    fs.writeFileSync(path.join(ROOT, 'agents', 'nocha', 'limits.toml'), NARROW)
     clearJobsCache()
     expect((await jobNeeds('brief', true)).beyond).toEqual([])
     expect((await jobNeeds('check-in', true)).beyond).toContain('reading all your notes')
-    await expect(makeJob({ template: 'check-in', label: 'Eve', icon: '', schedule: ['21:00'], instructions: '' })).rejects.toThrow(/needs more than Nocha allows/)
+    await expect(makeJob({ template: 'check-in', label: 'Eve', icon: '', schedule: ['21:00'], instructions: '' })).rejects.toThrow(/needs more than nocha allows/)
     const none = await makeJob({ template: 'check-in', label: 'Eve', icon: '', schedule: ['21:00'], instructions: '', web: true, widen: true })
     expect((await jobNeeds('check-in', true)).beyond).toEqual([])
     expect(fs.readFileSync(path.join(ROOT, 'jobs', none.name, 'job.toml'), 'utf8')).toMatch(/^web = false$/m)
     for (const n of [name, kept.name, none.name]) fs.rmSync(path.join(ROOT, 'jobs', n), { recursive: true, force: true })
-    fs.rmSync(path.join(ROOT, 'agents', 'assistant', 'limits.toml'), { force: true })
+    fs.rmSync(path.join(ROOT, 'agents', 'nocha', 'limits.toml'), { force: true })
     clearJobsCache()
   })
 
   it('makes a job of my own: its prompt and rules, asked first when its agent doesn’t allow them', async () => {
     fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
-    fs.rmSync(path.join(ROOT, 'agents', 'assistant', 'limits.toml'), { force: true })
+    fs.rmSync(path.join(ROOT, 'agents', 'nocha', 'limits.toml'), { force: true })
     clearJobsCache()
     const rules = { web: false, agents: false, shell: false, read: ['job', 'notes:Projects'], write: ['job:data'], commands: [] }
     expect((await customNeeds(rules)).beyond).toEqual([])
     // Nocha narrowed by hand (without limits.toml it allows these): asked first, then widened.
-    fs.mkdirSync(path.join(ROOT, 'agents', 'assistant'), { recursive: true })
-    fs.writeFileSync(path.join(ROOT, 'agents', 'assistant', 'limits.toml'), NARROW)
+    fs.mkdirSync(path.join(ROOT, 'agents', 'nocha'), { recursive: true })
+    fs.writeFileSync(path.join(ROOT, 'agents', 'nocha', 'limits.toml'), NARROW)
     clearJobsCache()
     expect((await customNeeds(rules)).beyond).toEqual(['reading your notes in Projects/'])
     const spec = { label: 'Next step', icon: '🧭', schedule: ['20:00'], prompt: 'Suggest one next step.', instructions: '', rules }
-    await expect(makeCustomJob(spec)).rejects.toThrow(/needs more than Nocha allows/)
+    await expect(makeCustomJob(spec)).rejects.toThrow(/needs more than nocha allows/)
     const { name } = await makeCustomJob({ ...spec, widen: true })
     const toml = fs.readFileSync(path.join(ROOT, 'jobs', name, 'job.toml'), 'utf8')
     expect(toml).toMatch(/^read = \["job", "notes:Projects"\]$/m)
     expect(fs.readFileSync(path.join(ROOT, 'jobs', name, 'prompt.md'), 'utf8')).toMatch(/^Suggest one next step\./)
     fs.rmSync(path.join(ROOT, 'jobs', name), { recursive: true, force: true })
-    fs.rmSync(path.join(ROOT, 'agents', 'assistant', 'limits.toml'), { force: true })
+    fs.rmSync(path.join(ROOT, 'agents', 'nocha', 'limits.toml'), { force: true })
     clearJobsCache()
   })
 

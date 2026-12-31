@@ -19,7 +19,7 @@ export type JobInfo = {
   label: string
   icon: string
   channelName: string
-  /** The agent it belongs to (agents/<id>/; 'assistant', the default, when job.toml names none). */
+  /** The agent it belongs to (agents/<id>/; 'nocha', the default, when job.toml names none). */
   agent: string
   /** Its times are kept but it doesn't run on them. */
   paused: boolean

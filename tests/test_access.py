@@ -88,7 +88,7 @@ class Rule(Base):
             agent("tutor", both, dm="all")
 
     def test_the_default_agent_has_both(self):
-        may = access.dm(agents.load_agent("assistant"))
+        may = access.dm(agents.load_agent("nocha"))
         self.assertEqual((may.web, may.all_notes, may.chosen), (True, True, True))
         self.assertFalse(access.dm(agent("tutor", lim(True, ["notes"]))).chosen)
 

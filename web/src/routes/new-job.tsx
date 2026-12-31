@@ -1,3 +1,4 @@
+import { DEFAULT_AGENT } from '#/lib/dm'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { Check, ChevronRight, Loader2, MessageCircle, Plus, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -102,7 +103,7 @@ function NewJob() {
                     <h2 className="text-base font-semibold">Something of your own?</h2>
                     <p className="text-muted-foreground">Tell Nocha what you want done and when. It sets it up, or asks you first.</p>
                   </div>
-                  <Button size="sm" onClick={() => askNocha(router, agent === 'assistant' ? undefined : agent)}>
+                  <Button size="sm" onClick={() => askNocha(router, agent === DEFAULT_AGENT.id ? undefined : agent)}>
                     <MessageCircle /> Ask Nocha
                   </Button>
                 </div>

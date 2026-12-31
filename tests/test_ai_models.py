@@ -112,7 +112,8 @@ class Models(unittest.TestCase):
         self.assertEqual(agent("edit", "m-two", "--model", "openai/gpt-6-mini").returncode, 0)
         self.assertEqual(agents.load_agent("m-two").models, ("opus", "openai/gpt-6-mini"))
         self.assertEqual(agent("edit", "m-two", "--label", "M three").returncode, 0)
-        self.assertEqual(agents.load_agent("m-two").models, ("opus", "openai/gpt-6-mini"))
+        self.addCleanup(agent, "delete", "m-three")
+        self.assertEqual(agents.load_agent("m-three").models, ("opus", "openai/gpt-6-mini"))
 
     def test_a_providers_words_for_a_model_thats_gone(self):
         gone = script("job-session").MODEL_GONE

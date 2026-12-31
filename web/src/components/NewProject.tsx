@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useRouter } from '@tanstack/react-router'
 import { archiveProject, newProject } from '#/functions/projects'
+import { availableAgentName } from '#/lib/dm'
 import { errorText } from '#/lib/errors'
 import { failed } from '#/lib/notice'
 import { askConfirm } from './Ask'
@@ -12,9 +13,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 
 const field = 'mt-1 block w-full rounded-md border bg-background px-3 py-2 font-normal'
 
-export function NewProject({ folders, initial = '', close }: { folders: string[]; initial?: string; close: () => void }) {
+export function NewProject({ folders, agentIds, initial = '', close }: { agentIds: string[]; folders: string[]; initial?: string; close: () => void }) {
   const router = useRouter()
   const [name, setName] = useState(initial.split('/').pop()?.slice(0, 40) ?? '')
+  const [customName, setCustomName] = useState<string>()
+  const agentName = customName ?? availableAgentName(name, agentIds)
   const [icon, setIcon] = useState('📁')
   const [description, setDescription] = useState('')
   const [existing, setExisting] = useState(initial)
@@ -28,7 +31,7 @@ export function NewProject({ folders, initial = '', close }: { folders: string[]
     if (saving) return
     setSaving(true)
     try {
-      const result = await newProject({ data: { name, icon, description, existing, instructions, write, sidebar, remember: write && remember } })
+      const result = await newProject({ data: { name, agentName, icon, description, existing, instructions, write, sidebar, remember: write && remember } })
       close()
       void router.invalidate().then(() => router.navigate(projectLink(result.id))).catch((e) => failed(e, 'Project created but could not open it'))
     } catch (e) {
@@ -45,8 +48,11 @@ export function NewProject({ folders, initial = '', close }: { folders: string[]
         </DialogHeader>
         <form className="space-y-4 text-sm" onSubmit={(e) => { e.preventDefault(); void save() }}>
           <div className="space-y-3">
-            <label className="block font-medium">Project and agent name
+            <label className="block font-medium">Project name
               <input className={field} required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Balcony garden" />
+            </label>
+            <label className="block font-medium">Agent name
+              <input className={field} required maxLength={40} pattern="[a-z0-9][a-z0-9\-]*" title="Use lowercase letters, numbers and hyphens" value={agentName} onChange={(e) => setCustomName(e.target.value)} />
             </label>
             <IconPick icon={icon} onPick={setIcon} quick={['📁', '🌱', '🚲', '💼', '🏠']} required />
           </div>

@@ -37,7 +37,7 @@ class Told(unittest.TestCase):
     def test_the_prompt_has_everyone_by_name(self):
         text = reply_prompt.mention_prompt({"mention": "tutor", "dmContext": "You're Tutor.\n", "text": "Why? {{THREAD}}",
                                    "post": {"body": "P {{REPLY}}", "name": "Scout"}, "history": ASKED[:2]},
-                                  bot.access.dm(bot.jobs.load_agent("assistant")))
+                                  bot.access.dm(bot.jobs.load_agent("nocha")))
         self.assertIn("You're Tutor.", text)
         self.assertIn("The post, by Scout on ", text)
         self.assertIn("**Scout:** Before that, no.", text)
@@ -46,8 +46,8 @@ class Told(unittest.TestCase):
         self.assertIn("I mentioned you (@)", text)
 
     def test_by_default_it_isnt_told_it_was_mentioned(self):
-        text = reply_prompt.mention_prompt({"mention": "assistant", "byDefault": True, "text": "Hi", "post": {"body": "P"}},
-                                           bot.access.dm(bot.jobs.load_agent("assistant")))
+        text = reply_prompt.mention_prompt({"mention": "nocha", "byDefault": True, "text": "Hi", "post": {"body": "P"}},
+                                           bot.access.dm(bot.jobs.load_agent("nocha")))
         self.assertIn("you're the one who answers", text)
         self.assertNotIn("mention you again", text)
         self.assertNotIn("{{", text)
@@ -59,9 +59,9 @@ class Rules(unittest.TestCase):
         a.mkdir(parents=True, exist_ok=True)
         (a / "agent.toml").write_text('label = "Tutor"\nicon = "🎓"\n')
         self.assertEqual(reply_prompt.dm_agent({"channel": "scout", "mention": "tutor"}), "tutor")
-        self.assertEqual(reply_prompt.dm_agent({"channel": "dm-assistant", "mention": "tutor"}), "tutor")
+        self.assertEqual(reply_prompt.dm_agent({"channel": "dm-nocha", "mention": "tutor"}), "tutor")
         for bad in ("gone", "../tutor", "", 3):
-            self.assertIsNone(reply_prompt.dm_agent({"channel": "dm-assistant", "mention": bad}))
+            self.assertIsNone(reply_prompt.dm_agent({"channel": "dm-nocha", "mention": bad}))
 
     def rules(self, limits):
         vault_rules(["Read(./**)", "Edit(./**)", f"Bash({CODE}/bin/note:*)", "WebSearch", "WebFetch"], ["Edit(./Jobs/**)"])

@@ -11,7 +11,7 @@ job reader (lib/jobs.py) and committed in the data folder, as a thread's change 
                                         --model: for its provider; those chosen for others are kept. "": the default
                                         --dm: what its DM keeps when its limits have the web and all the
                                         notes (lib/access.py), or both
-                                        the default agent (assistant) too: its agent.toml is made then.
+                                        the default agent (nocha) too: its agent.toml is made then.
                                         --limits replaces its limits.toml; refused if a job of it wouldn't fit
     agent needs <id> --rules JSON       what those rules ask for past the agent's limits: {"beyond": [words]}
                                         (<id> -: past a new agent's limits, DEFAULT_LIMITS)
@@ -38,10 +38,10 @@ import shutil
 import subprocess
 import sys
 import time
-import unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
+import agent_names  # noqa: E402
 import access  # noqa: E402
 import jobs  # noqa: E402
 import agents  # noqa: E402
@@ -120,11 +120,6 @@ def set_key(d, key, value, check, msg):
         raise Refused(str(e)) from None
     commit([f], f"{d.name}: {msg} ({BY})")
     return job
-
-
-def slug(s):
-    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:40] or "agent"
 
 
 def clean_line(s, n, what):
@@ -410,6 +405,11 @@ def main(argv):
     if len(argv) > 2 and argv[-2] == "--from":
         argv, BY = argv[:-2], " ".join(argv[-1].split())
     cmd, args = (argv[0], argv[1:]) if argv else ("", [])
+    if cmd == "upgrade-names" and not args:
+        paths = agent_names.upgrade()
+        if paths:
+            commit(paths, "Use nocha as the default agent id")
+        return 0
     if cmd == "list" and not args:
         out = []
         for a in agents.all_agents():
@@ -425,13 +425,16 @@ def main(argv):
         opts, rest = options(args, FIELDS)
         if rest or not opts.get("label", "").strip():
             raise Refused("An agent needs a name")
-        base = slug(opts["label"])
-        agent_id, n = base, 2
-        while agent_id == agents.DEFAULT_AGENT or (jobs.AGENTS / agent_id).exists():
-            agent_id, n = f"{base}-{n}", n + 1
+        lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else permissions.Rules(**agents.DEFAULT_LIMITS)
+        base = agents.agent_name(opts["label"])
+        with agent_names.changes() as (db, _):
+            agent_id, n = base, 2
+            while agent_id in (agents.DEFAULT_AGENT, "assistant") or agent_names.taken(db, agent_id):
+                suffix = f"-{n}"
+                agent_id, n = base[:40-len(suffix)] + suffix, n + 1
+            (jobs.AGENTS / agent_id).mkdir(parents=True, exist_ok=False)
         try:
-            lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else permissions.Rules(**agents.DEFAULT_LIMITS)
-            files = write_agent(agent_id, opts["label"], opts.get("icon", "🤖"), opts.get("about", ""), soul_opt(opts), lim, opts.get("model"), opts.get("dm"))
+            files = write_agent(agent_id, agent_id, opts.get("icon", "🤖"), opts.get("about", ""), soul_opt(opts), lim, opts.get("model"), opts.get("dm"))
         except (Refused, jobs.JobError):
             shutil.rmtree(jobs.AGENTS / agent_id, ignore_errors=True)
             raise
@@ -443,8 +446,22 @@ def main(argv):
         if len(rest) != 1 or not agents.agent_exists(rest[0]):
             raise Refused(f"no agent `{rest[0] if rest else ''}`")
         lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else None
-        files = write_agent(rest[0], opts.get("label"), opts.get("icon"), opts.get("about"), soul_opt(opts), lim, opts.get("model"), opts.get("dm"))
-        commit(files, f"agents/{rest[0]}: changed ({BY})")
+        old = rest[0]
+        if "label" in opts and not opts["label"].strip():
+            raise Refused("An agent needs a name")
+        name = agents.agent_name(opts["label"]) if "label" in opts else old
+        with contextlib.ExitStack() as stack:
+            moved = []
+            if name != old:
+                if old == agents.DEFAULT_AGENT or name in (agents.DEFAULT_AGENT, "assistant"):
+                    raise Refused("The default agent is @nocha. Choose a different name for another agent.")
+                for j in jobs_of(old, strict=True):
+                    stack.enter_context(job_lock(j.name))
+                db, undo = stack.enter_context(agent_names.changes())
+                moved = agent_names.move(db, undo, old, name)
+            files = write_agent(name, name, opts.get("icon"), opts.get("about"), soul_opt(opts), lim, opts.get("model"), opts.get("dm"))
+        commit(moved or files, f"agents/{name}: changed ({BY})")
+        print(json.dumps({"id": name}))
         return 0
     if cmd in ("needs", "widen"):
         opts, rest = options(args, ("--rules",))

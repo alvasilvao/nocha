@@ -87,7 +87,7 @@ export async function createProject(input: ProjectInput) {
   try {
     const place = 'notes:' + folder
     const made = await newAgent({
-      label: name, icon, dm: 'folders', about: 'Project assistant for ' + name,
+      label: input.agentName ?? name, icon, dm: 'folders', about: 'Project assistant for ' + name,
       soul: projectSoul(name, folder, description, instructions),
       limits: { web: false, agents: false, shell: false, commands: [], read: ['job', place], write: input.write === true ? ['job', place] : ['job'] },
     })
@@ -223,7 +223,7 @@ export async function projectAgent(p: ProjectLink) {
   const place = 'notes:' + p.folder
   const version = hashOf(JSON.stringify([p.name, p.folder, description, agent.label, agent.icon, agent.soul, agent.limits]))
   const settings: ProjectSettings = {
-    id: p.id, name: p.name, icon: agent.icon, description, instructions, version,
+    id: p.id, name: p.name, agentName: agent.id, icon: agent.icon, description, instructions, version,
     write: agent.limits?.write.includes(place) ?? false, web: !!agent.limits?.web,
   }
   return { agent, settings }
@@ -250,7 +250,7 @@ export async function updateProject(input: ProjectSettings) {
     const limits = { ...agent.limits, write, web: input.web }
     if (input.web && !settings.web && [...limits.read, ...limits.write].includes('notes'))
       throw new Error('Choose how to combine web and full vault access on the Agents page.')
-    await editAgent(agent.id, { label: name, icon, soul, about: agent.about === 'Project assistant for ' + p.name ? 'Project assistant for ' + name : agent.about, limits })
+    const edited = await editAgent(agent.id, { label: input.agentName, icon, soul, about: agent.about === 'Project assistant for ' + p.name ? 'Project assistant for ' + name : agent.about, limits })
     try {
       db.transaction(() => {
         const updated = stmt('UPDATE projects SET name = ?, description = ?, remember = CASE WHEN ? THEN remember ELSE 0 END WHERE id = ?')
@@ -259,7 +259,7 @@ export async function updateProject(input: ProjectSettings) {
         if (p.section && (name !== p.name || icon !== agent.icon)) renameSection(p.section, icon + ' ' + name)
       })()
     } catch (error) {
-      await editAgent(agent.id, { label: agent.label, icon: agent.icon, soul: agent.soul, about: agent.about, limits: agent.limits })
+      await editAgent(edited.id, { label: agent.label, icon: agent.icon, soul: agent.soul, about: agent.about, limits: agent.limits })
       throw error
     }
   } finally {

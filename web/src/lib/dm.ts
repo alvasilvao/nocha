@@ -9,8 +9,8 @@ export const DM_PREFIX = 'dm-'
 /** The default agent's icon: the app draws Nocha's own in its place (components/AgentIcon.tsx); a notification or a note has this. */
 export const NOCHA_ICON = '🟧'
 
-/** The default agent as lib/agents.py has it with no agents/assistant/agent.toml. */
-export const DEFAULT_AGENT = { id: 'assistant', label: 'Nocha', icon: NOCHA_ICON } as const
+/** The default agent as lib/agents.py has it with no agents/nocha/agent.toml. */
+export const DEFAULT_AGENT = { id: 'nocha', label: 'nocha', icon: NOCHA_ICON } as const
 
 /** The DM channel with an agent. */
 export const dmChannelOf = (agent: string) => DM_PREFIX + agent
@@ -31,4 +31,20 @@ export function agentOfDm(channelId: string): string | null {
   if (!channelId.startsWith(DM_PREFIX)) return null
   const id = channelId.slice(DM_PREFIX.length)
   return /^[a-z0-9][a-z0-9-]*$/.test(id) ? id : null
+}
+
+/** Match the slug made by bin/agent. Agent names are also their @mentions. */
+export function agentNameOf(name: string) {
+  return name.normalize('NFKD').replace(/[^\p{ASCII}]/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)
+}
+
+export function availableAgentName(name: string, ids: string[]) {
+  const base = agentNameOf(name)
+  const taken = new Set([DEFAULT_AGENT.id, 'assistant', ...ids])
+  let candidate = base
+  for (let n = 2; taken.has(candidate); n++) {
+    const suffix = '-' + n
+    candidate = base.slice(0, 40 - suffix.length) + suffix
+  }
+  return candidate
 }

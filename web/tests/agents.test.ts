@@ -27,7 +27,7 @@ beforeAll(() => {
 describe('the Agents page', () => {
   it('has every job under the default agent at first', async () => {
     const { agents } = await agentsPage()
-    expect(agents.map((a) => a.id)).toEqual(['assistant'])
+    expect(agents.map((a) => a.id)).toEqual(['nocha'])
     expect(agents[0].jobs.map((j) => j.name).sort()).toEqual(['rust', 'swedish'])
     const rust = agents[0].jobs.find((j) => j.name === 'rust')!
     // Times in ms, as every page's dates are.
@@ -46,18 +46,18 @@ describe('the Agents page', () => {
     await moveJob('rust', 'tutor')
     let { agents } = await agentsPage()
     expect(agents.map((a) => [a.id, a.jobs.map((j) => j.name)])).toEqual([
-      ['assistant', ['swedish']],
+      ['nocha', ['swedish']],
       ['tutor', ['rust']],
     ])
-    expect(authorOf(post)).toEqual({ author_name: 'Tutor', author_icon: '🎓' })
+    expect(authorOf(post)).toEqual({ author_name: 'tutor', author_icon: '🎓' })
     await editAgent('tutor', { label: 'Teacher' })
-    expect(authorOf(post)).toEqual({ author_name: 'Teacher', author_icon: '🎓' })
+    expect(authorOf(post)).toEqual({ author_name: 'teacher', author_icon: '🎓' })
     // A new post in its channel: the agent's too (the channel remembers who posts in it).
-    expect(authorOf(postMessage({ channel: 'rust', body: 'Lesson 2' }))).toEqual({ author_name: 'Teacher', author_icon: '🎓' })
-    await deleteAgent('tutor')
+    expect(authorOf(postMessage({ channel: 'rust', body: 'Lesson 2' }))).toEqual({ author_name: 'teacher', author_icon: '🎓' })
+    await deleteAgent('teacher')
     ;({ agents } = await agentsPage())
-    expect(agents.map((a) => a.id)).toEqual(['assistant'])
-    expect(authorOf(post)).toEqual({ author_name: 'Nocha', author_icon: '🟧' })
+    expect(agents.map((a) => a.id)).toEqual(['nocha'])
+    expect(authorOf(post)).toEqual({ author_name: 'nocha', author_icon: '🟧' })
   })
 
   it('pauses a job and changes its times', async () => {

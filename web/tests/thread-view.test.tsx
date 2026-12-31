@@ -93,11 +93,11 @@ describe('reading it', () => {
     root.jobDms = { 'study-italian': 'dm-tutor' }
     root.channels = [
       { id: 'dm-tutor', dm: { label: 'Tutor', icon: '🎓' } },
-      { id: 'dm-assistant', dm: { label: 'Nocha', icon: '🟧' } },
+      { id: 'dm-nocha', dm: { label: 'Nocha', icon: '🟧' } },
     ]
     show({
       post: message({ author: 'study-italian', authorName: 'Tutor' }),
-      replies: [reply(8, { author: 'dm-assistant', authorName: 'Nocha' })],
+      replies: [reply(8, { author: 'dm-nocha', authorName: 'Nocha' })],
     })
     expect(screen.getByText('Tutor').closest('a')?.getAttribute('href')).toBe('/dms/tutor')
     expect(screen.getByText('Nocha').closest('a')?.getAttribute('href')).toBe('/dms/nocha')

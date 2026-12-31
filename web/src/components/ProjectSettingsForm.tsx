@@ -57,6 +57,7 @@ function Settings({ initial }: { initial: ProjectSettings }) {
         </div>
         <label className="block">Project description<textarea className={field} rows={2} maxLength={2000} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></label>
         <p className="text-xs text-muted-foreground">These changes update the agent. Your folder and README stay as they are.</p>
+        <label className="block">Agent name<input className={field} required pattern="[a-z0-9][a-z0-9\-]*" maxLength={40} value={draft.agentName} onChange={(e) => setDraft({ ...draft, agentName: e.target.value })} /></label>
         <label className="block">Agent instructions<textarea className={field} rows={6} maxLength={6000} value={draft.instructions} onChange={(e) => setDraft({ ...draft, instructions: e.target.value })} /></label>
         <label className="flex gap-2"><input type="checkbox" checked={draft.write} onChange={() => setDraft({ ...draft, write: !draft.write })} /> Grant editing access to this folder</label>
         {initial.write && !draft.write && <p>Saving will turn off automatic memory. Other permissions granted on the Agents page will still apply.</p>}

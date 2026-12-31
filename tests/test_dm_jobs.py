@@ -33,7 +33,7 @@ class DmJobs(unittest.TestCase):
         git("commit", "-q", "--allow-empty", "-m", "the jobs")
 
     def test_which_agent_a_dm_is_with(self):
-        self.assertEqual(reply_prompt.dm_agent({"channel": "dm-assistant"}), "assistant")
+        self.assertEqual(reply_prompt.dm_agent({"channel": "dm-nocha"}), "nocha")
         self.assertEqual(reply_prompt.dm_agent({"channel": "dm-tutor"}), "tutor")
         self.assertIsNone(reply_prompt.dm_agent({"channel": "dm-gone"}))
         self.assertIsNone(reply_prompt.dm_agent({"channel": "claude"}))
@@ -41,7 +41,7 @@ class DmJobs(unittest.TestCase):
 
     def test_only_its_own_jobs(self):
         self.assertEqual([n for n, *_ in bot.agent_jobs("tutor")], ["rust", "swedish"])
-        self.assertEqual([n for n, *_ in bot.agent_jobs("assistant")], ["news"])
+        self.assertEqual([n for n, *_ in bot.agent_jobs("nocha")], ["news"])
         self.assertEqual(bot.agent_jobs(None), [])
         names = sorted(f.name for f in bot.agent_jobs("tutor")[0][2])
         self.assertEqual(names, ["instructions.md", "job.toml", "prompt.md"])  # never prepare
@@ -112,9 +112,9 @@ class DmJobs(unittest.TestCase):
 
 
     def test_the_default_agent_sees_every_jobs_times(self):
-        text = reply_prompt.prompt_for({"agent": "claude", "channel": "dm-assistant", "text": "hi"}, False)
-        self.assertIn('Rust (`rust`, Tutor\'s): ["07:30"]', text)
-        self.assertIn('News (`news`, Nocha\'s): ["07:30"]', text)
+        text = reply_prompt.prompt_for({"agent": "claude", "channel": "dm-nocha", "text": "hi"}, False)
+        self.assertIn('Rust (`rust`, tutor\'s): ["07:30"]', text)
+        self.assertIn('News (`news`, nocha\'s): ["07:30"]', text)
         self.assertEqual(reply_prompt.all_times_text({"channel": "dm-tutor"}), "")
 
     def test_the_times_it_asks_for_are_taken_out_of_its_answer(self):
@@ -226,7 +226,7 @@ class DmLimits(unittest.TestCase):
 
     def test_assistant_writes_the_notes_the_vault_allows(self):
         # Nocha without limits.toml (ASSISTANT_LIMITS: all the notes), its DM in DMs/Nocha/.
-        may, allow, _d = self.rules({"channel": "dm-assistant", "dmFolder": "DMs/Nocha"})
+        may, allow, _d = self.rules({"channel": "dm-nocha", "dmFolder": "DMs/Nocha"})
         self.assertTrue(may.web and may.all_notes)  # the one exception (lib/access.py)
         self.assertEqual(may.limits.write, ["job", "notes"])
         self.assertTrue(any(r.startswith("Edit") for r in allow))
@@ -247,10 +247,10 @@ class DmLimits(unittest.TestCase):
     def test_the_prompt_says_how_to_run_its_commands(self):
         # Nocha's limits allow the vault's `note`: the prompt names it as the rule matches it
         # (a call through a variable, or behind cd or &&, is refused).
-        rules = bot.claude_run.strict_args(bot.NOTES, may=bot.dm_access({"channel": "dm-assistant"}))
+        rules = bot.claude_run.strict_args(bot.NOTES, may=bot.dm_access({"channel": "dm-nocha"}))
         note = bot.claude_run.allowed_commands(rules)
         self.assertTrue(note, "the test vault allows a command")
-        text = reply_prompt.prompt_for({"agent": "claude", "channel": "dm-assistant", "text": "hi"}, False,
+        text = reply_prompt.prompt_for({"agent": "claude", "channel": "dm-nocha", "text": "hi"}, False,
                               commands=reply_prompt.commands_text(rules))
         self.assertIn("Commands you may run: `" + note[0][len("Bash("):].removesuffix(":*)"), text)
         self.assertIn("never through a variable", text)

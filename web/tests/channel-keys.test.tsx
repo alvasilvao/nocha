@@ -9,23 +9,23 @@ import { router } from './ui'
 const { QuickSwitcher } = await import('#/components/QuickSwitcher')
 
 const ch = (id: string, dm?: string) => ({ id, name: id, icon: '#', unread: 0, muted: false, starred: false, dm: dm ? { label: dm, icon: '🤖' } : null }) as unknown as ChannelSummary
-const channels = [ch('daily'), ch('dm-zoe', 'Zoe'), ch('dm-assistant', 'Nocha'), ch('dm-ana', 'Ana'), ch('news'), ch('trips'), ch('work')]
+const channels = [ch('daily'), ch('dm-zoe', 'Zoe'), ch('dm-nocha', 'Nocha'), ch('dm-ana', 'Ana'), ch('news'), ch('trips'), ch('work')]
 const star = (ref: string) => ({ kind: 'channel' as const, ref })
 
 describe('numbered', () => {
   const ids = (...a: Parameters<typeof numbered<ChannelSummary>>) => numbered(...a).map((c) => c.id)
   it('is the side panel from the top: channels, then DMs, the default agent first; no Journal', () => {
-    expect(ids(channels, [])).toEqual(['news', 'trips', 'work', 'dm-assistant', 'dm-ana', 'dm-zoe'])
+    expect(ids(channels, [])).toEqual(['news', 'trips', 'work', 'dm-nocha', 'dm-ana', 'dm-zoe'])
   })
   it('my sections and the starred go first', () => {
     expect(ids(channels, [star('daily'), star('dm-zoe')], [{ id: 1, items: [star('work')] }]).slice(0, 3)).toEqual(['work', 'dm-zoe', 'news'])
   })
   it('DM agents moved to the top go first', () => {
-    expect(ids(channels, [], [], [-2, 0, -1]).slice(0, 4)).toEqual(['dm-assistant', 'dm-ana', 'dm-zoe', 'news'])
+    expect(ids(channels, [], [], [-2, 0, -1]).slice(0, 4)).toEqual(['dm-nocha', 'dm-ana', 'dm-zoe', 'news'])
   })
   it('a DM in a section or starred has one number, its first', () => {
     const all = ids(channels, [star('dm-zoe')], [{ id: 1, items: [star('dm-ana'), star('dm-zoe')] }])
-    expect(all).toEqual(['dm-ana', 'dm-zoe', 'news', 'trips', 'work', 'dm-assistant'])
+    expect(all).toEqual(['dm-ana', 'dm-zoe', 'news', 'trips', 'work', 'dm-nocha'])
   })
   it('stops at nine', () => {
     expect(ids(Array.from({ length: 12 }, (_, i) => ch(`c${i}`)), [])).toHaveLength(9)

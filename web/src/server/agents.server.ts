@@ -222,7 +222,7 @@ const changed = async <T>(p: Promise<T>) => {
 }
 
 export const newAgent = (f: AgentFields) => changed(agentTool(['new', ...fieldArgs(f)]).then((o) => JSON.parse(o) as { id: string }))
-export const editAgent = (id: string, f: AgentFields) => changed(agentTool(['edit', id, ...fieldArgs(f)]).then(() => ({ id })))
+export const editAgent = (id: string, f: AgentFields) => changed(agentTool(['edit', id, ...fieldArgs(f)]).then((out) => JSON.parse(out) as { id: string }))
 export const deleteAgent = (id: string) => changed(agentTool(['delete', id]).then((o) => JSON.parse(o) as { moved: string[] }))
 export const moveJob = (job: string, agent: string) => changed(agentTool(['move', job, agent]).then(() => ({ job, agent })))
 export const pauseJob = (job: string, paused: boolean) =>

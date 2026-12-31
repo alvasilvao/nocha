@@ -208,3 +208,23 @@ it('edits the agent and section, preserves the README and detects stale settings
   expect(read(overview)).toBe(original)
   await expect(updateProject(settings)).rejects.toThrow(/Reload/)
 })
+
+it('keeps Nocha separate from a same-named project and moves references on rename', async () => {
+  const { id, channel } = await createProject({ ...input, name: 'Nocha' })
+  expect(channel).toBe('dm-nocha-2')
+  const first = (await projectHome(id))!
+  expect(first.settings?.agentName).toBe('nocha-2')
+  const message = postMessage({ channel, body: 'Private project conversation', author: 'me' })
+  const other = postMessage({ channel: 'dm-nocha', body: 'Default conversation', author: 'me' })
+  const settings = first.settings!
+  await expect(updateProject({ ...settings, agentName: 'nocha' })).rejects.toThrow(/default agent/)
+  await updateProject({ ...settings, agentName: 'nocha-dev' })
+  const renamed = (await projectHome(id))!
+  expect(renamed.settings).toMatchObject({ name: 'Nocha', agentName: 'nocha-dev' })
+  expect(renamed.project.channel).toBe('dm-nocha-dev')
+  expect(renamed.conversations.rows.map((r) => r.id)).toEqual([message])
+  expect(sections()[0].items).toContainEqual({ kind: 'channel', ref: 'dm-nocha-dev' })
+  expect(db.prepare('SELECT channel_id FROM messages WHERE id=?').pluck().get(other)).toBe('dm-nocha')
+  expect(renamed.access?.writes).toBe('Projects/Nocha/')
+  expect((await listAgentInfo()).agents.every((a) => a.label === a.id)).toBe(true)
+})

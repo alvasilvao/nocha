@@ -246,7 +246,7 @@ def notes_instructions(vault, dm=None):
 
 def assistant_context():
     """For the DM with the default agent: who it is (its name, what it's for) and its standing
-    instructions (agents/assistant/instructions.md), edited on the Agents page, never from here."""
+    instructions (agents/nocha/instructions.md), edited on the Agents page, never from here."""
     try:
         a = agents.load_agent(agents.DEFAULT_AGENT)
     except (jobs.JobError, OSError, ValueError):

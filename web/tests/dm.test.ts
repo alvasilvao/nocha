@@ -75,10 +75,10 @@ it('marked unread, a DM’s answer is unread in its thread, and my question isn�
 
 describe('the DM channels', () => {
   it('are dm-<agent>, the default agent’s too', () => {
-    expect([dmChannelOf('assistant'), dmChannelOf('tutor')]).toEqual(['dm-assistant', 'dm-tutor'])
-    expect(DM_CHANNEL).toBe('dm-assistant')
-    expect([agentOfDm('dm-assistant'), agentOfDm('dm-tutor'), agentOfDm('italian'), agentOfDm('dm-'), agentOfDm('dm-A/b')]).toEqual([
-      'assistant',
+    expect([dmChannelOf('nocha'), dmChannelOf('tutor')]).toEqual(['dm-nocha', 'dm-tutor'])
+    expect(DM_CHANNEL).toBe('dm-nocha')
+    expect([agentOfDm('dm-nocha'), agentOfDm('dm-tutor'), agentOfDm('italian'), agentOfDm('dm-'), agentOfDm('dm-A/b')]).toEqual([
+      'nocha',
       'tutor',
       null,
       null,
@@ -89,10 +89,10 @@ describe('the DM channels', () => {
   it('are made for every agent, shown as it, and an empty one goes with its agent', async () => {
     await syncAgentAuthors()
     expect(jobAuthorDms().italian).toBe('dm-tutor')
-    expect(channel('dm-assistant')).toMatchObject({ label: 'Nocha', icon: '🟧', bot_label: 'Nocha', bot_icon: '🟧' })
-    expect(channel('dm-tutor')).toMatchObject({ name: 'dm-tutor', bot_label: 'Tutor', bot_icon: '🎓' })
+    expect(channel('dm-nocha')).toMatchObject({ label: 'nocha', icon: '🟧', bot_label: 'nocha', bot_icon: '🟧' })
+    expect(channel('dm-tutor')).toMatchObject({ name: 'dm-tutor', bot_label: 'tutor', bot_icon: '🎓' })
     await newAgent({ label: 'Coach', icon: '🏃' })
-    expect(channel('dm-coach')).toMatchObject({ bot_label: 'Coach' })
+    expect(channel('dm-coach')).toMatchObject({ bot_label: 'coach' })
     await deleteAgent('coach')
     expect(channel('dm-coach')).toBeUndefined()
   })
@@ -101,7 +101,7 @@ describe('the DM channels', () => {
     await newAgent({ label: 'Chef', icon: '🍝' })
     postMessage({ channel: 'dm-chef', body: 'An answer' })
     await deleteAgent('chef')
-    expect(channel('dm-chef')).toMatchObject({ bot_label: 'Chef' })
+    expect(channel('dm-chef')).toMatchObject({ bot_label: 'chef' })
   })
 })
 
@@ -113,7 +113,7 @@ describe('the top of a DM', () => {
       default: false,
       jobs: [{ name: 'italian', label: 'Italian', icon: '🇮🇹', paused: false, when: ['07:00'] }],
     })
-    expect(await agentIntro('assistant')).toMatchObject({ default: true, jobs: [] })
+    expect(await agentIntro('nocha')).toMatchObject({ default: true, jobs: [] })
   })
 
   it('is nothing for an agent that’s gone', async () => {
@@ -127,7 +127,7 @@ describe('the Permissions page', () => {
     expect(p.rule).toContain('only what you gave it')
     expect(p.gaps.length).toBeGreaterThan(0)
     expect(p.situations.map((s) => s.id)).toEqual(['run', 'thread', 'dm', 'mention'])
-    expect(p.agents.find((a) => a.id === 'assistant')).toMatchObject({ default: true, dm: { web: true, all_notes: true } })
+    expect(p.agents.find((a) => a.id === 'nocha')).toMatchObject({ default: true, dm: { web: true, all_notes: true } })
     expect(p.agents.find((a) => a.id === 'tutor')!.dm).toEqual({ web: true, all_notes: false, choice: false, reads: '', writes: '' })
   })
 })
@@ -151,13 +151,13 @@ describe('asking in a DM', () => {
     }
     expect(m.channel_id).toBe('dm-tutor')
     expect(m.hidden_at).toBeNull()
-    expect(m.note_id).toMatch(/^DMs\/Tutor\/\d{4}-\d{2}-\d{2} \d{4} How am I doing$/)
-    expect(fs.readFileSync(path.join(NOTES_DIR, 'DMs', 'Tutor', '.channel'), 'utf8')).toContain('dm-tutor')
+    expect(m.note_id).toMatch(/^DMs\/tutor\/\d{4}-\d{2}-\d{2} \d{4} How am I doing$/)
+    expect(fs.readFileSync(path.join(NOTES_DIR, 'DMs', 'tutor', '.channel'), 'utf8')).toContain('dm-tutor')
     expect(JSON.parse(m.meta)).toEqual({ agent: 'claude' })
 
     const s = spec(id)
     expect(s).toMatchObject({ channel: 'dm-tutor', agent: 'claude', question: true })
-    expect(s.dmContext).toContain("You're Tutor 🎓, one of my agents in Nocha (Teaches me a little every morning).")
+    expect(s.dmContext).toContain("You're tutor 🎓, one of my agents in Nocha (Teaches me a little every morning).")
     expect(s.dmContext).toContain('Be patient.')
     expect(s.dmContext).toContain('🇮🇹 Italian (job `italian`): 07:00; posts in ~italian.')
     expect(s.dmContext).toContain('A short lesson in Italian every morning.')
@@ -191,17 +191,17 @@ describe('asking in a DM', () => {
   it('answers in the default agent’s DM as the default agent', async () => {
     vault({})
     const { id } = await askClaude('Hello')
-    expect(spec(id).dmContext).toContain("You're Nocha 🟧, my default agent in the Nocha app")
+    expect(spec(id).dmContext).toContain("You're nocha 🟧, my default agent in the Nocha app")
     expect(spec(id).dmContext).not.toContain('Italian')
   })
 
   it('makes the folder again when it was deleted or untagged since', async () => {
     vault({})
     await askClaude('One', 'dm-tutor')
-    fs.rmSync(path.join(NOTES_DIR, 'DMs', 'Tutor'), { recursive: true })
+    fs.rmSync(path.join(NOTES_DIR, 'DMs', 'tutor'), { recursive: true })
     const { id } = await askClaude('Two', 'dm-tutor')
-    expect(fs.existsSync(path.join(NOTES_DIR, 'DMs', 'Tutor', '.channel'))).toBe(true)
-    expect(db.prepare('SELECT note_id FROM messages WHERE id = ?').get(id)).toEqual({ note_id: expect.stringMatching(/^DMs\/Tutor\//) })
+    expect(fs.existsSync(path.join(NOTES_DIR, 'DMs', 'tutor', '.channel'))).toBe(true)
+    expect(db.prepare('SELECT note_id FROM messages WHERE id = ?').get(id)).toEqual({ note_id: expect.stringMatching(/^DMs\/tutor\//) })
   })
 
   it('with the web and not all my notes, isn’t given what a job without the web posted', async () => {

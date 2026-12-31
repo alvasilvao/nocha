@@ -24,6 +24,7 @@ SCOUT = [
 class DmActions(unittest.TestCase):
     def setUp(self):
         shutil.rmtree(NOCHA / "agents", ignore_errors=True)
+        shutil.rmtree(NOCHA / "state/dm", ignore_errors=True)
         for d in (NOCHA / "jobs").iterdir():
             shutil.rmtree(d)
         shutil.rmtree(NOTES / "Work", ignore_errors=True)
@@ -43,7 +44,7 @@ class DmActions(unittest.TestCase):
 
     def test_an_agent_and_its_job(self):
         report = self.do(*SCOUT)
-        self.assertIn("New agent 🤖 Stockholm AI", report)
+        self.assertIn("New agent 🤖 stockholm-ai", report)
         self.assertIn("New job 📡 AI radar", report)
         self.assertNotIn("↩️", report)
         job = jobs.load("ai-radar")
@@ -90,7 +91,7 @@ class DmActions(unittest.TestCase):
         self.assertIn("Better news.", (job.dir / "prompt.md").read_text())
         self.assertEqual(git("log", "-1", "--format=%s").strip(), "news: paused (a Nocha DM, #7)")
         self.do({"do": "resume-job", "job": "news"}, {"do": "delete-agent", "agent": "tutor"})
-        self.assertEqual((jobs.load("news").agent, jobs.load("news").paused), ("assistant", False))
+        self.assertEqual((jobs.load("news").agent, jobs.load("news").paused), ("nocha", False))
         self.assertIn("Deleted the job", self.do({"do": "delete-job", "job": "news"}))
         self.assertFalse((NOCHA / "jobs/news").exists())
 
@@ -102,11 +103,11 @@ class DmActions(unittest.TestCase):
     def test_only_the_default_agents_dm_is_told(self):
         self.do({"do": "new-agent", "label": "Tutor"})
         told = lambda c: reply_prompt.prompt_for({"agent": "claude", "channel": c, "text": "hi", "dmContext": "x\n"}, False)  # noqa: E731
-        self.assertIn("```nocha", told("dm-assistant"))
+        self.assertIn("```nocha", told("dm-nocha"))
         self.assertNotIn("```nocha", told("dm-tutor"))
         self.assertIn("(/dms/nocha/new)", told("dm-tutor"))
-        self.assertNotIn("(/dms/nocha/new)", told("dm-assistant"))
-        self.assertIn("Propose first, with no block: a new agent", told("dm-assistant"))
+        self.assertNotIn("(/dms/nocha/new)", told("dm-nocha"))
+        self.assertIn("Propose first, with no block: a new agent", told("dm-nocha"))
 
     def test_it_may_read_other_jobs_prompts_but_not_write_them(self):
         files = bot.other_jobs_files(set())
@@ -148,7 +149,7 @@ echo "${{r/SAW/$saw}}"
         fake.chmod(0o755)
         spec = NOCHA / "state/replies/9.json"
         spec.parent.mkdir(parents=True, exist_ok=True)
-        spec.write_text(json.dumps({"replyId": 9, "threadId": 8, "channel": "dm-assistant", "job": "claude",
+        spec.write_text(json.dumps({"replyId": 9, "threadId": 8, "channel": "dm-nocha", "job": "claude",
                                     "agent": "claude", "question": True, "text": "make it", "session": None}))
         said, states = [], []
         with mock.patch.object(bot.claude_run, "CLAUDE", str(fake)), \

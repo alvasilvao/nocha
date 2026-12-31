@@ -79,7 +79,7 @@ class Job:
     template: str | None
     rules: Rules
     max_minutes: int = MAX_MINUTES   # a run is stopped after this long
-    agent: str = "assistant"         # the agent it belongs to (agents/<id>/; DEFAULT_AGENT if not set)
+    agent: str = DEFAULT_AGENT         # the agent it belongs to (agents/<id>/; DEFAULT_AGENT if not set)
     paused: bool = False             # its times are kept, but it doesn't run on them
     engine: str = "claude"           # what runs it (ENGINES)
     model: str = ""                  # its own, else its agent's, else the default ("": the engine's)

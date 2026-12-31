@@ -8,7 +8,7 @@ import { stmt } from './db.server'
 import { replyCommand } from './paths.server'
 import { isQuestion, metaOf } from './threads.server'
 import type { threadRows } from './threads.server'
-import { DEFAULT_AGENT, DM_PREFIX, agentOfDm, dmChannelOf } from '#/lib/dm'
+import { DEFAULT_AGENT, DM_PREFIX, agentNameOf, agentOfDm, dmChannelOf } from '#/lib/dm'
 import { mentionedAgents } from '#/lib/mentions'
 import type { Mentionable } from '#/lib/mentions'
 
@@ -28,8 +28,9 @@ export const agentLabel = (id: string) =>
 function answersHere(t: Thread, a: Mentionable) {
   if (!t.botAnswers) return defaultAgent(t)?.id === a.id
   if (isQuestion(t.post)) return agentOfDm(t.post.channel_id) === a.id
-  if (t.post.author !== 'me') return t.post.author_name === a.label
-  return [...t.replies].reverse().find((r) => r.author !== 'me' && typeof metaOf(r.meta).job === 'string')?.author_name === a.label
+  if (t.post.author !== 'me') return agentNameOf(t.post.author_name) === a.id
+  const reply = [...t.replies].reverse().find((r) => r.author !== 'me' && typeof metaOf(r.meta).job === 'string')
+  return !!reply && agentNameOf(reply.author_name) === a.id
 }
 
 const allAgents = () =>
@@ -38,7 +39,7 @@ const allAgents = () =>
           WHERE id LIKE '${DM_PREFIX}%' ORDER BY label COLLATE NOCASE`).all() as Mentionable[]
   ).flatMap((c) => {
     const id = agentOfDm(c.id)
-    return id ? [{ ...c, id }] : []
+    return id ? [{ ...c, id, label: id }] : []
   })
 
 /**
@@ -52,7 +53,7 @@ export function defaultAgent(t: Thread): Mentionable | null {
   const dm = agentOfDm(t.post.channel_id)
   return (
     all.find((a) => a.id === dm) ??
-    (t.post.author === 'me' ? undefined : all.find((a) => a.label === t.post.author_name)) ??
+    (t.post.author === 'me' ? undefined : all.find((a) => a.id === agentNameOf(t.post.author_name))) ??
     all.find((a) => a.id === DEFAULT_AGENT.id) ??
     null
   )

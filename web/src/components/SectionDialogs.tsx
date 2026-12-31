@@ -50,10 +50,10 @@ export const sectionActions = (item: SectionItem, name: string, inSection: Panel
 export const openNewProject = (projectFolder = '') => set({ projectFolder })
 
 function ProjectDialog({ initial }: { initial: string }) {
-  const { notesTree, projects } = useLoaderData({ from: '__root__' })
+  const { notesTree, projects, channels } = useLoaderData({ from: '__root__' })
   const folders = notesTree.folders.filter((f) => !projects?.some((p) => p.folder === f) &&
     !notesTree.channels.some((c) => f === c.folder || f.startsWith(c.folder + '/')))
-  return <NewProject initial={initial} folders={folders} close={() => set(null)} />
+  return <NewProject agentIds={channels.filter((c) => c.id.startsWith('dm-')).map((c) => c.id.slice(3))} initial={initial} folders={folders} close={() => set(null)} />
 }
 
 export function SectionDialogs() {

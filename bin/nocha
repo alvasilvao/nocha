@@ -1040,6 +1040,7 @@ trial() { # image
       "require('better-sqlite3')('/live/nocha.db', { readonly: true }).backup('/out/nocha.db').catch((e) => { console.error(e); process.exit(1) })"
   fi
   [[ -d "$NOTES" ]] && tar -C "$NOTES" --exclude ./.git -cf - . | tar -C "$smoke/notes" -xf -
+  [[ -d "$DATA/agents" ]] && cp -R "$DATA/agents" "$smoke/data/agents"
   [[ -d "$DATA/jobs" ]] && tar -C "$DATA/jobs" -cf - . | tar -C "$smoke/data/jobs" -xf -
   printf 'notes = "/notes"\n' >"$smoke/data/nocha.toml"
   docker run -d --name "$trial_name" --user "$NOCHA_UID:$NOCHA_GID" -e TZ="$TZ_" \

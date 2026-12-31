@@ -106,8 +106,8 @@ class Usage(unittest.TestCase):
         self.assertEqual(usage.import_logs(), 4)
         self.assertIsNone(usage.import_logs())
         self.assertEqual([(d["job"], d["agent"], d["kind"], d["cost"]) for d in usage.lines()],
-                         [("yoga", "assistant", "run", 0.5), ("yoga", "assistant", "reply", 0.2), ("gone", None, "run", 0.1),
-                          (None, "assistant", "chat", 0.2)])
+                         [("yoga", "nocha", "run", 0.5), ("yoga", "nocha", "reply", 0.2), ("gone", None, "run", 0.1),
+                          (None, "nocha", "chat", 0.2)])
         usage.FILE.unlink()
         old = time.time() - 86400
         os.utime(going, (old, old))

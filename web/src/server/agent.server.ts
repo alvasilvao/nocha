@@ -28,7 +28,7 @@ export const DMS_FOLDER = folders().dms
 
 /** Where a DM's questions are kept: DMs/<its agent's name> (a number after it if that folder is taken). */
 function folderOf(agent: string, label: string) {
-  const base = `${DMS_FOLDER}/${safeName(label) || agent}`
+  const base = `${DMS_FOLDER}/${agent === DEFAULT_AGENT.id ? 'Nocha' : safeName(label) || agent}`
   const taken = stmt('SELECT 1 FROM channels WHERE folder = ? COLLATE NOCASE')
   let folder = base
   for (let n = 2; taken.get(folder) || fs.existsSync(path.join(NOTES_DIR, ...folder.split('/'))); n++) folder = `${base} ${n}`

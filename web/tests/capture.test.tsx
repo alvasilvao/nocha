@@ -107,13 +107,13 @@ describe('typed', () => {
     server.ask.mockResolvedValue({ id: 41, error: null })
     const { rerender } = show({ compose: true })
     await write('why?')
-    await press('Ask Nocha')
+    await press('Ask nocha')
     await waitFor(() => expect(router.history.push).toHaveBeenCalledWith(expect.stringMatching(/\/41$/), expect.anything()))
     expect(server.ask).toHaveBeenCalledExactlyOnceWith({ data: { text: 'why?', key: expect.any(String) } })
     root.runner = false
     rerender(<CaptureButton target={null} compose />)
     await write('why?')
-    expect((await dialog()).queryByRole('button', { name: 'Ask Nocha' })).toBeNull()
+    expect((await dialog()).queryByRole('button', { name: 'Ask nocha' })).toBeNull()
   })
 
   it('offline, it waits here and goes when the connection is back, with the same key', async () => {

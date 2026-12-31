@@ -6,8 +6,8 @@ import { channelAt, hasThreadAt, withoutThread } from '#/lib/channel-link'
 import { paneKey } from '#/lib/page-top'
 import { keptText, setKeptText } from '#/lib/kept-text'
 
-const box = () => keptText('new-thread:dm-assistant')
-beforeEach(() => setKeptText('new-thread:dm-assistant', ''))
+const box = () => keptText('new-thread:dm-nocha')
+beforeEach(() => setKeptText('new-thread:dm-nocha', ''))
 
 it('a start for the message; one nothing was added to is replaced', () => {
   startMessage()
@@ -19,14 +19,14 @@ it('a start for the message; one nothing was added to is replaced', () => {
 })
 
 it('what I wrote and didn’t send stays', () => {
-  setKeptText('new-thread:dm-assistant', 'Nocha, give Tutor a new job: verbs')
+  setKeptText('new-thread:dm-nocha', 'Nocha, give Tutor a new job: verbs')
   startMessage('Sports')
   startMessage()
   expect(box()).toBe('Nocha, give Tutor a new job: verbs')
 })
 
 it('a new thread is open over its DM, or the agents', () => {
-  expect([hasThreadAt('/dms/nocha/new'), withoutThread('/dms/nocha/new'), channelAt('/dms/nocha/new')]).toEqual([true, '/dms/nocha', 'dm-assistant'])
+  expect([hasThreadAt('/dms/nocha/new'), withoutThread('/dms/nocha/new'), channelAt('/dms/nocha/new')]).toEqual([true, '/dms/nocha', 'dm-nocha'])
   expect([hasThreadAt('/agents/new'), hasThreadAt('/agents/7'), hasThreadAt('/agents'), withoutThread('/agents/7'), channelAt('/agents/7')]).toEqual([true, true, false, '/agents', null])
   // The list stays as it is beside it, though the thread is a route of its own.
   expect(paneKey('/agents/7', '/agents/$thread')).toBe(paneKey('/agents', '/agents'))

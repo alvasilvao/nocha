@@ -114,7 +114,8 @@ def _agent(ref):
     """An agent by its id or its name (one made just before is only known by its name)."""
     if agents.agent_exists(ref):
         return agents.load_agent(ref)
-    found = [x for x in agents.all_agents() if x.label.lower() == ref.strip().lower()]
+    name = agents.agent_name(ref)
+    found = [x for x in agents.all_agents() if x.id == name]
     if len(found) != 1:
         raise Refused(f"no agent called {ref}" if not found else f"more than one agent is called {ref}: use its id")
     return found[0]
@@ -243,7 +244,7 @@ def _do(a, by):
     a = _checked(a)
     do, who = a["do"], ("--from", by)
     if do == "new-agent":
-        if any(x.label.lower() == a["label"].strip().lower() for x in agents.all_agents()):
+        if any(x.id == agents.agent_name(a["label"]) for x in agents.all_agents()):
             raise Refused("there's an agent with that name already")
         lim = _rules(a["access"], "job") if "access" in a else permissions.Rules(**agents.DEFAULT_LIMITS)
         permissions.make_places(jobs.AGENTS, lim.write)
@@ -263,8 +264,8 @@ def _do(a, by):
             lim = _rules(a["access"], "job", had)
             permissions.make_places(jobs.AGENTS, lim.write)
             limits, said = ["--limits", _json(lim)], f" · the most its jobs may do:\n\n{_words(lim)}"
-        _tool("agent", "edit", x.id, *_fields(a, ("label", "icon", "about", "soul")), *limits, *who)
-        return f"✏️ **Changed the agent {agents.load_agent(x.id).label}** ({', '.join(k for k in a if k not in ('do', 'agent'))}){said}"
+        changed = json.loads(_tool("agent", "edit", x.id, *_fields(a, ("label", "icon", "about", "soul")), *limits, *who))
+        return f"✏️ **Changed the agent {agents.load_agent(changed['id']).label}** ({', '.join(k for k in a if k not in ('do', 'agent'))}){said}"
     name = _job(a["job"])
     if do == "edit-job":
         _tool("agent", "job-edit", name, *_fields(a, ("label", "icon", "instructions", "prompt")), *who)
