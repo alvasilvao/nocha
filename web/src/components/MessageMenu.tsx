@@ -5,6 +5,7 @@
 // "Remind me" and "more reactions" are views of the sheet; the desktop menu opens the sheet for them.
 import { Check, ChevronLeft, ChevronRight, SmilePlus } from 'lucide-react'
 import { Fragment, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { WithIcon } from '#/components/AgentIcon'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { DateField, TimeField } from '#/components/ui/date-time'
@@ -324,11 +325,16 @@ export function PointMenu({
   if (!model || !at) return null
   return (
     <DropdownMenu open onOpenChange={(o) => !o && onClose()} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <span aria-hidden className="pointer-events-none fixed size-0" style={{ left: at.x, top: at.y }} />
-      </DropdownMenuTrigger>
+      {/* Transformed ancestors (Catch up cards) would offset a fixed trigger from the viewport click. */}
+      {createPortal(
+        <DropdownMenuTrigger asChild>
+          <span aria-hidden className="pointer-events-none fixed size-0" style={{ left: at.x, top: at.y }} />
+        </DropdownMenuTrigger>,
+        document.body,
+      )}
       <DropdownMenuContent
         align="start"
+        collisionPadding={8}
         className="min-w-60"
         // Opened by the press: near an edge it's under the pointer, and letting go of that button isn't picking an item.
         onPointerUpCapture={(e) => (e.button === 2 || e.ctrlKey) && e.stopPropagation()}

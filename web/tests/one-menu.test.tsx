@@ -31,6 +31,19 @@ const LINKS = {
   website: '<a href="https://example.com/x">it</a>',
   mail: '<a href="mailto:ana@example.com">it</a>',
 }
+it('anchors a right-click in viewport coordinates outside the transformed Catch up card', async () => {
+  render(
+    <div style={{ willChange: 'transform' }}>
+      <MessageItem m={message({ html: `<p>See ${LINKS.website}</p>` })} />
+    </div>,
+  )
+  fireEvent.contextMenu(screen.getByText('it'), { clientX: 420, clientY: 310 })
+  const menu = await screen.findByRole('menu')
+  const anchor = document.getElementById(menu.getAttribute('aria-labelledby')!)!
+  expect(anchor.parentElement === document.body).toBe(true)
+  expect([anchor.style.left, anchor.style.top]).toEqual(['420px', '310px'])
+})
+
 it.each(Object.entries(LINKS))('a link to a %s: in a post, the lines it has in a note, then the post’s', async (_, html) => {
   const text = render(<NoteLinkMenu><div className="md" dangerouslySetInnerHTML={{ __html: html }} /></NoteLinkMenu>)
   const inNote = await menuOf(screen.getByText('it'))
