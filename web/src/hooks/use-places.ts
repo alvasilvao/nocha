@@ -10,7 +10,7 @@ import { folderName, placeFinder } from '#/lib/place-links'
 import type { FindPlace, Place } from '#/lib/place-links'
 
 /** `names`: what each is called in a text (`written` puts a channel's ~; a folder has its /), channels first; a folder that's a channel only as that. */
-export type PlacesHere = { find: FindPlace; names: { name: string; folder?: string; project?: string; channel: boolean }[] }
+export type PlacesHere = { find: FindPlace; names: { name: string; folder?: string; project?: string; projectFolder?: boolean; channel: boolean }[] }
 
 export function usePlaces(): PlacesHere {
   // One string: the channels' list is a new one after every load, and the editor draws again when this changes.
@@ -21,6 +21,7 @@ export function usePlaces(): PlacesHere {
   return useMemo(() => {
     const channels = joined.split('\n').filter((c) => c && agentOfDm(c) === null)
     const folderOf = new Map((marked ?? []).map((m) => [m.name, m.folder]))
+    const projectFolders = new Set(projects?.map((p) => p.folder))
     const isChannel = new Set((marked ?? []).map((m) => m.folder))
     return {
       find: placeFinder({ projects, channels, folders: folders ?? [], marked: marked ?? [] }),
@@ -29,7 +30,7 @@ export function usePlaces(): PlacesHere {
         ...channels.map((name) => ({ name, folder: folderOf.get(name), channel: true })),
         ...(folders ?? []).flatMap((folder) => {
           const name = isChannel.has(folder) ? null : folderName(folder)
-          return name ? [{ name: '/' + name, folder, channel: false }] : []
+          return name ? [{ name: '/' + name, folder, channel: false, projectFolder: projectFolders.has(folder) }] : []
         }),
       ],
     }

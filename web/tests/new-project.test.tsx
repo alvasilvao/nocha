@@ -101,3 +101,17 @@ it('suggests a free name for a Nocha project and allows a custom agent name', as
   fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
   await waitFor(() => expect(server.newProject).toHaveBeenCalledWith({ data: expect.objectContaining({ name: 'Nocha', agentName: 'nocha-dev' }) }))
 })
+
+it('starts a project conversation in the default DM and preserves an unsent draft', async () => {
+  const { keptText, setKeptText } = await import('#/lib/kept-text')
+  const box = 'new-thread:dm-nocha'
+  show()
+  const ask = screen.getByRole('button', { name: 'Ask Nocha' })
+  fireEvent.click(ask)
+  expect(router.history.push).toHaveBeenCalledWith('/dms/nocha/new', expect.anything())
+  expect(keptText(box)).toContain('create a project')
+  setKeptText(box, 'Keep this')
+  fireEvent.click(ask)
+  expect(keptText(box)).toBe('Keep this')
+  setKeptText(box, '')
+})

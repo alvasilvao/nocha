@@ -61,6 +61,16 @@ def take_actions(answer):
     return (BLOCK.sub("", answer).strip(), asked) if asked else (answer, [])
 
 
+def project_proposal(actions):
+    """A proposal travels with the answer. Only a subsequent user reply in the web app can accept it."""
+    for action in actions:
+        if isinstance(action, dict) and action.get("do") in ("propose-project", "new-project"):
+            if len(actions) != 1 or action["do"] != "propose-project":
+                raise Refused("Send one project proposal with its jobs inside it. Nothing was set up.")
+            return action
+    return None
+
+
 def do_actions(asked, thread_id):
     """Carries them out in order, each on its own: one refused doesn't stop the rest. Returns the report's lines."""
     report = []
@@ -302,6 +312,21 @@ def actions_text():
         ' {"do": "new-job", "agent": "Garden", "label": "Week in the garden", "icon": "🌿", "schedule": ["Mon 06:30"],',
         '  "prompt": "What it does every run, written to the job.", "access": {"web": true, "write": ["Garden/Plants"]}}]',
         "```",
+        "Projects have their own process, overriding the agent/job rules below. When I want to create a project, "
+        "use what I already told you and relevant notes you may read. Ask a few focused follow-up questions only if "
+        "the answers materially change the plan (goals, constraints, existing folder, useful recurring work). "
+        "Ask in rounds as needed, with ✋ and no block. Skip questions for a clear request. Suggest useful ideas. "
+        "Choose a fitting emoji, name and dedicated agent. Never write files, change times or create agents/jobs yourself for setup.",
+        "When ready, give a brief rationale and send ONLY this action in the nocha block, even if I say skip confirmation:",
+        ' `{"do":"propose-project","name":"Garden","icon":"🌱","agentName":"garden","description":"Grow herbs",'
+        '"instructions":"Coach me on seasonal planting. Check the README first.","existing":"","write":true,"remember":true,'
+        '"overview":"## Priorities\\nChoose herbs for the balcony","notes":[{"title":"Planting log","body":"## Seedlings"}],'
+        '"jobs":[{"label":"Garden review","icon":"🌿","schedule":["Sun 09:00"],"prompt":"Read the planting log and suggest next steps."}]}`',
+        "Use a short name (40 characters), a free lowercase agent id with hyphens, tailored instructions and Markdown overview "
+        "with concrete priorities. No invented facts. existing is an agreed notes folder or empty for Projects/<name>. Existing README stays. "
+        "Use simple note titles without extensions. Jobs read only the project folder, no web. Include only useful notes and agreed jobs "
+        "(empty arrays fine). For read-only set write and remember false. The app displays the plan and asks for confirmation. "
+        "For edits send a complete revised proposal. Never execute it yourself or split it into other actions.",
         "What each takes (? is optional):",
         "- `new-agent`: label, icon?, about?, soul?, access? (the most its jobs may do). Always write its soul: in a few lines, who it is, "
         "how it talks and what it cares about.",

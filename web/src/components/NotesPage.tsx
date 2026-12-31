@@ -2,7 +2,7 @@
 // the box that finds by name with one choice beside it, and rows under small headings. The rows: note-rows.tsx.
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ChevronRight, FilePlus } from 'lucide-react'
-import { FolderMark } from '#/components/FolderMark'
+import { FolderSign } from '#/components/FolderSign'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { PaneHeader } from '#/components/PaneHeader'
 import { SmallTabs } from '#/components/SmallTabs'
@@ -123,7 +123,7 @@ function Crumbs({ of, path, sort, className }: { of: 'folder' | 'tag'; path: str
     <nav aria-label={of === 'tag' ? 'Tags' : 'Folders'} className={cn('flex min-w-0 items-center', className)}>
       {all.map((c, i) => (
         <Fragment key={c.to}>
-          {i > 0 && (of === 'folder' ? <FolderMark aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />)}
+          {i > 0 && (of === 'folder' ? <FolderSign folder={c.to} aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />)}
           {i === all.length - 1 ? (
             <span aria-current="page" className="max-w-full shrink-0 truncate px-1">
               {c.name}

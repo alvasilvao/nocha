@@ -5,6 +5,8 @@
 // Documented for posters in web/README.md.
 import fs from 'node:fs'
 import path from 'node:path'
+import { DM_CHANNEL } from '#/lib/dm'
+import { projectProposal } from './project-proposal.server'
 import { notify } from './bus.server'
 import { HttpError } from './http.server'
 import { ROOT, db, stmt } from './db.server'
@@ -254,6 +256,14 @@ export function postMessage(raw: PostInput | unknown, opts: { quiet?: boolean } 
   }
   const author = input.author ?? channelId
   const isChannelBot = author === channelId
+  if (threadId && isChannelBot && channelId === DM_CHANNEL && input.meta?.projectProposal) {
+    try {
+      input.body += projectProposal(input.meta.projectProposal).review
+    } catch (e) {
+      input.meta = { ...input.meta, projectProposal: null }
+      input.body += '\n\nI couldn’t prepare this project. ' + errorText(e) + ' Ask me for a revised plan.'
+    }
+  }
   const version = input.version ?? null
 
   const by = `${ch.icon} ${ch.label}`

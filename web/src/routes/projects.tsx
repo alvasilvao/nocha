@@ -1,9 +1,10 @@
 import { ProjectMark } from '#/components/ProjectMark'
-import { createFileRoute, Link, useLoaderData } from '@tanstack/react-router'
+import { createFileRoute, Link, useLoaderData, useRouter } from '@tanstack/react-router'
 import { MessageCircle, Plus } from 'lucide-react'
 import { AgentIcon } from '#/components/AgentIcon'
 import { ProjectControls } from '#/components/ProjectControls'
 import { PaneHeader } from '#/components/PaneHeader'
+import { askForProject } from '#/lib/ask-project'
 import { openNewProject } from '#/components/SectionDialogs'
 import { Button } from '#/components/ui/button'
 import { channelLink } from '#/lib/channel-link'
@@ -17,10 +18,12 @@ export const Route = createFileRoute('/projects')({
 })
 
 export function Projects() {
+  const router = useRouter()
   const { projects = [], channels } = useLoaderData({ from: '__root__' })
   return (
     <div>
       <PaneHeader title="Projects" icon={<ProjectMark />}>
+        <Button size="sm" variant="outline" aria-label="Ask Nocha" onClick={() => askForProject(router)}><MessageCircle /><span className="hidden sm:inline">Ask Nocha</span></Button>
         <Button size="sm" onClick={() => openNewProject()}><Plus /> New project</Button>
       </PaneHeader>
       <div className="page-column space-y-6 px-4 py-5 pb-28 text-sm md:px-6">

@@ -15,6 +15,7 @@ import { ask } from '#/functions/agent'
 import { getNoteReach } from '#/functions/agents'
 import { afterSend } from '#/lib/after-send'
 import { hasThreadAt, NEW_THREAD } from '#/lib/channel-link'
+import { PROJECT, START, ONLY_START } from '#/lib/ask-project'
 import { DM_CHANNEL } from '#/lib/dm'
 import { keptText, setKeptText, useKeptText } from '#/lib/kept-text'
 import { saveTyped } from '#/lib/note-sessions'
@@ -23,9 +24,6 @@ import { openOverlay } from '#/lib/overlay'
 import { pastedWords } from '#/lib/pasted'
 
 const boxOf = (channel: string) => `new-thread:${channel}`
-const START = 'Nocha, help me create an agent or a job that can '
-/** A start with nothing after it: not something to send, or to keep. */
-const ONLY_START = /^Nocha, (help me create an agent or a job that can|give [^\n]+ a new job:)\s*$/
 const EXAMPLES = [
   'Every Friday morning, tell me what’s on near me this weekend',
   'Quiz me every morning on what I’m learning',
@@ -165,6 +163,8 @@ export function NewThread({
                   : `${who.label} can’t see this note. What it may read is in its limits, on the Agents page.`}
             </p>
           </>
+        ) : makes && text.startsWith(PROJECT) ? (
+          <p>Tell me what you’re working on. I’ll ask about any missing details and propose a folder, agent, notes and any useful jobs for you to review.</p>
         ) : makes ? (
           <>
             <p>What do you want done? Say it in your own words, and I’ll work out whether it takes an agent, a job, or both.</p>

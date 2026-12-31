@@ -8,8 +8,10 @@ import { postMessage } from './messages.server'
 import { replyRunning } from './answer-runs.server'
 import { startReply } from './answers.server'
 import { defaultAgent, mentionIn } from './mentions.server'
-import { latestReplyId, markThreadRead, markThreadUnread, threadRows } from './threads.server'
+import { isQuestion, metaOf, latestReplyId, markThreadRead, markThreadUnread, threadRows } from './threads.server'
 import { currentMessageId } from './todos.server'
+import { DM_CHANNEL } from '#/lib/dm'
+import { projectProposal } from './project-proposal.server'
 import { errorText } from '#/lib/errors'
 
 /**
@@ -32,6 +34,25 @@ export async function sendReply(postId: number, text: string, pasted = 0) {
   didLook('reply')
   clearDraft(t.post.id)
   markThreadRead(t.post.id, id)
+  // Consume only the immediately preceding plan. Posting the user's reply above prevents replay.
+  const last = t.replies.at(-1)
+  if (!mention && t.post.channel_id === DM_CHANNEL && isQuestion(t.post) && last?.author === DM_CHANNEL &&
+      /^(?:yes|yes,? please|create project|yes,? create (?:it|the project))[.!]?$/i.test(text.trim())) {
+    const meta = metaOf(last.meta)
+    if (meta.projectProposal && !meta.mention && meta.replyTo === (t.replies.at(-2) ?? t.post).id) {
+      let body
+      try {
+        const plan = projectProposal(meta.projectProposal)
+        if (!last.body.endsWith(plan.review)) throw new Error('Please ask for a fresh proposal.')
+        const { acceptProject } = await import('./projects.server')
+        body = await acceptProject(plan)
+      } catch (e) {
+        body = 'Project setup stopped. ' + errorText(e)
+      }
+      postMessage({ channel: DM_CHANNEL, threadId: t.post.id, body, meta: { replyTo: id, projectResult: true } })
+      return { id, error: null }
+    }
+  }
   if (!t.botAnswers && !mention) return { id, error: null as string | null }
   try {
     await startReply(id)

@@ -42,6 +42,34 @@ class DmActions(unittest.TestCase):
         self.assertEqual(dm_actions.take_actions("```nocha\n[oops\n```"), ("", [None]))
         self.assertIn("doesn't read", self.do(None))
 
+    def test_project_is_only_a_proposal(self):
+        plan = {"do": "propose-project", "name": "Garden"}
+        for actions in ([plan, *SCOUT], [{"do": "new-project"}]):
+            with self.assertRaises(dm_actions.Refused):
+                dm_actions.project_proposal(actions)
+        spec = NOCHA / "state/replies/99.json"
+        spec.parent.mkdir(parents=True, exist_ok=True)
+        spec.write_text(json.dumps({"replyId": 99, "threadId": 98, "channel": "dm-nocha", "job": "claude",
+                                    "agent": "claude", "question": True, "text": "create a project", "session": None}))
+        answer = "My plan.\n```nocha\n" + json.dumps([plan]) + "\n```"
+        with (mock.patch.object(bot.claude_run, "run", return_value=(None, True, answer)),
+              mock.patch.object(bot, "post") as post, mock.patch.object(bot, "status"),
+              mock.patch.object(bot, "do_actions") as execute, mock.patch.object(bot, "set_times") as times,
+              mock.patch.object(bot.signal, "signal"), mock.patch("sys.argv", ["bot-reply", str(spec)])):
+            bot.main()
+        execute.assert_not_called()
+        times.assert_not_called()
+        _, body, meta = post.call_args.args
+        self.assertEqual(body, "My plan.")
+        self.assertEqual(meta["projectProposal"], plan)
+        self.assertTrue(meta["needsMe"])
+
+    def test_project_result_reaches_the_resumed_session_once(self):
+        history = [{"who": "me", "text": "yes"}, {"who": "bot", "text": "Scheduled review", "projectResult": True}]
+        self.assertIn("Scheduled review", reply_prompt.meanwhile({"history": history}))
+        history.append({"who": "bot", "text": "Next steps"})
+        self.assertEqual(reply_prompt.meanwhile({"history": history}), "")
+
     def test_an_agent_and_its_job(self):
         report = self.do(*SCOUT)
         self.assertIn("New agent 🤖 stockholm-ai", report)
@@ -103,6 +131,8 @@ class DmActions(unittest.TestCase):
     def test_only_the_default_agents_dm_is_told(self):
         self.do({"do": "new-agent", "label": "Tutor"})
         told = lambda c: reply_prompt.prompt_for({"agent": "claude", "channel": c, "text": "hi", "dmContext": "x\n"}, False)  # noqa: E731
+        self.assertIn("propose-project", told("dm-nocha"))
+        self.assertNotIn("propose-project", told("dm-tutor"))
         self.assertIn("```nocha", told("dm-nocha"))
         self.assertNotIn("```nocha", told("dm-tutor"))
         self.assertIn("(/dms/nocha/new)", told("dm-tutor"))

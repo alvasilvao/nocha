@@ -82,7 +82,7 @@ import pi_run  # noqa: E402
 import jobs  # noqa: E402
 import agents  # noqa: E402
 import permissions  # noqa: E402
-from dm_actions import do_actions, take_actions  # noqa: E402
+from dm_actions import Refused, do_actions, project_proposal, take_actions  # noqa: E402
 from reply_changes import set_times, settle, snapshot, take_times  # noqa: E402
 from reply_prompt import (  # noqa: E402
     AGENT, answer_parts, commands_text, continued_prompt, dm_agent, mention_prompt, NOTES, notes_instructions,
@@ -456,6 +456,7 @@ def main():
     report = settle_once()
     if ok and answer:
         changed = False
+        proposal = None
         if claude_run.is_session_id(sid) and not mention:
             latest.write_text(sid)
             kept.write_text(json.dumps({"session": sid, "compactions": squeezed,
@@ -467,15 +468,26 @@ def main():
             answer, asked = take_times(answer)
             for f in dm_locks.values():  # its own jobs' changes are checked: bin/agent takes the lock itself
                 f.close()
-            done = do_actions(actions, thread_id)
-            changed = bool(done)
-            report += done + set_times(asked, thread_id)
+            try:
+                proposal = project_proposal(actions)
+                if proposal is None:
+                    done = do_actions(actions, thread_id)
+                    changed = bool(done)
+                    report += done + set_times(asked, thread_id)
+                else:
+                    answer = answer or "Here’s the proposed project."
+            except Refused as e:
+                report.append(str(e))
             answer = answer or "✅"  # only its requests: the report is the answer
         answer, sign = signal_of(answer)
+        if proposal:
+            sign = "needs-me"
         # Done, with nothing to say: ✅ on my message is the answer (no post, no push). With a change to
         # show, or if Nocha didn't get it, it's posted as any answer.
         if not (sign == "done" and not report and status(reply_id, "done", ack=True)):
             meta = {"replyTo": reply_id}
+            if proposal:
+                meta["projectProposal"] = proposal
             if sid:
                 meta["claudeSession"] = sid
             if sign == "needs-me":

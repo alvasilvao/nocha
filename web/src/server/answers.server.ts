@@ -128,6 +128,7 @@ export async function startReply(replyId: number) {
           who: r.author === 'me' ? 'me' : 'bot',
           text: r.body,
           name: r.author === 'me' ? undefined : r.author_name,
+          projectResult: metaOf(r.meta).projectResult === true || undefined,
           mention: to ? agentLabel(to) : undefined,
         }
       }),

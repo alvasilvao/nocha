@@ -56,17 +56,21 @@ def fresh_context(spec):
 
 
 def meanwhile(spec):
-    """For a conversation that goes on: what I said since its last answer to an agent named with @, and
-    what that agent answered. It hasn't seen either. "" when there's none."""
+    """A resumed conversation hasn't seen exchanges with @mentions or project setup results."""
     since = []
     for h in spec.get("history") or []:
-        if h.get("mention"):
+        if h.get("projectResult"):
+            since.append({**h, "mention": "Project setup after confirmation"})
+        elif h.get("mention"):
             since.append(h)
         elif h.get("who") != "me":
             since = []
     if not since:
         return ""
-    return "\n".join(["(Since your last answer, I asked someone else in this thread:)", "",
+    heading = "(Since your last answer, I asked someone else in this thread:)"
+    if any(h.get("projectResult") for h in since):
+        heading = "(Since your last answer, the following happened in this thread:)"
+    return "\n".join([heading, "",
                       *(line for h in since for line in (said(h), ""))])
 
 

@@ -3,7 +3,7 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { File, Film, Hash, Image, Music } from 'lucide-react'
 import { NoteSign } from '#/components/NoteSign'
-import { FolderMark } from '#/components/FolderMark'
+import { FolderSign } from '#/components/FolderSign'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { JournalMark } from '#/components/JournalMark'
 import { NoteListLink } from '#/components/NoteListLink'
@@ -52,7 +52,7 @@ const howMany = (n: number, files = 0) =>
 export function FolderRow({ path, where, count, files, sort, menus }: { path: string; where?: string; count: number; files?: number; sort?: FolderSort; menus: Notes }) {
   const name = path.split('/').pop()!
   const channel = menus.channels.get(path)?.name
-  const mark = channel === 'journal' ? <JournalMark aria-label="Journal" /> : channel ? <ChannelIcon aria-label="Channel" /> : <FolderMark aria-label="Folder" />
+  const mark = channel === 'journal' ? <JournalMark aria-label="Journal" /> : channel ? <ChannelIcon aria-label="Channel" /> : <FolderSign folder={path} />
   return (
     <FolderMenu<HTMLDivElement> folder={{ name, path }} notes={menus}>
       {(ref, menuOpen, more) => (

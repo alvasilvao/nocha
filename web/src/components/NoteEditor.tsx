@@ -236,7 +236,7 @@ function linkCompletion(getNotes: () => NoteRef[], getPlaces: () => PlacesHere) 
   }
 }
 
-const placeOption = (p: PlacesHere['names'][number]) => ({ label: p.name, displayLabel: p.project ? p.name : p.name.replace(/^\//, ''), type: p.project ? 'project' : p.channel ? 'channel' : 'folder', detail: p.project ? 'Project · ' + p.project : p.channel ? 'Channel' : 'Folder' })
+const placeOption = (p: PlacesHere['names'][number]) => ({ label: p.name, displayLabel: p.project ? p.name : p.name.replace(/^\//, ''), type: p.project || p.projectFolder ? 'project' : p.channel ? 'channel' : 'folder', detail: p.project ? 'Project · ' + p.project : p.projectFolder ? 'Project folder' : p.channel ? 'Channel' : 'Folder' })
 
 /** Typing ~ and a letter (at a line's start or after a space) suggests channels. */
 function placeCompletion(getPlaces: () => PlacesHere) {

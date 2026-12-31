@@ -1,3 +1,4 @@
+import { FolderSign } from '#/components/FolderSign'
 // What can be done to a note or a folder (rename, move, star, remind, delete, show as a channel), and the menu
 // that offers it: a long-press or a right-click on its row, or the row's ⋯ button. Used by a folder's page
 // (routes/folders.$.tsx, the notes explorer), Starred (routes/starred.tsx) and my own sections (PanelSections.tsx).
@@ -359,7 +360,7 @@ const shortPath = (path: string) => {
 export const noteMenu = (n: NoteRef, isPost: boolean, actions: Actions, inSection?: PanelSection): MenuModel => ({
   title: noteName(n.title),
   actions: [
-    { label: shortPath(n.folder) || 'All notes', icon: n.folder ? <FolderMark /> : <AllNotesMark />, group: 'In folder', onSelect: () => actions.showFolder(n.folder) },
+    { label: shortPath(n.folder) || 'All notes', icon: n.folder ? <FolderSign folder={n.folder} /> : <AllNotesMark />, group: 'In folder', onSelect: () => actions.showFolder(n.folder) },
     ...(isPost ? [{ label: 'Open as note', icon: <NotebookPen />, onSelect: () => actions.openAsNote(n) }] : []),
     starAction('note', n.id, actions),
     ...sectionActions({ kind: 'note', ref: n.id }, n.title, inSection, (s) => actions.leaveSection(s, { kind: 'note', ref: n.id })),

@@ -4,7 +4,7 @@ import { ProjectMark } from '#/components/ProjectMark'
 // post's own (MessageItem.tsx). A note's are its row's (note-actions.tsx), after ways to open it; a file's, file-menu.tsx.
 import { useRouter } from '@tanstack/react-router'
 import { Copy, FilePlus, Folder, Hash, Link2, Maximize2, PanelRight } from 'lucide-react'
-import { FolderMark } from '#/components/FolderMark'
+import { FolderSign } from '#/components/FolderSign'
 import { written } from '#/lib/place-links'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -107,7 +107,7 @@ export function LinkMenuModel({ pressed: was, s = {}, children }: { pressed: Pre
       }
       const group = place?.folder ?? 'Channel'
       const own = [
-        ...(place ? [{ label: place.channel ? 'Open the channel' : 'Open the folder', icon: place.channel ? <ChannelIcon /> : <FolderMark />, group, onSelect: () => openPlace(router, place) }] : []),
+        ...(place ? [{ label: place.channel ? 'Open the channel' : 'Open the folder', icon: place.channel ? <ChannelIcon /> : <FolderSign folder={place.folder ?? ''} />, group, onSelect: () => openPlace(router, place) }] : []),
         // A channel's notes, as files.
         ...(place?.channel && place.folder ? [{ label: 'Show in All notes', icon: <Folder />, group, onSelect: () => notes.actions.showFolder(place.folder!) }] : []),
         { label: target.startsWith('/') ? 'Copy /link' : 'Copy ~link', icon: <Copy />, group, onSelect: () => void copy(written(target), 'Link') },

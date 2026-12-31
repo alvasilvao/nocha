@@ -1,6 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { agentOfDm, dmChannelOf } from '#/lib/dm'
+import { errorText } from '#/lib/errors'
+import { notify } from './bus.server'
+import type { projectProposal } from './project-proposal.server'
 import { reachOf } from '#/lib/ask-note'
 import { lastEmoji } from '#/lib/section-icon'
 import type { ProjectInput, ProjectLink, ProjectSettings } from '#/lib/projects'
@@ -53,7 +56,7 @@ export async function setProjectMemory(id: number, enabled: boolean) {
 
 const creating = new Set<string>()
 
-export async function createProject(input: ProjectInput) {
+export async function createProject(input: ProjectInput, overviewText?: string) {
   const name = checkTitle(input.name)
   const icon = lastEmoji(input.icon) || '📁'
   const description = input.description.trim()
@@ -100,7 +103,7 @@ export async function createProject(input: ProjectInput) {
       setInSection(section, { kind: 'note', ref: overview }, true)
       setInSection(section, { kind: 'folder', ref: folder }, true)
       stmt('INSERT INTO projects (name, folder, overview, channel, section_id, description, ref) VALUES (?, ?, ?, ?, ?, ?, ?)').run(name, folder, overview, channel, section, description, freeProjectRef(db, name))
-      if (!old) createNote(overview, ['# ' + name, description, '## Goals', '## Current priorities', '## Decisions', '## Open questions', '## Key notes'].filter(Boolean).join('\n\n') + '\n')
+      if (!old) createNote(overview, ['# ' + name, description, overviewText || '## Goals\n\n## Current priorities\n\n## Decisions\n\n## Open questions\n\n## Key notes'].filter(Boolean).join('\n\n') + '\n')
       const memory = input.write === true && input.remember === true ? newMemory(folder, section) : null
       stmt('UPDATE projects SET memory = ?, remember = ?, in_sidebar = ? WHERE channel = ?').run(memory, Number(!!memory), Number(input.sidebar !== false), channel)
       return { id: stmt('SELECT id FROM projects WHERE channel = ?', true).get(channel) as number, section, channel, overview, memory }
@@ -265,4 +268,33 @@ export async function updateProject(input: ProjectSettings) {
   } finally {
     changing.delete(p.channel)
   }
+}
+
+export async function acceptProject(plan: ReturnType<typeof projectProposal>) {
+  const { makeCustomJob } = await import('./new-job.server')
+  const { input, folder, overview, notes, jobs } = plan
+  const made = await createProject(input, overview)
+  const agent = agentOfDm(made.channel)!
+  const result = ['[Open project](/projects/' + made.id + ') · @' + agent]
+  for (const note of notes) {
+    try {
+      createNote(folder + '/' + note.title, '# ' + note.title + '\n\n' + note.body + '\n')
+      result.push('Created note · ' + note.title)
+    } catch (e) {
+      result.push('Skipped note ' + note.title + ' · ' + errorText(e))
+    }
+  }
+  for (const job of jobs) {
+    try {
+      await makeCustomJob({
+        ...job, agent, instructions: '',
+        rules: { read: ['job', 'notes:' + folder], write: ['job:data'], web: false, agents: false, shell: false, commands: [] },
+      })
+      result.push('Scheduled ' + job.label + ' · ' + job.schedule.join(', '))
+    } catch (e) {
+      result.push('Couldn’t schedule ' + job.label + ' · ' + errorText(e))
+    }
+  }
+  notify('sidebar')
+  return result.join('\n\n')
 }
