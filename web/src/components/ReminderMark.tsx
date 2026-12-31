@@ -1,8 +1,8 @@
-// The mark of Reminders: !, for what came due, beside a channel's ~ (ChannelIcon.tsx) and a note's : (NoteMark.tsx). It names the page and what's in it;
-// setting one (Remind me), and the time one comes back, keep the clock. It has the text's colour, as the others do: red, it would read as an error.
+// Reminders use the To-do ring with an exclamation mark. Scheduling and reminder times keep the clock.
 import { createLucideIcon } from 'lucide-react'
 
 export const ReminderMark = createLucideIcon('reminder-mark', [
-  ['path', { d: 'M12 4.5v9.5', key: 'line' }],
-  ['circle', { cx: '12', cy: '18.6', r: '0.9', fill: 'currentColor', key: 'dot' }],
+  ['circle', { cx: '12', cy: '12', r: '7.5', key: 'ring' }],
+  ['path', { d: 'M12 8.5v4', key: 'line' }],
+  ['path', { d: 'M12 15.5h.01', key: 'dot' }],
 ])
