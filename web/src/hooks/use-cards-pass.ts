@@ -13,7 +13,7 @@ type Page = '/catch-up' | '/notes-news'
 /** For each card gone past: the key its mark can be undone with, or null if it was kept unread. */
 type Done = (string | null)[]
 /**
- * A pass left: for the history entry it was in (a thread opened from it: Back returns to it), or for
+ * A pass left: for the history entry it was in (a thread or note opened from it: Back returns to it), or for
  * the page opened next (`again`: Undo in the closing toast).
  */
 type Left = { cards: unknown[]; done: Done; y: number; key?: string; again?: boolean }
@@ -43,6 +43,23 @@ export function useCardsPass<C>(page: Page, loaded: C[]) {
   const [cards] = useState(() => (resumed?.cards as C[] | undefined) ?? loaded)
   const [done, setDone] = useState<Done>(resumed?.done ?? [])
   const i = done.length
+
+  // Off to anything opened from a card (its thread, a note or a page linked in it): Back returns to it.
+  const now = useRef({ cards, done })
+  now.current = { cards, done }
+  useEffect(
+    () =>
+      router.subscribe('onBeforeNavigate', ({ fromLocation: from, pathChanged }) => {
+        if (from?.pathname !== page || !pathChanged) return
+        const pass = now.current
+        // Through them all: nothing to come back to.
+        if (pass.done.length >= pass.cards.length) return void left.delete(page)
+        // The first is the one in front (components/CardsPage.tsx).
+        const y = document.querySelector('[data-cards-scroll]')?.scrollTop ?? 0
+        left.set(page, { ...pass, key: from.state.__TSR_key, y })
+      }),
+    [page, router],
+  )
 
   const moved = useRef(-Infinity)
   const move = (fn: () => void) => {
@@ -94,11 +111,6 @@ export function useCardsPass<C>(page: Page, loaded: C[]) {
           else void router.navigate({ to: page })
         },
       }
-    },
-    /** Off to something opened from a card: Back returns to it. */
-    leave: () => {
-      const y = document.querySelector('[data-cards-scroll]')?.scrollTop ?? 0
-      left.set(page, { key: entry, cards, done, y })
     },
   }
 }

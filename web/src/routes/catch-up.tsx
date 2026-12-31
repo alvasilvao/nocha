@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { memo, useEffect } from 'react'
 import { toast } from 'sonner'
 import { CardHead, CardsFoot, CardsPage } from '#/components/CardsPage'
 import { MessageItem } from '#/components/MessageItem'
@@ -33,7 +33,6 @@ function CatchUp() {
   const loaded: CatchUpCard[] = Route.useLoaderData()
   const pass = useCardsPass('/catch-up', loaded)
   const { cards, card, i } = pass
-  const open = useOpenThread(card?.channel.name ?? '', 'catch-up')
 
   // Nothing (left) to go through: back to the list this was opened from, or it in this page's place.
   const toList = () => closeOverlay(router, router.buildLocation(catchUpLink()).href)
@@ -68,67 +67,61 @@ function CatchUp() {
   }
 
   if (!card) return null
-  const only = onlyPost(card)
-  const openThread: OpenThread = (postId, item) => {
-    pass.leave()
-    open(postId, item)
-  }
-  const next = cards.at(i + 1)
   return (
     <CardsPage
+      cards={cards}
       at={i}
-      left={cards.length - i}
+      card={(c) => ({
+        head: <ChannelHead card={c} />,
+        body: <ChannelPosts card={c} />,
+        bar: c.messages.length === 1 && <PostReply card={c} />,
+      })}
       startAt={pass.startAt}
-      head={<ChannelHead card={card} onLeave={pass.leave} />}
-      nextHead={next && <ChannelHead card={next} />}
       onUndo={pass.undo}
-      bar={only !== null && <CardReplyBar key={only} postId={only} onOpenThread={() => openThread(only)} />}
       keep={{ label: 'Keep unread', go: () => pass.next() }}
       mark={{ label: 'Mark read', go: () => pass.next(markRead(card)) }}
       foot={<CardsFoot onClick={toList}>See all posts</CardsFoot>}
-    >
-      <ChannelPosts card={card} openThread={openThread} replies={only === null} />
-    </CardsPage>
+    />
   )
 }
 
-/** The channel, which opens it (`onLeave`: it is; none: the card behind, only seen), and how many posts are new. */
-function ChannelHead({ card, onLeave }: { card: CatchUpChannel; onLeave?: () => void }) {
+/** The channel, which opens it, and how many posts are new. */
+const ChannelHead = memo(function ChannelHead({ card }: { card: CatchUpChannel }) {
   const named = useChannelNamed()
   const name = named(card.channel.name)
   return (
     <CardHead
       icon={card.channel.icon}
       name={
-        onLeave ? (
-          <PageMenu title={name}>
-            {(ref) => (
-              <Link ref={ref} {...channelLink(card.channel.name)} onClick={onLeave} className="underline-offset-4 select-none [-webkit-touch-callout:none] hover:underline">
-                {name}
-              </Link>
-            )}
-          </PageMenu>
-        ) : (
-          name
-        )
+        <PageMenu title={name}>
+          {(ref) => (
+            <Link ref={ref} {...channelLink(card.channel.name)} className="underline-offset-4 select-none [-webkit-touch-callout:none] hover:underline">
+              {name}
+            </Link>
+          )}
+        </PageMenu>
       }
     >
       {card.unread > card.messages.length ? `The first ${card.messages.length} of ${card.unread} new messages` : `${card.unread} new ${card.unread === 1 ? 'message' : 'messages'}`}
     </CardHead>
   )
-}
+})
 
-/** The card's post, if it has just one; null: several. */
-const onlyPost = (card: CatchUpChannel) => (card.messages.length === 1 ? card.messages[0].id : null)
-
-type OpenThread = (postId: number, item?: string) => void
-
-/** `replies`: Reply under each post (several; a card with one has the box along its bottom). */
-function ChannelPosts({ card, openThread, replies }: { card: CatchUpChannel; openThread: OpenThread; replies: boolean }) {
-  const reply = (id: number) => (replies ? <CardReply postId={id} onOpenThread={() => openThread(id)} /> : undefined)
+// Memo, as the head: moving on doesn't draw the cards built already again.
+/** The new posts. Several have Reply under each; one alone has the box along the card's bottom (PostReply). */
+const ChannelPosts = memo(function ChannelPosts({ card }: { card: CatchUpChannel }) {
+  const openThread = useOpenThread(card.channel.name, 'catch-up')
+  const several = card.messages.length > 1
+  const reply = (id: number) => (several ? <CardReply postId={id} onOpenThread={() => openThread(id)} /> : undefined)
   return (
     <MessageDays messages={card.messages}>
-      {(m, place) => <MessageItem m={m} place={place} onOpenThread={(item) => openThread(m.id, item)} reply={reply(m.id)} replyBoxed={!replies} />}
+      {(m, place) => <MessageItem m={m} place={place} onOpenThread={(item) => openThread(m.id, item)} reply={reply(m.id)} replyBoxed={!several} />}
     </MessageDays>
   )
-}
+})
+
+const PostReply = memo(function PostReply({ card }: { card: CatchUpChannel }) {
+  const openThread = useOpenThread(card.channel.name, 'catch-up')
+  const { id } = card.messages[0]
+  return <CardReplyBar postId={id} onOpenThread={() => openThread(id)} />
+})

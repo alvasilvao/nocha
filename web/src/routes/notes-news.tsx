@@ -62,21 +62,17 @@ function NotesNews() {
   }
 
   if (!card) return null
-  const next = cards.at(i + 1)
   return (
     <CardsPage
+      cards={cards}
       at={i}
-      left={cards.length - i}
+      card={(c) => ({ head: <RunHead card={c} />, body: <RunCard card={c} /> })}
       startAt={pass.startAt}
-      head={<RunHead card={card} />}
-      nextHead={next && <RunHead card={next} />}
       onUndo={pass.undo}
       keep={{ label: 'Keep unseen', go: () => pass.next() }}
       mark={{ label: 'Mark seen', go: () => pass.next(markSeen(card)) }}
       foot={<CardsFoot onClick={toList}>See all updates</CardsFoot>}
-    >
-      <RunCard card={card} onLeave={pass.leave} />
-    </CardsPage>
+    />
   )
 }
 
@@ -93,9 +89,9 @@ function RunHead({ card }: { card: NewRun }) {
 
 /**
  * One run: what it did in a sentence, then each note with what's new, gone or reworded since I saw it.
- * Those with no line of text changed are one quiet line at the end. `onLeave`: a note is opened.
+ * Those with no line of text changed are one quiet line at the end.
  */
-function RunCard({ card, onLeave }: { card: NewRun; onLeave: () => void }) {
+function RunCard({ card }: { card: NewRun }) {
   const menus = useAllNotes()
   const quiet = card.notes.filter((n) => n.did === 'quiet')
   return (
@@ -108,7 +104,7 @@ function RunCard({ card, onLeave }: { card: NewRun; onLeave: () => void }) {
             <NoteMenu<HTMLDivElement> note={n} notes={menus}>
               {(ref, menuOpen) => (
                 <div ref={ref} data-menu={menuOpen ? '' : undefined} className={`${heldRow} -mx-1 rounded-md px-1`}>
-                  <Link to="/notes/$" params={{ _splat: noteSlug(n.id) }} search={{}} onClick={onLeave} className="font-medium hover:underline underline-offset-4">
+                  <Link to="/notes/$" params={{ _splat: noteSlug(n.id) }} search={{}} className="font-medium hover:underline underline-offset-4">
                     {noteName(n.title)}
                   </Link>
                   {n.folder && <span className="ml-2 text-xs text-muted-foreground">{n.folder}</span>}
@@ -148,7 +144,7 @@ function RunCard({ card, onLeave }: { card: NewRun; onLeave: () => void }) {
           {quiet.map((n, i) => (
             <Fragment key={n.id}>
               {i > 0 && ', '}
-              <Link to="/notes/$" params={{ _splat: noteSlug(n.id) }} search={{}} onClick={onLeave} className="hover:underline underline-offset-4">
+              <Link to="/notes/$" params={{ _splat: noteSlug(n.id) }} search={{}} className="hover:underline underline-offset-4">
                 {noteName(n.title)}
               </Link>
             </Fragment>

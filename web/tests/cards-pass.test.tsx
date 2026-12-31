@@ -66,3 +66,25 @@ it('Undo in the closing toast opens the page at the last card, once', async () =
   again.unmount()
   expect(open().result.current.card).toBe('a')
 })
+
+it('Back from anything opened from a card returns to it, where it was; opened anew, it starts over', async () => {
+  const page = (key: string) => Object.assign(router.history.location, { state: { __TSR_key: key } })
+  const go = (key: string, pass: ReturnType<typeof open>) => {
+    const [, onNavigate] = router.subscribe.mock.lastCall as unknown as [string, (e: object) => void]
+    onNavigate({ fromLocation: { pathname: '/catch-up', state: { __TSR_key: key } }, pathChanged: true })
+    pass.unmount()
+  }
+  page('one')
+  const first = open()
+  await act(async () => first.result.current.next(yes))
+  const scroller = document.body.appendChild(Object.assign(document.createElement('div'), { scrollTop: 120 }))
+  scroller.dataset.cardsScroll = ''
+  go('one', first)
+  scroller.remove()
+
+  const back = open()
+  expect(back.result.current).toMatchObject({ card: 'b', marked: 1, startAt: 120 })
+  back.unmount()
+  page('two')
+  expect(open().result.current.card).toBe('a')
+})

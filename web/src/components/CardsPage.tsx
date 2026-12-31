@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useDeferredValue, useEffect, useRef } from 'react'
 import { Check, X } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { useCardSwipe } from '#/hooks/use-card-swipe'
@@ -11,33 +11,45 @@ const onPanel = 'text-white/80 hover:bg-white/10 hover:text-white dark:hover:bg-
 const MARK = 'bg-[oklch(0.5_0.12_158)] text-white'
 const KEEP = 'bg-[oklch(0.42_0.02_270)] text-white'
 
+/** How many cards behind the front one are built already, so the next is there at once: two, for quick taps. */
+const AHEAD = 2
+
+/** A card's parts. */
+export type CardParts = {
+  /** Its name. */
+  head: React.ReactNode
+  body: React.ReactNode
+  /** Along its bottom: a reply box. */
+  bar?: React.ReactNode
+}
+
 /**
  * A page that goes through cards one at a time (Catch up, New in notes), as a stack on the side panel's
  * colour: how many are left, the card with its name in the middle, and the buttons that move on, which a
  * swipe does too: right marks it, left keeps it. Only the card scrolls, on a phone too: with the page
  * scrolling under a fixed bar, iOS could leave the header and the bar behind, floating in the middle of
- * the text. `at`: which card it is; each starts at its top.
+ * the text. `at`: which card it is; each starts at its top. The next ones are built behind it, once it
+ * shows, and stay as they are when they come to the front: their text, pictures and reply box are there.
  */
-export function CardsPage({ at, left, startAt = 0, head, nextHead, onUndo, bar, keep, mark, foot, children }: {
+export function CardsPage<C>({ cards, at, card: partsOf, startAt = 0, onUndo, keep, mark, foot }: {
+  cards: C[]
   at: number
-  /** How many cards are left, this one too. */
-  left: number
+  /** What's on a card. Called for the ones behind too, which can't be pressed. */
+  card: (c: C) => CardParts
   /** How far down the card starts: where it was left, when coming back to it. */
   startAt?: number
-  /** The card's name, and the next one's, which shows as this one goes. */
-  head: React.ReactNode
-  nextHead?: React.ReactNode
   /** Back to the card before, as it was (none yet: the button is there, off). */
   onUndo?: () => void
-  /** Along the card's bottom: a reply box. */
-  bar?: React.ReactNode
   /** On to the next: this one as it is, or marked. */
   keep: { label: string; go: () => void }
   mark: { label: string; go: () => void }
   /** Under the buttons: the way past the cards. */
   foot?: React.ReactNode
-  children: React.ReactNode
 }) {
+  const left = cards.length - at // this one too
+  // Deferred: the front card never waits for those behind it, on opening or moving on.
+  const built = useDeferredValue(at + AHEAD, at)
+  const shown = cards.slice(at, Math.max(at, Math.min(built, at + AHEAD)) + 1)
   const router = useRouter()
   const close = useCallback(() => goBack(router, 'arrow'), [router])
   useEffect(() => {
@@ -80,7 +92,6 @@ export function CardsPage({ at, left, startAt = 0, head, nextHead, onUndo, bar, 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- startAt is where this card starts, read as it's shown
   }, [at, router])
 
-  const top = 'flex min-h-14 shrink-0 flex-col items-center justify-center border-b px-4 py-2 text-center'
   return (
     <div className="flex h-dvh flex-col overflow-clip bg-(--panel) md:h-full">
       <header className="grid h-(--pane-header) shrink-0 grid-cols-[1fr_auto_1fr] items-center px-3 pt-[env(safe-area-inset-top)] text-white md:px-5">
@@ -94,31 +105,44 @@ export function CardsPage({ at, left, startAt = 0, head, nextHead, onUndo, bar, 
           Undo
         </Button>
       </header>
-      <div className="relative mx-3 mt-1 min-h-0 flex-1 md:mx-auto md:w-full md:max-w-[46rem]">
+      <div className="relative isolate mx-3 mt-1 min-h-0 flex-1 md:mx-auto md:w-full md:max-w-[46rem]">
         {left > 2 && <div aria-hidden className="absolute inset-0 origin-bottom -rotate-2 rounded-2xl bg-background opacity-40" />}
-        {left > 1 && (
-          <div aria-hidden inert className="absolute inset-0 origin-bottom -rotate-1 overflow-hidden rounded-2xl bg-background brightness-90">
-            <div className={top}>{nextHead}</div>
-          </div>
-        )}
-        <div key={at} ref={card} data-no-swipe-back className="relative flex h-full flex-col overflow-hidden rounded-2xl bg-background shadow-lg shadow-black/25 will-change-transform">
-          <div className={top}>{head}</div>
-          {/* The card's name is outside: the day pills stick to the top of this box. */}
-          <div ref={scroller} data-cards-scroll className="pane-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 [--pane-header:0px]">
-            {children}
-          </div>
-          {bar && <div className="relative z-10 shrink-0 border-t bg-background px-4 py-3">{bar}</div>}
-          {/* What letting go does, over the card as it's swiped (hooks/use-card-swipe.ts). */}
-          <Sign side="right" className={MARK}>
-            <span className="grid size-12 place-items-center rounded-full bg-white text-[oklch(0.5_0.12_158)]">
-              <Check className="size-7" strokeWidth={3} />
-            </span>
-            {mark.label}
-          </Sign>
-          <Sign side="left" className={KEEP}>
-            {keep.label}
-          </Sign>
-        </div>
+        {left > 1 && <div aria-hidden className="absolute inset-0 origin-bottom -rotate-1 rounded-2xl bg-background brightness-90" />}
+        {/* In their order, the front one first and over the others by z-index: a card moved in the page would lose its scroll. */}
+        {shown.map((c, n) => {
+          const { head, body, bar } = partsOf(c)
+          const front = n === 0
+          return (
+            <div
+              key={at + n}
+              ref={front ? card : undefined}
+              data-no-swipe-back
+              aria-hidden={!front || undefined}
+              inert={!front}
+              className={cn(
+                'absolute inset-0 flex flex-col overflow-hidden rounded-2xl bg-background',
+                front ? 'z-[2] shadow-lg shadow-black/25 will-change-transform' : n === 1 ? 'z-[1] origin-bottom -rotate-1 brightness-90' : 'invisible',
+              )}
+            >
+              <div className="flex min-h-14 shrink-0 flex-col items-center justify-center border-b px-4 py-2 text-center">{head}</div>
+              {/* The card's name is outside: the day pills stick to the top of this box. */}
+              <div ref={front ? scroller : undefined} data-cards-scroll className="pane-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 [--pane-header:0px]">
+                {body}
+              </div>
+              {bar && <div className="relative z-10 shrink-0 border-t bg-background px-4 py-3">{bar}</div>}
+              {/* What letting go does, over the card as it's swiped (hooks/use-card-swipe.ts). */}
+              <Sign side="right" className={MARK}>
+                <span className="grid size-12 place-items-center rounded-full bg-white text-[oklch(0.5_0.12_158)]">
+                  <Check className="size-7" strokeWidth={3} />
+                </span>
+                {mark.label}
+              </Sign>
+              <Sign side="left" className={KEEP}>
+                {keep.label}
+              </Sign>
+            </div>
+          )
+        })}
       </div>
       <div className={cn('shrink-0 px-3 pt-4 md:mx-auto md:w-full md:max-w-[46rem] md:px-0', foot ? 'pb-[calc(var(--safe-bottom)+0.25rem)]' : 'pb-[calc(var(--safe-bottom)+0.75rem)]')}>
         <div className="flex gap-2.5">

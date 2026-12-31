@@ -7,9 +7,7 @@ import { CardsPage } from '#/components/CardsPage'
 it('Esc closes the cards like X, leaving replies, dialogs and Shift+Esc alone', () => {
   const advance = vi.fn()
   const { unmount } = render(
-    <CardsPage at={0} left={2} head="Updates" keep={{ label: 'Keep', go: advance }} mark={{ label: 'Mark', go: advance }}>
-      <textarea />
-    </CardsPage>,
+    <CardsPage cards={['a']} at={0} card={() => ({ head: 'Updates', body: <textarea /> })} keep={{ label: 'Keep', go: advance }} mark={{ label: 'Mark', go: advance }} />,
   )
   const esc = { key: 'Escape' }
   fireEvent.keyDown(screen.getByRole('textbox'), esc)
@@ -27,4 +25,28 @@ it('Esc closes the cards like X, leaving replies, dialogs and Shift+Esc alone', 
   unmount()
   fireEvent.keyDown(document, esc)
   expect(router.navigate).toHaveBeenCalledTimes(2)
+})
+
+it('the next two cards are built behind the front one, out of reach, and stay as they are when their turn comes', () => {
+  const go = { label: 'Go', go: vi.fn() }
+  const page = (at: number) => <CardsPage cards={['a', 'b', 'c', 'd']} at={at} card={(c) => ({ head: c, body: <textarea aria-label={c} /> })} keep={go} mark={go} />
+  const { rerender } = render(page(0))
+  const box = (name: string) => screen.queryByLabelText(name)
+  const reachable = () => ['a', 'b', 'c', 'd'].filter((c) => box(c) && !box(c)!.closest('[inert]'))
+  const next = box('b')
+  expect(next).not.toBeNull()
+  expect(box('c')).not.toBeNull()
+  expect(box('d')).toBeNull()
+  expect(reachable()).toEqual(['a'])
+
+  rerender(page(1))
+  expect(box('a')).toBeNull()
+  expect(box('b')).toBe(next)
+  expect(box('d')).not.toBeNull()
+  expect(reachable()).toEqual(['b'])
+
+  // Undo: back in front, the other behind it again.
+  rerender(page(0))
+  expect(box('b')).toBe(next)
+  expect(reachable()).toEqual(['a'])
 })
