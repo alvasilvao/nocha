@@ -113,7 +113,7 @@ function Folders({ title, current, onPick }: { title: string; current: string; o
                 className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-[15px] hover:bg-accent disabled:text-muted-foreground disabled:hover:bg-transparent"
                 style={f ? { paddingLeft: `${0.5 + (f.split('/').length - 1) * 1.25}rem` } : undefined}
               >
-                {f ? <FolderSign folder={f} className="size-4 shrink-0 text-muted-foreground" /> : <Folder className="size-4 shrink-0 text-muted-foreground" />}
+                {f ? <FolderSign aria-hidden folder={f} className="size-4 shrink-0 text-muted-foreground" /> : <Folder className="size-4 shrink-0 text-muted-foreground" />}
                 <span className="min-w-0 flex-1 truncate">{f ? f.split('/').pop() : 'Top level (no folder)'}</span>
                 {f === current && <Check className="size-4 shrink-0" aria-label="It’s here now" />}
               </button>

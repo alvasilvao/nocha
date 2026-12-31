@@ -77,3 +77,11 @@ it('says in a note’s menu which folder it’s in, and opens it', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Trips' }))
   await waitFor(() => expect(router.navigate).toHaveBeenCalledExactlyOnceWith({ to: '/folders/$', params: { _splat: 'trips' }, search: {} }))
 })
+
+it('keeps the folder button name when the note belongs to a project', async () => {
+  Object.assign(root, { projects: [{ folder: 'Trips' }] })
+  show([{ kind: 'note', ref: 'Trips/Rail' }])
+  longPress(screen.getByText('Rail'))
+  const button = await screen.findByRole('button', { name: 'Trips' })
+  expect(button.querySelector('svg[aria-label="Project"]')?.getAttribute('aria-hidden')).toBe('true')
+})

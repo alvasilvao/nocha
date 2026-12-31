@@ -107,7 +107,7 @@ export function LinkMenuModel({ pressed: was, s = {}, children }: { pressed: Pre
       }
       const group = place?.folder ?? 'Channel'
       const own = [
-        ...(place ? [{ label: place.channel ? 'Open the channel' : 'Open the folder', icon: place.channel ? <ChannelIcon /> : <FolderSign folder={place.folder ?? ''} />, group, onSelect: () => openPlace(router, place) }] : []),
+        ...(place ? [{ label: place.channel ? 'Open the channel' : 'Open the folder', icon: place.channel ? <ChannelIcon /> : <FolderSign aria-hidden folder={place.folder ?? ''} />, group, onSelect: () => openPlace(router, place) }] : []),
         // A channel's notes, as files.
         ...(place?.channel && place.folder ? [{ label: 'Show in All notes', icon: <Folder />, group, onSelect: () => notes.actions.showFolder(place.folder!) }] : []),
         { label: target.startsWith('/') ? 'Copy /link' : 'Copy ~link', icon: <Copy />, group, onSelect: () => void copy(written(target), 'Link') },
