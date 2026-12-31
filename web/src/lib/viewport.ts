@@ -3,8 +3,9 @@
 
 const matches = (query: string) => typeof matchMedia !== 'undefined' && matchMedia(query).matches
 
-/** Phone layout: below Tailwind's `md` (56.25rem in styles.css): tab bar, swipes, one page at a time. */
-export const isNarrow = () => matches('(max-width: 56.249rem)')
+/** Tailwind's max-md in styles.css, including short landscape phones. */
+export const PHONE_LAYOUT = '(width < 56.25rem), (width < 64rem) and (height < 32rem) and (pointer: coarse)'
+export const isNarrow = () => matches(PHONE_LAYOUT)
 
 /** Wide enough for the side pane beside the page: Tailwind's `lg` (1024 px), as NoteSidePane's `lg:flex`. */
 export const isWide = () => matches('(min-width: 1024px)')

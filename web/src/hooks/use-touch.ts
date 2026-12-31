@@ -1,5 +1,6 @@
 // What kind of screen this is, kept up to date; on the server, neither.
 import { useSyncExternalStore } from 'react'
+import { PHONE_LAYOUT } from '#/lib/viewport'
 
 const media = (query: string) => {
   const subscribe = (changed: () => void) => {
@@ -22,4 +23,4 @@ const media = (query: string) => {
 export const useTouch = media('(pointer: coarse)')
 
 /** The phone's layout, as lib/viewport.ts's isNarrow. */
-export const useNarrow = media('(max-width: 56.249rem)')
+export const useNarrow = media(PHONE_LAYOUT)

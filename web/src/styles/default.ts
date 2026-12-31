@@ -48,7 +48,7 @@ export const defaultStyle: Parts = {
   newLine: 'h-px flex-1 bg-destructive',
   newLabel: 'rounded-sm bg-background pl-1.5 text-xs font-bold text-destructive',
 
-  rail: 'sticky top-0 hidden h-dvh flex-col items-center gap-1 py-3 md:flex',
+  rail: 'sticky top-0 hidden h-dvh flex-col items-center gap-1 overflow-y-auto py-3 [scrollbar-width:none] md:flex',
   railBackground: 'color-mix(in oklch, var(--panel), black 28%)',
   railItem:
     'group flex w-14 flex-col items-center gap-0.5 py-1 text-[11px] font-bold text-muted-foreground transition-colors select-none [-webkit-touch-callout:none] hover:text-foreground data-[menu]:text-foreground aria-[current=page]:text-foreground',

@@ -35,7 +35,7 @@
   --title-weight: 700;
   --name-weight: 800;
 }
-@media (min-width: 56.25rem) {
+@variant md {
   [data-style='default'] {
     --body-size: 15px;
     --sidebar-size: 15px;
@@ -75,7 +75,7 @@
  * The panel is dark on a phone too, as on a computer: the channel list (home), its header band and
  * the tab bar wear the panel's colour. On a computer the band is part of the panel.
  */
-@media (min-width: 56.25rem) {
+@variant md {
   :where([data-style='default']) .sidebar-band { background-color: transparent; }
 }
 /* The panel's own scrollbar: slim and light, on the dark panel. */
