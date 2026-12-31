@@ -4,14 +4,14 @@ import { agentOfDm, dmChannelOf } from '#/lib/dm'
 import { reachOf } from '#/lib/ask-note'
 import { lastEmoji } from '#/lib/section-icon'
 import type { ProjectInput, ProjectLink, ProjectSettings } from '#/lib/projects'
-import { db, stmt } from './db.server'
+import { db, freeProjectRef, stmt } from './db.server'
 import { deleteAgent, editAgent, listAgentInfo, newAgent, pauseJob } from './agents.server'
 import { clearJobsCache, listJobs } from './jobs.server'
 import { createSection, renameSection, setInSection } from './sections.server'
 import { NOTES_DIR, channelAround, checkFolder, checkFolderMove, checkInVault, checkTitle, createNote, fileOf, folders, hashOf, refresh } from './notes.server'
 
 export const projectLinks = () => stmt(
-  `SELECT id, name, folder, channel, memory, remember, overview, in_sidebar AND section_id IS NOT NULL AS sidebar,
+  `SELECT id, ref, name, folder, channel, memory, remember, overview, in_sidebar AND section_id IS NOT NULL AS sidebar,
           section_id AS section, archived_jobs IS NOT NULL AS archived
      FROM projects ORDER BY length(folder) DESC`,
 ).all() as ProjectLink[]
@@ -99,7 +99,7 @@ export async function createProject(input: ProjectInput) {
       const section = createSection(icon + ' ' + name, { kind: 'channel', ref: channel })
       setInSection(section, { kind: 'note', ref: overview }, true)
       setInSection(section, { kind: 'folder', ref: folder }, true)
-      stmt('INSERT INTO projects (name, folder, overview, channel, section_id, description) VALUES (?, ?, ?, ?, ?, ?)').run(name, folder, overview, channel, section, description)
+      stmt('INSERT INTO projects (name, folder, overview, channel, section_id, description, ref) VALUES (?, ?, ?, ?, ?, ?, ?)').run(name, folder, overview, channel, section, description, freeProjectRef(db, name))
       if (!old) createNote(overview, ['# ' + name, description, '## Goals', '## Current priorities', '## Decisions', '## Open questions', '## Key notes'].filter(Boolean).join('\n\n') + '\n')
       const memory = input.write === true && input.remember === true ? newMemory(folder, section) : null
       stmt('UPDATE projects SET memory = ?, remember = ?, in_sidebar = ? WHERE channel = ?').run(memory, Number(!!memory), Number(input.sidebar !== false), channel)

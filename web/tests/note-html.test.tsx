@@ -5,11 +5,13 @@
 import { root, router } from './ui'
 import fs from 'node:fs'
 import path from 'node:path'
-import { act, fireEvent, render } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import { syntaxTree } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
+import { currentCompletions, startCompletion } from '@codemirror/autocomplete'
 import { noteLook, opened } from '#/components/note-look'
 import { placeFinder } from '#/lib/place-links'
 import { drawnOf } from '#/server/drawn-blocks.server'
@@ -36,7 +38,7 @@ beforeEach(() => {
 })
 
 const notes = [{ id: 'Trips/Boat', title: 'Boat', folder: 'Trips' }]
-const places = { find: placeFinder({ channels: ['football'], folders: ['Trips', 'Jobs/Football'], marked: [{ folder: 'Jobs/Football', name: 'football' }] }), names: [] }
+const places = { find: placeFinder({ projects: [{ id: 8, ref: 'boat' }], channels: ['football'], folders: ['Trips', 'Jobs/Football'], marked: [{ folder: 'Jobs/Football', name: 'football' }] }), names: [] }
 
 /** The editor's text and the server's, each element on a line. */
 function both(body: string, { shortQuotes = false } = {}) {
@@ -68,7 +70,7 @@ const TEXTS: Record<string, string> = {
   todos: '- [ ] milk 📅 2026-12-31 14:00 🔔 30m\n- [x] done ✅ 2026-12-01\n- ( ) check\n- (x) checked\n1. [ ] numbered\n- [ ] 09:30 with a time\n- [ ]\n',
   sections: '## Log\n- 09:30 an entry\n- 10:15 another [[Boat]]\n  - under it\n\n## To do\n- [ ] one\n- [ ] two\n\n## Done\n- [x] three ✅ 2026-12-01\n- [x] four\n\nafter',
   links: '[[Boat]] [[Trips/Boat|the boat]] [[Gone]] [[Boat#Sails]] [name](https://example.com/a_b) https://example.com/x, <https://e.com> [mail](mailto:a@b.c) [day](/calendar/day/2026-12-29) [[Jobs/Football/x|~football]] ![pic](https://e.com/a.png) [1] [x][y]',
-  marks: '#idea and #sport/cycling, ~football and ~jobs/football, /trips and /nothing. A line ^k3f9a\n\\*not slanted\\* \\#no',
+  marks: '#idea and #sport/cycling, ~football and ~jobs/football, /trips, /:boat and /nothing. A line ^k3f9a\n\\*not slanted\\* \\#no',
   code: 'before\n```js\nconst a = 1 // #no [[no]]\n\nconst b = 2\n```\n\n    indented\n\ninline `#no [[no]] ~football`\n\n```\nnever closed',
   quotes: '> one\n> two **b**\n\n> [!note] Title\n> A callout.\n\n> > deeper\n\n- > in a list\n',
   'a long quote': '> one\n> two\n> three\n> four\n> five\n> six\n>\n> [[Boat]]\n\nafter',
@@ -131,4 +133,26 @@ it('a post far from the screen is formatted too, and without html it’s the tex
   act(() => here(() => <p>the editor</p>))
   expect(far.container.querySelector('.cm-md-strong')).not.toBeNull()
   expect(render(<NoteText {...editor} body={BODY} />).container.textContent).toBe(BODY)
+})
+
+it('opens a project from its reference in the note without opening its folder', () => {
+  const body = 'See /:boat. Also `/:boat`'
+  const html = drawNote(body, { title: 'Rich', shortQuotes: false, notes, find: places.find, drawn: drawnOf(body) })
+  const { container } = render(<NoteText {...editor} body={body} html={html} />)
+  const links = container.querySelectorAll('.cm-place')
+  expect(links).toHaveLength(1)
+  fireEvent.click(links[0])
+  expect(router.navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/projects/$id', params: { id: '8' } }))
+})
+
+it('offers the project by its current title in the note editor and inserts the stable reference', async () => {
+  const names = [{ name: '/:boat', project: 'Sailing', channel: false }, { name: '/sailing', channel: false }]
+  const props = { ...editor, initial: () => 'See /:sail', places: { ...places, names } } as ComponentProps<typeof NoteEditor>
+  const { container } = render(<NoteEditor {...props} />)
+  const view = EditorView.findFromDOM(container.querySelector('.cm-content')!)!
+  act(() => {
+    view.dispatch({ selection: { anchor: view.state.doc.length } })
+    startCompletion(view)
+  })
+  await waitFor(() => expect(currentCompletions(view.state).map((c) => c.apply)).toEqual(['/:boat ']))
 })

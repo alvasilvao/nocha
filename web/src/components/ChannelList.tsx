@@ -1,8 +1,8 @@
+import { ProjectMark } from '#/components/ProjectMark'
 import type { ProjectLink } from '#/lib/projects'
 import { openNewProject } from '#/components/SectionDialogs'
 import { Link, useLocation, useMatch, useRouter } from '@tanstack/react-router'
 import {
-  Folders,
   FolderPlus,
   BellOff,
   CheckCheck,
@@ -411,7 +411,7 @@ export function ChannelList({
           <PageMenu title="Projects" actions={[{ label: 'New project…', icon: <FolderPlus />, onSelect: () => openNewProject() }]}>
             {(ref, menuOpen) => (
               <Link ref={ref} to="/projects" data-menu={menuOpen ? '' : undefined} className={cn(row, rowMenuLook)}>
-                <Folders className={sidebarIcon} />
+                <ProjectMark className={sidebarIcon} />
                 <span className="flex-1 truncate">Projects</span>
               </Link>
             )}

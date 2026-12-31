@@ -75,6 +75,24 @@ class Rules(unittest.TestCase):
         args = bot.claude_run.strict_args(NOTES, may=may)
         return may, json.loads(args[args.index("--settings") + 1])["permissions"]["allow"]
 
+    def test_project_context_respects_the_actual_read_grants(self):
+        may, _ = self.rules('web = true\nread = ["job", "notes:Study"]\nwrite = ["job"]\n')
+        for folder in ("Study", "Study-private"):
+            file = NOTES / folder / "Project overview.md"
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("Secret text")
+            self.addCleanup(file.unlink)
+        refs = [{"ref": "course", "overview": "Study/Project overview"},
+                {"ref": "private", "overview": "Study-private/Project overview"},
+                {"ref": "missing", "overview": "Study/Unknown"}]
+        text = reply_prompt.project_context({"projects": refs}, may)
+        self.assertIn(str(NOTES / "Study/Project overview.md"), text)
+        self.assertIn("/:private → overview unavailable", text)
+        self.assertIn("/:missing → overview unavailable", text)
+        self.assertNotIn("Study-private", text)
+        self.assertNotIn("Secret text", text)
+        self.assertEqual(reply_prompt.project_context({}, may), "")
+
     def test_it_has_its_own_limits(self):
         may, allow = self.rules('web = true\nread = ["job", "notes:Study"]\nwrite = ["job", "notes:Topics"]\n')
         self.assertIn("WebSearch", allow)

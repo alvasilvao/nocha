@@ -48,7 +48,7 @@ const SECTIONS: Section[] = [
           <b>Channels</b> and DM agents, until you put them in another order. On a phone it's the first tab; on a computer it's always on the left.
         </li>
         <li>
-          <b>The signs:</b> <C>:</C> is a note (<C>::</C> is All notes), <C>/</C> a folder, <C>~</C> a channel, <C>≈</C> a thread, <C>@</C> an agent and{' '}
+          <b>The signs:</b> <C>:</C> is a note (<C>::</C> is All notes), <C>/</C> a folder, <C>/:</C> a project, <C>~</C> a channel, <C>≈</C> a thread, <C>@</C> an agent and{' '}
           <C>_</C> the Journal and its days. <C>#</C> is only ever a tag. A page that lists one kind of thing has its sign: Catch up <C>~</C>, New in notes <C>:</C>, Threads &amp; DMs <C>≈@</C>. Nocha's logo
           is three of them, <C>: ~ @</C>.
         </li>
@@ -64,6 +64,11 @@ const SECTIONS: Section[] = [
           Agent names are unique across Nocha. The name is also its @mention. You can change it separately from the project name. The default agent is <C>@nocha</C>.
           The agent starts with access to that folder and its own DMs, with the web off. Turn off edits for read-only access to the project notes.
           Ask from a note in the folder to start a thread with that agent. Use <b>Rename or move…</b> in Nocha to keep the agent’s access in sync.
+        </li>
+        <li>
+          Type <C>/:</C> in a note or message to choose a project. Select a reference like <C>/:balcony-garden</C> to open it.
+          In a question or reply, the answering agent uses the project README as background if it has access.
+          Use <C>@</C> to ask an agent. The project reference stays the same when you rename the project.
         </li>
         <li>
           Select a project name or choose <b>Open project</b> in its section menu to see the README and recent activity.

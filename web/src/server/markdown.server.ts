@@ -102,7 +102,7 @@ export const placeLink: TokenizerAndRendererExtension = {
 }
 
 /** A text that may have one: any ~, or a / that isn't in a word or an address. */
-const MAY_PLACE = /~|(?<![\p{L}\p{N}:/])\/[\p{L}\p{N}_]/u
+const MAY_PLACE = /~|(?<![\p{L}\p{N}:/])\/:?[\p{L}\p{N}_]/u
 
 /** A [[link]] as the wikilink extension draws it: `heading`, after `#` (a heading, or ^ and a block id), goes in the address's #. */
 function wikilinkHtml(note: string, shown: string, heading?: string) {

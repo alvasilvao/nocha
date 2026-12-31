@@ -1,5 +1,5 @@
 import { Link, useRouter } from '@tanstack/react-router'
-import { Folder, MessageCirclePlus, Pencil } from 'lucide-react'
+import { Copy, Folder, MessageCirclePlus, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { AgentIcon } from './AgentIcon'
 import { PaneHeader } from './PaneHeader'
@@ -10,6 +10,7 @@ import { projectLink, projectTabs, type ProjectTab } from '#/lib/projects'
 import { channelLink, NEW_THREAD } from '#/lib/channel-link'
 import { noteLink } from '#/lib/note-place'
 import { noteSlug } from '#/lib/note-links'
+import { copy } from '#/lib/copy'
 import { cn } from '#/lib/utils'
 import type { getProjectHome } from '#/functions/projects'
 
@@ -36,6 +37,10 @@ export function ProjectHome({ home, tab, query }: { home: Home; tab: ProjectTab;
           <Link to="/folders/$" params={{ _splat: noteSlug(p.folder) }} search={{}} className="flex min-w-0 items-center gap-1.5 text-muted-foreground hover:underline">
             <Folder className="size-4 shrink-0" /><span className="truncate">{p.folder}</span>
           </Link>
+          <button type="button" className="inline-flex items-center gap-1 text-muted-foreground hover:underline"
+            title="Copy project reference" onClick={() => void copy('/:' + p.ref, 'Project reference')}>
+            /:{p.ref}<Copy className="size-3" />
+          </button>
           {p.memory && <Link {...noteLink(p.memory)} className="hover:underline">Memory</Link>}
           {p.archived ? <span className="ml-auto">Archived</span> : settings && (
             <Link {...channelLink(p.channel, NEW_THREAD)} className="ml-auto inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 font-medium text-primary-foreground hover:opacity-90">

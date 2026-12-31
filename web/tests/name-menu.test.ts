@@ -31,3 +31,12 @@ it('says where it starts, also in the middle of a text', () => {
 it('nothing for a bare sign, a whole name, another path, a word or an address', () => {
   for (const t of ['~', '/', '[[', '~football', '/trips', '/etc', '/jects', 'and/pro', 'https://a.com/pro', '[[Shopping list]] ', '~foo ']) expect(menu(t), t).toBeNull()
 })
+
+it('offers only projects after /: and keeps / for folders', () => {
+  const all = [...places, { name: '/:projects', channel: false, project: 'My projects' }]
+  expect(nameMenu('/:', 2, all, tree)).toEqual({ from: 0, rows: [{ label: '/:projects', what: 'Project · My projects', write: '/:projects' }] })
+  expect(nameMenu('See /:pro', 9, all, tree)?.from).toBe(4)
+  expect(nameMenu('/pro', 4, all, tree)).toEqual(menu('/pro'))
+  expect(nameMenu('/:projects', 10, all, tree)).toBeNull()
+  expect(nameMenu('https://x/:pro', 14, all, tree)).toBeNull()
+})

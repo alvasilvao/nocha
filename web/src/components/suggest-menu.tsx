@@ -6,6 +6,7 @@ import { EditorView } from '@codemirror/view'
 import { Calendar, CircleCheck, FileText, Hash, Heading, IndentDecrease, IndentIncrease, Link2, List, ListOrdered, Quote, Repeat, SlidersHorizontal, SquareCheck, Table } from 'lucide-react'
 import { NoteMark } from '#/components/NoteMark'
 import { FolderMark } from '#/components/FolderMark'
+import { ProjectMark } from '#/components/ProjectMark'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -30,6 +31,7 @@ export const ICONS: Record<string, typeof List> = {
   tag: Hash,
   channel: ChannelIcon,
   folder: FolderMark,
+  project: ProjectMark,
 }
 
 const drawn = new Map<string, HTMLElement>()

@@ -1,8 +1,9 @@
+import { ProjectMark } from '#/components/ProjectMark'
 // My own sections in the side panel (server/sections.server.ts), among Nocha's (Starred, Channels, DM agents), in the order dragged. Each of mine has a menu (its ⋯, or a right-click
 // or a long-press on its name): add to it, put it in order, rename it, delete it. A channel's row is the panel's own (`channelRow`); a folder opens its
 // page, and a note opens itself.
 import { Link, useRouter } from '@tanstack/react-router'
-import { Folders, PanelLeftClose, Archive, ArrowUpDown, ChevronRight, Ellipsis, ListOrdered, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
+import { PanelLeftClose, Archive, ArrowUpDown, ChevronRight, Ellipsis, ListOrdered, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { NoteSign } from '#/components/NoteSign'
 import { projectLink, type ProjectLink } from '#/lib/projects'
 import { showProjectSection } from '#/functions/projects'
@@ -175,7 +176,7 @@ function OneSection({
   }
 
   const actions: MenuAction[] = [
-    ...(project ? [{ label: 'Open project', icon: <Folders />, onSelect: () => void router.navigate(projectLink(project.id)) }] : []),
+    ...(project ? [{ label: 'Open project', icon: <ProjectMark />, onSelect: () => void router.navigate(projectLink(project.id)) }] : []),
     { label: 'Add…', icon: <ListPlus />, onSelect: () => fillSection(id) },
     ...(items.length > 1 ? [{ label: 'Edit order', icon: <ArrowUpDown />, onSelect: () => setEditing(true) }] : []),
     { label: 'Name and icon…', icon: <Pencil />, onSelect: () => void rename() },

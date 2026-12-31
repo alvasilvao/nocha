@@ -12,7 +12,7 @@ export type ProjectInput = {
 
 export const projectInstructions = 'Start each conversation by reading the project README. Use the project notes to answer questions. Ask before changing the overview.'
 
-export type ProjectLink = { id: number; name: string; folder: string; channel: string; overview: string; sidebar: number; section: number | null; archived: number; remember: number; memory: string | null }
+export type ProjectLink = { id: number; ref: string; name: string; folder: string; channel: string; overview: string; sidebar: number; section: number | null; archived: number; remember: number; memory: string | null }
 
 export function projectChannel(projects: ProjectLink[], note: string) {
   return projects.find((p) => !p.archived && note.startsWith(p.folder + '/'))?.channel

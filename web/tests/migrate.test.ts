@@ -60,3 +60,17 @@ it('Recent starts with the notes I last wrote in', () => {
   migrate(db)
   expect(db.prepare('SELECT note_id, opened_at FROM note_opened ORDER BY opened_at DESC').raw().all()).toEqual([['A', 3], ['B', 2]])
 })
+
+it('assigns stable references to existing projects in creation order', () => {
+  const db = new Database(':memory:')
+  migrate(db, MIGRATIONS.slice(0, MIGRATIONS.findIndex((sql) => sql.includes('CREATE UNIQUE INDEX project_reference'))))
+  for (const [id, name] of [[1, 'Nocha'], [2, 'NOCHA'], [3, 'Åre plans'], [4, '🌿']] as const) {
+    const channel = 'dm-test-' + id
+    db.prepare('INSERT INTO channels (id, name, label, created_at) VALUES (?, ?, ?, 0)').run(channel, channel, name)
+    db.prepare('INSERT INTO projects (id, name, folder, overview, channel) VALUES (?, ?, ?, ?, ?)').run(id, name, 'Test/' + id, 'Test/' + id + '/README', channel)
+  }
+  migrate(db)
+  migrate(db)
+  expect(db.prepare('SELECT ref FROM projects ORDER BY id').pluck().all()).toEqual(['nocha', 'nocha-2', 'åre-plans', 'project'])
+  db.close()
+})

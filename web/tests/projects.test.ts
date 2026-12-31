@@ -1,3 +1,8 @@
+import { renderMarkdown } from '#/server/markdown.server'
+import { referencedProjects } from '#/server/places.server'
+import { REPLIES_DIR, setLauncher } from '#/server/answers.server'
+import { clearRuns } from '#/server/answer-runs.server'
+import { askClaude } from '#/server/agent.server'
 import { projectHome } from '#/server/project-home.server'
 import { postMessage } from '#/server/messages.server'
 import { setTodoDone } from '#/server/todos.server'
@@ -227,4 +232,32 @@ it('keeps Nocha separate from a same-named project and moves references on renam
   expect(db.prepare('SELECT channel_id FROM messages WHERE id=?').pluck().get(other)).toBe('dm-nocha')
   expect(renamed.access?.writes).toBe('Projects/Nocha/')
   expect((await listAgentInfo()).agents.every((a) => a.label === a.id)).toBe(true)
+})
+
+it('resolves independent, stable references and only sends requested overview locations', async () => {
+  const text = 'Read /:city-guide.'
+  expect(renderMarkdown(text)).not.toContain('place-link')
+  const { id } = await createProject({ ...input, name: 'City Guide', existing: 'Work' })
+  const other = await createProject({ ...input, name: 'City Guide' })
+  expect(renderMarkdown(text)).toContain('href="/projects/' + id + '" class="place-link" data-place="/:city-guide">/:city-guide</a>.')
+  expect(renderMarkdown('/:city-guide-2')).toContain('href="/projects/' + other.id + '"')
+  expect(renderMarkdown('`/:city-guide` [/:city-guide](https://example.com) /:city-guides')).not.toContain('place-link')
+  const settings = (await projectHome(id))!.settings!
+  await updateProject({ ...settings, name: 'Stockholm', agentName: 'stockholm-guide' })
+  await moveFolderTo('Work', 'Travel')
+  expect(renderMarkdown(text)).toContain('href="/projects/' + id + '"')
+  expect(referencedProjects('> /:city-guide\n`/:city-guide-2` [[/:city-guide]] /:missing')).toBeUndefined()
+  setLauncher(async () => {})
+  try {
+    const reply = await askClaude('Compare /:city-guide and /:CITY-GUIDE.\n> /:city-guide-2')
+    expect(reply.error).toBeNull()
+    const spec = JSON.parse(fs.readFileSync(path.join(REPLIES_DIR(), reply.id + '.json'), 'utf8'))
+    expect(spec.channel).toBe('dm-nocha')
+    expect(spec.projects).toEqual([{ ref: 'city-guide', overview: 'Travel/Readme' }])
+    expect(JSON.stringify(spec)).not.toContain('Keep this')
+  } finally {
+    clearRuns()
+  }
+  await setProjectArchive(id, true)
+  expect(renderMarkdown(text)).toContain('href="/projects/' + id + '"')
 })

@@ -2,6 +2,7 @@
 // headings, bold, round checkboxes, marks hidden off the cursor's line: live-preview.ts) while
 // staying the exact text of the file. [[Links]] and #tags are clickable; typing [[ suggests note names,
 // and # and a letter the tags in use.
+import { projectMenu } from '#/lib/name-menu'
 import { written } from '#/lib/place-links'
 import type { CompletionContext } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands'
@@ -235,7 +236,7 @@ function linkCompletion(getNotes: () => NoteRef[], getPlaces: () => PlacesHere) 
   }
 }
 
-const placeOption = (p: PlacesHere['names'][number]) => ({ label: p.name, displayLabel: p.name.replace(/^\//, ''), type: p.channel ? 'channel' : 'folder', detail: p.channel ? 'Channel' : 'Folder' })
+const placeOption = (p: PlacesHere['names'][number]) => ({ label: p.name, displayLabel: p.project ? p.name : p.name.replace(/^\//, ''), type: p.project ? 'project' : p.channel ? 'channel' : 'folder', detail: p.project ? 'Project · ' + p.project : p.channel ? 'Channel' : 'Folder' })
 
 /** Typing ~ and a letter (at a line's start or after a space) suggests channels. */
 function placeCompletion(getPlaces: () => PlacesHere) {
@@ -263,14 +264,20 @@ function placeCompletion(getPlaces: () => PlacesHere) {
  */
 function folderCompletion(getPlaces: () => PlacesHere) {
   return (ctx: CompletionContext) => {
-    const m = ctx.matchBefore(/(?:^|[\s(])\/[\p{L}\p{N}_][^\s~()[\]]*$/u)
+    const m = ctx.matchBefore(/(?:^|[\s(])\/(?::[\p{L}\p{N}-]*|[\p{L}\p{N}_][^\s~()[\]]*)$/u)
     if (!m || ctx.pos <= frontmatterEnd(ctx.state.doc)) return null
     for (let n: { name: string; parent: unknown } | null = syntaxTree(ctx.state).resolveInner(ctx.pos, -1); n; n = n.parent as typeof n)
       if (/Code/.test(n.name)) return null
     const from = m.from + m.text.indexOf('/')
     const typed = ctx.state.sliceDoc(from, ctx.pos).toLowerCase()
+    if (typed.startsWith('/:')) {
+      const match = projectMenu(typed, getPlaces().names)
+      if (!match) return null
+      const options = match.rows.map((r) => ({ label: r.label, type: 'project', detail: r.what, apply: r.write + ' ' }))
+      return { from, options, filter: false }
+    }
     const options = getPlaces()
-      .names.filter((p) => !p.channel && p.name !== typed && p.name.includes(typed))
+      .names.filter((p) => !p.channel && !p.project && p.name !== typed && p.name.includes(typed))
       .map((p) => ({ ...placeOption(p), boost: -50, apply: p.name + ' ' }))
     return options.length ? { from, options } : null
   }

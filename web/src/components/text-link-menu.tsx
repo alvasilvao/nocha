@@ -1,3 +1,4 @@
+import { ProjectMark } from '#/components/ProjectMark'
 // The menu of a link in a text: a [[link]], a web link (or a mail one, or one to a page of Nocha), a #tag, a ~channel or
 // /folder, or a file. The same lines wherever the text is: a note or an article (NoteLinkMenu.tsx), or a post, before the
 // post's own (MessageItem.tsx). A note's are its row's (note-actions.tsx), after ways to open it; a file's, file-menu.tsx.
@@ -96,6 +97,14 @@ export function LinkMenuModel({ pressed: was, s = {}, children }: { pressed: Pre
     }
     if (pressed.kind === 'place') {
       const place = find(target)
+      if (place?.project) return {
+        title: target,
+        actions: [
+          { label: 'Open project', icon: <ProjectMark />, onSelect: () => openPlace(router, place) },
+          { label: 'Copy project reference', icon: <Copy />, onSelect: () => void copy(target, 'Project reference') },
+        ],
+        remind: null,
+      }
       const group = place?.folder ?? 'Channel'
       const own = [
         ...(place ? [{ label: place.channel ? 'Open the channel' : 'Open the folder', icon: place.channel ? <ChannelIcon /> : <FolderMark />, group, onSelect: () => openPlace(router, place) }] : []),

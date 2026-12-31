@@ -1,5 +1,6 @@
+import { ProjectMark } from '#/components/ProjectMark'
 import { createFileRoute, Link, useLoaderData } from '@tanstack/react-router'
-import { Folders, MessageCircle, Plus } from 'lucide-react'
+import { MessageCircle, Plus } from 'lucide-react'
 import { AgentIcon } from '#/components/AgentIcon'
 import { ProjectControls } from '#/components/ProjectControls'
 import { PaneHeader } from '#/components/PaneHeader'
@@ -19,13 +20,13 @@ export function Projects() {
   const { projects = [], channels } = useLoaderData({ from: '__root__' })
   return (
     <div>
-      <PaneHeader title="Projects" icon={<Folders />}>
+      <PaneHeader title="Projects" icon={<ProjectMark />}>
         <Button size="sm" onClick={() => openNewProject()}><Plus /> New project</Button>
       </PaneHeader>
       <div className="page-column space-y-6 px-4 py-5 pb-28 text-sm md:px-6">
         {!projects.length && (
           <div className="mx-auto max-w-sm space-y-2 py-12 text-center">
-            <Folders className="mx-auto mb-4 size-9 text-muted-foreground" />
+            <ProjectMark className="mx-auto mb-4 size-9 text-muted-foreground" />
             <h2 className="text-lg font-semibold">Start with a folder</h2>
             <p className="text-muted-foreground">Choose a folder you already use or make a new one. Your project gets an agent and a README. You can always find it here, even if you hide its sidebar section.</p>
           </div>
@@ -52,7 +53,10 @@ function ProjectRow({ project: p, icon }: { project: ProjectLink; icon: string }
       <div className="flex items-start gap-3">
         <span className="text-xl"><AgentIcon icon={icon} /></span>
         <div className="min-w-0 flex-1">
-          <Link {...projectLink(p.id)} className="block truncate font-semibold hover:underline">{p.name}</Link>
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <Link {...projectLink(p.id)} className="truncate font-semibold hover:underline">{p.name}</Link>
+            <span className="select-all text-xs text-muted-foreground">/:{p.ref}</span>
+          </div>
           <Link to="/folders/$" params={{ _splat: noteSlug(p.folder) }} search={{}} className="block truncate text-xs text-muted-foreground hover:underline">{p.folder}</Link>
         </div>
       </div>

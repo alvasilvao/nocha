@@ -7,7 +7,7 @@ import { written } from '#/lib/place-links'
 
 export type NameRow = { label: string; what: string; /** What takes the place of what's typed. */ write: string }
 /** `name` as in hooks/use-places.ts: a folder's with its /. */
-export type PlaceName = { name: string; channel: boolean }
+export type PlaceName = { project?: string; name: string; channel: boolean }
 
 const MOST = 20
 
@@ -28,6 +28,8 @@ export function nameMenu(text: string, cursor: number, places: PlaceName[], tree
     })
     return rows.length ? { from: note.index, rows } : null
   }
+  const project = projectMenu(before, places)
+  if (project) return project
   const place = /(?:^|[\s(])([~/])([\p{L}\p{N}_][^\s~()[\]]*)$/u.exec(before)
   if (!place) return null
   const [, sign, name] = place
@@ -38,9 +40,20 @@ export function nameMenu(text: string, cursor: number, places: PlaceName[], tree
     return own.startsWith(typed) ? 0 : new RegExp(`[/-]${typed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'u').test(own) ? 1 : 2
   }
   const rows = places
-    .filter((p) => p.channel === (sign === '~') && p.name.replace(/^\//, '').toLowerCase() !== typed && rank(p) < 2)
+    .filter((p) => !p.project && p.channel === (sign === '~') && p.name.replace(/^\//, '').toLowerCase() !== typed && rank(p) < 2)
     .sort((a, b) => rank(a) - rank(b))
     .slice(0, MOST)
     .map((p) => ({ label: written(p.name), what: p.channel ? 'Channel' : 'Folder', write: written(p.name) }))
   return rows.length ? { from: cursor - name.length - 1, rows } : null
+}
+
+/** Shared by the note editor and the message composer. Match the current title too after a rename. */
+export function projectMenu(before: string, places: PlaceName[]) {
+  const match = /(?:^|[\s(])(\/:([\p{L}\p{N}-]*))$/u.exec(before)
+  if (!match) return null
+  const typed = match[2].toLowerCase()
+  const rows = places.filter((p) => p.project && p.name !== '/:' + typed &&
+    (p.name.slice(2).includes(typed) || p.project.toLowerCase().includes(typed)))
+    .slice(0, MOST).map((p) => ({ label: p.name, what: 'Project · ' + p.project, write: p.name }))
+  return rows.length ? { from: before.length - match[1].length, rows } : null
 }

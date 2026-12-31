@@ -1,3 +1,4 @@
+// /:city-guide identifies a project independently of its folder and agent.
 // Places in a text: `~astronomy` is a channel by its name, `/projects/balcony-garden` a folder by its whole path, as
 // its address has it (lib/note-links.ts noteSlug: lower case, spaces as dashes). A folder that's a channel opens as
 // one. `~projects/balcony-garden`, how folders were written before, still finds it. [[ ]] is always a note and # a tag,
@@ -8,14 +9,14 @@ import { agentOfDm } from '#/lib/dm'
 import { noteSlug } from '#/lib/note-links'
 
 /** What there is to link to. `marked`: the folders that are channels, each with its channel's name. */
-export type Places = { channels: readonly string[]; folders: readonly string[]; marked: readonly { folder: string; name: string }[] }
+export type Places = { projects?: readonly { id: number; ref: string }[]; channels: readonly string[]; folders: readonly string[]; marked: readonly { folder: string; name: string }[] }
 
 /** `byPath`: written as its folder's path, which a move changes; else as the channel's name. */
-export type Place = { channel?: string; folder?: string; byPath: boolean }
+export type Place = { project?: number; channel?: string; folder?: string; byPath: boolean }
 export type FindPlace = (name: string) => Place | null
 
 /** Finds places by what's written: after the ~, or with its / (`/projects`), which is only ever a folder. */
-export function placeFinder({ channels, folders, marked }: Places): FindPlace {
+export function placeFinder({ channels, folders, marked, projects = [] }: Places): FindPlace {
   const folderOf = new Map(marked.map((m) => [m.name, m.folder]))
   const channelOf = new Map(marked.map((m) => [m.folder.toLowerCase(), m.name]))
   const paths = new Map<string, Place>()
@@ -26,7 +27,11 @@ export function placeFinder({ channels, folders, marked }: Places): FindPlace {
   // After a ~, a channel's name wins over a folder at the top.
   const all = new Map(paths)
   for (const name of channels) if (agentOfDm(name) === null) all.set(name.toLowerCase(), { channel: name, folder: folderOf.get(name), byPath: false })
-  return (name) => (name.startsWith('/') ? paths.get(noteSlug(name.slice(1))) : all.get(noteSlug(name))) ?? null
+  const refs = new Map(projects.map((p) => ['/:' + p.ref, { project: p.id, byPath: false }]))
+  return (name) => {
+    if (name.startsWith('/:')) return refs.get(name.toLowerCase()) ?? null
+    return (name.startsWith('/') ? paths.get(noteSlug(name.slice(1))) : all.get(noteSlug(name))) ?? null
+  }
 }
 
 /** What a place is called, however it was written: a channel by its name (also from its folder's path), a folder by its path with a /. */
@@ -41,15 +46,15 @@ export const written = (name: string) => (name.startsWith('/') ? name : `~${name
 
 /** A ~ or / and what may be a name after it: group 1 is what's before (a line's start, space or `(`), group 2 the sign, group 3 the name, maybe with the sentence's punctuation. */
 const NAME = '[\\p{L}\\p{N}_][^\\s~()[\\]<>"`*|\\\\]*'
-const PLACE = new RegExp(`(^|[\\s(])([~/])(${NAME})(?!~)`, 'gmu')
-const AT_START = new RegExp(`^([~/])(${NAME})(?!~)`, 'u')
+const PLACE = new RegExp(`(^|[\\s(])(/:|[~/])(${NAME})(?!~)`, 'gmu')
+const AT_START = new RegExp(`^(/:|[~/])(${NAME})(?!~)`, 'u')
 /** Where one may start in a text. */
-export const PLACE_START = new RegExp(`(^|[\\s(])[~/](?=[\\p{L}\\p{N}_])`, 'u')
+export const PLACE_START = new RegExp(`(^|[\\s(])(?:/:|[~/])(?=[\\p{L}\\p{N}_])`, 'u')
 
 /** The name a place has (a folder's with its /), without what ends the sentence (`~football.`, `~football's`), or null. */
 function named(sign: string, raw: string, find: FindPlace) {
   for (let name = raw; name; name = name.replace(/(?:[^\p{L}\p{N}]+|['’][^'’]*)$/u, '')) {
-    const whole = sign === '/' ? '/' + name : name
+    const whole = sign === '~' ? name : sign + name
     const place = find(whole)
     if (place) return { name: whole, place }
     if (!/(?:[^\p{L}\p{N}]|['’][^'’]*)$/u.test(name)) return null

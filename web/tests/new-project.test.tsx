@@ -15,7 +15,7 @@ const { Projects } = await import('#/routes/projects')
 const { SectionDialogs, openNewProject } = await import('#/components/SectionDialogs')
 const { AskHost } = await import('#/components/Ask')
 
-const project = { id: 8, name: 'Herbs', folder: 'Garden', archived: 0, section: 2, channel: 'dm-herbs', sidebar: 0, overview: 'Garden/README', remember: 1, memory: 'Garden/Memory' }
+const project = { id: 8, ref: 'herbs', name: 'Herbs', folder: 'Garden', archived: 0, section: 2, channel: 'dm-herbs', sidebar: 0, overview: 'Garden/README', remember: 1, memory: 'Garden/Memory' }
 beforeEach(() => {
   Object.assign(root, { projects: [] })
   root.notesTree.folders = ['Work', 'Trips/Rome']

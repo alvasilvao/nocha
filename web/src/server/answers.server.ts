@@ -15,6 +15,7 @@ import { notify } from './bus.server'
 import { agentLabel, defaultAgent, mentionOf } from './mentions.server'
 import { ROOT, db, stmt } from './db.server'
 import { NOTES_DIR } from './notes.server'
+import { referencedProjects } from './places.server'
 import { replyCommand } from './paths.server'
 import { botReplyIn, isQuestion, isSessionId, metaOf, replyRow, threadRows } from './threads.server'
 import { dmChannelOf } from '#/lib/dm'
@@ -109,6 +110,7 @@ export async function startReply(replyId: number) {
     question,
     session: mention ? null : (lastSession ?? (isSessionId(meta.claudeSession) ? meta.claudeSession : null)),
     text: reply.body,
+    projects: referencedProjects(reply.body),
     // For a fresh conversation when that one is gone (Claude keeps them ~30 days).
     post: {
       body: post.post.body,

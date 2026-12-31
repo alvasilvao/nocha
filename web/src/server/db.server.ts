@@ -8,6 +8,9 @@ import { ROOT, folders } from './paths.server'
 export { ROOT }
 const DB_PATH = path.join(ROOT, 'state', 'nocha.db')
 
+const PROJECT_REFS = `ALTER TABLE projects ADD COLUMN ref TEXT;
+   CREATE UNIQUE INDEX project_reference ON projects(ref);`
+
 export const MIGRATIONS: string[] = [
   `
   CREATE TABLE channels (
@@ -530,6 +533,7 @@ export const MIGRATIONS: string[] = [
   // Hiding a project section preserves its contents independently of archiving.
   `ALTER TABLE projects ADD COLUMN in_sidebar INTEGER NOT NULL DEFAULT 1;`,
   `ALTER TABLE projects ADD COLUMN description TEXT NOT NULL DEFAULT '';`,
+  PROJECT_REFS,
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */
@@ -553,12 +557,26 @@ export function migrate(db: Database.Database, migrations: readonly string[] = M
     db.transaction(() => {
       const before = tablesOf(db)
       db.exec(migrations[v])
+      if (migrations[v] === PROJECT_REFS) {
+        const rows = db.prepare('SELECT id, name FROM projects ORDER BY id').all() as { id: number; name: string }[]
+        const assign = db.prepare('UPDATE projects SET ref = ? WHERE id = ?')
+        for (const p of rows) assign.run(freeProjectRef(db, p.name), p.id)
+      }
       db.pragma(`user_version = ${v + 1}`)
       if (tablesOf(db) !== before) changed = v + 1
     })()
   }
   if (changed)
     db.prepare("INSERT INTO settings (key, value) VALUES ('tables_changed', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(changed))
+}
+
+// A reference is permanent. Renaming a project, its agent or its folder must not break old links.
+export function freeProjectRef(db: Database.Database, name: string) {
+  const base = name.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'project'
+  const used = db.prepare('SELECT 1 FROM projects WHERE ref = ?')
+  let ref = base
+  for (let n = 2; used.get(ref); n++) ref = base + '-' + n
+  return ref
 }
 
 function open() {

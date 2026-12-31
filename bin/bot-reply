@@ -86,7 +86,7 @@ from dm_actions import do_actions, take_actions  # noqa: E402
 from reply_changes import set_times, settle, snapshot, take_times  # noqa: E402
 from reply_prompt import (  # noqa: E402
     AGENT, answer_parts, commands_text, continued_prompt, dm_agent, mention_prompt, NOTES, notes_instructions,
-    NOTES_TEXT, own_notes_text, prompt_for, seen_history, told,
+    NOTES_TEXT, own_notes_text, project_context, prompt_for, seen_history, told,
 )
 
 LOGS = jobs.LOGS  # the data folder's (NOCHA_HOME)
@@ -427,6 +427,7 @@ def main():
         kept.unlink(missing_ok=True)
         args = ["-p", prompt_for(spec, True, parts=parts) if fresh
                 else continued_prompt(spec, parts, system[1], before, resent=not pi), *rules]
+    args[1] = project_context(spec, may) + args[1]
     args += system
     if model and not pi:
         args += ["--model", model]
