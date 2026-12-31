@@ -17,7 +17,7 @@ vi.doMock('@tanstack/react-router', () => ({
 }))
 vi.doMock('#/lib/page-transition', () => ({ isTabPage: () => true, useShownPathname: () => '/', tabLink: (to: string) => ({ to }) }))
 vi.doMock('#/components/capture/use-capture-queue', () => ({ useCaptureQueue: () => ({ pending: 0, sending: false, setSending: () => {}, keep: () => {} }) }))
-const { Rail } = await import('#/components/NavRail')
+const { Rail, TabBar } = await import('#/components/NavRail')
 
 const rail = () => render(<Rail pathname="/" counts={{ unread: 3, todo: 1, later: 0 }} order={['/', '/agents', '/calendar', '/todo', '/later', '/search']} />)
 const itemsOf = (el: Element) => {
@@ -43,4 +43,19 @@ it('Home marks read all that it counts', async () => {
   fireEvent.contextMenu(screen.getByRole('link', { name: 'Home, 3' }))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark all read' }))
   await waitFor(() => expect(enqueue).toHaveBeenLastCalledWith({ kind: 'all-read', notes: false, home: true, undoKey: expect.any(String) }))
+})
+
+it.each([Rail, TabBar])('shows the day and short month in %s and refreshes both on wake', (Navigation) => {
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date(2026, 11, 31))
+    render(<Navigation pathname="/" counts={{ unread: 0, todo: 0, later: 0 }} order={['/calendar']} />)
+    const calendar = screen.getByRole('link', { name: 'Calendar' })
+    expect(calendar.textContent).toBe('31Dec')
+    vi.setSystemTime(new Date(2027, 0, 1))
+    fireEvent(document, new Event('visibilitychange'))
+    expect(calendar.textContent).toBe('1Jan')
+  } finally {
+    vi.useRealTimers()
+  }
 })

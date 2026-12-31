@@ -38,7 +38,7 @@ type Counts = { unread: number; todo: number; later: number }
 type Place = {
   to: TabPath
   name: string
-  icon: React.ReactNode
+  icon: React.ReactNode | ((className: string) => React.ReactNode)
   /** Its sign is a word that says its name: no name under it. */
   word?: true
   count: (c: Counts) => number
@@ -55,7 +55,7 @@ const PLACES: Record<TabPath, Place> = {
     on: (p) => sectionOf(p) === 'home' && !['/todo', '/later', '/agents', '/calendar', '/search', '/help'].includes(withoutThread(p)),
   },
   '/agents': { to: '/agents', name: 'Agents', icon: <AgentsMark />, count: () => 0, on: (p) => withoutThread(p) === '/agents' },
-  '/calendar': { to: '/calendar', name: 'Calendar', icon: <TodayMark />, count: () => 0, on: (p) => p === '/calendar' },
+  '/calendar': { to: '/calendar', name: 'Calendar', icon: (className) => <TodayMark navIcon={className} />, count: () => 0, on: (p) => p === '/calendar' },
   '/todo': { to: '/todo', name: 'To-do', icon: <TodoMark />, count: (c) => c.todo, on: (p) => p === '/todo' },
   '/later': { to: '/later', name: 'Read later', icon: '#later', word: true, count: (c) => c.later, on: (p) => p === '/later' },
   '/search': { to: '/search', name: 'Search', icon: <Search />, count: () => 0, on: (p) => p === '/search' },
@@ -137,12 +137,16 @@ function PlaceLinks({
         onClick={(e) => tapAgain(e, p, pathname)}
         className={item}
       >
-        <span className={cn(icon, p.word && (rail ? 'w-[50px] text-[13px]' : 'text-sm'))}>
-          {p.icon}
-          <Dot n={n} unread={p.to === '/'} className={dot} />
-        </span>
-        {/* A word has its place to itself, in the middle of it. */}
-        {!p.word && p.name}
+        {typeof p.icon === 'function' ? p.icon(icon) : (
+          <>
+            <span className={cn(icon, p.word && (rail ? 'w-[50px] text-[13px]' : 'text-sm'))}>
+              {p.icon}
+              <Dot n={n} unread={p.to === '/'} className={dot} />
+            </span>
+            {/* A word has its place to itself, in the middle of it. */}
+            {!p.word && p.name}
+          </>
+        )}
       </Link>
     )
     if (!rail) return link()
