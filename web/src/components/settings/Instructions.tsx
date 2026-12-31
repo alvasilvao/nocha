@@ -5,7 +5,7 @@ import { Body, Group } from '#/components/settings/parts'
 import { Button } from '#/components/ui/button'
 import { bringBackInstructions, changeInstructions, dropMyInstructions, getInstructions, keepMyInstructions } from '#/functions/instructions'
 import type { Instructions as Loaded } from '#/functions/instructions'
-import { failed } from '#/lib/notice'
+import { backgroundFailed, failed } from '#/lib/notice'
 
 export function Instructions() {
   const [now, setNow] = useState<Loaded | null>(null)
@@ -16,7 +16,7 @@ export function Instructions() {
     setText(i.text)
   }
   useEffect(() => {
-    getInstructions().then(show, (e: unknown) => failed(e, 'Couldn’t read your instructions'))
+    getInstructions().then(show, (e: unknown) => backgroundFailed(e, 'Couldn’t read your instructions'))
   }, [])
   /** False when it failed: what's typed stays. */
   const run = async (job: () => Promise<Loaded>, orElse: string, then = show) => {

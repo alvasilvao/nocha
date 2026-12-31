@@ -1,3 +1,4 @@
+import { ConnectionStatus } from '#/components/ConnectionStatus'
 import { ProjectMark } from '#/components/ProjectMark'
 import type { ProjectLink } from '#/lib/projects'
 import { openNewProject } from '#/components/SectionDialogs'
@@ -310,7 +311,8 @@ export function ChannelList({
           <NochaMenu />
         </h1>
         <div className="flex items-center gap-1">
-        <BandIcons />
+          <ConnectionStatus place="logo" />
+          <BandIcons />
         </div>
       </header>
 

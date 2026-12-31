@@ -37,3 +37,18 @@ it('keeps what’s typed when a save fails, and when I keep mine over a new defa
   await waitFor(() => expect(screen.queryByText('Nocha has a new default')).toBeNull())
   expect((await box()).value).toBe('Typed')
 })
+
+it('opening offline is quiet, but a failed save still warns', async () => {
+  const offline = new Error('NOCHA_UNAVAILABLE:offline')
+  server.getInstructions.mockRejectedValueOnce(offline).mockResolvedValueOnce(standard)
+  server.changeInstructions.mockRejectedValueOnce(offline)
+  const first = render(<Instructions />)
+  await waitFor(() => expect(server.getInstructions).toHaveBeenCalledOnce())
+  expect(toast).not.toHaveBeenCalled()
+  expect(toast.error).not.toHaveBeenCalled()
+  first.unmount()
+  render(<Instructions />)
+  fireEvent.change(await box(), { target: { value: 'Mine' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('didn’t go through'), expect.anything()))
+})

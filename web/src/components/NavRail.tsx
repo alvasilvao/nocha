@@ -4,6 +4,7 @@
 // To-do, Read later and Search are pages of their own. The logo's menu (NochaMenu) is this Nocha's settings and
 // Help; what's yours is in your emoji's (ProfileMenu: the rail's foot, the phone's band). Settings shows its own sections
 // in the side panel on a computer.
+import { ConnectionStatus } from '#/components/ConnectionStatus'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { CheckCheck, Search } from 'lucide-react'
@@ -207,6 +208,7 @@ export function TabBar({ pathname, counts, order }: { pathname: string; counts: 
   return (
     <>
       <div ref={add} data-no-swipe className="tab-add absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+var(--tab-bar)+0.75rem)] z-40 md:hidden">
+        <ConnectionStatus place="add" />
         <CaptureButton compose floating />
       </div>
       <nav

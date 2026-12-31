@@ -3,11 +3,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { CopyButton } from '#/components/CopyButton'
 import { getShareAddress } from '#/functions/share'
-import { failed } from '#/lib/notice'
+import { backgroundFailed } from '#/lib/notice'
 
 export function ShareShortcut() {
   const [state, setState] = useState<Awaited<ReturnType<typeof getShareAddress>> | null>(null)
-  useEffect(() => void getShareAddress().then(setState).catch(failed), [])
+  useEffect(() => void getShareAddress().then(setState).catch(backgroundFailed), [])
   if (!state) return null
   if (!state.address) return <p className="text-muted-foreground">Add your phone above first: the Shortcut needs Nocha’s address.</p>
   const url = `${state.address}/share#text=`

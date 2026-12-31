@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { addOutsideCalendar, getCalendars, refreshOutsideCalendar, removeOutsideCalendar, renameOutsideCalendar } from '#/functions/outside-calendars'
 import type { OutsideCalendar } from '#/functions/outside-calendars'
 import { whenAt } from '#/lib/dates'
-import { failed } from '#/lib/notice'
+import { backgroundFailed, failed } from '#/lib/notice'
 
 export function CalendarSettings() {
   const router = useRouter()
@@ -22,7 +22,7 @@ export function CalendarSettings() {
   const load = () =>
     getCalendars()
       .then(setList)
-      .catch((e: unknown) => failed(e, "Couldn't read your calendars"))
+      .catch((e: unknown) => backgroundFailed(e, "Couldn't read your calendars"))
   useEffect(() => void load(), [])
   const after = async () => {
     await load()

@@ -569,8 +569,8 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
-          The app keeps what you've opened on this device. With no connection it shows that copy, and a pill says
-          you're offline. That goes for pictures and files too (up to 25 MB each). Signing out clears the copies.
+          The app keeps what you've opened on this device. When you’re offline, it shows the saved copy. A crossed-out cloud
+          appears beside the Nocha logo on a computer and beside + or in the page header on a phone. Pictures and files up to 25 MB each are kept too. Signing out clears the copies.
         </li>
         <li>
           To-dos you add or tick meanwhile are sent when Nocha is back. After an update the app reloads by itself, and

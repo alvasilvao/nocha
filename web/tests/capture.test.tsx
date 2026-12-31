@@ -130,6 +130,16 @@ describe('typed', () => {
     expect(keys).toEqual([keys[0], keys[0]])
   })
 
+  it('opening another page retries a waiting note without announcing it again offline', async () => {
+    store.all.set(1, { id: 1, key: 'saved', text: 'milk', to: 'today', at: Date.now() })
+    server.saveCapture.mockRejectedValueOnce(OFFLINE)
+    show({ compose: true })
+    await waitFor(() => expect(server.saveCapture).toHaveBeenCalledOnce())
+    expect(waiting()).toHaveLength(1)
+    expect(toast).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
   it('refused, the words are back in the box, ahead of what’s typed since', async () => {
     server.saveCapture.mockRejectedValue(new Error('disk full'))
     show({ compose: true })

@@ -30,7 +30,7 @@ import { PaneTopLine } from '#/components/PaneTop'
 import { usePageShell } from '#/lib/page-shell'
 import { PageShell } from '#/components/PageShell'
 import { NavProgress } from '#/components/NavProgress'
-import { OfflineBar } from '#/components/OfflineBar'
+import { ConnectionProvider } from '#/components/ConnectionProvider'
 import { RouteError } from '#/components/RouteError'
 import { toast } from 'sonner'
 import { sendNoteDrafts } from '#/lib/unsent-notes'
@@ -469,6 +469,7 @@ function Layout() {
     // panel's colour). Phone: the rail is a tab bar along the bottom.
     <PaletteContext value={settings.palette}>
     <HuesContext value={hues}>
+    <ConnectionProvider>
       <div ref={shellRef} className={ui.shell}>
         <Rail pathname={pathname} counts={counts} order={tabOrder} />
         <aside
@@ -527,7 +528,6 @@ function Layout() {
         </section>
         <TabBar pathname={pathname} counts={counts} order={tabOrder} />
         <NavProgress off={!!shell} />
-        <OfflineBar />
         {/* Select text in a post or note: a Quote button by it. */}
         <QuoteSelection />
         {/* ⌘/Ctrl+K and the other keys (components/QuickSwitcher.tsx). */}
@@ -546,6 +546,7 @@ function Layout() {
           mobileOffset={{ top: 'calc(env(safe-area-inset-top) + 8px)', left: 8, right: 8 }}
         />
       </div>
+    </ConnectionProvider>
     </HuesContext>
     </PaletteContext>
   )

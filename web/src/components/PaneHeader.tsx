@@ -1,3 +1,4 @@
+import { ConnectionStatus } from '#/components/ConnectionStatus'
 import { Link, useRouter } from '@tanstack/react-router'
 import { ChevronLeft } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
@@ -17,23 +18,26 @@ export function BackLink({ label, className, tab = false, steady = false }: { la
   const router = useRouter()
   const canStepBack = useCanStepBack()
   return (
-    <Link
-      to="/"
-      aria-label={label}
-      title="Back"
-      onClick={(e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
-        e.preventDefault()
-        goBack(router, 'arrow')
-      }}
-      className={cn(
-        'size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
-        tab ? cn('hidden md:grid', !canStepBack && 'md:invisible') : canStepBack ? 'grid' : steady ? 'grid md:invisible' : 'grid md:hidden',
-        className,
-      )}
-    >
-      <ChevronLeft className="size-5" />
-    </Link>
+    <>
+      <Link
+        to="/"
+        aria-label={label}
+        title="Back"
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+          e.preventDefault()
+          goBack(router, 'arrow')
+        }}
+        className={cn(
+          'size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
+          tab ? cn('hidden md:grid', !canStepBack && 'md:invisible') : canStepBack ? 'grid' : steady ? 'grid md:invisible' : 'grid md:hidden',
+          className,
+        )}
+      >
+        <ChevronLeft className="size-5" />
+      </Link>
+      {!tab && <ConnectionStatus place="header" />}
+    </>
   )
 }
 

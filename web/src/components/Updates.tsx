@@ -9,7 +9,7 @@ import { Button } from '#/components/ui/button'
 import { checkForUpdate, getUpdate, setUpdateCheck, startUpdate } from '#/functions/update'
 import type { UpdateState } from '#/functions/update'
 import { hasUnsavedDraft } from '#/lib/build'
-import { failed } from '#/lib/notice'
+import { backgroundFailed, failed } from '#/lib/notice'
 
 const quoted = (s: string) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`)
 
@@ -45,13 +45,13 @@ export function Updates() {
       setTick((n) => n + 1)
     }
   }
-  const check = async () => {
+  const check = async (onError: (e: unknown) => void = failed) => {
     setChecking(true)
     try {
       setS(await checkForUpdate())
       void router.invalidate()
     } catch (e) {
-      failed(e)
+      onError(e)
     } finally {
       setChecking(false)
     }
@@ -71,8 +71,8 @@ export function Updates() {
   useEffect(() => {
     void getUpdate().then((first) => {
       take(first)
-      if (first.auto && !first.fresh && first.run?.state !== 'updating') void check()
-    }, failed)
+      if (first.auto && !first.fresh && first.run?.state !== 'updating') void check(backgroundFailed)
+    }, backgroundFailed)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
   }, [])
   const updating = s?.run?.state === 'updating'

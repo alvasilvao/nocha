@@ -12,7 +12,7 @@ import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import { changeFunnel, connectTailscale, getAccess, newPairLink, removeDevice, removePasskeyOf, retryTailscale, startTailscale } from '#/functions/access'
 import type { Access } from '#/functions/access'
-import { failed } from '#/lib/notice'
+import { backgroundFailed, failed } from '#/lib/notice'
 import { shortDate } from '#/lib/dates'
 
 
@@ -91,7 +91,7 @@ export function PhoneAccess({ compact = false }: { compact?: boolean }) {
       setA(next)
       return next
     } catch (e) {
-      failed(e)
+      backgroundFailed(e)
       return null
     }
   }

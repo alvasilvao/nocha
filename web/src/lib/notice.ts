@@ -24,3 +24,8 @@ export function failed(e: unknown, what?: string) {
   if (isUnavailable(e)) return void toast(`${away()}, so that didn’t go through. Try again once it’s back.`, { icon: ICON, id: 'offline' })
   toast.error(what ? `${what}: ${errorText(e)}` : errorText(e))
 }
+
+/** Automatic requests have no action to retry. The pill already shows lost connectivity. */
+export function backgroundFailed(e: unknown, what?: string) {
+  if (!isUnavailable(e)) failed(e, what)
+}

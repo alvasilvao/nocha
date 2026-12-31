@@ -47,6 +47,15 @@ describe('reading it', () => {
     await waitFor(() => expect(server.setThreadRead).toHaveBeenLastCalledWith({ data: { postId: 7, lastReadId: 10 }, fetch: aside }))
   })
 
+  it('opening a saved thread offline quietly handles the automatic read receipt', async () => {
+    server.setThreadRead.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    show({ replies: [reply(8)] })
+    await screen.findByText('Reply 8')
+    expect(server.setThreadRead).toHaveBeenCalledOnce()
+    expect(toast).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
   it('nothing new: nothing to mark', () => {
     show({ replies: [reply(8)], lastReadId: 8 })
     expect(server.setThreadRead).not.toHaveBeenCalled()

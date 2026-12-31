@@ -10,13 +10,13 @@ import { Button } from '#/components/ui/button'
 import { makeToday } from '#/functions/notes'
 import { getSetupState, setNotesHistory } from '#/functions/welcome'
 import type { SetupState } from '#/functions/welcome'
-import { failed } from '#/lib/notice'
+import { backgroundFailed } from '#/lib/notice'
 import { channelLink } from '#/lib/channel-link'
 
 export function NotesSetup() {
   const router = useRouter()
   const [s, setS] = useState<SetupState | null>(null)
-  const load = () => getSetupState().then(setS, failed)
+  const load = () => getSetupState().then(setS, backgroundFailed)
   useEffect(() => void load(), [])
   if (!s) return <p className="text-sm text-muted-foreground">Looking…</p>
   return (

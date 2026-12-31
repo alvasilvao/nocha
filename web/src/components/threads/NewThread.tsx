@@ -1,6 +1,7 @@
 // A new thread with an agent, in the pane beside its DM (/dms/<agent>/new) or, Nocha's, beside the agents (/agents/new);
 // or with any agent about a note, beside the note (components/ThreadSidePane.tsx);
 // the whole screen on a phone: a box to say it in, and once sent, the thread. Nocha's is where agents and jobs are made (lib/dm_actions.py): it says what each is.
+import { ConnectionStatus } from '#/components/ConnectionStatus'
 import { useLoaderData, useRouter } from '@tanstack/react-router'
 import type { AnyRouter } from '@tanstack/react-router'
 import { ChevronLeft, X } from 'lucide-react'
@@ -121,6 +122,7 @@ export function NewThread({
           <ChevronLeft className="size-5" />
           {back?.label}
         </button>
+        <ConnectionStatus place="header" />
         <h2 className="flex min-w-0 items-baseline gap-2 truncate text-lg font-title">
           <ThreadMark aria-hidden className="size-5 shrink-0 self-center text-muted-foreground" />
           New thread <span className="truncate text-sm font-normal text-muted-foreground">{who.label}</span>

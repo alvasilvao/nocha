@@ -108,7 +108,7 @@ export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string)
    * Sends everything waiting, oldest first. Stops at the first failure that may pass (offline, 5xx, 429).
    * One sender at a time across buttons and tabs (a Web Lock), so nothing is sent twice.
    */
-  const flush = useCallback(() => withQueueLock(async () => {
+  const flush = useCallback((background = false) => withQueueLock(async () => {
     setSending(true)
     try {
       await allPending().then(adoptLeft).catch((e: unknown) => console.warn('recordings left:', errorText(e)))
@@ -130,8 +130,9 @@ export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string)
             else toast.error(`A recording couldn’t be used: ${errorText(e)}`)
             continue
           }
-          if (isUnavailable(e)) savedOffline(p.wav ? 'The recording is kept' : 'Your note is kept')
-          else toast.error(`${errorText(e)}. It’s kept here and sent later.`, { icon: p.wav ? '🎤' : '✏️' })
+          if (isUnavailable(e)) {
+            if (!background) savedOffline(p.wav ? 'The recording is kept' : 'Your note is kept')
+          } else toast.error(`${errorText(e)}. It’s kept here and sent later.`, { icon: p.wav ? '🎤' : '✏️' })
           break
         }
       }
@@ -169,12 +170,13 @@ export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string)
 
   // Waiting captures: on load, when the connection comes back or Nocha answers again (lib/offline.ts).
   useEffect(() => {
-    flush()
-    const stop = onReachable(flush)
-    window.addEventListener('online', flush)
+    const retry = () => void flush(true)
+    retry()
+    const stop = onReachable(retry)
+    window.addEventListener('online', retry)
     return () => {
       stop()
-      window.removeEventListener('online', flush)
+      window.removeEventListener('online', retry)
     }
   }, [flush])
 

@@ -4,6 +4,7 @@
 // Phone: the thread is the whole screen; wide: a pane right of the channel (ChannelRoute.tsx) or of the
 // Threads page (threads.tsx).
 // Data: functions/threads.ts.
+import { ConnectionStatus } from '#/components/ConnectionStatus'
 import { Link, useRouter } from '@tanstack/react-router'
 import { ChevronLeft, MailOpen, Square, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -24,7 +25,7 @@ import { aside } from '#/lib/server-fetch'
 import { retryAnswer, setThreadRead, stopAnswer, threadShown } from '#/functions/threads'
 import { useAssistant, useDmWith } from '#/hooks/use-assistant'
 import { useNoteOpened } from '#/hooks/use-note-opened'
-import { failed, savedOffline } from '#/lib/notice'
+import { backgroundFailed, failed, savedOffline } from '#/lib/notice'
 import { enqueue } from '#/lib/outbox'
 import { threadNoteOf } from '#/lib/thread-note'
 import { cn } from '#/lib/utils'
@@ -82,7 +83,7 @@ export function ThreadView({
   useEffect(() => {
     if (lastId > data.lastReadId && lastId > marked.current) {
       marked.current = lastId
-      setThreadRead({ data: { postId: post.id, lastReadId: lastId }, fetch: aside }).then(() => router.invalidate())
+      setThreadRead({ data: { postId: post.id, lastReadId: lastId }, fetch: aside }).then(() => router.invalidate(), backgroundFailed)
     }
   }, [lastId, data.lastReadId, post.id, router])
 
@@ -145,6 +146,7 @@ export function ThreadView({
             <ChevronLeft className="size-5" />
           </button>
         )}
+        <ConnectionStatus place="header" />
         <h2 className="flex min-w-0 items-baseline gap-2 truncate text-lg font-title">
           <ThreadMark aria-hidden className="size-5 shrink-0 self-center text-muted-foreground" />
           <span className="max-sm:sr-only">Thread</span>

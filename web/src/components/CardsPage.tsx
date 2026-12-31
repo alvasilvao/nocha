@@ -1,3 +1,4 @@
+import { ConnectionStatus } from '#/components/ConnectionStatus'
 import { useRouter } from '@tanstack/react-router'
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef } from 'react'
 import { Check, X } from 'lucide-react'
@@ -95,9 +96,12 @@ export function CardsPage<C>({ cards, at, card: partsOf, startAt = 0, onUndo, ke
   return (
     <div className="flex h-dvh flex-col overflow-clip bg-(--panel) md:h-full">
       <header className="grid h-(--pane-header) shrink-0 grid-cols-[1fr_auto_1fr] items-center px-3 pt-[env(safe-area-inset-top)] text-white md:px-5">
-        <Button variant="ghost" size="icon-sm" aria-label="Close" title="Close" className={cn(onPanel, 'justify-self-start')} onClick={close}>
-          <X className="size-5" />
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon-sm" aria-label="Close" title="Close" className={cn(onPanel, 'justify-self-start')} onClick={close}>
+            <X className="size-5" />
+          </Button>
+          <ConnectionStatus place="header" />
+        </div>
         <h2 className="text-base font-title tabular-nums" aria-live="polite">
           {left} left
         </h2>
