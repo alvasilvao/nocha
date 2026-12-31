@@ -32,6 +32,19 @@ export async function reloadWhenBack() {
 /** For a shell: in single quotes, whatever is in it. */
 const quoted = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
 
+const switchWarning = [
+  'Nocha will restart with the new folder. Your notes stay where they are. If a note is missing from the new folder, Nocha hides its channel post.',
+  'Your agents and jobs can read or change notes in the new folder according to their existing permissions. Scheduled jobs will keep running as usual.',
+  'Nocha keeps your conversations, saved job results and run logs. They may contain information from your previous folder.',
+].join('\n\n')
+
+const confirmSwitch = (name: string) =>
+  askConfirm({
+    title: `Use “${name}” for your notes?`,
+    body: switchWarning,
+    action: 'Switch folder',
+  })
+
 /** In Docker, Nocha sees only the folder it was started with, and a browser never says where a chosen folder
  * is: a command opens the computer's own window to choose one. This page follows once it's done. */
 function OtherNotes({ shown, count, code }: { shown: string; count: number; code: string | null }) {
@@ -55,11 +68,12 @@ function OtherNotes({ shown, count, code }: { shown: string; count: number; code
   const command = `${code ? `cd ${quoted(code)} && ` : ''}bin/nocha notes`
   return (
     <div className="space-y-2 rounded-lg border p-3">
-      <p>Run this in a terminal{code ? '' : ', in the folder you installed Nocha from'}, and choose their folder:</p>
+      <p className="whitespace-pre-line">{switchWarning}</p>
+      <p>Run this in a terminal{code ? '' : ', in the folder you installed Nocha from'}, and choose the new folder.</p>
       <pre className="rounded-md bg-muted p-2 text-xs break-all whitespace-pre-wrap">{command}</pre>
       <CopyButton text={command} label="Copy command" />
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Loader2 className="size-3.5 shrink-0 animate-spin" /> This page follows. Your notes stay where they are.
+        <Loader2 className="size-3.5 shrink-0 animate-spin" /> This page will reload when Nocha restarts.
       </p>
     </div>
   )
@@ -108,12 +122,7 @@ function HostPicker({ shown, current, count }: { shown: string; current: string;
   }
 
   const use = async (dir: string, name: string) => {
-    const ok = await askConfirm({
-      title: `Use “${name}” for your notes?`,
-      body: 'Nocha restarts with it, and your agents and jobs work on these notes. Your current notes stay where they are.',
-      action: 'Use it',
-    })
-    if (!ok) return
+    if (!(await confirmSwitch(name))) return
     setError(null)
     try {
       await chooseHostFolder({ data: dir })
@@ -214,7 +223,8 @@ function LocalPicker({ path, shown = path, mounted = false, count, code = null }
     }
   }
 
-  const use = async (dir: string) => {
+  const use = async (dir: string, name: string) => {
+    if (!(await confirmSwitch(name))) return
     setBusy('use')
     setError(null)
     try {
@@ -280,7 +290,7 @@ function LocalPicker({ path, shown = path, mounted = false, count, code = null }
       </div>
       <FolderList folders={b.folders} current={b.current} open={go} />
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={() => use(b.path)} disabled={!!busy || b.path === b.current || b.roots.includes(b.path)}>
+        <Button size="sm" onClick={() => void use(b.path, b.here.name)} disabled={!!busy || b.path === b.current || b.roots.includes(b.path)}>
           {b.path === b.current ? 'In use' : `Use ${b.here.name}${b.here.notes ? ` (${notesSaid(b.here.notes)})` : ''}`}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setB(null)}>
