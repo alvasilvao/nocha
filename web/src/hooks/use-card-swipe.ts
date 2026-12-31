@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import type { RefObject } from 'react'
 import { BACK_EDGE_PX, SWIPE_EASE, cardCommits, cardDrag, ownsSideways, reset, selectingText, trackSpeed } from '#/lib/swipe'
 import { prefersReducedMotion } from '#/lib/viewport'
@@ -36,11 +37,17 @@ export function useCardSwipe(box: RefObject<HTMLElement | null>, at: number, onG
     busy.current = true
     try {
       if (!prefersReducedMotion()) await slide(card, from, (side === 'right' ? 1.25 : -1.25) * window.innerWidth).catch(() => {})
-      latest.current(side)
+      if (box.current !== card) {
+        // Undo may have moved this card behind the new front while it was sliding.
+        if (card.isConnected) reset(card, ...signs(card))
+        return
+      }
+      // Commit the new front before deciding whether a rejected double tap needs a reset.
+      // A frame callback can run while React still has the outgoing card mounted.
+      flushSync(() => latest.current(side))
+      if (box.current === card) reset(card, ...signs(card))
     } finally {
       busy.current = false
-      // Still this one (a double tap): back in its place. Otherwise the next card is a new element.
-      requestAnimationFrame(() => card.isConnected && reset(card, ...signs(card)))
     }
   }
   const goRef = useRef(go)

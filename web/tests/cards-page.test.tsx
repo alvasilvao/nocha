@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { router } from './ui'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { CardsPage } from '#/components/CardsPage'
 
@@ -49,4 +49,28 @@ it('the next two cards are built behind the front one, out of reach, and stay as
   rerender(page(0))
   expect(box('b')).toBe(next)
   expect(reachable()).toEqual(['a'])
+})
+
+it('finishing a swipe after Undo cannot advance the newly visible card', async () => {
+  const go = { label: 'Keep', go: vi.fn() }
+  const page = (at: number) => <CardsPage cards={['a', 'b', 'c']} at={at} card={(c) => ({ head: c, body: null })} keep={go} mark={{ ...go, label: 'Mark' }} />
+  const { rerender } = render(page(1))
+  const card = screen.getByText('b').closest('[data-no-swipe-back]')!
+  let finish!: () => void
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  const cancel = vi.fn()
+  for (const el of [card, ...card.querySelectorAll('[data-swipe-side]')]) {
+    Object.defineProperty(el, 'animate', { value: () => ({ finished }) })
+    Object.defineProperty(el, 'getAnimations', { value: () => [{ cancel }] })
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+  rerender(page(0))
+  await act(async () => {
+    finish()
+    await finished
+  })
+  expect(go.go).not.toHaveBeenCalled()
+  expect(cancel).toHaveBeenCalled()
 })

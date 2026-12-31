@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
-import { useCallback, useDeferredValue, useEffect, useRef } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef } from 'react'
 import { Check, X } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { useCardSwipe } from '#/hooks/use-card-swipe'
@@ -71,7 +71,7 @@ export function CardsPage<C>({ cards, at, card: partsOf, startAt = 0, onUndo, ke
   // The router's scroll restoration runs on 'onRendered', also when the page's data is loaded again
   // (a mark sent, a live update): it puts back how far down I'd read the last card. This runs after it,
   // and puts back where this one is.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = scroller.current
     if (!el) return
     window.scrollTo(0, 0)
@@ -121,7 +121,9 @@ export function CardsPage<C>({ cards, at, card: partsOf, startAt = 0, onUndo, ke
               inert={!front}
               className={cn(
                 'absolute inset-0 flex flex-col overflow-hidden rounded-2xl bg-background',
-                front ? 'z-[2] shadow-lg shadow-black/25 will-change-transform' : n === 1 ? 'z-[1] origin-bottom -rotate-1 brightness-90' : 'invisible',
+                // The swipe reveals the next card in its final position. Only the decorative layers tilt.
+                n < 2 ? 'will-change-transform' : 'invisible',
+                front ? 'z-[2] shadow-lg shadow-black/25' : 'z-[1]',
               )}
             >
               <div className="flex min-h-14 shrink-0 flex-col items-center justify-center border-b px-4 py-2 text-center">{head}</div>
