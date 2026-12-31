@@ -24,6 +24,7 @@ export function projectProposal(raw: unknown) {
   const p = fields(raw)
   if (p.do !== 'propose-project' || typeof p.write !== 'boolean' || typeof p.remember !== 'boolean' || (p.remember && !p.write))
     throw new Error('Specify editing and memory. Memory requires editing.')
+  if (p.web !== undefined && typeof p.web !== 'boolean') throw new Error('Specify whether the agent can use the web.')
   const name = checkTitle(text(p.name, 40))
   const existing = p.existing === '' || p.existing === undefined ? '' : checkFolder(text(p.existing, 500))
   if (p.existing && !existing) throw new Error('Choose a folder inside the notes vault')
@@ -32,7 +33,7 @@ export function projectProposal(raw: unknown) {
   const input = {
     name, agentName, existing, icon: lastEmoji(text(p.icon, 32)) || '📁',
     description: text(p.description, 2000), instructions: text(p.instructions, 3000),
-    write: p.write, remember: p.remember,
+    web: p.web ?? true, write: p.write, remember: p.remember,
   }
   const overview = text(p.overview, 8000)
   const titles = new Set(['readme', 'memory'])
@@ -55,13 +56,14 @@ export function projectProposal(raw: unknown) {
   const lines = [
     '**' + input.icon + ' ' + plain(name) + '**', plain(input.description),
     (existing ? '**Use folder** · ' : '**New folder** · ') + plain(folder),
-    '**Agent** · `@' + agentName + '` · ' + (input.write ? 'can edit' : 'read only') + ' · project folder only · web off · memory ' + (input.remember ? 'on' : 'off'),
+    '**Agent** · `@' + agentName + '` · ' + (input.write ? 'can edit' : 'read only') + ' · project folder only · web ' + (input.web ? 'on' : 'off') + ' · memory ' + (input.remember ? 'on' : 'off'),
+    ...(input.web ? ['A web page could trick the agent into sharing private project notes.'] : []),
     plain(input.instructions),
     existing ? '**README** · only if missing' : '**README**', plain(overview),
     ...notes.map((n) => '**Note · ' + plain(n.title) + '**\n\n' + plain(n.body)),
     ...jobs.map((j) => '**Job · ' + j.icon + ' ' + plain(j.label) + '** · ' + j.schedule.join(', ') + '\n\n' + plain(j.prompt)),
   ]
-  if (jobs.length) lines.push('Jobs can read the project folder and post results. Web access is off.')
+  if (jobs.length) lines.push('Scheduled jobs can read the project folder and post results. Their web access is off.')
   const review = '\n\n---\n\n' + lines.join('\n\n') + '\n\nReply **Create project** to confirm, or tell me what to change.'
   return { input, folder, overview, notes, jobs, review }
 }

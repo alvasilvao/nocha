@@ -62,7 +62,7 @@ const SECTIONS: Section[] = [
           <b>Projects</b>, below the Journal, lists active and archived projects. Choose <b>Ask Nocha</b> or describe a project in Nocha’s DM. Nocha can ask follow-up questions and propose an agent, an overview, notes and scheduled jobs. Reply with changes or say <b>Create project</b> to accept the latest plan. To set it up yourself, choose <b>New project</b> there or <b>Create project…</b> in a folder’s menu.
           Each project has an agent, an overview and a folder. An existing folder keeps its notes and README.
           Agent names are unique across Nocha. The name is also its @mention. You can change it separately from the project name. The default agent is <C>@nocha</C>.
-          The agent starts with access to that folder and its own DMs, with the web off. Turn off edits for read-only access to the project notes.
+          The agent starts with access to that folder, its own DMs and the web. You can turn off web access during setup or in project settings. Turn off edits for read-only access to the project notes.
           Ask from a note in the folder to start a thread with that agent. Use <b>Rename or move…</b> in Nocha to keep the agent’s access in sync.
         </li>
         <li>

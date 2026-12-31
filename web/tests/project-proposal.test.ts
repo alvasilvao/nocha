@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from 'vitest'
 import { postMessage } from '#/server/messages.server'
+import { listAgentInfo } from '#/server/agents.server'
 import { projectLinks } from '#/server/projects.server'
 import { sendReply } from '#/server/thread-actions.server'
 import { threadRows } from '#/server/threads.server'
@@ -35,6 +36,7 @@ it('shows only a proposal until confirmation, then creates the scoped agent, not
   expect(projectLinks()).toEqual([])
   expect(read('Projects/Garden/Seeds')).toBeNull()
   const review = threadRows(id)!.replies[0].body
+  expect(review).toContain('web on')
   expect(review).toContain('Sun 09:00')
   expect(review).toContain('Plant basil')
   expect(review).toContain('Create project')
@@ -43,6 +45,7 @@ it('shows only a proposal until confirmation, then creates the scoped agent, not
   expect(result).toContain('[Open project]')
   expect(result).toContain('Scheduled Garden review')
   expect(projectLinks()).toMatchObject([{ channel: 'dm-garden', remember: 1 }])
+  expect((await listAgentInfo()).agents.find((a) => a.id === 'garden')?.dm?.web).toBe(true)
   expect(read('Projects/Garden/README')).toContain('Plant basil')
   expect(read('Projects/Garden/Seeds')).toContain('Basil')
   expect((await listJobs()).jobs.find((j) => j.name === 'garden-review')?.agent).toBe('garden')
@@ -53,9 +56,12 @@ it('accepts only the revised proposal, preserving existing files and disabling m
   const { id: replyTo } = await sendReply(id, 'Yes, but use Work without edits or jobs')
   expect(projectLinks()).toEqual([])
   clearRuns()
-  const revised = { ...plan, existing: 'Work', write: false, remember: false, jobs: [] }
+  const revised = { ...plan, existing: 'Work', web: false, write: false, remember: false, jobs: [] }
   postMessage({ channel, threadId: id, body: 'Revised.', meta: { replyTo, projectProposal: revised } })
+  expect(threadRows(id)!.replies.at(-1)!.body).toContain('web off')
   await sendReply(id, 'Create project')
+  const agent = (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === projectLinks()[0].channel)
+  expect(agent?.dm?.web).toBe(false)
   expect(projectLinks()).toMatchObject([{ folder: 'Work', memory: null }])
   expect(read('Work/README')).toBe('Keep this')
   expect(read('Work/Seeds')).toBe('My seeds')

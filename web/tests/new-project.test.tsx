@@ -32,7 +32,7 @@ it('adopts a folder, passes the editing choice and opens its overview', async ()
   fireEvent.click(screen.getByLabelText('Allow edits to project notes'))
   fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
   await waitFor(() => expect(router.navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/projects/$id', params: { id: '8' } })))
-  expect(server.newProject).toHaveBeenCalledWith({ data: expect.objectContaining({ name: 'Design', existing: 'Work', write: false, remember: false, sidebar: true }) })
+  expect(server.newProject).toHaveBeenCalledWith({ data: expect.objectContaining({ name: 'Design', existing: 'Work', web: true, write: false, remember: false, sidebar: true }) })
 })
 
 it('prefills the directory from a folder action and allows skipping the section', async () => {
@@ -40,10 +40,11 @@ it('prefills the directory from a folder action and allows skipping the section'
   openNewProject('Trips/Rome')
   show()
   expect(screen.getByDisplayValue('Rome')).toBeTruthy()
+  fireEvent.click(screen.getByLabelText('Allow web access'))
   fireEvent.click(screen.getByLabelText('Show as a sidebar section'))
   fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
   await waitFor(() => expect(router.navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/projects/$id', params: { id: '8' } })))
-  expect(server.newProject).toHaveBeenCalledWith({ data: expect.objectContaining({ name: 'Rome', existing: 'Trips/Rome', sidebar: false }) })
+  expect(server.newProject).toHaveBeenCalledWith({ data: expect.objectContaining({ name: 'Rome', existing: 'Trips/Rome', web: false, sidebar: false }) })
 })
 
 it('shows hidden projects with links to their contents and an option to show the section again', async () => {

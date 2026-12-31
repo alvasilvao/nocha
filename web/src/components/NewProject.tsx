@@ -22,6 +22,7 @@ export function NewProject({ folders, agentIds, initial = '', close }: { agentId
   const [description, setDescription] = useState('')
   const [existing, setExisting] = useState(initial)
   const [instructions, setInstructions] = useState(projectInstructions)
+  const [web, setWeb] = useState(true)
   const [write, setWrite] = useState(true)
   const [remember, setRemember] = useState(true)
   const [sidebar, setSidebar] = useState(true)
@@ -31,7 +32,7 @@ export function NewProject({ folders, agentIds, initial = '', close }: { agentId
     if (saving) return
     setSaving(true)
     try {
-      const result = await newProject({ data: { name, agentName, icon, description, existing, instructions, write, sidebar, remember: write && remember } })
+      const result = await newProject({ data: { name, agentName, icon, description, existing, instructions, web, write, sidebar, remember: write && remember } })
       close()
       void router.invalidate().then(() => router.navigate(projectLink(result.id))).catch((e) => failed(e, 'Project created but could not open it'))
     } catch (e) {
@@ -70,7 +71,9 @@ export function NewProject({ folders, agentIds, initial = '', close }: { agentId
             <textarea aria-label="Agent instructions" className={field} rows={5} value={instructions} maxLength={3000} onChange={(e) => setInstructions(e.target.value)} />
           </details>
           <div className="space-y-2 rounded-lg bg-muted p-3">
-            <p>The agent can read this folder and its own DMs. Web access is off.</p>
+            <p>The agent can read this folder and its own DMs.</p>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} /> Allow web access</label>
+            {web && <p className="text-xs text-muted-foreground">A web page could trick the agent into sharing private project notes.</p>}
             <label className="flex items-center gap-2"><input type="checkbox" checked={write} onChange={(e) => setWrite(e.target.checked)} /> Allow edits to project notes</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={write && remember} disabled={!write} onChange={(e) => setRemember(e.target.checked)} /> Remember decisions across chats</label>
             {write && remember && <p className="text-xs text-muted-foreground">The agent keeps confirmed decisions and preferences in a new, editable memory note.</p>}

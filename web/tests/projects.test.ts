@@ -33,7 +33,7 @@ it('creates a project with an agent, overview and folder, independent of the sid
     { kind: 'channel', ref: channel }, { kind: 'note', ref: overview }, { kind: 'folder', ref: 'Projects/Garden' }, { kind: 'note', ref: 'Projects/Garden/Memory' },
   ] }])
   const agent = (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)
-  expect(agent?.dm).toMatchObject({ web: false, all_notes: false, reads: 'Projects/Garden/', writes: 'Projects/Garden/' })
+  expect(agent?.dm).toMatchObject({ web: true, all_notes: false, reads: 'Projects/Garden/', writes: 'Projects/Garden/' })
   expect(await dmContext(channel)).toContain(overview + '.md')
   deleteSection(section)
   expect(projectChannel(projectLinks(), 'Projects/Garden/Beds/Plan')).toBe(channel)
@@ -199,10 +199,10 @@ it('finds earlier replies without including hidden messages or other chats', asy
 })
 
 it('edits the agent and section, preserves the README and detects stale settings', async () => {
-  const { id, overview } = await createProject({ ...input, name: 'Flowers' })
+  const { id, overview } = await createProject({ ...input, name: 'Flowers', web: false })
   const original = read(overview)
   const settings = (await projectHome(id))!.settings!
-  expect(settings).toMatchObject({ description: input.description, instructions: input.instructions, write: true })
+  expect(settings).toMatchObject({ description: input.description, instructions: input.instructions, write: true, web: false })
   const changes = { ...settings, name: 'Roses', instructions: 'Be brief.', write: false, web: true }
   await updateProject(changes)
   const home = (await projectHome(id))!

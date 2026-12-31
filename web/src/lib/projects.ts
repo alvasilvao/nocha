@@ -5,6 +5,7 @@ export type ProjectInput = {
   agentName?: string
   existing: string
   instructions: string
+  web?: boolean
   write: boolean
   remember: boolean
   sidebar?: boolean

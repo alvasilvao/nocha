@@ -92,7 +92,7 @@ export async function createProject(input: ProjectInput, overviewText?: string) 
     const made = await newAgent({
       label: input.agentName ?? name, icon, dm: 'folders', about: 'Project assistant for ' + name,
       soul: projectSoul(name, folder, description, instructions),
-      limits: { web: false, agents: false, shell: false, commands: [], read: ['job', place], write: input.write === true ? ['job', place] : ['job'] },
+      limits: { web: input.web === undefined || input.web === true, agents: false, shell: false, commands: [], read: ['job', place], write: input.write === true ? ['job', place] : ['job'] },
     })
     agent = made.id
     const channel = dmChannelOf(agent)

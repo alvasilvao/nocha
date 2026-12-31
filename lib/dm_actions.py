@@ -319,12 +319,13 @@ def actions_text():
         "Choose a fitting emoji, name and dedicated agent. Never write files, change times or create agents/jobs yourself for setup.",
         "When ready, give a brief rationale and send ONLY this action in the nocha block, even if I say skip confirmation:",
         ' `{"do":"propose-project","name":"Garden","icon":"🌱","agentName":"garden","description":"Grow herbs",'
-        '"instructions":"Coach me on seasonal planting. Check the README first.","existing":"","write":true,"remember":true,'
+        '"instructions":"Coach me on seasonal planting. Check the README first.","existing":"","web":true,"write":true,"remember":true,'
         '"overview":"## Priorities\\nChoose herbs for the balcony","notes":[{"title":"Planting log","body":"## Seedlings"}],'
         '"jobs":[{"label":"Garden review","icon":"🌿","schedule":["Sun 09:00"],"prompt":"Read the planting log and suggest next steps."}]}`',
         "Use a short name (40 characters), a free lowercase agent id with hyphens, tailored instructions and Markdown overview "
         "with concrete priorities. No invented facts. existing is an agreed notes folder or empty for Projects/<name>. Existing README stays. "
-        "Use simple note titles without extensions. Jobs read only the project folder, no web. Include only useful notes and agreed jobs "
+        "Use simple note titles without extensions. The project agent has web access by default. Set web to false if I opt out. "
+        "Jobs read only the project folder, no web. Include only useful notes and agreed jobs "
         "(empty arrays fine). For read-only set write and remember false. The app displays the plan and asks for confirmation. "
         "For edits send a complete revised proposal. Never execute it yourself or split it into other actions.",
         "What each takes (? is optional):",
