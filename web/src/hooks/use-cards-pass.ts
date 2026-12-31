@@ -18,6 +18,8 @@ type Done = (string | null)[]
  */
 type Left = { cards: unknown[]; done: Done; y: number; key?: string; again?: boolean }
 const left = new Map<Page, Left>()
+/** With this many cards left, the page's list, which comes after them, is loaded. */
+const LIST_AT = 2
 /** A second tap this soon is a double tap: it would act on a card not seen yet. */
 const DOUBLE_TAP_MS = 250
 
@@ -60,6 +62,18 @@ export function useCardsPass<C>(page: Page, loaded: C[]) {
       }),
     [page, router],
   )
+
+  // The list is there as the last card goes, not asked for then. Each mark sent, or a live update, makes what was
+  // loaded old (and stops a load under way): again after each, which asks nothing if it's still good.
+  const near = cards.length > 0 && cards.length - i <= LIST_AT
+  useEffect(() => {
+    if (!near) return
+    const load = () => {
+      if (router.state.location.pathname === page) void router.preloadRoute({ to: page === '/catch-up' ? '/catch-up/all/{-$thread}' : '/notes-news/all' }).catch(() => {})
+    }
+    load()
+    return router.subscribe('onResolved', load)
+  }, [near, page, router])
 
   const moved = useRef(-Infinity)
   const move = (fn: () => void) => {

@@ -1,7 +1,7 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { Fragment, useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { CardHead, CardsFoot, CardsPage } from '#/components/CardsPage'
+import { CardHead, CardsDone, CardsFoot, CardsPage } from '#/components/CardsPage'
 import { heldRow } from '#/components/RowMenu'
 import { NoteMenu, useAllNotes } from '#/components/note-actions'
 import { getNotesNews } from '#/functions/catch-up'
@@ -10,7 +10,7 @@ import { noteSlug } from '#/lib/note-links'
 import { fromNow } from '#/lib/dates'
 import { useCardsPass } from '#/hooks/use-cards-pass'
 import { failed, savedOffline } from '#/lib/notice'
-import { enqueue } from '#/lib/outbox'
+import { enqueue, queuedShown } from '#/lib/outbox'
 import { closeOverlay } from '#/lib/overlay'
 import { writerIcon, writerName } from '#/lib/writer'
 import { noteName } from '#/lib/post-title'
@@ -45,7 +45,12 @@ function NotesNews() {
         description: `${pass.marked} of ${cards.length} marked seen`,
         action: pass.undoInToast(),
       })
-    toList()
+    // With the last mark on it, not its dot for a moment.
+    let here = true
+    void queuedShown().then(() => here && toList())
+    return () => {
+      here = false
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the cards run out
   }, [card])
 
@@ -61,7 +66,7 @@ function NotesNews() {
     }
   }
 
-  if (!card) return null
+  if (!card) return cards.length > 0 ? <CardsDone /> : null
   return (
     <CardsPage
       cards={cards}

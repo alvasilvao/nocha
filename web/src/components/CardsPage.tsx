@@ -180,5 +180,8 @@ export const CardHead = ({ icon, name, children }: { icon: string; name: React.R
   </>
 )
 
+/** After the last card, until the list is here: the panel's colour stays, with no flash of an empty page. */
+export const CardsDone = () => <div aria-hidden className="h-dvh bg-(--panel) md:h-full" />
+
 /** The button under the buttons. */
 export const CardsFoot = (props: { onClick: () => void; children: React.ReactNode }) => <Button variant="ghost" size="sm" className={cn(onPanel, 'font-normal')} {...props} />

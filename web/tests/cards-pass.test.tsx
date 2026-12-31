@@ -70,7 +70,7 @@ it('Undo in the closing toast opens the page at the last card, once', async () =
 it('Back from anything opened from a card returns to it, where it was; opened anew, it starts over', async () => {
   const page = (key: string) => Object.assign(router.history.location, { state: { __TSR_key: key } })
   const go = (key: string, pass: ReturnType<typeof open>) => {
-    const [, onNavigate] = router.subscribe.mock.lastCall as unknown as [string, (e: object) => void]
+    const [, onNavigate] = (router.subscribe.mock.calls as unknown as [string, (e: object) => void][]).filter(([e]) => e === 'onBeforeNavigate').at(-1)!
     onNavigate({ fromLocation: { pathname: '/catch-up', state: { __TSR_key: key } }, pathChanged: true })
     pass.unmount()
   }
@@ -87,4 +87,22 @@ it('Back from anything opened from a card returns to it, where it was; opened an
   back.unmount()
   page('two')
   expect(open().result.current.card).toBe('a')
+})
+
+it('loads the list that comes after from the last two cards, and again once a mark is in', async () => {
+  router.state.location.pathname = '/catch-up'
+  const onResolved = () => (router.subscribe.mock.calls as unknown as [string, () => void][]).filter(([e]) => e === 'onResolved').at(-1)
+  router.subscribe.mockClear()
+  router.preloadRoute.mockClear()
+  const { result } = open()
+  expect(router.preloadRoute).not.toHaveBeenCalled()
+  expect(onResolved()).toBeUndefined()
+  await act(async () => result.current.next(yes))
+  expect(router.preloadRoute).toHaveBeenCalledExactlyOnceWith({ to: '/catch-up/all/{-$thread}' })
+  onResolved()![1]()
+  expect(router.preloadRoute).toHaveBeenCalledTimes(2)
+  // Gone to another page: nothing to get ready.
+  router.state.location.pathname = '/'
+  onResolved()![1]()
+  expect(router.preloadRoute).toHaveBeenCalledTimes(2)
 })

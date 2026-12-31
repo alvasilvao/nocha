@@ -1,7 +1,7 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { memo, useEffect } from 'react'
 import { toast } from 'sonner'
-import { CardHead, CardsFoot, CardsPage } from '#/components/CardsPage'
+import { CardHead, CardsDone, CardsFoot, CardsPage } from '#/components/CardsPage'
 import { MessageItem } from '#/components/MessageItem'
 import { MessageDays } from '#/components/messages/MessageDays'
 import { CardReply, CardReplyBar } from '#/components/threads/CardReply'
@@ -11,7 +11,7 @@ import { getCatchUp } from '#/functions/catch-up'
 import type { CatchUpCard, CatchUpChannel } from '#/functions/catch-up'
 import { useCardsPass } from '#/hooks/use-cards-pass'
 import { failed, savedOffline } from '#/lib/notice'
-import { enqueue } from '#/lib/outbox'
+import { enqueue, queuedShown } from '#/lib/outbox'
 import { closeOverlay } from '#/lib/overlay'
 import { catchUpLink, channelLink } from '#/lib/channel-link'
 import { useChannelNamed } from '#/hooks/use-channel-named'
@@ -43,7 +43,12 @@ function CatchUp() {
         description: `${pass.marked} of ${cards.length} marked read`,
         action: pass.undoInToast(),
       })
-    toList()
+    // With the last mark on it, not its dot for a moment.
+    let here = true
+    void queuedShown().then(() => here && toList())
+    return () => {
+      here = false
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the cards run out (the count is final then)
   }, [card])
 
@@ -66,7 +71,7 @@ function CatchUp() {
     }
   }
 
-  if (!card) return null
+  if (!card) return cards.length > 0 ? <CardsDone /> : null
   return (
     <CardsPage
       cards={cards}

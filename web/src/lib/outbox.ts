@@ -191,6 +191,10 @@ export function setOutboxRefresh(fn: () => Promise<unknown>) {
   refresh = fn
 }
 
+let writing: Promise<unknown> = Promise.resolve()
+/** Once the change just queued shows in useOutbox: a page opened then has it from the start. Never long. */
+export const queuedShown = () => Promise.race([writing, new Promise((r) => setTimeout(r, 200))])
+
 /**
  * Queues a change and tries to send it: 'sent' if Nocha took it now (or refused it: onFailed
  * says so), 'queued' if it waits for the connection. Without IndexedDB (private mode) it's sent
@@ -198,9 +202,12 @@ export function setOutboxRefresh(fn: () => Promise<unknown>) {
  */
 export async function enqueue(input: OpInput): Promise<'sent' | 'queued'> {
   const op = { ...input, at: Date.now(), key: changeKey() } as Op
+  const added = run('readwrite', (s) => s.add(op)) as Promise<number>
+  const shown = added.then(changed)
+  writing = shown.catch(() => {})
   let id: number
   try {
-    id = (await run('readwrite', (s) => s.add(op))) as number
+    id = await added
   } catch {
     const result = await send(op)
     if (result.ok) {
@@ -209,7 +216,7 @@ export async function enqueue(input: OpInput): Promise<'sent' | 'queued'> {
     } else for (const w of failWatchers) w(op, result.error)
     return 'sent'
   }
-  await changed()
+  await shown
   await flush(true)
   // Refused (failed) counts as sent: onFailed has said so.
   return ops.some((o) => o.id === id && !o.failed) ? 'queued' : 'sent'

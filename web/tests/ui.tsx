@@ -24,6 +24,7 @@ for (const file of fs.readdirSync(FUNCTIONS)) {
 export const router = {
   invalidate: vi.fn(async () => {}),
   navigate: vi.fn(async () => {}),
+  preloadRoute: vi.fn(async () => {}),
   buildLocation: ({ params }: { params: { channel: string; thread: string } }) => ({ href: `/channels/${params.channel}/${params.thread}` }),
   state: { matches: [{ pathname: '/' }], location: { pathname: '/' } },
   subscribe: vi.fn(() => () => {}),
