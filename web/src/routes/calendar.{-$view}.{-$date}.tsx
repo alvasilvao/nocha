@@ -17,7 +17,7 @@ import { movedToast } from '#/components/todo-changes'
 import { getCalendar, moveTodo } from '#/functions/calendar'
 import type { CalItem, CalKind } from '#/functions/calendar'
 import { openNochaLink } from '#/hooks/use-open-note'
-import { addDays, AGENDA_DAYS, DEFAULT_LENGTH, hhmm, isView, KINDS, LENGTHS, mondayOf, monthOf, rangeOf, readPrefs, stepOf, titleOf, VIEWS, WEEKDAYS, writePrefs, zoomOf } from '#/lib/calendar'
+import { addDays, AGENDA_DAYS, hhmm, isView, KINDS, LENGTHS, mondayOf, monthOf, rangeOf, readPrefs, stepOf, titleOf, VIEWS, WEEKDAYS, writePrefs, zoomOf } from '#/lib/calendar'
 import type { View } from '#/lib/calendar'
 import { failed } from '#/lib/notice'
 import { calendarLink, calendarPlace } from '#/lib/calendar-link'
@@ -47,9 +47,13 @@ type Place = { view?: View; date?: string }
 
 export const Route = createFileRoute('/calendar/{-$view}/{-$date}')({
   validateSearch: (s: Record<string, unknown>): { open?: string } => (typeof s.open === 'string' && s.open ? { open: s.open } : {}),
+  // The device knows the initial view and filters. Load that range before painting,
+  // and keep preloads for different preferences separate even at the same /calendar URL.
+  ssr: false,
+  loaderDeps: () => ({ preferredView: readPrefs().view }),
   // The period on screen and the ones either side, so a swipe shows them as it goes (usePeriodGestures).
-  loader: ({ params }) => {
-    const { view = 'week', date } = calendarPlace(params)
+  loader: ({ params, deps }) => {
+    const { view = deps.preferredView, date } = calendarPlace(params)
     const anchor = parseDay(date ?? ymd(new Date()))
     const before = rangeOf(view, stepOf(view, anchor, -1))
     const after = rangeOf(view, stepOf(view, anchor, 1))
@@ -67,23 +71,16 @@ function CalendarPage() {
   const place = calendarPlace(Route.useParams())
   const navigate = useNavigate()
   const today = ymd(new Date(loadedAt))
-  const view = place.view ?? 'week'
+  const { preferredView } = Route.useLoaderDeps()
+  const view = place.view ?? preferredView
   const anchor = parseDay(place.date ?? today)
   const { from, days } = rangeOf(view, anchor)
   const router = useRouter()
 
-  const [hidden, setHidden] = useState<CalKind[]>([])
-  const [hiddenCalendars, setHiddenCalendars] = useState<string[]>([])
-  const [length, setLength] = useState(DEFAULT_LENGTH)
-  // The view last used here, when the link didn't say (the rail's Calendar icon).
-  useEffect(() => {
-    const p = readPrefs()
-    setHidden(p.hidden)
-    setHiddenCalendars(p.hiddenCalendars)
-    setLength(p.length)
-    if (!place.view && p.view !== 'week') void navigate({ ...calendarLink({ ...place, view: p.view }), search: (s) => s, replace: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening: after that the view is the link's
-  }, [])
+  const [prefs] = useState(readPrefs)
+  const [hidden, setHidden] = useState(prefs.hidden)
+  const [hiddenCalendars, setHiddenCalendars] = useState(prefs.hiddenCalendars)
+  const [length, setLength] = useState(prefs.length)
 
   const go = (s: Place) => {
     if (s.view) writePrefs({ view: s.view })
