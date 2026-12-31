@@ -147,10 +147,10 @@ export async function housekeeping(): Promise<Housekeeping[]> {
     .map((r) => ({ id: r.id, description: r.description, when: r.when, next: r.next, last: r.last, result: r.result, log: r.log ?? [] }))
 }
 
-// Messages keep the job name as author even when its agent changes. Publish the mapping
-// alongside the labels and icons, without running job-config on every page load.
-let jobDms: Record<string, string> = {}
-export const jobAuthorDms = () => jobDms
+// Nitro bundles the background plugin and the sidebar separately. Share the job-to-DM
+// mapping across both copies in this process, just like the database and event bus.
+const g = globalThis as { __nochaJobDms?: Record<string, string> }
+export const jobAuthorDms = (): Record<string, string> => g.__nochaJobDms ?? {}
 
 /** Every job's posts and answers shown as its agent now, and its channel told who posts in it; and
  *  a DM channel for every agent (lib/dm.ts), shown as it, its answers too. A deleted agent's DM goes
@@ -194,7 +194,7 @@ export async function syncAgentAuthors() {
       db.prepare('DELETE FROM channels WHERE id = ?').run(id)
     }
   })()
-  jobDms = Object.fromEntries(next)
+  g.__nochaJobDms = Object.fromEntries(next)
 }
 
 export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; model?: string; dm?: string; limits?: Limits }

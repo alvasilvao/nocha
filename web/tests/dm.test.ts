@@ -3,7 +3,7 @@
 // agent knows (dm.server.ts), through the real bin/agent and bin/job-config on this test's data folder.
 import fs from 'node:fs'
 import path from 'node:path'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { askClaude } from '#/server/agent.server'
 import { agentIntro } from '#/server/dm.server'
 import { deleteAgent, editAgent, jobAuthorDms, moveJob, newAgent, permissions, syncAgentAuthors } from '#/server/agents.server'
@@ -225,4 +225,12 @@ describe('asking in a DM', () => {
     await expect(askClaude('Hi', 'italian')).rejects.toThrow('Not a direct message')
     await expect(askClaude('Hi', 'dm-nobody')).rejects.toThrow('No such direct message')
   })
+})
+
+it('shares job DM links between the background plugin and the separately bundled sidebar', async () => {
+  vi.resetModules()
+  const sidebarAgents = await import('#/server/agents.server')
+  expect(sidebarAgents.syncAgentAuthors).not.toBe(syncAgentAuthors)
+  await syncAgentAuthors()
+  expect(sidebarAgents.jobAuthorDms().italian).toBe('dm-tutor')
 })
