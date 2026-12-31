@@ -9,6 +9,7 @@ import { useEdgeSwipeBack } from '#/hooks/use-edge-swipe-back'
 import { useLongPress } from '#/hooks/use-long-press'
 import { useTabSwipe } from '#/hooks/use-tab-swipe'
 import { tabLink, tabPaths } from '#/lib/page-transition'
+import { PHONE_LAYOUT } from '#/lib/viewport'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -97,7 +98,7 @@ function drag(el: Element, points: [number, number][], ms = 100) {
 
 /** The screen: a phone's, in the installed app or a browser tab, showing `path`. */
 function phone({ path = '/', app = true, narrow = true } = {}) {
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('standalone') ? app : q.includes('max-width') ? narrow : false, addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('standalone') ? app : q === PHONE_LAYOUT ? narrow : false, addEventListener() {}, removeEventListener() {} }))
   vi.stubGlobal('innerWidth', 400)
   router.state.matches = [{ pathname: path }]
 }
