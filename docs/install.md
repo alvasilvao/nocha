@@ -169,12 +169,9 @@ Obsidian vault markers. Hidden folders and Nocha's own folders are excluded. Noc
 selected folder and switches back if startup fails. A release trial temporarily mounts the active vault
 read-only to copy it for testing.
 
-**Remote admin access** is off by default, including for previously paired devices. On the host, open
-[Nocha locally](http://127.0.0.1:8787/settings/phone) (use your configured port) and go to
-**Settings → Phone & devices → Remote admin access**. Enable only passkeys you trust to choose a new vault,
-manage updates, change Tailscale settings and add or remove devices. The grant applies to every device
-using that passkey. Only the host can grant or revoke it. Switching it off leaves ordinary notes access
-intact. This controls the web interface. The application and Docker manager remain trusted software.
+**Pair only devices you trust.** Every signed-in device can choose a vault, manage updates on release
+installations, change Tailscale settings and add or remove devices. Pairing is enough. You can sign a
+device out or remove its passkey in **Settings → Phone & devices**.
 
 `update` puts a new version live only once it has shown it works, so a failed update leaves Nocha
 as it was:
@@ -556,8 +553,7 @@ and the pages a job opens), and OpenRouter makes an exception for text flagged a
   didn't exist). `sudo chown -R $(id -u) <the folder>`, or `bin/nocha setup` with the right one.
 - **"Claude's folder isn't as the image made it"**: the `nocha-claude` volume is from an older image
   (`bin/nocha start` or `update` brings it up to date; if it still says so:)
-  `docker volume rm nocha-management             # pending management requests
-docker volume rm nocha-claude`, `bin/nocha start`, and sign Claude in again.
+  `docker volume rm nocha-claude`, `bin/nocha start`, and sign Claude in again.
 - **Jobs held, "Claude isn't signed in"** (in `~alerts`): Settings → AI. Jobs due meanwhile run
   once it's signed in again, within a week.
 - **"Claude's usage limit is reached"** (in `~alerts`): nothing to do. The run it refused and the jobs due

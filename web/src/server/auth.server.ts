@@ -76,7 +76,6 @@ export function removePasskey(id: string) {
     // Its notifications too (they'd stop anyway: push.server.ts sends only to devices still signed in).
     stmt('DELETE FROM push_subscriptions WHERE session_hash IN (SELECT token_hash FROM sessions WHERE passkey_id = ?)').run(id)
     stmt('DELETE FROM sessions WHERE passkey_id = ?').run(id)
-    stmt('DELETE FROM settings WHERE key = ?').run('management:' + id)
     return stmt('DELETE FROM passkeys WHERE id = ?').run(id).changes > 0
   })()
 }

@@ -1,7 +1,5 @@
 // Setting up a new install (server/welcome.server.ts). Bodies run on the server only.
 import { createServerFn } from '@tanstack/react-start'
-import { getRequest } from '@tanstack/react-start/server'
-import { canManage } from '#/server/management.server'
 import { listRuns } from '#/server/runs.server'
 import { isWantStep } from '#/lib/look-around'
 import type { WantStep } from '#/lib/look-around'
@@ -13,7 +11,7 @@ export type { NotesHistory, SetupState, Template } from '#/server/welcome.server
 export type { Setup, SetupStep } from '#/server/setup.server'
 export type { Idea } from '#/server/new-job.server'
 
-export const getSetupState = createServerFn({ method: 'GET' }).handler(async () => ({ ...await setupState(), manage: canManage(getRequest()) }))
+export const getSetupState = createServerFn({ method: 'GET' }).handler(() => setupState())
 
 /** The Getting started channel's name, while it's there. */
 export const getGettingStarted = createServerFn({ method: 'GET' }).handler(() => gettingStarted()?.name ?? null)

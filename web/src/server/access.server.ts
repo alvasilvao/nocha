@@ -1,6 +1,5 @@
 // Reaching Nocha from the phone: the Tailscale shipped with it (tailscale.server.ts), Funnel, and the
 // devices with a passkey (auth.server.ts), for Settings → Phone & devices. Server only.
-import { adminPasskey } from './management.server'
 import { address } from './address.server'
 import { listPasskeys, listSessions, newPairCode, removePasskey, removeSession, sessionHash, sessionOf } from './auth.server'
 import type { Passkey, SignedIn } from './auth.server'
@@ -19,8 +18,7 @@ export type Access = {
   /** The devices signed in; `here`: the one asking. */
   devices: (SignedIn & { here: boolean })[]
   /** The passkeys that can sign in; synced ones, on several devices. */
-  local: boolean
-  passkeys: (Passkey & { admin: boolean })[]
+  passkeys: Passkey[]
   /** Nocha's folder on its computer, where bin/nocha runs. */
   code: string | null
   /** Starting its Tailscale from the page, when it isn't running. */
@@ -60,7 +58,7 @@ export function accessState(request?: Request): Access {
   // Read after: just signed in, settle has asked for Funnel, and the page waits for it.
   const b = bundled()
   const me = request && !isThisComputer(request) ? sessionHash(request.headers.get('cookie')) : null
-  return { bundled: b, address: address(b), devices: listSessions().map((d) => ({ ...d, here: d.id === me })), local: !!request && isThisComputer(request), passkeys: listPasskeys().map((p) => ({ ...p, admin: adminPasskey(p.id) })), code: process.env.NOCHA_CODE_ON_HOST || null, start: tailscaleStart() }
+  return { bundled: b, address: address(b), devices: listSessions().map((d) => ({ ...d, here: d.id === me })), passkeys: listPasskeys(), code: process.env.NOCHA_CODE_ON_HOST || null, start: tailscaleStart() }
 }
 
 /** Sign the shipped Tailscale in: a link to open shows up in bundled().authUrl. */

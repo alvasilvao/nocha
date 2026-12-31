@@ -31,7 +31,6 @@ const STALE_S = 90
 const ASKED_S = 60
 
 export type UpdateState = {
-  manage?: boolean
   /** Looks by itself. */
   auto: boolean
   /** When it last looked, YYYY-MM-DD HH:MM; null: not yet. */

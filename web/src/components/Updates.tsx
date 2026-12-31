@@ -71,7 +71,7 @@ export function Updates() {
   useEffect(() => {
     void getUpdate().then((first) => {
       take(first)
-      if (first.manage !== false && first.auto && !first.fresh && first.run?.state !== 'updating') void check()
+      if (first.auto && !first.fresh && first.run?.state !== 'updating') void check()
     }, failed)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
   }, [])
@@ -89,8 +89,6 @@ export function Updates() {
         <Body className="text-muted-foreground">Looking…</Body>
       </Group>
     )
-  if (s.manage === false)
-    return <Group title="Updates"><Body>Enable admin access for this passkey on the host computer to manage updates.</Body></Group>
   const a = s.available
   if (updating)
     return (

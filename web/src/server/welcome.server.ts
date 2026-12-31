@@ -24,7 +24,6 @@ export type SetupState = {
   /** `path` is where Nocha sees them; `shown`, where they are on your computer (Docker: NOCHA_NOTES, as
    *  compose.yml passes it), for the page. `mounted`: they're a folder Docker mounts (bin/nocha setup
    *  --notes chooses it), so the page can only pick a folder inside it. */
-  manage?: boolean
   notes: { path: string; shown: string; mounted: boolean; count: number; code: string | null; host: string | null }
   /** Runs are confined with Landlock. 'missing': this kernel hasn't it; 'refused': it refuses Nocha's folders or your notes
    *  (Docker Desktop with VirtioFS). Either way runs don't start. */
