@@ -1,0 +1,210 @@
+import { projectHome } from '#/server/project-home.server'
+import { postMessage } from '#/server/messages.server'
+import { setTodoDone } from '#/server/todos.server'
+import fs from 'node:fs'
+import path from 'node:path'
+import { listJobs } from '#/server/jobs.server'
+import { moveFolderTo, moveNoteTo } from '#/server/note-actions.server'
+import { beforeEach, expect, it } from 'vitest'
+import { db, ROOT } from '#/server/db.server'
+import { listAgentInfo } from '#/server/agents.server'
+import { createProject, updateProject, projectLinks, setProjectArchive, setProjectMemory, setProjectSidebar } from '#/server/projects.server'
+import { projectChannel, projectInstructions } from '#/lib/projects'
+import { deleteSection, sections } from '#/server/sections.server'
+import { dmContext } from '#/server/dm.server'
+import { read, vault } from './helpers'
+
+const input = { name: 'Garden', icon: '🌱', existing: '', description: 'Grow herbs', instructions: projectInstructions, write: true, remember: true }
+
+beforeEach(() => {
+  db.exec('DELETE FROM projects; DELETE FROM sections')
+  vault({ 'Work/Plan': 'old', 'Work/Readme': 'Keep this' })
+})
+
+it('creates a project with an agent, overview and folder, independent of the sidebar', async () => {
+  const { section, channel, overview } = await createProject(input)
+  expect(read(overview)).toContain('Grow herbs')
+  expect(sections()).toEqual([{ id: section, name: '🌱 Garden', items: [
+    { kind: 'channel', ref: channel }, { kind: 'note', ref: overview }, { kind: 'folder', ref: 'Projects/Garden' }, { kind: 'note', ref: 'Projects/Garden/Memory' },
+  ] }])
+  const agent = (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)
+  expect(agent?.dm).toMatchObject({ web: false, all_notes: false, reads: 'Projects/Garden/', writes: 'Projects/Garden/' })
+  expect(await dmContext(channel)).toContain(overview + '.md')
+  deleteSection(section)
+  expect(projectChannel(projectLinks(), 'Projects/Garden/Beds/Plan')).toBe(channel)
+  expect(projectChannel(projectLinks(), 'Projects/Gardening/Plan')).toBeUndefined()
+  await expect(createProject(input)).rejects.toThrow(/already/)
+})
+
+it('adopts an existing folder read-only and keeps its README', async () => {
+  const { overview, channel } = await createProject({ ...input, name: 'Desk', existing: 'Work', write: false })
+  expect(overview).toBe('Work/Readme')
+  expect(read(overview)).toBe('Keep this')
+  expect(read('Work/Plan')).toBe('old')
+  const agent = (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)
+  expect(agent?.dm).toMatchObject({ all_notes: false, reads: 'Work/', writes: '' })
+})
+
+it('rejects invalid folder selections before making anything', async () => {
+  for (const existing of ['/', '../Work', 'Missing', '{daily}']) await expect(createProject({ ...input, existing })).rejects.toThrow()
+  expect(sections()).toEqual([])
+})
+
+it('creates an overview when adopting a folder without one and leaves its notes in place', async () => {
+  vault({ 'Garden/Seeds': 'Basil' })
+  const { overview } = await createProject({ ...input, existing: 'Garden', name: 'Plants' })
+  expect(read(overview)).toContain('Grow herbs')
+  expect(read('Garden/Seeds')).toBe('Basil')
+})
+
+it('moves a project with its parent and tracks a renamed overview without widening access', async () => {
+  const { channel, overview } = await createProject({ ...input, name: 'Yard', write: false })
+  moveNoteTo(overview, 'Projects/Yard', 'Start')
+  await moveFolderTo('Projects', '🌿 Outside')
+  await moveFolderTo('🌿 Outside/Yard', 'Outside/Herbs')
+  const agent = (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)!
+  expect(agent.dm).toMatchObject({ all_notes: false, reads: 'Outside/Herbs/', writes: '' })
+  expect(agent.soul).toContain('The project folder is Outside/Herbs.')
+  expect(await dmContext(channel)).toContain('Outside/Herbs/Start.md')
+  expect(projectChannel(projectLinks(), 'Outside/Herbs/Start')).toBe(channel)
+  expect(sections()[0].items.map((i) => i.ref)).toEqual([channel, 'Outside/Herbs/Start', 'Outside/Herbs'])
+  expect(() => moveNoteTo('Outside/Herbs/Start', 'Work', 'Start')).toThrow(/overview/)
+  await expect(moveFolderTo('Outside/Herbs', 'Work')).rejects.toThrow(/already/)
+  expect(read('Outside/Herbs/Start')).toContain('Grow herbs')
+})
+
+it('archives a section intact and resumes only jobs paused by archiving', async () => {
+  const { channel, overview } = await createProject({ ...input, name: 'Season' })
+  for (const name of ['spring', 'summer']) {
+    const dir = path.join(ROOT, 'jobs', name)
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "' + name + '"\nagent = "season"\nschedule = ["08:00"]\npaused = ' + (name === 'summer') + '\n[rules]\nweb = false\nread = ["job"]\n')
+    fs.writeFileSync(path.join(dir, 'prompt.md'), 'Check the garden.\n')
+  }
+  const { id } = projectLinks()[0]
+  const threadId = postMessage({ channel: 'reports', author: 'spring', body: 'Spring report' })
+  postMessage({ channel: 'reports', threadId, author: 'me', body: 'What about tulips?' })
+  expect((await projectHome(id, 'tulips'))?.conversations.rows).toMatchObject([{ channel: 'reports', id: threadId }])
+  const before = sections()
+  const paused = async () => (await listJobs()).jobs.filter((j) => j.paused).map((j) => j.name).sort()
+  await setProjectArchive(id, true)
+  await setProjectArchive(id, true)
+  expect(sections()).toEqual([])
+  expect(read(overview)).toContain('Grow herbs')
+  expect(projectChannel(projectLinks(), overview)).toBeUndefined()
+  expect(await paused()).toEqual(['spring', 'summer'])
+  await setProjectArchive(id, false)
+  expect(sections()).toEqual(before)
+  expect(projectChannel(projectLinks(), overview)).toBe(channel)
+  expect(await paused()).toEqual(['summer'])
+})
+
+it('rolls back earlier agents when a job still needs the old folder', async () => {
+  const first = await createProject({ ...input, name: 'Orchard' })
+  const second = await createProject({ ...input, name: 'Beds' })
+  const dir = path.join(ROOT, 'jobs', 'water')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "Water"\nagent = "beds"\n[rules]\nweb = false\nread = ["notes:Projects/Beds"]\n')
+  fs.writeFileSync(path.join(dir, 'prompt.md'), 'Check the beds.\n')
+  await expect(moveFolderTo('Projects', 'Outside')).rejects.toThrow(/narrow the job/)
+  const { agents } = await listAgentInfo()
+  for (const p of [first, second]) {
+    const folder = path.dirname(p.overview)
+    expect(agents.find((a) => 'dm-' + a.id === p.channel)?.dm?.reads).toBe(folder + '/')
+    expect(read(p.overview)).toContain('Grow herbs')
+    expect(projectChannel(projectLinks(), p.overview)).toBe(p.channel)
+  }
+})
+
+it('hides the shortcut independently of project activity and preserves the section across archive', async () => {
+  const { channel, overview } = await createProject({ ...input, name: 'Roma', sidebar: false })
+  const { id } = projectLinks()[0]
+  expect(sections()).toEqual([])
+  expect(projectChannel(projectLinks(), overview)).toBe(channel)
+  setProjectSidebar(id, true)
+  const before = sections()
+  expect(before).toHaveLength(1)
+  setProjectSidebar(id, false)
+  expect(projectLinks()[0]).toMatchObject({ sidebar: 0, archived: 0 })
+  await setProjectArchive(id, true)
+  await setProjectArchive(id, false)
+  expect(sections()).toEqual([])
+  setProjectSidebar(id, true)
+  expect(sections()).toEqual(before)
+})
+
+it('uses a separate memory note, notices edits and respects the switch, moves and mentions', async () => {
+  vault({ 'Kitchen/Memory': 'My own writing' })
+  const { channel, memory } = await createProject({ ...input, name: 'Cooking', existing: 'Kitchen' })
+  expect(memory).toBe('Kitchen/Memory 2')
+  expect(read('Kitchen/Memory')).toBe('My own writing')
+  const { id } = projectLinks()[0]
+  const before = await dmContext(channel)
+  expect(before).toContain('Kitchen/Memory 2.md')
+  expect(await dmContext(channel, true)).not.toContain('Kitchen/Memory 2.md')
+  moveNoteTo(memory!, 'Kitchen/Notes', 'Decisions')
+  await moveFolderTo('Kitchen', 'Recipes')
+  const updated = await dmContext(channel)
+  expect(updated).toContain('Recipes/Notes/Decisions.md')
+  const note = 'Recipes/Notes/Decisions'
+  const { saveNote, readNoteFile, hashOf } = await import('#/server/notes.server')
+  const current = readNoteFile(note)!
+  saveNote(note, 'Only seasonal ingredients', hashOf(current))
+  const edited = await dmContext(channel)
+  expect(edited).not.toEqual(updated)
+  expect(edited).not.toContain('Only seasonal ingredients')
+  await setProjectMemory(id, false)
+  expect(await dmContext(channel)).not.toContain('Recipes/Notes/Decisions.md')
+  expect(read(note)).toBe('Only seasonal ingredients')
+  await setProjectMemory(id, true)
+  expect(await dmContext(channel)).toBe(edited)
+})
+
+it('does not make or enable memory for a read-only agent', async () => {
+  const { channel, memory } = await createProject({ ...input, name: 'No edits', write: false })
+  expect(memory).toBeNull()
+  expect(await dmContext(channel)).toContain('Automatic project memory is off')
+  await expect(setProjectMemory(projectLinks()[0].id, true)).rejects.toThrow(/permission/)
+})
+
+it('shows only this folder’s open tasks and changes the source checkbox', async () => {
+  vault({ 'Yard/README': '# Seeds', 'Yard/Beds/Plan': '- [ ] Sow basil\n- [x] Get pots', 'Yardwork/Plan': '- [ ] Outside' })
+  const { id } = await createProject({ ...input, name: 'Yard', existing: 'Yard', remember: false })
+  const home = (await projectHome(id))!
+  expect(home.overview).toContain('Seeds')
+  expect(home.notes.map((n) => n.id).sort()).toEqual(['Yard/Beds/Plan', 'Yard/README'])
+  expect(home.todos.map((t) => t.text)).toEqual(['Sow basil'])
+  const task = home.todos[0]
+  setTodoDone(task.noteId, task.line, task.raw, true)
+  expect(read(task.noteId)).toContain('[x] Sow basil')
+  expect((await projectHome(id))?.todos).toEqual([])
+})
+
+it('finds earlier replies without including hidden messages or other chats', async () => {
+  const { id, channel } = await createProject({ ...input, name: 'Seeds' })
+  const threadId = postMessage({ channel, body: 'Starting', author: 'me' })
+  postMessage({ channel, body: 'Marigolds', threadId })
+  postMessage({ channel, body: 'Last reply', threadId, author: 'me' })
+  const hidden = postMessage({ channel, body: 'Marigolds hidden', author: 'me' })
+  db.prepare('UPDATE messages SET hidden_at = 1 WHERE id = ?').run(hidden)
+  postMessage({ channel: 'other-chat', body: 'Marigolds outside', author: 'me' })
+  postMessage({ channel, body: 'Unanswered', author: 'me' })
+  expect((await projectHome(id, '', 1))?.conversations.more).toBe(true)
+  expect((await projectHome(id, 'marig'))?.conversations.rows).toMatchObject([{ id: threadId, channel, replies: 2, last: 'Last reply' }])
+})
+
+it('edits the agent and section, preserves the README and detects stale settings', async () => {
+  const { id, overview } = await createProject({ ...input, name: 'Flowers' })
+  const original = read(overview)
+  const settings = (await projectHome(id))!.settings!
+  expect(settings).toMatchObject({ description: input.description, instructions: input.instructions, write: true })
+  const changes = { ...settings, name: 'Roses', instructions: 'Be brief.', write: false, web: true }
+  await updateProject(changes)
+  const home = (await projectHome(id))!
+  expect(home.settings).toMatchObject({ name: 'Roses', instructions: 'Be brief.', write: false, web: true })
+  expect(home.access).toMatchObject({ writes: '', reads: 'Projects/Flowers/', web: true })
+  expect(home.project.remember).toBe(0)
+  expect(sections()[0].name).toContain('Roses')
+  expect(read(overview)).toBe(original)
+  await expect(updateProject(settings)).rejects.toThrow(/Reload/)
+})

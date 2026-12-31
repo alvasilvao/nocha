@@ -1,0 +1,91 @@
+// @vitest-environment happy-dom
+import { root, router, server } from './ui'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, expect, it, vi } from 'vitest'
+
+vi.doMock('@tanstack/react-router', () => ({
+  createFileRoute: () => (o: object) => o,
+  useRouter: () => router,
+  useNavigate: () => router.navigate,
+  useLoaderData: () => root,
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
+}))
+vi.doMock('#/components/PaneHeader', () => ({ PaneHeader: ({ children }: { children: React.ReactNode }) => <header>{children}</header> }))
+const { Projects } = await import('#/routes/projects')
+const { SectionDialogs, openNewProject } = await import('#/components/SectionDialogs')
+const { AskHost } = await import('#/components/Ask')
+
+const project = { id: 8, name: 'Herbs', folder: 'Garden', archived: 0, section: 2, channel: 'dm-herbs', sidebar: 0, overview: 'Garden/README', remember: 1, memory: 'Garden/Memory' }
+beforeEach(() => {
+  Object.assign(root, { projects: [] })
+  root.notesTree.folders = ['Work', 'Trips/Rome']
+})
+const show = () => render(<><Projects /><SectionDialogs /><AskHost /></>)
+
+it('adopts a folder, passes the editing choice and opens its overview', async () => {
+  server.newProject.mockResolvedValue({ id: 8, overview: 'Work/README' })
+  show()
+  fireEvent.click(screen.getByRole('button', { name: 'New project' }))
+  fireEvent.change(screen.getByLabelText('Project and agent name'), { target: { value: 'Design' } })
+  fireEvent.click(screen.getByRole('combobox', { name: 'Project folder' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Work' }))
+  fireEvent.click(screen.getByLabelText('Allow edits to project notes'))
+  fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
+  await waitFor(() => expect(router.navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/projects/$id', params: { id: '8' } })))
+  expect(server.newProject).toHaveBeenCalledWith({ data: expect.objectContaining({ name: 'Design', existing: 'Work', write: false, remember: false, sidebar: true }) })
+})
+
+it('prefills the directory from a folder action and allows skipping the section', async () => {
+  server.newProject.mockResolvedValue({ id: 8, overview: 'Trips/Rome/README' })
+  openNewProject('Trips/Rome')
+  show()
+  expect(screen.getByDisplayValue('Rome')).toBeTruthy()
+  fireEvent.click(screen.getByLabelText('Show as a sidebar section'))
+  fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
+  await waitFor(() => expect(router.navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/projects/$id', params: { id: '8' } })))
+  expect(server.newProject).toHaveBeenCalledWith({ data: expect.objectContaining({ name: 'Rome', existing: 'Trips/Rome', sidebar: false }) })
+})
+
+it('shows hidden projects with links to their contents and an option to show the section again', async () => {
+  Object.assign(root, { projects: [project] })
+  show()
+  for (const name of ['Herbs', 'Garden', 'Chat', 'Memory']) expect(screen.getByRole('link', { name })).toBeTruthy()
+  fireEvent.click(screen.getByLabelText('Show in sidebar'))
+  await waitFor(() => expect(server.showProjectSection).toHaveBeenCalledWith({ data: { id: 8, visible: true } }))
+})
+
+it('restores an archived project only after confirmation', async () => {
+  Object.assign(root, { projects: [{ ...project, archived: 1 }] })
+  show()
+  fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+  expect(screen.getByText('Restore Herbs?')).toBeTruthy()
+  expect(server.archiveProject).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+  await waitFor(() => expect(server.archiveProject).toHaveBeenCalledWith({ data: { id: 8, archived: false } }))
+})
+
+const { ProjectHome } = await import('#/components/ProjectHome')
+const home = {
+  project, access: null, overview: '<h2>Planting plan</h2>', notes: [],
+  settings: { name: project.name, id: project.id, icon: '🌱', description: '', instructions: 'Be brief.', write: true, web: false, version: 'v1' },
+  conversations: { rows: [{ id: 2, channel: project.channel, title: 'Seeds', when: 'Today', replies: 1, last: 'Basil' }], more: false },
+  todos: [{ noteId: 'Garden/Plan', text: 'Plant', raw: '- [ ] Plant', line: 1, due: null }],
+}
+
+it('opens project activity and completes a task in the source note', async () => {
+  server.setTodoDone.mockResolvedValue({ ok: true, line: 1, raw: '- [x] Plant' })
+  render(<ProjectHome home={home} tab="overview" query="" />)
+  expect(screen.getByText('Planting plan')).toBeTruthy()
+  expect(screen.getByText('Seeds')).toBeTruthy()
+  fireEvent.click(screen.getByLabelText('Complete Plant'))
+  await waitFor(() => expect(server.setTodoDone).toHaveBeenCalledWith({ data: { noteId: 'Garden/Plan', raw: '- [ ] Plant', line: 1, done: true } }))
+})
+
+it('requires confirmation before saving broader permissions', async () => {
+  render(<><ProjectHome home={home} tab="settings" query="" /><AskHost /></>)
+  fireEvent.click(screen.getByLabelText('Allow web access'))
+  fireEvent.click(screen.getByText('Save changes'))
+  expect(server.saveProjectSettings).not.toHaveBeenCalled()
+  fireEvent.click(await screen.findByText('Allow and save'))
+  await waitFor(() => expect(server.saveProjectSettings).toHaveBeenCalledWith({ data: { ...home.settings, web: true } }))
+})

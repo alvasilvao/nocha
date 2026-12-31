@@ -1,7 +1,7 @@
 // A thread beside a page, in the note pane's place (?side=thread:<post id>, lib/ask-note.ts): one with an agent about the
 // page's note, new or going on (one of that agent's DM's, opened here), or that of a message a link in a text goes to
 // (hooks/use-open-note.ts openNochaLink), at `reveal`. Over the note on a phone. The root layout loads it.
-import { useMatch, useRouter } from '@tanstack/react-router'
+import { useLoaderData, useMatch, useRouter } from '@tanstack/react-router'
 import { useRef } from 'react'
 import { ThreadView } from '#/components/Thread'
 import { NotHere } from '#/components/PageNotice'
@@ -13,6 +13,7 @@ import { SIDE_PANE_ATTR } from '#/hooks/use-open-note'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { openThreadBeside } from '#/lib/ask-note'
 import { DM_CHANNEL } from '#/lib/dm'
+import { projectChannel } from '#/lib/projects'
 import { closeSide } from '#/lib/note-list'
 import { leavingBy } from '#/lib/page-transition'
 
@@ -20,6 +21,8 @@ export function ThreadSidePane({ isNew, thread, away, reveal }: { isNew: boolean
   const router = useRouter()
   const about = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => (m.loaderData ? { id: m.loaderData.id, title: m.loaderData.title } : undefined) })
   const assistant = useAssistant()
+  const projects = useLoaderData({ from: '__root__', select: (d) => d.projects })
+  const channel = about && projectChannel(projects ?? [], about.id)
   const close = (by: 'arrow' | 'swipe' = 'arrow') => {
     leavingBy(by)
     closeSide(router)
@@ -38,7 +41,8 @@ export function ThreadSidePane({ isNew, thread, away, reveal }: { isNew: boolean
     >
       {isNew ? (
         <NewThread
-          channel={DM_CHANNEL}
+          key={about?.id}
+          channel={channel || DM_CHANNEL}
           who={assistant}
           about={about}
           onClose={() => close()}

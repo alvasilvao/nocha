@@ -12,7 +12,7 @@ export type PanelSection = { id: number; name: string; items: Star[] }
 
 export function sections(): PanelSection[] {
   const items = stmt('SELECT section_id AS id, kind, ref FROM section_items ORDER BY position, rowid').all() as (Star & { id: number })[]
-  const rows = stmt('SELECT id, name FROM sections ORDER BY position, id').all() as { id: number; name: string }[]
+  const rows = stmt('SELECT id, name FROM sections WHERE NOT EXISTS (SELECT 1 FROM projects WHERE section_id = sections.id AND (archived_jobs IS NOT NULL OR in_sidebar = 0)) ORDER BY position, id').all() as { id: number; name: string }[]
   return rows.map((s) => ({ ...s, items: items.filter((i) => i.id === s.id).map(({ kind, ref }) => ({ kind, ref })) }))
 }
 
@@ -42,7 +42,8 @@ export type DeletedSection = PanelSection & { position: number }
 export const deleteSection = db.transaction((id: number): DeletedSection | null => {
   const row = stmt('SELECT position FROM sections WHERE id = ?').get(id) as { position: number } | undefined
   if (!row) return null
-  const section = sections().find((s) => s.id === id)!
+  const section = sections().find((s) => s.id === id)
+  if (!section) return null
   stmt('DELETE FROM sections WHERE id = ?').run(id) // its items with it
   return { ...section, position: row.position }
 })

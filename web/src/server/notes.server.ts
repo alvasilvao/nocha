@@ -203,12 +203,18 @@ export function renameNote(id: string, newId: string) {
   // Which notes link here, found before the move (links resolve against the old name).
   const before = new Map(index)
   const linking = [...before.values()].filter((e) => e.targets.some((t: string) => resolve(t, before)?.id === id))
+  const project = stmt('SELECT folder, overview FROM projects WHERE overview = ? OR memory = ?').get(id, id) as { folder: string; overview: string } | undefined
+  if (project && !newId.startsWith(project.folder + '/')) throw new Error('Keep the overview and memory in their project folder.')
   checkInVault(from)
   checkInVault(to)
   fs.mkdirSync(path.dirname(to), { recursive: true })
   claimMove(from)
   claimMove(to)
   fs.renameSync(from, to)
+  if (project) {
+    if (project.overview === id) stmt('UPDATE projects SET overview = ? WHERE overview = ?').run(newId, id)
+    else stmt('UPDATE projects SET memory = ? WHERE memory = ?').run(newId, id)
+  }
   renameNoteStar(id, newId)
   renameOpened(id, newId)
   renameWritten(id, newId)
@@ -262,14 +268,8 @@ export function trashNote(id: string) {
   return name
 }
 
-/**
- * Renames or moves a folder with everything in it. Links ([[Note]] or [text](Note.md)) written with a
- * path that no longer finds the note are updated: the folder's full path ([[Old/Note]]), or the end of a path through it
- * ([[Old/Note]] for Parent/Old/Note when Parent/Old moves). Links by name alone keep working anyway. So are /links to
- * the folder, or one in it (lib/place-links.ts).
- * Returns how many notes changed.
- */
-export function renameFolder(from: string, to: string) {
+/** Check once before updating project agents and again when the folder moves. */
+export function checkFolderMove(from: string, to: string) {
   const a = checkFolder(from)
   const b = checkFolder(to)
   if (!a || !b) throw new Error('A folder needs a name')
@@ -279,12 +279,33 @@ export function renameFolder(from: string, to: string) {
   const dest = folderPath(b)
   if (!fs.existsSync(src)) throw new Conflict('This folder was moved or deleted elsewhere')
   if (fs.existsSync(dest) && !sameFile(src, dest)) throw new Conflict(`There’s already a folder called “${b}”`)
+  checkInVault(src)
+  checkInVault(dest)
+  return { a, b, src, dest }
+}
+
+/**
+ * Renames or moves a folder with everything in it. Links ([[Note]] or [text](Note.md)) written with a
+ * path that no longer finds the note are updated: the folder's full path ([[Old/Note]]), or the end of a path through it
+ * ([[Old/Note]] for Parent/Old/Note when Parent/Old moves). Links by name alone keep working anyway. So are /links to
+ * the folder, or one in it (lib/place-links.ts).
+ * Returns how many notes changed.
+ */
+export function renameFolder(from: string, to: string, prepared: string[] = []) {
+  const move = checkFolderMove(from, to)
+  if (!move) return 0
+  const { a, b, src, dest } = move
+  const projects = stmt('SELECT id, folder, overview, memory, channel FROM projects').all() as { id: number; folder: string; overview: string; memory: string | null; channel: string }[]
+  const nextPath = (p: string) => p === a || p.startsWith(a + '/') ? b + p.slice(a.length) : p
+  for (const p of projects) {
+    if (nextPath(p.folder) !== p.folder && !prepared.includes(p.channel)) throw new Error('Move this project from its folder menu.')
+    if ([p.overview, p.memory].some((id) => id && !nextPath(id).startsWith(nextPath(p.folder) + '/')))
+      throw new Error('Keep the overview and memory in their project folder.')
+  }
   // Where links pointed before the move.
   refresh()
   const { find } = places()
   const before = new Map(index)
-  checkInVault(src)
-  checkInVault(dest)
   fs.mkdirSync(path.dirname(dest), { recursive: true })
   // Each note in it, where it was and where it goes: the move is mine.
   const moves: { from: string; to: string }[] = []
@@ -294,7 +315,14 @@ export function renameFolder(from: string, to: string) {
       claimMove(fileOf(b + e.id.slice(a.length)))
       moves.push({ from: e.id, to: b + e.id.slice(a.length) })
     }
-  fs.renameSync(src, dest)
+  db.transaction(() => {
+    for (const p of projects) {
+      const memory = p.memory && nextPath(p.memory)
+      if (nextPath(p.overview) !== p.overview || memory !== p.memory)
+        stmt('UPDATE projects SET folder = ?, overview = ?, memory = ? WHERE id = ?').run(nextPath(p.folder), nextPath(p.overview), memory, p.id)
+    }
+    fs.renameSync(src, dest)
+  })()
   renameFolderStars(a, b)
   renameFolderOpened(a, b)
   renameFolderWritten(a, b)

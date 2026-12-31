@@ -1,0 +1,30 @@
+export type ProjectInput = {
+  name: string
+  icon: string
+  description: string
+  existing: string
+  instructions: string
+  write: boolean
+  remember: boolean
+  sidebar?: boolean
+}
+
+export const projectInstructions = 'Start each conversation by reading the project README. Use the project notes to answer questions. Ask before changing the overview.'
+
+export type ProjectLink = { id: number; name: string; folder: string; channel: string; overview: string; sidebar: number; section: number | null; archived: number; remember: number; memory: string | null }
+
+export function projectChannel(projects: ProjectLink[], note: string) {
+  return projects.find((p) => !p.archived && note.startsWith(p.folder + '/'))?.channel
+}
+
+export type ProjectSettings = Pick<ProjectInput, 'name' | 'icon' | 'description' | 'instructions' | 'write'> & {
+  id: number
+  web: boolean
+  version: string
+}
+
+export const projectTabs = ['overview', 'conversations', 'notes', 'todos', 'settings'] as const
+export type ProjectTab = typeof projectTabs[number]
+export const projectLink = (id: number, tab: ProjectTab = 'overview') => ({
+  to: '/projects/$id' as const, params: { id: String(id) }, search: tab === 'overview' ? {} : { tab },
+})

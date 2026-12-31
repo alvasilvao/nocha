@@ -49,8 +49,9 @@ export function renameNoteStar(from: string, to: string) {
 /** A folder renamed or moved: its star, and the stars of the folders and notes inside, follow it; their places in sections too. */
 export const renameFolderStars = db.transaction((from: string, to: string) => {
   if (from === to) return
+  const slash = [...from].length + 1 // SQLite substr counts Unicode code points.
   const inside = stmt("SELECT kind, ref FROM stars WHERE kind IN ('folder', 'note') AND (ref = ? OR substr(ref, 1, ?) = ?)")
-    .all(from, from.length + 1, from + '/') as Star[]
+    .all(from, slash, from + '/') as Star[]
   for (const s of inside) {
     const ref = to + s.ref.slice(from.length)
     stmt('DELETE FROM stars WHERE kind = ? AND ref = ?').run(s.kind, ref)
@@ -59,7 +60,7 @@ export const renameFolderStars = db.transaction((from: string, to: string) => {
   stmt(
     `UPDATE OR REPLACE section_items SET ref = ? || substr(ref, ?)
      WHERE kind IN ('folder', 'note') AND (ref = ? OR substr(ref, 1, ?) = ?)`,
-  ).run(to, from.length + 1, from, from.length + 1, from + '/')
+  ).run(to, slash, from, slash, from + '/')
 })
 
 /** A star as it was, or a place in a section (`section`), to put back when a delete is undone. */

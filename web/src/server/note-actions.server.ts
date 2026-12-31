@@ -1,5 +1,6 @@
 // What I do to notes from their pages: make, save, move, quote, see them (functions/notes.ts). The files
 // themselves: notes.server.ts. Server only.
+import { moveProjectFolders } from './projects.server'
 import { syncFeeds } from './feeds.server'
 import { didLook } from './look-around.server'
 import { readStamp } from './hash.server'
@@ -132,14 +133,14 @@ export function moveNoteTo(id: string, folder: string, title: string) {
 }
 
 /** Renames or moves a folder (and everything in it). */
-export function moveFolderTo(oldFolder: string, newFolder: string) {
+export async function moveFolderTo(oldFolder: string, newFolder: string) {
   const to = checkFolder(newFolder)
   // A channel can't go inside another (its tag would stop counting, and its posts leave it).
   const from = checkFolder(oldFolder)
   const holdsChannel = [...channelMarks().keys()].some((f) => f === from || f.startsWith(from + '/'))
   const around = channelAround(to.includes('/') ? to.slice(0, to.lastIndexOf('/')) : '')
   if (holdsChannel && around) throw new Error(`${around} is a channel: a channel can’t go inside another`)
-  const linksUpdated = renameFolder(from, to)
+  const linksUpdated = await moveProjectFolders(from, to, (prepared) => renameFolder(from, to, prepared))
   syncFeeds()
   return { folder: to, linksUpdated }
 }

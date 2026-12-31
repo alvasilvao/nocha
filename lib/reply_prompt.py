@@ -123,7 +123,8 @@ def dm_place_text(may):
                 + ("" if may.web else " You have no web here: if the answer needs it, say so in a line, and that I can "
                    "ask Nocha in its DM."))
     seen = ", ".join(f"`{p}/`" for p in may.read)
-    return ("You have the web, so you don't see all my notes, only " + (f"these: {seen} (use full paths)" if seen else "none of them")
+    access = "You have the web, so you don't see all my notes, only " if may.web else "You have no web. You can read only "
+    return (access + (f"these: {seen} (use full paths)" if seen else "none of them")
             + ". If I ask about others, say in a line that you can't see them here, and that I can mention `@Nocha` in "
             "this thread, which can.")
 

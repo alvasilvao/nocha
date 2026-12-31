@@ -1,4 +1,5 @@
 // The side panel, with its counts (functions/sidebar.ts). Server only.
+import { projectLinks } from './projects.server'
 import { signedInHere } from './access.server'
 import { dmOf } from './channels.server'
 import type { ChannelSummary } from './channels.server'
@@ -113,6 +114,7 @@ export function sidebar(request: Request) {
     stars: starred,
     // My own sections, in order, with what's in each (as stars: by id or path).
     sections: sections(),
+    projects: projectLinks(),
     // Their order, with Starred, Channels and DM agents among them (ids: lib/section-order.ts).
     sectionOrder: panelSections(),
     // Notes' reminders, by note: their menus show the time.

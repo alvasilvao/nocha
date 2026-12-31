@@ -23,6 +23,7 @@ import { Route as NotesRouteImport } from './routes/notes'
 import { Route as NotesNewsRouteImport } from './routes/notes-news'
 import { Route as PairRouteImport } from './routes/pair'
 import { Route as PermissionsRouteImport } from './routes/permissions'
+import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as RemindersRouteImport } from './routes/reminders'
 import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as SearchRouteImport } from './routes/search'
@@ -51,6 +52,7 @@ import { Route as NotesNewsAllRouteImport } from './routes/notes-news_.all'
 import { Route as NotesIndexRouteImport } from './routes/notes.index'
 import { Route as NotesSplatRouteImport } from './routes/notes.$'
 import { Route as NotesTodayRouteImport } from './routes/notes.today'
+import { Route as ProjectsIdRouteImport } from './routes/projects_.$id'
 import { Route as SettingsChar123SectionChar125RouteImport } from './routes/settings.{-$section}'
 import { Route as TagsIndexRouteImport } from './routes/tags.index'
 import { Route as TagsSplatRouteImport } from './routes/tags.$'
@@ -133,6 +135,11 @@ const PairRoute = PairRouteImport.update({
 const PermissionsRoute = PermissionsRouteImport.update({
   id: '/permissions',
   path: '/permissions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectsRoute = ProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RemindersRoute = RemindersRouteImport.update({
@@ -276,6 +283,11 @@ const NotesTodayRoute = NotesTodayRouteImport.update({
   path: '/today',
   getParentRoute: () => NotesRoute,
 } as any)
+const ProjectsIdRoute = ProjectsIdRouteImport.update({
+  id: '/projects_/$id',
+  path: '/projects/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsChar123SectionChar125Route =
   SettingsChar123SectionChar125RouteImport.update({
     id: '/settings/{-$section}',
@@ -363,6 +375,7 @@ export interface FileRoutesByFullPath {
   '/notes-news': typeof NotesNewsRoute
   '/pair': typeof PairRoute
   '/permissions': typeof PermissionsRoute
+  '/projects': typeof ProjectsRoute
   '/reminders': typeof RemindersRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
@@ -390,6 +403,7 @@ export interface FileRoutesByFullPath {
   '/notes-news/all': typeof NotesNewsAllRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
+  '/projects/$id': typeof ProjectsIdRoute
   '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
   '/tags/$': typeof TagsSplatRoute
   '/threads/{-$thread}': typeof ThreadsChar123ThreadChar125Route
@@ -419,6 +433,7 @@ export interface FileRoutesByTo {
   '/notes-news': typeof NotesNewsRoute
   '/pair': typeof PairRoute
   '/permissions': typeof PermissionsRoute
+  '/projects': typeof ProjectsRoute
   '/reminders': typeof RemindersRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
@@ -446,6 +461,7 @@ export interface FileRoutesByTo {
   '/notes-news/all': typeof NotesNewsAllRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
+  '/projects/$id': typeof ProjectsIdRoute
   '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
   '/tags/$': typeof TagsSplatRoute
   '/threads/{-$thread}': typeof ThreadsChar123ThreadChar125Route
@@ -477,6 +493,7 @@ export interface FileRoutesById {
   '/notes-news': typeof NotesNewsRoute
   '/pair': typeof PairRoute
   '/permissions': typeof PermissionsRoute
+  '/projects': typeof ProjectsRoute
   '/reminders': typeof RemindersRoute
   '/schedule': typeof ScheduleRoute
   '/search': typeof SearchRoute
@@ -504,6 +521,7 @@ export interface FileRoutesById {
   '/notes-news_/all': typeof NotesNewsAllRoute
   '/notes/$': typeof NotesSplatRoute
   '/notes/today': typeof NotesTodayRoute
+  '/projects_/$id': typeof ProjectsIdRoute
   '/settings/{-$section}': typeof SettingsChar123SectionChar125Route
   '/tags/$': typeof TagsSplatRoute
   '/threads/{-$thread}': typeof ThreadsChar123ThreadChar125Route
@@ -536,6 +554,7 @@ export interface FileRouteTypes {
     | '/notes-news'
     | '/pair'
     | '/permissions'
+    | '/projects'
     | '/reminders'
     | '/schedule'
     | '/search'
@@ -563,6 +582,7 @@ export interface FileRouteTypes {
     | '/notes-news/all'
     | '/notes/$'
     | '/notes/today'
+    | '/projects/$id'
     | '/settings/{-$section}'
     | '/tags/$'
     | '/threads/{-$thread}'
@@ -592,6 +612,7 @@ export interface FileRouteTypes {
     | '/notes-news'
     | '/pair'
     | '/permissions'
+    | '/projects'
     | '/reminders'
     | '/schedule'
     | '/search'
@@ -619,6 +640,7 @@ export interface FileRouteTypes {
     | '/notes-news/all'
     | '/notes/$'
     | '/notes/today'
+    | '/projects/$id'
     | '/settings/{-$section}'
     | '/tags/$'
     | '/threads/{-$thread}'
@@ -649,6 +671,7 @@ export interface FileRouteTypes {
     | '/notes-news'
     | '/pair'
     | '/permissions'
+    | '/projects'
     | '/reminders'
     | '/schedule'
     | '/search'
@@ -676,6 +699,7 @@ export interface FileRouteTypes {
     | '/notes-news_/all'
     | '/notes/$'
     | '/notes/today'
+    | '/projects_/$id'
     | '/settings/{-$section}'
     | '/tags/$'
     | '/threads/{-$thread}'
@@ -707,6 +731,7 @@ export interface RootRouteChildren {
   NotesNewsRoute: typeof NotesNewsRoute
   PairRoute: typeof PairRoute
   PermissionsRoute: typeof PermissionsRoute
+  ProjectsRoute: typeof ProjectsRoute
   RemindersRoute: typeof RemindersRoute
   ScheduleRoute: typeof ScheduleRoute
   SearchRoute: typeof SearchRoute
@@ -731,6 +756,7 @@ export interface RootRouteChildren {
   MIdRoute: typeof MIdRoute
   MessagesIdRoute: typeof MessagesIdRoute
   NotesNewsAllRoute: typeof NotesNewsAllRoute
+  ProjectsIdRoute: typeof ProjectsIdRoute
   SettingsChar123SectionChar125Route: typeof SettingsChar123SectionChar125Route
   TagsSplatRoute: typeof TagsSplatRoute
   ThreadsChar123ThreadChar125Route: typeof ThreadsChar123ThreadChar125Route
@@ -844,6 +870,13 @@ declare module '@tanstack/react-router' {
       path: '/permissions'
       fullPath: '/permissions'
       preLoaderRoute: typeof PermissionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projects': {
+      id: '/projects'
+      path: '/projects'
+      fullPath: '/projects'
+      preLoaderRoute: typeof ProjectsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reminders': {
@@ -1042,6 +1075,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotesTodayRouteImport
       parentRoute: typeof NotesRoute
     }
+    '/projects_/$id': {
+      id: '/projects_/$id'
+      path: '/projects/$id'
+      fullPath: '/projects/$id'
+      preLoaderRoute: typeof ProjectsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/{-$section}': {
       id: '/settings/{-$section}'
       path: '/settings/{-$section}'
@@ -1176,6 +1216,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotesNewsRoute: NotesNewsRoute,
   PairRoute: PairRoute,
   PermissionsRoute: PermissionsRoute,
+  ProjectsRoute: ProjectsRoute,
   RemindersRoute: RemindersRoute,
   ScheduleRoute: ScheduleRoute,
   SearchRoute: SearchRoute,
@@ -1200,6 +1241,7 @@ const rootRouteChildren: RootRouteChildren = {
   MIdRoute: MIdRoute,
   MessagesIdRoute: MessagesIdRoute,
   NotesNewsAllRoute: NotesNewsAllRoute,
+  ProjectsIdRoute: ProjectsIdRoute,
   SettingsChar123SectionChar125Route: SettingsChar123SectionChar125Route,
   TagsSplatRoute: TagsSplatRoute,
   ThreadsChar123ThreadChar125Route: ThreadsChar123ThreadChar125Route,

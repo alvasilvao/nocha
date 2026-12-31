@@ -513,6 +513,23 @@ export const MIGRATIONS: string[] = [
      message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
      read       INTEGER NOT NULL
    );`,
+  // A project's identity survives changes to the sidebar. Folder paths are also the agent's grants.
+  `CREATE TABLE projects (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     name TEXT NOT NULL,
+     folder TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     overview TEXT NOT NULL,
+     channel TEXT NOT NULL UNIQUE REFERENCES channels(id) ON DELETE CASCADE,
+     section_id INTEGER REFERENCES sections(id) ON DELETE SET NULL
+   );`,
+  // NULL while active. An archived project remembers only jobs it paused.
+  `ALTER TABLE projects ADD COLUMN archived_jobs TEXT;`,
+  // Turning memory off keeps the note and its location. Existing projects start with it off.
+  `ALTER TABLE projects ADD COLUMN memory TEXT;
+   ALTER TABLE projects ADD COLUMN remember INTEGER NOT NULL DEFAULT 0;`,
+  // Hiding a project section preserves its contents independently of archiving.
+  `ALTER TABLE projects ADD COLUMN in_sidebar INTEGER NOT NULL DEFAULT 1;`,
+  `ALTER TABLE projects ADD COLUMN description TEXT NOT NULL DEFAULT '';`,
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */

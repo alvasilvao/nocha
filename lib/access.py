@@ -40,7 +40,7 @@ SITUATIONS = [
      "writes": "Where your notes’ rules allow, or only the job’s folders if it has the web",
      "jobs": "Its own prompt, instructions and times, when you ask"},
     {"id": "dm", "title": "A direct message", "what": "The agent answers in its DM.",
-     "reads": "All of them, or only the folders in its limits if it has the web, unless you gave it both", "web": "If its limits allow it",
+     "reads": "A project agent starts with its folders. Otherwise all notes, or only named folders if it has the web, unless you gave it both", "web": "If its limits allow it",
      "writes": "Where its limits allow, and its own DM folder", "jobs": "Its own jobs’, when you ask; Nocha, any job’s times too"},
     {"id": "mention", "title": "An @mention in a thread", "what": "The agent you name answers that one reply.",
      "reads": "The same as in its direct messages, without its DM folder", "web": "If its limits allow it",
@@ -138,14 +138,14 @@ def dm_choice(agent, lim):
 
 
 def dm(agent, own=()):
-    """An answer in an agent's DM. Without the web it reads all the notes; with it, only the folders its
-    limits name and `own`, its DM's folder, unless I chose both for it. The default agent has both. It writes in its limits' notes
+    """An answer in an agent's DM. In folders mode it reads only named places and its DM folder.
+    Otherwise without the web it reads all the notes; with it, only the folders its limits name and `own`, its DM's folder, unless I chose both for it. The default agent has both. It writes in its limits' notes
     places and `own` (`job` places are its jobs' own)."""
     lim = agents.limits(agent)
     choice = dm_choice(agent, lim)
     web = lim.web and not (choice and agent.dm not in ("web", "both"))
     both = web and (agent.default or (choice and agent.dm == "both"))
-    everything = not web or both
+    everything = (not web and agent.dm != "folders") or both
 
     def named(places):
         paths = [permissions.real_place(agent.dir, p) for p in places if p.partition(":")[0] == "notes"]

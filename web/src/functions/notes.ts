@@ -250,9 +250,14 @@ export const deleteNote = createServerFn({ method: 'POST' })
 /** Renames or moves a folder (and everything in it). */
 export const moveFolder = createServerFn({ method: 'POST' })
   .validator((d: { from: string; to: string }) => ({ from: String(d.from ?? ''), to: String(d.to ?? '') }))
-  .handler(async ({ data }) =>
-    attempt(() => moveFolderTo(data.from, data.to)),
-  )
+  .handler(async ({ data }): Promise<Result<{ folder: string; linksUpdated: number }>> => {
+    try {
+      return { ok: true, ...await moveFolderTo(data.from, data.to) }
+    } catch (e) {
+      if (e instanceof Error) return { ok: false, error: e.message }
+      throw e
+    }
+  })
 
 export const deleteFolder = createServerFn({ method: 'POST' })
   .validator((folder: string) => String(folder ?? ''))

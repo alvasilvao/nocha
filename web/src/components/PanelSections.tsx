@@ -2,8 +2,11 @@
 // or a long-press on its name): add to it, put it in order, rename it, delete it. A channel's row is the panel's own (`channelRow`); a folder opens its
 // page, and a note opens itself.
 import { Link, useRouter } from '@tanstack/react-router'
-import { ArrowUpDown, ChevronRight, Ellipsis, ListOrdered, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Folders, PanelLeftClose, Archive, ArrowUpDown, ChevronRight, Ellipsis, ListOrdered, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { NoteSign } from '#/components/NoteSign'
+import { projectLink, type ProjectLink } from '#/lib/projects'
+import { showProjectSection } from '#/functions/projects'
+import { useProjectArchive } from './NewProject'
 import { FolderMark } from '#/components/FolderMark'
 import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
@@ -64,6 +67,7 @@ function useSave() {
 
 export function PanelSections({
   sections,
+  projects = [],
   channels,
   stars,
   tree,
@@ -72,6 +76,7 @@ export function PanelSections({
   nochas,
 }: {
   sections: PanelSection[]
+  projects?: ProjectLink[]
   channels: ChannelSummary[]
   stars: Star[]
   tree: Tree
@@ -107,7 +112,7 @@ export function PanelSections({
         'show' in s ? (
           <Fragment key={s.id}>{s.show(onSort ? { actions: [moveSections(onSort)], drag: touch ? undefined : { draggable: true, ...dragSection(s.id) } } : { actions: [] })}</Fragment>
         ) : (
-          <OneSection key={s.id} section={s} channels={channels} notes={notes} channelRow={channelRow} onSort={onSort} />
+          <OneSection key={s.id} project={projects.find((p) => p.section === s.id)} section={s} channels={channels} notes={notes} channelRow={channelRow} onSort={onSort} />
         ),
       )}
     </div>
@@ -128,12 +133,14 @@ const Done = ({ onClick }: { onClick: () => void }) => (
 
 function OneSection({
   section,
+  project,
   channels,
   notes,
   channelRow,
   onSort,
 }: {
   section: PanelSection
+  project?: ProjectLink
   channels: ChannelSummary[]
   notes: Notes
   channelRow: (c: ChannelSummary, inSection: PanelSection) => React.ReactNode
@@ -144,6 +151,8 @@ function OneSection({
   const { over, line, drop } = useRowDrop(section, section.items)
   const touch = useTouch()
   const { id, name } = section
+  const archive = useProjectArchive()
+  const router = useRouter()
   // Leaving out what's gone since (a note deleted outside Nocha, say).
   const items = section.items.flatMap((i): Found[] => {
     const key = itemKey(i)
@@ -166,12 +175,16 @@ function OneSection({
   }
 
   const actions: MenuAction[] = [
+    ...(project ? [{ label: 'Open project', icon: <Folders />, onSelect: () => void router.navigate(projectLink(project.id)) }] : []),
     { label: 'Add…', icon: <ListPlus />, onSelect: () => fillSection(id) },
     ...(items.length > 1 ? [{ label: 'Edit order', icon: <ArrowUpDown />, onSelect: () => setEditing(true) }] : []),
     { label: 'Name and icon…', icon: <Pencil />, onSelect: () => void rename() },
+    ...(project ? [{ label: 'Archive project…', icon: <Archive />, onSelect: () => void archive(project) }] : []),
     ...(onSort ? [moveSections(onSort)] : []),
   ]
-  const deleting: MenuAction = { label: 'Delete section', icon: <Trash2 />, destructive: true, onSelect: () => void remove() }
+  const deleting: MenuAction = project
+    ? { label: 'Remove from sidebar', icon: <PanelLeftClose />, onSelect: () => void save(() => showProjectSection({ data: { id: project.id, visible: false } })) }
+    : { label: 'Delete section', icon: <Trash2 />, destructive: true, onSelect: () => void remove() }
   const model: MenuModel = { title: name, actions: [...actions, deleting], remind: null }
 
   return (

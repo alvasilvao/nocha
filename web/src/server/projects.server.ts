@@ -1,0 +1,268 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { agentOfDm, dmChannelOf } from '#/lib/dm'
+import { reachOf } from '#/lib/ask-note'
+import { lastEmoji } from '#/lib/section-icon'
+import type { ProjectInput, ProjectLink, ProjectSettings } from '#/lib/projects'
+import { db, stmt } from './db.server'
+import { deleteAgent, editAgent, listAgentInfo, newAgent, pauseJob } from './agents.server'
+import { clearJobsCache, listJobs } from './jobs.server'
+import { createSection, renameSection, setInSection } from './sections.server'
+import { NOTES_DIR, channelAround, checkFolder, checkFolderMove, checkInVault, checkTitle, createNote, fileOf, folders, hashOf, refresh } from './notes.server'
+
+export const projectLinks = () => stmt(
+  `SELECT id, name, folder, channel, memory, remember, overview, in_sidebar AND section_id IS NOT NULL AS sidebar,
+          section_id AS section, archived_jobs IS NOT NULL AS archived
+     FROM projects ORDER BY length(folder) DESC`,
+).all() as ProjectLink[]
+
+// A folder being adopted can already have an unrelated Memory.md. Give the agent its own note.
+function newMemory(folder: string, section: number | null) {
+  const dir = path.join(NOTES_DIR, folder)
+  checkInVault(dir)
+  const taken = new Set(fs.readdirSync(dir).map((f) => f.toLowerCase()))
+  let title = 'Memory'
+  for (let n = 2; taken.has(title.toLowerCase() + '.md'); n++) title = 'Memory ' + n
+  const memory = createNote(folder + '/' + title, '# Project memory\n\n## Decisions\n\n## Preferences and constraints\n')
+  if (section) setInSection(section, { kind: 'note', ref: memory }, true)
+  return memory
+}
+
+export async function setProjectMemory(id: number, enabled: boolean) {
+  const p = projectLinks().find((item) => item.id === id)
+  if (!p || p.archived) throw new Error('Choose an active project.')
+  if (changing.has(p.channel)) throw new Error('This project is already changing.')
+  changing.add(p.channel)
+  try {
+    if (enabled) {
+      const { agents } = await listAgentInfo()
+      const dm = agents.find((a) => dmChannelOf(a.id) === p.channel)?.dm
+      if (!dm || !reachOf(dm, p.memory ?? p.folder + '/Memory').writes)
+        throw new Error('Automatic memory needs project editing permission. Check the agent’s limits.')
+    }
+    db.transaction(() => {
+      const current = projectLinks().find((item) => item.id === id)
+      if (!current || current.folder !== p.folder || current.memory !== p.memory) throw new Error('The project changed. Try again.')
+      const memory = enabled && (!p.memory || !refresh().has(p.memory)) ? newMemory(p.folder, current.section) : p.memory
+      stmt('UPDATE projects SET memory = ?, remember = ? WHERE id = ?').run(memory, Number(enabled), id)
+    })()
+  } finally {
+    changing.delete(p.channel)
+  }
+}
+
+const creating = new Set<string>()
+
+export async function createProject(input: ProjectInput) {
+  const name = checkTitle(input.name)
+  const icon = lastEmoji(input.icon) || '📁'
+  const description = input.description.trim()
+  const instructions = input.instructions.trim()
+  const folder = input.existing ? checkFolder(input.existing) : 'Projects/' + name
+  if (!folder || /[{}\r\n\0]/.test(folder + name) || name.length > 40 || description.length > 2000 || instructions.length > 3000 || folder.length > 500)
+    throw new Error('Check the project name, folder and instructions.')
+  const key = folder.toLowerCase()
+  if (creating.has(key) || projectLinks().some((p) => p.folder.toLowerCase() === key)) throw new Error('That folder already has a project.')
+  const dir = path.join(NOTES_DIR, folder)
+  function checkLocation() {
+    refresh({ force: true })
+    checkInVault(dir)
+    if (!input.existing) checkInVault(path.join(NOTES_DIR, 'Projects'))
+    if (channelAround(folder)) throw new Error('Choose a notes folder outside a channel.')
+    if (input.existing) {
+      if (!folders().includes(folder) || !fs.statSync(dir).isDirectory()) throw new Error('Choose an existing folder.')
+    } else if (fs.existsSync(dir) || folders().some((f) => f.toLowerCase() === key)) {
+      throw new Error('This folder exists. Choose it under Existing folder to keep its notes.')
+    }
+    const old = input.existing && fs.readdirSync(dir).find((f) => f.toLowerCase() === 'readme.md')
+    if (old && (!fs.lstatSync(path.join(dir, old)).isFile() || !old.endsWith('.md')))
+      throw new Error('The existing README must be a regular Markdown file ending in .md.')
+    const overview = folder + '/' + (old ? old.slice(0, -3) : 'README')
+    checkInVault(fileOf(overview))
+    return { old, overview }
+  }
+  checkLocation()
+  creating.add(key)
+  let agent: string | undefined
+  try {
+    const place = 'notes:' + folder
+    const made = await newAgent({
+      label: name, icon, dm: 'folders', about: 'Project assistant for ' + name,
+      soul: projectSoul(name, folder, description, instructions),
+      limits: { web: false, agents: false, shell: false, commands: [], read: ['job', place], write: input.write === true ? ['job', place] : ['job'] },
+    })
+    agent = made.id
+    const channel = dmChannelOf(agent)
+    // The agent command ran asynchronously. Check again before touching any notes.
+    const { old, overview } = checkLocation()
+    return db.transaction(() => {
+      const section = createSection(icon + ' ' + name, { kind: 'channel', ref: channel })
+      setInSection(section, { kind: 'note', ref: overview }, true)
+      setInSection(section, { kind: 'folder', ref: folder }, true)
+      stmt('INSERT INTO projects (name, folder, overview, channel, section_id, description) VALUES (?, ?, ?, ?, ?, ?)').run(name, folder, overview, channel, section, description)
+      if (!old) createNote(overview, ['# ' + name, description, '## Goals', '## Current priorities', '## Decisions', '## Open questions', '## Key notes'].filter(Boolean).join('\n\n') + '\n')
+      const memory = input.write === true && input.remember === true ? newMemory(folder, section) : null
+      stmt('UPDATE projects SET memory = ?, remember = ?, in_sidebar = ? WHERE channel = ?').run(memory, Number(!!memory), Number(input.sidebar !== false), channel)
+      return { id: stmt('SELECT id FROM projects WHERE channel = ?', true).get(channel) as number, section, channel, overview, memory }
+    })()
+  } catch (error) {
+    if (agent) await deleteAgent(agent)
+    throw error
+  } finally {
+    creating.delete(key)
+  }
+}
+
+// A parent can hold several projects. Only move their named grants. bin/agent checks that
+// existing jobs still fit, so a job with a fixed path can veto the move before any notes move.
+const changing = new Set<string>()
+
+// Each command commits in the same data repository. Undo in sequence even if one command fails.
+async function rollBack(steps: (() => Promise<unknown>)[], cause: unknown) {
+  let failed = false
+  for (const step of steps.reverse()) {
+    try {
+      await step()
+    } catch {
+      failed = true
+    }
+  }
+  if (failed) throw new Error('Some changes could not be undone. Check permissions and paused jobs on the Agents page.', { cause })
+}
+
+export async function moveProjectFolders(from: string, to: string, move: (prepared: string[]) => number) {
+  const projects = projectLinks().filter((p) => p.folder === from || p.folder.startsWith(from + '/'))
+  if (!projects.length || from === to) return move([])
+  checkFolderMove(from, to)
+  if (/[{}\r\n\0]/.test(to) || channelAround(to)) throw new Error('Choose a project folder outside a channel, without braces.')
+  if (projects.some((p) => changing.has(p.channel))) throw new Error('This project is already changing.')
+  const channels = projects.map((p) => p.channel)
+  channels.forEach((c) => changing.add(c))
+  const undo: (() => Promise<unknown>)[] = []
+  try {
+    const { agents } = await listAgentInfo()
+    for (const p of projects) {
+      const agent = agents.find((a) => a.id === agentOfDm(p.channel))
+      if (!agent?.limits) throw new Error('Check the agent for ' + p.folder + ' before moving it.')
+      const { limits, soul } = agent
+      const next = to + p.folder.slice(from.length)
+      const grant = (place: string) => place === 'notes:' + p.folder || place.startsWith('notes:' + p.folder + '/')
+        ? 'notes:' + next + place.slice(6 + p.folder.length) : place
+      const updated = { ...limits, read: limits.read.map(grant), write: limits.write.map(grant) }
+      const updatedSoul = soul.replace('The project folder is ' + p.folder + '.', () => 'The project folder is ' + next + '.')
+      await editAgent(agent.id, { limits: updated, soul: updatedSoul })
+      undo.push(() => editAgent(agent.id, { limits, soul }))
+    }
+    return move(channels)
+  } catch (error) {
+    // Link rewriting can fail after the folder and project records moved. Keep their new grants then.
+    if (projectLinks().some((p) => projects.some((old) => old.channel === p.channel && old.folder === p.folder))) {
+      await rollBack(undo, error)
+    }
+    throw error
+  } finally {
+    channels.forEach((c) => changing.delete(c))
+  }
+}
+
+/** Leave the section and its order intact, including any items the user added. */
+export async function setProjectArchive(id: number, archived: boolean) {
+  const project = projectLinks().find((p) => p.id === id)
+  if (!project) throw new Error('This project is gone.')
+  if (changing.has(project.channel)) throw new Error('This project is already changing.')
+  if (!!project.archived === archived) return
+  const agent = agentOfDm(project.channel)
+  changing.add(project.channel)
+  const changed: string[] = []
+  try {
+    clearJobsCache()
+    const { jobs, errors } = await listJobs()
+    const saved = stmt('SELECT archived_jobs FROM projects WHERE id = ?', true).get(id) as string | null
+    const paused = new Set<string>(saved ? JSON.parse(saved) : [])
+    if (!archived && Object.keys(errors).some((j) => paused.has(j))) throw new Error('Check the paused jobs on the Agents page before restoring.')
+    for (const job of jobs) {
+      if (job.agent !== agent || job.paused === archived || (!archived && !paused.has(job.name))) continue
+      await pauseJob(job.name, archived)
+      changed.push(job.name)
+    }
+    const result = stmt('UPDATE projects SET archived_jobs = ? WHERE id = ?').run(archived ? JSON.stringify(changed) : null, id)
+    if (!result.changes) throw new Error('This project is gone.')
+  } catch (error) {
+    await rollBack(changed.map((job) => () => pauseJob(job, !archived)), error)
+    throw error
+  } finally {
+    changing.delete(project.channel)
+  }
+}
+
+/** The sidebar is a shortcut. Keep custom items and order even while the section is hidden. */
+export const setProjectSidebar = db.transaction((id: number, visible: boolean) => {
+  const p = projectLinks().find((item) => item.id === id)
+  if (!p || p.archived) throw new Error('Choose an active project.')
+  let section = p.section
+  if (visible && !section) {
+    section = createSection(p.name, { kind: 'channel', ref: p.channel })
+    setInSection(section, { kind: 'note', ref: p.overview }, true)
+    setInSection(section, { kind: 'folder', ref: p.folder }, true)
+    if (p.memory) setInSection(section, { kind: 'note', ref: p.memory }, true)
+  }
+  stmt('UPDATE projects SET section_id = ?, in_sidebar = ? WHERE id = ?').run(section, Number(visible), id)
+})
+
+function projectSoul(name: string, folder: string, description: string, instructions: string) {
+  return ['You work with me on ' + name + '. The project folder is ' + folder + '.', description, instructions].filter(Boolean).join('\n')
+}
+
+export async function projectAgent(p: ProjectLink) {
+  const agent = (await listAgentInfo()).agents.find((a) => dmChannelOf(a.id) === p.channel)
+  if (!agent || agent.default) throw new Error('This project’s agent could not be found.')
+  const description = stmt('SELECT description FROM projects WHERE id = ?', true).get(p.id) as string
+  const prefix = projectSoul(p.name, p.folder, description, '')
+  // Agent instructions can also be edited outside the project page.
+  const instructions = agent.soul.startsWith(prefix) ? agent.soul.slice(prefix.length).trim() : agent.soul
+  const place = 'notes:' + p.folder
+  const version = hashOf(JSON.stringify([p.name, p.folder, description, agent.label, agent.icon, agent.soul, agent.limits]))
+  const settings: ProjectSettings = {
+    id: p.id, name: p.name, icon: agent.icon, description, instructions, version,
+    write: agent.limits?.write.includes(place) ?? false, web: !!agent.limits?.web,
+  }
+  return { agent, settings }
+}
+
+export async function updateProject(input: ProjectSettings) {
+  const p = projectLinks().find((item) => item.id === input.id)
+  if (!p || p.archived) throw new Error('Choose an active project.')
+  if (changing.has(p.channel)) throw new Error('This project is already changing.')
+  const name = checkTitle(input.name)
+  const icon = lastEmoji(input.icon) || '📁'
+  const description = input.description.trim()
+  const soul = projectSoul(name, p.folder, description, input.instructions.trim())
+  if (name.length > 40 || /[\r\n\0]/.test(name) || description.length > 2000 || soul.length > 6000)
+    throw new Error('Check the name and shorten the description or instructions.')
+  changing.add(p.channel)
+  try {
+    const { agent, settings } = await projectAgent(p)
+    if (settings.version !== input.version) throw new Error('Project settings changed. Reload before saving.')
+    if (!agent.limits) throw new Error('Check this agent’s limits on the Agents page.')
+    const place = 'notes:' + p.folder
+    const write = agent.limits.write.filter((item) => item !== place)
+    if (input.write) write.push(place)
+    const limits = { ...agent.limits, write, web: input.web }
+    if (input.web && !settings.web && [...limits.read, ...limits.write].includes('notes'))
+      throw new Error('Choose how to combine web and full vault access on the Agents page.')
+    await editAgent(agent.id, { label: name, icon, soul, about: agent.about === 'Project assistant for ' + p.name ? 'Project assistant for ' + name : agent.about, limits })
+    try {
+      db.transaction(() => {
+        const updated = stmt('UPDATE projects SET name = ?, description = ?, remember = CASE WHEN ? THEN remember ELSE 0 END WHERE id = ?')
+          .run(name, description, Number(input.write || !settings.write), p.id)
+        if (!updated.changes) throw new Error('The project is gone.')
+        if (p.section && (name !== p.name || icon !== agent.icon)) renameSection(p.section, icon + ' ' + name)
+      })()
+    } catch (error) {
+      await editAgent(agent.id, { label: agent.label, icon: agent.icon, soul: agent.soul, about: agent.about, limits: agent.limits })
+      throw error
+    }
+  } finally {
+    changing.delete(p.channel)
+  }
+}

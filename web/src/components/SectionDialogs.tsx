@@ -9,6 +9,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { AgentIcon } from '#/components/AgentIcon'
 import type { MenuAction } from '#/components/MessageMenu'
+import { NewProject } from './NewProject'
 import { IconPick } from '#/components/IconPick'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
@@ -20,7 +21,7 @@ import { failed } from '#/lib/notice'
 import { joinIcon, splitIcon } from '#/lib/section-icon'
 import { fold } from '#/lib/switcher'
 
-type Open = { item: SectionItem; name: string } | { section: number }
+type Open = { projectFolder: string } | { item: SectionItem; name: string } | { section: number }
 
 let open: Open | null = null
 const listeners = new Set<() => void>()
@@ -46,8 +47,18 @@ export const sectionActions = (item: SectionItem, name: string, inSection: Panel
   ...(inSection ? [{ label: `Remove from ${inSection.name}`, icon: <ListX />, onSelect: () => remove(inSection) }] : []),
 ]
 
+export const openNewProject = (projectFolder = '') => set({ projectFolder })
+
+function ProjectDialog({ initial }: { initial: string }) {
+  const { notesTree, projects } = useLoaderData({ from: '__root__' })
+  const folders = notesTree.folders.filter((f) => !projects?.some((p) => p.folder === f) &&
+    !notesTree.channels.some((c) => f === c.folder || f.startsWith(c.folder + '/')))
+  return <NewProject initial={initial} folders={folders} close={() => set(null)} />
+}
+
 export function SectionDialogs() {
   const now = useSyncExternalStore(subscribe, () => open, () => null)
+  if (now && 'projectFolder' in now) return <ProjectDialog initial={now.projectFolder} />
   return (
     <Dialog open={!!now} onOpenChange={(o) => !o && set(null)}>
       {/* The content takes the focus, not the box: no keyboard on a phone until it's tapped. */}

@@ -5,6 +5,7 @@ import { useMatch, useNavigate, useRouter, useLoaderData } from '@tanstack/react
 import {
   AlarmClock,
   FilePlus,
+  Folders,
   FolderInput,
   FolderPlus,
   Link2,
@@ -36,7 +37,7 @@ import type { NoteRef } from '#/lib/note-links'
 import { draftKey, renaming, saveTyped } from '#/lib/note-sessions'
 import { goBack } from '#/lib/page-transition'
 import { deleteFolder, deleteNote, moveFolder, moveNote, newFolder, newUntitled, setChannel } from '#/functions/notes'
-import { sectionActions } from '#/components/SectionDialogs'
+import { openNewProject, sectionActions } from '#/components/SectionDialogs'
 import { putInSection } from '#/functions/sections'
 import type { PanelSection, SectionItem } from '#/functions/sections'
 import { setStarred } from '#/functions/sidebar'
@@ -69,6 +70,8 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
   const navigate = useNavigate()
   const router = useRouter()
   const named = useChannelNamed()
+  const projects = useLoaderData({ from: '__root__', select: (d) => d.projects })
+  const canMakeProject = (path: string) => !!path && !projects?.some((p) => p.folder === path) && !tree.channels.some((c) => within(path, c.folder))
   // The note, or the folder's page, that's open: it follows a rename, and is left when it's deleted.
   const noteSlugOpen = useMatch({ from: '/notes/$', shouldThrow: false, select: (m) => m.params._splat })
   const folderSlugOpen = useMatch({ from: '/folders/$', shouldThrow: false, select: (m) => m.params._splat })
@@ -245,7 +248,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     },
   }
 
-  return { tree, stars, channels, active, activeFolder, beside, besideFile, actions }
+  return { tree, stars, channels, active, activeFolder, beside, besideFile, actions, canMakeProject }
 }
 
 export type Notes = ReturnType<typeof useNotes>
@@ -318,13 +321,14 @@ export const remindAction = (dueAt: number | null): MenuAction => ({
   onSelect: () => {},
 })
 
-const folderMenu = (f: FolderRef, channel: Channel | undefined, canBeChannel: boolean, actions: Actions, inSection?: PanelSection): MenuModel => {
+const folderMenu = (f: FolderRef, channel: Channel | undefined, canBeChannel: boolean, project: boolean, actions: Actions, inSection?: PanelSection): MenuModel => {
   const list: MenuAction[] = []
   if (channel) list.push({ label: `Open ${actions.named(channel.name)}`, icon: <ChannelIcon />, onSelect: () => actions.openChannel(channel.name) })
   list.push(
     { label: 'New note here', icon: <FilePlus />, onSelect: () => actions.newNote(f.path) },
     { label: 'New folder inside…', icon: <FolderPlus />, onSelect: () => actions.newFolder(f.path) },
   )
+  if (project) list.push({ label: 'Create project…', icon: <Folders />, onSelect: () => openNewProject(f.path) })
   if (channel ? !channel.fixed : canBeChannel)
     list.push({
       label: channel ? 'Show as folder' : 'Show as channel',
@@ -380,9 +384,9 @@ export function NoteMenu<T extends HTMLElement>({ note, notes, inSection, childr
 }
 
 /** A folder's menu. A channel can't hold another: in one, or around one, there's no "Show as channel". */
-export function folderMenuOf(path: string, { channels, actions }: Notes, inSection?: PanelSection) {
+export function folderMenuOf(path: string, { channels, actions, canMakeProject }: Notes, inSection?: PanelSection) {
   const nearChannel = [...channels.keys()].some((c) => within(c, path) || within(path, c))
-  return folderMenu({ name: path.slice(path.lastIndexOf('/') + 1), path }, channels.get(path), !nearChannel, actions, inSection)
+  return folderMenu({ name: path.slice(path.lastIndexOf('/') + 1), path }, channels.get(path), !nearChannel, canMakeProject(path), actions, inSection)
 }
 
 /** A folder's row, with its menu. */

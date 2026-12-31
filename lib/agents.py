@@ -10,9 +10,9 @@ AGENT_FILE = "agent.toml"
 SOUL_FILE = "soul.md"
 LIMITS_FILE = "limits.toml"
 # dm: what its DM keeps when its limits have both the web and all the notes, "notes" (if not said) or "web"
-# or "both" (lib/access.py; the default agent always has both).
+# or "both". Project DMs use "folders" to stay within their named places even without the web.
 AGENT_KEYS = {"label": str, "icon": str, "about": str, "model": (str, list), "dm": str}
-DM_KEEPS = ("", "notes", "web", "both")
+DM_KEEPS = ("", "notes", "web", "both", "folders")
 # A new agent's limits when it has no limits.toml: the web and the job's own folder; no notes, no
 # commands, no helper agents.
 DEFAULT_LIMITS = {"web": True, "agents": False, "shell": False, "read": ["job"], "write": ["job"], "commands": []}
@@ -68,7 +68,7 @@ def load_agent(agent_id):
     if set(m) - set(AGENT_KEYS) or not all(isinstance(m.get(k, ""), t) for k, t in AGENT_KEYS.items()):
         raise JobError(f"{where}: it has label, icon and about (and model and dm), each text")
     if m.get("dm", "") not in DM_KEEPS:
-        raise JobError(f"{where}: dm is \"notes\" or \"web\"")
+        raise JobError(f"{where}: dm must be notes, web, both or folders")
     base = DEFAULT_AGENT_INFO if agent_id == DEFAULT_AGENT else {"label": agent_id, "icon": "🤖", "about": ""}
     return Agent(agent_id, d, m.get("label") or base["label"], m.get("icon") or base["icon"],
                  m.get("about", base["about"]).strip(), models_from(m.get("model", ""), where), m.get("dm", ""))

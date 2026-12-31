@@ -67,6 +67,16 @@ class Rule(Base):
         may = access.dm(agent("tutor", lim(False, ["notes:Study"])), own)
         self.assertEqual((may.web, may.all_notes, may.hides), (False, True, False))
 
+    def test_project_dm_without_web_stays_in_its_folders(self):
+        own = [NOTES / "DMs" / "Garden"]
+        project = NOTES / "Projects" / "Garden"
+        a = agent("garden", lim(False, ["notes:Projects/Garden"], ["notes:Projects/Garden"]), dm="folders")
+        may = access.dm(a, own)
+        self.assertEqual((may.web, may.all_notes), (False, False))
+        self.assertEqual(may.read, [project, *own])
+        self.assertEqual(may.write, [project, *own])
+        self.assertEqual(access.mention(a).read, [project])
+
     def test_a_dm_whose_limits_have_both_keeps_one(self):
         both = lim(True, ["notes", "notes:Study"], ["job", "notes"])
         may = access.dm(agent("tutor", both))

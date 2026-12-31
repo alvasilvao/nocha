@@ -1,5 +1,9 @@
+import type { ProjectLink } from '#/lib/projects'
+import { openNewProject } from '#/components/SectionDialogs'
 import { Link, useLocation, useMatch, useRouter } from '@tanstack/react-router'
 import {
+  Folders,
+  FolderPlus,
   BellOff,
   CheckCheck,
 } from 'lucide-react'
@@ -152,6 +156,7 @@ export function ChannelList({
   channels,
   stars,
   sections,
+  projects = [],
   sectionOrder,
   notesTree,
   threads,
@@ -167,6 +172,7 @@ export function ChannelList({
   channels: ChannelSummary[]
   stars: StarRef[]
   /** My own. */
+  projects?: ProjectLink[]
   sections: PanelSection[]
   /** Their order, Nocha's among them (lib/section-order.ts). */
   sectionOrder?: number[]
@@ -402,8 +408,17 @@ export function ChannelList({
               <ChannelRow c={journal} holdsNote={journal.name === noteChannel} first />
             </div>
           )}
+          <PageMenu title="Projects" actions={[{ label: 'New project…', icon: <FolderPlus />, onSelect: () => openNewProject() }]}>
+            {(ref, menuOpen) => (
+              <Link ref={ref} to="/projects" data-menu={menuOpen ? '' : undefined} className={cn(row, rowMenuLook)}>
+                <Folders className={sidebarIcon} />
+                <span className="flex-1 truncate">Projects</span>
+              </Link>
+            )}
+          </PageMenu>
           <PanelNotes tree={notesTree} stars={stars} onPost={!!noteChannel} />
           <PanelSections
+            projects={projects}
             sections={sections}
             channels={channels}
             stars={stars}

@@ -5,7 +5,7 @@ job reader (lib/jobs.py) and committed in the data folder, as a thread's change 
     agent list                          JSON: {"agents": [{id, label, icon, about, default, soul, limits, limitsAccess, dm, jobs}],
                                         "errors", "rule", "why", "situations", "gaps"} (lib/access.py, in words)
     agent new --label TEXT [--icon EMOJI] [--about TEXT] [--soul TEXT] [--limits JSON] [--model NAME]
-                                        [--dm notes|web]
+                                        [--dm notes|web|both|folders]
                                         makes agents/<id>/ (the id from the label); prints {"id": …}
     agent edit <id> [--label TEXT] [--icon EMOJI] [--about TEXT] [--soul TEXT] [--limits JSON] [--model NAME]
                                         --model: for its provider; those chosen for others are kept. "": the default
@@ -198,7 +198,7 @@ def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None, dm=No
         models = new_models(models, model, jobs.in_use())
     dm = dm if dm is not None else (cur.dm if cur else "")
     if dm not in agents.DM_KEEPS:
-        raise Refused("A DM keeps `notes`, `web` or `both`")
+        raise Refused("A DM keeps `notes`, `web`, `both` or `folders`")
     d.mkdir(parents=True, exist_ok=True)
     (d / agents.AGENT_FILE).write_text(
         f"# The agent {agent_id}: who its jobs post as (lib/jobs.py reads it; bin/agent changes it).\n"

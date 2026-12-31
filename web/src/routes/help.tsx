@@ -59,6 +59,28 @@ const SECTIONS: Section[] = [
           it, renames it or deletes it, never what's in it.
         </li>
         <li>
+          <b>Projects</b>, below the Journal, lists active and archived projects. Choose <b>New project</b> there or <b>Create project…</b> in a folder’s menu.
+          Each project has an agent, an overview and a folder. An existing folder keeps its notes and README.
+          The agent starts with access to that folder and its own DMs, with the web off. Turn off edits for read-only access to the project notes.
+          Ask from a note in the folder to start a thread with that agent. Use <b>Rename or move…</b> in Nocha to keep the agent’s access in sync.
+        </li>
+        <li>
+          Select a project name or choose <b>Open project</b> in its section menu to see the README and recent activity.
+          Search <b>Conversations</b> for messages and replies. The <b>To-dos</b> tab collects open checkboxes from the folder and its subfolders.
+          Checking one updates its original note. In <b>Settings</b>, edit the project name, instructions and permissions without moving the folder or rewriting the README.
+        </li>
+        <li>
+          <b>Remove from sidebar</b> hides just the project section. You can still open the project from <b>Projects</b> and use <b>Show in sidebar</b> to bring the section back.
+        </li>
+        <li>
+          <b>Automatic memory</b> asks the agent to read an editable note in project chats and record confirmed decisions and preferences there.
+          It needs write access to the project folder. Turn it off in <b>Projects</b> to keep the note without automatic updates.
+        </li>
+        <li>
+          <b>Archive project…</b> in the section’s menu hides the section and pauses its agent’s jobs. Your notes and conversations stay in place.{' '}
+          <b>Projects</b> lets you restore it. Only jobs paused by archiving resume.
+        </li>
+        <li>
           <b>Your own order:</b> on a computer, drag a row of Channels, Starred or a section to where you want it, also into another section, and a
           section, or Starred, Channels or DM agents, by its name. A channel, agent, folder or note dropped on <b>Starred</b> is starred. On a phone, use <b>Edit order</b>, beside the list's name or in the section's <b>⋯</b>, and{' '}
           <b>Move sections</b>, in the <b>⋯</b> or on holding the name of Starred or Channels.

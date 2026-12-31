@@ -150,3 +150,10 @@ it('Finish setting up: what it needs first, then one group where each step has a
   await waitFor(() => expect(skipHere).toHaveBeenLastCalledWith(['home', 'push'], true))
   expect(server.skipWantSteps).toHaveBeenLastCalledWith({ data: { steps: ['channel', 'explore', 'section'], skip: true } })
 })
+
+it('keeps Projects on Home and offers creation from a folder menu', async () => {
+  list()
+  expect(screen.getByRole('link', { name: 'Projects' }).getAttribute('href')).toBe('/projects')
+  fireEvent.contextMenu(screen.getByText('Trips'), { clientX: 5, clientY: 5 })
+  expect(await screen.findByRole('menuitem', { name: 'Create project…' })).toBeTruthy()
+})

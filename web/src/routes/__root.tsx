@@ -480,7 +480,7 @@ function Layout() {
             !atHome && 'hidden',
           )}
         >
-          <ChannelList section={sectionOf(pathname)} channels={channels} stars={stars} sections={sections} sectionOrder={sectionOrder} notesTree={notesTree} threads={threads} reminders={reminders} drafts={drafts} newNotes={newNotes} anyNotesNews={anyNotesNews} setup={setup} update={update} />
+          <ChannelList projects={data.projects} section={sectionOf(pathname)} channels={channels} stars={stars} sections={sections} sectionOrder={sectionOrder} notesTree={notesTree} threads={threads} reminders={reminders} drafts={drafts} newNotes={newNotes} anyNotesNews={anyNotesNews} setup={setup} update={update} />
         </aside>
         <section
           ref={pageRef}

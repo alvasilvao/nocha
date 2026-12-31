@@ -105,10 +105,10 @@ describe('in the vault', () => {
     expect(renderMarkdown('see ~later-one')).toContain('place-link')
   })
 
-  it('moving a folder updates the notes that link to it', () => {
-    expect(moveFolderTo('Trips/Oslo trip', 'Trips/Oslo in May').linksUpdated).toBe(1)
+  it('moving a folder updates the notes that link to it', async () => {
+    expect((await moveFolderTo('Trips/Oslo trip', 'Trips/Oslo in May')).linksUpdated).toBe(1)
     expect(read('Home')).toBe('See ~trips/oslo-in-may and ~trips.\n\n- [ ] pack ~trips/oslo-in-may\n')
-    expect(moveFolderTo('Trips', 'Travel').linksUpdated).toBe(1)
+    expect((await moveFolderTo('Trips', 'Travel')).linksUpdated).toBe(1)
     expect(read('Home')).toBe('See ~travel/oslo-in-may and ~travel.\n\n- [ ] pack ~travel/oslo-in-may\n')
     refresh({ force: true })
     expect(fs.existsSync(path.join(NOTES_DIR, 'Travel/Oslo in May/Plan.md'))).toBe(true)
