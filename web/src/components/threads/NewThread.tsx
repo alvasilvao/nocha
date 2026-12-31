@@ -110,7 +110,7 @@ export function NewThread({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col lg:min-h-full">
+    <div className="flex min-h-[var(--chat-height,100dvh)] flex-col lg:min-h-full">
       <header className="sticky top-0 z-20 flex h-(--pane-header) items-center gap-2 border-b bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md md:px-5">
         <button
           type="button"

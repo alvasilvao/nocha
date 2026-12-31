@@ -99,3 +99,37 @@ it('has a page left too short by the in-app browser measured again, its scroll k
   expect(measured).toBe(8)
   unmount()
 })
+
+it('fits a bottom reply box to the visible area as the keyboard opens and pans', () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  vi.stubGlobal('innerHeight', 844)
+  const vv = Object.assign(new EventTarget(), { height: 844, pageTop: 0 })
+  vi.stubGlobal('visualViewport', vv)
+  const shell = document.body.appendChild(document.createElement('div'))
+  const box = shell.appendChild(document.createElement('textarea'))
+  box.dataset.chatInput = ''
+  box.getClientRects = () => [{}] as unknown as DOMRectList
+  const { unmount } = renderHook(() => useKeyboardSettle({ current: shell }))
+  const height = () => shell.style.getPropertyValue('--chat-height')
+
+  box.focus()
+  vv.height = 504
+  vv.dispatchEvent(new Event('resize'))
+  expect(height()).toBe('504px')
+  vv.pageTop = 120
+  vv.dispatchEvent(new Event('scroll'))
+  expect(shell.style.getPropertyValue('--chat-top')).toBe('120px')
+  expect(height()).toBe('504px')
+
+  vv.height = 844
+  vv.dispatchEvent(new Event('resize'))
+  expect(height()).toBe('')
+  expect(shell.style.getPropertyValue('--chat-top')).toBe('')
+
+  delete box.dataset.chatInput
+  vv.height = 504
+  vv.dispatchEvent(new Event('resize'))
+  expect(height()).toBe('')
+  unmount()
+})

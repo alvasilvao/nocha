@@ -207,6 +207,7 @@ export function Composer({
         <div className="flex items-end gap-1.5">
           <textarea
             ref={ta}
+            data-chat-input={inline ? undefined : ''}
             value={text}
             rows={1}
             autoFocus={autoFocus}

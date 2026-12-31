@@ -391,7 +391,7 @@ function ChannelView({ channel, messages, pinned, lastReadId, intro, reply, next
   return (
     // A DM fills the screen (on a computer the pane, the size container in __root.tsx), so its ask
     // box is at the bottom even with little in it.
-    <div className={cn(isAgent && 'flex min-h-dvh flex-col md:min-h-[100cqh]')}>
+    <div className={cn(isAgent && 'flex min-h-[var(--chat-height,100dvh)] flex-col md:min-h-[100cqh]')}>
       <PaneHeader
         title={
           <>

@@ -7,7 +7,7 @@ import type { Parts } from '#/styles/parts'
 export const defaultStyle: Parts = {
   // Phone: exactly the screen, and nothing in it scrolls but the panes. With the page scrolling under
   // them, iOS could leave the headers, ask box and tab bar floating mid-screen after the keyboard.
-  shell: 'max-md:relative max-md:h-dvh max-md:overflow-clip md:min-h-dvh md:grid md:grid-cols-[4.5rem_280px_1fr] md:bg-sidebar',
+  shell: 'max-md:relative max-md:top-[var(--chat-top,0px)] max-md:h-[var(--chat-height,100dvh)] max-md:overflow-clip md:min-h-dvh md:grid md:grid-cols-[4.5rem_280px_1fr] md:bg-sidebar',
   paneFrame: 'min-w-0 max-md:h-full md:block md:h-dvh md:py-3 md:pr-3',
   paneFrameTabs: 'pb-[calc(env(safe-area-inset-bottom)+var(--tab-bar))] md:pb-3',
   paneCard: 'h-full bg-background md:overflow-hidden md:rounded-lg md:shadow-lg md:shadow-black/20',
