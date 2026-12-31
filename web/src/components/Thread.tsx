@@ -4,7 +4,7 @@
 // Phone: the thread is the whole screen; wide: a pane right of the channel (ChannelRoute.tsx) or of the
 // Threads page (threads.tsx).
 // Data: functions/threads.ts.
-import { useRouter } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { ChevronLeft, MailOpen, Square, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -17,6 +17,7 @@ import { Answering, answererOf } from '#/components/threads/ThreadFooter'
 import { quoteKey } from '#/components/threads/open-thread'
 import { useArrival } from '#/components/threads/use-arrival'
 import { Button } from '#/components/ui/button'
+import { channelLink } from '#/lib/channel-link'
 import { channelWords } from '#/lib/channel-named'
 import type { ThreadPage } from '#/functions/threads'
 import { aside } from '#/lib/server-fetch'
@@ -39,20 +40,18 @@ function PostUpdated({ at }: { at: number }) {
 }
 
 /**
- * The thread. `onClose` closes it; `onChannel` (the ~channel in the header) shows its channel, else
- * closing does. `back`, when it was opened from elsewhere, is a ‹ to there: on every screen, or
+ * The header links to the post in its channel.
+ * `back`, when it was opened from elsewhere, is a ‹ to there: on every screen, or
  * with `phoneOnly` where that page isn't beside it (the Threads page).
  */
 export function ThreadView({
   data,
   onClose,
-  onChannel = onClose,
   back,
   reveal,
 }: {
   data: ThreadPage
   onClose: () => void
-  onChannel?: () => void
   back?: { label: string; go: (by: 'arrow') => void; phoneOnly?: boolean }
   /** The message to land on, and the line in it (threads/use-arrival.ts). */
   reveal?: string
@@ -129,12 +128,12 @@ export function ThreadView({
             onClick={() => back.go('arrow')}
             aria-label={`Back to ${back.label}`}
             className={cn(
-              '-ml-1.5 flex h-8 shrink-0 items-center rounded-md pr-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground',
+              '-ml-1.5 flex h-8 max-w-[40%] shrink-0 items-center rounded-md pr-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground',
               back.phoneOnly && 'lg:hidden',
             )}
           >
             <ChevronLeft className="size-5" />
-            {back.label}
+            <span className="truncate">{back.label}</span>
           </button>
         ) : (
           <button
@@ -148,16 +147,16 @@ export function ThreadView({
         )}
         <h2 className="flex min-w-0 items-baseline gap-2 truncate text-lg font-title">
           <ThreadMark aria-hidden className="size-5 shrink-0 self-center text-muted-foreground" />
-          Thread
-          {/* The channel it's in: tapping it shows the channel (the thread closes). */}
-          <button
-            type="button"
-            onClick={onChannel}
+          <span className="max-sm:sr-only">Thread</span>
+          <Link
+            {...channelLink(channel.name)}
+            search={{ at: post.id }}
+            hash={`m${post.id}`}
             title={`Show ${where}`}
-            className="truncate text-sm font-normal text-muted-foreground hover:text-foreground hover:underline"
+            className="truncate rounded-md bg-accent px-2 py-1 text-sm font-medium hover:underline"
           >
             {where}
-          </button>
+          </Link>
         </h2>
         <button
           type="button"

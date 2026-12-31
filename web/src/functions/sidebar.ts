@@ -1,6 +1,7 @@
 // The side panel, and its order: Starred and Channels (server/sidebar.server.ts, server/stars.server.ts).
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
+import { jobAuthorDms } from '#/server/agents.server'
 import { notify } from '#/server/bus.server'
 import { didLook } from '#/server/look-around.server'
 import { folderAt, noteLines } from '#/server/note-view.server'
@@ -13,7 +14,7 @@ import type { Star } from '#/server/stars.server'
 export type { RecentItem, RecentNotes } from '#/server/recent-notes.server'
 export type { Star, StarKind } from '#/server/stars.server'
 
-export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => ({ ...sidebar(getRequest()), recent: await recentNotes() }))
+export const getSidebar = createServerFn({ method: 'GET' }).handler(async () => ({ ...sidebar(getRequest()), jobDms: jobAuthorDms(), recent: await recentNotes() }))
 
 /** A folder's page filtered (components/RecentRows.tsx): the notes I opened last, or those others changed last, anywhere in the folder at the address `in` ('' is the top). Null if there's no such folder. */
 export const getRecent = createServerFn({ method: 'GET' })

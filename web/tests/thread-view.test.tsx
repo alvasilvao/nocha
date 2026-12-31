@@ -66,8 +66,38 @@ describe('reading it', () => {
   it('closes, and shows its channel', () => {
     const { onClose } = show()
     fireEvent.click(screen.getByRole('button', { name: 'Close thread' }))
-    fireEvent.click(screen.getByRole('button', { name: '~italian' }))
-    expect(onClose).toHaveBeenCalledTimes(2)
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('link', { name: 'DM Italian' })).toBeNull()
+    expect(screen.getByRole('link', { name: '~italian' }).getAttribute('href')).toBe('/channels/italian?at=7#m7')
+  })
+
+  it('uses the owner of a job and recognizes replies authored with a DM id', () => {
+    root.jobDms = { 'study-italian': 'dm-tutor' }
+    root.channels = [
+      { id: 'dm-tutor', dm: { label: 'Tutor', icon: '🎓' } },
+      { id: 'dm-assistant', dm: { label: 'Nocha', icon: '🟧' } },
+    ]
+    show({
+      post: message({ author: 'study-italian', authorName: 'Tutor' }),
+      replies: [reply(8, { author: 'dm-assistant', authorName: 'Nocha' })],
+    })
+    expect(screen.getByText('Tutor').closest('a')?.getAttribute('href')).toBe('/dms/tutor')
+    expect(screen.getByText('Nocha').closest('a')?.getAttribute('href')).toBe('/dms/nocha')
+  })
+
+  it('links the channel to the post and the agent bylines to a separate DM', () => {
+    root.channels = [{ id: 'dm-scout', dm: { label: 'Scout', icon: '🔭' } }]
+    root.jobDms = { scout: 'dm-scout' }
+    const scout = { author: 'scout', authorName: 'Scout' }
+    show({
+      channel: { id: 'scout', name: 'scout', icon: '🔭' },
+      post: message({ ...scout, id: 481, look: 'entry' }),
+      replies: [mine(492), reply(493, scout)],
+    })
+    expect(screen.getByRole('link', { name: '~scout' }).getAttribute('href')).toBe('/channels/scout?at=481#m481')
+    const links = screen.getAllByRole('link', { name: 'DM Scout' })
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/dms/scout', '/dms/scout', '/dms/scout'])
+    expect(screen.getByText('Me').closest('a')).toBeNull()
   })
 })
 

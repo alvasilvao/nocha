@@ -6,7 +6,7 @@ import path from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { askClaude } from '#/server/agent.server'
 import { agentIntro } from '#/server/dm.server'
-import { deleteAgent, editAgent, moveJob, newAgent, permissions, syncAgentAuthors } from '#/server/agents.server'
+import { deleteAgent, editAgent, jobAuthorDms, moveJob, newAgent, permissions, syncAgentAuthors } from '#/server/agents.server'
 import { ROOT, db } from '#/server/db.server'
 import { catchUpPosts } from '#/server/catch-up.server'
 import { markChannelRead, moveCursor } from '#/server/channels.server'
@@ -88,6 +88,7 @@ describe('the DM channels', () => {
 
   it('are made for every agent, shown as it, and an empty one goes with its agent', async () => {
     await syncAgentAuthors()
+    expect(jobAuthorDms().italian).toBe('dm-tutor')
     expect(channel('dm-assistant')).toMatchObject({ label: 'Nocha', icon: '🟧', bot_label: 'Nocha', bot_icon: '🟧' })
     expect(channel('dm-tutor')).toMatchObject({ name: 'dm-tutor', bot_label: 'Tutor', bot_icon: '🎓' })
     await newAgent({ label: 'Coach', icon: '🏃' })

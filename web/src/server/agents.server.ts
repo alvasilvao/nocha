@@ -147,6 +147,11 @@ export async function housekeeping(): Promise<Housekeeping[]> {
     .map((r) => ({ id: r.id, description: r.description, when: r.when, next: r.next, last: r.last, result: r.result, log: r.log ?? [] }))
 }
 
+// Messages keep the job name as author even when its agent changes. Publish the mapping
+// alongside the labels and icons, without running job-config on every page load.
+let jobDms: Record<string, string> = {}
+export const jobAuthorDms = () => jobDms
+
 /** Every job's posts and answers shown as its agent now, and its channel told who posts in it; and
  *  a DM channel for every agent (lib/dm.ts), shown as it, its answers too. A deleted agent's DM goes
  *  when nothing was said in it; else it stays, as the agent was. */
@@ -154,11 +159,13 @@ export async function syncAgentAuthors() {
   clearJobsCache()
   const [{ agents }, { jobs }] = await Promise.all([listAgentInfo(), listJobs()])
   const byId = new Map(agents.map((a) => [a.id, a]))
+  const next = new Map<string, string>()
   const setBot = db.prepare('UPDATE channels SET bot_label = ?, bot_icon = ? WHERE id = ?')
   db.transaction(() => {
     for (const j of jobs) {
       const a = byId.get(j.agent)
       if (!a) continue
+      next.set(j.name, dmChannelOf(a.id))
       setBot.run(a.label, a.icon, j.name)
       showBotAs(j.name, a.label, a.icon)
     }
@@ -187,6 +194,7 @@ export async function syncAgentAuthors() {
       db.prepare('DELETE FROM channels WHERE id = ?').run(id)
     }
   })()
+  jobDms = Object.fromEntries(next)
 }
 
 export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; model?: string; dm?: string; limits?: Limits }

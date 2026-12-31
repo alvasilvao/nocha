@@ -12,7 +12,6 @@ import { useEscCloses } from '#/hooks/use-esc-closes'
 import { SIDE_PANE_ATTR } from '#/hooks/use-open-note'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { openThreadBeside } from '#/lib/ask-note'
-import { channelLink } from '#/lib/channel-link'
 import { DM_CHANNEL } from '#/lib/dm'
 import { closeSide } from '#/lib/note-list'
 import { leavingBy } from '#/lib/page-transition'
@@ -51,7 +50,6 @@ export function ThreadSidePane({ isNew, thread, away, reveal }: { isNew: boolean
           key={thread.post.id}
           data={thread}
           onClose={() => close()}
-          onChannel={() => void router.navigate({ ...channelLink(thread.channel.name), search: { at: thread.post.id }, hash: `m${thread.post.id}` })}
           back={back}
           reveal={reveal}
         />

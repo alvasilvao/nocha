@@ -1,7 +1,7 @@
 // Who a DM is with (lib/dm.ts): its agent's label and icon, for the words around it ("Ask Tutor…",
 // "Tutor is answering…").
 import { useLoaderData, useMatch } from '@tanstack/react-router'
-import { DEFAULT_AGENT, DM_CHANNEL } from '#/lib/dm'
+import { agentOfDm, DEFAULT_AGENT, DM_CHANNEL } from '#/lib/dm'
 
 type Who = { label: string; icon: string }
 
@@ -23,4 +23,17 @@ export function useOpenDm(): Who {
   const open = useMatch({ from: '/dms/$agent/{-$thread}', shouldThrow: false, select: (m) => m.loaderData?.channel.dm ?? null })
   const assistant = useAssistant()
   return open ?? assistant
+}
+
+/** A reply in an agent's own voice carries its DM id. Job posts and replies carry the job name. */
+export function useAuthorDm(author: string | undefined) {
+  return useLoaderData({
+    from: '__root__',
+    select: (d) => {
+      if (!author || author === 'me') return null
+      const id = agentOfDm(author) ? author : d?.jobDms?.[author]
+      const dm = id && d?.channels?.find((c) => c.id === id)?.dm
+      return dm ? { id, label: dm.label } : null
+    },
+  })
 }

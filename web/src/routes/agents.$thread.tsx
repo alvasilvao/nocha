@@ -5,7 +5,7 @@ import { NotHere } from '#/components/PageNotice'
 import { NewThread } from '#/components/threads/NewThread'
 import { getThread } from '#/functions/threads'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
-import { channelLink, NEW_THREAD } from '#/lib/channel-link'
+import { NEW_THREAD } from '#/lib/channel-link'
 import { postId } from '#/lib/channel-route'
 import { DM_CHANNEL } from '#/lib/dm'
 import { closeOverlay, openOverlay } from '#/lib/overlay'
@@ -62,7 +62,6 @@ function AgentsThread() {
           key={thread.post.id}
           data={thread}
           onClose={() => close()}
-          onChannel={() => void router.navigate({ ...channelLink(thread.channel.name), search: { at: thread.post.id }, hash: `m${thread.post.id}` })}
           back={back}
         />
       ) : (

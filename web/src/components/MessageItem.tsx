@@ -1,4 +1,6 @@
-import { useRouter } from '@tanstack/react-router'
+import { useAuthorDm } from '#/hooks/use-assistant'
+import { channelLink } from '#/lib/channel-link'
+import { Link, useRouter } from '@tanstack/react-router'
 import { MoreHorizontal, SmilePlus } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -91,6 +93,16 @@ export function MessageItem({
   const entry = m.look === 'entry'
   const day = m.look === 'day'
   const compact = place.compact && ui.groupPosts
+  const dm = useAuthorDm(compact || day ? undefined : m.author)
+  const agentLink = dm ? { ...channelLink(dm.id), 'aria-label': `DM ${dm.label}`, title: `DM ${dm.label}` } : null
+  const avatar = <IconTile icon={m.authorIcon ?? '🙂'} seed={m.author === 'me' ? undefined : m.author} />
+  const by = entry ? (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className="text-sm leading-none"><AgentIcon icon={m.authorIcon ?? '🙂'} /></span>
+      {m.authorName}
+    </span>
+  ) : m.authorName
+  const author = agentLink ? <Link {...agentLink} className="hover:underline">{by}</Link> : by
   // My own posts that are notes (the Journal) are edited where they are, always: the editor is the post,
   // as on a note page (PostEditor). Posts by jobs are read-only in channels.
   // Also one a job replied under (daily-review on a daily note). Not a question to an agent (in its
@@ -284,7 +296,7 @@ export function MessageItem({
             </time>
           ) : (
             <div className={ui.messageAvatar}>
-              <IconTile icon={m.authorIcon ?? '🙂'} seed={m.author === 'me' ? undefined : m.author} />
+              {agentLink ? <Link {...agentLink} tabIndex={-1} className="inline-block">{avatar}</Link> : avatar}
             </div>
           )}
         </div>
@@ -307,14 +319,13 @@ export function MessageItem({
           )
         ) : entry ? (
           <div className="mb-1 flex items-center gap-1.5">
-            <span aria-hidden className="text-sm leading-none"><AgentIcon icon={m.authorIcon ?? '🙂'} /></span>
-            <span className={ui.messageTime}>{m.authorName} · {m.time}</span>
+            <span className={ui.messageTime}>{author} · {m.time}</span>
             {marks}
           </div>
         ) : (
           !compact && (
             <div className={ui.messageByline}>
-              <span className={ui.messageAuthor}>{m.authorName}</span>
+              <span className={ui.messageAuthor}>{author}</span>
               <span className={ui.messageTime}>{m.time}</span>
               {marks}
             </div>

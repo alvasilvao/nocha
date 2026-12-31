@@ -31,9 +31,15 @@ export const router = {
 }
 const noNotes = () => ({ notesTree: { folders: [] as string[], notes: [] as { id: string; title: string; folder: string }[], channels: [], posts: {}, tags: [], version: 1 }, stars: [], sections: [], noteReminders: {} })
 /** What the root layout loaded (its channels, for who a DM is with). */
-export const root = { channels: [] as { id: string; dm: { label: string; icon: string } | null }[], runner: true, voice: true, taskWords: ['task'], ...noNotes() }
+export const root = { jobDms: {} as Record<string, string>, channels: [] as { id: string; dm: { label: string; icon: string } | null }[], runner: true, voice: true, taskWords: ['task'], ...noNotes() }
 const loaded = (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select(root) : root)
 vi.doMock('@tanstack/react-router', () => ({
+  Link: ({ to, params, search, hash, ...props }: React.ComponentProps<'a'> & {
+    to: string; params: Record<string, string>; search?: { at: number }; hash?: string
+  }) => {
+    const path = to.replace('/{-$thread}', '').replace(/\$(\w+)/g, (_, key) => params[key])
+    return <a {...props} href={path + (search?.at ? '?at=' + search.at : '') + (hash ? '#' + hash : '')} />
+  },
   useRouter: () => router,
   useNavigate: () => router.navigate,
   useLoaderData: loaded,
@@ -64,7 +70,7 @@ beforeEach(() => {
   router.invalidate.mockResolvedValue(undefined)
   router.navigate.mockResolvedValue(undefined)
   enqueue.mockReset().mockResolvedValue('sent')
-  Object.assign(root, { channels: [], runner: true, voice: true, taskWords: ['task'], ...noNotes() })
+  Object.assign(root, { jobDms: {}, channels: [], runner: true, voice: true, taskWords: ['task'], ...noNotes() })
   localStorage.clear()
   sessionStorage.clear()
   window.location.hash = ''

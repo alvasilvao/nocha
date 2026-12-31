@@ -5,7 +5,6 @@ import { ThreadView } from '#/components/Thread'
 import { NotHere } from '#/components/PageNotice'
 import type { ThreadPage } from '#/functions/threads'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
-import { channelLink } from '#/lib/channel-link'
 import { closeOverlay } from '#/lib/overlay'
 import { leavingBy } from '#/lib/page-transition'
 import { reset } from '#/lib/swipe'
@@ -46,13 +45,6 @@ export function ListWithThread({ open, thread, name, listHref, children }: { ope
               key={thread.post.id}
               data={thread}
               onClose={() => close()}
-              onChannel={() =>
-                void router.navigate({
-                  ...channelLink(thread.channel.name),
-                  search: { at: thread.post.id },
-                  hash: `m${thread.post.id}`,
-                })
-              }
               back={{ label: name, go: () => close(), phoneOnly: true }}
             />
           </div>
