@@ -4,6 +4,7 @@ import { aside } from '#/lib/server-fetch'
 import { enqueue, longPress, message, root, router, server, toast } from './ui'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { ListWithThread } from '#/components/ListWithThread'
 import { ThreadView } from '#/components/Thread'
 import type { ThreadPage } from '#/functions/threads'
 
@@ -61,6 +62,23 @@ describe('reading it', () => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByText('Mark unread from here'))
     await waitFor(() => expect(enqueue).toHaveBeenCalledWith({ kind: 'thread-read', postId: 7, read: false, from: 8 }))
     expect(toast).toHaveBeenCalledWith('Thread marked unread')
+  })
+
+  it('Escape closes a side thread from the list or reply box, only on wide screens', () => {
+    const media = vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList)
+    router.history.replace.mockClear()
+    const { unmount } = render(<ListWithThread open thread={page()} name="Threads" listHref="/threads">List</ListWithThread>)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    media.mockReturnValue({ matches: true } as MediaQueryList)
+    fireEvent.keyDown(document, { key: 'Escape', shiftKey: true })
+    expect(router.history.replace).not.toHaveBeenCalled()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(router.history.replace).toHaveBeenCalledWith('/threads', expect.anything())
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    unmount()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(router.history.replace).toHaveBeenCalledTimes(2)
+    media.mockRestore()
   })
 
   it('closes, and shows its channel', () => {

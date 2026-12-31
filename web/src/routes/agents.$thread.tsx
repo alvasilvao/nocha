@@ -4,6 +4,7 @@ import { ThreadView } from '#/components/Thread'
 import { NotHere } from '#/components/PageNotice'
 import { NewThread } from '#/components/threads/NewThread'
 import { getThread } from '#/functions/threads'
+import { useEscCloses } from '#/hooks/use-esc-closes'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { NEW_THREAD } from '#/lib/channel-link'
 import { postId } from '#/lib/channel-route'
@@ -36,6 +37,7 @@ function AgentsThread() {
   }
   const back = { label: 'Agents', go: () => close(), phoneOnly: true }
   const box = useRef<HTMLDivElement>(null)
+  useEscCloses({ box, close })
   useSwipeToClose(box, () => close('swipe'), { under: () => document.getElementById('agents-list'), key: isNew ? NEW_THREAD : thread?.post.id })
 
   // An answer came: what it made or changed shows in the list.

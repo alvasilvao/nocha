@@ -27,7 +27,7 @@ export function ThreadSidePane({ isNew, thread, away, reveal }: { isNew: boolean
   const back = { label: about?.title ?? 'Back', go: () => close(), phoneOnly: true }
   const box = useRef<HTMLElement>(null)
   useSwipeToClose(box, () => close('swipe'))
-  useEscCloses()
+  useEscCloses({ box, close })
   return (
     <aside
       ref={box}

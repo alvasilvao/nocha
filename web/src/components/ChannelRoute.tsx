@@ -29,6 +29,7 @@ import type { getThread } from '#/functions/threads'
 import { PaneTopLine } from '#/components/PaneTop'
 import { NotHere } from '#/components/PageNotice'
 import { useNoteOpened } from '#/hooks/use-note-opened'
+import { useEscCloses } from '#/hooks/use-esc-closes'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { reset } from '#/lib/swipe'
 import { channelAt, channelLink, hasThreadAt, NEW_THREAD } from '#/lib/channel-link'
@@ -89,6 +90,7 @@ export function ChannelRoute({ thread, threadId, ...data }: ChannelPage & { thre
   // to the page it was opened from).
   const threadBox = useRef<HTMLDivElement>(null)
   const channelBox = useRef<HTMLDivElement>(null)
+  useEscCloses({ box: threadBox, close })
   useSwipeToClose(threadBox, () => (back ? back.go('swipe') : close('swipe')), {
     under: () => (back ? null : channelBox.current),
     reveal: (under) => {

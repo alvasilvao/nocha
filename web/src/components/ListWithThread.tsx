@@ -4,6 +4,7 @@ import { PaneTopLine } from '#/components/PaneTop'
 import { ThreadView } from '#/components/Thread'
 import { NotHere } from '#/components/PageNotice'
 import type { ThreadPage } from '#/functions/threads'
+import { useEscCloses } from '#/hooks/use-esc-closes'
 import { useSwipeToClose } from '#/hooks/use-swipe-to-close'
 import { closeOverlay } from '#/lib/overlay'
 import { leavingBy } from '#/lib/page-transition'
@@ -25,6 +26,7 @@ export function ListWithThread({ open, thread, name, listHref, children }: { ope
   }
   const threadBox = useRef<HTMLDivElement>(null)
   const listBox = useRef<HTMLDivElement>(null)
+  useEscCloses({ box: threadBox, close })
   useSwipeToClose(threadBox, () => close('swipe'), { under: () => listBox.current, key: thread?.post.id })
   useLayoutEffect(() => reset(listBox.current), [open])
   return (
