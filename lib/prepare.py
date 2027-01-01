@@ -19,8 +19,10 @@ import landlock  # noqa: E402
 
 
 def hidden():
-    """Where my notes are: the vault, its history kept outside it, and Nocha's index of their text."""
-    return [jobs.NOTES, jobs.ROOT / "history", *(jobs.STATE / f"notes-search.db{x}" for x in ("", "-wal", "-shm"))]
+    """Where my notes are: the vault, the copies of its history kept outside it (bin/notes-commit: the recovery
+    volume, and history/ from before there was one), and Nocha's index of their text."""
+    return [jobs.NOTES, pathlib.Path("/recovery"), *([os.environ["NOCHA_RECOVERY"]] if os.environ.get("NOCHA_RECOVERY") else []),
+            jobs.ROOT / "history", *(jobs.STATE / f"notes-search.db{x}" for x in ("", "-wal", "-shm"))]
 
 
 def main(argv):

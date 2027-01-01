@@ -189,9 +189,9 @@ those notes, which you, and agents that read all your notes, will see later.
 These run as the user, without confinement, so they have to be code you trust:
 
 - a job's `prepare` and `after` (yours, or copied from its template), except that the `prepare` of a job with
-  the web can't open your notes, their history or their search index, but in the folders the job names
-  (`lib/prepare.py`): what it prints goes to a run that has the web. It can still read Nocha's database and
-  what other jobs wrote, which is how Picks gets its topics from a job without the web,
+  the web can't open your notes, their history (its copy in `/recovery` too) or their search index, but in the folders the job names
+  (`lib/prepare.py`): what it prints goes to a run that has the web. It can still read Nocha's database, which has
+  the text of notes as you last saw them, and what other jobs wrote, which is how Picks gets its topics from a job without the web,
 - Nocha itself, the scheduler and the housekeeping (`nocha-sync`, `notes-commit`, `nocha-backup`).
 
 Only agents' runs are confined: what the model decides is what needs holding.
