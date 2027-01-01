@@ -4,6 +4,7 @@ import { enqueue, longPress, root, router, server } from './ui'
 import { cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { ChannelSummary } from '#/functions/channels'
+import { keptText, setKeptText } from '#/lib/kept-text'
 
 vi.doMock('#/components/NavRail', () => ({ BandIcons: () => null }))
 vi.doMock('#/lib/unsent-notes', () => ({ useStuckDrafts: () => [] }))
@@ -155,5 +156,8 @@ it('keeps Projects on Home and offers creation from a folder menu', async () => 
   list()
   expect(screen.getByRole('link', { name: 'Projects' }).getAttribute('href')).toBe('/projects')
   fireEvent.contextMenu(screen.getByText('Trips'), { clientX: 5, clientY: 5 })
-  expect(await screen.findByRole('menuitem', { name: 'Create project…' })).toBeTruthy()
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Create project…' }))
+  await waitFor(() => expect(router.history.push).toHaveBeenCalledWith('/dms/nocha/new', expect.anything()))
+  expect(keptText('new-thread:dm-nocha')).toContain('from my folder “Trips”')
+  setKeptText('new-thread:dm-nocha', '')
 })

@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { AgentIcon } from '#/components/AgentIcon'
 import { Composer } from '#/components/Composer'
+import { openNewProject } from '#/components/SectionDialogs'
 import { ThreadMark } from '#/components/ThreadMark'
 import { Button } from '#/components/ui/button'
 import { Select } from '#/components/ui/select'
@@ -16,7 +17,7 @@ import { ask } from '#/functions/agent'
 import { getNoteReach } from '#/functions/agents'
 import { afterSend } from '#/lib/after-send'
 import { hasThreadAt, NEW_THREAD } from '#/lib/channel-link'
-import { PROJECT, START, ONLY_START } from '#/lib/ask-project'
+import { ONLY_START, projectStart, START, untouched } from '#/lib/ask-project'
 import { DM_CHANNEL } from '#/lib/dm'
 import { keptText, setKeptText, useKeptText } from '#/lib/kept-text'
 import { saveTyped } from '#/lib/note-sessions'
@@ -40,8 +41,7 @@ export const ASK_NOCHA = `/agents/${NEW_THREAD}`
 
 /** What was written there and not sent stays. */
 export function startMessage(agent?: string) {
-  const kept = keptText(boxOf(DM_CHANNEL))
-  if (!kept.trim() || ONLY_START.test(kept)) setKeptText(boxOf(DM_CHANNEL), agent ? `Nocha, give ${agent} a new job: ` : START)
+  if (untouched(keptText(boxOf(DM_CHANNEL)))) setKeptText(boxOf(DM_CHANNEL), agent ? `Nocha, give ${agent} a new job: ` : START)
 }
 
 export function NewThread({
@@ -84,6 +84,7 @@ export function NewThread({
   const [sending, setSending] = useState(false)
   const only = ONLY_START.test(text)
   const makes = !about && channel === DM_CHANNEL
+  const projectFolder = makes ? projectStart(text) : null
   const focusEnd = () => {
     ta.current?.focus()
     ta.current?.setSelectionRange(ta.current.value.length, ta.current.value.length)
@@ -165,8 +166,11 @@ export function NewThread({
                   : `${who.label} can’t see this note. What it may read is in its limits, on the Agents page.`}
             </p>
           </>
-        ) : makes && text.startsWith(PROJECT) ? (
-          <p>Tell me what you’re working on. I’ll ask about any missing details and propose a folder, agent, notes and any useful jobs for you to review.</p>
+        ) : projectFolder !== null ? (
+          <>
+            <p>Tell me what you’re working on. I’ll ask about any missing details and propose a folder, agent, notes and any useful jobs for you to review.</p>
+            <Button size="sm" variant="outline" onClick={() => openNewProject(projectFolder)}>Set up by hand</Button>
+          </>
         ) : makes ? (
           <>
             <p>What do you want done? Say it in your own words, and I’ll work out whether it takes an agent, a job, or both.</p>
@@ -188,7 +192,7 @@ export function NewThread({
                   variant="outline"
                   className="flex h-auto min-h-8 whitespace-normal text-left"
                   onClick={() => {
-                    setText((t) => (!t.trim() || ONLY_START.test(t) || EXAMPLES.includes(t) ? x : `${t.trimEnd()}\n${x}`))
+                    setText((t) => (untouched(t) || EXAMPLES.includes(t) ? x : `${t.trimEnd()}\n${x}`))
                     requestAnimationFrame(focusEnd)
                   }}
                 >

@@ -38,7 +38,8 @@ import type { NoteRef } from '#/lib/note-links'
 import { draftKey, renaming, saveTyped } from '#/lib/note-sessions'
 import { goBack } from '#/lib/page-transition'
 import { deleteFolder, deleteNote, moveFolder, moveNote, newFolder, newUntitled, setChannel } from '#/functions/notes'
-import { openNewProject, sectionActions } from '#/components/SectionDialogs'
+import { sectionActions } from '#/components/SectionDialogs'
+import { useNewProject } from '#/hooks/use-new-project'
 import { putInSection } from '#/functions/sections'
 import type { PanelSection, SectionItem } from '#/functions/sections'
 import { setStarred } from '#/functions/sidebar'
@@ -145,6 +146,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
 
   const reminders = useLoaderData({ from: '__root__', select: (d) => d.noteReminders })
   const remind = useRemindNote()
+  const newProject = useNewProject()
 
   const actions: Actions = {
     named,
@@ -170,6 +172,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     },
     newNote: createNote,
     newFolder: createFolder,
+    newProject,
     showAsChannel,
     openChannel,
     openAsNote: (n) => go(n.id),
@@ -277,6 +280,7 @@ type Actions = {
   leaveSection: (section: PanelSection, item: SectionItem) => void
   newNote: (folder: string) => void
   newFolder: (inside: string) => void
+  newProject: (folder: string) => void
   showAsChannel: (folder: string, on: boolean) => void
   openChannel: (name: string) => void
   openAsNote: (n: NoteRef) => void
@@ -334,7 +338,7 @@ const folderMenu = (f: FolderRef, channel: Channel | undefined, canBeChannel: bo
     { label: 'New note here', icon: <FilePlus />, onSelect: () => actions.newNote(f.path) },
     { label: 'New folder inside…', icon: <FolderPlus />, onSelect: () => actions.newFolder(f.path) },
   )
-  if (project) list.push({ label: 'Create project…', icon: <Folders />, onSelect: () => openNewProject(f.path) })
+  if (project) list.push({ label: 'Create project…', icon: <Folders />, onSelect: () => actions.newProject(f.path) })
   if (channel ? !channel.fixed : canBeChannel)
     list.push({
       label: channel ? 'Show as folder' : 'Show as channel',

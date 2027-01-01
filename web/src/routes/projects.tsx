@@ -1,10 +1,10 @@
 import { ProjectMark } from '#/components/ProjectMark'
-import { createFileRoute, Link, useLoaderData, useRouter } from '@tanstack/react-router'
-import { MessageCircle, Plus } from 'lucide-react'
+import { createFileRoute, Link, useLoaderData } from '@tanstack/react-router'
+import { MessageCircle, PenLine, Plus } from 'lucide-react'
 import { AgentIcon } from '#/components/AgentIcon'
 import { ProjectControls } from '#/components/ProjectControls'
 import { PaneHeader } from '#/components/PaneHeader'
-import { askForProject } from '#/lib/ask-project'
+import { useNewProject } from '#/hooks/use-new-project'
 import { openNewProject } from '#/components/SectionDialogs'
 import { Button } from '#/components/ui/button'
 import { channelLink } from '#/lib/channel-link'
@@ -18,20 +18,20 @@ export const Route = createFileRoute('/projects')({
 })
 
 export function Projects() {
-  const router = useRouter()
-  const { projects = [], channels } = useLoaderData({ from: '__root__' })
+  const newProject = useNewProject()
+  const { projects = [], channels, runner } = useLoaderData({ from: '__root__' })
   return (
     <div>
       <PaneHeader title="Projects" icon={<ProjectMark />}>
-        <Button size="sm" variant="outline" aria-label="Ask Nocha" onClick={() => askForProject(router)}><MessageCircle /><span className="hidden sm:inline">Ask Nocha</span></Button>
-        <Button size="sm" onClick={() => openNewProject()}><Plus /> New project</Button>
+        {runner && <Button size="sm" variant="ghost" className="text-muted-foreground" aria-label="Set up by hand" title="Set up by hand" onClick={() => openNewProject()}><PenLine /><span className="hidden sm:inline">Set up by hand</span></Button>}
+        <Button size="sm" onClick={() => newProject()}><Plus /> New project</Button>
       </PaneHeader>
       <div className="page-column space-y-6 px-4 py-5 pb-28 text-sm md:px-6">
         {!projects.length && (
           <div className="mx-auto max-w-sm space-y-2 py-12 text-center">
             <ProjectMark className="mx-auto mb-4 size-9 text-muted-foreground" />
-            <h2 className="text-lg font-semibold">Start with a folder</h2>
-            <p className="text-muted-foreground">Choose a folder you already use or make a new one. Your project gets an agent and a README. You can always find it here, even if you hide its sidebar section.</p>
+            <h2 className="text-lg font-semibold">{runner ? 'Say what you’re working on' : 'Start with a folder'}</h2>
+            <p className="text-muted-foreground">{runner ? 'Choose New project and tell Nocha about it. It proposes a setup for you to review, in a new folder or one you already use.' : 'Choose a folder you already use or make a new one.'} Your project gets an agent and a README. You can always find it here, even if you hide its sidebar section.</p>
           </div>
         )}
         {[0, 1].map((archived) => {

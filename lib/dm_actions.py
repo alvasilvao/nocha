@@ -323,7 +323,7 @@ def actions_text():
         '"overview":"## Priorities\\nChoose herbs for the balcony","notes":[{"title":"Planting log","body":"## Seedlings"}],'
         '"jobs":[{"label":"Garden review","icon":"🌿","schedule":["Sun 09:00"],"prompt":"Read the planting log and suggest next steps."}]}`',
         "Use a short name (40 characters), a free lowercase agent id with hyphens, tailored instructions and Markdown overview "
-        "with concrete priorities. No invented facts. existing is an agreed notes folder or empty for Projects/<name>. Existing README stays. "
+        "with concrete priorities. No invented facts. existing is an agreed notes folder (one I ask to make the project from is agreed) or empty for Projects/<name>. Existing README stays. "
         "Use simple note titles without extensions. The project agent has web access by default. Set web to false if I opt out. "
         "Jobs read only the project folder, no web. Include only useful notes and agreed jobs "
         "(empty arrays fine). For read-only set write and remember false. The app displays the plan and asks for confirmation. "

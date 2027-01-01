@@ -17,6 +17,7 @@ vi.doMock('@tanstack/react-router', async () => ({
   useRouter: () => router,
   useMatch: () => undefined,
   useLocation: () => undefined,
+  useLoaderData: (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select(root) : root),
   getRouteApi: () => ({ useLoaderData: (o?: { select?: (d: unknown) => unknown }) => (o?.select ? o.select(root) : root) }),
   Link: ({ ref, children }: { ref?: React.Ref<HTMLAnchorElement>; children: React.ReactNode }) => <a ref={ref} href="/x">{children}</a>,
 }))

@@ -1,7 +1,7 @@
 import { ConnectionStatus } from '#/components/ConnectionStatus'
 import { ProjectMark } from '#/components/ProjectMark'
 import type { ProjectLink } from '#/lib/projects'
-import { openNewProject } from '#/components/SectionDialogs'
+import { useNewProject } from '#/hooks/use-new-project'
 import { Link, useLocation, useMatch, useRouter } from '@tanstack/react-router'
 import {
   FolderPlus,
@@ -192,6 +192,7 @@ export function ChannelList({
   update?: 'available' | 'updating' | null
 }) {
   const router = useRouter()
+  const newProject = useNewProject()
   const ui = useParts()
   const row = useRow()
   // Text of notes that couldn't be saved by itself, on this device, with the replies not sent.
@@ -410,7 +411,7 @@ export function ChannelList({
               <ChannelRow c={journal} holdsNote={journal.name === noteChannel} first />
             </div>
           )}
-          <PageMenu title="Projects" actions={[{ label: 'New project…', icon: <FolderPlus />, onSelect: () => openNewProject() }]}>
+          <PageMenu title="Projects" actions={[{ label: 'New project…', icon: <FolderPlus />, onSelect: () => newProject() }]}>
             {(ref, menuOpen) => (
               <Link ref={ref} to="/projects" data-menu={menuOpen ? '' : undefined} className={cn(row, rowMenuLook)}>
                 <ProjectMark className={sidebarIcon} />

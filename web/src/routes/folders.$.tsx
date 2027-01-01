@@ -1,5 +1,4 @@
 import { Link, createFileRoute, useLoaderData } from '@tanstack/react-router'
-import { openNewProject } from '#/components/SectionDialogs'
 import { Folders, FolderPlus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { AllNotesMark } from '#/components/AllNotesMark'
@@ -120,7 +119,7 @@ function Explorer({ view, recent }: { view: FolderView; recent: { show: RecentTa
           </Link>
         )}
         {menus.canMakeProject(path) && (
-          <Button size="icon-sm" variant="ghost" title="Create project from this folder" aria-label="Create project from this folder" onClick={() => openNewProject(path)}>
+          <Button size="icon-sm" variant="ghost" title="Create project from this folder" aria-label="Create project from this folder" onClick={() => menus.actions.newProject(path)}>
             <Folders />
           </Button>
         )}

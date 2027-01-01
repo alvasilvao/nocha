@@ -9,10 +9,11 @@ vi.doMock('@tanstack/react-router', () => ({
   getRouteApi: () => ({ useLoaderData: () => root }),
   useNavigate: () => router.navigate,
   useRouterState: ({ select }: { select: (s: object) => unknown }) => select({ location: { hash: '', pathname: '/' } }),
-  useLoaderData: () => root,
+  useLoaderData: (o?: { select?: (d: typeof root) => unknown }) => (o?.select ? o.select(root) : root),
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
 }))
 vi.doMock('#/components/PaneHeader', () => ({ PaneHeader: ({ children }: { children: React.ReactNode }) => <header>{children}</header> }))
+vi.doMock('#/components/Composer', () => ({ Composer: () => null }))
 const { Projects } = await import('#/routes/projects')
 const { SectionDialogs, openNewProject } = await import('#/components/SectionDialogs')
 const { AskHost } = await import('#/components/Ask')
@@ -27,7 +28,7 @@ const show = () => render(<><Projects /><SectionDialogs /><AskHost /></>)
 it('adopts a folder, passes the editing choice and opens its overview', async () => {
   server.newProject.mockResolvedValue({ id: 8, overview: 'Work/README' })
   show()
-  fireEvent.click(screen.getByRole('button', { name: 'New project' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Set up by hand' }))
   fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Design' } })
   fireEvent.click(screen.getByRole('combobox', { name: 'Project folder' }))
   fireEvent.click(screen.getByRole('option', { name: 'Work' }))
@@ -108,7 +109,7 @@ it('requires confirmation before saving broader permissions', async () => {
 it('suggests a free name for a Nocha project and allows a custom agent name', async () => {
   server.newProject.mockResolvedValue({ id: 8 })
   show()
-  fireEvent.click(screen.getByRole('button', { name: 'New project' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Set up by hand' }))
   fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Nocha' } })
   const agent = screen.getByLabelText('Agent name') as HTMLInputElement
   expect(agent.value).toBe('nocha-2')
@@ -121,13 +122,42 @@ it('starts a project conversation in the default DM and preserves an unsent draf
   const { keptText, setKeptText } = await import('#/lib/kept-text')
   const box = 'new-thread:dm-nocha'
   show()
-  const ask = screen.getByRole('button', { name: 'Ask Nocha' })
+  const ask = screen.getByRole('button', { name: 'New project' })
   fireEvent.click(ask)
   expect(router.history.push).toHaveBeenCalledWith('/dms/nocha/new', expect.anything())
   expect(keptText(box)).toContain('create a project')
   setKeptText(box, 'Keep this')
   fireEvent.click(ask)
   expect(keptText(box)).toBe('Keep this')
+  setKeptText(box, '')
+})
+
+it('opens the form from New project when nothing answers here', () => {
+  root.runner = false
+  show()
+  expect(screen.queryByRole('button', { name: 'Set up by hand' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'New project' }))
+  expect(screen.getByLabelText('Project name')).toBeTruthy()
+  expect(router.history.push).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+})
+
+it('names the folder in the message, and sets that folder up by hand from there', async () => {
+  const { keptText, setKeptText } = await import('#/lib/kept-text')
+  const { askForProject } = await import('#/lib/ask-project')
+  const { NewThread } = await import('#/components/threads/NewThread')
+  const box = 'new-thread:dm-nocha'
+  setKeptText(box, '')
+  askForProject(router as never, 'Work')
+  askForProject(router as never, 'Trips/Rome')
+  expect(keptText(box)).toBe('Nocha, help me create a project from my folder “Trips/Rome”. ')
+  render(<><NewThread channel="dm-nocha" who={{ label: 'Nocha', icon: '🌙' }} onClose={() => {}} onAsked={() => {}} /><SectionDialogs /></>)
+  fireEvent.click(screen.getByRole('button', { name: 'Set up by hand' }))
+  expect(screen.getByDisplayValue('Rome')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  setKeptText(box, keptText(box) + 'Plan our week')
+  askForProject(router as never, 'Work')
+  expect(keptText(box)).toContain('Plan our week')
   setKeptText(box, '')
 })
 
