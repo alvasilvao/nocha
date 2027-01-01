@@ -225,7 +225,8 @@ describe('what a run did', () => {
     markSeen(newNotesSeen())
     asJob('tidier', '', () => {
       write('People/Ada', '---\naliases: [A]\n---\nPlays the cello\n')
-      write('People/Bo', '---\naliases: []\n---\n## Mentions\n- [[Daily/2026-12-18]] called\n')
+      // A historical date keeps the year in the rendered link across New Year.
+      write('People/Bo', '---\naliases: []\n---\n## Mentions\n- [[Daily/2020-12-18]] called\n')
       write('Topics/Tea', 'We drink black tea in the morning\n')
     })
     const [r] = await newRuns()
@@ -233,7 +234,7 @@ describe('what a run did', () => {
     const by = Object.fromEntries(r.notes.map((n) => [n.title, n]))
     expect(by.Ada).toMatchObject({ did: 'quiet', diff: [] })
     expect(by.Bo.words).toMatch(/^New person, mentioned in Fri 18 Dec/)
-    expect(by.Bo.diff).toEqual([{ under: 'Mentions', lines: [{ now: [{ t: 'Fri 18 Dec called' }] }] }])
+    expect(by.Bo.diff).toEqual([{ under: 'Mentions', lines: [{ now: [{ t: 'Fri 18 Dec 2020 called' }] }] }])
     expect(by.Tea.words).toBe('Reworded 1 line')
     expect(by.Tea.diff[0].lines[0].now).toEqual([{ t: 'We drink ' }, { t: 'black ', hot: true }, { t: 'tea in the morning' }])
     markSeen(newNotesSeen())
