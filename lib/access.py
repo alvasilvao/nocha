@@ -86,7 +86,7 @@ def vault_places(vault):
     (./**/.channel) has no folder: the run's rules still refuse it."""
     vault = pathlib.Path(vault).resolve()
     keep = []
-    for rule in jobs.folder_rules(vault)[1]:
+    for rule in jobs.conversation_rules()[1]:
         m = re.fullmatch(r"(?:Edit|Write)\(\./([^*]+?)/?\*\*\)", rule.strip())
         if m:
             keep.append(vault / m.group(1))

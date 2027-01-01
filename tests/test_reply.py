@@ -203,7 +203,7 @@ echo '{{"type":"agent_end","messages":[{{"role":"assistant","stopReason":"{'stop
         return (self.job.dir / "scratch" / "got").read_text()
 
     def test_told_all_once_and_again_after_a_failure(self):
-        vault_rules(allow=["Read(./**)"])
+        vault_rules()
         self.addCleanup(vault_rules)
         self.job = make_job("g", TOML, {"prompt.md": "Do it.\n", "scratch/x": ""})
         folder = bot.pi_run.Pi("openai/test").sessions(self.job.dir)
@@ -223,8 +223,8 @@ class NotesInAThread(unittest.TestCase):
     """What an answer in a job's thread sees of the notes, run whole with a stand-in for Pi."""
 
     def answer(self, web, project=False):
-        vault_rules(allow=["Read(./**)", "Edit(./**)"], deny=["Edit(./Jobs/**)"])
-        self.addCleanup(vault_rules, allow=[], deny=[])
+        vault_rules("Jobs")
+        self.addCleanup(vault_rules)
         for d, text in (("Private", "SECRET"), ("Study", "LESSON")):
             (NOTES / d).mkdir(exist_ok=True)
             self.addCleanup(shutil.rmtree, NOTES / d, True)

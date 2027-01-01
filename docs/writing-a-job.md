@@ -148,8 +148,8 @@ Settings → AI (`http://localhost:11434` for Ollama on this computer), then pic
 A run never gets the server's address or key: Nocha passes its chat requests on (`lib/local_model.py`), and
 nothing else, so a run can't delete a model.
 
-A run gets the job's rules, and a conversation also the vault's `AGENTS.md` and its allow
-and deny lists. `read`, `write` and `web` are also held by the operating system. Pi has no permission
+A run gets the job's rules, and a conversation also your instructions for the notes
+and `nocha.toml`'s `[conversations]`. `read`, `write` and `web` are also held by the operating system. Pi has no permission
 rules of its own, so Nocha adds them (`lib/pi-rules.ts`): with `shell = false`, one plain command at a
 time (no `;`, pipes, redirects or `$`). Web search is the provider's own for `openai`
 and `openai-codex` models. The others search with [Exa](https://exa.ai), at most 50 times a run: free up to a
@@ -218,8 +218,8 @@ conversation. In a thread, when you ask, it may change:
   confinement, so you change them yourself.
 - its work places: the job's own `write` places other than `data/`, such as `job:scratch` for building
   examples. Its results in `data/` are for scheduled runs only.
-- your notes, within the vault's own rules (`.claude/settings.json` in the vault). For a job with
-  `web = true`, only the notes its own rules name, and still not where the vault's rules refuse. Unattended scheduled runs follow only their job's.
+- your notes, within `nocha.toml`'s `[conversations]`. For a job with
+  `web = true`, only the notes its own rules name, and still not where `[conversations]` refuses. Unattended scheduled runs follow only their job's.
 
 Each change is committed in the data folder and reported in the thread with its diff.
 
@@ -236,7 +236,7 @@ Both are scripts in any language. They run in the job's folder with `JOB_DIR`, `
   database (`$NOCHA_HOME/state/nocha.db`, read-only). Its output fills `{{CONTEXT}}`. Exit 10 means
   "nothing to do today": the run is skipped quietly. Any other non-zero exit fails the run. Try it with
   `bin/nocha exec bin/job-prepare <name> [args]`. For a job with the web it can open only the notes the job's
-  rules name (`lib/prepare.py`). One job may have both the web and your notes; to search
+  rules name, and no logs, backups or conversations (`lib/prepare.py`). One job may have both the web and your notes; to search
   about private ones without that risk, use two jobs, as `picks-topics` and
   `picks` do: one without the web writes what to look for, the other reads that.
 - **`after`** gets the result file's path. It runs outside the run's confinement, as your own code, so

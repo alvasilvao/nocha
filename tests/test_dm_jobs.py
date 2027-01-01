@@ -141,33 +141,45 @@ BIN = bot.jobs.BIN
 
 
 class DefaultRules(unittest.TestCase):
-    """A new notes folder has no rules for Claude, and nothing would answer in it without them."""
+    """What a conversation may do in the notes: nocha.toml's [conversations], and nothing in the vault's .claude/."""
 
     def setUp(self):
-        shutil.rmtree(NOTES / ".claude", ignore_errors=True)
-        self.file = NOTES / ".claude" / "settings.json"
+        self.addCleanup(vault_rules)
 
-    def test_a_folder_without_rules_gets_them(self):
-        bot.jobs.ensure_vault_rules()
-        perms = json.loads(self.file.read_text())["permissions"]
-        self.assertIn("Edit(./**)", perms["allow"])
-        self.assertIn(f"Bash({BIN}/note:*)", perms["allow"])
-        self.assertIn("Edit(./.claude/**)", perms["deny"])
-        self.assertIn("Edit(./Jobs/**)", perms["deny"])
+    def test_without_any_it_may_change_all_but_the_jobs_posts_and_what_is_never_its(self):
+        vault_rules()
+        allow, deny = bot.jobs.conversation_rules()
+        self.assertIn("Edit(./**)", allow)
+        self.assertIn(f"Bash({BIN}/note:*)", allow)
+        for kept in ("Jobs/**", "**/Threads/**", "**/.channel", ".claude/**", ".git/**", ".obsidian/**"):
+            self.assertIn(f"Edit(./{kept})", deny)
 
-    def test_my_rules_are_left_alone(self):
-        self.file.parent.mkdir()
-        self.file.write_text("{}")
-        bot.jobs.ensure_vault_rules()
-        self.assertEqual(self.file.read_text(), "{}")
+    def test_mine_replace_the_default_but_not_what_is_never_its(self):
+        vault_rules("{jobs}", "Archive", "DMs/Assistant/")
+        deny = bot.jobs.conversation_rules()[1]
+        self.assertEqual(deny[:3], ["Edit(./Jobs/**)", "Edit(./Archive/**)", "Edit(./DMs/Assistant/**)"])
+        self.assertIn("Edit(./.git/**)", deny)
+        vault_rules("Archive")
+        deny = bot.jobs.conversation_rules()[1]
+        self.assertNotIn("Edit(./Jobs/**)", deny)
+        self.assertIn("Edit(./**/Threads/**)", deny)
 
-    def test_local_approvals_alone_are_not_rules_for_nocha(self):
-        self.file.parent.mkdir()
-        local = self.file.with_name("settings.local.json")
-        local.write_text("{}")
-        bot.jobs.ensure_vault_rules()
-        self.assertTrue(self.file.is_file())
-        self.assertEqual(local.read_text(), "{}")
+    def test_what_isnt_a_folder_in_the_vault_is_refused(self):
+        for bad in ("../x", "/", "*.md"):
+            vault_rules(bad)
+            with self.subTest(bad), self.assertRaises(SystemExit):
+                bot.jobs.conversation_rules()
+
+    def test_the_vaults_claude_folder_is_not_read(self):
+        vault_rules()
+        folder = NOTES / ".claude"
+        folder.mkdir(exist_ok=True)
+        self.addCleanup(shutil.rmtree, folder, True)
+        before = bot.jobs.conversation_rules()
+        (folder / "settings.json").write_text('{"permissions": {"allow": ["Bash"], "deny": []}}')
+        (folder / "AGENTS.md").write_text("Not Nocha's\n")
+        self.assertEqual(bot.jobs.conversation_rules(), before)
+        self.assertEqual(bot.jobs.instructions_files(NOTES), [])
 
 
 class DmLimits(unittest.TestCase):
@@ -177,8 +189,7 @@ class DmLimits(unittest.TestCase):
 
     def setUp(self):
         shutil.rmtree(NOCHA / "agents", ignore_errors=True)
-        vault_rules(["Read(./**)", "Edit(./**)", f"Bash({BIN}/note:*)", "WebSearch", "WebFetch"],
-                    ["Edit(./Study/**)", "Edit(./Claude/**)", "Edit(./**/Threads/**)"])
+        vault_rules("Study", "Claude")
         for d in ("Daily", "Study", "Claude", "DMs/Tutor"):
             (NOTES / d).mkdir(parents=True, exist_ok=True)
 

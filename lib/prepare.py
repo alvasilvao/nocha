@@ -2,8 +2,8 @@
 """Run a job's prepare script (bin/job-run and bin/job-prepare do, with its environment set).
 
 What it prints goes in the job's prompt, so for a job with the web it follows the same rule as the run
-(lib/access.py): it can't open my notes, but in the folders the job's rules name. Hidden with them: their
-history and their search index. The OS holds it (lib/landlock.py); where that can't be done, it doesn't
+(lib/access.py): it can't open my notes, but in the folders the job's rules name. Hidden with them: every
+copy of their text (hidden). The OS holds it (lib/landlock.py); where that can't be done, it doesn't
 run. A job without the web isn't limited: its script may hand it any note.
 
     lib/prepare.py <job> <script> [args...]
@@ -19,8 +19,14 @@ import landlock  # noqa: E402
 
 
 def hidden():
-    """Where my notes are: the vault, its history kept outside it, and Nocha's index of their text."""
-    return [jobs.NOTES, jobs.ROOT / "history", *(jobs.STATE / f"notes-search.db{x}" for x in ("", "-wal", "-shm"))]
+    """Where my notes' text is: the vault; the copies of its history kept outside it (bin/notes-commit: the recovery
+    volume, and history/ from before there was one); the search index and the notes as I last saw them; and what
+    may quote any of them: conversations, runs' transcripts, and the database's older copies and dumps, with their
+    history. Not the database itself (posts, replies), which scripts read."""
+    state = jobs.STATE
+    return [jobs.NOTES, pathlib.Path("/recovery"), *([os.environ["NOCHA_RECOVERY"]] if os.environ.get("NOCHA_RECOVERY") else []),
+            *(jobs.ROOT / d for d in ("history", "backup", ".git", "logs")), *(state / d for d in ("pi-sessions", "claude-projects")),
+            *(state / f"notes-{db}.db{x}" for db in ("search", "seen") for x in ("", "-wal", "-shm")), *state.glob("nocha.db.*")]
 
 
 def main(argv):

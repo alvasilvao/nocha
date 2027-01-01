@@ -10,6 +10,7 @@
     nocha-config daily_format  how a daily note is named (folders.daily_format, else Obsidian's, else YYYY-MM-DD)
     nocha-config reply      the command that answers replies in threads (nocha.toml's `reply`; empty: none)
     nocha-config instructions  the default instructions for answers about the notes (Settings → Instructions)
+    nocha-config conversations  JSON: what threads and DMs may do in the notes, {"allow", "deny"} (nocha.toml's [conversations])
     nocha-config voice      JSON: voice capture's settings (nocha.toml's [voice])
 """
 import json
@@ -21,7 +22,8 @@ import jobs  # noqa: E402
 
 where = {"home": str(jobs.ROOT), "notes": str(jobs.NOTES), "code": str(jobs.CODE),
          "hosts": ",".join(jobs.settings().get("hosts", [])), "folders": jobs.FOLDERS,
-         "daily_format": jobs.DAILY_FORMAT, "daily_refused": jobs.DAILY_REFUSED, "daily_from": jobs.DAILY_SETUP["from"], "reply": jobs.REPLY, "voice": jobs.VOICE}
+         "daily_format": jobs.DAILY_FORMAT, "daily_refused": jobs.DAILY_REFUSED, "daily_from": jobs.DAILY_SETUP["from"], "reply": jobs.REPLY, "voice": jobs.VOICE,
+         "conversations": dict(zip(("allow", "deny"), jobs.conversation_rules()))}
 args = sys.argv[1:]
 if not args:
     print(json.dumps(where))

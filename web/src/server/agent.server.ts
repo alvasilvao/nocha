@@ -3,7 +3,7 @@
 // A question I ask is a post of mine in a DM, kept as a note in DMs/<Agent>/ (DMs/Nocha/ for the
 // default agent), a folder tagged as the channel, not under Jobs/: these aren't job results. The agent answers in its thread:
 // the question is its own "reply" for bin/bot-reply (answers.server.ts startReply), which runs in
-// the notes vault with its rules (~/notes/.claude/). Follow-ups are replies, as in any bot thread.
+// the notes vault with its rules (nocha.toml's [conversations]). Follow-ups are replies, as in any bot thread.
 import fs from 'node:fs'
 import path from 'node:path'
 import { stmt } from './db.server'

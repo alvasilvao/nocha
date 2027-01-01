@@ -160,7 +160,7 @@ class DmActions(unittest.TestCase):
 
     @unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
     def test_the_whole_answer_with_a_stand_in_for_pi(self):
-        vault_rules(allow=["Read(./**)", "Edit(./**)"])
+        vault_rules()
         self.addCleanup(vault_rules)
         (NOCHA / "agents/tutor").mkdir(parents=True)
         (NOCHA / "agents/tutor/agent.toml").write_text('label = "Tutor"\n')

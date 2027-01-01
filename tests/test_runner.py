@@ -12,6 +12,7 @@ import permissions  # noqa: E402
 import access
 import landlock
 import pi_run
+from nocha_home import KEPT
 
 
 def settings_of(p):
@@ -24,7 +25,7 @@ NO_ARTICLES = f"Read(/{NOTES}/Reading/**)"
 
 class VaultRules(unittest.TestCase):
     def setUp(self):
-        vault_rules(allow=["Edit(./**)", "Read(./**)"], deny=["Edit(./Jobs/**)", "Write(./Archive/**)", "Edit(./**/.channel)"])
+        vault_rules("Jobs", "Archive")
 
     def test_anchored_to_the_vault(self):
         self.assertEqual(runner.anchored("Edit(./Daily/**)", NOTES), f"Edit(/{NOTES}/Daily/**)")
@@ -32,11 +33,11 @@ class VaultRules(unittest.TestCase):
             self.assertEqual(runner.anchored(rule, NOTES), rule)
 
     def test_off_limits_folders_stay_read_only_for_the_os_too(self):
-        self.assertEqual(access.vault_places(NOTES), ([NOTES], [NOTES / "Jobs", NOTES / "Archive"]))
+        self.assertEqual(access.vault_places(NOTES), ([NOTES], [NOTES / n for n in ("Jobs", "Archive", ".claude", ".git", ".obsidian")]))
 
     def test_git_obsidian_and_claude_stay_read_only_in_any_write_place(self):
         shutil.rmtree(NOTES / ".claude", ignore_errors=True)
-        (NOTES / ".git").mkdir(exist_ok=True)
+        shutil.rmtree(NOTES / ".git", ignore_errors=True)
         kept = runner.protected([NOTES, NOTES / "Daily-missing", HOME / "nowhere.md"])
         self.assertEqual(kept, [NOTES / ".nocha", NOTES / ".git", NOTES / ".obsidian", NOTES / ".claude", NOTES / ".pi", NOTES / "AGENTS.md", NOTES / "CLAUDE.md"])
         self.assertTrue((NOTES / ".claude").is_dir())  # made, so a run can't make its own
@@ -57,12 +58,12 @@ class VaultRules(unittest.TestCase):
 
     def test_claude_in_the_nocha_follows_the_vaults_rules(self):
         allow, deny = settings_of(runner.run_rules(NOTES))
-        self.assertEqual((allow, deny), (["Edit(./**)", "Read(./**)"], ["Edit(./Jobs/**)", "Write(./Archive/**)", "Edit(./**/.channel)", NO_ARTICLES]))
+        self.assertEqual((allow, deny), (jobs.conversation_rules()[0], [*jobs.conversation_rules()[1], NO_ARTICLES]))
 
 
 class JobRules(unittest.TestCase):
     def setUp(self):
-        vault_rules(allow=["Edit(./**)"], deny=["Edit(./Jobs/**)"])
+        vault_rules("Jobs")
         self.job = make_job("r", '[rules]\nweb = true\nread = ["job"]\nwrite = ["job:data", "job:scratch"]\n', {"prompt.md": "p"})
         (self.job.dir / "scratch").mkdir()
 
@@ -79,10 +80,10 @@ class JobRules(unittest.TestCase):
         self.assertIn(f"Edit(/{d}/scratch/**)", allow)
         self.assertIn("WebSearch", allow)  # what it may do besides writing stays
         self.assertNotIn(f"Edit(/{NOTES}/**)", allow)  # it has the web: not the vault's allow rules
-        self.assertEqual(deny, [f"Edit(/{NOTES}/Jobs/**)", NO_ARTICLES])
+        self.assertEqual(deny, [*(f"Edit(/{NOTES}/{p})" for p in ("Jobs/**", *KEPT)), NO_ARTICLES])
 
     def test_a_reply_has_no_web_when_its_job_has_none_whatever_the_vault_allows(self):
-        vault_rules(allow=["Edit(./**)", "WebSearch", "WebFetch"], deny=[])
+        vault_rules()
         offline = make_job("offline", '[rules]\nweb = false\nread = ["job"]\nwrite = ["job:data"]\n', {"prompt.md": "p"})
         allow, _ = settings_of(runner.run_rules(offline.dir, writable=[offline.dir / "prompt.md"], vault=NOTES))
         self.assertFalse({"WebSearch", "WebFetch"} & set(allow))
@@ -110,7 +111,7 @@ class JobRules(unittest.TestCase):
         # Without the web: the vault, by its own rules.
         offline = make_job("offline", rules.format("false"), {"prompt.md": "p"})
         may = access.thread(offline)
-        self.assertEqual((may.write, may.keep, may.read), ([NOTES], [NOTES / "Jobs"], [NOTES]))
+        self.assertEqual((may.write, may.keep, may.read), ([NOTES], [NOTES / n for n in ("Jobs", ".claude", ".git", ".obsidian")], [NOTES]))
         # A Notes/ that's a link elsewhere isn't followed.
         home.rmdir()
         home.symlink_to(NOTES / "Private")
@@ -401,13 +402,3 @@ echo '{{"type":"agent_end","messages":[{{"role":"assistant","stopReason":"stop",
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class OwnTools(unittest.TestCase):
-    def test_a_rule_for_nochas_tool_by_another_path_is_this_ones(self):
-        here = f"Bash({jobs.BIN}/note:*)"
-        self.assertEqual(runner.own_tool("Bash(/home/me/nocha/bin/note:*)"), here)
-        self.assertEqual(runner.own_tool(here), here)
-        self.assertEqual(runner.own_tool("Bash(/x/bin/note --day:*)"), f"Bash({jobs.BIN}/note --day:*)")
-        for other in ("Bash(/x/bin/no-such-tool:*)", "Bash(cargo test:*)", "Bash", "Edit(./**)", "Bash(/x/note:*)"):
-            self.assertEqual(runner.own_tool(other), other)

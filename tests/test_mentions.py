@@ -63,7 +63,7 @@ class Rules(unittest.TestCase):
             self.assertIsNone(reply_prompt.dm_agent({"channel": "dm-nocha", "mention": bad}))
 
     def rules(self, limits):
-        vault_rules(["Read(./**)", "Edit(./**)", f"Bash({CODE}/bin/note:*)", "WebSearch", "WebFetch"], ["Edit(./Jobs/**)"])
+        vault_rules("Jobs")
         self.addCleanup(vault_rules)
         a = NOCHA / "agents" / "tutor"
         a.mkdir(parents=True, exist_ok=True)

@@ -1,5 +1,5 @@
-// Settings → Instructions: what Nocha's answers follow in my notes. Mine, when I changed them: the vault's
-// .claude/AGENTS.md (or its AGENTS.md, if that's the one there), which only I may write. Else Nocha's default
+// Settings → Instructions: what Nocha's answers follow in my notes. Mine, when I changed them: the data
+// folder's instructions.md (or the vault's AGENTS.md, if that's the one there), which only I may write. Else Nocha's default
 // (lib/default-instructions.md), with no file made, so an update's better ones reach whoever never changed them.
 // In the data folder's state/instructions/: base.md, the default as it was when I changed it (to say when Nocha has
 // a new one), and last.md, my text from before a reset (for its Undo). Server only.
@@ -10,7 +10,8 @@ import { checkInVault, NOTES_DIR } from '#/server/notes.server'
 import { defaultInstructions, ROOT } from '#/server/paths.server'
 
 export const MAX_INSTRUCTIONS = 30_000
-const OURS = path.join('.claude', 'AGENTS.md')
+/** Named as it's seen from the notes folder, where the data folder is .nocha/. */
+const OURS = path.join('.nocha', 'instructions.md')
 const KEPT = path.join(ROOT, 'state', 'instructions')
 const BASE = path.join(KEPT, 'base.md')
 const LAST = path.join(KEPT, 'last.md')
@@ -19,7 +20,7 @@ export type Instructions = {
   text: string
   /** The text's version: a save says which one it changes. */
   hash: string
-  /** Mine: its file in the vault. null: Nocha's default. */
+  /** Mine: its file, from the notes folder. null: Nocha's default. */
   file: string | null
   /** The vault has another one, which is followed too. */
   also: string | null
@@ -41,11 +42,16 @@ const write = (file: string, text: string) => {
   fs.writeFileSync(tmp, text)
   fs.renameSync(tmp, file)
 }
-const inVault = (rel: string) => checkInVault(path.join(NOTES_DIR, rel))
+const fileAt = (rel: string) => {
+  if (rel !== OURS) return checkInVault(path.join(NOTES_DIR, rel))
+  const file = path.join(ROOT, 'instructions.md')
+  if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${OURS} is a link`)
+  return file
+}
 
 export function instructions(): Instructions {
   const there = [OURS, 'AGENTS.md'].flatMap((file) => {
-    const text = read(inVault(file))
+    const text = read(fileAt(file))
     return text === null ? [] : [{ file, text }]
   })
   const standard = defaultInstructions()
@@ -73,7 +79,7 @@ export function saveInstructions(text: string, hash: string): Instructions {
   if (text.length > MAX_INSTRUCTIONS) throw new Error(`They’re too long: at most ${MAX_INSTRUCTIONS} characters`)
   const now = unchanged(hash)
   if (!now.file) write(BASE, now.text)
-  write(inVault(now.file ?? OURS), `${text.trimEnd()}\n`)
+  write(fileAt(now.file ?? OURS), `${text.trimEnd()}\n`)
   return instructions()
 }
 
@@ -82,7 +88,7 @@ export function resetInstructions(hash: string): Instructions {
   const now = unchanged(hash)
   if (now.file) {
     write(LAST, now.text)
-    fs.rmSync(inVault(now.file))
+    fs.rmSync(fileAt(now.file))
     fs.rmSync(BASE, { force: true })
   }
   return instructions()

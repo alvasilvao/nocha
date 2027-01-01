@@ -72,8 +72,8 @@ def rules(perms, cwd):
 
 
 def instructions(cwd):
-    """What Claude Code reads of the working folder by itself: its AGENTS.md (with the files it imports
-    on lines of their own, @name), and .claude/rules/."""
+    """What a run in this folder is told of it: its AGENTS.md (with the files it imports on lines of their own,
+    @name) and, in the notes, my instructions (jobs.instructions_files)."""
     cwd = pathlib.Path(cwd).resolve()
     out = []
     for main in jobs.instructions_files(cwd):
@@ -81,7 +81,7 @@ def instructions(cwd):
             f = (folder / m.group(1)).resolve()
             return f.read_text(errors="replace") if f.is_relative_to(cwd) and f.is_file() else m.group(0)
         out.append(re.sub(r"(?m)^@(\S+)[ \t]*$", imported, main.read_text(errors="replace")))
-    return out + [f.read_text(errors="replace") for f in sorted((cwd / ".claude" / "rules").glob("**/*.md"))]
+    return out
 
 
 def signed_in(model):

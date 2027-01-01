@@ -98,7 +98,10 @@ export type VoiceSettings = {
  * problem); and who says where they are: nocha.toml, Obsidian (or its Periodic Notes plugin), the notes themselves, or nobody. */
 export type DailyNaming = { format: string; refused: string | null; from: 'toml' | 'periodic' | 'obsidian' | 'notes' | 'default' }
 
-type Config = { folders: Folders; daily: DailyNaming; reply: string; voice: VoiceSettings }
+/** What threads and DMs may do in the notes: allow and deny lists (lib/nocha_home.py conversation_rules). */
+export type ConversationRules = { allow: string[]; deny: string[] }
+
+type Config = { folders: Folders; daily: DailyNaming; reply: string; voice: VoiceSettings; conversations: ConversationRules }
 let cached: Config | undefined
 
 type Printed = {
@@ -108,21 +111,26 @@ type Printed = {
   daily_from: DailyNaming['from']
   reply: string
   voice: { task_words: string[]; price_per_hour: number; keywords: string; languages: string[]; provider: string }
+  conversations: ConversationRules
 }
 
 /** This install's settings, read once from nocha.toml through bin/nocha-config (its JSON). */
 function config(): Config {
   if (!cached) {
-    const { folders: f, daily_format, daily_refused, daily_from, reply, voice: v } = JSON.parse(askConfig()) as Printed
+    const { folders: f, daily_format, daily_refused, daily_from, reply, voice: v, conversations } = JSON.parse(askConfig()) as Printed
     cached = {
       folders: { daily: f.daily, dailyTemplate: f.daily_template, jobs: f.jobs, dms: f.dms, attachments: f.attachments, reading: f.reading },
       daily: { format: daily_format, refused: daily_refused, from: daily_from },
       reply,
+      conversations,
       voice: { taskWords: v.task_words, pricePerHour: v.price_per_hour, keywords: v.keywords, languages: v.languages, provider: v.provider },
     }
   }
   return cached
 }
+
+/** What threads and DMs may do in the notes (nocha.toml's [conversations]). */
+export const conversationRules = (): ConversationRules => config().conversations
 
 /** Voice capture's settings (nocha.toml's [voice]). */
 export const voiceSettings = (): VoiceSettings => config().voice

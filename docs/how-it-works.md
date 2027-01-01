@@ -10,16 +10,19 @@ Conventions:
   and a private `.nocha/` directory. Docker mounts the folder at `/notes` and the private directory
   at `/data` (`NOCHA_HOME`). A read-only mask covers `/notes/.nocha`. The internal Git repository holds the following.
   - `agents/<id>/` and `jobs/<name>/`: their agents and jobs (below). A change from a thread is committed there.
-  - `state/`: Nocha's database (`nocha.db`), its outbox and replies, and Pi's conversations (`pi-sessions/`) (gitignored).
+  - `state/`: Nocha's database (`nocha.db`), the notes as you last saw them (`notes-seen.db`), the search index, its outbox and replies, and
+    Pi's conversations (`pi-sessions/`). Gitignored, as most of it can be made again. What can't, the nightly backup adds: a dump of the database, the conversations
+    and the choices kept there (`keep_state` in `bin/nocha-backup`).
   - `logs/`: transcripts and run logs (gitignored).
   - `nocha.toml`: this install's settings: `notes`, the notes vault (`/notes` in the container), `hosts`, the
     names of your own Nocha answers to, `reply`, what answers replies in threads (default
     `bin/nocha-reply`; `""` for a plain inbox), and `[folders]`, the vault's folders with a meaning
-    (daily notes, their template, jobs' channels, your DM with Nocha; [install](install.md#how-the-folders-connect)). The vault's own rules for agents stay in its `.claude/`
-    (your own Claude Code sessions there follow them too).
+    (daily notes, their template, jobs' channels, your DM with Nocha; [install](install.md#how-the-folders-connect)). What threads and DMs may
+    change in the notes is in `[conversations]`.
+  - `instructions.md`: your own instructions for answers about the notes, once you change Nocha's (Settings → Instructions).
 - **Outside the space:** the AI sign-ins (the volume `nocha-pi`, shared by every space of the install), Nocha's other keys (`nocha-secrets`: push, voice,
   web search, a model server of your own, calendar addresses), its Tailscale sign-in (`nocha-tailscale`, which Nocha itself never gets), a mirror of the notes'
-  history (`nocha_recovery`), the install's own `.env` and what browsers keep. The whole list, with what losing each
+  and the data folder's histories (`nocha_recovery`), the install's own `.env` and what browsers keep. The whole list, with what losing each
   means: [what isn't in your space](install.md#what-isnt-in-your-space).
 
 ## Jobs
@@ -299,10 +302,10 @@ too (react, reply, To-do, copy, ⋯).
   instead (`lib/mention-prompt.md`). The rule for what an answer may write is the same for
   every job: in the job, only its setup files (prompt, topic, schedule) when you ask; in the notes
   (for a job with the web, only the job's own: [what a job can do](what-a-job-can-do.md#thread-replies-and-conversations)),
-  what the vault's own rules allow (the vault's `.claude/settings.json` and `AGENTS.md`; a DM with an
+  what `nocha.toml`'s `[conversations]` allows (and your instructions say; a DM with an
   agent also stays within that agent's limits: it writes only where they let its jobs write, and in its
   own DM folder), so a correction in a Journal thread fixes the note. A scheduled run follows only its
-  job's rules. `bin/note` refuses what the vault's deny rules refuse.
+  job's rules. `bin/note` refuses what `[conversations]` refuses.
 - **Reactions** are chips under the message (tap one to take it away); only a mark for now (maybe tags
   later). Table `reactions`.
 - **The agent's mark** on a message of yours it answers, a grey chip before your reactions, one at a

@@ -94,8 +94,8 @@ class Run(unittest.TestCase):
 
     def test_command(self):
         cwd = jobs.ROOT / "pi-cwd"
-        (cwd / ".claude").mkdir(parents=True, exist_ok=True)
-        (cwd / ".claude" / "AGENTS.md").write_text("the vault's rules")
+        cwd.mkdir(parents=True, exist_ok=True)
+        (cwd / "AGENTS.md").write_text("the vault's rules")
         sid = "00000000-0000-0000-0000-000000000001"
         cmd, _ = pi_run.Pi("openai/x").command(grants([]), cwd, system="more", resume=sid)
         self.assertEqual(cmd[cmd.index("--append-system-prompt") + 1], "the vault's rules\n\nmore")

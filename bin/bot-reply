@@ -20,7 +20,7 @@ channel, the post (thread) id, the job, the session to continue, and my text.
    rules: they'd run outside the confinement, or widen it.
    Never in the job's scheduled runs: they read the web, and a page must not rewrite the job.
    The notes: a conversation with me follows the vault's rules, whichever job it's on, unless that job
-   has the web (then only the notes its job may read: access.thread): its allow and deny lists (~/notes/.claude/settings.json, anchored to the vault) and its
+   has the web (then only the notes its job may read: access.thread): its allow and deny lists (nocha.toml's [conversations], anchored to the vault) and its
    AGENTS.md (in the prompt, or a new conversation's system prompt: the job's folder isn't the vault, so Pi wouldn't
    read it). A scheduled run follows only its job's rules.
 3. Checks what changed in jobs/<job>/ (data/ and scratch/ aside): a change to any other file is
@@ -33,7 +33,7 @@ Progress goes to Nocha as it happens (/api/thread-status); the transcript to log
 
 A direct message with an agent (job "claude", spec.agent; the channel `claude` for the default
 agent, dm-<agent> for another): my questions there and my replies on them, answered as that agent
-(spec.dmContext from Nocha: who it is, its instructions, jobs and latest posts). Same steps, but in the notes vault (NOTES_DIR, ~/notes) with its rules (~/notes/.claude/settings.json,
+(spec.dmContext from Nocha: who it is, its instructions, jobs and latest posts). Same steps, but in the notes vault (NOTES_DIR, ~/notes) with its rules (nocha.toml's [conversations],
 allow and deny) narrowed to the agent's limits (agents/<id>/limits.toml): it writes only in its limits'
 notes places and its own DM folder (spec.dmFolder; never where the vault forbids), with the web and the
 vault's commands only as far as its limits go (access.dm, runner.run_rules). Without the web it
@@ -289,15 +289,11 @@ def main():
     reply_id, thread_id, job = int(spec["replyId"]), int(spec["threadId"]), str(spec["job"])
     agent = spec.get("agent") == AGENT
     mention = spec.get("mention") is not None  # named with @ in a thread: answers that one reply
-    jobs.ensure_vault_rules()
     if mention and not (agent and dm_agent(spec)):
         fail(spec, reply_id, "there's no such agent now")
         return 1
     if agent:
         job_dir = NOTES
-        if not (job_dir / ".claude" / "settings.json").is_file():
-            fail(spec, reply_id, f"no rules for Claude in `{job_dir}/.claude/settings.json`")
-            return 1
     else:
         job_dir = jobs.JOBS / job
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", job) or not jobs.is_job(job_dir):

@@ -46,7 +46,7 @@ The installation manages one active space.
 |---|---|---|---|
 | **Nocha's install** | the launcher (`bin/nocha`), `compose.yml`, the Dockerfile, this computer's settings (`.env`). No code: that's in the image | `~/.local/share/nocha` (`NOCHA_APP`) | none; `nocha update` replaces its files |
 | **Your notes** | a folder of markdown notes in Obsidian's format: an existing vault, or a new empty folder | `~/Nocha` by default (`NOCHA_SPACE`) | yours; Nocha keeps a history in it only if you choose so (Settings → Notes) |
-| **Nocha's data** | your agents (`agents/`) and jobs (`jobs/`), Nocha's database, conversations and outbox (`state/`), transcripts (`logs/`), what the AI used (`usage.jsonl`), the nightly dump (`backup/`), settings (`nocha.toml`) | `.nocha/` inside the space | its own repo, private: never push it anywhere public |
+| **Nocha's data** | your agents (`agents/`) and jobs (`jobs/`), Nocha's database, conversations and outbox (`state/`), transcripts (`logs/`), what the AI used (`usage.jsonl`), the nightly dump (`backup/`), settings (`nocha.toml`), your instructions for your notes (`instructions.md`) | `.nocha/` inside the space | its own repo, private: never push it anywhere public |
 
 Commands below are written `bin/nocha …`, run from the install folder; `nocha …` is the same from anywhere,
 when `~/.local/bin` is on your PATH. (To work on Nocha's code, clone the repo instead: [Contributing](../CONTRIBUTING.md).)
@@ -65,7 +65,7 @@ Nearly everything is in the space, so copying that folder, hidden files included
 | **Your AI sign-ins**: subscriptions and the OpenAI, OpenRouter, OpenCode Go and Z.AI keys. Every space of the installation uses them | the Docker volume `nocha-pi` | sign in again (Settings → AI) |
 | **Nocha's other keys**: voice, web search, a model server of your own, calendar addresses, notifications | the Docker volume `nocha-secrets`, a folder per space | add them again in Settings, and turn notifications on again on each device |
 | **Nocha's Tailscale sign-in** and its certificates | the Docker volume `nocha-tailscale`, a folder per space | sign in again (Settings → Phone & devices); [the address may change](#reach-it-from-your-phone) |
-| **A second copy of your notes' history**, when you keep one | the Docker volume `nocha_recovery`, a folder per space | it's made again from the history in your notes, if that's still there |
+| **A second copy** of Nocha's data's history, and of your notes' when you keep one | the Docker volume `nocha_recovery`, a folder per space | it's made again from the ones in your space, if they're still there |
 | **This computer's settings**: which space is open, its ID, your user ID, time zone, port and versions | `.env` in the install folder | setup writes them again; a port or name you set by hand, you set again |
 | **Nocha's program**: the launcher and the Docker images | the install folder, `~/.local/bin/nocha`, Docker | the install downloads them |
 | **What a browser keeps**: text and recordings not sent yet, copies of pages for offline, how lists look there | each browser or phone | what wasn't sent yet is lost; the rest comes back |
@@ -77,8 +77,7 @@ puts the data from before beside the space, not in it.
 
 So no key of Nocha's is in the space. An older version kept some there (`.nocha/.env` and `.nocha/state/tailscale/node/`): the
 first start of this one moves them to Docker, and going back with `nocha rollback` puts `.nocha/.env` back. Copies and
-backups of the space from before still have them. A key you wrote in a note or a job is wherever you put it. Two things of Nocha's are among your notes rather than in `.nocha/`:
-the vault's rules and instructions for agents (`.claude/`), and the notes it writes (posts, threads and DMs, saved articles).
+backups of the space from before still have them. A key you wrote in a note or a job is wherever you put it. What Nocha writes for you to read is among your notes, not in `.nocha/`: posts, threads and DMs, saved articles.
 
 ## Existing installations
 
@@ -240,7 +239,9 @@ Nocha now runs everything on Pi. After the update your notes, posts, jobs and se
    Nocha never sends its work to another company by itself.
 3. Threads from before carry on, with a new conversation that starts from the post and the thread.
 
-Your vault's rules in `.claude/` still hold. The old sign-in stays in the Docker volume `nocha-claude`, which Nocha no
+Nocha no longer reads the `.claude/` folder in your notes. If you changed its rules, name the folders that threads and
+DMs may not change in `nocha.toml` ([`[conversations]`](#how-the-folders-connect)), and copy instructions of your own
+(`.claude/AGENTS.md`) to Settings → Instructions. Nocha leaves the folder as it is. The old sign-in stays in the Docker volume `nocha-claude`, which Nocha no
 longer uses; keep it while you may still want to `rollback`.
 
 **Installed with `git clone -b release`** (how it was done before)? `git pull && bin/nocha update` there, once:
@@ -266,6 +267,9 @@ clone can be deleted afterwards.
   attachments = "Attachments"             # pictures and files you paste or drop in Nocha
   reading = "Reading"                     # the articles saved to Read later; jobs' file tools can't read it,
                                           # nor a folder it was before
+
+  [conversations]                         # threads and DMs (optional; the default)
+  read_only = ["{jobs}"]                  # folders they may read but not change, e.g. ["{jobs}", "Archive", "Study"]
   ```
   `reply` is a command with three subcommands: `start <unit> <max-seconds> <spec-file>`, `stop <unit>`
   and `running <unit>` (prints its state, exits 0 while it runs). The default, `bin/nocha-reply`, answers
@@ -277,15 +281,13 @@ clone can be deleted afterwards.
   `Daily/` that already holds them, else in `Journal/`. Their files are named `YYYY-MM-DD`.
 
   Set `[folders]` before those folders hold notes (or move a folder when you change its name), and
-  `bin/nocha restart` after a change. If the vault's rules (`.claude/settings.json`, below) name these
-  folders, change them there too. `bin/nocha exec bin/nocha-config` prints what Nocha uses.
-- The vault's own rules for agents (what a conversation may write, what's off limits) are in the vault,
-  in `.claude/settings.json`. It's Claude Code's format, so your own sessions with it in the vault follow the same rules.
-  Nocha applies them to conversations and to replies in job threads. A folder without any gets default ones at the first
-  reply (all the notes may be read and written, except `Jobs/`, threads and config folders; the web as
-  the agent or job allows): change them as you like. How the notes are laid out and what an answer may change
-  is in Settings → Instructions: change it there and your text is kept in the vault as `.claude/AGENTS.md`,
-  in place of Nocha's default.
+  `bin/nocha restart` after a change. If `[conversations]` names one of these
+  folders by its own name rather than as `{jobs}`, change it there too. `bin/nocha exec bin/nocha-config` prints what Nocha uses.
+- **What a conversation may do in your notes** (a thread, a DM) is in `nocha.toml`'s `[conversations]`: it may read and change
+  them all, except the folders in `read_only`. Threads' notes, `.channel` tags and the `.claude/`, `.git/` and
+  `.obsidian/` folders are never its to change. The web is as the agent or job allows.
+  How the notes are laid out and what an answer may change is in Settings → Instructions: change it there and your text
+  is kept as `instructions.md` in the data folder, in place of Nocha's default. An `AGENTS.md` at the top of your notes is followed too.
 - Each job is a folder in the data folder's `jobs/<name>/` with a `job.toml` ([Write a job](writing-a-job.md)).
   A job made from a template has its own copy of the prompt and scripts: an update never changes
   your jobs, only what new ones start with.
@@ -422,26 +424,29 @@ history **on this computer only**. It never pushes anywhere: your notes and Noch
 posts, threads and conversations) stay private.
 1. It dumps Nocha's database as SQL text into the data folder's `backup/nocha.sql`. That's a
    consistent snapshot while Nocha writes, and it keeps the schema version.
-2. It commits the data folder (jobs, `nocha.toml`, that dump; never `state/` or `logs/`). Signed-in devices and where
+2. It commits the data folder: jobs, agents, `nocha.toml`, that dump, and of `state/` only what can't be made again: the
+   agents' conversations (`pi-sessions/`) and a few choices. Not `logs/`, nor the rest of `state/`. Signed-in devices and where
    notifications go are left out of the dump.
+   That history is then copied to the recovery volume.
 3. It commits the vault (`bin/notes-commit`, which also runs every 15 minutes), if you chose a history
    of your notes.
 
-When notes history is on, Nocha also keeps a Git mirror in the Compose recovery volume
-at `/recovery/<space-id>/notes.git`. This survives deletion of the space. The old
-`.nocha/history/notes.git`, when present, stays as a historical snapshot.
-To recover notes using the default Docker project name and the ID from the installation's `.env`,
-choose an empty destination and replace SPACE_ID below.
+The copies in the recovery volume (`/recovery/<space-id>/nocha.git`, and `notes.git` when notes history is on) survive
+deletion of the space. The old `.nocha/history/notes.git`, when present, stays as a historical snapshot.
+
+**Recover a deleted space** in a new folder, as of the last backup:
 
 ```sh
-docker run --rm --network none --entrypoint tar -v nocha_recovery:/recovery:ro \
-  "$(sed -n 's/^NOCHA_IMAGE=//p' .env)" -C /recovery/SPACE_ID -cf - notes.git > notes-history.tar
-tar -xf notes-history.tar
-git clone notes.git ~/notes-restored
+bin/nocha recover ~/notes-recovered     # notes, jobs, settings, posts and conversations; changes nothing else
+bin/nocha space ~/notes-recovered       # opens it
 ```
 
-Protect against disk failure by copying the **whole space**, including hidden files, to a private
-backup disk while Nocha is stopped. The notes mirror alone cannot recover jobs or conversations.
+Your notes are in it only if you kept a history of them: else put a copy of them in that folder before you open it. Run logs aren't in it, and
+each device signs in again. If the install's `.env` is gone too, give the space's ID after the folder
+(`docker run --rm -v nocha_recovery:/r alpine ls /r` lists them).
+
+The recovery volume is on the same disk. Protect against disk failure by copying the **whole space**, including hidden files, to a private
+backup disk while Nocha is stopped.
 The copy has everything but [what isn't in your space](#what-isnt-in-your-space): with it, a new install needs
 your AI sign-in, your keys and Tailscale again.
 
@@ -502,7 +507,7 @@ docker compose -p nocha down                  # the container and its network
 docker volume rm nocha-management             # pending management requests
 docker volume rm nocha-pi                     # your AI sign-ins
 docker volume rm nocha-secrets nocha-tailscale  # Nocha's other keys, its Tailscale sign-in
-docker volume rm nocha_recovery               # the second copy of your notes' history, if you want it gone too
+docker volume rm nocha_recovery               # the second copy of your notes' and Nocha's data's history, if you want it gone too
 docker volume rm nocha-claude                 # Claude's sign-in, only there from an older version
 docker rmi $(docker images -q nocha)          # Nocha's images (about 1 GB each)
 rm -rf ~/.local/share/nocha ~/.local/bin/nocha  # its install folder

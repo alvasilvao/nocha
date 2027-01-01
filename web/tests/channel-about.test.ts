@@ -18,8 +18,6 @@ function job(name: string, files: Record<string, string>) {
   return dir
 }
 
-const settings = (allow: string[], deny: string[] = []) => JSON.stringify({ permissions: { allow, deny } })
-
 beforeAll(() => {
   // Nocha, these jobs' agent, may let them do all of this (lib/jobs.py: a job past its agent's limits isn't read).
   fs.mkdirSync(path.join(ROOT, 'agents', 'nocha'), { recursive: true })
@@ -78,11 +76,6 @@ beforeAll(() => {
   })
   stmt(`INSERT OR IGNORE INTO channels (id, name, icon, label, folder, created_at) VALUES ('study-yoga', 'yoga', '🧘', 'Yoga', 'Study/Yoga', ?)`).run(now)
   clearJobsCache()
-  fs.mkdirSync(path.join(NOTES_DIR, '.claude'), { recursive: true })
-  fs.writeFileSync(
-    path.join(NOTES_DIR, '.claude', 'settings.json'),
-    settings(['Read(./**)', 'Edit(./**)', 'Bash(/opt/ops/bin/note:*)', 'WebFetch'], ['Edit(./Jobs/**)', 'Edit(./**/.channel)']),
-  )
 })
 
 describe('describeRules', () => {
@@ -151,7 +144,7 @@ describe('channelAbout', () => {
   it('the Journal: a job that replies under its notes, and what any conversation may do in the notes', async () => {
     const about = await channelAbout('daily')
     expect(about?.jobs).toMatchObject([{ job: 'daily-review', how: 'thread', under: 'Daily/{date}', runRules: { writes: ['data/'] } }])
-    expect(about?.vaultRules).toMatchObject({ web: true, writes: ['your notes'], except: ['Jobs/', 'any .channel'], commands: ['note'] })
+    expect(about?.vaultRules).toMatchObject({ web: true, writes: ['your notes'], except: ['Jobs/', 'any Threads', 'any .channel', '.claude/', '.git/', '.obsidian/'], commands: ['note'] })
   })
 
   it('a job made from a template: replies change its prompt, instructions.md and schedule', async () => {

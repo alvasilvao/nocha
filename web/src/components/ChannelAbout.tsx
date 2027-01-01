@@ -121,8 +121,8 @@ function AboutBody({ about, now, name }: { about: About; now: number; name: stri
       </p>
       {about.kind !== 'notes' && <Rules r={about.vaultRules} />}
       <p className="pt-4 text-xs text-muted-foreground">
-        Every conversation (a thread, a DM) follows the vault's rules, <code>~/notes/.claude/</code>; a scheduled run
-        follows only its job's, <code>jobs/&lt;job&gt;/.claude/settings.json</code>.
+        Every conversation (a thread, a DM) follows <code>[conversations]</code> in <code>.nocha/nocha.toml</code>; a scheduled run
+        follows only its job's rules, <code>.nocha/jobs/&lt;job&gt;/job.toml</code>.
       </p>
     </div>
   )

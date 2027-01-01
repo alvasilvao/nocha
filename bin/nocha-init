@@ -19,7 +19,6 @@ if [[ ! -f "$HOME_DIR/nocha.toml" ]]; then
   cat > "$HOME_DIR/nocha.toml" <<EOF
 # This install's settings (lib/jobs.py and bin/nocha-config read them; Nocha through nocha-config).
 # The notes vault, a folder of markdown notes (Obsidian's format): /notes, the space this folder (.nocha) is in.
-# Its rules for agents (what a conversation may write) are in its own .claude/settings.json.
 notes = "$NOTES"
 # Names Nocha answers to besides this machine (127.0.0.1, localhost) and its own address (Settings → Phone
 # & devices): only for a proxy of your own, e.g. ["me.tailnet-name.ts.net"] for tailscale serve. Nocha reads it on start (bin/nocha restart).
@@ -36,6 +35,10 @@ hosts = []
 # daily_template = "Templates/Daily"  # a new daily note starts from this note, if it's there
 # jobs = "Jobs"                       # a job's channel gets its folder here: Jobs/<label>
 # dms = "DMs"                         # direct messages with your agents, a folder each: DMs/Nocha
+
+# What threads and DMs may read but not change, besides the threads' notes.
+# [conversations]
+# read_only = ["{jobs}"]              # folders, e.g. ["{jobs}", "Archive", "Study"]
 
 # Voice capture (its key: Settings → Voice; these are the defaults).
 # [voice]

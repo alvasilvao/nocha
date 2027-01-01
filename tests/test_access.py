@@ -2,6 +2,7 @@
 Permissions page shows are what the code does."""
 import json
 import os
+import pathlib
 import shutil
 import subprocess
 import unittest
@@ -38,7 +39,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         shutil.rmtree(NOCHA / "agents", ignore_errors=True)
         self.addCleanup(shutil.rmtree, NOCHA / "agents", True)
-        vault_rules(["Read(./**)", "Edit(./**)", *WEB], ["Edit(./Jobs/**)"])
+        vault_rules("Jobs")
         self.addCleanup(vault_rules)
         for d in ("Study", "Private", "DMs/Tutor"):
             (NOTES / d).mkdir(parents=True, exist_ok=True)
@@ -153,21 +154,30 @@ class Scripts(Base):
         (NOCHA / "history").mkdir(exist_ok=True)
         (NOCHA / "history" / "h").write_text("HISTORY\n")
         self.addCleanup((NOCHA / "history" / "h").unlink)
+        recovery = NOCHA.parent / "recovery"  # the notes' history in a Docker volume, elsewhere
+        recovery.mkdir(exist_ok=True)
+        self.addCleanup(shutil.rmtree, recovery, True)
+        (recovery / "r").write_text("RECOVERY\n")
         (NOCHA / "state").mkdir(exist_ok=True)
         (NOCHA / "state" / "notes-search.db").write_text("INDEX\n")
         self.addCleanup((NOCHA / "state" / "notes-search.db").unlink)
+        for f in ("state/notes-seen.db", "state/nocha.db.before-update", "state/pi-sessions/x/s.jsonl", "backup/nocha.sql", "logs/x.jsonl"):
+            had = (NOCHA / f).parent.exists()
+            (NOCHA / f).parent.mkdir(parents=True, exist_ok=True)
+            (NOCHA / f).write_text("COPY\n")
+            self.addCleanup(*((NOCHA / f).unlink,) if had else (shutil.rmtree, (NOCHA / f).parent, True))
         (NOTES / "link").symlink_to(NOTES / "Private")
         self.addCleanup((NOTES / "link").unlink)
         (job.dir / "data").mkdir(exist_ok=True)
         p = job.dir / "prepare"
         p.write_text(f"""#!/bin/bash
-cat {NOTES}/Study/n.md {NOTES}/Private/n.md {NOTES}/link/n.md {NOCHA}/history/h {NOCHA}/state/notes-search.db 2>/dev/null
+cat {NOTES}/Study/n.md {NOTES}/Private/n.md {NOTES}/link/n.md {NOCHA}/history/h {recovery}/r {NOCHA}/state/notes-search.db {NOCHA}/{{state/notes-seen.db,state/nocha.db.before-update,state/pi-sessions/x/s.jsonl,backup/nocha.sql,logs/x.jsonl}} 2>/dev/null
 echo ok > data/a && mkdir -p data/sub && mv data/a data/sub/a && cat data/sub/a
 exit 0
 """)
         p.chmod(0o755)
         r = subprocess.run([str(CODE / "bin" / "job-prepare"), "s"], capture_output=True, text=True,
-                           env={**os.environ, "NOCHA_HOME": str(NOCHA), "NOTES_DIR": str(NOTES)})
+                           env={**os.environ, "NOCHA_HOME": str(NOCHA), "NOTES_DIR": str(NOTES), "NOCHA_RECOVERY": str(recovery)})
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.split()
 
@@ -175,7 +185,11 @@ exit 0
         self.assertEqual(self.seen(True), ["LESSON", "ok"])
 
     def test_without_it_any_note(self):
-        self.assertEqual(self.seen(False), ["LESSON", "SECRET", "SECRET", "HISTORY", "INDEX", "ok"])
+        self.assertEqual(self.seen(False), ["LESSON", "SECRET", "SECRET", "HISTORY", "RECOVERY", "INDEX", *["COPY"] * 5, "ok"])
+
+    def test_the_recovery_volume_is_hidden(self):
+        import prepare
+        self.assertIn(pathlib.Path("/recovery"), prepare.hidden())
 
 
 @unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
