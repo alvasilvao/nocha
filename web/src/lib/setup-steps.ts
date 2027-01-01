@@ -18,7 +18,7 @@ const settings = (section: string): LinkProps => ({ to: '/settings/{-$section}',
 /** Where each is done, but for Try a channel (components/SetupStepLink.tsx). One done in a channel, the Journal, All notes or a DM has that
  * place's sign, as in the side panel. */
 export const STEPS: Record<SetupStep, { name: string; icon: LucideIcon; link?: LinkProps }> = {
-  notes: { name: 'Choose your notes folder', icon: NotebookText, link: settings('notes') },
+  notes: { name: 'Choose your space', icon: NotebookText, link: settings('notes') },
   profile: { name: 'Your name', icon: UserRound, link: settings('profile') },
   claude: { name: 'Sign in to your AI', icon: Sparkles, link: settings('ai') },
   job: { name: 'Superpower your notes', icon: BriefcaseBusiness, link: { to: '/superpower' } },

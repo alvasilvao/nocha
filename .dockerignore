@@ -12,3 +12,7 @@ web/.deploy*
 .env.lock
 .env.lock.d
 .tmp
+
+.env.before-space
+.nocha/
+.nocha-stage-*/

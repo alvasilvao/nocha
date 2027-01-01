@@ -1,6 +1,7 @@
 // Sending a picture or file to Nocha (POST /api/upload: it goes in the vault's attachments folder)
 // and what to put in the text for it: `![[name.png]]` on its own line. Used by the note editor's paste
 // and drop (components/NoteEditor.tsx) and the reply box's 📎 (components/Composer.tsx).
+import { spaceFetch } from '#/lib/space'
 import { toast } from 'sonner'
 import { failed } from '#/lib/notice'
 
@@ -13,7 +14,7 @@ export async function uploadFile(file: File): Promise<string | null> {
     return null
   }
   try {
-    const res = await fetch(`/api/upload?name=${encodeURIComponent(file.name || '')}`, {
+    const res = await spaceFetch(`/api/upload?name=${encodeURIComponent(file.name || '')}`, {
       method: 'POST',
       headers: { 'content-type': file.type || 'application/octet-stream' },
       body: file,

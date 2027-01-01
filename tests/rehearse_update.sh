@@ -11,12 +11,12 @@ N=nocha-rehearsal PORT=8806
 T="$(mktemp -d "${TMPDIR:-/tmp}/$N.XXXXXX")"
 export NOCHA_PUBLISHED=localhost:5056/nocha
 unset NOCHA_ENV_FILE
-D="$T/data/state/update" O="$T/data/origin.git" # in the data folder, where the updater can reach it
+D="$T/first/.nocha/state/update" O="$T/data/origin.git" # in the data folder, where the updater can reach it
 clean() {
   local code=$?
   if ((code)); then cat "$T/setup.log" "$D/run" "$D/update.log" 2>/dev/null || true; docker logs "$N-updater" 2>&1 | tail -20 || true; fi
   docker rm -f -v "$N" "$N-updater" "$N-updating" "$N-tailscale" "$N-trial" "$N-registry" >/dev/null 2>&1 || true
-  docker volume ls -q | grep "^$N-" | xargs -r docker volume rm >/dev/null 2>&1 || true
+  docker volume ls -q | grep "^$N[-_]" | xargs -r docker volume rm >/dev/null 2>&1 || true
   docker network rm "${N}_default" >/dev/null 2>&1 || true
   { docker images -q "$N"; docker images -q "$NOCHA_PUBLISHED"; } | sort -u | xargs -r docker rmi -f >/dev/null 2>&1 || true
   rm -rf "$T"
@@ -72,7 +72,7 @@ say "v0.0.1, installed by install.sh"
 publish v0.0.1
 settings "$T/app"
 HOME="$T/home" NOCHA_APP="$T/app" NOCHA_LAUNCHER_URL="file://$SRC/bin/nocha" \
-  bash -s -- --notes "$T/notes" --data "$T/data" <"$SRC/install.sh" >"$T/setup.log" 2>&1
+  bash -s -- --space "$T/first" <"$SRC/install.sh" >"$T/setup.log" 2>&1
 is v0.0.1
 [[ ! -e "$T/app/.git" && ! -e "$T/app/web" && ! -e "$T/app/lib" ]] || { echo "the install has code in it"; exit 1; }
 [[ "$T/home/.local/bin/nocha" -ef "$T/app/bin/nocha" ]] || { echo "there's no nocha command"; exit 1; }
@@ -93,6 +93,8 @@ for _ in $(seq 140); do
 done
 grep -qx 'state=done' "$D/notes.run" || { cat "$D/notes.log"; exit 1; }
 docker exec "$N" test -d /notes/.obsidian
+D="$T/home/Example/.nocha/state/update"
+docker exec "$N" sh -c 'test -s /data/state/space-id && test ! -e /notes/.nocha/state'
 say "v0.0.2, from the updater"
 commit "Second release"
 publish v0.0.2
@@ -115,14 +117,14 @@ git -C "$T/work" push -qf origin "v0.0.2^{commit}:refs/heads/release"
 git clone -q -b release "$O" "$T/code"
 settings "$T/code"
 # As it was then: built by the clone's own setup, with the clone's settings.
-HOME="$T/home" "$T/code/bin/nocha" setup --notes "$T/notes" --data "$T/data" </dev/null >"$T/setup.log" 2>&1
+HOME="$T/home" "$T/code/bin/nocha" setup --space "$T/notes" </dev/null >"$T/setup.log" 2>&1
 is v0.0.2
 HOME="$T/home" NOCHA_APP="$T/moved" "$T/code/bin/nocha" update </dev/null >"$T/setup.log" 2>&1
 is v0.0.4
 [[ -f "$T/moved/.env" && ! -e "$T/code/.env" && ! -e "$T/moved/.git" ]] || { echo "it didn't move"; exit 1; }
 say "Start fresh, from the install line again"
 echo mine >"$T/notes/mine.md"
-echo old >"$T/data/old"
+echo old >"$T/notes/.nocha/old"
 # At a terminal: 2, yes, then a new folder for the notes.
 env -u DISPLAY -u WAYLAND_DISPLAY HOME="$T/home" NOCHA_APP="$T/moved" NOCHA_LAUNCHER_URL="file://$SRC/bin/nocha" \
   python3 -c '
@@ -142,17 +144,18 @@ while True:
 sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))' "$SRC/install.sh" >"$T/setup.log" 2>&1
 is v0.0.4
 curl -fsS -m 10 "http://127.0.0.1:$PORT/api/health" >/dev/null
-[[ "$(cat "$T"/data-before-*/old)" == old && ! -e "$T/data/old" && -f "$T/data/nocha.toml" && "$(cat "$T/notes/mine.md")" == mine ]] ||
+[[ "$(cat "$T"/notes-data-before-*/old)" == old && ! -e "$T/notes/.nocha" && -f "$T/home/Nocha/.nocha/nocha.toml" && "$(cat "$T/notes/mine.md")" == mine ]] ||
   { echo "the one before wasn't put aside whole"; exit 1; }
 docker volume inspect "$N-claude" >/dev/null || { echo "the sign-in before is gone"; exit 1; }
 say "Back to the one before, as docs/install.md says"
 "$T/moved/bin/nocha" stop >"$T/setup.log" 2>&1
-mv "$T/data" "$T/data-fresh"
-mv "$T"/data-before-* "$T/data"
+mv "$T"/notes-data-before-* "$T/notes/.nocha"
 cp "$T"/moved/.env.before-* "$T/moved/.env"
 docker rm -f "$N" "$N-tailscale" "$N-updater" >/dev/null
 HOME="$T/home" "$T/moved/bin/nocha" update </dev/null >"$T/setup.log" 2>&1
 is v0.0.4
 [[ "$(docker exec "$N" cat /data/old)" == old && "$(docker exec "$N" cat /notes/mine.md)" == mine ]] || { echo "it isn't the one before"; exit 1; }
 docker inspect -f '{{range .Mounts}}{{.Name}} {{end}}' "$N" | grep -qw -- "$N-claude" || { echo "its sign-in isn't back"; exit 1; }
+
+docker exec "$N" sh -c 'test -s /data/state/space-id && test ! -e /notes/.nocha/state'
 say "All good"

@@ -31,9 +31,11 @@ FOLDERS="$(cd "$(dirname "$0")/.." && pwd)/lib/folders.py"
 HOST_SRC="${NOCHA_HOST_SRC:-$SRC}"
 FRESH=600 # a request older than this isn't followed: made while this was off
 get() { sed -n "s/^$1=//p" "$ENV_FILE" 2>/dev/null | tail -1 | sed 's/^"\(.*\)"$/\1/'; }
-DATA="$(get NOCHA_DATA)" NAME="$(get NOCHA_CONTAINER)"
+NAME="$(get NOCHA_CONTAINER)"
 NAME="${NAME:-nocha}"
-[[ -n "$DATA" ]] || { echo "nocha-updater: no settings in $ENV_FILE" >&2; exit 1; }
+SPACE="$(get NOCHA_SPACE)"
+[[ "$SPACE" == /* ]] || { echo "nocha-updater: no space in $ENV_FILE" >&2; exit 1; }
+DATA="$SPACE/.nocha"
 DIR="$DATA/state/update"
 REQUESTS="${NOCHA_REQUESTS:-$DIR}"
 # Nocha can write in the data folder: a link there could send what's written here somewhere else.
@@ -123,9 +125,7 @@ beside() { # command...
   local -a mounts=()
   # Only the release rehearsal needs a copy of the active vault.
   if [[ "$1" == once ]]; then
-    local notes
-    notes="$(get NOCHA_NOTES)"
-    mounts=(-v "$notes:$notes:ro")
+    mounts=(-v "$SPACE:$SPACE:ro")
   fi
   docker rm -f "$NAME-updating" >/dev/null 2>&1
   # What compose.yml takes from bin/nocha, again: a clone's stays one, and keeps running these scripts.

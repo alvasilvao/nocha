@@ -13,6 +13,7 @@
 //   another site. Requests without those headers (bin/post, curl) aren't from a browser and pass.
 // - Pages and data: compressed (br or gzip).
 // - Every answer: no framing by other sites, no Referer to them, a CSP (SECURITY_HEADERS).
+import { SPACE, wrongSpace } from '#/lib/space'
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start'
 import { setResponseHeader } from '@tanstack/react-start/server'
 import { compressed, timed } from '#/server/compress.server'
@@ -47,6 +48,10 @@ const hostCheck = createMiddleware().server(({ request, pathname, next }) => {
 const crossSiteWrites = createMiddleware().server(({ request, next }) => {
   const safe = request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS'
   if (!safe && isCrossSite(request)) return new Response('Forbidden', { status: 403 })
+  if (wrongSpace(request, SPACE)) {
+    return new Response('Space changed', { status: 409, headers: { 'x-nocha-space': SPACE, 'cache-control': 'no-store' } })
+  }
+  if (SPACE) setResponseHeader('x-nocha-space', SPACE)
   return next()
 })
 

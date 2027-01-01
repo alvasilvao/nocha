@@ -18,13 +18,15 @@
 // Never touched: anything not GET (writes go straight to Nocha; offline they wait in the outbox,
 // src/lib/outbox.ts), the rest of /api/… (live updates, voice, events), other sites.
 
+const space = self.location?.href ? new URL(self.location.href).searchParams.get('space') : null
+const scoped = (key) => (space ? key + '-' + space : key)
 const ASSETS = 'nocha-assets'
-const DATA = 'nocha-data-v1'
-const PAGES = 'nocha-pages-v1'
+const DATA = scoped('nocha-data-v1')
+const PAGES = scoped('nocha-pages-v1')
 const META = 'nocha-offline-meta'
-const PICTURES = 'nocha-pictures-v1'
-const FILES = 'nocha-files-v1' // signing out drops it, with DATA, PAGES and PICTURES (server/auth-pages.server.ts)
-const KEEP = new Set([ASSETS, DATA, PAGES, META, PICTURES, FILES, 'nocha-pending-open'])
+const PICTURES = scoped('nocha-pictures-v1')
+const FILES = scoped('nocha-files-v1') // signing out drops it, with DATA, PAGES and PICTURES (server/auth-pages.server.ts)
+const KEEP = new Set([ASSETS, DATA, PAGES, META, PICTURES, FILES, scoped('nocha-pending-open')])
 const WAIT_MS = 6000
 const START_MS = 250 // a full page load shows the logo after this
 const MAX_DATA = 400 // copies of data kept, the least recently fetched dropped first
@@ -84,7 +86,7 @@ async function precache({ filesOnly = false } = {}) {
     } catch {}
     // Not here (offline again, Nocha restarting, or signed out: /login instead): what's kept stays, and
     // the next time tries again, as the build isn't marked as done.
-    if (!home?.ok || home.redirected) return
+    if (!home?.ok || home.redirected || (home.headers.get('x-nocha-space') || null) !== space) return
     if (was && !same) await caches.delete(PAGES)
     await (await caches.open(PAGES)).put('/', home)
   }
@@ -131,6 +133,7 @@ self.addEventListener('fetch', (event) => {
   if (path.startsWith('/api/') || path === '/sw.js' || path === '/offline-assets.json') return
   if ((req.headers.get('accept') || '').includes('text/event-stream')) return
   if (path.startsWith('/assets/')) return event.respondWith(fromAssets(req))
+  if (path.startsWith('/_serverFn/') && (req.headers.get('x-nocha-space') || null) !== space) return
   if (path.startsWith('/_serverFn/'))
     return event.respondWith(networkFirst(event, DATA, MAX_DATA, { fallback: unavailable }))
   if (req.mode === 'navigate') return event.respondWith(page(event))
@@ -170,7 +173,7 @@ async function picture(event) {
 async function file(event) {
   const key = event.request.url.replace(/[?#].*$/, '')
   const net = fetch(event.request).then((res) => {
-    if (res.ok) event.waitUntil(keepFile(key, res).catch(() => {}))
+    if (res.ok && (res.headers.get('x-nocha-space') || null) === space) event.waitUntil(keepFile(key, res).catch(() => {}))
     // Opened by its link while signed out: to sign in, then back. Nocha can't tell from here that it's a page's.
     if (res.status === 401 && event.request.destination === 'document') return Response.redirect(`${self.location.origin}/login?next=${encodeURIComponent(new URL(key).pathname)}`, 302)
     return res
@@ -230,7 +233,7 @@ async function networkFirst(event, name, max, { key = event.request, report = tr
   // soon as it comes; keeping a copy happens after, so the page never waits for the cache (slow on a
   // phone) nor for the whole body to be read into it.
   const net = fetch(event.request).then((res) => {
-    if (res.ok && res.type === 'basic') event.waitUntil(keep(name, key, res.clone(), max).catch(() => {}))
+    if (res.ok && res.type === 'basic' && (res.headers.get('x-nocha-space') || null) === space) event.waitUntil(keep(name, key, res.clone(), max).catch(() => {}))
     if (report) tell(isDown(res))
     return res
   })
@@ -496,6 +499,7 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { title: 'Nocha', body: event.data ? event.data.text() : '' }
   }
+  if ((data.space || null) !== space) return
   // The earlier one with this tag is closed first: not every system replaces it by itself.
   const earlier = data.tag
     ? self.registration
@@ -508,7 +512,7 @@ self.addEventListener('push', (event) => {
       body: data.body || '',
       tag: data.tag || undefined,
       icon: data.icon || undefined,
-      data: { url: data.url || '/', nid: typeof data.nid === 'number' ? data.nid : null },
+      data: { space, url: data.url || '/', nid: typeof data.nid === 'number' ? data.nid : null },
     }),
   )
   // The unread count on the app icon (iOS 16.4+, Chrome on desktop).
@@ -523,11 +527,12 @@ self.addEventListener('push', (event) => {
 // reliable (a frozen page can miss the message; a new window can open at / instead), so the link is
 // first saved where the page looks for it whenever it starts or comes back into view
 // (takePendingOpen in src/lib/push.ts). Whichever gets there first uses it, once.
-const PENDING_CACHE = 'nocha-pending-open'
+const PENDING_CACHE = scoped('nocha-pending-open')
 const PENDING_KEY = '/__pending-open'
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  if ((event.notification.data?.space || null) !== space) return
   // Only Nocha's own pages: a payload naming another site opens Nocha's home instead.
   const target = new URL(event.notification.data?.url || '/', self.location.origin)
   const url = target.origin === self.location.origin ? target.href : new URL('/', self.location.origin).href
@@ -542,7 +547,7 @@ self.addEventListener('notificationclick', (event) => {
       if (typeof nid === 'number')
         fetch('/api/notifications', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-nocha-space': space || '' },
           body: JSON.stringify({ read: nid }),
           keepalive: true,
         }).catch(() => {})

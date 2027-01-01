@@ -24,13 +24,14 @@ class Setup(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             home = pathlib.Path(t)
             (home / "app/bin").mkdir(parents=True)
+            (home / "app/bin/nocha-space").symlink_to(pathlib.Path(__file__).resolve().parent.parent / "bin/nocha-space")
             (home / "app/RELEASE").write_text("")
             self.assertEqual(NOCHA.count('\ncmd="${1:-}"\n'), 1)
             (home / "app/bin/nocha").write_text(NOCHA.replace('\ncmd="${1:-}"\n', PRETENDED))
             env = {"PATH": os.environ["PATH"], "HOME": t, "TERM": "dumb", "TZ": "UTC", "SYSTEM": system, **env}
             master, end = pty.openpty()
             os.write(master, answer.encode() + b"\n")
-            p = subprocess.Popen(["bash", str(home / "app/bin/nocha"), "setup", "--notes", f"{t}/notes"],
+            p = subprocess.Popen(["bash", str(home / "app/bin/nocha"), "setup", "--space", f"{t}/notes"],
                                  env=env, stdin=end, stdout=end, stderr=end, start_new_session=True)
             os.close(end)
             said = b""

@@ -18,7 +18,7 @@ it.each([
       <AskHost />
     </>,
   )
-  fireEvent.click(screen.getByText('Use another folder'))
+  fireEvent.click(screen.getByText('Change space'))
   const use = await screen.findByText('Use Work')
   fireEvent.click(use)
   const dialog = await screen.findByRole('dialog')
@@ -28,13 +28,12 @@ it.each([
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(server[choose]).not.toHaveBeenCalled()
   fireEvent.click(use)
-  fireEvent.click(await screen.findByText('Switch folder'))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByText('Change space'))
   await waitFor(() => expect(server[choose]).toHaveBeenCalledWith({ data: '/Work' }))
 })
 
-it('shows the warning with the terminal command', () => {
+it('uses the space command for a mounted folder without an updater', () => {
   render(<NotesPicker path="/notes" mounted count={1} />)
-  fireEvent.click(screen.getByText('Use another folder'))
-  expect(screen.getByText(/Scheduled jobs/)).toBeTruthy()
-  expect(screen.getByText('bin/nocha notes')).toBeTruthy()
+  fireEvent.click(screen.getByText('Change space'))
+  expect(screen.getByText('bin/nocha space --choose')).toBeTruthy()
 })

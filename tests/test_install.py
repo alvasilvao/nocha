@@ -40,7 +40,7 @@ class Install(unittest.TestCase):
         self.addCleanup(t.cleanup)
         self.home = pathlib.Path(t.name)
         self.app = self.home / ".local/share/nocha"
-        self.data = self.home / "nocha"
+        self.data = self.home / "my notes/.nocha"
         self.notes = self.home / "my notes"
         self.write("stubs/docker", DOCKER, 0o755)
         self.write("stubs/curl", CURL, 0o755)
@@ -56,10 +56,11 @@ class Install(unittest.TestCase):
     def install(self, release="v0.5.9"):
         self.write(".local/share/nocha/bin/nocha", LAUNCHER % "old", 0o755)
         self.write(".local/share/nocha/RELEASE", release + "\n")
-        self.env = (f"NOCHA_CONTAINER=nocha-test\nNOCHA_PORT=8899\nNOCHA_NOTES={self.notes}\nNOCHA_DATA={self.data}\n"
+        self.env = (f"NOCHA_CONTAINER=nocha-test\nNOCHA_PORT=8899\nNOCHA_SPACE={self.notes}\nNOCHA_SPACE_ID={'a'*32}\n"
                     "NOCHA_IMAGE=nocha:1\nNOCHA_PREVIOUS=nocha:0\n")
         self.write(".local/share/nocha/.env", self.env, 0o600)
-        self.write("nocha/nocha.toml", "old")
+        self.write("my notes/.nocha/nocha.toml", "old")
+        self.write("my notes/.nocha/state/space-id", "a" * 32)
         self.write("my notes/a.md", "mine")
 
     def run_it(self, answers=None, args=""):
@@ -94,11 +95,11 @@ class Install(unittest.TestCase):
         self.assertEqual((self.app / ".env").read_text(), self.env)
         self.assertEqual((self.data / "nocha.toml").read_text(), "old")
         self.assertEqual((self.notes / "a.md").read_text(), "mine")
-        self.assertEqual(list(self.home.glob("nocha-before-*")), [])
+        self.assertEqual(list(self.home.glob("my notes-data-before-*")), [])
 
     def test_new_here(self):
-        self.assertEqual(self.run_it(args="--notes n")[1], 0)
-        self.assertEqual(self.did(), ["nocha new setup --notes n"])
+        self.assertEqual(self.run_it(args="--space n")[1], 0)
+        self.assertEqual(self.did(), ["nocha new setup --space n"])
         self.assertTrue((self.home / ".local/bin/nocha").samefile(self.app / "bin/nocha"))
 
     def test_another_nocha_is_said_before_anything_is_made(self):
@@ -147,10 +148,10 @@ class Install(unittest.TestCase):
 
     def test_options_and_an_unfinished_setup_go_to_setup(self):
         self.install()
-        self.run_it([], args="--notes n")
+        self.run_it([], args="--space n")
         self.write(".local/share/nocha/.env", "NOCHA_CONTAINER=nocha-test\n")
         self.run_it([])
-        self.assertEqual(self.did(), ["nocha old setup --notes n", "nocha old setup"])
+        self.assertEqual(self.did(), ["nocha old setup --space n", "nocha old setup"])
 
     def test_nothing_changes_without_a_yes(self):
         self.install()
@@ -165,16 +166,16 @@ class Install(unittest.TestCase):
         said, code = self.run_it(["2", "y"])
         self.assertEqual(code, 0, said)
         self.assertEqual(self.did(), ["nocha old stop (waits 60 s)", "nocha new setup"])
-        aside, = self.home.glob("nocha-before-*")
+        aside, = self.home.glob("my notes-data-before-*")
         self.assertEqual((aside / "nocha.toml").read_text(), "old")
         self.assertFalse(self.data.exists())
         self.assertEqual((self.notes / "a.md").read_text(), "mine")
         kept, = self.app.glob(".env.before-*")
         self.assertEqual(kept.read_text(), self.env)
         env = (self.app / ".env").read_text()
-        for gone in ("NOCHA_IMAGE=nocha:1", "NOCHA_PREVIOUS", "NOCHA_NOTES"):
+        for gone in ("NOCHA_IMAGE=nocha:1", "NOCHA_PREVIOUS", "NOCHA_SPACE"):
             self.assertNotIn(gone, env)
-        for stays in ("NOCHA_CONTAINER=nocha-test\n", "NOCHA_PORT=8899\n", f"NOCHA_DATA={self.data}\n",
+        for stays in ("NOCHA_CONTAINER=nocha-test\n", "NOCHA_PORT=8899\n",
                       "NOCHA_CLAUDE_VOLUME=nocha-test-claude-2", "NOCHA_PI_VOLUME=nocha-test-pi-2"):
             self.assertIn(stays, env)
         self.assertEqual((self.app / ".env").stat().st_mode & 0o777, 0o600)
@@ -186,7 +187,7 @@ class Install(unittest.TestCase):
         for _ in range(2):
             self.install()
             self.assertEqual(self.run_it(["2", "y"])[1], 0)
-        self.assertEqual(len(list(self.home.glob("nocha-before-*"))), 2)
+        self.assertEqual(len(list(self.home.glob("my notes-data-before-*"))), 2)
 
     def test_fresh_that_cant_start_leaves_it_as_it_was(self):
         self.install()
@@ -210,14 +211,14 @@ class Install(unittest.TestCase):
     def test_fresh_that_cant_be_set_up_puts_the_old_one_back(self):
         self.install()
         self.write("fails-setup", "")
-        self.write("does-setup", 'mkdir -p "$HOME/nocha/jobs"; echo v9 >"$HOME/.local/share/nocha/RELEASE"\n')
+        self.write("does-setup", 'mkdir -p "$HOME/my notes/.nocha/jobs"; echo v9 >"$HOME/.local/share/nocha/RELEASE"\n')
         said, code = self.run_it(["2", "y"])
         self.assertEqual(code, 1)
         self.assertIn("putting back the Nocha from before", said)
         self.assertEqual(self.did(), ["nocha old stop (waits 60 s)", "nocha new setup", "nocha old start"])
         self.untouched()
         self.tidy()
-        left, = self.home.glob("nocha-unfinished-*")
+        left, = self.home.glob("my notes-data-unfinished-*")
         self.assertTrue((left / "jobs").is_dir())
 
     def test_fresh_stopped_halfway_puts_the_old_one_back(self):
@@ -235,7 +236,7 @@ class Install(unittest.TestCase):
         said, code = self.run_it(["2", "y"])
         self.assertEqual(code, 130, said)
         self.assertEqual(self.did()[-1], "nocha new setup")
-        self.assertEqual(len(list(self.home.glob("nocha-before-*"))), 1)
+        self.assertEqual(len(list(self.home.glob("my notes-data-before-*"))), 1)
 
     def test_fresh_with_no_room_for_the_settings_changes_nothing(self):
         self.install()

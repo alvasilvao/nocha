@@ -108,7 +108,7 @@ def dm_commands(allow, limit):
 # plugins, Claude Code's settings and hooks (your own sessions there). In a job's folder (write =
 # ["job"]): its settings, prompt and scripts (prepare and after run unconfined, and import its *.py). A reply changes the
 # ones it may as places of their own (bin/bot-reply), which this doesn't touch.
-PROTECTED = (".git", ".obsidian", ".claude", ".pi", "AGENTS.md", "CLAUDE.md")
+PROTECTED = (".nocha", ".git", ".obsidian", ".claude", ".pi", "AGENTS.md", "CLAUDE.md")
 JOB_SETUP = jobs.SETUP
 
 

@@ -44,13 +44,15 @@ export { hashOf }
  * turning the next save into a write elsewhere (Foo.md → ~/.bashrc).
  */
 export function checkInVault(file: string) {
+  const shown = path.relative(NOTES_DIR, file) || file
+  const internal = (relative: string) => /(?:^|[\\/])\.nocha(?:$|[\\/]|-stage-)/i.test(relative)
+  if (internal(shown)) throw new Error('Internal space files are private')
   let root: string
   try {
     root = fs.realpathSync(NOTES_DIR)
   } catch {
     return file // no vault yet: nothing in it can be a link
   }
-  const shown = path.relative(NOTES_DIR, file) || file
   let st: fs.Stats | null = null
   try {
     st = fs.lstatSync(file)
@@ -72,6 +74,7 @@ export function checkInVault(file: string) {
   } catch {
     throw new Error(`“${shown}” is in a folder that’s a broken link`)
   }
+  if (internal(path.relative(root, real))) throw new Error('Internal space files are private')
   if (real !== root && !real.startsWith(root + path.sep)) throw new Error(`“${shown}” is in a folder that links out of the notes folder`)
   return file
 }

@@ -25,10 +25,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install from nothing
-        run: bin/nocha setup --notes "$RUNNER_TEMP/notes" --data "$RUNNER_TEMP/data"
+        run: bin/nocha setup --space "$RUNNER_TEMP/notes"
       - name: It answers, and is healthy
         run: |
           curl -fsS -m 10 http://127.0.0.1:8787/api/health
+          bin/nocha exec sh -c 'test -s /data/state/space-id && test ! -e /notes/.nocha/state && ! touch /notes/.nocha/test'
           bin/nocha exec claude --version
           bin/nocha status
       - if: failure()

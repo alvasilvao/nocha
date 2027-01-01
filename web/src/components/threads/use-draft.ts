@@ -1,10 +1,11 @@
+import { spaceKey } from '#/lib/space'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveThreadDraft } from '#/functions/threads'
 import { afterSend } from '#/lib/after-send'
 import { keepLocal } from '#/lib/keep-local'
 
 /** A draft reply typed here and not saved in Nocha yet (older Nochas kept every draft here). */
-const draftKey = (postId: number) => `nocha:thread-draft:${postId}`
+const draftKey = (postId: number) => spaceKey(`nocha:thread-draft:${postId}`)
 
 /** How long after the last keystroke the draft is saved in Nocha. */
 const DRAFT_SAVE_MS = 800

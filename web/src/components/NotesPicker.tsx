@@ -2,8 +2,8 @@
 // each folder with its note count, Obsidian vaults marked — or make a new one. Using another folder
 // restarts Nocha, then the page reloads (server/notes-place.server.ts). In Docker (`mounted`) the notes
 // are the folder bin/nocha setup mounted. With the updater (`host`: that folder's path), any folder in your
-// home can be picked (HostPicker); without it, the page picks a folder inside the mounted one and gives the
-// command that lets you choose another.
+// home can be picked (HostPicker). Without it, show the local command.
+import { SPACE } from '#/lib/space'
 import { ChevronLeft, Folder, FolderPlus, Gem, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { askConfirm } from '#/components/Ask'
@@ -32,17 +32,19 @@ export async function reloadWhenBack() {
 /** For a shell: in single quotes, whatever is in it. */
 const quoted = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
 
-const switchWarning = [
-  'Nocha will restart with the new folder. Your notes stay where they are. If a note is missing from the new folder, Nocha hides its channel post.',
-  'Your agents and jobs can read or change notes in the new folder according to their existing permissions. Scheduled jobs will keep running as usual.',
-  'Nocha keeps your conversations, saved job results and run logs. They may contain information from your previous folder.',
-].join('\n\n')
+const switchWarning = SPACE
+  ? 'Nocha will restart with this folder and create .nocha inside it. Your current notes, conversations and jobs stay in the previous space. To open an existing space, confirm trust on this computer with nocha space DIR.'
+  : [
+      'Nocha will restart with the new folder. Your notes stay where they are. If a note is missing from the new folder, Nocha hides its channel post.',
+      'Your agents and jobs can read or change notes in the new folder according to their existing permissions. Scheduled jobs will keep running as usual.',
+      'Nocha keeps your conversations, saved job results and run logs. They may contain information from your previous folder.',
+    ].join('\n\n')
 
 const confirmSwitch = (name: string) =>
   askConfirm({
-    title: `Use “${name}” for your notes?`,
+    title: `Use “${name}” as your space?`,
     body: switchWarning,
-    action: 'Switch folder',
+    action: 'Change space',
   })
 
 /** In Docker, Nocha sees only the folder it was started with, and a browser never says where a chosen folder
@@ -62,10 +64,10 @@ function OtherNotes({ shown, count, code }: { shown: string; count: number; code
   if (!open)
     return (
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-        <Folder className="size-4" /> {count > 0 ? 'Use another folder' : 'I already have notes'}
+        <Folder className="size-4" /> {count > 0 ? 'Change space' : 'I already have notes'}
       </Button>
     )
-  const command = `${code ? `cd ${quoted(code)} && ` : ''}bin/nocha notes`
+  const command = `${code ? `cd ${quoted(code)} && ` : ''}bin/nocha space --choose`
   return (
     <div className="space-y-2 rounded-lg border p-3">
       <p className="whitespace-pre-line">{switchWarning}</p>
@@ -170,7 +172,7 @@ function HostPicker({ shown, current, count }: { shown: string; current: string;
             <span className="text-muted-foreground">· {count > 0 ? `${count.toLocaleString()} ${count === 1 ? 'note' : 'notes'}` : 'new and empty'}</span>
           </p>
           <Button size="sm" variant="outline" onClick={() => void go()} disabled={busy === 'browse'}>
-            {busy === 'browse' ? <Loader2 className="size-4 animate-spin" /> : <Folder className="size-4" />} Use another folder
+            {busy === 'browse' ? <Loader2 className="size-4 animate-spin" /> : <Folder className="size-4" />} Change space
           </Button>
         </>
       ) : (
@@ -266,11 +268,10 @@ function LocalPicker({ path, shown = path, mounted = false, count, code = null }
           <span className="text-muted-foreground">· {count > 0 ? `${count.toLocaleString()} ${count === 1 ? 'note' : 'notes'}` : 'new and empty'}</span>
         </p>
         {mounted && <OtherNotes shown={shown} count={count} code={code} />}
-        {/* Mounted and empty, there's nothing inside to choose. */}
-        {(!mounted || count > 0) && (
+        {!mounted && (
           <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal text-left" onClick={() => go(path)} disabled={busy === 'browse'}>
             {busy === 'browse' ? <Loader2 className="size-4 animate-spin" /> : <Folder className="size-4" />}
-            {mounted ? 'Use a folder inside it' : count > 0 ? 'Use another folder' : 'Use my Obsidian vault, or another folder'}
+            {count > 0 ? 'Change space' : 'Use my Obsidian vault, or another folder'}
           </Button>
         )}
         {error && <p className="text-destructive">{error}</p>}

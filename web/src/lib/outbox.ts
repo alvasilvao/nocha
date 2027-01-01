@@ -6,6 +6,7 @@
 //
 // Everything goes through here, online too: queued, then sent at once. A change stays queued only
 // if sending fails; the page shows it from the queue meanwhile (useOutbox), so it never looks lost.
+import { spaceKey } from '#/lib/space'
 import { useEffect, useState } from 'react'
 import { markAllRead, markChannel, setPostRead, setReadCursor, undoMarkedRead } from '#/functions/channels'
 import { clearReminders } from '#/functions/messages'
@@ -174,7 +175,7 @@ const sentWatchers = new Set<(s: Sent) => void>()
 const failWatchers = new Set<(op: Op, error: string) => void>()
 let refresh: () => Promise<unknown> = async () => {}
 // Other tabs change the queue too.
-const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('nocha-outbox')
+const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(spaceKey('nocha-outbox'))
 channel?.addEventListener('message', () => void reload())
 
 async function reload() {

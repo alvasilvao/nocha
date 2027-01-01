@@ -1,8 +1,9 @@
+import { spaceFetch, spaceKey } from '#/lib/space'
 // Every request for data and every change the page sends to Nocha goes through here (start.ts): when I last changed
 // something, and when the service worker last answered with a kept copy (public/sw.js), for lib/saved-pages.ts to tell
 // whether a copy may be behind. Browser only (the server calls its functions directly).
 
-const CHANGED = 'nocha-changed-at'
+const CHANGED = spaceKey('nocha-changed-at')
 let changed = 0
 let copyAnswered = 0
 
@@ -26,7 +27,7 @@ function change() {
 }
 
 const send = async (...args: Parameters<typeof fetch>) => {
-  const res = await fetch(...args)
+  const res = await spaceFetch(...args)
   if (/\bcopy\b/.test(res.headers.get('server-timing') ?? '')) copyAnswered = Date.now()
   return res
 }

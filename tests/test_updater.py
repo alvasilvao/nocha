@@ -33,7 +33,7 @@ class Case(unittest.TestCase):
         (self.t / "path").mkdir()
         (self.t / "path" / "docker").write_text(DOCKER)
         (self.t / "path" / "docker").chmod(0o755)
-        self.data = self.t / "data"
+        self.data = self.t / "space" / ".nocha"
         (self.data / "state" / "update").mkdir(parents=True)
         self.env = {"PATH": f"{self.t / 'path'}:{os.environ['PATH']}", "HOME": str(self.t)}
 
@@ -47,7 +47,7 @@ class Listens(Case):
         shutil.copy(ROOT / "bin" / "nocha-updater", src / "bin")
         (src / "bin" / "nocha").write_text("#!/bin/sh\necho ran $1\n")
         (src / "bin" / "nocha").chmod(0o755)
-        (src / ".env").write_text(f"NOCHA_DATA={self.data}\nNOCHA_CONTAINER=nocha-test\n")
+        (src / ".env").write_text(f"NOCHA_SPACE={self.data.parent}\nNOCHA_CONTAINER=nocha-test\n")
         self.src, self.dir = src, self.data / "state" / "update"
         self.env["TMPDIR"] = str(src / ".tmp")
 
@@ -165,7 +165,7 @@ fail() {{ echo "$*" >&2; exit 1; }}
 get() {{ cat "$DATA/$1" 2>/dev/null || true; }}
 put() {{ printf %s "$2" >"$DATA/$1"; }}
 own_jobs() {{ :; }}; trial() {{ :; }}; wait_runs() {{ :; }}; compose() {{ :; }}; remove_old() {{ :; }}; stop_native() {{ :; }}
-move_in() {{ :; }}; prune() {{ :; }}; updater() {{ :; }}; confine_check() {{ :; }}; running() {{ :; }}; back_on() {{ :; }}
+prune() {{ :; }}; updater() {{ :; }}; confine_check() {{ :; }}; running() {{ :; }}; back_on() {{ :; }}
 docker() {{
   case "$*" in *backup*) cp "$DATA/state/nocha.db" "$DATA/state/nocha.db.updating" ;; "image inspect"*) ;; *) command docker "$@" ;; esac
 }}

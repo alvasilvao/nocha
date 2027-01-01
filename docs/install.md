@@ -39,19 +39,33 @@ it from [compose.yml](../compose.yml). One container has it all: Nocha (the web 
 (jobs at their times, the housekeeping), the jobs' runner (Claude Code or pi, confined with Landlock) and
 thread replies.
 
-Three folders, kept apart:
+The installation manages one active space.
 
 | | What | Where | Git |
 |---|---|---|---|
 | **Nocha's install** | the launcher (`bin/nocha`), `compose.yml`, the Dockerfile that adds Claude Code, your settings (`.env`). No code: that's in the image | `~/.local/share/nocha` (`NOCHA_APP`) | none; `nocha update` replaces its files |
-| **Your notes** | a folder of markdown notes in Obsidian's format: an existing vault, or a new empty folder | anywhere (`NOCHA_NOTES`) | yours; Nocha keeps a history in it only if you choose so (Settings → Notes) |
-| **Nocha's data** | your jobs (`jobs/`), Nocha's database and outbox (`state/`), transcripts (`logs/`), settings (`nocha.toml`), secrets (`.env`) | `~/nocha` by default (`NOCHA_DATA`) | its own repo, private: never push it anywhere public |
+| **Your notes** | a folder of markdown notes in Obsidian's format: an existing vault, or a new empty folder | `~/Nocha` by default (`NOCHA_SPACE`) | yours; Nocha keeps a history in it only if you choose so (Settings → Notes) |
+| **Nocha's data** | your jobs (`jobs/`), Nocha's database and outbox (`state/`), transcripts (`logs/`), settings (`nocha.toml`), secrets (`.env`) | `.nocha/` inside the space | its own repo, private: never push it anywhere public |
 
 Commands below are written `bin/nocha …`, run from the install folder; `nocha …` is the same from anywhere,
 when `~/.local/bin` is on your PATH. (To work on Nocha's code, clone the repo instead: [Contributing](../CONTRIBUTING.md).)
 
-Your notes and the data folder are **mounted, never copied**: Nocha works on them where they are, so
-Obsidian, sync and backups go on as before. Inside the container they're `/notes` and `/data`.
+Docker mounts your space at `/notes` and its private directory at `/data`. An empty read-only
+mount hides `/notes/.nocha` from tools with access to notes. Keep `.nocha/` out of file sync,
+shared folders and public repositories. It contains executable jobs, a live database, keys and device sessions.
+Claude and Pi sign-ins remain in the installation's Docker volumes and are shared across spaces.
+
+## Existing installations
+
+Run `bin/nocha space` to check the active folder. If your installation already uses a space,
+keep its hidden `.nocha/` folder with your notes.
+
+If you still keep Nocha data and notes in separate folders, stay on your current version
+until you have converted the installation. Back up both folders before making changes.
+This version requires a space and does not include a conversion command.
+
+If a space switch is interrupted and leaves `.env.before-space` in the installation,
+run `bin/nocha recover-space` to restore the previous settings.
 
 ## Requirements
 
@@ -91,17 +105,15 @@ Obsidian, sync and backups go on as before. Inside the container they're `/notes
    group (as good as root on this computer). It carries on without logging out and in; plain `docker`
    commands of yours need that once. On a Mac it offers to open Docker Desktop and waits for it, or opens its
    download page.
-2. **It asks which notes to use**, the first time: a new folder, `~/nocha-notes`, or one you have (an
-   Obsidian vault, say), chosen in a window, or typed where there's no window (over SSH, say). `--notes DIR`
-   answers it beforehand, and with no terminal it takes the new folder. Change it later with
-   `bin/nocha notes`. `--data DIR` puts Nocha's data somewhere other than `~/nocha`. Both stay outside
-   the install folder.
+2. **Choose your space.** Use the default `~/Nocha`, an existing folder or an Obsidian vault.
+   Pass `--space DIR` to choose in advance. The launcher asks for trust before opening an existing
+   space because its scripts and configuration can run on your computer. Only accept spaces you trust.
 3. **It downloads Nocha and starts it** (`bin/nocha update`; a few minutes). With `--no-start` it stops
    before this.
 
 The settings are in `.env` next to `compose.yml` (git-ignored). To change something, run `setup` again,
 and Nocha starts again with it:
-- `NOCHA_NOTES`, `NOCHA_DATA`: the two folders, as full paths. It makes the data folder if it isn't there.
+- `NOCHA_SPACE` is the full path. The launcher records `NOCHA_SPACE_ID` to detect missing or replaced folders.
 - `NOCHA_UID`, `NOCHA_GID`: you. Nocha runs as you, so what it writes in your folders is yours.
 - `TZ`: this computer's time zone. Jobs run at its times (07:00 is yours, not UTC's).
 - Optional, by hand: `NOCHA_NAME`, what Nocha calls you until you choose a name in Settings → Profile.
@@ -154,9 +166,9 @@ nocha update
 ```
 
 Running the install line again does it too: it says which version you have and offers to update it, to
-[start fresh](#start-fresh) or to leave it. With no terminal it updates; with options (`--notes`, `--data`) it changes only those settings.
+[start fresh](#start-fresh) or to leave it. With no terminal it updates; use `nocha space DIR` to change spaces.
 
-The **updater** runs alongside Nocha. It starts Tailscale, switches vaults and installs the latest published
+The **updater** runs alongside Nocha. It starts Tailscale, changes the active space and installs the latest published
 release. A development clone uses the first two features and keeps its existing manual deployment process.
 The updater and its temporary maintenance workers have Docker control, which can grant full host access.
 The app sends specific requests through a Docker volume. It has no Docker socket. Status and logs stay in
@@ -205,7 +217,7 @@ clone can be deleted afterwards.
 - The data folder's **`nocha.toml`** says where in `/notes` the notes are and more. Its paths are the
   container's (`/notes`, `/data`), not this computer's:
   ```toml
-  notes = "/notes"                        # the vault (a folder inside /notes works too)
+  notes = "/notes"                        # the root of the space
   hosts = ["me.tailnet-name.ts.net"]      # names of your own for Nocha, for your own proxy (optional)
   reply = "bin/nocha-reply"                 # what answers replies in threads (optional; the default)
   private = ["{daily}", "People", "{dms}", "Archive", "{jobs}"]  # folders to warn about when a job
@@ -254,7 +266,7 @@ bin/nocha exec bin/job-new --blank football --label Football --icon ⚽ --at 07:
 ```
 
 A job of your own needs its prompt written: `prompt.md` in its folder in the data folder
-(`~/nocha/jobs/football/prompt.md`).
+(`~/Nocha/.nocha/jobs/football/prompt.md`).
 
 A job's channel appears in Nocha with its first post. To run one now: **Run now** on its page,
 `/run <name>` in Nocha, or `bin/nocha exec bin/nocha-runs start <name>`. How to write one:
@@ -324,7 +336,7 @@ everyone look like this computer, so they'd all get in.
 
 There are two `.env` files:
 - **Next to `compose.yml`**, in the install folder: where things are and who Nocha runs as
-  (`NOCHA_NOTES`, `NOCHA_DATA`, `NOCHA_UID`, `TZ`, `NOCHA_PORT`, …). `bin/nocha setup` writes it; `bin/nocha update`
+  (`NOCHA_SPACE`, `NOCHA_UID`, `TZ`, `NOCHA_PORT`, …). `bin/nocha setup` writes it; `bin/nocha update`
   adds the versions (`NOCHA_IMAGE`, `NOCHA_PREVIOUS`).
 - **In the data folder**: secrets and limits, read when the container starts (mode 600, never
   committed; `bin/nocha restart` after a change). All optional:
@@ -376,19 +388,21 @@ posts, threads and conversations) stay private.
 3. It commits the vault (`bin/notes-commit`, which also runs every 15 minutes), if you chose a history
    of your notes.
 
-Each time it commits the vault, `bin/notes-commit` also copies that history into the data folder's
-`history/notes.git`. If the notes folder or its `.git` is deleted, get the notes back into a new folder:
+When notes history is on, Nocha also keeps a Git mirror in the Compose recovery volume
+at `/recovery/<space-id>/notes.git`. This survives deletion of the space. The old
+`.nocha/history/notes.git`, when present, stays as a historical snapshot.
+To recover notes using the default Docker project name and the ID from the installation's `.env`,
+choose an empty destination and replace SPACE_ID below.
 
 ```sh
-git clone ~/nocha/history/notes.git ~/notes-restored
+docker run --rm --network none --entrypoint tar -v nocha_recovery:/recovery:ro \
+  "$(sed -n 's/^NOCHA_IMAGE=//p' .env)" -C /recovery/SPACE_ID -cf - notes.git > notes-history.tar
+tar -xf notes-history.tar
+git clone notes.git ~/notes-restored
 ```
 
-If the history there was ever replaced (a new `.git` in the notes), the earlier one is a `before-…`
-branch of that clone.
-
-This protects against mistakes, not a dead disk. For that, copy both folders to a disk you own now and
-then (e.g. `rsync -a ~/nocha ~/notes /media/<disk>/backup/`). Don't give either repo a remote on a
-hosting service unless you mean your notes and conversations to live there.
+Protect against disk failure by copying the **whole space**, including hidden files, to a private
+backup disk while Nocha is stopped. The notes mirror alone cannot recover jobs, credentials or conversations.
 
 **Restore** the database from the last dump:
 
@@ -405,35 +419,21 @@ folders when you back up to a disk.
 
 ## Move it
 
-To move the data folder or the notes: `bin/nocha stop`, move the folder, `bin/nocha setup --data DIR`
-(or `--notes DIR`), which starts it again. Inside the container the paths don't change, so jobs, Claude's
-sessions and threads go on. To move the install folder: move it, then `bin/nocha start` from the new place
-(`.env` moves with it).
+Run `nocha space` to see the current folder. Run `nocha stop`, move the whole folder including
+`.nocha/`, then run `nocha space "/new/path"`. Accept the trust prompt only for your own or reviewed
+data. Reopen Nocha. Keep one active copy per space ID. Opening a copy with the same ID while the
+original folder still exists is refused.
+
+To initialize another ordinary folder use Settings → Notes → Space or `nocha space DIR`.
+To trust a previously initialized space, use the local terminal. The previous space's jobs stop.
+Finish pending edits first. Unsent drafts and queued changes stay associated with their original space.
 
 ## Move to a new computer
 
-Your jobs, threads and Claude's sessions are all in the data folder: copy it and the notes, and Nocha goes on
-there. Never run both: each would run every job.
-
-1. **On the old one**, stop Nocha (it waits for a run that's going) and copy both folders straight across.
-   `NEW` is the new computer, reached over SSH; the folders are the ones in `.env`:
-   ```sh
-   bin/nocha stop
-   rsync -a ~/notes ~/nocha NEW:       # the data folder's hidden .env (its secrets) goes too
-   ```
-2. **On the new one**, install as above, with those folders:
-   ```sh
-   curl -fsSL https://raw.githubusercontent.com/alvasilvao/nocha/release/install.sh | bash -s -- --notes ~/notes --data ~/nocha
-   ```
-   Use the same version or a newer one than the old computer ran (Settings → About): an older one doesn't
-   know a newer database.
-3. **Sign Claude in** (Settings → AI): its sign-in is in a Docker volume, not in the folders. Jobs due
-   before that wait for it.
-4. **Your devices** go on as before: Nocha's address moves with the data folder. (If the old one was served by
-   the computer's own Tailscale, that address had its name: add each device again.)
-
-Leave the old one stopped (it stays so after a reboot) until the new one has run a job, then
-[remove it](#remove). Until then going back is `bin/nocha start` there, without what changed on the new one.
+1. Stop Nocha. Copy the entire folder privately, including hidden files, permissions and history.
+2. Install Nocha on the new computer and choose the copied space. Review and accept the trust prompt.
+3. Sign Claude and Pi in again as needed. Verify jobs, settings, notes and phone access.
+4. Keep the old instance stopped. Running both copies could duplicate jobs and Tailscale identities.
 
 ## Start fresh
 
@@ -441,23 +441,16 @@ For a new, empty Nocha on the same computer, run the install line again and choo
 and deletes nothing:
 - **Your notes** aren't touched. You choose again which folder to use.
   In the same one, the new Nocha uses the **Getting started** folder the one before made. What you wrote there stays.
-- **Nocha's data** is moved to `~/nocha-before-<date>`, and the settings to `.env.before-<date>` in the install folder.
+- **Nocha's data** is moved beside the space to `<space>-data-before-<date>`, and the settings to `.env.before-<date>` in the install folder.
   A data folder that's a disk of its own can't be moved like that: Nocha says so, and changes nothing.
 - **If the new one can't be set up** (no room, no network, no notes folder chosen, Ctrl-C), the one from before is put
-  back and started. What the new one had made is moved to `~/nocha-unfinished-<date>`.
+  back and started. If setup created data at the original path, the installer saves it beside the space with an `-unfinished-` suffix.
 - **The sign-ins** to your AI stay in their Docker volumes; the new Nocha gets its own, so you sign in again. Your phone
   and other devices are added again too.
 
-To go back, with the date in those names (and your data folder, if it isn't `~/nocha`):
-
-```sh
-nocha stop
-mv ~/nocha ~/nocha-fresh
-mv ~/nocha-before-<date> ~/nocha
-cp ~/.local/share/nocha/.env.before-<date> ~/.local/share/nocha/.env
-docker rm -f nocha nocha-tailscale nocha-updater     # the containers only
-nocha update
-```
+To go back, stop Nocha. Keep the new data in a separate private folder, restore the saved data
+at the original `.nocha/` path and restore the matching installation `.env.before-<date>` as `.env`.
+Run `nocha start` and verify the restored notes and jobs.
 
 ## Remove
 

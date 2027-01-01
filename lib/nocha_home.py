@@ -337,7 +337,11 @@ def daily_setup(vault, folders):
 
 
 # The notes vault: NOTES_DIR (tests, a trial), else nocha.toml's `notes`, else ~/notes.
+# For a space the container mount is authoritative. A stale setting must never
+# redirect the notes explorer or an all-notes grant into application data.
 NOTES = pathlib.Path(os.environ.get("NOTES_DIR") or settings().get("notes") or "~/notes").expanduser().resolve()
+if os.environ.get("NOCHA_SPACE_ID") and ROOT == pathlib.Path("/data") and NOTES != pathlib.Path("/notes"):
+    raise ValueError("A space must use /notes as its notes root")
 
 
 def article_folders():

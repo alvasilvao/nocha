@@ -1,9 +1,10 @@
 // What's typed in a box and not sent, kept in this browser: a reload (an update, the phone dropping the page)
 // doesn't empty it. The boxes with one name share their text. Browser only (empty on the server).
+import { spaceKey } from '#/lib/space'
 import { useCallback, useSyncExternalStore } from 'react'
 import { keepLocal } from '#/lib/keep-local'
 
-const PREFIX = 'kept-text:'
+const PREFIX = spaceKey('kept-text:')
 const texts = new Map<string, string>()
 const watchers = new Set<() => void>()
 

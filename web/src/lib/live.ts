@@ -2,6 +2,7 @@
 // time, in order: what builds up meanwhile goes in the next one), partial text comes back over SSE,
 // and end() returns the final text. If anything fails, `failed` says why and the caller falls back to
 // sending the whole recording as a file. See routes/api/voice/live.ts.
+import { spaceFetch } from '#/lib/space'
 import { errorText } from '#/lib/errors'
 
 const HEADERS = { 'X-Nocha-Voice': '1' }
@@ -10,7 +11,7 @@ const MAX_SAMPLES = 4 * 24_000 // per request; the route takes up to 5 s
 async function post(url: string, init: RequestInit = {}) {
   let res: Response
   try {
-    res = await fetch(url, { method: 'POST', ...init, headers: { ...HEADERS, ...init.headers } })
+    res = await spaceFetch(url, { method: 'POST', ...init, headers: { ...HEADERS, ...init.headers } })
   } catch {
     throw new Error('Nocha can’t be reached')
   }

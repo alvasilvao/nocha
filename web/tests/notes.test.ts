@@ -387,6 +387,24 @@ describe('links in the vault', () => {
     fs.rmSync(path.join(NOTES_DIR, 'Out'))
   })
 
+  it('keeps internal space files private even through a folder alias', async () => {
+    const { servableFile } = await import('#/server/attachments.server')
+    const data = path.join(NOTES_DIR, '.nocha')
+    fs.mkdirSync(data, { recursive: true })
+    fs.writeFileSync(path.join(data, 'key.txt'), 'secret')
+    fs.symlinkSync(data, path.join(NOTES_DIR, 'Alias'))
+    try {
+      expect(() => fileOf('.nocha/Secret')).toThrow()
+      expect(() => createNote('Alias/New', 'x')).toThrow(/private/)
+      expect(servableFile('Alias/key.txt')).toBeNull()
+      expect(servableFile('.nocha/key.txt')).toBeNull()
+      expect(fs.existsSync(path.join(data, 'New.md'))).toBe(false)
+    } finally {
+      fs.unlinkSync(path.join(NOTES_DIR, 'Alias'))
+      fs.rmSync(data, { recursive: true })
+    }
+  })
+
   it('still writes a folder that links inside the vault', () => {
     fs.mkdirSync(path.join(NOTES_DIR, 'Real'), { recursive: true })
     fs.symlinkSync(path.join(NOTES_DIR, 'Real'), path.join(NOTES_DIR, 'Alias'))

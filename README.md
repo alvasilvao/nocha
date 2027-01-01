@@ -76,9 +76,12 @@ The details, and what to do when a check fails: [Install](docs/install.md#requir
 curl -fsSL https://raw.githubusercontent.com/alvasilvao/nocha/release/install.sh | bash
 ```
 
-It puts Nocha's few files in `~/.local/share/nocha`, then `setup` checks this computer, asks which notes to
-use (a new folder, `~/nocha-notes`, or one you have, an Obsidian vault say), downloads the newest release (a
-few minutes), starts it and says what's next. To choose another folder later: `nocha notes`.
+Choose a **space** during setup. The default is `~/Nocha`. You can also choose an existing
+Markdown folder or Obsidian vault. Nocha keeps its database, jobs, settings and logs inside
+`.nocha/` in that folder. Keep the space private. It can contain credentials and executable scripts.
+
+Run `nocha space` to see the current folder and `nocha space DIR` to change it.
+If you still use two folders, [check compatibility before updating](docs/install.md#existing-installations).
 
 Installed already? The same line offers to update it, or to start fresh, which deletes nothing.
 

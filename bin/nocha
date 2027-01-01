@@ -3,7 +3,7 @@
 # compose.yml, with the settings in .env next to it (written by `setup`). docs/install.md.
 # Installed (install.sh), this folder holds a release's few files; in a clone of the repo, the code (CONTRIBUTING.md).
 #
-#   bin/nocha setup [--notes DIR] [--data DIR] [--no-start]
+#   bin/nocha setup [--space DIR] [--no-start]
 #                                               the whole install: check this computer (and offer to
 #                                               install Docker), ask which notes, write .env (where your notes and Nocha's
 #                                               data are, your uid, time zone, git name), make the data
@@ -27,15 +27,13 @@
 #                                               --private: only on your Tailscale network
 #   bin/nocha pair                                a one-time link (and QR code) that adds a device with a
 #                                               passkey: every device but this computer needs one
-#   bin/nocha notes [DIR]                         use the notes you have: choose their folder, and Nocha
-#                                               starts again with it
+#   bin/nocha recover-space                      restore settings after an interrupted space switch
+#   bin/nocha space [DIR | --choose]             show the active space, open DIR, or choose a folder
 #   bin/nocha start | stop | restart | status | logs
 #   bin/nocha tailscale                         start only its Tailscale (again); says why when it can't
 #   bin/nocha exec CMD...                         a command in Nocha (e.g. bin/nocha-runs start <job>)
 #
-# Your notes and the data folder are mounted, never copied: /notes and /data in the container. A data
-# folder from before (a native install, or a container that mounted it at its own path) is moved in
-# once, by `update`, while Nocha is stopped (bin/nocha-move-in).
+# Docker mounts the space at /notes, masks /notes/.nocha and mounts its contents separately at /data.
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
@@ -344,13 +342,13 @@ setup() {
   local notes="" asked="" data="" start=1 tz name email args=("$@")
   while (($#)); do
     case "$1" in
-    --notes | --data)
+    --space)
       (($# > 1)) || fail "setup: $1 needs a folder"
-      if [[ $1 == --notes ]]; then notes="$2"; else data="$2"; fi
+      notes="$2"
       shift 2
       ;;
     --no-start) start=""; shift ;;
-    *) fail "setup: unknown $1 (bin/nocha setup [--notes DIR] [--data DIR] [--no-start])" ;;
+    *) fail "setup: unknown $1 (bin/nocha setup [--space DIR] [--no-start])" ;;
     esac
   done
   if [[ -z "$(get NOCHA_IMAGE)" && -n $start ]]; then
@@ -366,35 +364,46 @@ setup() {
   fi
   [[ -z $FIRST ]] || { ok "Docker is ready, and there's room"; step "2 of $STEPS  Your notes"; }
   asked="$notes"
-  # The first setup at a terminal asks which notes; one with no terminal gets a folder of its own.
-  if [[ -z "$notes" && -z "$(get NOCHA_NOTES)" && -t 0 ]]; then
-    notes="$(ask_notes)" || fail "no folder chosen: nothing changed (bin/nocha setup to try again)"
+  local current id="" fetched_setup=""
+  current="$(get NOCHA_SPACE)"
+  if [[ -z "$current" && -n "$(get NOCHA_DATA)$(get NOCHA_NOTES)$(get NOCHA_IMAGE)" ]]; then
+    fail "This installation has no space configured. Keep the existing folders and see docs/install.md before upgrading."
   fi
-  notes="${notes:-$(get NOCHA_NOTES)}"
-  notes="${notes:-$HOME/nocha-notes}"
-  notes="$(full "$notes")"
-  data="${data:-$(get NOCHA_DATA)}"
-  # ~/nocha, unless that's where this code was cloned.
-  [[ -n "$data" ]] || { data="$HOME/nocha"; [[ "$data" -ef "$SRC" ]] && data="$HOME/nocha-data"; }
-  data="$(full "$data")"
-  [[ "$data" != "$notes" && "$data/" != "$notes/"* && "$notes/" != "$data/"* ]] ||
-    fail "the data folder and the notes must be apart (data $data, notes $notes)"
-  local d
-  for d in "$notes" "$data"; do
-    holdable "$d" || fail "$d has a \$, a quote, a backslash or a space and # in it, which Docker's settings can't hold: rename it, or choose another"
-    [[ ! "$d" -ef "$SRC" && "$d/" != "$SRC/"* ]] || fail "$d is in Nocha's code folder ($SRC): choose one outside it"
-  done
+  if [[ -n "$current" && -n "$notes" && "$(full "$notes")" != "$current" ]]; then
+    [[ -n "$start" ]] || fail "use bin/nocha space DIR to change spaces"
+    RELOCATING=1 load
+    lock
+    use_notes "$(full "$notes")"
+    return
+  fi
+  if [[ -z "$notes$current" && -t 0 ]]; then
+    notes="$(ask_notes)" || fail "no folder chosen: nothing changed"
+  fi
+  notes="$(full "${notes:-${current:-$HOME/Nocha}}")"
+  [[ -n "$notes" && "$notes" != "$HOME" && "$notes" != *:* && ! -L "$notes" ]] || fail "Choose a regular folder inside your home or on another disk"
+  data="$notes/.nocha"
+  check_space_path "$notes"
   # Other notes for a Nocha that's here already: a mistyped path isn't a new, empty folder.
   [[ -z "$asked" || -z "$(get NOCHA_IMAGE)" || -d "$notes" ]] || fail "there's no folder $notes: check the path"
   # Made by you, so they're yours (a folder Docker makes for a mount is root's): jobs/ too, which
   # update's trial mounts on its own before Nocha's first start would make it.
   local before=""
   [[ ! -f "$data/nocha.toml" ]] || before=1
-  mkdir -p "$notes" "$data/jobs"
+  if [[ -n "$current" ]]; then
+    load
+    id="$(get NOCHA_SPACE_ID)"
+  else
+    mkdir -p "$notes"
+    notes="$(cd "$notes" && pwd -P)"
+    data="$notes/.nocha"
+    check_space_path "$notes"
+    if [[ -n "$INSTALLED" && ! -f "$SRC/bin/nocha-space" ]]; then fetch "$SRC"; fetched_setup=1; fi
+    id="$(prepare_space "$notes")" || fail "could not prepare this space"
+  fi
   # A new Nocha, its notes chosen: its first start writes Getting started in them (welcome.server.ts, newInstall).
   if [[ -z $before && -z "$(get NOCHA_IMAGE)" ]]; then mkdir -p "$data/state" && : >"$data/state/new-install"; fi
   if [[ -n $FIRST ]]; then
-    ok "Your notes: $(short "$notes")"
+    ok "Your space: $(short "$notes")"
     if [[ -n $before ]]; then
       ok "Found an earlier Nocha's data in $(short "$data"): its jobs, posts and settings carry on"
     else
@@ -404,14 +413,13 @@ setup() {
   case "$notes" in
   *"/Library/Mobile Documents/"* | *iCloud* | *Dropbox* | *OneDrive* | *"Google Drive"* | *GoogleDrive* | *Sync*)
     say "Note: your notes are in a synced folder ($notes)."
-    echo "  That's fine; if you let Nocha keep a history of them (Settings → Notes), its git repo (.git) syncs too."
+    echo "  Exclude .nocha/ from live sync. It contains a live database, scripts and private credentials."
     ;;
   esac
   tz="${TZ:-$(timedatectl show -p Timezone --value 2>/dev/null || readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||' || echo UTC)}"
   name="$(git -C "$notes" config user.name 2>/dev/null || git config --global user.name 2>/dev/null || true)"
   email="$(git -C "$notes" config user.email 2>/dev/null || git config --global user.email 2>/dev/null || true)"
-  put NOCHA_NOTES "$notes"
-  put NOCHA_DATA "$data"
+  save_space "$notes" "$id"
   put NOCHA_UID "$(id -u)"
   put NOCHA_GID "$(id -g)"
   put TZ "${tz:-UTC}"
@@ -441,7 +449,7 @@ setup() {
     fi
     lock
     step "$((STEPS - 1)) of $STEPS  Getting Nocha (a few minutes, mostly downloading)"
-    [[ -z $INSTALLED ]] || fetch "$SRC"
+    [[ -z $INSTALLED || -n "${fetched_setup:-}" ]] || fetch "$SRC"
     update
     outro "$before"
   fi
@@ -453,7 +461,7 @@ setup() {
 # Each file is moved into place, so a script that's running (this one) goes on with the one it opened.
 fetch() { # folder
   local dir="$1" log tmp rel f
-  local files=(bin/nocha bin/nocha-updater compose.yml docker/Dockerfile RELEASE)
+  local files=(bin/nocha bin/nocha-space bin/nocha-updater compose.yml docker/Dockerfile RELEASE)
   [[ -n "$PUBLISHED" ]] || fail "NOCHA_PUBLISHED is empty: an installed Nocha runs published releases only"
   log="$(mktemp)"
   doing "Downloading Nocha" "$log" docker pull "$PUBLISHED:latest" ||
@@ -509,7 +517,7 @@ not_another() {
   [[ -n "$from" && ! "$(dirname "$from")" -ef "$SRC" ]] || return 0
   fail "there's a Nocha on this computer already, set up from $(short "$(dirname "$from")"). Nothing changed.
   To use or update that one, run bin/nocha there. To replace it from here: docker rm -f $name, then setup again (its notes and data stay).
-  For a second one beside it: NOCHA_CONTAINER=nocha2 and NOCHA_PORT=8797 in $ENV_FILE, then bin/nocha setup --data ~/nocha2"
+  For a second one beside it: NOCHA_CONTAINER=nocha2 and NOCHA_PORT=8797 in $ENV_FILE, then bin/nocha setup --space ~/Nocha2"
 }
 
 # What Nocha is and what's about to happen. Once: setup starts over after it has installed Docker.
@@ -604,11 +612,11 @@ pick_folder() {
 # A new folder for the notes, or the one you choose. It must be there: a mistyped path isn't a new one.
 ask_notes() {
   local a dir
-  printf '  Nocha works on a folder of notes, right where it is. Which one?\n    1) a new folder, ~/nocha-notes\n    2) notes I already have, an Obsidian vault say (choose the folder)\n  A new Nocha adds one folder to it, Getting started, on how it works. Delete it any time.\n  You can change this later with: bin/nocha notes\n' >&2
+  printf '  Choose your space. This folder keeps your notes, conversations, jobs and settings.\n    1) a new folder, ~/Nocha\n    2) notes I already have, an Obsidian vault say (choose the folder)\n  A new Nocha adds one folder to it, Getting started, on how it works. Delete it any time.\n  You can change this later with: bin/nocha space --choose\n' >&2
   while true; do
     read -r -p "  1 or 2 [1]: " a || return 1
     case "$a" in
-    "" | 1) printf '%s' "$HOME/nocha-notes"; return ;;
+    "" | 1) printf '%s' "$HOME/Nocha"; return ;;
     2) break ;;
     esac
   done
@@ -622,17 +630,30 @@ ask_notes() {
 notes() {
   local dir="${1:-}"
   if [[ -z "$dir" ]]; then
-    say "Choose your notes folder (a window opens, or type it here)" >&2
+    say "Choose your space (a window opens, or type it here)" >&2
     dir="$(pick_folder)" || fail "no folder chosen: nothing changed"
   fi
-  setup --notes "$dir"
+  if [[ -n "$(get NOCHA_IMAGE)" ]]; then
+    RELOCATING=1 load
+    lock
+    use_notes "$(full "$dir")"
+  else
+    setup --space "$dir"
+  fi
 }
 
 # ---- what every other command needs --------------------------------------------------------------
 load() {
   [[ -f "$ENV_FILE" ]] || fail "no settings yet: bin/nocha setup first"
-  DATA="$(get NOCHA_DATA)" NOTES="$(get NOCHA_NOTES)"
-  [[ -n "$DATA" && -n "$NOTES" ]] || fail "$ENV_FILE needs NOCHA_DATA and NOCHA_NOTES: bin/nocha setup"
+  NOTES="$(get NOCHA_SPACE)"
+  [[ "$NOTES" == /* && "$(get NOCHA_SPACE_ID)" =~ ^[0-9a-f]{32}$ ]] ||
+    fail "This version requires a space. Keep existing folders intact and see docs/install.md before upgrading."
+  DATA="$NOTES/.nocha"
+  if [[ -z "${RELOCATING:-}" ]]; then
+    [[ ! -L "$NOTES" && ! -L "$DATA" && ! -L "$DATA/state" && ! -L "$DATA/state/space-id" && -f "$DATA/state/space-id" &&
+       "$(cat "$DATA/state/space-id")" == "$(get NOCHA_SPACE_ID)" ]] ||
+      fail "Space missing or replaced at $NOTES. Reconnect it or use bin/nocha space DIR."
+  fi
   NAME="$(get NOCHA_CONTAINER)"; NAME="${NAME:-nocha}"
   PORT="$(get NOCHA_PORT)"; PORT="${PORT:-8787}"
   NOCHA_UID="$(get NOCHA_UID)"; NOCHA_UID="${NOCHA_UID:-$(id -u)}"
@@ -644,7 +665,7 @@ load() {
 # The sign-in volume of a Nocha from before compose is the same volume, made by docker run: compose says
 # so every time, and uses it.
 compose() {
-  NOCHA_SRC="${NOCHA_HOST_SRC:-$SRC}" NOCHA_INSTALLED="$INSTALLED" NOCHA_CLONE="$([[ -n $INSTALLED ]] || echo 1)" NOCHA_BROWSE_HOME="${NOCHA_BROWSE_HOME:-$HOME}" docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" "$@" \
+  NOCHA_SPACE="$NOTES" NOCHA_SPACE_ID="$(get NOCHA_SPACE_ID)" NOCHA_SRC="${NOCHA_HOST_SRC:-$SRC}" NOCHA_INSTALLED="$INSTALLED" NOCHA_CLONE="$([[ -n $INSTALLED ]] || echo 1)" NOCHA_BROWSE_HOME="${NOCHA_BROWSE_HOME:-$HOME}" docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" "$@" \
     2> >(grep -v 'already exists but was not created by Docker Compose' >&2)
 }
 
@@ -722,14 +743,15 @@ claude_folder() { # image
 # starting (no image to pull, offline) doesn't keep Nocha from starting.
 up() { # image
   # Its folder in the data folder, made by you (a folder Docker makes for a mount is root's).
-  mkdir -p "$DATA/state/tailscale"
+  [[ -n "${REMOTE_SPACE:-}" ]] || mkdir -p "$DATA/state/tailscale"
   local ts=1
   tailscale_up "$1" || ts=""
   claude_folder "$1" || say "Claude's folder couldn't be brought up to date (docs/install.md, troubleshooting)" >&2
   NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --force-recreate nocha >/dev/null || return 1
   # It's this one that must answer, not something else on the port.
   running && answers_inside "$NAME" 90 && { [[ -n $INSIDE ]] || answers "http://127.0.0.1:$PORT/" 10; } || return 1
-  [[ -z $ts ]] || tailscale_stays "$1" || true
+  docker exec "$NAME" rm -f /data/state/initializing || return 1
+  [[ -z $ts || -n "${REMOTE_SPACE:-}" ]] || tailscale_stays "$1" || true
 }
 
 # Twice, as its first start downloads its image; what Docker said is shown when it can't.
@@ -813,7 +835,7 @@ updater() {
   fi
   # Whose Docker's socket is, seen from a container (a Mac's is its VM's).
   gid="$(docker run --rm --network none --entrypoint stat -v /var/run/docker.sock:/s "$image" -c %g /s 2>/dev/null || echo 0)"
-  mkdir -p "$DATA/state/update"
+  [[ -n "${REMOTE_SPACE:-}" ]] || mkdir -p "$DATA/state/update"
   NOCHA_HOST_SRC="$folder" NOCHA_UPDATER_CODE="$code" NOCHA_UPDATER_IMAGE="$image" NOCHA_DOCKER_GID="$gid" \
     compose --progress quiet up -d --no-build updater >/dev/null 2>&1 ||
     say "The updater didn't start (bin/nocha logs updater): the page has commands instead of its buttons" >&2
@@ -824,39 +846,92 @@ updater() {
   done < <(docker images --format '{{.Repository}}:{{.Tag}}' "$PUBLISHED")
 }
 
-# The folder picked in Settings → Notes (the updater runs this; lib/folders.py has checked it). If Nocha doesn't
-# come up with it, back to the notes before.
-use_notes() { # folder
-  local dir="${1:-}" was toml="$DATA/nocha.toml" history="$DATA/state/notes-history" t
-  # Recheck at switch time in a fresh reader. The manager has no home mount.
+# The active path and its identity change together, including on an interrupted write.
+save_space() {
+  local tmp
+  [[ "$2" =~ ^[0-9a-f]{32}$ ]] || fail "invalid space identifier"
+  tmp="$(mktemp "$ENV_FILE.XXXXXX")" || return 1
+  { grep -vE '^(NOCHA_(SPACE|SPACE_ID))=' "$ENV_FILE" 2>/dev/null || true
+    printf 'NOCHA_SPACE=%s\nNOCHA_SPACE_ID=%s\n' "$1" "$2"
+  } >"$tmp" || return 1
+  mv -f "$tmp" "$ENV_FILE"
+}
+
+check_space_path() {
+  holdable "$1" && [[ "$1" == /* && "$1" != *:* && "$1" != */.nocha && "$1" != */.nocha/* &&
+    "$1" != *[[:space:]] && "$1" != "$HOME" && "$1/" != "$SRC/"* && "$SRC/" != "$1/"* ]] ||
+    fail "Choose a space outside Nocha's installation and internal folders"
+}
+
+prepare_space() { # folder
+  local dir="$1" image answer args=()
+  image="$(get NOCHA_IMAGE)"
+  if [[ -z $INSIDE && -d "$dir/.nocha" ]]; then
+    [[ -t 0 ]] && read -r -p "Trust $dir? Its jobs and scripts can run on this computer. [y/N] " answer &&
+      [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]] ||
+      fail "Open this space interactively to confirm trust"
+    args=(--trust)
+  fi
+  if [[ -z $INSIDE ]] && python3 -I -c 'import sys; assert sys.version_info >= (3, 9)' 2>/dev/null &&
+    { [[ ! -d "$dir/.nocha" ]] || python3 -I -c 'import tomllib' 2>/dev/null; }; then
+    python3 -I "$SRC/bin/nocha-space" "$dir" ${args[@]+"${args[@]}"}
+  else
+    if [[ -z "$image" ]]; then
+      [[ -n "$INSTALLED" && -s "$SRC/RELEASE" ]] || fail "Preparing this space from a clone needs Python 3.11 or later"
+      image="$PUBLISHED:$(cat "$SRC/RELEASE")"
+    fi
+    docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+      --user "$(id -u):$(id -g)" -v "$dir:/space" \
+      --entrypoint python3 "$image" -I /app/bin/nocha-space /space ${args[@]+"${args[@]}"}
+  fi
+}
+
+# On a failed start put the original settings back. Never remove the original data.
+recover_space() {
+  trap - INT TERM HUP
+  local tmp
+  tmp="$(mktemp "$ENV_FILE.XXXXXX")" || fail "Could not create temporary settings"
+  cp -p "$ENV_FILE.before-space" "$tmp" && mv -f "$tmp" "$ENV_FILE" || fail "Could not restore settings"
+  REMOTE_SPACE=""
+  load
+  (start_it) || fail "Settings restored. Check bin/nocha logs before restarting."
+  rm -f "$ENV_FILE.before-space"
+  fail "Could not activate the new space. Restored $NOTES"
+}
+
+activate_space() { # destination id
+  save_space "$1" "$2" || recover_space
+  NOTES="$1" DATA="$1/.nocha"
+  if [[ -n $INSIDE ]]; then REMOTE_SPACE=1; fi
+  (start_it) || recover_space
+  trap - INT TERM HUP
+  rm -f "$ENV_FILE.before-space"
+}
+
+use_notes() {
+  local dir="${1:-}" id
   if [[ -n "$INSIDE" ]]; then
     python3 /app/lib/folders.py verify "$dir" "$NOCHA_BROWSE_HOME" "$DATA" "$NOCHA_HOST_SRC" ||
-      fail "Cannot use this notes folder: nothing changed"
+      fail "Cannot use this space"
   else
-    [[ "$dir" == /* && -d "$dir" && -w "$dir" ]] || fail "Nocha can't write in $dir: nothing changed"
+    [[ -d "$dir" && -w "$dir" && ! -L "$dir" ]] || fail "Choose an existing writable folder"
+    dir="$(cd "$dir" && pwd -P)"
   fi
-  [[ "$DATA" != "$dir" && "$DATA/" != "$dir/"* && "$dir/" != "$DATA/"* ]] || fail "the data folder and the notes must be apart"
-  was="$NOTES"
-  [[ "$dir" != "$was" ]] || return 0
-  [[ ! -L "$toml" && ! -L "$DATA/state" ]] || fail "$toml is a link: nothing changed"
-  # A folder inside the old notes, chosen before (nocha.toml), isn't in these: all of the new one.
-  if [[ -f "$toml" ]]; then
-    cp "$toml" "$toml.before"
-    t="$(mktemp "$toml.XXXXXX")" && sed 's|^notes[[:space:]]*=.*|notes = "/notes"|' "$toml.before" >"$t" && mv -f "$t" "$toml"
+  check_space_path "$dir"
+  if [[ "$dir" == "$NOTES" ]]; then
+    load
+    [[ -n $INSIDE ]] || running || start_it
+    return 0
   fi
-  # A history was agreed for the other folder: asked again for this one.
-  [[ ! -f "$history" || -L "$history" ]] || mv -f "$history" "$history.before"
-  put NOCHA_NOTES "$dir"
-  NOTES="$dir"
-  if ! (start_it); then
-    put NOCHA_NOTES "$was"
-    NOTES="$was"
-    [[ ! -f "$toml.before" ]] || mv -f "$toml.before" "$toml"
-    [[ ! -f "$history.before" ]] || mv -f "$history.before" "$history"
-    (start_it) || true
-    fail "Nocha didn't start with $dir: back on the notes before"
-  fi
-  rm -f "$toml.before" "$history.before"
+  [[ "$dir/" != "$NOTES/"* && "$NOTES/" != "$dir/"* ]] || fail "Spaces cannot be nested"
+  id="$(prepare_space "$dir")" || fail "Cannot prepare this folder. Open existing spaces with nocha space DIR on this computer."
+  [[ "$id" != "$(get NOCHA_SPACE_ID)" || ! -d "$NOTES" ]] || fail "This is a copy of the active space"
+  wait_runs
+  [[ ! -e "$ENV_FILE.before-space" && ! -L "$ENV_FILE.before-space" ]] || fail "An interrupted change needs bin/nocha recover-space"
+  cp -p "$ENV_FILE" "$ENV_FILE.before-space"
+  trap recover_space INT TERM HUP
+  compose stop nocha tailscale || recover_space
+  activate_space "$dir" "$id"
 }
 
 # Landlock can be there and still refuse Nocha's own folders or your notes (lib/landlock.py, --check: exit 3), so
@@ -923,18 +998,6 @@ start_it() {
   updater
   say "Up: http://127.0.0.1:$PORT"
   confine_check
-}
-
-# The data folder made for another layout (its notes at a path on this computer, not /notes): moved
-# in, by the new image, while nothing else runs.
-move_in() { # image
-  local notes
-  # A new data folder has no nocha.toml yet: nothing to move.
-  notes="$(sed -n 's/^\s*notes\s*=\s*"\(.*\)".*/\1/p' "$DATA/nocha.toml" 2>/dev/null | head -1 || true)"
-  [[ -z "$notes" || "$notes" == /notes || "$notes" == /notes/* ]] && return 0
-  say "Moving the data folder in: notes $notes → /notes, data $DATA → /data"
-  docker run --rm --user "$NOCHA_UID:$NOCHA_GID" --entrypoint python3 \
-    -v "$DATA:/data" -v "$NOTES:/notes" "$1" /app/bin/nocha-move-in --data "$DATA" --notes "$NOTES"
 }
 
 # A copy of the database (consistent, while Nocha may still write) in state/, before every update: what puts it back if
@@ -1026,7 +1089,7 @@ trial() { # image
   local image="$1" smoke trial_name code bad=()
   # The trial copies the notes (not their history) and the jobs: room for them where the copy goes.
   local need avail
-  need="$(du -skc --exclude=.git "$NOTES" "$DATA/jobs" 2>/dev/null | tail -1 | cut -f1 || true)"
+  need="$(du -skc --exclude=.git --exclude=.nocha --exclude=".nocha-stage-*" "$NOTES" "$DATA/jobs" 2>/dev/null | tail -1 | cut -f1 || true)"
   avail="$(df -Pk "${TMPDIR:-/tmp}" | awk 'NR==2 {print $4}')"
   [[ -z "$need" || -z "$avail" ]] || ((avail > need + 100 * 1024)) ||
     fail "not enough room in ${TMPDIR:-/tmp} for a copy of the notes and jobs to try the new version on ($((need / 1024)) MB): TMPDIR=… bin/nocha update"
@@ -1039,7 +1102,7 @@ trial() { # image
     docker run --rm --user "$NOCHA_UID:$NOCHA_GID" --entrypoint node -v "$DATA/state:/live" -v "$smoke/data/state:/out" -w /app/web "$image" -e \
       "require('better-sqlite3')('/live/nocha.db', { readonly: true }).backup('/out/nocha.db').catch((e) => { console.error(e); process.exit(1) })"
   fi
-  [[ -d "$NOTES" ]] && tar -C "$NOTES" --exclude ./.git -cf - . | tar -C "$smoke/notes" -xf -
+  [[ -d "$NOTES" ]] && tar -C "$NOTES" --exclude ./.git --exclude ./.nocha --exclude './.nocha-stage-*' -cf - . | tar -C "$smoke/notes" -xf -
   [[ -d "$DATA/agents" ]] && cp -R "$DATA/agents" "$smoke/data/agents"
   [[ -d "$DATA/jobs" ]] && tar -C "$DATA/jobs" -cf - . | tar -C "$smoke/data/jobs" -xf -
   printf 'notes = "/notes"\n' >"$smoke/data/nocha.toml"
@@ -1208,7 +1271,6 @@ update() { # [image]
   [[ -n "$prev" ]] || docker rm -f "$NAME-tailscale" "$NAME-updater" >/dev/null 2>&1 || true
   remove_old
   stop_native
-  move_in "$image"
   if up "$image"; then
     trap - INT TERM HUP
     # The same version again: what `rollback` goes back to, and its database, stay.
@@ -1366,7 +1428,15 @@ cmd="${1:-}"
 (($#)) && shift
 case "$cmd" in
 setup) setup "$@"; exit 0 ;;
-notes) notes "$@"; exit 0 ;;
+space)
+  if [[ $# == 0 ]]; then load; printf 'Space: %s\n' "$NOTES"
+  elif [[ "$1" == --choose ]]; then notes
+  else notes "$@"; fi
+  exit 0 ;;
+recover-space)
+  [[ -f "$ENV_FILE.before-space" && ! -L "$ENV_FILE.before-space" ]] || fail "No interrupted space change"
+  lock
+  recover_space ;;
 check | image | deploy)
   [[ -z $INSTALLED ]] || fail "$cmd is for working on Nocha's code: clone the repo for that (CONTRIBUTING.md)" ;;
 esac

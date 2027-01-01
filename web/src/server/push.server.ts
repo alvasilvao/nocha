@@ -340,9 +340,10 @@ async function sendToAll(payload: Payload, urgency: webpush.Urgency, only?: stri
       ? stmt(`SELECT endpoint, p256dh, auth, session_hash FROM push_subscriptions WHERE endpoint = ? AND ${LET_IN}`).all(only, Date.now())
       : stmt(`SELECT endpoint, p256dh, auth, session_hash FROM push_subscriptions WHERE ${LET_IN}`).all(Date.now())
   ) as SubRow[]
-  const plain = JSON.stringify(payload)
+  const scoped = { ...payload, space: process.env.NOCHA_SPACE_ID || undefined }
+  const plain = JSON.stringify(scoped)
   const origin = subs.some(takesDeclarative) ? address() : null
-  const apple = origin ? JSON.stringify(declarative(payload, origin)) : plain
+  const apple = origin ? JSON.stringify(declarative(scoped, origin)) : plain
   // A topic (≤ 32 URL-safe chars) lets the push service drop an undelivered older one for the
   // channel. It travels in clear (the payload doesn't), so it's a hash, not the channel's name.
   const topic = createHash('sha256').update(payload.tag).digest('base64url').slice(0, 16)

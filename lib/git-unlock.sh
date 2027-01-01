@@ -16,11 +16,16 @@ unlock_git() {
 #   add_all <repo folder>
 add_all() {
   local d only=(.)
+  if [[ "${2:-}" == notes ]]; then
+    # A literal ignored directory as a pathspec makes git add fail. A glob
+    # excludes the directory entry and its contents even if ignores are removed.
+    only+=(":(exclude,icase).[n]ocha" ":(exclude,icase).[n]ocha/*" ":(exclude,icase).[n]ocha-stage-*")
+  fi
   while IFS= read -r -d '' d; do
     d="${d#./}"
     d="${d%/*}"
     echo "not kept in the history: $1/$d, a git repository of its own" >&2
     only+=(":(exclude,literal)$d")
-  done < <(cd "$1" && find . -path ./.git -prune -o -iname .git -print0 -prune 2>/dev/null)
+  done < <(cd "$1" && find . \( -path ./.git -o -ipath ./.nocha -o -ipath "./.nocha-stage-*" \) -prune -o -iname .git -print0 -prune 2>/dev/null)
   git -C "$1" add -A -- "${only[@]}"
 }

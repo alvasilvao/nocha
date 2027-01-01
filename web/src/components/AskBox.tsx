@@ -1,6 +1,7 @@
 // "Ask Tutor…" at the bottom of a DM with an agent (lib/dm.ts): my question becomes a post there
 // and the agent answers in its thread, which opens. The draft waits in this browser
 // (iOS suspending the app) until it's sent.
+import { spaceKey } from '#/lib/space'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -14,7 +15,7 @@ import { DM_CHANNEL } from '#/lib/dm'
 import { pastedWords } from '#/lib/pasted'
 
 // The default agent's DM keeps the key it had before other agents had DMs, so a draft there isn't lost.
-const draftKey = (channel: string) => (channel === DM_CHANNEL ? 'nocha:ask-claude-draft' : `nocha:ask-draft:${channel}`)
+const draftKey = (channel: string) => spaceKey(channel === DM_CHANNEL ? 'nocha:ask-claude-draft' : `nocha:ask-draft:${channel}`)
 
 /** Puts a question in the DM's box, after what's typed there: the box reads it when it starts. */
 export function suggestQuestion(channel: string, question: string) {

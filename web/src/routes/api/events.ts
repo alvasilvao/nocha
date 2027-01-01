@@ -2,6 +2,7 @@
 // so open pages refresh by themselves. First, the server's build (`event: build`): a page from an
 // older build reloads (src/routes/__root.tsx). It ends when the device's sign-in does (signed out,
 // removed): start.ts checks that only as it opens.
+import { SPACE } from '#/lib/space'
 import { createFileRoute } from '@tanstack/react-router'
 import { BUILD } from '#/lib/build'
 import { sessionGood } from '#/server/auth.server'
@@ -39,7 +40,7 @@ export const Route = createFileRoute('/api/events')({
                 controller.close()
               } catch {}
             })
-            send(`retry: 3000\nevent: build\ndata: ${BUILD}\n\n`)
+            send(`retry: 3000\nevent: space\ndata: ${SPACE}\n\nevent: build\ndata: ${BUILD}\n\n`)
           },
           cancel() {
             cleanup()

@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { withoutDots } from '#/lib/note-links'
 import { HttpError } from './http.server'
-import { NOTES_DIR, markChanged } from './notes.server'
+import { NOTES_DIR, checkInVault, markChanged } from './notes.server'
 import { folders } from './paths.server'
 
 /** The biggest file taken. */
@@ -96,6 +96,7 @@ export function saveAttachment(rawName: string, type: string, bytes: Buffer, now
   const folder = folders().attachments
   const dir = vaultFile(folder)
   if (!dir) throw new HttpError('The attachments folder isn’t in the vault (nocha.toml)', 500)
+  checkInVault(path.join(dir, 'upload'))
   fs.mkdirSync(dir, { recursive: true })
   const name = cleanFileName(rawName, type, now)
   const ext = path.extname(name)

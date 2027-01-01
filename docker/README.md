@@ -11,7 +11,8 @@ then Nocha and the scheduler; if either ends, the container ends and Docker star
 - `/data`: the data folder (jobs, Nocha's database, run history, `nocha.toml`, `.env`). Claude's
   sessions and memory are in its `state/claude-projects` (`~/.claude/projects` is a link there, so no
   job can write another's), and Claude's settings file in `state/claude.json`.
-- `/notes`: the notes, mounted from wherever they are.
+- `/notes` mounts the selected space. Its `.nocha/` directory is masked read-only here and available through `/data`.
+- `/recovery` holds an independent mirror of each space's notes history when enabled.
 - `/home/node/.claude`: Claude Code's sign-in, a named volume (`nocha-claude`), never a folder: its
   config entries must stay root's so runs can't change them, and `docker/start` refuses otherwise.
 - It runs as you (compose.yml's `user`, from `.env`'s `NOCHA_UID`). A uid the image doesn't know gets a

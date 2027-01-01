@@ -8,6 +8,7 @@ export const RETRY_MAX_MS = 60_000
 export function liveEvents(
   url: string,
   on: {
+    space?: (id: string) => void
     message: () => void
     /** The server's build, sent first on each stream. */
     build: (id: string) => void
@@ -24,6 +25,7 @@ export function liveEvents(
     timer = undefined
     const es = (events = new EventSource(url))
     es.onmessage = on.message
+    if (on.space) es.addEventListener('space', (e) => on.space?.((e as MessageEvent<string>).data))
     es.addEventListener('build', (e) => on.build((e as MessageEvent<string>).data))
     es.onopen = () => {
       wait = RETRY_MS

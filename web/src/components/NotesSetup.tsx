@@ -77,7 +77,7 @@ function Folder({ s, onDone }: { s: SetupState; onDone: () => Promise<void> }) {
   return (
     <>
       <Group
-        title="Folder"
+        title="Space"
         note={
           s.gettingStarted && (
             <>

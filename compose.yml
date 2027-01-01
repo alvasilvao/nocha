@@ -3,8 +3,7 @@
 # copy of your data, waits for a run that's going, then starts this with NOCHA_IMAGE set to it.
 #
 # .env (bin/nocha setup writes it):
-#   NOCHA_NOTES     your notes: an Obsidian vault, or an empty folder (full path). Mounted, never copied.
-#   NOCHA_DATA      Nocha's own folder: jobs, its database, run history (full path)
+#   NOCHA_SPACE     one folder with notes and private .nocha data
 #   NOCHA_UID/GID   who Nocha runs as: you, so what it writes in those folders is yours
 #   TZ            the time zone jobs run in, e.g. Europe/Berlin
 #   NOCHA_NAME                        what Nocha calls you, until Settings → Profile (optional)
@@ -31,7 +30,9 @@ services:
       NOCHA_REQUESTS: /run/nocha-management/requests
       NOCHA_GIT_EMAIL: ${NOCHA_GIT_EMAIL:-}
       # Where /notes is on this computer: Welcome shows it (the path, not access to anything else).
-      NOCHA_NOTES_ON_HOST: ${NOCHA_NOTES:-}
+      NOCHA_NOTES_ON_HOST: ${NOCHA_SPACE:?run bin/nocha setup}
+      NOCHA_SPACE_ID: ${NOCHA_SPACE_ID:?run bin/nocha setup}
+      NOCHA_LEGACY_SPACE: ${NOCHA_LEGACY_SPACE:-}
       NOCHA_CODE_ON_HOST: ${NOCHA_SRC:-}
       # 1: installed, not a clone of the code (Settings → Updates' command differs).
       NOCHA_INSTALLED: ${NOCHA_INSTALLED:-}
@@ -39,8 +40,20 @@ services:
       NOCHA_SCHEDULER: ${NOCHA_SCHEDULER:-on}
     volumes:
       - management:/run/nocha-management
-      - ${NOCHA_DATA:?run bin/nocha setup}:/data
-      - ${NOCHA_NOTES:?run bin/nocha setup}:/notes
+      - type: bind
+        source: ${NOCHA_SPACE:?run bin/nocha setup}/.nocha
+        target: /data
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${NOCHA_SPACE:?run bin/nocha setup}
+        target: /notes
+        bind: { create_host_path: false }
+      - recovery:/recovery
+      # Never expose private files under a notes-only grant.
+      - type: tmpfs
+        target: /notes/.nocha
+        read_only: true
+        tmpfs: { size: 4096 }
       # Claude's sign-in, Nocha's own (never your ~/.claude): a named volume, so its config stays
       # root's and runs can't change it (docker/start checks).
       - claude:/home/node/.claude
@@ -91,7 +104,7 @@ services:
       # tailscaled's own cache of its log settings (else it tries / and says so)
       HOME: /tmp
     volumes:
-      - ${NOCHA_DATA:?run bin/nocha setup}/state/tailscale:/nocha
+      - ${NOCHA_SPACE:?run bin/nocha setup}/.nocha/state/tailscale:/nocha
     entrypoint:
       - /bin/sh
       - -c
@@ -182,7 +195,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - management:/run/nocha-management
       - ${NOCHA_SRC:-.}:${NOCHA_SRC:-/code}
-      - ${NOCHA_DATA:?run bin/nocha setup}:${NOCHA_DATA:?run bin/nocha setup}
+      - ${NOCHA_SPACE:?run bin/nocha setup}/.nocha:${NOCHA_SPACE:?run bin/nocha setup}/.nocha
     entrypoint: ["/usr/bin/tini", "--", "/bin/bash", "${NOCHA_UPDATER_CODE:-${NOCHA_SRC:-/code}}/bin/nocha-updater"]
     command: ["listen"]
     healthcheck:
@@ -198,6 +211,7 @@ services:
         max-size: 5m
         max-file: "2"
 volumes:
+  recovery:
   management:
     name: ${NOCHA_CONTAINER:-nocha}-management
   claude:

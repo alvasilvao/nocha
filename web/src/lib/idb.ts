@@ -1,3 +1,4 @@
+import { spaceKey } from '#/lib/space'
 // A one-store IndexedDB database, opened for each request and closed after (lib/outbox.ts,
 // lib/voice-queue.ts). Browser only.
 
@@ -5,7 +6,7 @@
 export function idbStore(db: string, store: string) {
   const open = () =>
     new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open(db, 1)
+      const req = indexedDB.open(spaceKey(db), 1)
       req.onupgradeneeded = () => req.result.createObjectStore(store, { keyPath: 'id', autoIncrement: true })
       req.onsuccess = () => resolve(req.result)
       req.onerror = () => reject(req.error)

@@ -2,6 +2,7 @@
 // this device, keep the app icon's number and clear a channel's notifications. The server
 // functions /settings calls are in functions/push.ts; the server side in server/push.server.ts.
 //
+import { SPACE, spaceFetch } from '#/lib/space'
 import { claimPushDevice, removePushDevice, savePushSubscription } from '#/functions/push'
 import { aside } from '#/lib/server-fetch'
 import { isStandalone } from '#/lib/viewport'
@@ -18,7 +19,7 @@ const isIos = () =>
 export async function registerWorker() {
   if (!('serviceWorker' in navigator)) return null
   try {
-    return await navigator.serviceWorker.register('/sw.js', { scope: '/' })
+    return await navigator.serviceWorker.register(SPACE ? `/sw.js?space=${SPACE}` : '/sw.js', { scope: '/' })
   } catch (e) {
     console.warn('service worker:', e)
     return null
@@ -124,7 +125,7 @@ export function readStartedAt() {
   // Its address as it was asked for: the router may have written it another way since.
   const u = new URL(nav.name, location.origin)
   if (u.pathname === '/') return
-  void fetch('/api/notifications', {
+  void spaceFetch('/api/notifications', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ opened: u.pathname + u.search }),
@@ -133,7 +134,7 @@ export function readStartedAt() {
 
 // A tapped notification's link, saved by public/sw.js before it opens the app (an iPhone can drop
 // the message it sends, or open the app at / instead of the link).
-const PENDING_CACHE = 'nocha-pending-open'
+const PENDING_CACHE = SPACE ? `nocha-pending-open-${SPACE}` : 'nocha-pending-open'
 const PENDING_KEY = '/__pending-open'
 /** Older than this, a saved link is stale (a tap already handled without clearing it). */
 const PENDING_MAX_MS = 2 * 60_000

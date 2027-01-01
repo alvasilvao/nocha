@@ -14,3 +14,7 @@ state/
 # The updater's temporary files (compose.yml)
 /.tmp/
 .env.lock.d/
+
+.env.before-space
+.nocha/
+.nocha-stage-*/

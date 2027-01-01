@@ -5,6 +5,20 @@ set -euo pipefail
 cd /app
 umask 077
 
+# Fail before loading settings or starting jobs if either mount is wrong.
+if [[ -n "${NOCHA_SPACE_ID:-}" ]]; then
+  [[ "$NOCHA_SPACE_ID" =~ ^[0-9a-f]{32}$ && ! -L /data/state && ! -L /data/state/space-id &&
+     "$(cat /data/state/space-id)" == "$NOCHA_SPACE_ID" ]] || { echo "Wrong space mounted" >&2; exit 1; }
+  awk '$5 == "/notes/.nocha" && $6 ~ /^ro(,|$)/ { masked=1 } END { exit !masked }' /proc/self/mountinfo &&
+    [[ ! -e /notes/.nocha/state ]] || { echo "Internal space files are exposed to notes" >&2; exit 1; }
+  if [[ ! -f /data/state/initializing && ( ! -s /data/state/nocha.db || ! -f /data/nocha.toml ) ]]; then
+    echo "Missing space settings or database. Restore the original space before starting." >&2
+    exit 1
+  fi
+  [[ ! -L /data/nocha.toml && ! -L /data/.env && ! -L /data/jobs && ! -L /data/state/nocha.db ]] ||
+    { echo "Refusing linked space settings, jobs or database" >&2; exit 1; }
+fi
+
 # Running as you (compose.yml's user), with a uid the image doesn't know: a name for it (the Dockerfile).
 uid="$(id -u)" gid="$(id -g)"
 getent group "$gid" >/dev/null || echo "nocha:x:$gid:" >>/etc/group

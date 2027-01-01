@@ -1,3 +1,4 @@
+import { LEGACY_SPACE, SPACE } from '#/lib/space'
 import { HeadContent, Outlet, Scripts, createRootRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { PaletteContext } from '#/components/AgentIcon'
@@ -153,6 +154,8 @@ export const Route = createRootRoute({
       { charSet: 'utf-8' },
       // Which build this page is (lib/build.ts).
       { name: 'nocha-build', content: BUILD },
+      { name: 'nocha-space', content: SPACE },
+      { name: 'nocha-legacy', content: LEGACY_SPACE ? '1' : '0' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover' },
       ...themeColorMeta(loaderData?.settings ?? DEFAULT_SETTINGS),
       // Added to the Home Screen, it opens as its own full-screen app (no Safari bars, and the
@@ -415,6 +418,9 @@ function Layout() {
     let stale = false
     let newBuild = ''
     const events = liveEvents('/api/events', {
+      space: (id) => {
+        if (id !== SPACE) location.replace('/')
+      },
       message: live.changed,
       build: (server) => {
         if (server === BUILD || server === 'dev' || BUILD === 'dev') {

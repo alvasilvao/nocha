@@ -2,6 +2,7 @@
 // MediaRecorder only makes webm/opus, so this taps the raw samples with an AudioWorklet instead.
 // Browser only. Needs a secure page (https or localhost), which Nocha is.
 
+import { spaceFetch } from '#/lib/space'
 import { measureMic } from '#/lib/perf'
 
 const RATE = 24_000
@@ -216,7 +217,7 @@ function toWav(x: Float32Array, rate: number) {
 export async function postWav(url: string, wav: Blob) {
   let res: Response
   try {
-    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav })
+    res = await spaceFetch(url, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav })
   } catch (e) {
     // As it came: isUnavailable (lib/errors.ts) knows it, so it reads as offline and not as a failure.
     throw Object.assign(e instanceof Error ? e : new Error(String(e)), { status: 0 })

@@ -1,9 +1,10 @@
 // The notes being edited on this page (components/NoteSession.tsx), and renaming them while they are: what's
 // typed meanwhile goes to the note under its new name. Browser only.
 
+import { spaceKey } from '#/lib/space'
 import { keepLocal } from '#/lib/keep-local'
 
-export const DRAFT = 'note-draft:'
+export const DRAFT = spaceKey('note-draft:')
 export const draftKey = (id: string) => DRAFT + id
 
 /**

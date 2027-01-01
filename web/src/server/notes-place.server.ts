@@ -203,6 +203,7 @@ export function chooseDaily(folder: string, format: string, restart: () => void 
 export function chooseFolder(dir: string, restart: () => void = () => void setTimeout(() => process.exit(75), 400)) {
   const p = allowed(dir)
   if (!p) throw new Error('Not a place notes can go')
+  if (process.env.NOCHA_SPACE_ID) throw new Error('Use nocha space DIR to open a different space')
   if (p === path.resolve(NOTES_DIR)) return { path: p, restarting: false }
   if (roots().includes(p)) throw new Error('Pick a folder inside it, not the whole of it')
   if ([ROOT, CODE].some((own) => inside(path.resolve(own), p))) throw new Error('That folder holds Nocha itself: pick one inside it')

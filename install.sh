@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install Nocha:  curl -fsSL https://raw.githubusercontent.com/alvasilvao/nocha/release/install.sh | bash
-# Options go to `nocha setup`:  … | bash -s -- --notes ~/notes
+# Options go to `nocha setup`:  … | bash -s -- --space ~/Nocha
 # It gets the launcher (bin/nocha) into ~/.local/share/nocha (NOCHA_APP=…) and runs its setup, which checks this
 # computer, asks which notes to use and downloads the newest release. No copy of the code is made.
 # Installed already: it asks whether to update or start fresh, which deletes nothing. With no terminal, it updates.
@@ -40,7 +40,7 @@ not_another() {
   fail "there's a Nocha on this computer already, set up from another folder$dir. Nothing changed.
   To use or update that one, run bin/nocha there. To replace it: docker rm -f $NAME, then this again (its notes and data stay).
   For a second one beside it: put NOCHA_CONTAINER=nocha2, NOCHA_PORT=8797 and NOCHA_CLAUDE_VOLUME=nocha2-claude in
-  $(short "$APP")/.env, then this again, with  bash -s -- --data ~/nocha2"
+  $(short "$APP")/.env, then this again, with  bash -s -- --space ~/Nocha2"
 }
 
 # The newest release's number (v1.2.3), from where GitHub sends its "latest" page; nothing when it can't be asked.
@@ -99,11 +99,16 @@ keep() { # release
 # If the new one can't be set up, or it's stopped before it is, this one is put back.
 fresh() {
   local notes a lock pid
-  data="$(get NOCHA_DATA)" notes="$(get NOCHA_NOTES)"
-  [[ -n "$data" ]] || fail "$APP/.env doesn't say where Nocha's data is: nothing changed"
+  notes="$(get NOCHA_SPACE)"
+  [[ "$notes" == /* && "$(get NOCHA_SPACE_ID)" =~ ^[0-9a-f]{32}$ ]] || fail "No space configured. Nothing changed."
+  data="$notes/.nocha"
+  [[ -d "$data" && ! -L "$notes" && ! -L "$data" && ! -L "$data/state" && ! -L "$data/state/space-id" &&
+    "$(cat "$data/state/space-id")" == "$(get NOCHA_SPACE_ID)" ]] || fail "Space missing or replaced. Nothing changed."
   when="$(date +%Y-%m-%d)"
-  [[ ! -e "$data-before-$when" && ! -e "$APP/.env.before-$when" ]] || when="$when-$(date +%H%M%S)"
-  aside="$data-before-$when"
+  [[ ! -e "$notes-data-before-$when" && ! -e "$APP/.env.before-$when" ]] || when="$when-$(date +%H%M%S)"
+  aside="$notes-data-before-$when"
+  [[ ! -e "$aside" && ! -L "$aside" && ! -e "$APP/.env.before-$when" && "$(disk "$data")" == "$(disk "$(dirname "$aside")")" ]] ||
+    fail "Cannot put the original data aside safely, nothing changed"
   cat <<END
 
 Starting fresh:
@@ -116,7 +121,7 @@ END
   docker info >/dev/null 2>&1 || fail "Docker isn't running, or you can't use it: nothing changed"
   # Only ever renamed: a folder that's a disk of its own can't be, and mv would copy it, then delete it.
   if [[ -d "$data" && ! -L "$data" && "$(disk "$data")" != "$(disk "$(dirname "$data")")" ]]; then
-    fail "$data is on a disk of its own, so it can't be renamed: nothing changed. Setup with another data folder starts fresh too, once Nocha is removed (docs/install.md, Remove)"
+    fail "$data is on a disk of its own, so it can't be renamed: nothing changed. Setup with another space starts fresh too, once Nocha is removed (docs/install.md, Remove)"
   fi
   # An update going on (bin/nocha's lock: its pid, or the updater's container).
   lock="$APP/.env.lock.d" pid="$(cat "$APP/.env.lock.d/pid" 2>/dev/null || true)"
@@ -171,7 +176,7 @@ keep_files() {
   done
   cp -p "$APP/.env" "$APP/.env.before-$when" || return 1
   # What was set by hand (its name, its port) stays; the sign-ins are new, in volumes of their own.
-  { grep -vE '^(NOCHA_IMAGE|NOCHA_PREVIOUS|NOCHA_NOTES|NOCHA_NAME|NOCHA_CLAUDE_VOLUME|NOCHA_PI_VOLUME)=' "$APP/.env.before-$when" || true
+  { grep -vE '^(NOCHA_IMAGE|NOCHA_PREVIOUS|NOCHA_SPACE|NOCHA_SPACE_ID|NOCHA_LEGACY_SPACE|NOCHA_NAME|NOCHA_CLAUDE_VOLUME|NOCHA_PI_VOLUME)=' "$APP/.env.before-$when" || true
     printf 'NOCHA_CLAUDE_VOLUME=%s-claude-%s\nNOCHA_PI_VOLUME=%s-pi-%s\n' "$NAME" "$when" "$NAME" "$when"; } >"$APP/.env.new" || return 1
   chmod 600 "$APP/.env.new"
 }
@@ -183,7 +188,7 @@ put_back() { # why
   printf '\n%s: putting back the Nocha from before\n' "$1" >&2
   if [[ -e "$aside" ]]; then
     docker rm -f "$NAME" "$NAME-tailscale" "$NAME-updater" >/dev/null 2>&1
-    if [[ -e "$data" ]]; then left="$data-unfinished-$when-$(date +%H%M%S)"; mv "$data" "$left"; fi
+    if [[ -e "$data" ]]; then left="${data%/.nocha}-data-unfinished-$when-$(date +%H%M%S)"; mv "$data" "$left"; fi
     if [[ -e "$data" ]] || ! mv "$aside" "$data"; then
       fail "couldn't move it back. Nothing is lost: its data is in $aside, its settings in $APP/.env.before-$when (to go back: docs/install.md, Start fresh)"
     fi

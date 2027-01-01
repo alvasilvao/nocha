@@ -6,10 +6,9 @@ the code behind each. To install it: [Install](install.md). To write a job: [Wri
 Conventions:
 - Secrets go in the data folder's `.env` (mode 600, never committed), never in this repo.
 - **Code here, data apart.** This repo is the code: `bin/`, `lib/`, `templates/`, Nocha (`web/`),
-  the image (`docker/`). One person's data is in a **data folder** (default `~/nocha`: `NOCHA_DATA` in the install folder's
-  `.env` says where it is on this computer; inside the container it's `/data`, which the scripts know
-  as `NOCHA_HOME`; `bin/nocha-init`
-  makes one, `bin/nocha-config` says where things are), its own git repo, never published:
+  the image (`docker/`). The installation's `NOCHA_SPACE` points to a folder containing the notes
+  and a private `.nocha/` directory. Docker mounts the folder at `/notes` and the private directory
+  at `/data` (`NOCHA_HOME`). A read-only mask covers `/notes/.nocha`. The internal Git repository holds the following.
   - `jobs/<name>/`: their jobs (below). A change from a thread is committed there.
   - `state/`: Nocha's database (`nocha.db`), its outbox and replies (gitignored).
   - `logs/`: transcripts and run logs (gitignored).
@@ -236,7 +235,7 @@ time formats), else in the daily template's folder, else `Templates/` (`web/src/
 
 How a note is written (links, tags, to-dos, checklists) is in [How notes work](../lib/how-notes-work.md). Every answer and every
 run gets that page: change it when the format changes.
-Markdown files in your notes folder (`NOCHA_NOTES`, `/notes` in the container), laid out as an Obsidian vault: the files are the truth,
+Markdown files in your notes folder (`NOCHA_SPACE`, `/notes` in the container), laid out as an Obsidian vault: the files are the truth,
 Nocha keeps only an in-memory index (links, backlinks, search). `/notes/today` opens today's note
 in the Journal (a new one starts from `Templates/Daily.md`, if it's there). Their folder, their names' format and their template are nocha.toml's `[folders]` `daily`, `daily_format` and `daily_template`, else those set in Obsidian (the Periodic Notes plugin's if its daily notes are on, else Daily notes'), else what the notes themselves say (the folder with the most named by a day, at least three), else `Journal/`, `YYYY-MM-DD`; read when Nocha starts (`lib/nocha_home.py` `daily_setup`), and shown in Settings → Notes, which can change them. A format has the day, the month and the year; a `/` in it sorts them in folders (`YYYY/MM/YYYY-MM-DD`), and an empty folder is the vault's top. The Journal is the notes named by a day in that folder, however deep (at the top, only as the format has them), and the other notes right in it, pinned, but for a week's, month's or year's (`2026-W53`), which are plain notes; its threads are all in `<folder>/Threads/`. With a format Nocha can't use, it says so in Settings and names its own `YYYY-MM-DD`. At the vault's top, a job that may write `notes:{daily}` gets today's note only. One place turns a day into a name and back: `web/src/lib/daily-name.ts`, and `lib/daily.py` for the scripts. Under Notes in the
 side panel: Starred (`/starred`, the notes and folders starred; channels starred are in the panel itself) and All notes. They are one page with different rows (`web/src/components/NotesPage.tsx`, `note-rows.tsx`): a box that finds by name (`?q=`), the order beside it, and rows under small headings. On a computer a note picked in any of these lists opens beside it (`?side=`, `web/src/components/NoteListLink.tsx`); in full, its ‹ goes back to the list. All notes, by folder, is the explorer, `/folders` (`web/src/routes/folders.$.tsx`): a folder at a time, with new note and

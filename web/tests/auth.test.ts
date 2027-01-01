@@ -309,21 +309,22 @@ describe('who signs in', () => {
     expect(safeNext(file)).toBe(file)
   })
 
-  it('takes what was kept to read offline off a device on the sign-in page, not on the pairing page', () => {
-    const run = (id: string) => {
+  it('takes what was kept to read offline off a device on the sign-in page, not on the pairing page', async () => {
+    const run = async (id: string) => {
       const gone: string[] = []
-      const caches = { delete: (k: string) => (gone.push(k), Promise.resolve(true)) }
+      const caches = { keys: async () => ['nocha-data-v1', 'nocha-pages-v1', 'nocha-pictures-v1', 'nocha-files-v1', 'nocha-files-v1-space', 'nocha-assets'], delete: (k: string) => (gone.push(k), Promise.resolve(true)) }
       const element = { addEventListener: () => {}, dataset: {}, textContent: '' }
       const document = { getElementById: (x: string) => (x === id || x === 'error' ? element : null) }
       new Function('window', 'document', 'caches', CLIENT_JS)({ caches, PublicKeyCredential: {} }, document, caches)
+      await Promise.resolve()
       return gone
     }
-    const kept = run('login')
-    expect(kept).toHaveLength(4)
+    const kept = await run('login')
+    expect(kept).toHaveLength(5)
     // The service worker's own names for them.
     const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')
-    for (const k of kept) expect(sw).toMatch(new RegExp(`const (DATA|PAGES|PICTURES|FILES) = '${k}'`))
-    expect(run('pair')).toEqual([])
+    for (const k of kept) expect(sw).toContain(`scoped('${k.replace('-space', '')}')`)
+    expect(await run('pair')).toEqual([])
   })
 
   it('goes back only to a page of Nocha after signing in', () => {

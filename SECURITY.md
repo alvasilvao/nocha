@@ -19,6 +19,13 @@ Fixes go into the newest version only: update before you report, if you can.
 - Getting into someone's Nocha without being let in, or a web page making Nocha do something.
 - Notes, sign-ins or keys leaving the computer in a way the docs don't describe.
 
+## Spaces
+
+Treat a complete space as private executable content. Its hidden `.nocha/` directory contains
+secrets, device sessions, scripts and configuration. The launcher requires local trust confirmation
+for imported spaces. The Docker mask protects the ordinary notes path. Other tools on the host
+can still see hidden files. Exclude them from live synchronization and public repositories.
+
 ## Known gaps
 
 The main ones. [What a job can do](docs/what-a-job-can-do.md#not-covered-yet) has the whole list.

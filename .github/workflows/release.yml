@@ -60,9 +60,10 @@ jobs:
       - name: Install with it, from nothing
         run: |
           docker build -f docker/Dockerfile --build-arg NOCHA_BASE="$IMAGE:$TAG-$ARCH" -t nocha-try .
-          bin/nocha setup --no-start --notes "$RUNNER_TEMP/notes" --data "$RUNNER_TEMP/data"
+          bin/nocha setup --no-start --space "$RUNNER_TEMP/notes"
           bin/nocha update nocha-try
           curl -fsS -m 10 http://127.0.0.1:8787/api/health
+          bin/nocha exec sh -c 'test -s /data/state/space-id && test ! -e /notes/.nocha/state && ! touch /notes/.nocha/test'
       - name: Push it
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin

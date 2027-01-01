@@ -74,7 +74,7 @@ function SettingsPage() {
 
         <Appearance settings={settings} change={change} className={shows('appearance')} />
 
-        <Section id="notes" title="Notes" about="Where your notes are, and how Nocha looks after them." className={shows('notes')}>
+        <Section id="notes" title="Notes" about="Your space, daily notes and history." className={shows('notes')}>
           {section === 'notes' && <NotesSetup />}
           <TidyTodosChoice settings={settings} change={change} />
           {section === 'notes' && <SetupNext after="notes" />}

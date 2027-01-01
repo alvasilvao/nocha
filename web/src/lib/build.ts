@@ -1,3 +1,4 @@
+import { spaceKey } from '#/lib/space'
 // Which build of Nocha this code is (vite.config.ts `define`). The server says its build on
 // /api/events; a page from an older build reloads itself at a safe moment (src/routes/__root.tsx),
 // since the old build's server functions and scripts are gone after a deploy.
@@ -20,7 +21,7 @@ export function hasUnsavedDraft() {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i)
       // Not one that waits for me on the Drafts page (lib/unsent-notes.ts).
-      if (k?.startsWith('note-draft:') && !localStorage.getItem(k)?.includes('"stuck":')) return true
+      if (k?.startsWith(spaceKey('note-draft:')) && !localStorage.getItem(k)?.includes('"stuck":')) return true
     }
   } catch {}
   return false
