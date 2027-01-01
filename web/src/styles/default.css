@@ -39,7 +39,7 @@
   [data-style='default'] {
     --body-size: 15px;
     --sidebar-size: 15px;
-    --sidebar-row: 2rem;
+    --sidebar-row: 1.75rem;
   }
 }
 
