@@ -165,6 +165,9 @@ function followMoves(moves: Move[], known: Iterable<string>) {
   for (const { from, to } of moves) {
     renameNoteStar(from, to)
     renameNoteReminder(from, to)
+    // A project's overview or memory, while it stays in the project's folder (what its agent may read).
+    for (const key of ['overview', 'memory'] as const)
+      stmt(`UPDATE projects SET ${key} = ? WHERE ${key} = ? AND substr(?, 1, length(folder) + 1) = folder || '/'`).run(to, from, to)
   }
   // What's still being written under the old name goes into the note, and its old address leads to it.
   recordMoves(moves)

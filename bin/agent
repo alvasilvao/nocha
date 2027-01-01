@@ -5,8 +5,9 @@ job reader (lib/jobs.py) and committed in the data folder, as a thread's change 
     agent list                          JSON: {"agents": [{id, label, icon, about, default, soul, limits, limitsAccess, dm, jobs}],
                                         "errors", "rule", "why", "situations", "gaps"} (lib/access.py, in words)
     agent new --label TEXT [--icon EMOJI] [--about TEXT] [--soul TEXT] [--limits JSON] [--model NAME]
-                                        [--dm notes|web|both|folders]
+                                        [--dm notes|web|both|folders] [--id ID]
                                         makes agents/<id>/ (the id from the label); prints {"id": …}
+                                        --id: a deleted agent's, to have its name and its DM again
     agent edit <id> [--label TEXT] [--icon EMOJI] [--about TEXT] [--soul TEXT] [--limits JSON] [--model NAME]
                                         --model: for its provider; those chosen for others are kept. "": the default
                                         --dm: what its DM keeps when its limits have the web and all the
@@ -472,14 +473,18 @@ def main(argv):
                           "situations": access.SITUATIONS, "gaps": access.GAPS}, ensure_ascii=False))
         return 0
     if cmd == "new":
-        opts, rest = options(args, FIELDS)
+        opts, rest = options(args, (*FIELDS, "--id"))
         if rest or not opts.get("label", "").strip():
             raise Refused("An agent needs a name")
         lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else permissions.Rules(**agents.DEFAULT_LIMITS)
-        base = agents.agent_name(opts["label"])
+        again = opts.get("id")
+        base = again or agents.agent_name(opts["label"])
+        if again and (not agents.NAME.fullmatch(again) or again in (agents.DEFAULT_AGENT, "assistant")
+                      or (jobs.AGENTS / again).exists()):
+            raise Refused(f"`{again}` isn't a deleted agent's name")
         with agent_names.changes() as (db, _):
             agent_id, n = base, 2
-            while agent_id in (agents.DEFAULT_AGENT, "assistant") or agent_names.taken(db, agent_id):
+            while not again and (agent_id in (agents.DEFAULT_AGENT, "assistant") or agent_names.taken(db, agent_id)):
                 suffix = f"-{n}"
                 agent_id, n = base[:40-len(suffix)] + suffix, n + 1
             (jobs.AGENTS / agent_id).mkdir(parents=True, exist_ok=False)

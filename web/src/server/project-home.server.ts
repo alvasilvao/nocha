@@ -5,7 +5,7 @@ import { stmt } from './db.server'
 import { preview, renderMarkdown } from './markdown.server'
 import { readNoteFile, refresh } from './notes.server'
 import { postTitle } from './post-title.server'
-import { projectAgent, projectLinks } from './projects.server'
+import { projectAgent, projectLinks, projectProblems } from './projects.server'
 import { allTodos, dueDayOf, fieldsOf } from './todos.server'
 
 /** One result per visible conversation. Search includes earlier replies, even in old threads. */
@@ -52,7 +52,7 @@ export async function projectHome(id: number, query = '', limit = 50) {
   const body = index.has(project.overview) ? readNoteFile(project.overview) : null
   const overview = body === null ? null : renderMarkdown(splitFrontmatter(body).content.slice(0, 10000))
   return {
-    project, notes, todos, overview,
+    project, notes, todos, overview, problems: projectProblems(project),
     conversations: conversations(project, info?.agent.jobs ?? [], query, limit),
     settings: info?.settings ?? null, access: info?.agent.dm ?? null,
   }

@@ -7,6 +7,7 @@ import type { ProjectSettings } from '#/lib/projects'
 import { askConfirm } from './Ask'
 import { IconPick } from './IconPick'
 import { ProjectControls } from './ProjectControls'
+import { OverviewPick } from './ProjectRepair'
 import type { Home } from './ProjectHome'
 import { Button } from './ui/button'
 
@@ -17,6 +18,7 @@ export function ProjectSettingsForm({ home }: { home: Home }) {
   return (
     <div className="space-y-5">
       <ProjectControls project={project} />
+      {home.notes.length > 0 && <OverviewPick home={home} />}
       {project.archived ? <p>Restore this project to edit its settings.</p> : settings ? (
         <Settings key={settings.version} initial={settings} />
       ) : <p>The project agent is unavailable.</p>}
@@ -56,7 +58,11 @@ function Settings({ initial }: { initial: ProjectSettings }) {
           <label className="flex-1">Project name<input className={field} required maxLength={40} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
         </div>
         <label className="block">Project description<textarea className={field} rows={2} maxLength={2000} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></label>
-        <p className="text-xs text-muted-foreground">These changes update the agent. Your folder and README stay as they are.</p>
+        <p className="text-xs text-muted-foreground">
+          {initial.custom
+            ? 'You changed how this agent’s instructions open, so all of them are below. Change the name and description there too. Clear them to go back to the standard ones.'
+            : 'These changes update the agent. Your folder and README stay as they are.'}
+        </p>
         <label className="block">Agent name<input className={field} required pattern="[a-z0-9][a-z0-9\-]*" maxLength={40} value={draft.agentName} onChange={(e) => setDraft({ ...draft, agentName: e.target.value })} /></label>
         <label className="block">Agent instructions<textarea className={field} rows={6} maxLength={6000} value={draft.instructions} onChange={(e) => setDraft({ ...draft, instructions: e.target.value })} /></label>
         <label className="flex gap-2"><input type="checkbox" checked={draft.write} onChange={() => setDraft({ ...draft, write: !draft.write })} /> Grant editing access to this folder</label>

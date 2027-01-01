@@ -343,6 +343,19 @@ class Tool(unittest.TestCase):
         self.assertEqual(agent("edit", "nocha", "--label", "Helper").returncode, 1)
         self.assertEqual(agents.load_agent("nocha").label, "nocha")
 
+    def test_a_deleted_agents_name_is_taken_again_only_when_asked(self):
+        self.assertEqual(json.loads(agent("new", "--label", "Pond").stdout), {"id": "pond"})
+        self.assertIn("isn't a deleted", agent("new", "--label", "Pond", "--id", "pond").stderr)
+        (NOCHA / "state" / "dm" / "pond").mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, NOCHA / "state" / "dm" / "pond", ignore_errors=True)
+        self.assertEqual(agent("delete", "pond").returncode, 0)
+        self.assertEqual(json.loads(agent("new", "--label", "Pond").stdout), {"id": "pond-2"})
+        self.assertEqual(json.loads(agent("new", "--label", "Pond", "--id", "pond").stdout), {"id": "pond"})
+        for bad in ("nocha", "assistant", "../x"):
+            self.assertEqual(agent("new", "--label", "X", "--id", bad).returncode, 1)
+        for made in ("pond", "pond-2"):
+            agent("delete", made)
+
     def test_a_name_is_needed(self):
         self.assertIn("needs a name", agent("new", "--label", "  ").stderr)
 

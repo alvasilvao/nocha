@@ -12,12 +12,12 @@ import { listJobs } from '#/server/jobs.server'
 import { moveFolderTo, moveNoteTo } from '#/server/note-actions.server'
 import { beforeEach, expect, it } from 'vitest'
 import { db, ROOT } from '#/server/db.server'
-import { deleteAgent, listAgentInfo, syncAgentAuthors } from '#/server/agents.server'
-import { acceptProject, createProject, deleteProject, updateProject, projectLinks, setProjectArchive, setProjectMemory, setProjectSidebar } from '#/server/projects.server'
+import { deleteAgent, editAgent, listAgentInfo, syncAgentAuthors } from '#/server/agents.server'
+import { acceptProject, createProject, deleteProject, relinkProjectFolder, renewProjectAgent, setProjectOverview, updateProject, projectLinks, setProjectArchive, setProjectMemory, setProjectSidebar } from '#/server/projects.server'
 import { projectChannel, projectInstructions } from '#/lib/projects'
 import { projectProposal } from '#/server/project-proposal.server'
 import { createSection, deleteSection, orderSections, panelSections, sections } from '#/server/sections.server'
-import { trashFolder } from '#/server/notes.server'
+import { NOTES_DIR, refresh, trashFolder } from '#/server/notes.server'
 import { dmContext } from '#/server/dm.server'
 import { read, vault } from './helpers'
 
@@ -329,4 +329,78 @@ it('keeps a hidden project’s place when the other sections are put in order', 
   setProjectSidebar(id, true)
   expect(panelSections().slice(0, 3)).toEqual([section, c, b])
   expect(sections().map((s) => s.id)).toEqual([section, c, b])
+})
+
+it('follows a renamed overview and takes its folder from where it was moved outside Nocha', async () => {
+  const { id, channel, section } = await createProject({ ...input, name: 'Meadow' })
+  await acceptProject(projectProposal({
+    do: 'propose-project', name: 'Hayfield', icon: '🌾', agentName: 'hayfield', description: 'Hay', instructions: 'Help', write: true, remember: false,
+    overview: 'Hay', jobs: [{ label: 'Hay review', schedule: ['Sun 09:00'], prompt: 'Look' }],
+  }))
+  const at = (p: string) => path.join(NOTES_DIR, p)
+  refresh({ force: true })
+  fs.appendFileSync(at('Projects/Meadow/README.md'), 'Only here.\n')
+  refresh({ force: true })
+  fs.renameSync(at('Projects/Meadow/README.md'), at('Projects/Meadow/Start.md'))
+  refresh({ force: true })
+  expect(projectLinks().find((p) => p.id === id)?.overview).toBe('Projects/Meadow/Start')
+  await expect(relinkProjectFolder(id, 'Work')).rejects.toThrow(/still there/)
+
+  fs.renameSync(at('Projects/Meadow'), at('Outside'))
+  refresh({ force: true })
+  expect((await projectHome(id))?.problems).toEqual({ folderGone: true, moved: 'Outside' })
+  await expect(relinkProjectFolder(id, 'Projects/Hayfield')).rejects.toThrow(/already has/)
+  await relinkProjectFolder(id, 'Outside')
+  const home = (await projectHome(id))!
+  expect(home.project).toMatchObject({ folder: 'Outside', overview: 'Outside/Start', memory: 'Outside/Memory', remember: 1, channel })
+  expect(home.problems.folderGone).toBe(false)
+  expect(home.access).toMatchObject({ reads: 'Outside/', writes: 'Outside/' })
+  expect(home.settings).toMatchObject({ custom: false, instructions: input.instructions })
+  expect(sections().find((s) => s.id === section)?.items.map((i) => i.ref)).toEqual([channel, 'Outside/Start', 'Outside', 'Outside/Memory'])
+
+  const hay = projectLinks().find((p) => p.name === 'Hayfield')!
+  fs.renameSync(at('Projects/Hayfield'), at('Hay'))
+  await relinkProjectFolder(hay.id, 'Hay')
+  expect(jobToml('hay-review')).toContain('"notes:Hay"')
+})
+
+it('chooses another overview only from the project’s folder', async () => {
+  const { id, section, overview, memory } = await createProject({ ...input, name: 'Terrace', existing: 'Work' })
+  await expect(setProjectOverview(id, 'Projects/Other')).rejects.toThrow(/project folder/)
+  await expect(setProjectOverview(id, memory!)).rejects.toThrow(/memory/)
+  await setProjectOverview(id, 'Work/Plan')
+  expect(projectLinks()[0].overview).toBe('Work/Plan')
+  const refs = sections().find((s) => s.id === section)!.items.map((i) => i.ref)
+  expect(refs).toContain('Work/Plan')
+  expect(refs).not.toContain(overview)
+})
+
+it('moves a project without its agent, then makes the agent again with its conversations and no more access', async () => {
+  const { id, channel } = await createProject({ ...input, name: 'Canal', remember: false })
+  const thread = postMessage({ channel, body: 'Before', author: 'me' })
+  await expect(renewProjectAgent(id)).rejects.toThrow(/has its agent/)
+  await deleteAgent(channel.slice(3))
+  expect(projectChannel(projectLinks(), 'Projects/Canal/README')).toBeUndefined()
+  await moveFolderTo('Projects/Canal', 'Canal')
+  await renewProjectAgent(id)
+  const home = (await projectHome(id))!
+  expect(home.project).toMatchObject({ channel, folder: 'Canal' })
+  expect(home.project.agentGone).toBeUndefined()
+  expect(home.access).toMatchObject({ web: false, all_notes: false, reads: 'Canal/', writes: '' })
+  expect(home.conversations.rows.map((r) => r.id)).toEqual([thread])
+  expect(projectChannel(projectLinks(), 'Canal/README')).toBe(channel)
+})
+
+it('keeps opening lines changed on the Agents page as they are', async () => {
+  const { id, channel } = await createProject({ ...input, name: 'Attic' })
+  const agent = channel.slice(3)
+  const soul = async () => (await listAgentInfo()).agents.find((a) => a.id === agent)!.soul
+  const mine = (await soul()).replace('You work with me on Attic.', 'You help me clear the attic.')
+  await editAgent(agent, { soul: mine })
+  const settings = (await projectHome(id))!.settings!
+  expect(settings).toMatchObject({ custom: true, instructions: mine })
+  await updateProject({ ...settings, icon: '🏠' })
+  expect(await soul()).toBe(mine)
+  await updateProject({ ...(await projectHome(id))!.settings!, instructions: '' })
+  expect((await projectHome(id))!.settings).toMatchObject({ custom: false, instructions: '' })
 })

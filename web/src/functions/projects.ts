@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import type { ProjectInput, ProjectSettings } from '#/lib/projects'
 import { notify } from '#/server/bus.server'
 import { projectHome } from '#/server/project-home.server'
-import { createProject, deleteProject, updateProject, setProjectArchive, setProjectMemory, setProjectSidebar } from '#/server/projects.server'
+import { createProject, deleteProject, relinkProjectFolder, renewProjectAgent, setProjectOverview, updateProject, setProjectArchive, setProjectMemory, setProjectSidebar } from '#/server/projects.server'
 
 export const newProject = createServerFn({ method: 'POST' })
   .validator((input: ProjectInput) => {
@@ -73,5 +73,20 @@ export const saveProjectSettings = createServerFn({ method: 'POST' })
   })
   .handler(async ({ data }) => {
     await updateProject(data)
+    notify('sidebar')
+  })
+
+/** Puts right what changed outside the project's page: its folder moved, its overview renamed or its agent deleted. */
+export const repairProject = createServerFn({ method: 'POST' })
+  .validator((data: { id: number; folder: string } | { id: number; overview: string } | { id: number; agent: true }) => {
+    if (!Number.isSafeInteger(data?.id)) throw new Error('Choose a project')
+    if ('folder' in data ? typeof data.folder !== 'string' : 'overview' in data ? typeof data.overview !== 'string' : data.agent !== true)
+      throw new Error('Choose what to repair')
+    return data
+  })
+  .handler(async ({ data }) => {
+    if ('folder' in data) await relinkProjectFolder(data.id, data.folder)
+    else if ('overview' in data) await setProjectOverview(data.id, data.overview)
+    else await renewProjectAgent(data.id)
     notify('sidebar')
   })

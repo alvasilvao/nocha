@@ -199,11 +199,12 @@ export async function syncAgentAuthors() {
   g.__nochaJobDms = Object.fromEntries(next)
 }
 
-export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; model?: string; dm?: string; limits?: Limits; /** A project's folder that moves: its jobs' rules follow it. */ moved?: { from: string; to: string } }
+export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; model?: string; dm?: string; limits?: Limits; /** A project's folder that moves: its jobs' rules follow it. */ moved?: { from: string; to: string }; /** A deleted agent's id, for a new one to have its name and DM. */ id?: string }
 
 const fieldArgs = (f: AgentFields) => [
   ...(['label', 'icon', 'about', 'soul', 'model', 'dm'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]])),
   ...(f.limits ? ['--limits', JSON.stringify(f.limits)] : []),
+  ...(f.id ? ['--id', f.id] : []),
   ...(f.moved ? ['--folder', f.moved.from, '--folder-to', f.moved.to] : []),
 ]
 

@@ -77,7 +77,7 @@ it('deletes a project only after confirmation', async () => {
 
 const { ProjectHome } = await import('#/components/ProjectHome')
 const home = {
-  project, access: null, overview: '<h2>Planting plan</h2>', notes: [],
+  project, problems: { folderGone: false, moved: '' }, access: null, overview: '<h2>Planting plan</h2>', notes: [],
   settings: { agentName: 'herbs', name: project.name, id: project.id, icon: '🌱', description: '', instructions: 'Be brief.', write: true, web: false, version: 'v1' },
   conversations: { rows: [{ id: 2, channel: project.channel, title: 'Seeds', when: 'Today', replies: 1, last: 'Basil' }], more: false },
   todos: [{ noteId: 'Garden/Plan', text: 'Plant', raw: '- [ ] Plant', line: 1, due: null }],
@@ -126,4 +126,14 @@ it('starts a project conversation in the default DM and preserves an unsent draf
   fireEvent.click(ask)
   expect(keptText(box)).toBe('Keep this')
   setKeptText(box, '')
+})
+
+it('suggests where a moved folder is now and makes a deleted agent again', async () => {
+  root.notesTree.folders = ['Work', 'Yard']
+  render(<ProjectHome home={{ ...home, settings: null, project: { ...project, agentGone: true }, problems: { folderGone: true, moved: 'Yard' } }} tab="overview" query="" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Use this folder' }))
+  await waitFor(() => expect(server.repairProject).toHaveBeenCalledWith({ data: { id: 8, folder: 'Yard' } }))
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Make @herbs again' }) as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(screen.getByRole('button', { name: 'Make @herbs again' }))
+  await waitFor(() => expect(server.repairProject).toHaveBeenCalledWith({ data: { id: 8, agent: true } }))
 })

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { AgentIcon } from './AgentIcon'
 import { PaneHeader } from './PaneHeader'
 import { FindBar, useFindBox } from './NotesPage'
+import { OverviewPick, ProjectRepair } from './ProjectRepair'
 import { ProjectSettingsForm } from './ProjectSettingsForm'
 import { tickTodo } from './todo-changes'
 import { projectLink, projectTabs, type ProjectTab } from '#/lib/projects'
@@ -48,6 +49,7 @@ export function ProjectHome({ home, tab, query }: { home: Home; tab: ProjectTab;
             </Link>
           )}
         </div>
+        <ProjectRepair home={home} />
         <nav aria-label="Project" className="flex gap-1 overflow-x-auto border-b">
           {projectTabs.map((t) => (
             <Link key={t} {...projectLink(p.id, t)} aria-current={tab === t ? 'page' : undefined}
@@ -64,7 +66,12 @@ export function ProjectHome({ home, tab, query }: { home: Home; tab: ProjectTab;
                   <Link {...noteLink(p.overview)} className="float-right ml-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:underline"><Pencil className="size-3" /> Edit overview</Link>
                   <div className="md max-h-80 overflow-y-auto" dangerouslySetInnerHTML={{ __html: overview }} />
                 </>
-              ) : <p>The overview note is missing. Check the project folder or Trash.</p>}
+              ) : (
+                <div className="space-y-3">
+                  <p>The overview note is missing. Check Trash{notes.length > 0 && ', or choose another note'}.</p>
+                  {notes.length > 0 && <OverviewPick home={home} />}
+                </div>
+              )}
             </section>
             <section>{heading('conversations', 'Recent conversations')}<Conversations rows={conversations.rows.slice(0, 3)} /></section>
             <section>{heading('todos', 'Open to-dos')}<Tasks items={todos.slice(0, 5)} /></section>
