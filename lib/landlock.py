@@ -21,7 +21,10 @@ On an older kernel the writes are still confined and a line on stderr says the n
 Signals (Linux 6.12 or later, ABI 6): a run can't signal processes outside its confinement (Nocha,
 the scheduler, other runs).
 
-    lib/landlock.py --write PLACE... [--keep FOLDER...] [--read PLACE...] [--connect PORT...] -- command args...
+A place can have parts that can't be read, changed or moved (--unread): the folders around one can only be listed,
+and what's beside it is granted one by one. So, as with `keep`, nothing new can be made directly in those folders.
+
+    lib/landlock.py --write PLACE... [--keep FOLDER...] [--read PLACE... [--unread PLACE...]] [--connect PORT...] -- command args...
     lib/landlock.py --hide PLACE... [--but PLACE...] -- command args...
                                        only hides: it can't read those places (but the ones after --but);
                                        everything else, and writing, stays as it was (lib/prepare.py)
@@ -110,21 +113,39 @@ def grants(write, keep=()):
     return out
 
 
+def carve(path, unread):
+    """[(path, whether it's granted whole)] for a place, so that none of `unread` is: a grant holds for everything
+    below it, so the folders around one are only listed. Nor can it be moved, to be read under another name."""
+    path = os.path.realpath(path)
+    if any(path == u or path.startswith(u + "/") for u in unread):
+        return []
+    inside = [u for u in unread if u.startswith(path.rstrip("/") + "/")]
+    if not inside or not os.path.isdir(path):
+        return [(path, True)]
+    out = [(path, False)]
+    for name in sorted(os.listdir(path)):
+        p = os.path.join(path, name)
+        if not os.path.islink(p):  # a link's target is granted, or not, where it is
+            out += carve(p, inside)
+    return out
+
+
 def _add(rs, fd, access, path):
     rule = _Beneath(access, fd)
     if _libc.syscall(_ADD, ctypes.c_int(rs), ctypes.c_int(_PATH_BENEATH), ctypes.byref(rule), ctypes.c_uint32(0)) < 0:
         raise _err(f"rule for {path}")
 
 
-def restrict(write, keep=(), connect=None, read=None):
+def restrict(write, keep=(), connect=None, read=None, unread=()):
     """Confine this process and what it starts from now on. connect: the TCP ports it may connect
     to (None: any), honoured from ABI 4. read: the places it may read and run programs from, besides
-    its write places (None: anywhere). Returns the ABI used."""
+    its write places (None: anywhere). unread: what it can't read inside all those. Returns the ABI used."""
     v = abi()
     if v < 1:
         raise Unavailable("landlock: not available (Linux 5.13 or later, with landlock in lsm=)")
     handled = _DIR | (REFER if v >= 2 else 0) | (TRUNCATE if v >= 3 else 0) | (READ if read is not None else 0)
     file_access = handled & (WRITE_FILE | TRUNCATE | READ_FILE | EXECUTE)
+    unread = {os.path.realpath(u) for u in unread}
     net = connect is not None and v >= 4
     attr = _Ruleset(handled, CONNECT_TCP if net else 0, SCOPE_SIGNAL if v >= 6 else 0)
     size = 24 if v >= 6 else 16 if v >= 4 else 8
@@ -132,21 +153,16 @@ def restrict(write, keep=(), connect=None, read=None):
     if rs < 0:
         raise _err("create ruleset")
     try:
-        for path, is_dir in grants(write, keep):
-            fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
-            try:
-                _add(rs, fd, handled if is_dir else file_access, path)
-            finally:
-                os.close(fd)
-        for path in read or ():
-            path = os.path.realpath(path)
-            if not os.path.exists(path):
-                continue
-            fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
-            try:
-                _add(rs, fd, READ if os.path.isdir(path) else READ_FILE | EXECUTE, path)
-            finally:
-                os.close(fd)
+        places = [(path, handled, file_access) for path, _ in grants(write, keep)]
+        places += [(path, READ, READ_FILE | EXECUTE) for path in read or () if os.path.exists(path)]
+        for place, folder, file in places:
+            for path, whole in carve(place, unread):
+                fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
+                try:
+                    access = folder if os.path.isdir(path) else file
+                    _add(rs, fd, access if whole else READ_DIR, path)
+                finally:
+                    os.close(fd)
         for port in connect if net else ():
             rule = _NetPort(CONNECT_TCP, int(port))
             if _libc.syscall(_ADD, ctypes.c_int(rs), ctypes.c_int(_NET_PORT), ctypes.byref(rule), ctypes.c_uint32(0)) < 0:
@@ -255,7 +271,7 @@ def main(argv):
             sys.exit(REFUSED_EXIT)
         return
     write, keep, connect, read, cur = [], [], None, None, None
-    hidden, but = [], []
+    hidden, but, unread = [], [], []
     while argv and argv[0] != "--":
         a = argv.pop(0)
         if a in ("--write", "--keep"):
@@ -264,6 +280,8 @@ def main(argv):
             cur = connect = []
         elif a == "--read":
             cur = read = []
+        elif a == "--unread":
+            cur = unread
         elif a in ("--hide", "--but"):
             cur = hidden if a == "--hide" else but
         elif cur is None:
@@ -276,7 +294,7 @@ def main(argv):
         if hidden:
             hide(hidden, but)
             os.execvp(argv[1], argv[1:])
-        v = restrict(write, keep, connect, read)
+        v = restrict(write, keep, connect, read, unread)
     except Unavailable as e:
         sys.exit(str(e))
     if connect is not None and v < 4:

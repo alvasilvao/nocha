@@ -300,10 +300,10 @@ def program_places(names):
     return out
 
 
-def read_places(cwd, places=(), programs=(), *, pi):
-    """Runtime dependencies and this Pi session, in addition to the job's grants."""
+def read_places(cwd, places=(), programs=(), *, pi, own=True):
+    """Runtime dependencies and this Pi session (own), in addition to the job's grants."""
     home = pathlib.Path.home()
-    own = [pi.folder(), pi.sessions(cwd)]
+    own = [pi.folder(), pi.sessions(cwd)] if own else []
     return [*SYSTEM_READ, cwd, *places, *(jobs.CODE / d for d in ("bin", "lib", "templates")), jobs.SETTINGS,
             home / ".gitconfig", home / ".config" / "git", *own,
             *program_places([pi.program, "node", sys.executable, "python3", "git", *programs]), *EXTRA_READ]
@@ -333,6 +333,22 @@ def landlocked(cmd, cwd, env, writable, keep=(), read=None, port=None, *, own):
     if port is not None:
         args += ["--connect", str(port)]
     return [*args, "--", *cmd], tmp
+
+
+def command_box(cwd, writable, keep, read, tmp, unread, *, pi):
+    """What lib/pi-rules.ts puts before each command of the run: a second, tighter confinement inside the run's own
+    (Landlock only ever adds). A command gets the run's places but nothing of Pi's: not its folder (the AI
+    sign-in), the conversation, or its temp folder, where Pi keeps code it runs; a command's is cmd/ in
+    it. Nor can it look into Pi's process. `unread`: what it can't read inside its places."""
+    own = pathlib.Path(tmp) / "cmd"
+    own.mkdir()
+    args = [shutil.which("python3") or "python3", str(jobs.CODE / "lib" / "landlock.py"),
+            "--write", "/dev", str(own), *[str(p) for p in writable if pathlib.Path(p).exists()]]
+    if kept := [str(p) for p in keep if pathlib.Path(p).exists()]:
+        args += ["--keep", *kept]
+    args += ["--read", *[str(p) for p in read_places(cwd, read or (), pi=pi, own=False) if os.path.exists(p)],
+             "--unread", str(pi.folder()), *map(str, unread)]
+    return {"box": [*args, "--"], "tmp": str(own)}
 
 
 def subreaper(on):
@@ -471,6 +487,7 @@ def run(prompt, cwd, transcript, *, pi, rules=None, system="", resume=None, on_s
     prune_transcripts(pi.sessions(cwd))
     import landlock
     import netproxy
+    import pi_run
 
     if landlock.abi() < 1:
         raise ConfineError("this run must be confined (it writes only where its rules say), and that needs "
@@ -501,6 +518,9 @@ def run(prompt, cwd, transcript, *, pi, rules=None, system="", resume=None, on_s
     cmd, tmp = landlocked(cmd, cwd, env, confine, keep,
                           read=None if read is None else read_places(cwd, read, pi=pi), port=port,
                           own=[pi.folder(), pi.sessions(cwd)])
+    if allowed_commands(rules):
+        closed = [p.removesuffix("/**") for p in pi_run.rules(rules, cwd)["noRead"] if "*" not in p.removesuffix("/**")]
+        env["NOCHA_PI_COMMANDS"] = json.dumps(command_box(cwd, confine, keep, read, tmp, closed, pi=pi))
 
     had = nested_config(confine or ())
     why = []  # why it was stopped, if it was

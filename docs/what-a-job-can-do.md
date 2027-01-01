@@ -98,8 +98,11 @@ them, so a run that could change those could change what the next one does.
   `docker/start` refuses to start if that isn't so.
 - **Nothing in it is loaded** anyway: a run starts with no extensions, skills, prompts or context files but Nocha's
   (`base` in `lib/pi_run.py`).
-- **Pi's file tools are kept out of it** (`lib/pi-rules.ts`), so a job without commands can't read the sign-in. One with a
-  shell, or a command that prints files, can. The path that's checked is the one pi then opens.
+- **Pi's file tools are kept out of it** (`lib/pi-rules.ts`), so they can't read the sign-in. The path that's checked
+  is the one pi then opens.
+- **Commands are kept out of it by the operating system**: each runs in a second, tighter confinement inside the run's
+  (`command_box` in `lib/runner.py`), with the run's places but without Pi's folder, its conversation, its temp folder or
+  its process.
 - **What a run writes there isn't trusted**: pi runs a stored key that starts with `!` as a command. Outside a run,
   `bin/pi-login` can't start a process, and the question about models (`lib/ask.py`) is confined like a run.
 
@@ -211,11 +214,10 @@ Agents show with the rules.
    at all (`outside_commands` in `lib/runner.py`). UDP isn't held at all, so a run with a shell can
    send data out over it (name lookups, or any UDP address). With `web = false` a run can still reach
    its AI's own service, which is how it thinks.
-3. **Pi's folder is shared by every run.** A run with a shell, or a command that prints files, can read the sign-in,
-   and add new files there (only the config entries the image makes are root's); with `web = true` too it could send
-   the sign-in out. One folder per job would close this; Nocha keeps one.
-4. **Read later's articles, from a shell.** Pi's file tools refuse them, and leave them out of what `grep` and `find`
-   show (`lib/pi-rules.ts`), but a run with a shell, or a command that prints files, can read those in its places.
+3. **Pi's folder is shared by every run.** Pi itself reads the sign-in and can rewrite it; only its tools and commands can't.
+   So a hole in Pi would reach it. One folder per job wouldn't close this; keeping the sign-in in Nocha's proxy would.
+4. **Read later's articles in a folder of their own inside another** (`[folders] reading`): a command can't make new files
+   directly in the folders around it, the price of keeping it closed (`lib/landlock.py`, `carve`).
 5. **Docker Desktop is barely tested.** On a Mac, an up-to-date one has Landlock and an older one didn't.
    With its VirtioFS file sharing, Landlock refuses the Mac's folders, so runs don't start: use gRPC FUSE
    (`lib/landlock.py --check`, tried on Nocha's data and your notes at each start). Jobs have run there with it, on one

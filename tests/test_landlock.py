@@ -80,6 +80,21 @@ class Confined(unittest.TestCase):
         h = self.h
         self.refused(f"ln -s {h}/job/job.toml {h}/job/data/l; echo x > {h}/job/data/l")
 
+    def test_what_it_cant_read_inside_its_places(self):
+        h = self.h
+        (h / "notes/Inbox/Art").mkdir(parents=True)
+        (h / "notes/Inbox/Art/a.md").write_text("a secret\n")
+        (h / "notes/Inbox/i.md").write_text("inbox\n")
+        base = [sys.executable, str(TOOL), "--write", str(h / "notes"), "/dev", "--read", "/usr", "/bin", "/lib", "/lib64", "/etc",
+                str(h / "notes"), "--unread", str(h / "notes/Inbox/Art"), str(h / "notes/Later"), "--", "sh", "-c"]
+        run = lambda script: subprocess.run([*base, script], capture_output=True, text=True, cwd=h / "notes")  # noqa: E731
+        r = run("cat Inbox/i.md Research/n.md top.md && echo x > Research/new.md && echo y >> Inbox/i.md && ls Inbox")
+        self.assertEqual((r.returncode, r.stdout), (0, "inbox\na note\nold\nArt\ni.md\n"), r.stderr)
+        for script in ("cat Inbox/Art/a.md", "mv Inbox/Art/a.md Research/b.md; cat Research/b.md", "mv Inbox/Art Inbox/B; cat Inbox/*/a.md",
+                       "ln Inbox/*/a.md Research/c.md; cat Research/c.md", "mkdir Later; echo secret > Later/l.md; cat Later/l.md"):
+            with self.subTest(script):
+                self.assertNotIn("secret", run(script).stdout)
+
     def test_child_processes_too(self):
         h = self.h
         self.refused(f"{sys.executable} -c 'open(\"{h}/job/other/p\", \"w\")'")

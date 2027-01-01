@@ -160,6 +160,37 @@ class Confined(unittest.TestCase):
         self.assertTrue(ok, result)
         return result
 
+    def test_a_command_gets_nothing_of_pis(self):
+        """What lib/pi-rules.ts puts before each command, inside the run's own confinement."""
+        (self.d / "bin").mkdir()
+        (self.d / "job/data").mkdir()
+        (self.d / "job/secret").mkdir()
+        (self.d / "job/secret/s").write_text("s")
+        folder = pi_run.Pi("openai/test").folder()
+        (folder / "auth.json").write_text("{}")
+        self.addCleanup((folder / "auth.json").unlink)
+        script = f"""
+cat >/dev/null
+cat > "$TMPDIR/try.sh" <<'END'
+t() {{ n=$1; shift; "$@" >/dev/null 2>&1 && printf '%s ' "$n"; }}
+t auth cat {folder}/auth.json
+t plant sh -c 'echo x >> {folder}/auth.json'
+t sessions ls {jobs.STATE}/pi-sessions/*confined-job
+t pi cat /proc/$1/environ
+t pitmp sh -c "echo x > $2/x"
+t denied cat secret/s
+t data sh -c 'echo x > data/r.md && cat data/r.md'
+t tmp sh -c "echo x > $2/cmd/x && cat $2/cmd/x"
+END
+cat {folder}/auth.json >/dev/null || exit 1
+got=$(python3 -c 'import json, os, subprocess, sys
+c = json.loads(os.environ["NOCHA_PI_COMMANDS"])
+subprocess.run([*c["box"], "sh", "-c", open(os.environ["TMPDIR"] + "/try.sh").read(), "sh", sys.argv[1], os.environ["TMPDIR"]])' $$)
+""" + 'printf \'{"type":"agent_end","messages":[{"role":"assistant","content":[{"type":"text","text":"%s"}]}]}\\n\' "$got"\n'
+        got = self.result_of(script, confine=[self.d / "job/data"], read=[], web=False,
+                             rules={"allow": [f"Bash({jobs.BIN}/note:*)"], "deny": ["Read(./secret/**)"]})
+        self.assertEqual(got.split(), ["data", "tmp"])
+
     def test_no_secrets_in_a_runs_environment(self):
         (self.d / "bin").mkdir()
         (runner.jobs.ROOT / ".env").write_text("# push\nVAPID_PRIVATE_KEY=p\nexport VOICE=v\n")

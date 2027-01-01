@@ -216,6 +216,10 @@ class Allowed(unittest.TestCase):
             (d / "v/Ok/nowhere").symlink_to(d / "pi/new.json")
             (d / "ext/node_modules/typebox/package.json").write_text('{"type": "module", "main": "index.js"}')
             (d / "ext/node_modules/typebox/index.js").write_text("export const Type = { Object: (x) => x, String: (x) => x }")
+            package = d / "ext/node_modules/@earendil-works/pi-coding-agent"
+            package.mkdir(parents=True)
+            (package / "package.json").write_text('{"type": "module", "main": "index.js"}')
+            (package / "index.js").write_text("export const createBashTool = (cwd, o) => ({ name: 'bash', hook: o.spawnHook })")
             for f in ("pi-rules.ts", "pi-words.ts"):
                 shutil.copy(jobs.CODE / "lib" / f, d / "ext")
             auth, v = d / "pi/auth.json", d / "v"
@@ -232,17 +236,29 @@ class Allowed(unittest.TestCase):
                      "search": False, "closed": str(d / "pi"), "child": []}
             script = f"""
                 const on = {{}};
-                (await import({json.dumps(str(d / "ext/pi-rules.ts"))})).default({{ on: (k, f) => (on[k] = f), registerTool() {{}} }});
+                const tools = {{}};
+                const load = (await import({json.dumps(str(d / "ext/pi-rules.ts"))})).default;
+                const pi = {{ on: (k, f) => (on[k] = f), registerTool: (t) => (tools[t.name] = t) }};
+                load(pi);
                 const out = [];
                 for (const [toolName, path] of {json.dumps([c[:2] for c in cases])}) {{
                   const input = path === null ? {{}} : {{ path }};
                   out.push((await on.tool_call({{ toolName, input }}))?.block ? null : input.path);
                 }}
+                const bash = {{ toolName: "bash", input: {{ command: "note it's" }} }};
+                const unconfined = await on.tool_call(bash);
+                process.env.NOCHA_PI_COMMANDS = JSON.stringify({{ box: ["/usr/bin/env", "BOXED=1"], tmp: "/t" }});
+                load(pi);
+                out.push(unconfined?.block, tools.bash.hook({{ command: `echo "$BOXED it's" '$x'`, cwd: "/", env: {{ A: "1" }} }}));
                 console.log(JSON.stringify(out));"""
             r = subprocess.run(["node", "--experimental-strip-types", "--input-type=module", "-e", script], cwd=v,
                                env={**os.environ, "NOCHA_PI_RULES": json.dumps(rules)}, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
-            for (tool, path, want), got in zip(cases, json.loads(r.stdout), strict=True):
+            *opened, unconfined, ran = json.loads(r.stdout)
+            self.assertTrue(unconfined)  # no commands without their own confinement
+            self.assertEqual(ran["env"], {"A": "1", "TMPDIR": "/t"})
+            self.assertEqual(subprocess.run(["bash", "-c", ran["command"]], capture_output=True, text=True).stdout, "1 it's $x\n")
+            for (tool, path, want), got in zip(cases, opened, strict=True):
                 with self.subTest(tool=tool, path=path):
                     self.assertEqual(got, want and str(want))
 

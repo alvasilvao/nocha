@@ -4,7 +4,7 @@
 // Where a run reads, writes and connects is also held by Landlock and the proxy (lib/runner.py).
 import { execFile } from "node:child_process";
 import { sep } from "node:path";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { createBashTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { allowed, matches, place, visible, type Command } from "./pi-words.ts";
 
@@ -21,11 +21,26 @@ type Rules = {
 
 export default function (pi: ExtensionAPI) {
   const rules: Rules | null = JSON.parse(process.env.NOCHA_PI_RULES || "null");
+  // Each command is confined more tightly than pi, away from its sign-in (lib/runner.py, command_box).
+  const commands: { box: string[]; tmp: string } | null = JSON.parse(process.env.NOCHA_PI_COMMANDS || "null");
+  if (commands) {
+    const quoted = (word: string) => `'${word.replaceAll("'", "'\\''")}'`;
+    const bash = createBashTool(process.cwd(), {
+      exposeSessionEnvironment: false,
+      spawnHook: ({ command, cwd, env }) => ({
+        command: `exec ${[...commands.box, "bash", "-c", command].map(quoted).join(" ")}`,
+        cwd,
+        env: { ...env, TMPDIR: commands.tmp },
+      }),
+    });
+    pi.registerTool({ ...bash, execute: (id, params, signal, onUpdate) => bash.execute(id, params, signal, onUpdate) });
+  }
 
   pi.on("tool_call", async (event) => {
     if (!rules) return { block: true, reason: "no rules for this run" };
     const input = event.input as { command?: string; path?: string };
     if (event.toolName === "bash") {
+      if (!commands) return { block: true, reason: "commands can't be confined in this run" };
       if (rules.commands !== "any" && !allowed(input.command ?? "", rules.commands))
         return {
           block: true,

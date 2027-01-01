@@ -33,8 +33,8 @@ who can use Docker on this computer can read. Copies of a space from an older ve
 
 The main ones. [What a job can do](docs/what-a-job-can-do.md#not-covered-yet) has the whole list.
 
-- **A job that can run commands can read Nocha's AI sign-in.** The other jobs' tools are kept out of its folder. One with
-  a shell and the web that a malicious page tricks could send it out. Give both only to jobs that need them.
+- **A run's own process holds Nocha's AI sign-in**, as it asks the AI with it. Its tools and its commands are kept out of it
+  (commands by a second confinement of their own), so reaching it takes a hole in Pi itself.
 - **A job with a shell can send data out over UDP**, which isn't blocked.
 - **The updater can do anything on your computer**, since it has Docker's socket. It installs only the newest release of
   this repo and listens on no port. Nocha can ask it only to update, to start Nocha's Tailscale, to list the folders
