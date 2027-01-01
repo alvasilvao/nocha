@@ -62,6 +62,8 @@ Each rule is enforced twice where it can be:
      (`HOSTS` in `lib/pi_run.py`), and for a model on a server of your own only its chat, which Nocha passes on
      (`lib/local_model.py`). Never this machine, the local network or the tailnet, so never Nocha,
      whichever address it's reached at. What it refused is in the run's log (`"refused"`).
+     Plain TCP is its only way: UDP (so name lookups, which the proxy does), Multipath TCP and the rest are refused
+     (`tcp_only` in `lib/landlock.py`).
      Nor through Nocha: pictures from the web in what a job with `web = false` posts wait for your tap,
      and its links get no preview (`web/src/server/message-view.server.ts` `loadsWeb`).
    - **Secrets**: a run's environment has none: not the names in Nocha's keys file (push, voice), nor
@@ -79,7 +81,7 @@ Each rule is enforced twice where it can be:
 | --- | --- | --- |
 | `write` | ✅ | ✅ (Landlock) |
 | `read` | ✅ | ✅ (Landlock; plus the system's and the program folders) |
-| `web` | ✅ (search and fetch) | ✅ on Linux 6.7 or later (Landlock and its proxy; UDP stays open) |
+| `web` | ✅ (search and fetch) | ✅ on Linux 6.7 or later (Landlock, a seccomp filter and its proxy) |
 | `shell`, `commands` | ✅ | ❌ the operating system doesn't know what a command is |
 | `agents` | ✅ | (no need: a helper agent is in the same run, with the same rules) |
 
@@ -211,9 +213,9 @@ Agents show with the rules.
 2. **The network, in part.** On Linux older than 6.7 nothing holds a program that ignores
    `HTTPS_PROXY`, and such a program could reach Nocha on 127.0.0.1, which lets this computer in as
    you: so there a job with `shell` or `commands` (other than the code's own `bin/` tools) isn't run
-   at all (`outside_commands` in `lib/runner.py`). UDP isn't held at all, so a run with a shell can
-   send data out over it (name lookups, or any UDP address). With `web = false` a run can still reach
-   its AI's own service, which is how it thinks.
+   at all (`outside_commands` in `lib/runner.py`). Outside Docker, a command could still have this computer look up
+   a name, through the system's own services' sockets. With `web = false` a run can still reach its AI's own service,
+   which is how it thinks.
 3. **Pi's folder is shared by every run.** Pi itself reads the sign-in and can rewrite it; only its tools and commands can't.
    So a hole in Pi would reach it. One folder per job wouldn't close this; keeping the sign-in in Nocha's proxy would.
 4. **Read later's articles in a folder of their own inside another** (`[folders] reading`): a command can't make new files

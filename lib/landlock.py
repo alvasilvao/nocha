@@ -18,6 +18,8 @@ ports (Nocha's runs: their own proxy's, lib/netproxy.py, which decides where the
 keeps it off Nocha's own port, which has no login: from there a run could make or start a job with
 more `write` than its own, or change settings.
 On an older kernel the writes are still confined and a line on stderr says the network isn't.
+Landlock knows only plain TCP. So with --connect a seccomp filter (tcp_only) refuses every other way out: UDP, and
+Multipath TCP, which reached any port (tried on 6.8, 2027-01-02). Name lookups fail too: the proxy does them.
 Signals (Linux 6.12 or later, ABI 6): a run can't signal processes outside its confinement (Nocha,
 the scheduler, other runs).
 
@@ -32,6 +34,8 @@ and what's beside it is granted one by one. So, as with `keep`, nothing new can 
 """
 import ctypes
 import os
+import platform
+import struct
 import subprocess
 import sys
 import tempfile
@@ -176,6 +180,53 @@ def restrict(write, keep=(), connect=None, read=None, unread=()):
     return v
 
 
+# seccomp's filter: (the machine's audit number, its calls' numbers).
+_CALLS = {"x86_64": (0xC000003E, {"socket": 41, "sendto": 44, "sendmsg": 46, "sendmmsg": 307}),
+          "aarch64": (0xC00000B7, {"socket": 198, "sendto": 206, "sendmsg": 211, "sendmmsg": 269})}
+_IO_URING_SETUP = 425  # the same on both
+_FASTOPEN = 0x20000000  # MSG_FASTOPEN: connects while sending
+_ALLOW, _EPERM = 0x7FFF0000, 0x00050001
+
+
+def _filter(machine):
+    """The filter's program: sockets only of this computer's own kinds (unix, netlink) or plain TCP; no connecting
+    by sending; no io_uring, which makes sockets without the calls seen here; no other machine's calls (32-bit)."""
+    if machine not in _CALLS:
+        raise Unavailable(f"seccomp: not known on {machine}")
+    arch, nr = _CALLS[machine]
+    load, equal, over, bits, mask, ret = 0x20, 0x15, 0x35, 0x45, 0x54, 0x06
+    arg = lambda n: 16 + 8 * n  # noqa: E731  (the low half: these are all ints)
+    # (code, value, where to go if so, if not): a label, or None for the next line.
+    lines = [(load, 4), (equal, arch, None, "no"), (load, 0), (over, 0x40000000, "no", None),  # x32's calls
+             (equal, _IO_URING_SETUP, "no", None), (equal, nr["socket"], "socket", None),
+             (equal, nr["sendto"], "flags3", None), (equal, nr["sendmmsg"], "flags3", None),
+             (equal, nr["sendmsg"], None, "yes"), (load, arg(2)), (bits, _FASTOPEN, "no", "yes"),
+             "flags3", (load, arg(3)), (bits, _FASTOPEN, "no", "yes"),
+             "socket", (load, arg(0)), (equal, 1, "yes", None), (equal, 16, "yes", None),  # AF_UNIX, AF_NETLINK
+             (equal, 2, "tcp", None), (equal, 10, None, "no"),  # AF_INET, AF_INET6
+             "tcp", (load, arg(1)), (mask, 0xF), (equal, 1, None, "no"),  # SOCK_STREAM
+             (load, arg(2)), (equal, 0, "yes", None), (equal, 6, "yes", "no"),  # the default, IPPROTO_TCP
+             "yes", (ret, _ALLOW), "no", (ret, _EPERM)]
+    at, program = {}, []
+    for line in lines:
+        if isinstance(line, str):
+            at[line] = len(program)
+        else:
+            program.append(line)
+    return b"".join(struct.pack("HBBI", code, *(at[g] - i - 1 if g else 0 for g in (go or (None, None))), value)
+                    for i, (code, value, *go) in enumerate(program))
+
+
+def tcp_only():
+    """From now on this process and what it starts can't use the network but by plain TCP. After restrict, which
+    sets no_new_privs."""
+    program = _filter(platform.machine())
+    code = ctypes.create_string_buffer(program, len(program))
+    prog = ctypes.create_string_buffer(struct.pack("HP", len(program) // 8, ctypes.addressof(code)))
+    if _libc.prctl(22, 2, prog, 0, 0) < 0:  # PR_SET_SECCOMP, SECCOMP_MODE_FILTER
+        raise Unavailable(f"seccomp: {os.strerror(ctypes.get_errno())}")
+
+
 def around(hidden):
     """Every path to grant so that all but `hidden` can be read: the entries beside each of them, up to /."""
     hidden = {os.path.realpath(h) for h in hidden}
@@ -295,6 +346,8 @@ def main(argv):
             hide(hidden, but)
             os.execvp(argv[1], argv[1:])
         v = restrict(write, keep, connect, read, unread)
+        if connect is not None:
+            tcp_only()
     except Unavailable as e:
         sys.exit(str(e))
     if connect is not None and v < 4:

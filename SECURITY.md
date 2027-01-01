@@ -35,7 +35,6 @@ The main ones. [What a job can do](docs/what-a-job-can-do.md#not-covered-yet) ha
 
 - **A run's own process holds Nocha's AI sign-in**, as it asks the AI with it. Its tools and its commands are kept out of it
   (commands by a second confinement of their own), so reaching it takes a hole in Pi itself.
-- **A job with a shell can send data out over UDP**, which isn't blocked.
 - **The updater can do anything on your computer**, since it has Docker's socket. It installs only the newest release of
   this repo and listens on no port. Nocha can ask it only to update, to start Nocha's Tailscale, to list the folders
   in your home (names and how many notes each holds, no hidden ones), and to use one of them for the notes.

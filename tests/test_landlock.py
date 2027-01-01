@@ -162,6 +162,44 @@ class Network(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("ermission denied", r.stderr)
 
+    def test_no_way_out_but_plain_tcp(self):
+        tries = {
+            "udp": "socket.socket(socket.AF_INET, socket.SOCK_DGRAM)", "udp6": "socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)",
+            "ping": "socket.socket(socket.AF_INET, socket.SOCK_DGRAM, 1)", "raw flags": "socket.socket(socket.AF_INET, socket.SOCK_DGRAM | socket.SOCK_NONBLOCK)",
+            "mptcp": "socket.socket(socket.AF_INET, socket.SOCK_STREAM, 262)", "sctp": "socket.socket(socket.AF_INET, socket.SOCK_STREAM, 132)",
+            "vsock": "socket.socket(40, socket.SOCK_STREAM)",
+            "sendto": f"socket.socket().sendto(b'x', 0x20000000, ('127.0.0.1', {self.ports[0]}))",
+            "sendmsg": f"socket.socket().sendmsg([b'x'], [], 0x20000000, ('127.0.0.1', {self.ports[0]}))",
+            "io_uring": "ring()"}
+        works = {"tcp": f"socket.create_connection(('127.0.0.1', {self.ports[0]}), timeout=2).sendall(b'x')", "tcp6": "socket.socket(socket.AF_INET6)",
+                 "pair": "socket.socketpair()", "unix": "socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)",
+                 "netlink": "socket.socket(socket.AF_NETLINK, socket.SOCK_RAW)"}
+        script = f"""import ctypes, os, socket
+def ring():
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.syscall(425, 1, ctypes.create_string_buffer(120)) < 0:
+        raise OSError(ctypes.get_errno(), "")
+for name, code in {({**tries, **works})!r}.items():
+    try:
+        eval(code)
+        print(name, 0, sep=":")
+    except OSError as e:
+        print(name, e.errno, sep=":")
+"""
+        r = subprocess.run([sys.executable, str(TOOL), "--write", "/dev", "--connect", str(self.ports[0]), "--",
+                            "sh", "-c", 'exec "$0" -c "$1"', sys.executable, script], capture_output=True, text=True)
+        self.assertEqual(dict(l.split(":") for l in r.stdout.split("\n") if l), {**dict.fromkeys(tries, "1"), **dict.fromkeys(works, "0")}, r.stderr)
+
+    def test_the_filter_is_whole_on_every_machine(self):
+        for machine in ("x86_64", "aarch64"):
+            program = landlock._filter(machine)
+            lines = [program[i:i + 8] for i in range(0, len(program), 8)]
+            for i, line in enumerate(lines):  # every jump lands inside it
+                if line[0] & 7 == 5:
+                    self.assertLess(i + 1 + max(line[2], line[3]), len(lines))
+        with self.assertRaises(landlock.Unavailable):
+            landlock._filter("riscv64")
+
     def test_without_connect_the_network_is_open(self):
         cmd = [sys.executable, str(TOOL), "--write", "/dev", "--", sys.executable, "-c",
                f"import socket; socket.create_connection(('127.0.0.1', {self.ports[1]}), timeout=2)"]
