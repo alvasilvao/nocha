@@ -6,9 +6,11 @@ const newerFirst = (a: string, b: string) => {
   return y[0]! - x[0]! || (y[1] ?? 0) - (x[1] ?? 0)
 }
 
-/** The model a new sign-in starts on. ChatGPT: the newest Sol, good without using a plan up as Astra does. */
+/** The kind a new sign-in starts on, its newest. ChatGPT: Sol, good without using a plan up as Astra does.
+ * Claude: Sonnet, as a key is paid per use. The others: their first. */
+const START: Record<string, string> = { 'openai-codex': 'gpt--sol', anthropic: 'claude-sonnet-' }
 export const startsOn = (provider: string, ids: string[]) =>
-  (provider === 'openai-codex' ? ids.filter((id) => kind(id) === 'gpt--sol').sort(newerFirst)[0] : undefined) ?? ids[0]
+  ids.filter((id) => kind(id) === START[provider]).sort(newerFirst)[0] ?? ids[0]
 
 /** The best first: kind by kind (astra, sol…; fable, opus…), the one whose newest costs most first, and in
  * each the newest first. By price alone, an old version that cost more would come before the new one. */

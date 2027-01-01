@@ -100,8 +100,8 @@ def settings():
 # Only read old engine keys for compatibility.
 ENGINES = ("claude", "pi")
 PI_PROVIDERS = {"openai-codex": "ChatGPT", "github-copilot": "GitHub Copilot", "kimi-coding": "Kimi Code", "xai": "Grok",
-                "opencode-go": "OpenCode Go", "zai": "Z.AI", "openai": "OpenAI", "openrouter": "OpenRouter",
-                "local": "your own server"}  # local: lib/local_model.py
+                "opencode-go": "OpenCode Go", "zai": "Z.AI", "openai": "OpenAI", "anthropic": "Claude",
+                "openrouter": "OpenRouter", "local": "your own server"}  # local: lib/local_model.py
 
 
 def env_value(name):

@@ -62,7 +62,7 @@ Nearly everything is in the space, so copying that folder, hidden files included
 
 | What | Where | If it's lost, or you move |
 |---|---|---|
-| **Your AI sign-ins**: subscriptions and the OpenAI, OpenRouter, OpenCode Go and Z.AI keys. Every space of the installation uses them | the Docker volume `nocha-pi` | sign in again (Settings → AI) |
+| **Your AI sign-ins**: subscriptions and the OpenAI, Claude, OpenRouter, OpenCode Go and Z.AI keys. Every space of the installation uses them | the Docker volume `nocha-pi` | sign in again (Settings → AI) |
 | **Nocha's other keys**: voice, web search, a model server of your own, calendar addresses, notifications | the Docker volume `nocha-secrets`, a folder per space | add them again in Settings, and turn notifications on again on each device |
 | **Nocha's Tailscale sign-in** and its certificates | the Docker volume `nocha-tailscale`, a folder per space | sign in again (Settings → Phone & devices); [the address may change](#reach-it-from-your-phone) |
 | **A second copy** of Nocha's data's history, and of your notes' when you keep one | the Docker volume `nocha_recovery`, a folder per space | it's made again from the ones in your space, if they're still there |
@@ -108,15 +108,15 @@ run `bin/nocha recover-space` to restore the previous settings.
 - **curl**, to install it, and **git** if you want the name on Nocha's commits taken from your git config. An amd64 computer with Linux, or a Mac (jobs run
   there, though it's less tried). On Linux on arm64, such as a Raspberry Pi, it's
   the same: it installs and starts, and jobs aren't tested yet.
-- An **AI of your own**: a subscription (ChatGPT, GitHub Copilot, Kimi Code, Grok, OpenCode Go or Z.AI), an OpenAI or
+- An **AI of your own**: a subscription (ChatGPT, GitHub Copilot, Kimi Code, Grok, OpenCode Go or Z.AI), an OpenAI, Claude or
   OpenRouter API key, or a model on a server of yours ([the list](writing-a-job.md#the-ai-a-job-runs-on)). Jobs and replies count towards its usage
   or its bill. Subscription limits assume ordinary personal use: a few jobs a day is that, many jobs running all
   day may not be. Sign in from Settings → AI, or in a terminal on the computer Nocha runs on: `bin/nocha exec pi`, then
   `/login`. The sign-in is in the Docker volume `nocha-pi`, apart from any Pi of your own, so jobs don't see your
   settings or other projects. Without one Nocha works, but nothing posts or answers.
   A Claude subscription can't be used: Nocha no longer runs Claude Code
-  ([coming from a version that did](#coming-from-a-version-with-claude-code)). Claude's models are there with GitHub
-  Copilot, OpenCode Go or OpenRouter.
+  ([coming from a version that did](#coming-from-a-version-with-claude-code)). Claude's models are there with a
+  Claude API key, GitHub Copilot, OpenCode Go or OpenRouter.
 - Optional: **Tailscale**, to reach Nocha from your phone.
 
 ## What setup does
@@ -533,7 +533,7 @@ checks again. Changed later, `bin/nocha start` checks it.
 ## What leaves this computer
 
 Nocha keeps your notes, posts and conversations here, and its backups too. What goes out:
-- **To the AI you chose** (OpenAI, GitHub, Moonshot AI for Kimi, xAI, OpenCode, Z.AI or OpenRouter, which passes
+- **To the AI you chose** (OpenAI, Anthropic, GitHub, Moonshot AI for Kimi, xAI, OpenCode, Z.AI or OpenRouter, which passes
   it on to the model's maker): what a job or a reply works on, its prompt and the notes and pages it reads. With a
   local model, it goes to the server you gave instead.
 - **Web pages**: a job with `web = true` searches and reads the web. Nocha itself fetches the
@@ -593,7 +593,7 @@ and the pages a job opens), and OpenRouter makes an exception for text flagged a
   didn't exist). `sudo chown -R $(id -u) <the folder>`, or `bin/nocha setup` with the right one.
 - **"pi's folder isn't as the image made it"**: something changed the `nocha-pi` volume. `docker rm -f nocha`,
   `docker volume rm nocha-pi`, `bin/nocha start`, and sign in to your AI again.
-- **"Choose a Pi model in Settings → AI"**: no AI is chosen yet, or a job or agent is still set to one Nocha no longer
+- **"Choose a model in Settings → AI"**: no AI is chosen yet, or a job or agent is still set to one Nocha no longer
   uses. Settings → AI lists them.
 - **Jobs held, "ChatGPT isn't signed in"**, or another AI's name (in `~alerts`): Settings → AI. Jobs due meanwhile run
   once it's signed in again, within a week.

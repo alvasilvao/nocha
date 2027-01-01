@@ -22,6 +22,7 @@ HOSTS = {
     "xai": ("api.x.ai", "auth.x.ai"),
     "opencode-go": ("opencode.ai",),
     "zai": ("api.z.ai",),
+    "anthropic": ("api.anthropic.com",),
     "openrouter": ("openrouter.ai",),
     "local": (),  # a server of your own, only through the run's proxy (lib/local_model.py)
 }
@@ -30,8 +31,11 @@ HOSTS = {
 # tool of Nocha's (lib/websearch.py).
 NATIVE_SEARCH = ("openai", "openai-codex")
 
+# Only with an API key: Anthropic doesn't allow a Claude subscription in other agents (bin/pi-login has it too).
+KEY_ONLY = ("anthropic",)
 
-NEEDS_MODEL = "Choose a Pi model in Settings → AI and review the models for your agents and jobs"
+
+NEEDS_MODEL = "Choose a model in Settings → AI and review the models for your agents and jobs"
 
 
 def rules(perms, cwd):
@@ -92,7 +96,8 @@ def signed_in(model):
         auth = json.loads((Pi(model).folder() / "auth.json").read_text())
     except (OSError, ValueError):
         return False
-    return model.partition("/")[0] in auth
+    provider = model.partition("/")[0]
+    return provider in auth and (provider not in KEY_ONLY or auth[provider].get("type") == "api_key")
 
 
 def sign_in_first(model):

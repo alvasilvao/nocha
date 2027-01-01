@@ -48,9 +48,10 @@ it('says when signing out didn’t work, or left it signed in', async () => {
   await signOut('xai')
 })
 
-it('starts ChatGPT on its newest Sol, the others on their first', () => {
+it('starts ChatGPT on its newest Sol and Claude on its newest Sonnet, the others on their first', () => {
   expect(startsOn('openai-codex', ['gpt-5.6-luna', 'gpt-5.6-sol', 'gpt-6.2-sol', 'gpt-6.3-astra'])).toBe('gpt-6.2-sol')
   expect(startsOn('openai-codex', ['gpt-7'])).toBe('gpt-7')
+  expect(startsOn('anthropic', ['claude-fable-5', 'claude-sonnet-5', 'claude-sonnet-5-6', 'claude-opus-5-6'])).toBe('claude-sonnet-5-6')
   expect(startsOn('xai', ['grok-4.3', 'grok-4.7'])).toBe('grok-4.3')
   expect(startsOn('xai', [])).toBeUndefined()
 })

@@ -11,7 +11,7 @@ import { modelName as claudeName } from '#/lib/usage'
 import { cn } from '#/lib/utils'
 
 /** The providers paid per use: their models say their price. */
-export const PAID_PER_USE = ['openai', 'openrouter']
+export const PAID_PER_USE = ['openai', 'anthropic', 'openrouter']
 
 /** A model as it's said (Opus 5.6, GPT-6.2 Sol); its id, without the provider, where its name isn't known. */
 export function modelName(m: string, pi?: PiStatus) {
@@ -26,7 +26,7 @@ export const ModelPicker = (p: React.ComponentProps<typeof Select>) => (p.option
 /** A provider's models as choices. */
 export function modelOptions(provider: string, pi: PiStatus): SelectOption[] {
   const ids = pi.models[provider] ?? []
-  return (provider === 'openai-codex' ? bestFirst(ids, pi.prices?.[provider]) : ids).map((m) => {
+  return (['openai-codex', 'anthropic'].includes(provider) ? bestFirst(ids, pi.prices?.[provider]) : ids).map((m) => {
     const p = PAID_PER_USE.includes(provider) ? pi.prices?.[provider]?.[m] : undefined
     return { value: `${provider}/${m}`, label: modelName(`${provider}/${m}`, pi), hint: p && `$${p[0]} · $${p[1]}` }
   })

@@ -14,9 +14,12 @@ const KEYS = {
   "opencode-go": "https://opencode.ai/auth",
   zai: "https://z.ai/manage-apikey/apikey-list", // the Coding Plan's key
   openai: "https://platform.openai.com/api-keys",
+  anthropic: "https://platform.claude.com/settings/keys",
   openrouter: "https://openrouter.ai/settings/keys",
 };
 const PROVIDERS = ["openai-codex", "github-copilot", "kimi-coding", "xai", ...Object.keys(KEYS)];
+// Anthropic doesn't allow a Claude subscription in other agents: one signed in with pi's own /login doesn't count.
+const KEY_ONLY = ["anthropic"];
 const PACKAGE = process.env.PI_PACKAGE || "/usr/local/lib/node_modules/@earendil-works/pi-coding-agent";
 const say = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
 
@@ -26,7 +29,7 @@ async function main([command, provider]) {
   if (command === "status") {
     const list = (p) => runtime.getModels(p);
     const models = Object.fromEntries(PROVIDERS.map((p) => [p, list(p).map((m) => m.id)]));
-    const stored = (await runtime.listCredentials()).map((c) => c.providerId);
+    const stored = (await runtime.listCredentials()).filter((c) => c.type === "api_key" || !KEY_ONLY.includes(c.providerId)).map((c) => c.providerId);
     const priced = (p) => list(p).filter((m) => m.cost?.input >= 0 && m.cost?.output > 0);
     const prices = Object.fromEntries(PROVIDERS.map((p) => [p, Object.fromEntries(priced(p).map((m) => [m.id, [m.cost.input, m.cost.output]]))]));
     const names = Object.fromEntries(PROVIDERS.map((p) => [p, Object.fromEntries(list(p).map((m) => [m.id, (m.name || m.id).replace(/ \(latest\)$/, "")]))]));

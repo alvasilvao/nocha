@@ -23,6 +23,7 @@ const SUBSCRIPTIONS: Names = {
 }
 const API_KEYS: Names = {
   openai: ['OpenAI API', 'An OpenAI key'],
+  anthropic: ['Claude API', 'An Anthropic key, not a Claude plan'],
   openrouter: ['OpenRouter', 'Many models on one key'],
 }
 const OWN: Names = {
@@ -150,6 +151,13 @@ export function AiSettings({ onChanged, next }: { onChanged: () => void; next?: 
 
   return (
     <div className="space-y-7">
+      <p className="text-sm text-muted-foreground">
+        Jobs and replies run on{' '}
+        <a href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer" className="text-primary underline">
+          Pi
+        </a>
+        , an open source agent that comes with Nocha. Choose the AI it uses.
+      </p>
       {inUse && (
         <ModelReview
           inUse={inUse}

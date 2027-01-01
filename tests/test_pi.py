@@ -1,6 +1,8 @@
 import json
+import pathlib
 import shutil
 import subprocess
+import tempfile
 import unittest
 from unittest import mock
 
@@ -39,6 +41,13 @@ class Manifest(unittest.TestCase):
                     self.assertRegex(login, rf'(?m)^(const PROVIDERS = .*"{p}"|  "?{p}"?: "https)')
                 self.assertRegex(page, rf"(?m)^  '?{p}'?: \['")
 
+    def test_claude_takes_a_key_and_not_a_subscription(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pi_run.Pi, "folder", lambda _: pathlib.Path(d)):
+            for kind, ok in (("api_key", True), ("oauth", False)):
+                (pathlib.Path(d) / "auth.json").write_text(json.dumps({"anthropic": {"type": kind}, "xai": {"type": kind}}))
+                self.assertEqual(pi_run.signed_in("anthropic/x"), ok)
+                self.assertTrue(pi_run.signed_in("xai/x"))
+
     def use(self, engine, model=""):
         """What Settings → AI says."""
         before = jobs.SETTINGS.read_text()
@@ -73,7 +82,7 @@ class Manifest(unittest.TestCase):
         self.assertEqual(jobs.runs_on("claude", (), ("local/q",)), "")
 
     def test_refused(self):
-        for text in ('engine = "other"', 'model = "Not A Model"', 'engine = "pi"\nmodel = "anthropic/x"', 'engine = ""', 'model = 3',
+        for text in ('engine = "other"', 'model = "Not A Model"', 'engine = "pi"\nmodel = "mistral/x"', 'engine = ""', 'model = 3',
                      'model = ["opus", "Not A Model"]'):
             with self.subTest(text), self.assertRaises(jobs.JobError):
                 job(text)

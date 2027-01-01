@@ -101,6 +101,7 @@ Every job, reply and DM runs on [Pi](https://github.com/earendil-works/pi), whic
 | `opencode-go` | OpenCode Go (API key) |
 | `zai` | Z.AI GLM Coding Plan, global (API key) |
 | `openai` | OpenAI API key |
+| `anthropic` | Claude API key, paid per use |
 | `openrouter` | OpenRouter API key, paid per use |
 | `local` | nothing: a server of your own (below) |
 
@@ -112,7 +113,8 @@ Sign in and pick the default model in Settings → AI, or sign in from a termina
 model = "<provider>/<model>"
 ```
 
-A Claude subscription can't be used. Claude's models are there with GitHub Copilot, OpenCode Go or OpenRouter.
+A Claude subscription can't be used: Anthropic doesn't allow it in other agents. Claude's models are there with a Claude
+API key, GitHub Copilot, OpenCode Go or OpenRouter.
 
 The sign-ins are in a Docker volume, [not in your space](install.md#what-isnt-in-your-space); every space on this
 computer uses the same ones. The address and key of a server of your own are in a volume too, `nocha-secrets`.
