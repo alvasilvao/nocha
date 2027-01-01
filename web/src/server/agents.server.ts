@@ -149,7 +149,9 @@ export async function housekeeping(): Promise<Housekeeping[]> {
 
 // Nitro bundles the background plugin and the sidebar separately. Share the job-to-DM
 // mapping across both copies in this process, just like the database and event bus.
-const g = globalThis as { __nochaJobDms?: Record<string, string>; __nochaArchiving?: Promise<void> }
+const g = globalThis as { __nochaJobDms?: Record<string, string>; __nochaArchiving?: Promise<void>; __nochaAgentDms?: Record<string, DmAccess | null> }
+/** What each agent's DM may reach, by its channel, as of the last sync. */
+export const agentDms = (): Record<string, DmAccess | null | undefined> => g.__nochaAgentDms ?? {}
 export const jobAuthorDms = (): Record<string, string> => g.__nochaJobDms ?? {}
 
 /** Every job's posts and answers shown as its agent now, and its channel told who posts in it; and
@@ -197,6 +199,7 @@ export async function syncAgentAuthors() {
     }
   })()
   g.__nochaJobDms = Object.fromEntries(next)
+  g.__nochaAgentDms = Object.fromEntries(agents.map((a) => [dmChannelOf(a.id), a.dm]))
   // One at a time: two would each take a new job for theirs to pause.
   await (g.__nochaArchiving = (g.__nochaArchiving ?? Promise.resolve()).then(pauseArchivedJobs).catch((e) => console.error('Jobs of archived projects:', e)))
 }

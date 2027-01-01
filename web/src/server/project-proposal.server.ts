@@ -1,6 +1,7 @@
 import { lastEmoji } from '#/lib/section-icon'
 import { MAX_TIMES, parseEntry } from '#/lib/schedule-words'
-import { checkFolder, checkTitle } from './notes-index.server'
+import { projectsFolder } from '#/lib/projects'
+import { checkFolder, checkTitle, folders } from './notes-index.server'
 
 function fields(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected project details')
@@ -50,7 +51,7 @@ export function projectProposal(raw: unknown) {
     if (!schedule.length || schedule.some((s) => !parseEntry(s))) throw new Error('Check each job’s schedule')
     return { label: text(j.label, 60), icon: lastEmoji(text(j.icon ?? '📆', 32)), prompt: text(j.prompt, 8000), schedule }
   })
-  const folder = existing || 'Projects/' + name
+  const folder = existing || projectsFolder(folders()) + '/' + name
   // Quote Markdown punctuation so note content can't hide the plan behind a link or embed.
   const plain = (s: string) => s.replace(/[\\`*_{}[\]()<>!#~|]/g, '\\$&').replace(/\n/g, '  \n')
   const lines = [

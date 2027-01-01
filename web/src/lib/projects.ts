@@ -33,3 +33,7 @@ export type ProjectTab = typeof projectTabs[number]
 export const projectLink = (id: number, tab: ProjectTab = 'overview') => ({
   to: '/projects/$id' as const, params: { id: String(id) }, search: tab === 'overview' ? {} : { tab },
 })
+
+/** The folder new projects go in: Projects, or the one there already in other letters (two on Linux would be one on a Mac). */
+export const projectsFolder = (folders: string[]) =>
+  folders.includes('Projects') ? 'Projects' : (folders.find((f) => f.toLowerCase() === 'projects') ?? 'Projects')

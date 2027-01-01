@@ -6,14 +6,15 @@ import { notify } from './bus.server'
 import type { projectProposal } from './project-proposal.server'
 import { reachOf } from '#/lib/ask-note'
 import { lastEmoji } from '#/lib/section-icon'
-import { projectInstructions } from '#/lib/projects'
+import { projectInstructions, projectsFolder } from '#/lib/projects'
 import type { ProjectInput, ProjectLink, ProjectSettings } from '#/lib/projects'
-import { ROOT, db, freeProjectRef, stmt } from './db.server'
+import { GONE_REFS, ROOT, db, freeProjectRef, goneRefs, stmt } from './db.server'
 import { nameNow } from './note-moves.server'
 import { renameFolderStars, renameNoteStar } from './stars.server'
-import { archivedJobs, deleteAgent, editAgent, listAgentInfo, newAgent, pauseJob, syncAgentAuthors } from './agents.server'
+import { agentDms, archivedJobs, deleteAgent, editAgent, listAgentInfo, newAgent, pauseJob, syncAgentAuthors } from './agents.server'
 import type { AgentInfo } from './agents.server'
 import { clearJobsCache, listJobs } from './jobs.server'
+import { store } from './settings.server'
 import { createSection, renameSection, setInSection } from './sections.server'
 import { NOTES_DIR, channelAround, checkFolder, checkFolderMove, checkInVault, checkTitle, createNote, fileOf, folders, hashOf, refresh } from './notes.server'
 
@@ -23,7 +24,14 @@ export const projectLinks = () => (stmt(
   `SELECT id, ref, name, folder, channel, memory, remember, overview, in_sidebar AND section_id IS NOT NULL AS sidebar,
           section_id AS section, archived_jobs IS NOT NULL AS archived
      FROM projects ORDER BY length(folder) DESC`,
-).all() as ProjectLink[]).map((p) => (agentGone(p.channel) ? { ...p, agentGone: true } : p))
+).all() as ProjectLink[]).map((p) => ({ ...p, remember: Number(remembers(p)), ...(agentGone(p.channel) && { agentGone: true }) }))
+
+/** Whether memory really is on: its note is there, and the agent may write it (as of the last sync; not asked yet: taken as so). */
+function remembers({ remember, memory, channel }: ProjectLink) {
+  if (!remember || !memory || !fs.existsSync(fileOf(memory))) return false
+  const dm = agentDms()[channel]
+  return dm === undefined || reachOf(dm, memory).writes
+}
 
 // A folder being adopted can already have an unrelated Memory.md. Give the agent its own note.
 function newMemory(folder: string, section: number | null) {
@@ -67,7 +75,7 @@ export async function createProject(input: ProjectInput, overviewText?: string) 
   const icon = lastEmoji(input.icon) || '📁'
   const description = input.description.trim()
   const instructions = input.instructions.trim()
-  const folder = input.existing ? checkFolder(input.existing) : 'Projects/' + name
+  const folder = input.existing ? checkFolder(input.existing) : projectsFolder(folders()) + '/' + name
   if (!folder || /[{}\r\n\0]/.test(folder + name) || name.length > 40 || description.length > 2000 || instructions.length > 3000 || folder.length > 500)
     throw new Error('Check the project name, folder and instructions.')
   const key = folder.toLowerCase()
@@ -76,7 +84,7 @@ export async function createProject(input: ProjectInput, overviewText?: string) 
   function checkLocation() {
     refresh({ force: true })
     checkInVault(dir)
-    if (!input.existing) checkInVault(path.join(NOTES_DIR, 'Projects'))
+    if (!input.existing) checkInVault(path.dirname(dir))
     if (channelAround(folder)) throw new Error('Choose a notes folder outside a channel.')
     if (input.existing) {
       if (!folders().includes(folder) || !fs.statSync(dir).isDirectory()) throw new Error('Choose an existing folder.')
@@ -108,7 +116,7 @@ export async function createProject(input: ProjectInput, overviewText?: string) 
       const section = createSection(icon + ' ' + name, { kind: 'channel', ref: channel })
       setInSection(section, { kind: 'note', ref: overview }, true)
       setInSection(section, { kind: 'folder', ref: folder }, true)
-      stmt('INSERT INTO projects (name, folder, overview, channel, section_id, description, ref) VALUES (?, ?, ?, ?, ?, ?, ?)').run(name, folder, overview, channel, section, description, freeProjectRef(db, name))
+      stmt('INSERT INTO projects (name, folder, overview, channel, section_id, description, ref) VALUES (?, ?, ?, ?, ?, ?, ?)').run(name, folder, overview, channel, section, description, freeProjectRef(db, name, folder))
       if (!old) createNote(overview, ['# ' + name, description, overviewText || '## Goals\n\n## Current priorities\n\n## Decisions\n\n## Open questions\n\n## Key notes'].filter(Boolean).join('\n\n') + '\n')
       const memory = input.write === true && input.remember === true ? newMemory(folder, section) : null
       stmt('UPDATE projects SET memory = ?, remember = ?, in_sidebar = ? WHERE channel = ?').run(memory, Number(!!memory), Number(input.sidebar !== false), channel)
@@ -139,44 +147,52 @@ async function rollBack(steps: (() => Promise<unknown>)[], cause: unknown) {
   if (failed) throw new Error('Some changes could not be undone. Check permissions and paused jobs on the Agents page.', { cause })
 }
 
-/** Gives the project's agent, and its jobs, the folder `to` in place of `from`. Returns how to undo it. */
-async function moveGrants(agent: AgentInfo, from: string, to: string) {
+const within = (place: string, folder: string) => place === 'notes:' + folder || place.startsWith('notes:' + folder + '/')
+
+/** Gives the project's agent, and its jobs, the folder `to` in place of `from`, and those in it. Returns how to undo it. */
+async function moveGrants(agent: AgentInfo, from: string, to: string, folder = from) {
   const { limits, soul } = agent
   if (!limits) throw new Error('Check the agent for ' + from + ' before moving it.')
-  const grant = (place: string) => place === 'notes:' + from || place.startsWith('notes:' + from + '/')
-    ? 'notes:' + to + place.slice(6 + from.length) : place
+  const grant = (place: string) => within(place, from) ? 'notes:' + to + place.slice(6 + from.length) : place
+  const next = folder === from || folder.startsWith(from + '/') ? to + folder.slice(from.length) : folder
   const updated = { ...limits, read: limits.read.map(grant), write: limits.write.map(grant) }
-  const updatedSoul = soul.replace('The project folder is ' + from + '.', () => 'The project folder is ' + to + '.')
+  const updatedSoul = soul.replace('The project folder is ' + folder + '.', () => 'The project folder is ' + next + '.')
   await editAgent(agent.id, { limits: updated, soul: updatedSoul, moved: { from, to } })
   return () => editAgent(agent.id, { limits, soul, moved: { from: to, to: from } })
 }
 
 export async function moveProjectFolders(from: string, to: string, move: (prepared: string[]) => number) {
-  const projects = projectLinks().filter((p) => p.folder === from || p.folder.startsWith(from + '/'))
-  if (!projects.length || from === to) return move([])
+  const links = projectLinks()
+  const projects = links.filter((p) => p.folder === from || p.folder.startsWith(from + '/'))
+  if (!links.length || from === to) return move([])
   checkFolderMove(from, to)
-  if (/[{}\r\n\0]/.test(to) || channelAround(to)) throw new Error('Choose a project folder outside a channel, without braces.')
-  if (projects.some((p) => changing.has(p.channel))) throw new Error('This project is already changing.')
-  const channels = projects.map((p) => p.channel)
-  channels.forEach((c) => changing.add(c))
+  const { agents } = await listAgentInfo()
+  const agentFor = (p: ProjectLink) => agents.find((a) => a.id === agentOfDm(p.channel))
+  // Projects elsewhere whose agent was also given this folder, or one in it: that goes along too.
+  const given = links.filter((p) => !projects.includes(p) && [...(agentFor(p)?.limits?.read ?? []), ...(agentFor(p)?.limits?.write ?? [])].some((place) => within(place, from)))
+  const all = [...projects, ...given]
+  if (!all.length) return move([])
+  if (/[{}\r\n\0]/.test(to) || (projects.length && channelAround(to))) throw new Error('Choose a project folder outside a channel, without braces.')
+  if (all.some((p) => changing.has(p.channel))) throw new Error('This project is already changing.')
+  all.forEach((p) => changing.add(p.channel))
   const undo: (() => Promise<unknown>)[] = []
   try {
-    const { agents } = await listAgentInfo()
-    for (const p of projects) {
+    for (const p of all) {
       if (p.agentGone) continue // no access to move
-      const agent = agents.find((a) => a.id === agentOfDm(p.channel))
+      const agent = agentFor(p)
       if (!agent) throw new Error('Check the agent for ' + p.folder + ' before moving it.')
-      undo.push(await moveGrants(agent, p.folder, to + p.folder.slice(from.length)))
+      undo.push(await moveGrants(agent, from, to, p.folder))
     }
-    return move(channels)
+    return move(projects.map((p) => p.channel))
   } catch (error) {
     // Link rewriting can fail after the folder and project records moved. Keep their new grants then.
-    if (projectLinks().some((p) => projects.some((old) => old.channel === p.channel && old.folder === p.folder))) {
-      await rollBack(undo, error)
-    }
+    const stayed = projects.length
+      ? projectLinks().some((p) => projects.some((old) => old.channel === p.channel && old.folder === p.folder))
+      : isFolder(from)
+    if (stayed) await rollBack(undo, error)
     throw error
   } finally {
-    channels.forEach((c) => changing.delete(c))
+    all.forEach((p) => changing.delete(p.channel))
   }
 }
 
@@ -306,6 +322,7 @@ export async function deleteProject(id: number) {
   if (!project) throw new Error('This project is gone.')
   if (changing.has(project.channel)) throw new Error('This project is already changing.')
   db.transaction(() => {
+    store(GONE_REFS, JSON.stringify({ ...goneRefs(db), [project.ref]: project.folder }))
     stmt('DELETE FROM projects WHERE id = ?').run(id)
     if (project.section) stmt('DELETE FROM sections WHERE id = ?').run(project.section)
   })()

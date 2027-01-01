@@ -5,6 +5,7 @@ import { clearRuns } from '#/server/answer-runs.server'
 import { askClaude } from '#/server/agent.server'
 import { projectHome } from '#/server/project-home.server'
 import { postMessage } from '#/server/messages.server'
+import { restoreTrashed } from '#/server/trash.server'
 import { setTodoDone } from '#/server/todos.server'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -17,7 +18,7 @@ import { acceptProject, createProject, deleteProject, relinkProjectFolder, renew
 import { projectChannel, projectInstructions } from '#/lib/projects'
 import { projectProposal } from '#/server/project-proposal.server'
 import { createSection, deleteSection, orderSections, panelSections, sections } from '#/server/sections.server'
-import { NOTES_DIR, refresh, trashFolder } from '#/server/notes.server'
+import { NOTES_DIR, refresh, trashFolder, trashNote } from '#/server/notes.server'
 import { dmContext } from '#/server/dm.server'
 import { read, vault } from './helpers'
 
@@ -442,4 +443,61 @@ it('restores a project archived before its other jobs were noted', async () => {
   await syncAgentAuthors()
   await setProjectArchive(id, false)
   expect((await listJobs()).jobs.find((j) => j.name === 'older-job')?.paused).toBe(false)
+})
+
+it('shows memory as on only while its note is there and the agent may write it', async () => {
+  const { id, channel, memory } = await createProject({ ...input, name: 'Loft' })
+  const on = () => projectLinks().find((p) => p.id === id)!.remember
+  expect(on()).toBe(1)
+  const gone = trashNote(memory!)!
+  expect(on()).toBe(0)
+  restoreTrashed(gone)
+  expect(on()).toBe(1)
+  const { id: agent, limits } = (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)!
+  await editAgent(agent, { limits: { ...limits!, write: ['job'] } })
+  expect(on()).toBe(0)
+  await editAgent(agent, { limits: limits! })
+  expect(on()).toBe(1)
+  await moveFolderTo('Projects/Loft', 'Loft')
+  expect(on()).toBe(1)
+})
+
+it('moves folders a project’s agent was given besides its own', async () => {
+  vault({ 'Top/Shared/Ref': 'x', 'Top/Plot/Plan': 'y', 'Far/Plan': 'z' })
+  const give = async (channel: string) => {
+    const { id, limits } = (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)!
+    await editAgent(id, { limits: { ...limits!, read: [...limits!.read, 'notes:Top/Shared'] } })
+  }
+  const reads = async (channel: string) => (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)!.dm!.reads
+  const inside = await createProject({ ...input, name: 'Plot', existing: 'Top/Plot' })
+  const far = await createProject({ ...input, name: 'Far', existing: 'Far' })
+  await give(inside.channel)
+  await give(far.channel)
+  await moveFolderTo('Top', 'New')
+  expect(await reads(inside.channel)).toBe('New/Plot/, New/Shared/')
+  expect(await reads(far.channel)).toBe('Far/, New/Shared/')
+  expect((await projectHome(inside.id))!.settings!.custom).toBe(false)
+  await moveFolderTo('New/Shared', 'Shared')
+  expect(await reads(inside.channel)).toBe('New/Plot/, Shared/')
+  expect(await reads(far.channel)).toBe('Far/, Shared/')
+})
+
+it('puts a new project in the projects folder already there, whatever its letters', async () => {
+  vault({ 'projects/Old/Plan': 'x' })
+  expect((await createProject({ ...input, name: 'Case' })).overview).toBe('projects/Case/README')
+  const plan = projectProposal({ do: 'propose-project', name: 'Cased', icon: '📁', agentName: 'cased', description: 'D', instructions: 'I', write: true, remember: false, overview: 'O', notes: [{ title: 'Log', body: 'L' }] })
+  expect(plan.review).toContain('projects/Cased')
+  await acceptProject(plan)
+  expect(read('projects/Cased/Log')).toContain('L')
+  expect(fs.readdirSync(NOTES_DIR)).not.toContain('Projects')
+})
+
+it('gives a deleted project’s reference only to its own folder again', async () => {
+  const ref = (id: number) => projectLinks().find((p) => p.id === id)!.ref
+  const first = await createProject({ ...input, name: 'Harbor' })
+  await deleteProject(first.id)
+  const other = await createProject({ ...input, name: 'Harbor', existing: 'Work' })
+  expect(ref(other.id)).toBe('harbor-2')
+  const again = await createProject({ ...input, name: 'Harbor', existing: 'Projects/Harbor' })
+  expect(ref(again.id)).toBe('harbor')
 })

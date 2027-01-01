@@ -10,6 +10,7 @@ import { ChannelIcon } from '#/components/ChannelIcon'
 import { AgentIcon } from '#/components/AgentIcon'
 import type { MenuAction } from '#/components/MessageMenu'
 import { NewProject } from './NewProject'
+import { projectsFolder } from '#/lib/projects'
 import { IconPick } from '#/components/IconPick'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
@@ -53,7 +54,7 @@ function ProjectDialog({ initial }: { initial: string }) {
   const { notesTree, projects, channels } = useLoaderData({ from: '__root__' })
   const folders = notesTree.folders.filter((f) => !projects?.some((p) => p.folder === f) &&
     !notesTree.channels.some((c) => f === c.folder || f.startsWith(c.folder + '/')))
-  return <NewProject agentIds={channels.filter((c) => c.id.startsWith('dm-')).map((c) => c.id.slice(3))} initial={initial} folders={folders} close={() => set(null)} />
+  return <NewProject agentIds={channels.filter((c) => c.id.startsWith('dm-')).map((c) => c.id.slice(3))} initial={initial} folders={folders} parent={projectsFolder(notesTree.folders)} close={() => set(null)} />
 }
 
 export function SectionDialogs() {

@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 
 const field = 'mt-1 block w-full rounded-md border bg-background px-3 py-2 font-normal'
 
-export function NewProject({ folders, agentIds, initial = '', close }: { agentIds: string[]; folders: string[]; initial?: string; close: () => void }) {
+export function NewProject({ folders, parent = 'Projects', agentIds, initial = '', close }: { agentIds: string[]; folders: string[]; /** Where a new folder goes. */ parent?: string; initial?: string; close: () => void }) {
   const router = useRouter()
   const [name, setName] = useState(initial.split('/').pop()?.slice(0, 40) ?? '')
   const [customName, setCustomName] = useState<string>()
@@ -60,7 +60,7 @@ export function NewProject({ folders, agentIds, initial = '', close }: { agentId
           <div className="space-y-1">
             <p className="font-medium">Project folder</p>
             <SearchSelect label="Project folder" value={existing} onChange={setExisting} className="w-full justify-between border"
-              options={[{ value: '', label: 'Create Projects/' + (name.trim() || '…') }, ...folders.map((f) => ({ value: f, label: f }))]} />
+              options={[{ value: '', label: 'Create ' + parent + '/' + (name.trim() || '…') }, ...folders.map((f) => ({ value: f, label: f }))]} />
           </div>
           <label className="block font-medium">What are you working on?
             <textarea className={field} rows={3} value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} />

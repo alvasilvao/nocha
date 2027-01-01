@@ -571,11 +571,18 @@ export function migrate(db: Database.Database, migrations: readonly string[] = M
 }
 
 // A reference is permanent. Renaming a project, its agent or its folder must not break old links.
-export function freeProjectRef(db: Database.Database, name: string) {
+// Nor may a new project take a deleted one's, unless it's the same folder's again.
+export const GONE_REFS = 'project_refs_gone'
+export const goneRefs = (db: Database.Database) =>
+  JSON.parse((db.prepare('SELECT value FROM settings WHERE key = ?').pluck().get(GONE_REFS) as string | undefined) ?? '{}') as Record<string, string>
+
+export function freeProjectRef(db: Database.Database, name: string, folder = '') {
+  const gone = new Map(Object.entries(goneRefs(db)))
   const base = name.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'project'
   const used = db.prepare('SELECT 1 FROM projects WHERE ref = ?')
   let ref = base
-  for (let n = 2; used.get(ref); n++) ref = base + '-' + n
+  const kept = () => gone.has(ref) && gone.get(ref)!.toLowerCase() !== folder.toLowerCase()
+  for (let n = 2; used.get(ref) || kept(); n++) ref = base + '-' + n
   return ref
 }
 
