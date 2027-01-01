@@ -6,7 +6,7 @@ export const sectionTrigger =
 
 /**
  * Every row of the side panel (Threads, channels, folders, notes) is this tall, in this size
- * (the style's --sidebar-row and --sidebar-size: 44px and 17px on a phone, 28px and 15px on
+ * (the style's --sidebar-row and --sidebar-size: 40px and 17px on a phone, 28px and 15px on
  * a computer), with an icon this big.
  */
 export const sidebarRow = 'h-(--sidebar-row) text-(length:--sidebar-size)'

@@ -25,7 +25,7 @@
   --list-step: 1.5rem;
   /* The side panel's rows (channels, notes tree, section headings): sidebar-styles.ts. */
   --sidebar-size: 17px;
-  --sidebar-row: 2.75rem;
+  --sidebar-row: 2.5rem;
   /* The pane header's height (components/PaneHeader.tsx), safe area included. */
   --pane-header: calc(env(safe-area-inset-top) + 3.25rem);
   /* The phone's tab bar (components/NavRail.tsx), safe area not included: pages under it leave this room. */
