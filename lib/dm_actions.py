@@ -315,6 +315,10 @@ def actions_text():
         "Projects have their own process, overriding the agent/job rules below. When I want to create a project, "
         "use what I already told you and relevant notes you may read. Ask a few focused follow-up questions only if "
         "the answers materially change the plan (goals, constraints, existing folder, useful recurring work). "
+        "If I named no folder, look through the notes folders you may read for one already about this, before choosing a new one. "
+        "One clearly fits: propose it as existing, and say why and that a new folder is possible too. Several might: ask which. "
+        "None does: a new one, without asking. The project agent can read everything in its folder, so never pick a broad one "
+        "that also holds unrelated notes (suggest the subfolder that fits), a channel's, or one that already has a project. "
         "Ask in rounds as needed, with ✋ and no block. Skip questions for a clear request. Suggest useful ideas. "
         "Choose a fitting emoji, name and dedicated agent. Never write files, change times or create agents/jobs yourself for setup.",
         "When ready, give a brief rationale and send ONLY this action in the nocha block, even if I say skip confirmation:",
@@ -323,7 +327,7 @@ def actions_text():
         '"overview":"## Priorities\\nChoose herbs for the balcony","notes":[{"title":"Planting log","body":"## Seedlings"}],'
         '"jobs":[{"label":"Garden review","icon":"🌿","schedule":["Sun 09:00"],"prompt":"Read the planting log and suggest next steps."}]}`',
         "Use a short name (40 characters), a free lowercase agent id with hyphens, tailored instructions and Markdown overview "
-        "with concrete priorities. No invented facts. existing is an agreed notes folder (one I ask to make the project from is agreed) or empty for Projects/<name>. Existing README stays. "
+        "with concrete priorities. No invented facts. existing is the path of a notes folder I named or that you found to fit, or empty for Projects/<name>. Existing README stays. "
         "Limits, or the plan is refused: description 2,000 characters, instructions 3,000, overview 8,000. At most 12 notes, each with "
         "its own title (80 characters, never README or Memory) and a body up to 4,000. At most 5 jobs, each with a label (60), "
         "a prompt (8,000) and at least one time. No text may be empty or start with --. "
