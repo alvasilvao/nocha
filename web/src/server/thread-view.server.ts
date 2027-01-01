@@ -8,7 +8,7 @@ import { savedState, toMessage } from './message-view.server'
 import type { Message } from './message-view.server'
 import { agentMarks } from './answers.server'
 import { mentionOf, mentionable, whoAnswers } from './mentions.server'
-import { listThreads, metaOf, threadInfo, threadRows } from './threads.server'
+import { listThreads, metaOf, planWaiting, threadInfo, threadRows } from './threads.server'
 import type { RunView } from './answer-runs.server'
 import { hm, shortWhen, ymd } from '#/lib/dates'
 import type { Mentionable } from '#/lib/mentions'
@@ -36,6 +36,8 @@ export type ThreadPage = {
   answering: RunView | null
   /** My last reply, when nothing answered it and nothing is answering it (stopped, crashed). */
   unanswered: number | null
+  /** The reply with a project plan waiting for my yes (Create project), or null. */
+  plan: number | null
   /** The reply I've typed and not sent (from any device), or null. */
   draft: string | null
 }
@@ -145,6 +147,7 @@ export function threadPage(postId: number): ThreadPage | null {
     mentionable: mentionable(t),
     answering,
     unanswered,
+    plan: answering ? null : (planWaiting(t)?.id ?? null),
     draft: draftOf(postId)?.body ?? null,
   }
 }

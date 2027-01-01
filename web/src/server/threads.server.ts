@@ -10,6 +10,7 @@
 //   Claude run (meta.claudeSession), or on a post of mine a job replied under (threadNote, with
 //   meta.job: daily-review under my daily note), is also answered by it (answers.server.ts).
 // - As pages show them: thread-view.server.ts. What I do in one: thread-actions.server.ts.
+import { DM_CHANNEL } from '#/lib/dm'
 import { runOf } from './answer-runs.server'
 import type { RunView } from './answer-runs.server'
 import { db, stmt } from './db.server'
@@ -116,6 +117,14 @@ export function canReply(post: { thread_id: number | null }) {
 /** A question of mine to an agent (in its DM, agent.server.ts): the post is its own first "reply". */
 export function isQuestion(post: { thread_id: number | null; author: string; meta: string | null }) {
   return post.thread_id === null && post.author === 'me' && metaOf(post.meta).agent === 'claude'
+}
+
+/** The project plan waiting for my yes: Nocha's answer to my last message in its DM, with nothing said since. */
+export function planWaiting<R extends { author: string; meta: string | null; id: number }>(t: { post: { id: number; channel_id: string; thread_id: number | null; author: string; meta: string | null }; replies: R[] }) {
+  const last = t.replies.at(-1)
+  if (t.post.channel_id !== DM_CHANNEL || !isQuestion(t.post) || last?.author !== DM_CHANNEL) return null
+  const meta = metaOf(last.meta)
+  return meta.projectProposal && !meta.mention && meta.replyTo === (t.replies.at(-2) ?? t.post).id ? last : null
 }
 
 /**

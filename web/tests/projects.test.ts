@@ -174,10 +174,19 @@ it('uses a separate memory note, notices edits and respects the switch, moves an
   expect(await dmContext(channel)).toBe(edited)
 })
 
+it('asks before changing the overview, with memory on or off, and when named elsewhere', async () => {
+  for (const remember of [true, false]) {
+    const { channel, overview } = await createProject({ ...input, name: remember ? 'Shed' : 'Porch', remember })
+    for (const mention of [false, true])
+      expect(await dmContext(channel, mention)).toContain('Change the project overview (' + overview + '.md) only when I ask')
+  }
+})
+
 it('does not make or enable memory for a read-only agent', async () => {
   const { channel, memory } = await createProject({ ...input, name: 'No edits', write: false })
   expect(memory).toBeNull()
   expect(await dmContext(channel)).toContain('Automatic project memory is off')
+  expect(await dmContext(channel)).not.toContain('Change the project overview')
   await expect(setProjectMemory(projectLinks()[0].id, true)).rejects.toThrow(/permission/)
 })
 

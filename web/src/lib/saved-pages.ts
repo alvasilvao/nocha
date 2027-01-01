@@ -20,7 +20,7 @@ import { changedAt, copyAnsweredAt } from '#/lib/server-fetch'
 import { whenQuiet } from '#/lib/when-quiet'
 
 /** The shape of what's saved. One more whenever it changes (tests/saved-pages-shape.test.ts says when): older copies are then left. */
-export const FORMAT = 9
+export const FORMAT = 10
 /** How long Nocha has to answer before a copy that may be behind is shown. */
 export const WAIT_MS = 1000
 /** After a change of mine, copies from before it may be behind for this long. */

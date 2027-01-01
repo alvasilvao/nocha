@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { DM_CHANNEL } from '#/lib/dm'
-import { projectProposal } from './project-proposal.server'
+import { prepareProposal } from './project-place.server'
 import { notify } from './bus.server'
 import { HttpError } from './http.server'
 import { ROOT, db, stmt } from './db.server'
@@ -258,9 +258,12 @@ export function postMessage(raw: PostInput | unknown, opts: { quiet?: boolean } 
   const isChannelBot = author === channelId
   if (threadId && isChannelBot && channelId === DM_CHANNEL && input.meta?.projectProposal) {
     try {
-      input.body += projectProposal(input.meta.projectProposal).review
+      const { proposal, review } = prepareProposal(input.meta.projectProposal)
+      input.meta = { ...input.meta, projectProposal: proposal }
+      input.body += review
     } catch (e) {
-      input.meta = { ...input.meta, projectProposal: null }
+      // projectResult: its agent is told why with my next message.
+      input.meta = { ...input.meta, projectProposal: null, projectResult: true }
       input.body += '\n\nI couldn’t prepare this project. ' + errorText(e) + ' Ask me for a revised plan.'
     }
   }

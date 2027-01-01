@@ -25,6 +25,7 @@ const page = (over: Partial<ThreadPage> = {}): ThreadPage => ({
   answers: 'Italian',
   answering: null,
   unanswered: null,
+  plan: null,
   draft: null,
   mentionable: [],
   ...over,
@@ -316,4 +317,20 @@ it('a channel’s post is led by its heading, as in its feed; the bot’s answer
   expect(entry.textContent!.indexOf('Buongiorno')).toBeLessThan(entry.textContent!.indexOf(post.authorName))
   expect(answer.textContent).toContain(post.authorName)
   unmount()
+})
+
+it('Create project under the plan waiting for my yes accepts that plan, once, and keeps what I’m typing', async () => {
+  server.acceptPlan.mockResolvedValue({ id: 10, error: null })
+  show({ replies: [reply(8), reply(9)], plan: 9, draft: 'Maybe later' })
+  const button = screen.getByRole('button', { name: 'Create project' })
+  fireEvent.click(button)
+  fireEvent.click(button)
+  await waitFor(() => expect(server.acceptPlan).toHaveBeenCalledWith({ data: { postId: 7, plan: 9 } }))
+  expect(server.acceptPlan).toHaveBeenCalledOnce()
+  expect(box().value).toBe('Maybe later')
+})
+
+it('has no Create project without a plan waiting', () => {
+  show({ replies: [reply(8)] })
+  expect(screen.queryByRole('button', { name: 'Create project' })).toBeNull()
 })

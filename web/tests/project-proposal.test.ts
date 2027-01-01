@@ -1,9 +1,11 @@
 import { beforeEach, expect, it } from 'vitest'
 import { postMessage } from '#/server/messages.server'
 import { listAgentInfo } from '#/server/agents.server'
-import { projectLinks } from '#/server/projects.server'
+import { createProject, projectLinks } from '#/server/projects.server'
 import { sendReply } from '#/server/thread-actions.server'
-import { threadRows } from '#/server/threads.server'
+import { threadPage } from '#/server/thread-view.server'
+import { draftOf, saveDraft } from '#/server/drafts.server'
+import { metaOf, threadRows } from '#/server/threads.server'
 import { projectProposal } from '#/server/project-proposal.server'
 import { listJobs } from '#/server/jobs.server'
 import { db } from '#/server/db.server'
@@ -76,4 +78,44 @@ it('rejects invalid proposals and ignores approvals after a later message', asyn
   await sendReply(id, 'yes')
   clearRuns()
   expect(projectLinks()).toEqual([])
+})
+
+it('creates from the button under the latest plan only, and keeps the reply I’m typing', async () => {
+  const id = propose({ ...plan, name: 'Button', agentName: 'button', jobs: [] })
+  const shown = threadPage(id)!.plan!
+  expect(shown).toBe(threadRows(id)!.replies[0].id)
+  saveDraft(id, 'Also, one question')
+  await expect(sendReply(id, 'Create project', 0, shown - 1)).rejects.toThrow(/latest/)
+  expect(threadRows(id)!.replies).toHaveLength(1)
+  await sendReply(id, 'Create project', 0, shown)
+  expect(projectLinks()).toMatchObject([{ name: 'Button' }])
+  expect(draftOf(id)?.body).toBe('Also, one question')
+  expect(threadPage(id)!.plan).toBeNull()
+  await expect(sendReply(id, 'Create project', 0, shown)).rejects.toThrow(/latest/)
+})
+
+it.each(['ok', 'Go ahead', 'looks good!', 'Sí'])('takes “%s” as a yes', async (yes) => {
+  const id = propose({ ...plan, agentName: 'yes', jobs: [] })
+  await sendReply(id, yes)
+  expect(projectLinks()).toHaveLength(1)
+})
+
+it('says a folder can’t be used before I see the plan, and tells the agent why', async () => {
+  vault({ 'Projects/Garden/Plan': 'Mine', 'Work/README': 'Keep this' })
+  const taken = propose(plan)
+  const answer = threadRows(taken)!.replies[0]
+  expect(answer.body).toContain('This folder exists')
+  expect(answer.body).not.toContain('Reply **Create project**')
+  expect(metaOf(answer.meta)).toMatchObject({ projectProposal: null, projectResult: true })
+  expect(threadPage(taken)!.plan).toBeNull()
+  await createProject({ name: 'Work', icon: '💼', description: '', existing: 'Work', instructions: '', write: false, remember: false })
+  expect(threadRows(propose({ ...plan, existing: 'Work' }))!.replies[0].body).toContain('already has a project')
+})
+
+it('shows the name the agent will get when the proposed one is taken', async () => {
+  await createProject({ name: 'Work', agentName: 'busy', icon: '💼', description: '', existing: 'Work', instructions: '', write: false, remember: false })
+  const id = propose({ ...plan, agentName: 'busy', jobs: [] })
+  expect(threadRows(id)!.replies[0].body).toContain('`@busy-2`')
+  await sendReply(id, 'yes')
+  expect(projectLinks().map((p) => p.channel)).toContain('dm-busy-2')
 })

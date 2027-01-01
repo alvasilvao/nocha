@@ -60,7 +60,7 @@ def meanwhile(spec):
     since = []
     for h in spec.get("history") or []:
         if h.get("projectResult"):
-            since.append({**h, "mention": "Project setup after confirmation"})
+            since.append({**h, "mention": "Project setup"})
         elif h.get("mention"):
             since.append(h)
         elif h.get("who") != "me":

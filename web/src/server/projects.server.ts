@@ -3,6 +3,7 @@ import path from 'node:path'
 import { agentOfDm, dmChannelOf } from '#/lib/dm'
 import { errorText } from '#/lib/errors'
 import { notify } from './bus.server'
+import { checkProjectPlace } from './project-place.server'
 import type { projectProposal } from './project-proposal.server'
 import { reachOf } from '#/lib/ask-note'
 import { lastEmoji } from '#/lib/section-icon'
@@ -79,26 +80,8 @@ export async function createProject(input: ProjectInput, overviewText?: string) 
   if (!folder || /[{}\r\n\0]/.test(folder + name) || name.length > 40 || description.length > 2000 || instructions.length > 3000 || folder.length > 500)
     throw new Error('Check the project name, folder and instructions.')
   const key = folder.toLowerCase()
-  if (creating.has(key) || projectLinks().some((p) => p.folder.toLowerCase() === key)) throw new Error('That folder already has a project. Open or delete it under Projects.')
-  const dir = path.join(NOTES_DIR, folder)
-  function checkLocation() {
-    refresh({ force: true })
-    checkInVault(dir)
-    if (!input.existing) checkInVault(path.dirname(dir))
-    if (channelAround(folder)) throw new Error('Choose a notes folder outside a channel.')
-    if (input.existing) {
-      if (!folders().includes(folder) || !fs.statSync(dir).isDirectory()) throw new Error('Choose an existing folder.')
-    } else if (fs.existsSync(dir) || folders().some((f) => f.toLowerCase() === key)) {
-      throw new Error('This folder exists. Choose it under Existing folder to keep its notes.')
-    }
-    const old = input.existing && fs.readdirSync(dir).find((f) => f.toLowerCase() === 'readme.md')
-    if (old && (!fs.lstatSync(path.join(dir, old)).isFile() || !old.endsWith('.md')))
-      throw new Error('The existing README must be a regular Markdown file ending in .md.')
-    const overview = folder + '/' + (old ? old.slice(0, -3) : 'README')
-    checkInVault(fileOf(overview))
-    return { old, overview }
-  }
-  checkLocation()
+  if (creating.has(key)) throw new Error('That folder already has a project. Open or delete it under Projects.')
+  checkProjectPlace(folder, !!input.existing)
   creating.add(key)
   let agent: string | undefined
   try {
@@ -111,7 +94,7 @@ export async function createProject(input: ProjectInput, overviewText?: string) 
     agent = made.id
     const channel = dmChannelOf(agent)
     // The agent command ran asynchronously. Check again before touching any notes.
-    const { old, overview } = checkLocation()
+    const { old, overview } = checkProjectPlace(folder, !!input.existing)
     return db.transaction(() => {
       const section = createSection(icon + ' ' + name, { kind: 'channel', ref: channel })
       setInSection(section, { kind: 'note', ref: overview }, true)

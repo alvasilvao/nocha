@@ -8,21 +8,27 @@ import { postMessage } from './messages.server'
 import { replyRunning } from './answer-runs.server'
 import { startReply } from './answers.server'
 import { defaultAgent, mentionIn } from './mentions.server'
-import { isQuestion, metaOf, latestReplyId, markThreadRead, markThreadUnread, threadRows } from './threads.server'
+import { metaOf, latestReplyId, markThreadRead, markThreadUnread, planWaiting, threadRows } from './threads.server'
 import { currentMessageId } from './todos.server'
 import { DM_CHANNEL } from '#/lib/dm'
 import { projectProposal } from './project-proposal.server'
 import { errorText } from '#/lib/errors'
 
+/** A reply that says yes to a project plan, and nothing else. */
+const YES = /^(?:yes|yes,? please|ok|okay|s[ií]|go ahead|looks good|create project|yes,? create (?:it|the project))[.!]?$/i
+
 /**
  * Posts my reply in a post's thread, removes its draft and starts its answer: the agent's it names with
  * @, else the bot's on a post from a Claude run, else the default agent's (mentions.server.ts). `pasted`: how many of its words were (Activity).
+ * `plan`: the project plan whose Create project I chose; a reply I'm typing stays.
  */
-export async function sendReply(postId: number, text: string, pasted = 0) {
+export async function sendReply(postId: number, text: string, pasted = 0, plan?: number) {
   // The post may have a newer version since the page showed it, which has the thread now.
   const t = threadRows(currentMessageId(postId))
   if (!t) throw new Error('That post is gone')
   if (!t.canReply) throw new Error('This post doesn’t take replies')
+  const waiting = planWaiting(t)
+  if (plan !== undefined && waiting?.id !== plan) throw new Error('This plan isn’t the latest message any more. Ask for a new one.')
   const mention = mentionIn(t, text) ?? defaultAgent(t)?.id
   const id = postMessage({
     channel: t.post.channel_id,
@@ -32,26 +38,21 @@ export async function sendReply(postId: number, text: string, pasted = 0) {
     ...(mention || pasted ? { meta: { ...(mention ? { mention } : {}), ...(pasted ? { pasted } : {}) } } : {}),
   })
   didLook('reply')
-  clearDraft(t.post.id)
+  if (plan === undefined) clearDraft(t.post.id)
   markThreadRead(t.post.id, id)
   // Consume only the immediately preceding plan. Posting the user's reply above prevents replay.
-  const last = t.replies.at(-1)
-  if (!mention && t.post.channel_id === DM_CHANNEL && isQuestion(t.post) && last?.author === DM_CHANNEL &&
-      /^(?:yes|yes,? please|create project|yes,? create (?:it|the project))[.!]?$/i.test(text.trim())) {
-    const meta = metaOf(last.meta)
-    if (meta.projectProposal && !meta.mention && meta.replyTo === (t.replies.at(-2) ?? t.post).id) {
-      let body
-      try {
-        const plan = projectProposal(meta.projectProposal)
-        if (!last.body.endsWith(plan.review)) throw new Error('Please ask for a fresh proposal.')
-        const { acceptProject } = await import('./projects.server')
-        body = await acceptProject(plan)
-      } catch (e) {
-        body = 'Project setup stopped. ' + errorText(e)
-      }
-      postMessage({ channel: DM_CHANNEL, threadId: t.post.id, body, meta: { replyTo: id, projectResult: true } })
-      return { id, error: null }
+  if (waiting && !mention && (plan !== undefined || YES.test(text.trim()))) {
+    let body
+    try {
+      const proposed = projectProposal(metaOf(waiting.meta).projectProposal)
+      if (!waiting.body.endsWith(proposed.review)) throw new Error('Please ask for a fresh proposal.')
+      const { acceptProject } = await import('./projects.server')
+      body = await acceptProject(proposed)
+    } catch (e) {
+      body = 'Project setup stopped. ' + errorText(e)
     }
+    postMessage({ channel: DM_CHANNEL, threadId: t.post.id, body, meta: { replyTo: id, projectResult: true } })
+    return { id, error: null }
   }
   if (!t.botAnswers && !mention) return { id, error: null as string | null }
   try {

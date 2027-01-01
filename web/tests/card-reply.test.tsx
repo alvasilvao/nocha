@@ -8,7 +8,7 @@ import { CardReply, CardReplyBar, ChannelReplyBar } from '#/components/threads/C
 
 vi.mock('#/components/CaptureButton', () => ({ CaptureButton: () => 'Mic' }))
 
-const thread = { channel: { id: 'italian', name: 'italian', icon: '🇮🇹' }, post: message(), title: 'Lesson 12', replies: [], lastReadId: 0, canReply: true, botAnswers: true, answers: 'Italian', answering: null, unanswered: null, draft: 'Ciao', mentionable: [] }
+const thread = { channel: { id: 'italian', name: 'italian', icon: '🇮🇹' }, post: message(), title: 'Lesson 12', replies: [], lastReadId: 0, canReply: true, botAnswers: true, answers: 'Italian', answering: null, unanswered: null, plan: null, draft: 'Ciao', mentionable: [] }
 const show = () => {
   const open = vi.fn()
   render(<MessageItem m={message()} onOpenThread={open} reply={<CardReply postId={7} onOpenThread={open} />} />)

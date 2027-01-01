@@ -25,7 +25,7 @@ import { channelHref, channelLink } from '#/lib/channel-link'
 import { channelWords } from '#/lib/channel-named'
 import type { ThreadPage } from '#/functions/threads'
 import { aside } from '#/lib/server-fetch'
-import { retryAnswer, setThreadRead, stopAnswer, threadShown } from '#/functions/threads'
+import { acceptPlan, retryAnswer, setThreadRead, stopAnswer, threadShown } from '#/functions/threads'
 import { useAssistant, useDmWith } from '#/hooks/use-assistant'
 import { useNoteOpened } from '#/hooks/use-note-opened'
 import { backgroundFailed, failed, savedOffline } from '#/lib/notice'
@@ -130,6 +130,19 @@ export function ThreadView({
     router.invalidate()
   }
 
+  const [creating, setCreating] = useState(false)
+  const createFromPlan = async (plan: number) => {
+    if (creating) return
+    setCreating(true)
+    try {
+      await acceptPlan({ data: { postId: post.id, plan } })
+    } catch (e) {
+      failed(e)
+    }
+    await router.invalidate()
+    setCreating(false)
+  }
+
   // Where the post's new version goes among the replies (it's newer than some of them).
   const updatedBefore = replies.findIndex((r) => r.createdAt > post.createdAt)
   const showUpdated = replies.length > 0 && updatedBefore > 0
@@ -211,6 +224,13 @@ export function ThreadView({
                       : undefined
                   }
                 />
+                {r.id === data.plan && (
+                  <div className="px-4 pb-1 pl-[3.75rem] md:px-5 md:pl-[4rem]">
+                    <Button size="sm" disabled={creating} onClick={() => void createFromPlan(r.id)}>
+                      {creating ? 'Creating…' : 'Create project'}
+                    </Button>
+                  </div>
+                )}
                 {r.failedReply !== null && !data.answering && (
                   <div className="px-4 pb-1 pl-[3.75rem] md:px-5 md:pl-[4rem]">
                     <Button size="sm" variant="outline" onClick={() => retry(r.failedReply!)}>

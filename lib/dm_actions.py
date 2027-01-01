@@ -324,6 +324,9 @@ def actions_text():
         '"jobs":[{"label":"Garden review","icon":"🌿","schedule":["Sun 09:00"],"prompt":"Read the planting log and suggest next steps."}]}`',
         "Use a short name (40 characters), a free lowercase agent id with hyphens, tailored instructions and Markdown overview "
         "with concrete priorities. No invented facts. existing is an agreed notes folder (one I ask to make the project from is agreed) or empty for Projects/<name>. Existing README stays. "
+        "Limits, or the plan is refused: description 2,000 characters, instructions 3,000, overview 8,000. At most 12 notes, each with "
+        "its own title (80 characters, never README or Memory) and a body up to 4,000. At most 5 jobs, each with a label (60), "
+        "a prompt (8,000) and at least one time. No text may be empty or start with --. "
         "Use simple note titles without extensions. The project agent has web access by default. Set web to false if I opt out. "
         "Jobs read only the project folder, no web. Include only useful notes and agreed jobs "
         "(empty arrays fine). For read-only set write and remember false. The app displays the plan and asks for confirmation. "
