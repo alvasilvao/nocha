@@ -11,7 +11,7 @@ bin/agent and bin/ai-config.
                                          asked, with no tools. One that's gone: the closest name, nobody asked
     ai-models keep <key>...              the default is fine for these: not asked again on this provider
 
---offered: {provider: [model names, without the provider]}, as bin/pi-login status has them ("claude" too).
+--offered: {provider: [model names, without the provider]}, as bin/pi-login status has them.
 --prices: {provider: {name: [in, out]}}, dollars per million tokens.
 """
 import difflib
@@ -45,14 +45,14 @@ def kept():
 
 
 def full(provider, name):
-    return name if provider == "claude" else f"{provider}/{name}"
+    return f"{provider}/{name}"
 
 
 def choices():
     """(key, kind, id, label, icon, words, models, the one it runs on, pinned) for each agent and job with its own."""
     for a in agents.all_agents():
         if a.models:
-            yield f"agent:{a.id}", "agent", a.id, a.label, a.icon, a.about, a.models, jobs.runs_on("", (), a.models)[1], False
+            yield f"agent:{a.id}", "agent", a.id, a.label, a.icon, a.about, a.models, jobs.runs_on("", (), a.models), False
     for d in sorted(jobs.JOBS.iterdir()) if jobs.JOBS.is_dir() else []:
         if not jobs.is_job(d):
             continue
@@ -60,26 +60,32 @@ def choices():
             j = jobs.load(d)
         except jobs.JobError:  # the Agents page says why
             continue
-        if j.models:
+        if j.legacy_pin:
+            yield f"job:{j.name}", "job", j.name, j.label, j.icon, jobs.instructions(j), ("Claude Code",), "", False
+        elif j.models:
             yield f"job:{j.name}", "job", j.name, j.label, j.icon, jobs.instructions(j), j.models, j.model, j.pinned
 
 
 def is_gone(model, offered):
-    """No longer in its provider's list. Claude's are aliases, always good; an empty list says nothing."""
+    """No longer in its provider's list. An empty list says nothing."""
     provider = jobs.provider_of(model)
     names = offered.get(provider) or []
-    return bool(model) and provider != "claude" and bool(names) and model not in [full(provider, n) for n in names]
+    return bool(model) and bool(names) and model not in [full(provider, n) for n in names]
 
 
 def review(offered):
     using, done, out = jobs.in_use(), kept(), []
-    engine, default = jobs.default_engine()
-    if engine == "pi" and is_gone(default, offered):
+    default = jobs.default_model()
+    if not default:
+        return []
+    if is_gone(default, offered):
         out.append({"key": "default", "kind": "default", "id": "", "label": "Default model", "icon": "", "words": "",
                     "was": default, "why": "gone", "provider": using, "default": False})
     for key, kind, i, label, icon, words, models, runs, pinned in choices():
         row = {"key": key, "kind": kind, "id": i, "label": label, "icon": icon, "words": words}
-        if runs in models:
+        if not runs and not any(map(jobs.pi_model, models)):
+            out.append({**row, "was": models[-1], "why": "blocked", "provider": using, "default": True})
+        elif runs in models:
             if is_gone(runs, offered):
                 provider = jobs.provider_of(runs)
                 # Its own server's, or its own engine's: the default isn't the same thing.

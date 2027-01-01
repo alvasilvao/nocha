@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '#/server/db.server'
 import { postMessage } from '#/server/messages.server'
 import { ROOT } from '#/server/paths.server'
-import { claudeIsIn, deviceSeen, ownDictation, setupSteps } from '#/server/setup.server'
+import { aiIsIn, deviceSeen, ownDictation, setupSteps } from '#/server/setup.server'
 import { readSettings, saveSettings } from '#/server/settings.server'
 import { TS_DIR, forgetBundled } from '#/server/tailscale.server'
 
@@ -24,7 +24,7 @@ beforeEach(() => {
   db.exec("DELETE FROM settings WHERE key = 'name' OR key LIKE 'setup_%' OR key LIKE 'device_seen:%'")
   for (const f of [TS_DIR, history, path.join(ROOT, 'jobs')]) fs.rmSync(f, { recursive: true, force: true })
   fs.mkdirSync(path.join(ROOT, 'state'), { recursive: true })
-  claudeIsIn()
+  aiIsIn()
   db.exec("DELETE FROM messages WHERE channel_id = 'dm-nocha'")
 })
 
@@ -39,7 +39,7 @@ describe('what’s left to set up', () => {
     fs.mkdirSync(job, { recursive: true })
     fs.writeFileSync(path.join(job, 'job.toml'), '')
     expect(setupLeft(here)).toEqual(['phone', 'voice', 'calendar'])
-    expect(setupSteps(here).done).toEqual(['notes', 'profile', 'claude', 'job', 'dm'])
+    expect(setupSteps(here).done).toEqual(['notes', 'profile', 'ai', 'job', 'dm'])
     ownDictation()
     expect(setupLeft(here)).toEqual(['phone', 'calendar'])
     at('nocha.tail1234.ts.net')
@@ -51,8 +51,8 @@ describe('what’s left to set up', () => {
   })
 
   it('asks for the AI’s sign-in from the first page, before it has been looked at', () => {
-    db.exec("DELETE FROM settings WHERE key = 'setup_claude'")
-    expect(setupLeft(here).slice(0, 4)).toEqual(['notes', 'profile', 'claude', 'job'])
+    db.exec("DELETE FROM settings WHERE key = 'setup_pi'")
+    expect(setupLeft(here).slice(0, 4)).toEqual(['notes', 'profile', 'ai', 'job'])
   })
 
   it('doesn’t have the notes folder when the install chose it', () => {

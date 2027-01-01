@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Context for the daily review (bin/claude-job puts this in place of {{CONTEXT}}).
+"""Context for the daily review (bin/job-run puts this in place of {{CONTEXT}}).
 
 Prints yesterday's daily note (without its frontmatter, which `after` keeps as it is), so Claude can
 write an organized version of it. Keeps a copy of the note as read in data/<date>.note, so `after`
 can tell if it changed in the meantime and archive exactly that.
 Also lists the pages I keep (People/, Places/, Organizations/, Topics/: pages.py) and the tags I use, so the review
 links and tags with what's there.
-Exits 10 (bin/claude-job: skip the run) if yesterday's note is missing, has nothing written, or was
+Exits 10 (bin/job-run: skip the run) if yesterday's note is missing, has nothing written, or was
 already organized (its original is in the archive).
 """
 import datetime as dt
@@ -57,7 +57,7 @@ def main():
     if not re.search(r"[A-Za-z0-9À-ÿ]", re.sub(r"(?m)^\s*(#.*|[-*+]\s*)$", "", text)):
         print(f"{pages.jobs.daily_id(day)}: nothing written", file=sys.stderr)
         sys.exit(10)
-    # The job's data/ (JOB_DIR: bin/claude-job sets it).
+    # The job's data/ (JOB_DIR: bin/job-run sets it).
     data = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve() / "data"
     data.mkdir(exist_ok=True)
     (data / f"{day:%Y-%m-%d}.note").write_text(body)

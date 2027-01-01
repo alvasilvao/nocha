@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react'
 import { SearchSelect } from '#/components/ui/search-select'
 import { Select } from '#/components/ui/select'
 import type { SelectOption } from '#/components/ui/select'
-import { getAi } from '#/functions/claude-login'
-import type { Ai, PiStatus } from '#/functions/claude-login'
-import { CLAUDE_MODELS, bestFirst } from '#/lib/claude-models'
+import { getAi } from '#/functions/ai-login'
+import type { Ai, PiStatus } from '#/functions/ai-login'
+import { bestFirst } from '#/lib/model-order'
 import { modelName as claudeName } from '#/lib/usage'
 import { cn } from '#/lib/utils'
 
@@ -26,7 +26,6 @@ export const ModelPicker = (p: React.ComponentProps<typeof Select>) => (p.option
 /** A provider's models as choices. */
 export function modelOptions(provider: string, pi: PiStatus): SelectOption[] {
   const ids = pi.models[provider] ?? []
-  if (provider === 'claude') return (ids.length ? bestFirst(ids, pi.prices?.claude) : CLAUDE_MODELS).map((m) => ({ value: m, label: modelName(m) }))
   return (provider === 'openai-codex' ? bestFirst(ids, pi.prices?.[provider]) : ids).map((m) => {
     const p = PAID_PER_USE.includes(provider) ? pi.prices?.[provider]?.[m] : undefined
     return { value: `${provider}/${m}`, label: modelName(`${provider}/${m}`, pi), hint: p && `$${p[0]} · $${p[1]}` }
@@ -47,7 +46,7 @@ type Props = {
 /** The models to choose from; null while no AI is chosen: only the default to offer. */
 function offeredBy({ choice, pi }: Ai, none: string | null): SelectOption[] | null {
   if (!choice) return null
-  const provider = choice.engine === 'pi' ? choice.model.split('/')[0]! : 'claude'
+  const provider = choice.model.split('/')[0]!
   const own = none !== null && provider !== 'local' ? modelOptions('local', pi).map((o) => ({ ...o, hint: 'your server' })) : []
   return [...modelOptions(provider, pi), ...own]
 }
@@ -64,7 +63,7 @@ export function ModelSelect({ ai, value, onChange, className, none = 'The defaul
   const options = [
     ...(none !== null ? [{ value: '', label: none }] : []),
     ...(offered ?? []),
-    ...(value && !listed ? [{ value, label: CLAUDE_MODELS.includes(value) ? `${value} (always the latest)` : offered ? `${modelName(value, now?.pi)} (no longer offered)` : modelName(value, now?.pi) }] : []),
+    ...(value && !listed ? [{ value, label: offered ? `${modelName(value, now?.pi)} (no longer offered)` : modelName(value, now?.pi) }] : []),
   ]
   const other = !value && chosen.at(-1)
   return (

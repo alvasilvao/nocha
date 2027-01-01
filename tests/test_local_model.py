@@ -130,12 +130,12 @@ class Set(unittest.TestCase):
         self.assertFalse(pi_run.signed_in("local/a:1b"))
         env.write_text("LOCAL_MODEL_URL=http://me:1/v1\nLOCAL_MODEL_CONTEXT=65536\nLOCAL_MODEL_KEY=secret\n")
         self.assertTrue(pi_run.signed_in("local/a:1b"))
-        cmd, extra = pi_run.Pi("local/hf.co/a/b:1b").command(["-p"], jobs.ROOT)
+        cmd, extra = pi_run.Pi("local/hf.co/a/b:1b").command({"allow": [], "deny": []}, jobs.ROOT)
         self.assertEqual(json.loads(extra["NOCHA_PI_LOCAL"]), {"id": "hf.co/a/b:1b", "context": 65536})
         self.assertIn(str(jobs.CODE / "lib" / "pi-local.ts"), cmd)
         self.assertNotIn("secret", json.dumps([cmd, extra]))
         self.assertNotIn("me:1", json.dumps([cmd, extra]))
-        self.assertNotIn("NOCHA_PI_LOCAL", pi_run.Pi("openai/x").command(["-p"], jobs.ROOT)[1])
+        self.assertNotIn("NOCHA_PI_LOCAL", pi_run.Pi("openai/x").command({"allow": [], "deny": []}, jobs.ROOT)[1])
 
 
 if __name__ == "__main__":

@@ -279,13 +279,16 @@ class Demo:
             notes(vault)
             data_folder(root, vault)
             (root / "state" / "notes-history").write_text("off\n")
-        login = self.tmp / "claude-login"
-        status = {"loggedIn": False} if self.fresh else {"loggedIn": True, "subscription": "max"}
+        login = self.tmp / "pi-login"
+        status = {"loggedIn": [] if self.fresh else ["openai"], "models": {"openai": ["demo"]}}
+        if not self.fresh:
+            with (root / "nocha.toml").open("a") as f:
+                f.write('model = "openai/demo"\n')
         write(login, f"#!/bin/sh\necho '{json.dumps(status)}'\n")
         login.chmod(0o755)
         # Only what it needs: none of this shell's keys or folders.
         env = {"PATH": os.environ["PATH"], "HOME": str(home), "NOCHA_HOME": str(root), "NOTES_DIR": str(vault),
-               "NOCHA_CODE": str(CODE), "CLAUDE_LOGIN": str(login), "PORT": str(PORT), "HOST": "127.0.0.1",
+               "NOCHA_CODE": str(CODE), "PI_LOGIN": str(login), "PORT": str(PORT), "HOST": "127.0.0.1",
                "NITRO_PORT": str(PORT), "NITRO_HOST": "127.0.0.1", "LANG": "C.UTF-8",
                # Python before 3.11 reads TOML with tomli, which may be installed for this user only.
                "PYTHONUSERBASE": site.getuserbase()}

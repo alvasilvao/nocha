@@ -7,7 +7,7 @@ here and a `job.toml` (label, icon, schedule, the study rules, `template = "stud
 topics added after it.
 
 - `prepare`: **the gate**. If the topic's last lesson is still unread in Nocha (its channel's
-  read cursor, `reads.last_read_id`, is behind the newest post), it exits 10 and `bin/claude-job` skips
+  read cursor, `reads.last_read_id`, is behind the newest post), it exits 10 and `bin/job-run` skips
   the night: no new lesson until you've read the last one. Otherwise it prints the context: the topic
   note, the last 3 lessons in full (older ones by title) and your replies in their threads.
   `bin/nocha exec bin/job-prepare study-<topic> --force` prints the context whatever the read state.
@@ -35,5 +35,5 @@ Pause a topic: `schedule = []` in `jobs/study-<topic>/job.toml` (or ask in one o
 `bin/nocha exec bin/job-schedule study-<topic>`. The time is set there too.
 
 Per-topic instructions: `jobs/study-<topic>/instructions.md` (lesson style, format, what to stress or skip),
-added to the prompt after the context when it says anything (`bin/claude-job`, `{{INSTRUCTIONS}}`). The
+added to the prompt after the context when it says anything (`bin/job-run`, `{{INSTRUCTIONS}}`). The
 topic's threads can change it, the topic's own `prompt.md` and the schedule (`bin/bot-reply`).

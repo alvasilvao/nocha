@@ -22,7 +22,7 @@ const known = new Map<string, Intro>()
 /** `who`: its name and icon, known before the rest is. `loaded`: the rest, as the page came with it (asked again still: it may be older). `empty`: nothing said yet, so a hello, and questions to start with
  * (`onSuggest` puts one in the ask box). */
 export function AgentIntro({ id, who, loaded, empty, onSuggest }: { id: string; who: { label: string; icon: string }; loaded?: Intro | null; empty: boolean; onSuggest?: (question: string) => void }) {
-  const signedOut = useLoaderData({ from: '__root__', select: (d) => d.setup.left.includes('claude') })
+  const signedOut = useLoaderData({ from: '__root__', select: (d) => d.setup.left.includes('ai') })
   const name = useLoaderData({ from: '__root__', select: (d) => (d.settings.name === DEFAULT_SETTINGS.name ? '' : d.settings.name) })
   const [intro, setIntro] = useState<Intro | null>(() => known.get(id) ?? loaded ?? null)
   useEffect(() => {
@@ -101,7 +101,7 @@ export function AgentIntro({ id, who, loaded, empty, onSuggest }: { id: string; 
           {signedOut && (
             <p className="text-muted-foreground">
               I can’t answer until you{' '}
-              <Link {...STEPS.claude.link} className="text-primary underline">
+              <Link {...STEPS.ai.link} className="text-primary underline">
                 sign in to your AI
               </Link>
               .

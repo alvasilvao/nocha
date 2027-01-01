@@ -5,7 +5,7 @@ import json
 import re
 import time
 
-import claude_run
+import runner
 import jobs
 import agents
 import dm_actions
@@ -144,7 +144,7 @@ def dm_agent(spec):
 
 
 def dm_place_text(may):
-    """For {{PLACE}} in lib/claude-prompt.md: what it sees of my notes, and whether it has the web."""
+    """For {{PLACE}} in lib/dm-prompt.md: what it sees of my notes, and whether it has the web."""
     if may.all_notes:
         where = "its instructions (AGENTS.md) say" if jobs.instructions_files(NOTES) else "my vault's instructions (given to you with how Nocha works) say"
         return (f"You're in my notes vault; {where} how it's laid out and what you may change."
@@ -158,7 +158,7 @@ def dm_place_text(may):
 
 
 def dm_write_text(places):
-    """For {{EDITABLE}} in lib/claude-prompt.md: where in the notes a DM may write (its agent's limits)."""
+    """For {{EDITABLE}} in lib/dm-prompt.md: where in the notes a DM may write (its agent's limits)."""
     vault = NOTES.resolve()
     where = [f"`{p.resolve().relative_to(vault)}/`" if p.resolve() != vault else "anywhere the vault allows"
              for p in places if p.resolve().is_relative_to(vault)]
@@ -170,7 +170,7 @@ def dm_write_text(places):
 
 
 def dm_editable_text(dm_jobs):
-    """For {{EDITABLE}} in lib/claude-prompt.md: what of its jobs a DM may change, when I ask."""
+    """For {{EDITABLE}} in lib/dm-prompt.md: what of its jobs a DM may change, when I ask."""
     if not dm_jobs:
         return ""
     lines = ["When I ask you to change one of your jobs (what it does, its instructions, when it runs), you may "
@@ -184,7 +184,7 @@ def dm_editable_text(dm_jobs):
 
 
 def no_new_text(spec):
-    """For {{EDITABLE}} in lib/claude-prompt.md, in the DM of any agent but the default one: it makes no jobs or agents."""
+    """For {{EDITABLE}} in lib/dm-prompt.md, in the DM of any agent but the default one: it makes no jobs or agents."""
     if dm_agent(spec) in (None, agents.DEFAULT_AGENT):
         return ""
     name = agents.load_agent(agents.DEFAULT_AGENT).label
@@ -193,7 +193,7 @@ def no_new_text(spec):
 
 
 def all_times_text(spec):
-    """For {{EDITABLE}} in lib/claude-prompt.md, in the default agent's DM: every job's times, and how
+    """For {{EDITABLE}} in lib/dm-prompt.md, in the default agent's DM: every job's times, and how
     to ask for new ones. Empty for another agent (it changes its own jobs' job.toml)."""
     if dm_agent(spec) != agents.DEFAULT_AGENT:
         return ""
@@ -237,10 +237,10 @@ def editable_text(files, scripts=None):
 
 
 def commands_text(args):
-    """What the run's rules (strict_args) let it run, and how to call it: a rule matches a call only
+    """What the run's rules (run_rules) let it run, and how to call it: a rule matches a call only
     when the call starts with the command as written, so a path kept in a variable, or a call behind
     cd or &&, is refused (dontAsk never asks)."""
-    rules = claude_run.allowed_commands(args)
+    rules = runner.allowed_commands(args)
     if not rules or "Bash" in rules:
         return ""
     names = [re.fullmatch(r"Bash\((.*?)(?::\*)?\)", r, re.S).group(1) for r in rules]
@@ -265,11 +265,11 @@ def notes_instructions(vault, dm=None):
     """For every answer: how Nocha works (lib/how-nocha-works.md), and how notes do (lib/how-notes-work.md), also where it sees none, as it may still
     write text for one. vault: with the vault's own rules. dm: the access of a DM or of one named with @,
     which gets the default rules, but reads an AGENTS.md by itself where it sees the whole vault (unless a
-    CLAUDE.md there wins over it). One flag: Claude keeps only the last."""
+    CLAUDE.md there wins over it)."""
     if dm is not None:
         hidden = any((NOTES / d / "CLAUDE.md").is_file() for d in ("", ".claude"))
         vault = not jobs.instructions_files(NOTES) or (dm.all_notes and hidden)
-    return ["--append-system-prompt", "\n\n".join([jobs.how_nocha_works(), jobs.how_notes_work(), *([vault_instructions()] if vault else [])])]
+    return "\n\n".join([jobs.how_nocha_works(), jobs.how_notes_work(), *([vault_instructions()] if vault else [])])
 
 
 def assistant_context():
@@ -324,7 +324,7 @@ def answer_parts(spec, editable=(), scripts=None, dm_jobs=(), may=None, commands
 
 
 def template_of(spec):
-    return (jobs.CODE / "lib" / ("claude-prompt.md" if spec.get("agent") == AGENT else "reply-prompt.md")).read_text()
+    return (jobs.CODE / "lib" / ("dm-prompt.md" if spec.get("agent") == AGENT else "reply-prompt.md")).read_text()
 
 
 def prompt_for(spec, fresh, *args, parts=None, **kw):

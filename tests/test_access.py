@@ -10,7 +10,6 @@ from unittest import mock
 from support import CODE, NOCHA, NOTES, make_job, script, vault_rules  # first: it sets where things are
 
 import access
-import claude_run
 import jobs
 import agents
 import permissions
@@ -162,21 +161,22 @@ exit 0
 
 @unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
 class WholeDm(Base):
-    """A DM run whole, with a stand-in for claude: what the OS lets it read."""
+    """A DM run whole, with a stand-in for Pi: what the OS lets it read."""
 
     def answer(self, limits, **more):
         agent("tutor", limits)
         (NOTES / "Private" / "n.md").write_text("SECRET\n")
         (NOTES / "Study" / "n.md").write_text("LESSON\n")
-        fake = NOCHA.parent / "fake-claude"
+        fake = NOCHA.parent / "fake-pi"
         fake.write_text(f"""#!/bin/bash
 prompt="$(cat)"
 r="$(cat {NOTES}/Study/n.md {NOTES}/Private/n.md 2>/dev/null | tr '\\n' ' ')"
 case "$prompt" in *QUOTED*) r="$r told";; esac
 case "$prompt" in *"{{{{"*) r="$r placeholder";; esac
-case "$*" in *WebSearch*) r="$r web";; esac
+case "$*" in *web_fetch*) r="$r web";; esac
 [ "$PWD" = "{NOTES}" ] && r="$r in-vault"
-echo '{{"type":"result","subtype":"success","is_error":false,"session_id":"{SID}","result":"'"$r"'"}}'
+echo '{{"type":"session","id":"{SID}"}}'
+echo '{{"type":"agent_end","messages":[{{"role":"assistant","stopReason":"stop","content":[{{"type":"text","text":"'"$r"'"}}]}}]}}'
 """)
         fake.chmod(0o755)
         replies = NOCHA / "state" / "replies"
@@ -189,7 +189,7 @@ echo '{{"type":"result","subtype":"success","is_error":false,"session_id":"{SID}
             "replyId": 8, "threadId": 6, "channel": "dm-tutor", "job": "claude", "agent": "claude", "text": "hi",
             "dmFolder": "DMs/Tutor", "dmContext": "You're Tutor.\n", "session": None, "post": {"body": "P"}, "history": history, **more}))
         said = []
-        with mock.patch.object(claude_run, "CLAUDE", str(fake)), mock.patch.object(bot, "status", lambda *a, **k: True), \
+        with mock.patch.object(bot.pi_run.Pi, "program", str(fake)), mock.patch("nocha_home.default_model", return_value="openai/test"), mock.patch.object(bot, "status", lambda *a, **k: True), \
                 mock.patch.object(bot, "post", lambda s, body, meta: said.append((body, meta))), \
                 mock.patch.object(bot.signal, "signal", lambda *a: None), \
                 mock.patch("sys.argv", ["bot-reply", str(replies / "8.json")]):

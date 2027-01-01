@@ -1,57 +1,48 @@
-// Signing in, in the page (Settings → AI): Claude (bin/claude-login), or with a provider, pi (bin/pi-login):
-// a link to sign in with, and a box for what it gives back.
 import { Check, ExternalLink, Loader2 } from 'lucide-react'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { askConfirm } from '#/components/Ask'
 import { CopyButton } from '#/components/CopyButton'
 import { Button } from '#/components/ui/button'
-import { beginClaudeLogin, finishClaudeLogin, getClaudeStatus, getLoginProgress, signOutOfAi, stopClaudeLogin } from '#/functions/claude-login'
-import type { ClaudeStatus, Link } from '#/functions/claude-login'
+import { beginProviderLogin, finishProviderLogin, getLoginProgress, signOutOfAi, stopProviderLogin } from '#/functions/ai-login'
+import type { AiStatus, Link } from '#/functions/ai-login'
 
-type Step = { at: 'checking' } | { at: 'status'; s: ClaudeStatus } | { at: 'starting' } | { at: 'code'; link: Link; error?: string } | { at: 'sending'; link: Link }
+type Step = { at: 'checking' } | { at: 'status'; s: AiStatus } | { at: 'starting' } | { at: 'code'; link: Link; error?: string } | { at: 'sending'; link: Link }
 
-export function ClaudeSignIn({
+export function ProviderSignIn({
   onSignedIn,
   onSignedOut,
   inUse = false,
-  provider = null,
+  provider,
   signedIn,
-  name = 'Claude',
+  name,
   apiKey = false,
 }: {
   /** fresh: signed in just now, not found signed in already. */
-  onSignedIn?: (s: ClaudeStatus, fresh: boolean) => void
+  onSignedIn?: (s: AiStatus, fresh: boolean) => void
   /** Set where it can be signed out of. */
   onSignedOut?: () => void
   /** Jobs and answers run on it. */
   inUse?: boolean
-  provider?: string | null
+  provider: string
   signedIn?: boolean
-  name?: string
+  name: string
   apiKey?: boolean
 }) {
   const [step, setStep] = useState<Step>({ at: 'checking' })
   const [code, setCode] = useState('')
   const [out, setOut] = useState<{ busy: boolean; error?: string }>({ busy: false })
 
-  const check = () =>
-    (provider ? Promise.resolve({ loggedIn: !!signedIn, authMethod: provider }) : getClaudeStatus()).then(
-      (s) => {
-        setStep({ at: 'status', s })
-        if (s.loggedIn) onSignedIn?.(s, false)
-      },
-      (e) => setStep({ at: 'status', s: { loggedIn: false, error: e instanceof Error ? e.message : String(e) } }),
-    )
+  const check = () => setStep({ at: 'status', s: { loggedIn: !!signedIn, authMethod: provider } })
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
   useEffect(() => void check(), [])
 
   // Nothing to paste back: it goes on by itself once they've signed in. A failed look (a phone that was
   // away, Nocha restarting) is tried again.
-  const waiting = step.at === 'code' && !!provider && !step.link.code
+  const waiting = step.at === 'code' && !step.link.code
   const look = useEffectEvent(async (left: () => boolean) => {
-    const p = await getLoginProgress({ data: provider! }).catch(() => null)
+    const p = await getLoginProgress({ data: provider }).catch(() => null)
     if (left() || !p || p.going) return
-    const s: ClaudeStatus = p.ok ? { loggedIn: true, authMethod: provider! } : { loggedIn: false, error: p.said || 'Not signed in: try again' }
+    const s: AiStatus = p.ok ? { loggedIn: true, authMethod: provider } : { loggedIn: false, error: p.said || 'Not signed in: try again' }
     setStep({ at: 'status', s })
     if (p.ok) onSignedIn?.(s, true)
   })
@@ -91,7 +82,7 @@ export function ClaudeSignIn({
   const start = async () => {
     setStep({ at: 'starting' })
     try {
-      const link = await beginClaudeLogin({ data: provider })
+      const link = await beginProviderLogin({ data: provider })
       setStep({ at: 'code', link })
     } catch (e) {
       setStep({ at: 'status', s: { loggedIn: false, error: e instanceof Error ? e.message : String(e) } })
@@ -101,7 +92,7 @@ export function ClaudeSignIn({
   const send = async (link: Link) => {
     setStep({ at: 'sending', link })
     try {
-      const s = await finishClaudeLogin({ data: code })
+      const s = await finishProviderLogin({ data: code })
       if (s.loggedIn) {
         setCode('')
         setStep({ at: 'status', s })
@@ -123,8 +114,6 @@ export function ClaudeSignIn({
             <Check className="size-4 text-success" />
             <span>
               {apiKey ? 'Key saved' : 'Signed in'}
-              {s.email ? ` as ${s.email}` : ''}
-              {s.subscription ? ` (${s.subscription})` : ''}.
             </span>
             {onSignedOut && (
               <Button size="sm" variant="ghost" disabled={out.busy} onClick={() => void signOut()}>
@@ -137,9 +126,7 @@ export function ClaudeSignIn({
       )
     return (
       <div className="space-y-2">
-        {!provider && <p className="text-sm">With your Claude subscription: open a link, then paste back a code.</p>}
-        {s.error && provider && <p className="text-sm text-destructive">{s.error}</p>}
-        {s.error && !provider && <p className="text-xs text-muted-foreground">({s.error}) In a terminal instead: <code>bin/nocha exec claude auth login</code></p>}
+        {s.error && <p className="text-sm text-destructive">{s.error}</p>}
         <Button size="sm" onClick={start}>
           {apiKey ? `Add ${name} key` : `Sign in to ${name}`}
         </Button>
@@ -185,7 +172,7 @@ export function ClaudeSignIn({
           }}
         >
           <input
-            type={provider ? 'password' : 'text'} // a key; Claude's code works once
+            type="password"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder="Paste it here"
@@ -202,7 +189,7 @@ export function ClaudeSignIn({
       <button
         type="button"
         className="text-xs text-muted-foreground underline"
-        onClick={() => void stopClaudeLogin().then(() => check())}
+        onClick={() => void stopProviderLogin().then(() => check())}
       >
         Cancel
       </button>

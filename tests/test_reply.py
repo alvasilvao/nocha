@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 from support import NOCHA, NOTES, git, make_job, script, vault_rules  # first: it sets where things are
-import claude_run  # noqa: E402
+import runner  # noqa: E402
 import jobs  # noqa: E402
 import permissions  # noqa: E402
 import reply_changes  # noqa: E402
@@ -57,8 +57,7 @@ class PromptSaysNotesCanBeCorrected(unittest.TestCase):
 
     def test_every_answer_is_told_how_notes_work(self):
         for vault in (True, False):
-            flag, text = reply_prompt.notes_instructions(vault)
-            self.assertEqual(flag, "--append-system-prompt")
+            text = reply_prompt.notes_instructions(vault)
             self.assertIn("- ( ) milk", text)
             self.assertIn("# How Nocha works", text)
             self.assertIn(str(jobs.HELP), text)
@@ -67,12 +66,12 @@ class PromptSaysNotesCanBeCorrected(unittest.TestCase):
 
     def test_an_answer_may_read_the_help(self):
         self.assertIn("# Help", jobs.HELP.read_text())
-        rules = " ".join(claude_run.strict_args(NOTES, writable=[], seen=[jobs.HELP]))
+        rules = runner.run_rules(NOTES, writable=[], seen=[jobs.HELP])["allow"]
         self.assertIn(f"Read(/{jobs.HELP.resolve()})", rules)
 
     def test_a_dm_in_a_vault_without_instructions_gets_the_default_ones(self):
         may = mock.Mock(all_notes=True, web=True)
-        text = reply_prompt.notes_instructions(False, dm=may)[1]
+        text = reply_prompt.notes_instructions(False, dm=may)
         self.assertIn("`Daily/YYYY-MM-DD.md`", text)  # this vault's own folder names
         self.assertNotIn("{", jobs.default_instructions())
         self.assertIn("is my yes for that change only", text)
@@ -80,15 +79,15 @@ class PromptSaysNotesCanBeCorrected(unittest.TestCase):
         self.assertNotIn("AGENTS.md", reply_prompt.dm_place_text(may))
         (NOTES / "AGENTS.md").write_text("VAULT-RULES\n")
         self.addCleanup((NOTES / "AGENTS.md").unlink)
-        text = reply_prompt.notes_instructions(False, dm=may)[1]  # it reads the file by itself
+        text = reply_prompt.notes_instructions(False, dm=may)  # it reads the file by itself
         self.assertNotIn("is my yes", text)
         self.assertNotIn("VAULT-RULES", text)
         self.assertIn("AGENTS.md", reply_prompt.dm_place_text(may))
         (NOTES / "CLAUDE.md").write_text("Mine\n")  # Claude reads that one instead: it's given the AGENTS.md
         self.addCleanup((NOTES / "CLAUDE.md").unlink)
-        self.assertIn("VAULT-RULES", reply_prompt.notes_instructions(False, dm=may)[1])
+        self.assertIn("VAULT-RULES", reply_prompt.notes_instructions(False, dm=may))
         may.all_notes = False  # one that doesn't see all my notes isn't told what's in the file
-        self.assertNotIn("VAULT-RULES", reply_prompt.notes_instructions(False, dm=may)[1])
+        self.assertNotIn("VAULT-RULES", reply_prompt.notes_instructions(False, dm=may))
 
 
 class ToldOnce(unittest.TestCase):
@@ -138,36 +137,66 @@ class ToldOnce(unittest.TestCase):
 
     def test_a_compacted_or_another_conversation_isnt_known(self):
         sid, kept = "0b7c1d52-5a4e-4a7e-9a52-0c1f0d3b1a22", NOCHA / "state" / "told.json"
-        folder = claude_run.project_dir(NOCHA)
+        pi = bot.pi_run.Pi("openai/test")
+        folder = pi.sessions(NOCHA)
         folder.mkdir(parents=True, exist_ok=True)
         self.addCleanup(shutil.rmtree, folder)
         (folder / f"{sid}.jsonl").write_text('{"type":"user"}\n')
         kept.write_text(json.dumps({"session": sid, "compactions": 0, "told": {"a": "b"}}))
         self.addCleanup(kept.unlink)
-        self.assertEqual(bot.told_before(kept, sid, NOCHA, None), {"a": "b"})
-        self.assertIsNone(bot.told_before(kept, sid[:-1] + "3", NOCHA, None))
-        (folder / f"{sid}.jsonl").write_text('{"type":"system","subtype":"compact_boundary"}\n')
-        self.assertIsNone(bot.told_before(kept, sid, NOCHA, None))
+        self.assertEqual(bot.told_before(kept, sid, NOCHA, pi), {"a": "b"})
+        self.assertIsNone(bot.told_before(kept, sid[:-1] + "3", NOCHA, pi))
+        (folder / f"{sid}.jsonl").write_text('{"type":"compaction"}\n')
+        self.assertIsNone(bot.told_before(kept, sid, NOCHA, pi))
         kept.write_text("not json")
-        self.assertIsNone(bot.told_before(kept, sid, NOCHA, None))
+        self.assertIsNone(bot.told_before(kept, sid, NOCHA, pi))
+
+
+class PiThread(unittest.TestCase):
+    def test_only_resume_a_session_present_in_this_pi_folder(self):
+        job = make_job("pi-thread", 'engine = "pi"\nmodel = "openai/x"\n' + TOML,
+                       {"prompt.md": "Do it.", "scratch/x": ""})
+        sid = "0b7c1d52-5a4e-4a7e-9a52-0c1f0d3b1a33"
+        sessions = bot.pi_run.Pi(job.model).sessions(job.dir)
+        replies = NOCHA / "state" / "replies"
+        replies.mkdir(parents=True, exist_ok=True)
+        spec = replies / "822.json"
+        request = json.dumps({"replyId": 822, "threadId": 622, "channel": job.name, "job": job.name,
+                              "text": "Question", "session": sid, "post": {"body": "Original post"}})
+        with (mock.patch.object(runner, "run", return_value=(sid, True, "Fine.")) as run,
+              mock.patch.object(bot, "post") as post, mock.patch.object(bot, "status"),
+              mock.patch.object(bot.nocha_client, "writer_session"),
+              mock.patch.object(bot.signal, "signal"), mock.patch("sys.argv", ["bot-reply", str(spec)])):
+            spec.write_text(request)
+            bot.main()
+            self.assertIsNone(run.call_args.kwargs["resume"])
+            self.assertIn("Original post", run.call_args.args[0])
+            self.assertEqual(post.call_args.args[2]["claudeSession"], sid)
+            (sessions / f"date_{sid}.jsonl").write_text("")
+            spec.write_text(request)
+            bot.main()
+            self.assertEqual(run.call_args.kwargs["resume"], sid)
+            self.assertIn("# How Nocha works", run.call_args.kwargs["system"])
+            self.assertNotIn("Original post", run.call_args.args[0])
 
 
 @unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
 class AThreadGoesOn(unittest.TestCase):
-    """bin/bot-reply whole, three replies to a job's run, with a stand-in for claude that keeps each prompt."""
+    """bin/bot-reply whole, three replies to a job's run, with a stand-in for Pi that keeps each prompt."""
     SID = "0b7c1d52-5a4e-4a7e-9a52-0c1f0d3b1a33"
 
     def reply(self, text, ok=True):
-        fake = NOCHA.parent / "fake-claude"
+        fake = NOCHA.parent / "fake-pi"
         fake.write_text(f"""#!/bin/bash
 cat > {self.job.dir}/scratch/got
-echo '{{"type":"result","subtype":"success","is_error":{str(not ok).lower()},"session_id":"{self.SID}","result":"Fine."}}'
+echo '{{"type":"session","id":"{self.SID}"}}'
+echo '{{"type":"agent_end","messages":[{{"role":"assistant","stopReason":"{'stop' if ok else 'error'}","content":[{{"type":"text","text":"Fine."}}]}}]}}'
 """)
         fake.chmod(0o755)
         (NOCHA / "state" / "replies").mkdir(parents=True, exist_ok=True)
         spec = NOCHA / "state" / "replies" / "8.json"
-        spec.write_text(json.dumps({"replyId": 8, "threadId": 6, "channel": "g", "job": "g", "text": text, "session": self.SID}))
-        with mock.patch.object(bot.claude_run, "CLAUDE", str(fake)), mock.patch.object(bot, "status", lambda *a, **k: True), \
+        spec.write_text(json.dumps({"replyId": 8, "threadId": 623, "channel": "g", "job": "g", "text": text, "session": self.SID}))
+        with mock.patch.object(bot.pi_run.Pi, "program", str(fake)), mock.patch("nocha_home.default_model", return_value="openai/test"), mock.patch.object(bot, "status", lambda *a, **k: True), \
                 mock.patch.object(bot, "post", lambda *a: None), \
                 mock.patch.object(bot.signal, "signal", lambda *a: None), mock.patch("sys.argv", ["bot-reply", str(spec)]):
             bot.main()
@@ -177,21 +206,21 @@ echo '{{"type":"result","subtype":"success","is_error":{str(not ok).lower()},"se
         vault_rules(allow=["Read(./**)"])
         self.addCleanup(vault_rules)
         self.job = make_job("g", TOML, {"prompt.md": "Do it.\n", "scratch/x": ""})
-        folder = claude_run.project_dir(self.job.dir)
+        folder = bot.pi_run.Pi("openai/test").sessions(self.job.dir)
         folder.mkdir(parents=True, exist_ok=True)
         self.addCleanup(shutil.rmtree, folder, True)
         (folder / f"{self.SID}.jsonl").write_text('{"type":"user"}\n')
         first = self.reply("One")
-        for part in ("# How Nocha works", "My notes vault is", "Answer it:"):
+        for part in ("Answer it:",):
             self.assertIn(part, first)
         self.assertEqual(self.reply("Two"), "My message:\n\nTwo")
         self.assertEqual(self.reply("Three", ok=False), "My message:\n\nThree")
-        self.assertIn("# How Nocha works", self.reply("Four"))
+        self.assertIn("Answer it:", self.reply("Four"))
 
 
 @unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
 class NotesInAThread(unittest.TestCase):
-    """What an answer in a job's thread sees of the notes, run whole with a stand-in for claude."""
+    """What an answer in a job's thread sees of the notes, run whole with a stand-in for Pi."""
 
     def answer(self, web):
         vault_rules(allow=["Read(./**)", "Edit(./**)"], deny=["Edit(./Jobs/**)"])
@@ -205,7 +234,7 @@ class NotesInAThread(unittest.TestCase):
         self.addCleanup(shutil.rmtree, NOTES / "Jobs", True)
         job = make_job("t", f'label = "T"\n[rules]\nweb = {str(web).lower()}\nread = ["job", "notes:Study"]\nwrite = ["job:data"]\n',
                        {"prompt.md": "Do it.\n"})
-        fake = NOCHA.parent / "fake-claude"
+        fake = NOCHA.parent / "fake-pi"
         fake.write_text(f"""#!/bin/bash
 prompt="$(cat)"; case "$prompt $*" in *VAULT-RULES*) r=agents;; *) r=no-agents;; esac
 case "$prompt" in *"so here you see only these"*"{NOTES}/Study/"*) r="$r told";; esac
@@ -214,14 +243,15 @@ left="${{prompt//"{{{{DATE}}}}"/}}"; left="${{left//"{{{{TIME}}}}"/}}"  # those 
 case "$left" in *"{{{{"*) r="$r placeholder";; esac
 s="$(cat {NOTES}/Private/n.md {NOTES}/Study/n.md 2>/dev/null | tr '\\n' ' ')"
 echo x 2>/dev/null >{NOTES}/Private/new.md && s="$s wrote"
-echo '{{"type":"result","subtype":"success","is_error":false,"session_id":"0b7c1d52-5a4e-4a7e-9a52-0c1f0d3b1a11","result":"'"$r $s"'"}}'
+echo '{{"type":"session","id":"0b7c1d52-5a4e-4a7e-9a52-0c1f0d3b1a11"}}'
+echo '{{"type":"agent_end","messages":[{{"role":"assistant","stopReason":"stop","content":[{{"type":"text","text":"'"$r $s"'"}}]}}]}}'
 """)
         fake.chmod(0o755)
         (NOCHA / "state" / "replies").mkdir(parents=True, exist_ok=True)
         spec = NOCHA / "state" / "replies" / "7.json"
         spec.write_text(json.dumps({"replyId": 7, "threadId": 5, "channel": "t", "job": "t", "text": "hi", "session": None}))
         said = []
-        with mock.patch.object(bot.claude_run, "CLAUDE", str(fake)), mock.patch.object(bot, "status", lambda *a, **k: True), \
+        with mock.patch.object(bot.pi_run.Pi, "program", str(fake)), mock.patch("nocha_home.default_model", return_value="openai/test"), mock.patch.object(bot, "status", lambda *a, **k: True), \
                 mock.patch.object(bot, "post", lambda s, body, meta: said.append((body, meta))), \
                 mock.patch.object(bot.signal, "signal", lambda *a: None), mock.patch("sys.argv", ["bot-reply", str(spec)]):
             bot.main()

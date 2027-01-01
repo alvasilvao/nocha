@@ -125,13 +125,13 @@ class Record(unittest.TestCase):
 
 
 class ClaudeJob(unittest.TestCase):
-    """bin/claude-job runs itself through run-record in the background."""
+    """bin/job-run runs itself through run-record in the background."""
 
     def test_background_runs_are_recorded(self):
         shutil.rmtree(RUNS, ignore_errors=True)
         env = dict(os.environ)
         env.pop("RUN_RECORDED", None)
-        r = subprocess.run([str(CODE / "bin" / "claude-job"), "nosuchjob"], capture_output=True, text=True, env=env)
+        r = subprocess.run([str(CODE / "bin" / "job-run"), "nosuchjob"], capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 1)
         self.assertIn("no prompt for nosuchjob", r.stdout + r.stderr)
         self.assertEqual(runlog.last("nosuchjob")["result"], "failed")

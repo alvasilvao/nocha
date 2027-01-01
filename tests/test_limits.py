@@ -1,5 +1,5 @@
 """Claude's usage limit (lib/limits.py): a run refused at it waits instead of failing, and runs when it
-resets. With a stand-in for Claude, through the real bin/claude-job and bin/nocha-scheduler."""
+resets. With a stand-in for Claude, through the real bin/job-run and bin/nocha-scheduler."""
 import datetime as dt
 import json
 import os
@@ -64,30 +64,36 @@ class Providers(unittest.TestCase):
 @unittest.skipUnless(landlock.abi() >= 1, "needs Landlock")
 class Waits(unittest.TestCase):
     def setUp(self):
-        self.fake = NOCHA / "fake-claude"
-        self.fake.write_text("#!/bin/sh\ncat >/dev/null\ncat <<'EOF'\n"
-                             + "".join(json.dumps(e) + "\n" for e in (event("rejected"), ERROR)) + "EOF\nexit 1\n")
+        self.fake = NOCHA / "fake-pi"
+        self.fake.write_text("""#!/bin/sh
+cat >/dev/null
+echo '{"type":"agent_end","messages":[{"role":"assistant","stopReason":"error","errorMessage":"usage limit, try again in 180 min"}]}'
+exit 1
+""")
         self.fake.chmod(0o755)
         self.addCleanup(self.fake.unlink)
-        self.addCleanup(limits.path().unlink, missing_ok=True)
-        make_job("weather", 'label = "Weather"\nschedule = ["07:00"]\n', {"prompt.md": "Do.\n"})
+        self.addCleanup(limits.path("openai-codex").unlink, missing_ok=True)
+        make_job("weather", 'engine = "pi"\nmodel = "openai-codex/test"\nlabel = "Weather"\nschedule = ["07:00"]\n', {"prompt.md": "Do.\n"})
 
     def run_it(self, *cmd):
-        env = {**os.environ, "CLAUDE_BIN": str(self.fake), "NOCHA_SIGNED_IN": "1"}
+        env = {**os.environ, "PI_BIN": str(self.fake), "NOCHA_SIGNED_IN": "1"}
         return subprocess.run([str(c) for c in cmd], capture_output=True, text=True, env=env, timeout=60)
 
     def test_a_run_at_the_limit_waits_and_is_started_once_it_resets(self):
-        r = self.run_it(CODE / "bin/claude-job", "weather")
+        r = self.run_it(CODE / "bin/job-run", "weather")
         self.assertEqual(r.returncode, limits.EXIT, r.stdout + r.stderr)
         self.assertEqual(runlog.state("weather")["result"], "limit")
-        self.assertEqual(limits.load(), {"until": RESETS, "jobs": ["weather"], "told": False})
+        held = limits.load("openai-codex")
+        self.assertEqual(held["jobs"], ["weather"])
+        self.assertFalse(held["told"])
+        self.assertAlmostEqual(held["until"], time.time() + 3 * 3600, delta=10)
         scheduler = CODE / "bin/nocha-scheduler"
-        before = dt.datetime.fromtimestamp(RESETS - 60).isoformat(timespec="seconds")
+        before = dt.datetime.fromtimestamp(held["until"] - 60).isoformat(timespec="seconds")
         self.run_it(scheduler, "--run", "--once", before)
-        self.assertEqual((limits.load()["jobs"], limits.load()["told"]), (["weather"], True))
-        after = dt.datetime.fromtimestamp(RESETS + 60).isoformat(timespec="seconds")
+        self.assertEqual((limits.load("openai-codex")["jobs"], limits.load("openai-codex")["told"]), (["weather"], True))
+        after = dt.datetime.fromtimestamp(held["until"] + 60).isoformat(timespec="seconds")
         out = self.run_it(scheduler, "--run", "--once", after)
-        self.assertIn("started weather (Claude's usage limit has reset)", out.stdout)
+        self.assertIn("started weather (ChatGPT's usage limit has reset)", out.stdout)
 
     def test_a_waiting_job_that_changed_provider_runs_at_once(self):
         self.addCleanup(limits.path("openai").unlink, missing_ok=True)

@@ -34,18 +34,18 @@ calendar = false                       # today's events (titles and times); with
 
 Each rule is enforced twice where it can be:
 
-1. **Claude Code's permissions** (`lib/permissions.py` `claude_rules`, `lib/claude_run.py` `strict_args`). This
-   covers Claude's own tools: Read, Edit, Write, WebFetch, Bash and the rest. It's precise (one folder,
-   one command), but it's Claude Code checking itself.
-2. **The operating system**, which holds whatever Claude runs, including shell commands and programs
-   they start:
-   Each run is confined with Landlock (`lib/landlock.py`, `landlocked` in `lib/claude_run.py`):
+1. **Tool permissions**. `lib/permissions.py` builds the job's tool rules. The runner combines them
+   with the restrictions for this conversation in `run_rules`. Pi receives the resulting allow and
+   deny lists directly. `lib/pi_run.py` resolves paths and commands for `lib/pi-rules.ts`, which
+   checks tool calls. Helper agents inherit those restrictions.
+2. **The operating system** confines each run, including shell commands and programs they start.
+   Each run is confined with Landlock (`lib/landlock.py`, `landlocked` in `lib/runner.py`):
    - **Writes**: only the job's `write` places, Claude's folder, its own sessions' folder and a
      temporary folder of its own, removed after the run. Never, even inside a write place, what is run
      later without confinement: `.git`, `.obsidian` and `.claude` folders (git hooks and config,
      Obsidian plugins, Claude Code hooks), nor, when it may write its whole job folder, the job's
      `job.toml`, `prompt.md`, `instructions.md`, `prepare` and `after` (`PROTECTED` in
-     `lib/claude_run.py`). The vault's `.claude` is made if it's missing, so a run can't make one.
+     `lib/runner.py`). The vault's `.claude` is made if it's missing, so a run can't make one.
      In a folder inside the vault Landlock can't refuse a new `.git`, `.obsidian` or `.claude`: one a run
      makes there is moved to the data folder's `state/set-aside/` when the run ends (`set_aside`), so it's
      there only while the run goes (or if the runner itself is killed).
@@ -71,7 +71,7 @@ Each rule is enforced twice where it can be:
    - **Time and memory**: it's stopped, with everything it started, after its time or when all of it
      together uses more than 3 GB (`NOCHA_RUN_MEMORY`, in MB). When it ends, what it left running ends too.
      Everything is found by who started it, so a session of its own (`setsid`) escapes none of this
-     (`Started` in `lib/claude_run.py`); only if Nocha's own runner is killed outright can something be left.
+     (`Started` in `lib/runner.py`); only if Nocha's own runner is killed outright can something be left.
      The container's own limit (`mem_limit` in `compose.yml`, 6 GB) holds too, and when it's reached the kernel ends a run
      first, never Nocha (runs have the highest `oom_score_adj`).
 
@@ -178,7 +178,7 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
   the agent whose name is on the post, else to Nocha, exactly as if you had named it with `@`.
 - **Any other conversation with Claude about the notes** follows the vault's own rules
   (`<vault>/.claude/settings.json`), but **the web only as its job says**: under a job with `web = false` (a check-in, a daily review) the vault's `WebSearch` and
-  `WebFetch` are dropped and there's no network (`strict_args` and `bin/bot-reply`). Claude in
+  `WebFetch` are dropped and there's no network (`run_rules` and `bin/bot-reply`). Claude in
   Nocha, on no job, has the vault's.
 - **The default agent's DM can do what the Agents and New job pages do**: make, change, move, pause and delete
   any agent or job, its access too. It's told to say what it would make and wait for a yes before a new agent, several
@@ -219,13 +219,13 @@ Agents show with the rules.
 2. **The network, in part.** On Linux older than 6.7 nothing holds a program that ignores
    `HTTPS_PROXY`, and such a program could reach Nocha on 127.0.0.1, which lets this computer in as
    you: so there a job with `shell` or `commands` (other than the code's own `bin/` tools) isn't run
-   at all (`outside_commands` in `lib/claude_run.py`). UDP isn't held at all, so a run with a shell can
+   at all (`outside_commands` in `lib/runner.py`). UDP isn't held at all, so a run with a shell can
    send data out over it (name lookups, or any UDP address). With `web = false` a run can still reach
    Claude's own service, which is how it thinks.
 3. **Claude's folder is shared by every run.** A run can read the sign-in, and add new files there
    (only the config entries the image makes are root's); a run with `web = true` could send the
    sign-in out. What a session leaves there (copies of files before an edit, debug logs, to-do lists,
-   shell snapshots) is removed when its run ends (`clean_leftovers` in `lib/claude_run.py`), so a run
+   shell snapshots) is removed when its run ends (`clean_leftovers` in `lib/runner.py`), so a run
    finds no other job's notes there, only what runs going at the same time have; transcripts stay
    (`projects/`, each run only its own). One folder per job would close the rest; Nocha keeps one.
 4. **Docker Desktop is barely tested.** On a Mac, an up-to-date one has Landlock and an older one didn't.

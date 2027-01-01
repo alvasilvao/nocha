@@ -1,7 +1,7 @@
 """What the weekly and monthly recaps share: which days a period is, what I wrote in them and the to-dos
 still open. Their `prepare`s print it for {{CONTEXT}}.
 
-Exit 10 (bin/claude-job: skip the run) when the period already has its recap, or I wrote on too few of
+Exit 10 (bin/job-run: skip the run) when the period already has its recap, or I wrote on too few of
 its days for one to say anything.
 """
 import datetime as dt

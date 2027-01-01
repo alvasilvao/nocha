@@ -25,8 +25,8 @@ of its jobs reads it first) and limits.toml (the most its jobs may do, the same 
 ASSISTANT_LIMITS for Nocha, DEFAULT_LIMITS for any other). A job outside its agent's limits
 isn't run (load refuses it), and what I should think about before giving a job its rules is said (risk), not refused. `paused = true` keeps a job's times but doesn't run it.
 
-Every run of a job with a job.toml follows its rules (claude_run.strict_args) and writes only to its
-`write` places, enforced by the OS too (claude_run.run, confine). Places and command names, never
+Every run of a job with a job.toml follows its rules (runner.run_rules) and writes only to its
+`write` places, enforced by the OS too (runner.run, confine). Places and command names, never
 this machine's paths: lib/permissions.py turns them into Claude Code's rules here. The agents are in lib/agents.py, and
 what a new job is made from in lib/gallery.py.
 """
@@ -36,12 +36,12 @@ import re
 
 # All of it, used here or not: jobs' own scripts, and the rest of lib/ and bin/, find it as jobs.NOTES.
 from nocha_home import (  # noqa: F401
-    AGENTS, any_model, article_folders, BIN, claude_model, CODE, daily_file, daily_files, DAILY_FORMAT, daily_id, daily_original, DAILY_REFUSED, daily_setup, DAILY_SETUP, default_engine, DEFAULT_FOLDERS,
-    default_instructions, DEFAULT_VOICE, engine_chosen, ENGINES, ensure_vault_rules, env_value, folder_rules, FOLDERS, HELP, how_nocha_works, how_notes_work,
+    AGENTS, any_model, article_folders, BIN, claude_model, CODE, daily_file, daily_files, DAILY_FORMAT, daily_id, daily_original, DAILY_REFUSED, daily_setup, DAILY_SETUP, default_model, DEFAULT_FOLDERS,
+    default_instructions, DEFAULT_VOICE, ENGINES, ensure_vault_rules, env_value, folder_rules, FOLDERS, HELP, how_nocha_works, how_notes_work,
     instructions_files, JobError, JOBS, in_use, LOGS, model_that_counts, models_from, models_toml, NAME, NOTES, pi_model, PI_PROVIDERS, provider_of, REPLY, ROOT, runs_on,
     SETTINGS, settings, STATE, TEMPLATES, toml_text, tomllib, VOICE, with_folders, with_model,
 )
-from permissions import access, beyond, claude_rules, RULE_KEYS, Rules, rules_from, writable
+from permissions import access, beyond, tool_rules, RULE_KEYS, Rules, rules_from, writable
 from agents import agent_exists, agent_of, all_agents, DEFAULT_AGENT, limits, load_agent, soul
 
 MANIFEST = "job.toml"
@@ -50,7 +50,7 @@ EDITABLE = ("prompt.md", "instructions.md")
 # Helper scripts a reply may write for a job that may run commands (shell = true): its runs use them,
 # inside their rules. A folder of the job's setup: runs can't change it.
 SCRIPTS = "scripts"
-# A job's setup: what its runs follow. Never written by a run (lib/claude_run.py keeps it read-only;
+# A job's setup: what its runs follow. Never written by a run (lib/runner.py keeps it read-only;
 # load() refuses a write place that is one); a reply may change only EDITABLE, the schedule and SCRIPTS.
 SETUP = (MANIFEST, *EDITABLE, "prepare", "after", SCRIPTS, "scripts.txt", "__pycache__")
 # What a job runs on: its prompt, and the scripts around it.
@@ -81,7 +81,7 @@ class Job:
     max_minutes: int = MAX_MINUTES   # a run is stopped after this long
     agent: str = DEFAULT_AGENT         # the agent it belongs to (agents/<id>/; DEFAULT_AGENT if not set)
     paused: bool = False             # its times are kept, but it doesn't run on them
-    engine: str = "claude"           # what runs it (ENGINES)
+    legacy_pin: bool = False        # requires a replacement model before running
     model: str = ""                  # its own, else its agent's, else the default ("": the engine's)
     models: tuple = ()               # those chosen for it, at most one that counts (nocha_home.runs_on)
     pinned: bool = False             # job.toml says its engine: it keeps to it whatever is in use
@@ -185,11 +185,9 @@ def from_manifest(d, text):
     if not all(map(any_model, own)):
         raise JobError(f'{where}: model is a Claude model ("sonnet") or pi\'s "<provider>/<model>", the provider '
                        f'one of {", ".join(PI_PROVIDERS)}')
-    engine, model = runs_on(own_engine, own, load_agent(agent).models)
-    if engine == "pi" and not model:
-        raise JobError(f'{where}: engine = "pi" needs a model (here, its agent\'s, or Settings → AI)')
+    model = runs_on(own_engine, own, load_agent(agent).models)
     return Job(d.name, d, label, icon, [s.strip() for s in schedule], post, template, rules, max_minutes, agent, paused,
-               engine, model, own, bool(own_engine))
+               own_engine == "claude", model, own, own_engine == "pi")
 
 
 def check_limits(job):
@@ -213,7 +211,7 @@ INSTRUCTIONS_NOTE = ("Follow these in every run; where they differ from the rest
 
 
 def instructions_block(job):
-    """What {{INSTRUCTIONS}} becomes in the prompt (bin/claude-job): its agent's standing instructions,
+    """What {{INSTRUCTIONS}} becomes in the prompt (bin/job-run): its agent's standing instructions,
     then the job's own (which win where they differ), or nothing."""
     agent = agent_of(job)
     shared, own = soul(agent), instructions(job)
@@ -269,7 +267,7 @@ def without_schedule(text):
 
 def describe(job):
     """The job as JSON-able data (bin/job-config --json, for the shell scripts and Nocha)."""
-    allow, deny = claude_rules(job)
+    allow, deny = tool_rules(job)
     return {
         "name": job.name, "label": job.label, "icon": job.icon, "channelName": job.channel_name,
         "agent": agent_of(job).id, "paused": job.paused, "schedule": job.schedule, "post": job.post, "template": job.template, "maxMinutes": job.max_minutes,

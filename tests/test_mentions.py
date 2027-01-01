@@ -1,6 +1,5 @@
 """An agent named with @ in a thread (bin/bot-reply, spec.mention): it answers with its own
 limits; and what the thread's own bot is then told of it."""
-import json
 import unittest
 
 from support import CODE, NOCHA, NOTES, script, vault_rules  # first: it sets where things are
@@ -72,8 +71,8 @@ class Rules(unittest.TestCase):
         (a / "limits.toml").write_text(limits)
         self.addCleanup((a / "limits.toml").unlink, missing_ok=True)
         may = bot.dm_access({"channel": "scout", "mention": "tutor", "dmFolder": "DMs/Tutor"})
-        args = bot.claude_run.strict_args(NOTES, may=may)
-        return may, json.loads(args[args.index("--settings") + 1])["permissions"]["allow"]
+        args = bot.runner.run_rules(NOTES, may=may)
+        return may, args["allow"]
 
     def test_project_context_respects_the_actual_read_grants(self):
         may, _ = self.rules('web = true\nread = ["job", "notes:Study"]\nwrite = ["job"]\n')

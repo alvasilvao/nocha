@@ -52,7 +52,8 @@ class DmActions(unittest.TestCase):
         spec.write_text(json.dumps({"replyId": 99, "threadId": 98, "channel": "dm-nocha", "job": "claude",
                                     "agent": "claude", "question": True, "text": "create a project", "session": None}))
         answer = "My plan.\n```nocha\n" + json.dumps([plan]) + "\n```"
-        with (mock.patch.object(bot.claude_run, "run", return_value=(None, True, answer)),
+        with (mock.patch("nocha_home.default_model", return_value="openai/test"),
+              mock.patch.object(bot.runner, "run", return_value=(None, True, answer)),
               mock.patch.object(bot, "post") as post, mock.patch.object(bot, "status"),
               mock.patch.object(bot, "do_actions") as execute, mock.patch.object(bot, "set_times") as times,
               mock.patch.object(bot.signal, "signal"), mock.patch("sys.argv", ["bot-reply", str(spec)])):
@@ -143,8 +144,8 @@ class DmActions(unittest.TestCase):
         files = bot.other_jobs_files(set())
         self.assertEqual(sorted(f.name for f in files), ["instructions.md", "prompt.md"])
         self.assertEqual(bot.other_jobs_files({"news"}), [])
-        args = bot.claude_run.strict_args(NOTES, seen=files)
-        allow = json.loads(args[args.index("--settings") + 1])["permissions"]["allow"]
+        args = bot.runner.run_rules(NOTES, seen=files)
+        allow = args["allow"]
         f = pathlib.Path(NOCHA / "jobs/news/prompt.md").resolve()
         self.assertIn(f"Read(/{f})", allow)
         self.assertNotIn(f"Edit(/{f})", allow)
@@ -158,16 +159,15 @@ class DmActions(unittest.TestCase):
         self.assertFalse((NOCHA / "x").exists())
 
     @unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
-    def test_the_whole_answer_with_a_stand_in_for_claude(self):
+    def test_the_whole_answer_with_a_stand_in_for_pi(self):
         vault_rules(allow=["Read(./**)", "Edit(./**)"])
         self.addCleanup(vault_rules)
         (NOCHA / "agents/tutor").mkdir(parents=True)
         (NOCHA / "agents/tutor/agent.toml").write_text('label = "Tutor"\n')
         other = make_job("other", TOML.replace("[rules]", 'agent = "tutor"\n[rules]'), {"prompt.md": "OTHER\n"})
-        result = json.dumps({"type": "result", "subtype": "success", "is_error": False,
-                             "session_id": "0b7c1d52-5a4e-4a7e-9a52-0c1f0d3b1a11",
-                             "result": "On it. SAW\n\n```nocha\n" + json.dumps(SCOUT) + "\n```"})
-        fake = NOCHA.parent / "fake-claude-dm"
+        answer = "On it. SAW\n\n```nocha\n" + json.dumps(SCOUT) + "\n```"
+        result = json.dumps({"type": "agent_end", "messages": [{"role": "assistant", "content": [{"type": "text", "text": answer}]}]})
+        fake = NOCHA.parent / "fake-pi-dm"
         prompt = other.dir / "prompt.md"
         fake.write_text(f"""#!/bin/bash
 cat >/dev/null
@@ -182,7 +182,7 @@ echo "${{r/SAW/$saw}}"
         spec.write_text(json.dumps({"replyId": 9, "threadId": 8, "channel": "dm-nocha", "job": "claude",
                                     "agent": "claude", "question": True, "text": "make it", "session": None}))
         said, states = [], []
-        with mock.patch.object(bot.claude_run, "CLAUDE", str(fake)), \
+        with mock.patch.object(bot.pi_run.Pi, "program", str(fake)), mock.patch("nocha_home.default_model", return_value="openai/test"), \
                 mock.patch.object(bot, "status", lambda _r, state, *a, **k: states.append((state, k)) or True), \
                 mock.patch.object(bot, "post", lambda s, body, meta: said.append(body)), \
                 mock.patch.object(bot.signal, "signal", lambda *a: None), mock.patch("sys.argv", ["bot-reply", str(spec)]):

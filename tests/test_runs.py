@@ -13,7 +13,7 @@ class Start(unittest.TestCase):
         with mock.patch.object(runs, "spawn") as spawn:
             runs.start("weather")
             self.assertEqual(spawn.call_args.args[0], "weather")
-            self.assertTrue(spawn.call_args.args[1][0].endswith("bin/claude-job"))
+            self.assertTrue(spawn.call_args.args[1][0].endswith("bin/job-run"))
             for bad in ("nope", "../weather", ".git"):
                 with self.assertRaises(runs.RunsError):
                     runs.start(bad)

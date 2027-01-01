@@ -39,7 +39,7 @@ not_another() {
   [[ ! -d "$(dirname "$from")" ]] || dir=" ($(short "$(dirname "$from")"))"
   fail "there's a Nocha on this computer already, set up from another folder$dir. Nothing changed.
   To use or update that one, run bin/nocha there. To replace it: docker rm -f $NAME, then this again (its notes and data stay).
-  For a second one beside it: put NOCHA_CONTAINER=nocha2, NOCHA_PORT=8797 and NOCHA_CLAUDE_VOLUME=nocha2-claude in
+  For a second one beside it: put NOCHA_CONTAINER=nocha2, NOCHA_PORT=8797 and NOCHA_PI_VOLUME=nocha2-pi in
   $(short "$APP")/.env, then this again, with  bash -s -- --space ~/Nocha2"
 }
 
@@ -177,7 +177,7 @@ keep_files() {
   cp -p "$APP/.env" "$APP/.env.before-$when" || return 1
   # What was set by hand (its name, its port) stays; the sign-ins are new, in volumes of their own.
   { grep -vE '^(NOCHA_IMAGE|NOCHA_PREVIOUS|NOCHA_SPACE|NOCHA_SPACE_ID|NOCHA_LEGACY_SPACE|NOCHA_NAME|NOCHA_CLAUDE_VOLUME|NOCHA_PI_VOLUME)=' "$APP/.env.before-$when" || true
-    printf 'NOCHA_CLAUDE_VOLUME=%s-claude-%s\nNOCHA_PI_VOLUME=%s-pi-%s\n' "$NAME" "$when" "$NAME" "$when"; } >"$APP/.env.new" || return 1
+    printf 'NOCHA_PI_VOLUME=%s-pi-%s\n' "$NAME" "$when"; } >"$APP/.env.new" || return 1
   chmod 600 "$APP/.env.new"
 }
 # The Nocha from before again, from wherever starting fresh got to. What the new one made is moved aside too.

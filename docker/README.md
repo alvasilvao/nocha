@@ -5,7 +5,7 @@ starts this image from `compose.yml`). This page is what's inside.
 
 One image with everything: Nocha (the web page), its scheduler (`bin/nocha-scheduler --run`: jobs at
 their times, the housekeeping), the jobs' runner (Claude Code, confined with Landlock:
-`lib/claude_run.py`) and thread replies. `docker/start` is its entry: a data folder if there's none,
+`lib/runner.py`) and thread replies. `docker/start` is its entry: a data folder if there's none,
 then Nocha and the scheduler; if either ends, the container ends and Docker starts it again.
 
 - `/data`: the data folder (jobs, Nocha's database, run history, `nocha.toml`, `.env`). Claude's

@@ -1,10 +1,10 @@
 // Settings → AI, after a change of AI: the agents and jobs whose own model isn't one of its, each with a
-// model suggested instead. Nothing changes until I say so; until then they run on the default.
+// model suggested instead. Legacy choices wait for approval.
 import { useEffect, useState } from 'react'
 import { ModelPicker, PAID_PER_USE, modelName, modelOptions } from '#/components/ModelSelect'
 import { Button } from '#/components/ui/button'
-import { getModelReview, saveModels, suggestModels } from '#/functions/claude-login'
-import type { ModelRow, PiStatus } from '#/functions/claude-login'
+import { getModelReview, saveModels, suggestModels } from '#/functions/ai-login'
+import type { ModelRow, PiStatus } from '#/functions/ai-login'
 
 const NONE = 'none'
 
@@ -47,6 +47,7 @@ export function ModelReview({ inUse, name, pi, onSaved }: { inUse: string; name:
       setBusy(false)
     }
   }
+  const blocked = rows.some((r) => r.why === 'blocked')
   const switched = rows.some((r) => r.why === 'switched')
   const ready = rows.map((r) => ({ key: r.key, model: picked(r) })).filter((p) => p.model !== NONE)
   const toDefault = rows.filter((r) => r.default)
@@ -55,7 +56,7 @@ export function ModelReview({ inUse, name, pi, onSaved }: { inUse: string; name:
       <div className="space-y-1">
         <h3 className="font-medium">{rows.length === 1 ? 'A model to choose again' : `${rows.length} models to choose again`}</h3>
         <p className="text-xs text-muted-foreground">
-          {switched ? `These were chosen for another AI. Until you choose, they run on ${name}’s default model.` : 'These are no longer offered, so what runs on them may fail.'}
+          {blocked ? "Claude Code is no longer available. Choose a replacement for each affected job or agent before it can run." : switched ? `These were chosen for another AI. Until you choose, they run on ${name}’s default model.` : 'These are no longer offered, so what runs on them may fail.'}
           {PAID_PER_USE.includes(inUse) && ` ${name} is paid per use: every run costs money. Prices are for a million tokens, in and out.`}
         </p>
       </div>

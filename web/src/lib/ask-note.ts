@@ -1,6 +1,6 @@
 // Asking an agent about a note, from the note: a new thread in its DM, open beside the note (?side=thread:new, then
 // ?side=thread:<post id>; components/ThreadSidePane.tsx). The question starts with a line that links the note: it's
-// what the agent goes by (lib/claude-prompt.md), and the way back to the note from the DM.
+// what the agent goes by (lib/dm-prompt.md), and the way back to the note from the DM.
 import type { AnyRouter } from '@tanstack/react-router'
 import { NEW_THREAD } from '#/lib/channel-link'
 import { sideHref, sideSlug } from '#/lib/note-list'

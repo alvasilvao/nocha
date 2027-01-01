@@ -4,13 +4,12 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { Check, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AgentIcon } from '#/components/AgentIcon'
-import { ClaudeSignIn } from '#/components/ClaudeSignIn'
 import { RunWatch } from '#/components/RunWatch'
 import { SetupNext } from '#/components/SetupNext'
 import { JobExample } from '#/components/JobExample'
 import { StarterJobs } from '#/components/StarterJobs'
 import { Button } from '#/components/ui/button'
-import { getAiStatus } from '#/functions/claude-login'
+import { getAiStatus } from '#/functions/ai-login'
 import { startMyDay } from '#/functions/starter'
 import type { Started, Starter, StarterPart } from '#/functions/starter'
 import { getGettingStarted } from '#/functions/welcome'
@@ -95,8 +94,8 @@ export function StarterDay({ starter }: { starter: Starter }) {
           </div>
           {asked.map((p) => (
             <div key={p.part} className="space-y-3 rounded-xl border bg-card p-4">
-              {p.part === 'city' && given.some((g) => g.part === 'morning') && <p className="text-muted-foreground">Morning starts with its weather, too.</p>}
               <StarterJobs parts={[p]} />
+              {p.part === 'city' && given.some((g) => g.part === 'morning') && <p className="text-muted-foreground">Morning starts with its weather, too.</p>}
               <JobExample part={p.part} label="See an example" />
               <label className="block">
                 <span className="text-xs text-muted-foreground">{p.ask!.label}</span>
@@ -163,7 +162,6 @@ function Made({ made }: { made: Started[] }) {
             </Link>
             .
           </p>
-          <ClaudeSignIn onSignedIn={() => setSignedIn(true)} />
         </div>
       )}
       {signedIn !== null &&

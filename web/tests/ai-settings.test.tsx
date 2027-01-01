@@ -6,8 +6,7 @@ import { beforeEach, expect, it } from 'vitest'
 import { AiSettings } from '#/components/AiSettings'
 
 const ai = (loggedIn: string[]) => ({
-  choice: { engine: 'pi', model: 'openai/gpt-6.2-sol' },
-  claude: false,
+  choice: { model: 'openai/gpt-6.2-sol' },
   local: { url: '', context: 32768, models: [] },
   searchKey: false,
   pi: { loggedIn, models: { openai: ['gpt-6.2-sol'] } },
@@ -28,7 +27,7 @@ it('says In use only while it’s signed in', async () => {
 
 it('hides a key as it’s pasted', async () => {
   server.getAi.mockResolvedValue(ai([]))
-  server.beginClaudeLogin.mockResolvedValue({ url: 'https://x.test', say: 'Make an API key and paste it here.', code: true })
+  server.beginProviderLogin.mockResolvedValue({ url: 'https://x.test', say: 'Make an API key and paste it here.', code: true })
   render(<AiSettings onChanged={() => {}} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Add OpenAI API key' }))
   expect((await screen.findByPlaceholderText('Paste it here')).getAttribute('type')).toBe('password')

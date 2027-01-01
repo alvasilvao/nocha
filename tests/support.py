@@ -37,7 +37,7 @@ for k in ("GIT_DIR", "GIT_WORK_TREE"):
 
 CODE = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CODE / "lib"))
-import claude_run  # noqa: E402,F401
+import runner  # noqa: E402,F401
 import nocha_client  # noqa: E402,F401
 import jobs  # noqa: E402
 import agents  # noqa: E402

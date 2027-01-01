@@ -4,13 +4,13 @@ import { server } from './ui'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { AskHost } from '#/components/Ask'
-import { ClaudeSignIn } from '#/components/ClaudeSignIn'
+import { ProviderSignIn } from '#/components/ProviderSignIn'
 
 it('shows the code by itself and copies it', async () => {
   const writeText = vi.fn(() => Promise.resolve())
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-  server.beginClaudeLogin.mockResolvedValue({ url: 'https://auth.openai.com/codex/device', say: '', code: false, enter: 'ABCD-12345' })
-  render(<ClaudeSignIn provider="openai-codex" name="ChatGPT" />)
+  server.beginProviderLogin.mockResolvedValue({ url: 'https://auth.openai.com/codex/device', say: '', code: false, enter: 'ABCD-12345' })
+  render(<ProviderSignIn provider="openai-codex" name="ChatGPT" />)
   fireEvent.click(await screen.findByRole('button', { name: 'Sign in to ChatGPT' }))
   expect(await screen.findByText('ABCD-12345')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Copy code' }))
@@ -18,9 +18,9 @@ it('shows the code by itself and copies it', async () => {
   expect(writeText).toHaveBeenCalledExactlyOnceWith('ABCD-12345')
 })
 
-const start = async (props: Partial<Parameters<typeof ClaudeSignIn>[0]>) => {
-  server.beginClaudeLogin.mockResolvedValue({ url: 'https://auth.openai.com/codex/device', say: '', code: false, enter: 'ABCD-12345' })
-  render(<ClaudeSignIn provider="openai-codex" name="ChatGPT" {...props} />)
+const start = async (props: Partial<Parameters<typeof ProviderSignIn>[0]>) => {
+  server.beginProviderLogin.mockResolvedValue({ url: 'https://auth.openai.com/codex/device', say: '', code: false, enter: 'ABCD-12345' })
+  render(<ProviderSignIn provider="openai-codex" name="ChatGPT" {...props} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Sign in to ChatGPT' }))
   await screen.findByText(/Waiting for you to sign in/)
 }
@@ -46,7 +46,7 @@ it('signs out only once confirmed', async () => {
   server.signOutOfAi.mockResolvedValue({ ok: true })
   render(
     <>
-      <ClaudeSignIn provider="openai-codex" name="ChatGPT" signedIn inUse onSignedOut={onSignedOut} />
+      <ProviderSignIn provider="openai-codex" name="ChatGPT" signedIn inUse onSignedOut={onSignedOut} />
       <AskHost />
     </>,
   )

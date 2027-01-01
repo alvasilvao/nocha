@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a job's prepare script (bin/claude-job and bin/job-prepare do, with its environment set).
+"""Run a job's prepare script (bin/job-run and bin/job-prepare do, with its environment set).
 
 What it prints goes in the job's prompt, so for a job with the web it follows the same rule as the run
 (lib/access.py): it can't open my notes, but in the folders the job's rules name. Hidden with them: their

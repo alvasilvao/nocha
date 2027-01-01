@@ -2,9 +2,12 @@ import json
 import shutil
 import subprocess
 import unittest
+from unittest import mock
 
 import support  # noqa: F401  (a data folder of the tests' own)
 import jobs
+import runner
+import landlock
 import pi_run
 
 HEAD = 'engine = "pi"\nmodel = "openai-codex/some-model"\n'
@@ -15,14 +18,16 @@ def job(text):
 
 
 class Manifest(unittest.TestCase):
-    def test_claude_unless_said(self):
-        self.assertEqual(job("").engine, "claude")
-        self.assertIsNone(pi_run.engine_of(job("")))
+    def test_unconfigured_jobs_still_load(self):
+        self.assertEqual(job("").model, "")
+        self.assertEqual(job('engine = "pi"').model, "")
+        self.use("claude", "opus")
+        self.assertEqual(job("").model, "")
 
     def test_pi(self):
         j = job(HEAD)
-        self.assertEqual((j.engine, j.model), ("pi", "openai-codex/some-model"))
-        self.assertEqual(pi_run.engine_of(j).hosts(), ("chatgpt.com", "auth.openai.com"))
+        self.assertEqual(j.model, "openai-codex/some-model")
+        self.assertEqual(pi_run.Pi(j.model).hosts(), ("chatgpt.com", "auth.openai.com"))
 
     def test_every_provider_has_hosts_a_sign_in_and_a_name(self):
         login = (jobs.CODE / "bin" / "pi-login").read_text()
@@ -42,54 +47,45 @@ class Manifest(unittest.TestCase):
         jobs.SETTINGS.write_text(jobs.with_key(text, "model", json.dumps(model) if model else None))
 
     def test_the_job_over_its_agent_over_the_default(self):
-        self.use("claude", "sonnet")
-        self.assertEqual(jobs.runs_on("", (), ("opus",)), ("claude", "opus"))
-        self.assertEqual(jobs.runs_on("", ("haiku",), ("opus",)), ("claude", "haiku"))
-        self.assertEqual(jobs.runs_on("", (), ()), ("claude", "sonnet"))
-        # Another provider's is passed over, not refused.
-        self.assertEqual(jobs.runs_on("", ("openai/x",), ()), ("claude", "sonnet"))
-        self.assertEqual(job('model = "openai/x"').model, "sonnet")
-
-    def test_only_a_model_of_the_provider_in_use_counts(self):
-        self.use("pi", "openrouter/d")
-        self.assertEqual(jobs.runs_on("", ("openai/x",), ("opus",)), ("pi", "openrouter/d"))
-        # One for each provider: the choice for this one, and the other's again after a switch back.
-        both = ("opus", "openai/x", "openrouter/y")
-        self.assertEqual(jobs.runs_on("", both, ()), ("pi", "openrouter/y"))
-        self.assertEqual(job('model = ["opus", "openrouter/y"]').model, "openrouter/y")
-        self.use("claude")
-        self.assertEqual(jobs.runs_on("", both, ()), ("claude", "opus"))
+        self.use("pi", "openai/default")
+        self.assertEqual(jobs.runs_on("", (), ("openai/agent",)), "openai/agent")
+        self.assertEqual(jobs.runs_on("", ("openai/job",), ("openai/agent",)), "openai/job")
+        self.assertEqual(job("").model, "openai/default")
+        self.assertEqual(job('model = "opus"').model, "")
+        self.assertEqual(job('model = ["opus", "openai/x"]').model, "openai/x")
+        self.assertEqual(job('model = "openrouter/x"').model, "openai/default")
+        self.assertEqual(job('engine = "claude"').model, "")
 
     def test_a_model_of_your_own_server_never_gives_way_by_itself(self):
         for engine, default in (("claude", ""), ("pi", "openai/x")):
             self.use(engine, default)
             with self.subTest(engine):
-                self.assertEqual(jobs.runs_on("", ("local/q",), ("opus", "openai/y")), ("pi", "local/q"))
-                self.assertEqual(jobs.runs_on("", (), ("local/q",)), ("pi", "local/q"))
-        self.assertEqual(jobs.runs_on("", ("local/q", "openai/y"), ()), ("pi", "openai/y"))  # chosen for it too
+                self.assertEqual(jobs.runs_on("", ("local/q",), ("opus", "openai/y")), "local/q")
+                self.assertEqual(jobs.runs_on("", (), ("local/q",)), "local/q")
+        self.assertEqual(jobs.runs_on("", ("local/q", "openai/y"), ()), "openai/y")  # chosen for it too
 
     def test_a_job_that_says_its_engine_keeps_to_it(self):
         for engine, default in (("claude", "opus"), ("pi", "openrouter/d")):
             self.use(engine, default)
             with self.subTest(engine):
-                self.assertEqual(jobs.runs_on("pi", ("openai/x",), ()), ("pi", "openai/x"))
-                self.assertEqual(jobs.runs_on("claude", ("haiku",), ("local/q",)), ("claude", "haiku"))
-        self.assertEqual(jobs.runs_on("claude", (), ("local/q",)), ("claude", ""))
+                self.assertEqual(jobs.runs_on("pi", ("openai/x",), ()), "openai/x")
+                self.assertEqual(jobs.runs_on("claude", ("haiku",), ("local/q",)), "")
+        self.assertEqual(jobs.runs_on("claude", (), ("local/q",)), "")
 
     def test_refused(self):
-        for text in ('engine = "other"', 'engine = "pi"', 'model = "Not A Model"', 'engine = "pi"\nmodel = "anthropic/x"', 'engine = ""', 'model = 3',
+        for text in ('engine = "other"', 'model = "Not A Model"', 'engine = "pi"\nmodel = "anthropic/x"', 'engine = ""', 'model = 3',
                      'model = ["opus", "Not A Model"]'):
             with self.subTest(text), self.assertRaises(jobs.JobError):
                 job(text)
 
 
-def args(allow, deny=(), *more):
-    return ["-p", "--settings", json.dumps({"permissions": {"allow": allow, "deny": list(deny)}}), *more]
+def grants(allow, deny=()):
+    return {"allow": allow, "deny": list(deny)}
 
 
 class Run(unittest.TestCase):
-    def test_claudes_rules(self):
-        r = pi_run.rules(args(["Read(./**)", "Edit(./**)", "Edit(//data/x.md)", "Bash(/b/note:*)", "WebSearch"],
+    def test_resolved_rules(self):
+        r = pi_run.rules(grants(["Read(./**)", "Edit(./**)", "Edit(//data/x.md)", "Bash(/b/note:*)", "WebSearch"],
                               ["Edit(./Jobs/**)", "Read(./Private/**)"]), "/v")
         self.assertEqual(r["write"], ["/v/**", "/data/x.md"])
         self.assertEqual((r["noWrite"], r["noRead"]), (["/v/Jobs/**"], ["/v/Private/**"]))
@@ -101,18 +97,60 @@ class Run(unittest.TestCase):
         (cwd / ".claude").mkdir(parents=True, exist_ok=True)
         (cwd / ".claude" / "AGENTS.md").write_text("the vault's rules")
         sid = "00000000-0000-0000-0000-000000000001"
-        cmd, _ = pi_run.Pi("openai/x").command(args([], (), "--append-system-prompt", "more", "--resume", sid), cwd)
+        cmd, _ = pi_run.Pi("openai/x").command(grants([]), cwd, system="more", resume=sid)
         self.assertEqual(cmd[cmd.index("--append-system-prompt") + 1], "the vault's rules\n\nmore")
         self.assertEqual(cmd[cmd.index("--session") + 1], sid)
         self.assertEqual(cmd[cmd.index("--tools") + 1], "read,grep,find,ls")
 
+    def test_helpers_get_the_same_tools_without_recursion_or_session(self):
+        pi = pi_run.Pi("openai/x")
+        cmd, env = pi.command(grants(["Agent", "Edit(./**)", "Bash(note:*)"], ["Read(./private/**)"]),
+                              jobs.ROOT, system="--resume", resume="parent")
+        config = json.loads(env["NOCHA_PI_RULES"])
+        child = config["child"]
+        self.assertEqual(config["noRead"], [f"{jobs.ROOT}/private/**"])
+        self.assertIn("--no-session", child)
+        self.assertNotIn("--session", child)
+        self.assertEqual(cmd[cmd.index("--session") + 1:], ["parent"])
+        self.assertEqual(cmd[cmd.index("--tools") + 1], child[child.index("--tools") + 1] + ",agent")
+        self.assertNotIn("--settings", cmd)
+
+    @unittest.skipUnless(landlock.abi() >= 1, "needs Landlock")
+    def test_confined_pi_run(self):
+        folder = jobs.ROOT / "pi-run"
+        folder.mkdir(exist_ok=True)
+        fake = folder / "pi"
+        fake.write_text("""#!/bin/sh
+set -eu
+test "$(cat)" = "private prompt"
+case "$*" in *"private prompt"*|*--settings*) exit 1 ;; esac
+test -n "$NOCHA_PI_RULES"
+if touch forbidden 2>/dev/null; then exit 1; fi
+echo '{"type":"session","id":"abc"}'
+echo '{"type":"tool_execution_start","toolName":"read","args":{"path":"check.md"}}'
+echo '{"type":"agent_end","messages":[{"role":"assistant","content":[{"type":"text","text":"done"}]}]}'
+""")
+        fake.chmod(0o755)
+        pi = pi_run.Pi("openai/x")
+        pi.program = str(fake)
+        steps = []
+        with mock.patch("netproxy.Proxy") as proxy:
+            proxy.return_value.start.return_value = 45678
+            proxy.return_value.env.return_value = {}
+            proxy.return_value.refused = []
+            result = runner.run("private prompt", folder, folder / "pi-test.jsonl",
+                                    rules=grants([]), confine=[], web=False, pi=pi, on_step=steps.append)
+            self.assertEqual(proxy.call_args.kwargs["service"], pi.hosts())
+        self.assertEqual(result, ("abc", True, "done"))
+        self.assertIn("check", steps[0])
+
     def test_every_model_can_search(self):
         for model, tool in (("openrouter/a/b", True), ("xai/x", True), ("openai/x", False), ("openai-codex/x", False)):
             with self.subTest(model):
-                cmd, env = pi_run.Pi(model).command(args(["WebSearch", "WebFetch"]), jobs.ROOT)
+                cmd, env = pi_run.Pi(model).command(grants(["WebSearch", "WebFetch"]), jobs.ROOT)
                 self.assertEqual("web_search" in cmd[cmd.index("--tools") + 1].split(","), tool)
                 self.assertEqual(json.loads(env["NOCHA_PI_RULES"])["search"], not tool)
-                cmd, env = pi_run.Pi(model).command(args([]), jobs.ROOT)
+                cmd, env = pi_run.Pi(model).command(grants([]), jobs.ROOT)
                 self.assertNotIn("web_search", cmd[cmd.index("--tools") + 1])
                 self.assertFalse(json.loads(env["NOCHA_PI_RULES"])["search"])
 

@@ -21,7 +21,7 @@ Conventions:
 
 ## Claude jobs
 The scheduler (`bin/nocha-scheduler --run`, in the container) starts each job at its `job.toml`'s times
-with `bin/claude-job <name>`, in the background: Claude runs headless with the job's prompt, saves a
+with `bin/job-run <name>`, in the background: Claude runs headless with the job's prompt, saves a
 markdown result in `data/`, and `bin/job-session` posts it to the job's Nocha channel. The whole run goes
 through `bin/run-record`: its progress lines, with their times, go to the data folder's
 `state/runs/<name>/`, and `state/runs/<name>.jsonl` gets a line per run (start, end, exit, result),
@@ -62,7 +62,7 @@ shows it):
   ```
   Every run follows its rules (`--permission-mode dontAsk`, nothing else) and **writes only to its
   `write` places**: the operating system holds it there with Landlock, whatever it runs
-  (`lib/claude_run.py`, `landlocked`; [what a job can do](what-a-job-can-do.md)).
+  (`lib/runner.py`, `landlocked`; [what a job can do](what-a-job-can-do.md)).
   `bin/job-schedule <name>` checks `schedule` and gives the next run; the scheduler reads `job.toml`
   every minute. Its threads can change `schedule`, never the rest.
 - `prompt.md`: the prompt (`{{DATE}}`, `{{WEEKDAY}}`, `{{TIME}}`, `{{WEEK_START}}`, `{{WEEK_END}}`, `{{TOMORROW}}`, `{{TOMORROW_WEEKDAY}}`, `{{YESTERDAY}}`, `{{YESTERDAY_WEEKDAY}}` are filled in; `{{FORMAT}}` and `{{CONTEXT}}` on a line of their own)
@@ -216,7 +216,7 @@ The conversation is also kept as a note next to the post, `<channel folder>/Thre
 Nocha only appends to (search finds it and opens the thread). Transcripts: `logs/<job>-reply-<time>.jsonl` (in the data folder);
 its log: the data folder's `state/replies/<unit>.log`.
 Code: `web/src/server/threads.server.ts` (and `thread-notes`, `answers`), `web/src/functions/threads.ts`, `web/src/components/Thread.tsx` (and `threads/`),
-`web/src/routes/api/thread-status.ts`, `bin/bot-reply`, `lib/claude_run.py` (shared with `bin/job-session`).
+`web/src/routes/api/thread-status.ts`, `bin/bot-reply`, `lib/runner.py` (shared with `bin/job-session`).
 
 
 ### Activity
@@ -307,7 +307,7 @@ too (react, reply, To-do, copy, ⋯).
   push), ✋ its answer waits for you (until you write in the thread again), ⚠️ it couldn't answer (tap to
   try again). Answered: no mark. Worked out from the run and the thread (`agentMarks` in
   `answers.server.ts`); only ✅ is stored (`meta.ack` of your message). The agent asks for ✅ and ✋ in its
-  answer (`signal_of` in `bin/bot-reply`; `lib/reply-prompt.md`, `lib/claude-prompt.md`).
+  answer (`signal_of` in `bin/bot-reply`; `lib/reply-prompt.md`, `lib/dm-prompt.md`).
 - **Remind me** (in 1 or 3 hours, this evening, tomorrow 08:00, next week, or a time): at that time a
   push "⏰ Reminder", and the post counts as unread in its channel and Catch up until its channel is
   opened (or marked read). Table `reminders`, checked every 30 s.

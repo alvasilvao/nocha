@@ -140,7 +140,7 @@ def parse_rules(text, where):
 def new_models(models, model, using):
     """The models with this one chosen for its provider ("": the default, on `using`)."""
     model = model.strip()
-    if model and not jobs.any_model(model):
+    if model and not jobs.pi_model(model):
         raise Refused("That isn't a model's name")
     return jobs.with_model(models, model, using)
 
@@ -322,8 +322,10 @@ def edit_job(name, label=None, icon=None, instructions=None, prompt=None, model=
             # A job with its own engine keeps to it: its model gives way only to another.
             using = jobs.provider_of(job.model) if job.pinned else jobs.in_use()
             models = new_models(job.models, model, using)
-            if job.pinned and jobs.runs_on(job.engine, models, ()) != (job.engine, model.strip()):
-                raise Refused(f"Its job.toml says engine = \"{job.engine}\": change its model there")
+            if job.legacy_pin:
+                after = jobs.with_key(after, "engine", None)
+            if job.pinned and (not model.strip() or jobs.runs_on("pi", models, ()) != model.strip()):
+                raise Refused(f"Its job.toml says engine = \"pi\": change its model there")
             if models != job.models:
                 after = jobs.with_key(after, "model", jobs.models_toml(models))
         writes = {}

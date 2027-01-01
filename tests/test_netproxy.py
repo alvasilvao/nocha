@@ -49,8 +49,13 @@ class Rules(unittest.TestCase):
                           ("64:ff9b:1::a00:1", False), ("::1", False), ("fd7a:115c:a1e0::1", False), ("2606:4700::1111", True), ("100.100.1.1", False)):
             self.assertEqual(netproxy.is_public(ipaddress.ip_address(a)), public, a)
 
-    def test_without_web_only_claude(self):
+    def test_without_web_no_implicit_provider(self):
         p = netproxy.Proxy(False, NAMES)
+        self.no(p, "api.anthropic.com", why="no web access")
+        self.no(p, "example.com", why="no web access")
+
+    def test_without_web_only_selected_service(self):
+        p = netproxy.Proxy(False, NAMES, service=("anthropic.com",))
         self.ok(p, "api.anthropic.com")
         self.no(p, "example.com", why="no web access")
         self.no(p, "anthropic.com.evil.example", why="no web access")

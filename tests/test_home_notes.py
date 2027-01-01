@@ -17,7 +17,7 @@ class HomeNotes(unittest.TestCase):
         self.assertTrue(home.is_dir())
         self.assertIn("channel: home-job", (home.parent / ".channel").read_text())
         self.assertIn(home, permissions.writable(job))
-        self.assertIn(f"Edit(/{home}/**)", permissions.claude_rules(job)[0])
+        self.assertIn(f"Edit(/{home}/**)", permissions.tool_rules(job)[0])
         # Moved by hand: the tag says where it is.
         home.parent.rename(NOTES / "Jobs" / "Elsewhere")
         self.assertEqual(permissions.home_notes(job), NOTES / "Jobs" / "Elsewhere" / "Notes")

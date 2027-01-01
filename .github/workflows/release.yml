@@ -3,7 +3,6 @@
 # download), and GitHub's release, which
 # every Nocha looks for (web/src/server/update.server.ts). So nobody hears of a version before its image is there.
 #
-# The image is Nocha without Claude Code: docker/Dockerfile says why.
 name: Release
 on:
   push:
@@ -56,10 +55,10 @@ jobs:
       - name: No Claude Code in it
         run: |
           docker run --rm --entrypoint sh "$IMAGE:$TAG-$ARCH" -c \
-            '! command -v claude && test ! -e /usr/local/lib/node_modules/@anthropic-ai'
+            'pi --version && ! command -v claude && test ! -e /usr/local/lib/node_modules/@anthropic-ai'
       - name: Install with it, from nothing
         run: |
-          docker build -f docker/Dockerfile --build-arg NOCHA_BASE="$IMAGE:$TAG-$ARCH" -t nocha-try .
+          docker tag "$IMAGE:$TAG-$ARCH" nocha-try
           bin/nocha setup --no-start --space "$RUNNER_TEMP/notes"
           bin/nocha update nocha-try
           curl -fsS -m 10 http://127.0.0.1:8787/api/health

@@ -1,5 +1,5 @@
-// What's left to set up, for the home list (components/SetupList.tsx): the notes, your name, Claude, a first
-// message to an agent, a first job, the phone, voice. Asked for with every page, so it's cheap: files and settings, and Claude's sign-in
+// What's left to set up, for the home list (components/SetupList.tsx): the notes, your name, AI, a first
+// message to an agent, a first job, the phone, voice. Asked for with every page, so it's cheap: files and settings, and Pi's sign-in
 // (a command) checked aside. Server only.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -10,7 +10,7 @@ import { isWantStep } from '#/lib/look-around'
 import type { LookPart, LookStep } from '#/lib/look-around'
 import { address } from './address.server'
 import { notify } from './bus.server'
-import { aiStatus } from './claude-login.server'
+import { aiStatus } from './ai-login.server'
 import { startQueued } from './first-runs.server'
 import { stmt } from './db.server'
 import { gettingStarted } from './getting-started.server'
@@ -20,7 +20,7 @@ import { givenName, storeOnce, stored } from './settings.server'
 import { listCalendars } from '#/server/outside-calendars.server'
 import { voiceProvider } from '#/server/voice-providers.server'
 
-export type SetupStep = 'notes' | 'profile' | 'claude' | 'dm' | 'job' | 'write' | 'phone' | 'voice' | 'calendar' | LookStep
+export type SetupStep = 'notes' | 'profile' | 'ai' | 'dm' | 'job' | 'write' | 'phone' | 'voice' | 'calendar' | LookStep
 
 export type Setup = {
   left: SetupStep[]
@@ -59,24 +59,24 @@ export const deviceSeen = () => {
   return !!host && has(seenKey(host))
 }
 
-/** Claude's sign-in, once seen, stays done here (signed out later, ~alerts says so). Looked at aside, at
+/** Pi's sign-in, once seen, stays done here (signed out later, ~alerts says so). Looked at aside, at
  * most every 20 s. Until a look finds it signed in it's still to do: a new install's first page is often
  * drawn before the look is back, and before it hears of changes. */
 const look = { at: 0, signedIn: false }
-function claudeSignedIn() {
-  if (has('setup_claude')) return true
+function aiSignedIn() {
+  if (has('setup_pi')) return true
   if (Date.now() - look.at > 20_000) {
     look.at = Date.now()
     void aiStatus().then((s) => {
       look.signedIn = s.loggedIn
-      if (s.loggedIn) claudeIsIn()
+      if (s.loggedIn) aiIsIn()
     })
   }
   return look.signedIn
 }
 /** Just signed in from the page: no waiting for the next look. What waited for a sign-in starts. */
-export const claudeIsIn = () => {
-  mark('setup_claude')
+export const aiIsIn = () => {
+  mark('setup_pi')
   void startQueued()
 }
 
@@ -110,7 +110,7 @@ export function setupSteps(request: Request): Setup {
   // A plain inbox (nocha.toml's reply = "") runs no jobs.
   const runs = replyCommand() !== null
   if (runs) {
-    step('claude', claudeSignedIn())
+    step('ai', aiSignedIn())
     step('job', anyJob())
   }
   const wrote = wroteToday()

@@ -67,7 +67,7 @@ function read(file: string) {
   }
 }
 
-/** A folder's allow and deny lists: .claude/settings.json and settings.local.json, merged (as claude_run.folder_rules). */
+/** A folder's allow and deny lists: .claude/settings.json and settings.local.json, merged (as runner.folder_rules). */
 function folderRules(folder: string) {
   const allow: string[] = []
   const deny: string[] = []

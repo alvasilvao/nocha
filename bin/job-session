@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs one job (started by bin/claude-job).
+"""Runs one job (started by bin/job-run).
 
     job-session <job> <label> <prompt-file>
 
@@ -28,7 +28,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 import access  # noqa: E402
-import claude_run  # noqa: E402
+import runner  # noqa: E402
 import daily  # noqa: E402
 import limits  # noqa: E402
 import nocha_client  # noqa: E402
@@ -40,7 +40,7 @@ LOGS = jobs.LOGS  # the data folder's (NOCHA_HOME)
 
 
 def log(msg):
-    with open(LOGS / "claude-job.log", "a") as f:
+    with open(LOGS / "job-run.log", "a") as f:
         f.write(time.strftime("%Y-%m-%dT%H:%M:%S%z") + f" {msg}\n")
 
 
@@ -48,26 +48,26 @@ def log(msg):
 MODEL_GONE = re.compile(r"(?i)\bmodel\b.{0,80}(not found|not exist|not supported|not available|no longer|deprecated)|unknown model")
 
 
-def run_claude(job, prompt):
+def run_job(job, prompt):
     """Run Claude headless in the job folder. Returns (claude session id, succeeded, its last words).
     It follows its job.toml's rules and writes only to its `write` places, the OS enforcing it
-    (claude_run.strict_args, claude_run.run confine)."""
+    (runner.run_rules, runner.run confine)."""
     job_dir = job.dir
     start = time.time()
-    pi = pi_run.engine_of(job)
-    strict = claude_run.strict_args(job_dir)
+    pi = pi_run.Pi(job.model)
+    rules = runner.run_rules(job_dir)
     may = access.run(job)  # refuses the web with all the notes
     transcript = LOGS / f"{job_dir.name}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
-    sid, ok, answer = claude_run.run(
-        ["-p", prompt, *strict, *(["--model", job.model] if job.model and not pi else [])], job_dir, transcript,
+    sid, ok, answer = runner.run(
+        prompt, job_dir, transcript, rules=rules,
         on_step=lambda text: print(f"  {int(time.time() - start):>4}s  {text[:80]}", flush=True),
         confine=permissions.writable(job), timeout=job.max_minutes * 60,
-        read=[*permissions.readable(job), *claude_run.program_places(permissions.programs(job))], web=may.web, pi=pi,
+        read=[*permissions.readable(job), *runner.program_places(permissions.programs(job))], web=may.web, pi=pi,
         who={"kind": "run", "job": job.name, "agent": job.agent},
     )
     print(f"\n  done in {int(time.time() - start)}s", flush=True)
-    provider = pi.provider() if pi else "claude"
-    until = None if ok else (limits.pi_reached if pi else limits.reached)(transcript)
+    provider = pi.provider()
+    until = None if ok else limits.pi_reached(transcript)
     if until:
         limits.hold(until, job_dir.name, provider)
         whose = limits.whose(provider)
@@ -113,7 +113,7 @@ def reply_under_note(job, md, claude_sid, answer):
     """Posts the run's last words under the post of the note the job's post setting names (see above)."""
     job_dir = job.dir
     channel, note = job.post["channel"], job.post["under"]
-    if not answer or not claude_run.is_session_id(claude_sid):
+    if not answer or not runner.is_session_id(claude_sid):
         log(f"reply-under {job_dir.name}: nothing to post (answer={bool(answer)} session={claude_sid})")
         return
     who = nocha_client.author_of(job)  # its agent
@@ -176,6 +176,8 @@ def load_settled(job):
 def main():
     job, label, prompt_file = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
     spec = load_settled(job)
+    if not spec.model:
+        sys.exit(pi_run.NEEDS_MODEL)
     job_dir = spec.dir
     prompt = prompt_file.read_text()
     prompt_file.unlink(missing_ok=True)
@@ -191,7 +193,7 @@ def main():
     if home:
         prompt += (ROOT / "lib" / "keep-notes.md").read_text().replace("{{NOTES_FOLDER}}", f"{home}/")
     with nocha_client.writer_session(job, "run", permissions.notes_places(spec)):
-        claude_sid, ok, answer = run_claude(spec, prompt)
+        claude_sid, ok, answer = run_job(spec, prompt)
     no_post = spec.post["kind"] != "channel"
     md = newest_result(job_dir, started, ("*.md", "*.json") if no_post else ("*.md",)) if ok else None
     with nocha_client.writer_session(job, "after", [jobs.NOTES] if md and spec.file("after") else []):
@@ -212,9 +214,9 @@ def main():
     if not md:
         # Claude's own words when it stopped short ("Not logged in · Please run /login"): the run's
         # log and ~alerts then say why, not only that it failed.
-        said = f" {'Pi' if spec.engine == 'pi' else 'Claude'} said: {answer.strip()[:300]}" if not ok and (answer or "").strip() else ""
+        said = f" Pi said: {answer.strip()[:300]}" if not ok and (answer or "").strip() else ""
         # A provider no longer has its model: Settings → AI says which to use instead (bin/ai-models).
-        if spec.engine == "pi" and MODEL_GONE.search(said):
+        if MODEL_GONE.search(said):
             said += " If its model is gone, choose another in Settings → AI."
         print(f"✗ No result was saved.{said} The full run is in logs/.")
     elif not after_ok:

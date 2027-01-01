@@ -20,7 +20,6 @@ const script = (name: string, body: string) => {
   fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 })
   return file
 }
-process.env.CLAUDE_LOGIN = script('claude-login', `echo '{"loggedIn": false}'`)
 process.env.NOCHA_RUNS = script('nocha-runs', `echo "$2" >> ${started}`)
 
 const job = (name: string, file = 'job.toml') => fs.readFileSync(path.join(ROOT, 'jobs', name, file), 'utf8')

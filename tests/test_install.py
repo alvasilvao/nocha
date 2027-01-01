@@ -176,7 +176,7 @@ class Install(unittest.TestCase):
         for gone in ("NOCHA_IMAGE=nocha:1", "NOCHA_PREVIOUS", "NOCHA_SPACE"):
             self.assertNotIn(gone, env)
         for stays in ("NOCHA_CONTAINER=nocha-test\n", "NOCHA_PORT=8899\n",
-                      "NOCHA_CLAUDE_VOLUME=nocha-test-claude-2", "NOCHA_PI_VOLUME=nocha-test-pi-2"):
+                      "NOCHA_PI_VOLUME=nocha-test-pi-2"):
             self.assertIn(stays, env)
         self.assertEqual((self.app / ".env").stat().st_mode & 0o777, 0o600)
         docker = (self.home / "docker").read_text()

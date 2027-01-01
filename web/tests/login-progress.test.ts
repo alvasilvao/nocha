@@ -1,10 +1,10 @@
-// A sign-in with nothing to paste back (server/claude-login.server.ts): how it goes, and signing out.
+// A sign-in with nothing to paste back (server/ai-login.server.ts): how it goes, and signing out.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, expect, it, vi } from 'vitest'
-import { startsOn } from '#/lib/claude-models'
-import { cancelClaudeLogin, loginProgress, signOut, startClaudeLogin } from '#/server/claude-login.server'
+import { startsOn } from '#/lib/model-order'
+import { cancelProviderLogin, loginProgress, signOut, startProviderLogin } from '#/server/ai-login.server'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nocha-login-'))
 const tool = (script: string) => {
@@ -21,7 +21,7 @@ afterAll(() => {
 it('is going until they have signed in, and still says so after the program has ended', async () => {
   const signed = path.join(dir, 'signed')
   tool(`${LINK}\nwhile [ ! -e '${signed}' ]; do sleep 0.05; done\necho '{"done":true,"ok":true,"said":""}'`)
-  expect(await startClaudeLogin('openai-codex')).toMatchObject({ enter: 'AB-12' })
+  expect(await startProviderLogin('openai-codex')).toMatchObject({ enter: 'AB-12' })
   expect(loginProgress('openai-codex')).toEqual({ going: true })
   fs.writeFileSync(signed, '')
   await vi.waitFor(() => expect(loginProgress('openai-codex')).toEqual({ going: false, ok: true, said: '' }))
@@ -32,8 +32,8 @@ it('is going until they have signed in, and still says so after the program has 
 
 it('forgets one that was cancelled', async () => {
   tool(`${LINK}\nexec sleep 20`)
-  await startClaudeLogin('xai')
-  cancelClaudeLogin()
+  await startProviderLogin('xai')
+  cancelProviderLogin()
   await new Promise((r) => setTimeout(r, 100))
   expect(loginProgress('xai')).toMatchObject({ going: false, ok: false, said: expect.stringContaining('interrupted') })
 })

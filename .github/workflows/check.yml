@@ -30,7 +30,7 @@ jobs:
         run: |
           curl -fsS -m 10 http://127.0.0.1:8787/api/health
           bin/nocha exec sh -c 'test -s /data/state/space-id && test ! -e /notes/.nocha/state && ! touch /notes/.nocha/test'
-          bin/nocha exec claude --version
+          bin/nocha exec sh -c 'pi --version && ! command -v claude'
           bin/nocha status
       - if: failure()
         run: bin/nocha logs || true

@@ -1,5 +1,5 @@
 """How runs are scheduled, started and recorded: nocha-runs, the scheduler's real
-mode, Landlock confinement in claude_run, and a failed run's alert."""
+mode, Landlock confinement in runner, and a failed run's alert."""
 import json
 import os
 import shutil
@@ -8,12 +8,13 @@ import time
 import unittest
 
 from support import CODE, HOME, NOCHA, make_job
-import claude_run
+import runner
+import pi_run
 import landlock
 import runlog
 
 ENV = {**os.environ, "RUN_ALERT": "1", "NOCHA_SIGNED_IN": "1"}  # the scheduler asks: test_held_while_signed_out
-# A job whose prepare says there's nothing to do: claude-job ends before Claude (exit 0); with
+# A job whose prepare says there's nothing to do: job-run ends before Claude (exit 0); with
 # FAIL=1 in its folder, prepare fails (exit 1).
 PREPARE = "#!/bin/sh\n[ -e FAIL ] && exit 1\nexit 10\n"
 JOB = 'label = "Weather"\nicon = "🌦"\nschedule = ["07:00"]\n[rules]\nread = ["job"]\nwrite = ["job:data"]\n'
@@ -123,13 +124,13 @@ class Builtin(unittest.TestCase):
 
 
 FAKE = """#!/bin/sh
-# A stand-in for claude: tries to write where it may and where it mayn't, says how it went.
+# A stand-in for Pi: tries to write where it may and where it mayn't, says how it went.
 cat >/dev/null
 in=no; out=no; tmp=no
 echo x > "$IN" 2>/dev/null && in=yes
 echo x > "$OUT" 2>/dev/null && out=yes
 echo x > "$TMPDIR/t" 2>/dev/null && tmp=yes
-printf '{"type":"result","subtype":"success","is_error":false,"session_id":"s","result":"in=%s out=%s tmp=%s"}\\n' $in $out $tmp
+printf '{"type":"agent_end","messages":[{"role":"assistant","content":[{"type":"text","text":"in=%s out=%s tmp=%s"}]}]}\\n' $in $out $tmp
 """
 
 
@@ -139,16 +140,16 @@ class Landlocked(unittest.TestCase):
         d = HOME / "landlocked"
         shutil.rmtree(d, ignore_errors=True)
         (d / "job/data").mkdir(parents=True)
-        fake = d / "claude"
+        fake = d / "pi"
         fake.write_text(FAKE)
         fake.chmod(0o755)
-        old = claude_run.CLAUDE
-        claude_run.CLAUDE = str(fake)
+        old = pi_run.Pi.program
+        pi_run.Pi.program = str(fake)
         os.environ.update(IN=str(d / "job/data/r.md"), OUT=str(d / "job/x.md"))
         try:
-            sid, ok, result = claude_run.run(["-p", "hi"], d / "job", d / "t.jsonl", confine=[d / "job/data"])
+            sid, ok, result = runner.run("hi", d / "job", d / "t.jsonl", pi=pi_run.Pi("openai/test"), confine=[d / "job/data"])
         finally:
-            claude_run.CLAUDE = old
+            pi_run.Pi.program = old
             for k in ("IN", "OUT"):
                 os.environ.pop(k)
         self.assertTrue(ok)

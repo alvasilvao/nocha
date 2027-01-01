@@ -1,7 +1,3 @@
-/** Claude Code's short names: each is always the latest of its kind. Offered only where the numbered ones
- * aren't known (pi can't load); one chosen before stays. */
-export const CLAUDE_MODELS = ['fable', 'opus', 'sonnet', 'haiku']
-
 const VERSION = /\d+(?:[.-]\d+)*/
 const kind = (id: string) => id.replace(VERSION, '')
 const version = (id: string) => (VERSION.exec(id)?.[0] ?? '').split(/[.-]/).map(Number)

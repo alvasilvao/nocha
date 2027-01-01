@@ -1,5 +1,4 @@
-"""Running Claude headless and following its progress: shared by bin/job-session (a job's run)
-and bin/bot-reply (an answer in a Nocha thread)."""
+"""Shared execution, progress and confinement for jobs and thread replies."""
 import json
 import os
 import pathlib
@@ -14,11 +13,8 @@ import jobs
 import permissions
 import usage
 
-CLAUDE = os.environ.get("CLAUDE_BIN", str(pathlib.Path.home() / ".local/bin/claude"))
-
-
 def step(tool, inp):
-    """One short progress line for a Claude tool call, or None to skip it. Shown live in Nocha
+    """One short progress line for a tool call, or None to skip it. Shown live in Nocha
     (a thread's answer, a job's run), so: what it's doing, in a few words."""
     if tool == "WebSearch":
         return f"🔎 {inp.get('query', '')}"
@@ -168,13 +164,9 @@ def anchored(rule, folder):
     return f"{m.group(1)}(/{pathlib.Path(folder).resolve()}/{m.group(2)})" if m else rule
 
 
-def strict_args(job_dir, writable=None, vault=None, also=(), may=None, seen=()):
-    """Flags for a job that may do only what its own rules say: dontAsk (refuse everything else
-    instead of falling back to the default mode in ~/.claude/settings.json), no MCP servers, and the
-    allow and deny lists, merged from .claude/settings.json and settings.local.json and passed with
-    --settings. Passed, not left in the folder: Claude Code ignores a folder's own permissions until
-    that folder has been trusted interactively, and the job folders never are. Deny rules matter as
-    much as allow ones: a broad allow (Edit(./**)) is only safe with its exceptions.
+def run_rules(job_dir, writable=None, vault=None, also=(), may=None, seen=()):
+    """Resolve allow and deny lists for a run. Keep denies when combining access from
+    the job and vault, including local vault overrides.
 
     writable (a list of files; bin/bot-reply, for an answer in a job's thread): the job's own write
     rules are dropped (an answer doesn't touch data/, the job's output) and only these files may be
@@ -195,7 +187,7 @@ def strict_args(job_dir, writable=None, vault=None, also=(), may=None, seen=()):
         allow, deny = folder_rules(jobs.NOTES)
     elif (pathlib.Path(job_dir) / jobs.MANIFEST).is_file():  # a job: rules from its job.toml
         job = jobs.load(pathlib.Path(job_dir))
-        allow, deny = permissions.claude_rules(job)
+        allow, deny = permissions.tool_rules(job)
     else:  # the vault (Claude in Nocha, bin/bot-reply): its own .claude/settings.json
         allow, deny = folder_rules(job_dir)
     if may is not None:
@@ -225,8 +217,7 @@ def strict_args(job_dir, writable=None, vault=None, also=(), may=None, seen=()):
     allow += [f"Read(/{pathlib.Path(p).resolve()})" for p in seen]
     # Read later's articles are strangers' text, which could tell an agent what to do: no run reads them.
     deny += [f"Read(/{pathlib.Path(jobs.NOTES).resolve() / f}/**)" for f in jobs.article_folders()]
-    return ["--permission-mode", "dontAsk", "--strict-mcp-config",
-            "--settings", json.dumps({"permissions": {"allow": allow, "deny": deny}})]
+    return {"allow": allow, "deny": deny}
 
 
 KEEP_DAYS = 30  # transcripts (logs/*.jsonl) older than this are deleted when the next run starts
@@ -245,56 +236,6 @@ def prune_transcripts(folder, days=KEEP_DAYS):
 
 class ConfineError(Exception):
     """A run that must be confined can't be (no Landlock here: lib/landlock.py)."""
-
-
-def claude_dir():
-    """Claude's own folder: CLAUDE_CONFIG_DIR, else ~/.claude."""
-    return pathlib.Path(os.environ.get("CLAUDE_CONFIG_DIR") or pathlib.Path.home() / ".claude")
-
-
-def project_dir(cwd):
-    """Claude's folder for a working folder's sessions: <Claude's folder>/projects/<the path, every / and . as ->."""
-    return claude_dir() / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(pathlib.Path(cwd).resolve()))
-
-
-# What a run may write in Claude's folder where nothing else protects it (a native install, see
-# landlocked): its session, Claude's working state, the sign-in. Everything else there (settings,
-# CLAUDE.md, plugins, skills, agents, commands, hooks, other projects' sessions and memory) is
-# read-only to it: else a shell command in a run could add a hook or instructions that later
-# sessions, my own interactive ones included, follow unconfined (docs/what-a-job-can-do.md).
-CLAUDE_RUNTIME_DIRS = ("session-env", "shell-snapshots", "todos", "statsig", "telemetry", "debug", "file-history",
-                       "paste-cache", "cache", "backups", "sessions", "ide", "feedback")
-CLAUDE_RUNTIME_FILES = (".credentials.json", "history.jsonl", "stats-cache.json", ".last-cleanup", ".claude.json")
-
-
-def docker_layout(base):
-    """Whether Claude's folder is as docker/Dockerfile makes it: projects/ a link, root's."""
-    links = base / "projects"
-    return links.is_symlink() and links.lstat().st_uid == 0
-
-
-def claude_places(cwd):
-    """What a run in `cwd` may write of Claude's folder, made first where they're folders (the run
-    itself couldn't make them).
-
-    In Docker (docker/Dockerfile) the folder is the run's, whole: its config entries are root's (the
-    folder is like /tmp, so a run can't replace them) and projects/ is a link, root's, to a folder
-    outside it; Landlock goes by where a path really is, so of projects/ only the run's own folder is
-    writable. Elsewhere only the runtime entries and its own project folder are, one by one: nothing
-    new directly in Claude's folder (Landlock can't grant less than a folder and all inside it)."""
-    base = claude_dir()
-    own = project_dir(cwd)
-    own.mkdir(parents=True, exist_ok=True)
-    if docker_layout(base):
-        return [base, own]
-    places = [own]
-    for d in CLAUDE_RUNTIME_DIRS:
-        try:
-            (base / d).mkdir(exist_ok=True)
-            places.append(base / d)
-        except OSError:
-            pass
-    return places + [base / f for f in CLAUDE_RUNTIME_FILES if (base / f).exists()]
 
 
 # The most memory a run may use, all its processes together (NOCHA_RUN_MEMORY, MB): over it, it's stopped.
@@ -328,34 +269,14 @@ def user_runtime():
     return d if d.is_dir() else None
 
 
-def allows_shell(args):
-    """Whether the rules passed with --settings let it run any command (a bare "Bash")."""
-    try:
-        allow = json.loads(args[args.index("--settings") + 1])["permissions"]["allow"]
-    except (ValueError, IndexError, KeyError, TypeError):
-        return False
-    return "Bash" in allow
+def allowed_commands(rules):
+    return [r for r in rules["allow"] if r == "Bash" or r.startswith("Bash(")]
 
 
-def allowed_commands(args):
-    """The Bash rules passed with --settings ("Bash" for any command, Bash(/x/bin/note:*) for one)."""
-    try:
-        allow = json.loads(args[args.index("--settings") + 1])["permissions"]["allow"]
-    except (ValueError, IndexError, KeyError, TypeError):
-        return []
-    return [r for r in allow if r == "Bash" or r.startswith("Bash(")]
-
-
-def outside_commands(args):
-    """The commands the rules passed with --settings let it run that aren't the code's own bin/ tools
-    ("Bash" for any command). Without Landlock's network rules (Linux 6.7) such a command could reach
-    Nocha on 127.0.0.1, which lets this computer in as you."""
-    try:
-        allow = json.loads(args[args.index("--settings") + 1])["permissions"]["allow"]
-    except (ValueError, IndexError, KeyError, TypeError):
-        return []
+def outside_commands(rules):
+    """External commands need Landlock network rules to keep them away from Nocha."""
     own = f"Bash({jobs.BIN}/"
-    return [r for r in allow if (r == "Bash" or r.startswith("Bash(")) and not r.startswith(own)]
+    return [r for r in allowed_commands(rules) if not r.startswith(own)]
 
 
 def run_env(base=None):
@@ -395,33 +316,18 @@ def program_places(names):
     return out
 
 
-def claude_read_places(cwd):
-    """What a run may read of Claude's folder: all of it in Docker (projects/ leads outside it, so not
-    other jobs' sessions), else all of it but other projects' sessions and memory (mine, of my own
-    interactive sessions, among them)."""
-    base = claude_dir()
-    if docker_layout(base) or not base.is_dir():
-        return [base]
-    return [base / n for n in sorted(os.listdir(base)) if n != "projects"] + [project_dir(cwd)]
-
-
-def read_places(cwd, places=(), programs=(), pi=None):
-    """Everything a confined run may read: SYSTEM_READ, its working folder and `places`, the code's
-    bin/, lib/ and templates/, nocha.toml, Claude's folder (claude_read_places), git's settings, and where
-    Claude, Node, Python, git and `programs` are installed."""
+def read_places(cwd, places=(), programs=(), *, pi):
+    """Runtime dependencies and this Pi session, in addition to the job's grants."""
     home = pathlib.Path.home()
-    if pi is not None:  # pi's folder instead of Claude's: neither reads the other's sign-in
-        own, engine = [pi.folder(), pi.sessions(cwd)], pi.program
-    else:
-        own, engine = [home / ".claude.json", *claude_read_places(cwd)], CLAUDE
+    own = [pi.folder(), pi.sessions(cwd)]
     return [*SYSTEM_READ, cwd, *places, *(jobs.CODE / d for d in ("bin", "lib", "templates")), jobs.SETTINGS,
             home / ".gitconfig", home / ".config" / "git", *own,
-            *program_places([engine, "node", sys.executable, "python3", "git", *programs]), *EXTRA_READ]
+            *program_places([pi.program, "node", sys.executable, "python3", "git", *programs]), *EXTRA_READ]
 
 
-def landlocked(cmd, cwd, env, writable, keep=(), read=None, port=None, own=None):
+def landlocked(cmd, cwd, env, writable, keep=(), read=None, port=None, *, own):
     """cmd confined with Landlock (lib/landlock.py): it, and whatever it runs, writes only to
-    `writable`, what it needs of Claude's folder (claude_places), /dev (null, tty) and a temp folder
+    `writable`, Pi's state, /dev (null, tty) and a temp folder
     of its own (TMPDIR); reads only `read` and those (None: anywhere); and connects only to `port`,
     its proxy (lib/netproxy.py; None: anywhere). `keep`: folders inside those that stay read-only
     (only first-level ones: Landlock can't carve them, so new files directly in such a place are
@@ -429,10 +335,10 @@ def landlocked(cmd, cwd, env, writable, keep=(), read=None, port=None, own=None)
     Returns (the command, the temp folder to delete after)."""
     import tempfile
 
-    tmp = tempfile.mkdtemp(prefix="claude-run-")
+    tmp = tempfile.mkdtemp(prefix="nocha-run-")
     os.chmod(tmp, 0o700)
     env["TMPDIR"] = tmp
-    rw = [*(claude_places(cwd) if own is None else own), "/dev", tmp, *[p for p in writable if pathlib.Path(p).exists()]]
+    rw = [*own, "/dev", tmp, *[p for p in writable if pathlib.Path(p).exists()]]
     args = [shutil.which("python3") or "python3", str(jobs.CODE / "lib" / "landlock.py"),
             "--write", *map(str, rw)]
     kept = [str(p) for p in keep if pathlib.Path(p).exists()]
@@ -567,64 +473,50 @@ def forward_signals(started, last=lambda: None):
     return restore
 
 
-def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=(), read=None, web=True, pi=None, who=None):
-    """Run `claude <args> --output-format stream-json --verbose` in cwd, writing every line to
-    transcript. on_step(text) gets a progress line per tool call. Stopped, with everything it
-    started, after `timeout` seconds (even if it prints nothing meanwhile) or when it uses more than
-    MEMORY_MAX. Returns (session id, succeeded, the final result text).
-    confine (a list of folders and files): the run may write only there (and Claude's own folder),
-    whatever it runs: see landlocked(). None: not confined (an old job, not converted yet).
-    read (places): with confine, what it may read besides the system's and Claude's (read_places);
-    None: anywhere. pi (lib/pi_run.py's Pi): run pi instead of Claude, with what `args` would give Claude
-    (its rules, instructions, session to resume). web: with confine, whether it may reach the web, or only Claude's own service
-    (lib/netproxy.py). who: whose run it is, to keep what it used (lib/usage.py). A run never gets Nocha's secrets in its environment (run_env)."""
+def run(prompt, cwd, transcript, *, pi, rules=None, system="", resume=None, on_step=None,
+        timeout=None, confine=None, keep=(), read=None, web=True, who=None):
+    """Stream progress and return (session id, success, result). Send the prompt on stdin."""
     prune_transcripts(pathlib.Path(transcript).parent)
-    args, prompt = list(args), None
-    if len(args) > 1 and args[0] == "-p":
-        # The prompt goes in on stdin: no limit on its length, and it's not in `ps`.
-        prompt, args = args[1], ["-p", *args[2:]]
     env, tmp, proxy = run_env(), None, None
-    if pi is None:
-        cmd = [CLAUDE, *args, "--output-format", "stream-json", "--verbose"]
-    else:
-        if confine is None:
-            raise ConfineError("a pi run is always confined")
-        cmd, extra = pi.command(args, cwd)
-        env.update(extra)
-        prune_transcripts(pi.sessions(cwd))
-    if confine is not None:
-        import landlock
-        import netproxy
+    if rules is None:
+        rules = {"allow": [], "deny": []}
+    if confine is None:
+        raise ConfineError("a pi run is always confined")
+    cmd, extra = pi.command(rules, cwd, system=system, resume=resume)
+    env.update(extra)
+    prune_transcripts(pi.sessions(cwd))
+    import landlock
+    import netproxy
 
-        if landlock.abi() < 1:
-            raise ConfineError("this run must be confined (it writes only where its rules say), and that needs "
-                               "Landlock (Linux 5.13 or later)")
-        if not landlock.holds(jobs.ROOT):
-            raise ConfineError(landlock.REFUSED)
-        if allows_shell(args) and user_runtime() and os.environ.get("NOCHA_NATIVE_SHELL") != "1":
-            raise ConfineError(f"this job may run any command (shell = true), and on this machine a command could get "
-                               f"out of its confinement through {user_runtime()} (your user's systemd and agents). "
-                               "Run Nocha in Docker, give the job `commands` instead, or, if you accept it, set "
-                               "NOCHA_NATIVE_SHELL=1 (docs/what-a-job-can-do.md)")
-        if landlock.abi() < 4 and outside_commands(args):
-            raise ConfineError("this job may run commands (shell or `commands`), and on Linux older than 6.7 nothing "
-                               "keeps a command from reaching Nocha itself, which would let it act as you. Use a newer "
-                               "kernel (uname -r), or give the job no commands (docs/what-a-job-can-do.md)")
-        searches = None
-        if pi is not None and web and not pi.native_search():
-            import websearch
+    if landlock.abi() < 1:
+        raise ConfineError("this run must be confined (it writes only where its rules say), and that needs "
+                           "Landlock (Linux 5.13 or later)")
+    if not landlock.holds(jobs.ROOT):
+        raise ConfineError(landlock.REFUSED)
+    if "Bash" in rules["allow"] and user_runtime() and os.environ.get("NOCHA_NATIVE_SHELL") != "1":
+        raise ConfineError(f"this job may run any command (shell = true), and on this machine a command could get "
+                           f"out of its confinement through {user_runtime()} (your user's systemd and agents). "
+                           "Run Nocha in Docker, give the job `commands` instead, or, if you accept it, set "
+                           "NOCHA_NATIVE_SHELL=1 (docs/what-a-job-can-do.md)")
+    if landlock.abi() < 4 and outside_commands(rules):
+        raise ConfineError("this job may run commands (shell or `commands`), and on Linux older than 6.7 nothing "
+                           "keeps a command from reaching Nocha itself, which would let it act as you. Use a newer "
+                           "kernel (uname -r), or give the job no commands (docs/what-a-job-can-do.md)")
+    searches = None
+    if web and not pi.native_search():
+        import websearch
 
-            searches = websearch.Searches()
-        proxy = netproxy.Proxy(web, service=pi.hosts() if pi else netproxy.CLAUDE_HOSTS, search=searches,
-                               model=pi.server() if pi else None)
-        port = proxy.start()
-        env.update(proxy.env(port))
-        for k in ("NO_PROXY", "no_proxy"):
-            env.pop(k, None)
-        keep = [*keep, *protected(confine)]
-        cmd, tmp = landlocked(cmd, cwd, env, confine, keep,
-                              read=None if read is None else read_places(cwd, read, pi=pi), port=port,
-                              own=None if pi is None else [pi.folder(), pi.sessions(cwd)])
+        searches = websearch.Searches()
+    proxy = netproxy.Proxy(web, service=pi.hosts(), search=searches,
+                           model=pi.server())
+    port = proxy.start()
+    env.update(proxy.env(port))
+    for k in ("NO_PROXY", "no_proxy"):
+        env.pop(k, None)
+    keep = [*keep, *protected(confine)]
+    cmd, tmp = landlocked(cmd, cwd, env, confine, keep,
+                          read=None if read is None else read_places(cwd, read, pi=pi), port=port,
+                          own=[pi.folder(), pi.sessions(cwd)])
 
     had = nested_config(confine or ())
     why = []  # why it was stopped, if it was
@@ -644,14 +536,14 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
 
     sid, ok, result = None, False, ""
     done, started = threading.Event(), Started()
-    meter = usage.Meter()
+    meter = usage.Meter("pi")
     try:
         with open(transcript, "w") as raw, subprocess.Popen(
             cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             stdin=subprocess.PIPE if prompt is not None else subprocess.DEVNULL, start_new_session=True,
         ) as proc:
             # A SIGTERM or SIGINT for whoever runs this (Stop in a thread, a reply's time, docker stop,
-            # bin/run-record passing one on) reaches Claude too, in its session of its own; then
+            # bin/run-record passing one on) reaches Pi too, in its session of its own; then
             # what was there before runs (bot-reply's on_term, or the default: the end).
             started.root = proc.pid
             restore = forward_signals(started, lambda: set_aside(confine or (), had))
@@ -670,24 +562,13 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
                 except ValueError:
                     continue
                 meter.feed(ev)
-                if pi is not None:
-                    if ev.get("type") == "session":
-                        sid = ev.get("id")
-                    for text in pi.steps(ev):
-                        if on_step:
-                            on_step(text)
-                    if (end := pi.end(ev)) is not None:
-                        ok, result = end
-                    continue
-                sid = ev.get("session_id") or sid
-                if ev.get("type") == "assistant":
-                    for c in ev["message"].get("content", []):
-                        if c.get("type") == "tool_use" and (text := step(c["name"], c.get("input", {}))):
-                            if on_step:
-                                on_step(text)
-                elif ev.get("type") == "result":
-                    ok = ev.get("subtype") == "success" and not ev.get("is_error")
-                    result = ev.get("result") or ""
+                if ev.get("type") == "session":
+                    sid = ev.get("id")
+                for text in pi.steps(ev):
+                    if on_step:
+                        on_step(text)
+                if (end := pi.end(ev)) is not None:
+                    ok, result = end
             if timer:
                 timer.cancel()
             if why:
@@ -700,65 +581,20 @@ def run(args, cwd, transcript, on_step=None, timeout=None, confine=None, keep=()
         if proxy:
             proxy.close()
         if who:  # stopped too: what it used by then, if it said
-            usage.record(meter, who, "--resume" in args, pathlib.Path(transcript).name)
+            usage.record(meter, who, bool(resume), pathlib.Path(transcript).name)
         if "restore" in locals():
             restore()
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)
         set_aside(confine or (), had)
-        clean_leftovers(sid)
     if why:
         return sid, False, result or f"Stopped: {why[0]}."
     return sid, ok and proc.returncode == 0, result
-
-
-# What a session leaves in Claude's folder that nothing reads again: copies of files before an edit
-# (file-history), its environment, to-do lists, debug logs, shell snapshots and pastes. Every run shares
-# the one folder (a decision), so a later run could read them: they go when the run ends. Not its
-# transcript (projects/), which a thread reply resumes; and prompt caching is Anthropic's, not here.
-LEFTOVER_DIRS = ("file-history", "session-env", "todos", "debug", "shell-snapshots", "paste-cache")
-LEFTOVER_MAX_AGE = 6 * 3600  # older than any run: whatever a run that died left behind
-
-
-def clean_leftovers(sid=None, base=None, now=None):
-    """Removes session `sid`'s leftovers, and any untouched for LEFTOVER_MAX_AGE (another session's
-    still running are newer). Returns how many entries went."""
-    base = pathlib.Path(base) if base else claude_dir()
-    now = time.time() if now is None else now
-    gone = 0
-    for d in LEFTOVER_DIRS:
-        folder = base / d
-        try:
-            entries = list(folder.iterdir())
-        except OSError:
-            continue
-        for e in entries:
-            try:
-                mine = bool(sid) and is_session_id(sid) and e.name.startswith(sid)
-                old = now - e.lstat().st_mtime > LEFTOVER_MAX_AGE
-                if not (mine or old):
-                    continue
-                if e.is_dir() and not e.is_symlink():
-                    shutil.rmtree(e)
-                else:
-                    e.unlink()
-                gone += 1
-            except OSError:
-                pass
-    return gone
 
 
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
 def is_session_id(sid):
-    """A Claude session id is a UUID: anything else (a glob, a flag) is refused."""
+    """A session id is a UUID: anything else (a glob, a flag) is refused."""
     return isinstance(sid, str) and UUID.fullmatch(sid) is not None
-
-
-def session_exists(sid, cwd):
-    """Whether Claude still has this conversation (it deletes old ones, ~30 days), in the project
-    folder of `cwd` (where `--resume` looks: the path with every / and . as -)."""
-    if not is_session_id(sid):
-        return False
-    return (project_dir(cwd) / f"{sid}.jsonl").is_file()

@@ -133,7 +133,7 @@ function SettingsPage() {
                 Your notes are kept on the computer Nocha runs on. What a job or a reply works on, with the notes it reads, goes to your AI’s provider, or to
                 your own model’s server. A job that uses the web also visits pages.
               </p>
-              <AiSettings onChanged={() => void router.invalidate()} next={<SetupNext after="claude" />} />
+              <AiSettings onChanged={() => void router.invalidate()} next={<SetupNext after="ai" />} />
             </>
           )}
         </Section>

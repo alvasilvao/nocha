@@ -4,7 +4,7 @@
 // Journal agent's, and the lessons a Tutor's, each with its soul; the rest are Nocha's. Server only.
 import { listJobs, clearJobsCache } from '#/server/jobs.server'
 import { runBin } from '#/server/bin.server'
-import { aiStatus } from '#/server/claude-login.server'
+import { aiStatus } from '#/server/ai-login.server'
 import { queueFirstRuns } from '#/server/first-runs.server'
 import { jobNeeds, makeFromIdea, makeJob } from '#/server/new-job.server'
 import { listAgentInfo, moveJob, newAgent } from '#/server/agents.server'

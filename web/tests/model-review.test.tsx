@@ -54,21 +54,18 @@ it('the default will do while no suggestions come', async () => {
 })
 
 it('a form says when its model was chosen for another AI', async () => {
-  server.getAi.mockResolvedValue({ choice: { engine: 'pi', model: 'openai/big' }, pi })
+  server.getAi.mockResolvedValue({ choice: { model: 'openai/big' }, pi })
   render(<ModelSelect value="" onChange={() => {}} chosen={['opus']} />)
   expect(await screen.findByText(/opus was chosen for another AI/)).toBeTruthy()
 })
 
-it('lists the best models first, each kind from its newest, and Claude’s with their numbers', () => {
+it('lists the best models first, each kind from its newest', () => {
   const pi = {
     loggedIn: [],
-    models: { 'openai-codex': ['gpt-5.6-luna', 'gpt-5.6-sol', 'gpt-6-astra', 'gpt-6.2-sol', 'gpt-6.3-astra'], claude: ['claude-haiku-5-5', 'claude-opus-5', 'claude-opus-5-6'] },
+    models: { 'openai-codex': ['gpt-5.6-luna', 'gpt-5.6-sol', 'gpt-6-astra', 'gpt-6.2-sol', 'gpt-6.3-astra'] },
     prices: {
       'openai-codex': { 'gpt-5.6-luna': [0.2, 1.2], 'gpt-5.6-sol': [4, 20], 'gpt-6-astra': [10, 50], 'gpt-6.2-sol': [2, 10], 'gpt-6.3-astra': [8, 40] },
-      claude: { 'claude-haiku-5-5': [0.1, 0.5], 'claude-opus-5': [5, 25], 'claude-opus-5-6': [4, 20] },
     } as Record<string, Record<string, [number, number]>>,
   }
   expect(modelOptions('openai-codex', pi).map((o) => o.label)).toEqual(['gpt-6.3-astra', 'gpt-6-astra', 'gpt-6.2-sol', 'gpt-5.6-sol', 'gpt-5.6-luna'])
-  expect(modelOptions('claude', pi).map((o) => [o.value, o.label])).toEqual([['claude-opus-5-6', 'Opus 5.6'], ['claude-opus-5', 'Opus 5'], ['claude-haiku-5-5', 'Haiku 5.5']])
-  expect(modelOptions('claude', { loggedIn: [], models: {} }).map((o) => o.value)).toEqual(['fable', 'opus', 'sonnet', 'haiku'])
 })

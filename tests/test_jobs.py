@@ -32,7 +32,7 @@ commands = ["video-search"]
         j = make_job("plain", "")
         self.assertEqual((j.label, j.icon, j.schedule, j.post), ("plain", "🤖", [], {"kind": "channel"}))
         # No rules: nothing but the notes folder every job with a channel has (test_home_notes).
-        self.assertEqual(permissions.claude_rules(make_job("quiet", 'post = "none"\n')), ([], []))
+        self.assertEqual(permissions.tool_rules(make_job("quiet", 'post = "none"\n')), ([], []))
 
     def test_one_that_posted_in_general_has_its_own_channel(self):
         j = make_job("recap", 'label = "Weekly recap"\npost = "general"\n')
@@ -185,7 +185,7 @@ read = ["job", "notes:Topics"]
 write = ["job:data", "notes:Study"]
 commands = ["note", "git log"]
 ''')
-        allow, deny = permissions.claude_rules(j)
+        allow, deny = permissions.tool_rules(j)
         self.assertEqual(deny, [])
         for rule in ["WebSearch", "WebFetch", "Agent", "Glob", "Grep",
                      f"Read(/{j.dir}/**)", f"Read(/{NOTES}/Topics/**)",
@@ -195,7 +195,7 @@ commands = ["note", "git log"]
         self.assertNotIn("Bash", allow)
 
     def test_shell_allows_any_command(self):
-        allow, _ = permissions.claude_rules(make_job("sh", '[rules]\nshell = true\ncommands = ["x"]\n'))
+        allow, _ = permissions.tool_rules(make_job("sh", '[rules]\nshell = true\ncommands = ["x"]\n'))
         self.assertIn("Bash", allow)
         self.assertFalse(any(r.startswith("Bash(") for r in allow))
 

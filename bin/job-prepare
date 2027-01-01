@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run a job's prepare by hand, as bin/claude-job does (in the job's folder with JOB_DIR,
+# Run a job's prepare by hand, as bin/job-run does (in the job's folder with JOB_DIR,
 # JOB_NAME, NOCHA_HOME, NOCHA_CODE and NOTES_DIR set), to see the context it would give Claude.
 #
 #   job-prepare <job> [args...]     e.g. job-prepare check-in --dry-run --force

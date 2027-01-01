@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Which AI runs what doesn't say otherwise (Settings → AI): nocha.toml's `engine` and `model`.
-
-    ai-config                      JSON: {"engine", "model", "chosen"}; chosen: false while it's only the default
-    ai-config set claude [<model>]     no model: Claude Code's own default
-    ai-config set pi <provider>/<model>
-"""
+"""Read the selected Pi model as JSON, or set it with ai-config set <provider>/<model>."""
 import json
 import pathlib
 import sys
@@ -15,14 +10,12 @@ import jobs  # noqa: E402
 
 def main(args):
     if not args:
-        engine, model = jobs.default_engine()
-        print(json.dumps({"engine": engine, "model": model, "chosen": jobs.engine_chosen()}))
-    elif args[:2] in (["set", "claude"], ["set", "pi"]) and len(args) <= 3 and (
-            jobs.pi_model(args[2]) if args[1] == "pi" and len(args) == 3 else
-            args[1] == "claude" and (len(args) == 2 or jobs.claude_model(args[2]))):
+        model = jobs.default_model()
+        print(json.dumps({"model": model, "chosen": bool(model)}))
+    elif len(args) == 2 and args[0] == "set" and jobs.pi_model(args[1]):
         text = jobs.SETTINGS.read_text() if jobs.SETTINGS.exists() else ""
-        text = jobs.with_key(text, "engine", json.dumps(args[1]))
-        text = jobs.with_key(text, "model", json.dumps(args[2]) if len(args) == 3 else None)
+        text = jobs.with_key(text, "engine", None)
+        text = jobs.with_key(text, "model", json.dumps(args[1]))
         tmp = jobs.SETTINGS.with_suffix(".tmp")
         tmp.write_text(text)
         tmp.replace(jobs.SETTINGS)

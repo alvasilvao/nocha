@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Context for the picks-topics job (bin/claude-job puts this in place of {{CONTEXT}}).
+"""Context for the picks-topics job (bin/job-run puts this in place of {{CONTEXT}}).
 
 What I've been into lately comes only from my own words: the daily notes changed since the last run, what I
 wrote in channels since then (never DMs, nor what a job posted: that isn't my interest), and my goal and
 questions in each study topic's note. Plus the topics already given to Picks (this job's own
 data/<date>.md). This job has no web; Picks, which has, never sees the notes.
 
-Exits 10 (bin/claude-job: skip the run) if no daily note with something in it changed since the last
+Exits 10 (bin/job-run: skip the run) if no daily note with something in it changed since the last
 run. The last run is the newest of data/<date>.md and data/skipped.txt; before any, the last 2 days.
 """
 import datetime as dt
@@ -16,7 +16,7 @@ import re
 import sqlite3
 import sys
 
-# The job this runs for: JOB_DIR (bin/claude-job sets it), else the folder it's run from.
+# The job this runs for: JOB_DIR (bin/job-run sets it), else the folder it's run from.
 JOB_DIR = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve()
 sys.path.insert(0, os.path.join(os.environ.get("NOCHA_CODE") or pathlib.Path(__file__).resolve().parents[2], "lib"))
 import jobs  # noqa: E402

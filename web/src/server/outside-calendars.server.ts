@@ -1,6 +1,6 @@
 // Outside calendars (Google's, or any with an iCal address), shown on /calendar read-only. Server only.
 // - The addresses are secrets: they're in the data folder's .env, which jobs' runs can't read and
-//   never get (lib/claude_run.py run_env), and they never go back to the browser.
+//   never get (lib/runner.py run_env), and they never go back to the browser.
 // - Each one's last good copy is in state/calendars/ (not backed up, not read by runs). It's fetched
 //   again when it's older than FRESH_MS and someone looks; what's there shows meanwhile.
 // - Events are other people's text: shown as text, never written into notes or given to jobs.

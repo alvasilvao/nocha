@@ -4,7 +4,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { aiState } from '#/server/claude-login.server'
+import { aiState } from '#/server/ai-login.server'
 import { localServer, removeLocalServer, serverAddress, setLocalServer } from '#/server/local-model.server'
 import { ROOT } from '#/server/paths.server'
 
@@ -24,12 +24,10 @@ beforeAll(async () => {
   fs.mkdirSync(ROOT, { recursive: true })
   fs.writeFileSync(env, 'OTHER=1\n')
   process.env.PI_LOGIN = '/nonexistent'
-  process.env.CLAUDE_LOGIN = '/nonexistent'
 })
 afterAll(() => {
   removeLocalServer()
   delete process.env.PI_LOGIN
-  delete process.env.CLAUDE_LOGIN
   server.close()
 })
 

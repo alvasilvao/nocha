@@ -37,8 +37,8 @@ GOING = 3 * 3600  # a transcript with no end, touched since: its run may be goin
 class Meter:
     """Adds up what a call's events say it used. One per call: feed it every event."""
 
-    def __init__(self):
-        self.engine, self.session, self.turns = "claude", None, 0
+    def __init__(self, engine="claude"):
+        self.engine, self.session, self.turns = engine, None, 0
         self.worked = False  # a model answered: with no totals, what it used isn't known
         self.totals = None   # Claude: the session's, from its last result
         self.pi = {}

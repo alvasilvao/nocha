@@ -16,7 +16,7 @@
 #                                               tests and lint of web/ (Node 22 or later), the runner's tests
 #   bin/nocha deploy                              check and update from the last commit only, in a clean copy:
 #                                               uncommitted changes here never go live
-#   bin/nocha image NAME [updater]                build an image a release publishes: Nocha without Claude Code,
+#   bin/nocha image NAME [updater]                build an image a release publishes: the Pi app,
 #                                               or the updater
 #                                               (.github/workflows/release.yml)
 #   bin/nocha rollback                            back to the version before the last update
@@ -456,8 +456,7 @@ setup() {
 }
 
 # ---- an installed Nocha's own files ------------------------------------------------------------
-# The newest release's image, and from it the files of this folder ($1): the launcher, compose.yml, the Dockerfile
-# that adds Claude Code and the release's number, so what runs here and what's in the image are one version.
+# Extract the launcher and deployment files from the same release as the app.
 # Each file is moved into place, so a script that's running (this one) goes on with the one it opened.
 fetch() { # folder
   local dir="$1" log tmp rel f
@@ -714,30 +713,6 @@ stop_native() {
   done
 }
 
-# Claude's folder in a volume from an older image, brought up to date: `rules` (instructions every Claude
-# session reads), `remote-settings.json` and `.config.json` (docker/Dockerfile), root's as its other config
-# entries, so a run can't add any (docker/start refuses to start without them). One a run made is put aside,
-# not trusted. A new volume is a copy of the image's.
-claude_folder() { # image
-  local volume="${NOCHA_CLAUDE_VOLUME:-$(get NOCHA_CLAUDE_VOLUME)}"
-  volume="${volume:-nocha-claude}"
-  docker volume inspect "$volume" >/dev/null 2>&1 || return 0
-  docker run --rm --user 0:0 --network none --entrypoint sh -v "$volume:/home/node/.claude" "$1" -c '
-    cd /home/node/.claude || exit 1
-    for e in rules remote-settings.json .config.json; do
-      if [ -L "$e" ] || [ -e "$e" ]; then
-        # Ours already: root made it, and only .config.json is a link.
-        if [ "$(stat -c %u "$e")" = 0 ] && { [ ! -L "$e" ] || [ "$e" = .config.json ]; }; then continue; fi
-        mv "$e" "set-aside-$(date +%s)-${e#.}" || exit 1
-      fi
-      case "$e" in
-      rules) mkdir -m 0755 rules ;;
-      remote-settings.json) echo "{}" >"$e" && chmod 0644 "$e" ;;
-      .config.json) ln -s /data/state/claude.json "$e" ;;
-      esac || exit 1
-    done'
-}
-
 # Start (or remake) Nocha from an image; true when it answers. The Tailscale shipped with it (compose.yml)
 # is started too, remade only when its settings changed (else Funnel would drop at every update); it not
 # starting (no image to pull, offline) doesn't keep Nocha from starting.
@@ -746,7 +721,6 @@ up() { # image
   [[ -n "${REMOTE_SPACE:-}" ]] || mkdir -p "$DATA/state/tailscale"
   local ts=1
   tailscale_up "$1" || ts=""
-  claude_folder "$1" || say "Claude's folder couldn't be brought up to date (docs/install.md, troubleshooting)" >&2
   NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --force-recreate nocha >/dev/null || return 1
   # It's this one that must answer, not something else on the port.
   running && answers_inside "$NAME" 90 && { [[ -n $INSIDE ]] || answers "http://127.0.0.1:$PORT/" 10; } || return 1
@@ -1035,7 +1009,6 @@ exact_release() {
   git -C "$SRC" tag --points-at HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed -n 1p || true
 }
 
-# The image a release publishes: Nocha without Claude Code (docker/Dockerfile says why).
 image() { # name [stage: app, or updater]
   local version
   [[ -n "${1:-}" ]] || fail "image needs a name: bin/nocha image nocha-app"
@@ -1044,18 +1017,16 @@ image() { # name [stage: app, or updater]
   docker build --target "${2:-app}" -f "$SRC/docker/Dockerfile" -t "$1" --build-arg NOCHA_VERSION_JSON="$(stamp "$version")" --build-arg NOCHA_RELEASE="$(exact_release)" "$SRC"
 }
 
-# The image to run: the release's, with Claude Code on top, from npm. An installed Nocha has only that; a clone
-# gets its release's too when it's exactly one, and else builds from the code.
+# Use published releases directly. Build other checkouts from source.
 build() { # → the image's name on stdout
   local version log rel base=app
   # Ctrl-C ends it all: docker stops on it as if it had only failed, and what follows a failed download is a
   # build. (This runs in a subshell, so the trap ends with it.)
   trap 'printf "\r\033[K%s\n" "Stopped: bin/nocha ${cmd:-update} to try again" >&2; exit 130' INT
-  local context="$SRC" stamped=()
+  local stamped=()
   if [[ -n $INSTALLED ]]; then
     # The published image has its version stamp already, and there's no code here to send along.
     version="$(date +%Y%m%d-%H%M%S)-$(release)"
-    context="$SRC/docker"
   else
     version="$(date +%Y%m%d-%H%M%S)-$(git -C "$SRC" rev-parse --short HEAD)"
     git -C "$SRC" diff --quiet HEAD || version+="-dirty"
@@ -1072,13 +1043,15 @@ build() { # → the image's name on stdout
       echo "  Couldn't download it ($(tail -1 "$log")), so it's built here instead" >&2
     fi
   fi
-  local what="Adding Claude Code, which runs your jobs"
-  [[ $base != app ]] || what="Building Nocha from the code (a few minutes)"
-  doing "$what" "$log" docker build -f "$SRC/docker/Dockerfile" -t "$REPO:$version" --build-arg NOCHA_BASE="$base" ${stamped[@]+"${stamped[@]}"} "$context" ||
-    { tail -40 "$log" >&2; rm -f "$log"; fail "the build failed; Nocha is as it was"; }
+  if [[ $base != app ]]; then
+    docker tag "$base" "$REPO:$version" || { rm -f "$log"; fail "couldn't tag Nocha $rel"; }
+    docker rmi "$base" >/dev/null 2>&1 || true
+  else
+    [[ -z $INSTALLED ]] || fail "no published release available"
+    doing "Building Nocha from the code (a few minutes)" "$log" docker build --target app -f "$SRC/docker/Dockerfile" -t "$REPO:$version" "${stamped[@]}" "$SRC" ||
+      { tail -40 "$log" >&2; rm -f "$log"; fail "the build failed; Nocha is as it was"; }
+  fi
   rm -f "$log"
-  # Its layers stay, in the image made from it; the name would keep them after that one is gone.
-  [[ $base == app ]] || docker rmi "$base" >/dev/null 2>&1 || true
   printf '%s' "$REPO:$version"
 }
 

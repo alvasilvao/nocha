@@ -9,7 +9,7 @@ channel, the post (thread) id, the job, the Claude session to continue, and my t
 
 1. One answer at a time per thread (a lock per thread: a reply sent meanwhile waits), and at most 3
    answers at once (MAX_RUNS lock files in state/claude-slots/). Scheduled jobs don't take a slot:
-   the scheduler starts them, with the same limits (lib/claude_run.py).
+   the scheduler starts them, with the same limits (lib/runner.py).
 2. Resumes the session in jobs/<job>/ with only the job's own allow list (`--permission-mode
    dontAsk`: nothing else is approved, whatever the default mode in ~/.claude/settings.json), no MCP
    servers, and lib/reply-prompt.md around my text, once: the thread's next replies are only my text, and
@@ -38,9 +38,9 @@ agent, dm-<agent> for another): my questions there and my replies on them, answe
 (spec.dmContext from Nocha: who it is, its instructions, jobs and latest posts). Same steps, but in the notes vault (NOTES_DIR, ~/notes) with its rules (~/notes/.claude/settings.json,
 allow and deny) narrowed to the agent's limits (agents/<id>/limits.toml): it writes only in its limits'
 notes places and its own DM folder (spec.dmFolder; never where the vault forbids), with the web and the
-vault's commands only as far as its limits go (access.dm, claude_run.strict_args). Without the web it
+vault's commands only as far as its limits go (access.dm, runner.run_rules). Without the web it
 reads all the notes. With it, only the folders its limits name, and then it runs in a folder of its own
-(state/dm/<agent>/): the folder a run works in is always readable to it. The default agent has both. lib/claude-prompt.md, and 30 min
+(state/dm/<agent>/): the folder a run works in is always readable to it. The default agent has both. lib/dm-prompt.md, and 30 min
 (Nocha gives its unit RuntimeMaxSec=1800). A question is its own first reply (spec.question):
 no session yet, so a fresh conversation with just the question.
 When I ask, a DM may also change the agent's jobs as a thread under their posts may: their EDITABLE
@@ -75,7 +75,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 import access  # noqa: E402
-import claude_run  # noqa: E402
+import runner  # noqa: E402
 import limits  # noqa: E402
 import nocha_client  # noqa: E402
 import pi_run  # noqa: E402
@@ -267,8 +267,8 @@ def fail(spec, reply_id, why, transcript=None, report=()):
 
 def compactions(sid, job_dir, pi):
     """How many times a conversation was compacted: what it was told before may be gone from it."""
-    files = pi.sessions(job_dir).glob(f"*{sid}.jsonl") if pi else [claude_run.project_dir(job_dir) / f"{sid}.jsonl"]
-    mark = re.compile(rb'"type": ?"compaction"' if pi else rb'"subtype": ?"compact_boundary"')
+    files = pi.sessions(job_dir).glob(f"*{sid}.jsonl")
+    mark = re.compile(rb'"type": ?"compaction"')
     try:
         return sum(len(mark.findall(f.read_bytes())) for f in files)
     except OSError:
@@ -363,23 +363,26 @@ def main():
 
         slot = take_slot(deadline)  # noqa: F841 (held until exit)
     except TooBusy:
-        fail(spec, reply_id, "too many Claude runs at once for too long")
+        fail(spec, reply_id, "too many runs at once for too long")
         return 1
     # The latest session in the thread may have changed while this waited (an answer before it).
     session = spec.get("session")
     latest = STATE / "replies" / f"thread-{thread_id}.session"
     if latest.exists():
         session = latest.read_text().strip() or session
-    if mention or not claude_run.is_session_id(session):
+    if mention or not runner.is_session_id(session):
         session = None  # one named with @ starts anew: the thread's conversation isn't its own
     status(reply_id, "running")
 
-    who = None
-    if agent and dm_agent(spec):  # a DM: its agent's model
-        with_agent = agents.load_agent(dm_agent(spec))
-        who, model = with_agent, jobs.runs_on("", (), with_agent.models)[1]
+    if agent:
+        who = agents.load_agent(dm_agent(spec)) if dm_agent(spec) else None
+        model = jobs.runs_on("", (), who.models if who else ())
     else:
-        model = "" if agent else jobs.load(job_dir).model
+        model = jobs.load(job_dir).model
+    if not model:
+        fail(spec, reply_id, pi_run.NEEDS_MODEL)
+        return 1
+    pi = pi_run.Pi(model)
     # What it may reach of my notes, and the web: lib/access.py, for all.
     try:
         may = dm_access(spec) if agent else access.thread(jobs.load(job_dir))
@@ -389,20 +392,19 @@ def main():
     if agent:
         job_dir = dm_folder(spec, may)
     spec = {**spec, "history": seen_history(spec, may.hides)}
-    pi = pi_run.engine_of(None, who) if agent else pi_run.engine_of(jobs.load(job_dir))
-    fresh = not (pi.session_exists(session, job_dir) if pi else claude_run.session_exists(session, job_dir))
+    fresh = not pi.session_exists(session, job_dir)
     # A DM may change its agent's jobs' editable files, and only those (the OS enforces it: confine
     # below). Their locks are held since before this (lock_jobs).
     seen_files = [jobs.HELP]
     if mention:  # its own limits, as in its DM; its jobs aren't changed from here
         dm_files = []
-        rules = claude_run.strict_args(job_dir, may=may, seen=seen_files)
-        args = ["-p", mention_prompt(spec, may, commands_text(rules)), *rules]
+        rules = runner.run_rules(job_dir, may=may, seen=seen_files)
+        prompt = mention_prompt(spec, may, commands_text(rules))
     elif agent:  # Claude in Nocha writes notes, within the vault's rules
         dm_files = [f for *_, editable, _w in dm_jobs for f in editable]
         if dm_agent(spec) == agents.DEFAULT_AGENT:
             seen_files += other_jobs_files({name for name, *_ in dm_jobs})
-        rules = claude_run.strict_args(job_dir, also=dm_files, may=may, seen=seen_files)
+        rules = runner.run_rules(job_dir, also=dm_files, may=may, seen=seen_files)
         parts = answer_parts(spec, dm_jobs=dm_jobs, may=may, commands=commands_text(rules))
         run_state["dm"] = [(name, d, editable, w, snapshot(d, w, editable)) for name, d, editable, w in dm_jobs]
     else:  # a job's thread: its allow list, writing only its EDITABLE files and its work places
@@ -413,7 +415,7 @@ def main():
         if scripts:
             scripts.mkdir(exist_ok=True)  # Landlock grants only what exists
         extra = [scripts] if scripts else []
-        rules = claude_run.strict_args(job_dir, writable=editable + extra + work + (may.write if may.web else []), vault=NOTES, seen=seen_files)
+        rules = runner.run_rules(job_dir, writable=editable + extra + work + (may.write if may.web else []), vault=NOTES, seen=seen_files)
         parts = answer_parts(spec, editable, scripts, commands=commands_text(rules),
                              notes=own_notes_text(may.read, may.write) if may.web else NOTES_TEXT)
         run_state.update(editable=editable, work=work, scripts=scripts, before=snapshot(job_dir, work))
@@ -425,20 +427,15 @@ def main():
     if not mention:
         before = None if fresh else told_before(kept, session, job_dir, pi)
         kept.unlink(missing_ok=True)
-        args = ["-p", prompt_for(spec, True, parts=parts) if fresh
-                else continued_prompt(spec, parts, system[1], before, resent=not pi), *rules]
-    args[1] = project_context(spec, may) + args[1]
-    args += system
-    if model and not pi:
-        args += ["--model", model]
-    if not fresh:
-        args += ["--resume", session]
+        prompt = (prompt_for(spec, True, parts=parts) if fresh
+                  else continued_prompt(spec, parts, system, before, resent=False))
+    prompt = project_context(spec, may) + prompt
     LOGS.mkdir(exist_ok=True)
     transcript = LOGS / f"{job}-reply-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
     print(f"reply {reply_id} in thread {thread_id} ({job}): {'fresh' if fresh else 'resuming ' + session}", flush=True)
     left = (AGENT_BUDGET if agent else BUDGET) - (time.monotonic() - STARTED) - 30  # 30 s to post
     # A conversation writes only to the vault (its off-limits folders aside) and, in a job's thread, the
-    # job's editable files: the OS enforces it, whatever Claude runs (claude_run.confined).
+    # job's editable files: the OS enforces it, whatever Claude runs (runner.confined).
     confine = may.write + (dm_files if agent else run_state["editable"] + ([run_state["scripts"]] if run_state.get("scripts") else []) + run_state["work"])
     # The notes it changes are put down to it (Nocha's note Changes): the job, or Claude in Nocha.
     # Notes changed in a DM are put down to it (dm-<agent>: New in notes names the agent).
@@ -447,7 +444,8 @@ def main():
         # It reads what `may` says of the vault and, in a job's thread, what the job may read. The web as
         # public addresses only (lib/netproxy.py), never Nocha.
         read = [*may.read, *dm_files, *seen_files] if agent else [*may.read, *seen_files, job_dir, *permissions.readable(this)]
-        sid, ok, answer = claude_run.run(args, job_dir, transcript,
+        sid, ok, answer = runner.run(prompt, job_dir, transcript, rules=rules, system=system,
+                                         resume=None if fresh else session,
                                          on_step=lambda text: status(reply_id, "step", text), timeout=max(60, left),
                                          confine=confine, keep=may.keep, read=read, web=may.web, pi=pi,
                                          who={"kind": "chat", "job": None, "agent": dm_agent(spec)} if agent
@@ -457,10 +455,10 @@ def main():
     if ok and answer:
         changed = False
         proposal = None
-        if claude_run.is_session_id(sid) and not mention:
+        if runner.is_session_id(sid) and not mention:
             latest.write_text(sid)
             kept.write_text(json.dumps({"session": sid, "compactions": squeezed,
-                                        "told": told(spec, parts, system[1])}))
+                                        "told": told(spec, parts, system)}))
         else:
             sid = None
         if agent and not mention and dm_agent(spec) == agents.DEFAULT_AGENT:
@@ -499,10 +497,10 @@ def main():
         spec_file.unlink(missing_ok=True)
         print(f"answered: {len(answer)} chars", flush=True)
         return 0
-    until = None if ok else (limits.pi_reached if pi else limits.reached)(transcript)
+    until = None if ok else limits.pi_reached(transcript)
     if until:
-        limits.hold(until, provider=pi.provider() if pi else "claude")
-        whose = limits.whose(pi.provider() if pi else "claude")
+        limits.hold(until, provider=pi.provider())
+        whose = limits.whose(pi.provider())
         fail(spec, reply_id, f"{whose} usage limit is reached: ask again after {limits.when(until)}", report=report)
         return 1
     fail(spec, reply_id, "the run failed" if not ok else "the answer was empty", transcript, report)

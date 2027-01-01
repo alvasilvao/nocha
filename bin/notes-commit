@@ -21,7 +21,7 @@ else
 fi
 cd "$DIR"
 # No hooks and no fsmonitor, whatever the repo's config says: a vault anyone's tools write to is no
-# place to take programs to run from (runs can't change .git: lib/claude_run.py, PROTECTED).
+# place to take programs to run from (runs can't change .git: lib/runner.py, PROTECTED).
 git() { command git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
 . "$BIN/../lib/git-unlock.sh"
 choice="$(cat "$CHOICE" 2>/dev/null || true)"

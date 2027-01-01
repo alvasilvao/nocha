@@ -1,7 +1,7 @@
 """Nocha's scheduler: what runs when. bin/nocha-scheduler runs it.
 
 What it schedules:
-- every job with a `schedule` in its job.toml (bin/claude-job <job>), read again every minute;
+- every job with a `schedule` in its job.toml (bin/job-run <job>), read again every minute;
 - the housekeeping, TASKS below.
 
 A job's times are the documented ones (docs/writing-a-job.md): "22:00", "07:30:00", "Mon,Thu 07:30",
@@ -149,7 +149,7 @@ def job_tasks():
             bad[d.name] = str(e)
             continue
         if ats and not job.paused:  # paused: its times are kept, it doesn't run on them
-            tasks.append(Task(job.name, ["bin/claude-job", job.name], ats, job=job.name, description=f"{job.icon} {job.label}"))
+            tasks.append(Task(job.name, ["bin/job-run", job.name], ats, job=job.name, description=f"{job.icon} {job.label}"))
     return tasks, bad
 
 

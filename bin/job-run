@@ -2,7 +2,7 @@
 # Start a job: runs bin/job-session for it in the background (no terminal); the result is
 # posted to the job's Nocha channel. This is what bin/nocha-scheduler runs.
 #
-#   claude-job <job-name>              run it; the result goes to Nocha
+#   job-run <job-name>              run it; the result goes to Nocha
 #
 # A job is a folder in jobs/<job-name>/ with (lib/jobs.py reads it):
 #   job.toml                label, icon, schedule, how it posts, and its rules: what a run may do
@@ -11,8 +11,8 @@
 #   instructions.md         optional: my standing instructions, added at {{INSTRUCTIONS}} (or at the end)
 #   data/                   job state and results (committed by the nightly backup)
 #   prepare                 optional, executable: runs first; its output fills {{CONTEXT}}. Exit 10 means
-#                           "nothing to do today": the run is skipped (no Claude, no failure)
-#   after                   optional, executable: runs with the result file once Claude has saved it
+#                           "nothing to do today": the run is skipped (no model call, no failure)
+#   after                   optional, executable: runs with the result file once the run has saved it
 #
 # Placeholders in prompt.md:
 #   {{DATE}} 2026-12-14   {{WEEKDAY}} Monday   {{TIME}} 07:00
@@ -28,19 +28,19 @@ set -euo pipefail
 export LC_TIME=C  # English day names regardless of system locale
 
 ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
-JOB="${1:?usage: claude-job <job-name>}"
+JOB="${1:?usage: job-run <job-name>}"
 # In the background, the whole run goes through bin/run-record: its output still goes to the scheduler's log,
 # and the run is recorded in the data folder (state/runs/), where bin/nocha-runs reads it.
 if [[ -z "${RUN_RECORDED:-}" && -x "$ROOT/bin/run-record" ]]; then
   export RUN_RECORDED=1
-  exec "$ROOT/bin/run-record" "$JOB" -- "$ROOT/bin/claude-job" "$JOB"
+  exec "$ROOT/bin/run-record" "$JOB" -- "$ROOT/bin/job-run" "$JOB"
 fi
 # The data folder (jobs/, state/, logs/, nocha.toml) and the notes, as bin/nocha-config says (NOCHA_HOME,
 # else ~/nocha; nocha.toml's `notes`), passed on to everything this runs.
 export NOCHA_HOME="$("$ROOT/bin/nocha-config" home)"
 export NOTES_DIR="${NOTES_DIR:-$("$ROOT/bin/nocha-config" notes)}"
 JOB_DIR="$NOCHA_HOME/jobs/$JOB"
-LOG="$NOCHA_HOME/logs/claude-job.log"
+LOG="$NOCHA_HOME/logs/job-run.log"
 
 # Its prompt and script (lib/jobs.py; bin/job-config --file).
 PROMPT=$("$ROOT/bin/job-config" "$JOB" --file prompt.md) || { echo "no prompt for $JOB " >&2; exit 1; }
@@ -50,8 +50,8 @@ mkdir -p "$JOB_DIR/data" "$NOCHA_HOME/logs"
 export JOB_DIR JOB_NAME="$JOB" NOCHA_CODE="$ROOT"
 
 dow=$(date +%u)
-context_file=$(mktemp "${TMPDIR:-/tmp}/claude-job-$JOB.XXXXXX.ctx")
-instructions_file=$(mktemp "${TMPDIR:-/tmp}/claude-job-$JOB.XXXXXX.ins")
+context_file=$(mktemp "${TMPDIR:-/tmp}/job-run-$JOB.XXXXXX.ctx")
+instructions_file=$(mktemp "${TMPDIR:-/tmp}/job-run-$JOB.XXXXXX.ins")
 trap 'rm -f "$context_file" "$instructions_file"' EXIT
 if [[ -n "$PREPARE" && -x "$PREPARE" ]]; then
   set +e
@@ -70,7 +70,7 @@ fi
 "$ROOT/bin/job-config" "$JOB" --instructions > "$instructions_file"
 # Today's events, only for a job with `calendar = true`: at {{CALENDAR}}, or at the end.
 calendar=$("$ROOT/bin/job-config" "$JOB" --calendar)
-prompt_file=$(mktemp "${TMPDIR:-/tmp}/claude-job-$JOB.XXXXXX.md")
+prompt_file=$(mktemp "${TMPDIR:-/tmp}/job-run-$JOB.XXXXXX.md")
 sed -e "s/{{DATE}}/$(date +%F)/g" \
     -e "s/{{WEEKDAY}}/$(date +%A)/g" \
     -e "s/{{TIME}}/$(date +%H:%M)/g" \

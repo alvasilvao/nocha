@@ -2,8 +2,7 @@
 // which, what to use instead, and setting what's approved. Server only.
 import { editAgent, editJob } from '#/server/agents.server'
 import { DRAFT_TIMEOUT, runBin } from '#/server/bin.server'
-import { aiState, chooseEngine } from '#/server/claude-login.server'
-import { CLAUDE_MODELS } from '#/lib/claude-models'
+import { aiState, chooseModel } from '#/server/ai-login.server'
 
 export type ModelRow = {
   /** "agent:<id>", "job:<name>" or "default". */
@@ -15,7 +14,7 @@ export type ModelRow = {
   /** The model it had. */
   was: string
   /** switched: chosen for another provider, it runs on the default meanwhile. gone: no longer offered. */
-  why: 'switched' | 'gone'
+  why: 'switched' | 'gone' | 'blocked'
   /** Whose models to pick from. */
   provider: string
   /** Whether the default will do instead. */
@@ -25,7 +24,7 @@ export type ModelPick = { key: string; model: string }
 
 async function offered() {
   const { choice, pi } = await aiState()
-  return choice && { models: JSON.stringify({ claude: CLAUDE_MODELS, ...pi.models }), prices: JSON.stringify(pi.prices ?? {}) }
+  return choice && { models: JSON.stringify(pi.models), prices: JSON.stringify(pi.prices ?? {}) }
 }
 
 export async function modelReview(): Promise<ModelRow[]> {
@@ -44,7 +43,7 @@ export async function setModels(picks: ModelPick[]) {
   for (const { key, model } of picks) {
     const row = rows.get(key)
     if (!row || (!model && !row.default)) continue // answered meanwhile (another tab)
-    if (row.kind === 'default') await chooseEngine({ engine: 'pi', model })
+    if (row.kind === 'default') await chooseModel({ model })
     else if (row.kind === 'agent') await editAgent(row.id, { model })
     else await editJob(row.id, { model })
     if (!model) await runBin('ai-models', ['keep', key], 30_000)

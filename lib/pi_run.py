@@ -1,19 +1,16 @@
-"""Running pi (https://github.com/earendil-works/pi) instead of Claude Code, for a job or a
-conversation: `engine = "pi"` and `model = "<provider>/<model>"` in job.toml, or in nocha.toml for
-everything that doesn't say. claude_run.run does the running (Landlock, the proxy, limits).
+"""Pi commands and events for jobs and conversations.
 
-pi gets what Claude would: the same flags (claude_run.strict_args, the vault's instructions, the
-session to resume) are read here. It has no permission rules of its own, so lib/pi-rules.ts (the only
-extension loaded) holds the allow and deny lists, and adds web_search and web_fetch.
-Sign in once: `bin/nocha exec pi`, then /login.
+The runner supplies permissions, instructions and an optional session ID. The
+pi-rules.ts extension enforces tool access and adds web search and fetch.
 """
+
 import json
 import os
 import pathlib
 import re
 import shutil
 
-import claude_run
+import runner
 import jobs
 import local_model
 
@@ -34,24 +31,11 @@ HOSTS = {
 NATIVE_SEARCH = ("openai", "openai-codex")
 
 
-def engine_of(job=None, agent=None):
-    """pi for this job (or, with None, a conversation with `agent`), or None when Claude runs it."""
-    if job:
-        engine, model = job.engine, job.model
-    else:
-        engine, model = jobs.runs_on("", (), agent.models if agent else ())
-    return Pi(model) if engine == "pi" else None
+NEEDS_MODEL = "Choose a Pi model in Settings → AI and review the models for your agents and jobs"
 
 
-def _flag(args, name):
-    return [args[i + 1] for i, a in enumerate(args[:-1]) if a == name]
-
-
-def rules(args, cwd):
-    """Claude's flags (strict_args) as what lib/pi-rules.ts checks: path patterns (globs, absolute)
-    that may be written and that may not be read or written, the commands, and the web."""
-    settings = _flag(args, "--settings")
-    perms = json.loads(settings[0])["permissions"] if settings else {"allow": [], "deny": []}
+def rules(perms, cwd):
+    """Resolve path patterns and tool grants for lib/pi-rules.ts."""
     cwd = pathlib.Path(cwd).resolve()
     out = {"write": [], "noRead": [], "noWrite": [], "commands": [], "web": False, "search": False, "agents": False}
 
@@ -130,7 +114,7 @@ class Pi:
         return d
 
     def session_exists(self, sid, cwd):
-        return claude_run.is_session_id(sid) and any(self.sessions(cwd).glob(f"*{sid}.jsonl"))
+        return runner.is_session_id(sid) and any(self.sessions(cwd).glob(f"*{sid}.jsonl"))
 
     def hosts(self):
         return HOSTS[self.model.partition("/")[0]]
@@ -163,29 +147,31 @@ class Pi:
                 **({"NOCHA_PI_LOCAL": json.dumps({"id": self.local(), "context": local_model.context()})}
                    if self.local() else {})}
 
-    def command(self, args, cwd):
-        """(the command, its extra environment) for a run Claude would get `args` for."""
-        r = rules(args, cwd)
+    def command(self, permissions, cwd, *, system="", resume=None):
+        """Build Pi's command and the rules shared with its helper agents."""
+        r = rules(permissions, cwd)
         tools = ["read", "grep", "find", "ls"]
         tools += ["edit", "write"] if r["write"] else []
         tools += ["bash"] if r["commands"] else []
         tools += ["web_fetch"] if r["web"] else []
         tools += ["web_search"] if r["search"] and not self.native_search() else []
         extension = ["--extension", str(jobs.CODE / "lib" / "pi-rules.ts")]
-        extra = [*instructions(cwd), *_flag(args, "--append-system-prompt")]
+        extra = instructions(cwd)
+        if system:
+            extra.append(system)
         system = ["--append-system-prompt", "\n\n".join(extra)] if extra else []
         # A helper agent: the same rules and instructions, no session, no helpers of its own.
         child = [*self.base(tools), *extension, *system, "--no-session"]
         cmd = [*self.base([*tools, *(["agent"] if r["agents"] else [])]), *extension, *system,
                "--session-dir", str(self.sessions(cwd))]
-        for sid in _flag(args, "--resume"):
-            cmd += ["--session", sid]
+        if resume:
+            cmd += ["--session", resume]
         checked = {**r, "search": r["search"] and self.native_search(), "closed": str(self.folder()), "child": child if r["agents"] else []}
         return cmd, {"NOCHA_PI_RULES": json.dumps(checked), **self.environment()}
 
     @staticmethod
     def steps(ev):
-        """The progress line for an event, as claude_run.step's."""
+        """The progress line for an event, as runner.step's."""
         if ev.get("type") != "tool_execution_start":
             return []
         name, a = ev.get("toolName"), ev.get("args") or {}
@@ -200,7 +186,7 @@ class Pi:
             "web_search": ("WebSearch", {"query": a.get("query", "")}),
             "agent": ("Agent", {"description": a.get("description", "helper")}),
         }.get(name, (name, {}))
-        text = claude_run.step(tool, inp)
+        text = runner.step(tool, inp)
         return [text] if text else []
 
     @staticmethod

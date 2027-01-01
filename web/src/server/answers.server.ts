@@ -3,7 +3,7 @@
 // A reply of mine starts the reply command (nocha.toml's `reply`, paths.server.ts):
 // `start <unit> <max-seconds> <spec>`, then `stop` and `running` for that unit. The default,
 // bin/nocha-reply, runs bin/bot-reply as a process of its own (survives a Nocha restart, with a time
-// limit; Claude in it is confined: lib/claude_run.py). No reply command: no bot answers, only my own
+// limit; Claude in it is confined: lib/runner.py). No reply command: no bot answers, only my own
 // replies. Nocha writes what it needs in state/replies/<id>.json and knows nothing about jobs;
 // bot-reply resumes the conversation and posts the answer with bin/post --thread. It reports progress
 // to /api/thread-status, kept in memory (answer-runs.server.ts).

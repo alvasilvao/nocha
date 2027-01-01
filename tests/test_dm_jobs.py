@@ -59,8 +59,8 @@ class DmJobs(unittest.TestCase):
 
     def test_it_may_read_and_write_just_those_files(self):
         files = [f for *_, ed, _w in bot.agent_jobs("tutor") for f in ed]
-        args = bot.claude_run.strict_args(bot.NOTES, also=files)
-        allow = json.loads(args[args.index("--settings") + 1])["permissions"]["allow"]
+        args = bot.runner.run_rules(bot.NOTES, also=files)
+        allow = args["allow"]
         rust = (NOCHA / "jobs" / "rust").resolve()
         self.assertIn(f"Edit(/{rust}/instructions.md)", allow)
         self.assertIn(f"Read(/{rust}/job.toml)", allow)
@@ -190,8 +190,8 @@ class DmLimits(unittest.TestCase):
 
     def rules(self, spec):
         may = bot.dm_access(spec)
-        args = bot.claude_run.strict_args(bot.dm_folder(spec, may), may=may)
-        perms = json.loads(args[args.index("--settings") + 1])["permissions"]
+        args = bot.runner.run_rules(bot.dm_folder(spec, may), may=may)
+        perms = args
         return may, perms["allow"], perms["deny"]
 
     def test_it_writes_only_in_its_limits_and_its_own_folder(self):
@@ -247,15 +247,15 @@ class DmLimits(unittest.TestCase):
     def test_the_prompt_says_how_to_run_its_commands(self):
         # Nocha's limits allow the vault's `note`: the prompt names it as the rule matches it
         # (a call through a variable, or behind cd or &&, is refused).
-        rules = bot.claude_run.strict_args(bot.NOTES, may=bot.dm_access({"channel": "dm-nocha"}))
-        note = bot.claude_run.allowed_commands(rules)
+        rules = bot.runner.run_rules(bot.NOTES, may=bot.dm_access({"channel": "dm-nocha"}))
+        note = bot.runner.allowed_commands(rules)
         self.assertTrue(note, "the test vault allows a command")
         text = reply_prompt.prompt_for({"agent": "claude", "channel": "dm-nocha", "text": "hi"}, False,
                               commands=reply_prompt.commands_text(rules))
         self.assertIn("Commands you may run: `" + note[0][len("Bash("):].removesuffix(":*)"), text)
         self.assertIn("never through a variable", text)
-        self.assertEqual(reply_prompt.commands_text(["--settings", json.dumps({"permissions": {"allow": ["Bash"]}})]), "")
-        self.assertEqual(reply_prompt.commands_text(["--settings", json.dumps({"permissions": {"allow": ["Read"]}})]), "")
+        self.assertEqual(reply_prompt.commands_text({"allow": ["Bash"]}), "")
+        self.assertEqual(reply_prompt.commands_text({"allow": ["Read"]}), "")
 
     def test_no_agent_no_answer(self):
         with self.assertRaises(bot.jobs.JobError):

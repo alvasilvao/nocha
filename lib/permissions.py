@@ -1,7 +1,7 @@
-"""What a job may do: its [rules] checked, turned into Claude Code's rules and into the folders the OS lets a run open
-(claude_run.run), compared with its agent's limits, and said in plain words.
+"""What a job may do: its [rules] checked, turned into tool rules and into the folders the OS lets a run open
+(runner.run), compared with its agent's limits, and said in plain words.
 
-Places and command names, never this machine's paths: claude_rules, readable and writable turn them into those here.
+Places and command names, never this machine's paths: tool_rules, readable and writable turn them into those here.
 What a conversation may reach is in lib/access.py."""
 import dataclasses
 import datetime as dt
@@ -168,8 +168,8 @@ def command_rule(cmd):
     return f"Bash({' '.join([prog, *args])}:*)"
 
 
-def claude_rules(job):
-    """The job's rules as Claude Code allow and deny lists (absolute paths: //…)."""
+def tool_rules(job):
+    """The job's rules as tool allow and deny lists (absolute paths: //…)."""
     r = job.rules
     allow = []
     if r.web:
@@ -344,18 +344,18 @@ def make_places(d, places):
 
 
 def writable(job):
-    """The folders a run may write to (the OS enforces it: claude_run.run, confine)."""
+    """The folders a run may write to (the OS enforces it: runner.run, confine)."""
     home = home_notes(job)
     return [real_place(job.dir, p) for p in job.rules.write] + ([home] if home else [])
 
 
 def readable(job):
-    """The places a run may read besides its write places (the OS enforces it: claude_run.run, read)."""
+    """The places a run may read besides its write places (the OS enforces it: runner.run, read)."""
     return [real_place(job.dir, p) for p in job.rules.read]
 
 
 def programs(job):
-    """The programs its `commands` name that aren't the code's own bin/ tools (claude_run.read_places
+    """The programs its `commands` name that aren't the code's own bin/ tools (runner.read_places
     lets a run read and run them where they're installed)."""
     return [c.split()[0] for c in job.rules.commands if c.split() and not (BIN / c.split()[0]).is_file()]
 

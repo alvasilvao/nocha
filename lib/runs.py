@@ -72,7 +72,7 @@ def list_runs(ids=(), log=False):
         row = {
             "id": job.name, "job": job.name, "name": job.name, "description": f"{job.icon} {job.label}",
             "when": f"paused · {times}" if job.paused and times else "paused" if job.paused else "off",
-            "schedule": list(job.schedule), "command": " ".join(["bin/claude-job", job.name]),
+            "schedule": list(job.schedule), "command": " ".join(["bin/job-run", job.name]),
             "next": None, "last": st["last"] if st else None, "result": st["result"] if st else "never",
             "enabled": False,
         }
@@ -97,7 +97,7 @@ def start(job):
     d = jobs.JOBS / job
     if "/" in job or job.startswith(".") or not jobs.is_job(d):
         raise RunsError(f"no job called {job!r}")
-    return spawn(job, [str(jobs.CODE / "bin" / "claude-job"), job])
+    return spawn(job, [str(jobs.CODE / "bin" / "job-run"), job])
 
 
 def _epoch(t):

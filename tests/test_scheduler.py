@@ -14,7 +14,7 @@ JOB = 'label = "Weather"\nicon = "🌦"\nschedule = {}\n[rules]\nread = ["job"]\
 
 
 def job_task(*entries):
-    return s.Task("weather", ["bin/claude-job", "weather"], s.check(entries), job="weather")
+    return s.Task("weather", ["bin/job-run", "weather"], s.check(entries), job="weather")
 
 
 class Parse(unittest.TestCase):
@@ -130,7 +130,7 @@ class Jobs(unittest.TestCase):
         make_job("bad", JOB.format('["*-*-* 07:00"]'), {"prompt.md": "x"})
         make_job("off", JOB.format("[]"), {"prompt.md": "x"})
         found, bad = s.job_tasks()
-        self.assertEqual([(t.name, t.command) for t in found], [("weather", ["bin/claude-job", "weather"])])
+        self.assertEqual([(t.name, t.command) for t in found], [("weather", ["bin/job-run", "weather"])])
         self.assertEqual(list(bad), ["bad"])
 
 

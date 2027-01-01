@@ -17,7 +17,6 @@ import json
 import os
 import pathlib
 import signal
-import subprocess
 import sys
 import time
 import zlib
@@ -33,38 +32,25 @@ import scheduler  # noqa: E402
 HELD_FOR = scheduler.CATCH_UP  # a held run older than this is dropped, as a missed time is
 
 
-def engine_of(name):
-    """What runs a job: ("claude", "") or ("pi", its model)."""
+def model_of(name):
     try:
-        job = jobs.load(name)
-        return job.engine, job.model
+        return jobs.load(name).model
     except jobs.JobError:
-        return "claude", ""
+        return ""
 
 
 def provider_of(name):
-    """Whose model runs a job: "claude", or one of pi's providers."""
-    return jobs.provider_of(engine_of(name)[1])
+    return jobs.provider_of(model_of(name))
 
 
 def called(provider):
-    if provider != "claude":
-        return jobs.PI_PROVIDERS.get(provider, provider)
-    return "Claude" if jobs.engine_chosen() else "Your AI"  # nobody chose Claude: it's only the default
+    return jobs.PI_PROVIDERS.get(provider, "Your AI")
 
 
-def signed_in(engine="claude", model=""):
-    """Whether the engine is signed in here (bin/claude-login status; pi's auth.json).
-    NOCHA_SIGNED_IN=0/1 decides instead (tests)."""
+def signed_in(model):
     if os.environ.get("NOCHA_SIGNED_IN") in ("0", "1"):
         return os.environ["NOCHA_SIGNED_IN"] == "1"
-    if engine == "pi":
-        return pi_run.signed_in(model)
-    try:
-        r = subprocess.run([str(jobs.CODE / "bin/claude-login"), "status"], capture_output=True, text=True, timeout=60)
-        return bool(json.loads(r.stdout).get("loggedIn"))
-    except (OSError, ValueError, subprocess.SubprocessError, AttributeError):
-        return True  # can't tell: run it, and a failure says why
+    return bool(model) and pi_run.signed_in(model)
 
 
 def held_file():
@@ -158,7 +144,7 @@ def at_limit(now, by_name, ok, provider):
                     continue
             except jobs.JobError:
                 continue
-            task = scheduler.Task(name, ["bin/claude-job", name], (), job=name)
+            task = scheduler.Task(name, ["bin/job-run", name], (), job=name)
         (ran if start(task) else left).append(name)
     with limits.changing(provider) as box:
         cur = box["limit"]
@@ -188,10 +174,10 @@ def look(state, now, started, refused):
     asked = {}  # signed in? asked only when a job is due or held, once per sign-in
 
     def ok(name):
-        engine, model = engine_of(name)
-        key = (engine, model.partition("/")[0])
+        model = model_of(name)
+        key = jobs.provider_of(model)
         if key not in asked:
-            asked[key] = signed_in(engine, model)
+            asked[key] = signed_in(model)
         return asked[key]
 
     def limited(provider):

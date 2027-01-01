@@ -1,8 +1,8 @@
 // Settings → AI: a model on a server of your own (server/local-model.server.ts).
 import { useState } from 'react'
 import { Button } from '#/components/ui/button'
-import { forgetLocalServer, saveLocalServer } from '#/functions/claude-login'
-import type { LocalServer as Server } from '#/functions/claude-login'
+import { forgetLocalServer, saveLocalServer } from '#/functions/ai-login'
+import type { LocalServer as Server } from '#/functions/ai-login'
 
 const field = 'field w-full min-w-0 px-3 py-1.5 text-sm'
 

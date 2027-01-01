@@ -1,22 +1,19 @@
 // Settings → AI: what runs jobs and answers. You pick whose subscription or API key to use and sign in;
-// the program that runs it (Claude Code for Claude, pi for the rest) follows from that and is only named.
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Choice, ChoiceList } from '#/components/ChoiceList'
-import { ClaudeSignIn } from '#/components/ClaudeSignIn'
+import { ProviderSignIn } from '#/components/ProviderSignIn'
 import { LocalServer } from '#/components/LocalServer'
 import { ModelReview } from '#/components/ModelReview'
 import { ModelSelect } from '#/components/ModelSelect'
 import { SearchKey } from '#/components/SearchKey'
 import { Button } from '#/components/ui/button'
-import { startsOn } from '#/lib/claude-models'
-import { getAi, setAi } from '#/functions/claude-login'
-import type { Ai, Engine } from '#/functions/claude-login'
+import { startsOn } from '#/lib/model-order'
+import { getAi, setAi } from '#/functions/ai-login'
+import type { Ai, ModelChoice } from '#/functions/ai-login'
 
-// 'claude' is Claude's own sign-in; the others are pi's provider ids. Name, then what it takes.
 type Names = Record<string, [string, string]>
 const SUBSCRIPTIONS: Names = {
-  claude: ['Claude', 'A Claude Pro or Max plan'],
   'openai-codex': ['ChatGPT', 'A ChatGPT plan'],
   'github-copilot': ['GitHub Copilot', 'A Copilot plan'],
   'kimi-coding': ['Kimi Code', 'A Kimi plan'],
@@ -31,10 +28,10 @@ const API_KEYS: Names = {
 const OWN: Names = {
   local: ['Local model', 'Ollama, LM Studio, llama.cpp or another server of yours'],
 }
-/** Those with a web search of their own (lib/pi_run.py's NATIVE_SEARCH, and Claude). */
+/** Those with a web search of their own (lib/pi_run.py's NATIVE_SEARCH). */
 const OWN_SEARCH = ['openai', 'openai-codex']
 /** The one in use, or null while none is chosen. */
-const providerOf = (c: Engine | null) => (!c ? null : c.engine === 'pi' ? c.model.split('/')[0]! : 'claude')
+const providerOf = (c: ModelChoice | null) => (!c ? null : c.model.split('/')[0]!)
 
 /** `next`: the way on in Finish setting up, right under the sign-in of the AI in use. */
 export function AiSettings({ onChanged, next }: { onChanged: () => void; next?: ReactNode }) {
@@ -53,7 +50,7 @@ export function AiSettings({ onChanged, next }: { onChanged: () => void; next?: 
 
   // One save at a time, in the order picked; only the last one's answer is shown.
   const saves = useRef({ n: 0, last: Promise.resolve() as Promise<unknown> })
-  const save = async (c: Engine) => {
+  const save = async (c: ModelChoice) => {
     setError('')
     const n = ++saves.current.n
     // Another model of the AI in use shows at once. Another AI waits: what's asked after it reads the saved one.
@@ -76,17 +73,11 @@ export function AiSettings({ onChanged, next }: { onChanged: () => void; next?: 
   const { choice: saved, pi } = ai
   const inUse = providerOf(saved)
   const startOf = (id: string, from = pi) => startsOn(id, from.models[id] ?? [])
-  const choose = (id: string, from = pi) => save(id === 'claude' ? { engine: 'claude', model: '' } : { engine: 'pi', model: `${id}/${startOf(id, from)}` })
-  const isSignedIn = (id: string) => (id === 'claude' ? ai.claude : pi.loggedIn.includes(id))
+  const choose = (id: string, from = pi) => save({ model: `${id}/${startOf(id, from)}` })
+  const isSignedIn = (id: string) => (pi.loggedIn.includes(id))
 
   // A sign-in just done puts that AI to use; one found already there waits for the button.
   const onSignedIn = async (provider: string, fresh: boolean) => {
-    if (provider === 'claude') {
-      setAiState((now) => now && { ...now, claude: true })
-      if (fresh && inUse !== 'claude') await choose('claude')
-      else onChanged()
-      return
-    }
     try {
       const now = await getAi()
       setAiState(now)
@@ -110,9 +101,9 @@ export function AiSettings({ onChanged, next }: { onChanged: () => void; next?: 
       {provider === 'local' ? (
         <LocalServer server={ai.local} inUse={inUse === 'local'} onSaved={() => void onSignedIn('local', false)} />
       ) : (
-        <ClaudeSignIn
+        <ProviderSignIn
           key={`${provider}-${pi.loggedIn.includes(provider)}`}
-          provider={provider === 'claude' ? null : provider}
+          provider={provider}
           name={name}
           apiKey={provider in API_KEYS}
           signedIn={isSignedIn(provider)}
@@ -124,18 +115,17 @@ export function AiSettings({ onChanged, next }: { onChanged: () => void; next?: 
       {inUse === provider && next}
       {!saved || inUse !== provider ? (
         isSignedIn(provider) && (
-          <Button size="sm" variant="outline" disabled={provider !== 'claude' && !startOf(provider)} onClick={() => void choose(provider)}>
+          <Button size="sm" variant="outline" disabled={!startOf(provider)} onClick={() => void choose(provider)}>
             {provider === 'local' ? 'Use it' : `Use ${name}`}
           </Button>
         )
       ) : (
         <label className="block space-y-1 text-sm">
           <span>Default model</span>
-          <ModelSelect ai={ai} value={saved.model} none={provider === 'claude' ? 'Let Claude Code choose' : null} className="px-3" onChange={(model) => void save({ engine: saved.engine, model })} />
+          <ModelSelect ai={ai} value={saved.model} none={null} className="px-3" onChange={(model) => void save({ model })} />
         </label>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <p className="text-xs text-muted-foreground">Nocha runs {provider === 'local' ? 'it' : name} with {provider === 'claude' ? 'Claude Code' : 'pi'}.</p>
     </>
   )
 

@@ -1,5 +1,5 @@
 """What each run and conversation may reach: my notes and the web. Decided here and nowhere else; the
-runs' flags (claude_run.strict_args), the OS confinement (claude_run.run), bin/bot-reply, bin/job-session
+runs' flags (runner.run_rules), the OS confinement (runner.run), bin/bot-reply, bin/job-session
 and the Permissions page follow it.
 
 Each gets what I gave it, and nothing more: a job what its rules name, an agent's DM what its limits do. A
@@ -80,7 +80,7 @@ class Access:
 
 
 def vault_places(vault):
-    """What a conversation may write in the vault, for claude_run.run: the vault, and the folders its own
+    """What a conversation may write in the vault, for runner.run: the vault, and the folders its own
     deny rules keep from edits (Edit(./Jobs/**) → Jobs/), which stay read-only. A glob rule
     (./**/.channel) has no folder: Claude's rules still refuse it."""
     vault = pathlib.Path(vault).resolve()

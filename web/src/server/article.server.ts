@@ -2,7 +2,7 @@
 // after the page is gone. Server only.
 //
 // All of it is a stranger's text: what could turn into something in the vault (a link, a tag, a to-do,
-// HTML, a plugin's code block) is escaped, and jobs may not read the folder (lib/claude_run.py).
+// HTML, a plugin's code block) is escaped, and jobs may not read the folder (lib/runner.py).
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'

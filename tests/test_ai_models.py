@@ -44,9 +44,14 @@ class Models(unittest.TestCase):
         self.assertEqual(self.rows(), {})
         self.use("pi", "openai/gpt-6")
         rows = self.rows()
-        self.assertEqual(list(rows), ["job:m-opus"])
+        self.assertEqual(list(rows), ["job:m-opus", "job:m-pin"])
+        self.assertFalse(jobs.load("m-pin").model)
+        with mock.patch.object(ask, "draft", side_effect=AssertionError("blocked work stays private")):
+            self.assertEqual(tool.suggest(OFFERED, {}), {})
+        self.assertEqual(agent("job-edit", "m-pin", "--model", "openai/gpt-6").returncode, 0)
+        self.assertEqual(jobs.load("m-pin").model, "openai/gpt-6")
         r = rows["job:m-opus"]
-        self.assertEqual((r["was"], r["why"], r["provider"], r["default"]), ("opus", "switched", "openai", True))
+        self.assertEqual((r["was"], r["why"], r["provider"], r["default"]), ("opus", "blocked", "openai", True))
 
     def test_gone(self):
         self.use("pi", "openai/gpt-5")
@@ -63,8 +68,8 @@ class Models(unittest.TestCase):
 
     def test_suggests_only_what_is_offered(self):
         self.use("pi", "openai/gpt-6")
-        self.job("m-a", 'label = "A"\nmodel = "haiku"\n')
-        self.job("m-b", 'label = "B"\nmodel = "opus"\n')
+        self.job("m-a", 'label = "A"\nmodel = "openrouter/small"\n')
+        self.job("m-b", 'label = "B"\nmodel = "openrouter/big"\n')
         picks = [{"key": "job:m-a", "model": "gpt-6-mini"}, {"key": "job:m-b", "model": "made-up"}, {"key": "job:x", "model": "gpt-6"}]
         with mock.patch.object(ask, "draft", return_value={"picks": picks}) as draft:
             self.assertEqual(tool.suggest(OFFERED, {"openai": {"gpt-6": [5, 30]}}), {"job:m-a": "openai/gpt-6-mini"})
@@ -82,7 +87,7 @@ class Models(unittest.TestCase):
 
     def test_kept_on_the_default_until_chosen_anew(self):
         self.use("pi", "openai/gpt-6")
-        self.job("m-a", 'label = "A"\nmodel = "opus"\n')
+        self.job("m-a", 'label = "A"\nmodel = "xai/other"\n')
         tool.keep(["job:m-a"])
         self.assertEqual(self.rows(), {})
         self.use("pi", "openrouter/z")
@@ -92,28 +97,28 @@ class Models(unittest.TestCase):
         self.assertIn("job:m-a", self.rows())
 
     def test_bin_agent_keeps_the_other_providers_choice(self):
-        self.job("m-a", 'label = "A"\nmodel = "opus"\n')
+        self.job("m-a", 'label = "A"\nmodel = "xai/m"\n')
         self.use("pi", "openai/gpt-6")
         self.assertEqual(agent("job-edit", "m-a", "--model", "openai/gpt-6-mini").returncode, 0)
         j = jobs.load("m-a")
-        self.assertEqual((j.models, j.model), (("opus", "openai/gpt-6-mini"), "openai/gpt-6-mini"))
+        self.assertEqual((j.models, j.model), (("xai/m", "openai/gpt-6-mini"), "openai/gpt-6-mini"))
         self.assertEqual(jobs.describe(j)["model"], "openai/gpt-6-mini")
         self.assertEqual(agent("job-edit", "m-a", "--model", "").returncode, 0)
-        self.assertEqual((jobs.load("m-a").models, jobs.load("m-a").model), (("opus",), "openai/gpt-6"))
+        self.assertEqual((jobs.load("m-a").models, jobs.load("m-a").model), (("xai/m",), "openai/gpt-6"))
         self.assertEqual(jobs.describe(jobs.load("m-a"))["model"], "")
-        self.use("claude")
-        self.assertEqual(jobs.load("m-a").model, "opus")
+        self.use("pi", "xai/m")
+        self.assertEqual(jobs.load("m-a").model, "xai/m")
         self.assertNotEqual(agent("job-edit", "m-a", "--model", "Not A Model").returncode, 0)
 
     def test_bin_agent_on_an_agent(self):
-        self.assertEqual(agent("new", "--label", "M two", "--model", "opus").returncode, 0)
+        self.assertEqual(agent("new", "--label", "M two", "--model", "xai/m").returncode, 0)
         self.addCleanup(agent, "delete", "m-two")
         self.use("pi", "openai/gpt-6")
         self.assertEqual(agent("edit", "m-two", "--model", "openai/gpt-6-mini").returncode, 0)
-        self.assertEqual(agents.load_agent("m-two").models, ("opus", "openai/gpt-6-mini"))
+        self.assertEqual(agents.load_agent("m-two").models, ("xai/m", "openai/gpt-6-mini"))
         self.assertEqual(agent("edit", "m-two", "--label", "M three").returncode, 0)
         self.addCleanup(agent, "delete", "m-three")
-        self.assertEqual(agents.load_agent("m-three").models, ("opus", "openai/gpt-6-mini"))
+        self.assertEqual(agents.load_agent("m-three").models, ("xai/m", "openai/gpt-6-mini"))
 
     def test_a_providers_words_for_a_model_thats_gone(self):
         gone = script("job-session").MODEL_GONE
@@ -122,11 +127,11 @@ class Models(unittest.TestCase):
         self.assertFalse(gone.search("Rate limit reached. Try again in ~42 min."))
 
     def test_a_pinned_job_only_takes_a_model_of_its_engine(self):
-        self.use("claude")
+        self.use("pi", "openai/gpt-6")
         self.job("m-p", 'label = "P"\nengine = "pi"\nmodel = "openai/gpt-5"\n')
         self.assertEqual(self.rows()["job:m-p"]["default"], False)
-        for bad in ("", "opus"):
-            self.assertIn("engine", agent("job-edit", "m-p", "--model", bad).stderr)
+        for bad in ("", "xai/m"):
+            self.assertNotEqual(agent("job-edit", "m-p", "--model", bad).returncode, 0)
         self.assertEqual(agent("job-edit", "m-p", "--model", "openai/gpt-6").returncode, 0)
         self.assertEqual(jobs.load("m-p").model, "openai/gpt-6")
 

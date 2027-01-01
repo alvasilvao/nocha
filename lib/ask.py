@@ -4,7 +4,6 @@ import os
 import subprocess
 import tempfile
 
-import claude_run
 import jobs
 import netproxy
 import pi_run
@@ -29,47 +28,37 @@ LOCAL_TIMEOUT = 900  # a model on your own computer may be slow
 
 
 def draft(prompt, schema, timeout=180):
-    pi, proxy = pi_run.engine_of(None), None
+    model = jobs.default_model()
+    if not model:
+        raise Failed(pi_run.NEEDS_MODEL)
+    pi, proxy = pi_run.Pi(model), None
     env = dict(os.environ)
-    if pi:
-        cmd = [*pi.base([]), "--no-session"]
-        env.update(pi.environment())
-        if pi.local():  # its server is only reached through a proxy of ours
-            timeout = LOCAL_TIMEOUT
-            proxy = netproxy.Proxy(False, service=pi.hosts(), model=pi.server())
-            env.update(proxy.env(proxy.start()))
-            for k in ("NO_PROXY", "no_proxy"):
-                env.pop(k, None)
-        else:
-            env.pop("NODE_USE_ENV_PROXY")  # not confined: no proxy of ours
-        asked = f"{prompt}\n\nAnswer with one JSON object and nothing else, matching this schema:\n{json.dumps(schema)}"
+    cmd = [*pi.base([]), "--no-session"]
+    env.update(pi.environment())
+    if pi.local():  # its server is only reached through a proxy of ours
+        timeout = LOCAL_TIMEOUT
+        proxy = netproxy.Proxy(False, service=pi.hosts(), model=pi.server())
+        env.update(proxy.env(proxy.start()))
+        for k in ("NO_PROXY", "no_proxy"):
+            env.pop(k, None)
     else:
-        cmd = [claude_run.CLAUDE, "-p", "--tools", "", "--strict-mcp-config", "--permission-mode", "dontAsk",
-               "--output-format", "json", "--json-schema", json.dumps(schema),
-               "--model", os.environ.get("JOB_DRAFT_MODEL") or jobs.default_engine()[1] or "sonnet"]
-        asked = prompt
+        env.pop("NODE_USE_ENV_PROXY", None)  # not confined: no proxy of ours
+    asked = f"{prompt}\n\nAnswer with one JSON object and nothing else, matching this schema:\n{json.dumps(schema)}"
     try:
         with tempfile.TemporaryDirectory(prefix="draft-") as cwd:
             r = subprocess.run(cmd, cwd=cwd, env=env, input=asked, capture_output=True, text=True, timeout=timeout)
     finally:
         if proxy:
             proxy.close()
-    meter = usage.Meter()
+    meter = usage.Meter("pi")
     for line in r.stdout.splitlines():
         meter.feed(as_object(line))
     usage.record(meter, {"kind": "draft"})
-    if pi:
-        ends = [pi.end(ev) for line in r.stdout.splitlines() if (ev := as_object(line)) and pi.end(ev)]
-        ok, said = ends[-1] if ends else (False, (r.stderr or r.stdout).strip())
-        d = as_object(said) if ok else None
-    else:
-        out = as_object(r.stdout)
-        if out is None:
-            raise Failed(f"Claude didn't answer: {(r.stderr or r.stdout).strip()[:300]}")
-        ok, said = not out.get("is_error"), str(out.get("result") or "Claude failed")
-        d = out.get("structured_output") or (as_object(said) if ok else None)
+    ends = [pi.end(ev) for line in r.stdout.splitlines() if (ev := as_object(line)) and pi.end(ev)]
+    ok, said = ends[-1] if ends else (False, (r.stderr or r.stdout).strip())
+    d = as_object(said) if ok else None
     if not ok:
-        raise Failed(said[:300] or f"{'pi' if pi else 'Claude'} failed")
+        raise Failed(said[:300] or "Pi failed")
     if not isinstance(d, dict):
         raise Failed("The draft wasn't in the expected shape")
     return d

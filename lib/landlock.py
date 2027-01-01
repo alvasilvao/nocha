@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Confine a run with Landlock: it, and everything it starts, writes only inside its places.
 
-How every run is confined (lib/claude_run.py): bubblewrap or unshare
+How every run is confined (lib/runner.py): bubblewrap or unshare
 need namespaces that Docker's default settings refuse (tried 2026-12-19). Landlock needs neither root
 nor namespaces; Linux 5.13 or later. A refused write fails with "Permission denied".
 
 Reads: with --read, a run may read (and run programs from) only those places and its write places;
-without it, reads stay open. claude_run gives it the system's folders and the job's own places, so
+without it, reads stay open. runner gives it the system's folders and the job's own places, so
 not the data folder's secrets (.env), Nocha's database or other jobs.
 
 Landlock only grants: it can't make a folder read-only inside a writable one. A `keep` folder

@@ -296,7 +296,7 @@ def _access_line(rules):
 
 
 def actions_text():
-    """For {{EDITABLE}} in lib/claude-prompt.md, in the default agent's DM: the agents, and how to ask for changes."""
+    """For {{EDITABLE}} in lib/dm-prompt.md, in the default agent's DM: the agents, and how to ask for changes."""
     lines = ["You run this Nocha: when I ask, you make, change, move, pause and delete its agents and jobs yourself. "
              "Never send me to the Agents page for it, or leave me a setup to paste. The agents now:"]
     for x in agents.all_agents():

@@ -1,6 +1,4 @@
-// Signing in from the page (Settings → AI): Claude through bin/claude-login (`claude auth login` in a
-// pseudo-terminal), pi through bin/pi-login. Both give a link and take what comes back. One sign-in at a
-// time, in memory (a Nocha restart forgets it: start again). Server only.
+// One Pi sign-in at a time, kept in memory until the server restarts.
 import { execFile, spawn } from 'node:child_process'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import path from 'node:path'
@@ -11,11 +9,10 @@ import type { LocalServer } from '#/server/local-model.server'
 import { CODE } from '#/server/paths.server'
 
 const run = promisify(execFile)
-const tool = () => process.env.CLAUDE_LOGIN || path.join(CODE, 'bin', 'claude-login')
 const piTool = () => process.env.PI_LOGIN || path.join(CODE, 'bin', 'pi-login')
 const aiConfig = () => path.join(CODE, 'bin', 'ai-config')
 
-export type Engine = { engine: 'claude' | 'pi'; model: string }
+export type ModelChoice = { model: string }
 export type PiStatus = {
   loggedIn: string[]
   models: Record<string, string[]>
@@ -28,20 +25,16 @@ export type PiStatus = {
 export type Link = { url: string; say?: string; code?: boolean; enter?: string }
 
 /** Which AI runs what doesn't say otherwise (nocha.toml); `chosen`: false while that's only the default. */
-export async function engineChoice(): Promise<Engine & { chosen: boolean }> {
+export async function modelChoice(): Promise<ModelChoice & { chosen: boolean }> {
   try {
-    return JSON.parse((await run(aiConfig(), [], { timeout: 30_000 })).stdout) as Engine & { chosen: boolean }
+    return JSON.parse((await run(aiConfig(), [], { timeout: 30_000 })).stdout) as ModelChoice & { chosen: boolean }
   } catch {
-    return { engine: 'claude', model: '', chosen: false }
+    return { model: '', chosen: false }
   }
 }
 
 export type Ai = {
-  /** The AI in use: chosen in Settings → AI, or Claude signed in with nothing chosen (from before there was a
-   *  choice, or in a terminal). null on a new install: nobody has picked one. */
-  choice: Engine | null
-  /** Claude Code is signed in. */
-  claude: boolean
+  choice: ModelChoice | null
   pi: PiStatus
   /** A server of your own; its models are also in pi's, as `local`. */
   local: LocalServer
@@ -50,14 +43,14 @@ export type Ai = {
 }
 
 export async function aiState(): Promise<Ai> {
-  const [{ chosen, ...c }, claude, signedIn, local] = await Promise.all([engineChoice(), claudeStatus(), piStatus(), localServer()])
+  const [{ chosen, ...c }, signedIn, local] = await Promise.all([modelChoice(), piStatus(), localServer()])
   const pi: PiStatus = local.url ? { ...signedIn, loggedIn: [...signedIn.loggedIn, 'local'], models: { ...signedIn.models, local: local.models } } : signedIn
-  return { choice: chosen || claude.loggedIn ? c : null, claude: claude.loggedIn, pi, local, searchKey: !!process.env.EXA_API_KEY }
+  return { choice: chosen ? c : null, pi, local, searchKey: !!process.env.EXA_API_KEY }
 }
 
-export async function chooseEngine(c: Engine) {
-  await run(aiConfig(), ['set', c.engine, ...(c.model ? [c.model] : [])], { timeout: 30_000 })
-  return engineChoice()
+export async function chooseModel(c: ModelChoice) {
+  await run(aiConfig(), ['set', c.model], { timeout: 30_000 })
+  return modelChoice()
 }
 
 export async function piStatus(): Promise<PiStatus> {
@@ -71,40 +64,23 @@ export async function piStatus(): Promise<PiStatus> {
 }
 
 /** Whether the chosen AI is signed in. */
-export async function aiStatus(): Promise<ClaudeStatus> {
-  const c = await engineChoice()
-  if (c.engine !== 'pi') return claudeStatus()
+export async function aiStatus(): Promise<AiStatus> {
+  const c = await modelChoice()
+  if (!c.chosen) return { loggedIn: false }
   const provider = c.model.split('/')[0]!
   if (provider === 'local') return { loggedIn: !!process.env.LOCAL_MODEL_URL, authMethod: provider }
   return { loggedIn: (await piStatus()).loggedIn.includes(provider), authMethod: provider }
 }
 
-export type ClaudeStatus = { loggedIn: boolean; authMethod?: string; email?: string; subscription?: string; error?: string }
-
-/** Whether Claude Code is signed in here, and how. */
-export async function claudeStatus(): Promise<ClaudeStatus> {
-  try {
-    const s = JSON.parse((await run(tool(), ['status'], { timeout: 30_000 })).stdout) as Record<string, unknown>
-    const str = (k: string) => (typeof s[k] === 'string' ? (s[k] as string) : undefined)
-    return {
-      loggedIn: s.loggedIn === true,
-      authMethod: str('authMethod'),
-      email: str('email') ?? str('emailAddress'),
-      subscription: str('subscriptionType') ?? str('subscription'),
-      error: str('error'),
-    }
-  } catch (e) {
-    return { loggedIn: false, error: e instanceof Error ? e.message : String(e) }
-  }
-}
+export type AiStatus = { loggedIn: boolean; authMethod?: string; error?: string }
 
 type Ended = { ok: boolean; said: string; retry?: boolean }
 type Login = { who: string; child: ChildProcessWithoutNullStreams; url: Promise<Link>; done: Promise<Ended>; next: () => Promise<Ended> }
 /** `__loginEnded`: how the last one ended, for a page that comes back to ask (a phone that was away signing in). */
-const g = globalThis as unknown as { __claudeLogin?: Login; __loginEnded?: Ended & { who: string } }
+const g = globalThis as unknown as { __providerLogin?: Login; __loginEnded?: Ended & { who: string } }
 
-function begin(provider: string | null): Login {
-  const child = spawn(provider ? piTool() : tool(), provider ? ['start', provider] : ['start'], { stdio: ['pipe', 'pipe', 'pipe'] })
+function begin(provider: string): Login {
+  const child = spawn(piTool(), ['start', provider], { stdio: ['pipe', 'pipe', 'pipe'] })
   const lines = createInterface({ input: child.stdout })
   let gotUrl: (u: Link) => void = () => {}
   let gotDone: (d: Ended) => void = () => {}
@@ -115,7 +91,7 @@ function begin(provider: string | null): Login {
   })
   const done = new Promise<Ended>((resolve) => (gotDone = resolve))
   void done.then((d) => {
-    if (g.__claudeLogin?.child === child) g.__loginEnded = { ...d, who: provider ?? 'claude' }
+    if (g.__providerLogin?.child === child) g.__loginEnded = { ...d, who: provider }
   })
   // The answer to the code just sent: refused (another try, same sign-in) or the end.
   const next = () => Promise.race([done, new Promise<Ended>((r) => (gotRetry = r))])
@@ -133,27 +109,26 @@ function begin(provider: string | null): Login {
     gotDone({ ok: false, said: 'The sign-in ended.' })
     // After `done` has been told.
     void done.then(() => {
-      if (g.__claudeLogin?.child === child) g.__claudeLogin = undefined
+      if (g.__providerLogin?.child === child) g.__providerLogin = undefined
     })
   })
   url.catch(() => child.kill())
-  return { who: provider ?? 'claude', child, url, done, next }
+  return { who: provider, child, url, done, next }
 }
 
-/** Starts a sign-in (or goes on with the one started): Claude's, or with a provider pi's. */
-export async function startClaudeLogin(provider: string | null = null): Promise<Link> {
-  const cur = g.__claudeLogin
-  if (cur && cur.child.exitCode === null && cur.who === (provider ?? 'claude')) return cur.url
+export async function startProviderLogin(provider: string): Promise<Link> {
+  const cur = g.__providerLogin
+  if (cur && cur.child.exitCode === null && cur.who === provider) return cur.url
   cur?.child.kill()
   g.__loginEnded = undefined
-  g.__claudeLogin = begin(provider)
-  return g.__claudeLogin.url
+  g.__providerLogin = begin(provider)
+  return g.__providerLogin.url
 }
 
 /** What the sign-in page gave, typed into the login ('' when there's nothing to paste: wait for it);
  * then whether it worked. */
-export async function sendClaudeCode(code: string): Promise<ClaudeStatus & { said?: string }> {
-  const cur = g.__claudeLogin
+export async function sendLoginCode(code: string): Promise<AiStatus & { said?: string }> {
+  const cur = g.__providerLogin
   const c = code.trim()
   if (!cur) throw new Error('No sign-in going: start again')
   if (c && !/^[\w#.~:/?&=%+-]{8,4000}$/.test(c)) throw new Error('That doesn’t look right: copy it whole')
@@ -163,11 +138,7 @@ export async function sendClaudeCode(code: string): Promise<ClaudeStatus & { sai
   const end = await Promise.race([answer, timeout])
   if (end.retry) return { loggedIn: false, said: end.said }
   cur.child.stdin.end()
-  if (cur.who === 'claude') {
-    const status = await claudeStatus()
-    return { ...status, said: status.loggedIn ? undefined : end.said }
-  }
-  g.__claudeLogin = undefined
+  g.__providerLogin = undefined
   return { loggedIn: end.ok, authMethod: cur.who, said: end.ok ? undefined : end.said }
 }
 
@@ -175,23 +146,22 @@ export async function sendClaudeCode(code: string): Promise<ClaudeStatus & { sai
 export function loginProgress(provider: string): { going: boolean; ok?: boolean; said?: string } {
   const ended = g.__loginEnded
   if (ended?.who === provider) return { going: false, ok: ended.ok, said: ended.said }
-  if (g.__claudeLogin?.who === provider) return { going: true }
+  if (g.__providerLogin?.who === provider) return { going: true }
   return { going: false, ok: false, said: 'The sign-in was interrupted: start again.' }
 }
 
-/** Signs out of Claude, or of one of pi's providers (its key, for those with one). */
-export async function signOut(provider: string | null) {
-  cancelClaudeLogin()
-  const { stdout } = await run(provider ? piTool() : tool(), provider ? ['logout', provider] : ['logout'], { timeout: 40_000 })
+export async function signOut(provider: string) {
+  cancelProviderLogin()
+  const { stdout } = await run(piTool(), ['logout', provider], { timeout: 40_000 })
   const end = JSON.parse(stdout.trim().split('\n').pop() || '{}') as Partial<Ended>
   if (!end.ok) throw new Error(end.said || 'Couldn’t sign out')
-  const still = provider ? (await piStatus()).loggedIn.includes(provider) : (await claudeStatus()).loggedIn
+  const still = (await piStatus()).loggedIn.includes(provider)
   if (still) throw new Error('It’s still signed in: a key or token set on the computer Nocha runs on may do it.')
 }
 
 /** Stops a sign-in going. */
-export function cancelClaudeLogin() {
-  g.__claudeLogin?.child.kill()
-  g.__claudeLogin = undefined
+export function cancelProviderLogin() {
+  g.__providerLogin?.child.kill()
+  g.__providerLogin = undefined
   g.__loginEnded = undefined
 }

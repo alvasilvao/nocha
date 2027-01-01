@@ -54,10 +54,7 @@ services:
         target: /notes/.nocha
         read_only: true
         tmpfs: { size: 4096 }
-      # Claude's sign-in, Nocha's own (never your ~/.claude): a named volume, so its config stays
-      # root's and runs can't change it (docker/start checks).
-      - claude:/home/node/.claude
-      # pi's sign-in (bin/nocha exec pi, then /login), for jobs with engine = "pi".
+      # Pi credentials are shared across spaces in this installation.
       - pi:/home/node/.pi/agent
     # A setuid program can't make anyone root in it (the image has none; this is in case).
     security_opt:
@@ -84,7 +81,7 @@ services:
   # asked (Settings → Phone & devices, Welcome, bin/nocha phone): no sign-in, no network.
   # Nocha never gets its socket: a run with a shell could reach that (Landlock doesn't stop a connection
   # to a socket) and turn Funnel on, or sign the node in to another tailnet. They talk through files in
-  # the data folder's state/tailscale/, which runs can neither read nor write (lib/claude_run.py):
+  # the data folder's state/tailscale/, which runs can neither read nor write (lib/runner.py):
   #   status.json   this machine's status, without the other machines (written every 2 s)
   #   served.json   what it serves (tailscale serve status)
   #   login         Nocha asks for a sign-in link (it shows up in status.json's AuthURL; up.log)
@@ -214,7 +211,5 @@ volumes:
   recovery:
   management:
     name: ${NOCHA_CONTAINER:-nocha}-management
-  claude:
-    name: ${NOCHA_CLAUDE_VOLUME:-nocha-claude}
   pi:
     name: ${NOCHA_PI_VOLUME:-${NOCHA_CONTAINER:-nocha}-pi}

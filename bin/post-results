@@ -7,7 +7,7 @@
 Results are jobs/<job>/data/**/*.md; the channel is the job, shown as its label file says.
 Unchanged files are skipped by Nocha; a rewritten file replaces its message (as unread).
 --all runs every 2 min (bin/nocha-scheduler's nocha-sync) to pick up results edited by hand or
-written by something other than bin/claude-job. A file that can't be posted (a broken link, say) is
+written by something other than bin/job-run. A file that can't be posted (a broken link, say) is
 reported, and the rest go on. What it has posted is in state/posted.json, so it sends only what's new:
 all of it again once a day, or when Nocha's database is another file (a backup put back).
 """

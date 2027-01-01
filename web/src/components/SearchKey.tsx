@@ -1,7 +1,7 @@
 // Settings → AI: web search for the models without one of their own (lib/websearch.py). It works without a key.
 import { useState } from 'react'
 import { Button } from '#/components/ui/button'
-import { saveSearchKey } from '#/functions/claude-login'
+import { saveSearchKey } from '#/functions/ai-login'
 
 export function SearchKey({ saved, onSaved }: { saved: boolean; onSaved: (saved: boolean) => void }) {
   const [key, setKey] = useState('')

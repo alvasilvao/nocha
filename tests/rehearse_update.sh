@@ -61,7 +61,7 @@ is() { [[ "$(version)" == "$1" ]] || { echo "Nocha is $(version), not $1"; exit 
 
 docker run -d --name "$N-registry" -p 127.0.0.1:5056:5000 registry:2 >/dev/null
 settings() { # folder: this rehearsal's own names, never the real Nocha's
-  printf 'NOCHA_CONTAINER=%s\nNOCHA_PORT=%s\nNOCHA_CLAUDE_VOLUME=%s-claude\n' "$N" "$PORT" "$N" >"$1/.env"
+  printf 'NOCHA_CONTAINER=%s\nNOCHA_PORT=%s\nNOCHA_PI_VOLUME=%s-pi\n' "$N" "$PORT" "$N" >"$1/.env"
 }
 mkdir -p "$T/data" "$T/notes" "$T/home" "$T/app"
 git clone -q --bare "$SRC" "$O"
@@ -146,7 +146,7 @@ is v0.0.4
 curl -fsS -m 10 "http://127.0.0.1:$PORT/api/health" >/dev/null
 [[ "$(cat "$T"/notes-data-before-*/old)" == old && ! -e "$T/notes/.nocha" && -f "$T/home/Nocha/.nocha/nocha.toml" && "$(cat "$T/notes/mine.md")" == mine ]] ||
   { echo "the one before wasn't put aside whole"; exit 1; }
-docker volume inspect "$N-claude" >/dev/null || { echo "the sign-in before is gone"; exit 1; }
+docker volume inspect "$N-pi" >/dev/null || { echo "the sign-in before is gone"; exit 1; }
 say "Back to the one before, as docs/install.md says"
 "$T/moved/bin/nocha" stop >"$T/setup.log" 2>&1
 mv "$T"/notes-data-before-* "$T/notes/.nocha"
@@ -155,7 +155,7 @@ docker rm -f "$N" "$N-tailscale" "$N-updater" >/dev/null
 HOME="$T/home" "$T/moved/bin/nocha" update </dev/null >"$T/setup.log" 2>&1
 is v0.0.4
 [[ "$(docker exec "$N" cat /data/old)" == old && "$(docker exec "$N" cat /notes/mine.md)" == mine ]] || { echo "it isn't the one before"; exit 1; }
-docker inspect -f '{{range .Mounts}}{{.Name}} {{end}}' "$N" | grep -qw -- "$N-claude" || { echo "its sign-in isn't back"; exit 1; }
+docker inspect -f '{{range .Mounts}}{{.Name}} {{end}}' "$N" | grep -qw -- "$N-pi" || { echo "its sign-in isn't back"; exit 1; }
 
 docker exec "$N" sh -c 'test -s /data/state/space-id && test ! -e /notes/.nocha/state'
 say "All good"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context for the weekly recap (bin/claude-job puts this in place of {{CONTEXT}}): the week, Monday to
+"""Context for the weekly recap (bin/job-run puts this in place of {{CONTEXT}}): the week, Monday to
 Sunday, that ends today if it's Sunday, else on the last Sunday (a missed run catches up). See recap.py.
 """
 import datetime as dt

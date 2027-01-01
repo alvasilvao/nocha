@@ -17,6 +17,6 @@ const link = (left: SetupStep[]) => {
   return a && [a.getAttribute('href'), a.textContent?.trim()]
 }
 
-it('goes to the first step left', () => expect(link(['write', 'claude', 'channel'])).toEqual(['/claude', 'Set up Nocha']))
+it('goes to the first step left', () => expect(link(['write', 'ai', 'channel'])).toEqual(['/ai', 'Set up Nocha']))
 it('names it once only those for when you want are left', () => expect(link(['voice', 'explore'])).toEqual(['/explore', 'Next: Explore your notes']))
 it('isn’t there once nothing is', () => expect(link([])).toBeNull())
