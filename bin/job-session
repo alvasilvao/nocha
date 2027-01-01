@@ -5,16 +5,16 @@
 
 Progress goes to stdout (bin/run-record keeps it in the data folder's state/runs/).
 
-1. Runs Claude headless with the prompt, showing one line per step.
+1. Runs Pi headless with the prompt, showing one line per step.
 2. Once the result is saved in data/, runs the job's `after` script with it if there is one, and posts it to the job's Nocha
    channel (bin/post-results) when its `post` is "channel" (job.toml; lib/jobs.py). A result is the newest
    markdown file written in data/ during the run; for a job that doesn't post it, a .json file counts too.
    A job whose `post` is { thread = "<channel>", under = "<note>" } (e.g. `daily`, `{daily}/{date}`; {daily} is the
-   daily notes' folder, nocha.toml's [folders], and {date} the result's name) posts Claude's last words as a reply under that note's post, with its session:
+   daily notes' folder, nocha.toml's [folders], and {date} the result's name) posts the run's last words as a reply under that note's post, with its session:
    my replies there continue this run's conversation (bin/bot-reply), as on a job's own post.
    A run that saves data/skipped.txt (one line: why) instead of a result has decided there's nothing
    worth posting today: nothing is posted, and it isn't a failure.
-Exits 0 when the result is saved (and its `after` worked) or the run skipped, 75 when Claude's usage
+Exits 0 when the result is saved (and its `after` worked) or the run skipped, 75 when its provider's usage
 limit refused it (it runs again when that resets: lib/limits.py), 1 otherwise.
 """
 import fcntl
@@ -49,7 +49,7 @@ MODEL_GONE = re.compile(r"(?i)\bmodel\b.{0,80}(not found|not exist|not supported
 
 
 def run_job(job, prompt):
-    """Run Claude headless in the job folder. Returns (claude session id, succeeded, its last words).
+    """Run Pi headless in the job folder. Returns (its session id, succeeded, its last words).
     It follows its job.toml's rules and writes only to its `write` places, the OS enforcing it
     (runner.run_rules, runner.run confine)."""
     job_dir = job.dir
@@ -69,7 +69,7 @@ def run_job(job, prompt):
     provider = pi.provider()
     until = None if ok else limits.pi_reached(transcript)
     if until:
-        limits.hold(until, job_dir.name, provider)
+        limits.hold(provider, until, job_dir.name)
         whose = limits.whose(provider)
         print(f"⏸ {whose} usage limit is reached: {job_dir.name} runs again after {limits.when(until)}.", flush=True)
         log(f"limit {job_dir.name}: until {until} claude_session={sid}")
@@ -97,31 +97,31 @@ def run_after(job, result):
     return r.returncode == 0
 
 
-def post_to_nocha(job, md, claude_sid, web=False):
+def post_to_nocha(job, md, sid, web=False):
     """Post the result to the job's Nocha channel (bin/post-results; queued if Nocha is down)."""
     cmd = [str(ROOT / "bin" / "post-results"), job, str(md)]
-    if claude_sid:
+    if sid:
         # The job too: a reply in the post's Nocha thread resumes this conversation in its folder (bin/bot-reply).
-        cmd += ["--meta", f"claudeSession={claude_sid}", "--meta", f"job={job}"]
+        cmd += ["--meta", f"claudeSession={sid}", "--meta", f"job={job}"]
     if web:
         cmd += ["--meta", "web=true"]  # its pictures and links load by themselves (web/src/server/message-view.server.ts)
     r = subprocess.run(cmd, capture_output=True, text=True)
     log(f"nocha {job}: {(r.stdout or r.stderr).strip()}")
 
 
-def reply_under_note(job, md, claude_sid, answer):
+def reply_under_note(job, md, sid, answer):
     """Posts the run's last words under the post of the note the job's post setting names (see above)."""
     job_dir = job.dir
     channel, note = job.post["channel"], job.post["under"]
-    if not answer or not runner.is_session_id(claude_sid):
-        log(f"reply-under {job_dir.name}: nothing to post (answer={bool(answer)} session={claude_sid})")
+    if not answer or not runner.is_session_id(sid):
+        log(f"reply-under {job_dir.name}: nothing to post (answer={bool(answer)} session={sid})")
         return
     who = nocha_client.author_of(job)  # its agent
     # The day's note has the name daily notes have here (jobs.daily_id), the result always its day's.
     day = daily.read_name(md.stem, daily.ISO) if note == jobs.with_folders("{daily}/{date}") else None
     msg = {"channel": channel, "threadNote": jobs.daily_id(day) if day else note.replace("{date}", md.stem), "body": answer,
            "author": job_dir.name, "authorName": who["label"], "authorIcon": who["icon"],
-           "meta": {"claudeSession": claude_sid, "job": job_dir.name, **({"web": True} if job.rules.web else {})}}
+           "meta": {"claudeSession": sid, "job": job_dir.name, **({"web": True} if job.rules.web else {})}}
     try:
         msg_id = nocha_client.post(msg)
     except nocha_client.Rejected as e:
@@ -193,7 +193,7 @@ def main():
     if home:
         prompt += (ROOT / "lib" / "keep-notes.md").read_text().replace("{{NOTES_FOLDER}}", f"{home}/")
     with nocha_client.writer_session(job, "run", permissions.notes_places(spec)):
-        claude_sid, ok, answer = run_job(spec, prompt)
+        sid, ok, answer = run_job(spec, prompt)
     no_post = spec.post["kind"] != "channel"
     md = newest_result(job_dir, started, ("*.md", "*.json") if no_post else ("*.md",)) if ok else None
     with nocha_client.writer_session(job, "after", [jobs.NOTES] if md and spec.file("after") else []):
@@ -201,18 +201,18 @@ def main():
     skip = job_dir / "data" / "skipped.txt"
     if ok and not md and skip.exists() and skip.stat().st_mtime >= started:
         why = skip.read_text().strip().splitlines()[:1] or [""]
-        log(f"skipped {job}: {why[0][:200]} claude_session={claude_sid}")
+        log(f"skipped {job}: {why[0][:200]} claude_session={sid}")
         print(f"– Nothing to post today: {why[0]}", flush=True)
         sys.exit(0)
 
-    log(f"{'done' if md else 'FAILED'} {job} result={md} claude_session={claude_sid}")
+    log(f"{'done' if md else 'FAILED'} {job} result={md} claude_session={sid}")
     if md and not no_post:
-        post_to_nocha(job, md, claude_sid, spec.rules.web)
+        post_to_nocha(job, md, sid, spec.rules.web)
     if md and after_ok and spec.post["kind"] == "thread":
-        reply_under_note(spec, md, claude_sid, answer)
+        reply_under_note(spec, md, sid, answer)
 
     if not md:
-        # Claude's own words when it stopped short ("Not logged in · Please run /login"): the run's
+        # Its own words when it stopped short (not signed in, say): the run's
         # log and ~alerts then say why, not only that it failed.
         said = f" Pi said: {answer.strip()[:300]}" if not ok and (answer or "").strip() else ""
         # A provider no longer has its model: Settings → AI says which to use instead (bin/ai-models).

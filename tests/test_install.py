@@ -109,6 +109,13 @@ class Install(unittest.TestCase):
         self.assertIn("already, set up from another folder. Nothing changed", said)
         self.assertFalse((self.home / ".local").exists())
 
+    def test_another_nocha_after_a_rollback_is_named_by_its_folder(self):
+        (self.home / "elsewhere").mkdir()
+        self.write("from", f"{self.home}/elsewhere/compose.yml,/tmp/tmp.abc")
+        said, code = self.run_it()
+        self.assertEqual(code, 1)
+        self.assertIn("set up from another folder (~/elsewhere). Nothing changed", said)
+
     def test_update_is_what_enter_does(self):
         self.install()
         said, code = self.run_it([""])

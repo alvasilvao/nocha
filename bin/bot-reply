@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
-"""Answers my reply in a Nocha thread: the job's Claude, continuing the conversation that wrote the post.
+"""Answers my reply in a Nocha thread: the job's AI, continuing the conversation that wrote the post.
 
     bot-reply <spec.json>
 
 Started by Nocha (web/src/server/answers.server.ts), through bin/nocha-reply, as `nocha-reply-<id>-…`, when I
-reply on a post from a Claude run. The spec (state/replies/<reply id>.json, written by Nocha) says the
-channel, the post (thread) id, the job, the Claude session to continue, and my text.
+reply on a post from a job's run. The spec (state/replies/<reply id>.json, written by Nocha) says the
+channel, the post (thread) id, the job, the session to continue, and my text.
 
 1. One answer at a time per thread (a lock per thread: a reply sent meanwhile waits), and at most 3
    answers at once (MAX_RUNS lock files in state/claude-slots/). Scheduled jobs don't take a slot:
    the scheduler starts them, with the same limits (lib/runner.py).
-2. Resumes the session in jobs/<job>/ with only the job's own allow list (`--permission-mode
-   dontAsk`: nothing else is approved, whatever the default mode in ~/.claude/settings.json), no MCP
-   servers, and lib/reply-prompt.md around my text, once: the thread's next replies are only my text, and
-   what changed of it since (told_before; reply_prompt.continued_prompt). If Claude no longer has that session (~30 days),
+2. Resumes the session in jobs/<job>/ with only the job's own allow list (nothing else is approved) and lib/reply-prompt.md around my text, once: the thread's next replies are only my text, and
+   what changed of it since (told_before; reply_prompt.continued_prompt). If that session is gone (~30 days),
    a fresh conversation gets the post and the thread so far instead.
    Writing: none of the job's own write rules (an answer doesn't touch data/, the job's output), only
    the job's EDITABLE files, when I ask for a change: prompt.md, instructions.md (the job's own standing instructions) and its schedule (job.toml's
@@ -23,7 +21,7 @@ channel, the post (thread) id, the job, the Claude session to continue, and my t
    Never in the job's scheduled runs: they read the web, and a page must not rewrite the job.
    The notes: a conversation with me follows the vault's rules, whichever job it's on, unless that job
    has the web (then only the notes its job may read: access.thread): its allow and deny lists (~/notes/.claude/settings.json, anchored to the vault) and its
-   AGENTS.md (in the prompt, or a new conversation's system prompt: the job's folder isn't the vault, so Claude wouldn't
+   AGENTS.md (in the prompt, or a new conversation's system prompt: the job's folder isn't the vault, so Pi wouldn't
    read it). A scheduled run follows only its job's rules.
 3. Checks what changed in jobs/<job>/ (data/ and scratch/ aside): a change to any other file is
    undone; a schedule bin/job-schedule refuses is put back; the scheduler reads a good one. The
@@ -95,7 +93,7 @@ MAX_RUNS = 3  # answers at once (this box is also a prod server); jobs aren't co
 # The unit's RuntimeMaxSec is 20 min, waiting included. Everything here fits in it: waiting for the
 # thread and a slot at most WAIT_MAX, then the answer gets what's left, minus a margin to post.
 BUDGET = 19 * 60
-AGENT_BUDGET = 29 * 60  # Claude in Nocha: RuntimeMaxSec=1800 (answers.server.ts)
+AGENT_BUDGET = 29 * 60  # a DM: RuntimeMaxSec=1800 (answers.server.ts)
 WAIT_MAX = 8 * 60
 STARTED = time.monotonic()
 
@@ -400,7 +398,7 @@ def main():
         dm_files = []
         rules = runner.run_rules(job_dir, may=may, seen=seen_files)
         prompt = mention_prompt(spec, may, commands_text(rules))
-    elif agent:  # Claude in Nocha writes notes, within the vault's rules
+    elif agent:  # an agent in a DM writes notes, within the vault's rules
         dm_files = [f for *_, editable, _w in dm_jobs for f in editable]
         if dm_agent(spec) == agents.DEFAULT_AGENT:
             seen_files += other_jobs_files({name for name, *_ in dm_jobs})
@@ -436,9 +434,9 @@ def main():
     print(f"reply {reply_id} in thread {thread_id} ({job}): {'fresh' if fresh else 'resuming ' + session}", flush=True)
     left = (AGENT_BUDGET if agent else BUDGET) - (time.monotonic() - STARTED) - 30  # 30 s to post
     # A conversation writes only to the vault (its off-limits folders aside) and, in a job's thread, the
-    # job's editable files: the OS enforces it, whatever Claude runs (runner.confined).
+    # job's editable files: the OS enforces it, whatever it runs (runner.confined).
     confine = may.write + (dm_files if agent else run_state["editable"] + ([run_state["scripts"]] if run_state.get("scripts") else []) + run_state["work"])
-    # The notes it changes are put down to it (Nocha's note Changes): the job, or Claude in Nocha.
+    # The notes it changes are put down to it (Nocha's note Changes): the job, or the agent.
     # Notes changed in a DM are put down to it (dm-<agent>: New in notes names the agent).
     dm = f"dm-{dm_agent(spec)}" if mention else str(spec.get("channel") or f"dm-{agents.DEFAULT_AGENT}")
     with nocha_client.writer_session(dm if agent else job, "agent" if agent else "reply", may.write):
@@ -500,7 +498,7 @@ def main():
         return 0
     until = None if ok else limits.pi_reached(transcript)
     if until:
-        limits.hold(until, provider=pi.provider())
+        limits.hold(pi.provider(), until)
         whose = limits.whose(pi.provider())
         fail(spec, reply_id, f"{whose} usage limit is reached: ask again after {limits.when(until)}", report=report)
         return 1

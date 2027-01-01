@@ -34,6 +34,7 @@ link_command() {
 not_another() {
   local from dir=""
   from="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$NAME" 2>/dev/null || true)"
+  from="${from%%,*}" # the first: after a rollback there are two (bin/nocha, compose)
   [[ -n "$from" && "$(dirname "$from")" != "$APP" ]] || return 0
   # The folder it was started from may be gone since (bin/nocha deploy's copy).
   [[ ! -d "$(dirname "$from")" ]] || dir=" ($(short "$(dirname "$from")"))"

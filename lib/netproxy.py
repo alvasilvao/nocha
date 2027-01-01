@@ -1,9 +1,9 @@
 """A run's way out to the network: a small HTTP proxy, one per run, in the process that starts it.
 
 Landlock lets a confined run connect only to this proxy's port (lib/runner.py, landlocked; Linux
-6.7 or later), and the run finds it through HTTPS_PROXY / HTTP_PROXY, which Claude Code, curl, Python
+6.7 or later), and the run finds it through HTTPS_PROXY / HTTP_PROXY, which Pi, curl, Python
 and most tools follow. The proxy then decides where it may go, so the job's `web` rule is held by the
-operating system too, not only by Claude's own permissions (docs/what-a-job-can-do.md):
+operating system too, not only by Pi's own permissions (docs/what-a-job-can-do.md):
 
 - `web = true`: any public address on ports 80 and 443 (NOCHA_RUN_PORTS). Never this machine, the local
   network or the tailnet (100.64.0.0/10), so not Nocha, whatever address it's reached at.

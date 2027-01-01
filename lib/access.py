@@ -83,7 +83,7 @@ class Access:
 def vault_places(vault):
     """What a conversation may write in the vault, for runner.run: the vault, and the folders its own
     deny rules keep from edits (Edit(./Jobs/**) → Jobs/), which stay read-only. A glob rule
-    (./**/.channel) has no folder: Claude's rules still refuse it."""
+    (./**/.channel) has no folder: the run's rules still refuse it."""
     vault = pathlib.Path(vault).resolve()
     keep = []
     for rule in jobs.folder_rules(vault)[1]:
