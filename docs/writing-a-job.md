@@ -236,7 +236,7 @@ Both are scripts in any language. They run in the job's folder with `JOB_DIR`, `
   database (`$NOCHA_HOME/state/nocha.db`, read-only). Its output fills `{{CONTEXT}}`. Exit 10 means
   "nothing to do today": the run is skipped quietly. Any other non-zero exit fails the run. Try it with
   `bin/nocha exec bin/job-prepare <name> [args]`. For a job with the web it can open only the notes the job's
-  rules name (`lib/prepare.py`). One job may have both the web and your notes; to search
+  rules name, and no logs, backups or conversations (`lib/prepare.py`). One job may have both the web and your notes; to search
   about private ones without that risk, use two jobs, as `picks-topics` and
   `picks` do: one without the web writes what to look for, the other reads that.
 - **`after`** gets the result file's path. It runs outside the run's confinement, as your own code, so

@@ -534,6 +534,8 @@ export const MIGRATIONS: string[] = [
   `ALTER TABLE projects ADD COLUMN in_sidebar INTEGER NOT NULL DEFAULT 1;`,
   `ALTER TABLE projects ADD COLUMN description TEXT NOT NULL DEFAULT '';`,
   PROJECT_REFS,
+  // The text of notes as I last saw them is in a database of its own now (openSeen, below).
+  `DROP TABLE note_seen;`,
 ]
 
 /** The tables as they are: what bin/nocha's rollback compares too (same_tables). */
@@ -586,12 +588,35 @@ export function freeProjectRef(db: Database.Database, name: string, folder = '')
   return ref
 }
 
+/**
+ * note_seen, each note as I last saw it, with its text: in state/notes-seen.db, attached, so a query here names it as any
+ * other table. Apart, because scripts of jobs with the web may read nocha.db, but never the notes (lib/prepare.py), and
+ * so the nightly dump has no copy of them. Gone (a restored space)? Every note counts as seen as it is then
+ * (notes-new.server.ts seedOnce). True when it took the rows from nocha.db, where they were before.
+ */
+export function openSeen(db: Database.Database, file = path.join(ROOT, 'state', 'notes-seen.db')) {
+  db.prepare('ATTACH ? AS seen').run(file)
+  db.pragma('seen.journal_mode = WAL')
+  const has = (schema: string, table: string) => db.prepare(`SELECT 1 FROM ${schema}.sqlite_master WHERE type = 'table' AND name = ?`).get(table) !== undefined
+  const fresh = !has('seen', 'note_seen')
+  db.exec('CREATE TABLE IF NOT EXISTS seen.note_seen (note_id TEXT PRIMARY KEY, hash TEXT NOT NULL, body TEXT NOT NULL, seen_at INTEGER NOT NULL)')
+  if (has('main', 'note_seen')) {
+    db.exec('INSERT OR REPLACE INTO seen.note_seen (note_id, hash, body, seen_at) SELECT note_id, hash, body, seen_at FROM main.note_seen')
+    return true
+  }
+  if (fresh && has('main', 'settings')) db.exec("DELETE FROM main.settings WHERE key = 'note_seen_seeded'")
+  return false
+}
+
 function open() {
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true })
   const db = new Database(DB_PATH)
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
+  const moved = openSeen(db)
   migrate(db)
+  // What was deleted stays in the file's free pages until then.
+  if (moved) db.exec('VACUUM')
   // The Journal's folder is the daily notes' (nocha.toml's [folders]; migration 13 wrote the default, Daily).
   // A channel that folder had already leaves it, and its posts go to the Journal (feeds.server.ts syncFeeds).
   db.transaction(() => {

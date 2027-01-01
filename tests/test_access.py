@@ -161,12 +161,17 @@ class Scripts(Base):
         (NOCHA / "state").mkdir(exist_ok=True)
         (NOCHA / "state" / "notes-search.db").write_text("INDEX\n")
         self.addCleanup((NOCHA / "state" / "notes-search.db").unlink)
+        for f in ("state/notes-seen.db", "state/nocha.db.before-update", "state/pi-sessions/x/s.jsonl", "backup/nocha.sql", "logs/x.jsonl"):
+            had = (NOCHA / f).parent.exists()
+            (NOCHA / f).parent.mkdir(parents=True, exist_ok=True)
+            (NOCHA / f).write_text("COPY\n")
+            self.addCleanup(*((NOCHA / f).unlink,) if had else (shutil.rmtree, (NOCHA / f).parent, True))
         (NOTES / "link").symlink_to(NOTES / "Private")
         self.addCleanup((NOTES / "link").unlink)
         (job.dir / "data").mkdir(exist_ok=True)
         p = job.dir / "prepare"
         p.write_text(f"""#!/bin/bash
-cat {NOTES}/Study/n.md {NOTES}/Private/n.md {NOTES}/link/n.md {NOCHA}/history/h {recovery}/r {NOCHA}/state/notes-search.db 2>/dev/null
+cat {NOTES}/Study/n.md {NOTES}/Private/n.md {NOTES}/link/n.md {NOCHA}/history/h {recovery}/r {NOCHA}/state/notes-search.db {NOCHA}/{{state/notes-seen.db,state/nocha.db.before-update,state/pi-sessions/x/s.jsonl,backup/nocha.sql,logs/x.jsonl}} 2>/dev/null
 echo ok > data/a && mkdir -p data/sub && mv data/a data/sub/a && cat data/sub/a
 exit 0
 """)
@@ -180,7 +185,7 @@ exit 0
         self.assertEqual(self.seen(True), ["LESSON", "ok"])
 
     def test_without_it_any_note(self):
-        self.assertEqual(self.seen(False), ["LESSON", "SECRET", "SECRET", "HISTORY", "RECOVERY", "INDEX", "ok"])
+        self.assertEqual(self.seen(False), ["LESSON", "SECRET", "SECRET", "HISTORY", "RECOVERY", "INDEX", *["COPY"] * 5, "ok"])
 
     def test_the_recovery_volume_is_hidden(self):
         import prepare
