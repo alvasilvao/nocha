@@ -53,8 +53,7 @@ export function PushSettings({ config }: { config: Config }) {
       <Group title="This device">
         {!config.configured ? (
           <Body className="text-destructive">
-            Not set up on Nocha: put the <code className="rounded bg-muted px-1">VAPID_…</code> keys in <code className="rounded bg-muted px-1">.env</code> in
-            the <code className="rounded bg-muted px-1">.nocha</code> folder of your space and restart it.
+            Nocha has no keys for notifications. It makes them when it starts: restart it.
           </Body>
         ) : state === 'install' ? (
           <Body>

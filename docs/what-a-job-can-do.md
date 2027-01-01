@@ -53,7 +53,7 @@ Each rule is enforced twice where it can be:
    - **Reads**: only the job's `read` and `write` places, its own folder, the system's folders
      (`/usr`, `/etc`, …: `SYSTEM_READ`), the code's `bin/`, `lib/` and `templates/`, `nocha.toml`, Pi's
      folder, the conversations of the folder it works in, and where Pi, Node, Python, git and the job's `commands`
-     are installed. Not your home folder, the data folder's `.env` or database, other jobs, or notes
+     are installed. Not your home folder, Nocha's keys or database, other jobs, or notes
      outside its places. A tool installed somewhere else: `NOCHA_RUN_READ` (folders, `:` between them).
    - **The network** (Linux 6.7 or later): it may connect only to its own proxy (`lib/netproxy.py`, one
      per run, in the process that starts it; the run finds it through `HTTPS_PROXY`, which Pi,
@@ -64,7 +64,7 @@ Each rule is enforced twice where it can be:
      whichever address it's reached at. What it refused is in the run's log (`"refused"`).
      Nor through Nocha: pictures from the web in what a job with `web = false` posts wait for your tap,
      and its links get no preview (`web/src/server/message-view.server.ts` `loadsWeb`).
-   - **Secrets**: a run's environment has none: not the `.env`'s names (push keys, the voice key), nor
+   - **Secrets**: a run's environment has none: not the names in Nocha's keys file (push, voice), nor
      anything named like a key, token or password, nor your ssh or gpg agent or the user bus.
    - **Signals** (Linux 6.12 or later): it can't signal processes outside its confinement (Nocha, the
      scheduler, other runs).

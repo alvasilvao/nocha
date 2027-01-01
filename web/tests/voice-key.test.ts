@@ -1,10 +1,10 @@
-// The voice key from the page (server/voice-key.server.ts): into the data folder's .env, mode 600, the
-// other lines kept, used at once.
+// The voice key from the page (server/voice-key.server.ts): into Nocha's keys file (the data folder's .env in tests),
+// mode 600, the other lines kept, used at once. Which one is used is in nocha.toml.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { ROOT } from '#/server/paths.server'
+import { ROOT, checkConfig } from '#/server/paths.server'
 import { removeVoiceKey, setCustomVoice, setVoiceKey, switchVoice } from '#/server/voice-key.server'
 import { chosen, voiceProvider } from '#/server/voice-providers.server'
 
@@ -15,7 +15,9 @@ describe('voice key', () => {
     const before = process.env.MODEL_API_KEY
     fs.writeFileSync(env, 'VAPID_PUBLIC_KEY=abc\nMODEL_API_KEY=old\n')
     setVoiceKey('muse', '  sk-new  ')
-    expect(fs.readFileSync(env, 'utf8')).toBe('VAPID_PUBLIC_KEY=abc\nMODEL_API_KEY=sk-new\nVOICE_PROVIDER=muse\n')
+    expect(fs.readFileSync(env, 'utf8')).toBe('VAPID_PUBLIC_KEY=abc\nMODEL_API_KEY=sk-new\n')
+    expect(fs.readFileSync(path.join(ROOT, 'nocha.toml'), 'utf8')).toMatch(/\[voice\]\nprovider = "muse"\n/)
+    expect(() => checkConfig()).not.toThrow()
     expect(fs.statSync(env).mode & 0o777).toBe(0o600)
     expect(process.env.MODEL_API_KEY).toBe('sk-new')
     // docker/start reads .env as shell: whatever the key holds, it's only text there.
@@ -51,7 +53,7 @@ describe('voice key', () => {
     expect(() => setCustomVoice('box:8000', 'whisper', '')).toThrow(/http/)
     removeVoiceKey('custom')
     removeVoiceKey('groq')
-    expect(fs.readFileSync(env, 'utf8')).toBe('VAPID_PUBLIC_KEY=abc\nVOICE_PROVIDER=device\n')
-    delete process.env.VOICE_PROVIDER
+    expect(fs.readFileSync(env, 'utf8')).toBe('VAPID_PUBLIC_KEY=abc\n')
+    expect(fs.readFileSync(path.join(ROOT, 'nocha.toml'), 'utf8').match(/provider = .*/g)).toEqual(['provider = "device"'])
   })
 })

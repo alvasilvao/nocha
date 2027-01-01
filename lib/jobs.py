@@ -38,7 +38,7 @@ import re
 from nocha_home import (  # noqa: F401
     AGENTS, any_model, article_folders, BIN, claude_model, CODE, daily_file, daily_files, DAILY_FORMAT, daily_id, daily_original, DAILY_REFUSED, daily_setup, DAILY_SETUP, default_model, DEFAULT_FOLDERS,
     default_instructions, DEFAULT_VOICE, ENGINES, ensure_vault_rules, env_value, folder_rules, FOLDERS, HELP, how_nocha_works, how_notes_work,
-    instructions_files, JobError, JOBS, in_use, LOGS, model_that_counts, models_from, models_toml, NAME, NOTES, pi_model, PI_PROVIDERS, provider_of, REPLY, ROOT, runs_on,
+    instructions_files, JobError, JOBS, in_use, KEYS, LOGS, model_that_counts, models_from, models_toml, NAME, NOTES, pi_model, PI_PROVIDERS, provider_of, REPLY, ROOT, runs_on,
     SETTINGS, settings, STATE, TEMPLATES, toml_text, tomllib, VOICE, with_folders, with_model,
 )
 from permissions import access, beyond, tool_rules, RULE_KEYS, Rules, rules_from, writable

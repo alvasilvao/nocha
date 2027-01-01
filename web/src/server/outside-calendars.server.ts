@@ -1,5 +1,5 @@
 // Outside calendars (Google's, or any with an iCal address), shown on /calendar read-only. Server only.
-// - The addresses are secrets: they're in the data folder's .env, which jobs' runs can't read and
+// - The addresses are secrets: they're with Nocha's keys (KEYS, not in the space), which jobs' runs can't read and
 //   never get (lib/runner.py run_env), and they never go back to the browser.
 // - Each one's last good copy is in state/calendars/ (not backed up, not read by runs). It's fetched
 //   again when it's older than FRESH_MS and someone looks; what's there shows meanwhile.
@@ -33,7 +33,7 @@ function stored(): Stored[] {
   try {
     return JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as Stored[]
   } catch {
-    console.error(`${ENV_NAME} in .env can't be read`)
+    console.error(`${ENV_NAME} in Nocha's keys can't be read`)
     return []
   }
 }

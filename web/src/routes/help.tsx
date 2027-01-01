@@ -634,11 +634,11 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Your space</b> is the folder with your notes. Nocha’s own data is in it too, in the hidden <C>.nocha</C> folder: conversations,
-          agents, jobs, settings, run logs and keys. To back Nocha up or move it, stop it and copy the whole folder, hidden files included, and
+          agents, jobs, settings and run logs. To back Nocha up or move it, stop it and copy the whole folder, hidden files included, and
           keep the copy private. <Link to="/settings/{-$section}" params={{ section: 'notes' }}>Settings → Notes</Link> shows which folder it is and changes it.
         </li>
         <li>
-          <b>Not in your space:</b> your AI sign-ins, which Docker keeps on this computer for every space (on a new computer, sign in again);
+          <b>Not in your space:</b> your AI sign-ins, other keys (voice, calendar, notifications) and Tailscale sign-in, which Docker keeps on this computer (on a new computer, add them again);
           the install’s own settings; a second copy of your notes’ history, if you keep one; and, in each browser, what isn’t sent yet,
           the pages kept for offline and your passkeys.
         </li>

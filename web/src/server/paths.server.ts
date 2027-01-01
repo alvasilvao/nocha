@@ -26,6 +26,8 @@ checkTestFolders(process.env)
 if (!process.env.NOCHA_HOME && process.env.NOTES_DIR)
   throw new Error('NOCHA_HOME is unset but NOTES_DIR is set: give a trial its own data folder (NOCHA_HOME=…), never ~/nocha')
 export const ROOT = path.resolve(process.env.NOCHA_HOME || path.join(os.homedir(), 'nocha'))
+/** Nocha's keys: a Docker volume's file, not the space's (compose.yml); without one (tests, a trial), the data folder's .env. */
+export const KEYS = process.env.NOCHA_SECRETS ? path.join(process.env.NOCHA_SECRETS, 'keys.env') : path.join(ROOT, '.env')
 
 /**
  * What bin/nocha-config prints: the one reader of nocha.toml, which has the defaults too. Tried again when it fails
@@ -88,6 +90,8 @@ export type VoiceSettings = {
   keywords: string
   /** The languages people speak in, for speech to text (e.g. ['English', 'Spanish']). */
   languages: string[]
+  /** Who turns speech into text (Settings → Voice): '' when nothing was chosen. */
+  provider: string
 }
 
 /** How daily notes are named: a moment.js format (a / in it makes folders); Obsidian's, if Nocha can't use it (lib/daily.py
@@ -103,7 +107,7 @@ type Printed = {
   daily_refused: DailyNaming['refused']
   daily_from: DailyNaming['from']
   reply: string
-  voice: { task_words: string[]; price_per_hour: number; keywords: string; languages: string[] }
+  voice: { task_words: string[]; price_per_hour: number; keywords: string; languages: string[]; provider: string }
 }
 
 /** This install's settings, read once from nocha.toml through bin/nocha-config (its JSON). */
@@ -114,7 +118,7 @@ function config(): Config {
       folders: { daily: f.daily, dailyTemplate: f.daily_template, jobs: f.jobs, dms: f.dms, attachments: f.attachments, reading: f.reading },
       daily: { format: daily_format, refused: daily_refused, from: daily_from },
       reply,
-      voice: { taskWords: v.task_words, pricePerHour: v.price_per_hour, keywords: v.keywords, languages: v.languages },
+      voice: { taskWords: v.task_words, pricePerHour: v.price_per_hour, keywords: v.keywords, languages: v.languages, provider: v.provider },
     }
   }
   return cached
@@ -122,6 +126,9 @@ function config(): Config {
 
 /** Voice capture's settings (nocha.toml's [voice]). */
 export const voiceSettings = (): VoiceSettings => config().voice
+
+/** Who turns speech into text from now on (voice-key.server.ts wrote it in nocha.toml). */
+export const setVoiceProvider = (id: string) => void (config().voice.provider = id)
 
 /** nocha.toml changed: whether it still can be read (throws what's wrong), without using it before the restart. */
 export const checkConfig = () => void askConfig()

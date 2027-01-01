@@ -4,7 +4,7 @@ What's in this repo and how the parts fit: the jobs, Nocha's web app (`web/`) an
 the code behind each. To install it: [Install](install.md). To write a job: [Write a job](writing-a-job.md).
 
 Conventions:
-- Secrets go in the data folder's `.env` (mode 600, never committed), never in this repo.
+- Secrets go in Docker volumes, never in the space or in this repo.
 - **Code here, data apart.** This repo is the code: `bin/`, `lib/`, `templates/`, Nocha (`web/`),
   the image (`docker/`). The installation's `NOCHA_SPACE` points to a folder containing the notes
   and a private `.nocha/` directory. Docker mounts the folder at `/notes` and the private directory
@@ -17,8 +17,8 @@ Conventions:
     `bin/nocha-reply`; `""` for a plain inbox), and `[folders]`, the vault's folders with a meaning
     (daily notes, their template, jobs' channels, your DM with Nocha; [install](install.md#how-the-folders-connect)). The vault's own rules for agents stay in its `.claude/`
     (your own Claude Code sessions there follow them too).
-  - `.env`: secrets (push keys, voice, web search, a model server of your own, calendar addresses).
-- **Outside the space:** the AI sign-ins (the volume `nocha-pi`, shared by every space of the install), a mirror of the notes'
+- **Outside the space:** the AI sign-ins (the volume `nocha-pi`, shared by every space of the install), Nocha's other keys (`nocha-secrets`: push, voice,
+  web search, a model server of your own, calendar addresses), its Tailscale sign-in (`nocha-tailscale`, which Nocha itself never gets), a mirror of the notes'
   history (`nocha_recovery`), the install's own `.env` and what browsers keep. The whole list, with what losing each
   means: [what isn't in your space](install.md#what-isnt-in-your-space).
 
@@ -174,7 +174,7 @@ encrypted; tapping it opens the message (that part needs Nocha's address). **Tur
 › Notifications** (on the iPhone only from the Home Screen app: re-add it once if it was added before the
 manifest existed). Per channel: its menu › Turn off notifications; muted channels and your own posts never
 notify. Posts in one channel within 5 s make one notification ("3 new"); the app icon
-shows the unread count; opening a channel clears its notifications. Keys: `VAPID_*` in the data folder's `.env`
+shows the unread count; opening a channel clears its notifications. Keys: `VAPID_*` in Nocha's keys file
 (without them nothing is sent). Code: `web/src/server/push.server.ts`, `web/src/lib/push.ts`,
 `web/public/sw.js` (no caching, no fetch handler), `web/src/routes/manifest[.]webmanifest.ts`,
 `web/src/components/PushSettings.tsx`.
@@ -334,8 +334,8 @@ Today adds it to today's note (`- HH:MM text`, under `## Log` if there is one, e
 there, and Ask sends it to the default agent. Captures wait in the browser until saved, so they survive no connection.
 Speech → text is done by the provider chosen in Settings → Voice: Meta's Muse, OpenAI, Groq, ElevenLabs, Mistral,
 Deepgram or your own
-OpenAI-compatible server, called by Nocha's server with that provider's key from the data folder's `.env`
-(git-ignored, mode 600, loaded by `docker/start`). Your recordings go there to be written out. With none there's no mic
+OpenAI-compatible server, called by Nocha's server with that provider's key from Nocha's keys file
+(in the volume `nocha-secrets`, mode 600, loaded by `docker/start`). Your recordings go there to be written out. With none there's no mic
 (the + still opens the box to type). Usage this month is on `/settings`. `nocha.toml`'s `[voice]`: the
 to-do words (`task_words`, default `["task"]`; add your own language's too), the price (`price_per_hour`) and
 the note whose lines help spell names (`keywords`, default `Voice/Keywords`).

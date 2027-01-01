@@ -3,7 +3,7 @@
 // Nocha never talks to tailscaled: its socket would be within reach of a run with a shell. They share
 // the data folder's state/tailscale/ instead, which runs can neither read nor write (compose.yml says
 // what each file is). Here: what it says (status.json, served.json, serve.log) and what Nocha asks of it
-// (login, serve).
+// (login, serve). Its keys are in a volume that only its container gets.
 import fs from 'node:fs'
 import path from 'node:path'
 import { ROOT } from './paths.server'

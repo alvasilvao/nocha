@@ -77,8 +77,8 @@ curl -fsSL https://raw.githubusercontent.com/alvasilvao/nocha/release/install.sh
 
 Choose a **space** during setup. The default is `~/Nocha`. You can also choose an existing
 Markdown folder or Obsidian vault. Nocha keeps its database, conversations, agents, jobs, settings and logs inside
-`.nocha/` in that folder. Keep the space private. It can contain credentials and executable scripts.
-A few things stay outside it, your AI sign-ins above all: [what isn't in your space](docs/install.md#what-isnt-in-your-space).
+`.nocha/` in that folder. Keep the space private. It has your conversations and executable scripts.
+A few things stay outside it, your sign-ins and keys above all: [what isn't in your space](docs/install.md#what-isnt-in-your-space).
 
 Run `nocha space` to see the current folder and `nocha space DIR` to change it.
 If you still use two folders, [check compatibility before updating](docs/install.md#existing-installations).

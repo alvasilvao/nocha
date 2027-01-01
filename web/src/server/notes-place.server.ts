@@ -10,7 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { sendRequest, statusDir } from './management-requests.server'
 import { NOTES_DIR } from '#/server/notes.server'
-import { CODE, ROOT, checkConfig, dailyNaming, folders } from '#/server/paths.server'
+import { CODE, ROOT, checkConfig, dailyNaming, folders, setVoiceProvider } from '#/server/paths.server'
 
 /** `notes`: null when counting them would have kept the list waiting. */
 export type FolderEntry = { name: string; path: string; notes: number | null; vault: boolean }
@@ -160,13 +160,13 @@ const readToml = () => {
   }
 }
 
-/** nocha.toml's text with these set in [folders], the rest as it was. */
-export function withFolders(text: string, set: Record<string, string>) {
+/** nocha.toml's text with these set in [folders] (or another table), the rest as it was. */
+export function withFolders(text: string, set: Record<string, string>, table = 'folders') {
   const lines = text.split('\n')
-  let at = lines.findIndex((l) => /^\s*\[folders\]\s*(#.*)?$/.test(l))
+  let at = lines.findIndex((l) => new RegExp(`^\\s*\\[${table}\\]\\s*(#.*)?$`).test(l))
   if (at < 0) {
     while (lines.length && !lines[lines.length - 1].trim()) lines.pop()
-    at = lines.push(...(lines.length ? [''] : []), '[folders]', '') - 2
+    at = lines.push(...(lines.length ? [''] : []), `[${table}]`, '') - 2
   }
   for (const [key, value] of Object.entries(set)) {
     const next = lines.findIndex((l, i) => i > at && /^\s*\[/.test(l))
@@ -175,6 +175,15 @@ export function withFolders(text: string, set: Record<string, string>) {
     else lines[had] = `${key} = ${toml(value)}`
   }
   return lines.join('\n')
+}
+
+/** Who turns speech into text, kept in nocha.toml's [voice] and used at once. */
+export function keepVoiceProvider(id: string) {
+  const tmp = `${TOML}.${process.pid}.tmp`
+  const mode = fs.existsSync(TOML) ? fs.statSync(TOML).mode & 0o777 : 0o600
+  fs.writeFileSync(tmp, withFolders(readToml(), { provider: id }, 'voice'), { mode })
+  fs.renameSync(tmp, TOML)
+  setVoiceProvider(id)
 }
 
 /** Where the daily notes are and what they're called, kept in nocha.toml: put back if lib/nocha_home.py refuses it. */

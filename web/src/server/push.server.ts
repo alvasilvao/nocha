@@ -21,7 +21,7 @@ import { iconUrl as versioned } from '#/lib/icon-version'
 import { noteName } from '#/lib/post-title'
 import { postTitle, summaryOf } from './post-title.server'
 
-/** VAPID keys from the data folder's .env (`npx web-push generate-vapid-keys`). Without them, nothing is sent. */
+/** VAPID keys from Nocha's keys file (`npx web-push generate-vapid-keys`). Without them, nothing is sent. */
 const vapid = () => ({
   publicKey: process.env.VAPID_PUBLIC_KEY ?? '',
   privateKey: process.env.VAPID_PRIVATE_KEY ?? '',
@@ -427,7 +427,7 @@ export async function pushTodo(p: { title: string; body: string; tag: string; ur
 
 /** The "Send test" button: to one device, or all. */
 export async function sendTest(endpoint?: string) {
-  if (!pushConfigured()) throw new Error('Notifications aren’t set up on Nocha (VAPID keys in the data folder’s .env)')
+  if (!pushConfigured()) throw new Error('Notifications aren’t set up on Nocha (no push keys): restart it to make them')
   return sendToAll(
     { title: 'Nocha', body: 'Test notification ✓', tag: 'test', url: '/settings/notifications', unread: unreadTotal(), icon: iconUrl() },
     'normal',

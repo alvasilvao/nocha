@@ -32,6 +32,8 @@ services:
       # Where /notes is on this computer: Welcome shows it (the path, not access to anything else).
       NOCHA_NOTES_ON_HOST: ${NOCHA_SPACE:?run bin/nocha setup}
       NOCHA_SPACE_ID: ${NOCHA_SPACE_ID:?run bin/nocha setup}
+      # This space's keys (keys.env): not in the space (bin/nocha, keys_ready).
+      NOCHA_SECRETS: /secrets/${NOCHA_SPACE_ID:?run bin/nocha setup}
       NOCHA_LEGACY_SPACE: ${NOCHA_LEGACY_SPACE:-}
       NOCHA_CODE_ON_HOST: ${NOCHA_SRC:-}
       # 1: installed, not a clone of the code (Settings → Updates' command differs).
@@ -49,6 +51,7 @@ services:
         target: /notes
         bind: { create_host_path: false }
       - recovery:/recovery
+      - secrets:/secrets
       # Never expose private files under a notes-only grant.
       - type: tmpfs
         target: /notes/.nocha
@@ -88,7 +91,7 @@ services:
   #   serve         what Nocha wants served: "off", "tailnet" or "funnel", and a number to try again
   #   applied       the last of those that took; serve.log what the last try said (a link to turn on
   #                 HTTPS or Funnel for the tailnet, when that's needed)
-  # Its node (keys, the sign-in) is in state/tailscale/node. It runs as you, in userspace (no root, no
+  # Its node (keys, the sign-in, certificates) is in a volume that only it gets, a folder per space ID. It runs as you, in userspace (no root, no
   # devices), and proxies to Nocha over this compose network.
   tailscale:
     image: ${NOCHA_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.7}
@@ -98,10 +101,12 @@ services:
     environment:
       TS_HOSTNAME: ${NOCHA_CONTAINER:-nocha}
       TS_TARGET: http://nocha:8787
+      TS_KEYS: /keys/${NOCHA_SPACE_ID:?run bin/nocha setup}/node
       # tailscaled's own cache of its log settings (else it tries / and says so)
       HOME: /tmp
     volumes:
       - ${NOCHA_SPACE:?run bin/nocha setup}/.nocha/state/tailscale:/nocha
+      - tailscale:/keys
     entrypoint:
       - /bin/sh
       - -c
@@ -110,8 +115,8 @@ services:
         umask 077
         D=/nocha S=/tmp/tailscaled.sock
         ts() { tailscale --socket="$$S" "$$@"; }
-        mkdir -p "$$D/node"
-        tailscaled --tun=userspace-networking --statedir="$$D/node" --socket="$$S" &
+        mkdir -p "$$TS_KEYS"
+        tailscaled --tun=userspace-networking --statedir="$$TS_KEYS" --socket="$$S" &
         until ts status --json >/dev/null 2>&1; do sleep 0.5; done
         # A request that's going (serving: its pid; pending: what it applies), the last that took
         # (applied) and the last that failed (failed: tried again when Nocha changes its number).
@@ -211,5 +216,10 @@ volumes:
   recovery:
   management:
     name: ${NOCHA_CONTAINER:-nocha}-management
+  # Both are made and given to you by bin/nocha (keys_ready) before anything starts.
+  secrets:
+    name: ${NOCHA_CONTAINER:-nocha}-secrets
+  tailscale:
+    name: ${NOCHA_CONTAINER:-nocha}-tailscale
   pi:
     name: ${NOCHA_PI_VOLUME:-${NOCHA_CONTAINER:-nocha}-pi}

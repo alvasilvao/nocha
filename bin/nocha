@@ -731,12 +731,141 @@ stop_native() {
   done
 }
 
+# Keys aren't in the space: they're in two Docker volumes, a folder per space ID in each. <name>-secrets has Nocha's own
+# keys (keys.env); <name>-tailscale its Tailscale's (only that container gets it). Before every start, what a space still
+# has of them moves there: one from an older version, or a copy brought here. Going back to a version from before this
+# moves keys.env back, as that one looks for it in the space. Each is copied, checked, and only then removed.
+keys_in_volume() { [[ "$(docker image inspect -f '{{index .Config.Labels "nocha.keys"}}' "$1" 2>/dev/null || true)" == volume ]]; }
+keys_ready() { # image
+  local way=out id volumes
+  ! keys_in_volume "$1" || way=in
+  id="$(get NOCHA_SPACE_ID)"
+  [[ "$id" =~ ^[0-9a-f]{32}$ ]] || return 1
+  volumes=(-v "$NAME-secrets:/secrets" -v "$NAME-tailscale:/tailscale")
+  # Its keys are moved while it's stopped (it's started again right after).
+  [[ -z "${REMOTE_SPACE:-}" && ! -e "$DATA/state/tailscale/node" ]] || docker stop "$NAME-tailscale" >/dev/null 2>&1 || true
+  # Root only here, to give you your folders in the volumes: this one can't see the space.
+  docker run --rm --network none --user 0:0 --entrypoint sh "${volumes[@]}" "$1" -c \
+    'for d in "/secrets/$1" "/tailscale/$1"; do mkdir -p "$d" && chown "$2" "$d" && chmod 700 "$d" || exit 1; done' \
+    - "$id" "$NOCHA_UID:$NOCHA_GID" >/dev/null &&
+    move_keys | docker run --rm -i --network none --cap-drop ALL --security-opt no-new-privileges \
+      --user "$NOCHA_UID:$NOCHA_GID" --entrypoint python3 "${volumes[@]}" -v "$DATA:/data" "$1" -I - \
+      "$way" /data "/secrets/$id" "/tailscale/$id" ||
+    { say "Couldn't move Nocha's keys between the space and Docker: nothing was removed" >&2; return 1; }
+}
+# What runs in there (tests/test_keys.py too): in|out, the data folder, this space's folders in the two volumes.
+move_keys() {
+  cat <<'PYTHON'
+import filecmp, json, os, pathlib, re, shutil, sys, time
+
+way = sys.argv[1]
+data, secrets, tailscale = map(pathlib.Path, sys.argv[2:5])
+old, kept, toml, node = data / ".env", secrets / "keys.env", data / "nocha.toml", data / "state/tailscale/node"
+for p in (old, kept, toml, data / "state", data / "state/tailscale", node):
+    if p.is_symlink():
+        sys.exit(f"{p} is a link")
+
+
+def lines(p):
+    return p.read_text().splitlines() if p.exists() else []
+
+
+def name(line):
+    m = re.match(r"\s*(?:export\s+)?(\w+)\s*=", line)
+    return m and m[1]
+
+
+def merged(under, over):
+    """Both files' lines; a name in both has its value from `over`."""
+    names = {name(l) for l in over} - {None}
+    return [l for l in under if name(l) not in names] + over
+
+
+def write(p, text, mode=0o600):
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.tmp")
+    try:
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode), "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        if tmp.read_text() != text:
+            sys.exit(f"{p} wasn't written whole")
+        os.replace(tmp, p)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def voice(provider):
+    """nocha.toml with [voice]'s provider set, or taken out (None); and the one it had."""
+    text = lines(toml)
+    at = next((i for i, l in enumerate(text) if re.match(r"\s*\[voice\]\s*(#.*)?$", l)), None)
+    had = None
+    if at is not None:
+        end = next((i for i in range(at + 1, len(text)) if re.match(r"\s*\[", text[i])), len(text))
+        for i in range(at + 1, end):
+            if m := re.match(r'\s*provider\s*=\s*"(\w*)"', text[i]):
+                had = m[1]
+                del text[i]
+                break
+    if provider:
+        if at is None:
+            text += ["", "[voice]"]
+            at = len(text) - 1
+        text.insert(at + 1, f"provider = {json.dumps(provider)}")
+    if provider != had:
+        write(toml, "\n".join(text) + "\n", toml.stat().st_mode & 0o777)
+    return had
+
+
+if way == "in":
+    if old.exists():
+        # A space's own .env is there because it's from elsewhere or before: it's the newer word.
+        said = lines(old)
+        provider = next((l.split("=", 1)[1].strip().strip("'\"") for l in said if name(l) == "VOICE_PROVIDER"), "")
+        if re.fullmatch(r"\w+", provider) and toml.exists():
+            voice(provider)
+        keep = merged(lines(kept), [l for l in said if name(l) != "VOICE_PROVIDER"])
+        write(kept, "\n".join(keep) + "\n" if keep else "")
+        old.unlink()
+        print("Nocha's keys are in Docker now, not in your space", file=sys.stderr)
+elif kept.exists():
+    provider = voice(None) if toml.exists() else None
+    back = merged(lines(kept), lines(old)) + ([f"VOICE_PROVIDER={provider}"] if provider else [])
+    write(old, "\n".join(back) + "\n")
+    kept.unlink()
+
+# Its Tailscale's keys, either way: where they are goes by compose.yml, not by Nocha's version.
+if node.is_dir():
+    place = tailscale / "node"
+    if place.is_dir() and any(place.iterdir()):
+        place = tailscale / f"node-from-space-{int(time.time())}"  # never over the one in use
+    tmp = tailscale / "node.new"
+    shutil.rmtree(tmp, ignore_errors=True)
+    # Sockets and the like aren't keys: copied are files and folders.
+    def rest(folder, names):
+        return [n for n in names if not (pathlib.Path(folder, n).is_symlink() or pathlib.Path(folder, n).is_file() or pathlib.Path(folder, n).is_dir())]
+    shutil.copytree(node, tmp, symlinks=True, ignore=rest)
+    for folder, _, files in os.walk(tmp):
+        for f in files:
+            a, b = pathlib.Path(folder, f), node / pathlib.Path(folder, f).relative_to(tmp)
+            if not a.is_symlink() and not filecmp.cmp(a, b, shallow=False):
+                sys.exit(f"{b} wasn't copied whole")
+    if place.is_dir():
+        place.rmdir()
+    os.replace(tmp, place)
+    os.sync()
+    shutil.rmtree(node)
+    print("Nocha's Tailscale sign-in is in Docker now, not in your space", file=sys.stderr)
+PYTHON
+}
+
 # Start (or remake) Nocha from an image; true when it answers. The Tailscale shipped with it (compose.yml)
 # is started too, remade only when its settings changed (else Funnel would drop at every update); it not
 # starting (no image to pull, offline) doesn't keep Nocha from starting.
 up() { # image
   # Its folder in the data folder, made by you (a folder Docker makes for a mount is root's).
   [[ -n "${REMOTE_SPACE:-}" ]] || mkdir -p "$DATA/state/tailscale"
+  keys_ready "$1" || return 1
   local ts=1
   tailscale_up "$1" || ts=""
   NOCHA_IMAGE="$1" compose --progress quiet up -d --no-build --force-recreate nocha >/dev/null || return 1
@@ -783,6 +912,7 @@ tailscale_again() {
   [[ -n "$image" ]] || fail "no version yet: bin/nocha update"
   # Running, yet Nocha hears nothing from it: from the start.
   docker rm -f "$NAME-tailscale" >/dev/null 2>&1 || true
+  keys_ready "$image" || exit 1
   tailscale_up "$image" || exit 1
   tailscale_stays "$image" || exit 1
   say "Tailscale is running"

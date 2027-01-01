@@ -24,6 +24,8 @@ AGENTS = ROOT / "agents"
 STATE = ROOT / "state"
 LOGS = ROOT / "logs"
 SETTINGS = ROOT / "nocha.toml"
+# Nocha's keys: a Docker volume's file, not the space's (compose.yml); without one (tests, a trial), the data folder's .env.
+KEYS = pathlib.Path(os.environ["NOCHA_SECRETS"]) / "keys.env" if os.environ.get("NOCHA_SECRETS") else ROOT / ".env"
 BIN = CODE / "bin"
 TEMPLATES = CODE / "templates"
 
@@ -79,6 +81,8 @@ def settings():
         raise SystemExit(f"{SETTINGS}: voice.price_per_hour is a number, e.g. 0.18")
     if not isinstance(voice.get("keywords", ""), str):
         raise SystemExit(f"{SETTINGS}: voice.keywords is a note, e.g. \"Voice/Keywords\" (\"\" for none)")
+    if not isinstance(voice.get("provider", ""), str):
+        raise SystemExit(f"{SETTINGS}: voice.provider is who turns speech into text, e.g. \"openai\" (Settings → Voice)")
     langs = voice.get("languages", ["English"])
     if not isinstance(langs, list) or not langs or not all(isinstance(w, str) and w.strip() for w in langs):
         raise SystemExit(f"{SETTINGS}: voice.languages is a list of languages, e.g. [\"English\", \"Spanish\"]")
@@ -93,9 +97,9 @@ PI_PROVIDERS = {"openai-codex": "ChatGPT", "github-copilot": "GitHub Copilot", "
 
 
 def env_value(name):
-    """A setting in the data folder's .env as it is now ("" if it isn't there): one saved on the page counts at once."""
+    """A setting kept with Nocha's keys (KEYS) as it is now ("" if it isn't there): one saved on the page counts at once."""
     try:
-        for line in (ROOT / ".env").read_text().splitlines():
+        for line in KEYS.read_text().splitlines():
             key, _, value = line.strip().removeprefix("export ").partition("=")
             if key.strip() == name:
                 return "".join(shlex.split(value)[:1])
@@ -199,6 +203,7 @@ DEFAULT_VOICE = {
     "price_per_hour": 0.18,          # what transcription costs (USD an hour), for the usage on /settings
     "keywords": "Voice/Keywords",    # a note whose lines help spell names right ("" for none)
     "languages": ["English"],        # the languages you speak in, for speech to text
+    "provider": "",                  # who turns speech into text, or "device" (Settings → Voice; "": whoever has a key)
 }
 # The vault's folders with a meaning (nocha.toml's [folders]; these are the defaults). Nocha reads
 # them through bin/nocha-config folders. Set one before it holds notes, or move the folder with it.

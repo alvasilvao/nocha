@@ -244,14 +244,14 @@ MEMORY_MAX = int(os.environ.get("NOCHA_RUN_MEMORY", "3072")) * 1024 * 1024
 
 # What every confined run may read: the system's own folders (programs, libraries, certificates, time
 # zones, /proc and /sys for the programs themselves; other processes' /proc entries stay out of reach,
-# Landlock's ptrace rule). Not the home folder, the data folder (.env, Nocha's database, other jobs)
+# Landlock's ptrace rule). Not the home folder, the data folder (Nocha's database, other jobs), Nocha's keys
 # or the notes, but for the places a run is given (read_places).
 SYSTEM_READ = ("/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32", "/etc", "/opt", "/proc", "/sys",
                "/run/systemd/resolve")
 # Extra places every run may read (a tool installed somewhere else): NOCHA_RUN_READ, separated by ':'.
 EXTRA_READ = [p for p in os.environ.get("NOCHA_RUN_READ", "").split(":") if p]
 
-# What's never passed to a run: the data folder's .env (push keys, the voice key) and anything named
+# What's never passed to a run: Nocha's keys (push, voice, calendars) and anything named
 # like a secret. A run has no use for them, and a page it read could ask it to send them somewhere.
 SECRET_NAME = re.compile(r"(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)(_|$)", re.I)
 
@@ -282,11 +282,11 @@ def outside_commands(rules):
 
 def run_env(base=None):
     """The environment a run starts with: this one, without secrets (SECRET_NAME, and every name
-    the data folder's .env sets) or ways into the user's session (SESSION_NAMES)."""
+    Nocha's keys file sets) or ways into the user's session (SESSION_NAMES)."""
     env = dict(os.environ if base is None else base)
     names = set()
     try:
-        for line in (jobs.ROOT / ".env").read_text().splitlines():
+        for line in jobs.KEYS.read_text().splitlines():
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 names.add(line.split("=", 1)[0].removeprefix("export ").strip())

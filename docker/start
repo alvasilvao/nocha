@@ -62,12 +62,19 @@ git config --global --add safe.directory '*'
 bin/job-own-copies
 # What earlier runs used (usage.jsonl), from their transcripts, once.
 bin/usage-import
-# Push keys: made once, kept in the data folder's .env.
-if ! grep -q '^VAPID_PUBLIC_KEY=' "$NOCHA_HOME/.env" 2>/dev/null; then
-  keys=$(cd web && node -e 'const k=require("web-push").generateVAPIDKeys();console.log(`VAPID_PUBLIC_KEY=${k.publicKey}\nVAPID_PRIVATE_KEY=${k.privateKey}`)')
-  echo "$keys" >> "$NOCHA_HOME/.env"
+# Nocha's keys: in a Docker volume (compose.yml), not in the space. Without one (a trial, a plain docker run): .env.
+keys_file="$NOCHA_HOME/.env"
+if [[ -n "${NOCHA_SECRETS:-}" ]]; then
+  [[ -d "$NOCHA_SECRETS" && -w "$NOCHA_SECRETS" && ! -L "$NOCHA_SECRETS/keys.env" ]] ||
+    { echo "No place for Nocha's keys at $NOCHA_SECRETS: start it with bin/nocha start" >&2; exit 1; }
+  keys_file="$NOCHA_SECRETS/keys.env"
 fi
-set -a; . "$NOCHA_HOME/.env"; set +a
+# Push keys: made once.
+if ! grep -q '^VAPID_PUBLIC_KEY=' "$keys_file" 2>/dev/null; then
+  keys=$(cd web && node -e 'const k=require("web-push").generateVAPIDKeys();console.log(`VAPID_PUBLIC_KEY=${k.publicKey}\nVAPID_PRIVATE_KEY=${k.privateKey}`)')
+  echo "$keys" >> "$keys_file"
+fi
+set -a; . "$keys_file"; set +a
 export NOCHA_HOSTS="${NOCHA_HOSTS:-$(bin/nocha-config hosts)}"
 
 # Stopping (docker stop, or one of the two ended): every process of ours gets SIGTERM, runs included

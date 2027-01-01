@@ -1,5 +1,5 @@
 """A model on a server of your own (Ollama, LM Studio, llama.cpp, vLLM: anything with OpenAI's chat API),
-which pi runs as local/<model>. Settings → AI writes where it is to the data folder's .env: LOCAL_MODEL_URL,
+which pi runs as local/<model>. Settings → AI writes where it is with Nocha's keys (nocha_home.KEYS): LOCAL_MODEL_URL,
 LOCAL_MODEL_KEY (if it wants one) and LOCAL_MODEL_CONTEXT.
 
 The run never gets the address or the key, or a way to the server: it asks its proxy (lib/netproxy.py,

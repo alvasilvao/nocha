@@ -37,7 +37,7 @@ hosts = []
 # jobs = "Jobs"                       # a job's channel gets its folder here: Jobs/<label>
 # dms = "DMs"                         # direct messages with your agents, a folder each: DMs/Nocha
 
-# Voice capture (needs MODEL_API_KEY in .env; these are the defaults).
+# Voice capture (its key: Settings → Voice; these are the defaults).
 # [voice]
 # task_words = ["task"]               # a capture starting with one is a to-do
 # price_per_hour = 0.18               # what transcription costs (USD an hour), for /settings

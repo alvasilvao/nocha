@@ -14,7 +14,8 @@ RUN npm run build && npm prune --omit=dev
 FROM node:22-bookworm-slim AS app
 LABEL org.opencontainers.image.title=nocha \
     org.opencontainers.image.source=https://github.com/alvasilvao/nocha \
-    org.opencontainers.image.licenses=Apache-2.0
+    org.opencontainers.image.licenses=Apache-2.0 \
+    nocha.keys=volume
 # pi (MIT), the harness for jobs and conversations.
 ARG PI_VERSION=1.11.0
 # python3 (bin/, lib/: 3.11 has tomllib), git (the data folder and the vault are git repos), curl (jobs

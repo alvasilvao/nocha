@@ -331,7 +331,7 @@ class Voice(unittest.TestCase):
         self.addCleanup(jobs.SETTINGS.write_text, self.before)
 
     def test_defaults(self):
-        self.assertEqual(jobs.VOICE, {"task_words": ["task"], "price_per_hour": 0.18, "keywords": "Voice/Keywords", "languages": ["English"]})
+        self.assertEqual(jobs.VOICE, {"task_words": ["task"], "price_per_hour": 0.18, "keywords": "Voice/Keywords", "languages": ["English"], "provider": ""})
 
     def test_some_set(self):
         jobs.SETTINGS.write_text(self.before + '[voice]\ntask_words = ["task", "todo"]\nprice_per_hour = 0\n')
@@ -339,7 +339,7 @@ class Voice(unittest.TestCase):
 
     def test_refuses_what_it_cant_use(self):
         for toml in ('task_words = "task"\n', 'task_words = [""]\n', 'price_per_hour = -1\n',
-                     'price_per_hour = "free"\n', 'keywords = 3\n', 'language = "es"\n', 'languages = []\n', 'languages = "English"\n'):
+                     'price_per_hour = "free"\n', 'keywords = 3\n', 'language = "es"\n', 'provider = 3\n', 'languages = []\n', 'languages = "English"\n'):
             with self.subTest(toml=toml), self.assertRaises(SystemExit):
                 jobs.SETTINGS.write_text(self.before + "[voice]\n" + toml)
                 jobs.settings()

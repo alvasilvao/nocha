@@ -1,6 +1,7 @@
 // Who writes out what you say (Settings → Voice): Meta's Muse, OpenAI, Groq, ElevenLabs, Mistral,
-// Deepgram, a server of your own that speaks OpenAI's transcription API, or nobody (your device's dictation). The choice and the keys are in
-// the data folder's .env (server/voice-key.server.ts). Server only.
+// Deepgram, a server of your own that speaks OpenAI's transcription API, or nobody (your device's dictation). The keys are in
+// Nocha's keys file, the choice in nocha.toml's [voice] (server/voice-key.server.ts). Server only.
+import { voiceSettings } from '#/server/paths.server'
 
 export type ProviderId = 'muse' | 'openai' | 'groq' | 'elevenlabs' | 'mistral' | 'deepgram' | 'custom'
 export type Choice = ProviderId | 'device'
@@ -37,7 +38,7 @@ export const isSetUp = (id: ProviderId) => (id === 'custom' ? !!(customServer().
 
 /** What's chosen. None named (a key pasted before there was a choice): Muse, if it has its key. */
 export function chosen(): Choice {
-  const v = process.env.VOICE_PROVIDER
+  const v = voiceSettings().provider
   if (v === 'device' || isProvider(v)) return v
   return keyOf('muse') ? 'muse' : 'device'
 }

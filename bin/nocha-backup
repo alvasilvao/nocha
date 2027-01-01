@@ -4,7 +4,8 @@
 #
 # 1. Nocha's database as SQL text (sqlite3 .dump: a consistent snapshot while Nocha writes) in the data
 #    folder's backup/nocha.sql, committed in the data folder's git repo with any other change (jobs/
-#    with what they made, nocha.toml; .gitignore keeps state/, logs/ and .env out).
+#    with what they made, nocha.toml; .gitignore keeps state/ and logs/ out). Signed-in devices and where
+#    notifications go aren't in the dump: after a restore, sign in and turn notifications on again.
 # 2. The notes vault: committed in its own git repo (bin/notes-commit).
 # Restore the database with `bin/nocha restore` (the dump is in the space's .nocha/backup/nocha.sql).
 # For a copy off this machine (a disk failure), copy the whole space, .nocha/ included, to a disk you own,
@@ -20,7 +21,15 @@ if [[ -f "$DB" ]]; then
   mkdir -p "$HOME_DIR/backup"
   # .dump leaves out user_version, the schema version Nocha's migrations go by (db.server.ts): without
   # it a restored database would run every migration again.
-  { sqlite3 "$DB" .dump; echo "PRAGMA user_version=$(sqlite3 "$DB" 'PRAGMA user_version');"; } >"$HOME_DIR/backup/nocha.sql.tmp"
+  # Who's signed in and where notifications go stay out of it, as it goes into a git history: from a copy without them.
+  copy="$HOME_DIR/state/nocha.db.dumping"
+  trap 'rm -f "$copy" "$copy-journal" "$copy-wal" "$copy-shm"' EXIT
+  rm -f "$copy"
+  (cd "$HOME_DIR/state" && sqlite3 nocha.db ".timeout 10000" ".backup nocha.db.dumping")
+  for t in sessions pair_codes push_subscriptions; do
+    [[ -z "$(sqlite3 "$copy" "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '$t'")" ]] || sqlite3 "$copy" "DELETE FROM $t"
+  done
+  { sqlite3 "$copy" .dump; echo "PRAGMA user_version=$(sqlite3 "$copy" 'PRAGMA user_version');"; } >"$HOME_DIR/backup/nocha.sql.tmp"
   grep -q '^COMMIT;' "$HOME_DIR/backup/nocha.sql.tmp" || { echo "✗ the dump of $DB is incomplete" >&2; exit 1; }
   mv "$HOME_DIR/backup/nocha.sql.tmp" "$HOME_DIR/backup/nocha.sql"
 fi

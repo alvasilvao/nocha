@@ -22,10 +22,11 @@ Fixes go into the newest version only: update before you report, if you can.
 ## Spaces
 
 Treat a complete space as private executable content. Its hidden `.nocha/` directory contains
-secrets, device sessions, scripts and configuration. The launcher requires local trust confirmation
+device sessions, scripts and configuration. The launcher requires local trust confirmation
 for imported spaces. The Docker mask protects the ordinary notes path. Other tools on the host
 can still see hidden files. Exclude them from live synchronization and public repositories.
-Your AI sign-ins aren't in the space: they're in a Docker volume
+Your AI sign-ins, Nocha's other keys and its Tailscale sign-in aren't in the space: they're in Docker volumes, which anyone
+who can use Docker on this computer can read. Copies of a space from an older version may have keys in `.nocha/.env`
 ([what isn't in your space](docs/install.md#what-isnt-in-your-space)).
 
 ## Known gaps

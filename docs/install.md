@@ -46,14 +46,14 @@ The installation manages one active space.
 |---|---|---|---|
 | **Nocha's install** | the launcher (`bin/nocha`), `compose.yml`, the Dockerfile, this computer's settings (`.env`). No code: that's in the image | `~/.local/share/nocha` (`NOCHA_APP`) | none; `nocha update` replaces its files |
 | **Your notes** | a folder of markdown notes in Obsidian's format: an existing vault, or a new empty folder | `~/Nocha` by default (`NOCHA_SPACE`) | yours; Nocha keeps a history in it only if you choose so (Settings → Notes) |
-| **Nocha's data** | your agents (`agents/`) and jobs (`jobs/`), Nocha's database, conversations and outbox (`state/`), transcripts (`logs/`), what the AI used (`usage.jsonl`), the nightly dump (`backup/`), settings (`nocha.toml`), secrets (`.env`) | `.nocha/` inside the space | its own repo, private: never push it anywhere public |
+| **Nocha's data** | your agents (`agents/`) and jobs (`jobs/`), Nocha's database, conversations and outbox (`state/`), transcripts (`logs/`), what the AI used (`usage.jsonl`), the nightly dump (`backup/`), settings (`nocha.toml`) | `.nocha/` inside the space | its own repo, private: never push it anywhere public |
 
 Commands below are written `bin/nocha …`, run from the install folder; `nocha …` is the same from anywhere,
 when `~/.local/bin` is on your PATH. (To work on Nocha's code, clone the repo instead: [Contributing](../CONTRIBUTING.md).)
 
 Docker mounts your space at `/notes` and its private directory at `/data`. An empty read-only
 mount hides `/notes/.nocha` from tools with access to notes. Keep `.nocha/` out of file sync,
-shared folders and public repositories. It contains executable jobs, a live database, keys and device sessions.
+shared folders and public repositories. It contains executable jobs, a live database and device sessions.
 In these pages, **the data folder** is this `.nocha/`.
 
 ### What isn't in your space
@@ -63,6 +63,8 @@ Nearly everything is in the space, so copying that folder, hidden files included
 | What | Where | If it's lost, or you move |
 |---|---|---|
 | **Your AI sign-ins**: subscriptions and the OpenAI, OpenRouter, OpenCode Go and Z.AI keys. Every space of the installation uses them | the Docker volume `nocha-pi` | sign in again (Settings → AI) |
+| **Nocha's other keys**: voice, web search, a model server of your own, calendar addresses, notifications | the Docker volume `nocha-secrets`, a folder per space | add them again in Settings, and turn notifications on again on each device |
+| **Nocha's Tailscale sign-in** and its certificates | the Docker volume `nocha-tailscale`, a folder per space | sign in again (Settings → Phone & devices); [the address may change](#reach-it-from-your-phone) |
 | **A second copy of your notes' history**, when you keep one | the Docker volume `nocha_recovery`, a folder per space | it's made again from the history in your notes, if that's still there |
 | **This computer's settings**: which space is open, its ID, your user ID, time zone, port and versions | `.env` in the install folder | setup writes them again; a port or name you set by hand, you set again |
 | **Nocha's program**: the launcher and the Docker images | the install folder, `~/.local/bin/nocha`, Docker | the install downloads them |
@@ -73,8 +75,9 @@ Some of it is only passing through: requests to the updater (the Docker volume `
 of the containers, and the copy of your notes and jobs an update is tried on, deleted after. [Start fresh](#start-fresh)
 puts the data from before beside the space, not in it.
 
-Other keys are in the space, in `.nocha/.env`: voice, web search, a model server of your own, calendar addresses and
-notifications. So is Nocha's Tailscale sign-in (`.nocha/state/tailscale/`). Two things of Nocha's are among your notes rather than in `.nocha/`:
+So no key of Nocha's is in the space. An older version kept some there (`.nocha/.env` and `.nocha/state/tailscale/node/`): the
+first start of this one moves them to Docker, and going back with `nocha rollback` puts `.nocha/.env` back. Copies and
+backups of the space from before still have them. A key you wrote in a note or a job is wherever you put it. Two things of Nocha's are among your notes rather than in `.nocha/`:
 the vault's rules and instructions for agents (`.claude/`), and the notes it writes (posts, threads and DMs, saved articles).
 
 ## Existing installations
@@ -147,7 +150,7 @@ Then open http://127.0.0.1:8787 on that computer (over SSH: `ssh -L 8787:127.0.0
 from yours, then the same address there). **Finish setting up**, on the left,
 has the rest ([above](#from-zero-to-your-first-job)). On the first
 start Nocha makes its data folder (`bin/nocha-init`): `jobs/`, `state/`, `logs/`, `nocha.toml`, a
-`.gitignore`, push keys in `.env`, and its own git repo with a first commit.
+`.gitignore`, and its own git repo with a first commit.
 
 An existing vault works as it is. A new empty folder fills in as you write (a daily note a day in
 `Journal/`, from `Templates/Daily.md` if you write one).
@@ -352,10 +355,10 @@ servers). **Only on my Tailscale network** (or `bin/nocha phone --private`; `--p
 the internet: a device then also needs the Tailscale app, signed in to your network. You add devices
 the same way, and being on the network isn't enough to get in.
 
-**Keep the address.** Passkeys, notifications and the home screen app belong to it. It's kept in the data
-folder's `state/tailscale/` (not in git), so it stays the same across updates, if this computer is renamed, and
-on a new computer the folder moves to. Signing it out, removing that folder or moving to another tailnet
-gives a new address, and every device is added again.
+**Keep the address.** Passkeys, notifications and the home screen app belong to it. Its sign-in is kept in the
+Docker volume `nocha-tailscale`, so it stays the same across updates and if this computer is renamed. On a new computer you sign
+in again: remove the old Nocha from your tailnet first (Tailscale's Machines page) so the new one can have its name. Another
+name or another tailnet is a new address, and every device is added again.
 
 Nocha never gets the Tailscale container's socket: a run with a shell could reach that. They share files
 in `state/tailscale/`, which runs can neither read nor write.
@@ -366,31 +369,34 @@ everyone look like this computer, so they'd all get in.
 
 ## Settings and secrets
 
-There are two `.env` files:
-- **Next to `compose.yml`**, in the install folder: where things are and who Nocha runs as
-  (`NOCHA_SPACE`, `NOCHA_UID`, `TZ`, `NOCHA_PORT`, …). `bin/nocha setup` writes it; `bin/nocha update`
-  adds the versions (`NOCHA_IMAGE`, `NOCHA_PREVIOUS`).
-- **In the data folder**: secrets and limits, read when the container starts (mode 600, never
-  committed; `bin/nocha restart` after a change). All optional:
+**This computer's settings** are in `.env`, next to `compose.yml` in the install folder: where things are and who Nocha runs as
+(`NOCHA_SPACE`, `NOCHA_UID`, `TZ`, `NOCHA_PORT`, …). `bin/nocha setup` writes it; `bin/nocha update`
+adds the versions (`NOCHA_IMAGE`, `NOCHA_PREVIOUS`).
+
+**Nocha's keys** are in `keys.env` in the Docker volume `nocha-secrets`, not in your space. Settings writes them. To set one by
+hand, write it in a file `.nocha/.env` in your space and run `bin/nocha start`: it's moved to the volume, over the one
+there was, and the file is removed. `bin/nocha exec sh -c 'cat "$NOCHA_SECRETS/keys.env"'` shows them all, to keep a copy
+somewhere safe or to take them to a new computer the same way. All optional:
   - **Push notifications**: the keys (`VAPID_*`) are made on the first start. Keep a copy: new keys
     mean turning notifications on again on every phone. `VAPID_SUBJECT=mailto:you@example.com` is
     optional (push services may write to it).
   - **Limits**: `NOCHA_MEMORY_MB` (Nocha's own, 2048), `NOCHA_RUN_MEMORY` (a run's, in MB, 3072),
     `NOCHA_RUN_PORTS` (what a run with `web = true` may reach, 80 and 443), `NOCHA_RUN_READ` (more folders
     runs may read: a tool installed elsewhere).
-  - **Voice**: set in Settings → Voice, which writes it here. `VOICE_PROVIDER` (`muse`, `openai`,
-    `groq`, `elevenlabs`, `mistral`, `deepgram`, `custom` or `device`) and that provider's key: `MODEL_API_KEY` (Meta's Muse),
+  - **Voice**: set in Settings → Voice, which writes the provider's key here: `MODEL_API_KEY` (Meta's Muse),
     `OPENAI_VOICE_KEY`, `GROQ_VOICE_KEY`, `ELEVENLABS_VOICE_KEY`, `MISTRAL_VOICE_KEY`,
     `DEEPGRAM_VOICE_KEY`, or `CUSTOM_VOICE_URL`, `CUSTOM_VOICE_MODEL` and
-    `CUSTOM_VOICE_KEY` (a server of your own with OpenAI's transcription API). With none, or `device`,
+    `CUSTOM_VOICE_KEY` (a server of your own with OpenAI's transcription API). With none,
     Nocha shows no mic. Your recordings go to the provider to be written out.
-  Voice's settings are in `nocha.toml`, all optional:
+
+Voice's settings are in `nocha.toml`, all optional:
   ```toml
   [voice]
   task_words = ["task"]        # a capture starting with one is a to-do ("Task: call the bank")
   price_per_hour = 0.18        # what transcription costs you (USD an hour), for the usage on /settings
   keywords = "Voice/Keywords"  # a note whose lines help spell names right ("" for none)
   languages = ["English"]      # the languages you speak in, e.g. ["English", "Spanish"]
+  provider = "openai"          # muse, openai, groq, elevenlabs, mistral, deepgram, custom or device (no mic): Settings → Voice
   ```
 
 ## Your own calendar
@@ -404,7 +410,7 @@ and paste it in Nocha. Add as many calendars as you like. Some work and school a
 address.
 
 Anyone with that address can read the calendar, so treat it like a password; Google can reset it on the same
-page. Nocha keeps it in the data folder's `.env`, reads the calendar again about every 15 minutes while you
+page. Nocha keeps it with [its keys](#settings-and-secrets), outside your space, reads the calendar again about every 15 minutes while you
 look at it, and keeps the last copy in `state/calendars/` (neither is in the backups' git history). A job sees
 your events only if it has `calendar = true` (the Morning job does): today's titles and times, nothing
 else. Nocha warns you before a job gets both that and the web. A new event shows once Google has put it in the feed.
@@ -416,7 +422,8 @@ history **on this computer only**. It never pushes anywhere: your notes and Noch
 posts, threads and conversations) stay private.
 1. It dumps Nocha's database as SQL text into the data folder's `backup/nocha.sql`. That's a
    consistent snapshot while Nocha writes, and it keeps the schema version.
-2. It commits the data folder (jobs, `nocha.toml`, that dump; never `state/`, `logs/` or `.env`).
+2. It commits the data folder (jobs, `nocha.toml`, that dump; never `state/` or `logs/`). Signed-in devices and where
+   notifications go are left out of the dump.
 3. It commits the vault (`bin/notes-commit`, which also runs every 15 minutes), if you chose a history
    of your notes.
 
@@ -434,9 +441,9 @@ git clone notes.git ~/notes-restored
 ```
 
 Protect against disk failure by copying the **whole space**, including hidden files, to a private
-backup disk while Nocha is stopped. The notes mirror alone cannot recover jobs, credentials or conversations.
-The copy has everything but [what isn't in your space](#what-isnt-in-your-space): with it, a new install needs only
-your AI sign-in again.
+backup disk while Nocha is stopped. The notes mirror alone cannot recover jobs or conversations.
+The copy has everything but [what isn't in your space](#what-isnt-in-your-space): with it, a new install needs
+your AI sign-in, your keys and Tailscale again.
 
 **Restore** the database from the last dump:
 
@@ -447,8 +454,8 @@ bin/nocha restore                 # or: bin/nocha restore path/to/nocha.sql
 It waits for a run that's going, stops Nocha, builds a new database from the dump (with the image's
 sqlite3: nothing to install), checks it, puts it in place and starts Nocha. The database it replaced
 is kept as `state/nocha.db.replaced-<when>`. What changed since the dump (messages, reads) is lost.
-
-The data folder's `.env` isn't in the dump or its git history (it holds secrets). A copy of the whole space has it.
+Each device signs in again with its passkey and turns notifications on again. Nocha's keys aren't in the dump, its git history
+or a copy of the space.
 
 ## Move it
 
@@ -465,8 +472,9 @@ Finish pending edits first. Unsent drafts and queued changes stay associated wit
 
 1. Stop Nocha. Copy the entire folder privately, including hidden files, permissions and history.
 2. Install Nocha on the new computer and choose the copied space. Review and accept the trust prompt.
-3. Sign in to your AI again (Settings → AI): sign-ins [aren't in the space](#what-isnt-in-your-space). Then check jobs, settings,
-   notes and phone access.
+3. Sign in to your AI again (Settings → AI), add your other keys (Settings → Voice, Calendar) and sign in to Tailscale
+   (Settings → Phone & devices): they [aren't in the space](#what-isnt-in-your-space). Or [take the keys along](#settings-and-secrets).
+   Then check jobs, settings, notes and phone access.
 4. Keep the old instance stopped. Running both copies could duplicate jobs and Tailscale identities.
 
 ## Start fresh
@@ -493,6 +501,7 @@ bin/nocha stop
 docker compose -p nocha down                  # the container and its network
 docker volume rm nocha-management             # pending management requests
 docker volume rm nocha-pi                     # your AI sign-ins
+docker volume rm nocha-secrets nocha-tailscale  # Nocha's other keys, its Tailscale sign-in
 docker volume rm nocha_recovery               # the second copy of your notes' history, if you want it gone too
 docker volume rm nocha-claude                 # Claude's sign-in, only there from an older version
 docker rmi $(docker images -q nocha)          # Nocha's images (about 1 GB each)

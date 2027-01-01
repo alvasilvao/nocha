@@ -1,6 +1,6 @@
 """Web search for pi's models whose provider has none of its own (lib/pi_run.py, NATIVE_SEARCH): Exa's.
 
-It works without a key, at a free rate limit; EXA_API_KEY in the data folder's .env (Settings → AI) lifts it.
+It works without a key, at a free rate limit; EXA_API_KEY with Nocha's keys (Settings → AI) lifts it.
 The search happens here, in the process that started the run, not in the run: the run asks its proxy
 (lib/netproxy.py, SEARCH_HOST), so it never sees the key, and MAX_SEARCHES is held.
 """

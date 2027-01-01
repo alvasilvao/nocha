@@ -1,4 +1,4 @@
-// A model on a server of your own (Settings → AI): where it is, in the data folder's .env, which
+// A model on a server of your own (Settings → AI): where it is, with Nocha's keys (KEYS), which
 // lib/local_model.py reads at each run; and which models it has. The key never goes back to the browser. Server only.
 import fs from 'node:fs'
 import { checkKey, setEnv } from '#/server/voice-key.server'

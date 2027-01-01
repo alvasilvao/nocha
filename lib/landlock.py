@@ -7,7 +7,7 @@ nor namespaces; Linux 5.13 or later. A refused write fails with "Permission deni
 
 Reads: with --read, a run may read (and run programs from) only those places and its write places;
 without it, reads stay open. runner gives it the system's folders and the job's own places, so
-not the data folder's secrets (.env), Nocha's database or other jobs.
+not Nocha's keys, Nocha's database or other jobs.
 
 Landlock only grants: it can't make a folder read-only inside a writable one. A `keep` folder
 inside a write place (the vault's Jobs/) is handled by granting that place's other entries one by

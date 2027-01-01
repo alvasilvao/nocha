@@ -115,7 +115,7 @@ model = "<provider>/<model>"
 A Claude subscription can't be used. Claude's models are there with GitHub Copilot, OpenCode Go or OpenRouter.
 
 The sign-ins are in a Docker volume, [not in your space](install.md#what-isnt-in-your-space); every space on this
-computer uses the same ones. The address and key of a server of your own are in the space, in the data folder's `.env`.
+computer uses the same ones. The address and key of a server of your own are in a volume too, `nocha-secrets`.
 
 **Models.** A run uses the job's `model`, else its agent's (Agents page, or `model` in `agent.toml`),
 else the default in Settings → AI. A DM uses its agent's. A model only counts while its provider is the one in
