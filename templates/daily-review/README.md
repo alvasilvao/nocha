@@ -2,7 +2,7 @@
 
 Organizes yesterday's daily note at night: a short summary, Log, Ideas, To do, Done; archives the original.
 
-- `prepare`: yesterday's note (skipped if empty or already organized), and the People/Places/Topics pages
+- `prepare`: yesterday's note (skipped if empty or already organized), and the People/Places/Organizations/Topics pages
   there are; keeps the note as read in `data/<date>.note`.
 - `prompt.md`: rewrites the note and lists the pages it links (`data/<date>.pages`).
 - `after`: checks the new version (nothing lost: links, tags, done items; the note unchanged meanwhile,

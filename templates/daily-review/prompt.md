@@ -19,13 +19,18 @@ Everything you need is below. Don't read or search anything else.
 - **Links, #tags and URLs** (`[[…]]`, `[text](…)`, including `/messages/…` links) must all still be in your
   note, unchanged, next to the thing they belong to.
 
-## People, places and topics
-I keep a page for each person, place and ongoing topic, listed under "The pages I already have"
-above. Link each one in my note, every time they appear, the first time in each bullet:
+## People, places, organizations and topics
+I keep a page for each person, physical place, organization worth tracking and ongoing topic, listed under "The pages I already have"
+above. Link each qualifying mention in my note, the first time in each bullet:
 `[[People/Katherine|Katherine]]`, `[[Places/Riverside|Riverside]]`, `[[Topics/Garden project|the garden]]`.
 - **People**: anyone I name. Use the page that's there when the name or an alias matches; a first
   name that fits a page is that page unless the note clearly says it's someone else.
-- **Places**: cities, cafés, studios, gyms, and companies and organizations (where I work: Acme).
+- **Places**: physical locations only, including cities, cafés, gyms, offices and stadiums.
+- **Organizations**: companies, employers, clubs, teams, associations and online platforms.
+  Link an organization when the mention is meaningful or recurring, such as a team I follow
+  or a company I work for. Use `[[Organizations/Acme|Acme]]`. Leave incidental references
+  like a one-off email reminder as plain text, even if a page exists. Preserve links I wrote.
+  A football club is an organization and its stadium is a place.
 - **Topics**: something that goes on over days or weeks and that I'll want the history of: the
   apartment purchase, a trip I'm planning, a job search, an injury. Not a one-off event, not a
   general subject ("AI"). Reuse an existing topic when it fits; a new one gets a short, plain name.
@@ -40,16 +45,18 @@ linked, new or not:
 [
   {"kind": "person", "name": "Katherine", "about": "My yoga teacher at Riverside", "mention": "Hard yoga class, last of the year", "relation": "yoga teacher"},
   {"kind": "place", "name": "Riverside", "about": "Yoga studio", "mention": "Last class of the year", "type": "yoga studio", "city": "Stockholm"},
+  {"kind": "organization", "name": "Acme", "about": "My employer", "mention": "Started my new role", "type": "company"},
   {"kind": "topic", "name": "Garden project", "about": "The apartment we're trying to buy", "mention": "Owners want 12M, would probably accept 11.5M"}
 ]
 ```
 
-- `kind`: `person`, `place` or `topic`. `name`: the page's exact name.
+- `kind`: `person`, `place`, `organization` or `topic`. `name`: the page's exact name.
 - `about`: one line on who or what it is, from what I wrote (used only for a new page). Empty if the
   note doesn't say.
 - For a new person, `relation`: who they are to me, in a word or two, lowercase ("daughter",
-  "colleague", "yoga teacher"). For a new place, `type`: what kind of place, lowercase ("city", "company",
-  "restaurant", "spa"), and `city`: the city it's in. Each only when the note makes it clear; leave
+  "colleague", "yoga teacher"). For a new place, `type`: what kind of place, lowercase ("city",
+  "restaurant", "spa"), and `city`: the city it's in. For a new organization, give
+  `type` in lowercase ("company", "football club", "platform"). Each only when the note makes it clear; leave
   it out otherwise. Used only for a new page.
 - `mention`: what this day's note says about them, in a few words (for a topic: the update itself,
   with its facts and numbers). Empty if they're only named.
@@ -57,7 +64,7 @@ linked, new or not:
 
 ## Tags
 Tags gather lines across days by what kind of thing they are, so I can find them later in Nocha
-(every #idea, every #decision). People, places and topics have pages instead: never tag them.
+(every #idea, every #decision). People, places, organizations and topics have pages instead: never tag them.
 - Tag a line only when I'd want to find it again by its kind: an idea, a decision, something about my
   health, money, family, something to read or learn. Most lines get no tag.
 - **Reuse the tags I use** (listed above) whenever one fits; spelled as listed. A new tag only for a

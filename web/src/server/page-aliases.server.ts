@@ -1,11 +1,11 @@
-// A page of a person, place or topic (People/, Places/, Topics/: templates/daily-review/pages.py) keeps
+// A page of a person, place, organization or topic (People/, Places/, Organizations/, Topics/: templates/daily-review/pages.py) keeps
 // its old name as an alias when I rename it: my notes still say "Katherine" after I rename the page to
 // Catherine, and the daily review matches names by aliases. Server only.
 import fs from 'node:fs'
 import { fileOf, refresh, writeAtomic } from './notes.server'
 import { asAuthor } from './note-changes.server'
 
-const PAGE_FOLDERS = ['People', 'Places', 'Topics']
+const PAGE_FOLDERS = ['People', 'Places', 'Organizations', 'Topics']
 
 const folderOf = (id: string) => (id.includes('/') ? id.slice(0, id.lastIndexOf('/')) : '')
 const nameOf = (id: string) => id.slice(id.lastIndexOf('/') + 1)
@@ -48,7 +48,7 @@ export function addAlias(body: string, name: string): string {
 }
 
 /**
- * After renaming `oldId` to `newId`: a page in People/, Places/ or Topics/ that got another name
+ * After renaming `oldId` to `newId`: a page in People/, Places/, Organizations/ or Topics/ that got another name
  * (not just another case) keeps the old one as an alias. Never throws: the rename is done either way.
  */
 export function keepOldNameAsAlias(oldId: string, newId: string) {

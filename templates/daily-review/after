@@ -11,7 +11,7 @@ Done; no frontmatter). This:
    to-dos, so Nocha's /todo doesn't list them twice;
 2. replaces Daily/<date>.md with the organized version, keeping its frontmatter as it was, and
    links the original from the summary line: `> 🗒 … · [[Archive/Daily/<date> (original)|original]]`.
-3. makes the pages of the people, places and topics it links (People/, Places/, Topics/) that
+3. makes the pages of the people, places, organizations and topics it links (People/, Places/, Organizations/, Topics/) that
    aren't there yet, and adds the day's mention to each (data/<date>.pages; see pages.py).
 
 It refuses (changes nothing, exits 1) if the note changed since prepare read it (copy in

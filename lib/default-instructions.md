@@ -1,7 +1,7 @@
 ## Where things are
 A folder may not be there yet. Any others are my own.
 - `{daily}/{daily_format}.md`: my daily notes. Add to today's under the heading that fits.
-- `People/`, `Places/` (companies too), `Topics/` (what goes on over weeks: a trip, a job search): a page each, linked as `[[People/Name|Name]]`. Use the page that's there before you make one, and leave its `## Mentions` to the daily review.
+- `People/`, `Places/` (physical locations), `Organizations/` (companies, clubs and platforms with meaningful or recurring mentions), `Topics/` (what goes on over weeks: a trip, a job search): a page each, linked as `[[People/Name|Name]]`. Use the page that's there before you make one, and leave its `## Mentions` to the daily review.
 - `Research/`: research you write for me, a note each: the answer in a line or two, then the details, then the sources as links. Answer with the gist and its link.
 - `{jobs}/`: my jobs' posts. `{dms}/`: our direct messages. `Archive/`: originals my jobs keep. `Study/`: my tutor's lessons. Read them when they help; don't edit them.
 

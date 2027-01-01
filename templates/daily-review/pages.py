@@ -1,6 +1,6 @@
-"""People, places and topics in my daily notes (used by prepare and after).
+"""People, places, organizations and topics in my daily notes (used by prepare and after).
 
-Each has a page: People/<Name>.md, Places/<Name>.md (also companies, studios, cafés), Topics/<Name>.md
+Each has a page: People/<Name>.md, Places/<Name>.md, Organizations/<Name>.md, Topics/<Name>.md
 (something ongoing: the apartment purchase, a trip). The review links them in the organized note,
 `[[People/Katherine|Katherine]]`, and lists them in data/<date>.pages (JSON, not .json: job-session takes
 a no-post job's newest .md or .json as its result):
@@ -8,7 +8,7 @@ a no-post job's newest .md or .json as its result):
     [{"kind": "person", "name": "Katherine", "about": "My yoga teacher at Riverside", "mention": "Hard class",
       "relation": "yoga teacher"}]
 
-`after` makes a missing page (frontmatter for a person or place, the `about` line, then `## Mentions`)
+`after` makes a missing page (frontmatter for a person, place or organization, the `about` line, then `## Mentions`)
 and adds the day's mention to each
 page: `- [[Daily/2026-12-15]] Hard class`. A page that's there is mine too: only that line is added,
 at the end of its `## Mentions` (the heading is added if I removed it), once per day.
@@ -23,10 +23,10 @@ sys.path.insert(0, os.path.join(os.environ.get("NOCHA_CODE") or pathlib.Path(__f
 import jobs  # noqa: E402
 
 NOTES = jobs.NOTES  # the vault, as every script finds it (lib/jobs.py)
-KINDS = {"person": "People", "place": "Places", "topic": "Topics"}
+KINDS = {"person": "People", "place": "Places", "organization": "Organizations", "topic": "Topics"}
 MENTIONS = "## Mentions"
 # A new page's frontmatter, by kind: `aliases: []` always, the rest only when the review knew it.
-FIELDS = {"People": ["relation"], "Places": ["type", "city"]}
+FIELDS = {"People": ["relation"], "Places": ["type", "city"], "Organizations": ["type"]}
 BAD_NAME = re.compile(r'[\\/:*?"<>|#^\[\]]')
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---[ \t]*\n", flags=re.S)
 # A link to one of these pages: [[People/Katherine]] or [[People/Katherine|Katherine]].
@@ -184,7 +184,7 @@ def yaml_value(v):
 
 
 def new_page(folder, ab, line, fields):
-    """A new page: frontmatter (people and places), the about line, ## Mentions with the day's line."""
+    """A new page: frontmatter (people, places and organizations), the about line, ## Mentions with the day's line."""
     fm = ""
     if folder in FIELDS:
         fm = "---\naliases: []\n" + "".join(

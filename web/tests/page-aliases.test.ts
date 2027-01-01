@@ -1,4 +1,4 @@
-// A person's, place's or topic's page keeps its old name as an alias when renamed (page-aliases.server.ts).
+// A person's, place's, organization's or topic's page keeps its old name as an alias when renamed (page-aliases.server.ts).
 import { describe, expect, it } from 'vitest'
 import { renameNote } from '#/server/notes.server'
 import { addAlias, keepOldNameAsAlias } from '#/server/page-aliases.server'
@@ -26,11 +26,17 @@ describe('addAlias', () => {
 })
 
 describe('renaming a page', () => {
-  it('in People/, Places/ or Topics/ keeps the old name as an alias; links follow', () => {
+  it('in People/, Places/, Organizations/ or Topics/ keeps the old name as an alias; links follow', () => {
     vault({ 'People/Katherine': 'My yoga teacher\n\n## Mentions\n- x', 'Daily/2026-12-15': 'with [[People/Katherine|Katherine]]' })
     rename('People/Katherine', 'People/Catherine')
     expect(read('People/Catherine')).toBe('---\naliases: [Katherine]\n---\nMy yoga teacher\n\n## Mentions\n- x')
     expect(read('Daily/2026-12-15')).toBe('with [[Catherine|Katherine]]')
+  })
+
+  it('keeps the previous name of a renamed organization', () => {
+    vault({ 'Organizations/United': 'Football club' })
+    rename('Organizations/United', 'Organizations/United FC')
+    expect(read('Organizations/United FC')).toContain('aliases: [United]')
   })
 
   it('not elsewhere, and not for a change of case', () => {

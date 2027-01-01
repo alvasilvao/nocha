@@ -4,7 +4,7 @@
 Prints yesterday's daily note (without its frontmatter, which `after` keeps as it is), so Claude can
 write an organized version of it. Keeps a copy of the note as read in data/<date>.note, so `after`
 can tell if it changed in the meantime and archive exactly that.
-Also lists the pages I keep (People/, Places/, Topics/: pages.py) and the tags I use, so the review
+Also lists the pages I keep (People/, Places/, Organizations/, Topics/: pages.py) and the tags I use, so the review
 links and tags with what's there.
 Exits 10 (bin/claude-job: skip the run) if yesterday's note is missing, has nothing written, or was
 already organized (its original is in the archive).
