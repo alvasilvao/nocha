@@ -42,7 +42,8 @@ for d in "$NOCHA_HOME" "${NOTES_DIR:-/notes}"; do
   fi
 done
 if [[ ! -f "$NOCHA_HOME/nocha.toml" ]]; then
-  bin/nocha-init --notes "${NOTES_DIR:-/notes}"
+  # NOTES_DIR: there's no nocha.toml yet to say where the notes are, and a space refuses any place but /notes.
+  NOTES_DIR="${NOTES_DIR:-/notes}" bin/nocha-init --notes "${NOTES_DIR:-/notes}"
 fi
 # From here nocha.toml's `notes` says where the notes are (Settings → Notes can change it: a folder inside /notes),
 # not NOTES_DIR (-e NOTES_DIR=… sets up the first time only). Not in the image's ENV either: a
