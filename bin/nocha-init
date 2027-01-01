@@ -18,8 +18,8 @@ mkdir -p "$HOME_DIR/jobs" "$HOME_DIR/state" "$HOME_DIR/logs"
 if [[ ! -f "$HOME_DIR/nocha.toml" ]]; then
   cat > "$HOME_DIR/nocha.toml" <<EOF
 # This install's settings (lib/jobs.py and bin/nocha-config read them; Nocha through nocha-config).
-# The notes vault, a folder of markdown notes (Obsidian's format). Its rules for Claude (what a
-# conversation may write) are in its own .claude/settings.json: Claude Code reads them there too.
+# The notes vault, a folder of markdown notes (Obsidian's format): /notes, the space this folder (.nocha) is in.
+# Its rules for agents (what a conversation may write) are in its own .claude/settings.json.
 notes = "$NOTES"
 # Names Nocha answers to besides this machine (127.0.0.1, localhost) and its own address (Settings → Phone
 # & devices): only for a proxy of your own, e.g. ["me.tailnet-name.ts.net"] for tailscale serve. Nocha reads it on start (bin/nocha restart).

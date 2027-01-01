@@ -54,7 +54,7 @@ export function PushSettings({ config }: { config: Config }) {
         {!config.configured ? (
           <Body className="text-destructive">
             Not set up on Nocha: put the <code className="rounded bg-muted px-1">VAPID_…</code> keys in <code className="rounded bg-muted px-1">.env</code> in
-            the data folder (<code className="rounded bg-muted px-1">~/nocha</code>) and restart it.
+            the <code className="rounded bg-muted px-1">.nocha</code> folder of your space and restart it.
           </Body>
         ) : state === 'install' ? (
           <Body>

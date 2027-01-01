@@ -26,7 +26,7 @@ export function SearchKey({ saved, onSaved }: { saved: boolean; onSaved: (saved:
     <section className="space-y-2">
       <h3 className="text-sm font-semibold">Web search</h3>
       <p className="text-sm text-muted-foreground">
-        Claude and OpenAI search the web themselves. Other models use Exa, and what they search for goes to Exa. It’s free up to a limit; with{' '}
+        ChatGPT and OpenAI search the web themselves. Other models use Exa, and what they search for goes to Exa. It’s free up to a limit; with{' '}
         <a href="https://dashboard.exa.ai/api-keys" target="_blank" rel="noreferrer" className="text-primary underline">
           a key
         </a>{' '}

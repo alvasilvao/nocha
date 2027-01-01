@@ -7,20 +7,21 @@
 
 On the computer Nocha will run on: Linux on amd64, or a Mac with Docker Desktop (with its file sharing set to gRPC FUSE:
 [Docker Desktop on a Mac](#docker-desktop-on-a-mac)).
-You need curl, about 3 GB free, and a Claude subscription or
-[another AI Nocha can use](writing-a-job.md#running-a-job-on-pi).
+You need curl, about 3 GB free, and [an AI Nocha can use](writing-a-job.md#the-ai-a-job-runs-on): a subscription such as
+ChatGPT or GitHub Copilot, an API key, or a model on your own computer.
 
 1. **Get it and set it up**, in a terminal:
    ```sh
    curl -fsSL https://raw.githubusercontent.com/alvasilvao/nocha/release/install.sh | bash
    ```
-   To read the script first, open that address in a browser. It says what's missing, if anything is, and offers to install or start Docker (on a Mac: opens its download page, or Docker Desktop). It asks which notes to use and
+   To read the script first, open that address in a browser. It says what's missing, if anything is, and offers to install or start Docker (on a Mac: opens its download page, or Docker Desktop). It asks for your **space**, the folder that holds your notes and Nocha's own data, and
    whether to open Nocha in your browser when it's done, then downloads Nocha, which takes a few minutes, and ends with **Nocha is running**, its address and what's next.
 2. **Open http://127.0.0.1:8787** in a browser on that computer. (Over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
    from yours first.) **Finish setting up** is on the left, with the next step marked under **To get started**. **When you want** comes below it after step 5: things to try and to add; ✕ skips one, **Skip all** the lot.
-3. **Your name and emoji** sign what you post. The install asked for your notes folder already;
+3. **Your name and emoji** sign what you post. The install asked for your space already;
    to use another, Settings → Notes.
-4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code or a key to paste. On pi, pick a model too.
+4. **Sign in to your AI.** Choose whose, then follow the link there: it ends with a code to type there or a key to paste. Nocha
+   picks a model to start with; change it there. For a model of your own, give its server's address instead.
 5. **Superpower your notes.** One button makes the jobs Nocha comes with: an evening check-in, a review of each day's note, recaps, your
    morning, and picks from what you write. Add your city for its news and the weather, and what you're learning for a tutor, if you like. Their posts appear
    on the left as they run; write under a post, and the job answers. Any other job is in **New job**.
@@ -36,16 +37,16 @@ reference: what each part does, and how to change, update, back up and move it.
 
 Nocha runs in Docker, one way on every computer: `bin/nocha`, which sets it up, updates it and starts
 it from [compose.yml](../compose.yml). One container has it all: Nocha (the web page), its scheduler
-(jobs at their times, the housekeeping), the jobs' runner (Claude Code or pi, confined with Landlock) and
+(jobs at their times, the housekeeping), the jobs' runner ([Pi](https://github.com/earendil-works/pi), confined with Landlock) and
 thread replies.
 
 The installation manages one active space.
 
 | | What | Where | Git |
 |---|---|---|---|
-| **Nocha's install** | the launcher (`bin/nocha`), `compose.yml`, the Dockerfile that adds Claude Code, your settings (`.env`). No code: that's in the image | `~/.local/share/nocha` (`NOCHA_APP`) | none; `nocha update` replaces its files |
+| **Nocha's install** | the launcher (`bin/nocha`), `compose.yml`, the Dockerfile, this computer's settings (`.env`). No code: that's in the image | `~/.local/share/nocha` (`NOCHA_APP`) | none; `nocha update` replaces its files |
 | **Your notes** | a folder of markdown notes in Obsidian's format: an existing vault, or a new empty folder | `~/Nocha` by default (`NOCHA_SPACE`) | yours; Nocha keeps a history in it only if you choose so (Settings → Notes) |
-| **Nocha's data** | your jobs (`jobs/`), Nocha's database and outbox (`state/`), transcripts (`logs/`), settings (`nocha.toml`), secrets (`.env`) | `.nocha/` inside the space | its own repo, private: never push it anywhere public |
+| **Nocha's data** | your agents (`agents/`) and jobs (`jobs/`), Nocha's database, conversations and outbox (`state/`), transcripts (`logs/`), what the AI used (`usage.jsonl`), the nightly dump (`backup/`), settings (`nocha.toml`), secrets (`.env`) | `.nocha/` inside the space | its own repo, private: never push it anywhere public |
 
 Commands below are written `bin/nocha …`, run from the install folder; `nocha …` is the same from anywhere,
 when `~/.local/bin` is on your PATH. (To work on Nocha's code, clone the repo instead: [Contributing](../CONTRIBUTING.md).)
@@ -53,7 +54,28 @@ when `~/.local/bin` is on your PATH. (To work on Nocha's code, clone the repo in
 Docker mounts your space at `/notes` and its private directory at `/data`. An empty read-only
 mount hides `/notes/.nocha` from tools with access to notes. Keep `.nocha/` out of file sync,
 shared folders and public repositories. It contains executable jobs, a live database, keys and device sessions.
-Claude and Pi sign-ins remain in the installation's Docker volumes and are shared across spaces.
+In these pages, **the data folder** is this `.nocha/`.
+
+### What isn't in your space
+
+Nearly everything is in the space, so copying that folder, hidden files included, copies your Nocha. These stay outside it:
+
+| What | Where | If it's lost, or you move |
+|---|---|---|
+| **Your AI sign-ins**: subscriptions and the OpenAI, OpenRouter, OpenCode Go and Z.AI keys. Every space of the installation uses them | the Docker volume `nocha-pi` | sign in again (Settings → AI) |
+| **A second copy of your notes' history**, when you keep one | the Docker volume `nocha_recovery`, a folder per space | it's made again from the history in your notes, if that's still there |
+| **This computer's settings**: which space is open, its ID, your user ID, time zone, port and versions | `.env` in the install folder | setup writes them again; a port or name you set by hand, you set again |
+| **Nocha's program**: the launcher and the Docker images | the install folder, `~/.local/bin/nocha`, Docker | the install downloads them |
+| **What a browser keeps**: text and recordings not sent yet, copies of pages for offline, how lists look there | each browser or phone | what wasn't sent yet is lost; the rest comes back |
+| **Passkeys** | each device, or its Apple or Google account | add the device again |
+
+Some of it is only passing through: requests to the updater (the Docker volume `nocha-management`), Docker's own short log
+of the containers, and the copy of your notes and jobs an update is tried on, deleted after. [Start fresh](#start-fresh)
+puts the data from before beside the space, not in it.
+
+Other keys are in the space, in `.nocha/.env`: voice, web search, a model server of your own, calendar addresses and
+notifications. So is Nocha's Tailscale sign-in (`.nocha/state/tailscale/`). Two things of Nocha's are among your notes rather than in `.nocha/`:
+the vault's rules and instructions for agents (`.claude/`), and the notes it writes (posts, threads and DMs, saved articles).
 
 ## Existing installations
 
@@ -80,19 +102,19 @@ run `bin/nocha recover-space` to restore the previous settings.
   every run is confined with it and refuses to start without it. Linux 6.7 or later also holds a run's
   network: it connects only to its own proxy, which lets it reach public addresses on ports 80 and 443
   (`NOCHA_RUN_PORTS`), never this computer, the local network or the tailnet, so never Nocha; with
-  `web = false`, only Claude's own service ([what a job can do](what-a-job-can-do.md)).
+  `web = false`, only the service of the AI you chose ([what a job can do](what-a-job-can-do.md)).
 - **curl**, to install it, and **git** if you want the name on Nocha's commits taken from your git config. An amd64 computer with Linux, or a Mac (jobs run
   there, though it's less tried). On Linux on arm64, such as a Raspberry Pi, it's
   the same: it installs and starts, and jobs aren't tested yet.
-- An **AI of your own to sign in to**: a Claude Pro, Max or Ultra subscription, or another one through pi
-  ([which ones](writing-a-job.md#running-a-job-on-pi)). With Claude, jobs and replies run the official Claude Code,
-  unchanged, on it, so they count towards its usage like your own sessions do (an API key isn't used:
-  runs never get one). Subscription limits assume ordinary personal use: a few jobs a day is that,
-  many jobs running all day may not be. Nocha signs in on its own, with Claude Code's own sign-in, in a
-  terminal on the computer Nocha runs on: `bin/nocha exec claude auth login`. Settings → AI offers the same from the page (a link to open, a code to paste back). Its sign-in
-  is the Docker volume `nocha-claude`, never your `~/.claude`, so jobs
-  don't see your own settings, memory or other projects. Your Claude Code agents and skills don't show
-  up in Nocha for that reason. Without a sign-in Nocha works, but nothing posts or answers.
+- An **AI of your own**: a subscription (ChatGPT, GitHub Copilot, Kimi Code, Grok, OpenCode Go or Z.AI), an OpenAI or
+  OpenRouter API key, or a model on a server of yours ([the list](writing-a-job.md#the-ai-a-job-runs-on)). Jobs and replies count towards its usage
+  or its bill. Subscription limits assume ordinary personal use: a few jobs a day is that, many jobs running all
+  day may not be. Sign in from Settings → AI, or in a terminal on the computer Nocha runs on: `bin/nocha exec pi`, then
+  `/login`. The sign-in is in the Docker volume `nocha-pi`, apart from any Pi of your own, so jobs don't see your
+  settings or other projects. Without one Nocha works, but nothing posts or answers.
+  A Claude subscription can't be used: Nocha no longer runs Claude Code
+  ([coming from a version that did](#coming-from-a-version-with-claude-code)). Claude's models are there with GitHub
+  Copilot, OpenCode Go or OpenRouter.
 - Optional: **Tailscale**, to reach Nocha from your phone.
 
 ## What setup does
@@ -119,7 +141,7 @@ and Nocha starts again with it:
 - Optional, by hand: `NOCHA_NAME`, what Nocha calls you until you choose a name in Settings → Profile.
 - `NOCHA_GIT_NAME`, `NOCHA_GIT_EMAIL`: from your git config. Nocha's commits in your vault are in your name.
 - Optional, by hand: `NOCHA_PORT` (8787), `NOCHA_CONTAINER` (`nocha`). A second Nocha on the same computer
-  needs both changed, plus `NOCHA_CLAUDE_VOLUME`, in its own `.env` (`NOCHA_ENV_FILE=path bin/nocha …`).
+  needs both changed, in its own `.env` (`NOCHA_ENV_FILE=path bin/nocha …`).
 
 Then open http://127.0.0.1:8787 on that computer (over SSH: `ssh -L 8787:127.0.0.1:8787 you@computer`
 from yours, then the same address there). **Finish setting up**, on the left,
@@ -130,7 +152,7 @@ start Nocha makes its data folder (`bin/nocha-init`): `jobs/`, `state/`, `logs/`
 An existing vault works as it is. A new empty folder fills in as you write (a daily note a day in
 `Journal/`, from `Templates/Daily.md` if you write one).
 
-**A history of your notes.** Jobs and Claude write in your notes, so Nocha can keep a history of
+**A history of your notes.** Jobs and agents write in your notes, so Nocha can keep a history of
 them: every 15 minutes it commits what changed (`bin/notes-commit`), in a git repo inside the folder,
 on this computer only, and any change can be undone. It starts with your first job; until then all Nocha
 adds by itself is the **Getting started** folder of a new install, which you can delete. Settings → Notes turns it on or off. If your notes are a git repo with a remote, it stays off unless you turn it
@@ -187,8 +209,8 @@ device out or remove its passkey in **Settings → Phone & devices**.
 
 `update` puts a new version live only once it has shown it works, so a failed update leaves Nocha
 as it was:
-1. It downloads the newest release's image (`ghcr.io/alvasilvao/nocha`), takes the install folder's files from it,
-   and adds Claude Code to it, from npm. If the download fails, it stops there: it never builds from code.
+1. It downloads the newest release's image (`ghcr.io/alvasilvao/nocha`) and takes the install folder's files from it.
+   If the download fails, it stops there: it never builds from code.
 2. It tries it on a copy of your data (the database, the notes without their history, the
    jobs), without the scheduler: every page, live updates, the
    request checks, Landlock, a clean stop. The copy is thrown away after.
@@ -204,9 +226,19 @@ one and the one before.
 If `update` is stopped while it switches (Ctrl-C), it starts the version before again rather than
 leave none running.
 
-Claude Code isn't in the published image: it's Anthropic's, so your computer gets it from npm. Its version is
-pinned (`CLAUDE_CODE_VERSION` in `docker/Dockerfile`): a new one comes with an update of Nocha, and never by
-itself.
+Pi comes in the image. Its version is pinned (`PI_VERSION` in `docker/Dockerfile`): a new one comes with an update of
+Nocha, and never by itself.
+
+### Coming from a version with Claude Code
+
+Nocha now runs everything on Pi. After the update your notes, posts, jobs and settings are as they were, and:
+1. **Choose an AI** in Settings → AI, if Claude was the one in use. Until then jobs wait and nothing answers.
+2. **Give a model to the jobs and agents that were set to Claude.** The same page lists them. Each waits until you do:
+   Nocha never sends its work to another company by itself.
+3. Threads from before carry on, with a new conversation that starts from the post and the thread.
+
+Your vault's rules in `.claude/` still hold. The old sign-in stays in the Docker volume `nocha-claude`, which Nocha no
+longer uses; keep it while you may still want to `rollback`.
 
 **Installed with `git clone -b release`** (how it was done before)? `git pull && bin/nocha update` there, once:
 it moves Nocha to `~/.local/share/nocha` with its settings; notes, data and sign-ins stay where they are. The
@@ -233,8 +265,8 @@ clone can be deleted afterwards.
                                           # nor a folder it was before
   ```
   `reply` is a command with three subcommands: `start <unit> <max-seconds> <spec-file>`, `stop <unit>`
-  and `running <unit>` (prints its state, exits 0 while it runs). The default, `bin/nocha-reply`, runs
-  Claude on the reply (`bin/bot-reply`) as a process of its own, confined, with memory and time limits.
+  and `running <unit>` (prints its state, exits 0 while it runs). The default, `bin/nocha-reply`, answers
+  the reply (`bin/bot-reply`) as a process of its own, confined, with memory and time limits.
   A path that isn't absolute is in Nocha's code, in the image. `reply = ""` makes Nocha a plain inbox: posts
   still take your own replies, but nothing answers them, and DM agents and Agents aren't there.
 
@@ -244,9 +276,9 @@ clone can be deleted afterwards.
   Set `[folders]` before those folders hold notes (or move a folder when you change its name), and
   `bin/nocha restart` after a change. If the vault's rules (`.claude/settings.json`, below) name these
   folders, change them there too. `bin/nocha exec bin/nocha-config` prints what Nocha uses.
-- The vault's own rules for Claude (what a conversation may write, what's off limits) are in the vault,
-  in `.claude/settings.json`. Claude Code reads them there in any conversation in the vault, and
-  Nocha applies them to replies in job threads. A folder without any gets default ones at the first
+- The vault's own rules for agents (what a conversation may write, what's off limits) are in the vault,
+  in `.claude/settings.json`. It's Claude Code's format, so your own sessions with it in the vault follow the same rules.
+  Nocha applies them to conversations and to replies in job threads. A folder without any gets default ones at the first
   reply (all the notes may be read and written, except `Jobs/`, threads and config folders; the web as
   the agent or job allows): change them as you like. How the notes are laid out and what an answer may change
   is in Settings → Instructions: change it there and your text is kept in the vault as `.claude/AGENTS.md`,
@@ -403,6 +435,8 @@ git clone notes.git ~/notes-restored
 
 Protect against disk failure by copying the **whole space**, including hidden files, to a private
 backup disk while Nocha is stopped. The notes mirror alone cannot recover jobs, credentials or conversations.
+The copy has everything but [what isn't in your space](#what-isnt-in-your-space): with it, a new install needs only
+your AI sign-in again.
 
 **Restore** the database from the last dump:
 
@@ -414,8 +448,7 @@ It waits for a run that's going, stops Nocha, builds a new database from the dum
 sqlite3: nothing to install), checks it, puts it in place and starts Nocha. The database it replaced
 is kept as `state/nocha.db.replaced-<when>`. What changed since the dump (messages, reads) is lost.
 
-The data folder's `.env` isn't in the dump or its git history (it holds secrets): copy it with the
-folders when you back up to a disk.
+The data folder's `.env` isn't in the dump or its git history (it holds secrets). A copy of the whole space has it.
 
 ## Move it
 
@@ -432,7 +465,8 @@ Finish pending edits first. Unsent drafts and queued changes stay associated wit
 
 1. Stop Nocha. Copy the entire folder privately, including hidden files, permissions and history.
 2. Install Nocha on the new computer and choose the copied space. Review and accept the trust prompt.
-3. Sign Claude and Pi in again as needed. Verify jobs, settings, notes and phone access.
+3. Sign in to your AI again (Settings → AI): sign-ins [aren't in the space](#what-isnt-in-your-space). Then check jobs, settings,
+   notes and phone access.
 4. Keep the old instance stopped. Running both copies could duplicate jobs and Tailscale identities.
 
 ## Start fresh
@@ -458,14 +492,15 @@ Run `nocha start` and verify the restored notes and jobs.
 bin/nocha stop
 docker compose -p nocha down                  # the container and its network
 docker volume rm nocha-management             # pending management requests
-docker volume rm nocha-claude                 # Claude's sign-in, if you want it gone too
-docker volume rm nocha-pi                     # pi's, if you signed it in
+docker volume rm nocha-pi                     # your AI sign-ins
+docker volume rm nocha_recovery               # the second copy of your notes' history, if you want it gone too
+docker volume rm nocha-claude                 # Claude's sign-in, only there from an older version
 docker rmi $(docker images -q nocha)          # Nocha's images (about 1 GB each)
 rm -rf ~/.local/share/nocha ~/.local/bin/nocha  # its install folder
 tailscale serve --https=443 off             # if this computer's own Tailscale served it
 ```
 
-Your data folder and your notes stay where they are.
+Your space stays where it is: your notes, and Nocha's data in its `.nocha/`. Delete that folder too if you won't come back.
 
 ## Docker Desktop on a Mac
 
@@ -484,23 +519,21 @@ checks again. Changed later, `bin/nocha start` checks it.
 ## What leaves this computer
 
 Nocha keeps your notes, posts and conversations here, and its backups too. What goes out:
-- **To Anthropic**, by Claude Code: what a job or a reply works on (its prompt, the notes and pages
-  it reads), as with any Claude Code session.
-- **To the provider you sign pi in with** (OpenAI, GitHub, Moonshot AI for Kimi, xAI, OpenCode, Z.AI or
-  OpenRouter, which passes it on to the model's maker): the same, for what you set to run on pi. With a local
-  model, it goes to the server you gave instead.
+- **To the AI you chose** (OpenAI, GitHub, Moonshot AI for Kimi, xAI, OpenCode, Z.AI or OpenRouter, which passes
+  it on to the model's maker): what a job or a reply works on, its prompt and the notes and pages it reads. With a
+  local model, it goes to the server you gave instead.
 - **Web pages**: a job with `web = true` searches and reads the web. Nocha itself fetches the
   pages you link in posts and notes, for their titles and previews (and YouTube's oEmbed for videos), and
   the articles you save to Read later.
-- **Web searches on pi**: with a model that has no web search of its own, what a run searches for goes to
-  [Exa](https://exa.ai) ([which models](writing-a-job.md#running-a-job-on-pi)).
+- **Web searches**: with a model that has no web search of its own, what a run searches for goes to
+  [Exa](https://exa.ai) ([which models](writing-a-job.md#the-ai-a-job-runs-on)).
 - **Calendars**, if you add one: Nocha fetches its iCal address (from Google, say).
 - **Voice**, only once it's set up: your recordings, to the provider you chose in Settings → Voice, to be written out.
 - **Push notifications**: through your phone's push service (Apple's, Google's or Mozilla's),
   encrypted so they can't read them.
 - **To GitHub**, every 6 hours: the question which release of Nocha is the newest, with nothing about you or your
   notes (GitHub sees your address, as any site does). Settings → About turns it off. An update downloads Nocha
-  from GitHub and Claude Code from npm.
+  from GitHub.
 - **Tailscale**, if you use it: its coordination server knows your devices; the traffic between them
   is encrypted end to end.
 
@@ -515,7 +548,7 @@ You set it in your OpenRouter account, and it holds for everything Nocha sends t
    Most of Google's models are then unavailable.
 3. In Nocha, sign in to OpenRouter in Settings → AI, and pick a model that
    [has ZDR](https://openrouter.ai/api/v1/endpoints/zdr). With one that hasn't, runs fail.
-4. Check that every job and agent uses it: one set to another provider's model, or to Claude, still sends its text there.
+4. Check that every job and agent uses it: one set to another provider's model still sends its text there.
 
 It's a policy, not a lock: your text still goes through OpenRouter and the provider. It doesn't cover the web (searches,
 and the pages a job opens), and OpenRouter makes an exception for text flagged as child sexual abuse material. The details:
@@ -544,12 +577,13 @@ and the pages a job opens), and OpenRouter makes an exception for text flagged a
   keep both folders on this computer's own disk.
 - **"belongs to uid …, and Nocha runs as uid …"**: a folder Docker made itself (the path in `.env`
   didn't exist). `sudo chown -R $(id -u) <the folder>`, or `bin/nocha setup` with the right one.
-- **"Claude's folder isn't as the image made it"**: the `nocha-claude` volume is from an older image
-  (`bin/nocha start` or `update` brings it up to date; if it still says so:)
-  `docker volume rm nocha-claude`, `bin/nocha start`, and sign Claude in again.
-- **Jobs held, "Claude isn't signed in"** (in `~alerts`): Settings → AI. Jobs due meanwhile run
+- **"pi's folder isn't as the image made it"**: something changed the `nocha-pi` volume. `docker rm -f nocha`,
+  `docker volume rm nocha-pi`, `bin/nocha start`, and sign in to your AI again.
+- **"Choose a Pi model in Settings → AI"**: no AI is chosen yet, or a job or agent is still set to one Nocha no longer
+  uses. Settings → AI lists them.
+- **Jobs held, "ChatGPT isn't signed in"**, or another AI's name (in `~alerts`): Settings → AI. Jobs due meanwhile run
   once it's signed in again, within a week.
-- **"Claude's usage limit is reached"** (in `~alerts`): nothing to do. The run it refused and the jobs due
+- **"ChatGPT's usage limit is reached"**, or another AI's (in `~alerts`): nothing to do. The run it refused and the jobs due
   meanwhile wait, and run when the limit resets. A reply refused at the limit says when to ask again.
 - **A job failed**: its post in `~alerts` says why; the whole run is in the data folder's
   `state/runs/<job>/`. `bin/nocha exec bin/nocha-runs start <job>` tries it again.

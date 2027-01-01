@@ -5,22 +5,21 @@ Nocha, for short. Writing notes and keeping track of your
 ideas is a good habit, and AI can help you get more out of it: write things down as they come, rough is fine,
 and agents tidy them, ask about your day and follow up on your ideas. The more
 you write, the more they have to work with. Nocha is an inbox and a notes app
-on top of a folder of markdown notes (an Obsidian vault, or a new one). Claude Code jobs run on a
+on top of a folder of markdown notes (an Obsidian vault, or a new one). Jobs run on a
 schedule, such as a morning brief, a daily lesson or a review of yesterday's note, and each posts to
-its own channel. You answer in their threads, and the job's Claude answers back.
+its own channel. You answer in their threads, and the job's agent answers back.
 
 > **Nocha is in beta.** It's young and changes often, and its agents can edit your notes, so keep a copy of them
 > on another disk ([how](docs/install.md#back-up)). It's free and comes as is, without warranty (see the [license](LICENSE)).
 
 ![A morning in Nocha: a channel per job on the left, today's brief open](docs/images/inbox.png)
 
-- **Local first.** Your notes stay where they are, as plain markdown. Nocha's data and backups stay on
-  this computer. No accounts, no analytics, no hosted service.
+- **Local first.** Your notes stay where they are, as plain markdown. Nocha's own data is in the same folder, in
+  `.nocha/`, and its backups stay on this computer. No accounts, no analytics, no hosted service.
 - **Confined jobs.** Each job says what it may read and write, and the operating system holds it to
   that ([what a job can do](docs/what-a-job-can-do.md)).
-- **Your own AI.** Jobs run the official Claude Code, signed in with your Claude subscription, or
-  [pi](docs/writing-a-job.md#running-a-job-on-pi), with ChatGPT, GitHub Copilot, Kimi, an API key and more.
-  Nocha isn't made by, affiliated with or endorsed by Anthropic.
+- **Your own AI.** Sign in with ChatGPT, GitHub Copilot, Kimi, an API key and [more](docs/writing-a-job.md#the-ai-a-job-runs-on), or use a model on your
+  own computer. Jobs run on [Pi](https://github.com/earendil-works/pi), an open source agent, which comes with Nocha.
 - **On your phone and other computers**, each added once with a link (through [Tailscale](https://tailscale.com)), with
   notifications. Optional.
 
@@ -65,8 +64,8 @@ The person and everything they read here are made up (`demo/demo.py`).
 - **Docker** with Compose, Docker Engine 28 or later, usable without sudo. Not there yet? `setup`
   offers to install it.
 - **curl**, and about 3 GB free (Nocha takes under 1 GB of it).
-- An **AI to sign in to**: a Claude Pro, Max or Ultra subscription, or one of the
-  [others Nocha can use](docs/writing-a-job.md#running-a-job-on-pi) (ChatGPT, GitHub Copilot, an API key…).
+- An **AI to sign in to**: [one Nocha can use](docs/writing-a-job.md#the-ai-a-job-runs-on), such as ChatGPT, GitHub Copilot or an API key, or a model
+  of your own. A Claude subscription can't be used.
 
 The details, and what to do when a check fails: [Install](docs/install.md#requirements).
 
@@ -77,8 +76,9 @@ curl -fsSL https://raw.githubusercontent.com/alvasilvao/nocha/release/install.sh
 ```
 
 Choose a **space** during setup. The default is `~/Nocha`. You can also choose an existing
-Markdown folder or Obsidian vault. Nocha keeps its database, jobs, settings and logs inside
+Markdown folder or Obsidian vault. Nocha keeps its database, conversations, agents, jobs, settings and logs inside
 `.nocha/` in that folder. Keep the space private. It can contain credentials and executable scripts.
+A few things stay outside it, your AI sign-ins above all: [what isn't in your space](docs/install.md#what-isnt-in-your-space).
 
 Run `nocha space` to see the current folder and `nocha space DIR` to change it.
 If you still use two folders, [check compatibility before updating](docs/install.md#existing-installations).
@@ -89,7 +89,7 @@ Then open http://127.0.0.1:8787.
 
 ![A new install: what's left to set up on the left, what Nocha is beside it](docs/images/setup.png)
 
-**Finish setting up**, on the left, has the rest, a click each. The install has asked for your notes, so what's left is your name and emoji, signing
+**Finish setting up**, on the left, has the rest, a click each. The install has asked for your space, so what's left is your name and emoji, signing
 in to your AI, **Superpower your notes**: a check-in, a daily review, your morning, picks, your city and a tutor, built on your notes. And a first line in today's note, for them to work from. **When you want** has the rest: a **Getting started** channel to try Nocha in (you can remove it after), a DM to an agent, your calendar, your phone, notifications, dictation. Each has an ✕ that skips it.
 
 Step by step, with what you should see: [From zero to your first job](docs/install.md#from-zero-to-your-first-job).
@@ -111,6 +111,6 @@ Bugs and feature requests: [open an issue](https://github.com/alvasilvao/nocha/i
 
 ## License
 
-[Apache-2.0](LICENSE). It covers Nocha's code, not what it runs or builds on, such as Claude Code, which have
+[Apache-2.0](LICENSE). It covers Nocha's code, not what it runs or builds on, such as Pi, which have
 their own licenses and terms. The components in `web/src/components/ui` come from
 [shadcn/ui](https://ui.shadcn.com) ([MIT](web/src/components/ui/LICENSE)).

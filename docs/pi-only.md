@@ -1,14 +1,16 @@
 # Make Pi Nocha’s only harness
 
-Proposed migration • 2027-01-01
+Migration plan • 2027-01-01. Most of it is in; what's left is under Progress.
 
 Keep one choice in Settings → AI — the provider and model Pi uses. Remove Claude Code installation, login, execution and engine selection. Keep Pi’s existing providers, local servers and model overrides. A model served through Pi is independent of the harness.
 
 ## Progress
 
-The first implementation pass gives Pi direct inputs for tool permissions, prompts and session IDs. The proxy now defaults to an empty provider list. Scheduled and manual runs use `bin/job-run`, and the DM prompt lives in `lib/dm-prompt.md`. The old `claude-job@` timer ID still works for open pages.
+Everything runs on Pi, and the image, the launcher and Settings → AI no longer have Claude Code. Pi gets its permissions, prompts and session IDs directly. Scheduled and manual runs use `bin/job-run`, and the DM prompt lives in `lib/dm-prompt.md`. The old `claude-job@` timer ID still works for open pages. A job or agent still set to Claude Code is held until a replacement is chosen.
 
-Claude Code remains available during the transition. Next, migrate model selection and login alongside the setup and scheduler checks. Remove the remaining Claude runtime, including drafts, once older configurations can open safely. Packaging and upgrade verification follow.
+The docs, the Help page and Finish setting up describe Pi only, and [Install](install.md#coming-from-a-version-with-claude-code) says what changes for an older install. Left to do: the release checks below, and publishing the website's matching text with the release.
+
+The sections below are the plan as written before the work, so they describe Claude Code as still there.
 
 ## Starting point
 

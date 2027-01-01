@@ -1,12 +1,12 @@
 # What a job can do, and what stops it
 
-A job is Claude Code running on its own, on a schedule, with nobody watching. It reads web pages that
+A job is an AI agent running on its own, on a schedule, with nobody watching. It reads web pages that
 anyone could have written, so it has to be assumed that one day a page will tell it to do something
 else. This page says what a job is allowed to do, what actually enforces each part, and what isn't
 covered yet. A job's rules are only worth what enforces them.
 
-A job can also run on pi, held to the same rules: what differs is in [Runs on pi](#runs-on-pi). The rest
-of this page describes Claude Code. Nocha runs no other agents (Codex, OpenCode…).
+Every job and conversation runs on [Pi](https://github.com/earendil-works/pi), with the AI you chose
+([Write a job](writing-a-job.md#the-ai-a-job-runs-on)). Nocha runs no other agents (Claude Code, Codex, OpenCode…).
 
 ## A job's rules
 
@@ -15,7 +15,7 @@ Every job has a `job.toml`, and its `[rules]` are the whole list of what it may 
 ```toml
 [rules]
 web = true                 # web search and fetching pages
-agents = false             # Claude starting sub-agents
+agents = false             # starting helper agents
 shell = false              # any shell command (true), or only these:
 commands = []              # e.g. ["bin/fetch-results"]
 read = ["job", "notes:Study"]          # where it may read
@@ -25,10 +25,9 @@ calendar = false                       # today's events (titles and times); with
 
 - `job` is the job's own folder, `job:data` its results, `notes:<folder>` a folder of the vault,
   `notes` the whole vault.
-- Anything not listed is refused. Claude runs with `--permission-mode dontAsk`, so a refusal is never
-  turned into a question that nobody is there to answer.
-- No MCP servers, plugins or tools from your own Claude setup reach a job (`--strict-mcp-config`, and
-  the rules are passed with `--settings`, not read from a folder).
+- Anything not listed is refused. A refusal is never turned into a question that nobody is there to answer.
+- No extensions, plugins, skills or tools of your own reach a job: a run loads only Nocha's, and gets its rules from
+  Nocha, not from a folder.
 
 ## Two locks, not one
 
@@ -40,27 +39,28 @@ Each rule is enforced twice where it can be:
    checks tool calls. Helper agents inherit those restrictions.
 2. **The operating system** confines each run, including shell commands and programs they start.
    Each run is confined with Landlock (`lib/landlock.py`, `landlocked` in `lib/runner.py`):
-   - **Writes**: only the job's `write` places, Claude's folder, its own sessions' folder and a
+   - **Writes**: only the job's `write` places, Pi's folder, its own sessions' folder and a
      temporary folder of its own, removed after the run. Never, even inside a write place, what is run
-     later without confinement: `.git`, `.obsidian` and `.claude` folders (git hooks and config,
-     Obsidian plugins, Claude Code hooks), nor, when it may write its whole job folder, the job's
+     later without confinement: `.nocha`, `.git`, `.obsidian`, `.claude` and `.pi` folders (git hooks and config,
+     Obsidian plugins, the hooks of your own Claude Code or Pi) and `AGENTS.md` and `CLAUDE.md`, nor, when it may write its whole job folder, the job's
      `job.toml`, `prompt.md`, `instructions.md`, `prepare` and `after` (`PROTECTED` in
      `lib/runner.py`). The vault's `.claude` is made if it's missing, so a run can't make one.
-     In a folder inside the vault Landlock can't refuse a new `.git`, `.obsidian` or `.claude`: one a run
+     In a folder inside the vault Landlock can't refuse a new one of these: one a run
      makes there is moved to the data folder's `state/set-aside/` when the run ends (`set_aside`), so it's
      there only while the run goes (or if the runner itself is killed).
      A place that is a link (`notes:Daily` pointing elsewhere) is refused, and links in a place
      aren't granted: Landlock holds where a path really is, so a link could widen it.
    - **Reads**: only the job's `read` and `write` places, its own folder, the system's folders
-     (`/usr`, `/etc`, …: `SYSTEM_READ`), the code's `bin/`, `lib/` and `templates/`, `nocha.toml`, Claude's
-     folder (not other projects' sessions) and where Claude, Node, Python, git and the job's `commands`
+     (`/usr`, `/etc`, …: `SYSTEM_READ`), the code's `bin/`, `lib/` and `templates/`, `nocha.toml`, Pi's
+     folder, the conversations of the folder it works in, and where Pi, Node, Python, git and the job's `commands`
      are installed. Not your home folder, the data folder's `.env` or database, other jobs, or notes
      outside its places. A tool installed somewhere else: `NOCHA_RUN_READ` (folders, `:` between them).
    - **The network** (Linux 6.7 or later): it may connect only to its own proxy (`lib/netproxy.py`, one
-     per run, in the process that starts it; the run finds it through `HTTPS_PROXY`, which Claude Code,
+     per run, in the process that starts it; the run finds it through `HTTPS_PROXY`, which Pi,
      curl, Python and most tools follow). With `web = true` the proxy lets it reach public addresses on
-     ports 80 and 443 (`NOCHA_RUN_PORTS`); with `web = false` only Claude's own service (anthropic.com,
-     claude.ai, claude.com). Never this machine, the local network or the tailnet, so never Nocha,
+     ports 80 and 443 (`NOCHA_RUN_PORTS`); with `web = false` only the addresses of the run's own AI provider
+     (`HOSTS` in `lib/pi_run.py`), and for a model on a server of your own only its chat, which Nocha passes on
+     (`lib/local_model.py`). Never this machine, the local network or the tailnet, so never Nocha,
      whichever address it's reached at. What it refused is in the run's log (`"refused"`).
      Nor through Nocha: pictures from the web in what a job with `web = false` posts wait for your tap,
      and its links get no preview (`web/src/server/message-view.server.ts` `loadsWeb`).
@@ -75,53 +75,38 @@ Each rule is enforced twice where it can be:
      The container's own limit (`mem_limit` in `compose.yml`, 6 GB) holds too, and when it's reached the kernel ends a run
      first, never Nocha (runs have the highest `oom_score_adj`).
 
-| Rule | Claude's permissions | The operating system |
+| Rule | Tool permissions | The operating system |
 | --- | --- | --- |
 | `write` | ✅ | ✅ (Landlock) |
 | `read` | ✅ | ✅ (Landlock; plus the system's and the program folders) |
-| `web` | ✅ (WebSearch, WebFetch) | ✅ on Linux 6.7 or later (Landlock and its proxy; UDP stays open) |
+| `web` | ✅ (search and fetch) | ✅ on Linux 6.7 or later (Landlock and its proxy; UDP stays open) |
 | `shell`, `commands` | ✅ | ❌ the operating system doesn't know what a command is |
-| `agents` | ✅ | (no need: sub-agents are Claude too) |
+| `agents` | ✅ | (no need: a helper agent is in the same run, with the same rules) |
 
-So **a job without `shell`** is held by both locks for everything it does: Claude's tools are the only
+So **a job without `shell`** is held by both locks for everything it does: its tools are the only
 way it acts. **A job with `shell = true` or `commands`** is held by the operating system's lock for
 what it writes, reads and reaches on the network, but not for which commands it runs.
 
-## Claude's own folder (`~/.claude`)
+## Pi's own folder
 
-A run needs to write in Claude's folder: its session (so a thread reply can resume it), Claude's
-working state, and the sign-in (a token refresh rewrites it). But the same folder holds Claude's
-settings (hooks), `CLAUDE.md`, `rules/`, plugins, skills, agents and other projects' memory, which are read by
-**every** Claude Code session, including your own interactive ones, unconfined. A run that could
-write there could escape its confinement through your next session.
+A run needs Pi's folder (`/home/node/.pi/agent`, in the container): the AI sign-in is there, and a token refresh
+rewrites it. But Pi's settings, extensions, skills and prompts would be there too, and every later run would load
+them, so a run that could change those could change what the next one does.
 
-Landlock can't make part of a writable folder read-only, so file ownership does it: in
-the image, `~/.claude` is like `/tmp` (anyone adds files, only an entry's owner may change or remove
-it) and the config entries belong to root (`remote-settings.json` and `.config.json`, which Claude Code also
-obeys when they're there, among them). A run can add a lock file; it can't change a setting.
-Sessions and memory (`projects/`) are a link, root's, to a folder outside `~/.claude` (the data
-folder's `state/claude-projects`), and Landlock goes by where a path really is: a run writes its
-own project folder there and no other job's. `docker/start` refuses to start if any of this isn't
-so.
+- **File ownership** holds them. In the image the folder is like `/tmp` (anyone adds files, only an entry's owner may
+  change or remove it) and the config entries belong to root. A run can refresh the sign-in; it can't change a setting.
+  `docker/start` refuses to start if that isn't so.
+- **Nothing in it is loaded** anyway: a run starts with no extensions, skills, prompts or context files but Nocha's
+  (`base` in `lib/pi_run.py`).
+- **Pi's file tools are kept out of it** (`lib/pi-rules.ts`), so a job without commands can't read the sign-in. One with a
+  shell, or a command that prints files, can.
 
-## Your Claude and Nocha's Claude are separate
+Conversations aren't there: they're in the data folder's `state/pi-sessions/`, and a run sees only those of the folder
+it works in.
 
-- Nocha signs in to Claude on its own: its sign-in lives in the container's own
-  volume (`/home/node/.claude`, e.g. `nocha-claude`), never your computer's `~/.claude`. You can be
-  signed in with one account on your computer and another in Nocha; signing in or out in one
-  doesn't touch the other. Nocha's jobs never see your own settings, memory, plugins or other
-  projects. Don't mount your own `~/.claude` into the container.
-
-## Runs on pi
-
-A job or conversation on pi ([Write a job](writing-a-job.md)) is confined the same way. pi's sign-in is
-in its own volume (`/home/node/.pi/agent`), whose config is root's, and a pi run loads no extensions,
-skills or context files but Nocha's. `lib/pi-rules.ts` holds the run's allow and deny lists and keeps
-pi's file tools out of its folder. A run with `shell = true` can read pi's sign-in with a command, as
-a Claude run with a shell can read Claude's. With `web = false`, a run reaches only its provider's own
-addresses (`lib/pi_run.py`); on a server of your own, only its chat, through the proxy
-(`lib/local_model.py`). Its conversations are kept in the data folder's `state/pi-sessions/`, and
-a run sees only those of its own folder.
+The folder is a Docker volume of Nocha's (`nocha-pi`), [not in your space](install.md#what-isnt-in-your-space) and never
+your computer's own `~/.pi`. Jobs never see your settings, plugins or other projects, and signing in or out in one doesn't
+touch the other. Don't mount your own into the container.
 
 ## Notes and the web
 
@@ -177,10 +162,10 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
   read those). Only your own replies ask an agent: an `@` in a post or an answer does nothing.
 - **A reply naming no one on a post without a conversation of its own** (a day of the Journal, an alert) goes to
   the agent whose name is on the post, else to Nocha, exactly as if you had named it with `@`.
-- **Any other conversation with Claude about the notes** follows the vault's own rules
+- **Any other conversation about the notes** follows the vault's own rules
   (`<vault>/.claude/settings.json`), but **the web only as its job says**: under a job with `web = false` (a check-in, a daily review) the vault's `WebSearch` and
-  `WebFetch` are dropped and there's no network (`run_rules` and `bin/bot-reply`). Claude in
-  Nocha, on no job, has the vault's.
+  `WebFetch` are dropped and there's no network but the AI's own (`run_rules` and `bin/bot-reply`). A conversation
+  on no job has the vault's.
 - **The default agent's DM can do what the Agents and New job pages do**: make, change, move, pause and delete
   any agent or job, its access too. It's told to say what it would make and wait for a yes before a new agent, several
   jobs or new access (a rule in its prompt, not a lock). It writes none of their files: it asks in its answer, and
@@ -209,7 +194,7 @@ These run as the user, without confinement, so they have to be code you trust:
   what other jobs wrote, which is how Picks gets its topics from a job without the web,
 - Nocha itself, the scheduler and the housekeeping (`nocha-sync`, `notes-commit`, `nocha-backup`).
 
-Only Claude runs are confined: what the model decides is what needs holding.
+Only agents' runs are confined: what the model decides is what needs holding.
 What a job's scripts read or change beyond its rules is said in its `scripts.txt`, which New job and
 Agents show with the rules.
 
@@ -222,13 +207,10 @@ Agents show with the rules.
    you: so there a job with `shell` or `commands` (other than the code's own `bin/` tools) isn't run
    at all (`outside_commands` in `lib/runner.py`). UDP isn't held at all, so a run with a shell can
    send data out over it (name lookups, or any UDP address). With `web = false` a run can still reach
-   Claude's own service, which is how it thinks.
-3. **Claude's folder is shared by every run.** A run can read the sign-in, and add new files there
-   (only the config entries the image makes are root's); a run with `web = true` could send the
-   sign-in out. What a session leaves there (copies of files before an edit, debug logs, to-do lists,
-   shell snapshots) is removed when its run ends (`clean_leftovers` in `lib/runner.py`), so a run
-   finds no other job's notes there, only what runs going at the same time have; transcripts stay
-   (`projects/`, each run only its own). One folder per job would close the rest; Nocha keeps one.
+   its AI's own service, which is how it thinks.
+3. **Pi's folder is shared by every run.** A run with a shell, or a command that prints files, can read the sign-in,
+   and add new files there (only the config entries the image makes are root's); with `web = true` too it could send
+   the sign-in out. One folder per job would close this; Nocha keeps one.
 4. **Docker Desktop is barely tested.** On a Mac, an up-to-date one has Landlock and an older one didn't.
    With its VirtioFS file sharing, Landlock refuses the Mac's folders, so runs don't start: use gRPC FUSE
    (`lib/landlock.py --check`, tried on Nocha's data and your notes at each start). Jobs have run there with it, on one

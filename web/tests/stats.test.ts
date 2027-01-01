@@ -33,13 +33,14 @@ describe('stats', () => {
   })
 
   it('puts each file of the data folder in one part, and follows no links', async () => {
-    put(ROOT, 'state/claude-projects/x/s.jsonl', 'x'.repeat(500))
+    put(ROOT, 'state/pi-sessions/x/s.jsonl', 'x'.repeat(300))
+    put(ROOT, 'state/claude-projects/x/s.jsonl', 'x'.repeat(200))
     put(ROOT, 'logs/a.jsonl', 'x'.repeat(30))
     put(ROOT, 'state/runs/a.jsonl', 'x'.repeat(10))
     fs.symlinkSync(NOTES_DIR, path.join(ROOT, 'logs', 'link'))
     const { data } = await stats()
     const of = (name: string) => data.find((p) => p.name === name)
-    expect(of('Claude’s sessions')).toMatchObject({ files: 1, bytes: 500 })
+    expect(of('Conversations')).toMatchObject({ files: 2, bytes: 500 })
     expect(of('Run logs')).toMatchObject({ files: 2, bytes: 40 })
     expect(of('Database')!.bytes).toBeGreaterThan(0)
     expect(of('Backups')).toBeUndefined()

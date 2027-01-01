@@ -33,7 +33,7 @@ export async function reloadWhenBack() {
 const quoted = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
 
 const switchWarning = SPACE
-  ? 'Nocha will restart with this folder and create .nocha inside it. Your current notes, conversations and jobs stay in the previous space. To open an existing space, confirm trust on this computer with nocha space DIR.'
+  ? 'Nocha will restart with this folder and create .nocha inside it. Your current notes, conversations and jobs stay in the previous space. Your AI sign-ins aren’t in a space, so they work in both. To open an existing space, confirm trust on this computer with nocha space DIR.'
   : [
       'Nocha will restart with the new folder. Your notes stay where they are. If a note is missing from the new folder, Nocha hides its channel post.',
       'Your agents and jobs can read or change notes in the new folder according to their existing permissions. Scheduled jobs will keep running as usual.',

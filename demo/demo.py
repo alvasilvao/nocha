@@ -246,7 +246,7 @@ def seed(root):
 
     db = sqlite3.connect(root / "state" / "nocha.db", timeout=30)
     with db:
-        for k, v in {"name": "Maya", "emoji": "🦊", "update_check": "off", "setup_claude": "1", "setup_voice": "1"}.items():
+        for k, v in {"name": "Maya", "emoji": "🦊", "update_check": "off", "setup_pi": "1", "setup_voice": "1"}.items():
             db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (k, v))
         for agent_id, (label, icon, *_) in AGENTS.items():
             db.execute("INSERT OR IGNORE INTO channels (id, name, icon, label, bot_label, bot_icon, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",

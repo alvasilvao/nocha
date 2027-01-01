@@ -1,8 +1,8 @@
 # Write a job
 
-A job is something Claude does on a schedule and posts to Nocha, such as a morning brief, a nightly
-lesson or a review of yesterday's note. Each job is a folder in your data folder,
-`~/nocha/jobs/<name>/` ([Install](install.md)). Every job has the same shape, and one reader handles it
+A job is something an agent does on a schedule and posts to Nocha, such as a morning brief, a nightly
+lesson or a review of yesterday's note. Each job is a folder in your data folder, the hidden `.nocha/` in your space:
+`~/Nocha/.nocha/jobs/<name>/`, if your space is `~/Nocha` ([Install](install.md#what-runs-and-where-things-are)). Every job has the same shape, and one reader handles it
 (`lib/jobs.py`). There are no special cases per job.
 
 ## The quickest way
@@ -22,13 +22,13 @@ bin/nocha exec bin/job-new --blank weather --label Weather --icon 🌦 --at 07:0
 
 `--blank` gives you `job.toml` (no permissions except writing `data/`), a starter `prompt.md`, an empty
 `instructions.md` and `data/`, and checks its schedule. Its folder is in the data folder
-(`~/nocha/jobs/weather/` by default): edit its files there, on this computer. Give the job the rules it
+(`~/Nocha/.nocha/jobs/weather/` by default): edit its files there, on this computer. Give the job the rules it
 needs, then try it:
 
 ```sh
 bin/nocha exec bin/nocha-runs start weather            # run it now, in the background (or /run weather in Nocha)
-tail -f ~/nocha/state/runs/weather/*.log             # its progress
-ls ~/nocha/logs/weather-*.jsonl                      # the full transcript of each run
+tail -f ~/Nocha/.nocha/state/runs/weather/*.log        # its progress
+ls ~/Nocha/.nocha/logs/weather-*.jsonl                 # the full transcript of each run, for 30 days
 ```
 
 The result appears as a post in the job's channel (`~weather`). The channel is created with the first post.
@@ -38,7 +38,7 @@ The result appears as a post in the job's channel (`~weather`). The channel is c
 | File | | |
 |---|---|---|
 | `job.toml` | required | what it is, when it runs, where it posts, what it may do |
-| `prompt.md` | required | what Claude does on every run |
+| `prompt.md` | required | what the agent does on every run |
 | `instructions.md` | optional | your standing instructions on top of the prompt; a thread may change them |
 | `prepare` | optional, executable | runs first; what it prints becomes `{{CONTEXT}}`; exit 10 skips the run |
 | `after` | optional, executable | runs with the result file once it's saved |
@@ -81,15 +81,16 @@ commands = ["video-search"]       # with shell = false: a tool in the code's bin
 `[folders]` calls it). `read` and `write` take a list of places.
 
 **What "enforced" means:** a run gets these rules and nothing else, with no connectors and no
-questions asked. Claude is also confined by the operating system (Landlock): it may write only its
-`write` places and Claude's own folder, and a shell command can't write anywhere else either
+questions asked. The run is also confined by the operating system (Landlock): it may write only its
+`write` places and Pi's own folder, and a shell command can't write anywhere else either
 ([What a job can do](what-a-job-can-do.md)). Check what a job may
 do with `bin/nocha exec bin/job-config <name>`, or open the ⓘ in its channel in Nocha.
 
-### Running a job on pi
+<a id="running-a-job-on-pi"></a>
 
-A job runs on Claude Code. It can run on [pi](https://github.com/earendil-works/pi) instead, with one
-of these:
+### The AI a job runs on
+
+Every job, reply and DM runs on [Pi](https://github.com/earendil-works/pi), which comes with Nocha, with one of these:
 
 | `<provider>` | What you sign in with |
 | --- | --- |
@@ -103,28 +104,33 @@ of these:
 | `openrouter` | OpenRouter API key, paid per use |
 | `local` | nothing: a server of your own (below) |
 
+Sign in and pick the default model in Settings → AI, or sign in from a terminal: `bin/nocha exec pi`, then `/login`;
+`/model` lists the model names. The default is `model` in the data folder's `nocha.toml`. A job can have its own, in its
+`job.toml`:
+
 ```toml
-engine = "pi"
 model = "<provider>/<model>"
 ```
 
-To run everything on pi, thread replies and DMs included, put the same two lines in the data folder's
-`nocha.toml`; a job's own `engine` wins.
+A Claude subscription can't be used. Claude's models are there with GitHub Copilot, OpenCode Go or OpenRouter.
 
-Sign in and pick a model in Settings → AI, or in a terminal: `bin/nocha exec pi`, then `/login`; `/model`
-lists the model names.
+The sign-ins are in a Docker volume, [not in your space](install.md#what-isnt-in-your-space); every space on this
+computer uses the same ones. The address and key of a server of your own are in the space, in the data folder's `.env`.
 
 **Models.** A run uses the job's `model`, else its agent's (Agents page, or `model` in `agent.toml`),
 else the default in Settings → AI. A DM uses its agent's. A model only counts while its provider is the one in
-use: `opus` is passed over while you're on ChatGPT, and counts again when you switch back. `model` may be a list,
-one for each provider: `["opus", "openai/<model>"]`. When you
+use: `openrouter/<model>` is passed over while you're on ChatGPT, and counts again when you switch back. `model` may be a list,
+one for each provider: `["openai-codex/<model>", "openrouter/<model>"]`. When you
 change AI, Settings → AI lists the agents and jobs whose model isn't one of the new one's, with the closest it has
 instead, for you to approve; until then they run on the default. It lists the models a provider no longer offers too.
 Two exceptions:
 
 - **One on your own server (`local/…`) always counts**, unless the list has one for the provider in use too. A job
   that keeps your notes on your computer never moves to a provider by itself.
-- **A job with its own `engine`** keeps to its `engine` and `model`, whatever is in use.
+- **A job with `engine = "pi"`**, from when there was a choice, keeps to its own `model`, whatever is in use.
+
+A job or agent still set to Claude Code (`engine = "claude"`, or a model such as `sonnet`) doesn't run until you choose
+another model for it in Settings → AI.
 
 **Local models.** Ollama, LM Studio, llama.cpp, vLLM: any server with OpenAI's chat API. Give its address in
 Settings → AI (`http://localhost:11434` for Ollama on this computer), then pick a model there, or for one job
@@ -142,8 +148,8 @@ Settings → AI (`http://localhost:11434` for Ollama on this computer), then pic
 A run never gets the server's address or key: Nocha passes its chat requests on (`lib/local_model.py`), and
 nothing else, so a run can't delete a model.
 
-Pi gets the same rules as Claude: a job's, and in a conversation the vault's `AGENTS.md` and its allow
-and deny lists. `read`, `write` and `web` are also held by the operating system. pi has no permission
+A run gets the job's rules, and a conversation also the vault's `AGENTS.md` and its allow
+and deny lists. `read`, `write` and `web` are also held by the operating system. Pi has no permission
 rules of its own, so Nocha adds them (`lib/pi-rules.ts`): with `shell = false`, one plain command at a
 time (no `;`, pipes, redirects or `$`). Web search is the provider's own for `openai`
 and `openai-codex` models. The others search with [Exa](https://exa.ai), at most 50 times a run: free up to a
@@ -174,7 +180,7 @@ From the terminal: `bin/nocha exec bin/agent job-edit <job> …` and `job-delete
 
 ## `prompt.md`
 
-Plain instructions for Claude. These are filled in before each run:
+Plain instructions for the agent. These are filled in before each run:
 
 | Placeholder | |
 |---|---|
@@ -202,7 +208,7 @@ for whoever edits the file. The rest is added to the prompt at every run.
 
 ## Talking to a job
 
-Reply under any of its posts in Nocha and the job's Claude answers, continuing that run's
+Reply under any of its posts in Nocha and the job's agent answers, continuing that run's
 conversation. In a thread, when you ask, it may change:
 - its `prompt.md`, its `instructions.md`, and the `schedule` line of
   `job.toml` ("from now on…", "run at 23:00"). Any other change to `job.toml` is undone, because a
@@ -226,7 +232,7 @@ start writing; anything else that edits notes (Obsidian, git, a script) shows as
 Both are scripts in any language. They run in the job's folder with `JOB_DIR`, `JOB_NAME`, `NOCHA_HOME`
 (the data folder) and `NOTES_DIR` (the vault) set, and `NOCHA_CODE` (Nocha's code).
 
-- **`prepare`** gathers what Claude should start from: today's note, the last results, Nocha's
+- **`prepare`** gathers what the run should start from: today's note, the last results, Nocha's
   database (`$NOCHA_HOME/state/nocha.db`, read-only). Its output fills `{{CONTEXT}}`. Exit 10 means
   "nothing to do today": the run is skipped quietly. Any other non-zero exit fails the run. Try it with
   `bin/nocha exec bin/job-prepare <name> [args]`. For a job with the web it can open only the notes the job's

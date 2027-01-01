@@ -1,6 +1,6 @@
 # Security
 
-Nocha runs Claude on a schedule, next to your notes. If you find a way for a job, a web page or another
+Nocha runs AI agents on a schedule, next to your notes. If you find a way for a job, a web page or another
 person to do more than they should, please tell me privately first.
 
 ## Report a problem
@@ -25,13 +25,15 @@ Treat a complete space as private executable content. Its hidden `.nocha/` direc
 secrets, device sessions, scripts and configuration. The launcher requires local trust confirmation
 for imported spaces. The Docker mask protects the ordinary notes path. Other tools on the host
 can still see hidden files. Exclude them from live synchronization and public repositories.
+Your AI sign-ins aren't in the space: they're in a Docker volume
+([what isn't in your space](docs/install.md#what-isnt-in-your-space)).
 
 ## Known gaps
 
 The main ones. [What a job can do](docs/what-a-job-can-do.md#not-covered-yet) has the whole list.
 
-- **Every job can read Nocha's Claude sign-in.** A job with web access that a malicious page tricks could send
-  it out. Give the web only to jobs that need it.
+- **A job that can run commands can read Nocha's AI sign-in.** The other jobs' tools are kept out of its folder. One with
+  a shell and the web that a malicious page tricks could send it out. Give both only to jobs that need them.
 - **A job with a shell can send data out over UDP**, which isn't blocked.
 - **The updater can do anything on your computer**, since it has Docker's socket. It installs only the newest release of
   this repo and listens on no port. Nocha can ask it only to update, to start Nocha's Tailscale, to list the folders
