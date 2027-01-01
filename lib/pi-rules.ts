@@ -1,4 +1,4 @@
-// A run's rules inside pi (lib/pi_run.py passes Claude's allow and deny lists in NOCHA_PI_RULES): what
+// A run's rules inside pi (lib/pi_run.py passes the run's allow and deny lists in NOCHA_PI_RULES): what
 // may be written and not read, which commands bash may run, pi's own folder (its sign-in) closed to its
 // file tools; and the web, since pi has no web tool: the provider's own search or web_search, and web_fetch.
 // Where a run reads, writes and connects is also held by Landlock and the proxy (lib/runner.py).

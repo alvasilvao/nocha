@@ -34,7 +34,7 @@ def said(h, names=False):
 
 
 def fresh_context(spec):
-    """For a conversation Claude no longer has: the post and the thread so far."""
+    """For a conversation that is gone: the post and the thread so far."""
     post = spec.get("post") or {}
     if spec.get("agent") == AGENT:
         if spec.get("question"):

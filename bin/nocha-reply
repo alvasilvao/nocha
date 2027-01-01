@@ -8,7 +8,7 @@
 #                                                      (exit 0 only while it runs)
 #
 # The answer is a process of its own (its own session, so it outlives a Nocha restart), stopped after
-# max-seconds, its pid in the data folder's state/replies/<unit>.pid; bot-reply confines Claude with
+# max-seconds, its pid in the data folder's state/replies/<unit>.pid; bot-reply confines Pi with
 # Landlock (lib/runner.py). Nocha calls it with NOCHA_URL (where answers go: another port when
 # trying a build) in its environment. Another runner is a script with the same three commands, named
 # in nocha.toml (`reply = "/path/to/it"`); `reply = ""` turns replies off.

@@ -40,7 +40,7 @@ class writer_session:
         with nocha_client.writer_session("daily-review", "run", [NOTES / "Daily"]):
             ...run...
 
-    via: run (a job's run), after (its last step), reply (an answer in its thread), agent (Claude in
+    via: run (a job's run), after (its last step), reply (an answer in its thread), agent (an agent in
     Nocha). Never fails the work: with Nocha down, the changes are only put down to no one."""
 
     def __init__(self, author, via, places):

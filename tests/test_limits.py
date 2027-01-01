@@ -1,5 +1,5 @@
-"""Claude's usage limit (lib/limits.py): a run refused at it waits instead of failing, and runs when it
-resets. With a stand-in for Claude, through the real bin/job-run and bin/nocha-scheduler."""
+"""A provider's usage limit (lib/limits.py): a run refused at it waits instead of failing, and runs when it
+resets. With a stand-in for Pi, through the real bin/job-run and bin/nocha-scheduler."""
 import datetime as dt
 import json
 import os
@@ -16,49 +16,47 @@ import runlog
 RESETS = int(time.time()) + 3 * 3600
 
 
-def event(status, resets=RESETS):
-    return {"type": "rate_limit_event", "rate_limit_info": {
-        "status": status, "resetsAt": resets, "rateLimitType": "five_hour",
-        "unifiedWindows": {"five_hour": {"status": status, "resetsAt": resets}}}}
-
-
-ERROR = {"type": "result", "subtype": "success", "is_error": True, "result": "You've hit your limit · resets 3pm"}
-
-
 class Reached(unittest.TestCase):
-    def reached(self, *events):
+    NOW = 1_800_000_000
+
+    def reached(self, error, *before):
         f = NOCHA / "logs" / "t.jsonl"
-        f.write_text("".join(json.dumps(e) + "\n" for e in events) + "not json\n")
-        self.addCleanup(f.unlink)
-        return limits.reached(f, now=RESETS - 100)
+        end = {"type": "agent_end", "messages": [{"role": "assistant", **({"errorMessage": error} if error else {})}]}
+        f.write_text("".join(json.dumps(e, separators=(",", ":")) + "\n" for e in (*before, end)) + "not json\n")
+        self.addCleanup(f.unlink, missing_ok=True)
+        return limits.pi_reached(f, now=self.NOW)
 
-    def test_the_event_says_when_it_resets(self):
-        self.assertEqual(self.reached(event("rejected"), ERROR), RESETS)
+    def test_the_error_says_when_it_resets(self):
+        self.assertEqual(self.reached("You have hit your ChatGPT usage limit. Try again in ~42 min."), self.NOW + 42 * 60)
 
-    def test_near_the_limit_isnt_at_it(self):
-        self.assertIsNone(self.reached(event("allowed_warning"), {"type": "result", "is_error": True, "result": "boom"}))
+    def test_without_a_time_it_tries_again_in_an_hour(self):
+        self.assertEqual(self.reached("429 Too Many Requests"), self.NOW + limits.RETRY)
 
-    def test_only_its_words_means_try_again_in_an_hour(self):
-        self.assertEqual(self.reached(ERROR), RESETS - 100 + limits.RETRY)
+    def test_another_error_isnt_the_limit(self):
+        self.assertIsNone(self.reached("boom"))
 
-    def test_a_result_that_talks_about_limits_is_not_one(self):
-        self.assertIsNone(self.reached({"type": "result", "is_error": False, "result": "You've hit your limit"}))
+    def test_an_answer_that_talks_about_limits_is_not_one(self):
+        said = {"type": "message_end", "message": {"role": "assistant", "content": [{"type": "text", "text": "You hit your usage limit"}]}}
+        self.assertIsNone(self.reached(None, said))
+
+    def test_no_transcript(self):
+        self.assertIsNone(limits.pi_reached(NOCHA / "logs" / "none.jsonl"))
 
 
 class Providers(unittest.TestCase):
     def test_each_providers_limit_is_its_own(self):
         for e in ("claude", "openai"):
             self.addCleanup(limits.path(e).unlink, missing_ok=True)
-        limits.hold(100, "brief")
-        limits.hold(200, "picks", "openai")
+        limits.hold("claude", 100, "brief")
+        limits.hold("openai", 200, "picks")
         self.assertEqual(limits.known(), ["claude", "openai"])
         self.assertIsNone(limits.load("openrouter"))
-        self.assertEqual(limits.load(), {"until": 100, "jobs": ["brief"], "told": False})
+        self.assertEqual(limits.load("claude"), {"until": 100, "jobs": ["brief"], "told": False})
         self.assertEqual(limits.load("openai"), {"until": 200, "jobs": ["picks"], "told": False})
         with limits.changing("openai") as box:
             box["limit"] = None
         self.assertIsNone(limits.load("openai"))
-        self.assertEqual(limits.load()["jobs"], ["brief"])
+        self.assertEqual(limits.load("claude")["jobs"], ["brief"])
 
 
 @unittest.skipUnless(landlock.abi() >= 1, "needs Landlock")
@@ -98,8 +96,8 @@ exit 1
     def test_a_waiting_job_that_changed_provider_runs_at_once(self):
         self.addCleanup(limits.path("openai").unlink, missing_ok=True)
         make_job("forecast", 'label = "Forecast"\n', {"prompt.md": "Do.\n"})
-        limits.hold(RESETS, "forecast", "openai")
-        limits.hold(RESETS, "gone", "openai")
+        limits.hold("openai", RESETS, "forecast")
+        limits.hold("openai", RESETS, "gone")
         now = dt.datetime.fromtimestamp(RESETS - 60).isoformat(timespec="seconds")
         out = self.run_it(CODE / "bin/nocha-scheduler", "--run", "--once", now)  # the default is Claude
         self.assertIn("started forecast (no longer on OpenAI", out.stdout)

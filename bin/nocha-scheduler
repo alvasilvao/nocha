@@ -5,9 +5,9 @@
     nocha-scheduler --run --once [T]  one look, at T (ISO local time; default now), then exit
     nocha-scheduler --list            what it schedules: tasks and jobs, and refused schedules
 
-A job due while Claude isn't signed in isn't run (it would only fail): it's held, ~alerts says so once,
-and it runs as soon as Claude is signed in again (Settings → AI), if that's within HELD_FOR.
-Likewise at a provider's usage limit, Claude's say (lib/limits.py): the run it refused and the jobs due meanwhile wait, and
+A job due while its AI isn't signed in isn't run (it would only fail): it's held, ~alerts says so once,
+and it runs as soon as it's signed in again (Settings → AI), if that's within HELD_FOR.
+Likewise at a provider's usage limit (lib/limits.py): the run it refused and the jobs due meanwhile wait, and
 run when it resets.
 
 One of it at a time: docker/start runs it next to Nocha.
@@ -198,7 +198,7 @@ def look(state, now, started, refused):
                 continue
             if limited(provider):
                 say(f"holding {t.name} ({why}): {limits.whose(provider)} usage limit is reached")
-                limits.hold(job=t.name, provider=provider)
+                limits.hold(provider, job=t.name)
                 state.last[t.name] = now
                 continue
         if start(t):

@@ -27,7 +27,7 @@ isn't run (load refuses it), and what I should think about before giving a job i
 
 Every run of a job with a job.toml follows its rules (runner.run_rules) and writes only to its
 `write` places, enforced by the OS too (runner.run, confine). Places and command names, never
-this machine's paths: lib/permissions.py turns them into Claude Code's rules here. The agents are in lib/agents.py, and
+this machine's paths: lib/permissions.py turns them into Pi's rules here. The agents are in lib/agents.py, and
 what a new job is made from in lib/gallery.py.
 """
 import dataclasses

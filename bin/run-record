@@ -25,7 +25,7 @@ from datetime import datetime
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
 
 
-LIMIT_EXIT = 75  # lib/limits.py EXIT: Claude's usage limit; the run waits, it didn't fail
+LIMIT_EXIT = 75  # lib/limits.py EXIT: its provider's usage limit; the run waits, it didn't fail
 
 
 def warn(msg):
@@ -33,7 +33,7 @@ def warn(msg):
 
 
 HOUSEKEEPING_LIMIT = 60 * 60  # nocha-sync, notes-commit, nocha-backup (a first commit of a big vault)
-MARGIN = 15 * 60  # a job's time is Claude's: prepare, after and posting get this on top
+MARGIN = 15 * 60  # a job's time is its AI's: prepare, after and posting get this on top
 
 
 def limit(job):
