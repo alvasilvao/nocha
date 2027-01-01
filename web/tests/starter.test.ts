@@ -28,8 +28,8 @@ const job = (name: string, file = 'job.toml') => fs.readFileSync(path.join(ROOT,
 describe('superpower your notes', () => {
   it('asks for what it needs before making anything', async () => {
     fs.mkdirSync(path.join(ROOT, 'jobs'), { recursive: true })
-    expect((await starter()).missing).toEqual(['checkin', 'review', 'recaps', 'morning', 'picks', 'brief', 'tutor'])
-    await expect(startDay({ parts: ['brief'], city: ' ', topic: '' })).rejects.toThrow('Your city?')
+    expect((await starter()).missing).toEqual(['checkin', 'review', 'recaps', 'morning', 'picks', 'city', 'tutor'])
+    await expect(startDay({ parts: ['city'], city: ' ', topic: '' })).rejects.toThrow('Your city?')
     await expect(startDay({ parts: ['checkin', 'tutor'], city: '', topic: '' })).rejects.toThrow('What are you learning?')
     expect(fs.readdirSync(path.join(ROOT, 'jobs'))).toEqual([])
     expect((await starter()).startsHistory).toBe(true)
@@ -37,11 +37,11 @@ describe('superpower your notes', () => {
 
   // Longer than the usual 5 s: it makes nine jobs for real, which takes GitHub's computers about that.
   it('makes its jobs, and none twice', { timeout: 30_000 }, async () => {
-    const all = { parts: ['checkin', 'review', 'recaps', 'morning', 'picks', 'brief', 'tutor'] as const, city: 'Berlin', topic: 'Italian' }
+    const all = { parts: ['checkin', 'review', 'recaps', 'morning', 'picks', 'city', 'tutor'] as const, city: 'Berlin', topic: 'Italian' }
     const made = await startDay({ ...all, parts: [...all.parts] })
     expect(made.map((m) => [m.name, m.now])).toEqual([
       ['study-italian', true],
-      ['brief-berlin', true],
+      ['city', true],
       ['check-in', false],
       ['daily-review', false],
       ['weekly-recap', false],
@@ -51,13 +51,16 @@ describe('superpower your notes', () => {
     ])
     expect(job('study-italian')).toContain('label = "Italian"')
     expect(fs.readFileSync(path.join(NOTES_DIR, 'Study', 'Italian.md'), 'utf8')).toContain('Learn Italian.')
-    expect(job('brief-berlin', 'instructions.md')).toContain('Berlin: the weather today')
+    // One city for both: City's own, and Morning's weather.
+    for (const name of ['city', 'morning']) expect(job(name, 'instructions.md')).toContain('\n- City: Berlin\n')
+    expect(job('city')).toContain('template = "city"')
+    expect(fs.existsSync(path.join(ROOT, 'jobs', 'morning', 'weather.py'))).toBe(true)
     expect(job('check-in')).toContain('schedule = ["21:00"]')
     expect(job('morning')).toContain('calendar = true')
     // The days are Journal's, the lessons Tutor's, the rest Nocha's.
     for (const name of ['check-in', 'daily-review', 'weekly-recap', 'monthly-recap', 'morning']) expect(job(name)).toContain('agent = "journal"')
     expect(job('study-italian')).toContain('agent = "tutor"')
-    for (const name of ['picks', 'picks-topics', 'brief-berlin']) expect(job(name)).not.toMatch(/^agent =/m)
+    for (const name of ['picks', 'picks-topics', 'city']) expect(job(name)).not.toMatch(/^agent =/m)
     const { agents, errors } = await listAgentInfo()
     expect(errors).toEqual({})
     expect(agents.map((a) => [a.id, a.limits?.web, /^Who I am: /.test(a.soul)])).toEqual([['nocha', true, true], ['journal', false, true], ['tutor', true, true]])
@@ -76,7 +79,7 @@ describe('superpower your notes', () => {
     expect(fs.existsSync(started)).toBe(false)
     await startQueued()
     await startQueued()
-    expect(fs.readFileSync(started, 'utf8')).toBe('study-italian\nbrief-berlin\n')
+    expect(fs.readFileSync(started, 'utf8')).toBe('study-italian\ncity\n')
   })
 
   it('an agent of yours called Journal keeps its limits: a job past them is Nocha’s', async () => {
@@ -86,14 +89,15 @@ describe('superpower your notes', () => {
     for (const name of ['daily-review', 'monthly-recap', 'morning']) fs.rmSync(path.join(ROOT, 'jobs', name), { recursive: true })
     const narrow = 'web = true\nread = ["job"]\nwrite = ["job"]\n'
     fs.writeFileSync(limits, narrow)
-    await startDay({ parts: ['checkin', 'recaps'], city: '', topic: '' })
+    await startDay({ parts: ['checkin', 'recaps', 'morning'], city: '', topic: '' })
+    expect(job('morning', 'instructions.md')).not.toMatch(/^- City:/m) // no city, no weather
     expect(job('check-in')).not.toMatch(/^agent =/m)
     expect(job('weekly-recap')).toContain('agent = "journal"')
     expect(fs.readFileSync(limits, 'utf8')).toBe(narrow)
   })
 
   it('says when the first posts come, soonest first', () => {
-    const when = (at: string) => firstRuns(['checkin', 'review', 'morning', 'brief'], new Date(`2026-03-10T${at}:00`)).map((r) => `${r.part} ${r.when}`)
+    const when = (at: string) => firstRuns(['checkin', 'review', 'morning', 'city'], new Date(`2026-03-10T${at}:00`)).map((r) => `${r.part} ${r.when}`)
     expect(when('15:00')).toEqual(['checkin Today 21:00', 'review Tomorrow 02:00', 'morning Tomorrow 07:00'])
     expect(when('01:00')).toEqual(['review Today 02:00', 'morning Today 07:00', 'checkin Today 21:00'])
   })

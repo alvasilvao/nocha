@@ -1,5 +1,5 @@
 // Superpower your notes (server/starter.server.ts): says which jobs you get, and makes them with one button. No
-// choosing: they're what Nocha is. Only the city brief and the tutor need something from you, and wait without it.
+// choosing: they're what Nocha is. Only the city and the tutor need something from you, and wait without it.
 import { Link, useRouter } from '@tanstack/react-router'
 import { Check, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -48,7 +48,7 @@ export function StarterDay({ starter }: { starter: Starter }) {
     setBusy(true)
     setError(null)
     try {
-      setMade(await startMyDay({ data: { parts, city: answers.brief ?? '', topic: answers.tutor ?? '' } }))
+      setMade(await startMyDay({ data: { parts, city: answers.city ?? '', topic: answers.tutor ?? '' } }))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -95,6 +95,7 @@ export function StarterDay({ starter }: { starter: Starter }) {
           </div>
           {asked.map((p) => (
             <div key={p.part} className="space-y-3 rounded-xl border bg-card p-4">
+              {p.part === 'city' && given.some((g) => g.part === 'morning') && <p className="text-muted-foreground">Morning starts with its weather, too.</p>}
               <StarterJobs parts={[p]} />
               <JobExample part={p.part} label="See an example" />
               <label className="block">

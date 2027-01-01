@@ -1,1 +1,2 @@
 Its own script also gives your AI your due to-dos, which notes you changed since its last run, and your answers to the loose ends it asked about
+If its instructions name a city, its script asks Open-Meteo (open-meteo.com) for the weather there, sending only the city

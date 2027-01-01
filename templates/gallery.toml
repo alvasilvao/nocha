@@ -15,21 +15,17 @@
 # Prompts only: an idea that needs code is a template of its own, with a README saying why.
 
 [[idea]]
-id = "morning-brief"
-title = "Morning brief"
-template = "brief"
-icon = "📰"
-label = "{answer}"
-line = "Your city's news, the weather and what's on, every morning."
+id = "city"
+title = "City"
+template = "city"
+icon = "🏙"
+label = "City"
+line = "Your city's news, what's on and what to look out for, every morning."
 schedule = ["07:00"]
 ask = "Your city"
 example = "Berlin"
 instructions = """
-- {answer}: the weather today and a line on the rest of the week, the 3 to 5 local headlines that
-  matter, and what's on from today to Sunday, in that order, each under its own `##` heading.
-- One line per item, with its link. Only links you opened, to the item itself rather than a homepage.
-- Don't bring back an event an earlier brief this week had, except from Friday, under "This weekend".
-- This replaces the brief's usual number of items: keep it to a two-minute read.
+- City: {answer}
 """
 
 [[idea]]

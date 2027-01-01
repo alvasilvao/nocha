@@ -11,17 +11,17 @@ import { listAgentInfo, moveJob, newAgent } from '#/server/agents.server'
 import type { AgentFields } from '#/server/agents.server'
 import { notesHistory, settleNotesHistory } from '#/server/welcome.server'
 
-export type StarterPart = 'checkin' | 'review' | 'recaps' | 'morning' | 'picks' | 'brief' | 'tutor'
+export type StarterPart = 'checkin' | 'review' | 'recaps' | 'morning' | 'picks' | 'city' | 'tutor'
 const TEMPLATES: Record<StarterPart, string[]> = {
   checkin: ['check-in'], review: ['daily-review'], recaps: ['weekly-recap', 'monthly-recap'],
-  morning: ['morning'], picks: ['picks', 'picks-topics'], brief: ['brief'], tutor: ['study'],
+  morning: ['morning'], picks: ['picks', 'picks-topics'], city: ['city'], tutor: ['study'],
 }
 const RECAPS = [
   { template: 'weekly-recap', label: 'Weekly recap', icon: '🗓', schedule: ['Sun 22:00'] },
   { template: 'monthly-recap', label: 'Monthly recap', icon: '📅', schedule: ['1st 08:00'] },
 ]
 /** The order they're shown and made in. */
-const PARTS: StarterPart[] = ['checkin', 'review', 'recaps', 'morning', 'picks', 'brief', 'tutor']
+const PARTS: StarterPart[] = ['checkin', 'review', 'recaps', 'morning', 'picks', 'city', 'tutor']
 
 export type Starter = {
   /** The parts there's no job for yet. */
@@ -29,6 +29,7 @@ export type Starter = {
   /** Making them turns the notes' history on (settleNotesHistory): said on the page. */
   startsHistory: boolean
 }
+/** city: the City job's, and Morning's weather; '' for neither. */
 export type StartSpec = { parts: StarterPart[]; city: string; topic: string }
 /** now: run it at once, so there's something to read. The others wait for their time: they have nothing
  *  to work on until you've written. */
@@ -85,9 +86,9 @@ async function agentFor(id: keyof typeof AGENTS, template: string) {
 export async function startDay(s: StartSpec): Promise<Started[]> {
   const missing = await missingParts()
   const parts = PARTS.filter((p) => s.parts.includes(p) && missing.includes(p))
-  const city = s.city.trim()
+  const city = s.city.trim().replace(/\s+/g, ' ')
   const topic = s.topic.trim().replace(/\s+/g, ' ').slice(0, 60)
-  if (parts.includes('brief') && !city) throw new Error('Your city?')
+  if (parts.includes('city') && !city) throw new Error('Your city?')
   if (parts.includes('tutor') && !topic) throw new Error('What are you learning?')
   await settleNotesHistory()
 
@@ -105,9 +106,9 @@ export async function startDay(s: StartSpec): Promise<Started[]> {
     clearJobsCache()
     made.push({ part: 'tutor', name, label: `🎓 ${topic}`, now: true })
   }
-  if (parts.includes('brief')) {
-    const { name } = await makeFromIdea('morning-brief', city)
-    made.push({ part: 'brief', name, label: `📰 ${city}`, now: true })
+  if (parts.includes('city')) {
+    const { name } = await makeFromIdea('city', city)
+    made.push({ part: 'city', name, label: `🏙 City: ${city}`, now: true })
   }
   if (parts.includes('checkin')) {
     const { name } = await makeJob({ template: 'check-in', label: 'Check-in', icon: '🌙', schedule: ['21:00'], instructions: '', agent: await agentFor('journal', 'check-in') })
@@ -125,8 +126,8 @@ export async function startDay(s: StartSpec): Promise<Started[]> {
     }
   }
   if (parts.includes('morning')) {
-    // widen: the page says it works from your calendar.
-    const { name } = await makeJob({ template: 'morning', label: 'Morning', icon: '☀️', schedule: ['07:00'], instructions: '', agent: await agentFor('journal', 'morning'), widen: true })
+    // Its city is only for the weather (templates/morning/weather.py). widen: the page says it works from your calendar.
+    const { name } = await makeJob({ template: 'morning', label: 'Morning', icon: '☀️', schedule: ['07:00'], instructions: city && `- City: ${city}`, agent: await agentFor('journal', 'morning'), widen: true })
     made.push({ part: 'morning', name, label: '☀️ Morning', now: false })
   }
   if (parts.includes('picks')) {

@@ -24,17 +24,17 @@ export const JOB_EXAMPLES: Partial<Record<StarterPart, JobExample>> = {
       },
     ],
   },
-  brief: {
-    where: '~berlin',
+  city: {
+    where: '~city',
     entries: [
       {
         who: 'Nocha',
-        icon: '📰',
+        icon: '🏙',
         when: '07:00',
-        html: '<h3>Trams back on the M10</h3><p>Full service resumes today after two weeks of track work. <a>Source</a></p><h3>Rain from 16:00</h3><p>Dry and 14° until then: cycle in, take a jacket.</p><h3>Flea market at the canal, Saturday</h3><p>10:00–18:00, free. <a>Source</a></p>',
+        html: '<h2>News</h2><h3>1 · The central library opens on Sundays</h3><p>From this week, 11:00–17:00 · <a>read</a></p><h2>Events this week</h2><h3>2 · Flea market at the canal</h3><p>Sat, 10:00–18:00 · Maybachufer, Neukölln · free — furniture and old records · <a>details</a></p><h2>City heads-up</h2><h3>3 · Trams back on the M10</h3><p>Full service again from today after two weeks of track work · <a>read</a></p>',
       },
       { who: 'You', icon: '🙂', when: '07:41', reply: true, html: '<p>From tomorrow, add anything about bike lanes.</p>' },
-      { who: 'Nocha', icon: '📰', when: '07:41', reply: true, html: '<p>Done: bike lanes are in from tomorrow’s brief.</p>' },
+      { who: 'Nocha', icon: '🏙', when: '07:41', reply: true, html: '<p>Done: bike lanes are in from tomorrow’s brief.</p>' },
     ],
   },
 }

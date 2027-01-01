@@ -11,7 +11,7 @@ export const STARTER_PARTS: StarterWords[] = [
   { part: 'recaps', agent: true, icon: '🗓', title: 'Weekly and monthly recaps', when: 'Sundays 22:00 and the 1st', line: 'What got done, what’s still open and what you decided, then the bigger picture each month.' },
   { part: 'morning', agent: true, icon: '☀️', title: 'Morning', when: '07:00', line: 'Your day: the events on your calendar, what’s due, what matters from your notes, and a loose end you may have forgotten.', next: { at: '07:00', soon: 'your day' } },
   { part: 'picks', icon: '📚', title: 'Picks', when: '06:00', line: 'Something to read, watch or listen to, chosen from the ideas and questions in your notes.', next: { at: '06:00', soon: 'something to read, watch or listen to, from what you wrote' } },
-  { part: 'brief', icon: '📰', title: 'City brief', when: '07:00', line: 'Your city’s weather, news and what’s on.', ask: { label: 'Your city', example: 'Berlin' } },
+  { part: 'city', icon: '🏙', title: 'City', when: '07:00', line: 'Your city’s news, what’s on this week and what to look out for.', ask: { label: 'Your city', example: 'Berlin' } },
   { part: 'tutor', icon: '🎓', title: 'Tutor', when: '05:00', line: 'A short lesson on what you’re learning, kept in your notes. The next one comes once you’ve read the last.', ask: { label: 'What you’re learning', example: 'Italian' } },
 ]
 
