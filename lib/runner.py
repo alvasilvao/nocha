@@ -56,23 +56,6 @@ WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 WEB_TOOLS = ("WebSearch", "WebFetch")
 
 
-def folder_rules(folder):
-    """A folder's allow and deny lists, merged from .claude/settings.json and settings.local.json,
-    with Nocha's own tools where they are here (own_tool)."""
-    allow, deny = jobs.folder_rules(folder)
-    return [own_tool(r) for r in allow], deny
-
-
-def own_tool(rule):
-    """A rule for one of Nocha's own tools by another copy's path, e.g. the vault's
-    Bash(/home/me/nocha/bin/note:*) (written for my own sessions on this computer) in Docker, where
-    it's /app/bin/note: the tool where it is here. Other rules as they are."""
-    m = re.fullmatch(r"Bash\((/\S*/bin/([\w.-]+))((?:\s.*?)?)(:\*)?\)", rule, re.S)
-    if not m or not (jobs.BIN / m.group(2)).is_file():
-        return rule
-    return f"Bash({jobs.BIN / m.group(2)}{m.group(3)}{m.group(4) or ''})"
-
-
 def _bash_inner(rule):
     """Bash(/x/bin/note --day:*) → ['note', '--day'] (the program by its name); None if not a Bash rule.
     A bare Bash: [] (any command)."""
@@ -109,14 +92,14 @@ JOB_SETUP = jobs.SETUP
 
 
 def protected(places):
-    """What run()'s keep adds for these write places (see PROTECTED). The vault's .claude is made if
-    it isn't there, so a run can't make one either (Landlock can only keep what exists)."""
+    """What run()'s keep adds for these write places (see PROTECTED). A vault with none of them
+    gets a .claude, as Landlock can only keep what exists: with one kept, a run can't make the others either."""
     out = []
     for place in places:
         place = pathlib.Path(place)
         if not place.is_dir():
             continue
-        if place.resolve() == pathlib.Path(jobs.NOTES).resolve():
+        if place.resolve() == pathlib.Path(jobs.NOTES).resolve() and not any((place / n).exists() for n in PROTECTED):
             (place / ".claude").mkdir(exist_ok=True)
         out += [place / n for n in PROTECTED]
         if (place / jobs.MANIFEST).is_file():
@@ -166,7 +149,7 @@ def anchored(rule, folder):
 
 def run_rules(job_dir, writable=None, vault=None, also=(), may=None, seen=(), only=None):
     """Resolve allow and deny lists for a run. Keep denies when combining access from
-    the job and vault, including local vault overrides.
+    the job and vault.
 
     writable (a list of files; bin/bot-reply, for an answer in a job's thread): the job's own write
     rules are dropped (an answer doesn't touch data/, the job's output) and only these files may be
@@ -185,12 +168,12 @@ def run_rules(job_dir, writable=None, vault=None, also=(), may=None, seen=(), on
     deny rules still hold); and has the web and the vault's commands only as far as it says."""
     job = None
     if may is not None:
-        allow, deny = folder_rules(jobs.NOTES)
+        allow, deny = jobs.conversation_rules()
     elif (pathlib.Path(job_dir) / jobs.MANIFEST).is_file():  # a job: rules from its job.toml
         job = jobs.load(pathlib.Path(job_dir))
         allow, deny = permissions.tool_rules(job)
-    else:  # the vault (Claude in Nocha, bin/bot-reply): its own .claude/settings.json
-        allow, deny = folder_rules(job_dir)
+    else:  # the vault (bin/bot-reply)
+        allow, deny = jobs.conversation_rules()
     if may is not None:
         tool = lambda r: r.split("(", 1)[0]  # noqa: E731
         commands = dm_commands(allow, may.limits)
@@ -207,7 +190,7 @@ def run_rules(job_dir, writable=None, vault=None, also=(), may=None, seen=(), on
         # A folder (a job's work place, scratch/): everything in it.
         allow += [f"Edit(/{pathlib.Path(p).resolve()}{'/**' if pathlib.Path(p).is_dir() else ''})" for p in writable]
     if vault is not None:
-        v_allow, v_deny = folder_rules(vault)
+        v_allow, v_deny = jobs.conversation_rules()
         if job is not None:
             v_allow = [] if job.rules.web or only is not None else [r for r in v_allow if r.split("(", 1)[0] not in WEB_TOOLS]
         allow += [anchored(r, vault) for r in v_allow] + [f"Read(/{pathlib.Path(p).resolve()}/**)" for p in only or ()]

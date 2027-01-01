@@ -11,9 +11,9 @@
 
 The text comes from the argument, or from stdin, one line per line. A missing note is created
 (a daily note from Templates/Daily.md if there is one, as Nocha does). Writes are atomic
-(temp file + rename); Nocha sees the change and updates open pages. A note the vault's own deny
-rules keep from edits (Edit(./…) in ~/notes/.claude/settings.json: Jobs/, Archive/…) is refused here
-too: those rules are the one list of what's off limits, whoever writes.
+(temp file + rename); Nocha sees the change and updates open pages. A note conversations
+may not change (nocha.toml's [conversations] read_only: Jobs/, Archive/…; threads' notes) is refused here
+too: that's the one list of what's off limits, whoever writes.
 
 Examples:
     echo "- 18:30 ran 10 km" | bin/note --today --section Log
@@ -22,7 +22,6 @@ Examples:
 import argparse
 import datetime as dt
 import fnmatch
-import json
 import os
 import pathlib
 import re
@@ -46,21 +45,13 @@ def note_file(note_id):
         sys.exit("note: outside the notes folder")
     rel = f.resolve().relative_to(NOTES).as_posix()
     if any(fnmatch.fnmatchcase(rel, g) for g in denied()):
-        sys.exit(f"note: {rel} is off limits (the vault's deny rules)")
+        sys.exit(f"note: {rel} is off limits (nocha.toml's [conversations])")
     return f
 
 
 def denied():
-    """The vault's Edit(./…) deny rules, as globs relative to it (Jobs/**)."""
-    globs = []
-    for name in ("settings.json", "settings.local.json"):
-        f = NOTES / ".claude" / name
-        try:
-            rules = json.loads(f.read_text()).get("permissions", {}).get("deny", [])
-        except FileNotFoundError:
-            continue
-        globs += [m.group(1) for r in rules if (m := re.fullmatch(r"(?:Edit|Write)\(\./(.*)\)", r))]
-    return globs
+    """What conversations may not change (jobs.conversation_rules), as globs relative to the vault (Jobs/**)."""
+    return [m.group(1) for r in jobs.conversation_rules()[1] if (m := re.fullmatch(r"Edit\(\./(.*)\)", r))]
 
 
 def fill_template(text, title, day):

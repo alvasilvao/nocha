@@ -146,7 +146,7 @@ def dm_agent(spec):
 def dm_place_text(may):
     """For {{PLACE}} in lib/dm-prompt.md: what it sees of my notes, and whether it has the web."""
     if may.all_notes:
-        where = "its instructions (AGENTS.md) say" if jobs.instructions_files(NOTES) else "my vault's instructions (given to you with how Nocha works) say"
+        where = "its instructions (AGENTS.md) say" if (NOTES / "AGENTS.md").is_file() else "my vault's instructions (given to you with how Nocha works) say"
         return (f"You're in my notes vault; {where} how it's laid out and what you may change."
                 + ("" if may.web else " You have no web here: if the answer needs it, say so in a line, and that I can "
                    "ask Nocha in its DM."))
@@ -251,8 +251,8 @@ def commands_text(args):
 
 
 def vault_instructions():
-    """The notes' own rules (where things go, what an answer may change): the vault's AGENTS.md, which
-    Settings → Instructions writes, else the default ones (lib/default-instructions.md). The vault's
+    """The notes' own rules (where things go, what an answer may change): mine (Settings →
+    Instructions) and the vault's AGENTS.md, else the default ones (lib/default-instructions.md). The vault's
     deny rules hold either way."""
     files = jobs.instructions_files(NOTES)
     head = (f"My notes vault is {NOTES}. When you read or change notes, follow its instructions below. Their paths are "

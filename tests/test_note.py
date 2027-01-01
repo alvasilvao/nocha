@@ -16,7 +16,7 @@ def note(*args, text=None):
 
 class Note(unittest.TestCase):
     def setUp(self):
-        vault_rules(deny=["Edit(./Jobs/**)", "Edit(./Archive/**)"])
+        vault_rules("{jobs}", "Archive")
 
     def test_adds_to_a_note_in_the_vault_nocha_toml_names(self):
         r = note("Inbox/List", "- milk")
@@ -56,7 +56,7 @@ class Note(unittest.TestCase):
         self.assertEqual((NOTES / "Daily" / "2026-12-12.md").read_text(), "# Saturday 12 December\n- x\n")
 
     def test_refuses_off_limits_folders_and_paths_out(self):
-        for target in ("Jobs/Football/x", "Archive/old", "../escape", ".claude/settings", "Inbox/a[b]"):
+        for target in ("Jobs/Football/x", "Archive/old", "../escape", ".claude/settings", "Jobs/Football/Threads/x", "Study/Threads/x", "Inbox/a[b]"):
             with self.subTest(target=target):
                 r = note(target, "hi")
                 self.assertNotEqual(r.returncode, 0)

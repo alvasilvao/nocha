@@ -38,7 +38,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         shutil.rmtree(NOCHA / "agents", ignore_errors=True)
         self.addCleanup(shutil.rmtree, NOCHA / "agents", True)
-        vault_rules(["Read(./**)", "Edit(./**)", *WEB], ["Edit(./Jobs/**)"])
+        vault_rules("Jobs")
         self.addCleanup(vault_rules)
         for d in ("Study", "Private", "DMs/Tutor"):
             (NOTES / d).mkdir(parents=True, exist_ok=True)

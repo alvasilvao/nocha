@@ -148,8 +148,8 @@ Settings → AI (`http://localhost:11434` for Ollama on this computer), then pic
 A run never gets the server's address or key: Nocha passes its chat requests on (`lib/local_model.py`), and
 nothing else, so a run can't delete a model.
 
-A run gets the job's rules, and a conversation also the vault's `AGENTS.md` and its allow
-and deny lists. `read`, `write` and `web` are also held by the operating system. Pi has no permission
+A run gets the job's rules, and a conversation also your instructions for the notes
+and `nocha.toml`'s `[conversations]`. `read`, `write` and `web` are also held by the operating system. Pi has no permission
 rules of its own, so Nocha adds them (`lib/pi-rules.ts`): with `shell = false`, one plain command at a
 time (no `;`, pipes, redirects or `$`). Web search is the provider's own for `openai`
 and `openai-codex` models. The others search with [Exa](https://exa.ai), at most 50 times a run: free up to a
@@ -218,8 +218,8 @@ conversation. In a thread, when you ask, it may change:
   confinement, so you change them yourself.
 - its work places: the job's own `write` places other than `data/`, such as `job:scratch` for building
   examples. Its results in `data/` are for scheduled runs only.
-- your notes, within the vault's own rules (`.claude/settings.json` in the vault). For a job with
-  `web = true`, only the notes its own rules name, and still not where the vault's rules refuse. Unattended scheduled runs follow only their job's.
+- your notes, within `nocha.toml`'s `[conversations]`. For a job with
+  `web = true`, only the notes its own rules name, and still not where `[conversations]` refuses. Unattended scheduled runs follow only their job's.
 
 Each change is committed in the data folder and reported in the thread with its diff.
 

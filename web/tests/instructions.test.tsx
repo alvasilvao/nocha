@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 import { Instructions } from '#/components/settings/Instructions'
 
 const standard = { text: 'Default', hash: 'd', file: null, also: null, newDefault: null }
-const mine = { ...standard, text: 'Mine', hash: 'm', file: '.claude/AGENTS.md' }
+const mine = { ...standard, text: 'Mine', hash: 'm', file: '.nocha/instructions.md' }
 const box = async () => (await screen.findByRole('textbox', { name: 'Instructions' })) as HTMLTextAreaElement
 
 it('saves a change to the default, then resets it, with Undo', async () => {

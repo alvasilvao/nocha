@@ -44,7 +44,7 @@ Each rule is enforced twice where it can be:
      later without confinement: `.nocha`, `.git`, `.obsidian`, `.claude` and `.pi` folders (git hooks and config,
      Obsidian plugins, the hooks of your own Claude Code or Pi) and `AGENTS.md` and `CLAUDE.md`, nor, when it may write its whole job folder, the job's
      `job.toml`, `prompt.md`, `instructions.md`, `prepare` and `after` (`PROTECTED` in
-     `lib/runner.py`). The vault's `.claude` is made if it's missing, so a run can't make one.
+     `lib/runner.py`). In a vault with none of these a `.claude` is made, so a run can't make one.
      In a folder inside the vault Landlock can't refuse a new one of these: one a run
      makes there is moved to the data folder's `state/set-aside/` when the run ends (`set_aside`), so it's
      there only while the run goes (or if the runner itself is killed).
@@ -162,10 +162,10 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
   read those). Only your own replies ask an agent: an `@` in a post or an answer does nothing.
 - **A reply naming no one on a post without a conversation of its own** (a day of the Journal, an alert) goes to
   the agent whose name is on the post, else to Nocha, exactly as if you had named it with `@`.
-- **Any other conversation about the notes** follows the vault's own rules
-  (`<vault>/.claude/settings.json`), but **the web only as its job says**: under a job with `web = false` (a check-in, a daily review) the vault's `WebSearch` and
+- **Any other conversation about the notes** follows `nocha.toml`'s
+  `[conversations]`, but **the web only as its job says**: under a job with `web = false` (a check-in, a daily review) `WebSearch` and
   `WebFetch` are dropped and there's no network but the AI's own (`run_rules` and `bin/bot-reply`). A conversation
-  on no job has the vault's.
+  on no job has the web.
 - **The default agent's DM can do what the Agents and New job pages do**: make, change, move, pause and delete
   any agent or job, its access too. It's told to say what it would make and wait for a yes before a new agent, several
   jobs or new access (a rule in its prompt, not a lock). It writes none of their files: it asks in its answer, and

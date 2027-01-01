@@ -24,6 +24,7 @@ AGENTS = ROOT / "agents"
 STATE = ROOT / "state"
 LOGS = ROOT / "logs"
 SETTINGS = ROOT / "nocha.toml"
+INSTRUCTIONS = ROOT / "instructions.md"  # mine for the notes (Settings → Instructions); not there: Nocha's default
 # Nocha's keys: a Docker volume's file, not the space's (compose.yml); without one (tests, a trial), the data folder's .env.
 KEYS = pathlib.Path(os.environ["NOCHA_SECRETS"]) / "keys.env" if os.environ.get("NOCHA_SECRETS") else ROOT / ".env"
 BIN = CODE / "bin"
@@ -35,7 +36,8 @@ def settings():
     `hosts`, the names Nocha answers to besides this machine (e.g. its tailnet name),
     `private`, the folders to warn about with the web (PRIVATE),
     `reply`, the command that answers replies in threads (REPLY), `[folders]`, the vault's
-    folders Nocha and the templates use (FOLDERS), and `[voice]`, Nocha's voice capture (VOICE)."""
+    folders Nocha and the templates use (FOLDERS), `[conversations]`, what threads and DMs may change
+    (conversation_rules), and `[voice]`, Nocha's voice capture (VOICE)."""
     try:
         with open(SETTINGS, "rb") as f:
             s = tomllib.load(f)
@@ -70,6 +72,12 @@ def settings():
     private = s.get("private", [])
     if not isinstance(private, list) or not all(isinstance(f, str) and f.strip("/ ") and ".." not in f for f in private):
         raise SystemExit(f"{SETTINGS}: private is a list of folders in the vault, e.g. [\"{{daily}}\", \"People\"]")
+    talk = s.get("conversations", {})
+    if not isinstance(talk, dict) or set(talk) - set(DEFAULT_CONVERSATIONS):
+        raise SystemExit(f"{SETTINGS}: [conversations] has {', '.join(DEFAULT_CONVERSATIONS)}")
+    only = talk.get("read_only", [])
+    if not isinstance(only, list) or not all(isinstance(f, str) and f.strip("/ ") and ".." not in f and "*" not in f for f in only):
+        raise SystemExit(f"{SETTINGS}: conversations.read_only is a list of folders in the vault, e.g. [\"{{jobs}}\", \"Archive\"]")
     voice = s.get("voice", {})
     if not isinstance(voice, dict) or set(voice) - set(DEFAULT_VOICE):
         raise SystemExit(f"{SETTINGS}: [voice] has {', '.join(DEFAULT_VOICE)}")
@@ -116,10 +124,10 @@ def default_model():
 
 
 def instructions_files(folder):
-    """A folder's instructions for both engines: AGENTS.md and .claude/AGENTS.md, those that are there.
-    Claude Code reads them itself where the folder has no CLAUDE.md, which would win over them."""
-    folder = pathlib.Path(folder)
-    return [f for f in (folder / "AGENTS.md", folder / ".claude" / "AGENTS.md") if f.is_file()]
+    """A folder's instructions, those that are there: its AGENTS.md and, for the notes, what Settings → Instructions
+    keeps (INSTRUCTIONS)."""
+    folder = pathlib.Path(folder).resolve()
+    return [f for f in (folder / "AGENTS.md", *([INSTRUCTIONS] if folder == NOTES else [])) if f.is_file()]
 
 
 def pi_model(model):
@@ -197,6 +205,10 @@ def runs_on(engine, own, agents):
     return default
 
 
+# What conversations about the notes may not change (nocha.toml's [conversations]; these are the defaults), and what
+# they never may: the threads' notes and a channel's tag are Nocha's, the rest other tools' settings.
+DEFAULT_CONVERSATIONS = {"read_only": ["{jobs}"]}
+KEPT = ("**/Threads/**", "**/.channel", ".claude/**", ".git/**", ".obsidian/**")
 # Voice capture in Nocha (nocha.toml's [voice]; these are the defaults).
 DEFAULT_VOICE = {
     "task_words": ["task"],          # a capture starting with one is a to-do ("Task: call the bank")
@@ -396,19 +408,6 @@ def daily_original(day):
 VOICE = {**DEFAULT_VOICE, **settings().get("voice", {})}
 
 
-def ensure_vault_rules():
-    """Gives a notes folder without a .claude/settings.json the default one: a new folder has none, and
-    nothing answers in it without it. One that's there is mine; settings.local.json is merged with it."""
-    claude = NOTES / ".claude"
-    if not NOTES.is_dir() or (claude / "settings.json").exists():
-        return
-    kept = (f"{FOLDERS['jobs']}/**", "**/Threads/**", "**/.channel", ".claude/**", ".git/**", ".obsidian/**")
-    rules = {"allow": ["Read(./**)", "Edit(./**)", f"Bash({BIN / 'note'}:*)", "WebSearch", "WebFetch"],
-             "deny": [f"Edit(./{p})" for p in kept]}
-    claude.mkdir(exist_ok=True)
-    (claude / "settings.json").write_text(json.dumps({"permissions": rules}, indent=2) + "\n")
-
-
 # What answers my replies in threads (nocha.toml's `reply`): a command with start/stop/running, as
 # bin/nocha-reply, the default. A relative path is in this repo; "" means none: Nocha is a plain inbox
 # (no bot answers, no DMs, no Schedule).
@@ -421,16 +420,13 @@ class JobError(Exception):
     """What's wrong with a job's files, in a line."""
 
 
-def folder_rules(folder):
-    """A folder's Claude Code allow and deny lists, merged from .claude/settings.json and settings.local.json."""
-    allow, deny = [], []
-    for name in ("settings.json", "settings.local.json"):
-        f = pathlib.Path(folder) / ".claude" / name
-        if f.exists():
-            perms = json.loads(f.read_text()).get("permissions", {})
-            allow += perms.get("allow", [])
-            deny += perms.get("deny", [])
-    return allow, deny
+def conversation_rules():
+    """The allow and deny lists of every conversation about the notes (a thread, a DM): it may read and change them,
+    add to them with bin/note and use the web, but not change nocha.toml's [conversations] `read_only` folders,
+    the threads' notes, which Nocha writes, or other tools' settings (KEPT)."""
+    only = [with_folders(f).strip("/") for f in {**DEFAULT_CONVERSATIONS, **settings().get("conversations", {})}["read_only"]]
+    return (["Read(./**)", "Edit(./**)", f"Bash({BIN / 'note'}:*)", "WebSearch", "WebFetch"],
+            [f"Edit(./{p})" for p in (*(f"{f}/**" if f else "**" for f in only), *KEPT)])
 
 
 def with_folders(sub):

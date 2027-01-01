@@ -3,7 +3,7 @@ ours is imported (lib/jobs.py reads where things are when it loads).
 
     HOME        a fake home: ~/.claude (confined runs' env files) and nothing else of the real one
     NOCHA_HOME    its data folder: jobs/, state/, logs/, nocha.toml (notes = the vault below), a git repo
-    the vault   its notes, with .claude/settings.json written by vault_rules()
+    the vault   its notes; what conversations may not change in them: vault_rules()
 
 Run them all with `python3 -m unittest discover -s tests` from the code folder: no packages needed.
 """
@@ -13,6 +13,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import shutil
 import site
 import subprocess
@@ -94,7 +95,8 @@ def fit_agent(d):
         (a.dir / agents.LIMITS_FILE).write_text(permissions.limits_toml(permissions.widened(lim, j.rules)))
 
 
-def vault_rules(allow=(), deny=()):
-    """The vault's .claude/settings.json: what a conversation may do in the notes."""
-    (NOTES / ".claude").mkdir(exist_ok=True)
-    (NOTES / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"allow": list(allow), "deny": list(deny)}}))
+def vault_rules(*read_only):
+    """nocha.toml's [conversations]: the folders a conversation may not change (none given: Nocha's default)."""
+    f = NOCHA / "nocha.toml"
+    text = re.sub(r"(?m)^\[conversations\]\n.*\n", "", f.read_text() if f.exists() else "")
+    f.write_text(text + (f"[conversations]\nread_only = {json.dumps(list(read_only))}\n" if read_only else ""))

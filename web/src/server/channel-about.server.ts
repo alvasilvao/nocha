@@ -6,8 +6,7 @@
 // - when: their schedule, and the next and last run (bin/nocha-runs);
 // - a scheduled run's rules: job.toml's [rules] (places, in plain words);
 // - a reply's rules: the same for every job (bin/bot-reply): the job's own prompt.md, instructions.md and
-//   schedule when I ask, and in the notes what the vault's rules allow (~/notes/.claude/).
-import fs from 'node:fs'
+//   schedule when I ask, and in the notes what nocha.toml's [conversations] allows.
 import os from 'node:os'
 import path from 'node:path'
 import { listAgentInfo } from '#/server/agents.server'
@@ -15,6 +14,7 @@ import { stmt } from '#/server/db.server'
 import { jobsToShow } from '#/server/jobs.server'
 import type { JobInfo, JobRules } from '#/server/jobs.server'
 import { NOTES_DIR } from '#/server/notes.server'
+import { conversationRules } from '#/server/paths.server'
 import { listRuns } from '#/server/runs.server'
 import { agentOfDm, dmChannelOf } from '#/lib/dm'
 import { soonest } from '#/lib/next-run'
@@ -58,32 +58,6 @@ export type ChannelAbout = {
   vaultRules: RuleSummary
 }
 
-
-function read(file: string) {
-  try {
-    return fs.readFileSync(file, 'utf8')
-  } catch {
-    return null
-  }
-}
-
-/** A folder's allow and deny lists: .claude/settings.json and settings.local.json, merged (as runner.folder_rules). */
-function folderRules(folder: string) {
-  const allow: string[] = []
-  const deny: string[] = []
-  for (const name of ['settings.json', 'settings.local.json']) {
-    const text = read(path.join(folder, '.claude', name))
-    if (!text) continue
-    try {
-      const perms = (JSON.parse(text) as { permissions?: { allow?: string[]; deny?: string[] } }).permissions ?? {}
-      allow.push(...(perms.allow ?? []))
-      deny.push(...(perms.deny ?? []))
-    } catch {
-      // a broken file: Claude can't read it either
-    }
-  }
-  return { allow, deny }
-}
 
 /**
  * A rule's path, for people: ./** in the folder → "its folder" (or "your notes" in the vault),
@@ -197,7 +171,7 @@ export async function channelAbout(channelId: string): Promise<ChannelAbout | nu
 async function askAbout(channelId: string): Promise<ChannelAbout | null> {
   const row = stmt('SELECT id, folder FROM channels WHERE id = ?').get(channelId) as { id: string; folder: string | null } | undefined
   if (!row) return null
-  const vault = folderRules(NOTES_DIR)
+  const vault = conversationRules()
   const vaultRules = describeRules(vault.allow, vault.deny, NOTES_DIR)
   if (agentOfDm(channelId) !== null) return { kind: 'agent', folder: row.folder, jobs: [], vaultRules }
   const found = channelJobs((await jobsToShow()).jobs, channelId)

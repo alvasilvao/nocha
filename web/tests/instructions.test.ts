@@ -1,4 +1,4 @@
-// Settings → Instructions: Nocha's default until I change it, then the vault's own file (server/instructions.server.ts).
+// Settings → Instructions: Nocha's default until I change it, then the data folder's own file (server/instructions.server.ts).
 import fs from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -6,11 +6,11 @@ import { instructions, keepInstructions, resetInstructions, restoreInstructions,
 import { NOTES_DIR } from '#/server/notes.server'
 import { ROOT } from '#/server/paths.server'
 
-const OURS = path.join(NOTES_DIR, '.claude', 'AGENTS.md')
+const OURS = path.join(ROOT, 'instructions.md')
 const BASE = path.join(ROOT, 'state', 'instructions', 'base.md')
 
 beforeEach(() => {
-  for (const f of [path.dirname(OURS), path.join(NOTES_DIR, 'AGENTS.md'), path.dirname(BASE)]) fs.rmSync(f, { recursive: true, force: true })
+  for (const f of [OURS, path.join(NOTES_DIR, 'AGENTS.md'), path.dirname(BASE)]) fs.rmSync(f, { recursive: true, force: true })
 })
 
 describe('instructions for the notes', () => {
@@ -23,7 +23,7 @@ describe('instructions for the notes', () => {
 
   it('saves mine, resets to the default, and brings mine back', () => {
     const mine = saveInstructions('Be brief.', instructions().hash)
-    expect(mine).toMatchObject({ text: 'Be brief.\n', file: path.join('.claude', 'AGENTS.md'), newDefault: null })
+    expect(mine).toMatchObject({ text: 'Be brief.\n', file: path.join('.nocha', 'instructions.md'), newDefault: null })
     const reset = resetInstructions(mine.hash)
     expect(reset.file).toBeNull()
     expect(fs.existsSync(OURS)).toBe(false)
@@ -42,7 +42,6 @@ describe('instructions for the notes', () => {
     fs.writeFileSync(path.join(NOTES_DIR, 'AGENTS.md'), 'Mine\n')
     expect(saveInstructions('Mine, better', instructions().hash).file).toBe('AGENTS.md')
     expect(fs.existsSync(OURS)).toBe(false)
-    fs.mkdirSync(path.dirname(OURS), { recursive: true })
     fs.writeFileSync(OURS, 'Two\n')
     expect(instructions()).toMatchObject({ text: 'Two\n', also: 'AGENTS.md' })
   })
