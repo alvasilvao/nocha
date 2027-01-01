@@ -13,7 +13,7 @@ const SCROLLS = ['wheel', 'touchmove', 'keydown']
 const TOUCHES = ['touchstart', 'touchend', 'touchcancel'] as const
 
 /** What scrolls this element: a box, or null for the window. */
-function scrollerOf(el: HTMLElement) {
+export function scrollerOf(el: HTMLElement) {
   let box = el.parentElement
   while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement
   return box === document.documentElement || box === document.body ? null : box

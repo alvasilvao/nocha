@@ -204,6 +204,7 @@ const SECTIONS: Section[] = [
           <b>Threads &amp; DMs</b> lists your conversations by day, new answers bold with a dot (the agent has one too); the tabs on top show only one kind, and <b>Drafts</b> lists replies you started and didn't send.
           Opening a thread marks it read. Long-press it in the list (right-click on a computer) for{' '}
           <b>Mark read / Mark unread</b>, or a reply in it for <b>Mark unread from here</b>.
+          The <b>⋯</b> on top of an open thread has the same as its row in the list, and <b>Copy link</b>, the thread's own address.
           A draft follows you between devices.
         </li>
         <li>

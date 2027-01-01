@@ -11,6 +11,9 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { MessageItem } from '#/components/MessageItem'
 import { MessageDays } from '#/components/messages/MessageDays'
+import { usePostMenu } from '#/components/post-menu'
+import { MoreButton, OpenMenu } from '#/components/RowMenu'
+import type { MenuAt } from '#/components/RowMenu'
 import { ThreadMark } from '#/components/ThreadMark'
 import { ReplyHint } from '#/components/threads/ReplyHint'
 import { ReplyBox } from '#/components/threads/ReplyBox'
@@ -18,7 +21,7 @@ import { Answering, answererOf } from '#/components/threads/ThreadFooter'
 import { quoteKey } from '#/components/threads/open-thread'
 import { useArrival } from '#/components/threads/use-arrival'
 import { Button } from '#/components/ui/button'
-import { channelLink } from '#/lib/channel-link'
+import { channelHref, channelLink } from '#/lib/channel-link'
 import { channelWords } from '#/lib/channel-named'
 import type { ThreadPage } from '#/functions/threads'
 import { aside } from '#/lib/server-fetch'
@@ -87,11 +90,12 @@ export function ThreadView({
     }
   }, [lastId, data.lastReadId, post.id, router])
 
-  const markUnreadFrom = async (replyId: number) => {
+  /** From that reply on; without one, as Mark unread in the Threads list. */
+  const markUnreadFrom = async (replyId?: number) => {
     // What's here now counts as seen by this visit, so staying on it doesn't mark it read again.
     marked.current = Math.max(lastId, marked.current)
     try {
-      if ((await enqueue({ kind: 'thread-read', postId: post.id, read: false, from: replyId })) === 'queued')
+      if ((await enqueue({ kind: 'thread-read', postId: post.id, read: false, ...(replyId !== undefined && { from: replyId }) })) === 'queued')
         savedOffline('Marked unread on this device')
       else toast('Thread marked unread')
     } catch (e) {
@@ -100,6 +104,16 @@ export function ThreadView({
   }
   // Only answers can be unread, not my own replies: offered up to the last one.
   const lastAnswer = Math.max(0, ...replies.filter((r) => r.author !== 'me').map((r) => r.id))
+
+  // The thread's ⋯: what its row has in the Threads list, with the thread's own address.
+  const [menu, setMenu] = useState<MenuAt>(null)
+  const postMenu = usePostMenu()(post.id, where, post.reminder?.dueAt ?? null, channelHref(channel.name, post.id))
+  const model = {
+    ...postMenu,
+    title: data.title,
+    subtitle: where,
+    actions: [...(lastAnswer ? [{ label: 'Mark unread', icon: <MailOpen />, onSelect: () => void markUnreadFrom() }] : []), ...postMenu.actions],
+  }
 
   useArrival({ replies, newAfter, openItem, reveal, top, end })
 
@@ -160,14 +174,18 @@ export function ThreadView({
             {where}
           </Link>
         </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close thread"
-          className="ml-auto hidden size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground lg:grid"
-        >
-          <X className="size-4" />
-        </button>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <MoreButton name="this thread" onOpen={setMenu} />
+          <OpenMenu model={model} at={menu} onClose={() => setMenu(null)} />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close thread"
+            className="hidden size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground lg:grid"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
       </header>
 
       <div className="flex-1 py-2">

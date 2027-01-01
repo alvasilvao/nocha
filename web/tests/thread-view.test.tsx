@@ -98,6 +98,24 @@ describe('reading it', () => {
     expect(screen.getByRole('link', { name: '~italian' }).getAttribute('href')).toBe('/channels/italian?at=7#m7')
   })
 
+  it('has a ⋯ on top: the thread’s own link, and its post’s to-do and reminder', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    show({ replies: [reply(8)], lastReadId: 8 })
+    const open = async () => {
+      vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList)
+      fireEvent.click(screen.getByRole('button', { name: 'Actions for this thread' }))
+      return within(await screen.findByRole('dialog'))
+    }
+    const menu = await open()
+    for (const name of ['Open in ~italian', 'Add to To-do', 'Remind me']) expect(menu.getByText(name)).toBeTruthy()
+    fireEvent.click(menu.getByText('Copy link'))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${location.origin}/channels/italian/7`))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click((await open()).getByText('Mark unread'))
+    await waitFor(() => expect(enqueue).toHaveBeenCalledWith({ kind: 'thread-read', postId: 7, read: false }))
+    vi.restoreAllMocks()
+  })
+
   it('uses the owner of a job and recognizes replies authored with a DM id', () => {
     root.jobDms = { 'study-italian': 'dm-tutor' }
     root.channels = [

@@ -10,6 +10,7 @@ import type { NoteEditorHandle } from '#/components/NoteEditor'
 import { Button } from '#/components/ui/button'
 import { usePlaces } from '#/hooks/use-places'
 import { useKeyboardClose } from '#/hooks/use-keyboard-close'
+import { useKeyboardEnd } from '#/hooks/use-keyboard-end'
 import { useVoiceTarget } from '#/lib/voice-target'
 import { runSlash } from '#/components/slash'
 import { getJobNames } from '#/functions/commands'
@@ -171,6 +172,7 @@ export function Composer({
 
   const box = useRef<HTMLDivElement>(null)
   useKeyboardClose(box, ta)
+  useKeyboardEnd(ta, !inline)
 
   const handle = useTextareaHandle(ta, setText)
   // A box that's just there (inline, not opened to write in) takes the page's mic once it's written in, not before.

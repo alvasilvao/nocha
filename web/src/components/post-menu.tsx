@@ -10,10 +10,11 @@ import { hrefActions } from '#/components/RowMenu'
 import { putOnTodo } from '#/components/todo-changes'
 import { setReminder } from '#/functions/messages'
 
-/** `where`: its channel in words, "~football", or a DM's agent. `dueAt`: its reminder's time, if the list knows it. */
+/** `where`: its channel in words, "~football", or a DM's agent. `dueAt`: its reminder's time, if the list knows it. `href`: the
+ *  address to copy, if not the post's in its channel (its open thread's). */
 export function usePostMenu() {
   const router = useRouter()
-  return (id: number, where: string | undefined, dueAt: number | null = null): Pick<MenuModel, 'actions' | 'remind'> => ({
+  return (id: number, where: string | undefined, dueAt: number | null = null, href = `/messages/${id}`): Pick<MenuModel, 'actions' | 'remind'> => ({
     actions: [
       {
         label: !where ? 'Open its channel' : /^[~#]/.test(where) ? `Open in ${where}` : 'Open the DM',
@@ -23,7 +24,7 @@ export function usePostMenu() {
       { label: 'Add to To-do', icon: <ListTodo />, onSelect: () => void putOnTodo(router, id, { on: true }) },
       remindAction(dueAt),
       // The post's own address, not the list's.
-      ...hrefActions(`/messages/${id}`),
+      ...hrefActions(href),
     ],
     remind: { dueAt, set: (at) => void changeReminder((t) => setReminder({ data: { messageId: id, dueAt: t } }), at, () => router.invalidate()) },
   })
