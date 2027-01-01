@@ -502,7 +502,8 @@ def main():
         whose = limits.whose(pi.provider())
         fail(spec, reply_id, f"{whose} usage limit is reached: ask again after {limits.when(until)}", report=report)
         return 1
-    fail(spec, reply_id, "the run failed" if not ok else "the answer was empty", transcript, report)
+    why = "" if ok or answer else pi_run.sign_in_first(pi.model)
+    fail(spec, reply_id, why or ("the run failed" if not ok else "the answer was empty"), transcript, report)
     return 1
 
 

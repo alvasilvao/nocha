@@ -4,8 +4,10 @@ import datetime as dt
 import json
 import os
 import subprocess
+import tempfile
 import time
 import unittest
+import unittest.mock
 
 from support import CODE, NOCHA, make_job
 
@@ -92,6 +94,14 @@ exit 1
         after = dt.datetime.fromtimestamp(held["until"] + 60).isoformat(timespec="seconds")
         out = self.run_it(scheduler, "--run", "--once", after)
         self.assertIn("started weather (ChatGPT's usage limit has reset)", out.stdout)
+
+    def test_a_run_without_a_sign_in_says_so(self):
+        # As pi does: it ends before any answer.
+        self.fake.write_text("#!/bin/sh\ncat >/dev/null\necho 'No API key found for openai-codex.'\nexit 1\n")
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.dict(os.environ, {"PI_CODING_AGENT_DIR": d}):
+            r = self.run_it(CODE / "bin/job-run", "weather")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("ChatGPT isn't signed in: Settings → AI.", r.stdout)
 
     def test_a_waiting_job_that_changed_provider_runs_at_once(self):
         self.addCleanup(limits.path("openai").unlink, missing_ok=True)

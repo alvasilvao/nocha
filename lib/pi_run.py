@@ -95,6 +95,12 @@ def signed_in(model):
     return model.partition("/")[0] in auth
 
 
+def sign_in_first(model):
+    """What to do about a run that failed because its AI isn't signed in; "" when that isn't why."""
+    provider = model.partition("/")[0]
+    return "" if signed_in(model) else f"{jobs.PI_PROVIDERS.get(provider, provider)} isn't signed in: Settings → AI"
+
+
 class Pi:
     program = os.environ.get("PI_BIN") or shutil.which("pi") or "pi"
 

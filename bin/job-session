@@ -218,6 +218,8 @@ def main():
         # A provider no longer has its model: Settings → AI says which to use instead (bin/ai-models).
         if MODEL_GONE.search(said):
             said += " If its model is gone, choose another in Settings → AI."
+        if not ok and not said and (why := pi_run.sign_in_first(spec.model)):
+            said = f" {why}."
         print(f"✗ No result was saved.{said} The full run is in logs/.")
     elif not after_ok:
         print(f"✗ Result saved ({md}), but the job's after step failed.")
