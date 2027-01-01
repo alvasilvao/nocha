@@ -21,6 +21,14 @@ const PROVIDERS = ["openai-codex", "github-copilot", "kimi-coding", "xai", ...Ob
 // Anthropic doesn't allow a Claude subscription in other agents: one signed in with pi's own /login doesn't count.
 const KEY_ONLY = ["anthropic"];
 const PACKAGE = process.env.PI_PACKAGE || "/usr/local/lib/node_modules/@earendil-works/pi-coding-agent";
+// pi runs a stored key that starts with "!" as a command, and a run with a shell can write the file they're in. This isn't
+// confined, so nothing here may start a process.
+const processes = require("node:child_process");
+for (const k of ["exec", "execFile", "execFileSync", "execSync", "fork", "spawn", "spawnSync"])
+  processes[k] = () => {
+    throw new Error("pi-login starts no processes");
+  };
+require("node:module").syncBuiltinESMExports();
 const say = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
 
 async function main([command, provider]) {

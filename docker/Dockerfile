@@ -18,11 +18,19 @@ LABEL org.opencontainers.image.title=nocha \
     nocha.keys=volume
 # pi (MIT), the harness for jobs and conversations.
 ARG PI_VERSION=1.11.0
+ARG FD_VERSION=10.3.0
 # python3 (bin/, lib/: 3.11 has tomllib), git (the data folder and the vault are git repos), curl (jobs
-# use it), tini (reaps the runs it starts), sqlite3 (bin/nocha-backup's nightly dump).
+# use it), tini (reaps the runs it starts), sqlite3 (bin/nocha-backup's nightly dump),
+# ripgrep and fd (pi's grep and find; Debian's fd is too old for it: no --no-require-git).
 # tzdata: jobs run at local times (TZ, e.g. Europe/Stockholm: docker/README.md).
-RUN apt-get update && apt-get install -y --no-install-recommends python3 git curl ca-certificates tini procps tzdata sqlite3 \
+RUN apt-get update && apt-get install -y --no-install-recommends python3 git curl ca-certificates tini procps tzdata sqlite3 ripgrep \
     && rm -rf /var/lib/apt/lists/* \
+    && case "$(dpkg --print-architecture)" in \
+      amd64) fd_arch=amd64 fd_sum=160ec53409e2af8faf3ef06171b777cb2c060c75bad6f2babecce7f3301bcedc ;; \
+      arm64) fd_arch=arm64 fd_sum=d03c150facd1dac83333ab7a5ed64dcca9438d24b433cad9584ffcf07cb3c2f4 ;; \
+      *) echo "no fd for this architecture" >&2; exit 1 ;; esac \
+    && curl -fsSL -o /tmp/fd.deb "https://github.com/sharkdp/fd/releases/download/v${FD_VERSION}/fd-musl_${FD_VERSION}_${fd_arch}.deb" \
+    && echo "$fd_sum  /tmp/fd.deb" | sha256sum -c - && dpkg -i /tmp/fd.deb && rm /tmp/fd.deb \
     && npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}" --no-audit --no-fund \
     && npm cache clean --force
 ENV HOME=/home/node \

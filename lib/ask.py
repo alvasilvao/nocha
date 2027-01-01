@@ -1,12 +1,13 @@
 """One question, one answer of a given shape, with no tools (bin/ai-models), on whichever engine is the default."""
 import json
-import os
+import shutil
 import subprocess
-import tempfile
 
 import jobs
+import landlock
 import netproxy
 import pi_run
+import runner
 import usage
 
 
@@ -31,25 +32,31 @@ def draft(prompt, schema, timeout=180):
     model = jobs.default_model()
     if not model:
         raise Failed(pi_run.NEEDS_MODEL)
-    pi, proxy = pi_run.Pi(model), None
-    env = dict(os.environ)
-    cmd = [*pi.base([]), "--no-session"]
-    env.update(pi.environment())
-    if pi.local():  # its server is only reached through a proxy of ours
+    # Confined like a run, though it has no tools: pi runs a stored key that starts with "!" as a command, and a run
+    # with a shell can write the file they're in.
+    if landlock.abi() < 1:
+        raise Failed("This needs Landlock (Linux 5.13 or later)")
+    if not landlock.holds(jobs.ROOT):
+        raise Failed(landlock.REFUSED)
+    pi = pi_run.Pi(model)
+    if pi.local():
         timeout = LOCAL_TIMEOUT
-        proxy = netproxy.Proxy(False, service=pi.hosts(), model=pi.server())
-        env.update(proxy.env(proxy.start()))
+    asked = f"{prompt}\n\nAnswer with one JSON object and nothing else, matching this schema:\n{json.dumps(schema)}"
+    cwd = jobs.STATE / "draft"  # always the same empty folder: each has a sessions folder of its own
+    cwd.mkdir(parents=True, exist_ok=True)
+    proxy, tmp = netproxy.Proxy(False, service=pi.hosts(), model=pi.server()), None
+    try:
+        port = proxy.start()
+        env = {**runner.run_env(), **pi.environment(), **proxy.env(port)}
         for k in ("NO_PROXY", "no_proxy"):
             env.pop(k, None)
-    else:
-        env.pop("NODE_USE_ENV_PROXY", None)  # not confined: no proxy of ours
-    asked = f"{prompt}\n\nAnswer with one JSON object and nothing else, matching this schema:\n{json.dumps(schema)}"
-    try:
-        with tempfile.TemporaryDirectory(prefix="draft-") as cwd:
-            r = subprocess.run(cmd, cwd=cwd, env=env, input=asked, capture_output=True, text=True, timeout=timeout)
+        cmd, tmp = runner.landlocked([*pi.base([]), "--no-session"], cwd, env, [],
+                                     read=runner.read_places(cwd, pi=pi), port=port, own=[pi.folder()])
+        r = subprocess.run(cmd, cwd=cwd, env=env, input=asked, capture_output=True, text=True, timeout=timeout)
     finally:
-        if proxy:
-            proxy.close()
+        proxy.close()
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
     meter = usage.Meter("pi")
     for line in r.stdout.splitlines():
         meter.feed(as_object(line))

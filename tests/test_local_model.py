@@ -110,7 +110,10 @@ class Server(unittest.TestCase):
 
     def test_a_draft_asks_it_too(self):
         pi = support.TMP / "pi"
-        pi.write_text("#!/bin/sh\ncat >/dev/null\ntext=$(curl -s -d '{}' http://model.nocha.internal/v1/chat/completions)\n"
+        # Confined, as pi may run what a run left in its folder: it can't write here.
+        pi.write_text("#!/bin/sh\ncat >/dev/null\n"
+                      f"touch {support.NOCHA}/escaped 2>/dev/null\n"
+                      "text=$(curl -s -d '{}' http://model.nocha.internal/v1/chat/completions)\n"
                       "printf '%s' \"$text\" | grep -q DONE && echo "
                       "'{\"type\": \"agent_end\", \"messages\": [{\"role\": \"assistant\", \"content\": "
                       "[{\"type\": \"text\", \"text\": \"{\\\"ok\\\": true}\"}]}]}'\n")
@@ -121,6 +124,7 @@ class Server(unittest.TestCase):
         jobs.SETTINGS.write_text('engine = "pi"\nmodel = "local/tiny:1b"\n' + text)
         pi_run.Pi.program = str(pi)
         self.assertEqual(ask.draft("hi", {}), {"ok": True})
+        self.assertFalse((support.NOCHA / "escaped").exists())
 
 
 class Set(unittest.TestCase):

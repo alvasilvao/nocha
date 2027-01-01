@@ -3,12 +3,10 @@
 // file tools; and the web, since pi has no web tool: the provider's own search or web_search, and web_fetch.
 // Where a run reads, writes and connects is also held by Landlock and the proxy (lib/runner.py).
 import { execFile } from "node:child_process";
-import { realpathSync } from "node:fs";
-import { homedir } from "node:os";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { sep } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { allowed, matches, type Command } from "./pi-words.ts";
+import { allowed, matches, place, visible, type Command } from "./pi-words.ts";
 
 type Rules = {
   write: string[];
@@ -20,17 +18,6 @@ type Rules = {
   closed: string;
   child: string[];
 };
-
-// Where a path really is, also for a file that isn't there yet.
-function real(path: string): string {
-  const full = resolve(path.replace(/^@/, "").replace(/^~(?=$|\/)/, homedir()));
-  try {
-    return realpathSync(full);
-  } catch {
-    const up = dirname(full);
-    return up === full ? full : join(real(up), basename(full));
-  }
-}
 
 export default function (pi: ExtensionAPI) {
   const rules: Rules | null = JSON.parse(process.env.NOCHA_PI_RULES || "null");
@@ -47,14 +34,30 @@ export default function (pi: ExtensionAPI) {
       return;
     }
     const writes = event.toolName === "edit" || event.toolName === "write";
-    if (input.path === undefined && !writes) return;
-    const path = real(input.path ?? ".");
-    const closed = real(rules.closed);
+    const searches = ["grep", "find", "ls"].includes(event.toolName);
+    if (input.path === undefined && !writes && !searches) return;
+    let path: string;
+    try {
+      path = place(input.path || ".", event.toolName === "write");
+    } catch (e) {
+      return { block: true, reason: (e as Error).message };
+    }
+    input.path = path; // what's opened is what was checked
+    const closed = place(rules.closed);
     if (path === closed || path.startsWith(closed + sep) || closed.startsWith(path + sep))
       return { block: true, reason: "That folder is closed to runs" };
     const covered = (globs: string[]) => globs.some((g) => matches(path, g));
     if (covered(rules.noRead) || (writes && (covered(rules.noWrite) || !covered(rules.write))))
       return { block: true, reason: `The rules don't allow ${writes ? "changing" : "reading"} that` };
+  });
+
+  pi.on("tool_result", (event) => {
+    if (!rules?.noRead.length || (event.toolName !== "grep" && event.toolName !== "find")) return;
+    const root = (event.input as { path?: string }).path ?? process.cwd();
+    const content = event.content.map((c) =>
+      c.type === "text" ? { ...c, text: visible(c.text, root, rules.noRead).trim() || "No matches found" } : c,
+    );
+    return { content };
   });
 
   // The Responses API's own web search.

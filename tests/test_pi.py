@@ -1,4 +1,5 @@
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -179,7 +180,7 @@ echo '{"type":"agent_end","messages":[{"role":"assistant","content":[{"type":"te
     ["node", "--experimental-strip-types", "-e", ""], capture_output=True).returncode == 0, "Node 22.6 or later")
 class Allowed(unittest.TestCase):
     def node(self, call):
-        script = (f"import {{ allowed, matches }} from {json.dumps(str(jobs.CODE / 'lib' / 'pi-words.ts'))};"
+        script = (f"import {{ allowed, matches, visible }} from {json.dumps(str(jobs.CODE / 'lib' / 'pi-words.ts'))};"
                   f"console.log(JSON.stringify({call}))")
         r = subprocess.run(["node", "--experimental-strip-types", "--input-type=module", "-e", script],
                            capture_output=True, text=True, check=True)
@@ -197,6 +198,69 @@ class Allowed(unittest.TestCase):
                  ("/v/.channel", "/v/**/.channel"), ("/v/Jobsx/a", "/v/Jobs/**"), ("/w/a", "/v/**")]
         got = self.node(f"{json.dumps(cases)}.map(([p, g]) => matches(p, g))")
         self.assertEqual(got, [True, True, True, True, False, False])
+
+    def test_denied_files_arent_in_what_a_search_shows(self):
+        text = "Ok/a.md:1: see Reading/x.md:2: hi\nReading/a.md:3: secret\nReading/a.md-4- more\nReading/b-1- c.md:9: x"
+        got = self.node(f"visible({json.dumps(text)}, '/v', ['/v/Reading/**'])")
+        self.assertEqual(got, "Ok/a.md:1: see Reading/x.md:2: hi")
+        self.assertEqual(self.node("visible('Ok/a.md\\nReading/\\nReading/a.md', '/v', ['/v/Reading/**'])"), "Ok/a.md")
+
+    def test_the_path_checked_is_the_one_opened(self):
+        """The extension's own handlers, with what pi would hand them."""
+        with tempfile.TemporaryDirectory() as tmp:
+            d = pathlib.Path(tmp).resolve()
+            for f in ("v/Read later/a.md", "v/Ok/a.md", "v/Ok/Cafe\u0301.md", "pi/auth.json", "ext/node_modules/typebox/index.js"):
+                (d / f).parent.mkdir(parents=True, exist_ok=True)
+                (d / f).write_text("x")
+            (d / "v/Ok/out").symlink_to(d / "pi/auth.json")
+            (d / "v/Ok/nowhere").symlink_to(d / "pi/new.json")
+            (d / "ext/node_modules/typebox/package.json").write_text('{"type": "module", "main": "index.js"}')
+            (d / "ext/node_modules/typebox/index.js").write_text("export const Type = { Object: (x) => x, String: (x) => x }")
+            for f in ("pi-rules.ts", "pi-words.ts"):
+                shutil.copy(jobs.CODE / "lib" / f, d / "ext")
+            auth, v = d / "pi/auth.json", d / "v"
+            cases = [  # tool, path, where it opens (None: refused)
+                ("read", "Ok/a.md", v / "Ok/a.md"), ("read", "Ok/Caf\u00e9.md", v / "Ok/Cafe\u0301.md"),
+                ("read", "Read later/a.md", None), ("read", "Read\u00a0later/a.md", None),
+                ("read", (v / "Read later/a.md").as_uri(), None), ("read", "Read later/none.md", None),
+                ("read", str(auth), None), ("read", auth.as_uri(), None), ("read", "FILE://" + str(auth), None),
+                ("read", "Ok/out", None), ("write", "Ok/out", None), ("write", "Ok/nowhere", None),
+                ("write", auth.as_uri(), None), ("edit", auth.as_uri(), None),
+                ("write", "Ok/new.md", v / "Ok/new.md"), ("write", "New/b/c.md", v / "New/b/c.md"),
+                ("write", str(d / "x.md"), None), ("grep", None, v), ("grep", "..", None), ("find", "Read later", None)]
+            rules = {"write": [f"{v}/**"], "noRead": [f"{v}/Read later/**"], "noWrite": [], "commands": [], "web": False,
+                     "search": False, "closed": str(d / "pi"), "child": []}
+            script = f"""
+                const on = {{}};
+                (await import({json.dumps(str(d / "ext/pi-rules.ts"))})).default({{ on: (k, f) => (on[k] = f), registerTool() {{}} }});
+                const out = [];
+                for (const [toolName, path] of {json.dumps([c[:2] for c in cases])}) {{
+                  const input = path === null ? {{}} : {{ path }};
+                  out.push((await on.tool_call({{ toolName, input }}))?.block ? null : input.path);
+                }}
+                console.log(JSON.stringify(out));"""
+            r = subprocess.run(["node", "--experimental-strip-types", "--input-type=module", "-e", script], cwd=v,
+                               env={**os.environ, "NOCHA_PI_RULES": json.dumps(rules)}, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            for (tool, path, want), got in zip(cases, json.loads(r.stdout), strict=True):
+                with self.subTest(tool=tool, path=path):
+                    self.assertEqual(got, want and str(want))
+
+    def test_signing_in_starts_no_process(self):
+        """pi runs a stored key that starts with "!": not in pi-login, which isn't confined."""
+        with tempfile.TemporaryDirectory() as tmp:
+            d = pathlib.Path(tmp)
+            (d / "dist").mkdir()
+            (d / "package.json").write_text('{"type": "module"}')
+            (d / "dist/index.js").write_text(
+                'import { execSync, spawnSync } from "node:child_process";\n'
+                'export const ModelRuntime = { async create() {\n'
+                f'  for (const f of [execSync, spawnSync]) try {{ f("touch {d}/ran", {{ shell: true }}) }} catch {{}}\n'
+                '  return { getModels: () => [], listCredentials: async () => [] } } }\n')
+            r = subprocess.run(["node", str(jobs.CODE / "bin/pi-login"), "status"], capture_output=True, text=True,
+                               env={**os.environ, "PI_PACKAGE": str(d)})
+            self.assertEqual(json.loads(r.stdout)["loggedIn"], [], r.stdout)
+            self.assertFalse((d / "ran").exists())
 
 
 if __name__ == "__main__":
