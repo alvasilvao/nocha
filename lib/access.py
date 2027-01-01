@@ -36,8 +36,8 @@ SITUATIONS = [
      "reads": "The folders the job names. Without the web, also what its script hands it", "web": "If the job allows it",
      "writes": "Only where the job says", "jobs": "Nothing"},
     {"id": "thread", "title": "A reply under a job’s post", "what": "The job that wrote the post answers.",
-     "reads": "All of them, or only the job’s folders if it has the web", "web": "If the job allows it",
-     "writes": "Where your notes’ rules allow, or only the job’s folders if it has the web",
+     "reads": "All of them, or only the job’s folders if it has the web. For a project agent’s job, its and the agent’s folders", "web": "If the job allows it",
+     "writes": "Where your notes’ rules allow, or only the job’s folders if it has the web. For a project agent’s job, only where either may",
      "jobs": "Its own prompt, instructions and times, when you ask"},
     {"id": "dm", "title": "A direct message", "what": "The agent answers in its DM.",
      "reads": "A project agent starts with its folders. Otherwise all notes, or only named folders if it has the web, unless you gave it both", "web": "If its limits allow it",
@@ -66,6 +66,7 @@ class Access:
     keep: list                       # what stays read-only inside those (the vault's own rules)
     limits: permissions.Rules | None = None  # a DM's or mention's: which of the vault's commands it may run
     chosen: bool = False             # I gave it both the web and all the notes
+    by_vault: bool = False           # a job's thread that follows the vault's own rules, not only these places
 
     def __post_init__(self):
         vault = jobs.NOTES.resolve()
@@ -120,15 +121,24 @@ def run(job):
 def thread(job):
     """An answer in a job's thread: the whole vault by its own rules, but not for a job with the web, whose
     conversation holds what pages said. That one reads only the notes its job may, and writes only its
-    job's places that the vault's rules don't keep from conversations."""
-    if not job.rules.web:
+    job's places that the vault's rules don't keep from conversations. Nor for a project agent's (dm =
+    "folders"): without the web it has its job's places and those of its agent's DM."""
+    try:
+        agent = agents.load_agent(job.agent)
+    except jobs.JobError:
+        agent = None  # it may be a project's: only the job's own places
+    if not job.rules.web and agent and agent.dm != "folders":
         write, keep = vault_places(jobs.NOTES)
-        return Access(False, True, [pathlib.Path(jobs.NOTES)], write, keep)
+        return Access(False, True, [pathlib.Path(jobs.NOTES)], write, keep, by_vault=True)
     permissions.make_home_notes(job)  # Landlock grants only what exists; refuses one that's a link
     own, read = _named(job)
+    if not job.rules.web and agent:
+        its = dm(agent)
+        own = list(dict.fromkeys([*own, *its.write]))
+        read = [p for p in dict.fromkeys([*read, *its.read]) if p not in own]
     write, keep = _within(own)
     whole = any(p.resolve() == jobs.NOTES.resolve() for p in own + read)
-    return Access(True, whole, own + read, write, keep, chosen=whole)
+    return Access(job.rules.web, whole, own + read, write, keep, chosen=whole)
 
 
 def dm_choice(agent, lim):

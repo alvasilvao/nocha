@@ -14,6 +14,7 @@ import jobs
 import agents
 import permissions
 import landlock
+import runner
 
 bot = script("bot-reply")
 
@@ -75,6 +76,24 @@ class Rule(Base):
         self.assertEqual(may.read, [project, *own])
         self.assertEqual(may.write, [project, *own])
         self.assertEqual(access.mention(a).read, [project])
+
+    def test_a_project_jobs_thread_stays_in_its_folders(self):
+        project = NOTES / "Projects" / "Garden"
+        project.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(shutil.rmtree, NOTES / "Projects", True)
+        for write in ([], ["notes:Projects/Garden"]):
+            agent("garden", lim(True, ["notes:Projects/Garden"], ["job", *write]), dm="folders")
+            job = make_job("j", f'agent = "garden"\n[rules]\n{lim(False, ["notes:Projects/Garden"], ["job:data"])}', {"prompt.md": "p"}, fit=False)
+            may = access.thread(job)
+            self.assertEqual((may.web, may.all_notes, may.by_vault), (False, False, False))
+            self.assertIn(project, may.read)
+            self.assertNotIn(NOTES, may.read)
+            self.assertEqual(project in may.write, bool(write))
+            rules = runner.run_rules(job.dir, writable=may.write, vault=NOTES, only=may.read)["allow"]
+            self.assertIn(f"Read(/{project}/**)", rules)
+            self.assertFalse([r for r in rules if r.endswith(f"(/{NOTES}/**)")], rules)
+        (NOCHA / "agents/garden/agent.toml").write_text("broken = [")  # not taken for an agent without a project
+        self.assertFalse(access.thread(job).all_notes)
 
     def test_a_dm_whose_limits_have_both_keeps_one(self):
         both = lim(True, ["notes", "notes:Study"], ["job", "notes"])

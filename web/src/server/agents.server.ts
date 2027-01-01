@@ -154,10 +154,11 @@ export const jobAuthorDms = (): Record<string, string> => g.__nochaJobDms ?? {}
 
 /** Every job's posts and answers shown as its agent now, and its channel told who posts in it; and
  *  a DM channel for every agent (lib/dm.ts), shown as it, its answers too. A deleted agent's DM goes
- *  when nothing was said in it; else it stays, as the agent was. */
+ *  when nothing was said in it and no project has it; else it stays, as the agent was. So does that of an
+ *  agent whose files don't read: it's still there. */
 export async function syncAgentAuthors() {
   clearJobsCache()
-  const [{ agents }, { jobs }] = await Promise.all([listAgentInfo(), listJobs()])
+  const [{ agents, errors }, { jobs }] = await Promise.all([listAgentInfo(), listJobs()])
   const byId = new Map(agents.map((a) => [a.id, a]))
   const next = new Map<string, string>()
   const setBot = db.prepare('UPDATE channels SET bot_label = ?, bot_icon = ? WHERE id = ?')
@@ -174,7 +175,7 @@ export async function syncAgentAuthors() {
     )
     // The channel's own too, which notifications, Catch up and Threads say.
     const setDm = db.prepare('UPDATE channels SET label = ?, icon = ? WHERE id = ?')
-    const dms = new Set<string>()
+    const dms = new Set<string>(Object.keys(errors).map(dmChannelOf))
     for (const a of agents) {
       const id = dmChannelOf(a.id)
       dms.add(id)
@@ -184,7 +185,8 @@ export async function syncAgentAuthors() {
       showBotAs(id, a.label, a.icon)
     }
     const gone = db
-      .prepare(`SELECT id FROM channels c WHERE id LIKE ? AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.channel_id = c.id)`)
+      .prepare(`SELECT id FROM channels c WHERE id LIKE ? AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.channel_id = c.id)
+                  AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.channel = c.id)`)
       .all(`${DM_PREFIX}%`) as { id: string }[]
     for (const { id } of gone) {
       if (dms.has(id)) continue
@@ -197,11 +199,12 @@ export async function syncAgentAuthors() {
   g.__nochaJobDms = Object.fromEntries(next)
 }
 
-export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; model?: string; dm?: string; limits?: Limits }
+export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; model?: string; dm?: string; limits?: Limits; /** A project's folder that moves: its jobs' rules follow it. */ moved?: { from: string; to: string } }
 
 const fieldArgs = (f: AgentFields) => [
   ...(['label', 'icon', 'about', 'soul', 'model', 'dm'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]])),
   ...(f.limits ? ['--limits', JSON.stringify(f.limits)] : []),
+  ...(f.moved ? ['--folder', f.moved.from, '--folder-to', f.moved.to] : []),
 ]
 
 /** What `rules` ask for past an agent's limits, in plain words ([] if they fit); agent null: past a

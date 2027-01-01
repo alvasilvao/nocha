@@ -1,5 +1,5 @@
 // An agent on the Agents page: who it is, its limits and, opened, its jobs.
-import { Link, useNavigate, useRouter } from '@tanstack/react-router'
+import { Link, useLoaderData, useNavigate, useRouter } from '@tanstack/react-router'
 import { ChevronRight, LayoutTemplate, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { askConfirm } from '#/components/Ask'
@@ -22,9 +22,11 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
   const { change } = useChange()
   const navigate = useNavigate()
   const router = useRouter()
+  const project = useLoaderData({ from: '__root__', select: (d) => d?.projects })?.find((p) => p.channel === dmChannelOf(a.id))
   const remove = async () => {
-    const what = a.jobs.length ? `Its ${a.jobs.length === 1 ? 'job goes' : `${a.jobs.length} jobs go`} to ${agents.find((x) => x.default)?.label ?? 'the default agent'}.` : undefined
-    if (!(await askConfirm({ title: `Delete ${a.label}?`, body: what, action: 'Delete', destructive: true }))) return
+    const jobs = a.jobs.length ? `Its ${a.jobs.length === 1 ? 'job goes' : `${a.jobs.length} jobs go`} to ${agents.find((x) => x.default)?.label ?? 'the default agent'}.` : undefined
+    const without = project && `The project ${project.name} will have no agent. Its notes stay, and you can delete it under Projects.`
+    if (!(await askConfirm({ title: `Delete ${a.label}?`, body: [without, jobs].filter(Boolean).join(' ') || undefined, action: 'Delete', destructive: true }))) return
     void change(() => removeAgent({ data: a.id }), `Deleted ${a.label}`)
   }
   const model: MenuModel = {

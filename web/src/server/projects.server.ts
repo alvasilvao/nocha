@@ -8,7 +8,7 @@ import { reachOf } from '#/lib/ask-note'
 import { lastEmoji } from '#/lib/section-icon'
 import type { ProjectInput, ProjectLink, ProjectSettings } from '#/lib/projects'
 import { db, freeProjectRef, stmt } from './db.server'
-import { deleteAgent, editAgent, listAgentInfo, newAgent, pauseJob } from './agents.server'
+import { deleteAgent, editAgent, listAgentInfo, newAgent, pauseJob, syncAgentAuthors } from './agents.server'
 import { clearJobsCache, listJobs } from './jobs.server'
 import { createSection, renameSection, setInSection } from './sections.server'
 import { NOTES_DIR, channelAround, checkFolder, checkFolderMove, checkInVault, checkTitle, createNote, fileOf, folders, hashOf, refresh } from './notes.server'
@@ -65,7 +65,7 @@ export async function createProject(input: ProjectInput, overviewText?: string) 
   if (!folder || /[{}\r\n\0]/.test(folder + name) || name.length > 40 || description.length > 2000 || instructions.length > 3000 || folder.length > 500)
     throw new Error('Check the project name, folder and instructions.')
   const key = folder.toLowerCase()
-  if (creating.has(key) || projectLinks().some((p) => p.folder.toLowerCase() === key)) throw new Error('That folder already has a project.')
+  if (creating.has(key) || projectLinks().some((p) => p.folder.toLowerCase() === key)) throw new Error('That folder already has a project. Open or delete it under Projects.')
   const dir = path.join(NOTES_DIR, folder)
   function checkLocation() {
     refresh({ force: true })
@@ -116,8 +116,8 @@ export async function createProject(input: ProjectInput, overviewText?: string) 
   }
 }
 
-// A parent can hold several projects. Only move their named grants. bin/agent checks that
-// existing jobs still fit, so a job with a fixed path can veto the move before any notes move.
+// A parent can hold several projects. Only move their named grants, and those of their agents' jobs.
+// bin/agent checks that the jobs still fit, and can veto the move before any notes move.
 const changing = new Set<string>()
 
 // Each command commits in the same data repository. Undo in sequence even if one command fails.
@@ -153,8 +153,8 @@ export async function moveProjectFolders(from: string, to: string, move: (prepar
         ? 'notes:' + next + place.slice(6 + p.folder.length) : place
       const updated = { ...limits, read: limits.read.map(grant), write: limits.write.map(grant) }
       const updatedSoul = soul.replace('The project folder is ' + p.folder + '.', () => 'The project folder is ' + next + '.')
-      await editAgent(agent.id, { limits: updated, soul: updatedSoul })
-      undo.push(() => editAgent(agent.id, { limits, soul }))
+      await editAgent(agent.id, { limits: updated, soul: updatedSoul, moved: { from: p.folder, to: next } })
+      undo.push(() => editAgent(agent.id, { limits, soul, moved: { from: next, to: p.folder } }))
     }
     return move(channels)
   } catch (error) {
@@ -196,6 +196,19 @@ export async function setProjectArchive(id: number, archived: boolean) {
   } finally {
     changing.delete(project.channel)
   }
+}
+
+/** Forgets the project and its section. Its notes, conversations, agent and jobs stay. */
+export async function deleteProject(id: number) {
+  const project = projectLinks().find((p) => p.id === id)
+  if (!project) throw new Error('This project is gone.')
+  if (changing.has(project.channel)) throw new Error('This project is already changing.')
+  db.transaction(() => {
+    stmt('DELETE FROM projects WHERE id = ?').run(id)
+    if (project.section) stmt('DELETE FROM sections WHERE id = ?').run(project.section)
+  })()
+  // The empty DM of an agent deleted before goes now too. The project is gone either way.
+  await syncAgentAuthors().catch((e) => console.error('sync agents:', e))
 }
 
 /** The sidebar is a shortcut. Keep custom items and order even while the section is hidden. */

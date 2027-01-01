@@ -57,8 +57,11 @@ export const restoreSection = db.transaction((s: DeletedSection) => {
 
 const ORDER = 'section_order'
 
-/** Every section's id, mine and Nocha's (lib/section-order.ts), in the order dragged. */
-export const panelSections = () => sectionOrder(JSON.parse(stored(ORDER) ?? '[]') as number[], sections().map((s) => s.id))
+/** Every section's id, mine and Nocha's (lib/section-order.ts), in the order dragged. A hidden project's too: it keeps its place. */
+export const panelSections = () => {
+  const mine = stmt('SELECT id FROM sections ORDER BY position, id', true).all() as number[]
+  return sectionOrder(JSON.parse(stored(ORDER) ?? '[]') as number[], mine)
+}
 
 /** The sections in this order, Nocha's among them; any left out (not shown there) keep their places. */
 export const orderSections = db.transaction((ids: number[]) => {

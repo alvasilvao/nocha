@@ -140,6 +140,7 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
 | A job's run | the folders the job names; without the web, also what its `prepare` hands it | if the job allows it | where the job says |
 | A reply under a job without the web | all | no | where the vault's rules allow |
 | A reply under a job with the web | the job's folders | yes | the job's folders |
+| A reply under a project agent's job without the web | the job's and the agent's folders | no | where the job or the agent may |
 | A DM, agent without the web | all | no | where its limits allow, and its DM folder |
 | A DM, agent with the web | the folders in its limits, and its DM folder | yes | the same |
 | An `@mention` in a thread | as in the agent's DM | as in its DM | where its limits allow |

@@ -396,6 +396,27 @@ class Answers(unittest.TestCase):
         self.assertNotIn("author", sent[1])
 
 
+class MovedFolder(unittest.TestCase):
+    def test_its_jobs_places_follow_or_nothing_changes(self):
+        clean()
+        self.addCleanup(clean)
+        make_agent("garden", 'label = "garden"\ndm = "folders"\n')
+        limits("garden", 'read = ["job", "notes:P/Old"]\nwrite = ["job"]\n')
+        toml = ('# don\'t touch "notes:P/Old"\nagent = "garden"\n[rules]\nweb = false\n'
+                'read = ["job", "notes:P/Old", \'notes:P/Old/Beds\']\n')
+        make_job("j", toml, fit=False)
+        f = NOCHA / "jobs/j/job.toml"
+        moved = ("edit", "garden", "--folder", "P/Old", "--folder-to", 'P/N"ew')
+        r = agent(*moved, "--limits", '{"read": ["job", "notes:Other"], "write": ["job"]}')
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(f.read_text(), toml)
+        r = agent(*moved, "--limits", json.dumps({"read": ["job", 'notes:P/N"ew'], "write": ["job"]}))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(jobs.load("j").rules.read, ["job", 'notes:P/N"ew', 'notes:P/N"ew/Beds'])
+        self.assertTrue(f.read_text().startswith('# don\'t touch "notes:P/Old"'))
+        self.assertEqual(agent("edit", "garden", "--folder", "P/Old").returncode, 1)
+
+
 class AgentNames(unittest.TestCase):
     def test_move_old_default_with_nocha_taken(self):
         clean()

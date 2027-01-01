@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import type { ProjectInput, ProjectSettings } from '#/lib/projects'
 import { notify } from '#/server/bus.server'
 import { projectHome } from '#/server/project-home.server'
-import { createProject, updateProject, setProjectArchive, setProjectMemory, setProjectSidebar } from '#/server/projects.server'
+import { createProject, deleteProject, updateProject, setProjectArchive, setProjectMemory, setProjectSidebar } from '#/server/projects.server'
 
 export const newProject = createServerFn({ method: 'POST' })
   .validator((input: ProjectInput) => {
@@ -24,6 +24,16 @@ export const archiveProject = createServerFn({ method: 'POST' })
   })
   .handler(async ({ data }) => {
     await setProjectArchive(data.id, data.archived)
+    notify('sidebar')
+  })
+
+export const removeProject = createServerFn({ method: 'POST' })
+  .validator((id: number) => {
+    if (!Number.isSafeInteger(id)) throw new Error('Choose a project')
+    return id
+  })
+  .handler(async ({ data }) => {
+    await deleteProject(data)
     notify('sidebar')
   })
 

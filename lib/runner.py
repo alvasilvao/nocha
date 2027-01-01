@@ -164,7 +164,7 @@ def anchored(rule, folder):
     return f"{m.group(1)}(/{pathlib.Path(folder).resolve()}/{m.group(2)})" if m else rule
 
 
-def run_rules(job_dir, writable=None, vault=None, also=(), may=None, seen=()):
+def run_rules(job_dir, writable=None, vault=None, also=(), may=None, seen=(), only=None):
     """Resolve allow and deny lists for a run. Keep denies when combining access from
     the job and vault, including local vault overrides.
 
@@ -176,6 +176,7 @@ def run_rules(job_dir, writable=None, vault=None, also=(), may=None, seen=()):
     a scheduled run follows only its job's. The web, though, as the job says: a job with web = false
     has no web in its threads either, whatever the vault allows. And one with the web gets only what the
     vault refuses, not what it allows: it keeps to the job's own notes (access.thread).
+    only (folders; with vault): the same for a project agent's job, which may read these.
     also (files; bin/bot-reply, for a DM with an agent): files outside the folder it may also read and
     write, on top of its own rules (the agent's jobs' editable files).
     seen (files; the default agent's DM): files outside the folder it may only read (other jobs' prompts).
@@ -208,8 +209,8 @@ def run_rules(job_dir, writable=None, vault=None, also=(), may=None, seen=()):
     if vault is not None:
         v_allow, v_deny = folder_rules(vault)
         if job is not None:
-            v_allow = [] if job.rules.web else [r for r in v_allow if r.split("(", 1)[0] not in WEB_TOOLS]
-        allow += [anchored(r, vault) for r in v_allow]
+            v_allow = [] if job.rules.web or only is not None else [r for r in v_allow if r.split("(", 1)[0] not in WEB_TOOLS]
+        allow += [anchored(r, vault) for r in v_allow] + [f"Read(/{pathlib.Path(p).resolve()}/**)" for p in only or ()]
         deny += [anchored(r, vault) for r in v_deny]
     for p in also:
         p = pathlib.Path(p).resolve()

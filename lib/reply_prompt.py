@@ -296,10 +296,11 @@ NOTES_TEXT = """- My notes: read them when they help. Change them only as my vau
   can't change a note those instructions let you change without trying it. A refused edit: say so in a line."""
 
 
-def own_notes_text(read, write):
-    """For {{NOTES}} in lib/reply-prompt.md, in the thread of a job with the web (access.thread)."""
+def own_notes_text(read, write, web=True):
+    """For {{NOTES}} in lib/reply-prompt.md, in the thread of a job with the web, or of a project agent's
+    (access.thread)."""
     names = lambda places: ", ".join(f"`{p}/`" for p in places)  # noqa: E731
-    lines = ["- My notes: you use the web, so here you see " + (f"only these: {names(read)}." if read else "none of them.")
+    lines = [f"- My notes: {'you use the web' if web else 'you work in a project'}, so here you see " + (f"only these: {names(read)}." if read else "none of them.")
              + " If I ask for something in the others, say in a line that this thread can't see them, and that I can mention `@Nocha` here, which can."]
     lines.append(f"  You may change notes in {names(write)}, when I ask or when something is worth keeping. End with `Changed: [[…]]` "
                  "listing them." if write else "  You can't change notes from here: if I ask you to save something, give me the text.")

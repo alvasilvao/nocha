@@ -13,6 +13,8 @@ job reader (lib/jobs.py) and committed in the data folder, as a thread's change 
                                         notes (lib/access.py), or both
                                         the default agent (nocha) too: its agent.toml is made then.
                                         --limits replaces its limits.toml; refused if a job of it wouldn't fit
+                                        --folder FROM --folder-to TO: a project's folder moves, so its
+                                        jobs' rules that name FROM, or a folder in it, name TO from now on
     agent needs <id> --rules JSON       what those rules ask for past the agent's limits: {"beyond": [words]}
                                         (<id> -: past a new agent's limits, DEFAULT_LIMITS)
     agent widen <id> --rules JSON       adds to its limits what those rules need (Agents page, after I confirm)
@@ -394,6 +396,52 @@ def options(args, names):
     return opts, rest
 
 
+STRINGS = re.compile(r'''"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|#[^\n]*|"(?:[^"\\\n]|\\.)*"|'[^'\n]*\'''')
+
+
+def moved_places(text, old, new):
+    """job.toml with its places in the notes folder `old` in `new` instead; the rest stays as written."""
+    def place(m):
+        s = m[0]
+        if s[0] == "#" or s[:3] in ('"""', "'''"):
+            return s
+        try:
+            said = s[1:-1] if s[0] == "'" else json.loads(s)
+        except json.JSONDecodeError:
+            return s
+        was = f"notes:{old}"
+        return toml_str(f"notes:{new}{said[len(was):]}") if said == was or said.startswith(was + "/") else s
+    return STRINGS.sub(place, text)
+
+
+@contextlib.contextmanager
+def jobs_moved(agent_id, old, new):
+    """The agent's jobs with their places moved from `old` to `new`, put back if what follows is refused.
+    Yields the files changed."""
+    with contextlib.ExitStack() as stack:
+        files = {}
+        for d in sorted(jobs.JOBS.iterdir()) if jobs.JOBS.is_dir() else []:
+            if not jobs.is_job(d) or not names_agent(d, agent_id):
+                continue
+            stack.enter_context(job_lock(d.name))
+            f = d / jobs.MANIFEST
+            before = f.read_text()
+            after = moved_places(before, old, new)
+            if after == before:
+                continue
+            if runlog.current(d.name):
+                raise Refused(f"{d.name} is running: wait for it to finish, then move the folder")
+            files[f] = (before, after)
+        try:
+            for f, (_, after) in files.items():
+                f.write_text(after)
+            yield list(files)
+        except BaseException:
+            for f, (before, _) in files.items():
+                f.write_text(before)
+            raise
+
+
 FIELDS = ("--label", "--icon", "--about", "--soul", "--instructions", "--limits", "--model", "--dm")
 
 
@@ -444,7 +492,7 @@ def main(argv):
         print(json.dumps({"id": agent_id}))
         return 0
     if cmd == "edit":
-        opts, rest = options(args, FIELDS)
+        opts, rest = options(args, (*FIELDS, "--folder", "--folder-to"))
         if len(rest) != 1 or not agents.agent_exists(rest[0]):
             raise Refused(f"no agent `{rest[0] if rest else ''}`")
         lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else None
@@ -452,6 +500,9 @@ def main(argv):
         if "label" in opts and not opts["label"].strip():
             raise Refused("An agent needs a name")
         name = agents.agent_name(opts["label"]) if "label" in opts else old
+        folder, folder_to = opts.get("folder"), opts.get("folder-to")
+        if bool(folder) != bool(folder_to) or (folder and name != old):
+            raise Refused("--folder goes with --folder-to, and not with a new name")
         with contextlib.ExitStack() as stack:
             moved = []
             if name != old:
@@ -461,8 +512,9 @@ def main(argv):
                     stack.enter_context(job_lock(j.name))
                 db, undo = stack.enter_context(agent_names.changes())
                 moved = agent_names.move(db, undo, old, name)
+            changed = stack.enter_context(jobs_moved(name, folder, folder_to)) if folder else []
             files = write_agent(name, name, opts.get("icon"), opts.get("about"), soul_opt(opts), lim, opts.get("model"), opts.get("dm"))
-        commit(moved or files, f"agents/{name}: changed ({BY})")
+        commit([*(moved or files), *changed], f"agents/{name}: changed ({BY})")
         print(json.dumps({"id": name}))
         return 0
     if cmd in ("needs", "widen"):

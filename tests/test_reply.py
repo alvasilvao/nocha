@@ -222,7 +222,7 @@ echo '{{"type":"agent_end","messages":[{{"role":"assistant","stopReason":"{'stop
 class NotesInAThread(unittest.TestCase):
     """What an answer in a job's thread sees of the notes, run whole with a stand-in for Pi."""
 
-    def answer(self, web):
+    def answer(self, web, project=False):
         vault_rules(allow=["Read(./**)", "Edit(./**)"], deny=["Edit(./Jobs/**)"])
         self.addCleanup(vault_rules, allow=[], deny=[])
         for d, text in (("Private", "SECRET"), ("Study", "LESSON")):
@@ -232,7 +232,13 @@ class NotesInAThread(unittest.TestCase):
         (NOTES / "AGENTS.md").write_text("VAULT-RULES\n")
         self.addCleanup((NOTES / "AGENTS.md").unlink)
         self.addCleanup(shutil.rmtree, NOTES / "Jobs", True)
-        job = make_job("t", f'label = "T"\n[rules]\nweb = {str(web).lower()}\nread = ["job", "notes:Study"]\nwrite = ["job:data"]\n',
+        if project:
+            a = NOCHA / "agents" / "plot"
+            a.mkdir(parents=True, exist_ok=True)
+            self.addCleanup(shutil.rmtree, a)
+            (a / "agent.toml").write_text('label = "plot"\ndm = "folders"\n')
+            (a / "limits.toml").write_text('web = true\nread = ["job", "notes:Study"]\nwrite = ["job"]\n')
+        job = make_job("t", f'label = "T"\n{"agent = " + chr(34) + "plot" + chr(34) if project else ""}\n[rules]\nweb = {str(web).lower()}\nread = ["job", "notes:Study"]\nwrite = ["job:data"]\n',
                        {"prompt.md": "Do it.\n"})
         fake = NOCHA.parent / "fake-pi"
         fake.write_text(f"""#!/bin/bash
@@ -266,6 +272,11 @@ echo '{{"type":"agent_end","messages":[{{"role":"assistant","stopReason":"stop",
     def test_without_the_web_the_vault(self):
         body, meta = self.answer(False)
         self.assertEqual(body.split(), ["agents", "SECRET", "LESSON", "wrote"])
+        self.assertNotIn("web", meta)
+
+    def test_a_project_agents_only_its_folders(self):
+        body, meta = self.answer(False, project=True)
+        self.assertEqual(body.split(), ["no-agents", "told", "LESSON"])
         self.assertNotIn("web", meta)
 
 
