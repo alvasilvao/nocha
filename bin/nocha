@@ -513,6 +513,7 @@ not_another() {
   local name from
   name="$(get NOCHA_CONTAINER)"; name="${name:-nocha}"
   from="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$name" 2>/dev/null || true)"
+  from="${from%%,*}" # the first: after a rollback there are two (bin/nocha, compose)
   [[ -n "$from" && ! "$(dirname "$from")" -ef "$SRC" ]] || return 0
   fail "there's a Nocha on this computer already, set up from $(short "$(dirname "$from")"). Nothing changed.
   To use or update that one, run bin/nocha there. To replace it from here: docker rm -f $name, then setup again (its notes and data stay).
@@ -661,11 +662,27 @@ load() {
   # Each Nocha's images are its own (<container>:<version>), so a second one never moves the live Nocha's.
   REPO="$NAME"
 }
+had_claude() { # image
+  [[ -n "$1" && "$(docker image inspect -f '{{json .Config.Volumes}}' "$1" 2>/dev/null || true)" == *'"/home/node/.claude"'* ]]
+}
+claude_mount() {
+  local volume="${NOCHA_CLAUDE_VOLUME:-$(get NOCHA_CLAUDE_VOLUME)}"
+  printf 'services:\n  nocha:\n    volumes:\n      - claude:/home/node/.claude\nvolumes:\n  claude:\n    name: %s\n' "${volume:-nocha-claude}"
+}
 # The sign-in volume of a Nocha from before compose is the same volume, made by docker run: compose says
 # so every time, and uses it.
 compose() {
-  NOCHA_SPACE="$NOTES" NOCHA_SPACE_ID="$(get NOCHA_SPACE_ID)" NOCHA_SRC="${NOCHA_HOST_SRC:-$SRC}" NOCHA_INSTALLED="$INSTALLED" NOCHA_CLONE="$([[ -n $INSTALLED ]] || echo 1)" NOCHA_BROWSE_HOME="${NOCHA_BROWSE_HOME:-$HOME}" docker compose -f "$SRC/compose.yml" --env-file "$ENV_FILE" -p "$NAME" "$@" \
-    2> >(grep -v 'already exists but was not created by Docker Compose' >&2)
+  local files=(-f "$SRC/compose.yml") extra="" code=0
+  # A version from before Pi was the only harness, after a rollback: it gets its Claude sign-in back.
+  if had_claude "${NOCHA_IMAGE:-$(get NOCHA_IMAGE)}"; then
+    extra="$(mktemp)"
+    claude_mount >"$extra"
+    files+=(-f "$extra")
+  fi
+  NOCHA_SPACE="$NOTES" NOCHA_SPACE_ID="$(get NOCHA_SPACE_ID)" NOCHA_SRC="${NOCHA_HOST_SRC:-$SRC}" NOCHA_INSTALLED="$INSTALLED" NOCHA_CLONE="$([[ -n $INSTALLED ]] || echo 1)" NOCHA_BROWSE_HOME="${NOCHA_BROWSE_HOME:-$HOME}" docker compose "${files[@]}" --env-file "$ENV_FILE" -p "$NAME" "$@" \
+    2> >(grep -v 'already exists but was not created by Docker Compose' >&2) || code=$?
+  [[ -z "$extra" ]] || rm -f "$extra"
+  return "$code"
 }
 
 answers() { # url seconds: answers 200 within the time given?
