@@ -12,7 +12,7 @@ import { listJobs } from '#/server/jobs.server'
 import { moveFolderTo, moveNoteTo } from '#/server/note-actions.server'
 import { beforeEach, expect, it } from 'vitest'
 import { db, ROOT } from '#/server/db.server'
-import { deleteAgent, editAgent, listAgentInfo, syncAgentAuthors } from '#/server/agents.server'
+import { deleteAgent, editAgent, listAgentInfo, moveJob, pauseJob, syncAgentAuthors } from '#/server/agents.server'
 import { acceptProject, createProject, deleteProject, relinkProjectFolder, renewProjectAgent, setProjectOverview, updateProject, projectLinks, setProjectArchive, setProjectMemory, setProjectSidebar } from '#/server/projects.server'
 import { projectChannel, projectInstructions } from '#/lib/projects'
 import { projectProposal } from '#/server/project-proposal.server'
@@ -403,4 +403,43 @@ it('keeps opening lines changed on the Agents page as they are', async () => {
   expect(await soul()).toBe(mine)
   await updateProject({ ...(await projectHome(id))!.settings!, instructions: '' })
   expect((await projectHome(id))!.settings).toMatchObject({ custom: false, instructions: '' })
+})
+
+it('pauses jobs given to an archived project’s agent, leaves one I resume, and restores one that moved', async () => {
+  const { id, channel } = await createProject({ ...input, name: 'Quarry' })
+  const agent = channel.slice(3)
+  const job = (name: string, extra = '') => {
+    const dir = path.join(ROOT, 'jobs', name)
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "' + name + '"\nagent = "' + agent + '"\nschedule = ["08:00"]\n' + extra + '[rules]\nweb = false\nread = ["job"]\n')
+    fs.writeFileSync(path.join(dir, 'prompt.md'), 'Check.\n')
+  }
+  const paused = async () => Object.fromEntries((await listJobs()).jobs.filter((j) => j.name.startsWith('q-')).map((j) => [j.name, j.paused]))
+  job('q-stays')
+  job('q-moves')
+  job('q-broken', 'oops = [\n')
+  await setProjectArchive(id, true)
+  expect(await paused()).toEqual({ 'q-stays': true, 'q-moves': true })
+  job('q-new')
+  job('q-off', 'paused = true\n')
+  job('q-broken')
+  await Promise.all([syncAgentAuthors(), syncAgentAuthors()])
+  expect(await paused()).toEqual({ 'q-stays': true, 'q-moves': true, 'q-new': true, 'q-off': true, 'q-broken': true })
+  await pauseJob('q-stays', false)
+  await moveJob('q-moves', 'nocha')
+  expect(await paused()).toMatchObject({ 'q-stays': false, 'q-moves': true })
+  await setProjectArchive(id, false)
+  expect(await paused()).toEqual({ 'q-stays': false, 'q-moves': false, 'q-new': false, 'q-off': true, 'q-broken': false })
+})
+
+it('restores a project archived before its other jobs were noted', async () => {
+  const { id, channel } = await createProject({ ...input, name: 'Older' })
+  const dir = path.join(ROOT, 'jobs', 'older-job')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "Older"\nagent = "' + channel.slice(3) + '"\npaused = true\n[rules]\nweb = false\nread = ["job"]\n')
+  fs.writeFileSync(path.join(dir, 'prompt.md'), 'Check.\n')
+  db.prepare('UPDATE projects SET archived_jobs = ? WHERE id = ?').run('["older-job"]', id)
+  await syncAgentAuthors()
+  await setProjectArchive(id, false)
+  expect((await listJobs()).jobs.find((j) => j.name === 'older-job')?.paused).toBe(false)
 })

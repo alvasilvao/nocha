@@ -11,7 +11,7 @@ import type { ProjectInput, ProjectLink, ProjectSettings } from '#/lib/projects'
 import { ROOT, db, freeProjectRef, stmt } from './db.server'
 import { nameNow } from './note-moves.server'
 import { renameFolderStars, renameNoteStar } from './stars.server'
-import { deleteAgent, editAgent, listAgentInfo, newAgent, pauseJob, syncAgentAuthors } from './agents.server'
+import { archivedJobs, deleteAgent, editAgent, listAgentInfo, newAgent, pauseJob, syncAgentAuthors } from './agents.server'
 import type { AgentInfo } from './agents.server'
 import { clearJobsCache, listJobs } from './jobs.server'
 import { createSection, renameSection, setInSection } from './sections.server'
@@ -280,14 +280,17 @@ export async function setProjectArchive(id: number, archived: boolean) {
     clearJobsCache()
     const { jobs, errors } = await listJobs()
     const saved = stmt('SELECT archived_jobs FROM projects WHERE id = ?', true).get(id) as string | null
-    const paused = new Set<string>(saved ? JSON.parse(saved) : [])
+    const paused = new Set(saved ? archivedJobs(saved).paused : [])
+    // One moved to another agent meanwhile resumes too, unless that one's project is archived.
+    const resting = new Set(projectLinks().filter((p) => p.archived && p.id !== id).map((p) => agentOfDm(p.channel)))
     if (!archived && Object.keys(errors).some((j) => paused.has(j))) throw new Error('Check the paused jobs on the Agents page before restoring.')
     for (const job of jobs) {
-      if (job.agent !== agent || job.paused === archived || (!archived && !paused.has(job.name))) continue
+      if (job.paused === archived || (archived ? job.agent !== agent : !paused.has(job.name) || resting.has(job.agent))) continue
       await pauseJob(job.name, archived)
       changed.push(job.name)
     }
-    const result = stmt('UPDATE projects SET archived_jobs = ? WHERE id = ?').run(archived ? JSON.stringify(changed) : null, id)
+    const known = jobs.filter((j) => j.agent === agent).map((j) => j.name)
+    const result = stmt('UPDATE projects SET archived_jobs = ? WHERE id = ?').run(archived ? JSON.stringify({ paused: changed, known }) : null, id)
     if (!result.changes) throw new Error('This project is gone.')
   } catch (error) {
     await rollBack(changed.map((job) => () => pauseJob(job, !archived)), error)

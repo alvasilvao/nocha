@@ -85,7 +85,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Archive project…</b> in the section’s menu hides the section and pauses its agent’s jobs. Your notes and conversations stay in place.{' '}
-          <b>Projects</b> lets you restore it. Only jobs paused by archiving resume.
+          <b>Projects</b> lets you restore it. Jobs you give its agent meanwhile wait too. Only jobs paused by archiving resume.
         </li>
         <li>
           <b>Delete</b>, in <b>Projects</b>, removes a project’s page and sidebar section. Its notes, conversations, agent and jobs stay.

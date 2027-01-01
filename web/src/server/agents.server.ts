@@ -8,7 +8,7 @@ import { clearJobsCache, jobsToShow, listJobs } from '#/server/jobs.server'
 import type { JobInfo } from '#/server/jobs.server'
 import { renameJobFolder, renameTopicNotes } from '#/server/channel-folders.server'
 import { showBotAs, showChannelAs } from '#/server/messages.server'
-import { DM_PREFIX, dmChannelOf } from '#/lib/dm'
+import { DM_PREFIX, agentOfDm, dmChannelOf } from '#/lib/dm'
 import { listRuns } from '#/server/runs.server'
 import type { RunRow } from '#/server/runs.server'
 
@@ -149,7 +149,7 @@ export async function housekeeping(): Promise<Housekeeping[]> {
 
 // Nitro bundles the background plugin and the sidebar separately. Share the job-to-DM
 // mapping across both copies in this process, just like the database and event bus.
-const g = globalThis as { __nochaJobDms?: Record<string, string> }
+const g = globalThis as { __nochaJobDms?: Record<string, string>; __nochaArchiving?: Promise<void> }
 export const jobAuthorDms = (): Record<string, string> => g.__nochaJobDms ?? {}
 
 /** Every job's posts and answers shown as its agent now, and its channel told who posts in it; and
@@ -197,6 +197,45 @@ export async function syncAgentAuthors() {
     }
   })()
   g.__nochaJobDms = Object.fromEntries(next)
+  // One at a time: two would each take a new job for theirs to pause.
+  await (g.__nochaArchiving = (g.__nochaArchiving ?? Promise.resolve()).then(pauseArchivedJobs).catch((e) => console.error('Jobs of archived projects:', e)))
+}
+
+/** projects.archived_jobs: the jobs archiving paused, and all it has seen. known is null in one written before it was kept (a list of those paused). */
+export function archivedJobs(saved: string): { paused: string[]; known: string[] | null } {
+  const v = JSON.parse(saved) as string[] | { paused: string[]; known: string[] }
+  return Array.isArray(v) ? { paused: v, known: null } : v
+}
+
+/** Jobs an archived project's agent got since (made, moved to it, or readable again) wait for the project too.
+ *  One it had before is left as it is: I may have resumed it. */
+async function pauseArchivedJobs() {
+  const rows = db.prepare('SELECT id, channel, archived_jobs AS saved FROM projects WHERE archived_jobs IS NOT NULL').all() as { id: number; channel: string; saved: string }[]
+  if (!rows.length) return
+  clearJobsCache()
+  const { jobs } = await listJobs()
+  for (const { id, channel, saved } of rows) {
+    const { paused, known } = archivedJobs(saved)
+    const its = jobs.filter((j) => j.agent === agentOfDm(channel))
+    const fresh = known ? its.filter((j) => !known.includes(j.name)) : []
+    if (known && !fresh.length) continue
+    const now: string[] = []
+    const seen = known ? fresh.filter((j) => j.paused).map((j) => j.name) : its.map((j) => j.name)
+    for (const j of fresh) {
+      if (j.paused) continue
+      try {
+        await agentTool(['pause', j.name])
+        now.push(j.name)
+      } catch (e) {
+        console.error(`Pausing ${j.name}, of an archived project:`, e) // tried again at the next sync
+      }
+    }
+    const next = JSON.stringify({ paused: [...new Set([...paused, ...now])], known: [...(known ?? paused), ...seen, ...now] })
+    // Restored or deleted meanwhile: they run.
+    if (!db.prepare('UPDATE projects SET archived_jobs = ? WHERE id = ? AND archived_jobs = ?').run(next, id, saved).changes)
+      for (const name of now) await agentTool(['resume', name])
+    if (now.length) clearJobsCache()
+  }
 }
 
 export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; model?: string; dm?: string; limits?: Limits; /** A project's folder that moves: its jobs' rules follow it. */ moved?: { from: string; to: string }; /** A deleted agent's id, for a new one to have its name and DM. */ id?: string }

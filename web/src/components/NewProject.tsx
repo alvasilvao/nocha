@@ -119,7 +119,7 @@ export function useProjectArchive() {
       title: action + ' ' + p.name + '?',
       body: p.archived
         ? 'Restore the previous sidebar setting and resume only the jobs paused when you archived it.'
-        : 'Hide its section and pause its agent’s jobs. Your notes and conversations stay where they are. Restore it from Projects.',
+        : 'Hide its section and pause its agent’s jobs, and any you give it while it’s archived. Your notes and conversations stay where they are. Restore it from Projects.',
       action,
     })
     if (!ok) return
