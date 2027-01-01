@@ -11,7 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { listJobs } from '#/server/jobs.server'
 import { moveFolderTo, moveNoteTo } from '#/server/note-actions.server'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { db, ROOT } from '#/server/db.server'
 import { deleteAgent, editAgent, listAgentInfo, moveJob, pauseJob, syncAgentAuthors } from '#/server/agents.server'
 import { acceptProject, createProject, deleteProject, relinkProjectFolder, renewProjectAgent, setProjectOverview, updateProject, projectLinks, setProjectArchive, setProjectMemory, setProjectSidebar } from '#/server/projects.server'
@@ -21,6 +21,9 @@ import { createSection, deleteSection, orderSections, panelSections, sections } 
 import { NOTES_DIR, refresh, trashFolder, trashNote } from '#/server/notes.server'
 import { dmContext } from '#/server/dm.server'
 import { read, vault } from './helpers'
+
+// Each change runs bin/agent, a few times in some tests: over 5 s on a slow computer (GitHub's).
+vi.setConfig({ testTimeout: 30_000 })
 
 const input = { name: 'Garden', icon: '🌱', existing: '', description: 'Grow herbs', instructions: projectInstructions, write: true, remember: true }
 
