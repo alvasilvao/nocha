@@ -25,7 +25,10 @@ add_all() {
     d="${d#./}"
     d="${d%/*}"
     echo "not kept in the history: $1/$d, a git repository of its own" >&2
-    only+=(":(exclude,literal)$d")
+    # As a glob that means just this path (the first character escaped too): a literal one that's ignored (in state/)
+    # makes git add fail.
+    d="\\${d:0:1}$(sed 's/[][*?\\]/\\&/g' <<<"${d:1}")"
+    only+=(":(exclude)$d" ":(exclude)$d/*")
   done < <(cd "$1" && find . \( -path ./.git -o -ipath ./.nocha -o -ipath "./.nocha-stage-*" \) -prune -o -iname .git -print0 -prune 2>/dev/null)
   git -C "$1" add -A -- "${only[@]}"
 }

@@ -23,6 +23,8 @@
 #   bin/nocha rollback                            back to the version before the last update
 #   bin/nocha restore [DUMP]                      the database from the nightly dump (backup/nocha.sql), with
 #                                               Nocha stopped; the one it replaces is kept
+#   bin/nocha recover DIR [SPACE-ID]              a deleted space again, in the empty folder DIR, from the copies Docker
+#                                               keeps: notes (with a history on), jobs, settings, posts, conversations
 #   bin/nocha phone [--private | --public]        open it on your phone and other devices: give Nocha an address
 #                                               (its own Tailscale, signed in once) and add a device;
 #                                               --private: only on your Tailscale network
@@ -1495,6 +1497,47 @@ restore() { # [dump]
   say "Restored; the database it replaced is state/nocha.db.replaced-$when"
 }
 
+# A space that's gone, from its copies in the recovery volume (bin/notes-commit, bin/nocha-backup), in an empty folder.
+# Nothing else changes: `space DIR` opens it.
+recover() { # folder [space ID]
+  local dir="${1:-}" id="${2:-$(get NOCHA_SPACE_ID)}" image
+  [[ -n "$dir" ]] || fail "recover: which folder? bin/nocha recover DIR: a new or empty one"
+  [[ "$id" =~ ^[0-9a-f]{32}$ ]] || fail "recover: $id isn't a space's ID"
+  image="$(get NOCHA_IMAGE)"
+  [[ -n "$image" ]] || fail "no version yet: bin/nocha update"
+  dir="$(full "$dir")"
+  [[ ! -L "$dir" && ( ! -e "$dir" || -d "$dir" ) && -z "$(ls -A "$dir" 2>/dev/null)" ]] || fail "$dir isn't empty: give a new folder"
+  docker volume inspect "${NAME}_recovery" >/dev/null 2>&1 || fail "there's no Docker volume ${NAME}_recovery to recover from"
+  mkdir -p "$dir"
+  recover_files | docker run --rm -i --network none --cap-drop ALL --security-opt no-new-privileges --user "$NOCHA_UID:$NOCHA_GID" \
+    -e HOME=/tmp -v "${NAME}_recovery:/recovery:ro" -v "$dir:/space" --entrypoint bash "$image" -s "/recovery/$id" /space "$id" ||
+    fail "not recovered (what it got to is in $dir)"
+  say "Recovered in $dir, as of the last backup. To use it: bin/nocha space \"$dir\""
+}
+# What runs in there (tests/test_recover.py too): the copies, the empty folder, the space's ID.
+recover_files() {
+  cat <<'BASH'
+set -euo pipefail
+umask 077
+from="$1" space="$2" id="$3"
+[[ -d "$from/nocha.git" ]] || { echo "There's no copy of this space's data in $from (bin/nocha-backup makes one every night)" >&2; exit 1; }
+take() {
+  git clone -q --no-hardlinks --branch main "$from/$1" "$2"
+  git -C "$2" remote remove origin
+}
+if [[ -d "$from/notes.git" ]]; then take notes.git "$space"
+else echo "Your notes aren't in it: they had no history (Settings > Notes). Put a copy of them in this folder before you open it." >&2; fi
+data="$space/.nocha"
+[[ ! -e "$data" ]] || { echo "The notes' copy has a .nocha already" >&2; exit 1; }
+take nocha.git "$data"
+mkdir -p "$data/state" "$data/jobs" "$data/logs"
+grep -q '^COMMIT;' "$data/backup/nocha.sql" || { echo "The database's dump is missing or incomplete" >&2; exit 1; }
+sqlite3 "$data/state/nocha.db" <"$data/backup/nocha.sql"
+[[ "$(sqlite3 "$data/state/nocha.db" 'PRAGMA integrity_check')" == ok ]] || { echo "The database didn't come back whole" >&2; exit 1; }
+echo "$id" >"$data/state/space-id"
+BASH
+}
+
 rollback() {
   local prev cur
   prev="$(get NOCHA_PREVIOUS)" cur="$(get NOCHA_IMAGE)"
@@ -1565,6 +1608,7 @@ case "$cmd" in
 check) check; exit 0 ;;
 image) image "$@"; exit 0 ;;
 deploy) deploy; exit 0 ;;
+recover) RELOCATING=1 load ;;
 use-notes | update | rollback | restore | phone | pair | start | stop | restart | tailscale | status | logs | exec) load ;;
 *) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
@@ -1587,6 +1631,7 @@ update)
 rollback) lock; rollback ;;
 use-notes) lock; use_notes "$@" ;;
 restore) lock; restore "$@" ;;
+recover) recover "$@" ;;
 phone) lock; phone "$@" ;;
 pair) pair ;;
 start) start_it ;;

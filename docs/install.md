@@ -65,7 +65,7 @@ Nearly everything is in the space, so copying that folder, hidden files included
 | **Your AI sign-ins**: subscriptions and the OpenAI, OpenRouter, OpenCode Go and Z.AI keys. Every space of the installation uses them | the Docker volume `nocha-pi` | sign in again (Settings → AI) |
 | **Nocha's other keys**: voice, web search, a model server of your own, calendar addresses, notifications | the Docker volume `nocha-secrets`, a folder per space | add them again in Settings, and turn notifications on again on each device |
 | **Nocha's Tailscale sign-in** and its certificates | the Docker volume `nocha-tailscale`, a folder per space | sign in again (Settings → Phone & devices); [the address may change](#reach-it-from-your-phone) |
-| **A second copy of your notes' history**, when you keep one | the Docker volume `nocha_recovery`, a folder per space | it's made again from the history in your notes, if that's still there |
+| **A second copy** of Nocha's data's history, and of your notes' when you keep one | the Docker volume `nocha_recovery`, a folder per space | it's made again from the ones in your space, if they're still there |
 | **This computer's settings**: which space is open, its ID, your user ID, time zone, port and versions | `.env` in the install folder | setup writes them again; a port or name you set by hand, you set again |
 | **Nocha's program**: the launcher and the Docker images | the install folder, `~/.local/bin/nocha`, Docker | the install downloads them |
 | **What a browser keeps**: text and recordings not sent yet, copies of pages for offline, how lists look there | each browser or phone | what wasn't sent yet is lost; the rest comes back |
@@ -424,26 +424,29 @@ history **on this computer only**. It never pushes anywhere: your notes and Noch
 posts, threads and conversations) stay private.
 1. It dumps Nocha's database as SQL text into the data folder's `backup/nocha.sql`. That's a
    consistent snapshot while Nocha writes, and it keeps the schema version.
-2. It commits the data folder (jobs, `nocha.toml`, that dump; never `state/` or `logs/`). Signed-in devices and where
+2. It commits the data folder: jobs, agents, `nocha.toml`, that dump, and of `state/` only what can't be made again: the
+   agents' conversations (`pi-sessions/`) and a few choices. Not `logs/`, nor the rest of `state/`. Signed-in devices and where
    notifications go are left out of the dump.
+   That history is then copied to the recovery volume.
 3. It commits the vault (`bin/notes-commit`, which also runs every 15 minutes), if you chose a history
    of your notes.
 
-When notes history is on, Nocha also keeps a Git mirror in the Compose recovery volume
-at `/recovery/<space-id>/notes.git`. This survives deletion of the space. The old
-`.nocha/history/notes.git`, when present, stays as a historical snapshot.
-To recover notes using the default Docker project name and the ID from the installation's `.env`,
-choose an empty destination and replace SPACE_ID below.
+The copies in the recovery volume (`/recovery/<space-id>/nocha.git`, and `notes.git` when notes history is on) survive
+deletion of the space. The old `.nocha/history/notes.git`, when present, stays as a historical snapshot.
+
+**Recover a deleted space** in a new folder, as of the last backup:
 
 ```sh
-docker run --rm --network none --entrypoint tar -v nocha_recovery:/recovery:ro \
-  "$(sed -n 's/^NOCHA_IMAGE=//p' .env)" -C /recovery/SPACE_ID -cf - notes.git > notes-history.tar
-tar -xf notes-history.tar
-git clone notes.git ~/notes-restored
+bin/nocha recover ~/notes-recovered     # notes, jobs, settings, posts and conversations; changes nothing else
+bin/nocha space ~/notes-recovered       # opens it
 ```
 
-Protect against disk failure by copying the **whole space**, including hidden files, to a private
-backup disk while Nocha is stopped. The notes mirror alone cannot recover jobs or conversations.
+Your notes are in it only if you kept a history of them: else put a copy of them in that folder before you open it. Run logs aren't in it, and
+each device signs in again. If the install's `.env` is gone too, give the space's ID after the folder
+(`docker run --rm -v nocha_recovery:/r alpine ls /r` lists them).
+
+The recovery volume is on the same disk. Protect against disk failure by copying the **whole space**, including hidden files, to a private
+backup disk while Nocha is stopped.
 The copy has everything but [what isn't in your space](#what-isnt-in-your-space): with it, a new install needs
 your AI sign-in, your keys and Tailscale again.
 
@@ -504,7 +507,7 @@ docker compose -p nocha down                  # the container and its network
 docker volume rm nocha-management             # pending management requests
 docker volume rm nocha-pi                     # your AI sign-ins
 docker volume rm nocha-secrets nocha-tailscale  # Nocha's other keys, its Tailscale sign-in
-docker volume rm nocha_recovery               # the second copy of your notes' history, if you want it gone too
+docker volume rm nocha_recovery               # the second copy of your notes' and Nocha's data's history, if you want it gone too
 docker volume rm nocha-claude                 # Claude's sign-in, only there from an older version
 docker rmi $(docker images -q nocha)          # Nocha's images (about 1 GB each)
 rm -rf ~/.local/share/nocha ~/.local/bin/nocha  # its install folder

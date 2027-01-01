@@ -6,6 +6,9 @@
 #    folder's backup/nocha.sql, committed in the data folder's git repo with any other change (jobs/
 #    with what they made, nocha.toml; .gitignore keeps state/ and logs/ out). Signed-in devices and where
 #    notifications go aren't in the dump: after a restore, sign in and turn notifications on again.
+#    What state/ has that can't be made again goes in too: the conversations' files and the choices kept there (keep_state).
+#    That history is then copied to the recovery volume, so it's still there when the space is deleted
+#    (bin/nocha recover).
 # 2. The notes vault: committed in its own git repo (bin/notes-commit).
 # Restore the database with `bin/nocha restore` (the dump is in the space's .nocha/backup/nocha.sql).
 # For a copy off this machine (a disk failure), copy the whole space, .nocha/ included, to a disk you own,
@@ -36,10 +39,26 @@ fi
 . "$CODE/lib/git-unlock.sh"
 unlock_git "$HOME_DIR"
 add_all "$HOME_DIR"
+# state/ is in .gitignore: most of it can be made again. These can't. Files only, and nothing from a folder that has
+# a .git (a run can write in its conversation's folder; git would follow that repository's config).
+keep_state() {
+  local list
+  list="$(mktemp)"
+  (cd "$HOME_DIR" && for d in state/pi-sessions state/instructions; do
+    [[ ! -d "$d" || -L "$d" ]] || find "$d" -type d -exec test -e '{}/.git' \; -prune -o -type f \( -name '*.jsonl' -o -name '*.md' \) -print0
+  done
+  for f in state/notes-history state/reading-folders; do [[ ! -f "$f" || -L "$f" ]] || printf '%s\0' "$f"; done) >"$list"
+  [[ ! -s "$list" ]] || GIT_LITERAL_PATHSPECS=1 git -C "$HOME_DIR" add -f --pathspec-from-file="$list" --pathspec-file-nul
+  rm -f "$list"
+}
+keep_state
 if ! git -C "$HOME_DIR" diff --cached --quiet; then
   git -C "$HOME_DIR" commit -q -m "Backup $(date +%F)"
 fi
 echo "$HOME_DIR: committed"
+. "$CODE/lib/git-mirror.sh"
+RECOVERY="$(recovery_dir)"
+[[ -z "$RECOVERY" ]] || mirror_git "$HOME_DIR" "$RECOVERY/nocha.git" "Nocha's data's"
 
 # 2. The notes.
 "$CODE/bin/notes-commit"
