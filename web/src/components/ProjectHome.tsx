@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { AgentIcon } from './AgentIcon'
 import { PaneHeader } from './PaneHeader'
 import { FindBar, useFindBox } from './NotesPage'
+import { ProjectJobs, type Agents } from './ProjectJobs'
 import { OverviewPick, ProjectRepair } from './ProjectRepair'
 import { ProjectSettingsForm } from './ProjectSettingsForm'
 import { tickTodo } from './todo-changes'
@@ -16,12 +17,12 @@ import { cn } from '#/lib/utils'
 import type { getProjectHome } from '#/functions/projects'
 
 export type Home = NonNullable<Awaited<ReturnType<typeof getProjectHome>>>
-const labels = { overview: 'Overview', conversations: 'Conversations', notes: 'Notes', todos: 'To-dos', settings: 'Settings' }
+const labels = { overview: 'Overview', conversations: 'Conversations', jobs: 'Jobs', notes: 'Notes', todos: 'To-dos', settings: 'Settings' }
 const row = 'block min-w-0 rounded-lg px-3 py-2.5 hover:bg-accent'
 const empty = 'px-3 py-4 text-muted-foreground'
 
-export function ProjectHome({ home, tab, query }: { home: Home; tab: ProjectTab; query: string }) {
-  const { project: p, settings, todos, conversations, notes, overview } = home
+export function ProjectHome({ home, agents = null, tab, query }: { home: Home; /** Read for the Jobs tab. */ agents?: Agents | null; tab: ProjectTab; query: string }) {
+  const { project: p, settings, todos, conversations, notes, overview, posts } = home
   const heading = (to: ProjectTab, text: string) => (
     <div className="mb-1 flex items-center justify-between px-3">
       <h3 className="font-semibold">{text}</h3>
@@ -74,11 +75,18 @@ export function ProjectHome({ home, tab, query }: { home: Home; tab: ProjectTab;
               )}
             </section>
             <section>{heading('conversations', 'Recent conversations')}<Conversations rows={conversations.rows.slice(0, 3)} /></section>
+            {posts.length > 0 && <section>{heading('jobs', 'Latest from its jobs')}<Conversations rows={posts.slice(0, 3)} /></section>}
             <section>{heading('todos', 'Open to-dos')}<Tasks items={todos.slice(0, 5)} /></section>
             <section>{heading('notes', 'Recently changed notes')}<Notes items={notes.slice(0, 5)} /></section>
           </>
         )}
         {tab === 'conversations' && <ConversationSearch home={home} query={query} />}
+        {tab === 'jobs' && (
+          <>
+            {agents && <ProjectJobs project={p} agents={agents} />}
+            {posts.length > 0 && <section><h3 className="mb-1 px-3 font-semibold">Latest posts</h3><Conversations rows={posts} /></section>}
+          </>
+        )}
         {tab === 'todos' && <Tasks items={todos} />}
         {tab === 'notes' && <Notes items={notes} />}
         {tab === 'settings' && <ProjectSettingsForm home={home} />}
@@ -99,7 +107,7 @@ function ConversationSearch({ home, query }: { home: Home; query: string }) {
   )
 }
 
-function Conversations({ rows }: Pick<Home['conversations'], 'rows'>) {
+function Conversations({ rows }: { rows: Omit<Home['conversations']['rows'][number], 'replies'>[] }) {
   if (!rows.length) return <p className={empty}>No conversations yet.</p>
   return rows.map((c) => (
     <Link key={c.id} {...channelLink(c.channel, c.id)} className={row}>

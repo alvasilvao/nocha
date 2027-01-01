@@ -28,7 +28,7 @@ export type ProjectSettings = Pick<ProjectInput, 'name' | 'icon' | 'description'
   version: string
 }
 
-export const projectTabs = ['overview', 'conversations', 'notes', 'todos', 'settings'] as const
+export const projectTabs = ['overview', 'conversations', 'jobs', 'notes', 'todos', 'settings'] as const
 export type ProjectTab = typeof projectTabs[number]
 export const projectLink = (id: number, tab: ProjectTab = 'overview') => ({
   to: '/projects/$id' as const, params: { id: String(id) }, search: tab === 'overview' ? {} : { tab },

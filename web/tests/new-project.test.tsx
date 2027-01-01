@@ -6,7 +6,9 @@ import { beforeEach, expect, it, vi } from 'vitest'
 vi.doMock('@tanstack/react-router', () => ({
   createFileRoute: () => (o: object) => o,
   useRouter: () => router,
+  getRouteApi: () => ({ useLoaderData: () => root }),
   useNavigate: () => router.navigate,
+  useRouterState: ({ select }: { select: (s: object) => unknown }) => select({ location: { hash: '', pathname: '/' } }),
   useLoaderData: () => root,
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
 }))
@@ -79,6 +81,7 @@ const { ProjectHome } = await import('#/components/ProjectHome')
 const home = {
   project, problems: { folderGone: false, moved: '' }, access: null, overview: '<h2>Planting plan</h2>', notes: [],
   settings: { agentName: 'herbs', name: project.name, id: project.id, icon: '🌱', description: '', instructions: 'Be brief.', write: true, web: false, version: 'v1' },
+  posts: [{ id: 5, channel: 'bed-check', title: 'Bed check', when: 'Today', last: 'Dry soil' }],
   conversations: { rows: [{ id: 2, channel: project.channel, title: 'Seeds', when: 'Today', replies: 1, last: 'Basil' }], more: false },
   todos: [{ noteId: 'Garden/Plan', text: 'Plant', raw: '- [ ] Plant', line: 1, due: null }],
 }
@@ -136,4 +139,27 @@ it('suggests where a moved folder is now and makes a deleted agent again', async
   await waitFor(() => expect((screen.getByRole('button', { name: 'Make @herbs again' }) as HTMLButtonElement).disabled).toBe(false))
   fireEvent.click(screen.getByRole('button', { name: 'Make @herbs again' }))
   await waitFor(() => expect(server.repairProject).toHaveBeenCalledWith({ data: { id: 8, agent: true } }))
+})
+
+it('lists the jobs of the project’s agent alone, with their posts, and adds one for it', async () => {
+  const { keptText, setKeptText } = await import('#/lib/kept-text')
+  const job = (name: string, label: string) => ({
+    name, label, icon: '🌿', post: { kind: 'channel' as const }, template: null, model: '', models: [], pinned: false, instructions: '', ownPrompt: true,
+    schedule: ['08:00'], paused: false, when: 'Daily 08:00', next: null, last: null, result: 'never' as const, log: [], access: [],
+  })
+  const agent = (id: string, jobs: ReturnType<typeof job>[]) => ({
+    id, label: id, icon: '🌱', about: '', model: '', models: [], default: id === 'nocha', soul: '', limits: null, limitsError: '', limitsAccess: [], dm: null, jobs,
+  })
+  const agents = { now: Date.now(), page: { errors: {}, agents: [agent('nocha', [job('brief', 'Brief')]), agent('herbs', [job('bed-check', 'Check the beds')])] } }
+  const { rerender } = render(<ProjectHome home={home} agents={agents} tab="jobs" query="" />)
+  expect(screen.getByText(/Check the beds/)).toBeTruthy()
+  expect(screen.queryByText(/Brief/)).toBeNull()
+  expect(screen.getByText('Dry soil')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'New job' }))
+  expect(keptText('new-thread:dm-nocha')).toBe('Nocha, give herbs a new job: ')
+  setKeptText('new-thread:dm-nocha', '')
+  rerender(<ProjectHome home={{ ...home, project: { ...project, archived: 1 } }} agents={agents} tab="jobs" query="" />)
+  expect(screen.queryByRole('button', { name: 'New job' })).toBeNull()
+  rerender(<ProjectHome home={home} tab="overview" query="" />)
+  expect(screen.getByText('Latest from its jobs')).toBeTruthy()
 })

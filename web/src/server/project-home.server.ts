@@ -38,6 +38,16 @@ function conversations(project: ProjectLink, jobs: string[], query: string, limi
   }
 }
 
+/** What its jobs posted last, answered or not. */
+function jobPosts(jobs: string[]) {
+  const rows = stmt(`
+    SELECT p.id, c.name AS channel, p.author AS job, p.body, p.created_at AS at FROM messages p JOIN channels c ON c.id = p.channel_id
+    WHERE p.thread_id IS NULL AND p.hidden_at IS NULL AND p.author IN (SELECT value FROM json_each(?))
+    ORDER BY p.created_at DESC, p.id DESC LIMIT 10`)
+    .all(JSON.stringify(jobs)) as { id: number; channel: string; job: string; body: string; at: number }[]
+  return rows.map((r) => ({ id: r.id, channel: r.channel, title: postTitle(r.body) || r.job, when: shortWhen(r.at), last: preview(r.body) }))
+}
+
 export async function projectHome(id: number, query = '', limit = 50) {
   const project = projectLinks().find((p) => p.id === id)
   if (!project) return null
@@ -54,6 +64,7 @@ export async function projectHome(id: number, query = '', limit = 50) {
   return {
     project, notes, todos, overview, problems: projectProblems(project),
     conversations: conversations(project, info?.agent.jobs ?? [], query, limit),
+    posts: jobPosts(info?.agent.jobs ?? []),
     settings: info?.settings ?? null, access: info?.agent.dm ?? null,
   }
 }
