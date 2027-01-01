@@ -22,7 +22,8 @@ import type { View } from '#/lib/calendar'
 import { failed } from '#/lib/notice'
 import { calendarLink, calendarPlace } from '#/lib/calendar-link'
 import { DAY_NAMES, MONTHS, parseDay, shortDay, weekOf, ymd } from '#/lib/dates'
-import { closeOverlay, openOverlay } from '#/lib/overlay'
+import { openOverlay } from '#/lib/overlay'
+import { canStepBack } from '#/lib/page-transition'
 import { useTabAgain } from '#/lib/tab-again'
 import { cn } from '#/lib/utils'
 
@@ -136,7 +137,11 @@ function CalendarPage() {
     if (id === openId) return
     openOverlay(router, router.buildLocation({ ...calendarLink(place), search: { open: id } }).href, { open: !!openId })
   }
-  const closeItem = () => closeOverlay(router, router.buildLocation({ ...calendarLink(place), search: {} }).href)
+  const closeItem = () => {
+    // Links from other pages push the item directly, without an overlay marker.
+    if (canStepBack(router)) return router.history.back()
+    router.history.replace(router.buildLocation({ ...calendarLink(place), search: {} }).href)
+  }
   const onBodyClick = useInApp(openItem)
   const body = useRef<HTMLDivElement>(null)
   // 3 and 4 days move by whole days (as Google's): a swipe lands on the nearest day.

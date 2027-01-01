@@ -120,7 +120,7 @@ export function CalendarItem({
         >
           <Button variant="ghost" size="sm" className="gap-0.5 px-1.5 md:hidden" onClick={() => void close()}>
             <ChevronLeft className="size-5" />
-            Calendar
+            Back
           </Button>
           <span className="hidden px-2 text-sm font-bold md:inline">{item ? KIND_LABEL[item.kind] : ''}</span>
           <Button variant="ghost" size="icon-sm" className="ml-auto hidden md:inline-flex" aria-label="Close" title="Close (Esc)" onClick={onClose}>
