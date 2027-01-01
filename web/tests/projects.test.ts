@@ -12,10 +12,12 @@ import { listJobs } from '#/server/jobs.server'
 import { moveFolderTo, moveNoteTo } from '#/server/note-actions.server'
 import { beforeEach, expect, it } from 'vitest'
 import { db, ROOT } from '#/server/db.server'
-import { listAgentInfo } from '#/server/agents.server'
-import { createProject, updateProject, projectLinks, setProjectArchive, setProjectMemory, setProjectSidebar } from '#/server/projects.server'
+import { deleteAgent, listAgentInfo, syncAgentAuthors } from '#/server/agents.server'
+import { acceptProject, createProject, deleteProject, updateProject, projectLinks, setProjectArchive, setProjectMemory, setProjectSidebar } from '#/server/projects.server'
 import { projectChannel, projectInstructions } from '#/lib/projects'
-import { deleteSection, sections } from '#/server/sections.server'
+import { projectProposal } from '#/server/project-proposal.server'
+import { createSection, deleteSection, orderSections, panelSections, sections } from '#/server/sections.server'
+import { trashFolder } from '#/server/notes.server'
 import { dmContext } from '#/server/dm.server'
 import { read, vault } from './helpers'
 
@@ -109,7 +111,7 @@ it('rolls back earlier agents when a job still needs the old folder', async () =
   const second = await createProject({ ...input, name: 'Beds' })
   const dir = path.join(ROOT, 'jobs', 'water')
   fs.mkdirSync(dir, { recursive: true })
-  fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "Water"\nagent = "beds"\n[rules]\nweb = false\nread = ["notes:Projects/Beds"]\n')
+  fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "Water"\nagent = "beds"\n[rules]\nweb = false\nread = ["""notes:Projects/Beds"""]\n')
   fs.writeFileSync(path.join(dir, 'prompt.md'), 'Check the beds.\n')
   await expect(moveFolderTo('Projects', 'Outside')).rejects.toThrow(/narrow the job/)
   const { agents } = await listAgentInfo()
@@ -260,4 +262,71 @@ it('resolves independent, stable references and only sends requested overview lo
   }
   await setProjectArchive(id, true)
   expect(renderMarkdown(text)).toContain('href="/projects/' + id + '"')
+})
+
+const jobToml = (name: string) => fs.readFileSync(path.join(ROOT, 'jobs', name, 'job.toml'), 'utf8')
+
+it('moves a project with the jobs its proposal made, and puts both back when another one can’t move', async () => {
+  await acceptProject(projectProposal({
+    do: 'propose-project', name: 'Apiary', icon: '🐝', agentName: 'apiary', description: 'Bees', instructions: 'Help', write: true, remember: false,
+    overview: 'Hives', jobs: [{ label: 'Hive review', schedule: ['Sun 09:00'], prompt: 'Look at the hives' }],
+  }))
+  await moveFolderTo('Projects/Apiary', 'Projects/Bees')
+  expect(jobToml('hive-review')).toContain('"notes:Projects/Bees"')
+  const { jobs, errors } = await listJobs()
+  expect(errors['hive-review']).toBeUndefined()
+  expect(jobs.find((j) => j.name === 'hive-review')?.rules.read).toContain('notes:Projects/Bees')
+
+  // Shorter than Bees, so its agent is changed after: what's written like this isn't moved, and no longer fits.
+  await createProject({ ...input, name: 'Ivy' })
+  const dir = path.join(ROOT, 'jobs', 'ivy-check')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "Ivy"\nagent = "ivy"\n[rules]\nweb = false\nread = ["""notes:Projects/Ivy"""]\n')
+  fs.writeFileSync(path.join(dir, 'prompt.md'), 'Check.\n')
+  await expect(moveFolderTo('Projects', 'Elsewhere')).rejects.toThrow(/narrow the job/)
+  expect(jobToml('hive-review')).toContain('"notes:Projects/Bees"')
+  const agent = (await listAgentInfo()).agents.find((a) => a.id === 'apiary')
+  expect(agent?.dm?.reads).toBe('Projects/Bees/')
+  fs.rmSync(dir, { recursive: true })
+})
+
+it('keeps a project while its agent’s file doesn’t read', async () => {
+  const { id, channel } = await createProject({ ...input, name: 'Typo' })
+  const file = path.join(ROOT, 'agents', channel.slice(3), 'agent.toml')
+  const was = fs.readFileSync(file, 'utf8')
+  fs.writeFileSync(file, was + 'broken = [\n')
+  await syncAgentAuthors()
+  expect(projectLinks().map((p) => p.id)).toEqual([id])
+  fs.writeFileSync(file, was)
+  await syncAgentAuthors()
+  expect((await projectHome(id))?.settings?.name).toBe('Typo')
+})
+
+it('deletes a project, also without its agent or folder, and the folder can have another', async () => {
+  const first = await createProject({ ...input, name: 'Pond' })
+  await deleteAgent(first.channel.slice(3))
+  expect(projectLinks()).toHaveLength(1)
+  await deleteProject(first.id)
+  expect(projectLinks()).toEqual([])
+  expect(sections()).toEqual([])
+  expect(read(first.overview)).toContain('Grow herbs')
+  expect(db.prepare('SELECT 1 FROM channels WHERE id = ?').get(first.channel)).toBeUndefined()
+  const second = await createProject({ ...input, name: 'Pond', existing: 'Projects/Pond' })
+  trashFolder('Projects/Pond')
+  await expect(createProject({ ...input, name: 'Pond' })).rejects.toThrow(/delete it under Projects/)
+  await deleteProject(second.id)
+  expect((await listAgentInfo()).agents.some((a) => 'dm-' + a.id === second.channel)).toBe(true)
+  await createProject({ ...input, name: 'Pond' })
+  await expect(deleteProject(second.id)).rejects.toThrow(/gone/)
+})
+
+it('keeps a hidden project’s place when the other sections are put in order', async () => {
+  const { id, section } = await createProject({ ...input, name: 'Hedge' })
+  const [b, c] = [createSection('B'), createSection('C')]
+  orderSections([section, b, c])
+  setProjectSidebar(id, false)
+  orderSections([c, b])
+  setProjectSidebar(id, true)
+  expect(panelSections().slice(0, 3)).toEqual([section, c, b])
+  expect(sections().map((s) => s.id)).toEqual([section, c, b])
 })

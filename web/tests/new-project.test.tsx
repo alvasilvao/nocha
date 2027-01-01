@@ -65,6 +65,16 @@ it('restores an archived project only after confirmation', async () => {
   await waitFor(() => expect(server.archiveProject).toHaveBeenCalledWith({ data: { id: 8, archived: false } }))
 })
 
+it('deletes a project only after confirmation', async () => {
+  Object.assign(root, { projects: [project] })
+  show()
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  expect(screen.getByText(/The notes, conversations, agent and jobs stay/)).toBeTruthy()
+  expect(server.removeProject).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Delete project' }))
+  await waitFor(() => expect(server.removeProject).toHaveBeenCalledWith({ data: 8 }))
+})
+
 const { ProjectHome } = await import('#/components/ProjectHome')
 const home = {
   project, access: null, overview: '<h2>Planting plan</h2>', notes: [],
@@ -87,6 +97,7 @@ it('requires confirmation before saving broader permissions', async () => {
   fireEvent.click(screen.getByLabelText('Allow web access'))
   fireEvent.click(screen.getByText('Save changes'))
   expect(server.saveProjectSettings).not.toHaveBeenCalled()
+  expect(await screen.findByText(/trick it into sharing/)).toBeTruthy()
   fireEvent.click(await screen.findByText('Allow and save'))
   await waitFor(() => expect(server.saveProjectSettings).toHaveBeenCalledWith({ data: { ...home.settings, web: true } }))
 })

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useRouter } from '@tanstack/react-router'
-import { archiveProject, newProject } from '#/functions/projects'
+import { archiveProject, newProject, removeProject } from '#/functions/projects'
 import { availableAgentName } from '#/lib/dm'
 import { errorText } from '#/lib/errors'
 import { failed } from '#/lib/notice'
@@ -88,6 +88,27 @@ export function NewProject({ folders, agentIds, initial = '', close }: { agentId
       </DialogContent>
     </Dialog>
   )
+}
+
+export function useProjectDelete() {
+  const router = useRouter()
+  return async (p: ProjectLink) => {
+    const ok = await askConfirm({
+      title: 'Delete ' + p.name + '?',
+      body: 'Removes its page, its sidebar section and links to /:' + p.ref + '. The notes, conversations, agent and jobs stay.' +
+        (p.archived ? ' Jobs paused when you archived it stay paused.' : ''),
+      action: 'Delete project',
+      destructive: true,
+    })
+    if (!ok) return
+    try {
+      await removeProject({ data: p.id })
+      await router.navigate({ to: '/projects' })
+      await router.invalidate()
+    } catch (e) {
+      failed(e, 'Couldn’t delete the project')
+    }
+  }
 }
 
 export function useProjectArchive() {

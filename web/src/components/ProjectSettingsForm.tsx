@@ -39,7 +39,7 @@ function Settings({ initial }: { initial: ProjectSettings }) {
     setError('')
     try {
       const grants = [draft.web && !initial.web && 'access the web', draft.write && !initial.write && 'edit notes in the project folder'].filter(Boolean)
-      if (grants.length && !await askConfirm({ title: 'Expand agent permissions?', body: 'The agent will be able to ' + grants.join(' and ') + '.', action: 'Allow and save' })) return
+      if (grants.length && !await askConfirm({ title: 'Expand agent permissions?', body: 'The agent will be able to ' + grants.join(' and ') + '.' + (draft.web && !initial.web ? ' A web page could trick it into sharing private project notes.' : ''), action: 'Allow and save' })) return
       await saveProjectSettings({ data: draft })
       await router.invalidate()
     } catch (e) {

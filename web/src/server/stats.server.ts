@@ -14,7 +14,8 @@ export type Stats = Awaited<ReturnType<typeof countAll>>
 const PARTS: { name: string; hint: string; is: (rel: string) => boolean }[] = [
   { name: 'Database', hint: 'Posts, replies, settings', is: (p) => /^state\/nocha\.db(-wal|-shm)?$/.test(p) },
   { name: 'Search index', hint: 'Your notes’ text, for search', is: (p) => /^state\/notes-search\.db(-wal|-shm)?$/.test(p) },
-  { name: 'Claude’s sessions', hint: 'What lets a thread carry on', is: (p) => p.startsWith('state/claude-projects/') },
+  // claude-projects: from before Pi, still on disk.
+  { name: 'Conversations', hint: 'What lets a thread carry on', is: (p) => p.startsWith('state/pi-sessions/') || p.startsWith('state/claude-projects/') },
   { name: 'Run logs', hint: 'What each job did', is: (p) => p.startsWith('logs/') || p.startsWith('state/runs/') },
   { name: 'Notes’ history', hint: 'Earlier versions of your notes', is: (p) => p.startsWith('history/') },
   { name: 'Backups', hint: 'Copies of the database', is: (p) => p.startsWith('backup/') || p === 'state/nocha.db.before-update' || p === 'state/nocha.db.updating' },

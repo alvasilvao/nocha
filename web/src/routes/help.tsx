@@ -87,6 +87,9 @@ const SECTIONS: Section[] = [
           <b>Projects</b> lets you restore it. Only jobs paused by archiving resume.
         </li>
         <li>
+          <b>Delete</b>, in <b>Projects</b>, removes a project’s page and sidebar section. Its notes, conversations, agent and jobs stay.
+        </li>
+        <li>
           <b>Your own order:</b> on a computer, drag a row of Channels, Starred or a section to where you want it, also into another section, and a
           section, or Starred, Channels or DM agents, by its name. A channel, agent, folder or note dropped on <b>Starred</b> is starred. On a phone, use <b>Edit order</b>, beside the list's name or in the section's <b>⋯</b>, and{' '}
           <b>Move sections</b>, in the <b>⋯</b> or on holding the name of Starred or Channels.
@@ -612,11 +615,11 @@ const SECTIONS: Section[] = [
       <ul>
         <li>
           <Link to="/settings/{-$section}">Settings</Link> holds your name and avatar, the look (style, palette, light or dark), the
-          tab bar's order, notifications and quiet hours, voice, and <b>AI</b>: whose subscription or API key Nocha uses, and
+          tab bar's order, notifications and quiet hours, voice, and <b>AI</b>: whose subscription or API key Nocha uses, or a model on your own computer, and
           signing in from the page (a link to open, then a code or key).
         </li>
         <li>
-          <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your notes folder, your name, the AI’s sign-in, your first jobs and a first note, and, once those jobs are made, <b>When you want</b>:
+          <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your name, the AI’s sign-in, your first jobs and a first note (the install asked for your space), and, once those jobs are made, <b>When you want</b>:
           things to try and to add: a channel, a DM, your calendar, your phone, dictation. It goes away once everything is done or skipped: <b>✕</b> skips one of those,
           <b>Skip all</b> the lot (what you add is also here in <Link to="/settings/{-$section}">Settings</Link>). Until then, a tap on its heading folds it or opens it, on this device.
         </li>
@@ -629,8 +632,17 @@ const SECTIONS: Section[] = [
           home list has <b>Update available</b> on top, and ~nocha-updates a post.
         </li>
         <li>
-          Where your notes are, the folders with a meaning (daily notes, jobs, Claude, attachments) and what answers
-          replies are set in <C>nocha.toml</C> in the data folder.
+          <b>Your space</b> is the folder with your notes. Nocha’s own data is in it too, in the hidden <C>.nocha</C> folder: conversations,
+          agents, jobs, settings, run logs and keys. To back Nocha up or move it, stop it and copy the whole folder, hidden files included, and
+          keep the copy private. <Link to="/settings/{-$section}" params={{ section: 'notes' }}>Settings → Notes</Link> shows which folder it is and changes it.
+        </li>
+        <li>
+          <b>Not in your space:</b> your AI sign-ins, which Docker keeps on this computer for every space (on a new computer, sign in again);
+          the install’s own settings; a second copy of your notes’ history, if you keep one; and, in each browser, what isn’t sent yet,
+          the pages kept for offline and your passkeys.
+        </li>
+        <li>
+          The folders with a meaning (daily notes, jobs, DMs, attachments) and what answers replies are set in <C>nocha.toml</C>, in <C>.nocha</C>.
         </li>
       </ul>
     ),

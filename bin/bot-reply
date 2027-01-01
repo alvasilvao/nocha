@@ -415,11 +415,12 @@ def main():
         if scripts:
             scripts.mkdir(exist_ok=True)  # Landlock grants only what exists
         extra = [scripts] if scripts else []
-        rules = runner.run_rules(job_dir, writable=editable + extra + work + (may.write if may.web else []), vault=NOTES, seen=seen_files)
+        rules = runner.run_rules(job_dir, writable=editable + extra + work + ([] if may.by_vault else may.write), vault=NOTES, seen=seen_files,
+                                 only=None if may.by_vault else may.read)
         parts = answer_parts(spec, editable, scripts, commands=commands_text(rules),
-                             notes=own_notes_text(may.read, may.write) if may.web else NOTES_TEXT)
+                             notes=NOTES_TEXT if may.by_vault else own_notes_text(may.read, may.write, may.web))
         run_state.update(editable=editable, work=work, scripts=scripts, before=snapshot(job_dir, work))
-    system = notes_instructions(vault=not agent and not may.web, dm=may if agent else None)
+    system = notes_instructions(vault=not agent and may.by_vault, dm=may if agent else None)
     # What this conversation has been told, to tell it only what changed. Gone while it's answered: after
     # an answer that failed, or was stopped, it's told all of it again.
     kept = STATE / "replies" / f"thread-{thread_id}.told.json"

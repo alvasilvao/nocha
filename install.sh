@@ -2,7 +2,7 @@
 # Install Nocha:  curl -fsSL https://raw.githubusercontent.com/alvasilvao/nocha/release/install.sh | bash
 # Options go to `nocha setup`:  … | bash -s -- --space ~/Nocha
 # It gets the launcher (bin/nocha) into ~/.local/share/nocha (NOCHA_APP=…) and runs its setup, which checks this
-# computer, asks which notes to use and downloads the newest release. No copy of the code is made.
+# computer, asks for your space (the folder with your notes and Nocha's data) and downloads the newest release. No copy of the code is made.
 # Installed already: it asks whether to update or start fresh, which deletes nothing. With no terminal, it updates.
 set -euo pipefail
 

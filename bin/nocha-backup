@@ -6,9 +6,9 @@
 #    folder's backup/nocha.sql, committed in the data folder's git repo with any other change (jobs/
 #    with what they made, nocha.toml; .gitignore keeps state/, logs/ and .env out).
 # 2. The notes vault: committed in its own git repo (bin/notes-commit).
-# Restore the database with
-#   sqlite3 ~/nocha/state/nocha.db < ~/nocha/backup/nocha.sql     (into an empty file, with Nocha stopped)
-# For a copy off this machine (a disk failure), copy both folders to a disk you own: see docs/install.md.
+# Restore the database with `bin/nocha restore` (the dump is in the space's .nocha/backup/nocha.sql).
+# For a copy off this machine (a disk failure), copy the whole space, .nocha/ included, to a disk you own,
+# with Nocha stopped: see docs/install.md.
 set -euo pipefail
 CODE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 HOME_DIR="$("$CODE/bin/nocha-config" home)"

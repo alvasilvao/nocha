@@ -9,36 +9,39 @@ Conventions:
   the image (`docker/`). The installation's `NOCHA_SPACE` points to a folder containing the notes
   and a private `.nocha/` directory. Docker mounts the folder at `/notes` and the private directory
   at `/data` (`NOCHA_HOME`). A read-only mask covers `/notes/.nocha`. The internal Git repository holds the following.
-  - `jobs/<name>/`: their jobs (below). A change from a thread is committed there.
-  - `state/`: Nocha's database (`nocha.db`), its outbox and replies (gitignored).
+  - `agents/<id>/` and `jobs/<name>/`: their agents and jobs (below). A change from a thread is committed there.
+  - `state/`: Nocha's database (`nocha.db`), its outbox and replies, and Pi's conversations (`pi-sessions/`) (gitignored).
   - `logs/`: transcripts and run logs (gitignored).
   - `nocha.toml`: this install's settings: `notes`, the notes vault (`/notes` in the container), `hosts`, the
     names of your own Nocha answers to, `reply`, what answers replies in threads (default
     `bin/nocha-reply`; `""` for a plain inbox), and `[folders]`, the vault's folders with a meaning
-    (daily notes, their template, jobs' channels, your DM with Nocha; [install](install.md#how-the-folders-connect)). The vault's own rules for Claude stay in its `.claude/`
-    (Claude Code reads them there).
-  - `.env`: secrets (push keys, voice).
+    (daily notes, their template, jobs' channels, your DM with Nocha; [install](install.md#how-the-folders-connect)). The vault's own rules for agents stay in its `.claude/`
+    (your own Claude Code sessions there follow them too).
+  - `.env`: secrets (push keys, voice, web search, a model server of your own, calendar addresses).
+- **Outside the space:** the AI sign-ins (the volume `nocha-pi`, shared by every space of the install), a mirror of the notes'
+  history (`nocha_recovery`), the install's own `.env` and what browsers keep. The whole list, with what losing each
+  means: [what isn't in your space](install.md#what-isnt-in-your-space).
 
-## Claude jobs
+## Jobs
 The scheduler (`bin/nocha-scheduler --run`, in the container) starts each job at its `job.toml`'s times
-with `bin/job-run <name>`, in the background: Claude runs headless with the job's prompt, saves a
+with `bin/job-run <name>`, in the background: Pi runs headless with the job's prompt, saves a
 markdown result in `data/`, and `bin/job-session` posts it to the job's Nocha channel. The whole run goes
 through `bin/run-record`: its progress lines, with their times, go to the data folder's
 `state/runs/<name>/`, and `state/runs/<name>.jsonl` gets a line per run (start, end, exit, result),
 which is what Nocha's Agents page and About panel show (`bin/nocha-runs`). A run is stopped after
 its job's `max_minutes` (and 15 minutes for its scripts). A run with no result exits with an error,
 unless it saved `data/skipped.txt` (one line: why) to say there's nothing worth posting today: then
-nothing is posted. Full Claude transcripts of each run: `logs/<job>-<time>.jsonl` (in the data folder).
+nothing is posted. Full transcripts of each run, for 30 days: `logs/<job>-<time>.jsonl` (in the data folder).
 
 What each AI call used (a run, a reply, a DM, a draft) is a line in the data folder's `usage.jsonl`: whose it was, the
-models, tokens and the cost at API prices, as Claude or pi reports it (`lib/usage.py`; no text). Settings → Stats adds it
+models, tokens and the cost at API prices, as Pi reports it (`lib/usage.py`; no text). Settings → Stats adds it
 up per agent and per job. Expand a job to compare costs by model and open its run history for the selected period.
-Each run counts once under its main model, including the cost of supporting models. Claude reports web searches
-by model. pi does not report those counts. On startup, Nocha adds roles and search counts from remaining transcripts.
+Each run counts once under its main model, including the cost of supporting models. Pi does not report web searches: only runs
+from before, on Claude Code, have those counts. On startup, Nocha adds roles and search counts from remaining transcripts.
 When the main model is unknown, Stats groups the models used together and leaves their roles unknown. The History tab on the job shows all recorded runs.
 Expand a run to see its engine, steps, token counts and cost per model. The nightly backup keeps these figures even
 after the transcripts expire at 30 days. The record starts with
-what the transcripts still there say (`bin/usage-import`). Helper agents a pi run starts aren't in it.
+what the transcripts still there say (`bin/usage-import`). Helper agents a run starts aren't in it.
 
 Result format (all jobs): `# title`, `## section`, `### n · item` with one or two short lines,
 links as `[▶ Watch — channel, 2:15](url)`, `[Backup — …](url)` or `[Details — …](url)`.
@@ -60,7 +63,7 @@ shows it):
   write = ["job:data"]
   commands = ["video-search"]
   ```
-  Every run follows its rules (`--permission-mode dontAsk`, nothing else) and **writes only to its
+  Every run follows its rules (nothing else, and nothing is asked) and **writes only to its
   `write` places**: the operating system holds it there with Landlock, whatever it runs
   (`lib/runner.py`, `landlocked`; [what a job can do](what-a-job-can-do.md)).
   `bin/job-schedule <name>` checks `schedule` and gives the next run; the scheduler reads `job.toml`
@@ -113,7 +116,7 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
   Unknown channels are created. If Nocha is down, posts wait in the data folder's `state/outbox/`.
 - Job results (`jobs/<job>/data/**/*.md`) go through `bin/post-results`: the channel is the job,
   shown with `job.toml`'s `icon` and `label`; a rewritten file becomes a new, unread message.
-  Claude jobs post their result when they finish (`bin/job-session`), and the scheduler's `nocha-sync`
+  Jobs post their result when they finish (`bin/job-session`), and the scheduler's `nocha-sync`
   runs `bin/post-results --all` every 2 min to pick up anything else (e.g. results edited by hand); only new or changed files are sent.
 - A channel reads as a feed: each post led by its heading, then who wrote it and when. Posts you've read fold
   when long (Read more), except the latest. Oldest first; a channel opens with the first new post, else the latest,
@@ -126,7 +129,7 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
   `NoteSign.tsx` picks a note's). A page that lists one kind has its sign. What's done to a thing (New note, Reply in thread) has an icon instead.
   The logo is three of them, `: ~ @`: on a tile only where it's an icon (`web/scripts/make-icons.mjs`), with none beside the name (`logo-name` in `web/src/styles.css`).
 - Pages update live (server-sent events). ~ Catch up shows each channel with new posts in turn. : New in notes has
-  the notes someone else (a job, a reply, Claude, an edit outside Nocha) changed since you last
+  the notes someone else (a job, an agent's answer, an edit outside Nocha) changed since you last
   saw them, a card a run, with the lines that are new, gone or reworded. After the last card, each has a list of the last 30 days. A note’s page shows its changes too.
   Undo goes back a card and puts back what marking it changed (`web/src/server/undo-reads.server.ts`).
 - New versions (Settings → About): Nocha asks GitHub for the newest release every 6 hours
@@ -189,12 +192,12 @@ agent): each opens at its place on the Agents page. Code: `channelWorkers` there
 Every other row and heading of the side panel, and every place in the rail, has a menu the same way (`web/src/components/RowMenu.tsx`).
 
 ### Threads: talking to the jobs
-Posts from a Claude run (`meta.claudeSession`) take replies, and so does a post of yours a job replied under (a job with `post = { thread = "<channel>", under = "<note>" }` posts its run's last words in that note's thread: daily-review under your daily note): **💬 Reply** under the post, or 💬 at the end of
+Posts from a job's run (`meta.claudeSession`, the name it has kept from before Pi) take replies, and so does a post of yours a job replied under (a job with `post = { thread = "<channel>", under = "<note>" }` posts its run's last words in that note's thread: daily-review under your daily note): **💬 Reply** under the post, or 💬 at the end of
 an item (quotes it). The thread opens as its own screen on the phone, as a pane right of the channel on a
 wide screen, with the post folded on top. Your reply starts the reply command (`nocha.toml`'s `reply`, default `bin/nocha-reply`), which runs
 `bin/bot-reply` as a process of its own (3 GB / 20 min limits, confined with Landlock; with
-`reply = ""` nothing answers): it continues the run's Claude conversation in `jobs/<job>/`
-with **only the rules from its `job.toml`** (`--permission-mode dontAsk`, no connectors; `lib/reply-prompt.md`)
+`reply = ""` nothing answers): it continues the run's conversation in `jobs/<job>/`
+with **only the rules from its `job.toml`** (no connectors; `lib/reply-prompt.md`)
 **minus its write rules**, and posts the answer in the thread.
 
 **A thread can change its job's setup, when you ask** ("from now on…", "run at 23:00"): its
@@ -207,9 +210,9 @@ uncommitted work stays out), and adds the diff or the old → new schedule under
 `git revert <commit>` (then `bin/job-schedule <job>` for a schedule). In a DM, an agent changes its own
 jobs this way; the default agent (Nocha) also makes, changes, moves, pauses and deletes any agent or job, and
 changes when any job runs: it asks in its answer, and `bot-reply` has `bin/agent` and `bin/job-new` check and commit it
-(`lib/dm_actions.py`). One answer at a time per job and per thread, **at most 3 Claude runs at once** (lock files in the data folder's
+(`lib/dm_actions.py`). One answer at a time per job and per thread, **at most 3 runs at once** (lock files in the data folder's
 `state/claude-slots/`). Live progress and Stop in the thread; "✗ Couldn't answer" or "Not answered" get
-Try again. A conversation Claude no longer has (~30 days) starts fresh with the post and thread as
+Try again. A conversation that's no longer kept (30 days) starts fresh with the post and thread as
 context. Answers count as unread (per-thread read marker) on the **Threads & DMs** page and its sidebar
 row, not in their channel or Catch up (those are for posts); they add to the app badge and notify.
 The conversation is also kept as a note next to the post, `<channel folder>/Threads/<post>.md` (`Jobs/Football/Threads/…`), which
@@ -290,7 +293,7 @@ then Reply in thread, To-do (the `### item` pressed in, if any), Save link to Re
 pressed), Remind me…, Copy text or link, Open as note, Mark unread, Hide. Your own posts that are notes
 (the Journal) are editors, so on the phone they keep a ⋯ for it. On a wide screen a toolbar shows on hover
 too (react, reply, To-do, copy, ⋯).
-- **Replies**: any post takes replies; on a post from a Claude run the job's Claude answers, on
+- **Replies**: any post takes replies; on a post from a job's run its agent answers, on
   others (a day of the Journal, an alert) the agent whose name is on the post does, else Nocha
   (`defaultAgent` in `web/src/server/mentions.server.ts`). Name another with `@` and it answers that reply
   instead (`lib/mention-prompt.md`). The rule for what an answer may write is the same for
@@ -318,7 +321,7 @@ Saving a link, from a post, shared from another app or typed on the Read later p
 Log (`server/later.server.ts`). The other way round, a link on a Journal line tagged `#later` goes on the list
 (`server/later-tags.server.ts`), when you wrote it, in Nocha or another app: not a job or an agent, since Nocha fetches the page. The list itself stays in the database.
 The article's text is kept too, as `Reading/<title>.md` (`server/article.server.ts`; `[folders] reading` in
-`nocha.toml`). It is a stranger's text, so markdown in it is escaped and Claude's and pi's file tools are denied
+`nocha.toml`). It is a stranger's text, so markdown in it is escaped and Pi's file tools are denied
 that folder in every run. That is a permission rule, not a sandbox: a job with a full shell can still read it.
 It is marked read from the list or from the article itself (`ArticleReader.tsx`), which finds its link by the note, else by the address.
 

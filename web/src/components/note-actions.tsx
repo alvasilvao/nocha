@@ -225,12 +225,17 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
       const n = countIn(f.path)
       const inside = (path: string) => within(path, f.path)
       const holds = n ? ` and the ${n} ${n === 1 ? 'note' : 'notes'} in it` : ''
-      // A channel's posts can't all come back (replies, reactions), so that one is asked first.
+      const its = (projects ?? []).filter((p) => inside(p.folder)).map((p) => p.name)
+      const warnings = [
+        tree.channels.some((c) => inside(c.folder)) && 'It has a channel. Undo brings back the notes, but replies and reactions on its posts may be lost.',
+        its.length > 0 && `${its.length === 1 ? 'The project' : 'The projects'} ${its.join(', ')} will have no notes. Undo brings them back, or delete ${its.length === 1 ? 'it' : 'them'} under Projects.`,
+      ].filter(Boolean)
+      // A channel's posts can't all come back (replies, reactions), and a project needs its folder, so those are asked first.
       if (
-        tree.channels.some((c) => inside(c.folder)) &&
+        warnings.length > 0 &&
         !(await askConfirm({
           title: `Delete “${f.path}”${holds}?`,
-          body: 'It has a channel. Undo brings back the notes, but replies and reactions on its posts may be lost.',
+          body: warnings.join(' '),
           action: 'Delete',
           destructive: true,
         }))

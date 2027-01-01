@@ -1,5 +1,5 @@
-// Settings → Notes, and the first step of Finish setting up: which folder your notes are, and whether
-// Nocha keeps a history of it.
+// Settings → Notes, and the first step of Finish setting up where the install didn't ask: which folder is your space, and
+// whether Nocha keeps a history of its notes.
 import { Body, Group, SwitchRow } from '#/components/settings/parts'
 import { Link, useRouter } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
@@ -31,7 +31,7 @@ export function NotesSetup() {
   )
 }
 
-/** Whether jobs can run here at all: said over Claude's sign-in, only when they can't. */
+/** Whether jobs can run here at all: said over the AI's sign-in, only when they can't. */
 export function Confinement() {
   const [state, setState] = useState<SetupState['confinement']>('works')
   useEffect(

@@ -5,9 +5,10 @@
 #
 #   bin/nocha setup [--space DIR] [--no-start]
 #                                               the whole install: check this computer (and offer to
-#                                               install Docker), ask which notes, write .env (where your notes and Nocha's
-#                                               data are, your uid, time zone, git name), make the data
-#                                               folder, then build and start Nocha (the first time)
+#                                               install Docker), ask for your space (the folder with your
+#                                               notes, and Nocha's data in its .nocha/), write .env (which
+#                                               space, your uid, time zone, git name), then get and start
+#                                               Nocha (the first time)
 #   bin/nocha update [IMAGE]                      put a new version live: get the newest release (in a clone:
 #                                               this checkout's release, or build one from it), or use IMAGE, back up,
 #                                               try it on a copy of the data, wait for a run that's going, switch; if it
@@ -362,7 +363,7 @@ setup() {
   if ! checks; then
     fix_docker ${args[@]+"${args[@]}"} || fail "fix that, then bin/nocha setup again"
   fi
-  [[ -z $FIRST ]] || { ok "Docker is ready, and there's room"; step "2 of $STEPS  Your notes"; }
+  [[ -z $FIRST ]] || { ok "Docker is ready, and there's room"; step "2 of $STEPS  Your space"; }
   asked="$notes"
   local current id="" fetched_setup=""
   current="$(get NOCHA_SPACE)"
@@ -568,7 +569,7 @@ outro() { # before (set: the data folder had a Nocha's data in it already)
 
 Next, in the browser, "Finish setting up" has the rest, a click each:
   1. You           your name and emoji
-  2. Your AI       sign in with a subscription or an API key
+  2. Your AI       sign in with a subscription or an API key, or use a model of your own
   3. Your notes    the jobs Nocha comes with: a check-in, a daily review, your morning, picks
   4. Today         a first line in today's note, for those jobs to work from
 Nothing runs until you add a job. The rest there is for when you want, or to skip.
