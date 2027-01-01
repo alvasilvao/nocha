@@ -29,3 +29,5 @@ A second short line, if needed.
 Files: write one `.md` file in `data/`, the result your instructions name. Every `.md` file there, in
 subfolders too (`data/Notes/`, say), is posted. What you keep for later runs (what you already posted, a list, what you saw
 last time) goes in `data/` under another ending: `data/posted.txt`, `data/state.txt`, `data/given.jsonl`.
+Nothing worth posting, and your instructions allow that: write one line saying why to `data/skipped.txt`
+instead of a result. A run that leaves neither counts as failed.
