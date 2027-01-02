@@ -271,6 +271,22 @@ printf '{{"type":"agent_end","messages":[{{"role":"assistant","stopReason":"stop
         finally:
             landlock.abi, runner.user_runtime = old_abi, old_rt
 
+    def test_no_commands_where_files_arent_supervised(self):
+        (self.d / "bin").mkdir(exist_ok=True)
+        pi_run.Pi.program = fake_pi(self.d / "bin", 'printf \'{"type":"agent_end","messages":[{"role":"assistant","content":[{"type":"text","text":"ran"}]}]}\\n\'\n')
+        rules = lambda *allow: {"allow": list(allow)}  # noqa: E731
+        old_look, old_abi, old_rt = landlock._can_look, landlock.abi, runner.user_runtime
+        try:
+            landlock._can_look, landlock.abi, runner.user_runtime = (lambda: False), (lambda: 4), (lambda: None)
+            for allow in (["Bash"], ["Bash(curl:*)"]):
+                with self.assertRaisesRegex(runner.ConfineError, "ptrace_scope"):
+                    runner.run("hi", self.d / "job", self.d / "t.jsonl", pi=pi_run.Pi("openai/test"), rules=rules(*allow), confine=[])
+            # The code's own tools don't change files outside their places, and no commands at all is fine.
+            for allow in ([f"Bash({jobs.BIN}/note:*)"], ["WebSearch"]):
+                self.assertTrue(runner.run("hi", self.d / "job", self.d / "t.jsonl", pi=pi_run.Pi("openai/test"), rules=rules(*allow), confine=[])[1])
+        finally:
+            landlock._can_look, landlock.abi, runner.user_runtime = old_look, old_abi, old_rt
+
     @unittest.skipUnless(landlock.abi() >= 4, "the network isn't limited here (Linux 6.7 or later)")
     def test_the_network_only_through_its_proxy(self):
         import socket

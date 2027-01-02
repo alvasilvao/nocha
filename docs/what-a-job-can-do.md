@@ -231,7 +231,9 @@ Agents show with the rules.
 2. **The network, in part.** On Linux older than 6.7 nothing holds changes to files' modes and times (`chmod`, `touch`)
    outside a run's places, nor a program that ignores
    `HTTPS_PROXY`, and such a program could reach Nocha on 127.0.0.1, which lets this computer in as
-   you: so there a job with `shell` or `commands` (other than the code's own `bin/` tools) isn't run
+   you. On any kernel where `kernel.yama.ptrace_scope` is 2 or more, the supervisor can't look into a command to
+   check its `chmod` or `touch`, so a command could change the mode or times (not the contents) of any file you own.
+   So in either case a job with `shell` or `commands` (other than the code's own `bin/` tools) isn't run
    at all (`outside_commands` in `lib/runner.py`). Outside Docker, a command could still have this computer look up
    a name, through the system's own services' sockets. With `web = false` a run can still reach its AI's own service,
    which is how it thinks.

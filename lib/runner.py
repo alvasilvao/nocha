@@ -512,6 +512,11 @@ def run(prompt, cwd, transcript, *, pi, rules=None, system="", resume=None, on_s
         raise ConfineError("this job may run commands (shell or `commands`), and on Linux older than 6.7 nothing "
                            "keeps a command from reaching Nocha itself, which would let it act as you. Use a newer "
                            "kernel (uname -r), or give the job no commands (docs/what-a-job-can-do.md)")
+    if outside_commands(rules) and not landlock._can_look():
+        raise ConfineError("this job may run commands (shell or `commands`), and on this machine (Yama's "
+                           "ptrace_scope is 2 or more) a command could change the mode or times of any file you own, "
+                           "even the AI sign-in, outside its confinement. Set /proc/sys/kernel/yama/ptrace_scope to "
+                           "0 or 1, run Nocha in Docker, or give the job no commands (docs/what-a-job-can-do.md)")
     searches = None
     if web and not pi.native_search():
         import websearch
