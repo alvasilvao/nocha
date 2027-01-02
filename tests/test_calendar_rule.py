@@ -17,10 +17,6 @@ class CalendarRule(unittest.TestCase):
         self.assertNotIn("calendar", permissions.limits_toml(permissions.Rules()))
         self.assertTrue(any("calendar" in a["text"] for a in permissions.access_of(rules)))
 
-    def test_with_the_web_the_risk_is_said(self):
-        job = jobs.from_manifest(jobs.JOBS / "x", 'label = "X"\nicon = "x"\nschedule = []\n[rules]\nweb = true\ncalendar = true\n')
-        self.assertIn("your calendar", permissions.risk(job.rules))
-
 
 if __name__ == "__main__":
     unittest.main()

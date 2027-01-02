@@ -24,7 +24,7 @@ Every job belongs to an agent (`agent = "tutor"`; none: the default agent, Nocha
 folder, agents/<id>/ has agent.toml (its name, icon and what it's for), soul.md (who it is: every run
 of its jobs reads it first) and limits.toml (the most its jobs may do, the same keys as [rules]; none:
 ASSISTANT_LIMITS for Nocha, DEFAULT_LIMITS for any other). A job outside its agent's limits
-isn't run (load refuses it), and what I should think about before giving a job its rules is said (risk), not refused. `paused = true` keeps a job's times but doesn't run it.
+isn't run (load refuses it). `paused = true` keeps a job's times but doesn't run it.
 
 Every run of a job with a job.toml follows its rules (runner.run_rules) and writes only to its
 `write` places, enforced by the OS too (runner.run, confine). Places and command names, never

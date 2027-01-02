@@ -4,7 +4,7 @@ and the Permissions page follow it.
 
 Each gets what I gave it, and nothing more: a job what its rules name, an agent's DM what its limits do. A
 web page can hold text that tells an agent what to do, so the web together with my private notes could send
-them out. That isn't refused, it's mine to choose: I'm told before the job is made (permissions.risk), and what I
+them out. That's mine to choose, with no warning each time (the page says it once, WHY): what I
 haven't chosen never has both. An Access with the web and all my notes can't be made unless it's `chosen`
 (__post_init__).
 
@@ -27,8 +27,8 @@ import permissions
 RULE = "Each job and agent can do only what you gave it."
 WHY = ("You say what you want, and Nocha gives the job the access that needs. You see it before the job is made, "
        "and only you can add to it. Take care with one thing: a web page can hold text that tells an agent what to "
-       "do, so one with both the web and private notes could be tricked into sending them out. Nocha warns you "
-       "when a job has both; it doesn't stop you.")
+       "do, so one with both the web and private notes could be tricked into sending them out. "
+       "That's yours to decide.")
 
 # reads, web, writes, jobs: what the page's table says of each. id: the function here.
 SITUATIONS = [

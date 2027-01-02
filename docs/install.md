@@ -225,8 +225,6 @@ Nocha, and never by itself.
   notes = "/notes"                        # the root of the space
   hosts = ["me.tailnet-name.ts.net"]      # names of your own for Nocha, for your own proxy (optional)
   reply = "bin/nocha-reply"                 # what answers replies in threads (optional; the default)
-  private = ["{daily}", "People", "{dms}", "Archive", "{jobs}"]  # folders to warn about when a job
-                                          # with the web gets one (optional; the defaults)
 
   [folders]                               # folders in the vault with a meaning (optional; the defaults)
   daily = "Journal"                       # a note a day, shown as the Journal (see below)

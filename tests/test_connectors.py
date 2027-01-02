@@ -356,9 +356,6 @@ class Rules(Base):
                 jobs.from_manifest(jobs.JOBS / "x", TOML.replace('"git-hub"', bad))
 
     def test_its_as_open_as_the_web(self):
-        both = permissions.Rules(connectors=["git-hub"], read=["notes"])
-        self.assertIn("the connector git-hub together with all your notes", permissions.risk(both))
-        self.assertEqual(permissions.risk(permissions.Rules(connectors=["git-hub"])), "")
         job = make_job("issues", TOML, {"prompt.md": "x"})
         may = access.thread(job)
         self.assertFalse(may.all_notes or may.web)

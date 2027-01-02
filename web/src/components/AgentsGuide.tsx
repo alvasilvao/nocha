@@ -68,7 +68,7 @@ export function AgentsGuide() {
             folder, no notes, no commands.
           </p>
           <p>
-            <b>A job with both the web and your private notes</b> is marked ⚠: a page could trick it into sending them
+            <b>A job with both the web and your private notes</b> could be tricked by a page into sending them
             out. You decide whether it's worth it. <Link to="/permissions" className="text-primary underline">What agents can reach</Link>
           </p>
           <p>

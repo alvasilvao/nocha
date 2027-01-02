@@ -46,7 +46,7 @@ type DmKeeps = (typeof DM_KEEPS)[number]
 const DM_WORDS: Record<DmKeeps, string> = {
   notes: 'All your notes, without the web',
   web: 'The web, with only the folders named above',
-  both: '⚠️ Both: a web page could trick it into sending your notes out',
+  both: 'Both',
 }
 
 export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void }) {
@@ -192,7 +192,7 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
           {DM_KEEPS.map((k) => (
             <label key={k} className={check}>
               <input type="radio" name="dm" checked={dm === k} onChange={() => setDm(k)} className="mt-1" />
-              <span className={cn(k === 'both' && 'text-warning-text')}>{DM_WORDS[k]}</span>
+              <span>{DM_WORDS[k]}</span>
             </label>
           ))}
         </fieldset>

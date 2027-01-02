@@ -61,7 +61,6 @@ def settings():
     """nocha.toml, the data folder's settings ({} if there's none): `notes`, the vault's folder,
     `timezone`, the time zone it all happens in (use_time_zone),
     `hosts`, the names Nocha answers to besides this machine (e.g. its tailnet name),
-    `private`, the folders to warn about with the web (PRIVATE),
     `reply`, the command that answers replies in threads (REPLY), `[folders]`, the vault's
     folders Nocha and the templates use (FOLDERS), `[conversations]`, what threads and DMs may change
     (conversation_rules), and `[voice]`, Nocha's voice capture (VOICE)."""
@@ -98,9 +97,6 @@ def settings():
     every = {**DEFAULT_FOLDERS, **folders, "daily": daily_setup(vault, folders)["folder"]}
     if every["daily"] and (every["dms"] + "/").lower().startswith(every["daily"].lower() + "/"):
         raise SystemExit(f"{SETTINGS}: folders.dms can't be in folders.daily ({every['daily']}): that's a channel's folder")
-    private = s.get("private", [])
-    if not isinstance(private, list) or not all(isinstance(f, str) and f.strip("/ ") and ".." not in f for f in private):
-        raise SystemExit(f"{SETTINGS}: private is a list of folders in the vault, e.g. [\"{{daily}}\", \"People\"]")
     talk = s.get("conversations", {})
     if not isinstance(talk, dict) or set(talk) - set(DEFAULT_CONVERSATIONS):
         raise SystemExit(f"{SETTINGS}: [conversations] has {', '.join(DEFAULT_CONVERSATIONS)}")

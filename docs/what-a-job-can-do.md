@@ -130,9 +130,8 @@ and says it before giving an agent any it doesn't have. `lib/access.py` decides 
 from there; the runs' rules, the OS confinement and the page in Nocha (**Agents → What agents can reach**) follow it.
 
 **The web together with private notes is a risk you choose.** A web page can hold text that tells an agent what to
-do, and one with both could be told to send your notes out. It isn't refused. `risk` in `lib/permissions.py` says it in
-red before the job is made and on its row in Agents, when a job with the web gets all your notes, your calendar or a
-private folder: your daily notes, `People/`, `DMs/`, `Archive/`, `Jobs/`, or what `private` in `nocha.toml` lists.
+do, and one with both could be told to send your notes out. It isn't refused, and
+Nocha doesn't warn you each time: a job's access is always listed in plain words, before it's made and on its row in Agents.
 What you didn't choose never has both. To avoid it, use two jobs ([writing a job](writing-a-job.md)).
 
 | | Reads notes | Web | Writes notes |
@@ -166,7 +165,7 @@ the run, makes the call.
   most 100 calls a run. Nothing asks you before a call, so tick a tool that changes things only if a job may use it unattended.
 - **A tool stays as it was when you added it**: its description is read again only when you press Read again.
 - **It counts as the web for your notes**: it brings in other people's text, and can carry yours out, even with `web = false`. So
-  the same warning with private notes, the same narrower view in the job's threads, and its `prepare` opens only the
+  the same narrower view in the job's threads, and its `prepare` opens only the
   notes the job may read.
 - **Only jobs have them**, in their runs and their threads: not DMs, nor an agent you mention.
 
@@ -202,7 +201,7 @@ the run, makes the call.
   any agent or job, its access too. It's told to say what it would make and wait for a yes before a new agent, several
   jobs or new access (a rule in its prompt, not a lock). It writes none of their files: it asks in its answer, and
   `bin/bot-reply` carries it out (`lib/dm_actions.py`) with the pages' checks. Everything done is committed and said
-  under the answer, with the access given and the warning when that's the web with private notes. It's told to act
+  under the answer, with the access given. It's told to act
   only on your own messages, but it reads the web and all your notes, so a page could try to talk it into making a job
   that sends notes out: that's the risk of it, and nothing but that report would show it. What it can't give is a shell, or
   commands other than Nocha's own tools or what the agent already has: those are only given on the Agents page.

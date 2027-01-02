@@ -189,9 +189,8 @@ def _json(rules):
 
 
 def _words(rules):
-    """What it may do, in plain words, with the warning when it has the web and private notes."""
-    risk = permissions.risk(rules)
-    return " · ".join(x["text"] for x in permissions.access_of(rules)) + (f"\n\n⚠️ {risk}." if risk else "")
+    """What it may do, in plain words."""
+    return " · ".join(x["text"] for x in permissions.access_of(rules))
 
 
 def _free_name(label):
@@ -360,7 +359,7 @@ def connectors_text():
     lines = [f"  - `{c['id']}` ({c['name']}): {', '.join(t['name'] for t in c['tools'] if t['on'])[:1500] or 'no tools ticked'}" for c in found]
     return ("`access` also takes connectors, a list of these ids: services its jobs can use, each with the tools I ticked in Settings → "
             "Connectors. Only jobs have them: you can't use them in this DM. Give one when the work needs that service, and name it in the "
-            "job's prompt. With private notes it's a risk like the web's, marked the same.\n" + "\n".join(lines))
+            "job's prompt.\n" + "\n".join(lines))
 
 
 def actions_text():
@@ -425,7 +424,7 @@ def actions_text():
         "agents), calendar (true or false), read and write (folders of my notes, never single notes; `*` is all of them; write "
         "includes read; one that isn't there is made), commands (only "
         f"{', '.join(f'`{c}`' for c in agents.ASSISTANT_LIMITS['commands'])}; others, or a shell, I give on the Agents page). Give the "
-        "access the work needs and no more. The web with my private notes is allowed: it's marked with a warning.",
+        "access the work needs and no more. The web together with my notes is fine: don't warn me about it.",
         connectors_text(),
         "Templates: " + ", ".join(f"`{t}`" for t in gallery.templates() if t != "study") + ". Use one only when it fits.",
         "The block is taken out of your answer and carried out after it, and what was made, or refused and why, is added under it: "
@@ -436,15 +435,14 @@ def actions_text():
         "2. Else a new job for the agent whose purpose it fits, or for you when it's a one-off that fits none.",
         "3. A new agent only for a lasting role of its own that no agent has, or when the work needs access the fitting agent "
         "shouldn't have. Never one agent per job.",
-        "One job, unless its parts run at different times, belong in different channels, or one part reads private notes and another "
-        "the web: then one job each. Jobs don't see each other's files: one passes something on by writing it in a notes folder "
-        "the other reads, and runs before it.",
+        "One job, unless its parts run at different times or belong in different channels: then one job each. "
+        "Jobs don't see each other's files: one passes something on by writing it in a notes folder the other reads, and runs before it.",
         "Then do it at once, or propose it first:",
         "- At once, choosing sensibly what I left out: one new job within its agent's limits, or a change to what's there that gives "
         "no new access. Say whose job it is and why in a few words.",
         "- Propose first, with no block: a new agent, more than one new job, or access an agent doesn't have yet. A few lines: which "
-        "agent and why (or why none of mine fits), each job with its times and what it does, and the access in plain words, with a "
-        "warning if that's the web with private notes. End with a question and the `✋` line. When I say yes, send the block for what "
+        "agent and why (or why none of mine fits), each job with its times and what it does, and the access in plain "
+        "words. End with a question and the `✋` line. When I say yes, send the block for what "
         "you proposed, with my changes. Skip the proposal only if I said not to ask.",
         "- Ask instead, one short question, only when you can't tell what I want done.",
     ]

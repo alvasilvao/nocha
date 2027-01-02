@@ -300,12 +300,7 @@ function Review({
       <div className="space-y-1 rounded-lg border p-3">
         <div className="text-xs font-medium text-muted-foreground">What it may do (its rules; it can’t change them)</div>
         {form.custom ? (
-          <>
-            <OwnRules rules={{ ...form.custom.rules, web: form.web }} onChange={(r) => setForm({ ...form, web: r.web, custom: { ...form.custom!, rules: r } })} />
-            {(form.web || !!form.custom.rules.connectors?.length) && (form.custom.rules.calendar || [...form.custom.rules.read, ...form.custom.rules.write].some((p) => p.startsWith('notes'))) && (
-              <p className="text-destructive">⚠️ Has {form.web ? 'the web' : 'a connector'} together with your notes or calendar: {form.web ? 'a web page' : 'text from there'} could trick it into sending them out</p>
-            )}
-          </>
+          <OwnRules rules={{ ...form.custom.rules, web: form.web }} onChange={(r) => setForm({ ...form, web: r.web, custom: { ...form.custom!, rules: r } })} />
         ) : (
           <ul className="space-y-0.5">
             {plain.map((a) => (

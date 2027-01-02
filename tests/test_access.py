@@ -111,15 +111,12 @@ class Rule(Base):
         self.assertEqual((may.web, may.all_notes, may.chosen), (True, True, True))
         self.assertFalse(access.dm(agent("tutor", lim(True, ["notes"]))).chosen)
 
-    def test_a_job_gets_what_its_rules_name_and_the_risk_is_said(self):
-        for place, says in (("notes", "all your notes"), ("notes:{daily}", f"{jobs.FOLDERS['daily']}/"), ("notes:people/Ann", "people/Ann/")):
+    def test_a_job_gets_what_its_rules_name_and_no_warning(self):
+        for place in ("notes", "notes:{daily}", "notes:people/Ann"):
             job = make_job("j", f"[rules]\n{lim(True, [place])}")
-            self.assertIn(says, permissions.risk(job.rules))
-            self.assertIn(permissions.risk(job.rules), [a["text"] for a in permissions.access(job) if a["wide"]])
+            self.assertFalse([a for a in permissions.access(job) if "trick" in a["text"]])
             self.assertEqual(access.run(job).all_notes, place == "notes")
             self.assertEqual(access.thread(job).all_notes, place == "notes")
-            self.assertEqual(permissions.risk(make_job("j", f"[rules]\n{lim(False, [place])}").rules), "")
-        self.assertEqual(permissions.risk(make_job("j", f"[rules]\n{lim(True, ['notes:Study'])}").rules), "")
 
     def test_a_dm_has_both_only_when_i_choose_it(self):
         both = lim(True, ["notes"], ["job", "notes:Study"])

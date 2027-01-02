@@ -9,11 +9,8 @@ import os
 import pathlib
 import re
 
-from nocha_home import BIN, daily_id, FOLDERS, JobError, NOTES, settings, toml_text, with_folders
+from nocha_home import BIN, daily_id, FOLDERS, JobError, NOTES, toml_text, with_folders
 
-# The vault's folders to warn me about when a job with the web gets one (risk; nocha.toml's `private` replaces them): my days,
-# their originals (Archive/), people, my DMs, and what jobs without the web posted, which quotes them.
-DEFAULT_PRIVATE = ["{daily}", "People", "{dms}", "Archive", "{jobs}"]
 RULE_KEYS = {"web": bool, "agents": bool, "shell": bool, "read": list, "write": list, "commands": list, "calendar": bool,
              "connectors": list}
 
@@ -32,7 +29,7 @@ class Rules:
     @property
     def outside(self):
         """Whether it reaches past this computer: the web, or a connector. Either brings in other people's text, and
-        either can carry my notes out, so what's private is kept from both alike (lib/access.py, risk)."""
+        either can carry my notes out, so both are treated alike (lib/access.py)."""
         return self.web or bool(self.connectors)
 
 
@@ -92,35 +89,6 @@ def beyond(rules, lim):
     return out
 
 
-def private(places):
-    """The notes places among `places` that are, hold or are inside a private folder (PRIVATE). All the
-    notes (`notes`) isn't listed: web_and_vault is about that."""
-    def meets(sub, folder):
-        a, b = f"{sub.lower()}/", f"{folder.lower()}/"
-        return a.startswith(b) or b.startswith(a)
-    mine = "{daily}" in settings().get("private", DEFAULT_PRIVATE)  # at the vault's top PRIVATE can't name them
-    out = []
-    for p in places:
-        base, sub = _sub(p)
-        if base == "notes" and sub and (any(meets(sub, f) for f in PRIVATE) or (mine and p == "notes:{daily}")):
-            out.append(p)
-    return out
-
-
-def risk(rules):
-    """What to think about before giving a job these rules, in a line; "" when nothing. Said, not refused:
-    I decide what a job gets, and see this before it's made (access)."""
-    if not rules.outside:
-        return ""
-    named = ["all your notes"] if web_and_vault(rules) else list(dict.fromkeys(place_words(p).removeprefix("your notes in ") for p in private(rules.read + rules.write)))
-    named += ["your calendar"] if rules.calendar else []
-    if not named:
-        return ""
-    has = " and ".join((["the web"] if rules.web else []) + ([connector_words(rules.connectors)] if rules.connectors else []))
-    by = "a web page" if not rules.connectors else "text from there"
-    return f"Has {has} together with {' and '.join([', '.join(named[:-1])] * (len(named) > 1) + named[-1:])}: {by} could trick it into sending that out"
-
-
 def connector_words(ids):
     return f"the connector{'s' if len(ids) > 1 else ''} {', '.join(ids)}"
 
@@ -152,9 +120,6 @@ def limits_toml(lim):
             f"read = {lst(lim.read)}\nwrite = {lst(lim.write)}\ncommands = {lst(lim.commands)}\n"
             + ("calendar = true\n" if lim.calendar else "")
             + (f"connectors = {lst(lim.connectors)}\n" if lim.connectors else ""))
-
-
-PRIVATE = [p for f in settings().get("private", DEFAULT_PRIVATE) if (p := with_folders(f).strip("/ "))]
 
 
 def _in_notes(sub):
@@ -223,8 +188,7 @@ def access(job):
     """What a job may do, in plain words, for the screen that shows it before it's saved (New job):
     [{"text", "wide"}]; wide is access that reaches past the job (docs/what-a-job-can-do.md)."""
     own = [{"text": "Can keep notes of its own, in its channel’s folder", "wide": False}] if job.post["kind"] == "channel" else []
-    warn = [{"text": risk(job.rules), "wide": True}] if risk(job.rules) else []
-    return access_of(job.rules) + warn + own + [{"text": t, "wide": True} for t in script_access(job)]
+    return access_of(job.rules) + own + [{"text": t, "wide": True} for t in script_access(job)]
 
 
 def script_access(job):

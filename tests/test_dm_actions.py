@@ -93,7 +93,7 @@ class DmActions(unittest.TestCase):
         report = self.do({"do": "new-job", "agent": "tutor", "label": "Look", "schedule": ["07:00"], "prompt": "Look.",
                           "access": {"web": True, "read": ["Daily"]}})
         self.assertIn("limits now also allow: reading your notes in Daily/", report)
-        self.assertIn("⚠️", report)  # the web with private notes: done, with the warning
+        self.assertNotIn("⚠️", report)  # the web with private notes: mine to choose, no warning
         self.assertEqual(permissions.beyond(jobs.load("look").rules, agents.limits(agents.load_agent("tutor"))), [])
 
     def test_a_job_tied_to_a_place_has_its_time_zone(self):
