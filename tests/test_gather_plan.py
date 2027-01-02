@@ -98,6 +98,14 @@ class Plans(unittest.TestCase):
         self.assertEqual((jobs.load("news").gather, (d / "gather.py").exists()), ("", False))
         self.assertIn("removed its script", git("log", "-1", "--format=%s"))
 
+    def test_a_job_tied_to_a_place(self):
+        plan = gather_plan.take([{**NEW, "timezone": "Europe/Rome"}])
+        self.assertIn("Mon 06:30 (always Europe/Rome time)", gather_plan.review(plan))
+        gather_plan.accept(plan, gather_plan.review(plan), "a test")
+        self.assertEqual(jobs.load("scores").timezone, "Europe/Rome")
+        with self.assertRaisesRegex(Refused, "isn't a time zone"):
+            gather_plan.take([{**NEW, "timezone": "Rome"}])
+
     def test_only_what_was_shown_is_made(self):
         plan = gather_plan.take([NEW])
         shown = gather_plan.review(plan)

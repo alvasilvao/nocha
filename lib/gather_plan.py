@@ -22,7 +22,7 @@ from dm_actions import Refused
 
 # Each: the fields it needs, and those it may have.
 PLANS = {
-    "propose-job": ({"label", "schedule", "prompt", "script", "uses", "does"}, {"agent", "icon", "instructions", "access"}),
+    "propose-job": ({"label", "schedule", "prompt", "script", "uses", "does"}, {"agent", "icon", "instructions", "access", "timezone"}),
     "propose-script": ({"job"}, {"script", "uses", "does", "remove"}),
 }
 SCRIPT_MAX, LINE_MAX, DOES_MAX = 12_000, 160, 500
@@ -70,6 +70,8 @@ def checked(plan):
                 readable(plan[k], k, lines=False)
         plan["schedule"] = [" ".join(t.split()) for t in plan["schedule"]]
         scheduler.check(plan["schedule"])
+        if plan.get("timezone") and not jobs.is_time_zone(plan["timezone"]):
+            raise Refused(f"{plan['timezone']} isn't a time zone's name, like Europe/Rome")
     else:
         if not isinstance(plan["job"], str):
             raise Refused("job is text")
@@ -142,7 +144,8 @@ def review(plan):
             raise Refused("The script uses the web: the job's access must have it too")
         more = permissions.beyond(rules, limits)
         icon = "".join(list(plan.get("icon", "").strip())[:4]) or "🤖"
-        parts = [f"**New job · {escaped(icon)} {escaped(plan['label'])}** · {escaped(agent.label)}'s · {' · '.join(plan['schedule'])}",
+        zone = f" (always {escaped(plan['timezone'])} time)" if plan.get("timezone") else ""
+        parts = [f"**New job · {escaped(icon)} {escaped(plan['label'])}** · {escaped(agent.label)}'s · {' · '.join(plan['schedule'])}{zone}",
                  escaped(dm_actions._words(rules)),
                  *([f"{escaped(agent.label)}'s limits will also allow: {escaped(', '.join(more))}."] if more else []),
                  "**What it does every run**", fenced(plan["prompt"].strip(), "text"),
@@ -279,7 +282,7 @@ def dm_text():
     return "\n".join([
         f"A job can have a script that runs before it. {WHEN} You can't make one at once: propose it, as the only action in the block. "
         "The app shows me the plan with all of the script, asks for my yes, then tries it.",
-        "- `propose-job`: as `new-job` with a prompt (label, schedule, prompt, agent?, icon?, instructions?, access?), and script, uses, does. "
+        "- `propose-job`: as `new-job` with a prompt (label, schedule, timezone?, prompt, agent?, icon?, instructions?, access?), and script, uses, does. "
         "For a script that uses the web, access has web too.",
         "- `propose-script`: job, script (the whole file), uses, does: a script for a job there is, or a new version of it "
         f"(read its `{jobs.GATHER}` first). Or job and `\"remove\": true`.",

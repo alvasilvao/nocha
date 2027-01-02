@@ -47,7 +47,7 @@ export type Idea = {
   wide: boolean
 }
 /** A job of my own (New job's "write it"): its prompt and rules; no prepare or after. */
-export type CustomSpec = { label: string; icon: string; schedule: string[]; prompt: string; instructions: string; rules: Limits; agent?: string; widen?: boolean }
+export type CustomSpec = { label: string; icon: string; schedule: string[]; timezone?: string; prompt: string; instructions: string; rules: Limits; agent?: string; widen?: boolean }
 /** web: false makes it without the web, even if its template has it (bin/job-new --no-web); there's no
  * way to add it. Left out: as the template says. */
 export type JobSpec = {
@@ -55,6 +55,8 @@ export type JobSpec = {
   label: string
   icon: string
   schedule: string[]
+  /** Those times stay there wherever I am; none: they follow me. */
+  timezone?: string
   instructions: string
   web?: boolean
   agent?: string
@@ -86,6 +88,9 @@ const slug = (s: string) =>
     .slice(0, 40)
 
 const agentOf = (a?: string) => (a && /^[a-z0-9][a-z0-9-]{0,63}$/.test(a) ? a : DEFAULT_AGENT.id)
+
+/** bin/job-new's option for its own time zone; it checks the name. */
+const zoneOf = (zone?: string) => (zone?.trim() ? ['--timezone', zone.trim()] : [])
 
 /** The rules a job from `template` gets (no web: --no-web). */
 const rulesOf = (t: JobTemplate, web: boolean): Limits => ({ ...t.rules, web: t.rules.web && web })
@@ -123,7 +128,7 @@ export async function makeCustomJob(j: CustomSpec): Promise<{ name: string }> {
   await runBin(
     'job-new',
     ['--blank', name, '--label', label, ...(icon ? ['--icon', icon] : []), ...(agent !== DEFAULT_AGENT.id ? ['--agent', agent] : []),
-      ...schedule.flatMap((s) => ['--when', s]), '--rules', JSON.stringify(j.rules), '--prompt', j.prompt.trim().slice(0, 8000)],
+      ...schedule.flatMap((s) => ['--when', s]), ...zoneOf(j.timezone), '--rules', JSON.stringify(j.rules), '--prompt', j.prompt.trim().slice(0, 8000)],
     30_000,
   )
   const text = j.instructions.trim().slice(0, 4000)
@@ -162,7 +167,7 @@ export async function makeJob(j: JobSpec): Promise<{ name: string }> {
     await widenAgent(agentOf(j.agent), rulesOf(t, j.web !== false))
   }
   const agent = j.agent && /^[a-z0-9][a-z0-9-]{0,63}$/.test(j.agent) ? ['--agent', j.agent] : []
-  await runBin('job-new', [t.name, name, '--label', label, ...(icon ? ['--icon', icon] : []), ...agent, ...schedule.flatMap((s) => ['--when', s]), ...(j.web === false ? ['--no-web'] : [])], 30_000)
+  await runBin('job-new', [t.name, name, '--label', label, ...(icon ? ['--icon', icon] : []), ...agent, ...schedule.flatMap((s) => ['--when', s]), ...zoneOf(j.timezone), ...(j.web === false ? ['--no-web'] : [])], 30_000)
   const text = j.instructions.trim().slice(0, 4000)
   if (text) fs.appendFileSync(path.join(ROOT, 'jobs', name, 'instructions.md'), `\n${text}\n`)
   clearJobsCache()

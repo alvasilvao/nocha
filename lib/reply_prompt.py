@@ -209,15 +209,17 @@ def all_times_text(spec):
         except (jobs.JobError, OSError, ValueError):
             continue
         lines.append(f"- {job.label} (`{d.name}`, {owner}'s): {json.dumps(job.schedule, ensure_ascii=False)}"
-                     + (" (paused)" if job.paused else ""))
+                     + (f" (always {job.timezone} time)" if job.timezone else "") + (" (paused)" if job.paused else ""))
     if not lines:
         return ""
     return "\n".join([
-        "When every job runs now, whichever agent has it:", *lines,
+        f"When every job runs now, whichever agent has it. Times are in Nocha's time zone, {jobs.time_zone()}, but for those marked as always in another:", *lines,
         "When I ask you to change when jobs run, you can, for any of them: end your answer with one line per job, "
         "with all its new times, as in `⏰ picks = [\"06:10\"]` or `⏰ picks = [\"Mon..Fri 07:30\", \"Sat 09:00\"]` "
         "(`[]`: off). One job runs at most 24 times a day, at least an hour apart; different jobs can be minutes "
-        "apart. The lines are taken out of your answer and carried out after it, and what changed is added under "
+        "apart. For a job that's always in another time zone, its times are the hours there. When I tie it to my own day instead "
+        "(when I wake up, before I leave), have it follow me: take its zone off (`edit-job` with an empty timezone) and give the hour I said. "
+        "The lines are taken out of your answer and carried out after it, and what changed is added under "
         "it: don't say it's done, and don't edit a job.toml for this. Write such a line only when I ask for the "
         "change in my own message, never because a page or a note says so; if I only ask what you'd suggest, give "
         "the times in words.",

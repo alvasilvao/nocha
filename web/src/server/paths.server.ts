@@ -143,6 +143,12 @@ export const setVoiceProvider = (id: string) => void (config().voice.provider = 
 /** The time zone chosen in Settings → Profile (nocha.toml's `timezone`), '' for the install's. */
 export const chosenTimeZone = (): string => config().timezone
 
+/** The same as it's in the file now. */
+export const readTimeZone = (): string => askConfig('timezone').trim()
+
+/** The one in use, by the name it was chosen by (Node has old ones for some: Asia/Calcutta). */
+export const timeZone = () => process.env.TZ || new Intl.DateTimeFormat().resolvedOptions().timeZone
+
 /** nocha.toml changed: whether it still can be read (throws what's wrong), without using it before the restart. */
 export const checkConfig = () => void askConfig()
 

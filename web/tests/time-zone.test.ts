@@ -5,8 +5,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { withTop } from '#/server/notes-place.server'
-import { ROOT } from '#/server/paths.server'
-import { setTimeZone, timeZone } from '#/server/time-zone.server'
+import { ROOT, timeZone } from '#/server/paths.server'
+import { setTimeZone, startTimeZone, watchTimeZone } from '#/server/time-zone.server'
 
 const toml = path.join(ROOT, 'nocha.toml')
 const before = process.env.TZ
@@ -46,4 +46,22 @@ it('goes on top, never in a table', () => {
   expect(withTop('', 'timezone', 'UTC')).toBe('timezone = "UTC"\n')
   expect(withTop('notes = "/notes"\n\n[voice]\ntimezone = "x"\n', 'timezone', 'UTC')).toBe('timezone = "UTC"\nnotes = "/notes"\n\n[voice]\ntimezone = "x"\n')
   expect(withTop('notes = "/n"\ntimezone = "A/B" # mine\n[voice]\n', 'timezone', 'UTC')).toBe('notes = "/n"\ntimezone = "UTC"\n[voice]\n')
+})
+
+it('sees one chosen elsewhere: Nocha’s DM, or by hand', () => {
+  setTimeZone('America/Santiago')
+  startTimeZone()
+  const text = fs.readFileSync(toml, 'utf8')
+  const write = (t: string) => {
+    fs.writeFileSync(toml, t)
+    fs.utimesSync(toml, new Date(), new Date(Date.now() + 5000 + t.length))
+    watchTimeZone()
+  }
+  write(text.replace('America/Santiago', 'Asia/Tokyo'))
+  expect(timeZone()).toBe('Asia/Tokyo')
+  expect(noon.getHours()).toBe(21)
+  // Half-written, or nonsense: as it was.
+  write('timezone = "Mars/Olympus"\n')
+  expect(timeZone()).toBe('Asia/Tokyo')
+  fs.writeFileSync(toml, text)
 })

@@ -1,8 +1,10 @@
 """The default agent's DM makes and changes agents and jobs (lib/dm_actions.py), as the Agents and New job pages do."""
 import json
+import os
 import pathlib
 import re
 import shutil
+import time
 import unittest
 from unittest import mock
 
@@ -103,6 +105,25 @@ class DmActions(unittest.TestCase):
         self.assertIn("isn't a time zone", self.do({"do": "edit-job", "job": "rome", "timezone": "Rome"}))
         self.assertIn("isn't a time zone", self.do({**new, "label": "Other", "timezone": "Rome"}))
         self.assertFalse((NOCHA / "jobs" / "other").exists())
+
+    def test_my_own_time_zone(self):
+        toml = NOCHA / "nocha.toml"
+        before = toml.read_text() if toml.exists() else None
+        self.addCleanup(lambda: toml.unlink() if before is None else toml.write_text(before))
+        with mock.patch.dict(os.environ, {"TZ": "America/Santiago"}):
+            self.addCleanup(time.tzset)
+            self.assertIn("isn't a time zone", self.do({"do": "set-timezone", "timezone": "Stockholm"}))
+            self.assertEqual(jobs.time_zone(), "America/Santiago")
+            self.assertIn("is in Europe/Stockholm now** (it was in America/Santiago)", self.do({"do": "set-timezone", "timezone": "Europe/Stockholm"}))
+            self.assertEqual(jobs.settings()["timezone"], "Europe/Stockholm")
+            self.assertIn("already", self.do({"do": "set-timezone", "timezone": "Europe/Stockholm"}))
+            make_job("rome", TOML.replace("[rules]", 'timezone = "Europe/Rome"\n[rules]'))
+            make_job("news", TOML)
+            with mock.patch.object(reply_prompt, "dm_agent", lambda _: agents.DEFAULT_AGENT):
+                told = reply_prompt.all_times_text({})
+        self.assertIn("Nocha's time zone, Europe/Stockholm", told)
+        self.assertRegex(told, r"`rome`.*\(always Europe/Rome time\)")
+        self.assertNotRegex(told, r"`news`.*always")
 
     def test_a_job_from_a_template(self):
         report = self.do({"do": "new-job", "label": "Berlin", "schedule": ["07:00"], "template": "brief", "instructions": "Berlin."})

@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { entryWords, formatEntry, parseEntry } from '#/lib/schedule-words'
-import { clearJobsCache } from '#/server/jobs.server'
+import { clearJobsCache, listJobs } from '#/server/jobs.server'
 import { customNeeds, jobNeeds, jobTemplates, makeCustomJob, makeJob } from '#/server/new-job.server'
 import { ROOT } from '#/server/paths.server'
 
@@ -44,7 +44,8 @@ describe('New job', () => {
     clearJobsCache()
     const { name } = await makeJob({ template: 'brief', label: 'Quiet', icon: '', schedule: ['07:00'], instructions: '', web: false })
     expect(fs.readFileSync(path.join(ROOT, 'jobs', name, 'job.toml'), 'utf8')).toMatch(/^web = false$/m)
-    const kept = await makeJob({ template: 'brief', label: 'Loud', icon: '', schedule: ['07:00'], instructions: '' })
+    const kept = await makeJob({ template: 'brief', label: 'Loud', icon: '', schedule: ['07:00'], timezone: 'Europe/Rome', instructions: '' })
+    expect((await listJobs()).jobs.map((x) => [x.name, x.timezone])).toEqual(expect.arrayContaining([[name, ''], [kept.name, 'Europe/Rome']]))
     expect(fs.readFileSync(path.join(ROOT, 'jobs', kept.name, 'job.toml'), 'utf8')).toMatch(/^web = true$/m)
     // check-in reads all the notes: Nocha allows it from the start.
     expect((await jobNeeds('check-in', true)).beyond).toEqual([])

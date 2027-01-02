@@ -73,6 +73,10 @@ it('accepts only the revised proposal, preserving existing files and disabling m
 it('rejects invalid proposals and ignores approvals after a later message', async () => {
   expect(() => projectProposal({ ...plan, notes: [{ title: '../Escape', body: 'x' }] })).toThrow()
   expect(() => projectProposal({ ...plan, jobs: [{ ...plan.jobs[0], schedule: ['bad'] }] })).toThrow()
+  for (const timezone of ['Rome', '+02:00', 3]) expect(() => projectProposal({ ...plan, jobs: [{ ...plan.jobs[0], timezone }] })).toThrow()
+  const there = projectProposal({ ...plan, jobs: [{ ...plan.jobs[0], timezone: 'Europe/Rome' }] })
+  expect(there.jobs[0].timezone).toBe('Europe/Rome')
+  expect(there.review).toContain('Sun 09:00 (always Europe/Rome time)')
   const id = propose(plan)
   postMessage({ channel, threadId: id, body: 'Different question?' })
   await sendReply(id, 'yes')

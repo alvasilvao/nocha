@@ -4,6 +4,7 @@ import { Check, ChevronRight, Loader2, MessageCircle, Plus, Sparkles, X } from '
 import { useEffect, useRef, useState } from 'react'
 import { ConnectorChoice } from '#/components/ConnectorSettings'
 import { askNocha } from '#/components/threads/NewThread'
+import { JobZone } from '#/components/agents/JobZone'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
 import { RunWatch } from '#/components/RunWatch'
@@ -15,7 +16,7 @@ import { getStarter } from '#/functions/starter'
 import { createCustomJob, createNewJob, customJobNeeds, getNewJobPage, newJobNeeds } from '#/functions/new-job'
 import type { JobTemplate } from '#/functions/new-job'
 import type { Limits } from '#/functions/agents'
-import { DAYS, MAX_TIMES, entryWords, formatEntry, ordinal, parseEntry } from '#/lib/schedule-words'
+import { DAYS, MAX_TIMES, formatEntry, ordinal, parseEntry, timesWords } from '#/lib/schedule-words'
 import type { Day, Slot } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
 import { channelLink } from '#/lib/channel-link'
@@ -41,7 +42,7 @@ export const Route = createFileRoute('/new-job')({
 
 /** A job from a template, or (custom) one of my own: its prompt and rules, no template. */
 type Custom = { prompt: string; rules: Limits }
-type Form = { template: JobTemplate | null; custom: Custom | null; label: string; icon: string; slots: Slot[]; instructions: string; web: boolean }
+type Form = { template: JobTemplate | null; custom: Custom | null; label: string; icon: string; slots: Slot[]; timezone: string; instructions: string; web: boolean }
 /** The job being made; its number changes with every new one, so it starts afresh. */
 type Card = { form: Form; n: number }
 const OWN_RULES: Limits = { web: false, agents: false, shell: false, read: ['job'], write: ['job:data'], commands: [] }
@@ -63,11 +64,11 @@ function NewJob() {
   const show = (form: Form) => setCard({ form, n: ++count.current })
 
   const fromTemplate = (t: JobTemplate) =>
-    show({ template: t, custom: null, label: t.label, icon: t.icon, slots: slotsOf(t.schedule), instructions: '', web: t.web })
+    show({ template: t, custom: null, label: t.label, icon: t.icon, slots: slotsOf(t.schedule), timezone: '', instructions: '', web: t.web })
 
   // A job of my own, to write: no template, its prompt and rules are mine.
   const ownJob = () =>
-    show({ template: null, custom: { prompt: '', rules: OWN_RULES }, label: '', icon: '🤖', slots: slotsOf([]), instructions: '', web: false })
+    show({ template: null, custom: { prompt: '', rules: OWN_RULES }, label: '', icon: '🤖', slots: slotsOf([]), timezone: '', instructions: '', web: false })
 
   /** Chosen below: its card is up top. */
   const choose = (pick: () => void) => {
@@ -198,10 +199,10 @@ function Review({
       setNeeds(null)
       const { name } = own
         ? await createCustomJob({
-            data: { label: form.label, icon: form.icon, schedule: entries, prompt: own.prompt, instructions: form.instructions, rules: own.rules, agent, widen },
+            data: { label: form.label, icon: form.icon, schedule: entries, timezone: form.timezone, prompt: own.prompt, instructions: form.instructions, rules: own.rules, agent, widen },
           })
         : await createNewJob({
-            data: { template: form.template!.name, label: form.label, icon: form.icon, schedule: entries, instructions: form.instructions, web: form.web, agent, widen },
+            data: { template: form.template!.name, label: form.label, icon: form.icon, schedule: entries, timezone: form.timezone, instructions: form.instructions, web: form.web, agent, widen },
           })
       onMade(name)
       void router.invalidate()
@@ -212,7 +213,7 @@ function Review({
     }
   }
 
-  const words = entries.length ? entries.map(entryWords).join(' · ') : 'Pick at least one day.'
+  const words = entries.length ? timesWords(entries, form.timezone) : 'Pick at least one day.'
   const plain = form.template ? (form.web ? form.template.access : form.template.accessNoWeb) : []
 
   return (
@@ -265,6 +266,7 @@ function Review({
             <Plus className="size-4" /> Another time
           </Button>
         )}
+        <JobZone value={form.timezone} onChange={(timezone) => set({ timezone })} disabled={busy} />
         <p className="text-xs text-muted-foreground">{words}</p>
       </div>
 

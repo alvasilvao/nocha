@@ -628,7 +628,8 @@ const SECTIONS: Section[] = [
         <li>
           Somewhere else? <Link to="/settings/{-$section}" params={{ section: 'profile' }}>Settings → Profile</Link> has Nocha’s <b>time zone</b>, and offers this
           device’s when it’s another. Jobs keep their times (07:00 is 07:00 there), and the calendar, your daily note and to-do reminders follow. A job about one place, such as a
-          city’s weather, can have its own: <b>Change times</b> on the Agents page.
+          city’s weather, can have its own: <b>Change times</b> on the Agents page. Or tell Nocha in its DM: “I’m back in Stockholm”,
+          “keep Rome weather on Rome time”.
         </li>
         <li>
           <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your name, the AI’s sign-in, your first jobs and a first note (the install asked for your space), and, once those jobs are made, <b>When you want</b>:

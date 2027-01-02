@@ -409,7 +409,7 @@ export async function acceptProject(plan: ReturnType<typeof projectProposal>) {
         ...job, agent, instructions: '',
         rules: { read: ['job', 'notes:' + folder], write: ['job:data'], web: false, agents: false, shell: false, commands: [] },
       })
-      result.push('Scheduled ' + job.label + ' · ' + job.schedule.join(', '))
+      result.push('Scheduled ' + job.label + ' · ' + job.schedule.join(', ') + (job.timezone ? ' (always ' + job.timezone + ' time)' : ''))
     } catch (e) {
       result.push('Couldn’t schedule ' + job.label + ' · ' + errorText(e))
     }

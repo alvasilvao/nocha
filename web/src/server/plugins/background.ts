@@ -8,7 +8,7 @@ import { fireSavedReminders } from '#/server/later.server'
 import { fireDue } from '#/server/reminders.server'
 import { tidyIdle } from '#/server/tidy-todos.server'
 import { fireTodoAlerts } from '#/server/todo-alerts.server'
-import { startTimeZone } from '#/server/time-zone.server'
+import { startTimeZone, watchTimeZone } from '#/server/time-zone.server'
 import { watchUpdates } from '#/server/update.server'
 import { backfillTitles } from '#/server/link-titles.server'
 import { ensureAgentChannel, moveOldDmFolder } from '#/server/agent.server'
@@ -28,6 +28,7 @@ const CHECK_MS = 30_000
 function startChecks() {
   // unref: a timer mustn't keep the process alive when the server stops.
   g.__nochaReminderTimer ??= setInterval(() => {
+    watchTimeZone()
     void fireDue()
     void fireTodoAlerts()
     void fireSavedReminders()

@@ -1,5 +1,6 @@
 import { lastEmoji } from '#/lib/section-icon'
 import { MAX_TIMES, parseEntry } from '#/lib/schedule-words'
+import { isZone } from '#/lib/time-zones'
 import { projectsFolder } from '#/lib/projects'
 import { checkFolder, checkTitle, folders } from './notes-index.server'
 
@@ -49,7 +50,9 @@ export function projectProposal(raw: unknown) {
     const j = fields(item)
     const schedule = list(j.schedule, MAX_TIMES).map((s) => text(s, 100))
     if (!schedule.length || schedule.some((s) => !parseEntry(s))) throw new Error('Check each job’s schedule')
-    return { label: text(j.label, 60), icon: lastEmoji(text(j.icon ?? '📆', 32)), prompt: text(j.prompt, 8000), schedule }
+    const timezone = j.timezone === undefined || j.timezone === '' ? '' : text(j.timezone, 100)
+    if (timezone && !isZone(timezone)) throw new Error('Check each job’s time zone: a name like Europe/Rome')
+    return { label: text(j.label, 60), icon: lastEmoji(text(j.icon ?? '📆', 32)), prompt: text(j.prompt, 8000), schedule, timezone }
   })
   const folder = existing || projectsFolder(folders()) + '/' + name
   // Quote Markdown punctuation so note content can't hide the plan behind a link or embed.
@@ -61,7 +64,7 @@ export function projectProposal(raw: unknown) {
     plain(input.instructions),
     existing ? '**README** · only if missing' : '**README**', plain(overview),
     ...notes.map((n) => '**Note · ' + plain(n.title) + '**\n\n' + plain(n.body)),
-    ...jobs.map((j) => '**Job · ' + j.icon + ' ' + plain(j.label) + '** · ' + j.schedule.join(', ') + '\n\n' + plain(j.prompt)),
+    ...jobs.map((j) => '**Job · ' + j.icon + ' ' + plain(j.label) + '** · ' + j.schedule.join(', ') + (j.timezone ? ' (always ' + plain(j.timezone) + ' time)' : '') + '\n\n' + plain(j.prompt)),
   ]
   if (jobs.length) lines.push('Scheduled jobs can read the project folder and post results. Their web access is off.')
   const review = '\n\n---\n\n' + lines.join('\n\n') + '\n\nReply **Create project** to confirm, or tell me what to change.'

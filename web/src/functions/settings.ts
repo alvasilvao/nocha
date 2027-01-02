@@ -1,7 +1,8 @@
 // The settings chosen in Settings (server/settings.server.ts).
 import { createServerFn } from '@tanstack/react-start'
 import { readSettings, saveSettings } from '#/server/settings.server'
-import { setTimeZone, timeZone } from '#/server/time-zone.server'
+import { timeZone } from '#/server/paths.server'
+import { setTimeZone } from '#/server/time-zone.server'
 import { checkUpdate } from '#/lib/settings'
 import type { Settings } from '#/lib/settings'
 

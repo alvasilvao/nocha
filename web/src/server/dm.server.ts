@@ -13,6 +13,7 @@ import { stmt } from './db.server'
 import { listAgentInfo } from './agents.server'
 import { jobsToShow, listJobs } from './jobs.server'
 import type { JobInfo } from './jobs.server'
+import { timeZone } from './paths.server'
 import { ymd } from '#/lib/dates'
 import { agentOfDm } from '#/lib/dm'
 
@@ -148,6 +149,7 @@ export async function dmContext(channel: string, mention = false): Promise<strin
       lines.push('', 'Automatic project memory is off. Do not record anything from this conversation or consult past project memory unless I explicitly ask.')
     }
   }
+  lines.push('', `I'm in ${timeZone()}, and so is Nocha: every time here is in that time zone unless it says another.`)
   const mine = jobs.filter((j) => j.agent === id)
   if (mine.length) {
     lines.push(

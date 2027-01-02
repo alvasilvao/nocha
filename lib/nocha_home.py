@@ -52,6 +52,11 @@ def use_time_zone():
     return True
 
 
+def time_zone():
+    """The one Nocha is in now, by its name."""
+    return settings().get("timezone") or os.environ.get("TZ") or "UTC"
+
+
 def settings():
     """nocha.toml, the data folder's settings ({} if there's none): `notes`, the vault's folder,
     `timezone`, the time zone it all happens in (use_time_zone),

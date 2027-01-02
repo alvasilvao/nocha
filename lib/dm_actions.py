@@ -35,6 +35,7 @@ ACTIONS = {
     "pause-job": ({"job"}, set()),
     "resume-job": ({"job"}, set()),
     "delete-job": ({"job"}, set()),
+    "set-timezone": ({"timezone"}, set()),
 }
 
 # For whoever writes or changes a job's prompt: which of its files are posted (nocha_client.result_files).
@@ -263,11 +264,8 @@ def make_job(a, by, paused=False):
     label = " ".join(a["label"].split())[:60]
     icon = "".join(list(a.get("icon", "").strip())[:4])
     _tool("job-new", *made, name, *(["--paused"] if paused else []), "--label", label, *(["--icon", icon] if icon else []), "--agent", agent.id,
-          *(x for t in times for x in ("--when", t)),
+          *(x for t in times for x in ("--when", t)), *(["--timezone", zone] if zone else []),
           *(([] if rules.web else ["--no-web"]) if template else ["--rules", _json(rules), "--prompt", a["prompt"].strip()[:8000]]))
-    if zone:
-        f = jobs.JOBS / name / jobs.MANIFEST
-        jobs.write_whole(f, jobs.with_key(f.read_text(), "timezone", jobs.toml_text(zone)))
     if a.get("instructions", "").strip():
         with open(jobs.JOBS / name / "instructions.md", "a") as f:
             f.write(f"\n{a['instructions'].strip()[:4000]}\n")
@@ -311,6 +309,8 @@ def _do(a, by):
             limits, said = ["--limits", _json(lim)], f" · the most its jobs may do:\n\n{_words(lim)}"
         changed = json.loads(_tool("agent", "edit", x.id, *_fields(a, ("label", "icon", "about", "soul")), *limits, *who))
         return f"✏️ **Changed the agent {agents.load_agent(changed['id']).label}** ({', '.join(k for k in a if k not in ('do', 'agent'))}){said}"
+    if do == "set-timezone":
+        return _set_time_zone(a["timezone"].strip())
     name = _job(a["job"])
     if do == "edit-job":
         if "timezone" in a:
@@ -327,6 +327,21 @@ def _do(a, by):
         return f"🗑 **Deleted the job** `{name}` · kept in `state/deleted-jobs/`; its posts stay"
     _tool("agent", "pause" if do == "pause-job" else "resume", name, *who)
     return f"{'⏸' if do == 'pause-job' else '▶️'} `{name}` is {'paused' if do == 'pause-job' else 'running on its times again'}"
+
+
+def _set_time_zone(zone):
+    """Nocha's own, as Settings → Profile sets it: nocha.toml's `timezone`. The app and the scheduler see it there by
+    themselves (web/src/server/time-zone.server.ts, lib/nocha_home.py use_time_zone)."""
+    was = jobs.time_zone()
+    if not jobs.is_time_zone(zone):
+        raise Refused(f"{zone} isn't a time zone's name, like Europe/Rome")
+    if zone == was:
+        return f"🌍 Nocha is in {zone} already"
+    text = jobs.SETTINGS.read_text() if jobs.SETTINGS.exists() else ""
+    jobs.write_whole(jobs.SETTINGS, jobs.with_key(text, "timezone", jobs.toml_text(zone)))
+    jobs.use_time_zone()
+    return (f"🌍 **Nocha is in {zone} now** (it was in {was}): it's {time.strftime('%H:%M')} there. Jobs keep their times, there, but "
+            "for those with a time zone of their own")
 
 
 def _access_line(rules):
@@ -383,7 +398,7 @@ def actions_text():
         "with concrete priorities. No invented facts. existing is the path of a notes folder I named or that you found to fit, or empty for Projects/<name>. Existing README stays. "
         "Limits, or the plan is refused: description 2,000 characters, instructions 3,000, overview 8,000. At most 12 notes, each with "
         "its own title (80 characters, never README or Memory) and a body up to 4,000. At most 5 jobs, each with a label (60), "
-        "a prompt (8,000) and at least one time. No text may be empty or start with --. "
+        "a prompt (8,000) and at least one time; timezone (`\"Europe/Rome\"`) only for a job tied to one place. No text may be empty or start with --. "
         "Use simple note titles without extensions. The project agent has web access by default. Set web to false if I opt out. "
         "Jobs read only the project folder, no web. Include only useful notes and agreed jobs "
         "(empty arrays fine). For read-only set write and remember false. The app displays the plan and asks for confirmation. "
@@ -398,10 +413,14 @@ def actions_text():
         "write, not where to post. For a run with nothing worth posting, have the prompt say to write the reason in `data/skipped.txt` "
         f"instead of a result. {POSTED_FILES} schedule is a list of times: `\"06:40\"` (every day), `\"Mon..Fri 07:00\"`, `\"Mon,Thu 18:30\"`, "
         "`\"1st 08:00\"` (monthly). Its times follow me when I travel; timezone (`\"Europe/Rome\"`) is only for a job tied to one place, such as a "
-        "city's weather: its times and its date stay there. An agent whose limits are too narrow for its new job is widened to fit it.",
+        "city's weather: its times and its date stay there, so an hour I give for a new one (\"Lisbon's weather every morning at 7\") is the "
+        "hour there, `\"07:00\"`, not turned into mine. An agent whose limits are too narrow for its new job is widened to fit it.",
         "- `edit-job`: job, and label?, icon?, timezone? (empty: mine), prompt?, instructions? (each replaces the whole text: read `prompt.md` and "
         f"`instructions.md` in `{jobs.JOBS}/<job>/` first). Its times are the ⏰ line below.",
         "- `move-job`: job, agent. `pause-job`, `resume-job`, `delete-job`: job.",
+        "- `set-timezone`: timezone (`\"Europe/Stockholm\"`). Nocha's own, for when I say I've moved, landed or am back somewhere: every job "
+        "that follows me, the calendar, my daily notes and to-do reminders go by it at once. Only when I'm there or ask for it, not for a "
+        "trip to come. Never change jobs' times instead.",
         "`agent` and `job` are an id or a name; an agent made earlier in the block goes by its name. `access`: web, agents (helper "
         "agents), calendar (true or false), read and write (folders of my notes, never single notes; `*` is all of them; write "
         "includes read; one that isn't there is made), commands (only "
