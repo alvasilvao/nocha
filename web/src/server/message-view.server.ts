@@ -15,8 +15,9 @@ import { messagesWithOpenTodos } from './todos.server'
 import type { LinkPreview } from './link-previews.server'
 import type { AgentMark } from './answers.server'
 import type { ThreadInfo } from './threads.server'
-import { daysAgo, hm, longDay, ymd } from '#/lib/dates'
+import { daysAgo, hm, longDay, parseDay } from '#/lib/dates'
 import { agentOfDm } from '#/lib/dm'
+import { postDay } from '#/lib/post-title'
 
 /**
  * How a message is drawn wherever it's shown (components/MessageItem.tsx). It's decided here, by what the message is,
@@ -63,11 +64,13 @@ export type Message = {
   previews: LinkPreview[]
 }
 
-function dayLabel(t: number) {
-  const diff = daysAgo(t)
+/** The day over a post: its note's, if it's named by one, as when it was made can be another day in another time zone. */
+function dayOver(m: Pick<MessageRow, 'note_id' | 'created_at'>) {
+  const day = postDay({ noteId: m.note_id, createdAt: m.created_at })
+  const diff = daysAgo(parseDay(day).getTime())
   if (diff === 0) return 'Today'
   if (diff === 1) return 'Yesterday'
-  return longDay(ymd(new Date(t)))
+  return longDay(day)
 }
 
 /**
@@ -104,7 +107,7 @@ export const toMessage =
     html: lookOf(m) === 'day' ? '' : renderMarkdown(m.body, { pictures: loadsWeb(m) }),
     createdAt: m.created_at,
     time: hm(new Date(m.created_at)),
-    day: dayLabel(m.created_at),
+    day: dayOver(m),
     todo: saved.todo.has(m.id),
     noteId: m.note_id,
     noteBody: m.note_id ? m.body : null,
