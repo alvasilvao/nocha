@@ -102,7 +102,8 @@ export function useProjectDelete() {
     if (!ok) return
     try {
       await removeProject({ data: p.id })
-      await router.navigate({ to: '/projects' })
+      // Its page is gone; from anywhere else, stay there.
+      if (router.state.location.pathname === '/projects/' + p.id) await router.navigate({ to: '/projects' })
       await router.invalidate()
     } catch (e) {
       failed(e, 'Couldn’t delete the project')

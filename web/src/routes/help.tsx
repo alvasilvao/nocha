@@ -84,11 +84,11 @@ const SECTIONS: Section[] = [
           It needs write access to the project folder. Turn it off in <b>Projects</b> to keep the note without automatic updates.
         </li>
         <li>
-          <b>Archive project…</b> in the section’s menu hides the section and pauses its agent’s jobs. Your notes and conversations stay in place.{' '}
+          <b>Archive project…</b> in the menu of the section or the project (long-press or right-click it, there or on <b>Projects</b>) hides the section and pauses its agent’s jobs. Your notes and conversations stay in place.{' '}
           <b>Projects</b> lets you restore it. Jobs you give its agent meanwhile wait too. Only jobs paused by archiving resume.
         </li>
         <li>
-          <b>Delete</b>, in <b>Projects</b>, removes a project’s page and sidebar section. Its notes, conversations, agent and jobs stay.
+          <b>Delete</b>, on <b>Projects</b> or in the project’s menu, removes a project’s page and sidebar section. Its notes, conversations, agent and jobs stay.
         </li>
         <li>
           <b>Your own order:</b> on a computer, drag a row of Channels, Starred or a section to where you want it, also into another section, and a

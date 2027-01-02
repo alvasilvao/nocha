@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { root, router, server } from './ui'
+import { longPress, root, router, server } from './ui'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 
@@ -76,6 +76,19 @@ it('deletes a project only after confirmation', async () => {
   expect(server.removeProject).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Delete project' }))
   await waitFor(() => expect(server.removeProject).toHaveBeenCalledWith({ data: 8 }))
+})
+
+it('offers archive and delete on a long-press of a project', async () => {
+  Object.assign(root, { projects: [project] })
+  show()
+  await longPress(screen.getByText('/:herbs'))
+  expect(await screen.findByText('Archive project…')).toBeTruthy()
+  fireEvent.click(screen.getByText('Delete project…'))
+  expect(await screen.findByText('Delete Herbs?')).toBeTruthy()
+  expect(server.removeProject).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Delete project' }))
+  await waitFor(() => expect(server.removeProject).toHaveBeenCalledWith({ data: 8 }))
+  expect(router.navigate).not.toHaveBeenCalled()
 })
 
 const { ProjectHome } = await import('#/components/ProjectHome')

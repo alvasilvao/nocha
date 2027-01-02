@@ -19,7 +19,8 @@ import { ReorderList } from '#/components/ReorderList'
 import type { ReorderItem } from '#/components/ReorderList'
 import { MenuItems } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
-import { PageMenu, RowMenu } from '#/components/RowMenu'
+import { ProjectMenu } from '#/components/ProjectMenu'
+import { RowMenu } from '#/components/RowMenu'
 import { fillSection } from '#/components/SectionDialogs'
 import { FolderMenu, NoteMenu, useNotes } from '#/components/note-actions'
 import type { Notes, Tree } from '#/components/note-actions'
@@ -252,14 +253,14 @@ const asReorder = (i: Found): ReorderItem =>
 function ProjectRow({ project }: { project: ProjectLink }) {
   const ui = useParts()
   return (
-    <PageMenu title={project.name}>
+    <ProjectMenu<HTMLAnchorElement> project={project}>
       {(ref, menuOpen) => (
         <Link {...projectLink(project.id)} ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(sidebarRow, ui.panelLink, rowMenuLook, 'md:gap-1.5')}>
           <ProjectMark className={sidebarIcon} />
           <span className="truncate">{project.name}</span>
         </Link>
       )}
-    </PageMenu>
+    </ProjectMenu>
   )
 }
 
