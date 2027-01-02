@@ -36,8 +36,10 @@ class VaultRules(unittest.TestCase):
         self.assertEqual(access.vault_places(NOTES), ([NOTES], [NOTES / n for n in ("Jobs", "Archive", ".claude", ".git", ".obsidian")]))
 
     def test_git_obsidian_and_claude_stay_read_only_in_any_write_place(self):
-        shutil.rmtree(NOTES / ".claude", ignore_errors=True)
-        shutil.rmtree(NOTES / ".git", ignore_errors=True)
+        for n in runner.PROTECTED:  # what other tests left: with any of them there, no .claude is made
+            shutil.rmtree(NOTES / n, ignore_errors=True)
+            if (NOTES / n).is_file():
+                (NOTES / n).unlink()
         kept = runner.protected([NOTES, NOTES / "Daily-missing", HOME / "nowhere.md"])
         self.assertEqual(kept, [NOTES / ".nocha", NOTES / ".git", NOTES / ".obsidian", NOTES / ".claude", NOTES / ".pi", NOTES / "AGENTS.md", NOTES / "CLAUDE.md",
                                 NOTES / ".gitignore", NOTES / ".gitattributes"])
