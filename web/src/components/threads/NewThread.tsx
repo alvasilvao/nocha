@@ -9,6 +9,7 @@ import { ChevronLeft, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { AgentIcon } from '#/components/AgentIcon'
+import { HomeButton } from '#/components/HomeButton'
 import { Composer } from '#/components/Composer'
 import { openNewProject } from '#/components/SectionDialogs'
 import { ThreadMark } from '#/components/ThreadMark'
@@ -18,7 +19,7 @@ import { ask } from '#/functions/agent'
 import { getNoteReach } from '#/functions/agents'
 import { afterSend } from '#/lib/after-send'
 import { hasThreadAt, NEW_THREAD } from '#/lib/channel-link'
-import { ONLY_START, projectStart, START, untouched } from '#/lib/ask-project'
+import { ONLY_START, projectStart, START, untouched, withExample } from '#/lib/ask-project'
 import { DM_CHANNEL } from '#/lib/dm'
 import { keptText, setKeptText, useKeptText } from '#/lib/kept-text'
 import { saveTyped } from '#/lib/note-sessions'
@@ -27,10 +28,18 @@ import { openOverlay } from '#/lib/overlay'
 import { pastedWords } from '#/lib/pasted'
 
 const boxOf = (channel: string) => `new-thread:${channel}`
-const EXAMPLES = [
-  'Every Friday morning, tell me what’s on near me this weekend',
-  'Quiz me every morning on what I’m learning',
-  'Every Sunday, read my notes of the week and suggest what to focus on next',
+type Example = { icon: string; text: string }
+const EXAMPLES: Example[] = [
+  { icon: '🎟', text: 'Every Friday morning, tell me what’s on near me this weekend' },
+  { icon: '🎓', text: 'Quiz me every morning on what I’m learning' },
+  { icon: '🧭', text: 'Every Sunday, read my notes of the week and suggest what to focus on next' },
+]
+/** Each goes on from "help me create a project for". */
+const PROJECT_EXAMPLES: Example[] = [
+  { icon: '🧳', text: 'a trip I’m planning' },
+  { icon: '📚', text: 'something I’m learning' },
+  { icon: '🏡', text: 'fixing up my home' },
+  { icon: '🚀', text: 'something I’m building' },
 ]
 
 /** Opens a new thread with Nocha beside the agents, to have something made; its message is started, for `agent` if one is named. */
@@ -92,6 +101,11 @@ export function NewThread({
   }
   useEffect(focusEnd, [])
 
+  const pick = (example: string, all: string[]) => {
+    setText((t) => withExample(t, example, all))
+    requestAnimationFrame(focusEnd)
+  }
+
   const [keys] = useState(sendKeys)
   const send = async () => {
     const body = text.trim()
@@ -117,6 +131,7 @@ export function NewThread({
   return (
     <div className="flex min-h-[var(--chat-height,100dvh)] flex-col lg:min-h-full">
       <header className="sticky top-0 z-20 flex h-(--pane-header) items-center gap-2 border-b bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md md:px-5">
+        <HomeButton />
         <button
           type="button"
           onClick={() => (back ? back.go('arrow') : onClose())}
@@ -171,8 +186,20 @@ export function NewThread({
           </>
         ) : projectFolder !== null ? (
           <>
-            <p>Tell me what you’re working on. I’ll ask about any missing details and propose a folder, agent, notes and any useful jobs for you to review.</p>
-            <Button size="sm" variant="outline" onClick={() => openNewProject(projectFolder)}>Set up by hand</Button>
+            <p>What are you working on? Say it in your own words. I’ll ask about what’s missing, then show you a plan to review before anything is made.</p>
+            <ul className="space-y-1.5 text-muted-foreground">
+              <li>
+                <b className="font-medium text-foreground">A project</b> is a folder for its notes, with an agent of its own that knows them.
+              </li>
+              <li>
+                <b className="font-medium text-foreground">Its jobs</b>, if any help, are what that agent does at set times: a review every Sunday.
+              </li>
+            </ul>
+            {/* From a folder I have, it's known what it's about. */}
+            {!projectFolder && <Examples examples={PROJECT_EXAMPLES} onPick={pick} />}
+            <Button size="sm" variant="ghost" className="-ml-3 text-muted-foreground" onClick={() => openNewProject(projectFolder)}>
+              Set up by hand
+            </Button>
           </>
         ) : makes ? (
           <>
@@ -186,23 +213,7 @@ export function NewThread({
                 morning. One agent can have many.
               </li>
             </ul>
-            <div className="space-y-2">
-              <p className="text-xs text-muted-foreground">For example:</p>
-              {EXAMPLES.map((x) => (
-                <Button
-                  key={x}
-                  size="sm"
-                  variant="outline"
-                  className="flex h-auto min-h-8 whitespace-normal text-left"
-                  onClick={() => {
-                    setText((t) => (untouched(t) || EXAMPLES.includes(t) ? x : `${t.trimEnd()}\n${x}`))
-                    requestAnimationFrame(focusEnd)
-                  }}
-                >
-                  {x}
-                </Button>
-              ))}
-            </div>
+            <Examples examples={EXAMPLES} onPick={pick} />
           </>
         ) : (
           <p className="text-muted-foreground">Ask {who.label} anything: it answers here.</p>
@@ -218,6 +229,26 @@ export function NewThread({
         onSend={send}
         voice={{ id: 'new-thread', label: 'your message' }}
       />
+    </div>
+  )
+}
+
+/** What to start with, when nothing comes to mind: one picked goes in the box, to change or send. */
+function Examples({ examples, onPick }: { examples: Example[]; onPick: (text: string, all: string[]) => void }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-muted-foreground">For example:</p>
+      {examples.map((x) => (
+        <button
+          key={x.text}
+          type="button"
+          onClick={() => onPick(x.text, examples.map((e) => e.text))}
+          className="flex w-full items-center gap-3 rounded-lg border bg-card px-3 py-2.5 text-left hover:bg-accent"
+        >
+          <span aria-hidden className="text-base">{x.icon}</span>
+          <span className="block first-letter:uppercase">{x.text}</span>
+        </button>
+      ))}
     </div>
   )
 }

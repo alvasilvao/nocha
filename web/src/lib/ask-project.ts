@@ -16,6 +16,15 @@ export const untouched = (text: string) => !text.replace(FROM_FOLDER, '').trim()
 /** The folder a message that starts a project names ('' for none); null: it doesn't start one. */
 export const projectStart = (text: string) => FROM_FOLDER.exec(text)?.[1] ?? (text.startsWith(PROJECT) ? '' : null)
 
+/** An example picked: after the start that fits it, in place of one picked before; what I wrote stays, above it. */
+export function withExample(text: string, example: string, examples: string[]) {
+  const picked = examples.find((x) => text.endsWith(x))
+  const before = picked ? text.slice(0, -picked.length) : text
+  if (!untouched(before)) return `${text.trimEnd()}\n${example}`
+  // An example for an agent or a job is a whole sentence: it doesn't go on from "that can".
+  return before === START ? example : before + example
+}
+
 export function askForProject(router: AnyRouter, folder = '') {
   const box = `new-thread:${DM_CHANNEL}`
   if (untouched(keptText(box))) setKeptText(box, folder ? fromFolder(folder) : PROJECT)

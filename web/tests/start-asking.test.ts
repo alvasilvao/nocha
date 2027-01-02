@@ -4,6 +4,7 @@ import { beforeEach, expect, it } from 'vitest'
 import { startMessage } from '#/components/threads/NewThread'
 import { channelAt, hasThreadAt, withoutThread } from '#/lib/channel-link'
 import { paneKey } from '#/lib/page-top'
+import { ONLY_START, projectStart, withExample } from '#/lib/ask-project'
 import { keptText, setKeptText } from '#/lib/kept-text'
 
 const box = () => keptText('new-thread:dm-nocha')
@@ -30,4 +31,16 @@ it('a new thread is open over its DM, or the agents', () => {
   expect([hasThreadAt('/agents/new'), hasThreadAt('/agents/7'), hasThreadAt('/agents'), withoutThread('/agents/7'), channelAt('/agents/7')]).toEqual([true, true, false, '/agents', null])
   // The list stays as it is beside it, though the thread is a route of its own.
   expect(paneKey('/agents/7', '/agents/$thread')).toBe(paneKey('/agents', '/agents'))
+})
+
+it('an example goes after the start it fits, in place of the one picked before', () => {
+  const all = ['a trip', 'a garden']
+  const project = withExample('Nocha, help me create a project for ', 'a trip', all)
+  expect(project).toBe('Nocha, help me create a project for a trip')
+  expect([projectStart(project), ONLY_START.test(project)]).toEqual(['', false])
+  expect(withExample(project, 'a garden', all)).toBe('Nocha, help me create a project for a garden')
+  expect(withExample('Nocha, give Tutor a new job: ', 'Quiz me', ['Quiz me'])).toBe('Nocha, give Tutor a new job: Quiz me')
+  expect(withExample('Nocha, help me create an agent or a job that can ', 'Quiz me', ['Quiz me'])).toBe('Quiz me')
+  expect(withExample('', 'Quiz me', ['Quiz me'])).toBe('Quiz me')
+  expect(withExample('My words', 'Quiz me', ['Quiz me'])).toBe('My words\nQuiz me')
 })
