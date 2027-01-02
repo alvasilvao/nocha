@@ -61,6 +61,7 @@ export function goesToLogin(request: Request, pathname: string) {
   if (request.method !== 'GET') return false
   if (request.headers.get('sec-fetch-mode') !== 'navigate' && !(request.headers.get('accept') ?? '').includes('text/html')) return false
   if (pathname.startsWith('/api/file/')) return (request.headers.get('sec-fetch-dest') ?? 'document') === 'document'
+  if (pathname === '/api/connector-signin') return true // back from a service's page, maybe in another browser
   return !pathname.startsWith('/_serverFn/') && !pathname.startsWith('/api/')
 }
 

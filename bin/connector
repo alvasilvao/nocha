@@ -3,6 +3,8 @@
 
     connector list                 what's set up
     connector add < {"name", "url", "key"}     tries it and keeps it; the page keeps the key
+    connector connect < {"name", "url", "redirect"} or {"id", "redirect"}    without a key: {"connector"}, or {"page"} to sign in on
+    connector finish < {"state", "code", "iss", "error"}     what that page sent back
     connector refresh <id>         asks the server for its tools again
     connector choose <id> < ["tool", …]        the tools jobs may use, and no others
     connector remove <id>
@@ -14,13 +16,15 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+import connector_auth  # noqa: E402
 import connectors  # noqa: E402
 import jobs  # noqa: E402
 
 
 def shown(c):
     """For the page: without the tools' schemas."""
-    return {**c, "keyName": connectors.key_name(c["id"]), "hasKey": bool(jobs.env_value(connectors.key_name(c["id"]))),
+    s = connector_auth.signin(c["id"], c["url"])
+    return {**c, "signedIn": bool(s), "lost": bool(s and s.get("lost")), "keyName": connectors.key_name(c["id"]), "hasKey": bool(jobs.env_value(connectors.key_name(c["id"]))),
             "tools": [{k: t[k] for k in ("name", "description", "readOnly", "on")} for t in c["tools"]]}
 
 
@@ -31,6 +35,13 @@ def main(argv):
     elif cmd == "add" and not args:
         d = json.load(sys.stdin)
         out = shown(connectors.add(str(d.get("name", "")), str(d.get("url", "")), str(d.get("key", ""))))
+    elif cmd == "connect" and not args:
+        d = {k: str(v) for k, v in json.load(sys.stdin).items()}
+        made, page = connectors.connect(d.get("name", ""), d.get("url", ""), d["redirect"], d.get("id", ""))
+        out = {"page": page} if page else {"connector": shown(made)}
+    elif cmd == "finish" and not args:
+        d = {k: str(v) for k, v in json.load(sys.stdin).items()}
+        out = shown(connectors.finish(d.get("state", ""), d.get("code", ""), d.get("iss", ""), d.get("error", "")))
     elif cmd == "refresh" and len(args) == 1:
         out = shown(connectors.refresh(args[0]))
     elif cmd == "choose" and len(args) == 1:

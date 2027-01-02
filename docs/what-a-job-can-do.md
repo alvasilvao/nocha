@@ -159,6 +159,9 @@ A connector is a service's MCP server (`lib/connectors.py`). A run never connect
 the run, makes the call.
 
 - **The key never enters the run.** It's with Nocha's other keys, and sent only to the address you gave: no redirect is followed.
+- **Nor does a sign-in**, made on the service's own page (`lib/connector_auth.py`): it's with the keys too, used only for the
+  address it was made for, and renewed outside the run. One that's over stops the calls until you sign in again. Removing the
+  connector forgets it and asks the service to end it.
 - **Only what you gave**: the connectors the job's rules name, within its agent's limits, and of those the tools you ticked. At
   most 100 calls a run. Nothing asks you before a call, so tick a tool that changes things only if a job may use it unattended.
 - **A tool stays as it was when you added it**: its description is read again only when you press Read again.

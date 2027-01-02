@@ -1,6 +1,8 @@
 // Server functions for Settings → Connectors (server/connectors.server.ts). A key goes in and never comes back out.
 import { createServerFn } from '@tanstack/react-start'
-import { addConnector, chooseTools, listConnectors, refreshConnector, removeConnector } from '#/server/connectors.server'
+import { getRequestHeader } from '@tanstack/react-start/server'
+import { whoUses } from '#/server/agents.server'
+import { addConnector, chooseTools, connectTo, listConnectors, refreshConnector, removeConnector, signInReturn, signInSaid } from '#/server/connectors.server'
 
 export type { Connector } from '#/server/connectors.server'
 
@@ -19,6 +21,20 @@ export const addNewConnector = createServerFn({ method: 'POST' })
     key: String(d.key ?? '').slice(0, 600),
   }))
   .handler(({ data }) => addConnector(data.name, data.url, data.key))
+
+/** Adds one without a key, or gives the service's page to sign in on, which comes back to `origin`. */
+export const connectService = createServerFn({ method: 'POST' })
+  .validator((d: { origin: string; id?: string; name?: string; url?: string }) => ({
+    origin: String(d.origin),
+    to: d.id ? { id: idOf(d.id) } : { name: String(d.name ?? '').slice(0, 100), url: String(d.url ?? '').slice(0, 2000) },
+  }))
+  .handler(({ data }) => connectTo(data.to, signInReturn(data.origin, getRequestHeader('host') ?? null)))
+
+/** How the sign-in I'm back from went; null when there was none. */
+export const getSignInSaid = createServerFn({ method: 'POST' }).handler(() => signInSaid())
+
+/** Which jobs and agents can use the web, and each connector. */
+export const getWhoUses = createServerFn({ method: 'GET' }).handler(() => whoUses())
 
 export const readConnectorAgain = createServerFn({ method: 'POST' })
   .validator(idOf)

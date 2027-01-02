@@ -186,10 +186,10 @@ it('lists the jobs of the project’s agent alone, with their posts, and adds on
   const { keptText, setKeptText } = await import('#/lib/kept-text')
   const job = (name: string, label: string) => ({
     name, label, icon: '🌿', post: { kind: 'channel' as const }, template: null, model: '', models: [], pinned: false, instructions: '', ownPrompt: true,
-    schedule: ['08:00'], paused: false, when: 'Daily 08:00', next: null, last: null, result: 'never' as const, log: [], access: [],
+    schedule: ['08:00'], paused: false, when: 'Daily 08:00', next: null, last: null, result: 'never' as const, log: [], access: [], reach: { web: false, connectors: [] },
   })
   const agent = (id: string, jobs: ReturnType<typeof job>[]) => ({
-    id, label: id, icon: '🌱', about: '', model: '', models: [], default: id === 'nocha', soul: '', limits: null, limitsError: '', limitsAccess: [], dm: null, jobs,
+    id, label: id, icon: '🌱', about: '', model: '', models: [], default: id === 'nocha', soul: '', limits: null, limitsError: '', limitsAccess: [], dm: null, reach: { web: false, connectors: [] }, jobs,
   })
   const agents = { now: Date.now(), page: { errors: {}, agents: [agent('nocha', [job('brief', 'Brief')]), agent('herbs', [job('bed-check', 'Check the beds')])] } }
   const { rerender } = render(<ProjectHome home={home} agents={agents} tab="jobs" query="" />)

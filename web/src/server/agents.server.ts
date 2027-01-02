@@ -2,7 +2,9 @@
 // job's times and how its last run went (bin/nocha-runs), and the housekeeping for Settings. Changes go
 // through bin/agent, which checks them with the job reader and commits them. Not agent.server.ts:
 // that one asks an agent in its DM. Server only.
+import type { Reach, Users } from '#/lib/reach'
 import { binPath, runBin } from '#/server/bin.server'
+import { reachOfRules } from '#/server/connectors.server'
 import { db } from '#/server/db.server'
 import { clearJobsCache, jobsToShow, listJobs } from '#/server/jobs.server'
 import type { JobInfo } from '#/server/jobs.server'
@@ -71,9 +73,12 @@ export type AgentJob = {
   log: string[]
   /** What it may do, in plain words; wide: reaches past the job (all your notes, any command). */
   access: { text: string; wide: boolean }[]
+  /** The web and the connectors it may use. */
+  reach: Reach
 }
 
-export type AgentCard = Omit<AgentInfo, 'jobs'> & { jobs: AgentJob[] }
+/** reach: what it may give its jobs. */
+export type AgentCard = Omit<AgentInfo, 'jobs'> & { jobs: AgentJob[]; reach: Reach }
 
 export type Housekeeping = Pick<RunRow, 'id' | 'description' | 'when' | 'next' | 'last' | 'result'> & { log: string[] }
 
@@ -110,6 +115,7 @@ export async function agentsPage(): Promise<{ agents: AgentCard[]; errors: Recor
   const jobByName = new Map(jobs.map((j) => [j.name, j]))
   const card = (a: AgentInfo): AgentCard => ({
     ...a,
+    reach: reachOfRules([a.limits])[0],
     jobs: a.jobs
       .map((n) => jobByName.get(n))
       .filter((j): j is JobInfo => !!j)
@@ -135,11 +141,28 @@ export async function agentsPage(): Promise<{ agents: AgentCard[]; errors: Recor
           result: r?.result ?? 'never',
           log: r?.log ?? [],
           access: j.access ?? [],
+          reach: reachOfRules([j.rules])[0],
         }
       })
       .sort((x, y) => (x.next ?? Infinity) - (y.next ?? Infinity) || x.label.localeCompare(y.label)),
   })
   return { agents: agents.map(card), errors: { ...agentErrors, ...jobErrors } }
+}
+
+/** Who can use the web ('web'), and each connector by its id: for Settings → Connectors. */
+export async function whoUses(): Promise<{ web: Users; connectors: Record<string, Users> }> {
+  const [{ agents }, { jobs }] = await Promise.all([listAgentInfo(), listJobs()])
+  const label = new Map(agents.map((a) => [a.id, a.label]))
+  const users = (has: (r: { web: boolean; connectors?: string[] }) => boolean, dms: string[] = []): Users => ({
+    jobs: jobs.filter((j) => has(j.rules)).map((j) => ({ name: j.name, label: j.label, icon: j.icon, agent: label.get(j.agent) ?? j.agent })),
+    agents: agents.filter((a) => a.limits && has(a.limits)).map(({ id, label: l, icon }) => ({ id, label: l, icon })),
+    dms,
+  })
+  const ids = new Set([...jobs.map((j) => j.rules), ...agents.map((a) => a.limits)].flatMap((r) => r?.connectors ?? []))
+  return {
+    web: users((r) => r.web, agents.filter((a) => a.dm?.web).map((a) => a.label)),
+    connectors: Object.fromEntries([...ids].map((id) => [id, users((r) => !!r.connectors?.includes(id))])),
+  }
 }
 
 /** The housekeeping (posting results, committing the notes, the backup): Settings → Housekeeping. */

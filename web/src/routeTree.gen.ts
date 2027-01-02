@@ -35,6 +35,7 @@ import { Route as TrashRouteImport } from './routes/trash'
 import { Route as ActivityChar123DayChar125RouteImport } from './routes/activity.{-$day}'
 import { Route as AgentsThreadRouteImport } from './routes/agents.$thread'
 import { Route as ApiCalendarTodayRouteImport } from './routes/api/calendar-today'
+import { Route as ApiConnectorSigninRouteImport } from './routes/api/connector-signin'
 import { Route as ApiEventsRouteImport } from './routes/api/events'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiImgRouteImport } from './routes/api/img'
@@ -196,6 +197,11 @@ const AgentsThreadRoute = AgentsThreadRouteImport.update({
 const ApiCalendarTodayRoute = ApiCalendarTodayRouteImport.update({
   id: '/api/calendar-today',
   path: '/api/calendar-today',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiConnectorSigninRoute = ApiConnectorSigninRouteImport.update({
+  id: '/api/connector-signin',
+  path: '/api/connector-signin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiEventsRoute = ApiEventsRouteImport.update({
@@ -387,6 +393,7 @@ export interface FileRoutesByFullPath {
   '/activity/{-$day}': typeof ActivityChar123DayChar125Route
   '/agents/$thread': typeof AgentsThreadRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
+  '/api/connector-signin': typeof ApiConnectorSigninRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/img': typeof ApiImgRoute
@@ -445,6 +452,7 @@ export interface FileRoutesByTo {
   '/activity/{-$day}': typeof ActivityChar123DayChar125Route
   '/agents/$thread': typeof AgentsThreadRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
+  '/api/connector-signin': typeof ApiConnectorSigninRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/img': typeof ApiImgRoute
@@ -505,6 +513,7 @@ export interface FileRoutesById {
   '/activity/{-$day}': typeof ActivityChar123DayChar125Route
   '/agents/$thread': typeof AgentsThreadRoute
   '/api/calendar-today': typeof ApiCalendarTodayRoute
+  '/api/connector-signin': typeof ApiConnectorSigninRoute
   '/api/events': typeof ApiEventsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/img': typeof ApiImgRoute
@@ -566,6 +575,7 @@ export interface FileRouteTypes {
     | '/activity/{-$day}'
     | '/agents/$thread'
     | '/api/calendar-today'
+    | '/api/connector-signin'
     | '/api/events'
     | '/api/health'
     | '/api/img'
@@ -624,6 +634,7 @@ export interface FileRouteTypes {
     | '/activity/{-$day}'
     | '/agents/$thread'
     | '/api/calendar-today'
+    | '/api/connector-signin'
     | '/api/events'
     | '/api/health'
     | '/api/img'
@@ -683,6 +694,7 @@ export interface FileRouteTypes {
     | '/activity/{-$day}'
     | '/agents/$thread'
     | '/api/calendar-today'
+    | '/api/connector-signin'
     | '/api/events'
     | '/api/health'
     | '/api/img'
@@ -742,6 +754,7 @@ export interface RootRouteChildren {
   TrashRoute: typeof TrashRoute
   ActivityChar123DayChar125Route: typeof ActivityChar123DayChar125Route
   ApiCalendarTodayRoute: typeof ApiCalendarTodayRoute
+  ApiConnectorSigninRoute: typeof ApiConnectorSigninRoute
   ApiEventsRoute: typeof ApiEventsRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiImgRoute: typeof ApiImgRoute
@@ -954,6 +967,13 @@ declare module '@tanstack/react-router' {
       path: '/api/calendar-today'
       fullPath: '/api/calendar-today'
       preLoaderRoute: typeof ApiCalendarTodayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/connector-signin': {
+      id: '/api/connector-signin'
+      path: '/api/connector-signin'
+      fullPath: '/api/connector-signin'
+      preLoaderRoute: typeof ApiConnectorSigninRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/events': {
@@ -1227,6 +1247,7 @@ const rootRouteChildren: RootRouteChildren = {
   TrashRoute: TrashRoute,
   ActivityChar123DayChar125Route: ActivityChar123DayChar125Route,
   ApiCalendarTodayRoute: ApiCalendarTodayRoute,
+  ApiConnectorSigninRoute: ApiConnectorSigninRoute,
   ApiEventsRoute: ApiEventsRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiImgRoute: ApiImgRoute,

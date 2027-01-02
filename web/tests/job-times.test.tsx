@@ -9,7 +9,7 @@ import { timesWords } from '#/lib/schedule-words'
 
 const job = (timezone?: string): AgentJob => ({
   name: 'rome', label: 'Rome', icon: '🌤️', post: { kind: 'channel' }, template: null, model: '', models: [], pinned: false, instructions: '', ownPrompt: false,
-  schedule: ['07:00'], timezone, paused: false, when: 'daily 07:00', next: null, last: null, result: 'never', log: [], access: [],
+  schedule: ['07:00'], timezone, paused: false, when: 'daily 07:00', next: null, last: null, result: 'never', log: [], access: [], reach: { web: false, connectors: [] },
 })
 const zone = () => screen.getByRole('combobox', { name: 'Time zone' })
 

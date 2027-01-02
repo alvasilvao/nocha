@@ -117,7 +117,7 @@ function SettingsPage() {
         <Section
           id="connectors"
           title="Connectors"
-          about="Services your jobs can use, such as GitHub, through their MCP server. A job uses only the ones you give it: when you make it, or by asking Nocha."
+          about="Services your jobs can use, such as Notion or GitHub, and who can use what. A job has only the ones you give it: when you make it, or by asking Nocha."
           className={shows('connectors')}
         >
           {section === 'connectors' && <ConnectorSettings />}

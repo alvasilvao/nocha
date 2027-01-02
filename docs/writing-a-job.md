@@ -90,11 +90,13 @@ questions asked. The run is also confined by the operating system (Landlock): it
 ([What a job can do](what-a-job-can-do.md)). Check what a job may
 do with `bin/nocha exec bin/job-config <name>`, or open the ⓘ in its channel in Nocha.
 
-**Connectors** are services with an MCP server, such as GitHub. Add one in Settings → Connectors: its address, a key if it
-needs one, and the tools jobs may use (those it says only read are ticked to start with). Then give it to a job: Ask Nocha for a
-job that uses it, tick it in New job, or write `connectors` in `job.toml` (its agent's limits need it too). Only
-servers reached at an address work, and not ones that want a sign-in page (OAuth). A job whose connector was removed doesn't run,
-and says why in ~alerts. [How they're held](what-a-job-can-do.md#connectors).
+**Connectors** are services with an MCP server, such as Notion or GitHub. In Settings → Connectors, press Connect: Notion, Linear
+and Todoist open their own page to allow it, and GitHub's steps take you to its token page. Any other goes by its address: with a
+key, or its own sign-in page if that takes apps it doesn't know. Tick the tools jobs may use (those it says only read are
+ticked to start with). Then give it to a job: Ask Nocha for a job that uses it, tick it in New job, or write `connectors`
+in `job.toml` (its agent's limits need it too). That page also shows which jobs and agents can use each one, and the web; so does
+each row on Agents. A job whose connector was removed doesn't run, and says why in ~alerts.
+[How they're held](what-a-job-can-do.md#connectors).
 
 <a id="running-a-job-on-pi"></a>
 

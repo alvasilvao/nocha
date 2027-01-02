@@ -6,6 +6,7 @@ import { askConfirm } from '#/components/Ask'
 import { askNocha } from '#/components/threads/NewThread'
 import { IconTile } from '#/components/IconTile'
 import type { MenuModel } from '#/components/MessageMenu'
+import { ReachChips } from '#/components/ReachChips'
 import { RowMenu, heldRow } from '#/components/RowMenu'
 import { AgentForm } from '#/components/agents/AgentForm'
 import { JobRow } from '#/components/agents/JobRow'
@@ -69,6 +70,7 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
               </span>
             </h2>
             {a.about && <p className="text-sm text-muted-foreground">{a.about}</p>}
+            <ReachChips reach={a.reach} whose="agent" />
           </div>
           <div className="relative z-10 flex shrink-0 items-center gap-1">
             <Button asChild size="sm" variant="outline" className="h-8 max-sm:w-8 max-sm:px-0">

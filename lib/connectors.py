@@ -1,14 +1,15 @@
 """Connectors: MCP servers a job may use (Settings → Connectors; `connectors` in a job's [rules]).
 
     connectors.json in the data folder: [{id, name, url, tools: [{name, description, schema, readOnly, on}]}]
-    CONNECTOR_<ID>_KEY with Nocha's keys: what it signs in with, sent as a Bearer token
+    CONNECTOR_<ID>_KEY with Nocha's keys: what it signs in with, sent as a Bearer token; or a sign-in on the service's
+    own page (lib/connector_auth.py)
 
 A run never connects to one. It asks its proxy (lib/netproxy.py, CONNECTORS_HOST), and this process, which started the
 run, does the calling: so the run never has the key, and can use only the connectors its rules name and the tools I
 ticked. What the tools say of themselves is kept from when I added the connector: a server can't change it later by
 itself, only when I press Read again.
 
-Only servers reached at an address (MCP's Streamable HTTP), without a sign-in page (OAuth).
+Only servers reached at an address (MCP's Streamable HTTP).
 """
 import contextlib
 import fcntl
@@ -21,7 +22,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import connector_auth
 import jobs
+from connector_auth import ConnectorError, NeedsSignIn, Stay
 
 FILE = jobs.ROOT / "connectors.json"
 PROTOCOL = "2025-06-18"
@@ -32,10 +35,6 @@ MAX_CALLS = 100  # a run
 MAX_TOOLS = 200
 ID = re.compile(r"[a-z0-9][a-z0-9-]{0,30}")
 TOOL = re.compile(r"[A-Za-z0-9_./-]{1,128}")
-
-
-class ConnectorError(Exception):
-    pass
 
 
 # ---- what's set up ------------------------------------------------------------------------------
@@ -109,15 +108,21 @@ def _tools(listed, before=None):
     return out
 
 
-def add(name, url, key=""):
-    """A connector, kept only if the server answers and has tools. Its key is the caller's to keep (key_name)."""
+def _named(name):
+    """(the name, its id), refused if it has one already."""
     name = " ".join(name.split())[:40]
     cid = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:30].strip("-")
     if not ID.fullmatch(cid):
         raise ConnectorError("Give it a name, with letters or numbers")
-    url = address(url)
     if not missing([cid]):
         raise ConnectorError(f"There’s a connector called {load(cid)['name']} already")
+    return name, cid
+
+
+def add(name, url, key=""):
+    """A connector, kept only if the server answers and has tools. Its key is the caller's to keep (key_name)."""
+    name, cid = _named(name)
+    url = address(url)
     made = {"id": cid, "name": name, "url": url, "tools": _tools(Server(url, key).tools())}
     if not made["tools"]:
         raise ConnectorError("The server answers, but has no tools")
@@ -128,10 +133,50 @@ def add(name, url, key=""):
     return made
 
 
+def connect(name, url, redirect, cid=""):
+    """Adds one without a key: (it, None), or (None, the page to sign in on) when the server wants that, which then
+    goes back to `redirect` (finish). cid: one that's there, signing in again."""
+    if cid:
+        c = load(cid)
+        name, url = c["name"], c["url"]
+    else:
+        name, _ = _named(name)
+        url = address(url)
+    try:
+        Server(url).tools()
+    except NeedsSignIn as e:
+        return None, connector_auth.begin(url, e.said, redirect, name=name, cid=cid)
+    if cid:  # it wants nothing any more
+        connector_auth.forget(cid)
+        return refresh(cid), None
+    return add(name, url), None
+
+
+def finish(state, code="", iss="", error=""):
+    """Back from the service's page: the connector, made or signed in again."""
+    signin, also = connector_auth.finish(state, code, iss, error)
+    if also["cid"]:
+        if load(also["cid"])["url"] != signin["url"]:
+            raise ConnectorError("that connector has another address now")
+        connector_auth.keep(also["cid"], signin)
+        return refresh(also["cid"])
+    made = add(also["name"], signin["url"], signin["access"])
+    connector_auth.keep(made["id"], signin)
+    return made
+
+
+def server_of(c):
+    """Its server, signed in as it is: on the service's page, with a key, or not."""
+    s = connector_auth.signin(c["id"], c["url"])
+    if s:
+        return Server(c["url"], s["access"], lambda stale: connector_auth.renew(c["id"], stale))
+    return Server(c["url"], jobs.env_value(key_name(c["id"])))
+
+
 def refresh(cid):
     """Asks the server for its tools again. What's ticked stays so; a new one isn't."""
     c = load(cid)
-    listed = Server(c["url"], jobs.env_value(key_name(cid))).tools()
+    listed = server_of(c).tools()
     return _change(cid, lambda x: x.update(tools=_tools(listed, {t["name"]: t["on"] for t in x["tools"]})))
 
 
@@ -152,26 +197,21 @@ def _change(cid, how):
 def remove(cid):
     with _changing() as found:
         found[:] = [c for c in found if c["id"] != cid]
+    connector_auth.forget(cid)
 
 
 # ---- talking to one -----------------------------------------------------------------------------
 
 
-class _Stay(urllib.request.HTTPRedirectHandler):
-    """Follows no redirect: the key would go along."""
-
-    def redirect_request(self, *a):
-        return None
-
-
 class Server:
     """One MCP server, and the session it gave."""
 
-    def __init__(self, url, key=""):
+    def __init__(self, url, key="", renew=None):
         self.url, self.key = url, key
+        self.renew = renew  # the key that's over → a new one (connector_auth.renew); None: it's what it is
         self.session, self.version, self.ready, self.last = None, None, False, 0
         self.lock = threading.Lock()
-        self.opener = urllib.request.build_opener(_Stay)
+        self.opener = urllib.request.build_opener(Stay)
 
     def _post(self, message):
         """Sends a JSON-RPC message; its answer, or None for one that has none."""
@@ -241,14 +281,17 @@ class Server:
             try:
                 return self._ask(method, params)
             except urllib.error.HTTPError as e:
-                if e.code != 404 or not self.session:
+                if e.code == 401 and self.renew:
+                    self.key = self.renew(self.key)
+                elif e.code != 404 or not self.session:
                     raise
-                self.ready = False  # the session is over: once more, with a new one
+                self.ready = False  # the session, or the sign-in, is over: once more, with a new one
                 return self._ask(method, params)
         except urllib.error.HTTPError as e:
+            if e.code == 401 and not self.key:
+                raise NeedsSignIn("The server wants a key", e.headers.get("WWW-Authenticate") or "") from None
             if e.code in (401, 403):
-                raise ConnectorError("The server refuses the key: check it, and what it’s allowed" if self.key else
-                                     "The server wants a key, or a sign-in Nocha can’t do yet") from None
+                raise ConnectorError(f"The server refuses the {'sign-in' if self.renew else 'key'}: check it, and what it’s allowed") from None
             if 300 <= e.code < 400:
                 raise ConnectorError(f"The server has moved: use its new address ({str(e.headers.get('Location'))[:200]})") from None
             raise ConnectorError(f"The server answered {e.code}: is the address right?") from None
@@ -318,7 +361,7 @@ class Connectors:
 
     def __init__(self, ids):
         self.found = {t["name"]: t for t in run_tools(ids)}
-        self.servers = {c["id"]: Server(c["url"], jobs.env_value(key_name(c["id"]))) for c in all_connectors() if c["id"] in ids}
+        self.servers = {c["id"]: server_of(c) for c in all_connectors() if c["id"] in ids}
         self.left, self.lock = MAX_CALLS, threading.Lock()
 
     def __call__(self, asked):

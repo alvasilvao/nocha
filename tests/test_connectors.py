@@ -4,14 +4,17 @@ import os
 import shutil
 import subprocess
 import threading
+import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 from support import CODE, NOCHA, NOTES, agents, jobs, make_job, permissions
 import access
+import connector_auth
 import connectors
 import dm_actions
 import netproxy
@@ -30,7 +33,7 @@ class FakeServer:
     """An MCP server: sessions, a list in two pages, answers as JSON or as a stream."""
 
     def __init__(self):
-        self.seen, self.sessions, self.key, self.stream, self.tools, self.redirect = [], 0, "s3cret", True, TOOLS, None
+        self.seen, self.sessions, self.key, self.stream, self.tools, self.redirect, self.says = [], 0, "s3cret", True, TOOLS, None, ""
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -40,7 +43,7 @@ class FakeServer:
                 if fake.redirect:
                     return self.send(302, b"", {"Location": fake.redirect})
                 if fake.key and self.headers.get("Authorization") != f"Bearer {fake.key}":
-                    return self.send(401, b"no")
+                    return self.send(401, b"no", {"WWW-Authenticate": fake.says})
                 if m["method"] == "initialize":
                     fake.sessions += 1
                     return self.answer(m, {"protocolVersion": "2025-03-26"}, {"Mcp-Session-Id": str(fake.sessions)})
@@ -88,6 +91,7 @@ class Base(unittest.TestCase):
         self.server = FakeServer()
         self.addCleanup(self.server.close)
         self.addCleanup(connectors.FILE.unlink, True)
+        self.addCleanup(connector_auth.FILE.unlink, True)
         self.addCleanup(jobs.KEYS.unlink, True)
         self.addCleanup(shutil.rmtree, NOCHA / "agents", True)
         docker = mock.patch("connectors.address", side_effect=lambda typed: typed)
@@ -150,6 +154,128 @@ class Adding(Base):
             self.assertIn("✗", tool("refresh", "nope").stderr)
             tool("remove", "git-hub")
             self.assertEqual(connectors.all_connectors(), [])
+
+
+BACK = "https://nocha.example.ts.net/api/connector-signin"
+
+
+class SigningIn(Base):
+    """On the service's own page, with a service that lets Nocha register itself."""
+
+    def setUp(self):
+        super().setUp()
+        test, self.asked, self.access, self.refresh, self.more = self, [], 0, 0, {}
+
+        class Service(BaseHTTPRequestHandler):
+            def do_GET(self):
+                at = f"http://127.0.0.1:{test.auth.server_port}"
+                if self.path == "/.well-known/oauth-authorization-server":
+                    return self.say(200, {"issuer": at, "authorization_endpoint": f"{at}/authorize", "token_endpoint": f"{at}/token",
+                                          "registration_endpoint": f"{at}/register", "code_challenge_methods_supported": ["S256"],
+                                          "token_endpoint_auth_methods_supported": ["none"], **test.more})
+                if self.path.startswith("/resource"):
+                    return self.say(200, {"resource": test.server.url, "authorization_servers": [at], "scopes_supported": ["read"]})
+                self.say(404, {})
+
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+                if self.path == "/register":
+                    test.asked.append(("register", json.loads(body)))
+                    return self.say(201, {"client_id": "me", "token_endpoint_auth_method": "none"})
+                f = dict(urllib.parse.parse_qsl(body))
+                test.asked.append((f.get("grant_type", self.path), f))
+                if f.get("refresh_token", f"r{test.refresh}") != f"r{test.refresh}" or f.get("code", "good") != "good":
+                    return self.say(400, {"error": "invalid_grant"})
+                test.access, test.refresh = test.access + 1, test.refresh + 1
+                test.server.key = f"a{test.access}"
+                self.say(200, {"access_token": f"a{test.access}", "refresh_token": f"r{test.refresh}", "token_type": "Bearer"})
+
+            def say(self, code, out):
+                self.send_response(code)
+                self.end_headers()
+                self.wfile.write(json.dumps(out).encode())
+
+            def log_message(self, *a):
+                pass
+
+        self.auth = ThreadingHTTPServer(("127.0.0.1", 0), Service)
+        threading.Thread(target=self.auth.serve_forever, daemon=True).start()
+        self.addCleanup(self.auth.server_close)
+        self.addCleanup(self.auth.shutdown)
+        self.server.says = f'Bearer resource_metadata="http://127.0.0.1:{self.auth.server_port}/resource"'
+
+    def page(self, cid=""):
+        made, page = connectors.connect("Git Hub", self.server.url, BACK, cid)
+        self.assertIsNone(made)
+        return dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(page).query))
+
+    def sign_in(self):
+        return connectors.finish(self.page()["state"], "good")
+
+    def test_makes_the_connector(self):
+        q = self.page()
+        self.assertEqual((q["redirect_uri"], q["scope"], q["resource"], q["code_challenge_method"]), (BACK, "read", self.server.url, "S256"))
+        self.assertEqual(connectors.all_connectors(), [])
+        made = connectors.finish(q["state"], "good")
+        self.assertEqual([t["on"] for t in made["tools"]], [True, False])
+        self.assertNotIn("a1", connectors.FILE.read_text())
+        self.assertEqual(connector_auth.FILE.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(dict(self.asked)["authorization_code"]["resource"], self.server.url)
+        with self.assertRaisesRegex(connectors.ConnectorError, "used already"):
+            connectors.finish(q["state"], "good")
+
+    def test_what_doesnt_finish(self):
+        for given, why in (({"error": "access_denied"}, "didn’t allow"), ({"code": "bad"}, "invalid_grant"),
+                           ({"code": "good", "iss": "https://evil.example"}, "another service")):
+            with self.assertRaisesRegex(connectors.ConnectorError, why):
+                connectors.finish(self.page()["state"], **given)
+        q = self.page()
+        with mock.patch("connector_auth.time.time", return_value=time.time() + 3600), self.assertRaisesRegex(connectors.ConnectorError, "is over"):
+            connectors.finish(q["state"], "good")
+        with self.assertRaisesRegex(connectors.ConnectorError, "is over"):
+            connectors.finish("made up", "good")
+        self.assertEqual(connectors.all_connectors(), [])
+
+    def test_a_service_it_cant_sign_in_to(self):
+        for more, why in (({"registration_endpoint": None}, "only lets apps it knows"), ({"code_challenge_methods_supported": ["plain"]}, "PKCE"),
+                          ({"authorization_endpoint": "javascript:alert(1)"}, "isn’t safe"), ({"token_endpoint": "http://10.0.0.1/x"}, "isn’t safe"),
+                          ({"issuer": "https://evil.example"}, "wants a key")):
+            self.more = more
+            with self.assertRaisesRegex(connectors.ConnectorError, why):
+                self.page()
+
+    def test_renewed_in_a_run_and_once_for_all(self):
+        self.sign_in()
+        one, two = connectors.Connectors(["git-hub"]), connectors.Connectors(["git-hub"])
+        self.server.key = "over"
+        asked = {"tool": "git-hub__list_issues", "args": {"repo": "a"}}
+        self.assertIn("list_issues", one(asked)["text"])
+        self.assertIn("list_issues", two(asked)["text"])  # with the one that's just been renewed
+        self.assertEqual([k for k, _ in self.asked].count("refresh_token"), 1)
+
+    def test_over_until_signed_in_again(self):
+        self.sign_in()
+        connectors.choose("git-hub", ["close_issue"])
+        self.server.key, self.refresh = "over", 99
+        with self.assertRaisesRegex(connectors.ConnectorError, "sign in again"):
+            connectors.Connectors(["git-hub"])({"tool": "git-hub__close_issue", "args": {}})
+        self.assertTrue(connector_auth.signin("git-hub", self.server.url)["lost"])
+        again = connectors.finish(self.page("git-hub")["state"], "good")
+        self.assertEqual([t["on"] for t in again["tools"]], [False, True])
+        self.assertNotIn("lost", connector_auth.signin("git-hub", self.server.url))
+
+    def test_only_for_its_address_and_gone_with_it(self):
+        self.more = {"revocation_endpoint": f"http://127.0.0.1:{self.auth.server_port}/revoke"}
+        self.sign_in()
+        self.assertIsNone(connector_auth.signin("git-hub", "https://other.example/"))
+        connectors.remove("git-hub")
+        self.assertIsNone(connector_auth.signin("git-hub", self.server.url))
+        self.assertEqual(self.asked[-1][0], "/revoke")
+
+    def test_one_that_wants_no_key_is_just_added(self):
+        self.server.key = ""
+        made, page = connectors.connect("Git Hub", self.server.url, BACK)
+        self.assertEqual((made["id"], page, self.asked), ("git-hub", None, []))
 
 
 class Address(unittest.TestCase):
