@@ -79,7 +79,7 @@ shows it):
   from one gets a copy of everything, its own from then on: a change to the template reaches only jobs
   made after it. `template = "<name>"` in `job.toml` says which it was.
   `bin/job-new --list` shows them; `bin/job-new <template> <job>` makes one (`--blank` for an empty job).
-  The templates: brief, check-in, city, daily-review, lesson, monthly-recap, morning, picks (with picks-topics), study, watch
+  The templates: brief, check-in, city, daily-review, lesson, monthly-recap, morning, picks, study, watch
   and weekly-recap.
 
 A folder in `jobs/` without a `job.toml` isn't a job. How to write one: [docs/writing-a-job.md](writing-a-job.md).

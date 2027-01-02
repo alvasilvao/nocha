@@ -2,7 +2,7 @@
 label = "Picks"
 icon = "📚"
 # When it runs: "22:00", "Mon,Thu 07:30", "Mon..Fri 06:00". [] = off. At most 24 a day,
-# an hour apart. After Picks topics (templates/picks-topics/), which chooses what it looks for.
+# an hour apart.
 schedule = ["06:00"]
 post = "channel"
 # Its prompt and script: templates/picks/ (copied into the job, its own from then on; my additions in instructions.md).

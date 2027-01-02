@@ -14,7 +14,7 @@ import { notesHistory, settleNotesHistory } from '#/server/welcome.server'
 export type StarterPart = 'checkin' | 'review' | 'recaps' | 'morning' | 'picks' | 'city' | 'tutor'
 const TEMPLATES: Record<StarterPart, string[]> = {
   checkin: ['check-in'], review: ['daily-review'], recaps: ['weekly-recap', 'monthly-recap'],
-  morning: ['morning'], picks: ['picks', 'picks-topics'], city: ['city'], tutor: ['study'],
+  morning: ['morning'], picks: ['picks'], city: ['city'], tutor: ['study'],
 }
 const RECAPS = [
   { template: 'weekly-recap', label: 'Weekly recap', icon: '🗓', schedule: ['Sun 22:00'] },
@@ -123,13 +123,8 @@ export async function startDay(s: StartSpec): Promise<Started[]> {
     made.push({ part: 'morning', name, label: '☀️ Morning', now: false })
   }
   if (parts.includes('picks')) {
-    // Two jobs: Picks topics finds what I write about, Picks looks for things to read on it.
-    // Making Picks makes both (bin/job-new); a Picks from before that gets the other half.
-    const old = (await haveTemplates()).has('picks')
-    const { name } = old
-      ? await makeJob({ template: 'picks-topics', label: 'Picks topics', icon: '🧭', schedule: ['05:30'], instructions: '' })
-      : await makeJob({ template: 'picks', label: 'Picks', icon: '📚', schedule: ['06:00'], instructions: '' })
-    made.push({ part: 'picks', name, label: old ? '🧭 Picks topics' : '📚 Picks', now: false })
+    const { name } = await makeJob({ template: 'picks', label: 'Picks', icon: '📚', schedule: ['06:00'], instructions: '' })
+    made.push({ part: 'picks', name, label: '📚 Picks', now: false })
   }
   // Not signed in yet: they start when it is (the page starts them itself otherwise).
   if (!(await aiStatus()).loggedIn) queueFirstRuns(made.filter((m) => m.now).map((m) => m.name))

@@ -1,4 +1,4 @@
-"""Picks in two jobs: picks-topics sees the daily notes, without the web; picks gets only its topics."""
+"""Picks: what its prepare takes from my notes and messages, and what it remembers of past picks."""
 import os
 import shutil
 import sqlite3
@@ -11,7 +11,7 @@ from support import CODE, NOCHA, NOTES, make_job
 
 
 class Prepare(unittest.TestCase):
-    def run_prepare(self, job, template="picks-topics", db=NOCHA / "none.db"):
+    def run_prepare(self, job, template="picks", db=NOCHA / "none.db"):
         return subprocess.run([sys.executable, str(CODE / "templates" / template / "prepare")], capture_output=True, text=True,
                               cwd=job.dir, env={**os.environ, "JOB_DIR": str(job.dir), "NOCHA_DB": str(db)})
 
@@ -51,6 +51,7 @@ class Prepare(unittest.TestCase):
         db.execute("CREATE TABLE channels (id TEXT, name TEXT)")
         db.execute("CREATE TABLE messages (id INTEGER PRIMARY KEY, channel_id TEXT, thread_id INTEGER, author TEXT, "
                    "body TEXT, created_at INTEGER, note_id TEXT, hidden_at INTEGER)")
+        db.execute("CREATE TABLE reactions (message_id INTEGER, emoji TEXT, created_at INTEGER)")
         db.executemany("INSERT INTO channels VALUES (?, ?)", [("cycling", "cycling"), ("dm-nocha", "dm-nocha")])
         now = int(time.time() * 1000)
         db.executemany("INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
@@ -69,25 +70,26 @@ class Prepare(unittest.TestCase):
         for no in ("the job's words", "a private thing", "an old reply", "a deleted reply", "a note's post", "my questions:", "tutor's map", "not set"):
             self.assertNotIn(no, r.stdout)
 
-    def test_picks_gets_the_topics_and_not_the_notes(self):
-        topics = make_job("p-topics", 'label = "T"\ntemplate = "picks-topics"\n[rules]\nread = ["job"]\n')
-        job = make_job("p", 'label = "P"\ntemplate = "picks"\n[rules]\nweb = true\nread = ["job"]\n')
-        for j in (topics, job):
-            self.addCleanup(shutil.rmtree, j.dir)
-            (j.dir / "data").mkdir(exist_ok=True)
-        self.assertEqual(self.run_prepare(job, "picks").returncode, 10)
-        (topics.dir / "data" / "2026-01-03.md").write_text("- raised beds\n")
-        r = self.run_prepare(job, "picks")
+    def test_it_remembers_what_it_picked_and_when_it_last_ran(self):
+        daily = NOTES / "Daily"
+        shutil.rmtree(daily, ignore_errors=True)
+        daily.mkdir()
+        self.addCleanup(shutil.rmtree, daily)
+        (daily / "2026-01-03.md").write_text("Thinking about raised beds\n")
+        job = make_job("p", 'label = "P"\ntemplate = "picks"\n')
+        self.addCleanup(shutil.rmtree, job.dir)
+        (job.dir / "data" / "picks").mkdir(parents=True)
+        (job.dir / "data" / "given.jsonl").write_text(
+            '{"date": "2026-01-01", "kind": "book", "title": "No Dig", "url": "https://x.example", "because": "soil"}\n'
+            'not json\n{"date": "2026-01-02", "kind": "film", "title": "Dirt", "url": "https://y.example"}\n')
+        r = self.run_prepare(job)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("raised beds", r.stdout)
-        (job.dir / "data" / "skipped.txt").write_text("x\n")
-        os.utime(job.dir / "data" / "skipped.txt", (time.time() + 60,) * 2)
-        self.assertEqual(self.run_prepare(job, "picks").returncode, 10)
-        shutil.rmtree(topics.dir)
-        r = self.run_prepare(job, "picks")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("picks-topics", r.stderr)
-        topics.dir.mkdir()
+        self.assertIn("- 2026-01-01 book: No Dig — https://x.example (on: soil)", r.stdout)
+        self.assertLess(r.stdout.index("Dirt"), r.stdout.index("No Dig"))  # newest first
+        last = job.dir / "data" / "picks" / "2026-01-03.md"  # a result in a subfolder counts as a run too
+        last.write_text("# Picks\n")
+        os.utime(last, (time.time() + 60,) * 2)
+        self.assertEqual(self.run_prepare(job).returncode, 10)
 
 
 if __name__ == "__main__":

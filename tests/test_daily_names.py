@@ -195,7 +195,7 @@ class Scripts(unittest.TestCase):
         self.assertIn(f"Yesterday’s note: [[{note}]]", brief)
         self.assertIn("number1x", brief)
         self.assertIn("number1x", self.run_it("templates/check-in/prepare", "--force", "--dry-run"))
-        self.assertIn(f"#### {note.rsplit('/', 1)[-1]}", self.run_it("templates/picks-topics/prepare"))
+        self.assertIn(f"#### {note.rsplit('/', 1)[-1]}", self.run_it("templates/picks/prepare"))
         code = ("import sys, datetime as dt; sys.path.insert(0, sys.argv[1]); import recap; t = dt.date.today(); w = dt.timedelta(days=1)\n"
                 "recap.run(t - 6 * w, t, t, 3, 500)")
         r = subprocess.run([sys.executable, "-c", code, str(CODE / "templates" / "weekly-recap")], env=self.env, cwd=self.job, capture_output=True, text=True)

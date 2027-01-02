@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """Context for the picks job (bin/job-run puts this in place of {{CONTEXT}}).
 
-What to look for comes from the picks-topics job, which reads my daily notes.
-Plus what was already picked (data/given.jsonl) and how I
+What I've been into lately comes only from my own words: the daily notes changed since the last run, what I
+wrote in channels since then (never DMs, nor what a job posted: that isn't my interest), and my goal and
+questions in each study topic's note. Plus what was already picked, and on what topic (data/given.jsonl), and how I
 reacted to past picks (my replies and reactions), so it never repeats itself and learns what I like.
 
-Exits 10 (bin/job-run: skip the run) when there are no topics newer than the last run, or they're more
-than 2 days old. The last run is the newest of data/<date>.md and data/skipped.txt. Fails when there's no
-picks-topics job.
+Exits 10 (bin/job-run: skip the run) if no daily note with something in it changed since the last
+run. The last run is the newest of data/<date>.md (in a subfolder too) and data/skipped.txt; before any, the last 2 days.
 """
+import datetime as dt
 import json
 import os
 import pathlib
 import re
 import sqlite3
 import sys
-import time
 
 # The job this runs for: JOB_DIR (bin/job-run sets it), else the folder it's run from.
 JOB_DIR = pathlib.Path(os.environ.get("JOB_DIR") or os.getcwd()).resolve()
@@ -24,25 +24,59 @@ import jobs  # noqa: E402
 
 DB = pathlib.Path(os.environ.get("NOCHA_DB", jobs.ROOT / "state" / "nocha.db"))
 GIVEN_SHOWN = 80  # past picks listed, newest first
+NOTE_CHARS = 6000  # per note
+MESSAGES_SHOWN = 40  # my newest messages
+MESSAGE_CHARS = 500  # per message, and per study section
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def topics_job():
-    """The job that chooses the topics: made with this one (<its name>-topics), else any of that kind."""
-    names = [f"{JOB_DIR.name}-topics", *sorted(p.name for p in jobs.JOBS.iterdir() if jobs.is_job(p))]
-    for name in names:
-        try:
-            if jobs.load(name).template == "picks-topics":
-                return jobs.JOBS / name
-        except jobs.JobError:
+def last_run():
+    data = JOB_DIR / "data"
+    marks = [p for p in data.rglob("*.md") if DAY.match(p.stem)] + [data / "skipped.txt"]
+    times = [p.stat().st_mtime for p in marks if p.exists()]
+    return dt.datetime.fromtimestamp(max(times)) if times else dt.datetime.now() - dt.timedelta(days=2)
+
+
+def daily_notes(since):
+    out = []
+    for p in jobs.daily_files().values():
+        if p.is_symlink() or dt.datetime.fromtimestamp(p.stat().st_mtime) < since:
             continue
-    return None
+        text = re.sub(r"(?s)\A---\n.*?\n---\n", "", p.read_text(errors="replace")).strip()
+        if re.search(r"\w", re.sub(r"(?m)^#.*$", "", text)):
+            out.append((p.stem, text[:NOTE_CHARS]))
+    return out
 
 
-def newest(folder, *more):
-    """The newest of a job's data/<date>.md, and `more`, with its time; (None, 0) when there's none."""
-    files = [p for p in (folder / "data").glob("*.md") if DAY.match(p.stem)] + [folder / "data" / n for n in more]
-    return max(((p, p.stat().st_mtime) for p in files if p.exists()), key=lambda x: x[1], default=(None, 0))
+def messages(since):
+    """What I wrote in channels and their threads since then, oldest first, with the first line of the post I
+    answered. Not DMs, and not posts that are notes (the daily notes are above)."""
+    rows = db_rows(
+        """SELECT c.name, m.body, p.body FROM messages m JOIN channels c ON c.id = m.channel_id
+           LEFT JOIN messages p ON p.id = m.thread_id
+           WHERE m.author = 'me' AND m.note_id IS NULL AND m.hidden_at IS NULL AND m.created_at >= ?
+           AND m.channel_id NOT LIKE 'dm-%' ORDER BY m.id DESC LIMIT ?""",
+        (int(since.timestamp() * 1000), MESSAGES_SHOWN))
+    out = []
+    for channel, body, post in reversed(rows):
+        first = next((l.strip("#> 🗒") for l in (post or "").splitlines() if l.strip("#> 🗒")), "")
+        out.append(f"- ~{channel}{f', under “{first[:80]}”' if first else ''}: {' '.join(body.split())[:MESSAGE_CHARS]}")
+    return out
+
+
+def studying():
+    """My goal and my questions in each study topic's note: the parts of it I write."""
+    out = []
+    for p in sorted((jobs.NOTES / "Study").glob("*.md")):
+        if p.is_symlink():
+            continue
+        text = p.read_text(errors="replace")
+        for title in ("My goal", "My questions"):
+            m = re.search(rf"(?ms)^## {title}[ \t]*\n(.*?)(?=^## |\Z)", text)
+            words = " ".join(m[1].split())[:MESSAGE_CHARS] if m else ""
+            if re.search(r"\w", words) and not words.startswith("(not set"):  # the tutor's placeholder
+                out.append(f"- {p.stem}, {title.lower()}: {words}")
+    return out
 
 
 def db_rows(sql, args):
@@ -76,7 +110,8 @@ def given():
     for line in f.read_text().splitlines() if f.exists() else []:
         try:
             r = json.loads(line)
-            out.append(f"- {r.get('date', '')} {r.get('kind', '')}: {r.get('title', '')} — {r.get('url', '')}")
+            why = f" (on: {r['because']})" if r.get("because") else ""
+            out.append(f"- {r.get('date', '')} {r.get('kind', '')}: {r.get('title', '')} — {r.get('url', '')}{why}")
         except (json.JSONDecodeError, AttributeError):
             pass
     return out[::-1][:GIVEN_SHOWN]
@@ -88,19 +123,20 @@ def section(title, items):
 
 
 def main():
-    source = topics_job()
-    if not source:
-        sys.exit("Picks no longer reads your notes: it needs the job that chooses its topics. In Nocha, open "
-                 "Superpower your notes and add Picks, or run bin/job-new picks-topics picks-topics")
-    topics, at = newest(source)
-    if not topics or at <= newest(JOB_DIR, "skipped.txt")[1] or at < time.time() - 2 * 86400:
-        print("no new topics", file=sys.stderr)
+    since = last_run()
+    notes = daily_notes(since)
+    if not notes:
+        print(f"no daily note changed since {since:%Y-%m-%d %H:%M}", file=sys.stderr)
         sys.exit(10)
-    section("What to look for", [topics.read_text(errors="replace").strip()[:3000]])
-    past = reactions()
-    if past:
+    section(f"My daily notes changed since {since:%Y-%m-%d %H:%M}",
+            [f"#### {day}\n````markdown\n{text}\n````\n" for day, text in notes])
+    if wrote := messages(since):
+        section("What I wrote in channels since then", wrote)
+    if study := studying():
+        section("What I'm studying (my goals and questions)", study)
+    if past := reactions():
         section("How I reacted to past picks", past)
-    section("Already picked (never repeat these)", given() or ["- nothing yet"])
+    section("Already picked (never repeat these, nor their topics unless I wrote something new on them)", given() or ["- nothing yet"])
 
 
 if __name__ == "__main__":

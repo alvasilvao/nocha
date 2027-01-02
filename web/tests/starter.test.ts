@@ -59,7 +59,7 @@ describe('superpower your notes', () => {
     // The days are Journal's, the lessons Tutor's, the rest Nocha's.
     for (const name of ['check-in', 'daily-review', 'weekly-recap', 'monthly-recap', 'morning']) expect(job(name)).toContain('agent = "journal"')
     expect(job('study-italian')).toContain('agent = "tutor"')
-    for (const name of ['picks', 'picks-topics', 'city']) expect(job(name)).not.toMatch(/^agent =/m)
+    for (const name of ['picks', 'city']) expect(job(name)).not.toMatch(/^agent =/m)
     const { agents, errors } = await listAgentInfo()
     expect(errors).toEqual({})
     expect(agents.map((a) => [a.id, /^Who I am: /.test(a.soul)])).toEqual([['nocha', true], ['journal', true], ['tutor', true]])
