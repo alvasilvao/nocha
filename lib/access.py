@@ -2,7 +2,8 @@
 runs' flags (runner.run_rules), the OS confinement (runner.run), bin/bot-reply, bin/job-session
 and the Permissions page follow it.
 
-Each gets what I gave it, and nothing more: a job what its rules name, an agent's DM what its limits do. A
+Each gets what I gave it, and nothing more: an agent what its limits say, in its DM as in its jobs, and a job with [rules]
+of its own only those. A
 web page can hold text that tells an agent what to do, so the web together with my private notes could send
 them out. That's mine to choose, with no warning each time (the page says it once, WHY): what I
 haven't chosen never has both. An Access with the web and all my notes can't be made unless it's `chosen`
@@ -24,27 +25,27 @@ import jobs
 import agents
 import permissions
 
-RULE = "Each job and agent can do only what you gave it."
-WHY = ("You say what you want, and Nocha gives the job the access that needs. You see it before the job is made, "
-       "and only you can add to it. Take care with one thing: a web page can hold text that tells an agent what to "
+RULE = "Each agent can reach only what you gave it."
+WHY = ("You say what an agent can reach once, and it's the same when you talk to it and in its jobs. A job may have less "
+       "than its agent, never more. Only you can add to it. Take care with one thing: a web page can hold text that tells an agent what to "
        "do, so one with both the web and private notes could be tricked into sending them out. "
        "That's yours to decide.")
 
 # reads, web, writes, jobs: what the page's table says of each. id: the function here.
 SITUATIONS = [
     {"id": "run", "title": "A job’s run", "what": "On its schedule, or when you press Run now.",
-     "reads": "The folders the job names. Without the web, also what its script hands it", "web": "If the job allows it",
-     "writes": "Only where the job says", "jobs": "Nothing"},
+     "reads": "What its agent can, or less if the job says so. Without the web, also what its script hands it", "web": "If its agent has it, unless the job goes without",
+     "writes": "Where its agent can, or less if the job says so", "jobs": "Nothing"},
     {"id": "thread", "title": "A reply under a job’s post", "what": "The job that wrote the post answers.",
-     "reads": "All of them, or only the job’s folders if it has the web. For a project agent’s job, its and the agent’s folders", "web": "If the job allows it",
-     "writes": "Where your notes’ rules allow, or only the job’s folders if it has the web. For a project agent’s job, only where either may",
+     "reads": "What the agent can, or only the job’s folders if it has the web", "web": "If the job has it",
+     "writes": "For an agent with all your notes, where your notes’ rules allow. Otherwise where the agent or the job may, or only the job’s folders if it has the web",
      "jobs": "Its own prompt, instructions and times, when you ask. A script for it, once you approve it"},
     {"id": "dm", "title": "A direct message", "what": "The agent answers in its DM.",
-     "reads": "A project agent starts with its folders. Otherwise all notes, or only named folders if it has the web, unless you gave it both", "web": "If its limits allow it",
-     "writes": "Where its limits allow, and its own DM folder", "jobs": "Its own jobs’, when you ask; Nocha, any job’s times too"},
+     "reads": "What you gave it, and its own DM folder", "web": "If you gave it",
+     "writes": "Where you let it, and its own DM folder", "jobs": "Its own jobs’, when you ask; Nocha, any job’s times too"},
     {"id": "mention", "title": "An @mention in a thread", "what": "The agent you name answers that one reply.",
-     "reads": "The same as in its direct messages, without its DM folder", "web": "If its limits allow it",
-     "writes": "Where its limits allow", "jobs": "Nothing"},
+     "reads": "The same as in its direct messages, without its DM folder", "web": "If you gave it",
+     "writes": "Where you let it", "jobs": "Nothing"},
 ]
 
 
@@ -126,13 +127,13 @@ def run(job):
 def thread(job):
     """An answer in a job's thread: the whole vault by its own rules, but not for a job with the web or a connector, whose
     conversation holds what pages (or a server) said. That one reads only the notes its job may, and writes only its
-    job's places that the vault's rules don't keep from conversations. Nor for a project agent's (dm =
-    "folders"): without the web it has its job's places and those of its agent's DM."""
+    job's places that the vault's rules don't keep from conversations. Nor for an agent that doesn't have all the notes:
+    without the web it has its job's places and its agent's."""
     try:
         agent = agents.load_agent(job.agent)
     except jobs.JobError:
-        agent = None  # it may be a project's: only the job's own places
-    if not job.rules.outside and agent and agent.dm != "folders":
+        agent = None  # only the job's own places
+    if not job.rules.outside and agent and permissions.all_notes(agents.limits(agent)):
         write, keep = vault_places(jobs.NOTES)
         return Access(False, True, [pathlib.Path(jobs.NOTES)], write, keep, by_vault=True)
     permissions.make_home_notes(job)  # Landlock grants only what exists; refuses one that's a link
@@ -146,21 +147,19 @@ def thread(job):
     return Access(job.rules.web, whole, own + read, write, keep, chosen=whole, connectors=bool(job.rules.connectors))
 
 
-def dm_choice(agent, lim):
-    """Whether an agent's limits leave a choice in its DM: they have the web and all the notes, and it
-    isn't the default agent. agent.toml's `dm` says which it keeps, or both; the notes when it doesn't."""
-    return lim.web and permissions.web_and_vault(lim) and not agent.default
+def dm_kept(agent, lim):
+    """What its DM still keeps out of what it has, from before they were the same: "notes" (no web) or "web" (not all the
+    notes); "" for none. Only for one with both."""
+    return agent.dm if agent.dm in ("notes", "web") and lim.web and permissions.all_notes(lim) and not agent.default else ""
 
 
 def dm(agent, own=()):
-    """An answer in an agent's DM. In folders mode it reads only named places and its DM folder.
-    Otherwise without the web it reads all the notes; with it, only the folders its limits name and `own`, its DM's folder, unless I chose both for it. The default agent has both. It writes in its limits' notes
-    places and `own` (`job` places are its jobs' own)."""
+    """An answer in an agent's DM: what its limits say, and `own`, its DM's folder, which it may also write
+    (`job` places are its jobs' own)."""
     lim = agents.limits(agent)
-    choice = dm_choice(agent, lim)
-    web = lim.web and not (choice and agent.dm not in ("web", "both"))
-    both = web and (agent.default or (choice and agent.dm == "both"))
-    everything = (not web and agent.dm != "folders") or both
+    kept = dm_kept(agent, lim)
+    web = lim.web and kept != "notes"
+    everything = permissions.all_notes(lim) and kept != "web"
 
     def named(places):
         paths = [permissions.real_place(agent.dir, p) for p in places if p.partition(":")[0] == "notes"]
@@ -170,16 +169,16 @@ def dm(agent, own=()):
     write, keep = _within(writes)
     keep = [k for k in keep if not any(k == p.resolve() for p in write)]
     read = [pathlib.Path(jobs.NOTES)] if everything else list(dict.fromkeys(map(pathlib.Path, [*named(lim.read), *writes])))
-    return Access(web, everything, read, write, keep, lim, both)
+    return Access(web, everything, read, write, keep, lim, everything)
 
 
 def mention(agent):
-    """An agent named with @ in a thread: its own limits, as in its DM (without the DM's folder)."""
+    """An agent named with @ in a thread: what it can reach, as in its DM (without the DM's folder)."""
     return dm(agent)
 
 
 def dm_words(agent):
-    """An agent's DM for the pages: {web, all_notes, choice, reads, writes}; the last two in plain words."""
+    """An agent's DM for the pages: {web, all_notes, kept, reads, writes}; the last two in plain words."""
     may = dm(agent)
     vault = jobs.NOTES.resolve()
 
@@ -187,5 +186,5 @@ def dm_words(agent):
         folders = [f"{p.resolve().relative_to(vault)}/" for p in places if p.resolve() != vault]
         return "all your notes" if len(folders) < len(places) else ", ".join(folders)
 
-    return {"web": may.web, "all_notes": may.all_notes, "choice": dm_choice(agent, may.limits),
+    return {"web": may.web, "all_notes": may.all_notes, "kept": dm_kept(agent, may.limits),
             "reads": words(may.read), "writes": words(may.write)}

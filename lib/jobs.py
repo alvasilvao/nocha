@@ -6,7 +6,7 @@
     post = "channel"                      # "none", or { thread = "daily", under = "{daily}/{date}" }
     max_minutes = 20                      # a run is stopped after this long (default 20)
 
-    [rules]                               # what a run of it may do
+    [rules]                               # only for a job with less than its agent; none: what its agent can
     web = true
     agents = false                        # may start helper agents
     shell = false                         # any command (true), or only `commands`
@@ -22,9 +22,9 @@ which template it was made from: its prompt and scripts were copied from templat
 
 Every job belongs to an agent (`agent = "tutor"`; none: the default agent, Nocha). In the data
 folder, agents/<id>/ has agent.toml (its name, icon and what it's for), soul.md (who it is: every run
-of its jobs reads it first) and limits.toml (the most its jobs may do, the same keys as [rules]; none:
-ASSISTANT_LIMITS for Nocha, DEFAULT_LIMITS for any other). A job outside its agent's limits
-isn't run (load refuses it). `paused = true` keeps a job's times but doesn't run it.
+of its jobs reads it first) and limits.toml (what it can reach, in its DM and its jobs, the same keys as [rules]; none:
+ASSISTANT_LIMITS for Nocha, DEFAULT_LIMITS for any other). A job has less than its agent, never more: of what its
+[rules] name it gets what the agent has too (fit). `paused = true` keeps a job's times but doesn't run it.
 
 Every run of a job with a job.toml follows its rules (runner.run_rules) and writes only to its
 `write` places, enforced by the OS too (runner.run, confine). Places and command names, never
@@ -43,7 +43,7 @@ from nocha_home import (  # noqa: F401
     is_time_zone,    instructions_files, JobError, JOBS, in_use, KEYS, LOGS, model_that_counts, models_from, models_toml, NAME, NOTES, pi_model, PI_PROVIDERS, provider_of, REPLY, ROOT, runs_on,
     SETTINGS, settings, STATE, TEMPLATES, time_zone, toml_text, tomllib, use_time_zone, VOICE, with_folders, with_model,
 )
-from permissions import access, beyond, tool_rules, RULE_KEYS, Rules, rules_from, writable
+from permissions import access, beyond, inherited, tool_rules, RULE_KEYS, Rules, rules_from, within, writable
 from agents import agent_exists, agent_of, all_agents, DEFAULT_AGENT, limits, load_agent, soul
 
 MANIFEST = "job.toml"
@@ -92,6 +92,8 @@ class Job:
     pinned: bool = False             # job.toml says its engine: it keeps to it whatever is in use
     timezone: str = ""               # where its times and its runs' dates are; "": wherever I am (Settings → Profile)
     gather: str = ""                 # what its gather.py uses: "web" or "notes" ("": it has none)
+    own_rules: bool = True           # it has [rules]; else it may do what its agent can
+    held: tuple = ()                 # what its [rules] name that its agent doesn't have, in words (fit)
 
     @property
     def channel_name(self):
@@ -134,7 +136,7 @@ def load(name_or_dir):
         raise JobError(f"jobs/{d.name}: no {MANIFEST} (bin/job-new makes one)")
     job = from_manifest(d, (d / MANIFEST).read_text())
     if d.resolve().parent == JOBS.resolve():
-        check_limits(job)
+        job = fit(job)
     return job
 
 
@@ -184,6 +186,8 @@ def from_manifest(d, text):
     if not isinstance(r, dict) or set(r) - set(RULE_KEYS):
         raise JobError(f"{where}: [rules] holds only {', '.join(RULE_KEYS)}")
     rules = rules_from(r, where, d, "rules.")
+    if "rules" not in m and d.resolve().parent == JOBS.resolve():
+        rules = inherited(limits(load_agent(agent)))
     for p in rules.write:
         base, _, sub = p.partition(":")
         if base == "job" and is_setup(sub.strip("/").split("/")[0]):
@@ -208,16 +212,20 @@ def from_manifest(d, text):
                        f'one of {", ".join(PI_PROVIDERS)}')
     model = runs_on(own_engine, own, load_agent(agent).models)
     return Job(d.name, d, label, icon, [s.strip() for s in schedule], post, template, rules, max_minutes, agent, paused,
-               own_engine == "claude", model, own, own_engine == "pi", timezone, gather)
+               own_engine == "claude", model, own, own_engine == "pi", timezone, gather, "rules" in m)
 
 
-def check_limits(job):
-    """Raises JobError when the job asks for more than its agent allows."""
+def fit(job):
+    """The job with what its agent can reach too, and nothing past that (job.held says what it goes without)."""
     agent = agent_of(job)
-    more = beyond(job.rules, limits(agent))
-    if more:
-        raise JobError(f"jobs/{job.name}: needs more than {agent.label} allows: {', '.join(more)} (widen "
-                       f"{agent.label} on the Agents page, or give the job to another agent)")
+    lim = limits(agent)
+    held = beyond(job.rules, lim)
+    if not held:
+        return job
+    if job.gather == "web" and not lim.web:
+        raise JobError(f"jobs/{job.name}: its {GATHER} uses the web, which {agent.label} doesn't have (give it on the "
+                       "Agents page, or give the job to another agent)")
+    return dataclasses.replace(job, rules=within(job.rules, lim), held=tuple(held))
 
 
 def instructions(job):

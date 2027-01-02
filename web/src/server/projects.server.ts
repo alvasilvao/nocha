@@ -87,7 +87,7 @@ export async function createProject(input: ProjectInput, overviewText?: string) 
   try {
     const place = 'notes:' + folder
     const made = await newAgent({
-      label: input.agentName ?? name, icon, dm: 'folders', about: 'Project assistant for ' + name,
+      label: input.agentName ?? name, icon, about: 'Project assistant for ' + name,
       soul: projectSoul(name, folder, description, instructions),
       limits: { web: input.web === undefined || input.web === true, agents: false, shell: false, commands: [], read: ['job', place], write: input.write === true ? ['job', place] : ['job'] },
     })
@@ -260,7 +260,7 @@ export const renewProjectAgent = (id: number) => whileChanging(id, async (p) => 
   const agent = agentOfDm(p.channel)!
   const place = 'notes:' + p.folder
   await newAgent({
-    id: agent, label: agent, icon, dm: 'folders', about: 'Project assistant for ' + p.name,
+    id: agent, label: agent, icon, about: 'Project assistant for ' + p.name,
     soul: projectSoul(p.name, p.folder, description, projectInstructions),
     limits: { web: false, agents: false, shell: false, commands: [], read: ['job', place], write: p.remember ? ['job', place] : ['job'] },
   })
@@ -370,8 +370,6 @@ export async function updateProject(input: ProjectSettings) {
     const write = agent.limits.write.filter((item) => item !== place)
     if (input.write) write.push(place)
     const limits = { ...agent.limits, write, web: input.web }
-    if (input.web && !settings.web && [...limits.read, ...limits.write].includes('notes'))
-      throw new Error('Choose how to combine web and full vault access on the Agents page.')
     const edited = await editAgent(agent.id, { label: input.agentName, icon, soul, about: agent.about === 'Project assistant for ' + p.name ? 'Project assistant for ' + name : agent.about, limits })
     try {
       db.transaction(() => {

@@ -153,7 +153,10 @@ function JobDetail({ j, agent, agents, forms, setForms }: { j: AgentJob; agent: 
               disabled={busy}
               onChange={(to) => {
                 const target = agents.find((a) => a.id === to)
-                if (to !== agent.id) void change(() => moveJobTo({ data: { job: j.name, agent: to } }), `${j.label} is ${target?.label ?? to}'s now`)
+                if (to !== agent.id) void change(async () => {
+                  const { held } = await moveJobTo({ data: { job: j.name, agent: to } })
+                  toast(`${j.label} is ${target?.label ?? to}'s now${held.length ? `. It goes without what ${target?.label ?? to} doesn’t have: ${held.join(', ')}` : ''}`)
+                })
               }}
               options={agents.map((a) => ({ value: a.id, label: `${a.icon} ${a.label}` }))}
               className="h-7"

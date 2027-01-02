@@ -2,7 +2,6 @@ import { DEFAULT_AGENT } from '#/lib/dm'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { Check, ChevronRight, Loader2, MessageCircle, Plus, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { ConnectorChoice } from '#/components/ConnectorSettings'
 import { askNocha } from '#/components/threads/NewThread'
 import { JobZone } from '#/components/agents/JobZone'
 import { IconTile } from '#/components/IconTile'
@@ -13,16 +12,15 @@ import { TimeField } from '#/components/ui/date-time'
 import { getAiStatus } from '#/functions/ai-login'
 import { Gallery } from '#/components/Gallery'
 import { getStarter } from '#/functions/starter'
-import { createCustomJob, createNewJob, customJobNeeds, getNewJobPage, newJobNeeds } from '#/functions/new-job'
-import type { JobTemplate } from '#/functions/new-job'
-import type { Limits } from '#/functions/agents'
+import { createCustomJob, createNewJob, getNewJobPage, newJobNeeds } from '#/functions/new-job'
+import type { Access, JobTemplate } from '#/functions/new-job'
 import { DAYS, MAX_TIMES, formatEntry, ordinal, parseEntry, timesWords } from '#/lib/schedule-words'
 import type { Day, Slot } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
 import { channelLink } from '#/lib/channel-link'
 
 // New job, made here: ideas from the gallery (one answer, and its first run starts at once), the templates, or one
-// written by hand; its card has every field and says what it may do. Saying what you want is for Nocha's DM
+// written by hand; its card has every field and says what it may do: a template's rules, or what its agent can. Saying what you want is for Nocha's DM
 // (Ask Nocha, on top). Nothing is made until Create; then run it now and watch it (server/new-job.server.ts).
 export const Route = createFileRoute('/new-job')({
   validateSearch: (s: Record<string, unknown>): { agent?: string; idea?: string; template?: string } => ({
@@ -40,12 +38,11 @@ export const Route = createFileRoute('/new-job')({
   component: NewJob,
 })
 
-/** A job from a template, or (custom) one of my own: its prompt and rules, no template. */
-type Custom = { prompt: string; rules: Limits }
+/** A job from a template, or (custom) one of my own: its prompt, no template. It can do what its agent can. */
+type Custom = { prompt: string }
 type Form = { template: JobTemplate | null; custom: Custom | null; label: string; icon: string; slots: Slot[]; timezone: string; instructions: string; web: boolean }
 /** The job being made; its number changes with every new one, so it starts afresh. */
 type Card = { form: Form; n: number }
-const OWN_RULES: Limits = { web: false, agents: false, shell: false, read: ['job'], write: ['job:data'], commands: [] }
 
 const slotsOf = (schedule: string[]) => {
   const s = schedule.map(parseEntry).filter((x): x is Slot => !!x)
@@ -53,7 +50,7 @@ const slotsOf = (schedule: string[]) => {
 }
 
 function NewJob() {
-  const { templates, ideas, starter } = Route.useLoaderData()
+  const { templates, ideas, agents, starter } = Route.useLoaderData()
   const { agent, idea, template } = Route.useSearch()
   const router = useRouter()
   const [card, setCard] = useState<Card | null>(null)
@@ -66,9 +63,9 @@ function NewJob() {
   const fromTemplate = (t: JobTemplate) =>
     show({ template: t, custom: null, label: t.label, icon: t.icon, slots: slotsOf(t.schedule), timezone: '', instructions: '', web: t.web })
 
-  // A job of my own, to write: no template, its prompt and rules are mine.
+  // A job of my own, to write: no template, its prompt is mine.
   const ownJob = () =>
-    show({ template: null, custom: { prompt: '', rules: OWN_RULES }, label: '', icon: '🤖', slots: slotsOf([]), timezone: '', instructions: '', web: false })
+    show({ template: null, custom: { prompt: '' }, label: '', icon: '🤖', slots: slotsOf([]), timezone: '', instructions: '', web: false })
 
   /** Chosen below: its card is up top. */
   const choose = (pick: () => void) => {
@@ -97,6 +94,7 @@ function NewJob() {
                   form={card.form}
                   setForm={(form) => setCard({ ...card, form })}
                   agent={agent}
+                  its={agents.find((a) => a.id === (agent ?? DEFAULT_AGENT.id))}
                   onMade={(name) => setMade({ name, label: `${card.form.icon} ${card.form.label}`, fromIdea: false })}
                 />
               ) : (
@@ -135,7 +133,7 @@ function NewJob() {
                 ))}
                 <button type="button" onClick={() => choose(() => ownJob())} className="rounded-lg border border-dashed bg-card p-2 text-left hover:bg-accent">
                   <div className="font-medium">✍️ Write it yourself</div>
-                  <div className="text-xs text-muted-foreground">What it does every run, and exactly what it may do.</div>
+                  <div className="text-xs text-muted-foreground">What it does every run. It can do what its agent can.</div>
                 </button>
               </div>
             </details>
@@ -167,11 +165,14 @@ function Review({
   setForm,
   onMade,
   agent,
+  its,
 }: {
   form: Form
   setForm: (f: Form) => void
   onMade: (name: string) => void
   agent?: string
+  /** The agent it's for, and what it can reach. */
+  its?: { label: string; access: Access[] }
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -186,11 +187,9 @@ function Review({
     setBusy(true)
     setError(null)
     try {
-      const own = form.custom ? { ...form.custom, rules: { ...form.custom.rules, web: form.web } } : null
-      if (!widen) {
-        const n = own
-          ? await customJobNeeds({ data: { rules: own.rules, agent } })
-          : await newJobNeeds({ data: { template: form.template!.name, web: form.web, agent } })
+      const own = form.custom
+      if (!widen && !own) {
+        const n = await newJobNeeds({ data: { template: form.template!.name, web: form.web, agent } })
         if (n.beyond.length) {
           setNeeds(n)
           return
@@ -199,7 +198,7 @@ function Review({
       setNeeds(null)
       const { name } = own
         ? await createCustomJob({
-            data: { label: form.label, icon: form.icon, schedule: entries, timezone: form.timezone, prompt: own.prompt, instructions: form.instructions, rules: own.rules, agent, widen },
+            data: { label: form.label, icon: form.icon, schedule: entries, timezone: form.timezone, prompt: own.prompt, instructions: form.instructions, agent },
           })
         : await createNewJob({
             data: { template: form.template!.name, label: form.label, icon: form.icon, schedule: entries, timezone: form.timezone, instructions: form.instructions, web: form.web, agent, widen },
@@ -214,7 +213,7 @@ function Review({
   }
 
   const words = entries.length ? timesWords(entries, form.timezone) : 'Pick at least one day.'
-  const plain = form.template ? (form.web ? form.template.access : form.template.accessNoWeb) : []
+  const plain = form.template ? (form.web ? form.template.access : form.template.accessNoWeb) : (its?.access ?? [])
 
   return (
     <section className="space-y-4 rounded-xl border bg-card p-4">
@@ -298,19 +297,15 @@ function Review({
       </label>
 
       <div className="space-y-1 rounded-lg border p-3">
-        <div className="text-xs font-medium text-muted-foreground">What it may do (its rules; it can’t change them)</div>
-        {form.custom ? (
-          <OwnRules rules={{ ...form.custom.rules, web: form.web }} onChange={(r) => setForm({ ...form, web: r.web, custom: { ...form.custom!, rules: r } })} />
-        ) : (
-          <ul className="space-y-0.5">
-            {plain.map((a) => (
-              <li key={a.text} className={cn(a.wide && 'text-destructive')}>
-                {a.wide ? '⚠️ ' : '· '}
-                {a.text}
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="text-xs font-medium text-muted-foreground">{form.custom ? `What it may do: what ${its?.label ?? 'its agent'} can` : 'What it may do (its rules; it can’t change them)'}</div>
+        <ul className="space-y-0.5">
+          {plain.map((a) => (
+            <li key={a.text} className={cn(a.wide && 'text-destructive')}>
+              {a.wide ? '⚠️ ' : '· '}
+              {a.text}
+            </li>
+          ))}
+        </ul>
         {form.template?.web && (
           <label className="flex items-center gap-2 pt-1 text-xs">
             <input type="checkbox" checked={form.web} onChange={(e) => set({ web: e.target.checked })} />
@@ -327,14 +322,14 @@ function Review({
 
       {needs ? (
         <div className="space-y-2 rounded-lg border border-warning/60 bg-warning/5 p-3">
-          <p className="font-medium">This job needs more than {needs.agent} allows</p>
+          <p className="font-medium">This job needs more than {needs.agent} has</p>
           <ul className="space-y-0.5">
             {needs.beyond.map((b) => (
               <li key={b}>⚠️ {b}</li>
             ))}
           </ul>
           <p className="text-xs text-muted-foreground">
-            Allowing it widens {needs.agent}’s limits: every job of {needs.agent} could then do this too. Or pick another agent for it on the Agents page.
+            Allowing it gives this to {needs.agent}: it can then use it in its other jobs and when you talk to it. Or pick another agent for it on the Agents page.
           </p>
           <div className="flex gap-2">
             <Button size="sm" onClick={() => void create(true)} disabled={busy}>
@@ -352,68 +347,6 @@ function Review({
       )}
       {error && <p className="text-destructive">{error}</p>}
     </section>
-  )
-}
-
-/** A job of my own's rules: its own folder always; the web, notes folders to read and write (by
- *  name), and commands. What its agent doesn't allow is asked at Create. */
-function OwnRules({ rules, onChange }: { rules: Limits; onChange: (r: Limits) => void }) {
-  const notes = (places: string[]) =>
-    places
-      .filter((p) => p.startsWith('notes'))
-      .map((p) => (p === 'notes' ? '*' : p.slice(6)))
-      .join(', ')
-  const [read, setRead] = useState(notes(rules.read))
-  const [write, setWrite] = useState(notes(rules.write))
-  const [commands, setCommands] = useState(rules.commands.join(', '))
-  const places = (base: string, text: string) => [
-    base,
-    ...text
-      .split(',')
-      .map((f) => f.trim().replace(/^\/+|\/+$/g, ''))
-      .filter((f) => f && !f.split('/').some((x) => x === '..' || x === '.'))
-      .map((f) => (f === '*' ? 'notes' : `notes:${f}`)),
-  ]
-  const update = (p: { web?: boolean; calendar?: boolean; connectors?: string[]; read?: string; write?: string; commands?: string }) =>
-    onChange({
-      ...rules,
-      web: p.web ?? rules.web,
-      calendar: p.calendar ?? rules.calendar,
-      connectors: p.connectors ?? rules.connectors,
-      read: places('job', p.read ?? read),
-      write: places('job:data', p.write ?? write),
-      commands: (p.commands ?? commands)
-        .split(',')
-        .map((x) => x.trim().replace(/\s+/g, ' '))
-        .filter(Boolean),
-    })
-  const field = 'field mt-1 w-full px-2 py-1'
-  return (
-    <div className="space-y-2 pt-1">
-      <p className="text-xs text-muted-foreground">It always reads its own folder and keeps its results there; its result is posted in its channel, and it can keep notes in
-        that channel’s folder.</p>
-      <label className="flex items-center gap-2">
-        <input type="checkbox" checked={rules.web} onChange={(e) => update({ web: e.target.checked })} />
-        Search and read the web
-      </label>
-      <label className="flex items-center gap-2">
-        <input type="checkbox" checked={rules.calendar === true} onChange={(e) => update({ calendar: e.target.checked })} />
-        See today’s events on your calendar
-      </label>
-      <ConnectorChoice chosen={rules.connectors ?? []} onChange={(connectors) => update({ connectors })} />
-      <label className="block">
-        <span className="text-xs text-muted-foreground">Notes folders it reads (by name, e.g. Projects, Topics; * for all of them; none: no notes)</span>
-        <input value={read} onChange={(e) => (setRead(e.target.value), update({ read: e.target.value }))} placeholder="None" className={field} />
-      </label>
-      <label className="block">
-        <span className="text-xs text-muted-foreground">Notes folders it writes (* for all)</span>
-        <input value={write} onChange={(e) => (setWrite(e.target.value), update({ write: e.target.value }))} placeholder="None" className={field} />
-      </label>
-      <label className="block">
-        <span className="text-xs text-muted-foreground">Commands it runs (from its agent’s, e.g. video-search)</span>
-        <input value={commands} onChange={(e) => (setCommands(e.target.value), update({ commands: e.target.value }))} placeholder="None" className={field} />
-      </label>
-    </div>
   )
 }
 

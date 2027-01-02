@@ -31,8 +31,8 @@ commands = ["video-search"]
     def test_defaults(self):
         j = make_job("plain", "")
         self.assertEqual((j.label, j.icon, j.schedule, j.post), ("plain", "🤖", [], {"kind": "channel"}))
-        # No rules: nothing but the notes folder every job with a channel has (test_home_notes).
-        self.assertEqual(permissions.tool_rules(make_job("quiet", 'post = "none"\n')), ([], []))
+        # Empty rules: nothing but the notes folder every job with a channel has (test_home_notes).
+        self.assertEqual(permissions.tool_rules(make_job("quiet", 'post = "none"\n[rules]\n')), ([], []))
 
     def test_one_that_posted_in_general_has_its_own_channel(self):
         j = make_job("recap", 'label = "Weekly recap"\npost = "general"\n')

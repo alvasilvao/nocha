@@ -120,7 +120,7 @@ it('rolls back earlier agents when a job still needs the old folder', async () =
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "Water"\nagent = "beds"\n[rules]\nweb = false\nread = ["""notes:Projects/Beds"""]\n')
   fs.writeFileSync(path.join(dir, 'prompt.md'), 'Check the beds.\n')
-  await expect(moveFolderTo('Projects', 'Outside')).rejects.toThrow(/narrow the job/)
+  await expect(moveFolderTo('Projects', 'Outside')).rejects.toThrow(/change its job.toml first/)
   const { agents } = await listAgentInfo()
   for (const p of [first, second]) {
     const folder = path.dirname(p.overview)
@@ -299,7 +299,7 @@ it('moves a project with the jobs its proposal made, and puts both back when ano
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "Ivy"\nagent = "ivy"\n[rules]\nweb = false\nread = ["""notes:Projects/Ivy"""]\n')
   fs.writeFileSync(path.join(dir, 'prompt.md'), 'Check.\n')
-  await expect(moveFolderTo('Projects', 'Elsewhere')).rejects.toThrow(/narrow the job/)
+  await expect(moveFolderTo('Projects', 'Elsewhere')).rejects.toThrow(/change its job.toml first/)
   expect(jobToml('hive-review')).toContain('"notes:Projects/Bees"')
   const agent = (await listAgentInfo()).agents.find((a) => a.id === 'apiary')
   expect(agent?.dm?.reads).toBe('Projects/Bees/')

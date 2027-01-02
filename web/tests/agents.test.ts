@@ -33,8 +33,8 @@ describe('the Agents page', () => {
     // Times in ms, as every page's dates are.
     expect(rust.next).toBeGreaterThan(Date.now())
     expect(rust.when).toBe('daily 05:00')
-    // What it may do, in plain words, on every job.
-    expect(rust.access.map((x) => x.text)).toContain('Runs no commands')
+    // What it may do, in plain words, on every job: without rules of its own, what its agent can.
+    expect(rust.access.map((x) => x.text)).toContain('Can run: note, page, video-search')
     expect(rust.access.length).toBeGreaterThan(1)
   })
 
@@ -80,9 +80,9 @@ describe('the Agents page', () => {
     expect(coach.limits?.read).toEqual(['job', 'notes:Study'])
     expect(coach.limitsAccess.map((x) => x.text)).toContain('Can run: cargo')
     expect((await limitsNeeded(id, { ...wide, read: ['job', 'notes:Daily'] })).beyond).toEqual(['reading your notes in Daily/'])
-    // A job of it past its limits is refused, and moving one there too.
+    // A job moved to it goes without what it doesn't have, and it says so.
     job('diary', 'label = "Diary"\n[rules]\nread = ["job", "notes:Daily"]\n')
-    await expect(moveJob('diary', id)).rejects.toThrow(/needs more than/)
+    expect((await moveJob('diary', id)).held).toEqual(['reading your notes in Daily/'])
     fs.rmSync(path.join(ROOT, 'jobs', 'diary'), { recursive: true, force: true })
     await deleteAgent(id)
   })

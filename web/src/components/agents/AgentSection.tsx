@@ -101,7 +101,7 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
   )
 }
 
-/** Who the agent is (its soul) and what its jobs may do (its limits), side by side: the soul is
+/** Who the agent is (its soul) and what it can reach (its limits), side by side: the soul is
  *  words it follows, the limits are what's enforced. */
 function AgentFacts({ a }: { a: AgentCard }) {
   const [open, setOpen] = useState(false)
@@ -118,7 +118,7 @@ function AgentFacts({ a }: { a: AgentCard }) {
         )}
       </div>
       <div className="rounded-lg border bg-background/50 p-2">
-        <div className="font-medium text-muted-foreground">What its jobs may do, at most</div>
+        <div className="font-medium text-muted-foreground">What it can reach</div>
         {a.limits ? (
           <ul className="mt-0.5 space-y-0.5">
             {a.limitsAccess.map((x) => (

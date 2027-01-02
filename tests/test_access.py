@@ -63,10 +63,9 @@ class Rule(Base):
 
     def test_a_dm(self):
         own = [NOTES / "DMs" / "Tutor"]
-        may = access.dm(agent("tutor", lim(True, ["notes:Study"])), own)
-        self.assertEqual((may.web, may.all_notes, may.read, may.hides), (True, False, [NOTES / "Study", *own], True))
-        may = access.dm(agent("tutor", lim(False, ["notes:Study"])), own)
-        self.assertEqual((may.web, may.all_notes, may.hides), (False, True, False))
+        for web in (True, False):  # the same notes, with the web or without
+            may = access.dm(agent("tutor", lim(web, ["notes:Study"])), own)
+            self.assertEqual((may.web, may.all_notes, may.read, may.hides), (web, False, [NOTES / "Study", *own], web))
 
     def test_project_dm_without_web_stays_in_its_folders(self):
         own = [NOTES / "DMs" / "Garden"]
@@ -96,20 +95,30 @@ class Rule(Base):
         (NOCHA / "agents/garden/agent.toml").write_text("broken = [")  # not taken for an agent without a project
         self.assertFalse(access.thread(job).all_notes)
 
-    def test_a_dm_whose_limits_have_both_keeps_one(self):
-        both = lim(True, ["notes", "notes:Study"], ["job", "notes"])
+    def test_a_dm_has_what_its_agent_has(self):
+        both = lim(True, ["notes", "notes:Study"], ["job", "notes:Study"])
         may = access.dm(agent("tutor", both))
+        self.assertEqual((may.web, may.all_notes, may.chosen, may.write), (True, True, True, [NOTES / "Study"]))
+        job = make_job("j", 'agent = "tutor"\n', fit=False)
+        self.addCleanup(shutil.rmtree, job.dir)
+        self.assertTrue(access.run(job).all_notes)
+
+    def test_a_dm_that_kept_one_from_before_still_does(self):
+        both = lim(True, ["notes", "notes:Study"], ["job", "notes"])
+        may = access.dm(agent("tutor", both, dm="notes"))
         self.assertEqual((may.web, may.all_notes), (False, True))
         may = access.dm(agent("tutor", both, dm="web"))
         self.assertEqual((may.web, may.all_notes, may.read, may.write), (True, False, [NOTES / "Study"], []))
-        self.assertTrue(access.dm_words(agents.load_agent("tutor"))["choice"])
+        self.assertEqual(access.dm_words(agents.load_agent("tutor"))["kept"], "web")
+        self.assertEqual(access.dm_words(agent("tutor", lim(True, ["notes:Study"]), dm="notes"))["kept"], "")  # it hasn't both
         with self.assertRaises(jobs.JobError):
             agent("tutor", both, dm="all")
 
     def test_the_default_agent_has_both(self):
         may = access.dm(agents.load_agent("nocha"))
         self.assertEqual((may.web, may.all_notes, may.chosen), (True, True, True))
-        self.assertFalse(access.dm(agent("tutor", lim(True, ["notes"]))).chosen)
+        may = access.dm(agent("nocha", lim(True, ["notes:Study"])))  # narrowed, as any other
+        self.assertEqual((may.web, may.all_notes), (True, False))
 
     def test_a_job_gets_what_its_rules_name_and_no_warning(self):
         for place in ("notes", "notes:{daily}", "notes:people/Ann"):
@@ -118,12 +127,13 @@ class Rule(Base):
             self.assertEqual(access.run(job).all_notes, place == "notes")
             self.assertEqual(access.thread(job).all_notes, place == "notes")
 
-    def test_a_dm_has_both_only_when_i_choose_it(self):
-        both = lim(True, ["notes"], ["job", "notes:Study"])
-        may = access.dm(agent("tutor", both, dm="both"))
-        self.assertEqual((may.web, may.all_notes, may.chosen, may.write), (True, True, True, [NOTES / "Study"]))
-        may = access.dm(agent("tutor", lim(True, ["notes:Study"]), dm="both"))  # its limits don't have them all
-        self.assertEqual((may.web, may.all_notes), (True, False))
+    def test_a_thread_has_its_agents_notes(self):
+        agent("tutor", lim(False, ["notes:Study"]))
+        job = make_job("j", 'agent = "tutor"\n[rules]\nread = ["job"]\n', {"prompt.md": "p"}, fit=False)
+        self.addCleanup(shutil.rmtree, job.dir)
+        may = access.thread(job)
+        self.assertEqual((may.web, may.all_notes), (False, False))
+        self.assertIn(NOTES / "Study", may.read)
 
     def test_a_mention_has_its_agents_own_limits(self):
         a = agent("tutor", lim(True, ["notes:Study"], ["job", "notes:Study"]))
@@ -134,8 +144,8 @@ class Rule(Base):
         self.assertEqual(set(words), {"run", "thread", "dm", "mention"})
         for s in words:
             self.assertTrue(callable(getattr(access, s)))
-        for s in ("thread", "dm"):  # all, but with the web only folders: test_a_job, test_a_dm
-            self.assertIn("if it has the web", words[s]["reads"])
+        self.assertIn("if it has the web", words["thread"]["reads"])  # test_a_job, test_a_thread_has_its_agents_notes
+        self.assertIn("What you gave it", words["dm"]["reads"])  # test_a_dm
 
 
 @unittest.skipUnless(landlock.abi() >= 1, "no Landlock here")
@@ -240,11 +250,11 @@ echo '{{"type":"agent_end","messages":[{{"role":"assistant","stopReason":"stop",
         self.assertTrue(meta["web"])
         self.assertNotIn("claudeSession", meta)
         self.assertEqual(writer.call_args.args[0], "dm-tutor")  # what it changes is put down to it
-        body, _meta = self.answer(lim(False, []), **named)
+        body, _meta = self.answer(lim(False, ["notes"]), **named)
         self.assertEqual(body.split()[:2], ["LESSON", "SECRET"])
 
     def test_without_it_all_the_notes(self):
-        body, meta = self.answer(lim(False, []))
+        body, meta = self.answer(lim(False, ["notes"]))
         self.assertEqual(body.split(), ["LESSON", "SECRET", "told", "in-vault"])
         self.assertNotIn("web", meta)
 

@@ -92,9 +92,18 @@ class DmActions(unittest.TestCase):
         self.do({"do": "new-agent", "label": "Tutor"})
         report = self.do({"do": "new-job", "agent": "tutor", "label": "Look", "schedule": ["07:00"], "prompt": "Look.",
                           "access": {"web": True, "read": ["Daily"]}})
-        self.assertIn("limits now also allow: reading your notes in Daily/", report)
+        self.assertIn("tutor can now also, in its DM and its other jobs: reading your notes in Daily/", report)
         self.assertNotIn("⚠️", report)  # the web with private notes: mine to choose, no warning
         self.assertEqual(permissions.beyond(jobs.load("look").rules, agents.limits(agents.load_agent("tutor"))), [])
+
+    def test_a_job_can_do_what_its_agent_can(self):
+        self.do({"do": "new-agent", "label": "Tutor", "access": {"read": ["Daily"]}})
+        report = self.do({"do": "new-job", "agent": "tutor", "label": "Look", "schedule": ["07:00"], "prompt": "Look."})
+        self.assertIn("It can do what tutor can: Can read: its own folder, your notes in Daily/", report)
+        self.assertNotIn("[rules]", (jobs.JOBS / "look" / "job.toml").read_text())
+        less = self.do({"do": "edit-agent", "agent": "tutor", "access": {}})
+        self.assertNotIn("go without", less)  # it follows its agent
+        self.assertEqual(jobs.load("look").rules.read, ["job"])
 
     def test_a_job_tied_to_a_place_has_its_time_zone(self):
         new = {"do": "new-job", "label": "Rome", "schedule": ["07:00"], "prompt": "The weather in Rome.", "timezone": "Europe/Rome"}

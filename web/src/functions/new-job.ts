@@ -1,24 +1,24 @@
 // New job (server/new-job.server.ts). Bodies run on the server only.
 import { MAX_TIMES } from '#/lib/schedule-words'
 import { createServerFn } from '@tanstack/react-start'
-import { customNeeds, galleryIdeas, jobNeeds, jobTemplates, makeCustomJob, makeJob } from '#/server/new-job.server'
+import { galleryIdeas, jobNeeds, jobTemplates, makeCustomJob, makeJob } from '#/server/new-job.server'
 import { settleNotesHistory } from '#/server/welcome.server'
 import type { CustomSpec, JobSpec } from '#/server/new-job.server'
-import { limitsOf } from '#/functions/agents'
+import { listAgentInfo } from '#/server/agents.server'
 
 export type { Access, CustomSpec, JobSpec, JobTemplate } from '#/server/new-job.server'
 
-/** New job's page: the templates and the gallery's ideas. */
+/** New job's page: the templates, the gallery's ideas, and what each agent can reach, which a job of my own can do. */
 export const getNewJobPage = createServerFn({ method: 'GET' }).handler(async () => {
-  const [templates, ideas] = await Promise.all([jobTemplates(), galleryIdeas().catch(() => [])])
-  return { templates, ideas }
+  const [templates, ideas, agents] = await Promise.all([
+    jobTemplates(),
+    galleryIdeas().catch(() => []),
+    listAgentInfo().then((l) => l.agents.map(({ id, label, limitsAccess }) => ({ id, label, access: limitsAccess })), () => []),
+  ])
+  return { templates, ideas, agents }
 })
 
-/** A job of my own: what it needs past its agent's limits, then making it. */
-export const customJobNeeds = createServerFn({ method: 'POST' })
-  .validator((x: { rules: CustomSpec['rules']; agent?: string }) => ({ rules: limitsOf(x?.rules), agent: x?.agent ? String(x.agent) : undefined }))
-  .handler(({ data }) => customNeeds(data.rules, data.agent))
-
+/** A job of my own: it can do what its agent can. */
 export const createCustomJob = createServerFn({ method: 'POST' })
   .validator((j: CustomSpec) => ({
     label: String(j?.label ?? ''),
@@ -27,9 +27,7 @@ export const createCustomJob = createServerFn({ method: 'POST' })
     timezone: j?.timezone ? String(j.timezone).slice(0, 100) : undefined,
     prompt: String(j?.prompt ?? '').slice(0, 8000),
     instructions: String(j?.instructions ?? '').slice(0, 4000),
-    rules: limitsOf(j?.rules),
     agent: j?.agent ? String(j.agent) : undefined,
-    widen: j?.widen === true,
   }))
   .handler(async ({ data }) => {
     await settleNotesHistory()

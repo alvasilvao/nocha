@@ -51,6 +51,8 @@ fi
 unset NOTES_DIR
 # Move agent IDs before either process can open a DM or run a job.
 bin/agent upgrade-names
+# What a job or a DM couldn't do before its agent's access counted there stays so, once.
+bin/agent upgrade-access
 [[ -d "$NOCHA_HOME/.git" ]] || git -C "$NOCHA_HOME" init -q
 # The name on Nocha's commits (.env, from your git config: bin/nocha setup), else Nocha's own.
 [[ -n "${NOCHA_GIT_NAME:-}" ]] && git config --global user.name "$NOCHA_GIT_NAME"

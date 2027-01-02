@@ -101,10 +101,10 @@ class Rules(unittest.TestCase):
         self.assertIn("write notes only in: `Topics/`", text)
         self.assertNotIn("{{", text)
         may, allow = self.rules('web = false\nread = ["job"]\nwrite = ["job"]\n')
-        self.assertEqual(allow, ["Read(./**)"])
+        self.assertEqual(allow, ["Glob", "Grep"])
         text = reply_prompt.mention_prompt({"mention": "tutor", "text": "Save it"}, may)
-        self.assertIn("You have no web here", text)
-        self.assertIn("let you write no notes", text)
+        self.assertIn("You have no web.", text)
+        self.assertIn("lets you write no notes", text)
 
 
 if __name__ == "__main__":

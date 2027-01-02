@@ -46,8 +46,8 @@ export type Idea = {
   access: Access[]
   wide: boolean
 }
-/** A job of my own (New job's "write it"): its prompt and rules; no prepare or after. */
-export type CustomSpec = { label: string; icon: string; schedule: string[]; timezone?: string; prompt: string; instructions: string; rules: Limits; agent?: string; widen?: boolean }
+/** A job of my own (New job's "write it"): its prompt; no prepare or after. rules: for one with less than its agent; none: what its agent can. */
+export type CustomSpec = { label: string; icon: string; schedule: string[]; timezone?: string; prompt: string; instructions: string; rules?: Limits; agent?: string; widen?: boolean }
 /** web: false makes it without the web, even if its template has it (bin/job-new --no-web); there's no
  * way to add it. Left out: as the template says. */
 export type JobSpec = {
@@ -95,12 +95,6 @@ const zoneOf = (zone?: string) => (zone?.trim() ? ['--timezone', zone.trim()] : 
 /** The rules a job from `template` gets (no web: --no-web). */
 const rulesOf = (t: JobTemplate, web: boolean): Limits => ({ ...t.rules, web: t.rules.web && web })
 
-/** What a job with these rules (a job of my own) needs past its agent's limits ([] if it fits). */
-export async function customNeeds(rules: Limits, agent?: string): Promise<{ beyond: string[]; agent: string }> {
-  const { limitsNeeded } = await import('#/server/agents.server')
-  return limitsNeeded(agentOf(agent), rules)
-}
-
 /** A free name for a job: from its label (then -2…). */
 async function freeName(base: string) {
   const { jobs } = await listJobs()
@@ -110,15 +104,14 @@ async function freeName(base: string) {
   return name
 }
 
-/** Makes a job of my own (bin/job-new --blank with its rules and prompt; it checks them, and that they
- *  fit its agent's limits, which widen first only when I allowed it). */
+/** Makes a job of my own (bin/job-new --blank with its prompt, and its rules if it has less than its agent: it checks them). */
 export async function makeCustomJob(j: CustomSpec): Promise<{ name: string }> {
   const label = j.label.trim().slice(0, 60)
   if (!label) throw new Error('Give it a name')
   if (!j.prompt.trim()) throw new Error('Say what it does every run')
   const schedule = j.schedule.map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, MAX_TIMES)
   if (!schedule.length) throw new Error('When should it run? Pick a time')
-  if (j.widen) {
+  if (j.widen && j.rules) {
     const { widenAgent } = await import('#/server/agents.server')
     await widenAgent(agentOf(j.agent), j.rules)
   }
@@ -128,7 +121,7 @@ export async function makeCustomJob(j: CustomSpec): Promise<{ name: string }> {
   await runBin(
     'job-new',
     ['--blank', name, '--label', label, ...(icon ? ['--icon', icon] : []), ...(agent !== DEFAULT_AGENT.id ? ['--agent', agent] : []),
-      ...schedule.flatMap((s) => ['--when', s]), ...zoneOf(j.timezone), '--rules', JSON.stringify(j.rules), '--prompt', j.prompt.trim().slice(0, 8000)],
+      ...schedule.flatMap((s) => ['--when', s]), ...zoneOf(j.timezone), ...(j.rules ? ['--rules', JSON.stringify(j.rules)] : []), '--prompt', j.prompt.trim().slice(0, 8000)],
     30_000,
   )
   const text = j.instructions.trim().slice(0, 4000)

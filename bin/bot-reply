@@ -36,9 +36,9 @@ agent, dm-<agent> for another): my questions there and my replies on them, answe
 (spec.dmContext from Nocha: who it is, its instructions, jobs and latest posts). Same steps, but in the notes vault (NOTES_DIR, ~/notes) with its rules (nocha.toml's [conversations],
 allow and deny) narrowed to the agent's limits (agents/<id>/limits.toml): it writes only in its limits'
 notes places and its own DM folder (spec.dmFolder; never where the vault forbids), with the web and the
-vault's commands only as far as its limits go (access.dm, runner.run_rules). Without the web it
-reads all the notes. With it, only the folders its limits name, and then it runs in a folder of its own
-(state/dm/<agent>/): the folder a run works in is always readable to it. The default agent has both. lib/dm-prompt.md, and 30 min
+vault's commands only as far as its limits go (access.dm, runner.run_rules). It reads the notes its
+limits name. Without all of them it runs in a folder of its own
+(state/dm/<agent>/): the folder a run works in is always readable to it. lib/dm-prompt.md, and 30 min
 (Nocha gives its unit RuntimeMaxSec=1800). A question is its own first reply (spec.question):
 no session yet, so a fresh conversation with just the question.
 When I ask, a DM may also change the agent's jobs as a thread under their posts may: their EDITABLE

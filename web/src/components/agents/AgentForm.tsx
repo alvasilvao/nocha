@@ -39,16 +39,8 @@ How I talk: plain words, short, no emoji.
 What I care about: that you try first; sources for every claim.
 Who you are, to me: you learn best from examples.`
 
-/** New agent (no `agent`), or an agent's name, icon, what it's for, soul and limits. Widening the
- *  limits is said in plain words and asked first. */
-const DM_KEEPS = ['notes', 'web', 'both'] as const
-type DmKeeps = (typeof DM_KEEPS)[number]
-const DM_WORDS: Record<DmKeeps, string> = {
-  notes: 'All your notes, without the web',
-  web: 'The web, with only the folders named above',
-  both: 'Both',
-}
-
+/** New agent (no `agent`), or an agent's name, icon, what it's for, soul and what it can reach: the same in its DM and its
+ *  jobs. Giving it more, or taking from a job what it has, is said in plain words and asked first. */
 export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => void }) {
   const [label, setLabel] = useState(agent?.label ?? '')
   const [icon, setIcon] = useState(agent?.icon ?? '🤖')
@@ -57,7 +49,8 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
   const [model, setModel] = useState(agent?.model ?? '')
   const base = agent?.limits ?? NO_LIMITS
   const [lim, setLim] = useState(base)
-  const [dm, setDm] = useState<DmKeeps>(agent?.dm?.choice && agent.dm.web ? (agent.dm.all_notes ? 'both' : 'web') : 'notes')
+  const kept = agent?.dm?.kept ?? ''
+  const [same, setSame] = useState(false)
   const [read, setRead] = useState(notesOf(base.read))
   const [write, setWrite] = useState(notesOf(base.write))
   const [commands, setCommands] = useState(base.commands.join(', '))
@@ -71,21 +64,29 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
       .map((c) => c.trim().replace(/\s+/g, ' '))
       .filter(Boolean),
   })
-  // The web and all the notes: its DM keeps one of them, or both if I say so (lib/access.py); the default agent's has both.
-  const dmChoice = !agent?.default && lim.web && (read.all || write.all)
+  // From before its DM had all that the agent has: it stays as it was until I say otherwise (lib/access.py, dm_kept).
+  const keeps = !!kept && lim.web && (read.all || write.all)
   const save = async () => {
     const l = limits()
     const added = await limitsAdded({ data: { id: agent?.id ?? null, limits: l } }).catch(() => null)
     if (added?.beyond.length) {
       const who = label.trim() || 'this agent'
       const ok = await askConfirm({
-        title: `Widen ${who}’s limits?`,
-        body: `Every job of ${who} could then use:\n\n• ${added.beyond.join('\n• ')}`,
-        action: 'Widen',
+        title: `Give ${who} more?`,
+        body: `When you talk to it and in its jobs, it could then use:\n\n• ${added.beyond.join('\n• ')}\n\nA job with less than ${who} keeps what it has.`,
+        action: 'Give it',
       })
       if (!ok) return
     }
-    const fields = { label, icon, about, soul, ...(model === (agent?.model ?? '') ? {} : { model }), limits: l, ...(dmChoice ? { dm } : {}) }
+    if (added?.loses.length) {
+      const ok = await askConfirm({
+        title: 'Some jobs use what you’re taking away',
+        body: `They’d go on without it:\n\n• ${added.loses.map((j) => `${j.label}: ${j.what.join(', ')}`).join('\n• ')}`,
+        action: 'Take it away',
+      })
+      if (!ok) return
+    }
+    const fields = { label, icon, about, soul, ...(model === (agent?.model ?? '') ? {} : { model }), limits: l, ...(kept && (same || !keeps) ? { dm: '' } : {}) }
     const done = await change(async () => {
       if (agent) return changeAgent({ data: { id: agent.id, fields } })
       const made = await createAgent({ data: fields })
@@ -97,7 +98,7 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
   const check = 'flex items-start gap-2'
   const notesField = (what: string, n: NotesAccess, set: (n: NotesAccess) => void) => (
     <div>
-      <span className="text-xs text-muted-foreground">Notes its jobs may {what}</span>
+      <span className="text-xs text-muted-foreground">Notes it can {what}</span>
       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
         <label className={check}>
           <input type="checkbox" checked={n.all} onChange={(e) => set({ ...n, all: e.target.checked })} className="mt-1" />
@@ -156,8 +157,8 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
         <ModelSelect value={model} onChange={setModel} chosen={agent?.models} className="mt-1 px-3" />
       </label>
       <fieldset className="space-y-2 rounded-lg border p-3">
-        <legend className="px-1 text-xs font-medium text-muted-foreground">What its jobs may do, at most (each job’s own rules must fit inside)</legend>
-        <p className="text-xs text-muted-foreground">Every job may always read and write its own folder.</p>
+        <legend className="px-1 text-xs font-medium text-muted-foreground">What it can reach</legend>
+        <p className="text-xs text-muted-foreground">The same when you talk to it and in its jobs. Each job also has a folder of its own.</p>
         <label className={check}>
           <input type="checkbox" checked={lim.web} onChange={(e) => setLim({ ...lim, web: e.target.checked })} className="mt-1" />
           <span>Search and read the web</span>
@@ -170,7 +171,7 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
         </label>
         <ConnectorChoice chosen={lim.connectors ?? []} onChange={(connectors) => setLim({ ...lim, connectors })} />
         <label className="block">
-          <span className="text-xs text-muted-foreground">Commands its jobs may run (Nocha’s tools or programs, e.g. video-search, cargo)</span>
+          <span className="text-xs text-muted-foreground">Commands it can run (Nocha’s tools or programs, e.g. video-search, cargo)</span>
           <input value={commands} onChange={(e) => setCommands(e.target.value)} placeholder="None" className={input} disabled={lim.shell} />
         </label>
         <label className={check}>
@@ -184,19 +185,16 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
           <input type="checkbox" checked={lim.agents} onChange={(e) => setLim({ ...lim, agents: e.target.checked })} className="mt-1" />
           <span>Start helper agents (with the same rules)</span>
         </label>
+        {keeps && (
+          <label className={check}>
+            <input type="checkbox" checked={same} onChange={(e) => setSame(e.target.checked)} className="mt-1" />
+            <span>
+              {kept === 'notes' ? 'Use the web in direct messages too' : 'Read all my notes in direct messages too'}
+              <span className="block text-xs text-muted-foreground">Until now it goes without there. Once you tick this, its direct messages and its jobs are the same.</span>
+            </span>
+          </label>
+        )}
       </fieldset>
-      {dmChoice && (
-        <fieldset className="space-y-2 rounded-lg border p-3">
-          <legend className="px-1 text-xs font-medium text-muted-foreground">In direct messages, and when you tag it</legend>
-          <p className="text-xs text-muted-foreground">Its limits have the web and all your notes. Which does it get when you talk to it?</p>
-          {DM_KEEPS.map((k) => (
-            <label key={k} className={check}>
-              <input type="radio" name="dm" checked={dm === k} onChange={() => setDm(k)} className="mt-1" />
-              <span>{DM_WORDS[k]}</span>
-            </label>
-          ))}
-        </fieldset>
-      )}
       <div className="flex gap-2">
         <Button size="sm" onClick={save} disabled={busy || !label.trim()}>
           {agent ? 'Save' : 'Make it'}

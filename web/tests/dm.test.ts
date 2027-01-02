@@ -128,7 +128,7 @@ describe('the Permissions page', () => {
     expect(p.gaps.length).toBeGreaterThan(0)
     expect(p.situations.map((s) => s.id)).toEqual(['run', 'thread', 'dm', 'mention'])
     expect(p.agents.find((a) => a.id === 'nocha')).toMatchObject({ default: true, dm: { web: true, all_notes: true } })
-    expect(p.agents.find((a) => a.id === 'tutor')!.dm).toEqual({ web: true, all_notes: false, choice: false, reads: '', writes: '' })
+    expect(p.agents.find((a) => a.id === 'tutor')!.dm).toEqual({ web: true, all_notes: false, kept: '', reads: '', writes: '' })
   })
 })
 

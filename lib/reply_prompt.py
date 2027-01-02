@@ -153,7 +153,7 @@ def dm_place_text(may):
                 + ("" if may.web else " You have no web here: if the answer needs it, say so in a line, and that I can "
                    "ask Nocha in its DM."))
     seen = ", ".join(f"`{p}/`" for p in may.read)
-    access = "You have the web, so you don't see all my notes, only " if may.web else "You have no web. You can read only "
+    access = "You have the web. Of my notes you see only " if may.web else "You have no web. Of my notes you see only "
     return (access + (f"these: {seen} (use full paths)" if seen else "none of them")
             + ". If I ask about others, say in a line that you can't see them here, and that I can mention `@Nocha` in "
             "this thread, which can.")
@@ -165,9 +165,9 @@ def dm_write_text(places):
     where = [f"`{p.resolve().relative_to(vault)}/`" if p.resolve() != vault else "anywhere the vault allows"
              for p in places if p.resolve().is_relative_to(vault)]
     if not where:
-        return ("Your limits (on the Agents page) let you write no notes: if I ask for one, give its text "
+        return ("What I gave you (on the Agents page) lets you write no notes: if I ask for one, give its text "
                 "in your answer instead.\n")
-    return (f"Your limits (on the Agents page) let you write notes only in: {', '.join(where)} (and your instructions' "
+    return (f"What I gave you (on the Agents page) lets you write notes only in: {', '.join(where)} (and your instructions' "
             "rules still hold there). If a note belongs anywhere else, say so and give its text in your answer.\n")
 
 

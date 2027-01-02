@@ -101,7 +101,7 @@ function Rules({ page }: { page: Permissions }) {
           ))}
         </ul>
         <p className="px-1 text-sm text-muted-foreground">
-          An agent's limits set this: change them with Edit on the <Link to="/agents" className="text-primary underline">Agents page</Link>. Each
+          It's the same in each agent's jobs, unless a job has less. Change it with Edit on the <Link to="/agents" className="text-primary underline">Agents page</Link>. Each
           job's own access is on its row there.
         </p>
       </section>

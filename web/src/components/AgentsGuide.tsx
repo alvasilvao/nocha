@@ -60,10 +60,11 @@ export function AgentsGuide() {
           </p>
         </Part>
 
-        <Part title="An agent's limits">
+        <Part title="What an agent can reach">
           <p>
-            Each agent has <b>limits</b>: the most any of its jobs may do. A job's rules must fit inside them, or it doesn't
-            run, and ~alerts says why. Nocha starts capable, so anything you make fits it: the web, helper agents, all your
+            You say it once, for the agent: the web, which notes, which commands. It's the same when you talk to it and in its
+            jobs, and a job is only what to do and when. Some jobs have less than their agent (a news job that sees none of your
+            notes, say), never more. What a job can do is on its row. Nocha starts capable, so anything you make fits it: the web, helper agents, all your
             notes, and Nocha's own tools, but never any command. A new agent starts narrow: the web and each job's own
             folder, no notes, no commands.
           </p>
@@ -72,8 +73,8 @@ export function AgentsGuide() {
             out. You decide whether it's worth it. <Link to="/permissions" className="text-primary underline">What agents can reach</Link>
           </p>
           <p>
-            Only you widen limits: here, in <b>Edit</b>, when a new job needs more and you allow it, or by asking Nocha in its
-            DM, which says under its answer what it gave. A thread, a draft or a run never widens them.
+            Only you give an agent more: here, in <b>Edit</b>, when a new job needs more and you allow it, or by asking Nocha in its
+            DM, which says under its answer what it gave. A thread, a draft or a run never does.
           </p>
         </Part>
 
@@ -85,8 +86,8 @@ export function AgentsGuide() {
           </p>
           <p>
             Or make one yourself, from an idea, a template or from nothing: <Link to="/new-job" className="text-primary underline">Ideas and templates</Link>.
-            You see its rules in plain words first, and if it needs more than its agent allows, Nocha asks before widening the
-            agent. Nothing is made until you press Create.
+            You see what it may do in plain words first, and if it needs more than its agent has, Nocha asks before giving the
+            agent that. Nothing is made until you press Create.
           </p>
         </Part>
 
@@ -99,16 +100,15 @@ export function AgentsGuide() {
             may change its prompt, your instructions and its times, <b>never its rules</b>: a change to them is undone.
           </p>
           <p>
-            <b>Its rules</b> change only in its <code>job.toml</code>, in Nocha's data folder, by you, and still have to fit
-            inside its agent's limits. Moving a job to an agent whose limits it doesn't fit is refused.
+            <b>What it may do</b> follows its agent: change that with Edit on the agent. A job with rules of its own, for less,
+            has them in its <code>job.toml</code>, in Nocha's data folder. Move a job and it can do what its new agent can.
           </p>
         </Part>
 
         <Part title="Talking to an agent">
           <p>
-            <b>DM</b> on an agent, or <b>DM agents</b> on Home: each message you send is a post, and the agent answers in its thread. Without the web it reads
-            all your notes; with it, the folders its limits name, or all of them if you chose both (Nocha has both). It writes only where its limits let its jobs write (and in its own
-            DM folder), with the web and commands only as far as its limits go. It knows its jobs and their latest posts, and changes a job's prompt,
+            <b>DM</b> on an agent, or <b>DM agents</b> on Home: each message you send is a post, and the agent answers in its thread. It reads and writes the
+            notes you gave it, and its own DM folder, with the web and commands if you gave it those: as in its jobs. It knows its jobs and their latest posts, and changes a job's prompt,
             instructions or times when you ask, as a thread under its post would.
           </p>
         </Part>

@@ -1,7 +1,7 @@
 // The Agents page (server/agents.server.ts) and Settings → Housekeeping. Bodies run on the server only.
 import { MAX_TIMES } from '#/lib/schedule-words'
 import { createServerFn } from '@tanstack/react-start'
-import { agentsPage, deleteAgent, deleteJob, editAgent, editJob, housekeeping, limitsNeeded, listAgentInfo, moveJob, newAgent, pauseJob, permissions, scheduleJob } from '#/server/agents.server'
+import { agentsPage, deleteAgent, deleteJob, editAgent, editJob, housekeeping, jobsLose, limitsNeeded, listAgentInfo, moveJob, newAgent, pauseJob, permissions, scheduleJob } from '#/server/agents.server'
 import { reachOf } from '#/lib/ask-note'
 import { dmChannelOf } from '#/lib/dm'
 import { agentIntro } from '#/server/dm.server'
@@ -64,11 +64,14 @@ export const getNoteReach = createServerFn({ method: 'GET' })
     return Object.fromEntries(agents.map((a) => [dmChannelOf(a.id), reachOf(a.dm, data)]))
   })
 
-/** What new limits for an agent (null: a new one) add to what it has now, in plain words: the page
+/** What new limits for an agent (null: a new one) add to what it has now, and what its jobs would lose, in plain words: the page
  *  asks before saving them. */
 export const limitsAdded = createServerFn({ method: 'POST' })
   .validator((x: { id: string | null; limits: Limits }) => ({ id: x?.id ? id(x.id, 'an agent') : null, limits: limitsOf(x?.limits) }))
-  .handler(({ data }) => limitsNeeded(data.id, data.limits))
+  .handler(async ({ data }) => {
+    const [{ beyond }, loses] = await Promise.all([limitsNeeded(data.id, data.limits), data.id ? jobsLose(data.id, data.limits) : []])
+    return { beyond, loses }
+  })
 
 export const createAgent = createServerFn({ method: 'POST' })
   .validator((f: AgentFields) => fields(f))

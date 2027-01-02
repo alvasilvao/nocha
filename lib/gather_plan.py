@@ -139,7 +139,7 @@ def review(plan):
     if plan["do"] == "propose-job":
         agent = dm_actions._agent(plan.get("agent") or agents.DEFAULT_AGENT)
         limits = agents.limits(agent)
-        rules = dm_actions._rules(plan.get("access"), "job:data", limits)
+        rules = dm_actions._rules(plan["access"], "job:data", limits) if "access" in plan else permissions.inherited(limits)
         if plan["uses"] == "web" and not rules.web:
             raise Refused("The script uses the web: the job's access must have it too")
         more = permissions.beyond(rules, limits)
@@ -147,7 +147,7 @@ def review(plan):
         zone = f" (always {escaped(plan['timezone'])} time)" if plan.get("timezone") else ""
         parts = [f"**New job · {escaped(icon)} {escaped(plan['label'])}** · {escaped(agent.label)}'s · {' · '.join(plan['schedule'])}{zone}",
                  escaped(dm_actions._words(rules)),
-                 *([f"{escaped(agent.label)}'s limits will also allow: {escaped(', '.join(more))}."] if more else []),
+                 *([f"{escaped(agent.label)}'s other jobs and its DM can then also use: {escaped(', '.join(more))}."] if more else []),
                  "**What it does every run**", fenced(plan["prompt"].strip(), "text"),
                  *(["**Instructions**", fenced(plan["instructions"].strip(), "text")] if plan.get("instructions", "").strip() else []),
                  f"**Its script** · runs first, {place_words(plan['uses'], rules)}", escaped(plan["does"]), fenced(plan["script"], "python"),
@@ -283,7 +283,7 @@ def dm_text():
         f"A job can have a script that runs before it. {WHEN} You can't make one at once: propose it, as the only action in the block. "
         "The app shows me the plan with all of the script, asks for my yes, then tries it.",
         "- `propose-job`: as `new-job` with a prompt (label, schedule, timezone?, prompt, agent?, icon?, instructions?, access?), and script, uses, does. "
-        "For a script that uses the web, access has web too.",
+        "For a script that uses the web, its agent, and access if you give it, have the web too.",
         "- `propose-script`: job, script (the whole file), uses, does: a script for a job there is, or a new version of it "
         f"(read its `{jobs.GATHER}` first). Or job and `\"remove\": true`.",
         HOW,

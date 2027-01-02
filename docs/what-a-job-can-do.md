@@ -125,7 +125,7 @@ touch the other. Don't mount your own into the container.
 
 ## Notes and the web
 
-**Each job and agent can do only what you gave it.** You say what you want; Nocha drafts the access that needs,
+**Each agent can reach only what you gave it, and its jobs no more.** You say what you want; Nocha drafts the access that needs,
 and says it before giving an agent any it doesn't have. `lib/access.py` decides what each run and conversation reaches
 from there; the runs' rules, the OS confinement and the page in Nocha (**Agents → What agents can reach**) follow it.
 
@@ -136,18 +136,16 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
 
 | | Reads notes | Web | Writes notes |
 |---|---|---|---|
-| A job's run | the folders the job names; without the web, also what its `prepare` hands it | if the job allows it | where the job says |
-| A reply under a job without the web | all | no | where the vault's rules allow |
+| A job's run | what its agent can, or less if the job has `[rules]`; without the web, also what its `prepare` hands it | the same | the same |
+| A reply under a job without the web | what the agent and the job can | no | the same; for an agent with all your notes, where the vault's rules allow |
 | A reply under a job with the web | the job's folders | yes | the job's folders |
-| A reply under a project agent's job without the web | the job's and the agent's folders | no | where the job or the agent may |
-| A DM, agent without the web | all | no | where its limits allow, and its DM folder |
-| A DM, agent with the web | the folders in its limits, and its DM folder | yes | the same |
-| An `@mention` in a thread | as in the agent's DM | as in its DM | where its limits allow |
-| Nocha's DM, or an agent's you gave both | all | yes | where the vault's rules allow |
+| A DM | what the agent can, and its DM folder | if the agent has it | where the agent can, and its DM folder |
+| An `@mention` in a thread | as in the agent's DM, without its DM folder | as in its DM | where the agent can |
 
-- An agent whose limits have the web and all the notes keeps the notes in its DM, unless you choose the
-  web (`dm = "web"` in its `agent.toml`) or both (`dm = "both"`): Edit on the Agents page.
-- A DM with the web and not all your notes runs in a folder of its own (`state/dm/<agent>/`), not in the vault: the folder a run
+- **An agent's DM and its jobs have the same.** Before, the DM of an agent with both the web and all the notes kept one of
+  them. Those agents keep that (`dm = "notes"`, no web, or `dm = "web"`, not all the notes, in `agent.toml`) until you tick
+  the box in Edit on the Agents page (`bin/agent upgrade-access` wrote it down, once).
+- A DM without all your notes runs in a folder of its own (`state/dm/<agent>/`), not in the vault: the folder a run
   works in is always readable to it.
 - What could quote your other notes is kept from it too: the text of its jobs' posts when the job has no
   web (`dm.server.ts`), and an answer of an agent you mentioned there (`seen_history`).
@@ -266,20 +264,22 @@ Agents show with the rules.
 
 ## An agent's limits
 
-Every job belongs to an agent (`agents/<id>/` in the data folder), and the agent sets the most its
-jobs may do: `agents/<id>/limits.toml`, the same keys as a job's `[rules]`. Without one, Nocha,
-the default agent, gets `ASSISTANT_LIMITS` in `lib/agents.py`, so any template, gallery idea or job of
-your own fits it: the web, helper agents, all notes to read and write, and Nocha's own tools (`note`,
-`page`, `video-search`), never any command. Any other agent without one gets `DEFAULT_LIMITS`: the
-web and the job's own folder, no notes, no commands, no helper agents. `jobs.load` refuses a job whose rules ask for more
-(`check_limits`: a place outside the agent's, a command it doesn't list, the web, any command or helper
-agents it doesn't allow), so the scheduler doesn't run it and posts why to ~alerts; moving a job to
-an agent it doesn't fit is refused, and so are limits narrower than a job of the agent.
+Every job belongs to an agent (`agents/<id>/` in the data folder), and the agent says what both can reach:
+`agents/<id>/limits.toml`. Without one, Nocha, the default agent, gets `ASSISTANT_LIMITS` in `lib/agents.py`: the web, helper
+agents, all notes to read and write, and Nocha's own tools (`note`, `page`, `video-search`), never any command. Any other agent
+without one gets `DEFAULT_LIMITS`: the web and the job's own folder, no notes, no commands, no helper agents.
 
-Only you widen limits: on the Agents page (Edit), when a new job needs more and you allow it, or by asking
+**A job can have less than its agent, never more.** Without `[rules]` in its `job.toml` it can do what its agent can (of its own
+folder it writes only `data/`). With `[rules]`, it gets what they name and its agent has too (`fit` in `lib/jobs.py`, `within`
+in `lib/permissions.py`); what it goes without is on its row in Agents. So changing an agent changes its jobs, and a job moved
+to another agent can do what that one can. A job whose `gather.py` uses the web doesn't run under an agent without it, and
+~alerts says why. Deleting an agent writes its jobs' access down before Nocha takes them, so none gets more.
+
+Only you give an agent more: on the Agents page (Edit), when a new job needs more and you allow it, or by asking
 Nocha in its DM, which does it and says so under its answer. The first two say
 in plain words what they'd add and ask first (`bin/agent needs`, then `bin/agent widen` or `edit
---limits`), and the change is committed in the data folder. A thread, a draft or a run never changes
+--limits`), and Edit also says what its jobs would lose (`bin/agent loses`). The change is committed in the data folder. A
+thread, a draft or a run never changes
 `limits.toml` (it's outside every job's folder, and bin/bot-reply writes only a job's own files).
 
 An agent's soul (`agents/<id>/soul.md`) is read first in every run of its jobs: who it is, how it
@@ -290,11 +290,11 @@ talks. It's words, not permissions.
 Ask Nocha in its DM (above): **Ask Nocha** on the Agents page, **New job** in an agent's ⋯ menu, or `/new`. Or make one yourself on
 **New job** (`/new-job`, Ideas and templates): from an idea or a template, without the web if it needs none
 (`bin/job-new --no-web`), or **Write it yourself**, which starts one empty. A job of its own is
-`bin/job-new --blank --rules --prompt`: no `prepare` or `after` (those run unconfined), and it always reads its own folder
+`bin/job-new --blank --prompt`, with what its agent can reach (`--rules` for less): no `prepare` or `after` (those run unconfined), and it always reads its own folder
 and writes its results.
 
 The screen shows its access in plain words (`bin/job-info`, lib/permissions.py `access`), wider access in red.
-If the job needs more than its agent allows, Create says what, in plain words, and widens the agent
+If a template's job needs more than its agent has, Create says what, in plain words, and gives it to the agent
 only if you allow it. Only Create makes the job.
 
 Templates come with their rules, already narrow (see `templates/`), and `bin/job-schedule --check`

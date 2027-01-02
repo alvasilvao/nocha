@@ -68,7 +68,8 @@ post = "channel"                  # its result is a post in its channel
 # max_minutes = 20               # a run is stopped after this long (default 20, at most 55)
 # template = "study"              # the template it was made from (below)
 
-[rules]                           # what a run may do: nothing that isn't listed
+[rules]                           # only for a job with less than its agent: nothing that isn't listed. Without
+                                  # this table it can do what its agent can
 web = true                        # search and read web pages
 agents = false                    # start helper agents
 shell = false                     # run any command; false: only `commands`
@@ -84,7 +85,7 @@ commands = ["video-search"]       # with shell = false: a tool in the code's bin
 `notes:<folder>` (e.g. `notes:Study`; `notes:{daily}` is your daily notes' folder, whatever nocha.toml's
 `[folders]` calls it). `read` and `write` take a list of places.
 
-**What "enforced" means:** a run gets these rules and nothing else, and no
+**What "enforced" means:** a run gets these rules, as far as its agent has them too, and nothing else, and no
 questions asked. The run is also confined by the operating system (Landlock): it may write only its
 `write` places and Pi's own folder, and a shell command can't write anywhere else either
 ([What a job can do](what-a-job-can-do.md)). Check what a job may
@@ -94,7 +95,7 @@ do with `bin/nocha exec bin/job-config <name>`, or open the ⓘ in its channel i
 and Todoist open their own page to allow it, and GitHub's steps take you to its token page. Any other goes by its address: with a
 key, or its own sign-in page if that takes apps it doesn't know. Tick the tools jobs may use (those it says only read are
 ticked to start with). Then give it to a job: Ask Nocha for a job that uses it, tick it in New job, or write `connectors`
-in `job.toml` (its agent's limits need it too). That page also shows which jobs and agents can use each one, and the web; so does
+in `job.toml` (its agent needs it too). That page also shows which jobs and agents can use each one, and the web; so does
 each row on Agents. A job whose connector was removed doesn't run, and says why in ~alerts.
 [How they're held](what-a-job-can-do.md#connectors).
 
@@ -176,11 +177,11 @@ however many of its times went by (`CATCH_UP` in `lib/scheduler.py`).
 **Agents.** Every job belongs to an agent, who posts it: a Tutor for several lessons, a Journal for
 the daily review and the check-in. An agent is `agents/<id>/` in the data folder: `agent.toml`
 (`label`, `icon`, `about`), `soul.md` (who it is: every run of its jobs reads it first, before the
-job's own `instructions.md`, which win where they differ) and `limits.toml` (the most its jobs may do,
-the same keys as `[rules]`; none: the web and the job's own folder). A job's `[rules]` must fit inside
-its agent's limits, or it doesn't run (docs/what-a-job-can-do.md, "An agent's limits"). Make and change
+job's own `instructions.md`, which win where they differ) and `limits.toml` (what it can reach, in its DM and its jobs,
+the same keys as `[rules]`; none: the web and the job's own folder). A job has that, or less with `[rules]` of its
+own, never more (docs/what-a-job-can-do.md, "An agent's limits"). Make and change
 them on the Agents page, or with `bin/nocha exec bin/agent` (`new`, `edit`, `delete`, `move <job> <agent>`,
-`pause`, `resume`, `schedule`, `timezone`, `needs`, `widen`); each change is checked and committed.
+`pause`, `resume`, `schedule`, `timezone`, `needs`, `loses`, `widen`); each change is checked and committed.
 
 After changing `schedule` by hand, `bin/nocha exec bin/job-schedule <name>` checks it and gives the next run; the
 scheduler reads it again within a minute. Other changes need nothing: each run reads `job.toml` fresh.

@@ -70,8 +70,44 @@ def command_covered(commands, cmd):
     return any(c == l or c.startswith(l + " ") for l in (" ".join(x.split()) for x in commands))
 
 
+def _own(place):
+    return place.partition(":")[0] == "job"
+
+
+def _shared(places, lim):
+    """The part of `places` that `lim` holds too: `notes:Study` of `notes`, whichever of the two has it. A job's own
+    folder is always its own."""
+    out = [p for p in places if _own(p) or covers(lim, p)]
+    return out + [p for p in lim if not _own(p) and not covers(out, p) and covers(places, p)]
+
+
+def within(rules, lim):
+    """`rules`, but for what the agent's access `lim` doesn't have: a job has less than its agent, never more."""
+    if not rules.shell:
+        commands = [c for c in rules.commands if lim.shell or command_covered(lim.commands, c)]
+        commands += [] if lim.shell else [c for c in lim.commands if c not in commands and command_covered(rules.commands, c)]
+    else:
+        commands = list(rules.commands if lim.shell else lim.commands)
+    write = _shared(rules.write, lim.write)
+    return Rules(web=rules.web and lim.web, agents=rules.agents and lim.agents, shell=rules.shell and lim.shell,
+                 read=_shared(rules.read, lim.read + [p for p in lim.write if not covers(lim.read, p)]), write=write, commands=commands,
+                 calendar=rules.calendar and lim.calendar, connectors=[c for c in rules.connectors if c in lim.connectors])
+
+
+def inherited(lim):
+    """What a job without [rules] may do: what its agent can. Of its own folder it writes only its results: `job` as a
+    whole would let a run leave a module there that its prepare, which isn't confined, then imports."""
+    return Rules(**{**dataclasses.asdict(lim), "read": ["job"] + [p for p in lim.read if p != "job"],
+                    "write": ["job:data"] + [p for p in lim.write if p not in ("job", "job:data")]})
+
+
+def all_notes(rules):
+    """Whether it reads or writes all the notes."""
+    return any(_sub(p) == ("notes", "") for p in rules.read + rules.write)
+
+
 def beyond(rules, lim):
-    """What `rules` ask for past the limits `lim`, in plain words ([] if they fit)."""
+    """What `rules` ask for past the limits `lim`, in plain words ([] if they fit). A job's own folder never is."""
     out = []
     if rules.web and not lim.web:
         out.append("the web")
@@ -82,8 +118,8 @@ def beyond(rules, lim):
     out += [f"the connector {c}" for c in rules.connectors if c not in lim.connectors]
     if rules.shell and not lim.shell:
         out.append("any command")
-    out += [f"reading {place_words(p)}" for p in rules.read if not covers(lim.read + lim.write, p)]
-    out += [f"writing {place_words(p)}" for p in rules.write if not covers(lim.write, p)]
+    out += [f"reading {place_words(p)}" for p in rules.read if not _own(p) and not covers(lim.read + lim.write, p)]
+    out += [f"writing {place_words(p)}" for p in rules.write if not _own(p) and not covers(lim.write, p)]
     if not lim.shell:
         out += [f"running {c}" for c in rules.commands if not command_covered(lim.commands, c)]
     return out
@@ -95,7 +131,7 @@ def connector_words(ids):
 
 def web_and_vault(rules):
     """Whether it has the web (or a connector) and reads or writes all the notes."""
-    return rules.outside and any(_sub(p) == ("notes", "") for p in rules.read + rules.write)
+    return rules.outside and all_notes(rules)
 
 
 def widened(lim, rules):
@@ -111,10 +147,19 @@ def widened(lim, rules):
     return out
 
 
+def rules_toml(r):
+    """A job.toml's [rules] table."""
+    lst = lambda xs: "[" + ", ".join(toml_text(x) for x in xs) + "]"  # noqa: E731
+    return (f"[rules]\nweb = {str(r.web).lower()}\nagents = {str(r.agents).lower()}\nshell = {str(r.shell).lower()}\n"
+            f"read = {lst(r.read)}\nwrite = {lst(r.write)}\ncommands = {lst(r.commands)}\n"
+            + ("calendar = true\n" if r.calendar else "")
+            + (f"connectors = {lst(r.connectors)}\n" if r.connectors else ""))
+
+
 def limits_toml(lim):
     """limits.toml's text for `lim`."""
     lst = lambda xs: "[" + ", ".join(toml_text(x) for x in xs) + "]"  # noqa: E731
-    return ("# The most this agent's jobs may do (lib/jobs.py checks every job against it). Widened only by\n"
+    return ("# What this agent can reach, in its DM and in its jobs (a job may have less, never more). Widened only by\n"
             "# you: on the Agents page, by asking Nocha in its DM, or by hand. A thread, a draft or a run never changes it.\n"
             f"web = {str(lim.web).lower()}\nagents = {str(lim.agents).lower()}\nshell = {str(lim.shell).lower()}\n"
             f"read = {lst(lim.read)}\nwrite = {lst(lim.write)}\ncommands = {lst(lim.commands)}\n"
@@ -188,6 +233,8 @@ def access(job):
     """What a job may do, in plain words, for the screen that shows it before it's saved (New job):
     [{"text", "wide"}]; wide is access that reaches past the job (docs/what-a-job-can-do.md)."""
     own = [{"text": "Can keep notes of its own, in its channel’s folder", "wide": False}] if job.post["kind"] == "channel" else []
+    if job.held:
+        own.append({"text": f"Goes without what its agent doesn’t have: {', '.join(job.held)}", "wide": False})
     return access_of(job.rules) + own + [{"text": t, "wide": True} for t in script_access(job)]
 
 

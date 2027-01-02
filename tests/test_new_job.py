@@ -29,7 +29,7 @@ class NewJob(unittest.TestCase):
         r = sh(CODE / "bin/job-new", "--blank", "brief-a", "--label", label, "--no-timer", "--rules",
                '{"web": true, "read": ["notes:Housing"], "write": ["job"]}', "--prompt", "Check flat prices.")
         self.assertNotEqual(r.returncode, 0)  # past Nocha's limits: notes
-        self.assertIn("needs more than nocha allows: reading your notes in Housing/", r.stderr)
+        self.assertIn("needs more than nocha has: reading your notes in Housing/", r.stderr)
         self.assertFalse((NOCHA / "jobs" / "brief-a").exists())
         r = sh(CODE / "bin/job-new", "--blank", "brief-a", "--label", label, "--no-timer", "--rules", '{"web": true}',
                "--prompt", "Check flat prices.")

@@ -7,6 +7,7 @@ import subprocess
 import unittest
 
 from support import CODE, NOCHA, NOTES, git, jobs, make_job, nocha_client, script
+import access  # noqa: E402
 import agents  # noqa: E402
 import permissions  # noqa: E402
 import reply_prompt  # noqa: E402
@@ -95,7 +96,7 @@ class EditAndDelete(unittest.TestCase):
 
 
 class Limits(unittest.TestCase):
-    """An agent sets the most its jobs may do (Nocha decisions, Agents: 2 to 5)."""
+    """What an agent can reach is its jobs' too; one with [rules] may have less, never more."""
 
     def tearDown(self):
         clean()
@@ -106,44 +107,85 @@ class Limits(unittest.TestCase):
         self.assertEqual((lim.web, lim.read, lim.write, lim.commands, lim.shell), (True, ["job"], ["job"], [], False))
         make_job("brief", 'agent = "tutor"\n[rules]\nweb = true\nread = ["job"]\nwrite = ["job:data"]\n', fit=False)
 
-    def test_a_job_past_its_agents_limits_isnt_read(self):
-        make_agent("tutor")
-        make_job("diary", 'agent = "tutor"\n[rules]\nread = ["job", "notes:Daily"]\n', load=False, fit=False)
-        with self.assertRaisesRegex(jobs.JobError, r"needs more than tutor allows: reading your notes in Daily/"):
-            jobs.load("diary")
-
-    def test_folders_commands_and_switches_fit_inside(self):
+    def test_a_job_without_rules_can_do_what_its_agent_can(self):
         make_agent("tutor")
         limits("tutor", 'web = true\nread = ["job", "notes:Study"]\nwrite = ["job", "notes:Study"]\ncommands = ["cargo"]\n')
-        make_job("rust", 'agent = "tutor"\n[rules]\nweb = true\nread = ["notes:Study/Rust"]\n'
-                         'write = ["job:scratch", "notes:Study"]\ncommands = ["cargo test"]\n', fit=False)
-        for rules, says in (('read = ["notes"]', "reading all your notes"), ('write = ["notes:Daily"]', "writing your notes in Daily/"),
-                            ('commands = ["rustc"]', "running rustc"), ("shell = true", "any command"), ("agents = true", "helper agents")):
-            make_job("x", f'agent = "tutor"\n[rules]\n{rules}\n', load=False, fit=False)
-            with self.assertRaisesRegex(jobs.JobError, says):
-                jobs.load("x")
+        j = make_job("rust", 'agent = "tutor"\n', fit=False)
+        self.assertEqual((j.rules.web, j.rules.read, j.rules.write, j.rules.commands),
+                         (True, ["job", "notes:Study"], ["job:data", "notes:Study"], ["cargo"]))  # never its whole folder: prepare imports from it
+        limits("tutor", 'read = ["job"]\nwrite = ["job"]\n')
+        self.assertFalse(jobs.load("rust").rules.web)  # read fresh
+
+    def test_a_job_goes_without_what_its_agent_doesnt_have(self):
+        make_agent("tutor")
+        j = make_job("diary", 'agent = "tutor"\n[rules]\nweb = true\nread = ["job", "notes:Daily"]\n', fit=False)
+        self.assertEqual((j.rules.web, j.rules.read, j.held), (True, ["job"], ("reading your notes in Daily/",)))
+        self.assertIn("Goes without what its agent doesn’t have: reading your notes in Daily/", [x["text"] for x in permissions.access(j)])
+
+    def test_a_script_that_needs_the_web_doesnt_run_without_it(self):
+        make_agent("tutor")
+        limits("tutor", 'read = ["job"]\nwrite = ["job"]\n')
+        make_job("w", 'agent = "tutor"\ngather = "web"\n[rules]\nweb = true\n', {"gather.py": "print(1)\n"}, load=False, fit=False)
+        with self.assertRaisesRegex(jobs.JobError, "uses the web, which tutor doesn't have"):
+            jobs.load("w")
+
+    def test_within_is_what_both_have(self):
+        R = permissions.Rules
+        lim = R(web=True, read=["job", "notes:Study"], write=["job", "notes:Study"], commands=["cargo"])
+        fits = R(web=True, read=["notes:Study/Rust"], write=["job:scratch", "notes:Study"], commands=["cargo test"])
+        self.assertEqual((permissions.beyond(fits, lim), permissions.within(fits, lim)), ([], fits))
+        for rules, says, left in ((R(read=["notes"]), "reading all your notes", R(read=["notes:Study"])),
+                                  (R(write=["notes:Daily"]), "writing your notes in Daily/", R()),
+                                  (R(write=["notes"]), "writing all your notes", R(write=["notes:Study"])),
+                                  (R(commands=["rustc", "cargo"]), "running rustc", R(commands=["cargo"])),
+                                  (R(shell=True), "any command", R(commands=["cargo"])),
+                                  (R(agents=True, calendar=True, connectors=["x"]), "helper agents", R())):
+            self.assertIn(says, permissions.beyond(rules, lim))
+            self.assertEqual(permissions.within(rules, lim), left)
+            self.assertEqual(permissions.beyond(left, lim), [])
 
     def test_a_job_with_the_web_may_read_all_the_notes_if_its_agent_may(self):
         limits("nocha", 'web = true\nread = ["notes"]\nwrite = ["job", "notes"]\n')
         make_job("x", '[rules]\nweb = true\nread = ["notes"]\n', load=False, fit=False)
         jobs.load("x")
 
-    def test_moving_a_job_to_an_agent_it_doesnt_fit_is_refused(self):
+    def test_a_moved_job_has_what_its_new_agent_can_reach(self):
         make_agent("tutor")
-        make_job("diary", '[rules]\nread = ["job", "notes:Daily"]\n')  # fits Nocha (widened)
+        make_job("diary", '[rules]\nread = ["job", "notes:Daily"]\n')
         r = agent("move", "diary", "tutor")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("needs more than tutor allows", r.stderr)
-        self.assertNotIn("agent", (NOCHA / "jobs" / "diary" / "job.toml").read_text())
+        self.assertEqual(json.loads(r.stdout), {"held": ["reading your notes in Daily/"]}, r.stderr)
+        self.assertEqual(jobs.load("diary").rules.read, ["job"])
 
-    def test_narrowing_below_a_job_is_refused_and_put_back(self):
+    def test_narrowing_an_agent_says_what_its_jobs_lose(self):
         make_agent("tutor")
         make_job("rust", 'agent = "tutor"\n[rules]\nread = ["job", "notes:Study"]\n')
-        before = (NOCHA / "agents" / "tutor" / "limits.toml").read_text()
-        r = agent("edit", "tutor", "--limits", '{"web": true, "read": ["job"], "write": ["job"]}')
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("narrow the job first", r.stderr)
-        self.assertEqual((NOCHA / "agents" / "tutor" / "limits.toml").read_text(), before)
+        make_job("go", 'agent = "tutor"\n')
+        less = '{"web": true, "read": ["job"], "write": ["job"]}'
+        self.assertEqual(json.loads(agent("loses", "tutor", "--limits", less).stdout),
+                         {"loses": [{"job": "rust", "label": "rust", "what": ["reading your notes in Study/"]}]})
+        self.assertEqual(agent("edit", "tutor", "--limits", less).returncode, 0)
+        self.assertEqual(jobs.load("rust").rules.read, ["job"])
+        self.assertEqual(json.loads(agent("loses", "tutor", "--limits", less).stdout), {"loses": []})  # gone already
+
+    def test_the_upgrade_gives_nothing_by_itself_and_runs_once(self):
+        done = jobs.STATE / "access-upgraded"
+        done.unlink(missing_ok=True)
+        self.addCleanup(done.unlink, missing_ok=True)
+        make_agent("tutor")
+        limits("tutor", 'web = true\nread = ["job", "notes"]\nwrite = ["job"]\n')
+        make_job("old", 'agent = "tutor"\nschedule = []', load=False, fit=False)
+        ruled = make_job("ruled", 'agent = "tutor"\n[rules]\nweb = true\n', fit=False).dir / "job.toml"
+        before = ruled.read_text()
+        self.assertEqual(agent("upgrade-access").returncode, 0)
+        self.assertEqual(jobs.load("old").rules, permissions.Rules())
+        self.assertEqual(ruled.read_text(), before)
+        may = access.dm(agents.load_agent("tutor"))
+        self.assertEqual((may.web, may.all_notes), (False, True))  # as it was
+        self.assertEqual(agent("edit", "tutor", "--dm", "").returncode, 0)
+        make_job("new", 'agent = "tutor"\n', fit=False)
+        self.assertEqual(agent("upgrade-access").returncode, 0)
+        self.assertTrue(jobs.load("new").rules.web)
+        self.assertTrue(access.dm(agents.load_agent("tutor")).web)
 
     def test_needs_and_widen(self):
         make_agent("tutor")
@@ -163,9 +205,8 @@ class Limits(unittest.TestCase):
         (NOCHA / "agents" / "nocha" / "limits.toml").unlink(missing_ok=True)
         make_job("eve", '[rules]\nweb = false\nread = ["job", "notes"]\nwrite = ["job:data", "notes:Daily"]\n'
                         'commands = ["note --day", "video-search"]\nagents = true\n', fit=False)
-        make_job("x", "[rules]\nshell = true\n", load=False, fit=False)
-        with self.assertRaisesRegex(jobs.JobError, "any command"):
-            jobs.load("x")
+        x = make_job("x", "[rules]\nshell = true\n", fit=False)
+        self.assertEqual((x.rules.shell, x.held), (False, ("any command",)))
 
     def test_a_new_agent_gets_the_narrow_limits_and_a_soul(self):
         out = agent("new", "--label", "Coach", "--soul", "A calm coach.")
@@ -299,7 +340,8 @@ class Tool(unittest.TestCase):
         r = agent("delete", "teacher")
         self.assertEqual(json.loads(r.stdout), {"moved": ["t1"]}, r.stderr)
         self.assertEqual(jobs.load("t1").agent, "nocha")
-        self.assertNotIn("agent", (NOCHA / "jobs" / "t1" / "job.toml").read_text())
+        self.assertNotIn("agent =", (NOCHA / "jobs" / "t1" / "job.toml").read_text())
+        self.assertEqual(jobs.load("t1").rules.read, ["job"])  # not all that Nocha has
         self.assertFalse((NOCHA / "agents" / "tutor").exists())
 
     def test_a_refused_edit_changes_nothing(self):
@@ -307,20 +349,21 @@ class Tool(unittest.TestCase):
         make_job("rust", 'agent = "tutor"\n[rules]\nread = ["job", "notes:Study"]\n')
         d = NOCHA / "agents" / "tutor"
         before = {f.name: f.read_text() for f in d.iterdir()}
-        for args in (["--limits", '{"web": true, "read": ["job"], "write": ["job"]}'], ["--soul", "x" * 6001]):
+        for args in (["--limits", '{"read": ["nowhere"]}'], ["--soul", "x" * 6001]):
             r = agent("edit", "tutor", "--label", "Teacher", "--soul", "New.", *args)
             self.assertEqual(r.returncode, 1)
             self.assertEqual({f.name: f.read_text() for f in d.iterdir()}, before)
 
     def test_deleting_one_whose_job_cant_move_changes_nothing(self):
         make_agent("tutor")
-        make_job("a", 'agent = "tutor"\n')
+        make_job("a", 'agent = "tutor"\n[rules]\n')
         first = (NOCHA / "jobs" / "a" / "job.toml").read_text()
-        for toml, says in (('agent = "tutor"\n[rules]\nshell = true\n', "needs more than"),  # than Nocha allows
+        for toml, says in (('agent = "tutor"\n[rules]\nshell = true\n', "has more than nocha does: any command"),
                            ('agent = "tutor"\nnonsense = 1\n', "unknown key"),
                            ('agent = "tutor"\nlabel = \n', "job.toml")):
             with self.subTest(toml=toml):
                 make_job("b", toml, load=False, fit=False)
+                limits("tutor", f'shell = {"true" if "shell" in toml else "false"}\nread = ["job"]\nwrite = ["job"]\n')
                 r = agent("delete", "tutor")
                 self.assertEqual(r.returncode, 1)
                 self.assertIn(says, r.stderr)
@@ -328,13 +371,13 @@ class Tool(unittest.TestCase):
                 self.assertEqual((NOCHA / "jobs" / "a" / "job.toml").read_text(), first)
 
     def test_deleting_one_with_a_job_past_its_own_limits(self):
-        # It doesn't read as this agent's, but fits the default agent: it moves with the rest.
+        # What this agent kept from it, the default agent doesn't give it.
         make_agent("tutor")
         limits("nocha", 'read = ["job", "notes:Daily"]\n')
         make_job("diary", 'agent = "tutor"\n[rules]\nread = ["job", "notes:Daily"]\n', load=False, fit=False)
         r = agent("delete", "tutor")
         self.assertEqual(json.loads(r.stdout), {"moved": ["diary"]}, r.stderr)
-        self.assertEqual(jobs.load("diary").agent, "nocha")
+        self.assertEqual((jobs.load("diary").agent, jobs.load("diary").rules.read), ("nocha", ["job"]))
 
     def test_the_default_agent_stays(self):
         r = agent("delete", "nocha")

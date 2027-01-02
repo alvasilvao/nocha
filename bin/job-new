@@ -5,7 +5,7 @@ or an empty one to write a prompt for.
     job-new <template> <job> [--label TEXT] [--icon EMOJI] [--agent ID] [--at HH:MM | --when "Mon..Fri 07:00"...] [--timezone NAME] [--no-web] [--no-timer] [--paused]
     job-new --blank <job> [...] [--rules JSON] [--prompt TEXT]
                                          a job of my own (New job's "write it" or a custom draft): these
-                                         rules (none: its own folder only) and this prompt (none: one to write)
+                                         rules, for one with less than its agent (none: what its agent can) and this prompt (none: one to write)
     job-new --list                       the templates, with what each is for
 
 --when, as often as needed (at most 24), sets the whole schedule (lib/scheduler.py's forms); --at is
@@ -32,37 +32,25 @@ stress or skip. Added to the prompt on every run; a reply in its threads may cha
 """
 # A template whose job needs another beside it: made with it, as <job>-<suffix>, unless there's one already.
 BESIDE = {"picks": ("picks-topics", "topics")}
-BLANK = '''# The job {name}: what it is, when it runs and what it may do (lib/jobs.py reads it).
+BLANK = '''# The job {name}: what it is and when it runs (lib/jobs.py reads it). It can do what its agent can.
 label = {label}
 icon = {icon}
 schedule = ["{at}"]
 post = "channel"
-
-[rules]
-web = false
-agents = false
-shell = false
-read = ["job"]
-write = ["job:data"]
-commands = []
 '''
 
 
 def custom_rules(text):
-    """[rules] for a job of my own, from JSON (lib/jobs.py checks them, and its agent's limits, on load):
+    """[rules] for a job of my own, from JSON (lib/jobs.py checks them, and keeps to what its agent has, on load):
     it always reads its own folder and writes its results. No prepare or after: those run unconfined."""
     import json
     try:
         r = permissions.rules_from(json.loads(text), "--rules", jobs.JOBS)
     except (json.JSONDecodeError, jobs.JobError) as e:
         sys.exit(f"✗ --rules: {e}")
-    read = ["job"] + [p for p in r.read if p != "job"]
-    write = ["job:data"] + [p for p in r.write if p not in ("job", "job:data")]
-    lst = lambda xs: "[" + ", ".join(jobs.toml_text(x) for x in xs) + "]"  # noqa: E731
-    return (f"[rules]\nweb = {str(r.web).lower()}\nagents = {str(r.agents).lower()}\nshell = {str(r.shell).lower()}\n"
-            f"read = {lst(read)}\nwrite = {lst(write)}\ncommands = {lst(r.commands)}\n"
-            + ("calendar = true\n" if r.calendar else "")
-            + (f"connectors = {lst(r.connectors)}\n" if r.connectors else ""))
+    r.read = ["job"] + [p for p in r.read if p != "job"]
+    r.write = ["job:data"] + [p for p in r.write if p not in ("job", "job:data")]
+    return "\n" + permissions.rules_toml(r)
 
 
 def has_template(folder, template):
@@ -115,6 +103,8 @@ def main(argv):
         return 2
     template, name = (None, args[0]) if blank else args
     d = jobs.JOBS / name
+    if blank and not web:
+        sys.exit("✗ --no-web is for a template: a job of my own goes without the web with --rules")
     if not jobs.NAME.fullmatch(name):
         sys.exit(f"✗ a job's name is lower case letters, digits and dashes: {name}")
     if name == "claude" or name.startswith("dm-"):
@@ -138,7 +128,7 @@ def main(argv):
         # Quoted (jobs.toml_text): a label is only a label, never more lines of job.toml.
         text = BLANK.format(name=name, label=jobs.toml_text(opts["--label"] or name), icon=jobs.toml_text(opts["--icon"] or "🤖"), at=at or "07:00")
         if opts["--rules"] is not None:
-            text = text[:text.index("[rules]")] + custom_rules(opts["--rules"])
+            text += custom_rules(opts["--rules"])
     else:
         if template not in gallery.templates() or not (jobs.TEMPLATES / template / jobs.MANIFEST).is_file():
             sys.exit(f"✗ no template `{template}` (bin/job-new --list)")
@@ -177,6 +167,9 @@ def main(argv):
         (d / "prompt.md").write_text(f"{what}\n\nNow it's {{{{WEEKDAY}}}} {{{{DATE}}}}, {{{{TIME}}}}.\n\n{where}{{{{FORMAT}}}}\n")
     try:
         job = jobs.load(d)
+        if job.held:  # widened first, or not made: one that goes without what it's made for does nothing useful
+            raise jobs.JobError(f"jobs/{name}: needs more than {agents.agent_of(job).label} has: {', '.join(job.held)} (give it on "
+                                "the Agents page, or give the job to another agent)")
     except jobs.JobError as e:
         import shutil
         shutil.rmtree(d)

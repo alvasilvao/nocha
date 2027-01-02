@@ -254,17 +254,20 @@ def make_job(a, by, paused=False):
             raise Refused("it needs a prompt, or a template")
         if "web" in a:
             raise Refused("the web goes in access")
-        rules = _rules(a.get("access"), "job:data", agents.limits(agent))
+        # None of its own: what its agent can.
+        rules = _rules(a["access"], "job:data", agents.limits(agent)) if "access" in a else None
         made = ["--blank"]
-    permissions.make_places(jobs.JOBS, rules.write)
-    # Its agent gets what the job needs, and I'm told: I asked for the job.
-    added = json.loads(_tool("agent", "widen", agent.id, "--rules", _json(rules), "--from", by))["added"]
+    added = []
+    if rules:
+        permissions.make_places(jobs.JOBS, rules.write)
+        # Its agent gets what the job needs, and I'm told: I asked for the job.
+        added = json.loads(_tool("agent", "widen", agent.id, "--rules", _json(rules), "--from", by))["added"]
     name = _free_name(a["label"])
     label = " ".join(a["label"].split())[:60]
     icon = "".join(list(a.get("icon", "").strip())[:4])
     _tool("job-new", *made, name, *(["--paused"] if paused else []), "--label", label, *(["--icon", icon] if icon else []), "--agent", agent.id,
           *(x for t in times for x in ("--when", t)), *(["--timezone", zone] if zone else []),
-          *(([] if rules.web else ["--no-web"]) if template else ["--rules", _json(rules), "--prompt", a["prompt"].strip()[:8000]]))
+          *(([] if rules.web else ["--no-web"]) if template else [*(["--rules", _json(rules)] if rules else []), "--prompt", a["prompt"].strip()[:8000]]))
     if a.get("instructions", "").strip():
         with open(jobs.JOBS / name / "instructions.md", "a") as f:
             f.write(f"\n{a['instructions'].strip()[:4000]}\n")
@@ -274,8 +277,9 @@ def make_job(a, by, paused=False):
     if _git("add", "--", *paths) == 0:
         _git("commit", "-q", "-m", f"{name}: new job ({by})", "--", *paths)
     job = jobs.load(name)
-    return (f"✨ **New job {job.icon} {job.label}** (`{name}`), {agent.label}'s · {' · '.join(job.schedule)}{f' ({zone})' if zone else ''}\n\n{_words(job.rules)}"
-            + (f"\n\n{agent.label}'s limits now also allow: {', '.join(added)}." if added else "")), name
+    return (f"✨ **New job {job.icon} {job.label}** (`{name}`), {agent.label}'s · {' · '.join(job.schedule)}{f' ({zone})' if zone else ''}\n\n"
+            + (_words(job.rules) if job.own_rules else f"It can do what {agent.label} can: {_words(job.rules)}")
+            + (f"\n\n{agent.label} can now also, in its DM and its other jobs: {', '.join(added)}." if added else "")), name
 
 
 def _git(*args):
@@ -292,7 +296,7 @@ def _do(a, by):
         permissions.make_places(jobs.AGENTS, lim.write)
         made = json.loads(_tool("agent", "new", *_fields(a, ("label", "icon", "about", "soul")), "--limits", _json(lim), *who))
         x = agents.load_agent(made["id"])
-        return f"✨ **New agent {x.icon} {x.label}** · the most its jobs may do:\n\n{_words(lim)}"
+        return f"✨ **New agent {x.icon} {x.label}** · what it can reach, in its DM and its jobs:\n\n{_words(lim)}"
     if do == "new-job":
         return _new_job(a, by)
     if do in ("edit-agent", "delete-agent"):
@@ -305,7 +309,9 @@ def _do(a, by):
             had = agents.limits(x)
             lim = _rules(a["access"], "job", had)
             permissions.make_places(jobs.AGENTS, lim.write)
-            limits, said = ["--limits", _json(lim)], f" · the most its jobs may do:\n\n{_words(lim)}"
+            limits, said = ["--limits", _json(lim)], f" · what it can reach, in its DM and its jobs:\n\n{_words(lim)}"
+            if went := json.loads(_tool("agent", "loses", x.id, *limits))["loses"]:
+                said += "\n\nIts jobs now go without: " + "; ".join(f"{j['label']}: {', '.join(j['what'])}" for j in went)
         changed = json.loads(_tool("agent", "edit", x.id, *_fields(a, ("label", "icon", "about", "soul")), *limits, *who))
         return f"✏️ **Changed the agent {agents.load_agent(changed['id']).label}** ({', '.join(k for k in a if k not in ('do', 'agent'))}){said}"
     if do == "set-timezone":
@@ -319,8 +325,8 @@ def _do(a, by):
         return f"✏️ **Changed the job** `{name}` ({', '.join(k for k in a if k not in ('do', 'job'))})"
     if do == "move-job":
         x = _agent(a["agent"])
-        _tool("agent", "move", name, x.id, *who)
-        return f"➡️ `{name}` is now {x.label}'s"
+        held = json.loads(_tool("agent", "move", name, x.id, *who))["held"]
+        return f"➡️ `{name}` is now {x.label}'s" + (f". It goes without what {x.label} doesn't have: {', '.join(held)}" if held else "")
     if do == "delete-job":
         _tool("agent", "job-delete", name, *who)
         return f"🗑 **Deleted the job** `{name}` · kept in `state/deleted-jobs/`; its posts stay"
@@ -368,7 +374,7 @@ def actions_text():
              "Never send me to the Agents page for it, or leave me a setup to paste. The agents now:"]
     for x in agents.all_agents():
         try:
-            lines.append(f"- {x.label} (`{x.id}`): {x.about or 'no description'} Its jobs may, at most: {_access_line(agents.limits(x))}")
+            lines.append(f"- {x.label} (`{x.id}`): {x.about or 'no description'} It can reach, in its DM and its jobs: {_access_line(agents.limits(x))}")
         except jobs.JobError:
             continue
     lines += [
@@ -377,7 +383,7 @@ def actions_text():
         '[{"do": "new-agent", "label": "Garden", "icon": "🌱", "about": "Keeps my garden going", "soul": "Who I am: …\\nHow I talk: …",',
         '  "access": {"web": true, "read": ["Garden"], "write": ["Garden/Plants"]}},',
         ' {"do": "new-job", "agent": "Garden", "label": "Week in the garden", "icon": "🌿", "schedule": ["Mon 06:30"],',
-        '  "prompt": "What it does every run, written to the job.", "access": {"web": true, "write": ["Garden/Plants"]}}]',
+        '  "prompt": "What it does every run, written to the job."}]',
         "```",
         "Projects have their own process, overriding the agent/job rules below. When I want to create a project, "
         "use what I already told you and relevant notes you may read. Ask a few focused follow-up questions only if "
@@ -403,9 +409,9 @@ def actions_text():
         "(empty arrays fine). For read-only set write and remember false. The app displays the plan and asks for confirmation. "
         "For edits send a complete revised proposal. Never execute it yourself or split it into other actions.",
         "What each takes (? is optional):",
-        "- `new-agent`: label, icon?, about?, soul?, access? (the most its jobs may do). Always write its soul: in a few lines, who it is, "
+        "- `new-agent`: label, icon?, about?, soul?, access? (what it can reach, the same in its DM and its jobs). Always write its soul: in a few lines, who it is, "
         "how it talks and what it cares about.",
-        "- `edit-agent`: agent, and label?, icon?, about?, soul?, access? (it replaces all of its access).",
+        "- `edit-agent`: agent, and label?, icon?, about?, soul?, access? (it replaces all of its access; its jobs follow).",
         "- `delete-agent`: agent. Its jobs come to you.",
         "- `new-job`: label, schedule, timezone?, agent? (none: you), icon?, instructions?, and either prompt and access?, or template and web? "
         "(false: without it). A job posts its result in a channel of its own, and is told how: the prompt says what to do and what to "
@@ -413,7 +419,9 @@ def actions_text():
         f"instead of a result. {POSTED_FILES} schedule is a list of times: `\"06:40\"` (every day), `\"Mon..Fri 07:00\"`, `\"Mon,Thu 18:30\"`, "
         "`\"1st 08:00\"` (monthly). Its times follow me when I travel; timezone (`\"Europe/Rome\"`) is only for a job tied to one place, such as a "
         "city's weather: its times and its date stay there, so an hour I give for a new one (\"Lisbon's weather every morning at 7\") is the "
-        "hour there, `\"07:00\"`, not turned into mine. An agent whose limits are too narrow for its new job is widened to fit it.",
+        "hour there, `\"07:00\"`, not turned into mine. A job can do what its agent can: leave access out. Give it only when the job clearly needs "
+        "less than its agent has, as a news job does that needs none of my notes, or when it needs something its agent doesn't have: the agent "
+        "is then given that too, in its DM and its other jobs.",
         "- `edit-job`: job, and label?, icon?, timezone? (empty: mine), prompt?, instructions? (each replaces the whole text: read `prompt.md` and "
         f"`instructions.md` in `{jobs.JOBS}/<job>/` first). Its times are the ⏰ line below.",
         "- `move-job`: job, agent. `pause-job`, `resume-job`, `delete-job`: job.",
@@ -424,7 +432,7 @@ def actions_text():
         "agents), calendar (true or false), read and write (folders of my notes, never single notes; `*` is all of them; write "
         "includes read; one that isn't there is made), commands (only "
         f"{', '.join(f'`{c}`' for c in agents.ASSISTANT_LIMITS['commands'])}; others, or a shell, I give on the Agents page). Give the "
-        "access the work needs and no more. The web together with my notes is fine: don't warn me about it.",
+        "access the work needs and no more: an agent can use all of its own in every job and whenever I talk to it. The web together with my notes is fine: don't warn me about it.",
         connectors_text(),
         "Templates: " + ", ".join(f"`{t}`" for t in gallery.templates() if t != "study") + ". Use one only when it fits.",
         "The block is taken out of your answer and carried out after it, and what was made, or refused and why, is added under it: "
@@ -438,7 +446,7 @@ def actions_text():
         "One job, unless its parts run at different times or belong in different channels: then one job each. "
         "Jobs don't see each other's files: one passes something on by writing it in a notes folder the other reads, and runs before it.",
         "Then do it at once, or propose it first:",
-        "- At once, choosing sensibly what I left out: one new job within its agent's limits, or a change to what's there that gives "
+        "- At once, choosing sensibly what I left out: one new job within what its agent can reach, or a change to what's there that gives "
         "no new access. Say whose job it is and why in a few words.",
         "- Propose first, with no block: a new agent, more than one new job, or access an agent doesn't have yet. A few lines: which "
         "agent and why (or why none of mine fits), each job with its times and what it does, and the access in plain "

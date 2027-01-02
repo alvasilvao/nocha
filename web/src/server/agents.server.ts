@@ -26,7 +26,7 @@ export type AgentInfo = {
   default: boolean
   /** Who it is (agents/<id>/soul.md): every run of its jobs reads it first. Words, not permissions. */
   soul: string
-  /** The most its jobs may do (agents/<id>/limits.toml); null when it doesn't read (limitsError says why). */
+  /** What it can reach, in its DM and its jobs (agents/<id>/limits.toml); null when it doesn't read (limitsError says why). */
   limits: Limits | null
   limitsError: string
   /** Its limits in plain words; wide: reaches past a job's own folder (all your notes, any command). */
@@ -36,9 +36,9 @@ export type AgentInfo = {
   jobs: string[]
 }
 
-/** An agent's DM: reads and writes in words ('' for no notes). choice: its limits have the web and all
- *  the notes, and its DM keeps one of them (AgentFields.dm). */
-export type DmAccess = { web: boolean; all_notes: boolean; choice: boolean; reads: string; writes: string }
+/** An agent's DM: reads and writes in words ('' for no notes). kept: what its DM still goes by, from before
+ *  it had all that the agent has: "notes" (without the web) or "web" (without all the notes); '' for nothing (AgentFields.dm). */
+export type DmAccess = { web: boolean; all_notes: boolean; kept: string; reads: string; writes: string }
 
 /** What each kind of run and conversation may reach, in words (lib/access.py SITUATIONS). */
 export type Situation = { id: string; title: string; what: string; reads: string; web: string; writes: string; jobs: string }
@@ -77,7 +77,7 @@ export type AgentJob = {
   reach: Reach
 }
 
-/** reach: what it may give its jobs. */
+/** reach: what it can use, in its DM and its jobs. */
 export type AgentCard = Omit<AgentInfo, 'jobs'> & { jobs: AgentJob[]; reach: Reach }
 
 export type Housekeeping = Pick<RunRow, 'id' | 'description' | 'when' | 'next' | 'last' | 'result'> & { log: string[] }
@@ -283,6 +283,11 @@ export async function limitsNeeded(agent: string | null, rules: Limits): Promise
   return JSON.parse(await agentTool(['needs', agent ?? '-', '--rules', JSON.stringify(rules)])) as { beyond: string[]; agent: string }
 }
 
+/** What an agent's jobs would go without under new limits, in plain words. One without rules of its own follows the agent, and isn't said. */
+export async function jobsLose(agent: string, limits: Limits): Promise<{ label: string; what: string[] }[]> {
+  return (JSON.parse(await agentTool(['loses', agent, '--limits', JSON.stringify(limits)])) as { loses: { label: string; what: string[] }[] }).loses
+}
+
 /** Adds to an agent's limits what `rules` need (after I confirmed it in plain words). */
 export const widenAgent = (agent: string, rules: Limits) =>
   changed(agentTool(['widen', agent, '--rules', JSON.stringify(rules)]).then((o) => JSON.parse(o) as { added: string[] }))
@@ -296,7 +301,7 @@ const changed = async <T>(p: Promise<T>) => {
 export const newAgent = (f: AgentFields) => changed(agentTool(['new', ...fieldArgs(f)]).then((o) => JSON.parse(o) as { id: string }))
 export const editAgent = (id: string, f: AgentFields) => changed(agentTool(['edit', id, ...fieldArgs(f)]).then((out) => JSON.parse(out) as { id: string }))
 export const deleteAgent = (id: string) => changed(agentTool(['delete', id]).then((o) => JSON.parse(o) as { moved: string[] }))
-export const moveJob = (job: string, agent: string) => changed(agentTool(['move', job, agent]).then(() => ({ job, agent })))
+export const moveJob = (job: string, agent: string) => changed(agentTool(['move', job, agent]).then((o) => ({ job, agent, held: (JSON.parse(o) as { held: string[] }).held })))
 export const pauseJob = (job: string, paused: boolean) =>
   changed(agentTool([paused ? 'pause' : 'resume', job]).then(() => ({ job, paused })))
 export type JobFields = { label?: string; icon?: string; instructions?: string; prompt?: string; model?: string }

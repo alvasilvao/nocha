@@ -151,7 +151,7 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
   prompt, Pause, Change times, move to another agent and Run now (`web/src/server/agents.server.ts`, through `bin/agent` and
   `bin/nocha-runs`). The housekeeping is in Settings → Housekeeping. `/schedule` redirects here.
 - **Agents** (`agents/<id>/` in the data folder: `agent.toml` with `label`, `icon` and `about`, and
-  optionally `soul.md`, who it is, and `limits.toml`, the most its jobs may do): every job belongs to one (`agent = "<id>"` in its `job.toml`; none:
+  optionally `soul.md`, who it is, and `limits.toml`, what it can reach, in its DM and its jobs): every job belongs to one (`agent = "<id>"` in its `job.toml`; none:
   `nocha`, the default agent, which needs no folder, and has a soul of its own in `lib/agents.py` until you write one).
   Superpower your notes makes two more, Journal and Tutor (`web/src/server/starter.server.ts`). A job's posts and answers are shown as its
   agent (the post's `channelInfo.bot`, and the channel remembers it); the agent's soul goes into
@@ -311,7 +311,7 @@ too (react, reply, To-do, copy, ⋯).
   every job: in the job, only its setup files (prompt, topic, schedule) when you ask; in the notes
   (for a job with the web, only the job's own: [what a job can do](what-a-job-can-do.md#thread-replies-and-conversations)),
   what `nocha.toml`'s `[conversations]` allows (and your instructions say; a DM with an
-  agent also stays within that agent's limits: it writes only where they let its jobs write, and in its
+  agent writes only where that agent can, and in its
   own DM folder), so a correction in a Journal thread fixes the note. A scheduled run follows only its
   job's rules. `bin/note` refuses what `[conversations]` refuses.
 - **Reactions** are chips under the message (tap one to take it away); only a mark for now (maybe tags

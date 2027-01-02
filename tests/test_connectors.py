@@ -349,8 +349,8 @@ class Rules(Base):
         wide = permissions.widened(permissions.Rules(), rules)
         self.assertEqual((wide.connectors, permissions.beyond(rules, wide)), (["git-hub"], []))
         self.assertIn('connectors = ["git-hub"]', permissions.limits_toml(wide))
-        with self.assertRaises(jobs.JobError):
-            make_job("issues", TOML, fit=False)
+        job = make_job("issues", TOML, fit=False)
+        self.assertEqual((job.rules.connectors, job.held), ([], ("the connector git-hub",)))
         for bad in ('"a)"', "3"):
             with self.assertRaises(jobs.JobError):
                 jobs.from_manifest(jobs.JOBS / "x", TOML.replace('"git-hub"', bad))

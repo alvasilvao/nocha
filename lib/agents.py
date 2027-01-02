@@ -1,4 +1,4 @@
-"""The agents (agents/<id>/): who each is, and the most its jobs may do. lib/jobs.py says how they're written."""
+"""The agents (agents/<id>/): who each is, and what it can reach. lib/jobs.py says how they're written."""
 import dataclasses
 import pathlib
 import re
@@ -10,8 +10,8 @@ from permissions import access_of, Rules, rules_from
 AGENT_FILE = "agent.toml"
 SOUL_FILE = "soul.md"
 LIMITS_FILE = "limits.toml"
-# dm: what its DM keeps when its limits have both the web and all the notes, "notes" (if not said) or "web"
-# or "both". Project DMs use "folders" to stay within their named places even without the web.
+# dm: only from before its DM had what limits.toml says: "notes" keeps the web out of it, "web" all the notes, when it
+# has both (access.dm), until I say on the Agents page that it's the same there. "both" and "folders" say nothing now.
 AGENT_KEYS = {"label": str, "icon": str, "about": str, "model": (str, list), "dm": str}
 DM_KEEPS = ("", "notes", "web", "both", "folders")
 # A new agent's limits when it has no limits.toml: the web and the job's own folder; no notes, no
@@ -130,7 +130,7 @@ agent_instructions = soul  # its older name
 
 
 def limits(agent):
-    """The most the agent's jobs may do (agents/<id>/limits.toml; none: ASSISTANT_LIMITS for the
+    """What the agent can reach, in its DM and its jobs (agents/<id>/limits.toml; none: ASSISTANT_LIMITS for the
     default agent, DEFAULT_LIMITS for any other), as Rules."""
     f = agent.dir / LIMITS_FILE
     where = f"agents/{agent.id}/{LIMITS_FILE}"
