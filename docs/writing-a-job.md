@@ -232,6 +232,11 @@ start writing; anything else that edits notes (Obsidian, git, a script) shows as
 Both are scripts in any language. They run in the job's folder with `JOB_DIR`, `JOB_NAME`, `NOCHA_HOME`
 (the data folder) and `NOTES_DIR` (the vault) set, and `NOCHA_CODE` (Nocha's code).
 
+- **`prepare`** gathers what the run should start from: today's note, the last results, Nocha's
+  database (`$NOCHA_HOME/state/nocha.db`, read-only). Its output fills `{{CONTEXT}}`. Exit 10 means
+  "nothing to do today": the run is skipped quietly. Any other non-zero exit fails the run. Try it with
+  `bin/nocha exec bin/job-prepare <name> [args]`.
+
 - **`after`** gets the result file's path. It runs outside the run's confinement, as your own code, so
   it can do what the run itself may not. daily-review's checks the new note and archives the old one.
   A failure is reported in the run.

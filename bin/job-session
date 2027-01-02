@@ -57,7 +57,7 @@ def run_job(job, prompt):
     start = time.time()
     pi = pi_run.Pi(job.model)
     rules = runner.run_rules(job_dir)
-    may = access.run(job)  # refuses the web with all the notes
+    may = access.run(job)
     transcript = LOGS / f"{job_dir.name}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
     sid, ok, answer = runner.run(
         prompt, job_dir, transcript, rules=rules,

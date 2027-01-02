@@ -22,7 +22,7 @@ import permissions
 RULE = "Every agent can reach everything in your space."
 WHY = ("It’s the same when you talk to one and when its jobs run. Agents differ by who they are and what you ask of them, not by what they may do.")
 CAN = [
-    {"id": "notes", "title": "Your notes", "text": "All of them: to read, write and make new ones."},
+    {"id": "notes", "title": "Your notes", "text": "All of them: to read, write and make new ones, in any folder."},
     {"id": "web", "title": "The web", "text": "Search it and open public pages. Not other computers on your network."},
     {"id": "connectors", "title": "Your connectors", "text": "Every service in Settings → Connectors, with the tools you ticked there. In a job that runs on its own, "
      "only the tools the service says change nothing."},
@@ -31,7 +31,7 @@ CAN = [
 CANT = [
     "Your keys and sign-ins. An agent uses a connector without seeing its key.",
     "Nocha’s own files: its database, settings and the other jobs’ files.",
-    "The history of your notes, so what an agent changed can be brought back.",
+    "Changing the history of your notes, so what an agent changed can be brought back.",
     "Anything on this computer outside your space, or any command on it, unless you allowed a program by hand.",
 ]
 GAPS = [
