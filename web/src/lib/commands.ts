@@ -30,7 +30,7 @@ export type Where = { thread: boolean; runner: boolean }
 const usable = (c: Command, w: Where) => (!c.thread || w.thread) && (!c.runner || w.runner)
 
 /** The commands that fit here. */
-export const commandsFor = (w: Where) => COMMANDS.filter((c) => usable(c, w))
+const commandsFor = (w: Where) => COMMANDS.filter((c) => usable(c, w))
 
 /** What's typed as a command: `/name rest`. Null when it isn't one (or the name is unknown here). */
 export function parseCommand(text: string, w: Where): { command: Command; arg: string } | null {

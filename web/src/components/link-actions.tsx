@@ -7,7 +7,7 @@ import { copy } from '#/lib/copy'
 import { linkKind } from '#/lib/nocha-links'
 import { changeReadLater, isSaved } from '#/lib/read-later'
 
-export const domain = (url: string) => {
+const domain = (url: string) => {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
   } catch {

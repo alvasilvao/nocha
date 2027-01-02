@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   COOKIE,
   forgetTries,
-  hasPasskeys,
   listPasskeys,
   listSessions,
   login,
@@ -131,11 +130,11 @@ describe('passkeys', () => {
     await expect(register(site, code, phone.create('evil.example', site.origin, o2.challenge), 'x')).rejects.toThrow()
     const o3 = await registrationOptions(site, code)
     await expect(register(site, code, phone.create(site.rpId, site.origin, 'not-the-challenge'), 'x')).rejects.toThrow()
-    expect(hasPasskeys()).toBe(false)
+    expect(listPasskeys()).toHaveLength(0)
     // Still good: nothing used the code up.
     const o4 = await registrationOptions(site, code)
     await register(site, code, phone.create(site.rpId, site.origin, o4.challenge), 'x')
-    expect(hasPasskeys()).toBe(true)
+    expect(listPasskeys()).toHaveLength(1)
     expect(o3.challenge).not.toBe(o4.challenge)
   })
 
@@ -172,7 +171,7 @@ describe('passkeys', () => {
     const t = await register(site, code, phone.create(site.rpId, site.origin, o.challenge), 'iPhone')
     expect(removePasskey(b64u(phone.id))).toBe(true)
     expect(sessionOf(cookie(t))).toBeNull()
-    expect(hasPasskeys()).toBe(false)
+    expect(listPasskeys()).toHaveLength(0)
   })
 
   it('lists each device sharing a synced passkey, and signs out one or all', async () => {

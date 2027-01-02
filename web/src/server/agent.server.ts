@@ -24,7 +24,7 @@ import { DEFAULT_AGENT, DM_CHANNEL, agentOfDm } from '#/lib/dm'
 export const AGENT = 'claude'
 
 /** Where DMs are kept, a folder each (DMs/Nocha, DMs/Tutor; nocha.toml's [folders] dms). Not itself a channel. */
-export const DMS_FOLDER = folders().dms
+const DMS_FOLDER = folders().dms
 
 /** Where a DM's questions are kept: DMs/<its agent's name> (a number after it if that folder is taken). */
 function folderOf(agent: string, label: string) {

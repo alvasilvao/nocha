@@ -67,7 +67,7 @@ export function cleanFileName(raw: string, type: string, now = new Date()) {
 }
 
 /** Where a vault path is on disk, or null when it would leave the vault or go into a hidden folder. */
-export function vaultFile(rel: string) {
+function vaultFile(rel: string) {
   const segs = rel.split('/').filter((s) => s !== '')
   if (!segs.length || segs.some((s) => s === '.' || s === '..' || s.startsWith('.'))) return null
   const file = path.resolve(NOTES_DIR, ...segs)

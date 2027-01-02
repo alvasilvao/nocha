@@ -103,5 +103,8 @@ export const noteSlug = (id: string) =>
     .map((s) => s.toLowerCase().trim().replace(/\s+/g, '-'))
     .join('/')
 
+/** A note's page: /notes/<its slug>, each part URL-encoded. */
+export const noteHref = (id: string) => '/notes/' + noteSlug(id).split('/').map(encodeURIComponent).join('/')
+
 /** Whether a note, by its id or its address (`noteSlug`), is a day's in the daily notes' folder: 'Daily/2026-12-13', not 'Jobs/Football/2026-12-13'. */
 export const isDailyNote = (idOrSlug: string, dailyFolder: string) => dayOfDaily(idOrSlug, dailyFolder) !== null

@@ -148,7 +148,7 @@ export const todoUrl = (day: string, noteId: string, line: number) =>
  * The to-do an alert was about, now: in the same note with the same words (the nearest to its old
  * line, if the words are there twice). Lines move as the note is edited, so not by line alone.
  */
-export function findTodo(ref: TodoRef, todos: TodoLine[]) {
+function findTodo(ref: TodoRef, todos: TodoLine[]) {
   let best: TodoLine | null = null
   for (const t of todos) {
     if (t.noteId !== ref.noteId || fieldsOf(t).text !== ref.words) continue

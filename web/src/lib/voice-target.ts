@@ -38,7 +38,7 @@ function release(t: VoiceTarget) {
   changed()
 }
 
-export const currentTarget = () => targets[targets.length - 1] ?? null
+const currentTarget = () => targets[targets.length - 1] ?? null
 
 export function useCurrentTarget() {
   return useSyncExternalStore(

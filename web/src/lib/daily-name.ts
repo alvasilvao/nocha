@@ -1,6 +1,7 @@
 // What a daily note is called: a day to its name and back, in moment.js's formats, as Obsidian's Daily notes plugin has
 // them ('YYYY-MM-DD', 'DD-MM-YYYY', 'dddd, MMMM Do YYYY'). Runs in the page and on the server; the scripts' lib/daily.py
 // does the same (tests/date-formats.json checks both). Which format can be used, and where the notes are, is decided there and in lib/nocha_home.py (daily_setup).
+import { escapeRe } from '#/lib/escape-re'
 import { DAY_NAMES, MONTHS, isDay, pad, ymd } from '#/lib/dates'
 
 const ISO = 'YYYY-MM-DD'
@@ -71,7 +72,7 @@ function readerOf(fmt: string): Reader {
     let source = ''
     let at = 0
     // Between the parts, a space may be an address's dash.
-    const text = (s: string) => s.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&').replace(/\s+/g, '[\\s-]+')
+    const text = (s: string) => escapeRe(s).replace(/\s+/g, '[\\s-]+')
     for (const m of fmt.matchAll(TOKEN)) {
       source += text(fmt.slice(at, m.index))
       at = m.index + m[0].length

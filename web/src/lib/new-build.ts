@@ -2,7 +2,7 @@
 // goes on, so the reload that follows (routes/__root.tsx) has them here already. Browser only.
 
 /** The reload doesn't wait longer than this: a slow connection, or a worker from before it could do this. */
-export const FETCH_MS = 15_000
+const FETCH_MS = 15_000
 
 /** Resolves once the new build's files are here, or it's no use waiting. */
 export async function fetchNewBuild() {

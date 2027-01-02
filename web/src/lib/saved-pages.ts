@@ -24,7 +24,7 @@ export const FORMAT = 11
 /** How long Nocha has to answer before a copy that may be behind is shown. */
 export const WAIT_MS = 1000
 /** After a change of mine, copies from before it may be behind for this long. */
-export const CHANGE_MS = 2 * 60_000
+const CHANGE_MS = 2 * 60_000
 /** An answer older than this isn't taken: Nocha is asked again. */
 const TAKE_MS = 2000
 const MAX_SAVED = 300

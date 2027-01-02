@@ -238,8 +238,8 @@ class NotesInAThread(unittest.TestCase):
             self.addCleanup(shutil.rmtree, a)
             (a / "agent.toml").write_text('label = "plot"\ndm = "folders"\n')
             (a / "limits.toml").write_text('web = true\nread = ["job", "notes:Study"]\nwrite = ["job"]\n')
-        job = make_job("t", f'label = "T"\n{"agent = " + chr(34) + "plot" + chr(34) if project else ""}\n[rules]\nweb = {str(web).lower()}\nread = ["job", "notes:Study"]\nwrite = ["job:data"]\n',
-                       {"prompt.md": "Do it.\n"})
+        make_job("t", f'label = "T"\n{"agent = " + chr(34) + "plot" + chr(34) if project else ""}\n[rules]\nweb = {str(web).lower()}\nread = ["job", "notes:Study"]\nwrite = ["job:data"]\n',
+                 {"prompt.md": "Do it.\n"})
         fake = NOCHA.parent / "fake-pi"
         fake.write_text(f"""#!/bin/bash
 prompt="$(cat)"; case "$prompt $*" in *VAULT-RULES*) r=agents;; *) r=no-agents;; esac

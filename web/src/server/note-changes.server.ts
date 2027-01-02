@@ -108,7 +108,7 @@ function sessionFor(file: string, at: number): SessionRow | undefined {
 }
 
 /** Whether `file` is in the channel folder of `author` (a job's channel has its name), or is the note beside it. */
-export function ownsFile(author: string, file: string) {
+function ownsFile(author: string, file: string) {
   const rel = path.relative(notesDir(), file).split(path.sep).join('/')
   return rel.endsWith('.md') && ownsNote(author, rel.slice(0, -3))
 }

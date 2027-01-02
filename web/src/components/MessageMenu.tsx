@@ -67,7 +67,7 @@ const addDays = (d: Date, n: number) => {
   return t
 }
 /** The quick choices for "Remind me", from now. */
-export function remindChoices(now = new Date()) {
+function remindChoices(now = new Date()) {
   const inMin = (min: number) => {
     const t = new Date(now.getTime() + min * 60_000)
     t.setSeconds(0, 0)

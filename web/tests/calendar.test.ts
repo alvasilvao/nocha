@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { calendarItems, dueOf, noteSummary, sourceOf, withoutIcon } from '#/server/calendar.server'
+import { calendarItems, noteSummary, sourceOf, withoutIcon } from '#/server/calendar.server'
 import { postTitle } from '#/server/post-title.server'
+import { parseTodo } from '#/lib/todo-fields'
 import { vault } from './helpers'
 
 describe('calendar text', () => {
   it('reads a to-do due date (Obsidian Tasks 📅) and drops it from the text', () => {
-    expect(dueOf('call the dentist 📅 2026-12-20')).toEqual({ day: '2026-12-20', text: 'call the dentist' })
-    expect(dueOf('pay rent 📅2027-01-01 #home')).toEqual({ day: '2027-01-01', text: 'pay rent #home' })
-    expect(dueOf('no date here')).toBeNull()
+    expect(parseTodo('call the dentist 📅 2026-12-20')).toMatchObject({ day: '2026-12-20', text: 'call the dentist' })
+    expect(parseTodo('pay rent 📅2027-01-01 #home')).toMatchObject({ day: '2027-01-01', text: 'pay rent #home' })
+    expect(parseTodo('no date here').day).toBeNull()
   })
 
   it("takes a post's title from its first heading, without markdown", () => {

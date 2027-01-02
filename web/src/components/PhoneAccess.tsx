@@ -17,7 +17,7 @@ import { shortDate } from '#/lib/dates'
 
 
 /** A QR code, drawn from its modules (no markup from elsewhere). */
-export function QrCode({ text, className }: { text: string; className?: string }) {
+function QrCode({ text, className }: { text: string; className?: string }) {
   const { data, size } = encode(text, { ecc: 'M', border: 2 })
   let d = ''
   data.forEach((row, y) => row.forEach((on, x) => on && (d += `M${x} ${y}h1v1h-1z`)))

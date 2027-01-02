@@ -81,7 +81,7 @@ export const aiIsIn = () => {
 }
 
 /** I've written to an agent (lib/dm.ts: dm-<agent>). */
-export const messagedAgent = () =>
+const messagedAgent = () =>
   !!stmt("SELECT 1 FROM messages WHERE author = 'me' AND substr(channel_id, 1, 3) = ? LIMIT 1").get(DM_PREFIX)
 
 const anyJob = () => {

@@ -79,12 +79,6 @@ def snapshot(job_dir, work, only=None):
     return files
 
 
-def git(*args):
-    """git in the data folder, which holds the jobs (NOCHA_HOME, its own repo): a changed prompt is
-    committed there. Not a repository: the change stays, not committed."""
-    return subprocess.run(["git", "-C", str(jobs.ROOT), *args], capture_output=True, text=True, timeout=60)
-
-
 def diff_lines(old, new):
     lines = list(difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=1))[2:]
     if len(lines) > DIFF_LINES:
@@ -172,9 +166,9 @@ def settle(job, job_dir, before, editable, thread_id, work=(), scripts=None, whe
         return report
     names = [str(p.relative_to(jobs.ROOT)) for p in changed]
     msg = f"{job}: {', '.join(str(p.relative_to(job_dir)) for p in changed)} changed from {where} (#{thread_id})"
-    added = git("add", "--", *names)
-    done = added.returncode == 0 and git("commit", "-q", "-m", msg, "--", *names).returncode == 0
-    commit = git("rev-parse", "--short", "HEAD").stdout.strip() if done else None
+    added = jobs.git("add", "--", *names)
+    done = added.returncode == 0 and jobs.git("commit", "-q", "-m", msg, "--", *names).returncode == 0
+    commit = jobs.git("rev-parse", "--short", "HEAD").stdout.strip() if done else None
     print(f"changed {', '.join(names)}" + (f": commit {commit}" if commit else ": not committed"), flush=True)
     for p in changed:
         if p == sched:

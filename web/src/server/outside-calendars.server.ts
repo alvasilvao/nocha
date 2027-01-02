@@ -19,7 +19,7 @@ import type { CalItem } from '#/server/calendar.server'
 // "SECRET" in the name: left out of runs' environment by that too.
 const ENV_NAME = 'NOCHA_CALENDARS_SECRET'
 const DIR = () => path.join(ROOT, 'state', 'calendars')
-export const FRESH_MS = 15 * 60_000
+const FRESH_MS = 15 * 60_000
 /** Google's colours for calendars, more or less; a new one takes the first not used. */
 const COLORS = ['#4f6bed', '#d9534f', '#0f9d8a', '#e08a00', '#8e5bd0', '#c2528b', '#5f8d2e', '#7a7f87']
 

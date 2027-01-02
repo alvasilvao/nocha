@@ -50,8 +50,6 @@ export function listPasskeys(): Passkey[] {
   ).all() as Passkey[]
 }
 
-export const hasPasskeys = () => !!stmt('SELECT 1 FROM passkeys LIMIT 1').get()
-
 export type SignedIn = { id: string; name: string; passkeyId: string; rpId: string; createdAt: number; lastSeenAt: number }
 
 /** The devices signed in, each by its session (its id: the token's hash, no use to sign in with). */
@@ -164,7 +162,7 @@ export function endSession(cookieHeader: string | null) {
   if (t) stmt('DELETE FROM sessions WHERE token_hash = ?').run(hash(t))
 }
 
-export function cookieValue(header: string | null, name: string) {
+function cookieValue(header: string | null, name: string) {
   for (const part of (header ?? '').split(';')) {
     const i = part.indexOf('=')
     if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim()

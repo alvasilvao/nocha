@@ -11,7 +11,7 @@ export const put = (id: string, text: string) => {
   fs.mkdirSync(path.dirname(f), { recursive: true })
   fs.writeFileSync(f, text)
 }
-export const read = (id: string) => fs.readFileSync(path.join(vault, `${id}.md`), 'utf8')
+const read = (id: string) => fs.readFileSync(path.join(vault, `${id}.md`), 'utf8')
 
 export function onVault(folder: string, format: string) {
   const at = (rel: string) => (folder ? `${folder}/${rel}` : rel)

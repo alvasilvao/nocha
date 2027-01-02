@@ -4,7 +4,7 @@ import { CHANNELS, DMS, STARRED, sectionOrder } from '#/lib/section-order'
 import { channelHref } from '#/lib/channel-link'
 import type { CaptureWay } from '#/lib/open-capture'
 import { DM_CHANNEL } from '#/lib/dm'
-import { noteSlug } from '#/lib/note-links'
+import { noteHref, noteSlug } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
 import { hasFilters, parseSearch } from '#/lib/search-query'
 
@@ -53,8 +53,6 @@ export const ACTIONS: SwitchItem[] = [
   { key: 'a:write', kind: 'action', label: 'Write', detail: 'A note, a task or a question', icon: '➕', href: '', does: 'write', also: 'add' },
   { key: 'a:speak', kind: 'action', label: 'Speak', detail: 'Starts recording', icon: '🎤', href: '', does: 'speak', also: 'voice record dictate' },
 ]
-
-export const noteHref = (id: string) => '/notes/' + noteSlug(id).split('/').map(encodeURIComponent).join('/')
 
 const folderHref = (path: string) => '/folders/' + noteSlug(path).split('/').map(encodeURIComponent).join('/')
 

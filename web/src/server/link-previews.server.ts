@@ -11,7 +11,7 @@ import { links } from './markdown.server'
 export type LinkPreview = PagePreview & { url: string }
 
 /** A message with more links than this gets no previews. */
-export const MAX_PREVIEWED = 2
+const MAX_PREVIEWED = 2
 /** A page that gave nothing is tried again after this long. */
 const RETRY_MS = 7 * 86_400_000
 

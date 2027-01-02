@@ -1,5 +1,6 @@
 // What Search shows of a note or a post: its text as it reads, not as it's written in the file, around the words found. Server only.
 import { stripBlockId } from '#/lib/blocks'
+import { escapeRe } from '#/lib/escape-re'
 import { escapeHtml } from '#/lib/html'
 import { withoutMarks } from '#/lib/marks'
 import { fold } from '#/server/notes-search.server'
@@ -41,7 +42,7 @@ export function snippetOf(body: string, words: string[], title?: string) {
   const chars = [...plainOf(body, title)]
   // (emoji and other two-unit chars become one placeholder unit).
   const flat = chars.map((c) => (fold(c).length === 1 ? fold(c) : c.length === 1 ? c : '\uFFFD')).join('')
-  const any = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
+  const any = words.map(escapeRe).join('|')
   // Where a word starts with it, before one that has it inside.
   const at = any ? [`(?<![\\p{L}\\p{N}])(?:${any})`, any].map((r) => flat.search(new RegExp(r, 'u'))).find((i) => i >= 0) : undefined
   const from = Math.max(0, (at ?? 0) - 50)

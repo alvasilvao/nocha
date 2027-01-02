@@ -110,7 +110,7 @@ export const metaOf = (meta: string | null): Record<string, unknown> => {
 }
 
 /** Whether a message takes replies: any post (a top-level message), mine too. */
-export function canReply(post: { thread_id: number | null }) {
+function canReply(post: { thread_id: number | null }) {
   return post.thread_id === null
 }
 
@@ -159,7 +159,7 @@ export function botReplyIn(postId: number) {
  * mine; a post of mine a Claude run replied under (a job's reply with meta.job); or a question of
  * mine to Claude.
  */
-export function botAnswers(post: { id: number; thread_id: number | null; author: string; meta: string | null }) {
+function botAnswers(post: { id: number; thread_id: number | null; author: string; meta: string | null }) {
   if (!replyCommand()) return false // no runner: my replies are only mine
   if (isQuestion(post)) return true
   if (post.thread_id !== null) return false

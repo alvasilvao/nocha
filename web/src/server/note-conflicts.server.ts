@@ -1,12 +1,12 @@
 // logs/note-conflicts.jsonl: one JSON line each time an edit couldn't be merged with a change made
 // elsewhere, so the both-versions box was shown (or would have been). To see whether conflicts still
 // happen and why, instead of guessing. Stays in the data folder, like the other logs.
-import fs from 'node:fs'
 import path from 'node:path'
+import { appendLog } from './log-file.server'
 import { ROOT } from './paths.server'
 import type { Clash } from '#/lib/merge3'
 
-export const CONFLICT_LOG = path.join(ROOT, 'logs', 'note-conflicts.jsonl')
+const CONFLICT_LOG = path.join(ROOT, 'logs', 'note-conflicts.jsonl')
 /** Past this the log moves to note-conflicts.1.jsonl (replacing the one there) and starts again. */
 const MAX_BYTES = 2_000_000
 const LINE_MAX = 300
@@ -44,13 +44,7 @@ export function recordConflict(e: ConflictEntry, file = CONFLICT_LOG) {
     ...(e.clash ? { clash: checkClash(e.clash) } : {}),
   }
   try {
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    try {
-      if (fs.statSync(file).size > MAX_BYTES) fs.renameSync(file, file.replace(/\.jsonl$/, '.1.jsonl'))
-    } catch {
-      // No log yet.
-    }
-    fs.appendFileSync(file, JSON.stringify(entry) + '\n')
+    appendLog(file, [entry], MAX_BYTES)
   } catch (err) {
     console.warn('notes: could not log a conflict', err) // never in the way of the save itself
   }

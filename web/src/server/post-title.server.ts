@@ -1,8 +1,8 @@
 // What a post is called in a list or a notification: the one rule, for Catch up, Threads, Drafts, the Calendar,
 // Activity and pushes. (A note's name: noteName in lib/post-title.ts.) Server only.
+import { escapeRe } from '#/lib/escape-re'
 import { preview } from './markdown.server'
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const WEEKDAY = '(?:mon|tue|wed|thu|fri|sat|sun)(?:day|sday|nesday|rsday|urday)?\\b\\.?'
 const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b\\.?'
 const DAY = `(?:\\d{4}-\\d{2}-\\d{2}|\\d{1,2} ${MONTH}(?: \\d{4})?|${MONTH} \\d{1,2}(?:,? \\d{4})?)`
@@ -18,8 +18,8 @@ const ONLY_DATE = new RegExp(`^${DATE}$`, 'iu')
  */
 export function postTitle(md: string, channel: { icon?: string | null; label?: string | null } = {}) {
   let text = preview(md)
-  if (channel.icon) text = text.replace(new RegExp(`^${escape(channel.icon)}\\s*`, 'u'), '')
-  if (channel.label) text = text.replace(new RegExp(`^${escape(channel.label)}(?=$|\\s*[—–:·-])`, 'iu'), '')
+  if (channel.icon) text = text.replace(new RegExp(`^${escapeRe(channel.icon)}\\s*`, 'u'), '')
+  if (channel.label) text = text.replace(new RegExp(`^${escapeRe(channel.label)}(?=$|\\s*[—–:·-])`, 'iu'), '')
   text = text.replace(/^[\s—–:·-]+/u, '').trimEnd().replace(TRAILING_DATE, '')
   if (ONLY_DATE.test(text)) text = ''
   return text || summaryOf(md) || preview(md)

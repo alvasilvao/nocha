@@ -2,7 +2,7 @@
 limits; and what the thread's own bot is then told of it."""
 import unittest
 
-from support import CODE, NOCHA, NOTES, script, vault_rules  # first: it sets where things are
+from support import NOCHA, NOTES, script, vault_rules  # first: it sets where things are
 import reply_prompt  # noqa: E402
 
 bot = script("bot-reply")

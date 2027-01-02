@@ -40,7 +40,7 @@ const addToSection = (item: SectionItem, name: string) => set({ item, name })
 /** Finds channels, folders and notes to put in a section. */
 export const fillSection = (id: number) => set({ section: id })
 
-export const sameItem = (a: SectionItem, b: SectionItem) => a.kind === b.kind && a.ref === b.ref
+const sameItem = (a: SectionItem, b: SectionItem) => a.kind === b.kind && a.ref === b.ref
 
 /** An item's menu lines about sections; `inSection`: its row is in that one, with the way out of it. */
 export const sectionActions = (item: SectionItem, name: string, inSection: PanelSection | undefined, remove: (from: PanelSection) => void): MenuAction[] => [

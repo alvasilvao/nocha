@@ -4,7 +4,7 @@ import { hasThreadAt } from './channel-link'
 import { keptText, setKeptText } from './kept-text'
 import { openOverlay } from './overlay'
 
-export const PROJECT = 'Nocha, help me create a project for '
+const PROJECT = 'Nocha, help me create a project for '
 /** From a folder I have: it can be sent as it is. */
 const fromFolder = (folder: string) => `Nocha, help me create a project from my folder “${folder}”. `
 const FROM_FOLDER = /^Nocha, help me create a project from my folder “([^\n]+?)”\./

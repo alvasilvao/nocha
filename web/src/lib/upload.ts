@@ -5,10 +5,10 @@ import { spaceFetch } from '#/lib/space'
 import { toast } from 'sonner'
 import { failed } from '#/lib/notice'
 
-export const MAX_UPLOAD = 25 * 1024 * 1024
+const MAX_UPLOAD = 25 * 1024 * 1024
 
 /** Uploads one file; its `![[…]]`, or null after saying why it failed. */
-export async function uploadFile(file: File): Promise<string | null> {
+async function uploadFile(file: File): Promise<string | null> {
   if (file.size > MAX_UPLOAD) {
     toast.error(`${file.name || 'That file'} is too large (25 MB at most)`)
     return null

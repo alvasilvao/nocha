@@ -54,12 +54,6 @@ export type CalItem = {
   description?: string
 }
 
-/** A to-do's due day and its words without the date and time (lib/todo-fields.ts). */
-export function dueOf(text: string): { day: string; text: string } | null {
-  const f = parseTodo(text)
-  return f.day ? { day: f.day, text: f.text } : null
-}
-
 /**
  * A to-do's text with a new day and time: `14:00-15:30 text 📅 2026-12-18`, its other details
  * kept. `start` null takes the time off (all day), `end` null keeps a single time.

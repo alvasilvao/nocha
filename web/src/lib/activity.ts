@@ -19,7 +19,7 @@ export type DayActivity = {
 export const SHOWS = { all: 'All', notes: 'Notes', messages: 'Messages' } as const
 export type Show = keyof typeof SHOWS
 
-export const wordsIn = (d: DayCounts, show: Show) => (show === 'messages' ? 0 : d.noteWords) + (show === 'notes' ? 0 : d.messageWords)
+const wordsIn = (d: DayCounts, show: Show) => (show === 'messages' ? 0 : d.noteWords) + (show === 'notes' ? 0 : d.messageWords)
 
 /** Whether anything was done that day, words or not: a to-do ticked, a small edit. */
 const anyIn = (d: DayCounts, show: Show) =>

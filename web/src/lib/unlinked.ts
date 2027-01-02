@@ -1,4 +1,5 @@
 // A note's name written in another note without a link to it, as Obsidian's "Unlinked mentions".
+import { escapeRe } from '#/lib/escape-re'
 import { splitFrontmatter } from '#/lib/tags'
 
 const MIN_LETTERS = 3
@@ -9,7 +10,7 @@ export const namesToFind = (title: string, aliases: readonly string[]) =>
 
 /** Any of the names, as whole words, whatever their case. */
 export const namesPattern = (names: readonly string[]) =>
-  new RegExp(`(?<![\\p{L}\\p{N}_])(?:${names.map((n) => n.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}_])`, 'giu')
+  new RegExp(`(?<![\\p{L}\\p{N}_])(?:${names.map(escapeRe).join('|')})(?![\\p{L}\\p{N}_])`, 'giu')
 
 // What isn't words, or has a meaning a link would break: code, links, addresses, #tags, ~channels and /folders, footnotes' names, block ids.
 const NOT_WORDS =

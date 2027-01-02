@@ -1,6 +1,6 @@
 // A to-do word at the start of what's jotted down ("task", "tasks"…; nocha.toml's [voice] task_words) makes it
 // a to-do. Shared by the server (Today) and the page (Insert into today's note).
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+import { escapeRe } from '#/lib/escape-re'
 
 /** What finds one; null: no words, no cue. */
 export const taskCuePattern = (words: string[]) =>

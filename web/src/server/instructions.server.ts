@@ -9,7 +9,7 @@ import { hashOf } from '#/server/hash.server'
 import { checkInVault, NOTES_DIR } from '#/server/notes.server'
 import { defaultInstructions, ROOT } from '#/server/paths.server'
 
-export const MAX_INSTRUCTIONS = 30_000
+const MAX_INSTRUCTIONS = 30_000
 /** Named as it's seen from the notes folder, where the data folder is .nocha/. */
 const OURS = path.join('.nocha', 'instructions.md')
 const KEPT = path.join(ROOT, 'state', 'instructions')

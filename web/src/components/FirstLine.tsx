@@ -9,7 +9,7 @@ import { Button } from '#/components/ui/button'
 import { saveCapture } from '#/functions/voice'
 import { failed } from '#/lib/notice'
 
-export const FIRST_LINE = 'I just installed Nocha, to get more value out of my notes.'
+const FIRST_LINE = 'I just installed Nocha, to get more value out of my notes.'
 
 /** `onOpen`: shows today's note (the toast's Open). */
 export function FirstLine({ onOpen }: { onOpen: () => void }) {

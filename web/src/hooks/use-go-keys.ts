@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { SPEAK_KEY, goTarget } from '#/lib/go-keys'
 
 /** Someone who knows the letter has pressed it by then: no flash of hints. */
-export const SHOW_MS = 150
+const SHOW_MS = 150
 
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform)
 

@@ -1,6 +1,6 @@
 // Setting up a new install: the notes and their history (Settings → Notes), whether jobs can run here, the
 // templates to start from, making the first job and starting it. What's left: setup.server.ts. Server only.
-import { hostPicker, keepDaily } from '#/server/notes-place.server'
+import { countNotes, hostPicker, keepDaily } from '#/server/notes-place.server'
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -148,28 +148,11 @@ export async function settleNotesHistory() {
   await chooseNotesHistory(remotes.length === 0).catch((e: unknown) => console.error('notes history: the first commit failed:', e))
 }
 
-/** Markdown notes in the vault (hidden folders aside), counted up to `limit`. */
-function countNotes(dir: string, limit = 10_000) {
-  let n = 0
-  const walk = (d: string) => {
-    let entries: fs.Dirent[]
-    try {
-      entries = fs.readdirSync(d, { withFileTypes: true })
-    } catch {
-      return
-    }
-    for (const e of entries) {
-      if (n >= limit || e.name.startsWith('.')) continue
-      if (e.isDirectory()) walk(path.join(d, e.name))
-      else if (e.name.endsWith('.md')) n++
-    }
-  }
-  walk(dir)
-  return n
-}
+/** The vault's notes, or those of a folder in it. */
+const notesIn = (dir: string) => countNotes(dir, { limit: 10_000 }) ?? 0
 
 /** A path in the container as it is on your computer: /notes/Sub is NOCHA_NOTES_ON_HOST/Sub. */
-export function onHost(p: string) {
+function onHost(p: string) {
   const host = process.env.NOCHA_NOTES_ON_HOST
   const root = (process.env.NOCHA_BROWSE_ROOTS ?? '').split(':')[0]
   if (!host || !root) return p
@@ -223,7 +206,7 @@ export async function setupState(): Promise<SetupState> {
   const started = gettingStarted()
   return {
     // Getting started's are Nocha's, not yours.
-    notes: { path: NOTES_DIR, shown: onHost(NOTES_DIR), mounted: !!process.env.NOCHA_BROWSE_ROOTS, host: hostPicker() ? process.env.NOCHA_NOTES_ON_HOST! : null, count: countNotes(NOTES_DIR) - (started ? countNotes(path.join(NOTES_DIR, ...started.folder.split('/'))) : 0), code: process.env.NOCHA_CODE_ON_HOST || null },
+    notes: { path: NOTES_DIR, shown: onHost(NOTES_DIR), mounted: !!process.env.NOCHA_BROWSE_ROOTS, host: hostPicker() ? process.env.NOCHA_NOTES_ON_HOST! : null, count: notesIn(NOTES_DIR) - (started ? notesIn(path.join(NOTES_DIR, ...started.folder.split('/'))) : 0), code: process.env.NOCHA_CODE_ON_HOST || null },
     confinement: await confinement(),
     gettingStarted: started?.name ?? null,
     history,

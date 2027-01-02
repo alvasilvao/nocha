@@ -18,7 +18,7 @@ export type Browse = { path: string; parent: string | null; roots: string[]; cur
 /** The same for the computer's folders, as the updater lists them (lib/folders.py). `usable`: the notes may be `path`. */
 export type HostBrowse = { path: string; parent: string | null; home: string; folders: FolderEntry[]; here: FolderEntry; usable: boolean }
 
-export const roots = () =>
+const roots = () =>
   (process.env.NOCHA_BROWSE_ROOTS || os.homedir())
     .split(':')
     .filter(Boolean)
@@ -41,9 +41,9 @@ function allowed(p: string) {
   return real
 }
 
-/** Markdown notes under a folder (hidden folders aside), counted up to `limit`, in at most `budget` folders;
+/** Markdown notes under a folder (hidden folders and node_modules aside), counted up to `limit`, in at most `budget` folders;
  * null when time is up (`until`) first. */
-function count(dir: string, until: number, limit = 5000, budget = 400) {
+export function countNotes(dir: string, { until = Infinity, limit = 5000, budget = Infinity } = {}) {
   let n = 0
   let seen = 0
   const walk = (d: string) => {
@@ -64,7 +64,7 @@ function count(dir: string, until: number, limit = 5000, budget = 400) {
   return Date.now() > until ? null : n
 }
 
-const entry = (p: string, until: number): FolderEntry => ({ name: path.basename(p) || p, path: p, notes: count(p, until), vault: fs.existsSync(path.join(p, '.obsidian')) })
+const entry = (p: string, until: number): FolderEntry => ({ name: path.basename(p) || p, path: p, notes: countNotes(p, { until, budget: 400 }), vault: fs.existsSync(path.join(p, '.obsidian')) })
 
 export function browse(dir?: string): Browse {
   const start = dir ? allowed(dir) : (allowed(NOTES_DIR) ?? null)

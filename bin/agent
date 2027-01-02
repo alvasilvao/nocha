@@ -38,7 +38,6 @@ import json
 import pathlib
 import re
 import shutil
-import subprocess
 import sys
 import time
 
@@ -64,17 +63,13 @@ class Refused(Exception):
     pass
 
 
-def git(*args):
-    return subprocess.run(["git", "-C", str(jobs.ROOT), *args], capture_output=True, text=True, timeout=60)
-
-
 def commit(paths, msg):
     """Commits just these paths (removals too) in the data folder, if it's a git repo."""
-    if git("rev-parse", "--is-inside-work-tree").returncode != 0:
+    if jobs.git("rev-parse", "--is-inside-work-tree").returncode != 0:
         return
     rel = [str(p.relative_to(jobs.ROOT)) for p in paths]
-    if git("add", "-A", "--", *rel).returncode == 0:
-        git("commit", "-q", "-m", msg, "--", *rel)
+    if jobs.git("add", "-A", "--", *rel).returncode == 0:
+        jobs.git("commit", "-q", "-m", msg, "--", *rel)
 
 
 def job_lock(job):
@@ -93,10 +88,6 @@ def job_lock(job):
                 f.close()
                 raise Refused(f"a reply in {job}'s thread is changing it: try again when it's answered")
             time.sleep(0.5)
-
-
-def toml_str(s):
-    return json.dumps(s, ensure_ascii=False)
 
 
 def change_job(name, key, value, check, msg):
@@ -200,9 +191,9 @@ def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None, dm=No
     d.mkdir(parents=True, exist_ok=True)
     (d / agents.AGENT_FILE).write_text(
         f"# The agent {agent_id}: who its jobs post as (lib/jobs.py reads it; bin/agent changes it).\n"
-        f"label = {toml_str(label)}\nicon = {toml_str(icon or '🤖')}\nabout = {toml_str(about)}\n"
+        f"label = {jobs.toml_text(label)}\nicon = {jobs.toml_text(icon or '🤖')}\nabout = {jobs.toml_text(about)}\n"
         + (f"model = {jobs.models_toml(models)}\n" if models else "")
-        + (f"dm = {toml_str(dm)}\n" if dm else ""))
+        + (f"dm = {jobs.toml_text(dm)}\n" if dm else ""))
     files = [d / agents.AGENT_FILE]
     # Nocha's own default, sent back as it was: not written down, so a later default still reaches it.
     if soul is not None and not (agent_id == agents.DEFAULT_AGENT and soul.strip() == agents.DEFAULT_SOUL
@@ -316,11 +307,11 @@ def edit_job(name, label=None, icon=None, instructions=None, prompt=None, model=
                     if not check:
                         raise Refused("Rename a study topic on the Agents page: its notes are renamed with it")
                     check_topic_name(job, label)
-                after = jobs.with_key(after, "label", toml_str(label))
+                after = jobs.with_key(after, "label", jobs.toml_text(label))
         if icon is not None:
             icon = "".join(list(icon.strip())[:4])
             if icon and icon != job.icon:
-                after = jobs.with_key(after, "icon", toml_str(icon))
+                after = jobs.with_key(after, "icon", jobs.toml_text(icon))
         if model is not None:
             # A job with its own engine keeps to it: its model gives way only to another.
             using = jobs.provider_of(job.model) if job.pinned else jobs.in_use()
@@ -411,7 +402,7 @@ def moved_places(text, old, new):
         except json.JSONDecodeError:
             return s
         was = f"notes:{old}"
-        return toml_str(f"notes:{new}{said[len(was):]}") if said == was or said.startswith(was + "/") else s
+        return jobs.toml_text(f"notes:{new}{said[len(was):]}") if said == was or said.startswith(was + "/") else s
     return STRINGS.sub(place, text)
 
 
@@ -554,7 +545,7 @@ def main(argv):
         name, agent_id = args
         if not agents.agent_exists(agent_id):
             raise Refused(f"no agent `{agent_id}`")
-        value = None if agent_id == agents.DEFAULT_AGENT else toml_str(agent_id)
+        value = None if agent_id == agents.DEFAULT_AGENT else jobs.toml_text(agent_id)
         change_job(name, "agent", value, lambda x: x.agent == agent_id, f"moved to agent {agent_id}")
         return 0
     if cmd == "job-edit":
@@ -581,7 +572,7 @@ def main(argv):
             scheduler.check(times)
         except scheduler.BadSchedule as e:
             raise Refused(str(e)) from None
-        value = "[" + ", ".join(toml_str(t) for t in times) + "]"
+        value = "[" + ", ".join(jobs.toml_text(t) for t in times) + "]"
         job = change_job(name, "schedule", value, lambda x: x.schedule == times,
                          f"schedule {' · '.join(times) or 'off'}")
         print(json.dumps({"schedule": job.schedule}))

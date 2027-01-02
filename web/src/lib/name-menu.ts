@@ -1,5 +1,6 @@
 // The names offered while a link is typed in a reply (components/Composer.tsx), as in a note's editor: `~cha` channels,
 // `/fol` folders, `[[no` notes.
+import { escapeRe } from '#/lib/escape-re'
 import { aliasFound, namesUnder } from '#/lib/find-names'
 import { linkWriter, linkable } from '#/lib/note-links'
 import type { NoteRef } from '#/lib/note-links'
@@ -37,7 +38,7 @@ export function nameMenu(text: string, cursor: number, places: PlaceName[], tree
   // Ones with a part of the name starting so: Enter after "/etc" stays a new line. None once it's whole.
   const rank = (p: PlaceName) => {
     const own = p.name.replace(/^\//, '').toLowerCase()
-    return own.startsWith(typed) ? 0 : new RegExp(`[/-]${typed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'u').test(own) ? 1 : 2
+    return own.startsWith(typed) ? 0 : new RegExp(`[/-]${escapeRe(typed)}`, 'u').test(own) ? 1 : 2
   }
   const rows = places
     .filter((p) => !p.project && p.channel === (sign === '~') && p.name.replace(/^\//, '').toLowerCase() !== typed && rank(p) < 2)

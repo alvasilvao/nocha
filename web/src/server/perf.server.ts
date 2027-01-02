@@ -2,8 +2,8 @@
 // logs/nocha-perf.jsonl: how long a tap took to change the screen, a page to open, and any frame that
 // froze. To find what feels slow on the phone, where the desktop's measurements can't tell.
 // `node scripts/perf-report.mjs` sums them up.
-import fs from 'node:fs'
 import path from 'node:path'
+import { appendLog } from './log-file.server'
 import { ROOT } from './db.server'
 
 const PERF_LOG = path.join(ROOT, 'logs', 'nocha-perf.jsonl')
@@ -81,11 +81,5 @@ export function checkPerf(body: unknown): PerfEntry[] {
 
 export function recordPerf(entries: PerfEntry[], file = PERF_LOG) {
   if (!entries.length) return
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  try {
-    if (fs.statSync(file).size > MAX_BYTES) fs.renameSync(file, file.replace(/\.jsonl$/, '.1.jsonl'))
-  } catch {
-    // No log yet.
-  }
-  fs.appendFileSync(file, entries.map((e) => JSON.stringify(e)).join('\n') + '\n')
+  appendLog(file, entries, MAX_BYTES)
 }

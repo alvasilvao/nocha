@@ -6,6 +6,7 @@
 import { SPACE } from '#/lib/space'
 import { ChevronLeft, Folder, FolderPlus, Gem, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { askConfirm } from '#/components/Ask'
 import { CopyButton } from '#/components/CopyButton'
 import { Button } from '#/components/ui/button'
@@ -104,6 +105,46 @@ function FolderList({ folders, current, open }: { folders: FolderEntry[]; curren
   )
 }
 
+/** The folder being looked in (`at`, as it's shown), with the way up, its folders, and Use. `unusable`: what Use says when it can't be. */
+function FolderBrowser({ b, at, current, busy, usable, unusable, go, use, cancel, children }: {
+  b: Pick<Browse, 'path' | 'parent' | 'folders' | 'here'>
+  at: string
+  current: string
+  busy: string | null
+  usable: boolean
+  unusable?: string
+  go: (path: string) => Promise<void>
+  use: (path: string, name: string) => Promise<void>
+  cancel: () => void
+  children?: ReactNode
+}) {
+  const { path, parent, here } = b
+  const useIt = !usable && unusable ? unusable : `Use ${here.name}${here.notes ? ` (${notesSaid(here.notes)})` : ''}`
+  return (
+    <>
+      <div className="flex items-center gap-1">
+        {parent && (
+          <Button size="icon" variant="ghost" className="size-7" aria-label="Up" onClick={() => void go(parent)}>
+            <ChevronLeft className="size-4" />
+          </Button>
+        )}
+        <code className="truncate">{at}</code>
+        {busy === 'browse' && <Loader2 className="size-4 animate-spin" />}
+      </div>
+      <FolderList folders={b.folders} current={current} open={(p) => void go(p)} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" onClick={() => void use(path, here.name)} disabled={!!busy || !usable || path === current}>
+          {path === current ? 'In use' : useIt}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={cancel}>
+          Cancel
+        </Button>
+        {children}
+      </div>
+    </>
+  )
+}
+
 /** This computer's folders, from your home down (the updater lists them); Use switches the notes and restarts Nocha. */
 function HostPicker({ shown, current, count }: { shown: string; current: string; count: number }) {
   const [b, setB] = useState<HostBrowse | null>(null)
@@ -177,24 +218,7 @@ function HostPicker({ shown, current, count }: { shown: string; current: string;
         </>
       ) : (
         <>
-          <div className="flex items-center gap-1">
-            {b.parent && (
-              <Button size="icon" variant="ghost" className="size-7" aria-label="Up" onClick={() => void go(b.parent!)}>
-                <ChevronLeft className="size-4" />
-              </Button>
-            )}
-            <code className="truncate">{home(b.path)}</code>
-            {busy === 'browse' && <Loader2 className="size-4 animate-spin" />}
-          </div>
-          <FolderList folders={b.folders} current={current} open={(p) => void go(p)} />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={() => void use(b.path, b.here.name)} disabled={!!busy || !b.usable || b.path === current}>
-              {b.path === current ? 'In use' : b.usable ? `Use ${b.here.name}${b.here.notes ? ` (${notesSaid(b.here.notes)})` : ''}` : 'Open a folder'}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setB(null)}>
-              Cancel
-            </Button>
-          </div>
+          <FolderBrowser b={b} at={home(b.path)} current={current} busy={busy} usable={b.usable} unusable="Open a folder" go={go} use={use} cancel={() => setB(null)} />
           <p className="text-xs text-muted-foreground">Open a folder to look inside; “Use” takes the one you’re in. Hidden folders aren’t listed.</p>
         </>
       )}
@@ -280,23 +304,16 @@ function LocalPicker({ path, shown = path, mounted = false, count, code = null }
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-1">
-        {b.parent && (
-          <Button size="icon" variant="ghost" className="size-7" aria-label="Up" onClick={() => go(b.parent!)}>
-            <ChevronLeft className="size-4" />
-          </Button>
-        )}
-        <code className="truncate">{b.path === path || b.path.startsWith(path + '/') ? shown + b.path.slice(path.length) : b.path}</code>
-        {busy === 'browse' && <Loader2 className="size-4 animate-spin" />}
-      </div>
-      <FolderList folders={b.folders} current={b.current} open={go} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={() => void use(b.path, b.here.name)} disabled={!!busy || b.path === b.current || b.roots.includes(b.path)}>
-          {b.path === b.current ? 'In use' : `Use ${b.here.name}${b.here.notes ? ` (${notesSaid(b.here.notes)})` : ''}`}
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => setB(null)}>
-          Cancel
-        </Button>
+      <FolderBrowser
+        b={b}
+        at={b.path === path || b.path.startsWith(path + '/') ? shown + b.path.slice(path.length) : b.path}
+        current={b.current}
+        busy={busy}
+        usable={!b.roots.includes(b.path)}
+        go={go}
+        use={use}
+        cancel={() => setB(null)}
+      >
         <span className="flex-1" />
         <input
           value={newName}
@@ -307,7 +324,7 @@ function LocalPicker({ path, shown = path, mounted = false, count, code = null }
         <Button size="sm" variant="outline" onClick={make} disabled={!!busy || !newName.trim()}>
           <FolderPlus className="size-4" /> Make
         </Button>
-      </div>
+      </FolderBrowser>
       <p className="text-xs text-muted-foreground">
         Open a folder to look inside; “Use” takes the one you’re in. Your notes stay where they are: Nocha reads and writes them in place.
       </p>

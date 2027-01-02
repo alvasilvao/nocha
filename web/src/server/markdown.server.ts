@@ -8,7 +8,7 @@ import { embedSource, notesVersion, resolve } from './notes.server'
 import { fileUrl, findFile, isImageName } from './attachments.server'
 import { viaNocha } from './link-titles.server'
 import { mayBeFile } from '#/lib/note-files'
-import { linkLabel, noteSlug, parseLink, unmarked } from '#/lib/note-links'
+import { linkLabel, noteHref, parseLink, unmarked } from '#/lib/note-links'
 import { escapeHtml } from '#/lib/html'
 import { FOOTNOTE, FOOTNOTE_WORDS, INLINE_FOOTNOTE, footnoteGoesOn, footnoteKey } from '#/lib/footnotes'
 import { COMMENT, HIGHLIGHT, withoutComments, withoutMarks } from '#/lib/marks'
@@ -19,9 +19,6 @@ import { placeHtml, places } from './places.server'
 import { cleanTag, tagPath } from '#/lib/tags'
 import { ymd } from '#/lib/dates'
 import { isClosed, statusOf, todoChips } from '#/lib/todo-fields'
-
-/** A note's page: /notes/<its slug>, each part URL-encoded. */
-export const notePath = (id: string) => '/notes/' + noteSlug(id).split('/').map(encodeURIComponent).join('/')
 
 /**
  * [[Note]], [[Note|shown]], [[Note#Heading]] (and ![[embeds]] inside a line): a link to the note,
@@ -108,7 +105,7 @@ const MAY_PLACE = /~|(?<![\p{L}\p{N}:/])\/:?[\p{L}\p{N}_]/u
 function wikilinkHtml(note: string, shown: string, heading?: string) {
   const hit = resolve(note)
   const hash = heading ? '#' + encodeURIComponent(heading) : ''
-  return `<a href="${escapeHtml(notePath(hit?.id ?? note) + hash)}" class="wikilink${hit ? '' : ' wikilink-missing'}" data-note="${escapeHtml(note)}"${unmarked(`${note}|${shown}`) ? ' data-unmarked' : ''}>${escapeHtml(shown)}</a>`
+  return `<a href="${escapeHtml(noteHref(hit?.id ?? note) + hash)}" class="wikilink${hit ? '' : ' wikilink-missing'}" data-note="${escapeHtml(note)}"${unmarked(`${note}|${shown}`) ? ' data-unmarked' : ''}>${escapeHtml(shown)}</a>`
 }
 
 /** A [[target]] that names a file other than a note: it looks like one, and no note has that name (`Plan v1.b`). */
@@ -173,7 +170,7 @@ const embed: TokenizerAndRendererExtension = {
     try {
       const body = draw(src.md)
       const hash = heading ? '#' + encodeURIComponent(heading) : ''
-      const head = `<a href="${escapeHtml(notePath(src.id) + hash)}" class="wikilink" data-note="${escapeHtml(src.id)}">${escapeHtml(bar >= 0 ? shown : [src.title, src.part].filter(Boolean).join(' › '))}</a>`
+      const head = `<a href="${escapeHtml(noteHref(src.id) + hash)}" class="wikilink" data-note="${escapeHtml(src.id)}">${escapeHtml(bar >= 0 ? shown : [src.title, src.part].filter(Boolean).join(' › '))}</a>`
       // Its words can be quoted elsewhere (components/QuoteSelection.tsx), from the note quoted.
       const quote = escapeHtml(JSON.stringify({ note: src.id, label: [src.title, src.part].filter(Boolean).join(' › ') }))
       return `<div class="embed" data-embed="${escapeHtml(target)}" data-quote="${quote}"><p class="embed-head">${head}</p>${body}</div>\n`

@@ -88,7 +88,7 @@ export const DOT = Object.fromEntries(KINDS.map((k) => [k.kind, k.dot])) as Reco
 const PREFS_KEY = 'nocha.calendar'
 /** A new to-do's length in the hours (minutes), as Google's default event duration. */
 export const LENGTHS = [15, 20, 30, 45, 60] as const
-export const DEFAULT_LENGTH = 20
+const DEFAULT_LENGTH = 20
 type Prefs = { view: View; hidden: CalKind[]; hiddenCalendars: string[]; length: number }
 
 /** The view when none was chosen on this device: a week is too narrow to read on a phone. */

@@ -18,7 +18,7 @@ const SQUARE = 'size-[18px] rounded-[4px] md:size-3 md:rounded-[3px]'
 const MOVES: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }
 
 /** The month a week's column starts, or null: the first column with a day of it. Not one with no room before the next. */
-export function monthsOver(weeks: string[][]) {
+function monthsOver(weeks: string[][]) {
   const names = weeks.map((w, i) => (i === 0 || w[0].slice(0, 7) !== weeks[i - 1][0].slice(0, 7) ? MON[Number(w[0].slice(5, 7)) - 1] : null))
   return names.map((n, i) => (n && (names[i + 1] || names[i + 2]) ? null : n))
 }

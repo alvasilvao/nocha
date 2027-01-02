@@ -7,6 +7,7 @@ import os
 import pathlib
 import re
 import shlex
+import subprocess
 
 import daily
 
@@ -437,6 +438,12 @@ def with_folders(sub):
     for k, v in FOLDERS.items():
         sub = sub.replace("{" + k + "}", v)
     return sub.replace("{daily_format}", DAILY_FORMAT)
+
+
+def git(*args):
+    """git in the data folder, which holds the jobs (NOCHA_HOME, its own repo): what's changed there is committed
+    there. Not a repository: the change stays, not committed."""
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, timeout=60)
 
 
 def toml_text(s):

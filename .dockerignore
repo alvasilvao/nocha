@@ -4,9 +4,6 @@
 web/.output
 web/.nitro
 web/.tanstack
-web/releases
-web/current
-web/.deploy*
 **/.env
 *.log
 .env.lock

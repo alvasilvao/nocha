@@ -77,7 +77,7 @@ export function newer(a: string | null, b: string | null) {
 /** The release found, when it's newer than the live version. Its commit counts too: one tagged after it went live. */
 const isNew = (f: Found | null, live: Live) => (f?.release && newer(f.release, live.release) && f.commit !== live.commit ? f.release : null)
 
-export const checksItself = () => stored('update_check') !== 'off'
+const checksItself = () => stored('update_check') !== 'off'
 export function setChecksItself(on: boolean) {
   store('update_check', on ? 'on' : 'off')
   notify('update')

@@ -211,7 +211,7 @@ function activeLines(view: EditorView) {
 }
 
 /** The lines of a `# Title` at the top that says `title`, the name already over the note, and the blank ones under it. */
-export function titleLines(doc: Text, after: number, title: string | undefined): number[] {
+function titleLines(doc: Text, after: number, title: string | undefined): number[] {
   if (!title) return []
   let n = after ? doc.lineAt(after).number + 1 : 1
   while (n <= doc.lines && !doc.line(n).text.trim()) n++

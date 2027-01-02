@@ -1,5 +1,6 @@
 // A note’s markdown as text: its [[links]], excerpt, frontmatter and sections. Touches no files. Server only.
 import { stripBlockId } from '#/lib/blocks'
+import { escapeRe } from '#/lib/escape-re'
 import { withoutComments, withoutMarks } from '#/lib/marks'
 import { fullTarget } from '#/lib/note-links'
 import { inlineTags, isUnder, splitFrontmatter } from '#/lib/tags'
@@ -144,7 +145,7 @@ export function tagLines(body: string, tag: string, limit = 5) {
  */
 export function insertUnderHeading(body: string, heading: string, line: string, { create = false } = {}) {
   const lines = body.split('\n')
-  const re = new RegExp(`^##\\s+${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i')
+  const re = new RegExp(`^##\\s+${escapeRe(heading)}\\s*$`, 'i')
   const at = lines.findIndex((l) => re.test(l))
   if (at < 0) {
     // With create, the heading is added at the end first (after a blank line), as bin/note does.

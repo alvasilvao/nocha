@@ -219,7 +219,7 @@ function attr(tag: string, name: string) {
  * The <meta …> tags of a page, found in one pass. Not a /<meta\b[^>]*>/g match: on a page of
  * "<meta <meta <meta …" with no ">" that retries from each one to the end, minutes of blocked server.
  */
-export function metaTags(html: string): string[] {
+function metaTags(html: string): string[] {
   const out: string[] = []
   const open = /<meta\b/gi
   for (let m = open.exec(html); m; m = open.exec(html)) {
@@ -277,6 +277,32 @@ const clip = (s: string) => (s.length > MAX_TITLE ? s.slice(0, MAX_TITLE - 1).tr
 
 const isYouTube = (u: URL) => /(^|\.)(youtube\.com|youtu\.be)$/i.test(u.hostname)
 
+/** Whether an answer is a page (`like` its content type; unsaid, it is). One that isn't is let go of. */
+async function isPage(res: Response, like: RegExp) {
+  if (like.test(res.headers.get('content-type') ?? 'text/html')) return true
+  await res.body?.cancel().catch(() => {})
+  return false
+}
+
+/** A page's start, where its title and meta tags are, and the address it came from; null when it's no page. */
+async function pageHead(url: string, signal: AbortSignal) {
+  const res = await get(url, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1', signal)
+  if (!res || !(await isPage(res, /html|xml/i))) return null
+  return { html: decode(await head(res), res.headers.get('content-type')), url: res.url || url }
+}
+
+/** An answer's body, or null past `max` bytes. */
+async function wholeBody(body: NonNullable<Response['body']>, max: number) {
+  const parts: Uint8Array[] = []
+  let size = 0
+  for await (const chunk of body as unknown as AsyncIterable<Uint8Array>) {
+    size += chunk.length
+    if (size > max) return null
+    parts.push(chunk)
+  }
+  return Buffer.concat(parts)
+}
+
 /** The page's own title, or null when it can't be had or doesn't look like one. */
 export async function fetchTitle(url: string): Promise<string | null> {
   const signal = AbortSignal.timeout(TIMEOUT_MS)
@@ -288,13 +314,9 @@ export async function fetchTitle(url: string): Promise<string | null> {
       const title = res ? clean(String(((await res.json()) as { title?: unknown }).title ?? '')) : ''
       return usable(title) ? clip(title) : null
     }
-    const res = await get(url, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1', signal)
-    if (!res) return null
-    if (!/html|xml/i.test(res.headers.get('content-type') ?? 'text/html')) {
-      await res.body?.cancel().catch(() => {})
-      return null
-    }
-    const title = titleFromHtml(decode(await head(res), res.headers.get('content-type')), new URL(res.url || url).hostname)
+    const page = await pageHead(url, signal)
+    if (!page) return null
+    const title = titleFromHtml(page.html, new URL(page.url).hostname)
     return usable(title) && fitsUrl(title, url) ? clip(title) : null
   } catch {
     return null
@@ -305,19 +327,9 @@ export async function fetchTitle(url: string): Promise<string | null> {
 export async function fetchPage(url: string): Promise<{ html: string; url: string } | null> {
   try {
     const res = await get(url, 'text/html,application/xhtml+xml;q=0.9', AbortSignal.timeout(TIMEOUT_MS * 2))
-    if (!res?.body) return null
-    if (!/html/i.test(res.headers.get('content-type') ?? 'text/html')) {
-      await res.body.cancel().catch(() => {})
-      return null
-    }
-    const parts: Uint8Array[] = []
-    let size = 0
-    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-      size += chunk.length
-      if (size > MAX_PAGE_BYTES) return null
-      parts.push(chunk)
-    }
-    return { html: decode(Buffer.concat(parts), res.headers.get('content-type')), url: res.url || url }
+    if (!res?.body || !(await isPage(res, /html/i))) return null
+    const bytes = await wholeBody(res.body, MAX_PAGE_BYTES)
+    return bytes && { html: decode(bytes, res.headers.get('content-type')), url: res.url || url }
   } catch {
     return null
   }
@@ -383,13 +395,8 @@ export async function fetchPreview(url: string): Promise<PagePreview | null> {
         site: 'YouTube',
       }
     }
-    const res = await get(url, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1', signal)
-    if (!res) return null
-    if (!/html|xml/i.test(res.headers.get('content-type') ?? 'text/html')) {
-      await res.body?.cancel().catch(() => {})
-      return null
-    }
-    const p = previewFromHtml(decode(await head(res), res.headers.get('content-type')), res.url || url)
+    const page = await pageHead(url, signal)
+    const p = page && previewFromHtml(page.html, page.url)
     return p && fitsUrl(p.title, url) ? p : null
   } catch {
     return null
@@ -485,7 +492,7 @@ export async function fetchCalendarText(url: string): Promise<string | null> {
 // ── Pictures ─────────────────────────────────────────────────────────────────────────────
 
 /** The biggest picture fetched for a post (a photo in a brief, a preview's thumbnail). */
-export const MAX_IMAGE_BYTES = 8 * 1024 * 1024
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024
 const IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp|avif|svg\+xml|bmp|x-icon|vnd\.microsoft\.icon)$/
 
 /**
@@ -503,14 +510,8 @@ export async function fetchImage(url: string): Promise<{ type: string; bytes: Bu
       await res.body?.cancel().catch(() => {})
       return null
     }
-    const parts: Uint8Array[] = []
-    let size = 0
-    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-      size += chunk.length
-      if (size > MAX_IMAGE_BYTES) return null
-      parts.push(chunk)
-    }
-    return { type, bytes: Buffer.concat(parts) }
+    const bytes = await wholeBody(res.body, MAX_IMAGE_BYTES)
+    return bytes && { type, bytes }
   } catch {
     return null
   }

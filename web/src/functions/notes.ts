@@ -42,7 +42,7 @@ function attempt<T extends object>(fn: () => T): Result<T> {
 
 // A vault bigger than this sends no tree with the first page; the page asks for it right after
 // (__root.tsx), so a phone sees the page first. Measured: 1.2 MB at 10,000 notes, 5.7 MB at 50,000.
-export const TREE_WITH_PAGE = 3000
+const TREE_WITH_PAGE = 3000
 
 // version: notesVersion, which goes up when any note changes, so open editors refresh their quotes
 // (getEmbeds); sent even when the tree is the same.

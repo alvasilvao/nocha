@@ -25,7 +25,7 @@ export type PiStatus = {
 export type Link = { url: string; say?: string; code?: boolean; enter?: string }
 
 /** Which AI runs what doesn't say otherwise (nocha.toml); `chosen`: false while that's only the default. */
-export async function modelChoice(): Promise<ModelChoice & { chosen: boolean }> {
+async function modelChoice(): Promise<ModelChoice & { chosen: boolean }> {
   try {
     return JSON.parse((await run(aiConfig(), [], { timeout: 30_000 })).stdout) as ModelChoice & { chosen: boolean }
   } catch {
@@ -53,7 +53,7 @@ export async function chooseModel(c: ModelChoice) {
   return modelChoice()
 }
 
-export async function piStatus(): Promise<PiStatus> {
+async function piStatus(): Promise<PiStatus> {
   try {
     const s = JSON.parse((await run(piTool(), ['status'], { timeout: 30_000, maxBuffer: 5_000_000 })).stdout) as Partial<PiStatus>
     // Where pi can't load, pi-login says why instead: nobody signed in, no models.
