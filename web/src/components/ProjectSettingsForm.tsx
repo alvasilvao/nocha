@@ -19,7 +19,7 @@ export function ProjectSettingsForm({ home }: { home: Home }) {
     <div className="space-y-5">
       <ProjectControls project={project} />
       {home.notes.length > 0 && <OverviewPick home={home} />}
-      {project.archived ? <p>Restore this project to edit its settings.</p> : settings ? (
+      {project.archived ? <p>To edit its settings, restore this project: long-press or right-click it on <Link to="/projects" className="underline">Projects</Link>.</p> : settings ? (
         <Settings key={settings.version} initial={settings} />
       ) : <p>The project agent is unavailable.</p>}
       <div className="space-y-1 border-t pt-4 text-muted-foreground">
