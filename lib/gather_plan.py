@@ -267,8 +267,10 @@ HOW = (
     "`does`: what it does, in a sentence or two in plain words.")
 WHEN = (
     "A script is worth it when a step is the same every run: fetching from an address, comparing with last time, taking out "
-    "duplicates, counting, or skipping the run when nothing is new. Not for what takes reading, judgement or writing, and "
-    "not when searching the web each time does as well: most jobs need none. Never put a key or password in one.")
+    "duplicates, counting, or skipping the run when nothing is new. When a job needs the same data every run (numbers, a feed, "
+    "a fixed page) and a stable public address gives it without a key, it should have a script, even if searching could find it. "
+    "Search is for when the sources or the question change from run to run. What takes reading, judgement or writing stays "
+    "in the job's prompt. Never put a key or password in a script.")
 
 
 def dm_text():
