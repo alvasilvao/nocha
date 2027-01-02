@@ -62,6 +62,7 @@ class Rule(Base):
             job = make_job("j", f'agent = "tutor"\n{rules}', {"prompt.md": "p"})
             self.addCleanup(shutil.rmtree, job.dir, True)
             run, thread = access.run(job), access.thread(job)
+            self.assertEqual(run, thread)
             self.assertEqual((run.web, run.read, run.write), (True, [NOTES], [NOTES]))
             self.assertEqual((thread.web, thread.read, thread.write), (True, [NOTES], [NOTES]))
             allow = runner.run_rules(job.dir)["allow"]
@@ -85,12 +86,12 @@ class Rule(Base):
         self.assertIn("cargo", access.dm(a).limits.commands)
         job = make_job("j", 'agent = "tutor"\n[rules]\ncommands = ["rustc"]\n', {"prompt.md": "p"})
         self.addCleanup(shutil.rmtree, job.dir, True)
-        self.assertEqual(permissions.programs(job), ["rustc"])
+        self.assertEqual(permissions.programs(job), ["cargo", "rustc"])
         self.assertEqual([c for c in access.thread(job).limits.commands if c in ("cargo", "rustc")], ["cargo", "rustc"])
 
     def test_the_pages_words(self):
         self.assertEqual([c["id"] for c in access.CAN], ["notes", "web", "connectors", "tools"])
-        for text in (access.RULE, access.WHY, *(c["text"] for c in access.CAN), *access.CANT, *access.GAPS):
+        for text in (access.RULE, access.WHY, *(c["text"] for c in access.CAN), *access.CANT):
             self.assertTrue(text.endswith("."))
 
 

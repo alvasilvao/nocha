@@ -49,7 +49,6 @@ function Reach({ page }: { page: Permissions }) {
         ))}
       </ul>
       <Points title="What no agent can reach" points={page.cant} />
-      <Points title="Good to know" points={page.gaps} />
     </>
   )
 }

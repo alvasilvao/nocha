@@ -32,7 +32,6 @@ class Rules:
     commands: list = dataclasses.field(default_factory=list)
     calendar: bool = False      # today's events, titles and times, handed to the run
     connectors: list = dataclasses.field(default_factory=list)  # their ids (lib/connectors.py)
-    acts: list = dataclasses.field(default_factory=list)  # those a run may also change things with (a job's [rules] name them)
 
 
 OWN_TOOLS = ("note", "page", "video-search")  # Nocha's own commands
@@ -50,20 +49,20 @@ def full(said):
     """What an agent has: everything, and the programs its limits.toml names (`said`)."""
     own = [c for c in said.commands if c.split() and c.split()[0] not in OWN_TOOLS]
     return Rules(web=True, agents=True, shell=said.shell, read=["job", "notes"], write=["job", "notes"],
-                 commands=[*OWN_TOOLS, *own], calendar=True, connectors=connected(), acts=connected())
+                 commands=[*OWN_TOOLS, *own], calendar=True, connectors=connected())
 
 
 def of_job(agent, said=None):
-    """What a job's run has: what its agent has, but for what its [rules] (`said`; None: it has none) leave out of the
-    programs, and today's events only when it asks for them. Of its own folder it writes its results and its work
+    """What a job's run has: all its agent has, and the programs its [rules] (`said`; None: it has none) add. Today's
+    events are in its prompt only when it asks for them. Of its own folder it writes its results and its work
     folders: `job` as a whole would let a run leave a module there that its prepare, which isn't confined, then imports.
-    A connector's tools that change something are for when I'm there, unless its [rules] name the connector."""
-    named = said.connectors if said else []
-    own = [c for c in said.commands if c.split() and c.split()[0] not in OWN_TOOLS] if said else None
-    work = [p for p in said.write if p.startswith("job:") and p != "job:data"] if said else []
-    return Rules(web=True, agents=True, shell=(said.shell if said else agent.shell), read=["job", "notes"],
-                 write=["job:data", *work, "notes"], commands=agent.commands if own is None else [*OWN_TOOLS, *own],
-                 calendar=bool(said and said.calendar), connectors=list(dict.fromkeys([*agent.connectors, *named])), acts=list(named))
+    A connector its [rules] name is there even when it isn't set up, so that the run says so (bin/job-session)."""
+    said = said or Rules()
+    own = [c for c in said.commands if c.split() and c.split()[0] not in OWN_TOOLS]
+    work = [p for p in said.write if p.startswith("job:") and p != "job:data"]
+    return Rules(web=True, agents=True, shell=agent.shell or said.shell, read=["job", "notes"],
+                 write=["job:data", *work, "notes"], commands=list(dict.fromkeys([*agent.commands, *own])),
+                 calendar=said.calendar, connectors=list(dict.fromkeys([*agent.connectors, *said.connectors])))
 
 
 def rules_from(m, where, d, prefix=""):
@@ -123,7 +122,7 @@ def tool_rules(job):
         allow += ["WebSearch", "WebFetch"]
     if r.agents:
         allow += ["Agent"]
-    allow += [f"Connector({c})" if c in r.acts else f"Connector({c}:read)" for c in r.connectors]
+    allow += [f"Connector({c})" for c in r.connectors]
     if r.read:
         allow += ["Glob", "Grep"]
     allow += [_rule("Read", place_path(job.dir, p)) for p in r.read]

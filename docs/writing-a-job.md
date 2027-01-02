@@ -69,10 +69,10 @@ post = "channel"                  # its result is a post in its channel
 
 [rules]                           # optional: a job can already use all your notes, the web and your connectors
 # calendar = true                 # it's given today's events (Settings → Calendar), titles and times
-# commands = ["cargo"]            # programs on PATH it may run (Nocha's own tools it has anyway)
+# commands = ["cargo"]            # programs on PATH it may run, besides its agent's and Nocha's own tools
 # shell = true                    # any command
 # write = ["job:scratch"]         # a folder of its own to work in, besides data/
-# connectors = ["github"]         # its runs may also use this one's ticked tools that change things
+# connectors = ["github"]         # it needs this one: a run without it set up fails and says so
 ```
 
 The operating system holds a run to your notes, its own folder and the web: nothing else on this computer
@@ -81,8 +81,7 @@ The operating system holds a run to your notes, its own folder and the web: noth
 **Connectors** are services with an MCP server, such as Notion or GitHub. In Settings → Connectors, press Connect: Notion, Linear
 and Todoist open their own page to allow it, and GitHub's steps take you to its token page. Any other goes by its address: with a
 key, or its own sign-in page if that takes apps it doesn't know. Tick the tools agents may use (those it says only read are
-ticked to start with). Every agent and job has them then. Ticked tools that change things work when you talk to an agent, and in a
-job's own runs only if its `job.toml` names the connector.
+ticked to start with). Every agent has them then, when you talk to it and in its jobs.
 [How they're held](what-a-job-can-do.md#connectors).
 
 <a id="running-a-job-on-pi"></a>
@@ -221,7 +220,7 @@ conversation. In a thread, when you ask, it may change:
   confinement, so you change them yourself.
 - its work places, named in `write`, such as `job:scratch` for building
   examples. Its results in `data/` are for scheduled runs only.
-- your notes, except any folder in `nocha.toml`'s `[conversations]` `read_only`.
+- your notes, as in its runs (but for any folder in `nocha.toml`'s `[conversations]` `read_only`, which no agent changes).
 
 Each change is committed in the data folder and reported in the thread with its diff.
 

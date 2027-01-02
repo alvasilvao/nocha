@@ -71,10 +71,10 @@ class JobRules(unittest.TestCase):
         self.job = make_job("r", '[rules]\nweb = true\nread = ["job"]\nwrite = ["job:data", "job:scratch"]\n', {"prompt.md": "p"})
         (self.job.dir / "scratch").mkdir()
 
-    def test_a_scheduled_run_gets_its_jobs_rules_only(self):
+    def test_a_scheduled_run_keeps_the_folders_a_conversation_does(self):
         allow, deny = settings_of(runner.run_rules(self.job.dir))
         ours, none = permissions.tool_rules(self.job)
-        self.assertEqual((allow, deny), (ours, [*none, *(f"Edit(/{NOTES}/{p})" for p in KEPT), NO_ARTICLES]))
+        self.assertEqual((allow, deny), (ours, [*none, *(f"Edit(/{NOTES}/{p})" for p in ("Jobs/**", *KEPT)), NO_ARTICLES]))
 
     def test_a_reply_writes_the_notes_and_what_its_given_of_the_job(self):
         d = self.job.dir

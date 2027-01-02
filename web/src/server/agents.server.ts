@@ -30,7 +30,7 @@ export type AgentInfo = {
 }
 
 /** What every agent can reach and what none can, in words (lib/access.py), for the page about it. */
-export type Permissions = { rule: string; why: string; can: { id: string; title: string; text: string }[]; cant: string[]; gaps: string[] }
+export type Permissions = { rule: string; why: string; can: { id: string; title: string; text: string }[]; cant: string[] }
 
 export type AgentJob = {
   name: string
@@ -74,8 +74,8 @@ export async function listAgentInfo(): Promise<AgentList> {
 
 /** The page about what agents can reach. */
 export async function permissions(): Promise<Permissions> {
-  const { rule, why, can, cant, gaps } = await listAgentInfo()
-  return { rule, why, can, cant, gaps }
+  const { rule, why, can, cant } = await listAgentInfo()
+  return { rule, why, can, cant }
 }
 
 /** Every agent with its jobs (the default agent first), and what doesn't read, with why. */

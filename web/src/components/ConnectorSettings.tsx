@@ -205,7 +205,7 @@ function Tools({ c, busy, onChange }: { c: Connector; busy: boolean; onChange: (
       <summary className="cursor-pointer">
         {c.tools.filter((t) => t.on).length} of {c.tools.length} tools ticked
       </summary>
-      <p className="mt-2 text-xs text-muted-foreground">Agents may use the ticked ones without asking you. Those {c.name} says only read were ticked for you. A job that runs on its own never gets one that may change things: only an agent you’re talking to does.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Every agent can use the ticked ones, when you talk to it and in its jobs. Those {c.name} says only read were ticked for you.</p>
       <ul className="mt-2 space-y-2">
         {c.tools.map((t) => (
           <li key={t.name}>

@@ -70,7 +70,7 @@ def rules(perms, cwd):
             out["search"] = True
         elif rule == "Agent":
             out["agents"] = True
-        elif m := re.fullmatch(r"Connector\((.+)\)", rule):  # its id, or id:read for its tools that change nothing
+        elif m := re.fullmatch(r"Connector\((.+)\)", rule):  # its id
             out["connectors"].append(m.group(1))
     for rule in perms.get("deny", []):
         if p := paths(rule):

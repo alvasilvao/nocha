@@ -62,7 +62,7 @@ def run_job(job, prompt):
     sid, ok, answer = runner.run(
         prompt, job_dir, transcript, rules=rules,
         on_step=lambda text: print(f"  {int(time.time() - start):>4}s  {text[:80]}", flush=True),
-        confine=permissions.writable(job), timeout=job.max_minutes * 60,
+        confine=permissions.writable(job), keep=may.keep, timeout=job.max_minutes * 60,
         read=[*permissions.readable(job), *runner.program_places(permissions.programs(job))], web=may.web, pi=pi,
         who={"kind": "run", "job": job.name, "agent": job.agent},
     )

@@ -554,7 +554,7 @@ const SECTIONS: Section[] = [
         <li>
           Every agent can read and write all your notes, search the web and use your connectors, when you talk to it and in its jobs.
           None can reach your keys, Nocha’s own files or anything else on the computer.{' '}
-          <Link to="/permissions">What agents can reach</Link> has all of it, and the risk.
+          <Link to="/permissions">What agents can reach</Link> has all of it.
         </li>
         <li>
           <Link to="/agents">Agents</Link> lists your agents, each with <b>DM</b>, and more in its ⋯ menu. Click one (or{' '}

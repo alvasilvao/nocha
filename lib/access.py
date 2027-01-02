@@ -22,21 +22,16 @@ import permissions
 RULE = "Every agent can reach everything in your space."
 WHY = ("It’s the same when you talk to one and when its jobs run. Agents differ by who they are and what you ask of them, not by what they may do.")
 CAN = [
-    {"id": "notes", "title": "Your notes", "text": "All of them: to read, write and make new ones, in any folder."},
+    {"id": "notes", "title": "Your notes", "text": "All of them: to read, write and make new ones, in any folder. Not the articles saved to Read later."},
     {"id": "web", "title": "The web", "text": "Search it and open public pages. Not other computers on your network."},
-    {"id": "connectors", "title": "Your connectors", "text": "Every service in Settings → Connectors, with the tools you ticked there. In a job that runs on its own, "
-     "only the tools the service says change nothing."},
+    {"id": "connectors", "title": "Your connectors", "text": "Every service in Settings → Connectors, with the tools you ticked there."},
     {"id": "tools", "title": "Nocha’s tools", "text": "Changing its own jobs when you ask, and helper agents. Only Nocha makes, moves and deletes agents and jobs."},
 ]
 CANT = [
     "Your keys and sign-ins. An agent uses a connector without seeing its key.",
     "Nocha’s own files: its database, settings and the other jobs’ files.",
-    "Changing the history of your notes, so what an agent changed can be brought back.",
+    "Changing the history of your notes.",
     "Anything on this computer outside your space, or any command on it, unless you allowed a program by hand.",
-]
-GAPS = [
-    "A web page can hold text that tells an agent what to do. As an agent has your notes and the web, a page could trick it into sending notes out. It’s told not to, but that’s a request, not a lock.",
-    "History can bring back a note that was changed or deleted. It can’t take back what was sent out, or what was done in another service.",
 ]
 
 
@@ -50,7 +45,7 @@ class Access:
 
 
 def vault_places(vault):
-    """What a conversation may write in the vault, for runner.run: the vault, and the folders its own
+    """What a conversation or a run may write in the vault, for runner.run: the vault, and the folders its own
     deny rules keep from edits (Edit(./Archive/**) → Archive/), which stay read-only. A glob rule
     (./**/.channel) has no folder: the run's rules still refuse it."""
     vault = pathlib.Path(vault).resolve()
@@ -64,8 +59,7 @@ def vault_places(vault):
 
 def run(job):
     """A job's run."""
-    notes = [pathlib.Path(jobs.NOTES)]
-    return Access(notes, notes, [], job.rules)
+    return _talk(job.rules)
 
 
 def _talk(rules):
@@ -74,10 +68,8 @@ def _talk(rules):
 
 
 def thread(job):
-    """An answer under a job's post: what its agent has, and the job's own programs."""
-    lim = agents.limits(agents.agent_of(job))
-    more = [c for c in job.rules.commands if c not in lim.commands]
-    return _talk(dataclasses.replace(lim, shell=lim.shell or job.rules.shell, commands=lim.commands + more))
+    """An answer under a job's post: what its runs have."""
+    return run(job)
 
 
 def dm(agent):

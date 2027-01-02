@@ -57,8 +57,7 @@ export function AgentsGuide() {
             database or keys, the history of your notes, your network or the tailnet.
           </p>
           <p>
-            <b>The risk:</b> a page could trick an agent into sending your notes out. The history can undo a change to a note,
-            not that. <Link to="/permissions" className="text-primary underline">What agents can reach</Link>
+            <Link to="/permissions" className="text-primary underline">What agents can reach</Link>
           </p>
         </Part>
 

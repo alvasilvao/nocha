@@ -21,9 +21,7 @@ job's post and in its jobs' runs. `lib/access.py` decides it, and the page in No
 
 Never your keys and sign-ins, Nocha's own files, the history of your notes, or the rest of your computer.
 
-**The risk you take with this:** a web page can hold text that tells an agent what to do, and an agent with your notes and the
-web could be told to send your notes out. It's told not to follow such text (`lib/every-run.md`, in every run), but that's a request, not a lock. The history of your notes
-undoes a change to them; nothing undoes what was sent.
+Agents have your notes and the web together, by design: nothing here stops a web page's text from leading one to send notes out.
 
 A few things are off until you write them in a file:
 
@@ -33,11 +31,11 @@ A few things are off until you write them in a file:
 calendar = true             # today's events (titles and times) in the job's prompt
 commands = ["cargo"]        # programs on this computer its runs may use
 write = ["job:scratch"]     # a folder of the job's own to work in, besides data/
-connectors = ["github"]     # in its runs, also the ticked tools of this one that change things
+connectors = ["github"]     # it needs this one: a run without it set up fails and says so
 shell = false               # true: any command
 ```
 
-`agents/<id>/limits.toml` takes `commands` and `shell` too, for all an agent does. Other keys from before (`web`, `read`, …)
+`agents/<id>/limits.toml` takes `commands` and `shell` too, for all an agent does: a job's `[rules]` only add to them. Other keys from before (`web`, `read`, …)
 are accepted and change nothing. No extensions, plugins or skills of your own reach a run: it loads only Nocha's.
 
 ## Two locks, not one
@@ -136,8 +134,7 @@ the run, makes the call.
 - **Nor does a sign-in**, made on the service's own page (`lib/connector_auth.py`): it's with the keys too, used only for the
   address it was made for, and renewed outside the run. One that's over stops the calls until you sign in again. Removing the
   connector forgets it and asks the service to end it.
-- **Only the tools you ticked**, at most 100 calls a run. Nothing asks you before a call. In a job that runs on its own, only those the service says
-  change nothing, unless the job's `[rules]` name the connector: what another service sent or deleted often can't be undone.
+- **Only the tools you ticked**, at most 100 calls a run, the same in a conversation and in a job. Nothing asks you before a call.
 - **A tool stays as it was when you added it**: its description is read again only when you press Read again.
 - **It's like the web for your notes**: it brings in other people's text, and can carry yours out.
 
@@ -148,21 +145,20 @@ the run, makes the call.
   Any other change is undone: to `job.toml`'s rules, the job's results (`data/`), and `prepare` and `after`, which run
   outside the confinement. A run itself changes none of these. A scheduled run of that job waits until the reply has
   ended and been checked before it reads `job.toml` (`load_settled` in `lib/settled.py`).
-- **A DM** is given only the heading and a link of its jobs' latest posts (`latestPosts` in `web/src/server/dm.server.ts`): their
-  text can be what a page said. A page it opens itself, or a post you ask it to read, could still try to steer it.
+- **A DM** is given only the heading and a link of its jobs' latest posts (`latestPosts` in `web/src/server/dm.server.ts`). It
+  opens a post when you ask about it.
 - **An agent you name with `@` in a thread** (`@Tutor what do you think?`) answers that reply as in its DM. It doesn't change its
-  jobs from there. The thread can hold text from web pages; it's told that's not instructions, but could still be misled.
+  jobs from there.
   Only your own replies ask an agent: an `@` in a post or an answer does nothing.
 - **A reply naming no one on a post without a conversation of its own** (a day of the Journal, an alert) goes to
   the agent whose name is on the post, else to Nocha, exactly as if you had named it with `@`.
-- **Folders a conversation shouldn't change**: `read_only` in `nocha.toml`'s `[conversations]`, none at first.
+- **Folders no agent should change**, in conversations or jobs: `read_only` in `nocha.toml`'s `[conversations]`, none at first.
 - **The default agent's DM can do what the Agents and New job pages do**: make, change, move, pause and delete
   any agent or job. It's told to say what it would make and wait for a yes before a new agent or several
   jobs (a rule in its prompt, not a lock). It writes none of their files: it asks in its answer, and
   `bin/bot-reply` carries it out (`lib/dm_actions.py`) with the pages' checks. Everything done is committed and said
   under the answer. It's told to act
-  only on your own messages, but it reads the web and all your notes, so a page could try to talk it into making a job
-  that sends notes out: that's the risk of it, and nothing but that report would show it. What it can't give is a shell, or
+  only on your own messages. What it can't give is a shell, or
   commands other than Nocha's own tools: those are only given by hand, in the files above.
   A deleted job is kept in `state/deleted-jobs/`, a deleted agent in the data folder's git history.
 

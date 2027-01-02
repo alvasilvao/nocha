@@ -343,27 +343,23 @@ class InARun(Base):
 
 
 class Rules(Base):
-    def test_every_agent_has_them_and_a_job_alone_only_what_changes_nothing(self):
+    def test_every_agent_has_them_talking_and_in_its_jobs(self):
         self.add()
         job = make_job("issues", TOML.replace('connectors = ["git-hub"]\n', ""), {"prompt.md": "x"})
-        named = make_job("named", TOML, {"prompt.md": "x"})
         talk = runner.run_rules(job.dir, writable=[], may=access.thread(job))["allow"]
         self.assertEqual([r for r in talk if r.startswith("Connector")], ["Connector(git-hub)"])
         self.assertIn("Connector(git-hub)", runner.run_rules(NOTES, may=access.dm(agents.load_agent("nocha")))["allow"])
-        self.assertIn("Connector(git-hub:read)", runner.run_rules(job.dir)["allow"])
-        self.assertNotIn("Connector(git-hub)", runner.run_rules(job.dir)["allow"])
-        self.assertIn("Connector(git-hub)", runner.run_rules(named.dir)["allow"])
+        self.assertIn("Connector(git-hub)", runner.run_rules(job.dir)["allow"])
         for bad in ('"a)"', "3"):
             with self.assertRaises(jobs.JobError):
                 jobs.from_manifest(jobs.JOBS / "x", TOML.replace('"git-hub"', bad))
 
-    def test_read_only_means_what_the_service_says(self):
+    def test_a_run_gets_the_ticked_ones(self):
         tool = lambda name, **k: {"name": name, "description": "", "schema": {}, "on": True, **k}  # noqa: E731
         found = [{"id": "git-hub", "name": "Git Hub", "url": "http://x", "tools": [
             tool("list_issues", readOnly=True), tool("close_issue", readOnly=False), tool("unsaid"), tool("off", readOnly=True, on=False)]}]
         with mock.patch.object(connectors, "all_connectors", return_value=found):
             names = lambda ids: [t["tool"] for t in connectors.run_tools(ids)]  # noqa: E731
-            self.assertEqual(names(["git-hub:read"]), ["list_issues"])
             self.assertEqual(names(["git-hub"]), ["list_issues", "close_issue", "unsaid"])
             self.assertEqual(names([]), [])
 

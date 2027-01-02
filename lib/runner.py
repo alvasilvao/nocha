@@ -151,7 +151,7 @@ def run_rules(job_dir, writable=None, also=(), may=None, seen=()):
     if may is None or writable is not None:
         if (pathlib.Path(job_dir) / jobs.MANIFEST).is_file():  # a job
             allow, deny = permissions.tool_rules(jobs.load(pathlib.Path(job_dir)))
-            deny = deny + [anchored(f"Edit(./{p})", jobs.NOTES) for p in jobs.KEPT]
+            deny = deny + [anchored(r, jobs.NOTES) for r in jobs.conversation_rules()[1]]
         else:  # the vault
             allow, deny = jobs.conversation_rules()
     if writable is not None:

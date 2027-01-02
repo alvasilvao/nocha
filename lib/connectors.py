@@ -1,5 +1,5 @@
-"""Connectors: MCP servers every agent may use (Settings → Connectors). When a job runs on its own, only the tools that
-change nothing, as the server says, unless its [rules] name the connector.
+"""Connectors: MCP servers every agent may use (Settings → Connectors). The same in a conversation
+and in a job's run: the tools ticked there.
 
     connectors.json in the data folder: [{id, name, url, tools: [{name, description, schema, readOnly, on}]}]
     CONNECTOR_<ID>_KEY with Nocha's keys: what it signs in with, sent as a Bearer token; or a sign-in on the service's
@@ -338,13 +338,13 @@ def _text(part):
 
 
 def run_tools(ids):
-    """The tools a run with these connectors gets (`github`, or `github:read` for those its server says change nothing): [{name (the run's: github__list_issues), connector, tool, description, schema}]."""
+    """The tools a run with these connectors gets (their ids): [{name (the run's: github__list_issues), connector, tool, description, schema}]."""
     out, names = [], set()
     for c in all_connectors() if ids else []:
-        if c["id"] not in ids and f"{c['id']}:read" not in ids:
+        if c["id"] not in ids:
             continue
         for t in c["tools"]:
-            if not t["on"] or (c["id"] not in ids and not t.get("readOnly")):
+            if not t["on"]:
                 continue
             # What providers take as a name: 64 letters, digits, _ and -.
             base = re.sub(r"[^A-Za-z0-9_-]", "_", f"{c['id']}__{t['name']}")[:64]
@@ -362,7 +362,7 @@ class Connectors:
 
     def __init__(self, ids):
         self.found = {t["name"]: t for t in run_tools(ids)}
-        self.servers = {c["id"]: server_of(c) for c in all_connectors() if {c["id"], f"{c['id']}:read"} & set(ids)}
+        self.servers = {c["id"]: server_of(c) for c in all_connectors() if c["id"] in ids}
         self.left, self.lock = MAX_CALLS, threading.Lock()
 
     def __call__(self, asked):

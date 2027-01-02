@@ -124,7 +124,6 @@ describe('the Permissions page', () => {
   it('says what every agent can reach, and what none can', async () => {
     const p = await permissions()
     expect(p.rule).toMatch(/every agent/i)
-    expect(p.gaps.length).toBeGreaterThan(0)
     expect(p.can.map((c) => c.id)).toEqual(['notes', 'web', 'connectors', 'tools'])
     expect(p.cant.length).toBeGreaterThan(0)
   })

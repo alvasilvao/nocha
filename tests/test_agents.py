@@ -95,7 +95,7 @@ class EditAndDelete(unittest.TestCase):
 
 
 class Limits(unittest.TestCase):
-    """Every agent reaches everything; limits.toml only names its programs, and a job's [rules] its own."""
+    """Every agent reaches everything; limits.toml only names its programs, and a job's [rules] add to them."""
 
     def tearDown(self):
         clean()
@@ -112,11 +112,11 @@ class Limits(unittest.TestCase):
     def test_a_job_can_do_what_its_agent_can(self):
         make_agent("tutor")
         limits("tutor", 'commands = ["cargo"]\n')
-        for rules, programs in (("", ["cargo"]), ('[rules]\nweb = false\nread = ["job"]\n', []), ('[rules]\ncommands = ["rustc"]\n', ["rustc"])):
+        for rules, programs in (("", ["cargo"]), ('[rules]\nweb = false\nread = ["job"]\n', ["cargo"]), ('[rules]\ncommands = ["rustc"]\n', ["cargo", "rustc"])):
             r = make_job("rust", f'agent = "tutor"\n{rules}').rules
             self.assertEqual((r.web, r.read, r.write), (True, ["job", "notes"], ["job:data", "notes"]))  # never its whole folder: prepare imports from it
             self.assertEqual(r.commands, ["note", "page", "video-search", *programs])
-            self.assertEqual((r.calendar, r.acts), (False, []))  # those a job asks for
+            self.assertFalse(r.calendar)  # a job asks for it
         r = make_job("rust", 'agent = "tutor"\n[rules]\ncalendar = true\nwrite = ["job:scratch", "job"]\n').rules
         self.assertEqual((r.calendar, r.write), (True, ["job:data", "job:scratch", "notes"]))
 
