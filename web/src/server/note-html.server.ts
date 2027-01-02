@@ -13,8 +13,10 @@ import { withDocument } from '#/lib/new-element'
 import type { NoteRef } from '#/lib/note-links'
 import type { FindPlace } from '#/lib/place-links'
 import { drawnOf } from './drawn-blocks.server'
-import { notesVersion, refresh } from './notes-index.server'
+import { hashOf } from './hash.server'
+import { indexHeld, notesVersion, refresh } from './notes-index.server'
 import { places } from './places.server'
+import { limited } from './time-limit.server'
 
 /** Drawing takes longer the longer it is, and it's drawn again at each save: a longer note shows its markdown meanwhile. */
 const MAX_CHARS = 200_000
@@ -189,6 +191,10 @@ let kept = { key: '', html: new Map<string, string>(), chars: 0 }
 const MAX_KEPT_CHARS = 16_000_000
 
 /** `title`: the name shown over it, which its first `# Title` doesn't say again. `shortQuotes`: as in a channel (NoteEditor.tsx). */
+/** Longest one note may take to draw; one that didn't make it isn't tried again. */
+const DRAW_MS = 3000
+const hopeless = new Set<string>()
+
 export function noteHtml(body: string, title: string, { shortQuotes = false } = {}) {
   if (body.length > MAX_CHARS) return undefined
   const { find, key } = places()
@@ -197,7 +203,18 @@ export function noteHtml(body: string, title: string, { shortQuotes = false } = 
   const id = `${shortQuotes ? '+' : '-'}${title}\0${body}`
   let html = kept.html.get(id)
   if (html === undefined) {
-    html = drawNote(body.replace(/\r\n?/g, '\n'), { title, shortQuotes, notes: [...refresh().values()], find, drawn: drawnOf(body) })
+    const hash = hashOf(body)
+    if (hopeless.has(hash)) return undefined
+    const look = { title, shortQuotes, notes: [...refresh().values()], find, drawn: drawnOf(body) }
+    try {
+      // Drawn in linkedom's page, set back here too: stopped halfway, withDocument doesn't.
+      html = withDocument(document, () => indexHeld(() => limited(DRAW_MS, () => drawNote(body.replace(/\r\n?/g, '\n'), look))))
+    } catch (e) {
+      console.error(`note of ${body.length} characters not drawn before the editor:`, e instanceof Error ? e.message : e)
+      if (hopeless.size > 10_000) hopeless.clear()
+      hopeless.add(hash)
+      return undefined
+    }
     kept.html.set(id, html)
     kept.chars += body.length + html.length
   }

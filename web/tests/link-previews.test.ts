@@ -2,7 +2,7 @@
 // page, fetched once in the background, only for messages with one or two links.
 import { describe, expect, it } from 'vitest'
 import { previewFromHtml } from '#/server/link-titles.server'
-import { drain, pendingPreviews, previewedLinks, previewsOf, setPreviewHidden } from '#/server/link-previews.server'
+import { drain, pendingPreviews, previewOfUrl, previewedLinks, previewsOf, setPreviewHidden } from '#/server/link-previews.server'
 import { links, shortUrl } from '#/server/markdown.server'
 import { postMessage } from '#/server/messages.server'
 
@@ -57,6 +57,15 @@ describe('previews of messages', () => {
   it('only for one or two links', () => {
     expect(previewedLinks('See https://a.example/x')).toEqual(['https://a.example/x'])
     expect(previewedLinks('[a](https://a.example) [b](https://b.example) [c](https://c.example)')).toEqual([])
+  })
+
+  it('never opens a link that may do something: a reset, an invitation', async () => {
+    const fetched: string[] = []
+    const md = 'https://shop.example/reset-password?token=abc'
+    expect(previewsOf(1, md, async (u) => (fetched.push(u), null))).toEqual([])
+    expect(previewOfUrl(md, 1, async (u) => (fetched.push(u), null))).toBeNull()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(fetched).toEqual([])
   })
 
   it('reads a message’s links once', () => {

@@ -17,7 +17,7 @@ import { movedToast } from '#/components/todo-changes'
 import { getCalendar, moveTodo } from '#/functions/calendar'
 import type { CalItem, CalKind } from '#/functions/calendar'
 import { openNochaLink } from '#/hooks/use-open-note'
-import { addDays, AGENDA_DAYS, hhmm, isView, KINDS, LENGTHS, mondayOf, monthOf, rangeOf, readPrefs, stepOf, titleOf, VIEWS, WEEKDAYS, writePrefs, zoomOf } from '#/lib/calendar'
+import { addDays, AGENDA_DAYS, hhmm, isView, KINDS, LENGTHS, minutesOf, mondayOf, monthOf, rangeOf, readPrefs, stepOf, titleOf, VIEWS, WEEKDAYS, writePrefs, zoomOf } from '#/lib/calendar'
 import type { View } from '#/lib/calendar'
 import { failed } from '#/lib/notice'
 import { calendarLink, calendarPlace } from '#/lib/calendar-link'
@@ -165,9 +165,9 @@ function CalendarPage() {
     })
     await router.invalidate()
     if (!r) return
-    const minOf = (ms: number) => new Date(ms).getHours() * 60 + new Date(ms).getMinutes()
-    const wasStart = item.time === null ? null : minOf(item.time)
-    const wasEnd = item.end ? minOf(item.end) || 24 * 60 : null
+    const was = minutesOf(item)
+    const wasStart = was?.start ?? null
+    const wasEnd = was?.end ?? null
     const resized = start !== null && to.day === item.day && start === wasStart
     movedToast(resized ? `Now until ${hhmm(to.end ?? start)}` : `Moved to ${shortDay(to.day)}, ${start === null ? 'all day' : hhmm(start)}`, async () => {
       await moveTodo({ data: { noteId: item.ref!.noteId, line: item.ref!.line, raw: r.raw, day: item.day, start: wasStart, end: wasEnd } }).catch((e: unknown) =>

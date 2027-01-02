@@ -16,15 +16,15 @@ import { markNotificationsRead } from '#/functions/push'
 import { markAllThreadsRead, markThread } from '#/functions/threads'
 import { addTodoText, setTodoDone } from '#/functions/todos'
 import { changeKey } from '#/lib/change-key'
-import { errorText, isUnavailable } from '#/lib/errors'
+import { errorText, isSignedOut, isUnavailable } from '#/lib/errors'
 import { idbStore } from '#/lib/idb'
 import { aside } from '#/lib/server-fetch'
 import { onReachable } from '#/lib/offline'
 import { quoteMarkdown } from '#/lib/quote'
 import type { QuoteSource } from '#/lib/quote'
 
-// failed: Nocha refused it (an error that isn't Nocha being out of reach). A to-do added stays
-// queued, shown with the error (Retry or drop it), and is no longer sent by itself; the rest go on.
+// failed: Nocha failed at it (an error that isn't Nocha being out of reach). It stays queued (KEPT), shown
+// with the error (Retry or drop it: routes/todo.tsx, components/KeptChanges.tsx), and is no longer sent by itself; the rest go on.
 // key: its own, so that sent twice (the answer never came) it's done once (server/once.server.ts).
 export type Op = { id?: number; at: number; key?: string; failed?: string } & (
   | { kind: 'todo-add'; text: string }
@@ -161,10 +161,13 @@ const remove = (id: number) => run('readwrite', (s) => s.delete(id))
 const put = (op: Op) => run('readwrite', (s) => s.put(op))
 
 /**
- * Whether sending may work later: Nocha out of reach (offline, restarting), or this page being from
+ * Whether sending may work later: Nocha out of reach (offline, restarting), this device signed out, or this page being from
  * an older build than Nocha's (its server functions are gone; the page reloads: __root.tsx).
  */
-const mayPass = (e: unknown) => isUnavailable(e) || (e instanceof Error && /server function info not found/i.test(e.message))
+const mayPass = (e: unknown) => isUnavailable(e) || isSignedOut(e) || (e instanceof Error && /server function info not found|^Space changed/i.test(e.message))
+
+/** Something of mine, kept (failed, to try again) when Nocha fails at it. What's read or not isn't: marked again by then, or not worth it. */
+const KEPT: Op['kind'][] = ['todo-add', 'todo-done', 'quote', 'later-add', 'later-save', 'later-remove', 'later-done']
 
 // Who's watching: pages showing the queue, and those waiting for what was sent.
 let ops: Op[] = []
@@ -331,7 +334,7 @@ export async function retry(id: number) {
 
 /**
  * Sends everything waiting, oldest first, then brings the page up to date, once; stops at the first that fails in a way that may pass
- * (offline). One Nocha refuses doesn't hold up the rest: a to-do added is kept, marked failed.
+ * (offline). One Nocha fails at doesn't hold up the rest: what's mine in it is kept, marked failed (KEPT).
  */
 export function flush(wait = false) {
   if (typeof indexedDB === 'undefined') return Promise.resolve()
@@ -348,7 +351,7 @@ export function flush(wait = false) {
         if (mayPass(e)) break // still offline: next time
         sent++
         const error = errorText(e)
-        if (op.kind === 'todo-add') await put({ ...op, failed: error })
+        if (KEPT.includes(op.kind)) await put({ ...op, failed: error })
         else await remove(op.id!)
         await changed()
         for (const w of failWatchers) w(op, error)

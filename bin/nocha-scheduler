@@ -17,6 +17,7 @@ import json
 import os
 import pathlib
 import signal
+import subprocess
 import sys
 import time
 import zlib
@@ -26,6 +27,7 @@ import nocha_client  # noqa: E402
 import jobs  # noqa: E402
 import limits  # noqa: E402
 import pi_run  # noqa: E402
+import runlog  # noqa: E402
 import runs  # noqa: E402
 import scheduler  # noqa: E402
 
@@ -76,7 +78,7 @@ def tell(body, source):
     """A message in ~alerts; one that can't be posted never stops the scheduler."""
     try:
         nocha_client.alert(body, source)
-    except Exception as e:  # noqa: BLE001: never stops the scheduler
+    except (Exception, SystemExit) as e:  # noqa: BLE001: never stops the scheduler
         say(f"couldn't post to ~alerts: {e!r}")
 
 
@@ -114,9 +116,9 @@ def start(task):
         return False
 
 
-def at_limit(now, by_name, ok, provider):
+def at_limit(now, by_name, ok, provider, began=()):
     """What waits for a provider's usage limit (lib/limits.py): said once while it lasts, run once it's over,
-    or at once when it runs on another provider by now."""
+    or at once when it runs on another provider by now. began: started in this look already."""
     lim = limits.load(provider)
     who = limits.whose(provider)
     if not lim:
@@ -133,10 +135,14 @@ def at_limit(now, by_name, ok, provider):
                 box["limit"]["told"] = True
         if not ready:
             return
-    if not all(ok(n) for n in ready if n in by_name):
-        return
     ran, left = [], []
     for name in sorted(ready):
+        if name in by_name and not ok(name):  # waits for its sign-in; those on another provider don't
+            left.append(name)
+            continue
+        if name in began:
+            ran.append(name)
+            continue
         task = by_name.get(name)
         if not task:  # no times of its own (Run now): still run, unless it's gone or paused since
             try:
@@ -158,9 +164,18 @@ def at_limit(now, by_name, ok, provider):
         tell(f"# ✅ {who} usage limit has reset\nRunning what waited: {', '.join(ran)}.\n", f"limit-over:{lim['until']}")
 
 
+def lost():
+    """A run that was killed outright (out of memory, a hard stop) can't say so itself: put down as killed, and told."""
+    for job in runlog.record_lost():
+        say(f"{job}'s run was cut off")
+        if os.environ.get("RUN_ALERT", "1") != "0":
+            CHILDREN.append(subprocess.Popen([str(jobs.CODE / "bin/job-alert"), job], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+
+
 def look(state, now, started, refused):
     """One look at `now`: what's due is started. Returns the refused schedules."""
     CHILDREN[:] = [c for c in CHILDREN if c.poll() is None]  # reap the finished ones
+    lost()
     all_tasks, bad = tasks()
     if bad != refused:
         for job, why in sorted(bad.items()):
@@ -171,6 +186,7 @@ def look(state, now, started, refused):
     before = dict(held)
     by_name = {t.name: t for t in all_tasks}
     held = {k: v for k, v in held.items() if k in by_name and now - v < HELD_FOR}
+    began = set()
     asked = {}  # signed in? asked only when a job is due or held, once per sign-in
 
     def ok(name):
@@ -204,6 +220,7 @@ def look(state, now, started, refused):
         if start(t):
             say(f"started {t.name} ({why})")
             state.last[t.name] = now
+            began.add(t.name)
             held.pop(t.name, None)  # once per job: this run is the held one too
     if held:
         ran, waiting = [], []
@@ -213,6 +230,7 @@ def look(state, now, started, refused):
             elif start(by_name[name]):
                 say(f"started {name} (held since {held[name]:%H:%M}: {called(provider_of(name))} is signed in again)")
                 ran.append(name)
+                began.add(name)
         for name in ran:
             held.pop(name)
         if ran:
@@ -226,7 +244,7 @@ def look(state, now, started, refused):
     if held != before:
         save_held(held)
     for provider in limits.known():
-        at_limit(now, by_name, ok, provider)
+        at_limit(now, by_name, ok, provider, began)
     state.tick = now
     state.save()
     return bad
@@ -244,12 +262,21 @@ def loop(once=None):
     signal.signal(signal.SIGTERM, lambda *_: stop.append(1))
     names = ", ".join(f"{t.name} ({scheduler.describe(t)})" for t in tasks()[0])
     say(f"scheduler started: runs what's due. Schedules: {names}")
+    unread = ""
     while not stop:
         now = dt.datetime.now().replace(microsecond=0)
         try:
             refused = look(state, now, started, refused)
         except Exception as e:  # noqa: BLE001: one bad look mustn't end it
             say(f"look failed: {e!r}")
+        except SystemExit as e:  # nocha.toml doesn't read (jobs.settings): what's due waits until it does
+            say(f"nothing is started: {e}")
+            if str(e) != unread and os.environ.get("RUN_ALERT", "1") != "0":
+                tell(f"# 🚨 No job runs: nocha.toml can't be read\n\n{e}\n\nWhat's due runs once it's fixed.\n",
+                     f"settings:{now:%Y-%m-%d}:{zlib.crc32(str(e).encode()):08x}")
+            unread = str(e)
+        else:
+            unread = ""
         # The next minute, one second in.
         wait = 61 - dt.datetime.now().second - dt.datetime.now().microsecond / 1e6
         while wait > 0 and not stop:

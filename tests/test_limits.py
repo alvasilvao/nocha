@@ -34,6 +34,13 @@ class Reached(unittest.TestCase):
     def test_without_a_time_it_tries_again_in_an_hour(self):
         self.assertEqual(self.reached("429 Too Many Requests"), self.NOW + limits.RETRY)
 
+    def test_out_of_credit_is_a_failure_not_a_wait(self):
+        for said in ("429 You exceeded your current quota, please check your plan and billing details.", "insufficient_quota",
+                     "Your credit balance is too low", "429 insufficient balance"):
+            self.assertIsNone(self.reached(said), said)
+        # A limit that says when it ends is one, whatever else it says.
+        self.assertEqual(self.reached("Usage limit: see billing. Try again in 5 min."), self.NOW + 5 * 60)
+
     def test_another_error_isnt_the_limit(self):
         self.assertIsNone(self.reached("boom"))
 
@@ -94,6 +101,12 @@ exit 1
         after = dt.datetime.fromtimestamp(held["until"] + 60).isoformat(timespec="seconds")
         out = self.run_it(scheduler, "--run", "--once", after)
         self.assertIn("started weather (ChatGPT's usage limit has reset)", out.stdout)
+        # It goes on in the background: over before the next test runs the same job.
+        until = time.monotonic() + 20
+        while not (lock := runlog.lock("weather")):
+            self.assertLess(time.monotonic(), until, "weather didn't finish")
+            time.sleep(0.05)
+        lock.close()
 
     def test_a_run_without_a_sign_in_says_so(self):
         # As pi does: it ends before any answer.

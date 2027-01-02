@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { ask } from '#/functions/agent'
 import { appendDictation, saveCapture } from '#/functions/voice'
 import { DM_CHANNEL } from '#/lib/dm'
-import { errorText, isUnavailable } from '#/lib/errors'
+import { errorText, isSignedOut, isUnavailable } from '#/lib/errors'
 import type { LiveStream } from '#/lib/live'
 import { postWav } from '#/lib/recorder'
 import type { Pending } from '#/lib/voice-queue'
@@ -43,6 +43,7 @@ const captureUrl = (p: Pending) =>
  * or words it answered with an error. Anything else (offline, restarting, 5xx, 429) may pass: it waits.
  */
 export const refused = (p: Pending, e: unknown) => {
+  if (isSignedOut(e)) return false
   if (!p.wav) return !isUnavailable(e)
   const status = (e as { status?: number }).status ?? 0
   return status === 400 || status === 413 || status === 415
@@ -60,7 +61,7 @@ export async function send(p: Pending): Promise<Saved> {
     try {
       return { ...(await appendDictation({ data: { id: p.noteId, text, at: p.at, key: p.key } })), text, appended: true }
     } catch (e) {
-      if (isUnavailable(e)) throw e
+      if (isUnavailable(e) || isSignedOut(e)) throw e
     }
   }
   return { ...(await saveCapture({ data: { to: p.to === 'task' ? 'task' : 'today', text, at: p.at, key: p.key } })), text }

@@ -5,8 +5,8 @@ import { useGridGestures, useHold } from '#/components/calendar/gestures'
 import type { Draft } from '#/components/calendar/gestures'
 import { BLOCK, ItemChip, TodoTick, useNow } from '#/components/calendar/items'
 import type { CalItem } from '#/functions/calendar'
-import { eventStyle, hhmm, HOUR_PX, keyOf, SLOT_MIN } from '#/lib/calendar'
-import { DAY_SHORT, hm, pad, parseDay, weekOf } from '#/lib/dates'
+import { eventStyle, hhmm, HOUR_PX, keyOf, minutesOf, SLOT_MIN, timesOf } from '#/lib/calendar'
+import { DAY_SHORT, pad, parseDay, weekOf } from '#/lib/dates'
 import { cn } from '#/lib/utils'
 
 /** A block this tall or more (35 min) has a bottom edge to stretch; a shorter one only moves. */
@@ -17,7 +17,7 @@ type Placed = { item: CalItem; top: number; height: number; col: number; cols: n
 /** Side by side where they overlap, as Google does: each cluster of overlapping things splits the width. */
 function placeTimed(items: CalItem[]): Placed[] {
   const out: Placed[] = []
-  const sorted = items.filter((x) => x.time !== null).sort((a, b) => a.time! - b.time!)
+  const sorted = items.flatMap((item) => (minutesOf(item) ? [{ item, at: minutesOf(item)! }] : [])).sort((a, b) => a.at.start - b.at.start)
   let cluster: Placed[] = []
   let colEnds: number[] = []
   let clusterEnd = -1
@@ -28,10 +28,9 @@ function placeTimed(items: CalItem[]): Placed[] {
     colEnds = []
   }
   // In whole minutes, so one thing ending as the next starts (05:00, 05:20) doesn't count as overlapping.
-  for (const item of sorted) {
-    const d = new Date(item.time!)
-    const start = d.getHours() * 60 + d.getMinutes()
-    const end = item.end ? start + Math.max(SLOT_MIN, Math.round((item.end - item.time!) / 60_000)) : start + SLOT_MIN
+  for (const { item, at } of sorted) {
+    const { start } = at
+    const end = start + Math.max(SLOT_MIN, (at.end ?? start) - start)
     if (cluster.length && start >= clusterEnd) flush()
     let col = colEnds.findIndex((e) => e <= start)
     if (col < 0) col = colEnds.length
@@ -242,7 +241,7 @@ function TimedBlock({ p, lifted }: { p: Placed; lifted: boolean }) {
       data-open={item.id}
       data-move={item.kind === 'todo' && item.ref ? keyOf(item) : undefined}
       draggable={false}
-      title={`${item.time ? hm(new Date(item.time)) : ''} ${item.title}${item.sub ? ` · ${item.sub}` : ''}`}
+      title={`${timesOf(item).start} ${item.title}${item.sub ? ` · ${item.sub}` : ''}`}
       className={cn(
         'absolute flex gap-1 overflow-hidden rounded-md border-l-[3px] px-1 text-[11px] leading-tight hover:z-20 hover:brightness-95',
         p.height > 24 ? 'items-start pt-0.5' : 'items-center',

@@ -1,6 +1,7 @@
 // What the calendar's opened items share (components/CalendarItem.tsx): when it is, and the way to it.
 import type { CalItem } from '#/functions/calendar'
-import { hm, longDay } from '#/lib/dates'
+import { timesOf } from '#/lib/calendar'
+import { longDay } from '#/lib/dates'
 
 export function When({ item }: { item: CalItem }) {
   return (
@@ -10,8 +11,8 @@ export function When({ item }: { item: CalItem }) {
         <>
           {', '}
           <span className="tabular-nums">
-            {hm(new Date(item.time))}
-            {item.end ? `–${hm(new Date(item.end))}` : ''}
+            {timesOf(item).start}
+            {item.end ? `–${timesOf(item).end}` : ''}
           </span>
         </>
       )}

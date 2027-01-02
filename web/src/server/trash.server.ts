@@ -33,7 +33,9 @@ const SEP = ' ∕ '
 export function trashName(relative: string, ext: string) {
   const dir = trashDir()
   fs.mkdirSync(dir, { recursive: true })
-  const base = relative.replace(/\//g, SEP)
+  let base = relative.replace(/\//g, SEP)
+  // A name takes 255 bytes at most (where it was is kept whole in the database).
+  while (Buffer.byteLength(base) > 240) base = [...base].slice(0, -1).join('')
   let name = base + ext
   for (let n = 2; fs.existsSync(path.join(dir, name)); n++) name = `${base} ${n}${ext}`
   return { name, file: path.join(dir, name) }

@@ -114,6 +114,26 @@ export const writePrefs = (p: Partial<Prefs>) => {
 }
 
 export const HOUR_PX = 56
+/**
+ * When a thing is on its day, in minutes from midnight; null for an all-day one. A to-do's are as its line says them: its `time`
+ * is a moment on Nocha's clock, which reads otherwise on a device in another time zone.
+ */
+export function minutesOf(item: CalItem): { start: number; end: number | null } | null {
+  if (item.time === null) return null
+  const f = item.fields
+  if (f && f.start !== null) return { start: f.start, end: f.end }
+  const d = new Date(item.time)
+  const start = d.getHours() * 60 + d.getMinutes()
+  return { start, end: item.end ? start + Math.round((item.end - item.time) / 60_000) : null }
+}
+
+/** When it starts and ends, as text ('' without). */
+export function timesOf(item: CalItem) {
+  const at = minutesOf(item)
+  const text = (m: number | null | undefined) => (m == null ? '' : hhmm(m % (24 * 60)))
+  return { start: text(at?.start), end: text(at?.end) }
+}
+
 /** Things at a time have no end: each takes this long on the grid. */
 export const SLOT_MIN = 20
 

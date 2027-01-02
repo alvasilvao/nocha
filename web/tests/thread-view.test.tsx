@@ -155,7 +155,7 @@ describe('the reply box', () => {
     type('  Ciao!  ')
     send()
     await waitFor(() => expect(box().value).toBe(''))
-    expect(server.postReply).toHaveBeenCalledExactlyOnceWith({ data: { postId: 7, text: 'Ciao!' } })
+    expect(server.postReply).toHaveBeenCalledExactlyOnceWith({ data: { postId: 7, text: 'Ciao!', key: expect.any(String) } })
     expect(toast.error).toHaveBeenCalledWith('Couldn’t start the answer')
     expect(router.invalidate).toHaveBeenCalled()
     expect(localStorage.getItem(DRAFT)).toBeNull()

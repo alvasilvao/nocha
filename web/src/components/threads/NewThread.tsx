@@ -1,6 +1,7 @@
 // A new thread with an agent, in the pane beside its DM (/dms/<agent>/new) or, Nocha's, beside the agents (/agents/new);
 // or with any agent about a note, beside the note (components/ThreadSidePane.tsx);
 // the whole screen on a phone: a box to say it in, and once sent, the thread. Nocha's is where agents and jobs are made (lib/dm_actions.py): it says what each is.
+import { sendKeys } from '#/lib/change-key'
 import { ConnectionStatus } from '#/components/ConnectionStatus'
 import { useLoaderData, useRouter } from '@tanstack/react-router'
 import type { AnyRouter } from '@tanstack/react-router'
@@ -91,6 +92,7 @@ export function NewThread({
   }
   useEffect(focusEnd, [])
 
+  const [keys] = useState(sendKeys)
   const send = async () => {
     const body = text.trim()
     if (!body || sending) return
@@ -99,7 +101,8 @@ export function NewThread({
     setSending(true)
     try {
       if (about && !(await saveTyped(about.id))) return void toast.error('The note isn’t saved yet, so it would be read without your last changes. Try again once it is.')
-      const r = await ask({ data: { text: body, channel, about: about?.id, pasted: pastedWords('', body) || undefined } })
+      const r = await ask({ data: { text: body, channel, about: about?.id, pasted: pastedWords('', body) || undefined, key: keys.of(`${channel} ${about?.id ?? ''} ${body}`) } })
+      keys.sent()
       setText((t) => afterSend(t, body))
       if (r.error) toast.error(r.error)
       await router.invalidate()

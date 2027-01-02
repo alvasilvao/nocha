@@ -132,7 +132,7 @@ export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string)
           }
           if (isUnavailable(e)) {
             if (!background) savedOffline(p.wav ? 'The recording is kept' : 'Your note is kept')
-          } else toast.error(`${errorText(e)}. It’s kept here and sent later.`, { icon: p.wav ? '🎤' : '✏️' })
+          } else toast.error(`${errorText(e)}. It’s kept here and sent later.`, { id: 'capture-kept', icon: p.wav ? '🎤' : '✏️' })
           break
         }
       }
@@ -174,8 +174,11 @@ export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string)
     retry()
     const stop = onReachable(retry)
     window.addEventListener('online', retry)
+    // And by the clock: after a short outage nothing may say that Nocha answers again.
+    const again = setInterval(() => document.visibilityState === 'visible' && void allPending().then((l) => void (l.some((p) => !p.held) && flush(true)), () => {}), 60_000)
     return () => {
       stop()
+      clearInterval(again)
       window.removeEventListener('online', retry)
     }
   }, [flush])

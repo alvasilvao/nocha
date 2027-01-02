@@ -43,7 +43,7 @@ def replace(undo, file, text):
         undo.callback(file.write_bytes, file.read_bytes())
     else:
         undo.callback(file.unlink, missing_ok=True)
-    file.write_text(text)
+    jobs.write_whole(file, text)
 
 
 def move(db, undo, old, new):

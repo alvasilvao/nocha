@@ -104,6 +104,17 @@ export async function startRecording({ onPcm }: { onPcm?: (pcm: Int16Array) => v
       name === 'NotAllowedError' ? 'Microphone blocked. Allow it for this page in the browser.' : name === 'NotFoundError' ? 'No microphone found.' : `Couldn’t open the microphone (${name ?? e}).`,
     )
   }
+  try {
+    return await record(early, stream, step, onPcm)
+  } catch (e) {
+    // Not left on, with nothing to turn it off.
+    stream.getTracks().forEach((track) => track.stop())
+    early.close().catch(() => {})
+    throw e
+  }
+}
+
+async function record(early: AudioContext, stream: MediaStream, step: (what: string) => void, onPcm?: (pcm: Int16Array) => void): Promise<Recording> {
   const { ctx, src } = await source(early, stream)
   step('microphone connected (now)')
   const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }))

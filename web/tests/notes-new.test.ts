@@ -4,7 +4,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { NOTES_DIR, hashOf, refresh, saveNote } from '#/server/notes.server'
+import { NOTES_DIR, hashOf, refresh, renameNote, saveNote } from '#/server/notes.server'
+import { setTodoDone } from '#/server/todos.server'
 import { closeSession, openSession } from '#/server/note-changes.server'
 import { lineDiff, markSeen, plainLine, newNotesSeen, anyNotesNews, listedRuns, newRunCount, newRuns, newSince } from '#/server/notes-new.server'
 import { stmt } from '#/server/db.server'
@@ -70,8 +71,24 @@ describe('new in my notes', () => {
 
   it('my edit after a job’s counts as seen: I wrote the latest version', async () => {
     const body = fs.readFileSync(file('People/Olivia'), 'utf8')
-    saveNote('People/Olivia', body + '- note to self\n', hashOf(body))
+    saveNote('People/Olivia', body + '- note to self\n', hashOf(body), undefined, true)
     expect(await newSince('People/Olivia')).toBeNull()
+  })
+
+  it('a to-do ticked, or a note it links to renamed, doesn’t make a job’s change seen', async () => {
+    write('Ideas/Old', 'x\n')
+    write('Ideas/List', '- [ ] buy milk\n[[Ideas/Old]]\n')
+    markSeen(['Ideas/List'])
+    asJob('daily-review', 'Ideas', () => write('Ideas/List', '- [ ] buy milk\n[[Ideas/Old]]\nfrom the job\n'))
+    setTodoDone('Ideas/List', 0, '- [ ] buy milk', true)
+    expect((await newSince('Ideas/List'))?.added).toContain('from the job')
+    renameNote('Ideas/Old', 'Ideas/Journey')
+    expect((await newSince('Ideas/List'))?.added).toContain('from the job')
+    // Seen before: my own tick isn't news.
+    markSeen(['Ideas/List'])
+    setTodoDone('Ideas/List', 0, fs.readFileSync(file('Ideas/List'), 'utf8').split('\n')[0], false)
+    expect(await newSince('Ideas/List')).toBeNull()
+    markSeen(newNotesSeen())
   })
 
   it('a post’s note is left out: its channel shows it', async () => {

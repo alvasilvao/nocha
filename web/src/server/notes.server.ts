@@ -11,9 +11,9 @@ import { mergeEdit } from '#/lib/tidy-todos'
 import type { Clash } from '#/lib/merge3'
 import { notify } from '#/server/bus.server'
 import { hashOf } from '#/server/hash.server'
-import { db, stmt } from '#/server/db.server'
+import { db, stmt, sqlLength } from '#/server/db.server'
 import { claimMove, claimWrite } from '#/server/note-changes.server'
-import { bodyOf, CHANNEL_MARK, checkFolder, checkNew, fileOf, folderPath, index, markChanged, noteChanged, NOTES_DIR, refresh, resolve } from '#/server/notes-index.server'
+import { CHANNEL_MARK, checkFolder, checkNew, fileOf, folderPath, index, markChanged, noteChanged, NOTES_DIR, refresh, resolve } from '#/server/notes-index.server'
 import type { Entry } from '#/server/notes-index.server'
 import { fullTarget, isRelative } from '#/lib/note-links'
 import { retargetLinks } from '#/server/notes-text.server'
@@ -79,12 +79,18 @@ export function checkInVault(file: string) {
   return file
 }
 
-export function writeAtomic(file: string, body: string) {
+/** `read`: whoever writes it has read all of it (note-changes.server.ts). */
+export function writeAtomic(file: string, body: string, read = false) {
   checkInVault(file)
-  claimWrite(file, body)
+  claimWrite(file, body, read)
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.tmp`)
+  // A name takes 255 bytes at most: a long one is shortened in the temp file's.
+  const name = path.basename(file)
+  const tmp = path.join(path.dirname(file), `.${Buffer.byteLength(name) > 200 ? hashOf(name) : name}.${process.pid}.tmp`)
   fs.writeFileSync(tmp, body)
+  // Who may read it stays as it was.
+  const was = fs.statSync(file, { throwIfNoEntry: false })
+  if (was) fs.chmodSync(tmp, was.mode & 0o777)
   fs.renameSync(tmp, file)
   noteChanged(file)
 }
@@ -116,9 +122,9 @@ const CHANGED = 'This note changed elsewhere since you opened it'
 /**
  * Saves an edit made from `baseHash` (the version it started from). If the file changed since and
  * `baseBody` (that version's text) is given, both sets of changes are merged (lib/merge3.ts); only
- * changes to the same lines throw a Conflict. Returns what the file now holds.
+ * changes to the same lines throw a Conflict. Returns what the file now holds. `read`: as writeAtomic's.
  */
-export function saveNote(id: string, body: string, baseHash: string, baseBody?: string): { hash: string; body: string } {
+export function saveNote(id: string, body: string, baseHash: string, baseBody?: string, read = false): { hash: string; body: string } {
   const file = fileOf(id)
   const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
   if (current === null) throw conflict('This note was deleted or renamed elsewhere', 'gone')
@@ -132,7 +138,7 @@ export function saveNote(id: string, body: string, baseHash: string, baseBody?: 
     body = r.text
     if (current === body) return { hash: hashOf(body), body }
   }
-  writeAtomic(file, body)
+  writeAtomic(file, body, read)
   refresh()
   notify('notes')
   return { hash: hashOf(body), body }
@@ -150,6 +156,29 @@ export function appendNote(id: string, text: string, ifNew: () => string = () =>
 }
 
 /** Whether two paths are one file: a rename by case alone, where the disk ignores case (a Mac's). */
+/** A note's text, or null for one that isn't UTF-8: written again, its letters would be lost. */
+function utf8(file: string) {
+  const raw = fs.readFileSync(file)
+  const text = raw.toString('utf8')
+  return text.includes('\uFFFD') && !Buffer.from(text).equals(raw) ? null : text
+}
+
+/**
+ * Says whether a folder is `a` or in it, in any case ([[work/Note]] finds Work/Note) unless there's another folder that differs only
+ * in case, as there can be on Linux. Made before `a` moves.
+ */
+function insideOf(a: string) {
+  const src = folderPath(a)
+  const others = new Map<string, boolean>()
+  return (folder: string) => {
+    const start = folder.slice(0, a.length)
+    if (start.toLowerCase() !== a.toLowerCase() || (folder.length > a.length && folder[a.length] !== '/')) return false
+    if (start === a) return true
+    if (!others.has(start)) others.set(start, !fs.existsSync(folderPath(start)) || sameFile(folderPath(start), src))
+    return others.get(start)!
+  }
+}
+
 function sameFile(a: string, b: string) {
   const [x, y] = [fs.statSync(a), fs.statSync(b)]
   return x.ino === y.ino && x.dev === y.dev
@@ -239,7 +268,8 @@ export function renameNote(id: string, newId: string) {
   for (const e of new Set([...linking, self])) {
     const eid = e.id === id ? newId : e.id
     const file = fileOf(eid)
-    const body = fs.readFileSync(file, 'utf8')
+    const body = utf8(file)
+    if (body === null) continue
     const next = retargetLinks(body, (target) =>
       isRelative(target) ? relativeNow(target, e.folder, folderOf(eid), moved, before) : wasHere(target) ? linkText : null,
     )
@@ -312,8 +342,9 @@ export function renameFolder(from: string, to: string, prepared: string[] = []) 
   fs.mkdirSync(path.dirname(dest), { recursive: true })
   // Each note in it, where it was and where it goes: the move is mine.
   const moves: { from: string; to: string }[] = []
+  const inside = insideOf(a)
   for (const e of before.values())
-    if (e.folder.toLowerCase() === a.toLowerCase() || e.folder.toLowerCase().startsWith(a.toLowerCase() + '/')) {
+    if (inside(e.folder)) {
       claimMove(fileOf(e.id))
       claimMove(fileOf(b + e.id.slice(a.length)))
       moves.push({ from: e.id, to: b + e.id.slice(a.length) })
@@ -335,6 +366,7 @@ export function renameFolder(from: string, to: string, prepared: string[] = []) 
   refresh()
   const prefix = a.toLowerCase() + '/'
   const moved = (p: string) => (`${p}/`.toLowerCase().startsWith(prefix) ? b + p.slice(a.length) : p)
+  const went = new Set(moves.map((m) => m.from))
   const folderWas = new Map(moves.map((m) => [m.to, folderOf(m.from)]))
   /** What a link's target becomes, or null to leave it; in a note in the folder `here`, and in `was` before. */
   const retarget = (note: string, was: string, here: string) => {
@@ -342,11 +374,12 @@ export function renameFolder(from: string, to: string, prepared: string[] = []) 
     if (isRelative(t)) return relativeNow(t, was, here, moved, before)
     if (!t.includes('/')) return null // by name: still finds it
     const lower = t.toLowerCase()
+    const hit = resolve(t, before)
+    if (hit && !went.has(hit.id)) return null
     // Written with the folder's full path (also to a note not written yet).
     if (lower.startsWith(prefix)) return `${b}/${t.slice(prefix.length)}`
     // The end of a path through the folder: only if it no longer finds the note.
-    const hit = resolve(t, before)
-    if (!hit || !hit.id.toLowerCase().startsWith(prefix)) return null
+    if (!hit) return null
     const now = b + hit.id.slice(a.length)
     const n = now.toLowerCase()
     return n === lower || n.endsWith('/' + lower) ? null : now
@@ -354,7 +387,8 @@ export function renameFolder(from: string, to: string, prepared: string[] = []) 
   let changed = 0
   for (const e of index.values()) {
     const file = fileOf(e.id)
-    const body = bodyOf(e)
+    const body = utf8(file)
+    if (body === null) continue
     const next = retargetPlaces(retargetLinks(body, (t) => retarget(t, folderWas.get(e.id) ?? e.folder, e.folder)), find, a, b)
     if (next !== body) {
       writeAtomic(file, next)
@@ -374,9 +408,10 @@ export function trashFolder(folder: string) {
   if (!fs.existsSync(src)) return
   const { name, file: dest } = trashName(f, '')
   const files: string[] = []
+  const inside = insideOf(f)
   for (const e of refresh().values())
-    if (e.folder.toLowerCase() === f.toLowerCase() || e.folder.toLowerCase().startsWith(f.toLowerCase() + '/')) files.push(fileOf(e.id))
-  const posts = stmt('SELECT id, note_id, hidden_at FROM messages WHERE substr(note_id, 1, ?) = ?').all(f.length + 1, f + '/') as TrashedPost[]
+    if (inside(e.folder)) files.push(fileOf(e.id))
+  const posts = stmt('SELECT id, note_id, hidden_at FROM messages WHERE substr(note_id, 1, ?) = ?').all(sqlLength(f) + 1, f + '/') as TrashedPost[]
   files.forEach(claimMove)
   fs.renameSync(src, dest)
   const stars = dropFolderStars(f)

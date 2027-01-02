@@ -51,7 +51,7 @@ it('asks about the note, once what’s typed in it is saved', async () => {
   write('Add that they moved')
   send()
   await waitFor(() => expect(onAsked).toHaveBeenCalledWith(12))
-  expect(server.ask).toHaveBeenCalledWith({ data: { text: 'Add that they moved', channel: DM_CHANNEL, about: NOTE.id } })
+  expect(server.ask).toHaveBeenCalledWith({ data: { text: 'Add that they moved', channel: DM_CHANNEL, about: NOTE.id, key: expect.any(String) } })
   expect(flush.mock.invocationCallOrder[0]).toBeLessThan(server.ask.mock.invocationCallOrder[0])
   close()
 })

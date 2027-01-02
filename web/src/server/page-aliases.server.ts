@@ -11,7 +11,7 @@ const folderOf = (id: string) => (id.includes('/') ? id.slice(0, id.lastIndexOf(
 const nameOf = (id: string) => id.slice(id.lastIndexOf('/') + 1)
 
 /** A name as a YAML list item: quoted if YAML could read it as something else. */
-const yamlItem = (s: string) => (/^[\w][\w .'’-]*$/u.test(s) && !/^(true|false|null|yes|no|~)$/i.test(s) ? s : JSON.stringify(s))
+const yamlItem = (s: string) => (/^[\p{L}_][\p{L}\p{N}_ .'’-]*$/u.test(s) && !/^(true|false|null|yes|no|~)$/i.test(s) ? s : JSON.stringify(s))
 const unquote = (s: string) => s.trim().replace(/^(["'])(.*)\1$/, '$2')
 
 /**
@@ -26,11 +26,16 @@ export function addAlias(body: string, name: string): string {
   const has = (list: string[]) => list.some((a) => unquote(a).toLowerCase() === name.toLowerCase())
   if (at < 0) lines.push(`aliases: [${yamlItem(name)}]`)
   else {
-    const value = lines[at].slice('aliases:'.length).trim()
+    // Less a comment after it.
+    const written = lines[at].slice('aliases:'.length)
+    const value = (/["']/.test(written) ? written : written.replace(/(^|\s)#.*$/, '')).trim()
     if (value.startsWith('[') && value.endsWith(']')) {
       const items = value.slice(1, -1).split(',').map((s) => s.trim()).filter(Boolean)
       if (has(items)) return body
       lines[at] = `aliases: [${[...items, yamlItem(name)].join(', ')}]`
+    } else if (/^[[{|>&*!]/.test(value)) {
+      // A list over several lines, or something else this doesn't read: left as it is.
+      return body
     } else if (value) {
       // aliases: Kate (one name)
       if (has([value])) return body
@@ -38,9 +43,9 @@ export function addAlias(body: string, name: string): string {
     } else {
       // aliases:\n  - Kate
       let end = at + 1
-      while (end < lines.length && /^\s+-\s/.test(lines[end])) end++
-      if (has(lines.slice(at + 1, end).map((l) => l.replace(/^\s+-\s/, '')))) return body
-      const indent = /^(\s+)-/.exec(lines[at + 1] ?? '')?.[1] ?? '  '
+      while (end < lines.length && /^\s*-\s/.test(lines[end])) end++
+      if (has(lines.slice(at + 1, end).map((l) => l.replace(/^\s*-\s/, '')))) return body
+      const indent = /^(\s*)-\s/.exec(lines[at + 1] ?? '')?.[1] ?? '  '
       lines.splice(end, 0, `${indent}- ${yamlItem(name)}`)
     }
   }

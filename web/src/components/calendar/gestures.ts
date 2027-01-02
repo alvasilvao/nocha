@@ -1,7 +1,7 @@
 // The calendar’s long-press, drag and resize on its days (routes/calendar.{-$view}.{-$date}.tsx).
 import { useEffect, useRef, useState } from 'react'
 import type { CalItem } from '#/functions/calendar'
-import { HOUR_PX, keyOf, SLOT_MIN } from '#/lib/calendar'
+import { HOUR_PX, keyOf, minutesOf, SLOT_MIN } from '#/lib/calendar'
 import { haptic, hapticOnRelease } from '#/lib/haptics'
 
 /**
@@ -61,10 +61,6 @@ export function useGridGestures(
       })
     const minuteAt = (col: HTMLElement, y: number) =>
       Math.max(0, Math.min(24 * 60 - 1, ((y - col.getBoundingClientRect().top) / HOUR_PX) * 60))
-    const minutesOf = (ms: number) => {
-      const d = new Date(ms)
-      return d.getHours() * 60 + d.getMinutes()
-    }
     const show = (m: Made) =>
       setDraft(
         m.mode === 'move' && m.allDay
@@ -77,13 +73,14 @@ export function useGridGestures(
     const begin = (y: number) => {
       if (!down) return
       const item = down.item
-      if (item?.time != null && down.resize) {
-        const start = minutesOf(item.time)
-        const end = item.end ? minutesOf(item.end) || 24 * 60 : start + SLOT_MIN
+      const at = item && minutesOf(item)
+      if (item && at && down.resize) {
+        const { start } = at
+        const end = at.end ?? start + SLOT_MIN
         made = { mode: 'resize', item, key: keyOf(item), day: item.day, start, end, was: end, col: down.col }
-      } else if (item?.time != null) {
-        const start = minutesOf(item.time)
-        const length = item.end ? Math.max(SNAP, Math.round((item.end - item.time) / 60_000)) : SLOT_MIN
+      } else if (item && at) {
+        const { start } = at
+        const length = at.end !== null ? Math.max(SNAP, at.end - start) : SLOT_MIN
         made = { mode: 'move', item, key: keyOf(item), day: item.day, start, end: start + length, length, grab: minuteAt(down.col, y) - start, col: down.col, allDay: false }
       } else if (item) {
         // An all-day one: it lasts the default length once it's in the hours, the finger at its top.
@@ -139,7 +136,7 @@ export function useGridGestures(
       }
       const was = m.item
       const wasAllDay = was.time === null
-      if (m.day === was.day && (m.allDay ? wasAllDay : !wasAllDay && m.start === minutesOf(was.time!))) return setDraft(null)
+      if (m.day === was.day && (m.allDay ? wasAllDay : !wasAllDay && m.start === minutesOf(was)?.start)) return setDraft(null)
       // The block stays where it was dropped until the calendar has the note's new line.
       const to: Draft = m.allDay ? { day: m.day } : { day: m.day, start: m.start, end: wasAllDay || was.end ? m.end : undefined }
       void latest.current.onMove(was, to).finally(() => setDraft(null))

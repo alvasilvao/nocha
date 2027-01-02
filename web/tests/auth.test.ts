@@ -222,8 +222,9 @@ describe('passkeys', () => {
     expect(siteOf('localhost:8787')).toBeNull()
   })
 
-  it('limits tries per address and in all', () => {
+  it('limits tries per address, and nobody can use up everyone else’s', () => {
     const now = Date.now()
+    for (let i = 0; i < 2000; i++) mayTry(`2001:db8:${i.toString(16)}::1`, now)
     for (let i = 0; i < 30; i++) expect(mayTry('1.2.3.4', now)).toBe(true)
     expect(mayTry('1.2.3.4', now)).toBe(false)
     expect(mayTry('5.6.7.8', now)).toBe(true)

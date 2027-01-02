@@ -41,5 +41,25 @@ export async function uploadFiles(files: File[]): Promise<string> {
   return out.join('\n')
 }
 
+/** Uploaded, but what it was for closed meanwhile: says so, with what to paste where it should go. */
+export function notPlaced(embeds: string) {
+  toast('Added to your notes’ attachments, but the text it was for is closed', {
+    icon: '📎',
+    duration: 20_000,
+    action: { label: 'Copy the link', onClick: () => void navigator.clipboard?.writeText(embeds).catch(failed) },
+  })
+}
+
+/** Where position `at` of `was` is once it has become `now`, by what's the same at its start and its end. */
+export function movedTo(was: string, now: string, at: number) {
+  const most = Math.min(was.length, now.length)
+  let head = 0
+  while (head < most && was[head] === now[head]) head++
+  if (at <= head) return at
+  let tail = 0
+  while (tail < most - head && was[was.length - 1 - tail] === now[now.length - 1 - tail]) tail++
+  return now.length - Math.min(tail, was.length - at)
+}
+
 /** Files in a paste or a drop (not text that happens to come with them). */
 export const filesOf = (data: DataTransfer | null) => [...(data?.files ?? [])]

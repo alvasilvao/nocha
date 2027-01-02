@@ -113,10 +113,14 @@ def spawn(name, cmd):
     it outlives whoever started it). Refused while a run of it is going."""
     if runlog.current(name):
         raise RunsError(f"{name} is running already")
+    lock = runlog.lock(name)
+    if not lock:
+        raise RunsError(f"{name} is running already")
     log = jobs.ROOT / "logs" / "runs.log"
     log.parent.mkdir(parents=True, exist_ok=True)
-    with open(log, "a") as out:
+    with lock, open(log, "a") as out:  # the run has the lock too, and keeps it
         p = subprocess.Popen([str(jobs.CODE / "bin" / "run-record"), name, "--", *cmd], stdin=subprocess.DEVNULL,
                              stdout=out, stderr=subprocess.STDOUT, start_new_session=True, cwd=str(jobs.CODE),
-                             env={**os.environ, "RUN_RECORDED": "1"})
+                             pass_fds=(lock.fileno(),),
+                             env={**os.environ, "RUN_RECORDED": "1", runlog.LOCK_FD: str(lock.fileno())})
     return p

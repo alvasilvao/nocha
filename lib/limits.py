@@ -17,6 +17,8 @@ EXIT = 75  # a run's exit code when it stopped at the limit (EX_TEMPFAIL): bin/r
 RETRY = 3600  # when the provider doesn't say when it resets
 # pi's providers say it in the error's words; ChatGPT's also when: "Try again in ~42 min."
 PI_SAID = re.compile(r"(?i)usage limit|rate.?limit|\bquota\b|\b429\b")
+# Out of credit, which no wait mends: a failure, said as one.
+PI_UNPAID = re.compile(r"(?i)insufficient.?(quota|credit|balance|funds)|billing|credit balance|out of credits|available credits|spending limit")
 PI_WHEN = re.compile(r"(?i)try again in ~?(\d+) min")
 
 
@@ -35,6 +37,8 @@ def pi_reached(transcript, now=None):
     if not PI_SAID.search(said):
         return None
     m = PI_WHEN.search(said)
+    if not m and PI_UNPAID.search(said):
+        return None
     return int(now + (int(m.group(1)) * 60 if m else RETRY))
 
 

@@ -16,6 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import access  # noqa: E402
 import jobs  # noqa: E402
 import landlock  # noqa: E402
+import settled  # noqa: E402
 
 
 def hidden():
@@ -33,7 +34,7 @@ def main(argv):
     if len(argv) < 2:
         sys.exit(__doc__.strip().splitlines()[-1].strip())
     try:
-        job = jobs.load(argv[0])
+        job = settled.load_settled(argv[0])
         if job.rules.web:
             landlock.hide(hidden(), access.run(job).read)
     except (jobs.JobError, landlock.Unavailable) as e:

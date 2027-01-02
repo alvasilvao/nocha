@@ -1,6 +1,7 @@
 // What another app shared to Nocha (Android's share sheet, the manifest's share_target): shown to fix,
 // then saved with a tap, in a card like the capture sheet's (components/CaptureSheet.tsx). A link goes to Read later, which adds it to today's
 // note too; anything else to today's note. Either can be a to-do instead. Once saved it closes, with a toast. Opening it saves nothing: any site can link here.
+import { sendKeys } from '#/lib/change-key'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { BookOpen, CalendarPlus, ListTodo, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -55,6 +56,7 @@ function ShareForm({ shared }: { shared: Shared }) {
   // In place of this page: Back goes to the app or page it was shared from, not to the form again.
   const close = () => router.navigate({ to: '/', replace: true })
 
+  const [keys] = useState(sendKeys)
   const save = async (to: To) => {
     setBusy(true)
     setError('')
@@ -67,7 +69,8 @@ function ShareForm({ shared }: { shared: Shared }) {
           action: { label: 'Open', onClick: () => void router.navigate({ to: '/later' }) },
         })
       } else {
-        const r = await saveCapture({ data: { to, text, at: Date.now() } })
+        const r = await saveCapture({ data: { to, text, at: Date.now(), key: keys.of(`${to} ${text}`) } })
+        keys.sent()
         toastCaptured(r, text, {
           icon: '📝',
           open: () => void router.navigate(channelLink('journal')),

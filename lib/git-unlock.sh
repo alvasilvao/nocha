@@ -3,16 +3,19 @@
 # Only one older than 10 minutes, and only while no git runs here: a live git's lock stays.
 #   unlock_git <repo folder>
 unlock_git() {
-  local lock="$1/.git/index.lock"
-  [[ -f "$lock" ]] || return 0
-  [[ -n "$(find "$lock" -mmin +10 2>/dev/null)" ]] || return 0
-  if pgrep -x git >/dev/null 2>&1; then return 0; fi
-  echo "removing a stale git lock: $lock" >&2
-  rm -f "$lock"
+  local lock
+  [[ -d "$1/.git" && ! -L "$1/.git" ]] || return 0
+  # index.lock, HEAD.lock, a branch's (refs/heads/main.lock).
+  while IFS= read -r -d '' lock; do
+    if pgrep -x git >/dev/null 2>&1; then return 0; fi
+    echo "removing a stale git lock: $lock" >&2
+    rm -f "$lock"
+  done < <(find "$1/.git" -path "$1/.git/objects" -prune -o -type f -name '*.lock' -mmin +10 -print0 2>/dev/null)
 }
 
 # Everything in a repo's folder added, but what's in a git repository inside it: git would run commands in
 # there, by that repository's own config (a filter, core.fsmonitor), and a job's run can make one.
+# One that can't be read is left out, the rest added: then it returns 1.
 #   add_all <repo folder>
 add_all() {
   local d only=(.)
@@ -30,5 +33,5 @@ add_all() {
     d="\\${d:0:1}$(sed 's/[][*?\\]/\\&/g' <<<"${d:1}")"
     only+=(":(exclude)$d" ":(exclude)$d/*")
   done < <(cd "$1" && find . \( -path ./.git -o -ipath ./.nocha -o -ipath "./.nocha-stage-*" \) -prune -o -iname .git -print0 -prune 2>/dev/null)
-  git -C "$1" add -A -- "${only[@]}"
+  git -C "$1" add -A --ignore-errors -- "${only[@]}" || return 1
 }

@@ -74,3 +74,16 @@ describe('outside calendars', () => {
     expect(ownerOf('https://example.com/cal.ics')).toBeNull()
   })
 })
+
+it('a repeating event from long ago falls on its own weekday', async () => {
+  const days = async (uid: string, ...lines: string[]) => {
+    for (const c of listCalendars()) removeCalendar(c.id)
+    await addCalendar(URL_, '', async () => ics(event(uid, ...lines, 'SUMMARY:x')))
+    return (await outsideEvents('2027-02-01', '2027-02-28', served)).map((x) => x.day).sort()
+  }
+  const saturdays = ['2027-02-06', '2027-02-13', '2027-02-20', '2027-02-27']
+  expect(await days('plain', 'DTSTART:20240106T100000', 'DTEND:20240106T110000', 'RRULE:FREQ=WEEKLY')).toEqual(saturdays)
+  expect(await days('byday', 'DTSTART:20240106T100000', 'DTEND:20240106T110000', 'RRULE:FREQ=WEEKLY;BYDAY=SA')).toEqual(saturdays)
+  expect(await days('two', 'DTSTART:20240106T100000', 'DTEND:20240106T110000', 'RRULE:FREQ=WEEKLY;INTERVAL=2')).toEqual(['2027-02-13', '2027-02-27'])
+  expect(await days('allday', 'DTSTART;VALUE=DATE:20240106', 'DTEND;VALUE=DATE:20240107', 'RRULE:FREQ=WEEKLY')).toEqual(saturdays)
+})

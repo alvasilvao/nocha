@@ -115,7 +115,7 @@ self.addEventListener('message', (event) => {
   if (event.data?.type === 'theme' && event.data.icon) event.waitUntil(keepLogo(event.data.icon).catch(() => {}))
   // startPage asks when the page it stands in for is here.
   if (event.data?.type === 'started') {
-    const answer = starting.get(event.data.url)
+    const answer = startingAt(event.data.url)
     const say = () => event.ports[0]?.postMessage('ready')
     event.waitUntil(answer ? answer.then(say, say) : Promise.resolve(say()))
   }
@@ -287,6 +287,13 @@ const unavailable = (why) =>
 
 /** Full page loads Nocha hasn't answered yet, by address: startPage is on screen, and loads it again for the answer. */
 const starting = new Map()
+/** One nobody came back for (the app closed meanwhile) is an old page soon: not shown after this. */
+const STARTED_MS = 15_000
+function startingAt(key) {
+  const s = starting.get(key)
+  if (s?.since && Date.now() - s.since > STARTED_MS) starting.delete(key)
+  return starting.get(key)?.answer
+}
 
 /** A full page load (pageAnswer), with the logo on screen if it takes a moment. */
 async function page(event) {
@@ -302,16 +309,25 @@ async function page(event) {
     )
   url.hash = ''
   const key = url.href
-  const answer = starting.get(key) ?? pageAnswer(event, url)
+  // Signed out: what was asked for before isn't for whoever is here now.
+  if (url.pathname === '/login') starting.clear()
+  const kept = startingAt(key)
+  const answer = kept ?? pageAnswer(event, url)
   event.waitUntil(answer.catch(() => {}))
   let timer
   const late = new Promise((resolve) => (timer = setTimeout(resolve, START_MS, null)))
   const first = await Promise.race([answer, late]).finally(() => clearTimeout(timer))
   if (first) {
     starting.delete(key)
-    return first
+    // Two tabs may be waiting for the same one: an answer is read once.
+    return kept ? first.clone() : first
   }
-  starting.set(key, answer)
+  if (!kept) {
+    const s = { answer, since: 0 }
+    const here = () => (s.since = Date.now())
+    answer.then(here, here)
+    starting.set(key, s)
+  }
   return new Response(await startPage(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
 }
 

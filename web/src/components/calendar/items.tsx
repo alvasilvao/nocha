@@ -6,8 +6,7 @@ import { heldRow } from '#/components/RowMenu'
 import { tickTodo } from '#/components/todo-changes'
 import type { CalItem, CalKind } from '#/functions/calendar'
 import { useInstantDone } from '#/hooks/use-instant-done'
-import { DOT, eventStyle, keyOf } from '#/lib/calendar'
-import { hm } from '#/lib/dates'
+import { DOT, eventStyle, keyOf, timesOf } from '#/lib/calendar'
 import { haptic } from '#/lib/haptics'
 import { lineStatus } from '#/lib/todo-fields'
 import { cn } from '#/lib/utils'
@@ -185,8 +184,8 @@ function Row({ item }: { item: CalItem }) {
   const inner = (
     <>
       <span className="w-11 shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">
-        {item.time !== null ? hm(new Date(item.time)) : ''}
-        {item.end ? <span className="block text-[10px]">{hm(new Date(item.end))}</span> : null}
+        {timesOf(item).start}
+        {item.end ? <span className="block text-[10px]">{timesOf(item).end}</span> : null}
       </span>
       {item.kind === 'todo' ? (
         <TodoTick item={item} big className="mt-px text-emerald-600 dark:text-emerald-400" />

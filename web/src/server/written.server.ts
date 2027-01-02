@@ -2,7 +2,7 @@
 // words come in: the editor's saves, quick capture and dictation, to-dos. Server only.
 import { ymd } from '#/lib/dates'
 import { wordsAdded } from '#/lib/words'
-import { db, stmt } from './db.server'
+import { db, stmt, sqlLength } from './db.server'
 
 /** I changed a note from `before` to `after` (or only those lines of it). `pasted`: how many of the words were. */
 export function wroteIn(noteId: string, before: string, after: string, pasted = 0, at = Date.now()) {
@@ -34,6 +34,6 @@ export const renameWritten = db.transaction((from: string, to: string) => {
 
 /** A folder renamed or moved: the notes in it. */
 export const renameFolderWritten = db.transaction((from: string, to: string) => {
-  const inside = stmt('SELECT DISTINCT note_id FROM written WHERE substr(note_id, 1, ?) = ?', true).all(from.length + 1, from + '/') as string[]
+  const inside = stmt('SELECT DISTINCT note_id FROM written WHERE substr(note_id, 1, ?) = ?', true).all(sqlLength(from) + 1, from + '/') as string[]
   for (const id of inside) renameWritten(id, to + id.slice(from.length))
 })

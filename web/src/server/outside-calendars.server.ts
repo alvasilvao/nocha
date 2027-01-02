@@ -10,6 +10,7 @@ import path from 'node:path'
 import ICAL from 'ical.js'
 import { notify } from '#/server/bus.server'
 import { fetchCalendarText } from '#/server/link-titles.server'
+import { limited } from '#/server/time-limit.server'
 import { ROOT } from '#/server/paths.server'
 import { setEnv } from '#/server/voice-key.server'
 import { ymd } from '#/lib/dates'
@@ -41,7 +42,7 @@ const save = (list: Stored[]) =>
   setEnv({ [ENV_NAME]: list.length ? Buffer.from(JSON.stringify(list)).toString('base64url') : '' })
 
 const g = globalThis as unknown as {
-  __nochaCalendars?: { failed: Map<string, number>; running: Map<string, Promise<void>>; parsed: Map<string, { at: number; events: Parsed }> }
+  __nochaCalendars?: { failed: Map<string, number>; running: Map<string, Promise<void>>; parsed: Map<string, { at: number; events: Parsed | null }> }
 }
 const state = (g.__nochaCalendars ??= { failed: new Map(), running: new Map(), parsed: new Map() })
 
@@ -74,14 +75,24 @@ export function listCalendars(): OutsideCalendar[] {
 
 // ── Reading an iCal file ─────────────────────────────────────────────────────────────────
 
-type Parsed = { name: string | null; series: ICAL.Event[]; single: ICAL.Event[]; moved: Set<string> }
+// Whoever writes the calendar could hang Nocha: ical.js looks for ever for a time that never comes (every 30 February), and
+// times every second are too many. So all it does here is limited, and an event that takes too long is left out.
+const PARSE_MS = 5000
+const EVENT_MS = 300
+const CALENDAR_MS = 3000
+/** The most times of one event in what's looked at (every hour for four months is fewer): one with more is left out. */
+const MAX_TIMES = 3000
 
-/** The events in a file. Throws when it isn't an iCal calendar. */
-export function parseCalendar(text: string): Parsed {
+type Parsed = { name: string | null; series: ICAL.Event[]; single: ICAL.Event[]; moved: Set<string>; slow: Set<ICAL.Event> }
+
+/** The events in a file. Throws when it isn't an iCal calendar, or takes too long to read. */
+export const parseCalendar = (text: string) => limited(PARSE_MS, () => parse(text))
+
+function parse(text: string): Parsed {
   const root = new ICAL.Component(ICAL.parse(text) as [string, unknown[], unknown[]])
   if (root.name !== 'vcalendar') throw new Error('Not a calendar')
   for (const tz of root.getAllSubcomponents('vtimezone')) ICAL.TimezoneService.register(tz)
-  const out: Parsed = { name: (root.getFirstPropertyValue('x-wr-calname') as string | null) || null, series: [], single: [], moved: new Set() }
+  const out: Parsed = { name: (root.getFirstPropertyValue('x-wr-calname') as string | null) || null, series: [], single: [], moved: new Set(), slow: new Set() }
   for (const c of root.getAllSubcomponents('vevent')) {
     if (!c.getFirstProperty('dtstart')) continue
     // exceptions: [] keeps ical.js from searching the whole file for them, for every event.
@@ -134,7 +145,9 @@ function startNear(e: ICAL.Event, ms: number): ICAL.Time | undefined {
   const steps = Math.floor((ms - e.startDate.toJSDate().getTime()) / (step * 86_400_000)) - 2
   if (steps <= 0) return undefined
   const at = e.startDate.clone()
-  at.addDuration(new ICAL.Duration({ days: steps * step }))
+  // Not addDuration: it leaves the day past its month's end (1 + 84 days) until something asks for the date, and the
+  // rule counts from it before that.
+  at.adjust(steps * step, 0, 0, 0)
   return at
 }
 
@@ -146,12 +159,12 @@ function occurrences(cal: Parsed, fromMs: number, toMs: number): Occurrence[] {
     const b = end.toJSDate().getTime()
     if (a < toMs && (b > fromMs || a >= fromMs)) out.push({ e, start, end })
   }
-  for (const e of cal.single) add(e, e.startDate, e.endDate)
-  for (const e of cal.series) {
+  const series = (e: ICAL.Event) => {
     const length = e.duration
     const it = e.iterator(startNear(e, fromMs - Math.max(0, length.toSeconds()) * 1000))
     // Bounded: a rule can't keep the server busy (every minute, for years).
-    for (let n = 0; n < 40_000; n++) {
+    for (let n = 0, had = out.length; n < 40_000; n++) {
+      if (out.length - had > MAX_TIMES) throw new Error('it has too many times')
       const start = it.next() as ICAL.Time | null
       if (!start || start.toJSDate().getTime() >= toMs) break
       if (cal.moved.has(`${e.uid}|${start.toJSDate().getTime()}`)) continue
@@ -160,6 +173,28 @@ function occurrences(cal: Parsed, fromMs: number, toMs: number): Occurrence[] {
       add(e, start, end)
     }
   }
+  const until = Date.now() + CALENDAR_MS
+  /** One event's times, or none when they take too long: then not looked for again until the calendar is read anew. */
+  const one = (e: ICAL.Event, times: () => void) => {
+    if (cal.slow.has(e) || Date.now() > until) return
+    const had = out.length
+    try {
+      limited(EVENT_MS, times)
+    } catch (err) {
+      out.length = had
+      cal.slow.add(e)
+      console.error(`calendar: an event is left out: ${err instanceof Error ? err.message : err}`)
+    }
+  }
+  const single = (e: ICAL.Event) => add(e, e.startDate, e.endDate)
+  // All at once, as there can be thousands; one by one if something is wrong with one of them (its time zone's rules, say).
+  try {
+    limited(EVENT_MS * 3, () => cal.single.forEach(single))
+  } catch {
+    out.length = 0
+    for (const e of cal.single) one(e, () => single(e))
+  }
+  for (const e of cal.series) one(e, () => series(e))
   return out
 }
 
@@ -267,13 +302,14 @@ function cached(id: string): Parsed | null {
   if (at === null) return null
   const hit = state.parsed.get(id)
   if (hit?.at === at) return hit.events
+  let events: Parsed | null = null
   try {
-    const events = parseCalendar(fs.readFileSync(file(id), 'utf8'))
-    state.parsed.set(id, { at, events })
-    return events
-  } catch {
-    return null
+    events = parseCalendar(fs.readFileSync(file(id), 'utf8'))
+  } catch (e) {
+    console.error(`calendar: its copy can't be read: ${e instanceof Error ? e.message : e}`)
   }
+  state.parsed.set(id, { at, events })
+  return events
 }
 
 /** Every calendar's events for these days, from the last copies; old ones are fetched again meanwhile. */
@@ -289,7 +325,8 @@ export async function outsideEvents(from: string, to: string, fetcher: Fetcher =
     }
     const cal = cached(c.id)
     try {
-      if (cal) out.push(...itemsOf(cal, c, from, to))
+      // Not all as arguments of one push: too many of them fail.
+      if (cal) for (const item of itemsOf(cal, c, from, to)) out.push(item)
     } catch (e) {
       console.error(`calendar ${c.name}: ${e instanceof Error ? e.message : e}`)
     }

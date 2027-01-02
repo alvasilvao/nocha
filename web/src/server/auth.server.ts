@@ -178,11 +178,15 @@ export const clearCookie = () => `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secur
 /** Challenges given out and not used yet (in memory: a restart only means trying again). */
 type Pending = { kind: 'register' | 'login'; rpId: string; expires: number }
 const challenges = new Map<string, Pending>()
+const MAX_CHALLENGES = 50_000
 
 function remember(challenge: string, p: Pending) {
   const now = Date.now()
-  for (const [c, x] of challenges) if (x.expires < now) challenges.delete(c)
-  if (challenges.size > 1000) challenges.clear() // someone asking over and over: start again
+  // The oldest first: those over, and, when someone asks over and over, enough to make room, not everyone's.
+  for (const [c, x] of challenges) {
+    if (x.expires >= now && challenges.size < MAX_CHALLENGES) break
+    challenges.delete(c)
+  }
   challenges.set(challenge, p)
 }
 
@@ -290,9 +294,11 @@ export async function login(site: Site, response: AuthenticationResponseJSON, na
 
 // ---- how often someone may try --------------------------------------------------------------------
 
-/** Sign-in requests from one address (X-Forwarded-For: tailscale serve sets it), and from all, per minute. */
+/**
+ * Sign-in requests from one address (X-Forwarded-For: tailscale serve sets it), per minute. No limit for all together: anyone
+ * could use it up, and keep me from signing in. It isn't what stops guessing: what's sent is a passkey's or a long random code.
+ */
 const PER_ADDRESS = 30
-const IN_ALL = 300
 const tries = new Map<string, number[]>()
 
 /** Who an address counts as: an IPv6 one, its network (/64), since one connection has all of those. */
@@ -317,10 +323,8 @@ export function mayTry(address: string, now = Date.now()) {
   }
   if (tries.size > 10_000) tries.clear()
   const mine = keep(triesKey(address))
-  const all = keep('*')
-  if (mine.length >= PER_ADDRESS || all.length >= IN_ALL) return false
+  if (mine.length >= PER_ADDRESS) return false
   mine.push(now)
-  all.push(now)
   return true
 }
 

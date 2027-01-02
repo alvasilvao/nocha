@@ -32,6 +32,7 @@ this machine's paths: lib/permissions.py turns them into Pi's rules here. The ag
 what a new job is made from in lib/gallery.py.
 """
 import dataclasses
+import os
 import pathlib
 import re
 
@@ -253,6 +254,24 @@ def value_end(text, line):
             if end >= len(text):
                 return line.end()
             end = text.find("\n", end) + 1 or len(text)
+
+
+def write_whole(file, text):
+    """Writes a file all or nothing (a temp file beside it, then a rename): whoever reads it, or a stop halfway, never
+    has half of it. Where only the file itself may be written, it's written in place."""
+    file = pathlib.Path(file).resolve()
+    tmp = file.with_name(f".{file.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(text)
+        if file.exists():
+            tmp.chmod(file.stat().st_mode & 0o777)
+        tmp.replace(file)
+    except PermissionError:
+        tmp.unlink(missing_ok=True)
+        file.write_text(text)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def with_key(text, key, value):

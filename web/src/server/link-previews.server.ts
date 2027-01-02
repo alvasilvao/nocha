@@ -7,6 +7,7 @@ import { stmt } from './db.server'
 import { fetchPreview, viaNocha } from './link-titles.server'
 import type { PagePreview } from './link-titles.server'
 import { links } from './markdown.server'
+import { isPrivateLink } from '#/lib/link-title'
 
 export type LinkPreview = PagePreview & { url: string }
 
@@ -24,7 +25,8 @@ const queue = (g.__nochaPreviewQueue ??= new Map())
 /** The links of a message that get a card: its http(s) links, when there are at most MAX_PREVIEWED. */
 export function previewedLinks(md: string) {
   const all = links(md).map((l) => l.url)
-  return all.length <= MAX_PREVIEWED ? all : []
+  // Not one that may do something when it's opened (a password reset, an invitation).
+  return all.length <= MAX_PREVIEWED ? all.filter((url) => !isPrivateLink(url)) : []
 }
 
 /**
@@ -50,7 +52,7 @@ export function setPreviewHidden(messageId: number, url: string, hidden: boolean
 /** One link's preview, if fetched; queued if not yet (or due a retry). `messageId`: whose channel refreshes. */
 export function previewOfUrl(url: string, messageId: number, fetcher = fetchPreview, look = true): LinkPreview | null {
   const r = stmt('SELECT * FROM link_previews WHERE url = ?').get(url) as Row | undefined
-  if (look && (!r || (!r.ok && Date.now() - r.fetched_at > RETRY_MS))) enqueue(url, messageId, fetcher)
+  if (look && !isPrivateLink(url) && (!r || (!r.ok && Date.now() - r.fetched_at > RETRY_MS))) enqueue(url, messageId, fetcher)
   // Its picture through Nocha (api/img.ts), as every picture from the web.
   return r?.ok && r.title ? { url, title: r.title, description: r.description, image: r.image ? viaNocha(r.image) : null, site: r.site ?? '' } : null
 }

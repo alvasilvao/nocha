@@ -42,7 +42,8 @@ const SESSION_MAX_MS = 2 * 60 * 60_000
 const MARGIN_MS = 5_000
 const KEEP_DAYS = 365
 
-type Claim = { hash: string | null; author: string; via: Via; at: number }
+// read: written by someone with the whole note before them (the editor's save), so they've seen all of it.
+type Claim = { hash: string | null; author: string; via: Via; at: number; read?: boolean }
 type G = { __noteClaims?: Map<string, Claim>; __noteAuthor?: { author: string; via: Via }[]; __noteState?: Map<string, string> }
 const g = globalThis as G
 const claims = () => (g.__noteClaims ??= new Map())
@@ -61,9 +62,9 @@ export function asAuthor<T>(author: string, via: Via, fn: () => T): T {
 const current = () => authorStack().at(-1) ?? { author: 'me', via: 'nocha' as Via }
 
 /** Nocha is about to write `file` with `body` (null: removing it). */
-export function claimWrite(file: string, body: string | null) {
+export function claimWrite(file: string, body: string | null, read = false) {
   const { author, via } = current()
-  claims().set(file, { hash: body === null ? null : hashOf(body), author, via, at: Date.now() })
+  claims().set(file, { hash: body === null ? null : hashOf(body), author, via, at: Date.now(), read })
 }
 
 /** Nocha moved or removed `file` without changing its text (a rename, the trash): any version counts. */
@@ -265,10 +266,13 @@ export function recordChanges(seen: Seen[], gone: { id: string; file: string }[]
         const who = claimFor(s.file, hash) ?? claimFor(was.file, null) ?? sessionFor(s.file, s.mtime)
         add.run(s.id, who?.author ?? 'outside', who?.via ?? 'nocha', now, `moved from ${was.id}`, JSON.stringify(laterLines(s.body)))
       } else {
-        const who = claimFor(s.file, hash) ?? sessionFor(s.file, s.mtime)
+        const claim = claimFor(s.file, hash)
+        const who = claim ?? sessionFor(s.file, s.mtime)
         const before = known.has(s.id) ? (s.before ?? lastSeen(s.id, known.get(s.id)!)) : null
         add.run(s.id, who?.author ?? 'outside', who?.via ?? 'nocha', now, summarize(before, s.body), JSON.stringify(laterLines(s.body)))
-        if (who?.author === 'me') seenMine.run(s.id, hash, s.body, now)
+        // Mine, so seen; but a to-do ticked or a link renamed in a note isn't reading what someone else wrote in it: then
+        // only if I had seen the version before.
+        if (who?.author === 'me' && (claim?.read || !known.has(s.id) || lastSeen(s.id, known.get(s.id)!) !== undefined)) seenMine.run(s.id, hash, s.body, now)
       }
       put.run(s.id, hash)
       known.set(s.id, hash)

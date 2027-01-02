@@ -9,8 +9,10 @@ runs, written by bin/run-record for every run the scheduler or Run now starts.
 bin/run-record writes them; recording is best-effort and never changes how the run goes. The last
 KEEP logs of a job are kept (the .jsonl keeps every run, a short line each).
 """
+import fcntl
 import json
 import os
+import time
 
 import jobs
 
@@ -62,6 +64,87 @@ def current(job):
     except (OSError, ValueError):
         return None
     return cur if is_running(cur) else None
+
+
+LOCK_FD = "RUN_LOCK_FD"
+
+
+def lock(job, wait=0):
+    """The job's lock, which its run holds from before it starts until it ends (bin/run-record): an open file, or None
+    while another run has it (after `wait` seconds: one that's just ending). current() alone would miss a run that
+    has only just been started."""
+    folder().mkdir(parents=True, exist_ok=True)
+    f = open(folder() / f"{job}.lock", "a")
+    until = time.monotonic() + wait
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except BlockingIOError:
+            if time.monotonic() >= until:
+                f.close()
+                return None
+            time.sleep(0.05)
+
+
+def given_lock():
+    """The lock whoever started this run took for it (lib/runs.py, spawn), kept from what it starts; None if none was."""
+    fd = os.environ.pop(LOCK_FD, "")
+    if not fd:
+        return None
+    os.set_inheritable(int(fd), False)
+    return os.fdopen(int(fd), "a")
+
+
+def put_down_lost(job):
+    """A current.json whose run is gone without its end recorded: put down as killed. True if there was one.
+    Only while holding the job's lock."""
+    p = folder() / f"{job}.current.json"
+    try:
+        cur = json.loads(p.read_text())
+    except (OSError, ValueError):
+        return False
+    if is_running(cur):
+        return False
+    rec = {"start": cur.get("start"), "end": None, "exit": None, "result": "killed", "log": cur.get("log")}
+    with open(folder() / f"{job}.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec) + "\n")
+    p.unlink(missing_ok=True)
+    return True
+
+
+def record_lost():
+    """Puts down every job's run that was killed outright; returns those jobs."""
+    found = []
+    for p in sorted(folder().glob("*.current.json")):
+        job = p.name[:-len(".current.json")]
+        held = lock(job)
+        if held:
+            with held:
+                if put_down_lost(job):
+                    found.append(job)
+    return found
+
+
+def failed_times(job):
+    """When the job's failed runs went, [(start, end)], of those still in its record."""
+    try:
+        lines = (folder() / f"{job}.jsonl").read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError):
+        return []
+    out = []
+    for line in lines:
+        try:
+            rec = json.loads(line)
+            if rec["result"] == "success":
+                continue
+            end = rec["end"]
+            if end is None:  # killed: until its log's last line
+                end = (folder() / rec["log"]).stat().st_mtime
+            out.append((rec["start"], end + 1))
+        except (ValueError, KeyError, TypeError, OSError):
+            continue
+    return out
 
 
 def last(job):

@@ -7,6 +7,7 @@ import { didExplore } from '#/functions/welcome'
 import { ChannelList } from '#/components/ChannelList'
 import { HuesContext } from '#/components/IconTile'
 import { Toaster } from '#/components/ui/sonner'
+import { KeptChanges } from '#/components/KeptChanges'
 import { QuoteSelection } from '#/components/QuoteSelection'
 import { QuickSwitcher } from '#/components/QuickSwitcher'
 import { AskHost } from '#/components/Ask'
@@ -390,11 +391,14 @@ function Layout() {
       failed(e.reason)
     }
     send()
+    // And by the clock: after a short outage nothing may say that Nocha answers again.
+    const again = setInterval(() => document.visibilityState === 'visible' && void flushOutbox(), 30_000)
     window.addEventListener('online', online)
     document.addEventListener('visibilitychange', send)
     window.addEventListener('unhandledrejection', unhandled)
     return () => {
       offReachable()
+      clearInterval(again)
       window.removeEventListener('online', online)
       document.removeEventListener('visibilitychange', send)
       window.removeEventListener('unhandledrejection', unhandled)
@@ -536,6 +540,7 @@ function Layout() {
         <NavProgress off={!!shell} />
         {/* Select text in a post or note: a Quote button by it. */}
         <QuoteSelection />
+        <KeptChanges />
         {/* ⌘/Ctrl+K and the other keys (components/QuickSwitcher.tsx). */}
         <QuickSwitcher channels={channels} stars={stars} sections={sections} sectionOrder={sectionOrder} notes={notesTree.notes} folders={notesTree.folders} folderChannels={notesTree.channels} opened={recent?.opened} runner={runner} voice={data.voice ?? true} onUsed={usedKey} />
         <FolderPickerHost />

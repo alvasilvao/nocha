@@ -274,6 +274,25 @@ describe('into the editor on screen', () => {
     expect(keptText('capture')).toBe('')
   })
 
+  it('its note gone and its editor too: the words go to today’s', async () => {
+    server.appendDictation.mockRejectedValue(new Error('No such note'))
+    show({ target: target(null) as unknown as Target })
+    await speak()
+    await press('Write in this note')
+    await waitFor(() => expect(server.saveCapture).toHaveBeenCalled())
+    expect(server.saveCapture.mock.lastCall![0].data).toMatchObject({ text: 'spoken words' })
+    await waitFor(() => expect(waiting()).toEqual([]))
+  })
+
+  it('signed out meanwhile: the words wait', async () => {
+    server.appendDictation.mockRejectedValue(new Error('NOCHA_SIGNED_OUT'))
+    show({ target: target(null) as unknown as Target })
+    await speak()
+    await press('Write in this note')
+    await waitFor(() => expect(waiting().filter((p) => !p.held)).toMatchObject([{ text: 'spoken words', noteId: 'Trips/Oslo' }]))
+    expect(server.saveCapture).not.toHaveBeenCalled()
+  })
+
   it('spoken: the live words go in', async () => {
     const e = editor()
     show({ target: target(e) as unknown as Target })

@@ -30,7 +30,11 @@ def main(argv):
         return 0
     if len(argv) in (1, 2, 3) and not argv[0].startswith("-"):
         try:
-            job = jobs.load(argv[0])
+            if argv[1:] == ["--calendar"]:  # for a run: not by rules a reply is changing
+                import settled
+                job = settled.load_settled(argv[0])
+            else:
+                job = jobs.load(argv[0])
         except jobs.JobError as e:
             print(f"✗ {e}", file=sys.stderr)
             return 1

@@ -154,10 +154,21 @@ export function syncFeeds({ force = false, untagged }: { force?: boolean; untagg
     // Files gone from where their row says they are: moved (the same text turns up elsewhere) or deleted.
     // Not one that's there but couldn't be read.
     const orphans = rows.filter((r) => !present.has(r.note_id) && !isUnread(r.note_id))
-    const orphanByBody = new Map<string | null, Row>()
+    const orphanByBody = new Map<string | null, Row[]>()
     for (const r of orphans) {
       const body = postBody(r)
-      if (!orphanByBody.has(body)) orphanByBody.set(body, r)
+      orphanByBody.set(body, [...(orphanByBody.get(body) ?? []), r])
+    }
+    const nameOf = (id: string) => id.slice(id.lastIndexOf('/') + 1)
+    /** The post whose note this was: of several with its text, the one by its name, else one whose name is nowhere now. */
+    const orphanOf = (id: string, body: string) => {
+      const same = orphanByBody.get(body)
+      if (!same) return undefined
+      const names = same.length > 1 ? new Set(files.map((e) => nameOf(e.id))) : null
+      const r = same.find((x) => nameOf(x.note_id) === nameOf(id)) ?? same.find((x) => !names?.has(nameOf(x.note_id))) ?? same[0]
+      if (same.length === 1) orphanByBody.delete(body)
+      else same.splice(same.indexOf(r), 1)
+      return r
     }
 
     // Other tagged folders without a channel: a new tag (its channel, the one it names if that's new),
@@ -171,7 +182,7 @@ export function syncFeeds({ force = false, untagged }: { force?: boolean; untagg
         continue
       }
       const movedIn = orphanByBody.size ? files.filter((e) => postFolder(e.id) === folder && orphanByBody.has(text(e))) : []
-      const from = movedIn.map((e) => orphanByBody.get(text(e))!.channel_id)[0]
+      const from = movedIn.map((e) => orphanByBody.get(text(e))![0].channel_id)[0]
       const fromFolder = from && (stmt('SELECT folder FROM channels WHERE id = ?', true).get(from) as string | null)
       if (!tagged && from && fromFolder && !feedFolders.some((f) => f.toLowerCase() === fromFolder.toLowerCase())) {
         setFolder.run(folder, from)
@@ -212,9 +223,8 @@ export function syncFeeds({ force = false, untagged }: { force?: boolean; untagg
       }
       const body = text(e)
       if (body === null) continue
-      const moved = orphanByBody.size ? orphanByBody.get(body) : undefined
+      const moved = orphanByBody.size ? orphanOf(e.id, body) : undefined
       if (moved) {
-        orphanByBody.delete(body)
         stmt('UPDATE messages SET note_id = ?, channel_id = ?, hidden_at = NULL WHERE id = ?').run(e.id, channel, moved.id)
         stmt('UPDATE messages SET channel_id = ? WHERE thread_id = ?').run(channel, moved.id)
         renamed.push([moved.note_id, e.id])

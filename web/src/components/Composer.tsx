@@ -24,7 +24,7 @@ import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 import { AttachButton } from '#/components/AttachButton'
 import { titlePasted } from '#/lib/paste-link'
-import { filesOf, uploadFiles } from '#/lib/upload'
+import { filesOf, movedTo, notPlaced, uploadFiles } from '#/lib/upload'
 
 /** A textarea standing in for the note editor, so the mic's Insert (CaptureButton) works in it too. */
 function useTextareaHandle(ta: React.RefObject<HTMLTextAreaElement | null>, setText: (f: (t: string) => string) => void) {
@@ -124,11 +124,22 @@ export function Composer({
   /** Pictures or files (📎, paste, drop): uploaded, their `![[…]]` at the cursor, a line each. */
   const addFiles = async (files: File[]) => {
     const el = ta.current
+    const was = el ? el.value : text
     const at = el ? el.selectionEnd : text.length
     const embeds = await uploadFiles(files)
     if (!embeds) return
+    if (el && !el.isConnected) return notPlaced(embeds)
+    // Written on meanwhile: the cursor stays where it is by then.
+    const cursor = el && el.value !== was ? el.selectionEnd : null
+    if (el && cursor !== null) {
+      const before = el.value
+      requestAnimationFrame(() => {
+        const to = movedTo(before, el.value, cursor)
+        el.setSelectionRange(to, to)
+      })
+    }
     setText((t) => {
-      const i = Math.min(at, t.length)
+      const i = movedTo(was, t, at)
       const before = t.slice(0, i)
       const after = t.slice(i)
       return before + (before && !before.endsWith('\n') ? '\n' : '') + embeds + (after && !after.startsWith('\n') ? '\n' : '') + after

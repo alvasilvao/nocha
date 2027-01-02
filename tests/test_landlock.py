@@ -207,5 +207,69 @@ for name, code in {({**tries, **works})!r}.items():
         self.assertEqual(r.returncode, 0, r.stderr)
 
 
+@unittest.skipUnless(landlock.abi() >= 4, "no Landlock network rules here (Linux 6.7 or later)")
+class Supervised(unittest.TestCase):
+    """What the supervisor does for a run: its sockets, and its files' modes and times."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.h = pathlib.Path(tmp.name).resolve()
+        for d in ("in", "own/cmd", "out"):
+            (self.h / d).mkdir(parents=True)
+        for f in ("in/f", "own/key", "own/cmd/f", "out/f"):
+            (self.h / f).write_text("x")
+            (self.h / f).chmod(0o644)
+
+    def run_it(self, *cmd, port=9, command=False):
+        args = [sys.executable, str(TOOL), "--write", "/dev", str(self.h / "in"), str(self.h / "own"), "--connect", str(port),
+                "--own", str(self.h / "own"), "--boxed", str(self.h / "own/cmd"), "--"]
+        if command:
+            args += [sys.executable, str(TOOL), "--write", "/dev", str(self.h / "in"), str(self.h / "own/cmd"), "--command", "--"]
+        return subprocess.run([*args, *cmd], capture_output=True, text=True, timeout=30)
+
+    def mode(self, f):
+        return oct((self.h / f).stat().st_mode & 0o777)
+
+    def test_its_port_at_another_address_is_refused(self):
+        import socket
+        host = subprocess.run(["hostname", "-I"], capture_output=True, text=True).stdout.split()
+        host = next((a for a in host if "." in a), None)
+        if not host:
+            self.skipTest("no address but the loopback")
+        with socket.socket() as s:
+            s.bind(("0.0.0.0", 0))
+            s.listen()
+            port = s.getsockname()[1]
+            script = "import socket, sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), timeout=1)"
+            self.assertEqual(self.run_it(sys.executable, "-c", script, "127.0.0.1", str(port), port=port).returncode, 0)
+            self.assertNotEqual(self.run_it(sys.executable, "-c", script, host, str(port), port=port).returncode, 0)
+
+    def test_modes_and_times_only_in_its_places(self):
+        for path, ok in (("in/f", True), ("out/f", False)):
+            with self.subTest(path):
+                self.assertEqual(self.run_it("chmod", "600", str(self.h / path)).returncode == 0, ok)
+                self.assertEqual(self.mode(path), "0o600" if ok else "0o644")
+                self.run_it("touch", "-d", "2001-01-01", str(self.h / path))
+                self.assertEqual((self.h / path).stat().st_mtime < 1e9, ok)
+
+    def test_a_link_out_doesnt_lead_out(self):
+        (self.h / "in/l").symlink_to(self.h / "out/f")
+        self.assertNotEqual(self.run_it("chmod", "600", str(self.h / "in/l")).returncode, 0)
+        self.assertNotEqual(self.run_it("chmod", "600", str(self.h / "in/../out/f")).returncode, 0)
+        self.assertEqual(self.mode("out/f"), "0o644")
+
+    def test_a_command_cant_change_whats_pis(self):
+        key = str(self.h / "own/key")
+        self.assertNotEqual(self.run_it("chmod", "600", key, command=True).returncode, 0)
+        self.assertEqual(self.mode("own/key"), "0o644")
+        self.assertEqual(self.run_it("chmod", "600", str(self.h / "own/cmd/f"), command=True).returncode, 0)
+        self.assertEqual(self.run_it("chmod", "600", key).returncode, 0)  # Pi itself can
+
+    def test_it_ends_as_the_run_does(self):
+        self.assertEqual(self.run_it("sh", "-c", "exit 7").returncode, 7)
+        self.assertEqual(self.run_it("sh", "-c", "kill -TERM $$").returncode, -15)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -44,7 +44,7 @@ Each rule is enforced twice where it can be:
    - **Writes**: only the job's `write` places, Pi's folder, its own sessions' folder and a
      temporary folder of its own, removed after the run. Never, even inside a write place, what is run
      later without confinement: `.nocha`, `.git`, `.obsidian`, `.claude` and `.pi` folders (git hooks and config,
-     Obsidian plugins, the hooks of your own Claude Code or Pi) and `AGENTS.md` and `CLAUDE.md`, nor, when it may write its whole job folder, the job's
+     Obsidian plugins, the hooks of your own Claude Code or Pi) and `AGENTS.md`, `CLAUDE.md`, `.gitignore` and `.gitattributes` (which could keep notes out of their history), nor, when it may write its whole job folder, the job's
      `job.toml`, `prompt.md`, `instructions.md`, `prepare` and `after` (`PROTECTED` in
      `lib/runner.py`). In a vault with none of these a `.claude` is made, so a run can't make one.
      In a folder inside the vault Landlock can't refuse a new one of these: one a run
@@ -65,7 +65,12 @@ Each rule is enforced twice where it can be:
      (`lib/local_model.py`). Never this machine, the local network or the tailnet, so never Nocha,
      whichever address it's reached at. What it refused is in the run's log (`"refused"`).
      Plain TCP is its only way: UDP (so name lookups, which the proxy does), Multipath TCP and the rest are refused
-     (`tcp_only` in `lib/landlock.py`).
+     (`tcp_only` in `lib/landlock.py`). Landlock's rule is the proxy's port, whatever the address, so a process outside
+     the confinement (`Supervisor`, same file) makes the run's TCP sockets and ties each to this computer's loopback:
+     the same port on another computer is out of reach.
+   - **Modes and times of files**: Landlock doesn't hold these, so the same process changes them for the run, only in
+     its `write` places. Owners can't be changed, nor extended attributes used. On Linux 6.7 or later, as the network;
+     not where the kernel forbids looking into another process (`kernel.yama.ptrace_scope` 2 or 3).
      Nor through Nocha: pictures from the web in what a job with `web = false` posts wait for your tap,
      and its links get no preview (`web/src/server/message-view.server.ts` `loadsWeb`).
    - **Secrets**: a run's environment has none: not the names in Nocha's keys file (push, voice), nor
@@ -83,7 +88,7 @@ Each rule is enforced twice where it can be:
 | --- | --- | --- |
 | `write` | ✅ | ✅ (Landlock) |
 | `read` | ✅ | ✅ (Landlock; plus the system's and the program folders) |
-| `web` | ✅ (search and fetch) | ✅ on Linux 6.7 or later (Landlock, a seccomp filter and its proxy) |
+| `web` | ✅ (search and fetch) | ✅ on Linux 6.7 or later (Landlock, a seccomp filter with its supervisor, and its proxy) |
 | `shell`, `commands` | ✅ | ❌ the operating system doesn't know what a command is |
 | `agents` | ✅ | (no need: a helper agent is in the same run, with the same rules) |
 
@@ -156,7 +161,7 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
   them, and to `prepare` and `after`, which run outside the confinement. A run itself changes none
   of these, and its rules can't name one as a write place (`lib/jobs.py` refuses `job:prepare`). A
   scheduled run of that job waits until the reply has ended and been checked before it reads
-  `job.toml` (`load_settled` in `bin/job-session`), so it never follows rules a reply widened.
+  `job.toml` (`load_settled` in `lib/settled.py`), so it never follows rules a reply widened.
 - **In a thread of a job with `web = true`**, the answer sees only the notes the job itself may read, and
   changes only the job's own, where the vault's rules don't refuse it (`thread` in
   `lib/access.py`): what pages said is in that conversation, and one could tell it to send your notes out.
@@ -223,7 +228,8 @@ Agents show with the rules.
 
 1. **Reads of the system's folders.** `/etc`, `/proc` and `/sys` are readable whole (nothing of yours
    in them; another process's `/proc` entries are kept from a run by Landlock's ptrace rule).
-2. **The network, in part.** On Linux older than 6.7 nothing holds a program that ignores
+2. **The network, in part.** On Linux older than 6.7 nothing holds changes to files' modes and times (`chmod`, `touch`)
+   outside a run's places, nor a program that ignores
    `HTTPS_PROXY`, and such a program could reach Nocha on 127.0.0.1, which lets this computer in as
    you: so there a job with `shell` or `commands` (other than the code's own `bin/` tools) isn't run
    at all (`outside_commands` in `lib/runner.py`). Outside Docker, a command could still have this computer look up

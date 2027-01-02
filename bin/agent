@@ -104,13 +104,13 @@ def set_key(d, key, value, check, msg):
     after = jobs.with_key(before, key, value)
     if after == before:
         return jobs.load(d)
-    f.write_text(after)
+    jobs.write_whole(f, after)
     try:
         job = jobs.load(d)
         if not check(job):
             raise jobs.JobError(f"jobs/{d.name}/{jobs.MANIFEST}: `{key}` didn't read back as it was set")
     except (jobs.JobError, scheduler.BadSchedule) as e:
-        f.write_text(before)
+        jobs.write_whole(f, before)
         raise Refused(str(e)) from None
     commit([f], f"{d.name}: {msg} ({BY})")
     return job
@@ -144,7 +144,7 @@ def write_limits(agent_id, lim):
     f = jobs.AGENTS / agent_id / agents.LIMITS_FILE
     before = f.read_text() if f.is_file() else None
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(permissions.limits_toml(lim))
+    jobs.write_whole(f, permissions.limits_toml(lim))
     try:
         for j in jobs_of(agent_id, strict=True):
             jobs.check_limits(j)
@@ -152,7 +152,7 @@ def write_limits(agent_id, lim):
         if before is None:
             f.unlink()
         else:
-            f.write_text(before)
+            jobs.write_whole(f, before)
         raise Refused(f"{e}: narrow the job first") from None
     return f
 
@@ -347,7 +347,7 @@ def edit_job(name, label=None, icon=None, instructions=None, prompt=None, model=
         if check:
             return job
         for f, text in writes.items():
-            f.write_text(text)
+            jobs.write_whole(f, text)
         if writes:
             commit(list(writes), f"{name}: changed {', '.join(sorted(f.name for f in writes))} ({BY})")
         return jobs.load(d)
@@ -426,11 +426,11 @@ def jobs_moved(agent_id, old, new):
             files[f] = (before, after)
         try:
             for f, (_, after) in files.items():
-                f.write_text(after)
+                jobs.write_whole(f, after)
             yield list(files)
         except BaseException:
             for f, (before, _) in files.items():
-                f.write_text(before)
+                jobs.write_whole(f, before)
             raise
 
 

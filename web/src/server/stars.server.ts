@@ -1,7 +1,7 @@
 // The side panel's order: Starred on top (channels, folders and notes, in the order dragged), then
 // the channels, oldest first until you drag them or move one to the top. What's done here to the stars of a note
 // or folder that's renamed or deleted is done to its places in my own sections too (sections.server.ts). Server only.
-import { db, stmt } from '#/server/db.server'
+import { db, stmt, sqlLength } from '#/server/db.server'
 
 export type StarKind = 'channel' | 'folder' | 'note'
 export type Star = { kind: StarKind; ref: string }
@@ -49,7 +49,7 @@ export function renameNoteStar(from: string, to: string) {
 /** A folder renamed or moved: its star, and the stars of the folders and notes inside, follow it; their places in sections too. */
 export const renameFolderStars = db.transaction((from: string, to: string) => {
   if (from === to) return
-  const slash = [...from].length + 1 // SQLite substr counts Unicode code points.
+  const slash = sqlLength(from) + 1
   const inside = stmt("SELECT kind, ref FROM stars WHERE kind IN ('folder', 'note') AND (ref = ? OR substr(ref, 1, ?) = ?)")
     .all(from, slash, from + '/') as Star[]
   for (const s of inside) {
@@ -74,7 +74,7 @@ export const dropNoteStar = (id: string) => [
 
 /** A folder deleted: it and everything inside unstarred, and out of their sections. Returns what was dropped. */
 export function dropFolderStars(folder: string) {
-  const inside = [folder, folder.length + 1, folder + '/']
+  const inside = [folder, sqlLength(folder) + 1, folder + '/']
   const where = "WHERE kind IN ('folder', 'note') AND (ref = ? OR substr(ref, 1, ?) = ?)"
   return [
     ...(stmt(`DELETE FROM stars ${where} RETURNING kind, ref, position`).all(...inside) as DroppedStar[]),

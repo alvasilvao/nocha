@@ -36,6 +36,35 @@ class NotesCommit(unittest.TestCase):
         self.assertEqual(commit().returncode, 0)
         self.assertFalse((NOTES / ".git").exists())
 
+    def test_a_gitignore_without_a_last_line_break_keeps_its_rules(self):
+        CHOICE.parent.mkdir(parents=True, exist_ok=True)
+        CHOICE.write_text("on\n")
+        (NOTES / "Private").mkdir(exist_ok=True)
+        (NOTES / "Private/secret.md").write_text("s\n")
+        (NOTES / ".gitignore").write_text("Private/")
+        self.addCleanup(shutil.rmtree, NOTES / "Private", True)
+        self.addCleanup((NOTES / ".gitignore").unlink, missing_ok=True)
+        r = commit()
+        self.assertEqual((NOTES / ".gitignore").read_text(), "Private/\n.*.tmp\n", r.stderr)
+        self.assertNotIn("secret", git("ls-files").stdout)
+
+    def test_a_stale_lock_or_a_note_it_cant_read_doesnt_stop_it(self):
+        CHOICE.parent.mkdir(parents=True, exist_ok=True)
+        CHOICE.write_text("on\n")
+        self.assertEqual(commit().returncode, 0)
+        lock = NOTES / ".git/HEAD.lock"
+        lock.write_text("")
+        os.utime(lock, (1e9, 1e9))
+        shut = NOTES / "shut.md"
+        shut.write_text("x\n")
+        shut.chmod(0)
+        self.addCleanup(shut.unlink)
+        (NOTES / "a.md").write_text("a, later\n")
+        r = commit()
+        self.assertEqual(r.returncode, 1, r.stderr)  # said, not passed over
+        self.assertEqual(git("show", "HEAD:a.md").stdout, "a, later\n", r.stderr)
+        self.assertNotIn("shut", git("ls-files").stdout)
+
     def test_a_repo_of_yours_is_left_alone(self):
         git("init", "-q")
         git("-c", "user.name=me", "-c", "user.email=me@x", "commit", "-q", "--allow-empty", "-m", "mine")

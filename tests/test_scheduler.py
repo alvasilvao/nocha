@@ -1,10 +1,13 @@
 """lib/scheduler.py and bin/nocha-scheduler: Nocha's scheduler. Its real runs: test_builtin.py."""
 import datetime as dt
+import os
 import shutil
+import signal
 import subprocess
 import unittest
+from unittest import mock
 
-from support import CODE, NOCHA, make_job
+from support import CODE, NOCHA, make_job, script
 import scheduler as s
 
 T = dt.datetime
@@ -138,6 +141,44 @@ class Usage(unittest.TestCase):
     def test_needs_a_mode(self):
         self.assertEqual(subprocess.run([TOOL], capture_output=True, text=True).returncode, 2)
         self.assertEqual(subprocess.run([TOOL, "--shadow"], capture_output=True, text=True).returncode, 2)
+
+
+class Loop(unittest.TestCase):
+    """nocha-scheduler --run goes on while nocha.toml can't be read."""
+
+    def test_a_signed_out_provider_holds_up_no_other(self):
+        tool = script("nocha-scheduler")
+        now = T(2026, 12, 16, 9, 0)
+        lim = {"until": now.timestamp() - 60, "jobs": ["in", "out"], "told": True}
+        box = {"limit": lim}
+        names = {n: s.Task(n, ["bin/job-run", n], (), job=n) for n in ("in", "out")}
+        began = []
+        with mock.patch.object(tool.limits, "load", lambda _: lim), mock.patch.object(tool.limits, "changing") as changing, \
+                mock.patch.object(tool, "tell"), mock.patch.object(tool, "start", lambda t: began.append(t.name) or True):
+            changing.return_value.__enter__.return_value = box
+            tool.at_limit(now, names, lambda n: n == "in", "openai")
+        self.assertEqual(began, ["in"])
+        self.assertEqual(box["limit"]["jobs"], ["out"])
+
+    def test_a_typo_in_the_settings_doesnt_end_it(self):
+        tool = script("nocha-scheduler")
+        looks = []
+
+        def look(*_):
+            looks.append(1)
+            if len(looks) == 1:
+                raise SystemExit("nocha.toml: bad")
+            os.kill(os.getpid(), signal.SIGTERM)
+            return {}
+        was = signal.getsignal(signal.SIGTERM)
+        self.addCleanup(signal.signal, signal.SIGTERM, was)
+        with mock.patch.object(tool, "look", look), mock.patch.object(tool.time, "sleep"), \
+                mock.patch.object(tool, "tell") as tell, mock.patch.object(tool, "say") as say, \
+                mock.patch.dict(os.environ, {"RUN_ALERT": "1"}):
+            self.assertEqual(tool.loop(), 0)
+        self.assertEqual(len(looks), 2)
+        self.assertEqual(tell.call_count, 1)
+        self.assertIn(mock.call("nothing is started: nocha.toml: bad"), say.call_args_list)
 
 
 if __name__ == "__main__":

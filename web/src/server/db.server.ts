@@ -659,3 +659,6 @@ export function stmt(sql: string, pluck = false) {
   if (!s) stmts.set(key, (s = pluck ? db.prepare(sql).pluck() : db.prepare(sql)))
   return s
 }
+
+/** A text's length as SQLite's substr counts it: an emoji is one, not two. */
+export const sqlLength = (s: string) => [...s].length

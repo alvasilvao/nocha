@@ -1,6 +1,7 @@
 // "Ask Tutor…" at the bottom of a DM with an agent (lib/dm.ts): my question becomes a post there
 // and the agent answers in its thread, which opens. The draft waits in this browser
 // (iOS suspending the app) until it's sent.
+import { sendKeys } from '#/lib/change-key'
 import { spaceKey } from '#/lib/space'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
@@ -37,12 +38,14 @@ export function AskBox({ channel, who, threadOpen, onAsked }: { channel: string;
     else localStorage.removeItem(DRAFT_KEY)
   }, [text, DRAFT_KEY])
 
+  const [keys] = useState(sendKeys)
   const send = async () => {
     const body = text.trim()
     if (!body || sending) return
     setSending(true)
     try {
-      const r = await ask({ data: { text: body, channel, pasted: pastedWords('', body) || undefined } })
+      const r = await ask({ data: { text: body, channel, pasted: pastedWords('', body) || undefined, key: keys.of(`${channel} ${body}`) } })
+      keys.sent()
       setTextState((t) => afterSend(t, body))
       // The kept copy too: this box may be gone by now.
       const rest = afterSend(localStorage.getItem(DRAFT_KEY) ?? '', body)

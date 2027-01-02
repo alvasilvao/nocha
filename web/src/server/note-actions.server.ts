@@ -103,7 +103,7 @@ export function saveBody(data: { id: string; body: string; baseHash: string; bas
   if (there !== null) return { ok: true, id, hash: hashOf(there), body: there, at: readStamp() }
   try {
     const before = readNoteFile(id)
-    const saved = saveNote(id, data.body, data.baseHash, data.baseBody)
+    const saved = saveNote(id, data.body, data.baseHash, data.baseBody, true)
     markSent(data.key)
     // My change alone, not what it was merged with. Already in the file (sent by another tab): counted then.
     if (before !== data.body) wroteIn(id, data.baseBody ?? before ?? '', data.body, data.pasted)

@@ -10,6 +10,9 @@ import { viaNocha } from './link-titles.server'
 import { mayBeFile } from '#/lib/note-files'
 import { linkLabel, noteHref, parseLink, unmarked } from '#/lib/note-links'
 import { escapeHtml } from '#/lib/html'
+import { hashOf } from './hash.server'
+import { indexHeld } from './notes-index.server'
+import { limited } from './time-limit.server'
 import { FOOTNOTE, FOOTNOTE_WORDS, INLINE_FOOTNOTE, footnoteGoesOn, footnoteKey } from '#/lib/footnotes'
 import { COMMENT, HIGHLIGHT, withoutComments, withoutMarks } from '#/lib/marks'
 import { PLACE_START, placeAtStart, written } from '#/lib/place-links'
@@ -447,6 +450,31 @@ const MAX_RENDERED_CHARS = 16_000_000
 /** A message bigger than this isn't kept: rendered each time instead. */
 const MAX_KEPT_CHARS = 1_000_000
 
+/** Longest one text may take to draw: most take a few ms. */
+const DRAW_MS = 2000
+/** Those that couldn't be drawn in time, or are nested too deep: not tried again, whatever changes in the notes. */
+const hopeless = new Set<string>()
+
+/** `work` on a text, or `instead` when it takes too long or goes too deep. */
+function withinReason<T>(md: string, work: () => T, instead: () => T, ms = DRAW_MS): T {
+  const long = md.length > 1000
+  const id = long ? `${ms} ${hashOf(md)}` : ''
+  if (long && hopeless.has(id)) return instead()
+  try {
+    return long ? indexHeld(() => limited(ms, work)) : work()
+  } catch (e) {
+    console.error(`markdown: a text of ${md.length} characters is shown as it's written:`, e instanceof Error ? e.message : e)
+    if (long) {
+      if (hopeless.size > 10_000) hopeless.clear()
+      hopeless.add(id)
+    }
+    return instead()
+  }
+}
+
+/** A text as it's written. */
+const asWritten = (md: string) => `<pre class="whitespace-pre-wrap">${escapeHtml(md)}</pre>`
+
 export function renderMarkdown(md: string, { pictures = false } = {}) {
   const version = notesVersion()
   if (rendered.version !== version) rendered = { version, html: new Map(), bytes: 0 }
@@ -456,9 +484,12 @@ export function renderMarkdown(md: string, { pictures = false } = {}) {
   if (html === undefined) {
     webPictures = pictures
     try {
-      html = draw(md)
+      html = withinReason(md, () => draw(md), () => asWritten(md))
     } finally {
       webPictures = false
+      // Stopped halfway, these stay as they were then.
+      embedDepth = 0
+      footnotes = null
     }
     const size = md.length + html.length
     if (size > MAX_KEPT_CHARS) return html
@@ -474,9 +505,9 @@ export const renderedCache = () => ({ entries: rendered.html.size, chars: render
 
 /** One line for previews: the '# title', else the first plain line (or its first heading, with nothing else in it), without markdown. */
 export function preview(md: string) {
-  const lines = withoutComments(md).split('\n').map((l) => l.trim()).filter(Boolean)
+  const lines = withoutComments(md.slice(0, 20_000)).split('\n').map((l) => l.trim()).filter(Boolean)
   const line = lines.find((l) => l.startsWith('# '))?.slice(2) ?? lines.find((l) => !/^#{1,6}\s/.test(l)) ?? lines[0]?.replace(/^#{1,6}\s+/, '') ?? ''
-  return withoutMarks(line)
+  return withoutMarks(line.slice(0, 2000))
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/!?\[\[([^\]\n]+?)\]\]/g, (_all, inner: string) => linkLabel(inner))
     .replace(/[*_`]/g, '')
@@ -512,7 +543,7 @@ const clip = (s: string, n = 90) => (s.length > n ? s.slice(0, n - 1).trimEnd() 
 export function links(md: string): readonly MessageLink[] {
   let found = linksOf.get(md)
   if (!found) {
-    found = findLinks(md)
+    found = withinReason(md, () => findLinks(md), () => [], LINKS_MS)
     if (md.length > MAX_KEPT_CHARS) return found
     if (linksOf.size >= MAX_RENDERED || linksChars + md.length > MAX_RENDERED_CHARS) {
       linksOf.clear()
@@ -527,6 +558,7 @@ export function links(md: string): readonly MessageLink[] {
 /** Links by their markdown (pages ask for the same messages' on every live update); they don't depend on the notes. */
 const linksOf = new Map<string, readonly MessageLink[]>()
 let linksChars = 0
+const LINKS_MS = 1000
 
 function findLinks(md: string): MessageLink[] {
   const out = new Map<string, string>()

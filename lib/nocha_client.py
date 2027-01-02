@@ -29,6 +29,10 @@ class Rejected(Exception):
     """Nocha refused the message (it doesn't fit the format)."""
 
 
+class Failing(Exception):
+    """Nocha failed at a message (a 5xx), and it isn't queued."""
+
+
 class BadResult(Exception):
     """A result file that can't be posted: unreadable, or a link out of its job's data/."""
 
@@ -73,7 +77,7 @@ class writer_session:
 def post(msg, queue=True):
     """Send one message to Nocha. Returns its id, or None if Nocha is down (then, with
     queue, it waits in state/outbox/ and is delivered when Nocha next runs).
-    Raises Rejected on a bad message (one Nocha refuses with a 4xx).
+    Raises Rejected on a bad message (one Nocha refuses with a 4xx); without queue, Failing when Nocha fails at it.
     A timeout also queues it: Nocha may have it already, so a message with a `source` isn't
     shown twice (same source and version), but one without could be."""
     req = urllib.request.Request(f"{NOCHA}/api/post", json.dumps(msg).encode(),
@@ -86,6 +90,8 @@ def post(msg, queue=True):
         # 5xx: Nocha failed on its side (busy, disk): queue it like when Nocha is down.
         if e.code < 500:
             raise Rejected(e.read().decode()) from None
+        if not queue:
+            raise Failing(f"Nocha failed at it ({e.code})") from None
     except OSError:
         pass
     if not queue:
@@ -167,6 +173,8 @@ def result_message(job, md, meta=None):
 def _result_message(job, md, meta):
     if not md.is_relative_to(JOBS / job / "data"):
         raise BadResult(f"not in jobs/{job}/data/ (a link out of it?)")
+    if not md.is_file():  # a pipe: reading it would never end
+        raise BadResult("not a file")
     mtime_ms = md.stat().st_mtime_ns // 1_000_000
     msg = {
         "channel": job,

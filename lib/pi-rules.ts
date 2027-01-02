@@ -7,7 +7,7 @@ import { sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createBashTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { allowed, matches, place, visible, type Command } from "./pi-words.ts";
+import { allowed, matches, pageText, place, visible, type Command } from "./pi-words.ts";
 
 type Rules = {
   write: string[];
@@ -212,14 +212,5 @@ async function readable(got: Buffer, whole: boolean, signal?: AbortSignal): Prom
     run.stdin?.on("error", () => {}); // it ended before reading it all
     run.stdin?.end(body);
   });
-  return page || plain(body);
+  return page || pageText(body); // it couldn't be read, or not in time
 }
-
-/** A page lib/page-text.mjs couldn't read, or not in time. */
-const plain = (body: string) =>
-  body
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "$2 ($1)")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\s*\n\s*/g, "\n");

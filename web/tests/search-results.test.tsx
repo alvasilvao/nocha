@@ -39,7 +39,7 @@ it('asks the agent once, only on a tap, and opens the thread', async () => {
   fireEvent.click(button)
   fireEvent.click(button)
   await waitFor(() => expect(router.navigate).toHaveBeenCalledWith({ to: '/dms/$agent/{-$thread}', params: { agent: 'nocha', thread: '41' } }))
-  expect(server.ask.mock.calls).toEqual([[{ data: { text: 'Look in my notes: what did I decide about the boat' } }]])
+  expect(server.ask.mock.calls).toEqual([[{ data: { text: 'Look in my notes: what did I decide about the boat', key: expect.any(String) } }]])
 })
 
 it('has no Ask when nothing answers', async () => {

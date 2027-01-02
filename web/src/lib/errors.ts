@@ -1,3 +1,5 @@
+import { SIGNED_OUT } from '#/lib/signed-out'
+
 /**
  * Whether this failure is Nocha not answering (offline, or restarting after a deploy) rather than
  * something going wrong in it: a request that never got an answer, the service worker's
@@ -11,6 +13,9 @@ export function isUnavailable(e: unknown): boolean {
   if (e instanceof TypeError && /failed to fetch|load failed|networkerror|network request failed/i.test(m)) return true
   return /^Invariant failed$|^\s*<(!doctype|html)|^(502 )?bad gateway|^(503 )?service unavailable/i.test(m)
 }
+
+/** Nocha answered that this device is signed out (lib/signed-out.ts): the page goes to /login, and what waits is sent after. */
+export const isSignedOut = (e: unknown) => e instanceof Error && e.message.startsWith(SIGNED_OUT)
 
 export const UNAVAILABLE_TEXT = 'Nocha can’t be reached right now (offline, or restarting)'
 

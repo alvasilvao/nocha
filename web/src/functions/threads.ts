@@ -11,6 +11,7 @@ import { draftList, threadList, threadPage } from '#/server/thread-view.server'
 import { stopReply } from '#/server/answers.server'
 import { markThreadRead, markThreadsRead } from '#/server/threads.server'
 import { currentMessageId } from '#/server/todos.server'
+import { keyFrom, once } from '#/server/once.server'
 import { ymd } from '#/lib/dates'
 
 export type { DraftSummary, ReplyTo, ThreadPage, ThreadSummary } from '#/server/thread-view.server'
@@ -77,8 +78,8 @@ const replyText = (text: unknown) => {
 
 /** My reply in a thread; on a post from a Claude run the bot starts answering it. Returns its id (and an error if it couldn't start). */
 export const postReply = createServerFn({ method: 'POST' })
-  .validator((d: { postId: number; text: string; pasted?: number }) => ({ postId: Number(d.postId), text: replyText(d.text), pasted: checkPasted(d.pasted) }))
-  .handler(async ({ data }) => sendReply(data.postId, data.text, data.pasted))
+  .validator((d: { postId: number; text: string; pasted?: number; key?: string }) => ({ postId: Number(d.postId), text: replyText(d.text), pasted: checkPasted(d.pasted), key: keyFrom(d.key) }))
+  .handler(async ({ data }) => once(data.key, () => sendReply(data.postId, data.text, data.pasted)))
 
 /** The button under a plan (Create project, Create job, Use script): my yes to that plan, as a reply. */
 export const acceptPlan = createServerFn({ method: 'POST' })

@@ -230,8 +230,21 @@ function walk(dir: string, rel: string, out: { id: string; file: string }[], dir
   }
 }
 
+let held = false
+/** Runs `fn` with the index as it is: for work that may be stopped halfway (time-limit.server.ts), as half an index isn't one. */
+export function indexHeld<T>(fn: () => T): T {
+  const was = held
+  held = true
+  try {
+    return fn()
+  } finally {
+    held = was
+  }
+}
+
 /** Brings the index up to date with the folder and returns it. `force`: walk it even if nothing seems changed. */
 export function refresh({ force = false } = {}) {
+  if (held) return index
   if (!force && state.watching && !state.dirty && Date.now() - state.lastWalk < MAX_AGE_MS) {
     if (pending.size) refreshSome()
     return index
@@ -273,7 +286,7 @@ function walkAll() {
     treeChanged()
   }
   g.__noteFolders = dirs
-  watchFolders(dirs)
+  watchFolders(dirs, closed)
   const nextMarks = readChannelMarks(marks, dirs)
   // A folder tagged, untagged or retagged changes which notes are posts: the index counts as changed.
   if (JSON.stringify([...nextMarks]) !== JSON.stringify([...(g.__channelMarks ?? [])])) {
@@ -457,7 +470,8 @@ function onFsEvent(dir: string, name: string | Buffer | null) {
   }, 400).unref()
 }
 
-function watchFolders(dirs: string[]) {
+/** `closed`: those that couldn't be read. */
+function watchFolders(dirs: string[], closed: Set<string>) {
   const w = watchers()
   if (!w.exitHook) {
     w.exitHook = true
@@ -499,6 +513,8 @@ function watchFolders(dirs: string[]) {
       x.unref()
       w.byDir.set(dir, { x, ino })
     } catch (e) {
+      // One I may not read: nothing in it to watch, and the folder around it says when that changes.
+      if (dir && closed.has(dir) && ['EACCES', 'EPERM'].includes((e as NodeJS.ErrnoException).code ?? '')) continue
       ok = false
       if (dir === '') console.error('notes: no watching, walking the folder on every request:', e)
     }
@@ -513,7 +529,8 @@ function watchFolders(dirs: string[]) {
  * matches the end of the path.
  */
 export function resolve(target: string, notes = index): Entry | undefined {
-  const t = withoutDots(target.replace(/\.md$/i, '')).toLowerCase()
+  // é as one character or two (a Mac's file names): the same.
+  const t = withoutDots(target.replace(/\.md$/i, '')).toLowerCase().normalize()
   if (!t) return undefined
   const exact = notes.get(target)
   if (exact) return exact
@@ -563,7 +580,7 @@ function byPathEnd() {
 function pathEndsOf(notes: Map<string, Entry>) {
   const map = new Map<string, string>()
   for (const e of notes.values()) {
-    const segs = e.id.toLowerCase().split('/')
+    const segs = e.id.toLowerCase().normalize().split('/')
     for (let i = 0; i < segs.length; i++) {
       const key = segs.slice(i).join('/')
       const had = map.get(key)

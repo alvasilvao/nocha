@@ -189,7 +189,7 @@ export function useNotes(tree: Tree, stars: StarRef[]) {
     copyLink: (n) => void copy(`[[${n.title}]]`, '[[Link]]'),
     async deleteNote(n) {
       // Saved first, so Undo brings back what's on screen.
-      await saveTyped(n.id)
+      if (!(await saveTyped(n.id))) return void toast.error('Not deleted: what you last typed in this note isn’t saved yet')
       const r = await deleteNote({ data: n.id })
       if (!r.ok) return void toast.error(r.error)
       localStorage.removeItem(draftKey(n.id))

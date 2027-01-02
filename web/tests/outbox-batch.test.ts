@@ -11,15 +11,18 @@ vi.mock('#/lib/idb', () => ({
       add: (o: object) => (store.ops.set(store.next, { ...o, id: store.next }), store.next++),
     }),
 }))
-const net = vi.hoisted(() => ({ down: false, sent: [] as string[] }))
+const net = vi.hoisted(() => ({ down: false, signedOut: false, sent: [] as string[] }))
 vi.mock('#/functions/todos', () => ({
   addTodoText: async ({ data }: { data: { text: string } }) => {
     if (net.down) throw new TypeError('Failed to fetch')
+    if (net.signedOut) throw new Error('NOCHA_SIGNED_OUT')
     if (data.text === 'refused') throw new Error('No')
     net.sent.push(data.text)
     return { noteId: 'n', raw: data.text }
   },
-  setTodoDone: vi.fn(),
+  setTodoDone: async () => {
+    throw new Error('disk full')
+  },
 }))
 for (const m of ['channels', 'messages', 'notes', 'push', 'saved', 'threads']) vi.doMock(`#/functions/${m}`, () => new Proxy({}, { get: (_t, k) => (k === 'then' ? undefined : vi.fn()), has: () => true }))
 
@@ -67,4 +70,21 @@ it('Home counts what was just marked, until it’s undone', async () => {
   const read = { at: 1, kind: 'read-cursor' as const, channelId: 'c', lastReadId: 9, left: 10 }
   expect(unreadNow('c', 60, [read])).toBe(10)
   expect(unreadNow('other', 60, [read])).toBe(60)
+})
+
+it('signed out: what waits stays, and goes once signed in', async () => {
+  const { enqueue, flush } = await import('#/lib/outbox')
+  net.signedOut = true
+  expect(await enqueue({ kind: 'todo-add', text: 'kept' })).toBe('queued')
+  expect([...store.ops.values()]).toMatchObject([{ text: 'kept' }])
+  expect([...store.ops.values()][0].failed).toBeUndefined()
+  net.signedOut = false
+  await flush(true)
+  expect(net.sent).toEqual(['kept'])
+})
+
+it('an error in Nocha keeps a tick, to try again', async () => {
+  const { enqueue } = await import('#/lib/outbox')
+  await enqueue({ kind: 'todo-done', noteId: 'n', line: 0, raw: '- [ ] a', done: true })
+  expect([...store.ops.values()]).toMatchObject([{ kind: 'todo-done', failed: 'disk full' }])
 })

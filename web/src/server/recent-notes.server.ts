@@ -2,7 +2,7 @@
 // changed last (Updated). New in notes (notes-new.server.ts) is what I haven't seen yet, and empties as I
 // see it; this is only a way back to a note, seen or not. Server only.
 import { notify } from './bus.server'
-import { stmt } from './db.server'
+import { stmt, sqlLength } from './db.server'
 import { currentMessageId } from './todos.server'
 import { nameNow } from './note-moves.server'
 import { changeLines } from './notes-new.server'
@@ -64,7 +64,7 @@ function updated(limit: number, folder = '') {
      WHERE author NOT IN ('me', 'nocha') AND via != 'tidy' AND summary != 'deleted' AND summary NOT LIKE 'moved from %'
        AND substr(note_id, 1, ?) = ?
      ORDER BY at DESC, id DESC LIMIT 2000`,
-  ).all(under.length, under) as NoteChange[]
+  ).all(sqlLength(under), under) as NoteChange[]
   for (const c of rows) {
     if (found.has(c.noteId) || !notes.has(c.noteId) || c.noteId.startsWith('Archive/') || postNoteOfThreadNote(c.noteId) !== null) continue
     found.set(c.noteId, c)

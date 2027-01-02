@@ -30,9 +30,11 @@ def alert(name):
     rec = runlog.last(name) or {}
     log = "\n".join(runlog.tail(rec.get("log", ""), LINES)).replace("```", "'''")
     when = time.strftime("%a %-d %b %H:%M")
+    ended = ("cut off: the machine ran out of memory, or Nocha was stopped" if rec.get("result") == "killed"
+             else f"exit {rec.get('exit', '?')}")
     body = (
         f"# 🚨 {label_of(name)} failed — {when}\n"
-        f"*`{name}`: exit {rec.get('exit', '?')}*\n\n"
+        f"*`{name}`: {ended}*\n\n"
         f"```\n{log or '(nothing in its log)'}\n```\n\n"
         f"Full log: `state/runs/{rec.get('log', name)}` in the data folder\n"
     )

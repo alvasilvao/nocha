@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import vm from 'node:vm'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 const CODE = fs.readFileSync(path.join(import.meta.dirname, '../public/sw.js'), 'utf8')
 const ORIGIN = 'https://nocha.test'
@@ -31,7 +31,7 @@ function worker() {
     const res = await net.answer(new URL(full(r)).pathname)
     return Object.defineProperty(res, 'type', { value: 'basic' })
   }
-  vm.runInNewContext(CODE, { self, caches, fetch, Response, URL, Headers, setTimeout, clearTimeout, console })
+  vm.runInNewContext(CODE, { self, caches, fetch, Response, URL, Headers, setTimeout, clearTimeout, console, Date })
   const wait = async (name: string, e: object) => {
     const all: Promise<unknown>[] = []
     let answer: Promise<Response> | undefined
@@ -204,4 +204,34 @@ it('keeps the files opened for offline, but Nocha’s no (signed out) is a no', 
   await expect(w.file('/api/file/part.mp4')).rejects.toThrow()
   // As an iPhone asks: left to the browser.
   expect(await w.file('/api/file/v.mp4', 'bytes=0-1')).toBeUndefined()
+})
+
+/** A page that was slow: the logo shown, its answer in since. */
+async function slow(w: ReturnType<typeof worker>, text: string) {
+  let answer = (_: Response) => {}
+  w.net.answer = () => new Promise<Response>((r) => (answer = r))
+  await w.start('/todo').shown
+  const said = w.started('/todo')
+  answer(new Response(text))
+  await said
+  w.net.answer = () => new Response('newer')
+}
+
+it('a slow page nobody came back for isn’t shown later, nor after signing out', async () => {
+  const w = worker()
+  await slow(w, 'old')
+  const now = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 60_000)
+  expect(await (await w.start('/todo').shown).text()).toBe('newer')
+  clock.mockRestore()
+  await slow(w, 'mine')
+  await w.start('/login').shown
+  expect(await (await w.start('/todo').shown).text()).toBe('newer')
+})
+
+it('two tabs waiting for the same slow page both get it', async () => {
+  const w = worker()
+  await slow(w, 'to-do')
+  const [a, b] = [w.start('/todo').shown, w.start('/todo').shown]
+  expect(await Promise.all([a, b].map(async (r) => (await r).text()))).toEqual(['to-do', 'to-do'])
 })

@@ -43,7 +43,7 @@ import { loadCards } from '#/lib/note-cards'
 import { cardMarkdown } from '#/lib/drawn-blocks'
 import { onReachable } from '#/lib/offline'
 import { editorViews } from '#/lib/note-editor'
-import { filesOf, uploadFiles } from '#/lib/upload'
+import { filesOf, notPlaced, uploadFiles } from '#/lib/upload'
 import { pastedLink } from '#/lib/paste-link'
 import { titleEdit } from '#/lib/link-title'
 import { isFolded, outsideFolds } from '#/components/section-folds'
@@ -164,6 +164,22 @@ const voiceMark = StateField.define<Mark | null>({
       return Decoration.set([Decoration.widget({ widget: new MarkWidget(m.partial, newline), side: 1 }).range(m.pos)])
     }),
 })
+
+/** Where files being uploaded go, by upload: each place moves with the text written meanwhile. */
+const startUpload = StateEffect.define<{ id: number; pos: number }>()
+const endUpload = StateEffect.define<number>()
+export const uploadPlaces = StateField.define<{ id: number; pos: number }[]>({
+  create: () => [],
+  update(places, tr) {
+    let next = tr.docChanged && places.length ? places.map((p) => ({ ...p, pos: tr.changes.mapPos(p.pos, -1) })) : places
+    for (const e of tr.effects) {
+      if (e.is(startUpload)) next = [...next, e.value]
+      else if (e.is(endUpload)) next = next.filter((p) => p.id !== e.value)
+    }
+    return next
+  },
+})
+let uploads = 0
 
 // How its text looks at rest is in styles.css (A note's text as the editor draws it): the server draws it so too, before
 // this is here (server/note-html.server.ts). These are for writing in it.
@@ -521,6 +537,7 @@ export const NoteEditor = forwardRef<
               latest.current.onChange(u.state.doc.toString())
           }),
           voiceMark,
+          uploadPlaces,
           flashLine,
           EditorView.updateListener.of((u) => {
             if (!u.state.readOnly && u.transactions.some((tr) => tr.effects.some((e) => e.is(editProperties)))) setProps(splitFrontmatter(u.state.doc.toString()).frontmatter ?? '')
@@ -752,14 +769,20 @@ async function nameLink(v: EditorView, data: DataTransfer | null, at: number) {
 }
 
 /** Uploads files and puts their `![[…]]` at `at`, each on a line of its own. */
-async function insertFiles(v: EditorView, files: File[], at: number) {
+export async function insertFiles(v: EditorView, files: File[], at: number) {
+  const id = ++uploads
+  const before0 = v.state
+  v.dispatch({ effects: startUpload.of({ id, pos: Math.min(at, v.state.doc.length) }) })
   const text = await uploadFiles(files)
-  if (!text || !v.dom.isConnected) return
-  const pos = Math.min(at, v.state.doc.length)
+  if (!v.dom.isConnected) return void (text && notPlaced(text))
+  const pos = v.state.field(uploadPlaces).find((p) => p.id === id)?.pos ?? v.state.doc.length
+  if (!text) return v.dispatch({ effects: endUpload.of(id) })
+  // Written on meanwhile, or the cursor put elsewhere: it stays there.
+  const stayed = v.state.doc.eq(before0.doc) && v.state.selection.eq(before0.selection)
   const line = v.state.doc.lineAt(pos)
   const before = pos > line.from ? '\n' : ''
   const after = pos < line.to ? '\n' : ''
   const insert = before + text + after
-  v.dispatch({ changes: { from: pos, insert }, selection: { anchor: pos + insert.length } })
-  v.focus()
+  v.dispatch({ changes: { from: pos, insert }, effects: endUpload.of(id), ...(stayed ? { selection: { anchor: pos + insert.length } } : {}) })
+  if (stayed) v.focus()
 }

@@ -1,4 +1,5 @@
 // A thread's reply box, with its draft (use-draft.ts) and the 🎤.
+import { sendKeys } from '#/lib/change-key'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -57,6 +58,7 @@ export function ReplyBox({
     }, 50)
   }, [postId, setText])
 
+  const [keys] = useState(sendKeys)
   const send = async () => {
     const body = text.trim()
     if (!body || sending) return
@@ -64,7 +66,8 @@ export function ReplyBox({
     try {
       let error: string | null = null
       await sendWith(body, async () => {
-        error = (await postReply({ data: { postId, text: body, pasted: pastedWords('', body) || undefined } })).error
+        error = (await postReply({ data: { postId, text: body, pasted: pastedWords('', body) || undefined, key: keys.of(body) } })).error
+        keys.sent()
       })
       if (error) toast.error(error)
       onSent()

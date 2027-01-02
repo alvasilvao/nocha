@@ -29,7 +29,7 @@ it('opens the box with the draft, sends from the card, and never opens the threa
   fireEvent.change(ta, { target: { value: 'Ciao, grazie' } })
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   await screen.findByRole('status')
-  expect(server.postReply).toHaveBeenCalledWith({ data: { postId: 7, text: 'Ciao, grazie' } })
+  expect(server.postReply).toHaveBeenCalledWith({ data: { postId: 7, text: 'Ciao, grazie', key: expect.any(String) } })
   expect(screen.queryByPlaceholderText('Reply…')).toBeNull()
   expect(open).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Open thread' }))
@@ -92,7 +92,7 @@ it('a channel: names its last post, and stays with it while I write though a new
   expect(screen.getByText('Reply to “Lesson 8”')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   await screen.findByText('Reply to “Lesson 9”')
-  expect(server.postReply).toHaveBeenCalledWith({ data: { postId: 8, text: 'About 8' } })
+  expect(server.postReply).toHaveBeenCalledWith({ data: { postId: 8, text: 'About 8', key: expect.any(String) } })
 })
 
 it('a post with its reply box on the page doesn’t offer Reply again, but still says how many replies', () => {

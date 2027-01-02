@@ -182,7 +182,7 @@ export function setTodoDone(noteId: string, line: number, raw: string, done: boo
     // The day it was ticked: what its next one was counted from.
     const day = done ? on : parseTodo(m[4]).doneOn
     const next = day && was !== done ? nextTodo(m[4], day) : null
-    const added = next === null ? null : `${m[1]} ${m[3]}${next}`
+    const added = next === null ? null : `${m[1]} ${m[3]}${next}${raw.endsWith('\r') ? '\r' : ''}`
     if (added !== null && done) {
       lines.splice(i, 0, added)
       now = i + 1
@@ -243,7 +243,8 @@ export function removeTodo(noteId: string, line: number, raw: string) {
 
 /** Puts a to-do's line that was taken out back where it was (at the end of a note that's shorter now). */
 export function restoreTodo(noteId: string, line: number, raw: string) {
-  if (/[\r\n]/.test(raw) || !CHECKBOX.test(raw)) throw new Error('That isn’t a to-do')
+  // Of a note with Windows line breaks, its own is on the line still.
+  if (/[\r\n]/.test(raw.replace(/\r$/, '')) || !CHECKBOX.test(raw)) throw new Error('That isn’t a to-do')
   editNote(noteId, (body) => {
     const lines = body.split('\n')
     // Past the end: before the note's last line break, not after it.
@@ -337,5 +338,7 @@ const inline = new Marked({
  */
 export function todoHtml(text: string) {
   // A block id (lib/blocks.ts) isn't shown.
+  // Longer than any to-do: as it's written, as drawing it could take minutes.
+  if (text.length > 5000) return escapeHtml(text)
   return inline.parseInline(stripBlockId(text).replace(/!(?=\[\[)/g, ''), { async: false }) as string
 }

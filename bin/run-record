@@ -48,12 +48,12 @@ def limit(job):
         return HOUSEKEEPING_LIMIT
 
 
-# A little over the longest it waits (bin/job-session, REPLY_WAIT).
+# A little over the longest it waits (lib/settled.py, REPLY_WAIT).
 WAIT_MAX = 40 * 60.0
 
 
 def waited(path):
-    """The seconds a run has waited, by the file bin/job-session writes: when it began to, and stopped."""
+    """The seconds a run has waited, by the file lib/settled.py writes: when it began to, and stopped."""
     try:
         start, _, end = path.read_text().partition(" ")
         return min(WAIT_MAX, max(0.0, (float(end) if end.strip() else time.time()) - float(start)))
@@ -69,30 +69,13 @@ def first_to_go():
         pass
 
 
-def record_lost(folder, job):
-    """A current.json whose run is gone without its end recorded: put down as killed."""
-    import runlog
-
-    p = folder / f"{job}.current.json"
-    try:
-        cur = json.loads(p.read_text())
-    except (OSError, ValueError):
-        return
-    if runlog.is_running(cur):
-        return
-    rec = {"start": cur.get("start"), "end": None, "exit": None, "result": "killed", "log": cur.get("log")}
-    with open(folder / f"{job}.jsonl", "a", encoding="utf-8") as f:
-        f.write(json.dumps(rec) + "\n")
-    p.unlink(missing_ok=True)
-
-
 def main(argv):
     if len(argv) < 3 or argv[1] != "--":
         print(__doc__.strip(), file=sys.stderr)
         return 2
     job, cmd = argv[0], argv[2:]
     start = int(time.time())
-    out, folder, log_name = None, None, None
+    out, folder, log_name, lock = None, None, None, None
     try:
         import runlog  # inside: a broken import must not stop the run
 
@@ -100,7 +83,12 @@ def main(argv):
             raise ValueError(f"not a job name: {job!r}")
         folder = runlog.folder()
         (folder / job).mkdir(parents=True, exist_ok=True)
-        record_lost(folder, job)
+        # One run of it at a time, held until this ends: taken by who started it (lib/runs.py), or here.
+        lock = runlog.given_lock() or runlog.lock(job, wait=3)
+        if not lock:
+            print(f"{job} is running already", file=sys.stderr, flush=True)
+            return 1
+        runlog.put_down_lost(job)
         log_name = f"{job}/{datetime.fromtimestamp(start).strftime('%Y%m%dT%H%M%S')}.log"
         out = open(folder / log_name, "a", encoding="utf-8")
     except Exception as e:  # noqa: BLE001: recording is best-effort
@@ -168,7 +156,7 @@ def main(argv):
 
     def stop_it():
         nonlocal timer
-        # Waiting for a reply to finish (bin/job-session, load_settled) isn't the job's time.
+        # Waiting for a reply to finish (lib/settled.py, load_settled) isn't the job's time.
         left = began + limit_s + waited(waited_file) - time.time()
         if left > 0.05:
             timer = threading.Timer(left, stop_it)

@@ -7,7 +7,7 @@
 Results are jobs/<job>/data/**/*.md; the channel is the job, shown as its label file says.
 Unchanged files are skipped by Nocha; a rewritten file replaces its message (as unread).
 --all runs every 2 min (bin/nocha-scheduler's nocha-sync) to pick up results edited by hand or
-written by something other than bin/job-run. A file that can't be posted (a broken link, say) is
+written by something other than bin/job-run; not what a run that's going, or that failed, wrote. A file that can't be posted (a broken link, say) is
 reported, and the rest go on. What it has posted is in state/posted.json, so it sends only what's new:
 all of it again once a day, or when Nocha's database is another file (a backup put back).
 """
@@ -20,6 +20,7 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
 import jobs  # noqa: E402
 import nocha_client  # noqa: E402
+import runlog  # noqa: E402
 
 POSTED = jobs.STATE / "posted.json"
 ALL_AGAIN = 24 * 3600
@@ -68,9 +69,15 @@ def post_all():
     posted, failed, now = load_posted(), False, {}
     todo = []
     for job in nocha_client.jobs():
+        if runlog.current(job):  # its run may be writing one: it posts what it made (bin/job-session)
+            now.update({k: m for k, m in posted["files"].items() if k.startswith(f"{job}/")})
+            continue
         files = nocha_client.result_files(job)
+        failed_runs = runlog.failed_times(job) if files else []
         info = nocha_client.channel_info(job) if files else None
         for f in files:
+            if any(a <= written(f) <= b for a, b in failed_runs):  # half made, maybe
+                continue
             key, m = str(f.relative_to(nocha_client.JOBS)), mark(f, info)
             if m and posted["files"].get(key) == m:
                 now[key] = m
@@ -84,7 +91,7 @@ def post_all():
                 break
             if m:
                 now[key] = m
-        except (nocha_client.Rejected, nocha_client.BadResult) as e:
+        except (nocha_client.Rejected, nocha_client.BadResult, nocha_client.Failing) as e:
             complain(f, e)
             failed = True
     if now != posted["files"]:

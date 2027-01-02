@@ -1,5 +1,6 @@
 // Search (routes/search.tsx): the box, and under it the matching channels and folders (by name), notes and
 // messages (every channel); names close to it when there's none; and a way to ask an agent instead.
+import { sendKeys } from '#/lib/change-key'
 import { Link, useLoaderData, useRouter } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
 import { Search, X } from 'lucide-react'
@@ -302,11 +303,13 @@ function AskNotes({ query }: { query: string }) {
   const router = useRouter()
   const who = useAssistant()
   const [asking, setAsking] = useState(false)
+  const [keys] = useState(sendKeys)
   const go = async () => {
     if (asking) return
     setAsking(true)
     try {
-      const r = await ask({ data: { text: `Look in my notes: ${query.trim()}` } })
+      const r = await ask({ data: { text: `Look in my notes: ${query.trim()}`, key: keys.of(query.trim()) } })
+      keys.sent()
       if (r.error) toast.error(r.error)
       await router.navigate(channelLink(DM_CHANNEL, r.id))
     } catch (e) {

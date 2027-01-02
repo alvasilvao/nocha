@@ -84,10 +84,11 @@ def dm_commands(allow, limit):
 
 # What a run may never change in a write place: what's there is run later outside any confinement.
 # In any folder: git's hooks and config (by notes-commit, and by you on your computer), Obsidian's
-# plugins, Claude Code's settings and hooks (your own sessions there). In a job's folder (write =
+# plugins, what keeps notes out of their history or stops it (.gitignore, .gitattributes), Claude Code's settings and hooks (your own sessions there). In a job's folder (write =
 # ["job"]): its settings, prompt and scripts (prepare and after run unconfined, and import its *.py). A reply changes the
 # ones it may as places of their own (bin/bot-reply), which this doesn't touch.
-PROTECTED = (".nocha", ".git", ".obsidian", ".claude", ".pi", "AGENTS.md", "CLAUDE.md")
+PROTECTED = (".nocha", ".git", ".obsidian", ".claude", ".pi", "AGENTS.md", "CLAUDE.md",
+             ".gitignore", ".gitattributes")
 JOB_SETUP = jobs.SETUP
 
 
@@ -335,7 +336,8 @@ def landlocked(cmd, cwd, env, writable, keep=(), read=None, port=None, *, own):
     if read is not None:
         args += ["--read", *[str(p) for p in read if os.path.exists(p)]]
     if port is not None:
-        args += ["--connect", str(port)]
+        # Pi's own and its temp folder: not its commands' (command_box), but for theirs in it.
+        args += ["--connect", str(port), "--own", *map(str, own), tmp, "--boxed", os.path.join(tmp, "cmd")]
     return [*args, "--", *cmd], tmp
 
 
@@ -351,7 +353,7 @@ def command_box(cwd, writable, keep, read, tmp, unread, *, pi):
     if kept := [str(p) for p in keep if pathlib.Path(p).exists()]:
         args += ["--keep", *kept]
     args += ["--read", *[str(p) for p in read_places(cwd, read or (), pi=pi, own=False) if os.path.exists(p)],
-             "--unread", str(pi.folder()), *map(str, unread)]
+             "--unread", str(pi.folder()), *map(str, unread), "--command"]
     return {"box": [*args, "--"], "tmp": str(own)}
 
 
@@ -443,9 +445,8 @@ class Started:
 
 
 def forward_signals(started, last=lambda: None):
-    """From now on SIGTERM and SIGINT go to the run too (Started), then to what handled them before.
-    With nothing to handle them, this process ends there: `last` is called first, once the run is
-    gone (2 s, then killed). Returns what puts the old handlers back. Only in the main thread (signals are handled there)."""
+    """From now on SIGTERM and SIGINT go to the run too (Started), then, once the run is gone (2 s, then
+    killed), to what handled them before. With nothing to handle them, this process ends there: `last` is called first. Returns what puts the old handlers back. Only in the main thread (signals are handled there)."""
     import signal
     import threading as _t
 
@@ -456,13 +457,17 @@ def forward_signals(started, last=lambda: None):
     def handler(signum, frame):
         started.send(signum)
         prev = old.get(signum)
+        if prev == signal.SIG_IGN:
+            return
+        # Gone before anything looks at what it left (bot-reply checks the job's files): one that ignores the
+        # signal could change them after that.
+        until = time.monotonic() + 2
+        while started.alive() and time.monotonic() < until:
+            time.sleep(0.05)
+        started.kill()
         if callable(prev):
             prev(signum, frame)
-        elif prev != signal.SIG_IGN:
-            until = time.monotonic() + 2
-            while started.alive() and time.monotonic() < until:
-                time.sleep(0.05)
-            started.kill()
+        else:
             last()
             signal.signal(signum, signal.SIG_DFL)
             os.kill(os.getpid(), signum)

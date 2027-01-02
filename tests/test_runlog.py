@@ -96,6 +96,20 @@ class Record(unittest.TestCase):
         (RUNS / "gone.current.json").write_text(json.dumps({"start": 1, "pid": 2 ** 22 + 7, "log": "x"}))
         self.assertIsNone(runlog.state("gone"))
 
+    def test_a_run_killed_outright_is_put_down_once(self):
+        r = subprocess.Popen([RECORD, "weather", "--", "sleep", "30"], stdout=subprocess.DEVNULL)
+        cur = RUNS / "weather.current.json"
+        while not cur.exists() or not cur.read_text():
+            time.sleep(0.02)
+        self.assertEqual(runlog.record_lost(), [])  # still going
+        child = int(subprocess.run(["pgrep", "-P", str(r.pid)], capture_output=True, text=True).stdout.split()[0])
+        self.addCleanup(lambda: os.killpg(child, signal.SIGKILL))
+        r.kill()
+        r.wait()
+        self.assertEqual(runlog.record_lost(), ["weather"])
+        self.assertEqual(runlog.last("weather")["result"], "killed")
+        self.assertEqual(runlog.record_lost(), [])
+
     def test_recording_can_fail_the_run_cant(self):
         RUNS.parent.mkdir(parents=True, exist_ok=True)
         RUNS.write_text("not a folder")  # nothing can be written there

@@ -133,7 +133,7 @@ function TodoPage() {
   // Ticks waiting to be sent: shown as ticked (or, unticked from Done, as back on the list soon).
   const queued = useOutbox()
   const waiting = (item: TodoItem, done: boolean) =>
-    queued.some((o) => o.kind === 'todo-done' && o.done === done && o.noteId === item.noteId && o.raw === item.raw)
+    queued.some((o) => o.kind === 'todo-done' && !o.failed && o.done === done && o.noteId === item.noteId && o.raw === item.raw)
 
   return (
     <div>

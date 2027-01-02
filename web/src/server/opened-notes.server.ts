@@ -1,5 +1,5 @@
 // Where notes I opened (recent-notes.server.ts) went when they're renamed: apart, as the notes' own modules use it. Server only.
-import { db, stmt } from './db.server'
+import { db, stmt, sqlLength } from './db.server'
 
 /** The notes I opened, by id, each with its place (0: the last one opened). */
 export const openedOrder = () =>
@@ -12,6 +12,6 @@ export function renameOpened(from: string, to: string) {
 
 /** A folder renamed or moved: the notes in it keep theirs. */
 export const renameFolderOpened = db.transaction((from: string, to: string) => {
-  const inside = stmt('SELECT note_id FROM note_opened WHERE substr(note_id, 1, ?) = ?', true).all(from.length + 1, from + '/') as string[]
+  const inside = stmt('SELECT note_id FROM note_opened WHERE substr(note_id, 1, ?) = ?', true).all(sqlLength(from) + 1, from + '/') as string[]
   for (const id of inside) renameOpened(id, to + id.slice(from.length))
 })

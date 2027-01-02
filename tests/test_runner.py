@@ -39,7 +39,8 @@ class VaultRules(unittest.TestCase):
         shutil.rmtree(NOTES / ".claude", ignore_errors=True)
         shutil.rmtree(NOTES / ".git", ignore_errors=True)
         kept = runner.protected([NOTES, NOTES / "Daily-missing", HOME / "nowhere.md"])
-        self.assertEqual(kept, [NOTES / ".nocha", NOTES / ".git", NOTES / ".obsidian", NOTES / ".claude", NOTES / ".pi", NOTES / "AGENTS.md", NOTES / "CLAUDE.md"])
+        self.assertEqual(kept, [NOTES / ".nocha", NOTES / ".git", NOTES / ".obsidian", NOTES / ".claude", NOTES / ".pi", NOTES / "AGENTS.md", NOTES / "CLAUDE.md",
+                                NOTES / ".gitignore", NOTES / ".gitattributes"])
         self.assertTrue((NOTES / ".claude").is_dir())  # made, so a run can't make its own
 
     def test_a_jobs_setup_stays_read_only_when_it_may_write_its_folder(self):
@@ -151,7 +152,7 @@ class Confined(unittest.TestCase):
         self.assertIn(str(w), cmd)
         self.assertFalse(any("missing" in a or "gone" in a for a in cmd))  # only what exists
         self.assertEqual(cmd[cmd.index("--read") + 1:cmd.index("--connect")], [str(w)])
-        self.assertEqual(cmd[cmd.index("--connect") + 1:cmd.index("--")], ["4321"])  # its proxy only
+        self.assertEqual(cmd[cmd.index("--connect") + 1:cmd.index("--own")], ["4321"])  # its proxy only
         self.assertEqual(env["TMPDIR"], tmp)
 
     def result_of(self, script, **kw):
@@ -334,6 +335,25 @@ runner.run("hi", {str(self.d / "job")!r}, {str(self.d / "t.jsonl")!r}, pi=pi_run
         self.assertEqual((r.returncode, r.stdout.strip()), (3, "handled"), r.stderr)
         time.sleep(0.2)
         self.assertFalse(pathlib.Path(f"/proc/{pid.read_text().strip()}").exists())
+
+    def test_gone_before_what_handles_the_stop_goes_on(self):
+        # bin/bot-reply checks the job's files there: a command that ignores the signal could change them after.
+        script = """
+import os, signal, subprocess, sys, time
+sys.path.insert(0, sys.argv[1])
+import runner
+def on_term(*_):
+    print(len(started.alive()), flush=True)
+    os._exit(0)
+signal.signal(signal.SIGTERM, on_term)
+started = runner.Started()
+subprocess.Popen(["sh", "-c", "trap '' TERM; while :; do sleep 0.1; done"])
+time.sleep(0.5)
+runner.forward_signals(started)
+os.kill(os.getpid(), signal.SIGTERM)
+"""
+        r = subprocess.run([sys.executable, "-c", script, str(jobs.CODE / "lib")], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.stdout, "0\n", r.stderr)
 
     def test_a_git_folder_it_makes_in_the_notes_is_set_aside(self):
         # .git/config names commands git runs: at the next `git status` there, outside any confinement.

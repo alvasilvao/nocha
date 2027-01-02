@@ -16,7 +16,8 @@ import { useTodoMenu } from '#/components/todo-menu'
 import type { CalItem } from '#/functions/calendar'
 import { useLongPress } from '#/hooks/use-long-press'
 import { copy } from '#/lib/copy'
-import { hm, longDay } from '#/lib/dates'
+import { timesOf } from '#/lib/calendar'
+import { longDay } from '#/lib/dates'
 import { noteSlug } from '#/lib/note-links'
 
 const thingAt = (target: Element, touch: boolean) => target.closest<HTMLElement>(touch ? '[data-held]' : '[data-open], [data-item]')
@@ -65,7 +66,7 @@ function ItemMenu({ item, at, onClose, onOpen, onEdit }: { item: CalItem; at: Me
   const link = item.href ? hrefActions(item.href) : []
 
   const modelOf = (): MenuModel => {
-    const time = item.time === null ? '' : `, ${hm(new Date(item.time))}`
+    const time = item.time === null ? '' : `, ${timesOf(item).start}`
     const base = { title: item.title, subtitle: [longDay(item.day) + time, item.sub].filter(Boolean).join(' · '), remind: null }
     if (item.kind === 'todo')
       return item.ref && item.fields

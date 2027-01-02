@@ -81,3 +81,49 @@ export function visible(text: string, root: string, denied: string[]): string {
     .filter((line) => !about(line).some(hidden))
     .join("\n");
 }
+
+/** A web page's text, its links' addresses after them. Read once from start to end: a page made to be slow isn't. */
+export function pageText(html: string): string {
+  const out: string[] = [];
+  const closing = { script: /<\/script\b/gi, style: /<\/style\b/gi };
+  let link = "";
+  let at = 0;
+  while (at < html.length) {
+    const open = html.indexOf("<", at);
+    const close = open < 0 ? -1 : html.indexOf(">", open + 1);
+    if (close < 0) break;
+    out.push(html.slice(at, open));
+    if (!/[a-z/!?]/i.test(html[open + 1])) {
+      out.push("<"); // not a tag: a < b
+      at = open + 1;
+      continue;
+    }
+    const tag = html.slice(open + 1, close);
+    const name = /^\/?[a-z][a-z0-9]*/i.exec(tag)?.[0].toLowerCase();
+    at = close + 1;
+    if (name === "script" || name === "style") {
+      const end = closing[name];
+      end.lastIndex = at;
+      const found = end.exec(html);
+      if (!found) return tidy(out); // it never ends: nothing after it is text
+      at = found.index;
+    } else if (name === "a") link = /\bhref="(https?:[^"]+)"/i.exec(tag)?.[1] ?? "";
+    else if (name === "/a" && link) {
+      out.push(` (${link})`);
+      link = "";
+      continue;
+    }
+    out.push(" ");
+  }
+  out.push(html.slice(at));
+  return tidy(out);
+}
+
+const tidy = (parts: string[]) =>
+  parts
+    .join("")
+    .replace(/[ \t]+/g, " ")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join("\n");

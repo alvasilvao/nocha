@@ -31,14 +31,19 @@ fi
 [[ -d .git ]] || git init -q
 # Atomic writes (Nocha, bin/note) go through .<name>.<pid>.tmp next to the note: never commit one caught mid-write.
 unlock_git .
-grep -qxF '.*.tmp' .gitignore 2>/dev/null || echo '.*.tmp' >> .gitignore
+if ! grep -qxF '.*.tmp' .gitignore 2>/dev/null; then
+  # A last line without its line break would become one rule with this one.
+  [[ ! -s .gitignore || -z "$(tail -c 1 .gitignore)" ]] || echo >> .gitignore
+  echo '.*.tmp' >> .gitignore
+fi
 # Keep private data out even when the user has staged it explicitly.
 [[ -z "$(git ls-files -- ':(icase).nocha' ':(icase).nocha-stage-*')" ]] ||
   { echo "Refusing to commit internal space files" >&2; exit 1; }
 if [[ -d .git/info && ! -L .git/info && ! -L .git/info/exclude ]]; then
   grep -qxF '/.nocha/' .git/info/exclude 2>/dev/null || printf '\n/.nocha/\n/.nocha-stage-*/\n' >>.git/info/exclude
 fi
-add_all . notes
+left_out=0
+add_all . notes || left_out=1
 [[ -z "$(git ls-files -- ':(icase).nocha' ':(icase).nocha-stage-*')" ]] || exit 1
 if ! git diff --cached --quiet; then
   n=$(git diff --cached --name-only | wc -l)
@@ -46,3 +51,4 @@ if ! git diff --cached --quiet; then
 fi
 
 mirror_git . "$COPY" "the notes'"
+((left_out == 0)) || { echo "✗ some notes couldn't be read, so they aren't in the history; the rest is" >&2; exit 1; }

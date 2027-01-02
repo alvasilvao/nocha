@@ -180,7 +180,7 @@ echo '{"type":"agent_end","messages":[{"role":"assistant","content":[{"type":"te
     ["node", "--experimental-strip-types", "-e", ""], capture_output=True).returncode == 0, "Node 22.6 or later")
 class Allowed(unittest.TestCase):
     def node(self, call):
-        script = (f"import {{ allowed, matches, visible }} from {json.dumps(str(jobs.CODE / 'lib' / 'pi-words.ts'))};"
+        script = (f"import {{ allowed, matches, pageText, visible }} from {json.dumps(str(jobs.CODE / 'lib' / 'pi-words.ts'))};"
                   f"console.log(JSON.stringify({call}))")
         r = subprocess.run(["node", "--experimental-strip-types", "--input-type=module", "-e", script],
                            capture_output=True, text=True, check=True)
@@ -192,6 +192,16 @@ class Allowed(unittest.TestCase):
               'note "`id`"', "note a\nid", "note $HOME", "notes", "X=1 note", "note 'open", "note a & id"]
         got = self.node(f"{json.dumps(yes + no)}.map((c) => allowed(c, [{{words: ['note'], more: true}}]))")
         self.assertEqual(got, [True] * len(yes) + [False] * len(no))
+
+    def test_a_pages_text(self):
+        page = ('<html><style>p { a > b }</style><script>if (a < b) x()</script><p>One  two</p>\n\n \n<p>1 < 2</p>'
+                '<a class="x" href="https://a.test/b">a <b>link</b></a><a href="/here">here</a>')
+        self.assertEqual(self.node(f"pageText({json.dumps(page)})"), "One two\n1 < 2 a link (https://a.test/b) here")
+
+    def test_a_page_made_to_be_slow_isnt(self):
+        parts = ["<", "<script", "<script>", "<a ", '<a href="https:', "\r", "</script", "<a href=\"https://x\">"]
+        ms = self.node(f"{json.dumps(parts)}.map((p) => {{ const t = performance.now(); pageText(p.repeat(300000)); return performance.now() - t }})")
+        self.assertLess(max(ms), 3000, ms)
 
     def test_globs(self):
         cases = [("/v/Jobs/a.md", "/v/Jobs/**"), ("/v/Jobs", "/v/Jobs/**"), ("/v/a/Threads/x", "/v/**/Threads/**"),

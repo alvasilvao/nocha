@@ -82,6 +82,17 @@ describe.skipIf(process.getuid?.() === 0)('what can’t be read', () => {
     expect(post('Trips/One')).toBeUndefined()
   })
 
+  it('a folder that can’t be read doesn’t stop the watching of the rest', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    trips()
+    fs.chmodSync(at('Trips'), 0)
+    sync()
+    const walks = vi.spyOn(fs, 'readdirSync')
+    refresh()
+    expect(walks).not.toHaveBeenCalled()
+    walks.mockRestore()
+  })
+
   it.each([false, true])('a folder (at a start: %s): its notes, posts and channel stay', (atStart) => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const p = trips()

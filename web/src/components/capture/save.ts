@@ -39,31 +39,39 @@ export function captureSaver({
   }
 
   /** The words, into the editor at its mark; its note's end if the editor is gone by now. In today's note
-   * they're written as Today writes them (`at`: when they were said; the server does it when the editor is gone). */
-  const place = async (t: VoiceTarget, words: string, at = Date.now(), key = changeKey()) => {
+   * they're written as Today writes them (`at`: when they were said; the server does it when the editor is gone).
+   * False when they're in neither a note nor the queue. */
+  const place = async (t: VoiceTarget, words: string, at = Date.now(), key = changeKey()): Promise<boolean> => {
     const editor = t.editor.current
     const said = new Date(at)
-    if (editor) return editor.insertAtMark(dayOfDaily(t.id, dailyFolder) === ymd(said) ? dayLine(words, said) : words)
+    if (editor) {
+      editor.insertAtMark(dayOfDaily(t.id, dailyFolder) === ymd(said) ? dayLine(words, said) : words)
+      return true
+    }
     try {
       const r = await appendDictation({ data: { id: t.id, text: words, at, key } })
       saved({ text: words, to: 'append', noteId: t.id, title: t.title, at }, { ...r, text: words, appended: true })
+      return true
     } catch (e) {
-      // Offline: kept here, and sent to the end of the note once Nocha is back.
-      if (isUnavailable(e)) {
-        const kept = await addPending({ text: words, key, to: 'append', noteId: t.id, title: t.title, at }).then(
-          () => true,
-          () => false,
-        )
-        if (kept) return savedOffline(`The words for “${t.title}” are kept`)
+      // Kept here. Offline, they're sent to the end of the note once Nocha is back; else now, to today's if the note is gone (send.ts).
+      const kept = await addPending({ text: words, key, to: 'append', noteId: t.id, title: t.title, at }).then(
+        () => true,
+        () => false,
+      )
+      if (kept) {
+        if (isUnavailable(e)) savedOffline(`The words for “${t.title}” are kept`)
+        else flush()
+        return true
       }
-      navigator.clipboard?.writeText(words).catch(() => {})
-      toast.error(`Couldn’t save the words: ${errorText(e)}. They’re on the clipboard.`)
+      const copied = (await navigator.clipboard?.writeText(words).then(() => true, () => false)) ?? false
+      toast.error(`Couldn’t save the words: ${errorText(e)}. ${copied ? 'They’re on the clipboard.' : `They were: ${words}`}`, copied ? undefined : { duration: Infinity })
+      return false
     }
   }
 
   /** Words (typed, or written out already) to where they go: kept on the device until Nocha has them. */
   const saveText = async (words: string, to: SaveTo, t: VoiceTarget | null) => {
-    if (to === 'here' && t) return place(t, words)
+    if (to === 'here' && t) return void (await place(t, words))
     const p: Pending = { text: words, to: to === 'here' ? 'today' : to, at: Date.now(), key: changeKey() }
     try {
       await addPending(p)
@@ -112,8 +120,9 @@ export function captureSaver({
       t.editor.current?.clearMark()
       return void nothingHeard()
     }
-    await place(t, all, at, held.key)
-    await held.drop()
+    // The recording goes only once its words are safe.
+    if (await place(t, all, at, held.key)) await held.drop()
+    else await held.release()
   }
 
   /** Recording stopped by a place's button: typed words and the live text if the stream held up, else the file. */
