@@ -370,7 +370,7 @@ setup() {
   local current id="" fetched_setup=""
   current="$(get NOCHA_SPACE)"
   if [[ -z "$current" && -n "$(get NOCHA_DATA)$(get NOCHA_NOTES)$(get NOCHA_IMAGE)" ]]; then
-    fail "This installation has no space configured. Keep the existing folders and see docs/install.md before upgrading."
+    fail "This installation has no space configured. Nothing was changed."
   fi
   if [[ -n "$current" && -n "$notes" && "$(full "$notes")" != "$current" ]]; then
     [[ -n "$start" ]] || fail "use bin/nocha space DIR to change spaces"

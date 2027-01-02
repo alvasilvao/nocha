@@ -83,7 +83,6 @@ Markdown folder or Obsidian vault. Nocha keeps its database, conversations, agen
 A few things stay outside it, your sign-ins and keys above all: [what isn't in your space](docs/install.md#what-isnt-in-your-space).
 
 Run `nocha space` to see the current folder and `nocha space DIR` to change it.
-If you still use two folders, [check compatibility before updating](docs/install.md#existing-installations).
 
 Installed already? The same line offers to update it, or to start fresh, which deletes nothing.
 

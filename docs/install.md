@@ -79,18 +79,6 @@ So no key of Nocha's is in the space. An older version kept some there (`.nocha/
 first start of this one moves them to Docker, and going back with `nocha rollback` puts `.nocha/.env` back. Copies and
 backups of the space from before still have them. A key you wrote in a note or a job is wherever you put it. What Nocha writes for you to read is among your notes, not in `.nocha/`: posts, threads and DMs, saved articles.
 
-## Existing installations
-
-Run `bin/nocha space` to check the active folder. If your installation already uses a space,
-keep its hidden `.nocha/` folder with your notes.
-
-If you still keep Nocha data and notes in separate folders, stay on your current version
-until you have converted the installation. Back up both folders before making changes.
-This version requires a space and does not include a conversion command.
-
-If a space switch is interrupted and leaves `.env.before-space` in the installation,
-run `bin/nocha recover-space` to restore the previous settings.
-
 ## Requirements
 
 - **Docker** with Compose (`docker compose version`). On Linux, Docker Engine 28 or later: before 28,
@@ -581,6 +569,8 @@ and the pages a job opens), and OpenRouter makes an exception for text flagged a
   System Settings › Privacy & Security › Files and Folders.
 - **"there's a Nocha on this computer already"**: it was set up from another copy of the code. Run `bin/nocha` in
   that folder, or do what the message says to replace it or have a second one.
+- **"An interrupted change needs bin/nocha recover-space"**: changing the space was cut short. That command puts the
+  settings from before back.
 - **"port 8787 is taken"**: another program uses it; `NOCHA_PORT=…` in the install folder's
   `.env`.
 - **An update from the page didn't go in**: Settings → About says why, and `state/update/update.log` in the data folder
