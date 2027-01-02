@@ -400,7 +400,7 @@ export function ChannelList({
           {/* Phone: the agents you DM, in a row that slides sideways, so they're on the first screen
               however many channels there are. On a computer they're a section. */}
           {dms.length > 0 && (
-            <nav aria-label="DM agents" className="mt-3 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:hidden">
+            <nav aria-label="DM agents" className="mt-3 flex snap-x scroll-px-2.5 gap-1 overflow-x-auto px-2.5 [scrollbar-width:none] md:hidden">
               {dms.map((c) => (
                 <ChannelRow key={c.id} c={c} tile />
               ))}
@@ -469,7 +469,7 @@ function ChannelRow({ c: given, holdsNote, first, tile, inSection, inDms }: { c:
 
   if (tile && c.dm)
     return (
-      <div className="w-20 shrink-0 snap-start">
+      <div className="w-17 shrink-0 snap-start">
         <Link
           ref={ref}
           {...channelLink(c.name)}
